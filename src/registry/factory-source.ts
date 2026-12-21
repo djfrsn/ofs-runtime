@@ -9,9 +9,8 @@
  * `FETCH_HEAD`, pruning or hooks. The files are read without a checkout
  * (`source-snapshot.ts`), so the user's working tree, index and branch are never touched.
  */
-import { existsSync } from "node:fs";
 import type { FactorySourceRecord } from "../exec/factory-source-types.js";
-import { factorySnapshotPath } from "../exec/home.js";
+import { factorySnapshotPath, snapshotFactoryRoot } from "../exec/home.js";
 import { git } from "./git.js";
 import {
   FactorySourceError,
@@ -217,7 +216,7 @@ export async function readSource(
   const root =
     options.copy === false
       ? copiedRoot(entry, branch, commit, env)
-      : await snapshotRoot(entry, commit, env);
+      : await snapshotRoot(entry, commit, env, options.fetch === false);
   return { key: commit, root, record };
 }
 
@@ -228,8 +227,10 @@ function copiedRoot(
   commit: string,
   env: NodeJS.ProcessEnv,
 ): string {
-  const root = factorySnapshotPath(entry.path, commit, env);
-  if (existsSync(root)) return root;
+  const root = snapshotFactoryRoot(
+    factorySnapshotPath(entry.path, commit, env),
+  );
+  if (root !== undefined) return root;
   throw new FactorySourceError(
     `factory ${entry.name}: branch ${branch} names commit ${commit.slice(0, 12)}, whose files are not copied yet; they are copied when a task is created on it or by: ofs register ${entry.path}`,
   );
@@ -261,19 +262,24 @@ export async function readTaskSource(
 /**
  * The text of `factory.yaml` on the factory's source branch (no copy), for choosing a factory by
  * the repositories it declares, and the commit it was read at: fetched first with `fetch`, else
- * as last fetched; undefined when it cannot be read.
+ * as last fetched (and then nothing is fetched at all, `readEnv`). When it cannot be read, why:
+ * the chooser names it rather than say only that no factory matched.
  */
 export async function branchFactoryYaml(
-  entry: SourceEntry,
+  entry: SourceEntry & { source: { branch: string } },
   fetch = false,
-): Promise<{ text: string; at: BranchCommit } | undefined> {
-  const branch = entry.source?.branch;
-  if (branch === undefined) return undefined;
+): Promise<{ text: string; at: BranchCommit } | { problem: string }> {
+  const branch = entry.source.branch;
   try {
     const at = await resolveBranch(entry, branch, fetch);
-    const text = await snapshotFactoryYaml(entry, at.commit);
-    return text === undefined ? undefined : { text, at };
-  } catch {
-    return undefined;
+    const text = await snapshotFactoryYaml(entry, at.commit, !fetch);
+    return text === undefined
+      ? {
+          problem: `factory ${entry.name}: commit ${at.commit.slice(0, 12)} of branch ${branch} has no factory.yaml in its folder`,
+        }
+      : { text, at };
+  } catch (error) {
+    if (error instanceof FactorySourceError) return { problem: error.message };
+    throw error;
   }
 }

@@ -50,8 +50,20 @@ export async function registerAction(
         );
       checkouts[spec.slice(0, at)] = resolve(base, spec.slice(at + 1));
     }
-    const registerOptions: RegisterOptions = { checkouts };
-    if (options.env) registerOptions.env = options.env;
+    const env = options.env ?? process.env;
+    const registerOptions: RegisterOptions = {
+      checkouts,
+      env,
+      // Only a person changes where a registered factory is read from (D-ref-1).
+      confirmSourceChange: async () => {
+        const { humanTerminal } = await import("../human-terminal.js");
+        humanTerminal(
+          context,
+          { env },
+          "change where a registered factory is read from",
+        );
+      },
+    };
     const source = sourceChoice(opts);
     if (source !== undefined) registerOptions.source = source;
     const result = await registerFactory(resolve(base, path), registerOptions);

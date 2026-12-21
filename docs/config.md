@@ -213,7 +213,12 @@ entry has. `ofs register` validates the factory from the source it sets, so a br
 factory is not valid is refused, and so is a change of the source that would rename the factory
 (its id, and so its tasks, follow the name): change the source while the names agree. Registering
 a factory read from a branch again, after the branch moved to a commit that names it differently,
-is refused for the same reason. `ofs list` shows the source of each registered factory.
+is refused for the same reason. Changing the source of a factory registered already is for a
+person, like accepting a changed factory: inside a coding agent, or without an interactive
+terminal (unless `OFS_HUMAN_NON_INTERACTIVE=1`), `--branch` or `--worktree` that would change it is
+refused; registering it again as it is is not. A factory read from a branch may be registered by
+a path your checkout does not hold (the branch holds the folder); one read from the working tree
+needs the folder. `ofs list` shows the source of each registered factory.
 
 With a branch, the commit is resolved when a task is created: a remote-tracking branch is fetched
 first (`git fetch <remote> +refs/heads/<branch>:refs/remotes/<remote>/<branch>`, ignoring the
@@ -223,13 +228,19 @@ naming the remote and git's exit code (never git's own output, which can hold an
 credential). The files of the factory's folder at that commit are copied out of git's objects
 (no checkout, replace objects ignored) into `$OFS_HOME/factory-sources/<hash of the
 path>/<commit>/`, written once and never changed; the runtime runs the factory from that copy.
-The copy holds plain files only: a symbolic link, a file name that is not a plain relative name,
-or two names (of files, or of folders) that would be one on a case-insensitive file system refuse
-the task, and a submodule is left out. A copy that lost its `factory.yaml` is copied again. Your
+The copy keeps the repository's layout, and beside the factory's folder it holds every folder of
+the same repository that the factory's `x-ofs.sources` names by a relative `path` (such as
+`../components`), at the same commit, so its components resolve as they would in the working
+tree; a `path` outside the repository is not copied. The copy holds plain files only: a symbolic
+link, a file name that is not valid UTF-8 or not a plain relative name, or two names (of files,
+or of folders) that would be one on a case-insensitive file system refuse the task, and a
+submodule is left out. A copy that is not whole (it lost its `factory.yaml`) is copied again. Your
 checkout, index and branch are never touched; the fetch updates only that remote-tracking branch,
-and your checkout may be on a branch that does not hold the factory's folder at all. A branch that does not exist, or a folder
-that is not in a git repository, refuses the task (and `ofs register`) with a message that names
-`source.branch` and how to change it.
+and your checkout may be on a branch that does not hold the factory's folder at all, or holds a
+file in its place. A branch that does not exist, or a folder that is not in a git repository,
+refuses the task (and `ofs register`) with a message that names `source.branch` and how to change
+it; when a factory is chosen by the checkout and none matches, that message is given for each
+factory whose branch could not be read.
 
 The task runs on that commit to its end: a later commit on the branch, or a change of the
 setting, affects new tasks only. A task created before this was recorded, or under the working
@@ -240,9 +251,11 @@ its factory was read from (`ofs show`, `--json`, the MCP task record and the con
 
 When the factory of a new task is chosen by the checkout `ofs run` (or the MCP `start_task`) is
 run in, a remote-tracking source is fetched first and its `factory.yaml` is read there, so a
-repository newly declared upstream chooses its factory. Other commands that choose a factory
-(`ofs tasks`, `ofs show`, …) and `ofs doctor --offline` read the branch as last fetched, without
-fetching. The control room fetches nothing and copies nothing: its map and its overview read the
+repository newly declared upstream chooses its factory; the task is created from the registry
+entry as it was chosen, on that commit, even if the branch or the setting moves meanwhile. Other
+commands that choose a factory (`ofs tasks`, `ofs show`, …) and `ofs doctor --offline` read the
+branch as last fetched, without fetching; in a partial clone they fetch no missing file either
+(`GIT_NO_LAZY_FETCH`), and a file the clone does not hold yet is reported. The control room fetches nothing and copies nothing: its map and its overview read the
 copy of the commit the branch names as last fetched, and report a commit not copied yet (a task
 created on it, or `ofs register`, copies it).
 

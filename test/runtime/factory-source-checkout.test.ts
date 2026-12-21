@@ -8,7 +8,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { acceptFactory } from "../../src/exec/factory-accept.js";
-import { readConfig } from "../../src/registry/config.js";
+import { startTaskTool } from "../../src/mcp/tools.js";
+import { readConfig, updateConfig } from "../../src/registry/config.js";
 import { startTask } from "../../src/runtime/api.js";
 import { acceptFactoryChanges } from "../../src/runtime/human.js";
 import { openRuntime } from "../../src/runtime/runtime.js";
@@ -20,7 +21,7 @@ import {
   register,
   started,
 } from "./factory-source-helpers.js";
-import { gitIn, personEnv, present, useTemp } from "./helpers.js";
+import { gitIn, makeRepo, personEnv, useTemp } from "./helpers.js";
 
 const temp = useTemp();
 
@@ -70,37 +71,81 @@ describe("the person's checkout", () => {
     const refused = await register(m, repo, "--branch", "folders");
     expect(refused.code).not.toBe(0);
     expect(refused.err).toContain(
-      '"Notes" and "notes" would be one folder on a case-insensitive file system',
+      '"factory/Notes" and "factory/notes" would be one folder on a case-insensitive file system',
     );
   });
 });
 
 describe("a new task and the commit its factory was chosen at", () => {
-  it("is created on the commit a selection read, not on the branch as it is later", async () => {
-    const repo = factoryRepo(temp("chosen-repo"), "chosen");
-    const m = machine(temp, "chosen", "chosen");
-    expect((await register(m, repo, "--branch", "main")).code).toBe(0);
-    const chosen = gitIn(repo, "rev-parse", "main");
-    // The branch moves after the selection read it.
-    editReport(repo, "a later commit");
-
-    const env = personEnv({ OFS_HOME: m.home });
-    const entry = present(readConfig(env).factories[0], "the factory");
-    const runtime = openRuntime({ env });
-    try {
-      const created = await startTask(runtime, {
-        request: "a change",
-        factory: entry.id,
-        detach: true,
-        fetched: new Map([[entry.id, { commit: chosen }]]),
-      });
-      expect((await m.show(created.task.id)).factorySource?.commit).toBe(
-        chosen,
+  it.each(["startTask", "start_task"])(
+    "%s chooses the factory and creates the task on one commit and one setting, while the branch and the setting move",
+    async (via) => {
+      const upstream = factoryRepo(temp(`${via}-upstream`), "chosen");
+      const file = join(upstream, "factory", "factory.yaml");
+      writeFileSync(
+        file,
+        readFileSync(file, "utf8").replace(
+          "repositories: []",
+          "repositories:\n  - owner: example-org\n    name: web",
+        ),
       );
-    } finally {
-      await runtime.close();
-    }
-  });
+      gitIn(upstream, "commit", "-q", "-am", "declares web");
+      const local = join(temp(`${via}-local`), "clone");
+      gitIn(upstream, "clone", "-q", upstream, local);
+      const m = machine(temp, via, "chosen");
+      expect((await register(m, local, "--branch", "origin/main")).code).toBe(
+        0,
+      );
+      // Upstream moves before the task is created: the selection fetches this commit.
+      editReport(upstream, "fetched by the selection");
+      const chosen = gitIn(upstream, "rev-parse", "main");
+      const checkout = makeRepo(
+        temp(`${via}-web`),
+        "https://github.com/example-org/web.git",
+      );
+      const env = personEnv({ OFS_HOME: m.home });
+      const runtime = openRuntime({ env, cwd: checkout });
+      // Between the choice and the creation, upstream moves again and the setting changes.
+      const read = runtime.source.bind(runtime);
+      let moved = false;
+      runtime.source = async (...args) => {
+        if (!moved) {
+          moved = true;
+          gitIn(upstream, "commit", "-q", "--allow-empty", "-m", "later");
+          updateConfig(env, (c) => {
+            for (const f of c.factories) delete f.source;
+          });
+        }
+        return read(...args);
+      };
+      try {
+        const id =
+          via === "startTask"
+            ? (await startTask(runtime, { request: "a change", detach: true }))
+                .task.id
+            : (
+                await startTaskTool(
+                  {
+                    runtime,
+                    autoStart: {
+                      cliEntry: "fake-cli-entry.js",
+                      spawn: () => ({}),
+                    },
+                  },
+                  { request: "a change", cwd: checkout },
+                )
+              ).task.taskId;
+        expect(moved).toBe(true);
+        expect((await m.show(id)).factorySource).toEqual({
+          source: "branch",
+          branch: "origin/main",
+          commit: chosen,
+        });
+      } finally {
+        await runtime.close();
+      }
+    },
+  );
 });
 
 describe("ofs accept --all beside another process", () => {

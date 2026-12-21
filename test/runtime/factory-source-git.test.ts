@@ -65,7 +65,7 @@ describe("what a branch's commit may hold", () => {
     const cases = await register(m, repo, "--branch", "cases");
     expect(cases.code).not.toBe(0);
     expect(cases.err).toContain(
-      '"Notes.md" and "notes.md" would be one file on a case-insensitive file system',
+      '"factory/Notes.md" and "factory/notes.md" would be one file on a case-insensitive file system',
     );
   });
 
@@ -235,7 +235,12 @@ describe("ofs accept --all", () => {
       "the pinned commit",
     );
     writeFileSync(
-      join(factorySnapshotPath(entry.path, commit, env), "factory.yaml"),
+      join(
+        factorySnapshotPath(entry.path, commit, env),
+        "tree",
+        "factory",
+        "factory.yaml",
+      ),
       "name: [not valid\n",
     );
 
@@ -317,10 +322,11 @@ describe("what a factory's files look like when copied from a commit", () => {
 
     const env = personEnv({ OFS_HOME: m.home });
     const entry = present(readConfig(env).factories[0], "the factory");
-    const copy = factorySnapshotPath(
-      entry.path,
-      gitIn(repo, "rev-parse", "main"),
-      env,
+    // The copy keeps the repository's layout: the factory's folder is ` spaced` in it.
+    const copy = join(
+      factorySnapshotPath(entry.path, gitIn(repo, "rev-parse", "main"), env),
+      "tree",
+      " spaced",
     );
     expect(readFileSync(join(copy, "large.bin")).equals(large)).toBe(true);
     expect(readFileSync(join(copy, "empty.txt"))).toHaveLength(0);

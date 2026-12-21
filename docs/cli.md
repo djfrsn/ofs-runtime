@@ -110,8 +110,10 @@ registered web-factory (web-factory-3f9a1c2e) at /path/to/factories/web
 `--branch <name>` reads the factory from a branch of its folder's repository (`origin/main`,
 `main`) instead of the files in the folder, and validates it from there; `--worktree` goes back to
 the files in the folder. Given again, either one changes the source; without either the entry
-keeps the one it has. A commit id is refused, as is giving both. See
-[`config.md`](config.md#where-a-factory-is-read-from).
+keeps the one it has. A commit id is refused, as is giving both. Changing the source of a
+factory registered already is human-only (refused inside a coding agent, and without an
+interactive terminal unless `OFS_HUMAN_NON_INTERACTIVE=1`). With `--branch`, the path may be a
+folder your checkout does not hold. See [`config.md`](config.md#where-a-factory-is-read-from).
 
 ```console
 $ ofs register ../factories/web --branch origin/main

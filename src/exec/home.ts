@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -50,6 +50,22 @@ export function factorySnapshotPath(
 ): string {
   const hash = createHash("sha256").update(folder).digest("hex").slice(0, 12);
   return join(ofsHome(env), "factory-sources", hash, commit);
+}
+
+/**
+ * The factory's folder inside the copy at `copy` (a `factorySnapshotPath`): the copy holds the
+ * repository's paths under `tree/`, and `factory-path` names the factory's folder among them
+ * (D-ref-4). Undefined when the copy is not whole (no `factory.yaml` there).
+ */
+export function snapshotFactoryRoot(copy: string): string | undefined {
+  let prefix: string;
+  try {
+    prefix = readFileSync(join(copy, "factory-path"), "utf8");
+  } catch {
+    return undefined;
+  }
+  const root = join(copy, "tree", ...prefix.split("/").filter((p) => p !== ""));
+  return existsSync(join(root, "factory.yaml")) ? root : undefined;
 }
 
 export interface FactoryPaths {

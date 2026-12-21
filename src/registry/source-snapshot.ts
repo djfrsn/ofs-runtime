@@ -1,21 +1,28 @@
 /**
  * The files of a registered factory's folder at one commit, copied out of git's objects into
  * `$OFS_HOME/factory-sources/<hash>/<commit>` (docs/config.md, D-ref-1, D-ref-4). Nothing is
- * checked out: `ls-tree` lists the folder and `cat-file --batch` reads the files, with git's
- * object replacement turned off so the recorded commit is the files that run. The copy is
- * written whole into a temporary folder and renamed into place, once per commit.
+ * checked out: `ls-tree` lists the files and `cat-file --batch` reads them, with git's object
+ * replacement turned off so the recorded commit is the files that run. The copy is written whole
+ * into a temporary folder and renamed into place, once per commit.
+ *
+ * The copy keeps the repository's layout under `tree/`, and `factory-path` names the factory's
+ * folder in it: beside the factory's folder it holds each folder of the same repository its
+ * `x-ofs.sources` names by a relative `path` (`../components`), at the same commit, so the
+ * factory finds its components where it would in the working tree.
  *
  * A path that would not be the same file on every machine is refused before anything is
- * written: a name with `\` or `:`, an empty, `.` or `..` part, a symbolic link (the loader
- * refuses those in a working tree too), and two names that one case-insensitive file system
- * would take for the same file.
+ * written: a name that is not valid UTF-8, a name with `\` or `:`, an empty, `.` or `..` part, a
+ * symbolic link (the loader refuses those in a working tree too), and two names that one
+ * case-insensitive file system would take for the same file.
  */
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
-import { dirname, join, relative, sep } from "node:path";
-import { factorySnapshotPath } from "../exec/home.js";
+import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { join, posix, relative, sep } from "node:path";
+import { parse } from "yaml";
+import { z } from "zod";
+import { factorySnapshotPath, snapshotFactoryRoot } from "../exec/home.js";
 import { BlobWriter } from "./blob-writer.js";
-import { git, gitStream, type GitResult } from "./git.js";
+import { git, gitStream, nearestFolder } from "./git.js";
 
 /** The factory's source cannot be read: no repository, no such branch, a file it cannot copy. */
 export class FactorySourceError extends Error {}
@@ -30,23 +37,12 @@ export interface SourceEntry {
 /** Git reads that ignore `refs/replace`: the commit id names the files it holds (D-ref-4). */
 export const NO_REPLACE = { GIT_NO_REPLACE_OBJECTS: "1" } as const;
 
-/** A git command that must work, or a `FactorySourceError` in the words of `what`. */
-async function gitOrFail(
-  cwd: string,
-  args: readonly string[],
-  what: string,
-): Promise<string> {
-  let result: GitResult;
-  try {
-    result = await git(cwd, args, 60_000, NO_REPLACE);
-  } catch (error) {
-    throw new FactorySourceError(
-      `${what}: ${error instanceof Error ? error.message : String(error)}`,
-    );
-  }
-  if (result.code !== 0)
-    throw new FactorySourceError(`${what} (git exit ${result.code})`);
-  return result.stdout;
+/**
+ * The environment of a git read. `offline` (`ofs doctor --offline`, a viewer) also turns off the
+ * lazy fetch of a partial clone: an object the clone does not hold is reported, not fetched.
+ */
+function readEnv(offline: boolean): Record<string, string> {
+  return offline ? { ...NO_REPLACE, GIT_NO_LAZY_FETCH: "1" } : NO_REPLACE;
 }
 
 /** git's one line of output without its line end; a folder name may begin or end with a space. */
@@ -63,12 +59,8 @@ function lineOf(out: string): string {
 export async function locateFactory(
   path: string,
 ): Promise<{ repo: string; prefix: string } | undefined> {
-  let repo = path;
-  while (!existsSync(repo)) {
-    const up = dirname(repo);
-    if (up === repo) return undefined;
-    repo = up;
-  }
+  const repo = nearestFolder(path);
+  if (repo === undefined) return undefined;
   const found = await git(repo, ["rev-parse", "--show-prefix"]).catch(
     () => undefined,
   );
@@ -81,45 +73,72 @@ export async function locateFactory(
   return { repo, prefix };
 }
 
-/** One file of the factory's folder at a commit. */
+/** One file of the copy at a commit. */
 interface TreeFile {
   mode: string;
   id: string;
-  /** Relative to the factory's folder, with `/`. */
+  /** From the top of the repository, with `/`. */
   path: string;
 }
 
-/** The files of the factory's folder (`prefix`, from the top of the repository) at `commit`. */
-async function treeFiles(
-  repo: string,
-  commit: string,
-  prefix: string,
-): Promise<TreeFile[]> {
-  // The folder's name is a path, not a pattern: `[` or `*` in it matches only itself.
-  const args = [
-    "--literal-pathspecs",
-    "ls-tree",
-    "-r",
-    "-z",
-    "--full-tree",
-    commit,
-  ];
-  if (prefix !== "") args.push("--", prefix);
-  const out = await gitOrFail(
-    repo,
-    args,
-    `cannot list the files of commit ${commit}`,
-  );
-  const files: TreeFile[] = [];
-  for (const line of out.split("\0")) {
-    const tab = line.indexOf("\t");
-    if (tab < 0) continue;
-    const [mode = "", type = "", id = ""] = line.slice(0, tab).split(" ");
-    // A submodule is a commit of another repository, not a file of this one.
-    if (type !== "blob") continue;
-    files.push({ mode, id, path: line.slice(tab + 1).slice(prefix.length) });
+/** Decodes a name git listed; a name that is not valid UTF-8 has no one name on every machine. */
+const UTF8 = new TextDecoder("utf-8", { fatal: true });
+
+/** One entry of `ls-tree -z` output, or why its name cannot be copied. */
+function treeEntry(bytes: Buffer): TreeFile | { problem: string } | undefined {
+  const tab = bytes.indexOf(0x09);
+  if (tab < 0) return undefined;
+  const [mode = "", type = "", id = ""] = bytes
+    .subarray(0, tab)
+    .toString("latin1")
+    .split(" ");
+  // A submodule is a commit of another repository, not a file of this one.
+  if (type !== "blob") return undefined;
+  const name = bytes.subarray(tab + 1);
+  try {
+    return { mode, id, path: UTF8.decode(name) };
+  } catch {
+    return {
+      problem: `${JSON.stringify(name.toString("utf8"))} is not a valid UTF-8 file name`,
+    };
   }
-  return files;
+}
+
+/**
+ * The files under `paths` (from the top of the repository; none for all of it) at `commit`,
+ * or why one of their names cannot be copied.
+ */
+async function treeFiles(
+  at: { repo: string; offline: boolean },
+  commit: string,
+  paths: readonly string[],
+): Promise<{ files: TreeFile[]; problem?: string }> {
+  // A folder's name is a path, not a pattern: `[` or `*` in it matches only itself.
+  const args = ["--literal-pathspecs", "ls-tree", "-r", "-z", "--full-tree"];
+  args.push(commit, "--", ...paths);
+  const chunks: Buffer[] = [];
+  const code = await gitStream(
+    at.repo,
+    args,
+    { input: "", onData: (chunk) => chunks.push(chunk) > 0 },
+    readEnv(at.offline),
+  ).catch(() => -1);
+  if (code !== 0)
+    throw new FactorySourceError(
+      `cannot list the files of commit ${commit} (git exit ${code})`,
+    );
+  const out = Buffer.concat(chunks);
+  const files: TreeFile[] = [];
+  let start = 0;
+  while (start < out.length) {
+    const end = out.indexOf(0, start);
+    const entry = treeEntry(out.subarray(start, end < 0 ? out.length : end));
+    start = end < 0 ? out.length : end + 1;
+    if (entry === undefined) continue;
+    if ("problem" in entry) return { files, problem: entry.problem };
+    files.push(entry);
+  }
+  return { files };
 }
 
 /** One part of a path that is not the same plain name everywhere. */
@@ -178,98 +197,187 @@ function treeProblem(files: readonly TreeFile[]): string | undefined {
  * every file must land inside `tmp`.
  */
 async function copyFiles(
-  repo: string,
+  at: { repo: string; offline: boolean },
   tmp: string,
   files: readonly TreeFile[],
 ): Promise<void> {
   mkdirSync(tmp, { recursive: true });
   const writer = new BlobWriter(tmp, files);
   const code = await gitStream(
-    repo,
+    at.repo,
     ["cat-file", "--batch"],
     {
       input: files.map((f) => `${f.id}\n`).join(""),
       onData: (chunk) => writer.push(chunk),
     },
-    NO_REPLACE,
+    readEnv(at.offline),
   );
+  const hint = offlineHint(at.offline);
   try {
     writer.finish();
   } catch (error) {
     throw new FactorySourceError(
-      `cannot copy the factory's files from git: ${error instanceof Error ? error.message : String(error)}`,
+      `cannot copy the factory's files from git: ${error instanceof Error ? error.message : String(error)}${hint}`,
     );
   }
   if (code !== 0)
     throw new FactorySourceError(
-      `cannot read the factory's files from git (git exit ${code})`,
+      `cannot read the factory's files from git (git exit ${code})${hint}`,
     );
 }
 
-/** Writes the factory's folder at `commit` to `dest`, whole or not at all. */
+/** An `x-ofs.sources` entry naming a git repository; any other entry with a `path` is a folder. */
+const gitSourceSchema = z.object({ git: z.string() });
+const pathSourceSchema = z.object({ path: z.string() });
+const sourcesSchema = z.object({
+  "x-ofs": z.object({ sources: z.array(z.unknown()) }),
+});
+
+/**
+ * The folders of the same repository the factory's `x-ofs.sources` names by a relative `path`
+ * (from the factory's folder `prefix`), from the top of the repository: copied beside the
+ * factory so its components resolve at the same commit. A path outside the repository, an
+ * absolute one and one inside the factory's folder are left out.
+ */
+function sourceFolders(text: string, prefix: string): string[] {
+  let data: unknown;
+  try {
+    data = parse(text);
+  } catch {
+    return [];
+  }
+  const found = sourcesSchema.safeParse(data);
+  if (!found.success) return [];
+  const folders = new Set<string>();
+  for (const entry of found.data["x-ofs"].sources) {
+    const declared = pathSourceSchema.safeParse(entry);
+    if (!declared.success || gitSourceSchema.safeParse(entry).success) continue;
+    const path = declared.data.path;
+    if (
+      path.includes("\\") ||
+      posix.isAbsolute(path) ||
+      /^[A-Za-z]:/.test(path)
+    )
+      continue;
+    const full = posix.normalize(posix.join(prefix, path)).replace(/\/+$/, "");
+    if (full === ".." || full.startsWith("../")) continue;
+    if (prefix !== "" && `${full}/`.startsWith(prefix)) continue;
+    folders.add(full);
+  }
+  return [...folders];
+}
+
+/** A partial clone holds no file it has not fetched yet, and an offline read fetches none. */
+function offlineHint(offline: boolean): string {
+  return offline ? " (a partial clone fetches missing files only online)" : "";
+}
+
+/**
+ * The text of `factory.yaml` at `commit`, read from git; undefined when the commit has none.
+ * A file the commit has but the repository cannot give (a partial clone offline) is an error.
+ */
+async function factoryYamlAt(
+  at: { repo: string; prefix: string; offline: boolean },
+  commit: string,
+): Promise<string | undefined> {
+  const env = readEnv(at.offline);
+  const found = await git(
+    at.repo,
+    ["rev-parse", "--verify", "--quiet", `${commit}:${at.prefix}factory.yaml`],
+    60_000,
+    env,
+  ).catch(() => undefined);
+  const id = found?.code === 0 ? found.stdout.trim() : "";
+  if (id === "") return undefined;
+  const result = await git(
+    at.repo,
+    ["cat-file", "blob", id],
+    60_000,
+    env,
+  ).catch(() => undefined);
+  if (result?.code === 0) return result.stdout;
+  throw new FactorySourceError(
+    `cannot read ${at.prefix}factory.yaml of commit ${commit} from git${offlineHint(at.offline)}`,
+  );
+}
+
+/** Writes the factory's files at `commit` to `dest`, whole or not at all. */
 async function writeSnapshot(
   entry: SourceEntry,
   commit: string,
-  dest: string,
+  read: { dest: string; offline: boolean },
 ): Promise<void> {
-  const at = await locateFactory(entry.path);
-  if (at === undefined)
+  const found = await locateFactory(entry.path);
+  if (found === undefined)
     throw new FactorySourceError(
       `factory ${entry.name}: cannot find its folder in a git repository`,
     );
-  const { repo, prefix } = at;
-  const files = await treeFiles(repo, commit, prefix);
+  const at = { ...found, offline: read.offline };
+  const { prefix } = at;
   const where = prefix === "" ? "the top folder" : prefix;
-  if (!files.some((f) => f.path === "factory.yaml"))
+  const text = await factoryYamlAt(at, commit);
+  if (text === undefined)
     throw new FactorySourceError(
       `factory ${entry.name}: commit ${commit} has no factory.yaml in ${where}`,
     );
-  const problem = treeProblem(files);
+  const folders = sourceFolders(text, prefix);
+  // A source at the top of the repository (`..` from a folder one down) takes all of it.
+  const paths =
+    prefix === "" || folders.includes(".")
+      ? []
+      : [prefix, ...folders.map((f) => `${f}/`)];
+  const listed = await treeFiles(at, commit, paths);
+  const problem = listed.problem ?? treeProblem(listed.files);
   if (problem !== undefined)
     throw new FactorySourceError(
       `factory ${entry.name}: commit ${commit} cannot be read: ${problem}`,
     );
-  const tmp = `${dest}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
+  const tmp = `${read.dest}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
   try {
-    await copyFiles(repo, tmp, files);
-    renameSync(tmp, dest);
+    await copyFiles(at, join(tmp, "tree"), listed.files);
+    writeFileSync(join(tmp, "factory-path"), prefix);
+    renameSync(tmp, read.dest);
   } catch (error) {
     rmSync(tmp, { recursive: true, force: true });
     // Another process wrote the same commit first: its copy is the same files.
-    if (!existsSync(dest)) throw error;
+    if (snapshotFactoryRoot(read.dest) === undefined) throw error;
   }
 }
 
 /**
  * The folder holding the factory's files at `commit`, copied out of git the first time. A copy
- * that lost its `factory.yaml` (removed in part by hand) is removed and copied again: a copy is
- * only a cache of git's objects.
+ * that is not whole (a part removed by hand) is removed and copied again: a copy is only a cache
+ * of git's objects. `offline` reads only what the repository holds (`readEnv`).
  */
 export async function snapshotRoot(
   entry: SourceEntry,
   commit: string,
   env: NodeJS.ProcessEnv,
+  offline = false,
 ): Promise<string> {
   const dest = factorySnapshotPath(entry.path, commit, env);
-  if (existsSync(dest) && !existsSync(join(dest, "factory.yaml")))
-    rmSync(dest, { recursive: true, force: true });
-  if (!existsSync(dest)) await writeSnapshot(entry, commit, dest);
-  return dest;
+  const whole = snapshotFactoryRoot(dest);
+  if (whole !== undefined) return whole;
+  rmSync(dest, { recursive: true, force: true });
+  await writeSnapshot(entry, commit, { dest, offline });
+  const root = snapshotFactoryRoot(dest);
+  if (root === undefined)
+    throw new FactorySourceError(
+      `factory ${entry.name}: the copy of commit ${commit} is not whole`,
+    );
+  return root;
 }
 
-/** The text of the factory's `factory.yaml` at `commit`, read from git; undefined when there is none. */
+/**
+ * The text of the factory's `factory.yaml` at `commit`, read from git; undefined when there is
+ * none. `offline` reads only what the repository holds.
+ */
 export async function snapshotFactoryYaml(
   entry: SourceEntry,
   commit: string,
+  offline: boolean,
 ): Promise<string | undefined> {
-  const at = await locateFactory(entry.path);
-  if (at === undefined) return undefined;
-  const { repo, prefix } = at;
-  const result = await git(
-    repo,
-    ["cat-file", "blob", `${commit}:${prefix}factory.yaml`],
-    60_000,
-    NO_REPLACE,
-  ).catch(() => undefined);
-  return result?.code === 0 ? result.stdout : undefined;
+  const found = await locateFactory(entry.path);
+  if (found === undefined) return undefined;
+  return factoryYamlAt({ ...found, offline }, commit);
 }

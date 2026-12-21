@@ -174,11 +174,22 @@ export interface StartOptions extends RunHooks {
    */
   documents?: readonly DocumentCandidate[];
   /**
-   * The commits a selection already read branch factories at, by factory id (the MCP
-   * `start_task` chooses the factory before it starts the task): the task is created on that
-   * commit and not on a second fetch (D-ref-4).
+   * The factory a caller already chose (the MCP `start_task` chooses it before it starts the
+   * task), with the commit its branch was read at when its declarations chose it: the task is
+   * created from that entry, with its source setting as read then, on that commit, and nothing
+   * is chosen or fetched again (D-ref-4). `factory` is not read when this is given.
    */
-  fetched?: Map<string, BranchCommit>;
+  chosen?: { entry: RegisteredFactory; at?: BranchCommit | undefined };
+}
+
+/** The factory a new task is created in, chosen once: its branch is fetched before it chooses. */
+async function chooseForTask(
+  runtime: Runtime,
+  factory?: string,
+): Promise<NonNullable<StartOptions["chosen"]>> {
+  const fetched = new Map<string, BranchCommit>();
+  const entry = await chooseFactory(runtime, factory, fetched);
+  return { entry, at: fetched.get(entry.id) };
 }
 
 export interface StartResult {
@@ -196,12 +207,12 @@ export async function startTask(
   runtime: Runtime,
   options: StartOptions,
 ): Promise<StartResult> {
-  const fetched = options.fetched ?? new Map<string, BranchCommit>();
-  const entry = await chooseFactory(runtime, options.factory, fetched);
+  const { entry, at } =
+    options.chosen ?? (await chooseForTask(runtime, options.factory));
   // The factory as its files are now, also in a process that built it before (260), read from
-  // the source the machine config names now; the task records it (D-ref-1). A branch whose
+  // the source the chosen entry names; the task records it (D-ref-1). A branch whose
   // declarations chose the factory is not resolved again: the task is on that commit (D-ref-4).
-  const use = await runtime.use(entry, undefined, fetched.get(entry.id));
+  const use = await runtime.use(entry, undefined, at);
   try {
     return await startOn(runtime, use.build, options, use.source);
   } finally {

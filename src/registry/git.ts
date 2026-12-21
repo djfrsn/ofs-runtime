@@ -4,8 +4,8 @@
  * would run the user's hooks.
  */
 import { execFile, execFileSync, spawn } from "node:child_process";
-import { realpathSync } from "node:fs";
-import { resolve } from "node:path";
+import { realpathSync, statSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import { parseRemoteUrl, type RemoteRepo } from "./remote.js";
 
 export interface GitResult {
@@ -143,6 +143,24 @@ export function realPath(path: string): string {
     return realpathSync.native(resolve(path));
   } catch {
     return resolve(path);
+  }
+}
+
+/**
+ * `path` when it is a folder, else the nearest folder above it; undefined when none is (a file
+ * on the way is not a folder git can run in).
+ */
+export function nearestFolder(path: string): string | undefined {
+  let at = path;
+  for (;;) {
+    try {
+      if (statSync(at).isDirectory()) return at;
+    } catch {
+      // Not there: look above.
+    }
+    const up = dirname(at);
+    if (up === at) return undefined;
+    at = up;
   }
 }
 

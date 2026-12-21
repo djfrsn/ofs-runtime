@@ -368,7 +368,8 @@ export async function startTaskTool(
   if (args.factory !== undefined) select.factory = args.factory;
   const entry = await selectFactory(select);
   const start = startOptionsOf(args, entry.id);
-  if (select.fetched !== undefined) start.fetched = select.fetched;
+  // The entry as selected, with the commit its declarations were read at, goes with the task.
+  start.chosen = { entry, at: select.fetched?.get(entry.id) };
   let created;
   try {
     created = await startTask(runtime, start);

@@ -4,16 +4,14 @@
  * viewer reads a factory's files from (`viewedSourceFolder`).
  */
 
-import { existsSync } from "node:fs";
-import { dirname } from "node:path";
 import { parse } from "yaml";
 import { z } from "zod";
-import { factorySnapshotPath } from "../exec/home.js";
+import { factorySnapshotPath, snapshotFactoryRoot } from "../exec/home.js";
 import { readFactoryTree } from "../load/loader.js";
 import type { RepoRef } from "../model/types.js";
 import type { RegisteredFactory } from "./config.js";
 import type { BranchCommit } from "./factory-source.js";
-import { gitSync } from "./git.js";
+import { gitSync, nearestFolder } from "./git.js";
 
 /**
  * The folder a viewer reads a registered factory's files from, synchronously and without
@@ -29,16 +27,15 @@ export function viewedSourceFolder(
   const branch = entry.source?.branch;
   if (branch === undefined) return entry.path;
   // Run from the nearest folder there is: the checkout may not hold the factory's folder.
-  let cwd = entry.path;
-  while (!existsSync(cwd) && dirname(cwd) !== cwd) cwd = dirname(cwd);
+  const cwd = nearestFolder(entry.path);
+  if (cwd === undefined) return undefined;
   // A local branch of that name first, as git and the runtime resolve it (D-ref-4).
   const commitOf = (ref: string) =>
     gitSync(cwd, ["rev-parse", "--verify", "--quiet", ref]);
   const commit =
     commitOf(`refs/heads/${branch}`) ?? commitOf(`refs/remotes/${branch}`);
   if (commit === undefined) return undefined;
-  const folder = factorySnapshotPath(entry.path, commit, env);
-  return existsSync(folder) ? folder : undefined;
+  return snapshotFactoryRoot(factorySnapshotPath(entry.path, commit, env));
 }
 
 /** A `repositories` entry as written: owner and name are required; a `codeForge` that is not a string and a `deferred` that is not `true` are ignored. */
@@ -96,15 +93,23 @@ function declaredRepositories(root: string): RepoRef[] {
  * working tree, or `factory.yaml` on its branch. With `fetched` (a task is created on the
  * answer) the branch is fetched first and the commit it was read at is put in `fetched` by
  * factory id, so the task is created on that same commit; else it is read as last fetched.
+ * Why a branch could not be read is added to `problems`, for the chooser to name.
  */
 export async function factoryRepositories(
   f: RegisteredFactory,
   fetched?: Map<string, BranchCommit>,
+  problems?: string[],
 ): Promise<RepoRef[]> {
   if (f.source === undefined) return declaredRepositories(f.path);
   const { branchFactoryYaml } = await import("./factory-source.js");
-  const read = await branchFactoryYaml(f, fetched !== undefined);
-  if (read === undefined) return [];
+  const read = await branchFactoryYaml(
+    { ...f, source: f.source },
+    fetched !== undefined,
+  );
+  if ("problem" in read) {
+    problems?.push(read.problem);
+    return [];
+  }
   fetched?.set(f.id, read.at);
   try {
     return repositoriesIn(parse(read.text));

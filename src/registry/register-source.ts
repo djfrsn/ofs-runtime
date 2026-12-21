@@ -2,7 +2,9 @@
  * The source `ofs register` records for a factory (docs/config.md, D-ref-1): `--branch <name>`
  * sets it, `--worktree` sets it back to the working tree, and neither keeps what the entry has.
  */
+import { join, relative, resolve } from "node:path";
 import { branchSourceProblem, type RegisteredFactory } from "./config.js";
+import { nearestFolder, realPath } from "./git.js";
 import {
   FactorySourceError,
   readSource,
@@ -17,19 +19,74 @@ export type RegisteredSource =
   | { source: RegisteredFactory["source"]; read: SourceRead }
   | { refused: string };
 
+/**
+ * The path `ofs register` records for `path`: its real path, or, when the checkout does not hold
+ * the folder (a factory read from a branch, D-ref-4), the real path of the nearest folder above
+ * it with the rest of the path. Undefined when no folder above it is there either.
+ */
+function registeredRoot(path: string): string | undefined {
+  const asked = resolve(path);
+  const folder = nearestFolder(asked);
+  return folder === undefined
+    ? undefined
+    : join(realPath(folder), relative(folder, asked));
+}
+
+/**
+ * The folder `ofs register` records, the entry it has already, and its source after the command;
+ * refused when the folder is not there and the factory is read from the working tree (one read
+ * from a branch needs no folder in the checkout, D-ref-4).
+ */
+export function registeredFolder(
+  path: string,
+  factories: readonly RegisteredFactory[],
+  choice: SourceChoice,
+):
+  | {
+      root: string;
+      existing: RegisteredFactory | undefined;
+      source: RegisteredFactory["source"];
+    }
+  | { refused: string } {
+  const root = registeredRoot(path);
+  if (root === undefined) return { refused: `${path} is not a directory` };
+  const existing = factories.find((f) => f.path === root);
+  const source = sourceAfter(existing, choice);
+  const asked = resolve(path);
+  if (source === undefined && nearestFolder(asked) !== asked)
+    return { refused: `${path} is not a directory` };
+  return { root, existing, source };
+}
+
+/** The source the entry has after `ofs register`: the one asked for, else the one it has. */
+function sourceAfter(
+  existing: RegisteredFactory | undefined,
+  choice: SourceChoice,
+): RegisteredFactory["source"] {
+  if (choice === undefined) return existing?.source;
+  return choice === "worktree" ? undefined : { branch: choice.branch };
+}
+
+/**
+ * Whether `ofs register` changes where a factory registered already is read from: only a person
+ * does that (D-ref-1), as only a person accepts a changed factory, since every new task then runs
+ * other files.
+ */
+export function changesSource(
+  existing: RegisteredFactory | undefined,
+  choice: SourceChoice,
+): boolean {
+  if (existing === undefined || choice === undefined) return false;
+  return sourceAfter(existing, choice)?.branch !== existing.source?.branch;
+}
+
 /** The source of the entry after `ofs register`, read once so the factory is validated from it. */
 export async function registerSource(
   root: string,
   existing: RegisteredFactory | undefined,
-  choice: SourceChoice,
+  source: RegisteredFactory["source"],
   env: NodeJS.ProcessEnv,
 ): Promise<RegisteredSource> {
-  const source =
-    choice === undefined
-      ? existing?.source
-      : choice === "worktree"
-        ? undefined
-        : { branch: choice.branch };
   if (source !== undefined) {
     const problem = branchSourceProblem(source.branch);
     if (problem !== undefined)

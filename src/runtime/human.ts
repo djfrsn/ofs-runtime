@@ -90,7 +90,7 @@ export function agentMarker(env: NodeJS.ProcessEnv): string | undefined {
 export class HumanOnlyError extends Error {
   constructor(action: string, why: string) {
     super(
-      `refusing to ${action}: ${why}. Only a person answers gates, cancels, retries or resolves tasks, accepts a changed factory, and starts or dismisses factory proposals; run the command in your own terminal.`,
+      `refusing to ${action}: ${why}. Only a person answers gates, cancels, retries or resolves tasks, accepts a changed factory or changes where one is read from, and starts or dismisses factory proposals; run the command in your own terminal.`,
     );
   }
 }
@@ -99,7 +99,10 @@ export class HumanOnlyError extends Error {
  * Throws when the runtime's environment (for the CLI: the process environment) carries an agent
  * marker, or when this process runs inside an agent session the runtime started.
  */
-export function assertHuman(runtime: Runtime, action: string): void {
+export function assertHuman(
+  runtime: Pick<Runtime, "env">,
+  action: string,
+): void {
   const own = process.env[AGENT_SESSION_MARKER];
   const marker =
     own !== undefined && own !== ""

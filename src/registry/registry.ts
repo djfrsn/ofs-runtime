@@ -249,22 +249,21 @@ export async function registerFactory(
     checkouts?: Record<string, string>;
     env?: NodeJS.ProcessEnv;
     source?: SourceChoice;
+    /** Called before the source of a factory registered already changes; throws to refuse. */
+    confirmSourceChange?: () => void | Promise<void>;
   } = {},
 ): Promise<RegisterResult> {
   const env = options.env ?? process.env;
-  if (!existsSync(path) || !statSync(path).isDirectory())
-    throw new RegistryError(`${path} is not a directory`);
-  const root = realPath(path);
-  const config = readConfig(env);
-  const existing = config.factories.find((f) => f.path === root);
   // Loaded here: selecting a factory reads no git source (373).
   const sources = await import("./register-source.js");
-  const chosen = await sources.registerSource(
-    root,
-    existing,
-    options.source,
-    env,
-  );
+  const config = readConfig(env);
+  // A factory read from a branch needs no folder in the checkout (D-ref-4).
+  const at = sources.registeredFolder(path, config.factories, options.source);
+  if ("refused" in at) throw new RegistryError(at.refused);
+  const { root, existing, source } = at;
+  if (sources.changesSource(existing, options.source))
+    await options.confirmSourceChange?.();
+  const chosen = await sources.registerSource(root, existing, source, env);
   if ("refused" in chosen) throw new RegistryError(chosen.refused);
   const { validateFactory } = await validator();
   const { effective, diagnostics } = await validateFactory(chosen.read.root, {
@@ -444,8 +443,9 @@ export async function selectFactory(
     .filter((k): k is CheckoutKey => k !== undefined);
 
   const matches: RegisteredFactory[] = [];
+  const problems: string[] = [];
   for (const f of factories) {
-    const repos = await factoryRepositories(f, options.fetched);
+    const repos = await factoryRepositories(f, options.fetched, problems);
     const hit = repos.some(
       (r) =>
         found.some((x) => remoteMatches(r, x.repo)) ||
@@ -460,8 +460,10 @@ export async function selectFactory(
       ? found.map((r) => describeRemote(r.repo)).join(", ")
       : `the checkout at ${top}`;
   if (matches.length === 0) {
+    // A factory whose source branch could not be read may be the one: say why (D-ref-4).
+    const unread = problems.map((p) => `\nnot read: ${p}`).join("");
     throw new RegistryError(
-      `no registered factory drives ${what}; pass --factory <name | id | path>.\n${candidatesText(factories)}`,
+      `no registered factory drives ${what}; pass --factory <name | id | path>.${unread}\n${candidatesText(factories)}`,
     );
   }
   throw new RegistryError(

@@ -49,7 +49,12 @@ describe("ofs start sets aside only the tasks on files that cannot run", () => {
     const entry = present(readConfig(env).factories[0], "the factory");
     // The copy of the pinned task's commit no longer validates.
     writeFileSync(
-      join(factorySnapshotPath(entry.path, commit, env), "factory.yaml"),
+      join(
+        factorySnapshotPath(entry.path, commit, env),
+        "tree",
+        "factory",
+        "factory.yaml",
+      ),
       "name: [not valid\n",
     );
     expect((await register(m, repo, "--worktree")).code).toBe(0);
@@ -123,7 +128,7 @@ blueprint:
 describe("ofs start and the end steps of a finished task on a commit", () => {
   it.each([
     ["the whole copy", ""],
-    ["the copy's factory.yaml", "factory.yaml"],
+    ["the copy's factory.yaml", join("tree", "factory", "factory.yaml")],
   ])(
     "copies the commit again when %s is gone, and runs the steps the end owes",
     async (_what, removed) => {

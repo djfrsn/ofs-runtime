@@ -18,6 +18,7 @@ import { finallyStepsOf, type FinallyStep } from "../exec/finally-steps.js";
 import { factoryState } from "../exec/factory-digest.js";
 import type { Store } from "../exec/store.js";
 import type { RegisteredFactory } from "../registry/config.js";
+import { RecentMap } from "./recent-map.js";
 import type { Runtime } from "./runtime.js";
 
 /** factory.yaml with a `blueprint` mapping; anything else has no steps to read. */
@@ -47,8 +48,13 @@ export async function taskFinallySteps(
   }
 }
 
-/** The file's steps, by factory path and modification time. */
-const cache = new Map<string, { mtimeMs: number; steps: FinallyStep[] }>();
+/**
+ * The file's steps, by factory path and modification time. A factory read from a branch has a
+ * path per commit, so a long-lived runtime process keeps only the most recently read ones.
+ */
+const cache = new RecentMap<string, { mtimeMs: number; steps: FinallyStep[] }>(
+  64,
+);
 
 /**
  * The `x-ofs.finally` steps declared in the factory at `path`: an empty list when it declares
