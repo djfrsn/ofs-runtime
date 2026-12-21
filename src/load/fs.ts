@@ -3,6 +3,8 @@
  * and no absolute path ever reaches a diagnostic.
  */
 import {
+  accessSync,
+  constants,
   type Dirent,
   type Stats,
   lstatSync,
@@ -87,6 +89,9 @@ export function listEntries(
 ): Entry[] | undefined {
   const path = abs(root, rel);
   try {
+    // POSIX allows listing names without permission to look them up. Preserve
+    // per-child errors in that case, even if the directory supplies file types.
+    if (process.platform !== "win32") accessSync(path, constants.X_OK);
     return readdirSync(path, { withFileTypes: true })
       .filter(({ name }) => !name.startsWith("."))
       .toSorted((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
