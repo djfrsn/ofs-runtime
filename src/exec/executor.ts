@@ -43,12 +43,14 @@ import { LiveTurnWriter } from "./live-turn.js";
 import { taskEffort, withTaskEffort, type TaskEffort } from "./effort.js";
 import { commandTaskBase, withTaskBase } from "./task-base.js";
 import {
+  capped,
   deliveryHead,
   inTheWayRepair,
   lastLookDue,
   syncDue,
   syncRepair,
   syncRoute,
+  TARGET_MOVED,
 } from "./delivery-sync.js";
 import { retryDecision, waitingFor } from "./retry.js";
 import { runFinallySteps } from "./finally-run.js";
@@ -78,7 +80,9 @@ import { withPullRequest } from "../deliver/outputs.js";
 import { deliverPrompt } from "../deliver/prompt.js";
 import { syncedTarget, taskOnto } from "../deliver/state.js";
 import { advanceToMerge, syncTarget } from "../deliver/sync.js";
-import { mergeCount, newestMerge } from "../deliver/sync-log.js";
+import { attemptSyncs, newestMerge } from "../deliver/sync-log.js";
+import type { DeliverSyncedPayload } from "../deliver/sync-types.js";
+import type { BeforePush } from "../deliver/fresh.js";
 import type { TaskOnto } from "../deliver/stack-types.js";
 import { factoryTracker } from "../deliver/tracker.js";
 import { chooseByCondition } from "./edge-output.js";
@@ -391,6 +395,15 @@ interface AcceptedOutputs {
   /** The gates requested and answered in the visit. */
   requested: string[];
   events: NewEvent[];
+}
+
+/** The last look before the push of a stage that syncs: the delivery's hook, and what it found. */
+interface LastLook {
+  hook?: BeforePush;
+  /** The events of the looks that let the delivery go on. */
+  events: NewEvent[];
+  /** The step to commit instead of the delivery, when a look sent the work elsewhere. */
+  held?: Commit;
 }
 
 /** What one run of a command stage ended as, and the outputs it leaves behind. */
@@ -2146,11 +2159,11 @@ export class Executor {
 
   /**
    * `x-ofs.deliver.sync` (docs/delivery.md): bring the clean commit `head` up to date with its
-   * pull request's target. A step of its own, committed with its event before the branch is moved
-   * to the merge it names (`advanceToMerge`), so the checks run on that commit; where the work
-   * goes from there is `syncRoute`'s. The last look before the push (`recheck`) goes on to the
-   * push in the same step when the target is in place or could not be read, with the events it
-   * returns.
+   * pull request's target (or with `base`, which the last look names), and send the work where
+   * `syncRoute` says. A merge is a step of its own, committed with its event before the branch is
+   * moved to the merge it names (`advanceToMerge`), so the checks run on that commit. The last
+   * look before the push (`recheck`) goes on to the push when the target is in place or could not
+   * be read, with the events it returns. `earlier` adds the syncs of the step not stored yet.
    */
   private async syncStep(
     rs: RunState,
@@ -2160,6 +2173,8 @@ export class Executor {
       head: string;
       before: NewEvent[];
       recheck: boolean;
+      base?: string;
+      earlier?: readonly DeliverSyncedPayload[];
     },
   ): Promise<Commit | { events: NewEvent[] }> {
     const { phase } = sync;
@@ -2167,35 +2182,38 @@ export class Executor {
     const settings = this.settings(stage);
     const spec = settings.deliver;
     if (spec?.rework === undefined) return { events: [] };
+    const events = this.store.events(rs.task.id);
     const result = await syncTarget({
       paths: this.store.paths,
       taskId: rs.task.id,
       visit: phase.visit,
       attempt: phase.attempt,
       spec,
-      events: this.store.events(rs.task.id),
+      events,
       logOf: (taskId) => this.store.events(taskId),
       head: sync.head,
       recheck: sync.recheck,
+      base: sync.base,
       signal: rs.signal,
       commands: this.commands,
       identities: this.identities,
     });
     if (rs.signal.aborted) throw rs.signal.reason;
-    const merges = mergeCount(this.store.events(rs.task.id), phase) + 1;
-    const route = syncRoute(result.payload, merges);
+    const earlier = [...attemptSyncs(events, phase), ...(sync.earlier ?? [])];
+    const payload = capped(result.payload, earlier);
+    const route = syncRoute(payload, earlier);
     if (route.to === "on") return { events: [] };
     const ctx = this.stageContext(rs.task.id, pos, stage, phase.visit);
-    const event = newEvent("deliver.synced", result.payload, ctx);
+    const event = newEvent("deliver.synced", payload, ctx);
     if (route.to === "record") return { events: [event] };
-    const events = [...sync.before, event];
+    const step = [...sync.before, event];
     if (route.to === "checks")
       return {
         step: "deliver.synced",
         position: withPhase(pos, { ...phase, index: 0 }),
-        events,
+        events: step,
       };
-    const failure = { phase, stage, settings, reason: "", events };
+    const failure = { phase, stage, settings, reason: "", events: step };
     if (route.to === "reject")
       return this.reject(rs, pos, { ...failure, reason: route.reason });
     const repair = syncRepair(result);
@@ -2229,26 +2247,29 @@ export class Executor {
       ...merge,
     });
     if (rs.signal.aborted) throw rs.signal.reason;
-    if (moved.inTheWay.length === 0) return undefined;
-    const repair = inTheWayRepair(moved.inTheWay);
+    if (moved.blocked === undefined) return undefined;
+    const repair = inTheWayRepair(moved.blocked);
     const failure = { phase, stage, settings, ...repair, events: [] };
     return this.rework(rs, pos, failure, spec.rework);
   }
 
   /**
-   * The last look at the target, just before the push of a stage that syncs: after the checks,
-   * the evidence and the documents, so a target that moved while any of them ran is merged and
-   * checked again rather than pushed against (decision D-sync-5). The events of a look that lets
-   * the delivery go on are returned for the step.
+   * The last look at the target of a stage that syncs, as the hook the delivery calls just before
+   * the push, on every base it publishes against (`fresh.ts`): after the checks, the evidence and
+   * the documents, so a target that moved while any of them ran is merged and checked again
+   * rather than pushed against (decision D-sync-5). The events of a look that lets the delivery go
+   * on are kept in `look.events`; a look that sends the work elsewhere holds the push back and
+   * leaves the step to commit instead in `look.held`.
    */
-  private async lastLook(
+  private lastLook(
     rs: RunState,
     pos: Position,
     accepted: AcceptedOutputs,
     before: NewEvent[],
-  ): Promise<Commit | { events: NewEvent[] }> {
+  ): LastLook {
     const { stage, visit, attempt, requested, outputs } = accepted;
-    const spec = this.settings(this.leaf(stage.name)).deliver;
+    const look: LastLook = { events: [] };
+    if (!lastLookDue(this.settings(this.leaf(stage.name)).deliver)) return look;
     const phase: ChecksPhase = {
       kind: "checks",
       stage: stage.name,
@@ -2258,9 +2279,23 @@ export class Executor {
       index: 0,
       outputs,
     };
-    const head = deliveryHead(this.store.events(rs.task.id), phase);
-    if (!lastLookDue(spec) || head === undefined) return { events: [] };
-    return this.syncStep(rs, pos, { phase, head, before, recheck: true });
+    const earlier: DeliverSyncedPayload[] = [];
+    look.hook = async ({ bases, commit: head }) => {
+      for (const base of bases) {
+        const sync = { phase, head, recheck: true, base, earlier };
+        const at = [...before, ...look.events];
+        const routed = await this.syncStep(rs, pos, { ...sync, before: at });
+        if ("step" in routed) {
+          look.held = routed;
+          return { events: look.events, problem: TARGET_MOVED };
+        }
+        for (const e of routed.events)
+          if (e.type === "deliver.synced") earlier.push(e.payload);
+        look.events.push(...routed.events);
+      }
+      return { events: look.events };
+    };
+    return look;
   }
 
   /**
@@ -2450,13 +2485,9 @@ export class Executor {
         ],
       });
     }
-    // The last look at a synced target, just before the push: a target that moved while the
-    // checks, the evidence or the documents ran is merged and checked again (docs/delivery.md).
-    const look = await this.lastLook(rs, pos, accepted, [
-      ...events,
-      ...committed,
-    ]);
-    if ("step" in look) return look;
+    // The last look at a synced target, taken by the delivery just before the push: a target that
+    // moved while the checks, the evidence or the documents ran is merged and checked again.
+    const look = this.lastLook(rs, pos, accepted, [...events, ...committed]);
     // Delivery, last of the step: the push and the pull request reach a remote, so everything
     // that can still reject the attempt has happened by now (docs/delivery.md).
     const delivered = await this.deliver(
@@ -2471,11 +2502,13 @@ export class Executor {
           ...committed,
           ...evidence.events,
           ...documents.events,
-          ...look.events,
         ],
+        beforePush: look.hook,
       },
       ctx,
     );
+    // Nothing was pushed: the look sent the work elsewhere, and its step replaces the delivery's.
+    if (look.held !== undefined) return look.held;
     if (delivered.failed !== undefined) {
       const leaf = this.leaf(stage.name);
       return this.reject(rs, pos, {
@@ -3079,6 +3112,8 @@ export class Executor {
       outputs: Json;
       /** The events of this step, which is not stored yet: the test plan is built from them too. */
       pending: readonly NewEvent[];
+      /** The last look of a stage that syncs, just before the push. */
+      beforePush?: BeforePush | undefined;
     },
     ctx: EventContext,
   ): Promise<DeliveryOutcome> {
@@ -3095,6 +3130,7 @@ export class Executor {
         outputs: at.outputs,
         events: this.store.events(rs.task.id),
         pending: at.pending,
+        beforePush: at.beforePush,
         tracker: factoryTracker(this.factory),
         commands: this.commands,
         identities: this.identities,

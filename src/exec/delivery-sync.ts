@@ -9,6 +9,7 @@
  * the move, which is a fast-forward or nothing, and the checks.
  */
 import type { DeliverSpec } from "../deliver/settings.js";
+import type { DeliverProblem } from "../deliver/target.js";
 import { expectedCandidate, syncRecorded } from "../deliver/sync-log.js";
 import type { SyncResult } from "../deliver/sync.js";
 import type { DeliverSyncedPayload } from "../deliver/sync-types.js";
@@ -16,31 +17,40 @@ import type { OfsEvent } from "./events.js";
 
 /**
  * How many merges one attempt makes at most: the first, and the ones made when the target moved
- * while the checks ran. A target that moves again past it rejects the attempt — nothing is pushed
- * — and the next attempt syncs again (docs/delivery.md, decision D-sync-5).
+ * while the checks ran. A target that moves again past it rejects the attempt — no merge is made
+ * and nothing is pushed — and the next attempt syncs again (docs/delivery.md, decision D-sync-5).
  */
 export const SYNC_ROUNDS_MAX = 3;
 
 /**
  * Where a sync sends the work:
  *
- * - `on`: nothing to record; the delivery goes on (a last look that found the target in place);
- * - `record`: record the event and go on in the same step (a last look whose fetch failed);
+ * - `on`: nothing to record; the delivery goes on (a last look that found the target the attempt
+ *   recorded last for that base, in place);
+ * - `record`: record the event and go on in the same step (any other last look that lets the
+ *   delivery go on: a target in place that no event of the attempt names yet, or a failed fetch);
  * - `checks`: record the event in a step of its own and run the checks from the first;
  * - `rework`: the branch cannot land as it is (`conflict`, `refused`);
- * - `reject`: the attempt is rejected and nothing is pushed (`blocked`, or a target that kept
- *   moving past `SYNC_ROUNDS_MAX`), with the reason.
+ * - `reject`: the attempt is rejected and nothing is pushed (`blocked`), with the reason.
  */
 type SyncRoute =
   | { to: "on" | "record" | "checks" | "rework" }
   | { to: "reject"; reason: string };
 
-/** The route of a sync, from its outcome, whether it is the last look, and the merges so far. */
-export function syncRoute(p: DeliverSyncedPayload, merges: number): SyncRoute {
+/**
+ * The route of a sync, from its outcome, whether it is the last look, and the syncs the attempt
+ * recorded before it (`earlier`, oldest first). A last look that found its target in place goes
+ * on without an event only when the newest earlier sync of the same base names that very target.
+ */
+export function syncRoute(
+  p: DeliverSyncedPayload,
+  earlier: readonly DeliverSyncedPayload[],
+): SyncRoute {
   const last = p.recheck === true;
   switch (p.outcome) {
     case "current":
-      return { to: last ? "on" : "checks" };
+      if (!last) return { to: "checks" };
+      return { to: confirmed(p, earlier) ? "on" : "record" };
     case "failed":
       return { to: last ? "record" : "checks" };
     case "conflict":
@@ -52,14 +62,54 @@ export function syncRoute(p: DeliverSyncedPayload, merges: number): SyncRoute {
         reason: `the target branch could not be merged, so the commit is not pushed: ${p.reason ?? "no reason recorded"}`,
       };
     case "merged":
-      return last && merges >= SYNC_ROUNDS_MAX
-        ? {
-            to: "reject",
-            reason: `the target branch moved again while the delivery checks ran, after ${merges} merges in this attempt; the commit is not pushed, and the next attempt merges the target and checks again`,
-          }
-        : { to: "checks" };
+      return { to: "checks" };
   }
 }
+
+/** Whether the attempt's newest earlier sync of the same base found the same target in place. */
+function confirmed(
+  p: DeliverSyncedPayload,
+  earlier: readonly DeliverSyncedPayload[],
+): boolean {
+  const before = earlier.findLast((e) => e.base === p.base);
+  return (
+    (before?.outcome === "current" || before?.outcome === "merged") &&
+    before.target === p.target
+  );
+}
+
+/**
+ * A merge past the bound is not made: a last look that would make merge number
+ * `SYNC_ROUNDS_MAX + 1` of the attempt is recorded as `blocked`, with no merge commit in it, so
+ * nothing later moves the branch to it; the attempt is rejected and the next one syncs again.
+ */
+export function capped(
+  p: DeliverSyncedPayload,
+  earlier: readonly DeliverSyncedPayload[],
+): DeliverSyncedPayload {
+  const made = earlier.filter((e) => e.merged !== undefined).length;
+  if (p.outcome !== "merged" || p.recheck !== true || made < SYNC_ROUNDS_MAX)
+    return p;
+  const blocked: DeliverSyncedPayload = {
+    ...p,
+    outcome: "blocked",
+    reason: `the target moved again while the delivery checks ran, and the runtime made ${made} merges in this attempt already, the most it makes; the next attempt merges the target and checks again`,
+  };
+  delete blocked.merged;
+  delete blocked.overlap;
+  delete blocked.overlapCount;
+  return blocked;
+}
+
+/**
+ * The problem a last look holds the push back with when it sends the work elsewhere. The executor
+ * commits the look's own step instead, so no `deliver.failed` with it is ever recorded.
+ */
+export const TARGET_MOVED: DeliverProblem = {
+  cause: "target-moved",
+  reason:
+    "the last look at the target before the push sent the work back to the checks, to rework, or rejected the attempt; nothing was pushed",
+};
 
 /** Where a delivering stage's checks are: the stage, its visit and attempt, the next check. */
 interface ChecksAt {
@@ -95,14 +145,18 @@ export function lastLookDue(spec: DeliverSpec | undefined): boolean {
 }
 
 /**
- * The repair when the merge would put a file where the worktree has one git does not track (an
- * ignored or untracked file the target starts to track): git would overwrite it, so the branch
- * is not moved and the names go, quoted, into the untrusted part of the repair.
+ * The repair when git refused to put the merge in the worktree, as it does when the merge would
+ * overwrite a file git does not track there (an ignored or untracked file the target starts to
+ * track): the branch is not moved, and the names of such files, when the runtime can name them,
+ * go, quoted, into the untrusted part of the repair.
  */
 export function inTheWayRepair(paths: readonly string[]): SyncRepair {
+  const which =
+    paths.length > 0
+      ? "files in the task's worktree that git does not track (ignored or untracked files), listed below as JSON strings"
+      : "files in the task's worktree that git does not track (ignored or untracked files); `git merge --ff-only --no-overwrite-ignore <merge>` names them";
   return {
-    reason:
-      "Merging the target branch would overwrite files in the task's worktree that git does not track (ignored or untracked files), listed below as JSON strings. The runtime moved nothing. Remove or move those files if they are not needed, or say in the stage's outputs why they are",
+    reason: `Merging the target branch would overwrite ${which}. The runtime moved nothing. Remove or move those files if they are not needed, or say in the stage's outputs why they are`,
     details: paths.map((f) => JSON.stringify(f)).join("\n"),
   };
 }

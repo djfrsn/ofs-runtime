@@ -27,15 +27,16 @@ import { deliverDir, describe, logEvents, writeBodyFile } from "./body.js";
 import { actingIdentity, gitEnvironment, unknownIdentity } from "./identity.js";
 import { DeliverOutputs } from "./compose.js";
 import { deliveryTitle } from "./escape.js";
-import { createPullRequest, editPullRequest, findPullRequest } from "./pr.js";
-import { markReady } from "./ready.js";
+import { lookBeforePush, type BeforePush } from "./fresh.js";
 import {
-  linkStack,
-  planStack,
-  type StackOutcome,
-  type StackPlan,
-} from "./stack.js";
-import { PROGRAM_TIMEOUT_MS, programPath } from "./programs.js";
+  createPullRequest,
+  editPullRequest,
+  findPullRequest,
+  type OpenPullRequest,
+} from "./pr.js";
+import { markReady } from "./ready.js";
+import { linkStack, planStack, stackBase, type StackOutcome } from "./stack.js";
+import { PROGRAM_TIMEOUT_MS, programPath, TOOL_ENV } from "./programs.js";
 import { branchCommit, pushTaskBranch } from "./push.js";
 import { deliveryStartedWithoutEnd } from "./state.js";
 import type { Tracker } from "./tracker.js";
@@ -55,15 +56,6 @@ import type {
   DeliverRemote,
   DeliverStartedPayload,
 } from "./types.js";
-
-/** What the runtime sets for `git` and `gh` on top of the cleaned environment. */
-export const TOOL_ENV: NodeJS.ProcessEnv = {
-  /** Never stop for a password prompt: a delivery runs with nobody at the terminal. */
-  GIT_TERMINAL_PROMPT: "0",
-  GH_PROMPT_DISABLED: "1",
-  GH_NO_UPDATE_NOTIFIER: "1",
-  NO_COLOR: "1",
-};
 
 export interface DeliveryOutcome {
   events: NewEvent[];
@@ -125,6 +117,8 @@ export interface DeliveryAsk {
    * started on top of another one are read from their own `deliver.pull_request` events.
    */
   logOf: (taskId: string) => readonly OfsEvent[];
+  /** The last look of a stage that syncs, just before anything is pushed (`fresh.ts`). */
+  beforePush?: BeforePush | undefined;
 }
 
 /** Opens the pull request of the task's branch, or updates the one that is open. */
@@ -139,9 +133,11 @@ async function pullRequest(input: {
   run: RunTool;
   /** The identity the `gh` commands act as, when it is not `default` (docs/events.md). */
   identity: { identity?: string };
+  /** The open pull request the last look before the push read already, its base checked. */
+  known?: { found?: OpenPullRequest } | undefined;
 }): Promise<Step<DeliverPullRequestPayload & { keptBase?: string }>> {
   const { gh, target, ask, title, bodyFile, run } = input;
-  const open = await findPullRequest(gh, target, run);
+  const open = input.known ?? (await findPullRequest(gh, target, run));
   if (stopped(open)) return open;
   const { found } = open;
   const delivered =
@@ -186,20 +182,6 @@ async function pullRequest(input: {
   if (ready.readied) payload.readied = true;
   if (delivered.keptBase !== undefined) payload.keptBase = delivered.keptBase;
   return payload;
-}
-
-/**
- * The branch the pull request is opened against: the parent's branch while the parent's own pull
- * request is open, else the stage's `x-ofs.deliver.base` or the remote's default branch, which
- * `deliveryTarget` already chose. A declared base wins, and `planStack` has then left the chain
- * empty (decision 309).
- */
-function stackBase(
-  target: DeliveryTarget,
-  plan: StackPlan | undefined,
-): string {
-  if (plan === undefined || plan.open.length === 0) return target.base;
-  return plan.onto.branch;
 }
 
 /** The remote of a payload, as the log names it (never a URL). */
@@ -313,7 +295,17 @@ async function deliver(
     ask.spec.rework ? ask.pending : undefined,
   );
   if (stopped(head)) return head;
-  const described = await describe(ask, parsed.data, target, {
+  // The last look of a stage that syncs, on every base the commit is published against.
+  const looked = await lookBeforePush({
+    beforePush: ask.beforePush,
+    gh: tools.gh,
+    target,
+    run: runGh,
+    commit: head.commit,
+  });
+  if (stopped(looked)) return looked;
+  const pending = [...ask.pending, ...looked.events];
+  const described = await describe({ ...ask, pending }, parsed.data, target, {
     commit: head.commit,
     git: tools.git,
     run: tools.run,
@@ -341,6 +333,7 @@ async function deliver(
     commit: pushed.commit,
     run: runGh,
     identity,
+    known: looked.open,
   });
   if (stopped(opened)) return opened;
   const { keptBase, ...pr } = opened;

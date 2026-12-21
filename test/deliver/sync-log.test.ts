@@ -7,6 +7,7 @@ import type { DeliverSpec } from "../../src/deliver/settings.js";
 import { describeSync, syncPlanLines } from "../../src/deliver/sync-log.js";
 import type { DeliverSyncedPayload } from "../../src/deliver/sync-types.js";
 import {
+  capped,
   inTheWayRepair,
   lastLookDue,
   SYNC_ROUNDS_MAX,
@@ -55,7 +56,7 @@ describe("the log line of a sync", () => {
     expect(
       describeSync(sync({ outcome: "conflict", conflicts: ["a.ts", "b.ts"] })),
     ).toBe(
-      `target sync conflicts: merging main (${TARGET.slice(0, 12)}) into ${HEAD.slice(0, 12)} conflicts in a.ts, b.ts; nothing was changed and the work goes back through rework`,
+      `target sync conflicts: merging main (${TARGET.slice(0, 12)}) into ${HEAD.slice(0, 12)} conflicts in "a.ts", "b.ts"; nothing was changed and the work goes back through rework`,
     );
     expect(
       describeSync(sync({ outcome: "refused", reason: "no shared history" })),
@@ -176,8 +177,9 @@ describe("the executor's side of a sync", () => {
 
   it("routes each outcome, and never lets a stale or unmergeable commit be pushed", () => {
     const last = { recheck: true as const };
-    const route = (p: Partial<DeliverSyncedPayload>, merges = 1) =>
-      syncRoute(sync(p), merges).to;
+    const seen = [sync({})];
+    const route = (p: Partial<DeliverSyncedPayload>) =>
+      syncRoute(sync(p), seen).to;
     expect(route({})).toBe("checks");
     expect(route({ ...last })).toBe("on");
     expect(route({ outcome: "failed" })).toBe("checks");
@@ -186,16 +188,54 @@ describe("the executor's side of a sync", () => {
     expect(route({ outcome: "conflict", ...last })).toBe("rework");
     expect(route({ outcome: "refused" })).toBe("rework");
     expect(route({ outcome: "blocked" })).toBe("reject");
-    expect(route({ outcome: "merged", ...last }, SYNC_ROUNDS_MAX - 1)).toBe(
-      "checks",
-    );
-    // A target that kept moving past the bound: nothing is pushed, the attempt is rejected.
-    const moved = syncRoute(
-      sync({ outcome: "merged", ...last }),
-      SYNC_ROUNDS_MAX,
-    );
+    expect(route({ outcome: "merged", ...last })).toBe("checks");
+  });
+
+  it("records a last look that found a target no earlier sync of its base confirmed", () => {
+    const look = sync({ recheck: true });
+    // The earlier fetch failed: the look that read the target is what the log must say.
+    expect(syncRoute(look, [sync({ outcome: "failed" })]).to).toBe("record");
+    // The earlier sync named another target, or another base, or there was none.
+    expect(syncRoute(look, [sync({ target: MERGED })]).to).toBe("record");
+    expect(syncRoute(look, [sync({ base: "release" })]).to).toBe("record");
+    expect(syncRoute(look, []).to).toBe("record");
+    // A merge of that very target is confirmed by the look.
+    const merge = sync({ outcome: "merged", merged: MERGED });
+    expect(syncRoute(look, [merge]).to).toBe("on");
+  });
+
+  it("makes no merge past the bound: it is recorded as blocked, and the attempt is rejected", () => {
+    const merge = sync({ outcome: "merged", merged: MERGED });
+    const look = sync({
+      outcome: "merged",
+      merged: "4".repeat(40),
+      recheck: true,
+    });
+    const under = Array.from({ length: SYNC_ROUNDS_MAX - 1 }, () => merge);
+    expect(capped(look, under)).toBe(look);
+    const over = capped(look, [...under, merge]);
+    expect(over.outcome).toBe("blocked");
+    expect(over.merged).toBeUndefined();
+    expect(over.overlap).toBeUndefined();
+    expect(over.reason).toContain(`${SYNC_ROUNDS_MAX} merges`);
+    const moved = syncRoute(over, [merge]);
     expect(moved).toMatchObject({ to: "reject" });
     expect(JSON.stringify(moved)).toContain("not pushed");
+    // The sync before the checks is never capped.
+    const first = sync({ outcome: "merged", merged: "4".repeat(40) });
+    expect(capped(first, [...under, merge]).outcome).toBe("merged");
+  });
+
+  it("quotes file names in the log line, so none can start a line of its own", () => {
+    const text = describeSync(
+      sync({
+        outcome: "conflict",
+        conflicts: ["a\nb", "c\u2028d", "e\u001bf"],
+      }),
+    );
+    for (const raw of ["\n", "\u2028", "\u001b"])
+      expect(text.includes(raw)).toBe(false);
+    expect(text).toContain('"a\\nb", "c\\u2028d", "e\\u001bf"');
   });
 
   it("names files the merge would overwrite apart, as untrusted text", () => {

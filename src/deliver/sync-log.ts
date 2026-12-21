@@ -30,18 +30,19 @@ export function syncRecorded(
   );
 }
 
-/** How many merges the runtime made in this attempt of the stage's visit. */
-export function mergeCount(
+/** The syncs of this attempt of the stage's visit, oldest first. */
+export function attemptSyncs(
   events: readonly OfsEvent[],
   at: { stage: string; visit: number; attempt: number },
-): number {
-  return syncs(events).filter(
-    (e) =>
-      e.stage === at.stage &&
-      e.payload.visit === at.visit &&
-      e.payload.attempt === at.attempt &&
-      e.payload.merged !== undefined,
-  ).length;
+): DeliverSyncedPayload[] {
+  return syncs(events)
+    .filter(
+      (e) =>
+        e.stage === at.stage &&
+        e.payload.visit === at.visit &&
+        e.payload.attempt === at.attempt,
+    )
+    .map((e) => e.payload);
 }
 
 /**
@@ -85,23 +86,41 @@ function files(names: readonly string[] = [], count?: number): string {
   return `${names.join(", ")}${more > 0 ? ` and ${more} more` : ""}`;
 }
 
-/** The line of one sync in `ofs log`. */
+/**
+ * A file name as a log line shows it: a JSON string, with every control character, line or
+ * paragraph separator escaped, so a name of the repository can never start a line of its own.
+ */
+function quoted(name: string): string {
+  return JSON.stringify(name).replace(
+    /[\u007f-\u009f\u2028\u2029]/g,
+    (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  );
+}
+
+/** File names as a log line shows them: quoted, with how many were left out. */
+function quotedFiles(names: readonly string[] = [], count?: number): string {
+  return files(names.map(quoted), count);
+}
+
+/** What a merge's log line says of the files both sides changed. */
+function overlapText(p: DeliverSyncedPayload): string {
+  return (p.overlap ?? []).length === 0
+    ? "the merge brought in no file the task changed"
+    : `files both sides changed, merged by git without a conflict: ${quotedFiles(p.overlap, p.overlapCount)}`;
+}
+
+/** The line of one sync in `ofs log`; the file names in it are quoted (`quoted`). */
 export function describeSync(p: DeliverSyncedPayload): string {
   const fetch = p.fetchMs === undefined ? "" : `, fetch ${p.fetchMs} ms`;
   const when = p.recheck ? " (the last look before the push)" : "";
   const target = `${p.base ?? "the target"} (${short(p.target)})`;
   switch (p.outcome) {
     case "current":
-      return `target synced: ${short(p.head)} already holds ${target}; nothing merged${fetch}`;
-    case "merged": {
-      const overlap =
-        (p.overlap ?? []).length === 0
-          ? "the merge brought in no file the task changed"
-          : `files both sides changed, merged by git without a conflict: ${files(p.overlap, p.overlapCount)}`;
-      return `target synced${when}: merged ${target} into ${short(p.head)} as ${short(p.merged)}; ${overlap}${fetch}`;
-    }
+      return `target synced${when}: ${short(p.head)} already holds ${target}; nothing merged${fetch}`;
+    case "merged":
+      return `target synced${when}: merged ${target} into ${short(p.head)} as ${short(p.merged)}; ${overlapText(p)}${fetch}`;
     case "conflict":
-      return `target sync conflicts${when}: merging ${target} into ${short(p.head)} conflicts in ${files(p.conflicts, p.conflictCount)}; nothing was changed and the work goes back through rework${fetch}`;
+      return `target sync conflicts${when}: merging ${target} into ${short(p.head)} conflicts in ${quotedFiles(p.conflicts, p.conflictCount)}; nothing was changed and the work goes back through rework${fetch}`;
     case "refused":
       return `target sync refused${when}: ${p.reason ?? "no reason recorded"}; the work goes back through rework${fetch}`;
     case "blocked":

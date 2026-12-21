@@ -194,7 +194,9 @@ describe("moving the branch to a merge the log names", () => {
     writeFileSync(join(s.dir, ".gitignore"), "other.txt\n.gitignore\n");
     writeFileSync(join(s.dir, "other.txt"), "the person's own copy\n");
     expect(clean(s.dir)).toBe("");
-    expect(await advanceToMerge(to)).toEqual({ inTheWay: ["other.txt"] });
+    // git itself refuses (read-tree without --exclude-per-directory); the scan only names the file.
+    expect(await advanceToMerge(to)).toEqual({ blocked: ["other.txt"] });
+    expect(git(s.dir, "status", "--porcelain")).toBe("");
     expect(git(s.dir, "rev-parse", "HEAD")).toBe(s.head);
     expect(readFileSync(join(s.dir, "other.txt"), "utf8")).toBe(
       "the person's own copy\n",

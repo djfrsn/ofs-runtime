@@ -27,9 +27,8 @@ import { workspaceRecord } from "../exec/workspace-record.js";
 import type { Identities } from "../identity/tokens.js";
 import { hasIdentity } from "../registry/git.js";
 import { FALLBACK_IDENTITY } from "../registry/worktrees.js";
-import { TOOL_ENV } from "./deliver.js";
 import { gitEnvironment } from "./identity.js";
-import { programPath, type ProgramResult } from "./programs.js";
+import { programPath, TOOL_ENV, type ProgramResult } from "./programs.js";
 import type { DeliverSpec } from "./settings.js";
 import { syncBranch } from "./sync-base.js";
 import { SYNC_FILES_MAX, type DeliverSyncedPayload } from "./sync-types.js";
@@ -59,8 +58,13 @@ export interface SyncAsk extends GitAsk {
   logOf: (taskId: string) => readonly OfsEvent[];
   /** The clean commit the checks run on before the sync: the reviewed commit, or the last merge. */
   head: string;
-  /** Set for the sync after the checks passed. */
+  /** Set for the last look before the push. */
   recheck?: boolean;
+  /**
+   * The branch to sync with, when the delivery names it: the last look is taken on each base the
+   * delivery publishes against. Absent: the branch the pull request will go against (`syncBranch`).
+   */
+  base?: string | undefined;
   /** The run's cancel: after the fetch, a cancelled run merges nothing. */
   signal?: AbortSignal | undefined;
 }
@@ -271,7 +275,10 @@ async function sync(
   });
   if (stopped(found)) return failed(found.problem.reason);
   const { dir, remote } = found;
-  const branch = await syncBranch({ ...ask, target: found, env: tool.env });
+  const branch =
+    ask.base === undefined
+      ? await syncBranch({ ...ask, target: found, env: tool.env })
+      : { base: ask.base };
   if (stopped(branch)) return failed(branch.problem.reason, { remote });
   const { base } = branch;
   const git = gitIn(tool.gitPath, tool.run, dir);
@@ -350,32 +357,38 @@ function onDisk(path: string): boolean {
 }
 
 /**
- * Moves the task's branch to a merge the log names (`from` is its first parent): a fast-forward,
- * and only when the worktree is on the task's branch, at `from`, with no change to a tracked file,
- * and when the merge adds no path that is on disk already. git would overwrite an ignored file
- * whose path the target starts to track, so such paths are returned and nothing is moved; the
- * caller sends them through `rework`. Anything else is left exactly as it is, and the delivery's
- * candidate check refuses it as it refuses any other change; nothing is reset. A cancelled run
- * moves nothing. Safe to repeat: at `to` already, nothing is done.
+ * Moves the task's branch to a merge the log names (`from` is its first parent), and only when the
+ * worktree is on the task's branch, at `from`, with no change to a tracked file. The move is a
+ * fast-forward with `--no-overwrite-ignore`, so git itself refuses to overwrite any file it does
+ * not track there, ignored ones included, at the moment it writes the worktree. A refusal is
+ * returned as `blocked`, with the paths of the merge that are on disk already (possibly none it
+ * can name); the caller sends it through `rework`. Anything else is left exactly as it is, and the
+ * delivery's candidate check refuses it as it refuses any other change; nothing is reset. A
+ * cancelled run moves nothing. Safe to repeat: at `to` already, nothing is done.
  */
 export async function advanceToMerge(
   ask: GitAsk & { from: string; to: string; signal?: AbortSignal | undefined },
-): Promise<{ inTheWay: string[] }> {
-  const none = { inTheWay: [] };
+): Promise<{ blocked?: string[] }> {
   const tool = tools(ask);
   const [repo, ...more] = workspaceRecord(ask.events)?.repos ?? [];
-  if (tool === undefined || repo === undefined || more.length > 0) return none;
+  if (tool === undefined || repo === undefined || more.length > 0) return {};
   const dir = join(taskWorkspacePath(ask.paths, ask.taskId), repo.dir);
   const git = gitIn(tool.gitPath, tool.run, dir);
-  if ((await revParse(git, "HEAD")) !== ask.from) return none;
+  if ((await revParse(git, "HEAD")) !== ask.from) return {};
+  const ref = `refs/heads/${repo.branch}`;
   const on = await git(["symbolic-ref", "--quiet", "HEAD"]);
-  if (on.code !== 0 || on.stdout.trim() !== `refs/heads/${repo.branch}`)
-    return none;
+  if (on.code !== 0 || on.stdout.trim() !== ref) return {};
   const status = await git(["status", "--porcelain", "--untracked-files=no"]);
-  if (status.code !== 0 || status.stdout.trim() !== "") return none;
-  const blocking = await inTheWay(git, dir, ask);
-  if (blocking.length > 0) return { inTheWay: blocking };
-  if (ask.signal?.aborted) return none;
-  await git([...QUIET, "merge", "--ff-only", "--quiet", ask.to]);
-  return none;
+  if (status.code !== 0 || status.stdout.trim() !== "") return {};
+  if (ask.signal?.aborted) return {};
+  const moved = await git([
+    ...QUIET,
+    "merge",
+    "--ff-only",
+    "--no-overwrite-ignore",
+    "--quiet",
+    ask.to,
+  ]);
+  if (moved.code === 0 || (await revParse(git, "HEAD")) !== ask.from) return {};
+  return { blocked: await inTheWay(git, dir, ask) };
 }

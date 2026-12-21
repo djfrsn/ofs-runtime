@@ -150,17 +150,24 @@ describe("a task on top of another task", () => {
     expect(payload).toMatchObject({ outcome: "merged", base: "main", target });
   });
 
-  it("is synced with the base its pull request keeps when it is in a stack GitHub will not retarget", async () => {
+  it("guesses no kept base from the log, and syncs with the base the delivery reads from the forge", async () => {
     const { s, ask, parentHead } = stacked("MERGED");
-    moveMain(temp, s.remote, { "other.txt": "theirs\n" });
-    // The task's own pull request is open against the parent's branch, in a stack.
+    const target = moveMain(temp, s.remote, { "other.txt": "theirs\n" });
+    // The log says the task's pull request was once in a stack on the parent's branch.
     const own = [
       ...ask.events,
       delivered(TASK, 2, PARENT_BRANCH),
       stackLinked(TASK, PARENT),
     ];
-    const { payload } = await syncTarget({ ...ask, events: own });
-    expect(payload).toMatchObject({
+    const guessed = await syncTarget({ ...ask, events: own });
+    expect(guessed.payload).toMatchObject({ base: "main", target });
+    // The last look names the base the open pull request really has (`fresh.ts`).
+    const named = await syncTarget({
+      ...ask,
+      events: own,
+      base: PARENT_BRANCH,
+    });
+    expect(named.payload).toMatchObject({
       outcome: "merged",
       base: PARENT_BRANCH,
       target: parentHead,
@@ -190,5 +197,15 @@ describe("a task on top of another task", () => {
     const base = await ownChangeBase(s.dir, parentTip, squashed);
     expect(base).toBe(squashed);
     expect(git(s.dir, "diff", "--name-only", base, "HEAD")).toBe("child.txt");
+    // Later main moves again and conflicts with the child: the sync names that newer target,
+    // which the branch does not hold yet. The base stays on main, never back on the parent's tip,
+    // whose files the pull request would otherwise count as the task's own.
+    writeFileSync(join(s.dir, "child.txt"), "the child's second change\n");
+    git(s.dir, "commit", "-q", "-am", "the child's second change");
+    const clash = moveMain(temp, s.remote, { "child.txt": "main's own\n" });
+    git(s.dir, "fetch", "-q", "origin", "main");
+    const later = await ownChangeBase(s.dir, parentTip, clash);
+    expect(later).toBe(squashed);
+    expect(git(s.dir, "diff", "--name-only", later, "HEAD")).toBe("child.txt");
   });
 });

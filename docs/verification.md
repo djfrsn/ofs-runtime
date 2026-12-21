@@ -49,7 +49,9 @@ moved by the time of the push, it is merged and checked again first (decision D-
 conflict is no failed check of the code: nothing is changed, and it goes back to `implement` with
 the files and the commit to merge, and a review follows. A merge that changed files the task also
 changed is checked and delivered, and the pull request's test plan leaves those files for a person. A fetch
-that fails leaves the check on the reviewed commit, as before, and says so in the log. The
+that fails merges nothing new: the check stays on the commit it would have run on without that
+fetch — the reviewed commit, or a merge the runtime made earlier in the visit — and the log says
+the sync did not happen. The
 checkpoint after implementation keeps comparing against `OFS_TASK_BASE`, which after a sync is
 the merge base with `main`, so the scope it picks is still the task's own change
 ([delivery.md](delivery.md#syncing-with-the-target-branch)).

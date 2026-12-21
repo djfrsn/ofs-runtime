@@ -36,7 +36,9 @@ export type DeliverCause =
   /** The stage names an identity this machine does not declare (docs/config.md). */
   | "unknown-identity"
   /** The identity is declared and its source did not give a token. */
-  | "identity-failed";
+  | "identity-failed"
+  /** The last look before the push found the target moved, or not mergeable: nothing is pushed. */
+  | "target-moved";
 
 /** The stage visit and attempt a delivery belongs to. */
 interface DeliverAt {

@@ -812,23 +812,30 @@ Off unless a factory asks for it, and only beside `rework` (`x-ofs/deliver-sync`
    merge, by a fast-forward that runs only when the worktree is on the task's branch, at the
    merge's first parent, with no change to a tracked file, for a run that was not cancelled;
    anything else is left exactly as it is and refused by the candidate check. Nothing is ever
-   reset or aborted. git would overwrite an ignored or untracked file at a path the target starts
-   to track, so when the merge adds a path that is on disk already the branch is not moved, and
-   the work goes through `rework` with those paths, listed as untrusted text.
+   reset or aborted. The move is `git merge --ff-only --no-overwrite-ignore`, so git itself
+   refuses to overwrite an ignored or untracked file at a path the target starts to track, at the
+   moment it writes the worktree; the branch is then not moved, and the work goes through
+   `rework` with those paths, listed as untrusted text.
 6. The checks run on that merge, and the push is pinned to it (decision 387).
 7. **The last look, just before the push**: after the checks, the evidence and the documents of
-   the step, the runtime fetches the target once more (`recheck: true`). When it moved meanwhile,
-   the new head is merged on top of the checked merge in the same way and the checks run again
-   from the first; a conflict goes through `rework`. A target that moved again after three merges
-   in one attempt rejects the attempt — nothing is pushed — and the next attempt syncs and checks
-   again. A target in place is not recorded again; a fetch that fails is recorded, and the
-   delivery goes on (decision D-sync-5).
+   the step, the delivery has chosen the base it publishes against, and it fetches the target once
+   more (`recheck: true`) — that base, and the base the open pull request really has when that is
+   another one, read from the forge (a pull request in a stack GitHub will not retarget keeps its
+   own, decision 320). Nothing is pushed until it has. When a target moved meanwhile, its head is
+   merged on top of the checked merge in the same way and the checks run again from the first; a
+   conflict goes through `rework`. A target that moved again after three merges in one attempt is
+   not merged a fourth time: the look is recorded as `blocked`, with no merge in it, the attempt is
+   rejected — nothing is pushed — and the next attempt syncs and checks again. A target in place
+   that the attempt's newest sync of that base already named is not recorded again; one no
+   earlier sync confirmed (that sync's fetch failed, or it named another commit) is recorded, and
+   so is a fetch that fails; then the delivery goes on (decision D-sync-5).
 
 **A conflict is not a failure of the task.** Nothing was changed — the branch is as the review saw
 it — and the work goes back through `rework` exactly as a failed delivery check does: a new,
 counted visit of the repair stage whose repair text names the target's commit and asks for `git
 merge <commit>` — the commit is fetched already — with the conflicts resolved; the stage's commit
-concludes the merge. Every conflicted file is listed, one per line as a JSON string, in the part of
+concludes the merge, even when the resolution keeps the branch's own files and so changes none
+(a merge in progress is always committed). Every conflicted file is listed, one per line as a JSON string, in the part of
 the repair that is untrusted output, so a file's name cannot pose as an instruction. Its ordinary
 edges apply, so a review follows, and the next delivery syncs again (`conflict`, decision
 D-sync-2). A target that shares no history with the branch (it was replaced) cannot be merged at
@@ -845,8 +852,11 @@ older than 2.38, which cannot merge without a worktree, or a commit it could not
 the attempt and nothing is pushed (`blocked`): a commit known to lack its target is not published.
 
 **A stack.** A pull request already in a stack keeps its base: GitHub does not let it be changed,
-and the update keeps the one it has (decision 320). Its sync merges that base, the branch the pull
-request is really diffed and merged against, and not the one the delivery would have asked for.
+and the update keeps the one it has (decision 320). Which base an open pull request has is read
+from the forge, never guessed from the log: the last look before the push takes it from the same
+`gh pr list` the update then edits, and syncs with it as well as with the base the delivery asks
+for, so neither the branch the pull request is diffed and merged against nor the one it is
+retargeted to can be behind.
 
 **What a reviewer, the risk rules and a check read** keeps its meaning: after a sync, the task's
 change is measured from the target the log says it last synced with, as the forge measures a
@@ -869,7 +879,8 @@ plan leaves its box empty for a person: "left for a person: git merged files bot
 without a conflict, read them in the merge", with the files (decision D-sync-3).
 
 **The record.** One `deliver.synced` per sync before the checks, whatever came of it, and one per
-last look that did not find the target in place ([`events.md`](events.md)): the target branch and
+last look that did not find in place the target the attempt last recorded for its base
+([`events.md`](events.md)): the target branch and
 commit, the commit before, the merge commit, the overlapping files or the conflicts (at most 50
 names, with the count), or why it did not happen, with how long the fetch and the whole sync took.
 `ofs log` has a line for it, `ofs show <task> --times` lists it as runtime time with the fetch's
