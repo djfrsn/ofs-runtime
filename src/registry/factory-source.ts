@@ -30,6 +30,8 @@ export interface SourceRead {
   key: string;
   root: string;
   record: FactorySourceRecord;
+  /** Read without reaching a remote: validate it without fetching a git component either. */
+  offline?: true;
 }
 
 /** How a new task's source is read. */
@@ -192,12 +194,23 @@ async function resolveBranch(
 /**
  * The source a new task reads the factory from: the setting as it is now. `withState: false`
  * leaves the working tree's git state out of the record, for a build no task is created on;
- * `fetch: false` reads a remote-tracking branch as it was last fetched.
+ * `fetch: false` reads a remote-tracking branch as it was last fetched, and the read is
+ * `offline`: its validation fetches no git component either (`ofs doctor --offline`).
  */
 export async function readSource(
   entry: SourceEntry,
   env: NodeJS.ProcessEnv,
   options: ReadOptions = {},
+): Promise<SourceRead> {
+  const read = await sourceNow(entry, env, options);
+  if (options.fetch === false) read.offline = true;
+  return read;
+}
+
+async function sourceNow(
+  entry: SourceEntry,
+  env: NodeJS.ProcessEnv,
+  options: ReadOptions,
 ): Promise<SourceRead> {
   const branch = entry.source?.branch;
   if (branch === undefined)

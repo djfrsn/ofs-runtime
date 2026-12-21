@@ -89,6 +89,9 @@ export async function runImprove(
         ).id;
   }
   if (options.includeUnvalidated) request.includeUnvalidated = true;
+  // The report and the worker read the same files: the source a new task would read (D-ref-1).
+  const read = await runtime.source(entry, undefined, { withState: false });
+  request.root = read.root;
   const report = await improveReport(runtime, entry, runtime.env, request);
   const chosen = pick(report, options.pattern);
   const candidates = report.patterns.filter((p) => p.candidate);
@@ -104,7 +107,7 @@ export async function runImprove(
   if (typeof chosen === "string")
     return { kind: "none", report, reason: chosen };
 
-  const prepared = await runtime.prepare(entry);
+  const prepared = await runtime.prepare(entry, read);
   const createDriver = prepared.createDriver;
   if (!createDriver)
     throw new Error(`factory ${entry.name} has no driver factory`);

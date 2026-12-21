@@ -304,6 +304,9 @@ export async function registerFactory(
   let created = true;
   updateConfig(env, (c) => {
     const same = c.factories.find((f) => f.path === root);
+    // The entry checked and validated against must still be the one replaced (D-ref-1).
+    const changed = sources.replacedProblem(same, existing);
+    if (changed !== undefined) throw new RegistryError(changed);
     if (same) {
       delete same.source;
       created = false;

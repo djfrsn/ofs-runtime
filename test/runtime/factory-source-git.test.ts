@@ -25,6 +25,7 @@ import {
   factoryRepo,
   machine,
   register,
+  spoilKeepingSize,
   started,
 } from "./factory-source-helpers.js";
 import {
@@ -234,14 +235,13 @@ describe("ofs accept --all", () => {
       (await m.show(pinned.taskId)).factorySource?.commit,
       "the pinned commit",
     );
-    writeFileSync(
+    spoilKeepingSize(
       join(
         factorySnapshotPath(entry.path, commit, env),
         "tree",
         "factory",
         "factory.yaml",
       ),
-      "name: [not valid\n",
     );
 
     const accepted = await m.run(["accept", "--all", "--factory", "accepts"]);

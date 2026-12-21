@@ -16,13 +16,23 @@
  * case-insensitive file system would take for the same file.
  */
 import { randomBytes } from "node:crypto";
-import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { join, posix, relative, sep } from "node:path";
+import {
+  mkdirSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { parse } from "yaml";
 import { z } from "zod";
-import { factorySnapshotPath, snapshotFactoryRoot } from "../exec/home.js";
+import {
+  SNAPSHOT_FILES,
+  factorySnapshotPath,
+  snapshotFactoryRoot,
+} from "../exec/home.js";
 import { BlobWriter } from "./blob-writer.js";
-import { git, gitStream, nearestFolder } from "./git.js";
+import { git, gitStream, unlinkedFolder } from "./git.js";
 
 /** The factory's source cannot be read: no repository, no such branch, a file it cannot copy. */
 export class FactorySourceError extends Error {}
@@ -54,12 +64,14 @@ function lineOf(out: string): string {
  * Where git finds the factory's folder: a folder of its repository to run git in (`repo`), and
  * the folder's path from the top of the repository (`dir/`, or "" at the top). Found from the
  * nearest folder there is, so a checkout of a branch that does not hold the factory's folder
- * still reads it from the source branch (D-ref-4). Undefined outside a git work tree.
+ * still reads it from the source branch (D-ref-4). A symbolic link the checkout put on the way
+ * is not followed: the path in the repository is the registered one, whatever a link points
+ * to. Undefined outside a git work tree.
  */
 export async function locateFactory(
   path: string,
 ): Promise<{ repo: string; prefix: string } | undefined> {
-  const repo = nearestFolder(path);
+  const repo = unlinkedFolder(path);
   if (repo === undefined) return undefined;
   const found = await git(repo, ["rev-parse", "--show-prefix"]).catch(
     () => undefined,
@@ -81,8 +93,11 @@ interface TreeFile {
   path: string;
 }
 
-/** Decodes a name git listed; a name that is not valid UTF-8 has no one name on every machine. */
-const UTF8 = new TextDecoder("utf-8", { fatal: true });
+/**
+ * Decodes a name git listed; a name that is not valid UTF-8 has no one name on every machine.
+ * A leading byte-order mark is part of the name, not dropped (`ignoreBOM`).
+ */
+const UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 /** One entry of `ls-tree -z` output, or why its name cannot be copied. */
 function treeEntry(bytes: Buffer): TreeFile | { problem: string } | undefined {
@@ -252,19 +267,30 @@ function sourceFolders(text: string, prefix: string): string[] {
   for (const entry of found.data["x-ofs"].sources) {
     const declared = pathSourceSchema.safeParse(entry);
     if (!declared.success || gitSourceSchema.safeParse(entry).success) continue;
-    const path = declared.data.path;
-    if (
-      path.includes("\\") ||
-      posix.isAbsolute(path) ||
-      /^[A-Za-z]:/.test(path)
-    )
-      continue;
-    const full = posix.normalize(posix.join(prefix, path)).replace(/\/+$/, "");
-    if (full === ".." || full.startsWith("../")) continue;
+    const full = repositoryPath(prefix, declared.data.path);
+    if (full === undefined) continue;
     if (prefix !== "" && `${full}/`.startsWith(prefix)) continue;
     folders.add(full);
   }
   return [...folders];
+}
+
+/** A folder standing for the top of the repository, to resolve a path as the loader does. */
+const TOP = resolve(sep, "repository-top");
+
+/**
+ * Where a source `path` of the factory in `prefix` is, from the top of the repository with `/`
+ * (`.` for the top itself): resolved exactly as the component resolver resolves it on this
+ * machine (`src/resolve/sources`), so `..\components` is the same folder on Windows. Undefined
+ * outside the repository.
+ */
+function repositoryPath(prefix: string, path: string): string | undefined {
+  const factory = resolve(TOP, ...prefix.split("/").filter((p) => p !== ""));
+  const rel = relative(TOP, resolve(factory, ...path.split("/")));
+  if (rel === "") return ".";
+  if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel))
+    return undefined;
+  return rel.split(sep).join("/");
 }
 
 /** A partial clone holds no file it has not fetched yet, and an offline read fetches none. */
@@ -335,6 +361,12 @@ async function writeSnapshot(
   const tmp = `${read.dest}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
   try {
     await copyFiles(at, join(tmp, "tree"), listed.files);
+    // Every file and its size, so a copy that lost or cut a file is not taken for whole.
+    const sizes = listed.files.map((f) => [
+      f.path,
+      statSync(join(tmp, "tree", ...f.path.split("/"))).size,
+    ]);
+    writeFileSync(join(tmp, SNAPSHOT_FILES), JSON.stringify(sizes));
     writeFileSync(join(tmp, "factory-path"), prefix);
     renameSync(tmp, read.dest);
   } catch (error) {

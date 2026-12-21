@@ -11,7 +11,7 @@ import { readFactoryTree } from "../load/loader.js";
 import type { RepoRef } from "../model/types.js";
 import type { RegisteredFactory } from "./config.js";
 import type { BranchCommit } from "./factory-source.js";
-import { gitSync, nearestFolder } from "./git.js";
+import { gitSync, unlinkedFolder } from "./git.js";
 
 /**
  * The folder a viewer reads a registered factory's files from, synchronously and without
@@ -27,14 +27,19 @@ export function viewedSourceFolder(
   const branch = entry.source?.branch;
   if (branch === undefined) return entry.path;
   // Run from the nearest folder there is: the checkout may not hold the factory's folder.
-  const cwd = nearestFolder(entry.path);
+  // A link the checkout put on the way is not followed, as the runtime does not follow it.
+  const cwd = unlinkedFolder(entry.path);
   if (cwd === undefined) return undefined;
-  // A local branch of that name first, as git and the runtime resolve it (D-ref-4).
+  // A local branch of that name first, as git and the runtime resolve it, and an alias of a
+  // branch (a symbolic ref) is no source at all, as the runtime refuses it (D-ref-4).
   const commitOf = (ref: string) =>
-    gitSync(cwd, ["rev-parse", "--verify", "--quiet", ref]);
+    gitSync(cwd, ["symbolic-ref", "--quiet", ref]) === undefined
+      ? gitSync(cwd, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`])
+      : null;
+  const local = commitOf(`refs/heads/${branch}`);
   const commit =
-    commitOf(`refs/heads/${branch}`) ?? commitOf(`refs/remotes/${branch}`);
-  if (commit === undefined) return undefined;
+    local === undefined ? commitOf(`refs/remotes/${branch}`) : local;
+  if (commit === undefined || commit === null) return undefined;
   return snapshotFactoryRoot(factorySnapshotPath(entry.path, commit, env));
 }
 

@@ -80,6 +80,27 @@ export function changesSource(
   return sourceAfter(existing, choice)?.branch !== existing.source?.branch;
 }
 
+/**
+ * Why the entry about to be replaced is not the one `ofs register` read before it validated the
+ * factory (and, for a change of the source, before a person allowed it): another command
+ * registered or unregistered the folder meanwhile. Writing over it would undo that command
+ * without the checks this one made against it.
+ */
+export function replacedProblem(
+  now: RegisteredFactory | undefined,
+  read: RegisteredFactory | undefined,
+): string | undefined {
+  const same =
+    now === undefined || read === undefined
+      ? now === read
+      : now.id === read.id &&
+        now.name === read.name &&
+        now.source?.branch === read.source?.branch;
+  return same
+    ? undefined
+    : `the registry entry of ${(now ?? read)?.path ?? "the factory"} changed while it was registered; run ofs register again`;
+}
+
 /** The source of the entry after `ofs register`, read once so the factory is validated from it. */
 export async function registerSource(
   root: string,

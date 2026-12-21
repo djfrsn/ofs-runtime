@@ -323,6 +323,7 @@ export class Runtime {
       {
         defaultHarnessType: config.defaultHarness,
         ...componentSourceOptions(config, this.env),
+        offline: read.offline === true,
       },
     );
     if (!validated)
@@ -443,7 +444,8 @@ export class Runtime {
 
 /** The key of a build: the factory and the source of its files, `worktree` or a commit (D-ref-1). */
 function buildKey(entry: RegisteredFactory, read: SourceRead): string {
-  return `${entry.id}\n${read.key}`;
+  // A build validated offline is not one a run may use.
+  return `${entry.id}\n${read.key}${read.offline ? "\noffline" : ""}`;
 }
 
 /** Opens the runtime for this machine (`$OFS_HOME` from `env`). Close it when done. */

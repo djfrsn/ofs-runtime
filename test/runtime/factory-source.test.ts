@@ -47,7 +47,11 @@ describe("a factory read from a branch", () => {
     gitIn(repo, "checkout", "-q", "-b", "feature");
     editReport(repo, "edited on feature");
     const file = join(repo, "factory", "factory.yaml");
-    writeFileSync(file, `${readFileSync(file, "utf8")}\n# not committed\n`);
+    const uncommitted = "Report what was done, never committed.";
+    writeFileSync(
+      file,
+      readFileSync(file, "utf8").replace(EDITED, uncommitted),
+    );
     gitIn(repo, "add", "factory/factory.yaml");
     const status = gitIn(repo, "status", "--porcelain");
 
@@ -57,6 +61,7 @@ describe("a factory read from a branch", () => {
     expect(answered.out).toContain(`task ${task.taskId} completed`);
     expect(m.reportPrompts().some((p) => p.includes(REPORT))).toBe(true);
     expect(m.reportPrompts().some((p) => p.includes(EDITED))).toBe(false);
+    expect(m.reportPrompts().some((p) => p.includes(uncommitted))).toBe(false);
 
     const shown = await m.show(task.taskId);
     expect(shown.factorySource).toEqual({

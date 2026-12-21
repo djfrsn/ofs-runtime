@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
+import { z } from "zod";
 
 /** The fields of a factory that decide where its state lives. */
 export interface FactoryIdentity {
@@ -55,17 +56,38 @@ export function factorySnapshotPath(
 /**
  * The factory's folder inside the copy at `copy` (a `factorySnapshotPath`): the copy holds the
  * repository's paths under `tree/`, and `factory-path` names the factory's folder among them
- * (D-ref-4). Undefined when the copy is not whole (no `factory.yaml` there).
+ * (D-ref-4). Undefined when the copy is not whole: a file `SNAPSHOT_FILES` lists is gone or not
+ * of its size, or the factory's `factory.yaml` is not there.
  */
 export function snapshotFactoryRoot(copy: string): string | undefined {
   let prefix: string;
+  let listed: unknown;
   try {
     prefix = readFileSync(join(copy, "factory-path"), "utf8");
+    listed = JSON.parse(readFileSync(join(copy, SNAPSHOT_FILES), "utf8"));
   } catch {
     return undefined;
   }
+  const files = snapshotFilesSchema.safeParse(listed);
+  if (!files.success || !files.data.every(([p, size]) => holds(copy, p, size)))
+    return undefined;
   const root = join(copy, "tree", ...prefix.split("/").filter((p) => p !== ""));
   return existsSync(join(root, "factory.yaml")) ? root : undefined;
+}
+
+/** The list of a copy's files, each with its size, written when the copy is (D-ref-4). */
+export const SNAPSHOT_FILES = "files.json";
+
+const snapshotFilesSchema = z.array(z.tuple([z.string(), z.number()]));
+
+/** Whether the copy holds the file `path` (from the top of the repository) of `size` bytes. */
+function holds(copy: string, path: string, size: number): boolean {
+  try {
+    const found = statSync(join(copy, "tree", ...path.split("/")));
+    return found.isFile() && found.size === size;
+  } catch {
+    return false;
+  }
 }
 
 export interface FactoryPaths {

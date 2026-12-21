@@ -17,6 +17,7 @@ import {
   factoryRepo,
   machine,
   register,
+  spoilKeepingSize,
   type Machine,
 } from "./factory-source-helpers.js";
 import {
@@ -47,15 +48,14 @@ describe("ofs start sets aside only the tasks on files that cannot run", () => {
     const commit = gitIn(repo, "rev-parse", "main");
     const env = personEnv({ OFS_HOME: m.home });
     const entry = present(readConfig(env).factories[0], "the factory");
-    // The copy of the pinned task's commit no longer validates.
-    writeFileSync(
+    // The copy of the pinned task's commit no longer validates (and still looks whole).
+    spoilKeepingSize(
       join(
         factorySnapshotPath(entry.path, commit, env),
         "tree",
         "factory",
         "factory.yaml",
       ),
-      "name: [not valid\n",
     );
     expect((await register(m, repo, "--worktree")).code).toBe(0);
     const tree = await queued(m, "tree");

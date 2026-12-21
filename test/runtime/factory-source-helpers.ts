@@ -124,6 +124,16 @@ export async function register(
   return m.run(["register", join(repo, "factory"), ...flags]);
 }
 
+/**
+ * Makes `file` (a factory.yaml of a copy) one that does not parse, of the same size, so the copy
+ * still looks whole and the files that run are the ones that do not validate.
+ */
+export function spoilKeepingSize(file: string): void {
+  const size = readFileSync(file).length;
+  const broken = "name: [not valid\n";
+  writeFileSync(file, broken.padEnd(size, "#"));
+}
+
 /** Adds `file` (relative to the repository) to the index as `mode`, holding `text`, and commits it. */
 export function commitEntry(
   repo: string,

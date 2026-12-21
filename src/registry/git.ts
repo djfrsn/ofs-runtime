@@ -164,6 +164,21 @@ export function nearestFolder(path: string): string | undefined {
   }
 }
 
+/**
+ * Like `nearestFolder`, but only a folder that is its own real path: a folder reached through a
+ * symbolic link (one a checkout put where a registered folder was) is passed over, so git runs
+ * where `path` really is and not where a link points. `path` is a real path, as the registry
+ * records it.
+ */
+export function unlinkedFolder(path: string): string | undefined {
+  let at = nearestFolder(path);
+  while (at !== undefined && realPath(at) !== at) {
+    const up = dirname(at);
+    at = up === at ? undefined : nearestFolder(up);
+  }
+  return at;
+}
+
 /** The (real) top-level directory of the work tree that holds `dir`, or undefined when `dir` is not in one. */
 export async function workTreeRoot(dir: string): Promise<string | undefined> {
   let result: GitResult;
