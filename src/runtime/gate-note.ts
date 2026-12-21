@@ -50,8 +50,8 @@ type Found = ReturnType<typeof locateGate>;
  * the gate now. A note written and then replaced or withdrawn by someone else in the meantime is
  * still what this command did; the readers show the newest. `written` is absent for `--clear`.
  *
- * Nothing is read again here — not the gate, which a note does not change (`391`), and not
- * the machine config, whose staleness limit the caller read *before* it wrote: a config file
+ * The task's ticket key is read from its log (403); nothing else is read again here — not the
+ * gate, which a note does not change (`391`), and not the machine config, whose staleness limit the caller read *before* it wrote: a config file
  * being edited at that moment would otherwise fail a command whose note is already in the log,
  * and running it again would append a second note.
  */
