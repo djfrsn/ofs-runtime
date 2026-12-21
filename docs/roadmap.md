@@ -1320,6 +1320,27 @@ differences:
 Left open for a design: U1 (the owner's direction is a hosted page through a Cloudflare tunnel;
 answering from another device in a way an agent cannot use is not designed), C4.
 
+## With the new control room and the plugin work: the repository moves to an organization
+
+Decided by the owner on 2026-12-21; done when that work starts, at a moment when no task runs.
+
+Why: a merge queue. Four tasks that finished within an hour took 50 minutes to merge one after
+another ([`dogfood.md`](dogfood.md), batch 1), and GitHub's merge queue is offered only to a
+repository an organization owns. A third-party queue was turned down: it would need write access
+to `main`. CI already runs on `merge_group`, so the queue can be turned on the day of the move.
+
+What the move changes, to be done together:
+
+- The repository's address. The forge redirects the old one; the git remotes, the links in the
+  documents and in the package, and the registration of this repository's own factory are updated.
+- The GitHub App that posts reviews is installed on the organization.
+- The queue is turned on for `main`, with `test` and `test-windows` required and a linear history
+  (squash or rebase).
+
+Until then the finishing line is kept short by other means: a task's branch is brought up to
+date before the delivery check (key `X-deliver-sync`), the table of decisions merges by union,
+a batch is chosen by the files its tasks change, and finished tasks are merged one at a time.
+
 ## Not planned
 
 - **Runners, containers and remote sandboxes; network policy; hooks; secret injection.** A local
