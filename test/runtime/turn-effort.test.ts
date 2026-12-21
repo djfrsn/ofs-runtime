@@ -150,7 +150,7 @@ describe("the effort a turn reports", () => {
     // Counted, then each turn in log order.
     const text = await cli(["show", taskId], { home });
     expect(text.out).toMatch(
-      /^ {2}reported effort: high \(selected\) on 1 turn, medium \(default\) on 1 turn\n {4}stage implement, visit 1, attempt 1: [\w-]+\/test-model, effort high \(selected\)\n {4}stage report, visit 1, attempt 1: [\w-]+\/test-model, effort medium \(default\)\n/m,
+      /^ {2}reported effort: high \(selected\) on 1 turn, medium \(default\) on 1 turn\n {4}#\d+ stage implement, visit 1, attempt 1: [\w-]+\/test-model, effort high \(selected\)\n {4}#\d+ stage report, visit 1, attempt 1: [\w-]+\/test-model, effort medium \(default\)\n/m,
     );
     // What the task asked for is another line, and this task asked for nothing.
     expect(text.out).not.toMatch(/^ {2}effort:/m);
@@ -289,10 +289,10 @@ describe("where else the effort a turn reports is read", () => {
       // Each turn, in log order, however long the log.
       expect(record.turnEffort).toEqual([
         expect.stringMatching(
-          /^stage implement, visit 1, attempt 1: [\w-]+\/test-model, effort high \(selected\)$/,
+          /^#\d+ stage implement, visit 1, attempt 1: [\w-]+\/test-model, effort high \(selected\)$/,
         ),
         expect.stringMatching(
-          /^stage report, visit 1, attempt 1: [\w-]+\/test-model, effort medium \(default\)$/,
+          /^#\d+ stage report, visit 1, attempt 1: [\w-]+\/test-model, effort medium \(default\)$/,
         ),
       ]);
     } finally {

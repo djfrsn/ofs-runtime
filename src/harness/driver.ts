@@ -52,6 +52,7 @@ import {
 import { turnUsage, usageEvent } from "./turn-usage.js";
 import {
   ConfigWatch,
+  levelKey,
   type ConfigureBase,
   noteConfigUpdate,
   reportOpened,
@@ -454,6 +455,7 @@ export class AcpAgentDriver implements AgentDriver {
     };
     if (live.model !== undefined) result.model = live.model;
     if (live.reasoning !== undefined) result.reasoning = live.reasoning;
+    live.recorded = levelKey(live); // the turn's result records it
     const usage = turnUsage({
       reported: response.usage,
       costUsd: collected.reportedCostUsd,

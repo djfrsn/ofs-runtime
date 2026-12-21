@@ -325,3 +325,69 @@ describe("a level the agent gives outside the answers the driver reads", () => {
     expect(next.reasoning).toEqual({ level: "high", source: "default" });
   });
 });
+
+describe("what a level the agent announces changes", () => {
+  // The agent opens at low and moves to high as the mode changes; the worker asked for low, so
+  // the runtime must select low again rather than take the opening snapshot as still true.
+  it("is seen by the selection that follows it", async () => {
+    const result = await makeDriver({}, { MOCK_SET_MODE: "high" }).runTurn(
+      turn(work.dir, "@config", {
+        worker: worker({}, { reasoningLevel: "low" }),
+      }),
+    );
+    expect(JSON.parse(result.text)).toMatchObject({ effort: "low" });
+    expect(result.reasoning).toEqual({ level: "low", source: "selected" });
+  });
+
+  // A model the mode change moved is named with the level it moved with.
+  it("comes with the model the agent announced with it", async () => {
+    const seen: OpenedSession[] = [];
+    const result = await makeDriver(
+      {},
+      { MOCK_SET_MODE: "high", MOCK_SET_MODE_MODEL: "mock-large" },
+    ).runTurn(turn(work.dir, "@config", { onSession: (o) => seen.push(o) }));
+    expect(result.model).toBe("mock-large");
+    expect(seen.map((s) => [s.model, s.reasoning?.level])).toEqual([
+      ["mock-large", "high"],
+    ]);
+  });
+
+  // The agent opens at low, the worker asks for low, and the model change fails before the level
+  // is selected: low is the agent's own level, not one the runtime selected.
+  it("is not called selected when configuration failed before it", async () => {
+    const seen: Array<[OpenedSession, boolean]> = [];
+    await expect(
+      makeDriver({}, { MOCK_MODELS: "sticky" }).runTurn(
+        turn(work.dir, "@config", {
+          worker: worker({}, { model: "mock-large", reasoningLevel: "low" }),
+          onSession: (o, configured) => seen.push([o, configured]),
+        }),
+      ),
+    ).rejects.toThrow();
+    expect(seen).toEqual([
+      [
+        expect.objectContaining({
+          reasoning: { level: "low", source: "default" },
+        }),
+        false,
+      ],
+    ]);
+  });
+
+  // A kept session whose level changed between turns is reported before the next prompt, so a
+  // turn that then fails still leaves the level it was sent at.
+  it("is reported on a kept session before a turn that fails", async () => {
+    const seen: OpenedSession[] = [];
+    const onSession = (o: OpenedSession) => seen.push(o);
+    const driver = makeDriver();
+    await driver.runTurn(turn(work.dir, "@effort high later", { onSession }));
+    await sentBy(state.dir, "effort-sent");
+    await expect(
+      driver.runTurn(turn(work.dir, "@crash", { onSession })),
+    ).rejects.toThrow();
+    expect(seen.map((s) => [s.action, s.reasoning])).toEqual([
+      ["new", { level: "low", source: "default" }],
+      ["reuse", { level: "high", source: "default" }],
+    ]);
+  });
+});

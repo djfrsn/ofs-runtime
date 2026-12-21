@@ -33,7 +33,7 @@ import {
 /** What configuring a session reads that does not depend on the session itself. */
 export type ConfigureBase = Omit<
   ConfigureContext,
-  "process" | "sessionId" | "configOptions" | "modes"
+  "process" | "sessionId" | "configOptions" | "modes" | "latest"
 >;
 
 /** The calls of the agent process a session's configuration makes. */
@@ -42,17 +42,24 @@ type WatchedProcess = Pick<
   "setConfigOption" | "setMode" | "detach"
 >;
 
+/** The level of a live session as `LiveSession.recorded` keeps it. */
+export function levelKey(live: LiveSession): string {
+  return JSON.stringify(live.reasoning ?? null);
+}
+
 /**
  * Tells the executor of a session the driver opened or loaded for the turn, before its prompt, so
  * what the agent reported for it is recorded even when the turn fails (decision D-effort-1). A
- * session the driver keeps was reported when it opened.
+ * session the driver keeps is told again only when its level changed since it was last recorded
+ * (the agent changed it between turns).
  */
 export function reportOpened(
   request: TurnRequest,
   opened: SessionForTurn,
 ): void {
-  if (opened.action === "reuse" || request.onSession === undefined) return;
   const { live } = opened;
+  if (request.onSession === undefined) return;
+  if (opened.action === "reuse" && live.recorded === levelKey(live)) return;
   const report: OpenedSession = {
     sessionId: live.sessionId,
     action: opened.action,
@@ -60,6 +67,7 @@ export function reportOpened(
   if (live.model !== undefined) report.model = live.model;
   if (live.reasoning !== undefined) report.reasoning = live.reasoning;
   request.onSession(report, true);
+  live.recorded = levelKey(live);
 }
 
 /**
@@ -102,6 +110,9 @@ export class ConfigWatch {
       sessionId: opened.sessionId,
       configOptions: this.start(answer.configOptions),
       modes: answer.modes ?? null,
+      // Every step sees what the agent last gave, so a level it announced while it switched
+      // mode is the one the selection compares with, and the model is read from the same.
+      latest: () => this.latest,
     };
     try {
       return this.settle(await configureSession(context));
@@ -146,19 +157,21 @@ export class ConfigWatch {
     return this.latest;
   }
 
-  /** The level the agent last gave for the session. */
-  private reasoning(): TurnResult["reasoning"] {
+  /**
+   * The level the agent last gave for the session; `selected` only once configuration reached
+   * the end, where the worker's level was selected or already stood (`requested`).
+   */
+  private reasoning(requested: string | undefined): TurnResult["reasoning"] {
     const option = findOption(this.latest ?? [], this.adapter.reasoningVia);
-    return reportedReasoning(
-      option,
-      this.request.worker.harness.reasoningLevel,
-    );
+    return reportedReasoning(option, requested);
   }
 
   /** The settings configuration read, with the level as the agent last gave it. */
   private settle(settings: SessionSettings): SessionSettings {
     const out: SessionSettings = { ...settings };
-    const reasoning = this.reasoning();
+    const reasoning = this.reasoning(
+      this.request.worker.harness.reasoningLevel,
+    );
     if (reasoning === undefined) delete out.reasoning;
     else out.reasoning = reasoning;
     return out;
@@ -167,7 +180,9 @@ export class ConfigWatch {
   /**
    * A session that opened but whose mode, model or reasoning level could not be selected: the
    * model and level the agent last gave for it are told, marked not configured, before the error
-   * goes on, so the record keeps them (decision D-effort-1).
+   * goes on, so the record keeps them (decision D-effort-1). The level is never `selected`: the
+   * reasoning level is selected last, so a failure means the runtime's selection did not stand,
+   * even when the agent's own level reads the same.
    */
   private unconfigured(opened: {
     sessionId: string;
@@ -178,7 +193,7 @@ export class ConfigWatch {
     const options = this.latest ?? [];
     const model = currentValue(findOption(options, this.adapter.modelVia));
     if (model !== undefined && model !== "") report.model = model;
-    const reasoning = this.reasoning();
+    const reasoning = this.reasoning(undefined);
     if (reasoning !== undefined) report.reasoning = reasoning;
     this.request.onSession(report, false);
   }

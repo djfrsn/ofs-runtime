@@ -15,7 +15,8 @@
  *                   `mock-large` offers an extra reasoning level, as agents may do per model
  *   MOCK_EFFORT     `0` for no reasoning level option at all
  *   MOCK_SET_MODE   `<level>`: session modes in place of a `mode` option; switching mode also
- *                   switches the reasoning level to `<level>` and announces it (`mock-config.ts`)
+ *                   switches the reasoning level to `<level>` and announces it (`mock-config.ts`);
+ *                   `MOCK_SET_MODE_MODEL=<model>` makes it switch the model too
  *   MOCK_EXIT       an exit code to exit with at once, before answering anything
  *   MOCK_CHILD      `1` to start a long-lived child process in the agent's process group (like the
  *                   Claude adapter's agent CLI), which outlives the agent unless it is signalled

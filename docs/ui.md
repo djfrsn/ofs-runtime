@@ -512,7 +512,8 @@ second is marked *rework*). A rail on the left marks each event by kind:
   prompt and reply unfold in place, loaded only when you open them, in pages for large ones. A
   turn that was asked but has not answered yet shows as *Agent turn asked*, from its
   `turn.started`. A session the driver opened or loaded shows as *Session opened* or *Session
-  loaded*, with the adapter, model and effort it was configured with (`session.configured`).
+  loaded*, with the adapter, model and effort it was configured with (`session.configured`), and
+  a kept session whose level the agent changed between turns as *Session kept, level changed*.
 - Checks: the command, exit code and duration; the output on demand, or **no output** when the
   command printed nothing (never a button offering 0 B).
 - Permission decisions (allowed or denied, with the command), outputs accepted or rejected (with

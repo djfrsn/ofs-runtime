@@ -692,16 +692,17 @@ nothing and could not be estimated says `cost: not reported (3 turns)` — never
 The **reasoning effort** the agents reported for the task's turns is counted on the line after
 the cost, most turns first: `reported effort: medium (default) on 12 turns, not reported on 2
 turns`, followed by one line per completed turn in log order,
-`    stage implement, visit 1, attempt 1: claude-code/opus, effort high (selected)` (a gate turn
-names its gate, `gate ship at stage review, visit 1, attempt 1: …`, and a judge turn its
-judgement's conversation, `judge score:quality:task:j-1a2b, attempt 1: …`). Each level is what the
+`    #42 stage implement, visit 1, attempt 1: claude-code/opus, effort high (selected)`, the
+number being the turn's `turn.completed` in `ofs log` (a gate turn names its gate,
+`#57 gate ship at stage review, visit 1, attempt 1: …`, and a judge turn its judgement's
+conversation, `#80 judge score:quality:task:j-1a2b, attempt 1: …`). Each level is what the
 agent reported for the session the turn ran in and who decided it — `selected` when it is
 the level the runtime selected (the worker's, its role's or the task's `--effort`), `default`
 for any other, the agent's own — or `not reported` for an agent that
 offers no level and for a turn logged before the runtime recorded it
 ([`harness.md`](harness.md), [`events.md`](events.md)). It is not the `effort:` line, which is
 what the task asked for. With `--json` the field `reportedEffort` lists every completed turn in
-log order (`event`, `kind`, `stage?`, `visit?`, `gate?`, `session` (the conversation key
+log order (`event`, `seq`, `kind`, `stage?`, `visit?`, `gate?`, `session` (the conversation key
 without the task's prefix), `attempt`, `adapter?`, `model?`, `reasoning?` as
 `{ level, source }`, and `effort` in words), and the MCP tool `get_task` carries the count in
 words in its own `reportedEffort` and the per-turn lines in `turnEffort` (decision D-effort-3).
@@ -914,7 +915,9 @@ it. A level that changed between two turns of one session shows as two different
 their lines. When the driver opens or loads a session it writes `session.configured`, whose
 line names the level as the session opened (`session implementer opened and configured ·
 claude-code/opus, effort high (selected)`; `opened, configuring it failed` when selecting its
-settings failed), so a turn that fails still leaves its level in the log. With `--json` it is
+settings failed; `session implementer kept, its level changed · …` for a session the driver
+kept whose level the agent changed between turns), so a turn that fails still leaves its level
+in the log. With `--json` it is
 the event's `reasoning` field. The deterministic trace leaves the level out, as it leaves out
 the cost (decision D-effort-2), and leaves the `session.configured` line out entirely, as it
 does `turn.started`: whether a session was opened or loaded depends on process restarts.

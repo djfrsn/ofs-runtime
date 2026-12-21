@@ -253,12 +253,16 @@ options of a load are the answer's `configOptions`, or, when the answer leaves t
 field out, the last `config_option_update` the agent sent while it loaded. While the session is
 configured the driver keeps whichever came last, a `config_option_update` (an agent may announce
 a level while it answers `session/set_mode`, whose answer carries no options) or the answer to
-`session/set_config_option`, and records the level from those (`ConfigWatch` in `turn.ts`). When
-it opens or loads a session, before the prompt, the driver calls `TurnRequest.onSession` with
-the session id, the action, the model and the level, and the executor writes
-`session.configured` at once, so a turn that fails still leaves its level; a reused session
-calls nothing. When selecting the session's settings fails, the driver calls it with
-`configured` false and the model and level the agent last gave, then fails the session: a new
+`session/set_config_option`; every selection step compares with those, and the model and level
+are read from them (`ConfigWatch` in `turn.ts`). So when the agent moves its level while it
+switches mode, the worker's level is selected again. When it opens or loads a session, before
+the prompt, the driver calls `TurnRequest.onSession` with the session id, the action, the
+model and the level, and the executor writes `session.configured` at once, so a turn that
+fails still leaves its level. A reused session calls it (action `reuse`) only when its level
+differs from the one last recorded for it, by a report or a turn's result: the agent changed
+it between turns. When selecting the session's settings fails, the driver calls it with
+`configured` false and the model and level the agent last gave, the level never `selected`
+(the level is selected last, so the selection did not stand), then fails the session: a new
 one fails the turn, a load may be followed by a fresh session. The
 executor also records the level on the events the turn writes when it returns
 ([`events.md`](events.md), decision D-effort-1), apart from the level the task asked for.

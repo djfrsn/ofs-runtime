@@ -79,7 +79,7 @@ describe("the effort of a judge's turns", () => {
     );
     expect(judged.map(turnEffortLine)).toEqual([
       expect.stringMatching(
-        /^judge score:change-quality:[^,]+, attempt 1: .*effort medium \(default\)$/,
+        /^#\d+ judge score:change-quality:[^,]+, attempt 1: .*effort medium \(default\)$/,
       ),
     ]);
     store.close();

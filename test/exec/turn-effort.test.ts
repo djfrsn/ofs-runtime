@@ -126,15 +126,18 @@ describe("the effort on a turn's line", () => {
     expect(lines(events, false)).toEqual([
       'turn stage build by builder, attempt 1: "" · x/m, effort a b c (default) · cost not reported',
     ]);
-    expect(turnEffortLine(turnEfforts(events)[0] ?? fail())).toBe(
-      "stage build, attempt 1: x/m, effort a b c (default)",
+    const turn = turnEfforts(events)[0] ?? fail();
+    expect(turnEffortLine(turn)).toBe(
+      `#${turn.seq} stage build, attempt 1: x/m, effort a b c (default)`,
     );
+    expect(turn.seq).toBe(events[0]?.seq);
   });
 });
 
 /** A gate turn deciding gate `name` at attempt 1 of visit 2 of stage `review`. */
-const gate = (name: string): TurnEffort => ({
+const gate = (name: string, seq: number): TurnEffort => ({
   event: name,
+  seq,
   kind: "gate",
   stage: "review",
   visit: 2,
@@ -147,25 +150,38 @@ const gate = (name: string): TurnEffort => ({
 });
 
 /** A judge turn at attempt 1 of the judgement whose conversation is `session`. */
-const judge = (session: string): TurnEffort => ({
+const judge = (session: string, seq: number): TurnEffort => ({
   event: session,
+  seq,
   kind: "judge",
   session,
   attempt: 1,
   effort: "x",
 });
 
+/** An edge turn from stage `build`, attempt 1, written as event `seq`. */
+const edge = (seq: number): TurnEffort => ({
+  event: `e${seq}`,
+  seq,
+  kind: "edge",
+  stage: "build",
+  session: "foreman",
+  attempt: 1,
+  effort: "low (default)",
+});
+
 describe("one line per turn", () => {
   // Two gates decided at attempt 1 on the same agent must not read as the same turn.
   it("names the gate a gate turn decided and the visit of the turn", () => {
-    expect(turnEffortLine(gate("ship"))).toBe(
-      "gate ship at stage review, visit 2, attempt 1: x/m, effort low (default)",
+    expect(turnEffortLine(gate("ship", 7))).toBe(
+      "#7 gate ship at stage review, visit 2, attempt 1: x/m, effort low (default)",
     );
-    expect(turnEffortLine(gate("merge"))).toBe(
-      "gate merge at stage review, visit 2, attempt 1: x/m, effort low (default)",
+    expect(turnEffortLine(gate("merge", 9))).toBe(
+      "#9 gate merge at stage review, visit 2, attempt 1: x/m, effort low (default)",
     );
     const stage: TurnEffort = {
       event: "e",
+      seq: 3,
       kind: "stage",
       stage: "build",
       visit: 3,
@@ -174,18 +190,27 @@ describe("one line per turn", () => {
       effort: "not reported",
     };
     expect(turnEffortLine(stage)).toBe(
-      "stage build, visit 3, attempt 2: effort not reported",
+      "#3 stage build, visit 3, attempt 2: effort not reported",
     );
   });
 
   // Two judgements at attempt 1 on the same agent (a rescore, or two targets of one scorer).
   it("names a judge turn by its judgement's conversation", () => {
-    expect(turnEffortLine(judge("score:quality:task:j-1"))).toBe(
-      "judge score:quality:task:j-1, attempt 1: effort x",
+    expect(turnEffortLine(judge("score:quality:task:j-1", 20))).toBe(
+      "#20 judge score:quality:task:j-1, attempt 1: effort x",
     );
-    expect(turnEffortLine(judge("score:quality:task:j-2"))).toBe(
-      "judge score:quality:task:j-2, attempt 1: effort x",
+    expect(turnEffortLine(judge("score:quality:task:j-2", 31))).toBe(
+      "#31 judge score:quality:task:j-2, attempt 1: effort x",
     );
+  });
+
+  // An edge turn has no visit, and its attempts start at 1 on every visit of its stage: the
+  // number of its event in the log is what tells two of them apart.
+  it("numbers every turn by its event in the log", () => {
+    expect([edge(12), edge(40)].map(turnEffortLine)).toEqual([
+      "#12 edge at stage build, attempt 1: effort low (default)",
+      "#40 edge at stage build, attempt 1: effort low (default)",
+    ]);
   });
 });
 
@@ -203,6 +228,7 @@ describe("a session configured as it opened", () => {
         sessionConfigured(turn, opened),
         sessionConfigured(turn, { ...opened, action: "load" }),
         sessionConfigured(turn, opened, false),
+        sessionConfigured(turn, { ...opened, action: "reuse" }),
       ],
       reportedContext(
         { runId: rootRunId(taskId), worker: "builder", adapter: "codex" },
@@ -213,6 +239,7 @@ describe("a session configured as it opened", () => {
       "session builder opened and configured · codex/gpt, effort high (selected)",
       "session builder loaded and configured · codex/gpt, effort high (selected)",
       "session builder opened, configuring it failed · codex/gpt, effort high (selected)",
+      "session builder kept, its level changed · codex/gpt, effort high (selected)",
     ]);
     expect(
       events[2]?.type === "session.configured" && events[2].payload,

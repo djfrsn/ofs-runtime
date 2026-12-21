@@ -195,6 +195,8 @@ export interface ConfigureContext {
   /** True when the adapter process was started with the model in its environment. */
   modelInEnv: boolean;
   emit?: HarnessEventListener;
+  /** The options as the agent last gave them, by an update or an answer, when watched (D-effort-1). */
+  latest?: () => SessionConfigOption[] | undefined;
 }
 
 async function selectMode(
@@ -469,7 +471,7 @@ async function selectReasoning(
 
 /**
  * Selects the adapter's permission mode, then the worker's model, then its reasoning level (which can depend on the model).
- * Returns the reasoning level the agent reports (`reportedReasoning`) and the model in use. `selectModel` has confirmed it by then, or thrown, so this is the id
+ * Returns the model in use. `selectModel` has confirmed it by then, or thrown, so this is the id
  * the turn really ran on: the exact one when the adapter passed it in the environment, which
  * selects a version a picker's name can stand for several of (`claude-haiku-4-5`, which the
  * built-in prices have an entry for, against the `haiku` the option reports); else the value the
@@ -478,22 +480,15 @@ async function selectReasoning(
 export async function configureSession(
   ctx: ConfigureContext,
 ): Promise<SessionSettings> {
+  // Each step reads the options as the agent last gave them, when they are watched (D-effort-1).
+  const now = (given: SessionConfigOption[]) => ctx.latest?.() ?? given;
   let options = ctx.configOptions;
-  options = await selectMode(ctx, options);
-  options = await selectModel(ctx, options);
-  options = await selectReasoning(ctx, options);
+  options = now(await selectMode(ctx, options));
+  options = now(await selectModel(ctx, options));
+  options = now(await selectReasoning(ctx, options));
   const model =
     ctx.modelInEnv && ctx.worker.harness.model
       ? ctx.worker.harness.model
       : currentValue(findOption(options, ctx.adapter.modelVia));
-  const settings: SessionSettings = {};
-  if (model !== undefined) settings.model = model;
-  // Read back from the option the selection uses, whether or not anything was selected: when
-  // the worker sets no level, the agent's own default is what the turn runs at (D-effort-1).
-  const reasoning = reportedReasoning(
-    findOption(options, ctx.adapter.reasoningVia),
-    ctx.worker.harness.reasoningLevel,
-  );
-  if (reasoning !== undefined) settings.reasoning = reasoning;
-  return settings;
+  return model !== undefined ? { model } : {};
 }

@@ -15,12 +15,18 @@ export interface SessionConfigPayloadMap {
     sessionKey: string;
     /** The agent's session id. */
     sessionId: string;
-    /** `new`: `session/new`; `load`: a session of an earlier process, continued by `session/load`. */
-    action: "new" | "load";
     /**
-     * `false`: the session opened, but selecting its mode, model or reasoning level failed and the
-     * turn fails with it; the envelope then carries what the agent reported as the session opened,
-     * before any selection. Absent: configured.
+     * `new`: `session/new`; `load`: a session of an earlier process, continued by `session/load`;
+     * `reuse`: a session the driver kept, whose level the agent changed since the last record of
+     * it (between turns), written before the next turn's prompt.
+     */
+    action: "new" | "load" | "reuse";
+    /**
+     * `false`: the session opened, but selecting its mode, model or reasoning level failed. A
+     * failed new session fails the turn; a failed load may be followed by a fresh session for the
+     * same turn, with its own event. The envelope then carries the model and level the agent last
+     * gave, which may follow selections that succeeded before the one that failed; the level is
+     * never `selected`. Absent: configured.
      */
     configured?: false;
   };

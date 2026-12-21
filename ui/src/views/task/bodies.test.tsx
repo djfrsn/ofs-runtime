@@ -128,6 +128,16 @@ test("a session the runtime opened names the effort its agent reported as it ope
       }),
     ),
   ).toContain("Session loaded t-1:planner");
+  // A kept session whose level the agent changed between turns.
+  expect(
+    shown(
+      ev("session.configured", {
+        sessionKey: "t-1:planner",
+        sessionId: "s-1",
+        action: "reuse",
+      }),
+    ),
+  ).toContain("Session kept, level changed t-1:planner");
 });
 
 test("a turn whose cost the runtime estimated says it is an estimate", () => {

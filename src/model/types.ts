@@ -451,10 +451,10 @@ export interface TurnResult {
   model?: string;
   reasoning?: { level: string; source: "selected" | "default" }; // absent: not reported
 }
-/** A session opened (`new`) or loaded (`load`) for a turn; `reasoning` as the agent reports it. */
+/** A session opened (`new`), loaded (`load`) or kept with a changed level (`reuse`) for a turn; `reasoning` as the agent reports it. */
 export type OpenedSession = Pick<TurnResult, "model" | "reasoning"> & {
   sessionId: string;
-  action: "new" | "load";
+  action: "new" | "load" | "reuse";
 };
 
 /**

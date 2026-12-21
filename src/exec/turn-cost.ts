@@ -182,6 +182,8 @@ function turnRanOn(event: OfsEvent): string {
 export function describeSessionConfigured(e: OfsEvent): string | undefined {
   if (e.type !== "session.configured") return undefined;
   const key = e.payload.sessionKey.replace(`${e.taskId}:`, "");
+  if (e.payload.action === "reuse")
+    return `session ${key} kept, its level changed`;
   const how = e.payload.action === "load" ? "loaded" : "opened";
   const done =
     e.payload.configured === false
@@ -203,6 +205,8 @@ export function turnLineSuffix(event: OfsEvent): string {
 export interface TurnEffort {
   /** The id of the turn's `turn.completed`. */
   event: string;
+  /** Its number in the task's log, as `ofs log` prints it (`#42`). */
+  seq: number;
   kind: string;
   /** The stage of a stage turn; absent for an edge, gate or judge turn outside one. */
   stage?: string;
@@ -227,6 +231,7 @@ export interface TurnEffort {
 function turnEffort(e: EventOf<"turn.completed">): TurnEffort {
   const out: TurnEffort = {
     event: e.id,
+    seq: e.seq,
     kind: e.payload.kind,
     session: e.payload.sessionKey.replace(`${e.taskId}:`, ""),
     attempt: e.payload.attempt,
@@ -258,11 +263,13 @@ function turnWhat(t: TurnEffort): string {
 
 /**
  * One turn and its effort on one line, as `ofs show` lists each turn and the MCP task record
- * carries it: `stage implement, visit 1, attempt 2: claude-code/opus, effort high (selected)`.
+ * carries it: `#42 stage implement, visit 1, attempt 2: claude-code/opus, effort high (selected)`.
+ * The number is the turn's `turn.completed` in the log (`ofs log` prints it), so two turns that
+ * read alike otherwise (an edge has no visit, and its attempts start at 1 again) stay apart.
  */
 export function turnEffortLine(t: TurnEffort): string {
   const on = t.adapter === undefined ? "" : `${t.adapter}/${t.model ?? "?"}, `;
-  return `${turnWhat(t)}, attempt ${t.attempt}: ${on}effort ${t.effort}`;
+  return `#${t.seq} ${turnWhat(t)}, attempt ${t.attempt}: ${on}effort ${t.effort}`;
 }
 
 /** Every completed agent turn of a task with the effort it ran at, in log order. */

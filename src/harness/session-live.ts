@@ -19,6 +19,12 @@ export interface LiveSession extends SessionSettings {
   turns: number;
   /** Last cost the agent reported for this session, to turn cumulative figures into per-turn ones. */
   lastReportedCost?: number;
+  /**
+   * The level last put in the record for this session (`reasoning` as JSON, `null` for none), by
+   * a session report or a turn's result: a kept session whose level differs from it is reported
+   * again before its next turn, so a turn that then fails still leaves its level (D-effort-1).
+   */
+  recorded?: string;
 }
 
 export interface SessionForTurn {

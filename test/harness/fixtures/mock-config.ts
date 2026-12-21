@@ -116,6 +116,9 @@ export function switchMode(
   const level = setModeLevel();
   if (level === undefined) return undefined;
   config["effort"] = level;
+  // `MOCK_SET_MODE_MODEL=<model>`: the mode change moves the model too.
+  const model = process.env["MOCK_SET_MODE_MODEL"];
+  if (model !== undefined) config["model"] = model;
   return {
     sessionUpdate: "config_option_update",
     configOptions: configOptions(config),

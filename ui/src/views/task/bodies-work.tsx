@@ -212,13 +212,19 @@ function Usage(props: { readonly usage: z.infer<typeof usage> }) {
   );
 }
 
-/** A session opened or loaded for a turn, and the level its agent reported as it opened. */
+/** What became of the session: opened, loaded, or kept with a level the agent changed. */
+function sessionHow(action: string | undefined): string {
+  if (action === "load") return "loaded";
+  return action === "reuse" ? "kept, level changed" : "opened";
+}
+
+/** A session opened, loaded or kept for a turn, and the level its agent reported for it. */
 function SessionConfigured(props: BodyProps) {
   const p = configured.parse(props.event.payload);
   return (
     <>
       <Title>
-        Session {p.action === "load" ? "loaded" : "opened"}
+        Session {sessionHow(p.action)}
         <Aside mono> {p.sessionKey}</Aside>
       </Title>
       <p className="m-0 mt-3xs text-sm text-muted">
