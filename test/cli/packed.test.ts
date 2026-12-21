@@ -18,10 +18,9 @@
  * dependency. npm's own resolution of the dependency tree and the shim it writes into
  * `node_modules/.bin` are not exercised.
  *
- * `npm pack` runs with `--ignore-scripts`, so this file never rebuilds the `dist/` it packs, and
- * no other file of the suite writes it: each builds into a folder of its own. That is also why
- * the `prepare` script is checked as a script and not run here: it is `npm run build`, whose two
- * halves (`tsc` and `scripts/bundle-cli.mjs`) `test/cli/startup.test.ts` runs into its own build.
+ * `npm pack` runs with `--ignore-scripts` and reads the checkout's existing `dist/`. This file
+ * checks the `prepare` script in the manifest. `test/cli/startup.test.ts` exercises TypeScript
+ * and `scripts/bundle-cli.mjs` in the fresh build shared by the binary tests.
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import {

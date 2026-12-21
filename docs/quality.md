@@ -66,8 +66,9 @@ tarball holds, so a file the CLI needs that `files` leaves out fails it, and so 
 does not load. Because that `node_modules` holds the dev dependencies too, the same file reads
 the imports of every shipped module and fails on a package that `dependencies` does not declare.
 It does not exercise npm's own resolution of the dependency tree or the `node_modules/.bin` shim.
-No test file writes the repository's `dist/`: each one that needs a build makes it in a folder of
-its own, so the tarball is never packed from a build that is being rewritten.
+The binary tests share a fresh build under `node_modules/.cache/` for each run. They compile
+the modules once and bundle the CLI entry in a separate copy of the package. The packed-package
+test reads the checkout's existing `dist/`, which the tests leave untouched.
 
 `npm run startup` (`scripts/startup-time.mjs`) reports wall-clock times for `node -e 0`,
 `ofs --version`, `ofs --help` and `ofs tasks` over several runs, on a scratch home it builds
