@@ -11,7 +11,43 @@ permissions:
 concurrency: bombadil
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: read
+    outputs:
+      run: ${{ steps.history.outputs.run }}
+    steps:
+      - name: Check for a previous run on this commit
+        id: history
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          api="repos/$GITHUB_REPOSITORY/actions"
+          previous=$(gh api "$api/workflows/bombadil.yml/runs?branch=main&head_sha=$GITHUB_SHA&status=completed" \
+            --jq 'first(.workflow_runs[] | select(.conclusion == "success" or .conclusion == "failure") | [.id, .conclusion] | @tsv) // empty')
+          if [[ -n "$previous" ]]; then
+            read -r id result <<< "$previous"
+            # A failed history lookup is different from a failed exploration.
+            if [[ "$result" == failure ]]; then
+              result=$(gh api "$api/runs/$id/jobs" --jq '.jobs[] | select(.name == "explore") | .conclusion')
+            fi
+            if [[ "$result" == success || "$result" == failure ]]; then
+              echo "Skipping unchanged main at $GITHUB_SHA (run $id)." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          fi
+          echo "run=true" >> "$GITHUB_OUTPUT"
+
   explore:
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

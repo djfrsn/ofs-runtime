@@ -13,9 +13,12 @@ defects nobody wrote a test for, not a part of `npm run check` or `npm run test:
 
 ## Nightly runs
 
-[The Bombadil workflow](../.github/workflows/bombadil.yml) runs on main at 03:37 UTC each
-night. To start it by hand, choose **Actions → Bombadil → Run workflow**. It uses full Chrome
-on Ubuntu and explores a new fixture for 60 seconds.
+[The Bombadil workflow](../.github/workflows/bombadil.yml) checks main at 03:37 UTC each night.
+If Bombadil already ran on the same commit, even if it found a violation, the workflow skips
+the build and browser job. Any new commit on main qualifies, including documentation changes.
+Choose **Actions → Bombadil → Run workflow** to explore again on demand. A manual run on main
+also counts toward the nightly check. Each exploration uses full Chrome on Ubuntu and a new
+fixture for 60 seconds.
 
 If the job fails, check the exit code in the run summary. For code 2, read the violated
 properties and the steps from each shortened trace. Download the `bombadil` artifact within
