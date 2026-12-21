@@ -224,11 +224,13 @@ starts the agent the way the driver does (same `stripEnv`, `env` and `sessionMet
 runtime signs nobody in), opens one session in an empty temporary directory, reads the
 `modelVia` config option of that session — ids, labels, groups and the current value as the
 default — and closes the session (`session/close` when the agent offers it) and the process.
-It sends no prompt and no MCP server, selects no mode, model or reasoning level, and removes
-the directory afterwards. An agent that reports no such option has no model list. The same
-session's `reasoningVia` option is read in the same pass, so the command also prints the
-reasoning levels the agent offers for that session's model
-([`cli.md`](cli.md#ofs-models-adapter---json)).
+It sends no prompt and no MCP server, selects no mode, and removes the directory afterwards. An
+agent that reports no such option has no model list. The same session's `reasoningVia` option is
+read in the same pass, so the command also prints the reasoning levels the agent offers for that
+session's model ([`cli.md`](cli.md#ofs-models-adapter---model-id---json)). With
+`ofs models <adapter> --model <id>` the model is selected first — in the process environment when
+the adapter has one, then through the model config option — because an agent may offer its
+reasoning levels only for the model in use; a model it rejects fails with the ids it offers.
 
 One agent process serves all sessions of the same adapter, workspace (realpath) and
 model-environment value. Turns of the same `sessionKey` run one after another. After each

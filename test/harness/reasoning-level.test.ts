@@ -5,8 +5,13 @@
  * turn is where a wrong one is caught. Scripted ACP agent; no model.
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { AcpAgentDriver } from "../../src/harness/driver.js";
+import {
+  AcpAgentDriver,
+  type AcpAgentDriverOptions,
+} from "../../src/harness/driver.js";
 import { HarnessError } from "../../src/harness/errors.js";
+import type { HarnessEvent } from "../../src/harness/events.js";
+import { MemorySessionTable } from "../../src/harness/session-table.js";
 import { mockAdapter, tempDir, turn, worker } from "./helpers.js";
 
 let work: ReturnType<typeof tempDir>;
@@ -24,13 +29,16 @@ afterEach(async () => {
   state.cleanup();
 });
 
-function makeDriver(): AcpAgentDriver {
+function makeDriver(
+  options: Partial<AcpAgentDriverOptions> = {},
+): AcpAgentDriver {
   const driver = new AcpAgentDriver({
     adapters: { mock: mockAdapter(state.dir) },
     env: {
       PATH: process.env["PATH"] ?? "",
       HOME: process.env["HOME"] ?? "",
     },
+    ...options,
   });
   drivers.push(driver);
   return driver;
@@ -54,6 +62,35 @@ describe("the reasoning level of a session", () => {
       }),
     );
     expect(JSON.parse(result.text)).toMatchObject({ effort: "high" });
+  });
+
+  // A task keeps its level for every session of its worker, and a session the runtime reopens
+  // (`session/load`, after the process that opened it is gone) is selected again on the loaded
+  // session: without that, a task continued by `ofs resume` or past a gate would silently drop it.
+  it("is selected again on a session the runtime reopens", async () => {
+    const table = new MemorySessionTable();
+    const events: HarnessEvent[] = [];
+    const asked = worker({}, { model: "mock-large", reasoningLevel: "high" });
+    const first = makeDriver({ sessions: table });
+    await first.runTurn(turn(work.dir, "@config", { worker: asked }));
+    const sessionId = table.get("task-1:coder")?.sessionId;
+    await first.close();
+
+    const second = makeDriver({
+      sessions: table,
+      onEvent: (event) => events.push(event),
+    });
+    const result = await second.runTurn(
+      turn(work.dir, "@config", { worker: asked }),
+    );
+    expect(result.resumed).toBe(true);
+    expect(events).toContainEqual(
+      expect.objectContaining({ type: "session", action: "load", sessionId }),
+    );
+    expect(JSON.parse(result.text)).toMatchObject({
+      model: "mock-large",
+      effort: "high",
+    });
   });
 
   it("fails the turn with the list the agent offers when it does not offer it", async () => {

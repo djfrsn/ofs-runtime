@@ -58,6 +58,12 @@ export interface ListModelsOptions {
   env: NodeJS.ProcessEnv;
   /** Timeout for `initialize` and `session/new`. Default: the ACP client's (120 s). */
   requestTimeoutMs?: number;
+  /**
+   * Select this model in the session before the levels are read, the way a run does (the driver
+   * selects the model and then the reasoning level, which can depend on it). Without it the
+   * session keeps the model the agent starts with.
+   */
+  model?: string;
 }
 
 /** The agent's command is missing: an error that says what to do about it. */
@@ -85,20 +91,24 @@ export async function listAdapterModels(
   const cwd = realpathSync(mkdtempSync(join(tmpdir(), "ofs-models-")));
   let agent: AcpAgentProcess | undefined;
   try {
+    // An adapter that takes the model in its environment (Claude) gets it the way a run gives
+    // it: the process is started with it, so the session opens on that model.
+    const extra = { ...adapter.env };
+    const modelVariable = adapter.modelVia.env;
+    if (options.model !== undefined && modelVariable !== undefined)
+      extra[modelVariable] = options.model;
     const processOptions: AcpProcessOptions = {
       name,
       command: adapter.command,
       args: adapter.args,
-      env: buildAgentEnv(options.env, {
-        strip: adapter.stripEnv,
-        extra: adapter.env,
-      }),
+      env: buildAgentEnv(options.env, { strip: adapter.stripEnv, extra }),
       cwd,
       declared: adapter.capabilities,
     };
     if (options.requestTimeoutMs !== undefined)
       processOptions.requestTimeoutMs = options.requestTimeoutMs;
     agent = await AcpAgentProcess.start(processOptions);
+    const started = agent;
     // Nothing of this session may run a tool or ask a person; it only answers session/new.
     const meta =
       Object.keys(adapter.sessionMeta).length > 0
@@ -110,13 +120,61 @@ export async function listAdapterModels(
       ...(meta ? { _meta: meta } : {}),
     });
     try {
-      return modelList(name, adapter, created.configOptions ?? []);
+      const ask: SelectModelAsk = {
+        agent: started,
+        name,
+        adapter,
+        sessionId: created.sessionId,
+        options: created.configOptions ?? [],
+      };
+      if (options.model !== undefined) ask.model = options.model;
+      return modelList(name, adapter, await selectedOptions(ask));
     } finally {
-      await agent.closeSession(created.sessionId);
+      await started.closeSession(created.sessionId);
     }
   } finally {
     await agent?.close();
     rmSync(cwd, { recursive: true, force: true });
+  }
+}
+
+interface SelectModelAsk {
+  agent: AcpAgentProcess;
+  name: string;
+  adapter: AdapterConfig;
+  sessionId: string;
+  options: SessionConfigOption[];
+  /** The model to select; without it the session keeps the one it opened with. */
+  model?: string;
+}
+
+/**
+ * The session's config options after the asked-for model was selected, so the reasoning levels
+ * are read for that model and not for the agent's default (a run selects the model first too).
+ * A model the agent rejects throws a `config` error that lists the ids it offers, as a run does.
+ */
+async function selectedOptions(
+  ask: SelectModelAsk,
+): Promise<SessionConfigOption[]> {
+  const { model } = ask;
+  if (model === undefined) return ask.options;
+  const option = findOption(ask.options, ask.adapter.modelVia);
+  // No model option: for an adapter with an environment route the process already carries the
+  // model, and for any other one the agent decides its model itself.
+  if (!option) return ask.options;
+  if (String(option.currentValue) === model) return ask.options;
+  try {
+    return await ask.agent.setConfigOption(ask.sessionId, option.id, model);
+  } catch (error) {
+    const values = optionChoices(option)
+      .map((choice) => choice.value)
+      .join(", ");
+    throw new HarnessError(
+      "config",
+      ask.name,
+      `Agent \`${ask.name}\` rejected model \`${model}\`. It offers: ${values}.`,
+      { cause: error },
+    );
   }
 }
 

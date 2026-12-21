@@ -2851,9 +2851,9 @@ export class Executor {
 
   /**
    * The worker a stage's turn runs on: its own, or — for a review stage — the reviewer recorded
-   * when the visit started. The reviewer's harness comes from that assignment (the model of its
-   * entry, or the escalation model at high risk), so a level the task asked for for that role is
-   * put back on top of it and wins over the entry's own (decision D-run-3).
+   * when the visit started. The whole harness of a reviewer comes from that assignment, its
+   * reasoning level included: the review policy resolved the level when it wrote
+   * `review.assigned`, so the event and the turn cannot disagree (decision D-run-3).
    */
   private stageWorker(
     id: string,
@@ -2861,11 +2861,9 @@ export class Executor {
     assigned: ReviewAssignment | undefined,
   ): EffectiveWorker {
     const worker = this.worker(id, taskId);
-    if (assigned === undefined) return worker;
-    return withTaskEffort(
-      this.reviews.reviewer(worker, assigned),
-      this.effort(taskId),
-    );
+    return assigned === undefined
+      ? worker
+      : this.reviews.reviewer(worker, assigned);
   }
 
   /** The task's record; a task this store does not hold is an `UnknownTaskError`. */

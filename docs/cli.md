@@ -221,7 +221,7 @@ With `--json`: `{ ok, home: { path, from }, sessions: [{ adapter, ok, models?, e
 checks: [{ status, check, detail }], commandEnv: [name] }`. `sessions` is empty with
 `--no-sessions` and with `--offline`.
 
-### `ofs models <adapter> [--json]`
+### `ofs models <adapter> [--model <id>] [--json]`
 
 The models that adapter's agent offers **on this machine**, with the one it uses by default.
 Model ids differ per account and change over time, so this answers which ids a worker's
@@ -252,6 +252,17 @@ way through the adapter's `reasoningVia` route; they are the words a role's `rea
 model, so the line names the model they came from; an agent that reports no such option says so.
 With `--json` they are the `levels` field (`option`, `values`, `current`), absent when there are
 none.
+
+**`--model <id>`** selects that model in the session before the lists are read, the way a run
+does (the driver selects the model first, because the reasoning levels can depend on it). Use it
+to see the levels of the model a role is mapped to, or of an escalation model, rather than of the
+one the agent happens to start with. A model the agent rejects is an error (exit 1) that lists
+the ids it offers; the model also goes into the agent's environment when the adapter takes it
+that way (`ANTHROPIC_MODEL` for Claude).
+
+```console
+$ ofs models <adapter> --model careful-model
+```
 
 An agent that reports no model list says so and exits 0 (for such an adapter the model is
 whatever the agent itself is configured with, unless the adapter passes it in an environment
@@ -305,10 +316,12 @@ itself: it is not computed from the risk tier, the files changed or anything els
 
 Precedence, highest first: the task's level for that role (`--effort`), the role's
 `reasoningLevel` in the machine config, the worker's own `harness.reasoningLevel` from the factory
-files, and last the level the agent uses by default. At high risk a review runs on the escalation
-model ([`review.md`](review.md#the-most-independent-reviewer)); the escalation chooses the
-**model**, and
-`--effort reviewer=<level>` still chooses the level it runs at.
+files, and last the level the agent uses by default. The same four steps hold for a **reviewer**,
+whose entry in the mapping (or its `escalation` at high risk) stands in for the role's own level:
+at high risk the escalation chooses the **model** and `--effort reviewer=<level>` still chooses
+the level it runs at ([`review.md`](review.md#the-most-independent-reviewer)). The level a review
+really runs at is in its `review.assigned` event, resolved when the visit started
+([`events.md`](events.md)).
 
 **`--ticket <key>`** records the ticket this task belongs to. The description of the pull request
 the runtime opens carries one line with it, as a link when the factory names its tracker

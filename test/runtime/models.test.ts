@@ -73,7 +73,49 @@ describe("ofs models", () => {
     expect(run.code, run.err).toBe(0);
     expect(run.out).toContain("it reports no reasoning level option");
   });
+});
 
+// Some agents offer the levels only for the model in use (Codex offers them after a model is
+// chosen), so a person must be able to ask for the model their task will really run on.
+describe("ofs models --model", () => {
+  it("selects the model first, so the levels are the ones that model offers", async () => {
+    const run = await cli(["models", "mock", "--model", "mock-large"], {
+      home: home(temp("state")),
+    });
+    expect(run.code, run.err).toBe(0);
+    expect(run.out).toContain("mock-large  Mock Large  (default)");
+    expect(run.out).toContain(
+      "reasoning levels (option `effort`, for model mock-large): low, high",
+    );
+    const asJson = await cli(
+      ["models", "mock", "--model", "mock-large", "--json"],
+      { home: home(temp("state")) },
+    );
+    expect(
+      parseJson(
+        z.looseObject({
+          default: z.string(),
+          levels: z.looseObject({ values: z.array(z.string()) }),
+        }),
+        asJson.out,
+      ),
+    ).toMatchObject({
+      default: "mock-large",
+      levels: { values: ["low", "high"] },
+    });
+  });
+
+  it("reports a model the agent does not offer, listing the ids it does", async () => {
+    const run = await cli(["models", "mock", "--model", "mock-huge"], {
+      home: home(temp("state")),
+    });
+    expect(run.code).toBe(1);
+    expect(run.err).toContain("rejected model `mock-huge`");
+    expect(run.err).toContain("mock-small, mock-large");
+  });
+});
+
+describe("ofs models, continued", () => {
   it("prints them as JSON with --json", async () => {
     const run = await cli(["models", "mock", "--json"], {
       home: home(temp("state")),

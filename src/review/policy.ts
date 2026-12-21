@@ -15,6 +15,7 @@ import type {
   RiskTier,
 } from "../exec/events.js";
 import { newEvent } from "../exec/events.js";
+import { effortLevel, taskEffort, type TaskEffort } from "../exec/effort.js";
 import type { Store } from "../exec/store.js";
 import type { PreparedWorkspace } from "../exec/workspace.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
@@ -36,6 +37,7 @@ import {
   chooseReviewer,
   reviewerCandidates,
   type AuthorModel,
+  type ReviewerCandidate,
 } from "./select.js";
 import { rawReview, type ReviewSettings } from "./settings.js";
 
@@ -148,6 +150,29 @@ function modelTiers(events: readonly OfsEvent[]): ModelTier[] {
   return out;
 }
 
+/**
+ * The reasoning level the reviewer runs at, highest first (docs/review.md, decision D-run-3):
+ * the level the task asked for for this role (`ofs run --effort`), the level of the entry the
+ * reviewer came from (its `reasoningLevel`, or its escalation's at high risk), then the review
+ * worker's own — which the role mapping keeps when it names none, and which only means anything
+ * on the adapter that worker runs on, so another adapter's candidate does not inherit it.
+ *
+ * It is resolved here, so `review.assigned.reasoningLevel` is the level the turns of that visit
+ * really use: the reviewer's harness is built from the assignment and from nothing else.
+ */
+function reviewerLevel(
+  candidate: ReviewerCandidate,
+  reviewWorker: EffectiveWorker,
+  effort: TaskEffort,
+  role: string | undefined,
+): string | undefined {
+  const own =
+    candidate.adapter === reviewWorker.harness.type
+      ? reviewWorker.harness.reasoningLevel
+      : undefined;
+  return effortLevel(effort, role) ?? candidate.reasoningLevel ?? own;
+}
+
 export class ReviewPolicy {
   private readonly roles: Readonly<Record<string, RoleMapping>>;
 
@@ -233,9 +258,10 @@ export class ReviewPolicy {
       authorModel,
     );
     const c = choice.candidate;
+    const role = workerRole(reviewWorker);
     const assigned: ReviewAssignment = {
       visit,
-      role: workerRole(reviewWorker) ?? "(none)",
+      role: role ?? "(none)",
       adapter: c.adapter,
       model: c.model,
       author,
@@ -245,8 +271,8 @@ export class ReviewPolicy {
       escalated: c.escalated,
       escalationMissing: c.escalationMissing,
     };
-    if (c.reasoningLevel !== undefined)
-      assigned.reasoningLevel = c.reasoningLevel;
+    const level = reviewerLevel(c, reviewWorker, taskEffort(events), role);
+    if (level !== undefined) assigned.reasoningLevel = level;
     out.push(
       newEvent("review.assigned", assigned, {
         ...input.context,

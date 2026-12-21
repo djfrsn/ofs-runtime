@@ -31,6 +31,20 @@ function pairProblem(role: string, level: string): string | undefined {
   return undefined;
 }
 
+/**
+ * The level an effort names for a role, when it names one. Own entries only: `constructor` and
+ * `toString` are role names like any other, and what a task did not ask for must not come out of
+ * `Object.prototype`.
+ */
+export function effortLevel(
+  effort: TaskEffort,
+  role: string | undefined,
+): string | undefined {
+  return role !== undefined && Object.hasOwn(effort, role)
+    ? effort[role]
+    : undefined;
+}
+
 /** The first rule an effort breaks, or undefined when every role and level fits. */
 export function effortProblem(effort: TaskEffort): string | undefined {
   for (const [role, level] of Object.entries(effort)) {
@@ -55,7 +69,9 @@ export function parseEffort(
     const level = at < 0 ? value : value.slice(at + 1);
     const problem = pairProblem(role, level);
     if (problem !== undefined) return { problem };
-    const earlier = effort[role];
+    // `Object.hasOwn`, never `effort[role] !== undefined`: a role may be called `constructor`,
+    // and the inherited member of that name is not a level this task asked for.
+    const earlier = effortLevel(effort, role);
     if (earlier !== undefined)
       return {
         problem: `role \`${role}\` is given twice (\`${earlier}\` and \`${level}\`)`,
@@ -82,8 +98,7 @@ export function withTaskEffort(
   worker: EffectiveWorker,
   effort: TaskEffort,
 ): EffectiveWorker {
-  const role = workerRole(worker);
-  const level = role === undefined ? undefined : effort[role];
+  const level = effortLevel(effort, workerRole(worker));
   if (level === undefined) return worker;
   return { ...worker, harness: { ...worker.harness, reasoningLevel: level } };
 }

@@ -1,12 +1,18 @@
 /** The work of `ofs models`; `src/cli/commands/models.ts` declares the command. */
 import { resolveAdapters } from "../../harness/adapters.js";
-import { listAdapterModels, type AdapterModels } from "../../harness/models.js";
+import {
+  listAdapterModels,
+  type AdapterModels,
+  type ListModelsOptions,
+} from "../../harness/models.js";
 import type { CliContext, CliIO } from "../context.js";
 import { EXIT } from "../exit.js";
 import { json, withRuntime } from "../shared.js";
 
 export interface ModelsFlags {
   json?: boolean;
+  /** Select this model in the session before the levels are read. */
+  model?: string;
 }
 
 /**
@@ -78,9 +84,9 @@ export function modelsAction(
       );
       return EXIT.usage;
     }
-    const found = await listAdapterModels(name, adapter, {
-      env: runtime.env,
-    });
+    const listOptions: ListModelsOptions = { env: runtime.env };
+    if (opts.model !== undefined) listOptions.model = opts.model;
+    const found = await listAdapterModels(name, adapter, listOptions);
     if (opts.json) json(context.io, found);
     else printModels(context.io, found);
     return EXIT.ok;

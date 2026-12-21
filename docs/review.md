@@ -72,10 +72,18 @@ exactly as before.
 A role is also how one task asks for another reasoning level: `ofs run --effort high` is the
 level of the role `worker` for that task only, and `--effort reviewer=high` the reviewer's
 ([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---ticket-k---onto-t---attach-file---detach---json)).
-It wins over the `reasoningLevel` of that role's mapping, and over the level of the entry the
-reviewer was chosen from — at high risk the **escalation** still decides which model reviews, and
-the task's level decides what that model runs at. A worker without a role is reached by no
-`--effort`: the level it asks for is asked for by role.
+A worker without a role is reached by no `--effort`: the level is asked for by role.
+
+The level a **review** runs at is resolved when the visit starts and recorded in its
+`review.assigned`, so the event and the turns cannot disagree. Highest first:
+
+1. the level the task asked for for that role (`ofs run --effort reviewer=<level>`);
+2. the `reasoningLevel` of the entry the reviewer was chosen from — its `escalation`'s at high
+   risk, since the escalation decides which **model** reviews and the entry decides its level;
+3. the review worker's own `harness.reasoningLevel`, which the role mapping keeps when it names
+   none — only when the chosen reviewer runs on that worker's own adapter, because a level means
+   nothing on an adapter that was never asked whether it offers it;
+4. else the level the agent uses by default.
 
 A role the machine does not map, or a mapping that names an adapter the machine does not have,
 is an error. It names the role, the worker and the config key to add:
@@ -302,6 +310,8 @@ Logged in the review stage's run (see [`events.md`](events.md)):
 
 - `risk.computed {visit, tier, mechanicalTier, declaredTier, modelTier, reasons}`
 - `review.assigned {visit, role, adapter, model, reasoningLevel?, author, authorAdapter, authorModel, independence, escalated, escalationMissing}`
+  — `reasoningLevel` is the level the turns of that visit run at, resolved as above (absent when
+  nothing names one and the agent's own default stands)
 - `review.skipped {visit, tier, reason}`
 
 A factory that delivers can close the pull request's description with the outcome of its own

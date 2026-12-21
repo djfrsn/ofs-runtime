@@ -5,9 +5,13 @@
  * checks: what is asserted is the level each turn's worker carries.
  */
 import { describe, expect, it } from "vitest";
-import { parseEffort } from "../../src/exec/effort.js";
-import { reply } from "../../src/exec/fake-agent.js";
-import type { TurnRequest } from "../../src/model/types.js";
+import {
+  effortLevel,
+  parseEffort,
+  withTaskEffort,
+} from "../../src/exec/effort.js";
+import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
+import type { EffectiveWorker, TurnRequest } from "../../src/model/types.js";
 import { logOf, registered, reviewRules } from "../review/helpers.js";
 import { ANTHROPIC_ONLY, type Roles } from "../review/machines.js";
 import { cli, fakeDrivers, parseJson, taskIdFrom, useTemp } from "./helpers.js";
@@ -26,14 +30,41 @@ function levels(calls: TurnRequest[], worker: string): Array<string | null> {
   return seen;
 }
 
+/** One turn as these tests read it: the visit, the session it ran in, and its level. */
+function turnsOf(
+  calls: TurnRequest[],
+  worker: string,
+): Array<{ visit: number | undefined; session: string; level: string | null }> {
+  return calls
+    .filter((call) => call.worker.id === worker)
+    .map((call) => ({
+      visit: call.meta.visit,
+      session: call.sessionKey,
+      level: call.worker.harness.reasoningLevel ?? null,
+    }));
+}
+
+/** The `reasoningLevel` of the task's first `review.assigned`, as its log holds it. */
+async function assignedLevel(
+  home: string,
+  taskId: string,
+): Promise<string | undefined> {
+  const assigned = (await logOf(home, taskId)).find(
+    (e) => e.type === "review.assigned",
+  );
+  expect(assigned, "the task has a review.assigned").toBeDefined();
+  return z.string().optional().parse(assigned?.payload["reasoningLevel"]);
+}
+
 /** Runs one task of the review factory with these roles and `ofs run` options. */
 async function runTask(
   roles: Roles,
   args: string[],
   spec: Parameters<typeof registered>[2] = {},
+  rules: FakeRule[] = reviewRules(),
 ): Promise<{ home: string; taskId: string; calls: TurnRequest[] }> {
   const { home, repo } = await registered(temp, roles, spec);
-  const drivers = fakeDrivers(reviewRules());
+  const drivers = fakeDrivers(rules);
   const run = await cli(["run", "Add a greet function.", ...args], {
     home,
     cwd: repo,
@@ -41,6 +72,64 @@ async function runTask(
   });
   expect(run.code, run.err).toBe(0);
   return { home, taskId: taskIdFrom(run.out), calls: drivers.calls() };
+}
+
+/**
+ * A rework round: the first review requests changes and the foreman sends the task back, the
+ * second approves and it ends. The replies depend only on the turn, never on call order.
+ */
+function reworkRules(): FakeRule[] {
+  return reviewRules({
+    extra: [
+      {
+        kind: "stage",
+        stage: "review",
+        visit: 1,
+        reply: {
+          result: {
+            status: "done",
+            outputs: {
+              verdict: "changes_requested",
+              findings: [
+                {
+                  file: "src/greet.js",
+                  line: 1,
+                  severity: "low",
+                  description: "say hello properly",
+                },
+              ],
+            },
+          },
+        },
+      },
+      {
+        kind: "edge",
+        stage: "review",
+        reply: (turn) => ({
+          result: {
+            edge: turn.prompt.includes("(visit 2)") ? 2 : 1,
+            reason: "scripted",
+          },
+        }),
+      },
+    ],
+  });
+}
+
+/** A worker that declares this role, for the unit checks of the effort map. */
+function roleWorker(role: string): EffectiveWorker {
+  return {
+    id: "coder",
+    local: true,
+    role: "custom",
+    prompt: "You implement changes.",
+    harness: { type: "claude-code", model: "test-model" },
+    secrets: [],
+    mcpServers: {},
+    requiredRepos: [],
+    hooks: [],
+    ext: { "x-role": role },
+  };
 }
 
 /** The roles of `ANTHROPIC_ONLY` with a `reasoningLevel` on some of them. */
@@ -98,19 +187,35 @@ describe("ofs run --effort", () => {
     expect(levels(calls, "implementer")).toEqual(["medium"]);
   });
 
-  it("holds for every stage, session and visit of the task", async () => {
+  it("holds for every stage, session and visit, a rework round included", async () => {
     const { calls } = await runTask(
       ANTHROPIC_ONLY,
-      ["--effort", "foreman=high"],
-      {
-        foremanRole: "foreman",
-      },
+      [
+        "--effort",
+        "high",
+        "--effort",
+        "reviewer=high",
+        "--effort",
+        "foreman=high",
+      ],
+      { foremanRole: "foreman" },
+      reworkRules(),
     );
-    // Every turn of the foreman: the edge choices of the scope, in both of its sessions.
-    expect(levels(calls, "foreman")).toEqual(["high"]);
-    expect(
-      calls.filter((c) => c.worker.id === "foreman").length,
-    ).toBeGreaterThan(0);
+    // The review sent the change back once, so the implementer has two visits and the reviewer
+    // two of its own, each in a session of its own (a review always starts a new one).
+    const implement = turnsOf(calls, "implementer");
+    expect(implement.map((t) => t.visit)).toEqual([1, 2]);
+    expect(implement.map((t) => t.level)).toEqual(["high", "high"]);
+    // The same session for both visits of the implementer: the second turn resumed it.
+    expect(new Set(implement.map((t) => t.session)).size).toBe(1);
+    const review = turnsOf(calls, "reviewer");
+    expect(review.map((t) => t.visit)).toEqual([1, 2]);
+    expect(review.map((t) => t.level)).toEqual(["high", "high"]);
+    expect(new Set(review.map((t) => t.session)).size).toBe(2);
+    // The foreman's routing turns, in both rounds.
+    const foreman = turnsOf(calls, "foreman");
+    expect(foreman.length).toBeGreaterThan(1);
+    expect(new Set(foreman.map((t) => t.level))).toEqual(new Set(["high"]));
   });
 });
 
@@ -150,6 +255,29 @@ describe("the precedence of a reasoning level", () => {
   it("4. no level at all: the agent's own default", async () => {
     const { calls } = await runTask(ANTHROPIC_ONLY, []);
     expect(levels(calls, "implementer")).toEqual([null]);
+  });
+
+  // The same four steps for the reviewer, whose harness is rebuilt from `review.assigned`: the
+  // level of the entry the reviewer came from, and the worker's own as the fallback under it.
+  it("holds for the reviewer too, and `review.assigned` says the level its turns use", async () => {
+    const mapped = await runTask(withLevels({ reviewer: "low" }), []);
+    expect(levels(mapped.calls, "reviewer")).toEqual(["low"]);
+    expect(await assignedLevel(mapped.home, mapped.taskId)).toBe("low");
+
+    const ownLevel = await runTask(ANTHROPIC_ONLY, [], FACTORY_LEVEL);
+    expect(levels(ownLevel.calls, "reviewer")).toEqual(["medium"]);
+    expect(await assignedLevel(ownLevel.home, ownLevel.taskId)).toBe("medium");
+
+    const none = await runTask(ANTHROPIC_ONLY, []);
+    expect(levels(none.calls, "reviewer")).toEqual([null]);
+    expect(await assignedLevel(none.home, none.taskId)).toBeUndefined();
+
+    const asked = await runTask(withLevels({ reviewer: "low" }), [
+      "--effort",
+      "reviewer=high",
+    ]);
+    expect(levels(asked.calls, "reviewer")).toEqual(["high"]);
+    expect(await assignedLevel(asked.home, asked.taskId)).toBe("high");
   });
 });
 
@@ -198,6 +326,27 @@ describe("a level the person gave wrongly", () => {
     expect(parseEffort(["x".repeat(33)])).toMatchObject({
       problem: expect.stringContaining("is not a plain word"),
     });
+  });
+
+  // `constructor` and `toString` are role names like any other: what a task did not ask for must
+  // not come out of `Object.prototype` and reach a session as a level.
+  it("reads own entries only, so a role named after a member of Object is a role", () => {
+    expect(parseEffort(["constructor=high"])).toEqual({
+      effort: { constructor: "high" },
+    });
+    expect(parseEffort(["toString=high", "toString=low"])).toMatchObject({
+      problem: expect.stringContaining("given twice"),
+    });
+    const asked = { constructor: "high" };
+    expect(effortLevel(asked, "constructor")).toBe("high");
+    expect(effortLevel({}, "constructor")).toBeUndefined();
+    expect(effortLevel({}, "toString")).toBeUndefined();
+    expect(
+      withTaskEffort(roleWorker("constructor"), {}).harness.reasoningLevel,
+    ).toBeUndefined();
+    expect(
+      withTaskEffort(roleWorker("constructor"), asked).harness.reasoningLevel,
+    ).toBe("high");
   });
 });
 
