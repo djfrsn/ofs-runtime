@@ -241,6 +241,16 @@ panel **Where the tasks are** lists every unfinished task with its stage and a l
 count says what it counts — *2 unfinished tasks of this factory* — beside the number (decision
 194). Both follow the event stream: a task that moves shows within about a second, with no reload.
 
+The panel **Triggers** lists the factory's poll triggers, as `ofs triggers --factory` prints them
+([cli.md](cli.md#ofs-triggers-automation---factory-f---limit-n---json)): each automation with its
+schedule, the time and result of its last poll (`ok` or `failed` with the reason) and its counts,
+a link to each task that poll started, and when it is next due. When no `ofs start` process runs
+it says the triggers are not being polled and gives no due time; a factory without one says so.
+It reloads on this factory's events, as the live layer does. Its data is
+`GET /api/factory/<id>/triggers`; `GET /api/factory/<id>/triggers/<automation>` (`?limit=`,
+default 20) gives one trigger's polls newest first, as `ofs triggers <automation>` does. Both read
+the poll log from the store opened read-only and never run a poll.
+
 Click a stage, or Tab to it and press Enter or Space, and its **definition** opens beside the graph:
 the scope, the worker and what it runs on, the session mode, the visit and attempt limits, every
 transition with its condition, the prompt, the inputs, the outputs and the output schema, the checks

@@ -577,6 +577,86 @@ web-factory t-p4n8vd waiting_gate at gate ship (g-m2qa7c)
 runtime stopped: 2 runs, 0 with errors
 ```
 
+What is armed and what it did: [`ofs triggers`](#ofs-triggers-automation---factory-f---limit-n---json).
+
+### `ofs triggers [<automation>] [--factory F] [--limit N] [--json]`
+
+The poll triggers `ofs start` runs, read only: it never runs a poll command, starts no task,
+arms no trigger and writes no store (it opens `$OFS_HOME` read-only, as `ofs ui` does). The
+factory's files are read as the map of `ofs ui` reads them: the working tree, or a branch's
+commit as last fetched, offline. A factory whose files do not validate polls nothing, and is
+listed with the reason.
+
+Without an automation it lists every poll trigger of every registered factory (of the one
+`--factory` names): the automation, its schedule (each `cron` as written), its command and
+`maxItems`, the time and result of its **last poll** with its counts (items listed, new, started,
+held, refused), or `never`, and when it is **next due**. A factory without a poll trigger says it
+has none; the exit code is 0.
+
+"Next due" is when `ofs start` polls it next: the first time of its schedule after the later of
+its last poll and when `ofs start` first saw it (`(due now)` when that time has passed and the
+poll is about to run). It means something only while an `ofs start` process runs: without one,
+the output says the triggers are not being polled and gives no due time.
+
+```console
+$ ofs triggers
+web-factory
+  issues  schedule */15 * * * *  (run: node inbox/list.mjs; maxItems 10)
+    last poll: 2026-03-04T10:15:00.000Z  ok; 3 items, 1 new, 1 started, 0 held, 0 refused
+    next due: 2026-03-04T10:30:00.000Z
+docs-factory: no poll triggers
+
+$ ofs triggers            # no ofs start running
+no ofs start process is running: the triggers are not being polled (start one with: ofs start)
+web-factory
+  issues  schedule */15 * * * *  (run: node inbox/list.mjs; maxItems 10)
+    last poll: 2026-03-04T10:15:00.000Z  ok; 3 items, 1 new, 1 started, 0 held, 0 refused
+    next due: not polled (no ofs start process is running)
+```
+
+With an automation it shows that trigger's last polls, newest first, `--limit` of them (default
+20): each with its time, its result (`failed: <reason>` for a failed one), its counts, the tasks
+it started with their keys, the keys it held and the keys it refused with the reason. The
+automation is looked for in every registered factory (in the one `--factory` names); a name that
+is no automation with a poll trigger fails with exit code 2 and names the ones that have one, and
+a name two factories have asks for `--factory`.
+
+```console
+$ ofs triggers issues --limit 2
+web-factory/issues  schedule */15 * * * *  (run: node inbox/list.mjs)
+next due: 2026-03-04T10:30:00.000Z
+last 2 of 14 polls, newest first:
+  2026-03-04T10:15:00.000Z  ok; 3 items, 2 new, 1 started, 0 held, 1 refused
+    started t-p4n8vd (issue-12)
+    refused issue-13: web-factory requires acceptance criteria
+  2026-03-04T10:00:00.000Z  failed: the command exited with code 3; 0 items, 0 new, 0 started, 0 held, 0 refused
+```
+
+Times are ISO 8601 on the runtime's clock, as `ofs tasks` prints them.
+
+With `--json`, the list is one object:
+
+| Field | |
+| --- | --- |
+| `now` | The time it was read. |
+| `polling` | Whether an `ofs start` process runs: only then are the triggers polled. |
+| `factories[]` | One per factory: `factory` (`id`, `name`), `triggers[]`, and `problem` when its triggers could not be read (its files do not validate, its folder is gone, its store cannot be read). |
+| `triggers[].automation` | The automation's name. |
+| `triggers[].schedule` | Each `cron` of its schedule triggers, as written. |
+| `triggers[].run` | The poll's command. |
+| `triggers[].maxItems`, `triggers[].timeoutSeconds` | Its settings, with their defaults filled in. |
+| `triggers[].stage` | The stage its tasks start at; absent for the blueprint's start. |
+| `triggers[].lastPoll` | Its last poll, a poll as below; absent when it never polled. |
+| `triggers[].nextDue` | When it is next due; absent when `polling` is false (or no time of its schedule comes). |
+
+With an automation, `--json` prints `now`, `polling`, `factory` (`id`, `name`), `trigger` (as
+in `triggers[]` above), `polls[]` (newest first, at most `--limit`) and `total` (how many polls
+the automation has in all). A poll is its row of the poll log
+([`execution.md`](execution.md#poll-triggers)): `automation`, `at` (when it started), `result`
+(`ok` or `failed`), `reason` (a failed poll's), `exitCode` (null when it was stopped), `items`,
+`new`, `started[]` (`key`, `taskId`), `held[]` (keys), `refused[]` (`key`, `reason`) and
+`output` (the tail of a failed poll's output).
+
 ### `ofs inbox [--json]`
 
 The open gates of every factory, each labelled with its factory, task, stage, gate name,

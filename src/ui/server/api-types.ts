@@ -787,6 +787,55 @@ export interface FactoryLiveResponse {
   visits: MapVisitView[];
 }
 
+/** One poll of a poll trigger, as the poll log keeps it (`ofs triggers`, docs/cli.md). */
+export interface PollView {
+  automation: string;
+  at: string;
+  result: "ok" | "failed";
+  reason?: string;
+  exitCode: number | null;
+  items: number;
+  new: number;
+  started: Array<{ key: string; taskId: string }>;
+  held: string[];
+  refused: Array<{ key: string; reason: string }>;
+  output?: string;
+}
+
+/** One poll trigger: what it is, its last poll and when it is next due. */
+export interface TriggerView {
+  automation: string;
+  schedule: string[];
+  run: string;
+  maxItems: number;
+  timeoutSeconds: number;
+  stage?: string;
+  lastPoll?: PollView;
+  /** Absent when no `ofs start` process polls. */
+  nextDue?: string;
+}
+
+/** `GET /api/factory/<id>/triggers`: the factory's poll triggers. */
+export interface FactoryTriggersResponse {
+  now: string;
+  /** Whether an `ofs start` process runs: only then are the triggers polled. */
+  polling: boolean;
+  factory: { id: string; name: string };
+  triggers: TriggerView[];
+  /** Why the triggers could not be read. */
+  problem?: string;
+}
+
+/** `GET /api/factory/<id>/triggers/<automation>`: that trigger's last polls, newest first. */
+export interface TriggerPollsResponse {
+  now: string;
+  polling: boolean;
+  factory: { id: string; name: string };
+  trigger: TriggerView;
+  polls: PollView[];
+  total: number;
+}
+
 // ---------------------------------------------------------------------------
 // The numbers (`#/numbers`)
 // ---------------------------------------------------------------------------
