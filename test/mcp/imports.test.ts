@@ -109,7 +109,11 @@ describe("spawnDetached", () => {
       command: process.execPath,
       args: [
         "-e",
-        "setImmediate(() => require('node:fs').writeFileSync('done', String(process.pid)))",
+        // Resolve the marker from the requested cwd, then release the Windows
+        // directory handle before publishing completion and exiting.
+        `const done = require("node:path").resolve("done");
+         process.chdir("..");
+         setImmediate(() => require("node:fs").writeFileSync(done, String(process.pid)));`,
       ],
       cwd,
       env: process.env,
