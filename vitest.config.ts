@@ -40,6 +40,8 @@ const shared = {
   // A hook that builds a git repository commit by commit takes over the default 10 s on a
   // slow runner (the Windows job) and under load; it guards nothing a longer limit loses.
   hookTimeout: process.platform === "win32" ? 180_000 : 60_000,
+  // The pool reads this from the project and not from the root.
+  maxWorkers: MAX_WORKERS,
 };
 
 // Deterministic tests only. Tests that call a real model live in test/real and
@@ -47,12 +49,17 @@ const shared = {
 // with `npm run test:browser` (vitest.browser.config.ts).
 export default defineConfig({
   test: {
-    // Vitest reads the projects' own; Knip reads this one, and without it would take the tests of
-    // ui/ and app/ for this suite's.
+    // For Knip, which without it would take the tests of ui/ and app/ for this suite's. A project
+    // that extended this configuration would add it to its own list and run every test, so none
+    // does (`extends: false`; test/quality/projects.test.ts checks the lists).
     include: ["test/**/*.test.ts"],
     projects: [
-      { test: { ...shared, name: "suite", include: ["test/**/*.test.ts"] } },
       {
+        extends: false,
+        test: { ...shared, name: "suite", include: ["test/**/*.test.ts"] },
+      },
+      {
+        extends: false,
         // The control room's server tests once more, against the server of `ofs ui --next`
         // (`startUiServer` in test/ui/helpers.ts). Two files are not tests of a server: one is of
         // the command, one reads the source.
@@ -71,7 +78,6 @@ export default defineConfig({
     ],
     // Once per run, for both projects.
     globalSetup: ["test/helpers/global-setup.ts"],
-    maxWorkers: MAX_WORKERS,
     // The floor of `npm run test:coverage` (docs/quality.md). Each page has its own, in ui/ and app/.
     coverage: {
       provider: "v8",
