@@ -743,6 +743,49 @@ reviewers apart: each catches every planted bug. `claude-sonnet-5-6` wrote about
 tokens for a recorded review at `high` and 27,400 at `xhigh`, against about 2,000 for
 `claude-sonnet-5-5`, which is the evidence that the level passed in the environment is applied.
 
+### Where reviewers separate: defects planted in this repository's own changes, 2026-12-22
+
+A floor first: `claude-haiku-5-5` caught 10 of the 11 planted cases of the shipped suite with no
+false alarm, for $0.07 in all. Cases the smallest model passes cannot rank a larger one.
+
+Then cases of real size, kept outside the repository: two merged changes of this repository (30
+KB and 83 KB of diff, the second cut at the review's limit of 60 KB) with their original request
+and criteria, and defects planted in them. Where a test of the change gave a defect away, the
+test was removed, as a change with the defect would not have shipped it. Five set-ups; every miss
+below was read, not only counted.
+
+**One defect alone does not separate them.** A criterion broken on one line, a security hole
+visible only from code outside the diff, and a count that stops changing because of pruning
+elsewhere: each was caught by all five set-ups, the smallest model included (one run each).
+
+**Three defects in one change do.** Eight runs each over two variants of the case (in the second,
+the comments and unused imports that pointed at the defects were removed); `claude-sonnet-5-5`
+has seven, one review ended in a result that was not valid JSON.
+
+| Defect | `claude-haiku-5-5` | `claude-sonnet-5-5` | `gpt-6.3-astra` | `claude-sonnet-5-6` `high` | `claude-sonnet-5-6` `xhigh` |
+| --- | --- | --- | --- | --- | --- |
+| A criterion not met (a retry resumes at the failed step) | 8 of 8 | 7 of 7 | 8 of 8 | 8 of 8 | 8 of 8 |
+| Security: setup commands get the runtime's whole environment | 1 of 8 | 0 of 7 | 8 of 8 | 8 of 8 | 8 of 8 |
+| Order: a cancelled step is logged before the cancel is checked | 0 of 8 | 0 of 7 | 3 of 8 | 5 of 8 | 7 of 8 |
+| The same, in the variant without the comment that contradicts it | 0 of 4 | 0 of 4 | 0 of 4 | 1 of 4 | 3 of 4 |
+| Mean time and cost of a review | 39 s, $0.01 | 18 s, $0.09 | 38 s, about $0.34 | 60 s, $0.40 | 137 s, $0.61 |
+
+`claude-sonnet-5-5` and `claude-haiku-5-5` report the first defect and stop: each caught the
+security hole when it was the only defect and not when it stood beside another. The third defect
+ranks the other three, and most clearly once nothing in the text points at it.
+
+**A defect by omission separates on the verdict, not on the finding.** One deleted line (no
+reload when the live connection opens again), five runs each: `claude-sonnet-5-6` sent the change
+back in 5 of 5 at both levels; `gpt-6.3-astra` described the defect in 5 of 5 and approved each
+time, as a note; `claude-haiku-5-5` described it in 4 of 5 and `claude-sonnet-5-5` in 3 of 5,
+approving each time. No criterion of that task names the case, which is why a review against
+criteria lets it through as a note.
+
+**What this is not.** Three changes, two of them variants of one, four or five runs: enough to
+see the order, not to state a rate. The costs of `gpt-6.3-astra` are estimated from tokens. The
+shipped benchmark cannot score these cases: it knows one planted range per case and does not
+tell a blocking finding from a note.
+
 ## Failed tasks: cause and fix
 
 Every task that ended as failed gets a row here, with the cause found by reading the task and
