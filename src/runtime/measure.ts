@@ -1,6 +1,7 @@
 /** Connects `ofs score` and `ofs bench` (`src/measure`) to the runtime assembly. */
 import { MemorySessionTable } from "../harness/session-table.js";
 import type { MeasureDeps, MeasureFactory } from "../measure/deps.js";
+import { commandActor } from "./actor.js";
 import { chooseFactory } from "./api.js";
 import { openRuntime, type RuntimeOptions } from "./runtime.js";
 
@@ -42,6 +43,7 @@ export function runtimeMeasureDeps(options: RuntimeOptions = {}): MeasureDeps {
           env: runtime.env,
           // A benchmark's commands get the cleaned environment a run's commands get (239).
           commands: { parent: runtime.env, pass: config.commands.env.pass },
+          actor: commandActor(runtime),
           close: () => runtime.close(),
         };
       } catch (error) {

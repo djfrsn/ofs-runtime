@@ -1,3 +1,4 @@
+import { noteActor, type Actor } from "./actor.js";
 import { UnknownTaskError } from "./errors.js";
 import { newEvent, type PayloadMap } from "./events.js";
 import { rootRunId } from "./ids.js";
@@ -15,6 +16,8 @@ export interface Who {
   channel?: string;
   /** Whether it came from an interactive terminal; recorded when known. */
   interactive?: boolean;
+  /** Who it is in the one shape of `actor.ts`, recorded beside `by`. */
+  actor?: Actor;
 }
 
 export { rootRunId };
@@ -40,6 +43,7 @@ export function cancelTask(
       channel: who.channel ?? "api",
     };
     if (who.interactive !== undefined) payload.interactive = who.interactive;
+    noteActor(payload, who.actor);
     store.append(taskId, [newEvent("task.cancelled", payload)], {
       runId: rootRunId(taskId),
     });
@@ -72,6 +76,7 @@ export function retryTask(
     };
     if (who.interactive !== undefined) payload.interactive = who.interactive;
     if (who.note !== undefined) payload.note = who.note;
+    noteActor(payload, who.actor);
     store.append(taskId, [newEvent("task.retried", payload)], {
       runId: rootRunId(taskId),
     });

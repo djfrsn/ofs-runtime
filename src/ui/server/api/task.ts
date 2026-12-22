@@ -12,6 +12,7 @@ import {
   type StageVisit,
 } from "../../../numbers/index.js";
 import { z } from "zod";
+import { noteActor } from "../../../exec/actor.js";
 import { TERMINAL_STATUSES, type Store } from "../../../exec/store.js";
 import { getTask, readTaskEventsPage } from "../../../runtime/read.js";
 import { locateTask, LookupError } from "../../../runtime/records.js";
@@ -20,6 +21,7 @@ import type {
   RepositoryView,
   StageVisitView,
   TaskDetailView,
+  TaskDocumentView,
   TaskResponse,
   TurnInProgressView,
 } from "../api-types.js";
@@ -106,15 +108,19 @@ function taskDetailView(ctx: UiContext, taskId: string): TaskResponse {
     openGates: detail.openGates.map((g) => gateView(g, task.request)),
     finallyProblems: detail.finallyProblems,
     eventCount: store.countTaskEvents(taskId),
-    documents: detail.documents.map((d) => ({
-      name: d.name,
-      title: d.title,
-      kind: d.kind,
-      size: d.size,
-      version: d.version,
-      by: d.by,
-      at: d.at,
-    })),
+    documents: detail.documents.map((d) => {
+      const document: TaskDocumentView = {
+        name: d.name,
+        title: d.title,
+        kind: d.kind,
+        size: d.size,
+        version: d.version,
+        by: d.by,
+        at: d.at,
+      };
+      noteActor(document, d.actor);
+      return document;
+    }),
     rework: reworkCount(facts),
     runtimeAlive: ctx.home.machine().runtimeProcess?.alive ?? false,
   };
@@ -125,6 +131,7 @@ function taskDetailView(ctx: UiContext, taskId: string): TaskResponse {
   // Where the task's factory was read from (414); absent for a task from before the record.
   if (detail.factorySource !== undefined)
     view.factorySource = { ...detail.factorySource };
+  if (detail.createdBy !== undefined) view.createdBy = detail.createdBy;
   if (detail.delivery !== undefined) {
     const d = detail.delivery;
     view.delivery = {

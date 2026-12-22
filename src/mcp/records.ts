@@ -3,6 +3,7 @@
  * stays small; every gate carries the command the human runs and the statement that the agent
  * must not run it.
  */
+import { noteActor, type Actor } from "../exec/actor.js";
 import type { FactorySourceRecord } from "../exec/factory-source-types.js";
 import type { TaskResolution } from "../exec/resolution.js";
 import {
@@ -89,6 +90,8 @@ interface AgentGateNote {
   at: string;
   /** True when the note is older than the machine's limit (docs/config.md). */
   stale: boolean;
+  /** Who wrote it, as its event records them (docs/events.md). */
+  actor?: Actor;
 }
 
 /** The gate's note for an agent, or nothing when no note stands on it. */
@@ -102,6 +105,7 @@ function agentGateNote(gate: GateSummary): AgentGateNote | undefined {
     stale: note.stale,
   };
   if (note.delegate !== undefined) out.delegate = note.delegate;
+  noteActor(out, note.actor);
   return out;
 }
 
@@ -175,6 +179,8 @@ export interface AgentTask {
    * was recorded (414).
    */
   factorySource?: FactorySourceRecord;
+  /** Who created the task (docs/events.md); absent for one from before that was recorded. */
+  createdBy?: Actor;
 }
 
 export function agentTask(task: TaskSummary, requestMax = 300): AgentTask {
@@ -198,6 +204,7 @@ export function agentTask(task: TaskSummary, requestMax = 300): AgentTask {
   if (task.effort !== undefined) out.effort = task.effort;
   if (task.factorySource !== undefined)
     out.factorySource = { ...task.factorySource };
+  if (task.createdBy !== undefined) out.createdBy = task.createdBy;
   if (task.delivery !== undefined) {
     out.pullRequest = {
       url: task.delivery.url,
@@ -244,6 +251,8 @@ interface AnsweredGate {
   delegate?: string;
   /** Who answered, in words: `foreman-bot (delegate)`, or the plain `answeredBy` for a person. */
   answerer?: string;
+  /** Who answered, as the event records them (docs/events.md). */
+  actor?: Actor;
 }
 
 /** A task, what its status means, where it is and the gate it waits at. */
@@ -307,6 +316,7 @@ function answeredGate(g: GateSummary): AnsweredGate {
   if (g.answeredBy !== undefined) out.answeredBy = g.answeredBy;
   if (g.delegate !== undefined) out.delegate = g.delegate;
   if (g.answerer !== undefined) out.answerer = g.answerer;
+  noteActor(out, g.actor);
   return out;
 }
 

@@ -20,6 +20,7 @@
  * `resolved` value in the row that no event of the log leads to is a difference
  * (`task-resolved`).
  */
+import { noteActor, type Actor } from "./actor.js";
 import type { OfsEvent, TaskResolvedPayload } from "./events.js";
 
 /** A resolution as every reader carries it (`ofs show --json`, the MCP record, the API). */
@@ -32,6 +33,8 @@ export interface TaskResolution {
   by: string;
   /** Time of the `task.resolved` event. */
   at: string;
+  /** Who resolved it, as the event records them; absent in a log from before that. */
+  actor?: Actor;
 }
 
 /**
@@ -54,6 +57,7 @@ export function resolutionOf(
   };
   if (event.payload.commit !== undefined) out.commit = event.payload.commit;
   if (event.payload.repo !== undefined) out.repo = event.payload.repo;
+  noteActor(out, event.payload.actor);
   return out;
 }
 

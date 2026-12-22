@@ -16,6 +16,7 @@ import {
 import type { TaskArtifact } from "../deliver/artifact-types.js";
 import type { TaskOnto, TaskStack } from "../deliver/stack-types.js";
 import type { TaskDelivery } from "../deliver/types.js";
+import type { Actor } from "../exec/actor.js";
 import { answererText } from "../exec/answerer.js";
 import { taskEffort, type TaskEffort } from "../exec/effort.js";
 import {
@@ -153,6 +154,8 @@ export interface TaskSummary {
    * its `task.created` (docs/execution.md). Absent for a task a person or an agent started.
    */
   trigger?: TaskTrigger;
+  /** Who created it, from its `task.created`; absent for a task from before that was recorded. */
+  createdBy?: Actor;
   createdAt: string;
   updatedAt: string;
 }
@@ -189,6 +192,8 @@ export interface GateSummary {
   delegate?: string;
   /** Who answered, in words: `foreman-bot (delegate)`, or the plain `answeredBy` for a person. */
   answerer?: string;
+  /** Who answered, as `gate.answered` records them; given with a task's detail (`task-detail.ts`). */
+  actor?: Actor;
   answeredAt?: string;
   /**
    * The note that stands on the gate: who is looking at it, what they are doing, when they said
@@ -245,20 +250,25 @@ export function taskSummary(
   return Object.assign(out, createdFields(events));
 }
 
+type CreatedFields = Pick<
+  TaskSummary,
+  "factorySource" | "trigger" | "createdBy"
+>;
+
 /**
  * What the task's `task.created` among `events` says of where it came from: where its factory
- * was read from (414) and the poll trigger that started it.
+ * was read from (414), the poll trigger that started it and who created it.
  */
-function createdFields(
-  events: readonly OfsEvent[],
-): Pick<TaskSummary, "factorySource" | "trigger"> {
-  const out: Pick<TaskSummary, "factorySource" | "trigger"> = {};
+function createdFields(events: readonly OfsEvent[]): CreatedFields {
+  const out: CreatedFields = {};
   const created = events.find((e) => e.type === "task.created");
   if (created?.type !== "task.created") return out;
   if (created.payload.factorySource !== undefined)
     out.factorySource = created.payload.factorySource;
   if (created.payload.trigger !== undefined)
     out.trigger = created.payload.trigger;
+  if (created.payload.actor !== undefined)
+    out.createdBy = created.payload.actor;
   return out;
 }
 

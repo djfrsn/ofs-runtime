@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Json, JsonObject } from "../model/types.js";
 import type { OfsEvent, TextRef, WorkspacePreparedPayload } from "./events.js";
+import { actorSuffix } from "./actor.js";
 import { answererText } from "./answerer.js";
 import { describeDeliverEvent } from "../deliver/log-text.js";
 import { describeEdgeChoice } from "./edge-log.js";
@@ -71,7 +72,7 @@ export function renderLogText(
     const prefix = options.deterministic ? "" : `${event.time} #${event.seq} `;
     const cost = options.deterministic
       ? ""
-      : `${stepDurationSuffix(event)}${turnLineSuffix(event)}`; // decision 363
+      : `${stepDurationSuffix(event)}${turnLineSuffix(event)}${"actor" in event.payload ? actorSuffix(event.payload) : ""}`; // decision 363
     lines.push(`${prefix}${"  ".repeat(depth)}${text}${cost}`);
     if (event.type === "scope.entered") depth += 1;
   }

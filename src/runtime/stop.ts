@@ -3,6 +3,8 @@
  * `machine.ts`), so it arrives on every platform: the process watches for it (`watchStop`), and
  * the command waits until that process is gone (`stopRuntimeProcess`).
  */
+import type { Actor } from "../exec/actor.js";
+import { commandActor } from "./actor.js";
 import { pidAlive, type StopHow } from "./machine.js";
 import type { Runtime } from "./runtime.js";
 import { sleep } from "./sleep.js";
@@ -18,6 +20,8 @@ interface StopWatch {
   quit: AbortSignal;
   /** Reads the request now: one written before a step starts is seen before that step. */
   look(): void;
+  /** Who asked (`ofs stop`); undefined for the caller's own signal, and when nobody has. */
+  stoppedBy(): Actor | undefined;
   /** Ends the watch. */
   end(): void;
 }
@@ -25,6 +29,8 @@ interface StopWatch {
 interface StopWatchAsk {
   /** What was asked of this process so far. */
   asked: () => StopHow | undefined;
+  /** Who asked it, when the request says so. */
+  askedBy: () => Actor | undefined;
   /** The caller's own signal (Ctrl-C): the same as a request to stop. */
   signal: AbortSignal | undefined;
   everyMs: number;
@@ -39,10 +45,12 @@ export function watchStop(ask: StopWatchAsk): StopWatch {
   const stop = new AbortController();
   const quit = new AbortController();
   let seen: StopHow | undefined;
+  let by: Actor | undefined;
   const look = () => {
     const how = ask.asked();
     if (how === undefined || how === seen) return;
     seen = how;
+    by = ask.askedBy();
     ask.onAsked(how);
     stop.abort();
     if (how === "now") quit.abort();
@@ -52,6 +60,7 @@ export function watchStop(ask: StopWatchAsk): StopWatch {
     stop: ask.signal ? AbortSignal.any([ask.signal, stop.signal]) : stop.signal,
     quit: quit.signal,
     look,
+    stoppedBy: () => by,
     end: () => clearInterval(timer),
   };
 }
@@ -99,7 +108,10 @@ export async function stopRuntimeProcess(
   options: StopRuntimeOptions,
 ): Promise<StopResult> {
   const { machine, pollMs } = runtime;
-  const asked = machine.askToStop(options.now ? "now" : "after-steps");
+  const asked = machine.askToStop(
+    options.now ? "now" : "after-steps",
+    commandActor(runtime),
+  );
   if (asked.kind !== "asked") return asked;
   const { pid, owner, steps } = asked;
   options.onAsked({ pid, steps });

@@ -35,6 +35,7 @@ describe("benchmarks with gates and stage targets", () => {
         choice: "yes",
         by: "benchmark-script",
         channel: "benchmark",
+        actor: { kind: "runtime", name: "runtime", via: "runtime" },
       },
     ]);
     const turned = bench

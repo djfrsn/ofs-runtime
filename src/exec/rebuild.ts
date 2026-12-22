@@ -1,4 +1,5 @@
 import type { Json } from "../model/types.js";
+import { noteActor } from "./actor.js";
 import type { GateMode, OfsEvent, TaskStatusValue } from "./events.js";
 import type { GateNote } from "./gate-note-types.js";
 import type { Position } from "./position.js";
@@ -231,6 +232,7 @@ function recordNote(
   };
   if (event.payload.delegate !== undefined)
     note.delegate = event.payload.delegate;
+  noteActor(note, event.payload.actor);
   gate.note = note;
 }
 

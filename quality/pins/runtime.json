@@ -196,10 +196,6 @@
     "src/review/validate.ts": {
       "anti-slop(no-runtime-typeof)": 4
     },
-    "src/runtime/human.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 4,
-      "anti-slop(no-known-value-widening)": 1
-    },
     "src/runtime/improve.ts": {
       "anti-slop(no-runtime-typeof)": 1
     },
