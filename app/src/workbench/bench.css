@@ -1,11 +1,9 @@
-/* The sections of the components. Nothing here sets the look of an element inside a state. */
-.bench-parts {
-  display: grid;
-  gap: var(--ofs-space-6);
+/* The section of a component. Nothing here sets the look of an element inside a state. */
+.bench-component {
   padding: var(--ofs-space-6) var(--ofs-space-8);
 }
 
-.bench-parts > section > h2 {
+.bench-component > section > h2 {
   margin: 0 0 var(--ofs-space-3);
   color: var(--ofs-ink-900);
   font: var(--ofs-text-section-title);
@@ -24,6 +22,14 @@
 
 .bench-paper[data-surface="card"] {
   background: var(--ofs-surface-card);
+}
+
+.bench-paper[data-surface="sidebar"] {
+  background: var(--ofs-surface-sidebar);
+}
+
+.bench-paper[data-surface="canvas"] {
+  background: var(--ofs-surface-canvas);
 }
 
 .bench-paper > h3 {
@@ -47,6 +53,10 @@
   font: var(--ofs-text-mono-id);
 }
 
+.bench-paper[data-narrow="true"] > .bench-state > :last-child {
+  max-width: 320px;
+}
+
 .bench-tile {
   padding: var(--ofs-space-2);
   border: 1px solid var(--ofs-line-node);
@@ -55,20 +65,26 @@
   overflow-wrap: anywhere;
 }
 
-.bench-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ofs-space-1) var(--ofs-space-4);
-  padding: var(--ofs-space-2) var(--ofs-space-8);
-  border-bottom: 1px solid var(--ofs-line-hairline);
+/* Room for a popup that is held open: over its control, or (large) under it. */
+.bench-room {
+  padding: 72px 0 0 120px;
 }
 
-.bench-nav a {
-  color: var(--ofs-accent);
-  font: var(--ofs-text-nav);
-  line-height: var(--ofs-size-hit);
+.bench-room[data-size="large"] {
+  min-height: 240px;
+  padding: 0;
 }
 
-.bench-nav a[aria-current="page"] {
-  color: var(--ofs-ink-900);
+/* Holds what is drawn over the whole page: `contain` makes `fixed` mean this box. */
+.bench-stage {
+  width: 560px;
+  max-width: 100%;
+  height: 320px;
+  overflow: hidden;
+  contain: layout;
+}
+
+/* Room for five toasts, also where the reader's text is larger. */
+.bench-stage[data-size="large"] {
+  height: 600px;
 }

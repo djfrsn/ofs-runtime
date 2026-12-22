@@ -129,7 +129,7 @@
 .ofs-chart-values {
   display: grid;
   padding: var(--ofs-space-2) var(--ofs-space-3);
-  border: 1px solid var(--ofs-line-hairline);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
   border-radius: var(--ofs-radius-md);
   animation: ofs-chart-values var(--ofs-duration-popup) var(--ofs-ease);
   background: var(--ofs-surface-card);
@@ -187,12 +187,6 @@
   cursor: pointer;
   font: var(--ofs-text-label);
   line-height: var(--ofs-size-hit);
-}
-
-.ofs-chart-numbers summary:is([data-force="focus"] *),
-.ofs-chart .recharts-surface:is([data-force="focus"] *) {
-  outline: var(--ofs-size-focus) solid var(--ofs-accent);
-  outline-offset: var(--ofs-size-focus);
 }
 
 .ofs-chart-numbers summary:is(:hover, [data-force="hover"] *) {

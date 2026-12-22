@@ -1,5 +1,5 @@
 import type { BenchState, Surface } from "../workbench/bench.tsx";
-import type { DataState } from "./notice.tsx";
+import type { DataState } from "./data-state.tsx";
 import { ELSEWHERE, LONG, UNBROKEN } from "./samples.ts";
 import type { Column, TableRow } from "./table-order.ts";
 import { Table } from "./table.tsx";

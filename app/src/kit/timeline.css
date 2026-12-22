@@ -23,9 +23,16 @@
     minmax(0, 1fr);
   align-items: start;
   /* A row of one line is as high as a row of a table, its line included. */
-  padding: calc((var(--ofs-size-row) - var(--ofs-size-hit) - 1px) / 2)
+  padding: calc(
+      var(--ofs-size-row) /
+      2 -
+      var(--ofs-size-hit) /
+      2 -
+      var(--ofs-border-width) /
+      2
+    )
     var(--ofs-space-3);
-  border-bottom: 1px solid var(--ofs-line-row);
+  border-bottom: var(--ofs-border-width) solid var(--ofs-line-row);
   inset-block-start: 0;
 }
 
@@ -54,7 +61,7 @@
 
 .ofs-timeline-from {
   padding: 0 var(--ofs-space-2);
-  border: 1px solid var(--ofs-line-node);
+  border: var(--ofs-border-width) solid var(--ofs-line-node);
   border-radius: var(--ofs-radius-sm);
   color: var(--ofs-ink-500);
   font: var(--ofs-text-micro);
@@ -68,9 +75,4 @@
   align-items: center;
   margin: 0;
   padding: 0 var(--ofs-space-3);
-}
-
-.ofs-timeline:is([data-force="focus"] *) {
-  outline: var(--ofs-size-focus) solid var(--ofs-accent);
-  outline-offset: var(--ofs-size-focus);
 }

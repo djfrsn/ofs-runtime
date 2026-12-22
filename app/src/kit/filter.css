@@ -1,3 +1,5 @@
+@import "./field.css";
+
 .ofs-filter {
   min-width: 0;
   margin: 0;
@@ -17,7 +19,7 @@
 
 .ofs-filter-row {
   display: flex;
-  min-height: var(--ofs-size-icon-button);
+  min-height: var(--ofs-size-button);
   flex-wrap: wrap;
   align-items: center;
   gap: var(--ofs-space-2);
@@ -29,11 +31,11 @@
   box-sizing: border-box;
   min-width: var(--ofs-size-hit);
   max-width: 100%;
-  min-height: var(--ofs-size-icon-button);
+  min-height: var(--ofs-size-button);
   align-items: center;
   justify-content: center;
   padding: 0 var(--ofs-space-3);
-  border: 1px solid var(--ofs-line-node);
+  border: var(--ofs-border-width) solid var(--ofs-line-node);
   border-radius: var(--ofs-radius-md);
   background: var(--ofs-surface-card);
   color: var(--ofs-ink-700);
@@ -58,40 +60,19 @@
   transition: none;
 }
 
-.ofs-filter-choice:is(:has(:focus-visible), [data-force="focus"] *),
-.ofs-filter-bound input:is([data-force="focus"] *) {
-  outline: var(--ofs-size-focus) solid var(--ofs-accent);
-  outline-offset: var(--ofs-size-focus);
-}
-
 .ofs-filter-bound {
   display: inline-flex;
   align-items: center;
   gap: var(--ofs-space-2);
 }
 
-.ofs-filter-bound input {
-  box-sizing: border-box;
+/* A field of the kit, as wide as a number. */
+.ofs-filter-bound .kit-input {
   width: var(--ofs-size-column-small);
-  height: var(--ofs-size-icon-button);
-  padding: 0 var(--ofs-space-2);
-  border: 1px solid var(--ofs-line-node);
-  border-radius: var(--ofs-radius-md);
-  background: var(--ofs-surface-card);
-  color: var(--ofs-ink-900);
-  font: var(--ofs-text-body);
   font-variant-numeric: var(--ofs-numeric-in-place);
 }
 
-.ofs-filter-bound input:is(:hover, [data-force="hover"] *) {
-  border-color: var(--ofs-ink-300);
-}
-
-.ofs-filter-bound input[aria-invalid="true"] {
-  border-color: var(--ofs-status-fail);
-}
-
-.ofs-filter:disabled :is(.ofs-filter-choice, .ofs-filter-bound input) {
+.ofs-filter:disabled .ofs-filter-choice {
   border-color: var(--ofs-line-hairline);
   background: var(--ofs-surface-muted);
   color: var(--ofs-ink-disabled);

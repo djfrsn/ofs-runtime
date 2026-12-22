@@ -5,16 +5,16 @@
 import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import {
-  cssOf,
+  computed,
   moved,
   type Moved,
-  SECTIONS,
-  serveParts,
+  servedSections,
+  settled,
   state,
-  token,
-} from "./parts.js";
+  style,
+} from "./support.js";
 
-const onPart = serveParts();
+const onSection = servedSections();
 
 const EASE = "cubic-bezier(0.2, 0.7, 0.2, 1)";
 
@@ -58,7 +58,7 @@ const ANIMATED: Animated[] = [
       await button.focus();
       await page.keyboard.press("Enter");
     },
-    on: "ofs-table-button",
+    on: "kit-button",
     name: "background-color",
     duration: 120,
   },
@@ -106,8 +106,11 @@ const ANIMATED: Animated[] = [
     what: "the values of a chart, a popup",
     part: "chart",
     act: async (page) => {
-      await state(page, "Line").locator("svg[role=img]").focus();
+      const chart = state(page, "Line");
+      // The focus shows the first day and the key goes on to the next.
+      await chart.locator("svg[role=img]").focus();
       await page.keyboard.press("ArrowRight");
+      await chart.locator(".ofs-chart-values").getByText("Tue").waitFor();
     },
     on: "ofs-chart-values",
     name: "ofs-chart-values",
@@ -136,24 +139,34 @@ const isOf = ({ on, name }: Animated) =>
 
 describe("motion", () => {
   it.each(ANIMATED)("$what takes its token and ends in time", async (one) => {
-    await onPart(one.part, async (page) => {
-      await one.act?.(page);
-      const mine = async () => (await moved(page)).filter(isOf(one));
-      await expect.poll(async () => (await mine()).length).toBeGreaterThan(0);
-      await expect
-        .poll(async () => (await mine()).every(({ ended }) => ended))
-        .toBe(true);
-      for (const move of await mine())
-        expect(move).toMatchObject({
-          duration: one.duration,
-          easing: EASE,
-          endless: false,
-        });
-    });
+    await onSection(
+      one.part,
+      async (page) => {
+        const mine = async () => (await moved(page)).filter(isOf(one));
+        if (one.act !== undefined) {
+          // What the page itself moves, the popups held open among it, is over and forgotten, so
+          // only what the act does can be found.
+          await settled(page);
+          await page.evaluate("window.__moved = []; 0");
+          await one.act(page);
+        }
+        await expect.poll(async () => (await mine()).length).toBeGreaterThan(0);
+        await expect
+          .poll(async () => (await mine()).every(({ ended }) => ended))
+          .toBe(true);
+        for (const move of await mine())
+          expect(move).toMatchObject({
+            duration: one.duration,
+            easing: EASE,
+            endless: false,
+          });
+      },
+      { recorded: true },
+    );
   });
 
   it.each(ANIMATED)("$what does not move under reduced motion", async (one) => {
-    await onPart(
+    await onSection(
       one.part,
       async (page) => {
         await one.act?.(page);
@@ -165,53 +178,19 @@ describe("motion", () => {
           await page.evaluate<number>("document.getAnimations().length"),
         ).toBe(0);
       },
-      { still: true },
+      { reducedMotion: "reduce", recorded: true },
     );
   });
 
-  it("only what is live moves by itself: a steady pulse, and none under reduced motion", async () => {
-    for (const still of [false, true])
-      for (const part of Object.keys(SECTIONS))
-        await onPart(
-          part,
-          async (page) => {
-            const running = () =>
-              page.evaluate<unknown[]>(`document
-                .getAnimations()
-                .map((a) => [
-                  a.animationName,
-                  a.effect.getComputedTiming().duration,
-                  a.effect.getKeyframes()[0].easing,
-                  a.effect.target.closest('.ofs-state')?.dataset.live,
-                ])`);
-            const live = await page.locator('[data-live="true"]').count();
-            // A chart is drawn first; once that is over only the pulses are left.
-            await expect
-              .poll(running, { message: part })
-              .toEqual(
-                Array.from({ length: still ? 0 : live }, () => [
-                  "ofs-pulse",
-                  1200,
-                  "cubic-bezier(0.45, 0, 0.55, 1)",
-                  "true",
-                ]),
-              );
-            if (["key-value", "table", "timeline"].includes(part))
-              expect(live).toBeGreaterThan(0);
-          },
-          { still },
-        );
-  });
-
   it("a press shows in its frame, also while the fill of the hover runs", async () => {
-    await onPart("table", async (page) => {
+    await onSection("table", async (page) => {
       const header = state(page, "Rest").getByRole("button", { name: "Cost" });
       await header.hover();
       await page.mouse.down();
-      expect(await cssOf(header, "background-color")).toBe(
-        await token(page, "background-color", "surface-active"),
+      expect(await style(header, "background-color")).toBe(
+        await computed(page, "background-color", "surface-active"),
       );
-      expect(await cssOf(header, "transition-duration")).toBe("0s");
+      expect(await style(header, "transition-duration")).toBe("0s");
       await page.mouse.up();
       expect(
         await state(page, "Rest").getByRole("status").textContent(),
@@ -220,22 +199,25 @@ describe("motion", () => {
   });
 
   it("the numbers of a chart change in place, without being drawn from nothing again", async () => {
-    await onPart("chart", async (page) => {
-      const draws = async () =>
-        (await moved(page)).filter(({ name }) => name === "ofs-chart-draw");
-      await expect
-        .poll(async () => (await draws()).length)
-        .toBe(await page.locator(".recharts-bar, .recharts-line").count());
-      await expect
-        .poll(async () => (await draws()).every(({ ended }) => ended))
-        .toBe(true);
-      const before = (await draws()).length;
-      await page
-        .getByRole("button", { name: "Other numbers on the card" })
-        .click();
-      await state(page, "Bars").getByText("Succeeded: 4 to 8").waitFor();
-      expect(await draws()).toHaveLength(before);
-    });
+    await onSection(
+      "chart",
+      async (page) => {
+        const draws = async () =>
+          (await moved(page)).filter(({ name }) => name === "ofs-chart-draw");
+        await expect
+          .poll(async () => (await draws()).length)
+          .toBe(await page.locator(".recharts-bar, .recharts-line").count());
+        await expect
+          .poll(async () => (await draws()).every(({ ended }) => ended))
+          .toBe(true);
+        const before = (await draws()).length;
+        const bars = state(page, "Bars");
+        await bars.getByRole("button", { name: "Other numbers" }).click();
+        await bars.getByText("Succeeded: 4 to 8").waitFor();
+        expect(await draws()).toHaveLength(before);
+      },
+      { recorded: true },
+    );
   });
 });
 
@@ -262,9 +244,9 @@ describe("nothing shifts", () => {
   it.each(NUMBERS)(
     "%s, %s: the figures of %s are of one width",
     async (part, name, at) => {
-      await onPart(part, async (page) => {
+      await onSection(part, async (page) => {
         const element = state(page, name).locator(at).first();
-        expect(await cssOf(element, "font-variant-numeric")).toContain(
+        expect(await style(element, "font-variant-numeric")).toContain(
           "tabular-nums",
         );
         const widths = await element.evaluate((e): number[] => {
@@ -295,7 +277,7 @@ describe("nothing shifts", () => {
   ])(
     "%s holds the size it will have while it loads",
     async (part, full, at) => {
-      await onPart(part, async (page) => {
+      await onSection(part, async (page) => {
         const height = await heightOf(page, full, at);
         expect(height).toBeGreaterThan(0);
         expect(await heightOf(page, "Loading", at)).toBe(height);
@@ -304,7 +286,7 @@ describe("nothing shifts", () => {
   );
 
   it("a chart has one height, with a summary that wraps and with no legend", async () => {
-    await onPart("chart", async (page) => {
+    await onSection("chart", async (page) => {
       for (const width of [1360, 640]) {
         await page.setViewportSize({ width, height: 800 });
         const loading = await heightOf(page, "Loading", ".ofs-chart");
@@ -342,7 +324,7 @@ describe("nothing shifts", () => {
   });
 
   it("a last page that is not full keeps the pager in its place", async () => {
-    await onPart("table", async (page) => {
+    await onSection("table", async (page) => {
       const table = state(page, "Rest");
       const next = table.getByRole("button", { name: "Next page" });
       // Under the top of the table: a click may scroll the page.
@@ -359,7 +341,7 @@ describe("nothing shifts", () => {
   });
 
   it("a row that arrives moves no other", async () => {
-    await onPart("timeline", async (page) => {
+    await onSection("timeline", async (page) => {
       const rows = state(page, "Rest").locator("li");
       const places = () =>
         rows.evaluateAll((items) =>

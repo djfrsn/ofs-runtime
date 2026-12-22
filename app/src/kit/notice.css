@@ -1,9 +1,0 @@
-.ofs-notice {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--ofs-space-1) var(--ofs-space-3);
-  color: var(--ofs-ink-500);
-  font: var(--ofs-text-body);
-  overflow-wrap: anywhere;
-}

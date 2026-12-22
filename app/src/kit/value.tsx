@@ -3,7 +3,7 @@ import { Link } from "./link.tsx";
 import type { Place } from "./place.ts";
 import { Sparkline } from "./sparkline.tsx";
 import { StateWord, type Tone } from "./state-word.tsx";
-import "./hidden.css";
+import "./kit.css";
 import "./value.css";
 
 /** One typed value, as a cell of a table or a line of a list of values holds it. */
@@ -46,7 +46,7 @@ function Missing() {
   return (
     <span className="ofs-missing">
       <span aria-hidden="true">–</span>
-      <span className="ofs-hidden">not recorded</span>
+      <span className="kit-spoken">not recorded</span>
     </span>
   );
 }

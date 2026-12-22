@@ -1,83 +1,33 @@
 /**
  * The layout and data components of the new control room (`app/src/kit/`), each in its section of
- * the workbench (`/workbench?part=<id>`) in a real browser: every state in light and in dark with
- * axe and the server's policy, the sizes, and the keyboard. What moves is in
- * `data-parts-motion.test.ts`. With OFS_UI_PART_SHOTS=1 each section is also written to
- * `test-output/`.
+ * the workbench in a real browser: the sizes, the keyboard, and what a pointer makes. That every
+ * state is there, in light and in dark, is in `sections.test.ts`; what moves is in
+ * `data-parts-motion.test.ts`.
  */
-import { mkdirSync, readFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { join } from "node:path";
 import type { Locator } from "playwright";
 import { describe, expect, it } from "vitest";
-import { SHOTS } from "../helpers.js";
 import {
-  cssOf,
+  computed,
   expectRing,
-  SECTIONS,
-  serveParts,
+  servedSections,
   state,
-  token,
-} from "./parts.js";
+  style,
+} from "./support.js";
 
-const AXE = readFileSync(
-  createRequire(import.meta.url).resolve("axe-core/axe.min.js"),
-  "utf8",
-);
-
-const onPart = serveParts();
+const onSection = servedSections();
 
 /** The keyboard is on this element. */
 const isFocused = (at: Locator) =>
   at.evaluate((e): boolean => e === e.ownerDocument.activeElement);
 
 describe("every section", () => {
-  for (const scheme of ["light", "dark"] as const)
-    it.each(Object.entries(SECTIONS))(
-      `%s draws its states, and axe finds nothing (${scheme})`,
-      async (part, states) => {
-        await onPart(
-          part,
-          async (page) => {
-            for (const surface of ["window", "card"]) {
-              const labels = await page
-                .locator(
-                  `[data-surface="${surface}"] > [data-state] > .bench-state-name`,
-                )
-                .allTextContents();
-              expect(labels, surface).toEqual(states);
-            }
-            await page.evaluate(AXE);
-            const found = await page.evaluate<string[]>(
-              "axe.run(document).then((r) => r.violations.map((v) => v.id + ' ' + v.nodes.map((n) => n.target.join(' ')).join(', ')))",
-            );
-            expect(found).toEqual([]);
-            // No part is wider than the page, however long its text.
-            expect(
-              await page.evaluate<number>(
-                "document.documentElement.scrollWidth - document.documentElement.clientWidth",
-              ),
-            ).toBe(0);
-            if (process.env["OFS_UI_PART_SHOTS"] === "1") {
-              mkdirSync(SHOTS, { recursive: true });
-              await page.screenshot({
-                path: join(SHOTS, `part-${part}-${scheme}.png`),
-                fullPage: true,
-              });
-            }
-          },
-          { scheme },
-        );
-      },
-    );
-
   it.each(["link", "stat", "table", "timeline", "chart", "filter"])(
     "%s: everything that can be pressed is at least 28 by 28, and has a name",
     async (part) => {
-      await onPart(part, async (page) => {
+      await onSection(part, async (page) => {
         const small = await page.evaluate<string[]>(`(() => {
-          const parts = [...document.querySelectorAll('[data-state] :is(a, button, summary, input:not([type=radio]), .ofs-filter-choice)')]
-            .filter((e) => e.checkVisibility() && /ofs-/.test(e.className + (e.closest('.ofs-chart, .ofs-filter') ? 'ofs-' : '')));
+          const parts = [...document.querySelectorAll('.bench-state :is(a, button, summary, input:not([type=radio]), .ofs-filter-choice)')]
+            .filter((e) => e.checkVisibility());
           if (parts.length === 0 && ${JSON.stringify(part)} !== 'timeline') return ['nothing found'];
           return parts.filter((e) => {
             const row = e.matches('.ofs-table-link') ? e.closest('tr') : e;
@@ -93,7 +43,7 @@ describe("every section", () => {
 
 describe("the layout", () => {
   it("the gaps and the sizes are the tokens'", async () => {
-    await onPart("row", async (page) => {
+    await onSection("row", async (page) => {
       for (const [gap, px] of [
         ["none", "normal"],
         ["small", "8px"],
@@ -101,7 +51,7 @@ describe("the layout", () => {
         ["large", "24px"],
       ])
         expect(
-          await cssOf(
+          await style(
             state(page, `Gap ${gap}`).locator(".ofs-row"),
             "column-gap",
           ),
@@ -117,7 +67,7 @@ describe("the layout", () => {
   });
 
   it("an item takes the columns it spans, and never more than there are", async () => {
-    await onPart("grid", async (page) => {
+    await onSection("grid", async (page) => {
       const grid = state(page, "Column spans").locator(".ofs-grid");
       const [one, two, , three, , all] = await grid
         .locator(".ofs-item")
@@ -131,7 +81,7 @@ describe("the layout", () => {
   });
 
   it("a split gives its first pane the step and the second the rest", async () => {
-    await onPart("split", async (page) => {
+    await onSection("split", async (page) => {
       for (const [first, px] of [
         ["small", 240],
         ["medium", 360],
@@ -149,9 +99,10 @@ describe("the layout", () => {
 
 describe("by keyboard alone", () => {
   it("a link and a statistic's tasks: Tab shows the ring, Enter follows", async () => {
-    await onPart("stat", async (page) => {
+    await onSection("stat", async (page) => {
       const link = state(page, "Up", "window").getByRole("link");
-      await page.getByRole("link", { name: "Filter" }).focus();
+      // The last link before the section.
+      await page.locator(".bench-nav a").last().focus();
       await page.keyboard.press("Tab");
       expect(await isFocused(link)).toBe(true);
       await expectRing(link, page);
@@ -161,7 +112,7 @@ describe("by keyboard alone", () => {
   });
 
   it("a table: a header sorts, the pages turn, long text opens, a row is followed", async () => {
-    await onPart("table", async (page) => {
+    await onSection("table", async (page) => {
       const table = state(page, "Rest");
       const said = table.getByRole("status");
       const cost = table.getByRole("button", { name: "Cost" });
@@ -196,25 +147,14 @@ describe("by keyboard alone", () => {
       const row = table.locator(".ofs-table-link").first();
       expect(await isFocused(row)).toBe(true);
       // The ring is around the whole row, which the link covers.
-      const ring = await row.evaluate((e): string[] => {
-        const drawn = e.ownerDocument.defaultView.getComputedStyle(
-          e,
-          "::after",
-        );
-        return [drawn.outlineStyle, drawn.outlineWidth, drawn.outlineColor];
-      });
-      expect(ring).toEqual([
-        "solid",
-        "2px",
-        await token(page, "color", "accent"),
-      ]);
+      await expectRing(row, page, "::after");
       await page.keyboard.press("Enter");
       await page.waitForURL("**/tasks/t-*");
     });
   });
 
   it("a timeline: the arrow keys and End scroll it", async () => {
-    await onPart("timeline", async (page) => {
+    await onSection("timeline", async (page) => {
       const list = page.getByRole("region", { name: "5,000 rows, window" });
       const top = () => list.evaluate((e) => e.scrollTop);
       await list.focus();
@@ -230,7 +170,7 @@ describe("by keyboard alone", () => {
   });
 
   it("a chart: the arrow keys go through the values, and its table opens", async () => {
-    await onPart("chart", async (page) => {
+    await onSection("chart", async (page) => {
       const chart = state(page, "Line");
       const drawing = chart.getByRole("img", { name: /^Tasks a day/ });
       const values = chart.locator(".ofs-chart-values");
@@ -255,7 +195,7 @@ describe("by keyboard alone", () => {
   });
 
   it("the filters narrow the table and the chart of their view", async () => {
-    await onPart("filter", async (page) => {
+    await onSection("filter", async (page) => {
       const view = state(page, "In a view");
       const names = () =>
         view
@@ -290,7 +230,7 @@ describe("by keyboard alone", () => {
 
 describe("a state that a pointer or a press makes is drawn without one", () => {
   it("a chart's values under the pointer, its pressed control and its open table", async () => {
-    await onPart("chart", async (page) => {
+    await onSection("chart", async (page) => {
       for (const surface of ["window", "card"]) {
         for (const name of ["Hover", "Hover on bars"]) {
           const values = state(page, name, surface).locator(
@@ -305,11 +245,11 @@ describe("a state that a pointer or a press makes is drawn without one", () => {
           ).toBe(1);
         }
         expect(
-          await cssOf(
+          await style(
             state(page, "Pressed", surface).locator("summary"),
             "background-color",
           ),
-        ).toBe(await token(page, "background-color", "surface-active"));
+        ).toBe(await computed(page, "background-color", "surface-active"));
         await state(page, "Table open", surface).getByRole("table").waitFor();
       }
       // At rest neither is there.
@@ -320,7 +260,7 @@ describe("a state that a pointer or a press makes is drawn without one", () => {
   });
 
   it("a table's long text in full, with its button selected", async () => {
-    await onPart("table", async (page) => {
+    await onSection("table", async (page) => {
       for (const surface of ["window", "card"]) {
         const heights = [];
         for (const name of ["Long text", "Long text in full"])
@@ -343,11 +283,55 @@ describe("a state that a pointer or a press makes is drawn without one", () => {
       }
     });
   });
+
+  it("a long link in full wraps in its cell, and nothing is past the table's edge", async () => {
+    await onSection("table", async (page) => {
+      const table = state(page, "Long text in full");
+      for (const width of [1360, 1100, 900]) {
+        await page.setViewportSize({ width, height: 900 });
+        const cut = await table.locator(".ofs-table-scroller").evaluate((e) => {
+          const parts = [...e.querySelectorAll("td, td *:not(.kit-spoken)")];
+          const { right } = e.getBoundingClientRect();
+          return [e, ...parts]
+            .filter(
+              (one) =>
+                one.scrollWidth > one.clientWidth + 1 &&
+                e.ownerDocument.defaultView.getComputedStyle(one).display !==
+                  "inline",
+            )
+            .concat(
+              parts.filter((one) => one.getBoundingClientRect().right > right),
+            )
+            .map((one) => one.outerHTML.slice(0, 100));
+        });
+        expect(cut, `${width}`).toEqual([]);
+        const link = await table.locator("td .ofs-link-text").boundingBox();
+        expect(link?.height).toBeGreaterThan(100);
+      }
+    });
+  });
+
+  it("the ring of a statistic's link clears the line above it", async () => {
+    await onSection("stat", async (page) => {
+      for (const surface of ["window", "card"]) {
+        const stat = state(page, "Focus", surface);
+        const link = stat.getByRole("link");
+        await expectRing(link, page);
+        const reach =
+          Number.parseFloat(await style(link, "outline-width")) +
+          Number.parseFloat(await style(link, "outline-offset"));
+        const above = await stat.locator(".ofs-stat-change").boundingBox();
+        const box = await link.boundingBox();
+        if (above === null || box === null) throw new Error("not drawn");
+        expect(box.y - reach).toBeGreaterThan(above.y + above.height);
+      }
+    });
+  });
 });
 
 describe("a chart's series", () => {
   it("differ by shape as well as by colour, and a missing value is a gap", async () => {
-    await onPart("chart", async (page) => {
+    await onSection("chart", async (page) => {
       const bars = state(page, "All series").locator(".recharts-bar");
       expect(await bars.count()).toBe(5);
       const fills = await bars.evaluateAll((all) =>
@@ -357,7 +341,7 @@ describe("a chart's series", () => {
       const line = state(page, "Line").locator(".recharts-line-curve");
       const dashes = [];
       for (const path of await line.all())
-        dashes.push(await cssOf(path, "stroke-dasharray"));
+        dashes.push(await style(path, "stroke-dasharray"));
       expect(new Set(dashes).size).toBe(5);
       // Two pieces: it starts again after the day with nothing recorded.
       expect((await line.nth(1).getAttribute("d"))?.match(/M/g)).toHaveLength(
@@ -368,21 +352,29 @@ describe("a chart's series", () => {
 });
 
 describe("a state", () => {
-  it.each(["key-value", "stat", "table", "timeline", "filter"])(
-    "%s: every mark of a state stands beside its word",
-    async (part) => {
-      await onPart(part, async (page) => {
-        const words = await page
-          .locator(".ofs-state")
-          .evaluateAll((all) => all.map((one) => one.textContent?.trim()));
-        expect(words.length).toBeGreaterThan(0);
-        expect(words.filter((word) => !word)).toEqual([]);
-        // Bad without a word given still says it is bad.
-        if (part === "table") expect(words).toContain("bad");
-        // The word and the colour change in one frame.
-        const mark = page.locator(".ofs-state-mark").first();
-        expect(await cssOf(mark, "transition-duration")).toBe("0s");
-      });
-    },
-  );
+  it.each([
+    "key-value",
+    "stat",
+    "table",
+    "timeline",
+    "chart",
+    "filter",
+    "pill",
+    "toast",
+    "data-state",
+    "button",
+  ])("%s: every mark of a state stands beside its word", async (part) => {
+    await onSection(part, async (page) => {
+      const marks = page.locator(".bench-component .kit-mark");
+      const words = await marks.evaluateAll((all) =>
+        all.map((one) => one.parentElement?.textContent?.trim()),
+      );
+      expect(words.length).toBeGreaterThan(0);
+      expect(words.filter((word) => !word)).toEqual([]);
+      // Bad without a word given still says it is bad.
+      if (part === "table") expect(words).toContain("bad");
+      // The word and the colour change in one frame.
+      expect(await style(marks.first(), "transition-duration")).toBe("0s");
+    });
+  });
 });

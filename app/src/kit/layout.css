@@ -84,5 +84,5 @@
 
 .ofs-pane + .ofs-pane {
   padding-inline: var(--ofs-space-4) 0;
-  border-inline-start: 1px solid var(--ofs-line-hairline);
+  border-inline-start: var(--ofs-border-width) solid var(--ofs-line-hairline);
 }

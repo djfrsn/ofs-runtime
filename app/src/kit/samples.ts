@@ -1,7 +1,8 @@
 /** What the workbench's sections and the tests draw. Made up; nothing here was measured. */
 
+/** Text longer than its place, with a word that has no place to break. */
 export const LONG =
-  "The review sent the change back twice, because the check of the migration ran against a copy of the store that was older than the one the task had written, and nobody had said so in the request.";
+  "Check that the pull request still merges after the queue has moved, in ofs-runtime/workspaces/a-name-with-no-place-to-break-anywhere-in-it";
 
 /** One word that has no place to break. */
 export const UNBROKEN = "implementation-checkpoint-".repeat(8);

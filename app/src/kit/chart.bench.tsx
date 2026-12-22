@@ -1,4 +1,5 @@
-import { type BenchState, Held } from "../workbench/bench.tsx";
+import { type BenchState, useHeld } from "../workbench/bench.tsx";
+import { Button } from "./button.tsx";
 import type { ChartData } from "./chart-data.ts";
 import { Chart } from "./chart.tsx";
 import { LONG } from "./samples.ts";
@@ -27,30 +28,28 @@ const NONE: ChartData = {
 };
 
 /** Other numbers for each press: the bars change in place and are not drawn from nothing again. */
-const changing = (surface: string) => (
-  <Held
-    start={0}
-    draw={(more, setMore) => (
-      <>
-        <Chart
-          title="Tasks a day"
-          axis="Day"
-          data={{
-            kind: "bars",
-            categories: DAYS,
-            series: SERIES.slice(0, 2).map(({ label, values }) => ({
-              label,
-              values: values.map((value) => value && value + more),
-            })),
-          }}
-        />
-        <button type="button" onClick={() => setMore(more + 1)}>
-          Other numbers on the {surface}
-        </button>
-      </>
-    )}
-  />
-);
+function Changes(props: { readonly surface: string }) {
+  const [more, setMore] = useHeld(0);
+  return (
+    <>
+      <Chart
+        title="Tasks a day"
+        axis="Day"
+        data={{
+          kind: "bars",
+          categories: DAYS,
+          series: SERIES.slice(0, 2).map(({ label, values }) => ({
+            label,
+            values: values.map((value) => value && value + more),
+          })),
+        }}
+      />
+      <Button dense onClick={() => setMore(more + 1)}>
+        Other numbers on the {props.surface}
+      </Button>
+    </>
+  );
+}
 
 const five = (kind: "bars" | "stacked" | "line") => () => (
   <Chart title="Tasks a day by outcome" axis="Day" data={runs(kind)} />
@@ -67,7 +66,7 @@ const pointedAt = (kind: "bars" | "line") => () => (
 );
 
 export const CHART_STATES: readonly BenchState[] = [
-  { name: "Bars", draw: changing },
+  { name: "Bars", draw: (surface) => <Changes surface={surface} /> },
   { name: "All series", draw: five("bars") },
   { name: "Stacked bars", draw: five("stacked") },
   { name: "Line", draw: five("line") },

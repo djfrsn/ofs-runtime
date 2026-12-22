@@ -1,0 +1,62 @@
+import { type BenchState, useHeld } from "../workbench/bench.tsx";
+import { Button } from "./button.tsx";
+import { Badge, CountPill, SourcePill, StatusPill } from "./pill.tsx";
+import { LONG } from "./samples.ts";
+
+const STATES = ["ok", "fail", "run", "warn", "merge"] as const;
+
+/** A run that fails when it is told to: the word and the colour change together. */
+function Changes() {
+  const [failed, setFailed] = useHeld(false);
+  return (
+    <>
+      <StatusPill state={failed ? "fail" : "run"} live />{" "}
+      <Button look="ghost" onClick={() => setFailed(!failed)}>
+        Change
+      </Button>
+    </>
+  );
+}
+
+function Counts() {
+  const [count, setCount] = useHeld(8);
+  return (
+    <>
+      <CountPill count={count} label="open gates" />{" "}
+      <Button look="ghost" onClick={() => setCount(count + 1)}>
+        Count
+      </Button>
+    </>
+  );
+}
+
+export const PILL_STATES: readonly BenchState[] = [
+  ...STATES.map((state) => ({
+    name: state,
+    draw: () => <StatusPill state={state} />,
+  })),
+  { name: "run, live", draw: () => <StatusPill state="run" live /> },
+  {
+    name: "with its own word",
+    draw: () => <StatusPill state="warn" word="Waiting for review" />,
+  },
+  { name: "with no word", draw: () => <StatusPill state="fail" word="" /> },
+  { name: "turns from run to fail", draw: () => <Changes /> },
+  { name: "badge", draw: () => <Badge text="Draft" /> },
+  { name: "count", draw: () => <Counts /> },
+  {
+    name: "count, large",
+    draw: () => <CountPill count={1204} label="tasks" />,
+  },
+  { name: "source", draw: () => <SourcePill source="GitHub" /> },
+  {
+    name: "long text",
+    draw: () => (
+      <>
+        <StatusPill state="ok" word={LONG} />
+        <Badge text={LONG} />
+        <SourcePill source={LONG} />
+      </>
+    ),
+  },
+];

@@ -4,7 +4,9 @@
   color: var(--ofs-ink-700);
 }
 
+/* A container, so that a column can be a part of its width (`wholeWidth` in table.tsx). */
 .ofs-table-scroller {
+  container-type: inline-size;
   overflow-x: auto;
 }
 
@@ -32,7 +34,7 @@
   box-sizing: border-box;
   height: var(--ofs-size-row);
   padding: 0 var(--ofs-space-3);
-  border-bottom: 1px solid var(--ofs-line-row);
+  border-bottom: var(--ofs-border-width) solid var(--ofs-line-row);
   text-align: start;
 }
 
@@ -79,7 +81,7 @@
 
 /* The ring of a link in a cell is drawn inside the cell, which cuts what passes its edge. */
 .ofs-table .ofs-link:is(:focus-visible, [data-force="focus"] *) {
-  outline-offset: calc(-1 * var(--ofs-size-focus));
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
 }
 
 .ofs-table .ofs-table-held {
@@ -90,17 +92,18 @@
   padding-block: var(--ofs-space-4);
 }
 
-/* A press on a header, a button or a row. */
-.ofs-table-sort,
-.ofs-table-button {
+/* The words of a header, which sort by it: as quiet as a header, so not a button of the kit. */
+.ofs-table-sort {
   display: inline-flex;
   box-sizing: border-box;
   min-width: var(--ofs-size-hit);
+  max-width: 100%;
   height: var(--ofs-size-hit);
   align-items: center;
-  justify-content: center;
+  gap: var(--ofs-space-1);
+  margin-inline: calc(-1 * var(--ofs-space-2));
   padding: 0 var(--ofs-space-2);
-  border: 1px solid transparent;
+  border: 0;
   border-radius: var(--ofs-radius-sm);
   background: transparent;
   color: inherit;
@@ -109,46 +112,18 @@
   transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
 }
 
-.ofs-table-sort {
-  max-width: 100%;
-  gap: var(--ofs-space-1);
-  margin-inline: calc(-1 * var(--ofs-space-2));
-}
-
-.ofs-table-button {
-  border-color: var(--ofs-line-node);
-  color: var(--ofs-ink-700);
-  font: var(--ofs-text-label);
-}
-
-.ofs-table-button[aria-pressed="true"] {
-  border-color: var(--ofs-accent);
-  background: var(--ofs-accent-wash);
-  color: var(--ofs-ink-900);
-}
-
-:is(.ofs-table-sort, .ofs-table-button):is(:hover, [data-force="hover"] *) {
+.ofs-table-sort:is(:hover, [data-force="hover"] *) {
   background: var(--ofs-surface-hover);
 }
 
-:is(.ofs-table-sort, .ofs-table-button):is(:active, [data-force="pressed"] *) {
+.ofs-table-sort:is(:active, [data-force="pressed"] *) {
   background: var(--ofs-surface-active);
   transition: none;
 }
 
-:is(.ofs-table-sort, .ofs-table-button):is([data-force="focus"] *) {
-  outline: var(--ofs-size-focus) solid var(--ofs-accent);
-}
-
 /* The scroller cuts what passes its edge, so the ring of a header is inside it. */
 .ofs-table-sort:is(:focus-visible, [data-force="focus"] *) {
-  outline-offset: calc(-1 * var(--ofs-size-focus));
-}
-
-.ofs-table-button[aria-disabled="true"] {
-  background: transparent;
-  color: var(--ofs-ink-disabled);
-  cursor: default;
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
 }
 
 /* The arrow has its place before the column is sorted by, so nothing moves when it is. */
@@ -187,8 +162,8 @@
 }
 
 /* The green that is still seen on the fill of a row (src/theme/pairs.ts). */
-.ofs-table tr[data-link="true"] [data-tone="good"] .ofs-state-mark {
-  background: var(--ofs-status-ok-ink);
+.ofs-table tr[data-link="true"] .kit-mark[data-state="ok"] {
+  color: var(--ofs-status-ok-ink);
 }
 
 .ofs-table-link {
@@ -202,13 +177,14 @@
   inset: 0;
 }
 
-.ofs-table-link:focus-visible {
+/* Its ring is around the row that it covers, and inside it for the scroller. */
+.ofs-table-link:is(:focus-visible, [data-force="focus"] *) {
   outline: none;
 }
 
 .ofs-table-link:is(:focus-visible, [data-force="focus"] *)::after {
-  outline: var(--ofs-size-focus) solid var(--ofs-accent);
-  outline-offset: calc(-1 * var(--ofs-size-focus));
+  outline: var(--ofs-focus-ring);
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
 }
 
 /* The accent is not read on the fill of a row, so a link there takes the ink and keeps its line. */

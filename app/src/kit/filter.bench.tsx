@@ -1,8 +1,8 @@
-import { type BenchState, Held } from "../workbench/bench.tsx";
+import { type BenchState, useHeld } from "../workbench/bench.tsx";
 import { Chart } from "./chart.tsx";
+import type { DataState } from "./data-state.tsx";
 import { ChoiceFilter, type Range, RangeFilter } from "./filter.tsx";
 import { Stack } from "./layout.tsx";
-import type { DataState } from "./notice.tsx";
 import { LONG } from "./samples.ts";
 import { Table } from "./table.tsx";
 
@@ -25,12 +25,8 @@ const TASKS = [
 ];
 
 /** A view with filters: it narrows its table and its chart by what is chosen. */
-function FilteredView(props: {
-  readonly surface: string;
-  readonly chosen: Chosen;
-  readonly choose: (next: Chosen) => void;
-}) {
-  const { chosen, choose } = props;
+function FilteredView(props: { readonly surface: string }) {
+  const [chosen, choose] = useHeld(ANY);
   const { blueprint, minutes } = chosen;
   const left = TASKS.filter(
     (task) =>
@@ -109,14 +105,7 @@ const both = (
 export const FILTER_STATES: readonly BenchState[] = [
   {
     name: "In a view",
-    draw: (surface) => (
-      <Held
-        start={ANY}
-        draw={(chosen, choose) => (
-          <FilteredView surface={surface} chosen={chosen} choose={choose} />
-        )}
-      />
-    ),
+    draw: (surface) => <FilteredView surface={surface} />,
   },
   { name: "Selected", draw: () => both() },
   { name: "Hover", force: "hover", draw: () => both() },

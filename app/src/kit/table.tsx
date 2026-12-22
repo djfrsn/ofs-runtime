@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
+import { Button, IconButton } from "./button.tsx";
+import { type DataState, InPlace, LoadingWord, READY } from "./data-state.tsx";
 import { numberText } from "./format.ts";
 import { Icon } from "./icon.tsx";
-import { type DataState, Notice, READY } from "./notice.tsx";
 import { addressOf } from "./place.ts";
 import {
   type Column,
@@ -11,7 +12,6 @@ import {
   type TableRow,
 } from "./table-order.ts";
 import { ValueView, wordsOf } from "./value.tsx";
-import "./hidden.css";
 import "./table.css";
 
 /** How many rows a table that loads holds the height of, when it is not told. */
@@ -70,7 +70,7 @@ function BodyRow(props: {
               >
                 <span className="ofs-table-words">{shown}</span>
                 {outside && (
-                  <span className="ofs-hidden">(opens in a new tab)</span>
+                  <span className="kit-spoken">(opens in a new tab)</span>
                 )}
               </a>
             ) : (
@@ -104,15 +104,12 @@ function PageButton(props: {
   const { direction, off, onPress } = props;
   return (
     // Not `disabled`, which would drop the keyboard's place when the last page is reached.
-    <button
-      type="button"
-      className="ofs-table-button"
-      aria-label={`${direction === "next" ? "Next" : "Previous"} page`}
+    <IconButton
+      label={`${direction === "next" ? "Next" : "Previous"} page`}
+      icon={<Icon name={direction} />}
       aria-disabled={off}
       onClick={off ? undefined : onPress}
-    >
-      <Icon name={direction} />
-    </button>
+    />
   );
 }
 
@@ -141,12 +138,19 @@ function Pager(props: {
   );
 }
 
-/** The columns' least width together, so a narrow place scrolls and no column vanishes. */
-const leastWidth = (columns: readonly Column[]) =>
+/**
+ * The columns' least width together, so a narrow place scrolls and no column vanishes. With long
+ * text in full they go down to the small one first: the text wraps where it was out of sight.
+ */
+const leastWidth = (columns: readonly Column[], whole: boolean) =>
   `calc(${columns
     .map(({ size = "fill" }) => (size === "fill" ? "medium" : size))
-    .map((size) => `var(--ofs-size-column-${size})`)
+    .map((size) => `var(--ofs-size-column-${whole ? "small" : size})`)
     .join(" + ")})`;
+
+/** With long text in full a column is no wider than its part of the place the table has. */
+const wholeWidth = (size: "small" | "medium" | "large", columns: number) =>
+  `min(var(--ofs-size-column-${size}), max(var(--ofs-size-column-small), 100cqi / ${columns}))`;
 
 /** What the line under the rows says, also to a screen reader when it changes. */
 function saidOf(shown: {
@@ -156,9 +160,9 @@ function saidOf(shown: {
   readonly count: number;
   readonly sort: Sort | null;
   readonly columns: readonly Column[];
-}): string {
+}): ReactNode {
   const { state, first, last, count, sort, columns } = shown;
-  if (state.kind === "loading") return "Loading rows";
+  if (state.kind === "loading") return <LoadingWord label="Loading rows" />;
   if (state.kind === "error") return "No rows to show";
   if (count === 0) return "0 rows";
   const rows = `${numberText(count)} ${count === 1 ? "row" : "rows"}`;
@@ -215,11 +219,19 @@ export function Table(props: {
           aria-label={label}
           aria-busy={state.kind === "loading"}
           data-whole={whole}
-          style={{ minWidth: leastWidth(columns) }}
+          style={{ minWidth: leastWidth(columns, whole) }}
         >
           <colgroup>
             {columns.map(({ id, size = "fill" }) => (
-              <col key={id} data-size={size} />
+              <col
+                key={id}
+                data-size={size}
+                style={
+                  whole && size !== "fill"
+                    ? { width: wholeWidth(size, columns.length) }
+                    : undefined
+                }
+              />
             ))}
           </colgroup>
           <thead>
@@ -245,7 +257,7 @@ export function Table(props: {
             {held === 0 && count === 0 && (
               <tr>
                 <td className="ofs-table-notice" colSpan={columns.length}>
-                  <Notice state={state} empty={empty} />
+                  <InPlace state={state} empty={empty} />
                 </td>
               </tr>
             )}
@@ -264,14 +276,9 @@ export function Table(props: {
           })}
         </p>
         {cuttable && (
-          <button
-            type="button"
-            className="ofs-table-button"
-            aria-pressed={whole}
-            onClick={() => setWhole(!whole)}
-          >
+          <Button dense aria-pressed={whole} onClick={() => setWhole(!whole)}>
             Show long text in full
-          </button>
+          </Button>
         )}
         {props.pageSize !== undefined && (
           <Pager page={page} pages={pages} onPage={setWanted} />

@@ -51,6 +51,26 @@
   padding: var(--ofs-space-6) var(--ofs-space-8) var(--ofs-space-8);
 }
 
+/* The other sections: each a page of its own, so a link and not a tab. */
+.bench-nav {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: 0 var(--ofs-space-4);
+}
+
+.bench-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-width: var(--ofs-size-hit);
+  min-height: var(--ofs-size-hit);
+  color: var(--ofs-accent);
+}
+
+.bench-nav a[aria-current="page"] {
+  color: var(--ofs-ink-900);
+}
+
 .bench-main h2,
 .bench-main p {
   margin: 0 0 var(--ofs-space-3);

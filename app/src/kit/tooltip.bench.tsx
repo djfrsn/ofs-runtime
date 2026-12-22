@@ -1,0 +1,43 @@
+import type { BenchState } from "../workbench/bench.tsx";
+import { Button } from "./button.tsx";
+import { LONG } from "./samples.ts";
+import { Tooltip } from "./tooltip.tsx";
+
+export const TOOLTIP_STATES: readonly BenchState[] = [
+  {
+    name: "closed",
+    draw: () => (
+      <Tooltip text="Starts a new turn">
+        <Button>Retry</Button>
+      </Tooltip>
+    ),
+  },
+  {
+    name: "open",
+    draw: () => (
+      <div className="bench-room">
+        <Tooltip text="Starts a new turn" open>
+          <Button>Retry</Button>
+        </Tooltip>
+      </div>
+    ),
+  },
+  {
+    name: "open, long text",
+    draw: () => (
+      <div className="bench-room">
+        <Tooltip text={LONG} open>
+          <Button>Retry</Button>
+        </Tooltip>
+      </div>
+    ),
+  },
+  {
+    name: "no text",
+    draw: () => (
+      <Tooltip text="" open>
+        <Button>Retry</Button>
+      </Tooltip>
+    ),
+  },
+];

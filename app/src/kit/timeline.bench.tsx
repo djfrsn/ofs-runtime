@@ -1,4 +1,6 @@
-import { type BenchState, Held } from "../workbench/bench.tsx";
+import { type BenchState, useHeld } from "../workbench/bench.tsx";
+import { Button } from "./button.tsx";
+import { Stack } from "./layout.tsx";
 import { ELSEWHERE, LONG, UNBROKEN } from "./samples.ts";
 import { Timeline, type TimelineRow } from "./timeline.tsx";
 
@@ -52,25 +54,22 @@ const arrived = (count: number): TimelineRow => ({
 });
 
 /** A row arrives for each press. */
-const arriving = (surface: string) => (
-  <Held
-    start={ROWS}
-    draw={(rows, setRows) => (
-      <>
-        <Timeline label={`Events, rest, ${surface}`} rows={rows} />
-        <button
-          type="button"
-          onClick={() => setRows([...rows, arrived(rows.length)])}
-        >
+function Arrives(props: { readonly surface: string }) {
+  const [rows, setRows] = useHeld(ROWS);
+  return (
+    <Stack gap="small">
+      <Timeline label={`Events, rest, ${props.surface}`} rows={rows} />
+      <div>
+        <Button dense onClick={() => setRows([...rows, arrived(rows.length)])}>
           Add a row
-        </button>
-      </>
-    )}
-  />
-);
+        </Button>
+      </div>
+    </Stack>
+  );
+}
 
 export const TIMELINE_STATES: readonly BenchState[] = [
-  { name: "Rest", draw: arriving },
+  { name: "Rest", draw: (surface) => <Arrives surface={surface} /> },
   {
     name: "Focus",
     force: "focus",

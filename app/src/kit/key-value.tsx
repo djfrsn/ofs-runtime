@@ -1,4 +1,4 @@
-import { Notice, READY } from "./notice.tsx";
+import { InPlace, READY } from "./data-state.tsx";
 import { type Value, ValueView } from "./value.tsx";
 import "./key-value.css";
 
@@ -14,7 +14,7 @@ export function KeyValue(props: {
   readonly empty?: string;
 }) {
   const { pairs, empty = "Nothing recorded" } = props;
-  if (pairs.length === 0) return <Notice state={READY} empty={empty} />;
+  if (pairs.length === 0) return <InPlace state={READY} empty={empty} />;
   return (
     <dl className="ofs-pairs">
       {pairs.map(({ label, value }) => (

@@ -51,7 +51,8 @@ Every name begins with `--ofs-`. The roles:
 | Numbers | `numeric-in-place`, for numbers that change in place: figures of one width |
 | Space | `space-1`, `-2`, `-3`, `-4`, `-6`, `-8`: steps of 4 pixels |
 | Shape | `radius-sm`, `-md`, `-lg`, `-xl`, `-pill`; `shadow-float`, `-composer`, `-toast`, `-tour`; `backdrop-opacity` |
-| Sizes | `size-topbar`, `-sidebar`, `-nav-row`, `-button`, `-icon-button`, `-node`, `-inspector`; of the components: `size-row`, `-hit` (the least a person can press), `-focus`, `-mark`, `-icon`, `-column-small`, `-medium`, `-large`, `-pane-small`, `-medium`, `-large`, `-list`, `-progress`, `-sparkline`, `-chart` and its parts; `chart-dash-1` to `-5`; `chart-tile-opacity` |
+| Sizes | `size-topbar`, `-sidebar`, `-nav-row`, `-button`, `-icon-button`, `-node`, `-inspector`; of every component: `size-hit` (the least a person can press), `-icon`, `-icon-line`, `-dot` (the mark of a state); of the layout and the data: `size-row`, `-column-small`, `-medium`, `-large`, `-pane-small`, `-medium`, `-large`, `-list`, `-progress`, `-sparkline`, `-chart` and its parts; `chart-dash-1` to `-5`; `chart-tile-opacity`; of the controls: `size-button-dense`, `-switch`, `-check`, `-pill`, `-count`, `-tab` (the widest a tab may be), `-textarea`, `-popup`, `-toast`, `-dialog`; `pad-tooltip`, `pad-section` |
+| Edges | `border-width`, `border-selected` (a chosen card), `border-tab` (under the active tab), `border-mark` (the ring that marks a run); `focus-ring`, `focus-offset` |
 | Motion | `duration-hover`, `-popup`, `-panel`, `-view`, `-pulse`; `ease`, `ease-pulse`; `animation-pulse` |
 
 - **Which colour may sit on which surface** is the list in
@@ -59,7 +60,8 @@ Every name begins with `--ofs-`. The roles:
   in dark: 4.5:1 for text, 3:1 for lines, rings and large marks. A pair a page needs is added there
   first.
 - **No raw colour and no primitive** outside the token files, in a stylesheet or a component:
-  `npm --prefix app run lint` fails on one.
+  `npm --prefix app run lint` fails on one. A component writes no size, space, radius, shadow,
+  duration or easing either: `app/src/kit/values.test.ts` fails on one.
 - **Sizes of text follow the reader**: they are in `rem`, and the root's size is the browser's.
 
 A theme sets colours only. It cannot change layout, type or spacing, so no theme can break a
@@ -70,8 +72,8 @@ hold; section 7 of [`ui-transition.md`](ui-transition.md) says how themes are te
 
 The control room feels like a factory: solid, sharp and reliable.
 
-- Motion marks a change of state, and each kind has one duration: 120 ms for a hover, a fill or a
-  selection (`duration-hover`), 160 ms for a popup that appears (`duration-popup`), 180 ms for a
+- Motion marks a change of state, and each kind has one duration: 120 ms for a hover, a fill, a
+  selection or what closes (`duration-hover`), 160 ms for a popup that appears (`duration-popup`), 180 ms for a
   panel that slides in (`duration-panel`), 240 ms for a change of view (`duration-view`).
 - Everything that moves takes one easing, `ease`. It starts at speed, slows down over the whole
   duration and comes to rest at its end: no overshoot, no bounce, no spring.
@@ -88,10 +90,29 @@ The control room feels like a factory: solid, sharp and reliable.
 The set is the one of [`contributions.md`](contributions.md). A page of the control room and a
 plugin's view are built from the same components.
 
-They are in [`app/src/kit/`](../../app/src/kit) and take plain data. Each stands on the window or on
-a card, and `/workbench?part=<id>` draws each in every state it has.
+They are one kit, in [`app/src/kit/`](../../app/src/kit), and `/workbench?section=<id>` draws each in
+every state it has.
+
+What holds for all of them:
+
+- **A state has one mark and always its word.** The mark differs by shape as well as by colour: ok is
+  a dot, fail a square, run a ring, warn a triangle, merge a diamond, and a thin ring stands for no
+  state. `StatusPill`, `Toast`, `ErrorNotice`, and a state in a cell or a line all use it. Only the
+  mark of a run that is live pulses.
+- **Loading has one look**: the pulsing mark of a run beside the words that say what loads. It is the
+  same in `Loading`, a button at work, a statistic, a chart, a table and a timeline.
+- **Loading holds the size.** `Loading` is as large as what it is given as `sizedBy`; `Table`,
+  `Timeline` and `Stat` are told by `holds` what will come. A chart has one height under its title,
+  whatever it says or draws: its sentence takes two lines at most, and what is drawn takes the room
+  that the sentence and the legend leave. Only opening its table makes it taller.
+- **The focus has one ring**, of `focus-ring` and `focus-offset`. Where a box cuts what passes its
+  edge, as a table does, the same ring is drawn inside.
+- `data-force="hover"`, `"pressed"` or `"focus"` on an element draws every component in it in that
+  state. It is for the workbench and the tests only.
 
 ### Layout and data
+
+They take plain data, and each stands on the window or on a card.
 
 | Component | What it is for | When not to use it |
 | --- | --- | --- |
@@ -100,31 +121,74 @@ a card, and `/workbench?part=<id>` draws each in every state it has.
 | `Grid` | Cards and statistics on equal columns; an `Item` spans one or more, and never more than there are | For rows of values with a heading: that is a `Table` |
 | `Split` | A list beside the detail of one of its entries. The first pane has a size, the second fills | For two parts that do not depend on each other, or inside another `Split` |
 | `Heading` | The name of what follows. The level is its place in the outline, the look its type style; without words nothing is drawn | To make words in a sentence large or bold |
-| `Text` | A sentence, or a command or an identifier as `code`, as it was written | For Markdown an agent wrote, for a state, or for a label with its value |
+| `Text` | A sentence, or an identifier as `code`, as it was written | For Markdown an agent wrote, for a state, or for a label with its value. For a command to run: `Command`, which copies it |
 | `KeyValue` | A few facts about one thing, each a label and a typed value | For the same facts of many things: a `Table`. For the one number that matters: a `Stat` |
 | `Progress` | How much of a known amount is done: a bar, or a segment for each of up to 24 steps. Without a total it says that the total is not known | For something that only runs: that is a state with its word. For a share that is not on its way to be complete |
 | `Link` | A place in the control room, or an `http` or `https` address, which opens in a new tab. Any other address is drawn as text and not followed | For something that changes anything: that is a button |
 | `Stat` | One number a reader looks for first, with its unit, its change with the word up, down or unchanged, and the tasks behind it | For more than a handful in a view, or for a number that needs its history: a `Chart` |
-| `Table` | Many things with the same typed facts. It sorts by a column's header, pages, and a row may be a link. Long text is cut, and a button shows all of it | For one thing (`KeyValue`), or for what happened in order (`Timeline`) |
+| `Table` | Many things with the same typed facts. It sorts by a column's header, pages, and a row may be a link. Long text is cut, and a button shows all of it: it wraps in its cell, and the columns get narrower before the table scrolls sideways | For one thing (`KeyValue`), or for what happened in order (`Timeline`) |
 | `Timeline` | What happened, oldest first, each row with its time and its state's word; a row from a plugin names it. A long list scrolls in place, and a row that arrives is added at the end | For things that are compared or sorted: a `Table` |
 | `Chart` | How numbers relate: bars, stacked bars, a line over time, a distribution. It always has a sentence and a table with the same numbers. At most five series are drawn; the table has all of them | For one or two numbers (`Stat`), or where the exact value matters more than the course (`Table`) |
 | `ChoiceFilter`, `RangeFilter` | What a reader narrows the tables and charts of the same view by: one of a few options, or two bounds. The view holds the value | For a setting that is kept, or for something that reaches beyond the view |
 
 Rules they share:
 
-- **Loading holds the size.** `Table`, `Timeline` and `Stat` are told by `holds` what will come. A
-  chart has one height under its title, whatever it says or draws: its sentence takes two lines at
-  most, and what is drawn takes the room that the sentence and the legend leave. Only opening its
-  table makes it taller.
 - **A value that is missing is not a zero.** A cell shows a dash and says "not recorded" to a screen
   reader; a chart leaves a gap.
-- **The word is always there.** A state without a word shows the name of its tone. The mark beside it
-  differs by shape as well as by colour, and only the mark of something live pulses.
+- **The data names a state by its tone** (`contributions.md`): good is drawn with the mark of ok, bad
+  with that of fail, pending of run, warning of warn, neutral of no state. Without a word the name of
+  the tone is shown.
 - **Series are told apart twice**, by colour and by a pattern (bars) or a dash (lines), in the same
   order everywhere.
 - **What moves:** a hover, a selection and the fill of `Progress` take `duration-hover`, the values
   of a chart under the pointer `duration-popup`, the first drawing of a chart `duration-view`. A
   press and a change of state take no time.
+
+### Controls
+
+| Component | What it is for | When not to use it |
+| --- | --- | --- |
+| `Button` | Something a person does. `primary` is the one main action of a view or a dialog, `secondary` any other, `ghost` one that should stay quiet beside them. `dense` in a bar. Give `loading` (false, then true) when its work takes time: its width holds and a second click is refused. With `aria-pressed` it stays on until the next press | To go to another page: that is a link. Two primaries side by side |
+| `IconButton` | An action whose icon everybody knows, where a label has no room. Its `label` is its name | When the icon needs explaining: use a `Button` with the word |
+| `TextField`, `TextArea` | Text a person types: one line, or several. The hint says what to type, the error what is wrong and how to put it right | For one of a few known values: `RadioGroup` or `Select` |
+| `Select` | One of many known values, where the list is too long to show | For two to five values, which `RadioGroup` shows at once; for on and off, which is a `Switch` |
+| `Switch` | A setting that takes effect at once | In a form that is sent later: `Checkbox` |
+| `Checkbox` | Yes or no in a form, or several of a list | For something that takes effect at once: `Switch` |
+| `RadioGroup` | One of two to five values, all of them seen | For more values: `Select` |
+| `OptionCards` | One of a few choices that each need a sentence to be understood | When the labels say enough: `RadioGroup` |
+| `Tabs` | Views of one thing, one of them shown. `underline` for the parts of a page, `pill` for ways to look at the same data. The arrow keys move and show at once. A label is one line, cut when it is long, with the whole of it as its title; the row scrolls sideways | For steps in an order, for going to another page, or to set a value |
+| `StatusPill` | A state (ok, fail, run, warn, merge) with its word. `live` only while something is happening now | For a word that is no state: `Badge`. In a cell or a list of values, whose own type for a state draws the mark and the word without a box |
+| `Badge` | A short word about a thing, such as "Draft" | For a state, or for anything that can be clicked |
+| `CountPill` | How many, beside the name of what is counted | For a figure a view is about: that is a `Stat` |
+| `SourcePill` | Where a thing came from: a plugin, a forge | For the state of that source |
+| `Tooltip` | A few words more about a control, on hover and on focus | For anything a person must know: a finger cannot hover. For anything that can be clicked: `Popover` |
+| `Popover` | A little content or a few controls that belong to one button, with the page still in use | For a decision that must be made first: `Dialog` |
+| `Dialog` | A decision that has to be made before going on. It holds the focus, Escape closes it, and the focus returns to its button | For news (`Toast`), or for content a person compares with the page |
+| `Toast` | News of something that just happened, with the word of its state. It goes by itself. Five are shown at once: with more, the oldest are hidden until there is room. One with the `id` of another replaces it whole | For anything that needs an answer or must not be missed: that is a gate, or an `ErrorNotice` in its place |
+| `Card` | One thing among others like it | Around a whole page, or inside another card |
+| `Section` | A named part of a page, with a heading and at most one control for all of it | Without a name for it: `Card`, or only space |
+| `Divider` | Two groups in one box that space alone does not part | Between cards, or between the rows of a list |
+| `Loading` | Data that is not here yet. It takes the content's own components as `sizedBy` and is exactly as large as they are | For an action that is under way: the `loading` of its button |
+| `Empty` | There is data and it holds nothing. It says why, and what fills it | For data that could not be read: `Unavailable` or `ErrorNotice` |
+| `Stale` | The last good data, still shown, under the time it was good | When there is no data from before: `Unavailable` |
+| `Unavailable` | The source of the data does not answer, and nothing is left from before | For a fault of the control room's own: `ErrorNotice` |
+| `ErrorNotice` | Something went wrong: what, and what a person can do | For one field's error: the field says it |
+| `Command` | A command to run in one's own terminal, with a button that copies it | For something the page can do itself: `Button` |
+
+Rules they share:
+
+- **The states of data are complete**: `Empty`, `Unavailable` and `ErrorNotice` do not compile
+  without what is so and what comes next.
+- **What closes fades and does not move.** A popup, a dialog and a toast fade out over
+  `duration-hover` and take no click from the first frame, so the page under them answers the next
+  one.
+- **A pressed control answers in the same frame**: its look has no transition while it is pressed.
+- **A field answers a pointer with its edge**, `line-strong`, and keeps its fill: a grey fill means
+  disabled. A button answers with its fill.
+- **A run's word is in ink** and its colour is on the mark beside it: the colour is too light to be
+  read as text.
+- **A place that changes its words is as wide as the longest of them**: a button that loads, the
+  copy button, the word of a switch.
 
 ## Layout
 
@@ -150,5 +214,7 @@ Rules they share:
 
 The workbench draws every component in every state and every theme, and draws any plugin's
 views from its file. A new page or view is reviewed there, against this document. So far it draws
-the tokens (`/workbench` of `ofs ui --next`) and the components listed above
-(`/workbench?part=<id>`); it does not yet draw a plugin's views.
+the tokens (`/workbench` of `ofs ui --next`) and the components listed above, each at
+`/workbench?section=<id>`, with a link to each at the top; it does not yet draw a plugin's views. A
+component's section is a file beside it, `<component>.bench.tsx`, and one line in
+`app/src/workbench/sections.ts`.

@@ -3,10 +3,9 @@
  * it the choice, is told of each change, and gives its tables and charts the rows that are left.
  */
 import { useId, useState } from "react";
+import { type DataState, InPlace, READY } from "./data-state.tsx";
 import { numberText } from "./format.ts";
-import { Notice, READY, type DataState } from "./notice.tsx";
 import { StateWord } from "./state-word.tsx";
-import "./hidden.css";
 import "./filter.css";
 
 /** From and to, both included; `null` where there is no bound. */
@@ -45,17 +44,17 @@ export function ChoiceFilter(
       <legend>{label}</legend>
       <div className="ofs-filter-row">
         {none ? (
-          <Notice state={state} empty="Nothing to choose from" />
+          <InPlace state={state} empty="Nothing to choose from" />
         ) : (
           choices.map((choice) => (
             <label
               key={choice.id ?? ""}
-              className="ofs-filter-choice"
+              className="kit-ringed ofs-filter-choice"
               data-chosen={choice.id === value}
             >
               <input
                 type="radio"
-                className="ofs-hidden"
+                className="kit-spoken"
                 name={name}
                 checked={choice.id === value}
                 onChange={() => onChange(choice.id)}
@@ -142,13 +141,14 @@ export function RangeFilter(
       <legend>{unit === undefined ? label : `${label} (${unit})`}</legend>
       <div className="ofs-filter-row">
         {none ? (
-          <Notice state={state} empty="" />
+          <InPlace state={state} empty="" />
         ) : (
           (["from", "to"] as const).map((bound) => (
             <label key={bound} className="ofs-filter-bound">
               {bound}
               <input
                 type="text"
+                className="kit-input"
                 inputMode="decimal"
                 autoComplete="off"
                 value={typed[bound]}

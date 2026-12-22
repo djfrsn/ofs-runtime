@@ -23,8 +23,8 @@ import {
   MOST_SERIES,
   Patterns,
 } from "./chart-marks.tsx";
+import { type DataState, InPlace, READY } from "./data-state.tsx";
 import { numberText } from "./format.ts";
-import { type DataState, Notice, READY } from "./notice.tsx";
 import { Table } from "./table.tsx";
 import { tokenPx } from "./token.ts";
 import "./chart.css";
@@ -187,7 +187,7 @@ export function Chart(props: {
               firstShown={props.firstShown}
             />
           ) : (
-            <Notice state={state} empty={props.empty ?? "Nothing recorded"} />
+            <InPlace state={state} empty={props.empty ?? "Nothing recorded"} />
           )}
         </div>
         {plot.labels.length > 1 && (
@@ -195,6 +195,7 @@ export function Chart(props: {
             chart={chart}
             labels={plot.labels}
             line={data.kind === "line"}
+            table={ready}
           />
         )}
       </div>

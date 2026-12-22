@@ -12,6 +12,6 @@ body {
 }
 
 :focus-visible {
-  outline: var(--ofs-size-focus) solid var(--ofs-accent);
-  outline-offset: var(--ofs-size-focus);
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
 }

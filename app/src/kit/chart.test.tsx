@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import type { ChartData } from "./chart-data.ts";
 import { fillOf, Legend, MOST_SERIES, Patterns } from "./chart-marks.tsx";
 import { Chart } from "./chart.tsx";
-import { type DataState, READY } from "./notice.tsx";
+import { type DataState, READY } from "./data-state.tsx";
 
 const DATA: ChartData = {
   kind: "bars",
@@ -58,25 +58,36 @@ test("a series more than there are colours is not drawn alike, and the chart say
     label: `Series ${index + 1}`,
     values: [index],
   }));
-  const { container } = render(
+  const drawn = (state: DataState) => (
     <Chart
       title="Runs"
       axis="Day"
       data={{ kind: "line", categories: ["Mon"], series }}
-    />,
+      state={state}
+    />
   );
-  expect(container.querySelectorAll(".ofs-chart-swatch")).toHaveLength(
-    MOST_SERIES,
-  );
+  const { container, rerender } = render(drawn(READY));
+  const swatches = () => container.querySelectorAll(".ofs-chart-swatch");
+  expect(swatches()).toHaveLength(MOST_SERIES);
   expect(screen.getByText("1 more, not drawn: see the table")).toBeTruthy();
   expect(screen.getByRole("columnheader", { name: "Series 6" })).toBeTruthy();
+  // Without a table nobody is sent to one.
+  for (const state of [
+    { kind: "loading" },
+    { kind: "error", message: "No store" },
+  ] as const) {
+    rerender(drawn(state));
+    expect(swatches()).toHaveLength(MOST_SERIES);
+    expect(screen.queryByText(/see the table/)).toBeNull();
+    expect(screen.queryByRole("table")).toBeNull();
+  }
 });
 
 test("each series has a pattern of its own, which the legend uses too", () => {
   const { container } = render(
     <>
       <Patterns chart="c" count={5} />
-      <Legend chart="c" labels={["a", "b", "c", "d", "e"]} line={false} />
+      <Legend chart="c" labels={["a", "b", "c", "d", "e"]} line={false} table />
     </>,
   );
   const patterns = [...container.querySelectorAll("pattern")];

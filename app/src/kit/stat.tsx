@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
+import { type DataState, InPlace, READY } from "./data-state.tsx";
 import { numberText } from "./format.ts";
 import { Icon } from "./icon.tsx";
 import { Link } from "./link.tsx";
-import { type DataState, Notice, READY } from "./notice.tsx";
 import type { Place } from "./place.ts";
 import "./stat.css";
 
@@ -88,7 +88,7 @@ export function Stat(props: {
             )}
           </>
         ) : (
-          <Notice state={state} empty="Not recorded" />
+          <InPlace state={state} empty="Not recorded" />
         )}
       </span>
       <Below line="change" awaited={loading && holds.includes("change")}>

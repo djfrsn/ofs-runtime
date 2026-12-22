@@ -66,17 +66,19 @@ export function Patterns(props: {
 }
 
 /**
- * Names each series that is drawn beside its mark, and says how many are not drawn. The words keep
- * the colour of text.
+ * Names each series that is drawn beside its mark, and sends a reader to the table for the others.
+ * The words keep the colour of text.
  */
 export function Legend(props: {
   readonly chart: string;
   /** Every series of the chart. */
   readonly labels: readonly string[];
   readonly line: boolean;
+  /** The table is there: a chart that loads, failed or is empty has none. */
+  readonly table: boolean;
 }) {
-  const { chart, labels, line } = props;
-  const undrawn = labels.length - MOST_SERIES;
+  const { chart, labels, line, table } = props;
+  const undrawn = table ? labels.length - MOST_SERIES : 0;
   return (
     <ul className="ofs-chart-legend">
       {labels.slice(0, MOST_SERIES).map((label, index) => (

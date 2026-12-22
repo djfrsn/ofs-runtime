@@ -35,11 +35,24 @@ const SIZES = [
 
 /** The sizes the parts in `src/kit` use. */
 const PART_SIZES = [
-  "row",
   "hit",
-  "focus",
-  "mark",
   "icon",
+  "dot",
+  "button-dense",
+  "switch",
+  "switch-height",
+  "switch-knob",
+  "switch-gap",
+  "check",
+  "check-mark",
+  "pill",
+  "count",
+  "tab",
+  "textarea",
+  "popup",
+  "toast",
+  "dialog",
+  "row",
   "column-small",
   "column-medium",
   "column-large",
@@ -120,7 +133,7 @@ export function Scales() {
       <Scale title="Radius" tokens={RADII} property="borderRadius" />
       <Scale title="Shadow" tokens={SHADOWS} property="boxShadow" />
       <Scale title="Size" tokens={SIZES} property="width" />
-      <Scale title="Data parts" tokens={PART_SIZES} property="width" />
+      <Scale title="Parts" tokens={PART_SIZES} property="width" />
     </>
   );
 }

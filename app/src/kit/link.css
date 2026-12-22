@@ -1,4 +1,3 @@
-/* `data-force` on an element around a part draws a state without a pointer (the workbench). */
 .ofs-link,
 .ofs-unlinked {
   display: inline-flex;
@@ -42,9 +41,4 @@
 .ofs-link:is(:active, [data-force="pressed"] *) .ofs-link-text {
   text-decoration-color: currentcolor;
   transition: none;
-}
-
-.ofs-link:is([data-force="focus"] *) {
-  outline: var(--ofs-size-focus) solid var(--ofs-accent);
-  outline-offset: var(--ofs-size-focus);
 }

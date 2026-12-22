@@ -1,0 +1,64 @@
+@import "./kit.css";
+
+.kit-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ofs-space-1);
+  max-width: 100%;
+  min-height: var(--ofs-size-pill);
+  padding: 0 var(--ofs-space-2);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-surface-muted);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-micro);
+  font-weight: var(--ofs-text-label-weight);
+  overflow-wrap: anywhere;
+}
+
+.kit-pill-word {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kit-pill[data-state="ok"] {
+  background: var(--ofs-status-ok-bg);
+  color: var(--ofs-status-ok-ink);
+}
+
+.kit-pill[data-state="fail"] {
+  background: var(--ofs-status-fail-bg);
+  color: var(--ofs-status-fail);
+}
+
+.kit-pill[data-state="warn"] {
+  background: var(--ofs-status-warn-bg);
+  color: var(--ofs-status-warn-ink);
+}
+
+/* The colour of a run is too light to be read as text, so it is on the mark beside the word. */
+.kit-pill[data-state="run"] {
+  color: var(--ofs-ink-800);
+}
+
+.kit-pill[data-state="merge"] {
+  color: var(--ofs-status-merge);
+}
+
+/* On the state's own background its mark takes the ink of the word, which is seen there. */
+.kit-pill .kit-mark:is([data-state="ok"], [data-state="warn"]) {
+  color: inherit;
+}
+
+.kit-count {
+  justify-content: center;
+  min-width: var(--ofs-size-count);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.kit-source {
+  border: var(--ofs-border-width) solid var(--ofs-line-node);
+  background: transparent;
+}

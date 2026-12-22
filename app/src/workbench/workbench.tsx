@@ -1,7 +1,7 @@
 /**
- * The workbench (`/workbench` of `ofs ui --next`): the design's tokens, drawn, and with
- * `?part=<id>` one component in every state it has. It is for the people and the tests that build
- * the control room and no part of the app, so nothing links to it.
+ * The workbench (`/workbench` of `ofs ui --next`): the design's tokens, drawn, and each component in
+ * every state at `/workbench?section=<id>`. It is for the people and the tests that build the
+ * control room and no part of the app, so nothing links to it.
  */
 import { useState } from "react";
 import {
@@ -19,13 +19,41 @@ import { Section } from "./section.tsx";
 import { SECTIONS } from "./sections.ts";
 import "./workbench.css";
 
+const Tokens = (props: { readonly mode: Mode }) => (
+  <main className="bench-main">
+    <Colours mode={props.mode} />
+    <TypeStyles />
+    <Scales />
+    <Motion />
+  </main>
+);
+
+/** One component's section. A page of its own, so that only what it draws can move on it. */
+function Component(props: { readonly id: string }) {
+  const section = SECTIONS.find(({ id }) => id === props.id);
+  return (
+    <main className="bench-component">
+      {section === undefined ? (
+        <p>There is no section “{props.id}”. The list above has them all.</p>
+      ) : (
+        <Section title={section.title}>
+          <Bench
+            states={section.states}
+            on={section.on}
+            narrow={section.narrow}
+          />
+        </Section>
+      )}
+    </main>
+  );
+}
+
 export function Workbench(props: {
   readonly openStorage: OpenStorage;
-  /** The component to draw; the tokens without one. */
-  readonly part?: string | null;
+  /** The id of the component to draw; the tokens without one. */
+  readonly section?: string | null;
 }) {
-  const { openStorage } = props;
-  const part = SECTIONS.find(({ id }) => id === props.part);
+  const { openStorage, section = null } = props;
   const [mode, setMode] = useState<Mode>(() => rememberedMode(openStorage));
   return (
     <>
@@ -46,38 +74,22 @@ export function Workbench(props: {
             </button>
           ))}
         </div>
-      </header>
-      <nav className="bench-nav" aria-label="Sections">
-        <a
-          href="/workbench"
-          aria-current={part === undefined ? "page" : undefined}
-        >
-          Tokens
-        </a>
-        {SECTIONS.map(({ id, title }) => (
-          <a
-            key={id}
-            href={`/workbench?part=${id}`}
-            aria-current={id === part?.id ? "page" : undefined}
-          >
-            {title}
+        <nav aria-label="Sections" className="bench-nav">
+          <a href="/workbench" aria-current={section === null && "page"}>
+            Tokens
           </a>
-        ))}
-      </nav>
-      {part === undefined ? (
-        <main className="bench-main">
-          <Colours mode={mode} />
-          <TypeStyles />
-          <Scales />
-          <Motion />
-        </main>
-      ) : (
-        <main className="bench-parts">
-          <Section title={part.title}>
-            <Bench states={part.states} />
-          </Section>
-        </main>
-      )}
+          {SECTIONS.map(({ id, title }) => (
+            <a
+              key={id}
+              href={`/workbench?section=${id}`}
+              aria-current={section === id && "page"}
+            >
+              {title}
+            </a>
+          ))}
+        </nav>
+      </header>
+      {section === null ? <Tokens mode={mode} /> : <Component id={section} />}
     </>
   );
 }

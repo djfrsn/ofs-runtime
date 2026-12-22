@@ -25,13 +25,17 @@
   --ofs-size-node: 34px;
   --ofs-size-inspector: 439px;
 
-  /* Not in the design's data, from here on: the sizes of the parts in src/kit. */
-  --ofs-size-row: 36px;
-  /* The least height and width of anything a person can press. */
+  /*
+   * From here on: the parts in src/kit/. What a hand must hit is at least --ofs-size-hit high and
+   * wide. --ofs-size-dot is the mark of a state, in each of its shapes.
+   */
   --ofs-size-hit: 28px;
-  --ofs-size-focus: 2px;
-  --ofs-size-mark: 8px;
-  --ofs-size-icon: 12px;
+  --ofs-size-icon: 16px;
+  --ofs-size-icon-line: 1.5px;
+  --ofs-size-dot: 8px;
+
+  /* The layout and the data, not in the design's data. */
+  --ofs-size-row: 36px;
   /* The steps of a column or an item, and of a pane; the fourth step, fill, takes what is left. */
   --ofs-size-column-small: 96px;
   --ofs-size-column-medium: 192px;
@@ -59,4 +63,37 @@
   --ofs-chart-dash-3: 2px 6px;
   --ofs-chart-dash-4: 14px 6px;
   --ofs-chart-dash-5: 12px 6px 2px 6px;
+
+  /*
+   * The controls. The switch's knob is the track less its border and a gap on each side;
+   * --ofs-size-count holds three digits, so a count that grows from 9 to 100 moves nothing.
+   */
+  --ofs-size-button-dense: 34px;
+  --ofs-size-switch: 36px;
+  --ofs-size-switch-height: 20px;
+  --ofs-size-switch-knob: 14px;
+  --ofs-size-switch-gap: 2px;
+  --ofs-size-check: 18px;
+  --ofs-size-check-mark: 10px;
+  --ofs-size-pill: 22px;
+  --ofs-size-count: 36px;
+  --ofs-size-tab: 200px;
+  --ofs-size-textarea: 96px;
+  --ofs-size-popup: 320px;
+  --ofs-size-toast: 360px;
+  --ofs-size-dialog: 480px;
+
+  /* Paddings of the design that are no step of the space scale. */
+  --ofs-pad-tooltip: 6px 10px;
+  --ofs-pad-section: 20px;
+
+  /* Line widths; the heavier ones are a selected card, the active tab and the ring that marks a run. */
+  --ofs-border-width: 1px;
+  --ofs-border-selected: 1.5px;
+  --ofs-border-tab: 2px;
+  --ofs-border-mark: 2px;
+
+  /* The focus ring, the same on everything that takes the focus. */
+  --ofs-focus-ring: 2px solid var(--ofs-accent);
+  --ofs-focus-offset: 2px;
 }

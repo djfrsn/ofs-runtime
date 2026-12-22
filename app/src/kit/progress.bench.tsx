@@ -1,27 +1,30 @@
-import { type BenchState, Held } from "../workbench/bench.tsx";
+import { type BenchState, useHeld } from "../workbench/bench.tsx";
+import { Button } from "./button.tsx";
+import { Stack } from "./layout.tsx";
 import { Progress } from "./progress.tsx";
 import { LONG } from "./samples.ts";
 
 const TOTAL = 8;
 
 /** Goes on by one step for each press, so a person and a test see the fill. */
-const stepping = (look: "bar" | "segments") => () => (
-  <Held
-    start={3}
-    draw={(done, setDone) => (
-      <>
-        <Progress label="Stages done" look={look} done={done} total={TOTAL} />
-        <button type="button" onClick={() => setDone((done + 1) % (TOTAL + 1))}>
+function Steps(props: { readonly look: "bar" | "segments" }) {
+  const { look } = props;
+  const [done, setDone] = useHeld(3);
+  return (
+    <Stack gap="small">
+      <Progress label="Stages done" look={look} done={done} total={TOTAL} />
+      <div>
+        <Button dense onClick={() => setDone((done + 1) % (TOTAL + 1))}>
           Next step of the {look}
-        </button>
-      </>
-    )}
-  />
-);
+        </Button>
+      </div>
+    </Stack>
+  );
+}
 
 export const PROGRESS_STATES: readonly BenchState[] = [
-  { name: "Bar", draw: stepping("bar") },
-  { name: "Segments", draw: stepping("segments") },
+  { name: "Bar", draw: () => <Steps look="bar" /> },
+  { name: "Segments", draw: () => <Steps look="segments" /> },
   {
     name: "Nothing done",
     draw: () => <Progress label="Stages done" done={0} total={5} />,

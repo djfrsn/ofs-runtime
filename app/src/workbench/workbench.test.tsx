@@ -6,13 +6,13 @@ import { asHex } from "./colours.tsx";
 import { SECTIONS } from "./sections.ts";
 import { Workbench } from "./workbench.tsx";
 
-function open(part?: string) {
+function open(section: string | null = null) {
   onTestFinished(() => {
     window.localStorage.clear();
     document.documentElement.removeAttribute("data-mode");
   });
   render(
-    <Workbench openStorage={() => window.localStorage} part={part ?? null} />,
+    <Workbench openStorage={() => window.localStorage} section={section} />,
   );
 }
 
@@ -56,27 +56,21 @@ test("each other group is drawn", () => {
   expect(counts).toEqual([15, 6, 5, 4, 7, 6]);
 });
 
-const currentSection = () =>
+/** The addresses the navigation marks as this page. */
+const marked = () =>
   within(screen.getByRole("navigation", { name: "Sections" }))
     .getAllByRole("link")
     .filter((link) => link.getAttribute("aria-current") === "page")
-    .map((link) => link.textContent);
+    .map((link) => link.getAttribute("href"));
 
-test("a component is drawn alone, in its states on each surface", () => {
-  open("link");
-  expect(currentSection()).toEqual(["Link"]);
-  expect(screen.queryByRole("region", { name: "Colours" })).toBeNull();
-  for (const surface of ["window", "card"])
-    expect(
-      document.querySelectorAll(
-        `[data-surface="${surface}"] > [data-state="Rest"]`,
-      ),
-    ).toHaveLength(1);
-});
+/** The states drawn on a surface, each a labelled group. */
+const drawnOn = (surface: string) => [
+  ...document.querySelectorAll(`[data-surface="${surface}"] > .bench-state`),
+];
 
 test.each(SECTIONS)(
-  "$title is drawn in each of its states, and React reports nothing",
-  ({ id, states }) => {
+  "$title is drawn alone in each of its states, its link marked, and React reports nothing",
+  async ({ id, title, states, on = ["window", "card"] }) => {
     // React reports two parts of one key, and an attribute it does not know.
     const reported = vi.spyOn(console, "error").mockReturnValue();
     onTestFinished(() => reported.mockRestore());
@@ -89,30 +83,36 @@ test.each(SECTIONS)(
     }
     open(id);
     expect(reported.mock.calls).toEqual([]);
+    expect(screen.getByRole("region", { name: title })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Colours" })).toBeNull();
+    expect(marked()).toEqual([`/workbench?section=${id}`]);
     const names = states.map(({ name }) => name);
     expect(new Set(names).size).toBe(names.length);
-    for (const surface of ["window", "card"]) {
-      const drawn = [
-        ...document.querySelectorAll(
-          `[data-surface="${surface}"] > [data-state]`,
-        ),
-      ];
-      expect(drawn.map((one) => one.getAttribute("data-state"))).toEqual(names);
-      // Only a state with nothing to draw may be empty.
-      const bare = drawn
-        .filter((one) => one.lastElementChild?.textContent === "")
-        .map((one) => one.getAttribute("data-state"));
-      expect(
-        bare.filter((name) => name !== "Empty" && name !== "No text"),
-      ).toEqual([]);
+    expect(document.querySelectorAll("[data-surface]")).toHaveLength(on.length);
+    for (const surface of on) {
+      const drawn = drawnOn(surface);
+      expect(drawn.map((one) => one.getAttribute("aria-label"))).toEqual(
+        states
+          .filter(({ only = surface }) => only === surface)
+          .map(({ name }) => name),
+      );
     }
+    // Only a state with nothing to draw, or an icon's, may be without words. A toast comes after
+    // the page.
+    const bare = () =>
+      on
+        .flatMap(drawnOn)
+        .filter((one) => one.lastElementChild?.textContent === "")
+        .map((one) => one.getAttribute("aria-label") ?? "")
+        .filter((name) => !/empty$|^No text$|^icon/i.test(name));
+    await expect.poll(bare).toEqual([]);
   },
 );
 
-test("an address of no component draws the tokens", () => {
-  open("nothing");
-  expect(currentSection()).toEqual(["Tokens"]);
-  expect(screen.getByRole("region", { name: "Colours" })).toBeTruthy();
+test("a section that does not exist is said so", () => {
+  open("none");
+  expect(screen.getByText(/There is no section “none”/)).toBeTruthy();
+  expect(marked()).toEqual([]);
 });
 
 test("the mode is chosen here", () => {

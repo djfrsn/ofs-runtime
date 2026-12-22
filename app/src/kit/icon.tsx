@@ -1,21 +1,22 @@
 import "./icon.css";
 
-/** Each drawn on a grid of 12, with the line of the text beside it. */
+/** Every icon of the kit, each drawn on a grid of 16. */
 const PATHS = {
-  up: "M6 10V2M2.5 5.5 6 2l3.5 3.5",
-  down: "M6 2v8M2.5 6.5 6 10l3.5-3.5",
-  level: "M2 6h8",
-  outside: "M4 2h6v6M10 2 2 10",
-  previous: "M7.5 2.5 4 6l3.5 3.5",
-  next: "M4.5 2.5 8 6 4.5 9.5",
+  up: "M8 13V3M4 7l4-4 4 4",
+  down: "M8 3v10M4 9l4 4 4-4",
+  level: "M3 8h10",
+  outside: "M6 4h6v6M12 4l-8 8",
+  previous: "M10 4 6 8l4 4",
+  next: "M6 4l4 4-4 4",
+  open: "M4 6l4 4 4-4",
+  close: "M4 4l8 8M12 4l-8 8",
+  check: "M3 8.5l3.5 3.5L13 5",
 };
 
-export type IconName = keyof typeof PATHS;
-
-/** A small sign beside words that say the same, so it is hidden from a screen reader. */
-export function Icon(props: { readonly name: IconName }) {
+/** Beside words, or in a control that has a name, so it is hidden from a screen reader. */
+export function Icon(props: { readonly name: keyof typeof PATHS }) {
   return (
-    <svg className="ofs-icon" viewBox="0 0 12 12" aria-hidden="true">
+    <svg className="kit-icon" viewBox="0 0 16 16" aria-hidden="true">
       <path d={PATHS[props.name]} />
     </svg>
   );

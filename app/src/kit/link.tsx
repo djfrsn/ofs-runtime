@@ -1,6 +1,6 @@
 import { Icon } from "./icon.tsx";
 import { addressOf, type Place } from "./place.ts";
-import "./hidden.css";
+import "./kit.css";
 import "./link.css";
 
 /**
@@ -30,7 +30,7 @@ export function Link(props: { readonly text: string; readonly to: Place }) {
     >
       {words}
       <Icon name="outside" />
-      <span className="ofs-hidden">(opens in a new tab)</span>
+      <span className="kit-spoken">(opens in a new tab)</span>
     </a>
   );
 }

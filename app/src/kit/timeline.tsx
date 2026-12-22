@@ -1,8 +1,8 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useRef, useState } from "react";
+import { type DataState, InPlace, READY } from "./data-state.tsx";
 import { timeText } from "./format.ts";
 import { Link } from "./link.tsx";
-import { type DataState, Notice, READY } from "./notice.tsx";
 import type { Place } from "./place.ts";
 import { StateWord, type Tone } from "./state-word.tsx";
 import { tokenPx } from "./token.ts";
@@ -85,7 +85,7 @@ export function Timeline(props: {
           className="ofs-timeline-none"
           style={{ height: state.kind === "loading" ? held : undefined }}
         >
-          <Notice state={state} empty={empty} />
+          <InPlace state={state} empty={empty} />
         </p>
       ) : (
         <ol style={{ height: list.getTotalSize() }}>

@@ -1,0 +1,47 @@
+@import "./kit.css";
+
+/*
+ * A long command wraps: all of it is on the page, and there is nothing to scroll. The button floats,
+ * so the lines under it have the whole width of the block. `--kit-rise` is how far the button stands
+ * over and under one line of the text: with it, the first line is in the middle of the button.
+ */
+.kit-command {
+  --kit-rise: calc(
+    var(--ofs-size-button-dense) /
+    2 -
+    var(--ofs-text-mono-code-size) *
+    var(--ofs-text-mono-code-line) /
+    2
+  );
+
+  position: relative;
+  display: flow-root;
+  padding: calc(var(--ofs-space-2) + var(--kit-rise)) var(--ofs-space-2)
+    var(--ofs-space-2) var(--ofs-space-4);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-card);
+  font: var(--ofs-text-mono-code);
+}
+
+/* As much room under the last line as over the first. */
+.kit-command::after {
+  display: block;
+  height: var(--kit-rise);
+  content: "";
+}
+
+.kit-command-copy {
+  float: inline-end;
+  margin: calc(-1 * var(--kit-rise)) 0 0 var(--ofs-space-3);
+}
+
+/* Inline: the block is then as wide as the text and the button beside each other, where it can be. */
+.kit-command-text {
+  color: var(--ofs-ink-900);
+  font: inherit;
+  /* What is typed: two dashes are drawn as two. */
+  font-variant-ligatures: none;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

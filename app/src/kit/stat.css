@@ -1,7 +1,9 @@
+/* The gap clears the focus ring of the link, which is drawn outside it, from the line above. */
 .ofs-stat {
   display: grid;
   min-width: 0;
   justify-items: start;
+  gap: var(--ofs-space-2);
 }
 
 .ofs-stat-label {
@@ -26,7 +28,7 @@
   letter-spacing: var(--ofs-text-kpi-value-tracking);
 }
 
-.ofs-stat-value .ofs-notice {
+.ofs-stat-value .kit-in-place {
   align-self: center;
   letter-spacing: var(--ofs-text-body-tracking);
 }
