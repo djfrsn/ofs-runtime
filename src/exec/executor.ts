@@ -145,6 +145,7 @@ import {
 } from "./prompts.js";
 import { acceptReviewOutputs } from "../review/judge.js";
 import { ReviewPolicy, type ReviewAssignment } from "../review/policy.js";
+import { TaskRoles, type MachineRoles } from "./task-roles.js";
 import {
   parseEdgeReply,
   parseGateReply,
@@ -243,10 +244,23 @@ export interface ExecutorOptions {
   stopAfterStage?: string;
   /** The review policy of review stages (`x-ofs.review`): the machine's role mappings. Default: no mappings. */
   review?: ReviewPolicy;
+  /**
+   * The workers and the review policy under the machine's roles as they are now, asked before each
+   * step that can start a turn (docs/config.md). Default: `factory` and `review`, unchanged.
+   */
+  roles?: () => MachineRoles;
   /** Digest of the factory's own files (decision 256). Default: `factoryDigest(factory)`. */
   factoryDigest?: string;
   /** Reads the factory's files again and returns their digest (decision 260). Default: none. */
   freshDigest?: () => Promise<string>;
+}
+
+/** How the process that runs a task ends the run from outside (`ofs stop`, docs/cli.md). */
+export interface RunSignals {
+  /** Aborted: the step that runs ends and is committed, and no other one starts. */
+  stop?: AbortSignal | undefined;
+  /** Aborted: the work in flight is stopped at once and its step is not committed. */
+  quit?: AbortSignal | undefined;
 }
 
 export interface RunOutcome {
@@ -272,6 +286,12 @@ interface RunState {
   signal: AbortSignal;
   /** The runner of this run: the owner of the task's lease (`RunnerState.owner`). */
   runner: string;
+}
+
+/** What ends the steps of a run: `signal` stops the work in flight, `stop` only what comes after it. */
+interface StepSignals {
+  signal: AbortSignal;
+  stop: AbortSignal | undefined;
 }
 
 type EdgesPhase = Extract<Phase, { kind: "edges" }>;
@@ -521,7 +541,7 @@ export class Executor {
   private readonly commands: CommandEnvRule;
   private readonly identities: Identities | undefined;
   private readonly stopAfterStage: string | undefined;
-  private readonly reviews: ReviewPolicy;
+  private readonly roles: TaskRoles;
   /** Digest of the factory this executor was built from (decision 256). */
   readonly digest: string;
   private readonly freshDigest: (() => Promise<string>) | undefined;
@@ -545,7 +565,13 @@ export class Executor {
     this.commands = options.commands ?? {};
     this.identities = options.identities;
     this.stopAfterStage = options.stopAfterStage;
-    this.reviews = options.review ?? new ReviewPolicy();
+    this.roles = new TaskRoles(
+      {
+        workers: options.factory.workers,
+        review: options.review ?? new ReviewPolicy(),
+      },
+      options.roles,
+    );
     this.digest = options.factoryDigest ?? factoryDigest(options.factory);
     this.freshDigest = options.freshDigest;
   }
@@ -658,8 +684,10 @@ export class Executor {
    *
    * A task that already finished runs only the `x-ofs.finally` steps its end still owes (the
    * crash rule): the steps of an end are part of reaching that end.
+   *
+   * `signals.stop` ends the run after the step that runs now; the task stays at that commit.
    */
-  async run(taskId: string): Promise<RunOutcome> {
+  async run(taskId: string, signals: RunSignals = {}): Promise<RunOutcome> {
     const initial = this.taskRecord(taskId);
     const finished = TERMINAL_STATUSES.includes(initial.status);
     if (finished && !this.finallyPending(taskId)) return this.outcome(taskId);
@@ -683,6 +711,7 @@ export class Executor {
       owner,
       leaseTtlMs: this.leaseTtlMs,
       pollMs: this.cancelPollMs,
+      quit: signals.quit,
     });
 
     const runner: RunnerState = {
@@ -703,7 +732,10 @@ export class Executor {
       // task folder, which exists however the task ended.
       if (!finished) {
         try {
-          await this.stepUntilSettled(taskId, runner, watch.signal, at);
+          await this.stepUntilSettled(taskId, runner, at, {
+            signal: watch.signal,
+            stop: signals.stop,
+          });
         } finally {
           // No agent process outlives the run that started it, a run that stops at a gate
           // included: the next turn loads or replays its session (decision 379).
@@ -725,6 +757,7 @@ export class Executor {
       throw error;
     } finally {
       watch.stop();
+      this.roles.forget(taskId);
       if (!crashed) this.store.releaseLease(taskId, owner);
     }
   }
@@ -732,14 +765,17 @@ export class Executor {
   /**
    * Steps the task until it finishes or stops waiting for something: a gate answer, or the time
    * the next run of a command stage is due. `at.during` is what an error of a step is logged
-   * with (the phase it happened in).
+   * with (the phase it happened in). No step starts once `stop` is aborted.
    */
   private async stepUntilSettled(
     taskId: string,
     runner: RunnerState,
-    signal: AbortSignal,
     at: { during: string },
+    signals: StepSignals,
   ): Promise<void> {
+    const { signal } = signals;
+    const stopping = () => signals.stop?.aborted === true;
+    if (stopping()) return;
     const ask: WorkspaceRequest = {
       paths: this.store.paths,
       repositories: this.factory.repositories,
@@ -756,8 +792,8 @@ export class Executor {
     const branch = taskCreatedBranch(created);
     if (branch !== undefined) ask.branch = branch;
     const workspace = await prepareWorkspace(this.store, this.workspaces, ask);
-    if (!(await this.setup(taskId, runner, signal, at))) return;
-    for (;;) {
+    if (!(await this.setup(taskId, runner, at, signals))) return;
+    while (!stopping()) {
       const task = this.taskRecord(taskId);
       if (TERMINAL_STATUSES.includes(task.status)) return;
       const pos = this.store.getPosition(taskId);
@@ -784,13 +820,13 @@ export class Executor {
   /**
    * The steps of `x-ofs.setup` the task still owes, after its workspace is prepared and before its
    * first stage (docs/execution.md). Returns false when the task does not go on: a step failed it,
-   * or it was cancelled while a step ran.
+   * it was cancelled while a step ran, or the runtime process stops.
    */
   private async setup(
     taskId: string,
     runner: RunnerState,
-    signal: AbortSignal,
     at: { during: string },
+    { signal, stop }: StepSignals,
   ): Promise<boolean> {
     const steps = setupSteps(this.factory);
     if (steps.length === 0) return true;
@@ -801,6 +837,7 @@ export class Executor {
       steps,
       commands: this.commands,
       signal,
+      stop,
       onStep: () =>
         this.store.transaction(() => {
           const lease = this.store.leaseOwner(taskId);
@@ -1065,7 +1102,7 @@ export class Executor {
     stage?: string,
   ): EventContext {
     const context: EventContext = { runId, worker: workerId };
-    const worker = this.factory.workers[workerId];
+    const worker = this.roles.ofRun(runId).workers[workerId];
     if (worker) {
       context.adapter = worker.harness.type;
       context.model = worker.harness.model;
@@ -1106,6 +1143,7 @@ export class Executor {
   private async step(rs: RunState, pos: Position): Promise<Commit | undefined> {
     try {
       const phase = pos.phase;
+      this.roles.beforeStep(rs.task.id, phase.kind);
       switch (phase.kind) {
         case "edges":
           return await this.stepEdges(rs, pos, phase);
@@ -1633,8 +1671,9 @@ export class Executor {
     };
     if (settings.review) {
       // A review stage: the risk tier decides between no reviewer turn and a reviewer chosen here.
-      const plan = await this.reviews.plan({
-        factory: this.factory,
+      const roles = this.roles.of(taskId);
+      const plan = await roles.review.plan({
+        factory: { ...this.factory, workers: roles.workers },
         store: this.store,
         taskId,
         request: rs.task.request,
@@ -1673,7 +1712,9 @@ export class Executor {
     const frame = top(pos);
     // A review stage's turns run on the reviewer recorded when the visit started.
     const assigned = settings.review
-      ? this.reviews.assigned(this.store, rs.task.id, stage.name, phase.visit)
+      ? this.roles
+          .of(rs.task.id)
+          .review.assigned(this.store, rs.task.id, stage.name, phase.visit)
       : undefined;
     const worker = this.stageWorker(stage.worker, rs.task.id, assigned);
     const stageCtx = this.stageContext(rs.task.id, pos, stage, phase.visit);
@@ -3307,13 +3348,14 @@ export class Executor {
   }
 
   /**
-   * The worker as this task runs it: the factory's worker with the reasoning level the task
-   * asked for for its role (`ofs run --effort`), when it asked for one. Read from the task's own
+   * The worker as this task runs it: the factory's worker under the machine's roles as they were
+   * read for this step, with the reasoning level the task asked for for its role
+   * (`ofs run --effort`), when it asked for one. That level is read from the task's own
    * `task.created`, so it holds for every session of the task, a resumed one, a retry and a
    * rework round alike.
    */
   private worker(id: string, taskId: string): EffectiveWorker {
-    const worker = this.factory.workers[id];
+    const worker = this.roles.of(taskId).workers[id];
     if (!worker) throw new ConfigError(`unknown worker ${id}`);
     return withTaskEffort(worker, this.effort(taskId));
   }
@@ -3337,7 +3379,7 @@ export class Executor {
     const worker = this.worker(id, taskId);
     return assigned === undefined
       ? worker
-      : this.reviews.reviewer(worker, assigned);
+      : this.roles.of(taskId).review.reviewer(worker, assigned);
   }
 
   /** The task's record; a task this store does not hold is an `UnknownTaskError`. */

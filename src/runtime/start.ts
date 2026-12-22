@@ -19,11 +19,12 @@ import {
 } from "../exec/store.js";
 import type { MachineConfig, RegisteredFactory } from "../registry/config.js";
 import { taskFinallySteps } from "./finally.js";
-import { slotRequest } from "./machine.js";
+import { slotRequest, type StopHow } from "./machine.js";
 import { RecentMap } from "./recent-map.js";
 import { FactoryNotRunnableError, type Runtime } from "./runtime.js";
 import { runnable } from "./run.js";
 import { sleep } from "./sleep.js";
+import { aborted, stepCount, watchStop } from "./stop.js";
 import { PollScheduler } from "./triggers.js";
 
 export class RuntimeBusyError extends Error {
@@ -40,16 +41,22 @@ export interface StartLoopOptions {
   drain?: boolean;
   /** One line per thing that happens (a task picked up, finished, failed, skipped). */
   log?: (line: string) => void;
+  /** Aborted (Ctrl-C): no new step starts, and the loop ends after the running ones. */
   signal?: AbortSignal;
   /** After a run error, wait this long before trying the task again. Default 60 s. With `drain`, never. */
   retryDelayMs?: number;
 }
+
+/** How long `ofs stop --now` waits for the work it stopped to end, before the process exits anyway. */
+const QUIT_GRACE_MS = 5000;
 
 export interface StartLoopResult {
   /** Runs started by this process. */
   runs: number;
   /** Runs that ended with an error (the task stays where it was). */
   errors: number;
+  /** `ofs stop --now` ended the loop: work it left behind must not keep the process alive. */
+  quit: boolean;
 }
 
 /** The lease of a task that a live runner holds. */
@@ -203,6 +210,40 @@ function reportFailure(
   }
 }
 
+/** How a run ended, for its line in the log. */
+function outcomeText(outcome: RunOutcome): string {
+  const gate = outcome.openGates[0];
+  // Only a stop ends a run whose task could go on.
+  const status =
+    outcome.status === "running" || outcome.status === "queued"
+      ? "stopped; the next start goes on from its last committed step"
+      : outcome.status;
+  return `${status}${outcome.failureReason ? `: ${outcome.failureReason}` : ""}${gate ? ` at gate ${gate.gate} (${gate.id})` : ""}`;
+}
+
+/** What the log says when `ofs stop` asks, with `steps` running. */
+function askedText(how: StopHow, steps: number): string {
+  return how === "now"
+    ? "ofs stop --now: quitting at once"
+    : `ofs stop: no new step starts; waiting for ${stepCount(steps)} to end`;
+}
+
+/** Waits until the work in flight has ended. Returns true when `quit` cut the wait short. */
+async function endWork(
+  runtime: Runtime,
+  ended: Promise<unknown>,
+  quit: AbortSignal,
+): Promise<boolean> {
+  await Promise.race([ended, aborted(quit)]);
+  if (!quit.aborted) return false;
+  // The runs give up their leases as their work ends, so the next start need not wait for them.
+  const grace = sleep(QUIT_GRACE_MS);
+  const agents = runtime.closeAgents().catch(() => undefined);
+  await Promise.race([Promise.all([ended, agents]), grace.done]);
+  grace.wake();
+  return true;
+}
+
 export async function runStartLoop(
   runtime: Runtime,
   options: StartLoopOptions = {},
@@ -210,11 +251,18 @@ export async function runStartLoop(
   const log = options.log ?? (() => undefined);
   const lock = runtime.machine.acquireRuntimeLock();
   if (!lock.held) throw new RuntimeBusyError(lock.holder?.pid ?? 0);
+  runtime.configFile.onNotice = log;
   const inFlight = new Map<string, Promise<void>>();
   const blockedUntil = new Map<string, number>();
-  const result: StartLoopResult = { runs: 0, errors: 0 };
+  const result: StartLoopResult = { runs: 0, errors: 0, quit: false };
   const retryDelayMs = options.retryDelayMs ?? 60_000;
   let wake: (() => void) | undefined;
+  const watch = watchStop({
+    asked: lock.held.stopAsked,
+    signal: options.signal,
+    everyMs: runtime.pollMs,
+    onAsked: (how) => log(askedText(how, inFlight.size)),
+  });
 
   const broken = brokenFactories(
     log,
@@ -247,17 +295,14 @@ export async function runStartLoop(
         const use = await runtime.use(entry, task.id);
         let outcome: RunOutcome;
         try {
-          outcome = await use.build.executor.run(task.id);
+          outcome = await use.build.executor.run(task.id, watch);
         } finally {
           await use.done();
         }
         // A finished task was run for the steps its end owed: once per process is enough.
         if (TERMINAL_STATUSES.includes(task.status))
           blockedUntil.set(key, Number.POSITIVE_INFINITY);
-        const gate = outcome.openGates[0];
-        log(
-          `${describeTask(entry, task)} ${outcome.status}${outcome.failureReason ? `: ${outcome.failureReason}` : ""}${gate ? ` at gate ${gate.gate} (${gate.id})` : ""}`,
-        );
+        log(`${describeTask(entry, task)} ${outcomeText(outcome)}`);
       } catch (error) {
         reportFailure(failures, { entry, task, key }, error);
       } finally {
@@ -306,6 +351,7 @@ export async function runStartLoop(
       );
     };
     for (const task of await runnableTasks(runtime, entry, store, held)) {
+      if (watch.stop.aborted) break;
       // A run may have ended, or been set aside, while the list was read.
       if (held(task)) continue;
       pending += 1;
@@ -320,22 +366,26 @@ export async function runStartLoop(
   };
 
   try {
-    while (!options.signal?.aborted) {
+    while (!watch.stop.aborted) {
       const config = runtime.config();
       let pending = 0;
       for (const entry of config.factories) {
+        if (watch.stop.aborted) break;
         if (broken.skipped(entry)) continue;
         pending += await scheduleFactory(config, entry);
       }
       // Drained: no run, no task that waits for a slot, and no poll that may queue one.
       if (options.drain && idle(pending)) break;
-      const pause = sleep(runtime.pollMs, options.signal);
+      const pause = sleep(runtime.pollMs, watch.stop);
       wake = pause.wake;
       await pause.done;
     }
-    await polls.settle();
-    await Promise.allSettled(inFlight.values());
+    const ended = polls
+      .settle()
+      .then(() => Promise.allSettled(inFlight.values()));
+    result.quit = await endWork(runtime, ended, watch.quit);
   } finally {
+    watch.end();
     lock.held.release();
   }
   return result;

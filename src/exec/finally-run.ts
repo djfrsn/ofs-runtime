@@ -291,6 +291,8 @@ export interface SetupRunOptions {
   commands: CommandEnvRule;
   /** Aborted when the task is cancelled: the step running is killed and nothing more runs. */
   signal?: AbortSignal;
+  /** Aborted when the runtime process stops: the step running ends, and no other one starts. */
+  stop?: AbortSignal | undefined;
   /** Called before each step runs. */
   onStep?: (step: FinallyStep) => void;
 }
@@ -300,7 +302,7 @@ export type SetupResult =
   | { kind: "done" }
   /** A step did not succeed: the task fails with `reason`. */
   | { kind: "failed"; reason: string }
-  /** The task was cancelled while a step ran; that step is not logged. */
+  /** The task was cancelled while a step ran (that step is not logged), or the runtime stops. */
   | { kind: "stopped" };
 
 /** Runs the setup steps the task still owes, in order, and stops at the first that fails. */
@@ -322,6 +324,7 @@ export async function runSetupSteps(
   };
   const dir = taskWorkspacePath(store.paths, taskId);
   for (const { step, index } of owed) {
+    if (options.stop?.aborted) return { kind: "stopped" };
     options.onStep?.(step);
     const exec: StepExec = {
       store,

@@ -8,6 +8,7 @@ import type { CommandEnvRule } from "../exec/command-env.js";
 import type { Executor, ExecutorOptions, StepInfo } from "../exec/executor.js";
 import type { FactorySourceRecord } from "../exec/factory-source-types.js";
 import type { Store } from "../exec/store.js";
+import type { MachineRoles } from "../exec/task-roles.js";
 import type { Identities } from "../identity/tokens.js";
 import type {
   AgentDriver,
@@ -26,6 +27,8 @@ export interface FactoryRuntimeOptions {
   cancelPollMs: number;
   env?: NodeJS.ProcessEnv;
   review?: ReviewPolicy;
+  /** The workers and the review policy under the machine's roles as they are now. */
+  roles?: () => MachineRoles;
   /** The machine's rule for the environment of check and `openIf` commands (docs/config.md). */
   commands: CommandEnvRule;
   /** This machine's named GitHub identities, for a delivering stage's `x-ofs.deliver.as`. */
@@ -119,6 +122,7 @@ export class FactoryRuntime {
     };
     if (options.env !== undefined) executorOptions.env = options.env;
     if (options.review !== undefined) executorOptions.review = options.review;
+    if (options.roles !== undefined) executorOptions.roles = options.roles;
     if (options.identities !== undefined)
       executorOptions.identities = options.identities;
     this.executor = new options.executorClass(executorOptions);

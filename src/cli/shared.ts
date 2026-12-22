@@ -33,7 +33,10 @@ export async function withRuntime(
     void runtime?.close().finally(() => process.exit(130));
   };
   try {
-    runtime = openRuntime(invocationRuntimeOptions(context.options));
+    runtime = openRuntime({
+      onNotice: (line) => context.io.stderr(`${line}\n`),
+      ...invocationRuntimeOptions(context.options),
+    });
     if (options.handleSignals !== false) process.once("SIGINT", onSignal);
     context.setExitCode(await fn(runtime));
   } catch (error) {

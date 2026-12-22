@@ -166,6 +166,27 @@ function findAuthor(
   return pick("workspace.committed") ?? pick("stage.ended") ?? factory.foreman;
 }
 
+/**
+ * The author with the adapter and model its last turn was started on. The machine's mapping of
+ * its role may have been edited since, and the reviewer has to be independent of the model that
+ * wrote the change, not of the one the next turn would use.
+ */
+function asItRan(
+  events: readonly OfsEvent[],
+  author: string,
+  worker: EffectiveWorker | undefined,
+): EffectiveWorker | undefined {
+  const ran = events.findLast(
+    (e) => e.type === "turn.started" && e.worker === author,
+  );
+  if (!worker || ran?.adapter === undefined || ran.model === undefined)
+    return worker;
+  return {
+    ...worker,
+    harness: { ...worker.harness, type: ran.adapter, model: ran.model },
+  };
+}
+
 /** Every `x-risk` a model wrote in the task's accepted outputs, in log order. */
 function modelTiers(events: readonly OfsEvent[]): ModelTier[] {
   const out: ModelTier[] = [];
@@ -302,7 +323,9 @@ export class ReviewPolicy {
         `stage ${stage.name} is staffed by unknown worker ${stage.worker}`,
       );
     const author = findAuthor(events, factory, settings);
-    const authorModel = this.authorModel(factory.workers[author]);
+    const authorModel = this.authorModel(
+      asItRan(events, author, factory.workers[author]),
+    );
     const tier: RiskTier = risk.tier;
     const choice = chooseReviewer(
       reviewerCandidates(

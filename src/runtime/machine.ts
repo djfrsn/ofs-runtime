@@ -8,6 +8,8 @@
  *   heartbeat; a slot whose process is gone, or whose heartbeat stopped, is taken over.
  * - **The `ofs start` lock and heartbeat.** One long-running runtime process per `$OFS_HOME`.
  *   Other commands read its heartbeat to know whether one is alive.
+ * - **The request to stop.** `ofs stop` writes it for the process that holds the lock, and that
+ *   process looks for it: a signal would end a process at once on Windows.
  */
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync } from "node:fs";
@@ -55,9 +57,32 @@ export interface Held {
   release(): void;
 }
 
+/** How a runtime process is asked to stop: after the steps that run now, or at once. */
+export type StopHow = "after-steps" | "now";
+
+/** The `ofs start` lock as its holder has it. */
+interface HeldRuntime extends Held {
+  /** What `ofs stop` asked of this process so far. */
+  stopAsked(): StopHow | undefined;
+}
+
+/** What came of asking the runtime process to stop. */
+type StopAsked =
+  /** No process is recorded. */
+  | { kind: "none" }
+  /** One is recorded, but it is dead or its heartbeat stopped. */
+  | { kind: "gone"; pid: number }
+  /** It runs a version that does not look for the request. */
+  | { kind: "deaf"; pid: number }
+  /** The request is written; `steps` is how many steps the process ran then. */
+  | { kind: "asked"; pid: number; owner: string; steps: number };
+
+/** Where a process that was asked to stop is. `silent`: it exists, but its heartbeat stopped. */
+type StopProgress = "running" | "silent" | "dead" | "released";
+
 /** The `ofs start` lock: held, or not taken because a live process (the holder) has it. */
 interface RuntimeLock {
-  held?: Held;
+  held?: HeldRuntime;
   holder?: RuntimeProcessInfo;
 }
 
@@ -100,6 +125,14 @@ const processRowSchema = z
     started_at: z.coerce.number(),
     heartbeat_at: z.coerce.number(),
   })
+  .optional();
+
+/** The owner of the `start` row. */
+const ownerRowSchema = z.object({ owner: z.coerce.string() });
+
+/** What a runtime process was asked; it has a row from the moment it holds the lock. */
+const stopRowSchema = z
+  .object({ how: z.enum(["after-steps", "now"]).nullable() })
   .optional();
 
 /** The result of a `SELECT COUNT(*) AS n`. */
@@ -154,6 +187,7 @@ export class MachineState {
       CREATE TABLE IF NOT EXISTS processes (
         name TEXT PRIMARY KEY, owner TEXT NOT NULL, pid INTEGER NOT NULL,
         started_at INTEGER NOT NULL, heartbeat_at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS stop_requests (owner TEXT PRIMARY KEY, how TEXT);
     `);
     return new MachineState(db, timing);
   }
@@ -282,6 +316,11 @@ export class MachineState {
              started_at = excluded.started_at, heartbeat_at = excluded.heartbeat_at`,
         )
         .run(owner, process.pid, now, now);
+      // The row says that this process looks for a request; one for an earlier process is dropped.
+      this.db.exec("DELETE FROM stop_requests");
+      this.db
+        .prepare("INSERT INTO stop_requests (owner, how) VALUES (?, NULL)")
+        .run(owner);
       return undefined;
     });
     if (holder) return { holder };
@@ -291,6 +330,7 @@ export class MachineState {
     );
     return {
       held: {
+        stopAsked: () => this.stopAsked(owner),
         release: () => {
           clearInterval(timer);
           try {
@@ -305,6 +345,54 @@ export class MachineState {
         },
       },
     };
+  }
+
+  private stopAsked(owner: string): StopHow | undefined {
+    try {
+      const row = stopRowSchema.parse(
+        this.db
+          .prepare("SELECT how FROM stop_requests WHERE owner = ?")
+          .get(owner),
+      );
+      return row?.how ?? undefined;
+    } catch {
+      return undefined; // busy or closed: the next look tries again
+    }
+  }
+
+  /** Asks the live runtime process to stop. A request to stop at once is never weakened. */
+  askToStop(how: StopHow): StopAsked {
+    return this.tx((): StopAsked => {
+      const current = this.runtimeProcess();
+      if (current === undefined) return { kind: "none" };
+      const { pid } = current;
+      if (!current.alive) return { kind: "gone", pid };
+      const { owner } = ownerRowSchema.parse(
+        this.db
+          .prepare("SELECT owner FROM processes WHERE name = 'start'")
+          .get(),
+      );
+      const written = this.db
+        .prepare(
+          "UPDATE stop_requests SET how = CASE WHEN how = 'now' THEN how ELSE ? END WHERE owner = ?",
+        )
+        .run(how, owner);
+      if (Number(written.changes) === 0) return { kind: "deaf", pid };
+      const steps = this.slots().filter((s) => s.pid === pid).length;
+      return { kind: "asked", pid, owner, steps };
+    });
+  }
+
+  /** Where the process that holds or held the lock as `owner` is. */
+  stopProgress(owner: string): StopProgress {
+    const row = processRowSchema.parse(
+      this.db
+        .prepare("SELECT * FROM processes WHERE name = 'start' AND owner = ?")
+        .get(owner),
+    );
+    if (row === undefined) return "released";
+    if (!pidAlive(row.pid)) return "dead";
+    return this.stale(row.pid, row.heartbeat_at) ? "silent" : "running";
   }
 }
 

@@ -270,7 +270,8 @@ never stops a task (decision 260):
   a build.
 
 What is still not covered: files edited during a run are not looked at until the
-task's next run (a run goes on through its steps on the build it started with),
+task's next run (a run goes on through its steps on the build it started with; only
+the machine's roles are read again for each turn, [config.md](config.md#when-the-config-is-read)),
 and a task created by `prepare(...).executor.createTask` in a process that kept
 an older build records that build's digest (`ofs run` and the MCP tool `start_task`
 create tasks through `startTask`, which uses `use`).

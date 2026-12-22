@@ -1,4 +1,5 @@
 import type { StartFlags } from "../actions/start.js";
+import type { StopFlags } from "../actions/stop.js";
 import type { TriggersFlags } from "../actions/triggers.js";
 import type { CliCommand } from "../context.js";
 
@@ -14,6 +15,41 @@ export const startCommand: CliCommand = {
       .action(async (opts: StartFlags) => {
         const { startAction } = await import("../actions/start.js");
         await startAction(context, opts);
+      });
+  },
+};
+
+/** `ofs stop [--now]`: asks the runtime process of this `$OFS_HOME` to stop, and waits for it. */
+export const stopCommand: CliCommand = {
+  register(program, context) {
+    program
+      .command("stop")
+      .description(
+        "Stop the runtime process (ofs start) after its running steps, and wait until it has exited",
+      )
+      .option(
+        "--now",
+        "quit at once: the running steps are stopped and run again at the next start",
+      )
+      .action(async (opts: StopFlags) => {
+        const { stopAction } = await import("../actions/stop.js");
+        await stopAction(context, opts);
+      });
+  },
+};
+
+/** `ofs restart [--drain]`: `ofs stop`, then `ofs start` in this process. */
+export const restartCommand: CliCommand = {
+  register(program, context) {
+    program
+      .command("restart")
+      .description(
+        "Stop the runtime process after its running steps, then take its place (ofs stop, then ofs start)",
+      )
+      .option("--drain", "exit when nothing is runnable")
+      .action(async (opts: StartFlags) => {
+        const { restartAction } = await import("../actions/stop.js");
+        await restartAction(context, opts);
       });
   },
 };

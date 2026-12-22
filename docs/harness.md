@@ -195,7 +195,10 @@ A machine with none of these: the agent's program is installed but nobody is sig
 
 Per `sessionKey`, in order:
 
-1. A live session of this driver (same adapter, workspace and process): reused, `resumed: true`.
+1. A live session of this driver (same adapter, workspace, process, model and reasoning level):
+   reused, `resumed: true`. When the worker's model or level changed since its last turn (a role
+   edited while the task runs, [config.md](config.md#when-the-config-is-read)), step 2 loads the
+   session again and configures it.
 2. A `SessionTable` record for the same adapter and workspace, and the adapter declares and
    the agent reports `loadSession`: `session/load` with the same `_meta` and MCP servers as
    `session/new`, `resumed: true`. History the agent replays during the load is ignored.

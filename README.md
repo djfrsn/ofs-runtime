@@ -199,6 +199,7 @@ All of these runs were on macOS. The table says what was run, not what should wo
 | `ofs models <adapter>` | The models and reasoning levels that agent offers on this machine, and its default. Sends no prompt, spends nothing. |
 | `ofs run "<request>"` | Creates a task and runs it here until it completes, fails or waits at a gate. |
 | `ofs start [--drain]` | One long-running process for every registered factory, with a global parallel limit. |
+| `ofs stop [--now]`, `ofs restart` | Stop that process after its running steps, and wait for it; `restart` then takes its place, for example after an update. |
 | `ofs triggers [<automation>]` | The poll triggers `ofs start` runs: each one's schedule, last poll and next due time, or one trigger's polls. Reads only. |
 | `ofs inbox` | The open gates of every factory. |
 | `ofs answer <gate> [choice]` | Answers a gate. Human only. |

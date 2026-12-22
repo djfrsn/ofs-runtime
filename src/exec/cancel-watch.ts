@@ -42,10 +42,12 @@ interface RunWatchAsk {
   leaseTtlMs: number;
   /** How often the task's status is read. Default 500 ms. */
   pollMs: number | undefined;
+  /** Aborted when the runtime process quits at once: the work in flight is stopped too. */
+  quit: AbortSignal | undefined;
 }
 
 export interface RunWatch {
-  /** Aborted with `LeaseLostError` or `TaskCancelledError`. */
+  /** Aborted with `LeaseLostError`, `TaskCancelledError` or the reason of `quit`. */
   readonly signal: AbortSignal;
   stop(): void;
 }
@@ -79,7 +81,17 @@ export function watchRun(ask: RunWatchAsk): RunWatch {
     }
   }, every);
   timer.unref();
-  return { signal: controller.signal, stop: () => clearInterval(timer) };
+  const { quit } = ask;
+  const onQuit = () => controller.abort(quit?.reason);
+  if (quit?.aborted) onQuit();
+  else quit?.addEventListener("abort", onQuit, { once: true });
+  return {
+    signal: controller.signal,
+    stop: () => {
+      clearInterval(timer);
+      quit?.removeEventListener("abort", onQuit);
+    },
+  };
 }
 
 /** Whether the run's work was aborted because its task was cancelled. */
