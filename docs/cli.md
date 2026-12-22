@@ -275,6 +275,17 @@ model, so the line names the model they came from; an agent that reports no such
 With `--json` they are the `levels` field (`option`, `values`, `current`), absent when there are
 none.
 
+An adapter may also pass the level in the agent's environment (`reasoningVia.env`, as the Claude
+adapter does). For a model without a reasoning option a level then still reaches the agent, and
+the line says so and names the variable. Nothing checks such a level against a list, so a
+mistyped one is not caught ([`harness.md`](harness.md#sessions)). With `--json` the variable is
+the `levelEnv` field, present only in this case:
+
+```console
+$ ofs models <adapter> --model newer-model
+it reports no reasoning level option for model newer-model (selected); a reasoning level is passed to the agent in its environment (LEVEL_VARIABLE) and is not checked against a list.
+```
+
 **`--model <id>`** selects that model in the session before the lists are read, the way a run
 does (the driver selects the model first, because the reasoning levels can depend on it). Use it
 to see the levels of the model a role is mapped to, or of an escalation model, rather than of the
