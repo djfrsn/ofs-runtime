@@ -696,6 +696,28 @@ hand. One implementer visit, one review, approved with no finding; 6 minutes fro
 ship gate, $1.34; its pull request passed CI and closed the issue. One task says nothing yet
 about the model's rate of approval or cost.
 
+**Three more tasks on `claude-opus-5-6`, 2026-12-22**, reviewer `gpt-6.3-astra`, each past its
+setup step in 5 to 6 s and each with its decisions in a file of its own:
+
+| Key | Task | Reviews | Start to ship gate | Reported cost |
+| --- | --- | --- | --- | --- |
+| `X-triggers-refresh` | `t-43auaq` | 1, approved | 6.5 min | $2.04 |
+| `X-bench-harder` | `t-9sgv6t` | 1, approved | 11 min | $3.19 |
+| `X-unsteady-tests` | `t-dpxdub` | 2: sent back on one criterion, then approved | 10 min | $2.66 |
+
+Two tasks ran side by side, then one alone. Four tasks are too few to compare the model with
+`claude-opus-5-5`. Two of the four pull requests had a CI job fail on a test the change did not
+touch (`factory-view.test.tsx` on Windows, `with-proof.test.ts` on Linux) and pass when run
+again; `X-unsteady-tests` found a cause for each (a fit of the drawing after it was shown; a
+detached `git maintenance` writing in a repository while a test copied it) and removed it.
+
+**The harder cases do not tell the reviewers apart either.** The ten cases of `X-bench-harder`
+(six planted, four clean), twice for each of the four set-ups above: every set-up caught 12 of 12
+and approved 8 of 8, with no error. Total time and cost for the 20 reviews: `claude-sonnet-5-5`
+156 s and $0.84; `gpt-6.3-astra` 300 s and about $1.70 (estimated); `claude-sonnet-5-6` 416 s
+and $1.42 at `high`, 386 s and $1.54 at `xhigh`. The cases are harder in kind and still small,
+one purpose to a file. What the suite measures today is time and cost for the same verdicts.
+
 **Two models newer than the agent's own list.** `claude-opus-5-6` and `claude-sonnet-5-6`
 answered prompts on the day they were published, while the newest Claude Code did not list
 them and so offered no reasoning option for them; a role with a level would have failed every
