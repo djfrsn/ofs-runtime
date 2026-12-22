@@ -79,6 +79,7 @@ const mcpNote = z.object({
   text: z.string(),
   at: z.string(),
   stale: z.boolean(),
+  actor: z.looseObject({}),
 });
 
 /** The note the agent-facing record of the last test carries, which has no limit in it. */
@@ -88,6 +89,7 @@ const EXPECTED = {
   text: "checks green, reading the diff",
   at: new Date(BASE).toISOString(),
   stale: false,
+  actor: { kind: "delegate", name: "foreman-bot", via: "cli" },
 };
 
 describe("a note is not a lock", () => {

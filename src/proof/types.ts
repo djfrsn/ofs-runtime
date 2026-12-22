@@ -2,6 +2,7 @@
  * Types of the proof feature: the `x-proof` record a plan stage returns, and the payloads of the
  * `proof.*` events. Every payload is documented in `docs/events.md` and `docs/proof.md`.
  */
+import type { Actor } from "../exec/actor.js";
 import type { TextRef } from "../exec/events.js";
 
 const PROOF_TYPES = [
@@ -185,6 +186,8 @@ export interface ProofPlanApprovedPayload {
   gate: string;
   choice: string;
   by: string;
+  /** Who gave the approving answer, as its `gate.answered` records them. */
+  actor?: Actor;
 }
 
 export interface ProofAgentEvidenceIgnoredPayload {

@@ -16,7 +16,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { PreparedRepo } from "../exec/events.js";
 import { taskWorkspacePath } from "../exec/home.js";
-import { InterventionError, type Who } from "../exec/interventions.js";
+import { InterventionError } from "../exec/interventions.js";
 import {
   assertResolvable,
   resolveTask as writeResolution,
@@ -27,7 +27,7 @@ import { workspaceRecord } from "../exec/workspace-record.js";
 import type { RepoRef } from "../model/types.js";
 import { git } from "../registry/git.js";
 import { checkoutFor, parseCheckoutKey } from "../registry/remote.js";
-import { assertHuman, type HumanActor } from "./human.js";
+import { assertHuman, whoOf, type HumanActor } from "./human.js";
 import { locateTask, taskSummary, type TaskSummary } from "./records.js";
 import type { Runtime } from "./runtime.js";
 
@@ -153,11 +153,6 @@ export async function resolveTask(
     resolution.commit = found.commit;
     resolution.repo = found.repo;
   }
-  const who: Who = {
-    by: options.by ?? "human",
-    channel: options.channel ?? "cli",
-  };
-  if (options.interactive !== undefined) who.interactive = options.interactive;
-  writeResolution(store, taskId, resolution, who);
+  writeResolution(store, taskId, resolution, whoOf(runtime, options));
   return taskSummary(entry, store.getTask(taskId) ?? task, store);
 }

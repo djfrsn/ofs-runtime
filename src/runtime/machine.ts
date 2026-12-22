@@ -16,6 +16,7 @@ import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
+import { actorIn, type Actor } from "../exec/actor.js";
 import { ofsHome } from "../exec/home.js";
 
 export interface MachineTiming {
@@ -64,6 +65,8 @@ export type StopHow = "after-steps" | "now";
 interface HeldRuntime extends Held {
   /** What `ofs stop` asked of this process so far. */
   stopAsked(): StopHow | undefined;
+  /** Who asked it; undefined when nobody did, or the request does not say. */
+  stopActor(): Actor | undefined;
 }
 
 /** What came of asking the runtime process to stop. */
@@ -137,6 +140,9 @@ const stopRowSchema = z
   .object({ how: z.enum(["after-steps", "now"]).nullable() })
   .optional();
 
+/** Who asked, as JSON in `stop_actors`: a table of its own, so an older `runtime.db` needs no change. */
+const stopActorRowSchema = z.object({ actor: z.string() }).optional();
+
 /** The result of a `SELECT COUNT(*) AS n`. */
 const countRowSchema = z.object({ n: z.coerce.number() });
 
@@ -190,6 +196,7 @@ export class MachineState {
         name TEXT PRIMARY KEY, owner TEXT NOT NULL, pid INTEGER NOT NULL,
         started_at INTEGER NOT NULL, heartbeat_at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS stop_requests (owner TEXT PRIMARY KEY, how TEXT);
+      CREATE TABLE IF NOT EXISTS stop_actors (owner TEXT PRIMARY KEY, actor TEXT NOT NULL);
     `);
     return new MachineState(db, timing);
   }
@@ -319,7 +326,7 @@ export class MachineState {
         )
         .run(owner, process.pid, now, now);
       // The row says that this process looks for a request; one for an earlier process is dropped.
-      this.db.exec("DELETE FROM stop_requests");
+      this.db.exec("DELETE FROM stop_requests; DELETE FROM stop_actors");
       this.db
         .prepare("INSERT INTO stop_requests (owner, how) VALUES (?, NULL)")
         .run(owner);
@@ -333,6 +340,7 @@ export class MachineState {
     return {
       held: {
         stopAsked: () => this.stopAsked(owner),
+        stopActor: () => this.stopActor(owner),
         release: () => {
           clearInterval(timer);
           try {
@@ -363,8 +371,25 @@ export class MachineState {
     }
   }
 
-  /** Asks the live runtime process to stop. A request to stop at once is never weakened. */
-  askToStop(how: StopHow): StopAsked {
+  /** Who asked the process that holds the lock as `owner` to stop, when the request says so. */
+  private stopActor(owner: string): Actor | undefined {
+    try {
+      const row = stopActorRowSchema.parse(
+        this.db
+          .prepare("SELECT actor FROM stop_actors WHERE owner = ?")
+          .get(owner),
+      );
+      return row === undefined ? undefined : actorIn(JSON.parse(row.actor));
+    } catch {
+      return undefined; // busy, closed or not readable: the stop itself does not depend on it
+    }
+  }
+
+  /**
+   * Asks the live runtime process to stop. A request to stop at once is never weakened. `actor` is
+   * kept when this request changes what was asked: the first one, or one that asks for more.
+   */
+  askToStop(how: StopHow, actor?: Actor): StopAsked {
     return this.tx((): StopAsked => {
       const current = this.runtimeProcess();
       if (current === undefined) return { kind: "none" };
@@ -376,12 +401,18 @@ export class MachineState {
           .prepare("SELECT owner FROM processes WHERE name = 'start'")
           .get(),
       );
+      const before = this.stopAsked(owner);
       const written = this.db
         .prepare(
           "UPDATE stop_requests SET how = CASE WHEN how = 'now' THEN how ELSE ? END WHERE owner = ?",
         )
         .run(how, owner);
       if (Number(written.changes) === 0) return { kind: "deaf", pid };
+      const more = before === "after-steps" && how === "now";
+      if (actor !== undefined && (before === undefined || more))
+        this.db
+          .prepare("REPLACE INTO stop_actors (owner, actor) VALUES (?, ?)")
+          .run(owner, JSON.stringify(actor));
       const steps = this.slots().filter((s) => s.pid === pid).length;
       return { kind: "asked", pid, owner, steps };
     });

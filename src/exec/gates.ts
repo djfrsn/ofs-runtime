@@ -1,3 +1,4 @@
+import { noteActor, type Actor } from "./actor.js";
 import {
   newEvent,
   type DelegateRulePayload,
@@ -34,6 +35,8 @@ export interface GateAnswerInput {
   delegate?: string;
   /** The rule of the machine config that allowed that delegate's answer, as declared. */
   rule?: DelegateRulePayload;
+  /** Who answers, as the event records them beside `answeredBy`. */
+  actor?: Actor | undefined;
 }
 
 /**
@@ -76,6 +79,7 @@ function logRejection(
   if (input.choice !== undefined) payload.choice = input.choice;
   if (input.text !== undefined) payload.text = input.text;
   if (input.delegate !== undefined) payload.delegate = input.delegate;
+  noteActor(payload, input.actor);
   store.append(
     gate.taskId,
     [newEvent("gate.answer_rejected", payload)],
@@ -159,6 +163,7 @@ function writeAnswer(
     if (text !== undefined) payload.text = text;
     if (input.delegate !== undefined) payload.delegate = input.delegate;
     if (input.rule !== undefined) payload.rule = input.rule;
+    noteActor(payload, input.actor);
     store.append(
       gate.taskId,
       [newEvent("gate.answered", payload)],

@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { taskLabels } from "../../../deliver/state.js";
 import { renderSheet } from "../../../proof/sheet.js";
 import { proofSummary } from "../../../proof/summary.js";
+import { noteActor } from "../../../exec/actor.js";
 import { answererText } from "../../../exec/answerer.js";
 import type { OfsEvent } from "../../../exec/events.js";
 import type { GateAnswerFact } from "../../../numbers/gates.js";
@@ -163,6 +164,7 @@ function addAnswerer(
   const by = gate.answeredBy ?? fact?.by;
   const delegate = gate.delegate ?? fact?.delegate;
   if (delegate !== undefined) view.delegate = delegate;
+  noteActor(view, fact?.actor);
   if (by === undefined) return;
   view.by = by;
   view.answerer = answererText(by, delegate);

@@ -1,0 +1,48 @@
+/**
+ * How a command knows that an agent runs it. Apart from `human.ts`, which refuses agents: a
+ * command an agent may run too records who ran it (`actor.ts`) and must not load that module.
+ */
+import { AGENT_SESSION_MARKER } from "../harness/env.js";
+
+/**
+ * Environment variables that mark a command as run by a coding agent. A name ending in `*`
+ * matches every variable with that prefix.
+ *
+ * Seen in a Claude Code shell: `CLAUDECODE`, `CLAUDE_CODE_ENTRYPOINT`, `AI_AGENT`. Found in the
+ * Codex binary as variables it sets for the commands it runs: `CODEX_THREAD_ID`, and
+ * `CODEX_SANDBOX` inside its sandbox. Not verified: `OPENCODE`, `CURSOR_AGENT`, `GEMINI_CLI`.
+ * `AIDER_*` are aider's configuration variables: a person who exports one in their own shell
+ * profile is refused too, and the message names the variable to unset.
+ */
+export const CODING_AGENT_MARKERS: readonly string[] = [
+  "CLAUDECODE",
+  "CLAUDE_CODE_ENTRYPOINT",
+  "AI_AGENT",
+  "CODEX_SANDBOX",
+  "CODEX_THREAD_ID",
+  "OPENCODE",
+  "CURSOR_AGENT",
+  "GEMINI_CLI",
+  "AIDER_*",
+];
+
+/** The first agent marker set (non-empty) in `env`: `OFS_AGENT_SESSION`, then the coding agents' markers. */
+export function agentMarker(env: NodeJS.ProcessEnv): string | undefined {
+  const isSet = (name: string) => {
+    const value = env[name];
+    return value !== undefined && value !== "";
+  };
+  if (isSet(AGENT_SESSION_MARKER)) return AGENT_SESSION_MARKER;
+  for (const marker of CODING_AGENT_MARKERS) {
+    if (marker.endsWith("*")) {
+      const prefix = marker.slice(0, -1);
+      const found = Object.keys(env).find(
+        (name) => name.startsWith(prefix) && isSet(name),
+      );
+      if (found !== undefined) return found;
+    } else if (isSet(marker)) {
+      return marker;
+    }
+  }
+  return undefined;
+}

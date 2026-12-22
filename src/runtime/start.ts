@@ -4,6 +4,7 @@
  * and runs them within the machine's parallel limit. One such process per `$OFS_HOME` (a lock
  * with a heartbeat in `runtime.db`).
  */
+import { RUNTIME_ACTOR } from "../exec/actor.js";
 import { TaskBusyError } from "../exec/errors.js";
 import type { RunOutcome } from "../exec/executor.js";
 import {
@@ -271,22 +272,18 @@ export async function runStartLoop(
   let wake: (() => void) | undefined;
   const watch = watchStop({
     asked: lock.held.stopAsked,
+    askedBy: lock.held.stopActor,
     signal: options.signal,
     everyMs: runtime.pollMs,
     onAsked: (how) => log(askedText(how, inFlight.size)),
   });
 
-  const broken = brokenFactories(
-    log,
-    options.drain ? Number.POSITIVE_INFINITY : retryDelayMs,
-  );
+  /** How long something broken is left alone: the delay, or for good under `--drain`. */
+  const holdMs = options.drain ? Number.POSITIVE_INFINITY : retryDelayMs;
+  const broken = brokenFactories(log, holdMs);
 
   /** Holds a task back: until the next look after the delay, or for good under `--drain`. */
-  const block = (key: string) =>
-    blockedUntil.set(
-      key,
-      options.drain ? Number.POSITIVE_INFINITY : Date.now() + retryDelayMs,
-    );
+  const block = (key: string) => blockedUntil.set(key, Date.now() + holdMs);
   const failures: FailureContext = { runtime, log, broken, result, block };
   const polls = new PollScheduler(runtime, log, () => wake?.());
   const idle = (pending: number) =>
@@ -307,7 +304,10 @@ export async function runStartLoop(
         const use = await runtime.use(entry, task.id);
         let outcome: RunOutcome;
         try {
-          outcome = await use.build.executor.run(task.id, watch);
+          outcome = await use.build.executor.run(task.id, {
+            ...watch,
+            actor: RUNTIME_ACTOR,
+          });
         } finally {
           await use.done();
         }

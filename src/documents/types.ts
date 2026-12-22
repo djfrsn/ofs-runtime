@@ -7,6 +7,7 @@
  * of one of its stages. The runtime stores the text as a blob of the factory's store and keeps
  * only its name, title, kind, size, digest, version and who attached it in the log.
  */
+import type { Actor } from "../exec/actor.js";
 
 /** What a document is: the three kinds the runtime accepts. */
 export type DocumentKind = "html" | "markdown" | "text";
@@ -30,6 +31,8 @@ export interface DocumentAttachedPayload {
   /** 1 for the first attachment of this name in the task, then 2, 3, ... */
   version: number;
   by: DocumentSource;
+  /** Who gave it with the task; absent for a stage's document, and in older logs. */
+  actor?: Actor;
 }
 
 /** A listed file a stage declared that it never wrote (`document.not_found`). */

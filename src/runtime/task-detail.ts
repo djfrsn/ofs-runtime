@@ -5,6 +5,8 @@
  * control room's task page are built from.
  */
 import { storedDocuments, type DocumentVersion } from "../documents/log.js";
+import { noteActor } from "../exec/actor.js";
+import { gateAnswerActor } from "../exec/answerer.js";
 import { taskCriteria } from "../exec/criteria.js";
 import type { TaskCriterion } from "../exec/events.js";
 import { FINALLY_LOG_TYPES, lastEnd } from "../exec/finally-log.js";
@@ -181,17 +183,16 @@ export function taskDetail(
   const summary = taskSummary(entry, task, store);
   // Each gate names the task's key and name beside its id, as `ofs gates` does (403). Only
   // an open gate can carry a note (the answer ends it), so an answered one is not read for.
-  const gates = store
-    .listGates({ taskId: task.id })
-    .map((g) =>
-      gateSummary(
-        entry,
-        g,
-        now,
-        summary,
-        g.status === "open" ? gateNoteView(store, g, now, stale) : undefined,
-      ),
-    );
+  const answers = store.eventsOf(task.id, ["gate.answered"]);
+  const gates = store.listGates({ taskId: task.id }).map((g) => {
+    if (g.status === "open") {
+      const note = gateNoteView(store, g, now, stale);
+      return gateSummary(entry, g, now, summary, note);
+    }
+    const answered = gateSummary(entry, g, now, summary);
+    noteActor(answered, gateAnswerActor(answers, g.id));
+    return answered;
+  });
   const stage = phaseStage(position.phase);
   const taskPosition: TaskPosition = {
     scopes: position.stack.map((f: Frame) => f.scope),

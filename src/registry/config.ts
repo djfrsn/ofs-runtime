@@ -29,7 +29,11 @@ import {
 } from "../harness/permissions.js";
 import { pricesSchema } from "../harness/prices.js";
 import { ROLE_NAME } from "../review/roles.js";
-import { DEFAULT_NOTE_STALE_MINUTES } from "../exec/gate-note-types.js";
+import { actorSettingSchema } from "../exec/actor.js";
+import {
+  DEFAULT_NOTE_STALE_MINUTES,
+  gateNotesSchema,
+} from "../exec/gate-note-types.js";
 import { delegatesSchema } from "./delegates.js";
 
 const DEFAULT_PARALLEL_RUNS = 2;
@@ -154,14 +158,6 @@ const mcpSchema = z
   })
   .strict();
 
-/** Notes on open gates (`ofs gate note`, docs/cli.md): how long one stays fresh on this machine. */
-const gateNotesSchema = z
-  .object({
-    /** A note older than this is shown as stale by every reader; computed when read, never stored. */
-    staleMinutes: z.number().int().min(1).default(DEFAULT_NOTE_STALE_MINUTES),
-  })
-  .strict();
-
 /** Days a poll's record is kept by default (`triggers.keepDays`, docs/config.md). */
 const DEFAULT_POLL_KEEP_DAYS = 30;
 /** Polls of each automation kept by default whatever their age (`triggers.keepPolls`). */
@@ -263,6 +259,8 @@ const configSchema = z
      * no cost (`src/harness/prices.ts`, docs/config.md). Over the built-in defaults.
      */
     prices: pricesSchema.optional(),
+    /** The person's name in the events they cause; `OFS_ACTOR` goes over it (docs/config.md). */
+    actor: actorSettingSchema.optional(),
   })
   .strict();
 
@@ -451,6 +449,7 @@ function serializable(config: MachineConfig): WrittenConfig {
   )
     out.delegates = config.delegates;
   if (config.prices !== undefined) out.prices = config.prices;
+  if (config.actor !== undefined) out.actor = config.actor;
   return out;
 }
 

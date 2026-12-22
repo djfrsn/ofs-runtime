@@ -1,4 +1,5 @@
 /** The work of `ofs show`; `src/cli/commands/show.ts` declares the command. */
+import { actorText } from "../../exec/actor.js";
 import { effortText } from "../../exec/effort.js";
 import { shortDigest } from "../../exec/factory-digest.js";
 import { factorySourceText } from "../../exec/factory-source-types.js";
@@ -37,12 +38,20 @@ function factoryLine(t: TaskDetail): string {
   return `${shortDigest(t.factoryDigest)}${change?.to === undefined ? "" : `; a change to ${shortDigest(change.to)} waits to be accepted (ofs accept ${t.id})`}`;
 }
 
+/** Who attached a document: its actor when the log names one, else what its `by` says. */
+function attachedBy(d: TaskDetail["documents"][number]): string {
+  if (d.actor !== undefined) return actorText(d.actor);
+  return d.by.kind === "person"
+    ? "a person"
+    : `stage ${d.by.stage} visit ${d.by.visit}`;
+}
+
 /** The task's documents, one per line under a title; nothing when it has none. */
 function documentLines(documents: TaskDetail["documents"]): string {
   if (documents.length === 0) return "";
   const lines = documents.map(
     (d) =>
-      `    ${d.name} (${d.kind}, ${d.size} bytes, version ${d.version}, by ${d.by.kind === "person" ? "a person" : `stage ${d.by.stage} visit ${d.by.visit}`}): ${d.title}\n`,
+      `    ${d.name} (${d.kind}, ${d.size} bytes, version ${d.version}, by ${attachedBy(d)}): ${d.title}\n`,
   );
   return `  documents:\n${lines.join("")}`;
 }
@@ -151,6 +160,13 @@ function triggerLine(t: TaskDetail): string {
     : `  started by: automation ${t.trigger.automation}, item ${JSON.stringify(t.trigger.key)}\n`;
 }
 
+/** Who created the task (docs/events.md); nothing for a log that does not say. */
+function createdByLine(t: TaskDetail): string {
+  return t.createdBy === undefined
+    ? ""
+    : `  created by: ${actorText(t.createdBy)}\n`;
+}
+
 /** The acceptance criteria given with the request, one per line under their id. */
 function criteriaLines(t: TaskDetail): string {
   const criteria = t.criteria ?? [];
@@ -175,6 +191,7 @@ function printTask(io: CliIO, t: TaskDetail, asJson: boolean): number {
   }
   io.stdout(`task ${t.id} in ${t.factory.name} (${t.factory.id})\n`);
   io.stdout(labelLines(t));
+  io.stdout(createdByLine(t));
   io.stdout(triggerLine(t));
   io.stdout(`  request: ${t.request}\n`);
   io.stdout(criteriaLines(t));

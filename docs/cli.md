@@ -927,7 +927,9 @@ flag instead: `ofs score --task agreement`.
 The **name** of the task on a line of its own when it has one (`name: Fix login`, field `name` with
 `--json`); its **ticket key** on another when it carries one (`ticket: 0.2.5-2`, field
 `ticket` with `--json`, and the same field in `ofs tasks --json`, the MCP task record and the
-control room's API); for a task a poll trigger started, the automation and the item's key it
+control room's API); who created it (`created by: alex (person) via cli`, field `createdBy` with
+`--json`, in the MCP task record and in the control room's API; absent for a task from before it was
+recorded, [`events.md`](events.md#who-caused-an-event)); for a task a poll trigger started, the automation and the item's key it
 came from (`started by: automation issues, item "issue-12"`, field `trigger` with `--json`:
 `{ automation, key }`; [`execution.md`](execution.md#poll-triggers)); status, position (scope and phase), the digest of the factory the task runs
 under (short; field
@@ -1209,6 +1211,13 @@ and `cost not reported` when there was neither — never `$0.0000`
 ([`events.md`](events.md#what-a-turn-cost)). The deterministic trace of a task
 (`renderTrace`, used by tests) leaves it out: a cost is not part of the work, and a price that can
 be corrected would make two traces of the same run differ.
+
+The line of an event a person, a delegate, an agent or a poll caused ends with who it was and the
+way in, when the event records it: `[alex (person) via cli]`, `[agent via mcp]`,
+`[runtime via poll]`. With `--json` it is `actor` in the event's payload. Which events carry it, and
+where a person's name comes from (`OFS_ACTOR`, `actor.name` in the machine config, the operating
+system's user name): [`events.md`](events.md#who-caused-an-event). The deterministic trace, which
+`ofs run` prints too, leaves it out.
 
 An edge line says who decided it. `by code` is the only edge; `by <worker>: 2 of 3` is a choice
 the scope worker made; and an edge the runtime followed itself names the condition that held
@@ -1631,7 +1640,7 @@ in the log. `cancel`, `retry`, `resolve <task>`, `accept`, `improve` (without `-
 - inside a coding agent's shell: when one of the variables those agents set for the commands
   they run is present (`CLAUDECODE`, `CLAUDE_CODE_ENTRYPOINT`, `AI_AGENT`, `CODEX_SANDBOX`,
   `CODEX_THREAD_ID`, `OPENCODE`, `CURSOR_AGENT`, `GEMINI_CLI`, `AIDER_*`; the list is
-  `CODING_AGENT_MARKERS` in `src/runtime/human.ts`; aider's `AIDER_*` are also its configuration
+  `CODING_AGENT_MARKERS` in `src/runtime/agent-marker.ts`; aider's `AIDER_*` are also its configuration
   variables, so if you export one in your own shell profile, unset it for these commands);
 - when standard input is not an interactive terminal, unless `OFS_HUMAN_NON_INTERACTIVE=1` is set
   (for your own scripts).

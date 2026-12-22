@@ -1,6 +1,7 @@
 import type { AgentDriver, EffectiveFactory } from "../model/types.js";
 import { shortId } from "../exec/ids.js";
 import { describeError } from "../harness/errors.js";
+import type { Actor } from "../exec/actor.js";
 import type { CommandEnvRule } from "../exec/command-env.js";
 import type { Store } from "../exec/store.js";
 import { DEFAULT_HARNESS_TYPE } from "../resolve/effective.js";
@@ -63,6 +64,8 @@ export interface RunBenchmarkOptions {
   /** Write `report.json` and `report.md` under `factories/<id>/bench/runs/<run-id>/`. Default true. */
   write?: boolean;
   onTrial?: (trial: TrialRecord) => void;
+  /** Who runs the benchmark, for the events of its tasks. */
+  actor?: Actor | undefined;
 }
 
 export interface BenchRunResult {
@@ -242,6 +245,7 @@ function trialContext(
     runId: run.runId,
     keepWorkspaces: options.keepWorkspaces ?? false,
     configuration,
+    actor: options.actor,
   };
   if (options.judgeDriver) context.judgeDriver = options.judgeDriver;
   if (options.env) context.env = options.env;

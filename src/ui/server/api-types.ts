@@ -35,6 +35,16 @@ export interface CostView {
   outputTokens: number | null;
 }
 
+/**
+ * Who caused an event, as its `actor` field records them (docs/events.md, "Who caused an event").
+ * Absent wherever the log was written before that was recorded.
+ */
+export interface ActorView {
+  kind: "person" | "delegate" | "agent" | "runtime";
+  name: string;
+  via: "cli" | "mcp" | "control-room" | "poll" | "runtime";
+}
+
 /** Who is looking at a gate and what they are doing (`ofs gate note`, docs/cli.md). */
 export interface GateNoteView {
   /** `human` for a person, `delegate` for a delegate of one. */
@@ -49,6 +59,8 @@ export interface GateNoteView {
    * every minute (`GATE_REFRESH`) and this answer is never older than that.
    */
   stale: boolean;
+  /** Who wrote it. */
+  actor?: ActorView;
 }
 
 export interface GateView {
@@ -189,6 +201,8 @@ export interface AnsweredGateView {
   delegate?: string;
   /** Who answered, in words: `foreman-bot (delegate)`, or the plain `by` for a person. */
   answerer?: string;
+  /** Who answered, with their name and the way in. */
+  actor?: ActorView;
 }
 
 export interface InboxResponse {
@@ -277,6 +291,8 @@ export interface TaskResolvedView {
   note: string;
   by: string;
   at: string;
+  /** Who resolved it. */
+  actor?: ActorView;
 }
 
 export interface TasksResponse {
@@ -417,6 +433,8 @@ export interface FactorySourceView {
 export interface TaskDetailView extends TaskRowView {
   /** Where the task's factory was read from; absent for a task created before it was recorded. */
   factorySource?: FactorySourceView;
+  /** Who created the task. */
+  createdBy?: ActorView;
   request: string;
   failureReason?: string;
   position: { scopes: string[]; phase: string; stage?: string };
@@ -466,6 +484,8 @@ export interface TaskDocumentView {
   /** Who attached it: the person who started the task, or one visit of one stage. */
   by: { kind: "person" } | { kind: "stage"; stage: string; visit: number };
   at: string;
+  /** Who gave it with the task; absent for a stage's document. */
+  actor?: ActorView;
 }
 
 export interface TaskResponse {
