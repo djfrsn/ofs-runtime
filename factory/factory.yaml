@@ -11,7 +11,7 @@ codeForges:
   - github
 
 repositories:
-  - owner: djfrsn
+  - owner: gigabrain-os
     name: ofs-runtime
 
 workerDefaults:

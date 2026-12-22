@@ -76,10 +76,10 @@ GitHub-hosted Ubuntu runner, full Chrome, 60 s limit without screenshots. Wall t
 
 | Run | Wall time | States | Exit code |
 | --- | --- | --- | --- |
-| [Clean 1](https://github.com/djfrsn/ofs-runtime/actions/runs/50654587423) | 60 s | 2,124 | 0 |
-| [Clean 2](https://github.com/djfrsn/ofs-runtime/actions/runs/50654715239) | 60 s | 1,512 | 0 |
-| [Clean 3](https://github.com/djfrsn/ofs-runtime/actions/runs/50654819685) | 60 s | 1,990 | 0 |
-| [Pre-#29 header restored](https://github.com/djfrsn/ofs-runtime/actions/runs/50655005883) | 60 s | 1,563 | 2 |
+| [Clean 1](https://github.com/gigabrain-os/ofs-runtime/actions/runs/50654587423) | 60 s | 2,124 | 0 |
+| [Clean 2](https://github.com/gigabrain-os/ofs-runtime/actions/runs/50654715239) | 60 s | 1,512 | 0 |
+| [Clean 3](https://github.com/gigabrain-os/ofs-runtime/actions/runs/50654819685) | 60 s | 1,990 | 0 |
+| [Pre-#29 header restored](https://github.com/gigabrain-os/ofs-runtime/actions/runs/50655005883) | 60 s | 1,563 | 2 |
 
 The three clean runs used the fixes from #29. With just the old header restored,
 `noSidewaysScroll` failed. Shrinking took 33 s and left one action, a resize to 761 × 768.

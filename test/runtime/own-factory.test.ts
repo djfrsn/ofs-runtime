@@ -52,8 +52,8 @@ import {
 } from "./helpers.js";
 
 const temp = useTemp();
-const PR_URL = "https://github.com/djfrsn/ofs-runtime/pull/42";
-const REPOSITORY = "djfrsn/ofs-runtime";
+const PR_URL = "https://github.com/gigabrain-os/ofs-runtime/pull/42";
+const REPOSITORY = "gigabrain-os/ofs-runtime";
 
 /** What the seed repository holds: enough of the real layout for the gate's path list. */
 const SEED = {

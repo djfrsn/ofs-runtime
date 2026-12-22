@@ -1,7 +1,7 @@
 # ofs plugin for Claude Code
 
 Hand work to your software factory (a factory written in the Open Factory Spec and run by
-[ofs-runtime](https://github.com/djfrsn/ofs-runtime)) from Claude Code, and ask what it is doing
+[ofs-runtime](https://github.com/gigabrain-os/ofs-runtime)) from Claude Code, and ask what it is doing
 or what is waiting for you. The plugin adds the `ofs` MCP server (start a task, read tasks, gates
 and logs) and a skill that teaches Claude how to use it.
 
@@ -12,8 +12,8 @@ register a factory: you do those in your own terminal (`ofs answer`, `ofs cancel
 Install in Claude Code:
 
 ```text
-/plugin install ofs --marketplace djfrsn/ofs-runtime
+/plugin install ofs --marketplace gigabrain-os/ofs-runtime
 ```
 
 Prerequisite: the `ofs` command on your `PATH` (in a clone of the repository: `npm ci && npm link`,
-or `npm install -g .`). Install, tools and evals: [docs/mcp.md](https://github.com/djfrsn/ofs-runtime/blob/main/docs/mcp.md).
+or `npm install -g .`). Install, tools and evals: [docs/mcp.md](https://github.com/gigabrain-os/ofs-runtime/blob/main/docs/mcp.md).

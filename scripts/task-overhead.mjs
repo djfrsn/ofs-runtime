@@ -40,7 +40,7 @@ import { parse, stringify } from "yaml";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const dist = join(root, "dist");
-const REPOSITORY = "djfrsn/ofs-runtime";
+const REPOSITORY = "gigabrain-os/ofs-runtime";
 const PR_URL = `https://github.com/${REPOSITORY}/pull/42`;
 const verify = process.argv.includes("--verify");
 const CHECKS = { implement: "checkpoint", deliver: "check" };

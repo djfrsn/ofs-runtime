@@ -61,7 +61,7 @@ quoted for `sh`, or a machine that lacks one of the shells.
 **Not run for 0.1.0.**
 
 - `npm link` (it changes the machine's global packages). Verified instead: a fresh clone with
-  `npm install`, and `npx github:djfrsn/ofs-runtime`, both with a scratch npm cache.
+  `npm install`, and `npx github:gigabrain-os/ofs-runtime`, both with a scratch npm cache.
 - Installing the plugin from the marketplace (`claude plugin marketplace add`, `claude plugin
   install`). Only `claude plugin validate` ran, on the plugin and on the marketplace manifest. At
   v0.2.1 the plugin and the marketplace manifest still pass `claude plugin validate`.

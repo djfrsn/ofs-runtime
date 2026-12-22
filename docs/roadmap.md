@@ -1,7 +1,7 @@
 # Roadmap
 
 This is a proposal; the owner decides. The owner has decided the order of versions: the work of
-[issue 1](https://github.com/djfrsn/ofs-runtime/issues/1) ships first, in patch releases of 0.2
+[issue 1](https://github.com/gigabrain-os/ofs-runtime/issues/1) ships first, in patch releases of 0.2
 (0.2.2 onward), and 0.3 then holds what remains of what was built. The split into patches and
 slices below is a proposal. Three things that are not in the issue are proposed as patches too:
 what happens when tasks meet on the same files (0.2.6, among the issue's patches), follow-ups, a
@@ -386,7 +386,7 @@ work below; the rest is under "Not planned".
 
 ## Proposed 0.2.x: commands the factory declares and the runtime runs
 
-[Issue 1](https://github.com/djfrsn/ofs-runtime/issues/1) asks for a factory that runs a team's
+[Issue 1](https://github.com/gigabrain-os/ofs-runtime/issues/1) asks for a factory that runs a team's
 delivery from a ticket to a pull request, with every touch of an outside system done by a command
 the factory declares and the runtime runs. Its eight parts, in short:
 
@@ -1350,6 +1350,10 @@ answering from another device in a way an agent cannot use is not designed), C4.
 ## With the new control room and the plugin work: the repository moves to an organization
 
 Decided by the owner on 2026-12-21; done when that work starts, at a moment when no task runs.
+
+**Moved on 2026-12-22** to `gigabrain-os/ofs-runtime`, with no task running. The addresses in the
+documents, the package and this repository's factory follow in the same change. The queue and the
+last item below are not done with it.
 
 Why: a merge queue. Four tasks that finished within an hour took 50 minutes to merge one after
 another ([`dogfood.md`](dogfood.md), batch 1), and GitHub's merge queue is offered only to a

@@ -90,7 +90,9 @@ describe("plugin manifest, MCP config, skill and marketplace", () => {
     expect(manifest.name).toBe("ofs");
     expect(manifest.version).toBe(pkg.version);
     expect(manifest.license).toBe("MIT");
-    expect(manifest.repository).toBe("https://github.com/djfrsn/ofs-runtime");
+    expect(manifest.repository).toBe(
+      "https://github.com/gigabrain-os/ofs-runtime",
+    );
     expect(String(manifest.description).length).toBeGreaterThan(40);
   });
 
