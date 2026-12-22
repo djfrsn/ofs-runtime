@@ -65,5 +65,9 @@ started them read only their stage times.
 8. **Surface what is slow, unasked.** When tasks take too long or agents fail, tell the owner
    what was measured and how the factory can be made faster. The factory is meant to be fast;
    a slow one is a defect to report, not a condition to wait out.
-9. **A rule found this way goes where it acts.** A lesson about agents goes into the stage's
+9. **A failed task gets a cause and a fix.** When a task ends as failed, read it from start to
+   end, find the cause, and present the fix to the owner in the same report. Add its row to
+   "Failed tasks: cause and fix" in `docs/dogfood.md`, and the day's count. A cause that
+   appears again after its fix is reported as that.
+10. **A rule found this way goes where it acts.** A lesson about agents goes into the stage's
    prompt or a check of the runtime, and a lesson about the foreman goes into this list.
