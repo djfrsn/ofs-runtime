@@ -9,7 +9,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
  * style), connects only to its own origin, frames only its own documents (the evidence sheet),
  * and cannot be framed itself.
  */
-const SECURITY_HEADERS = {
+export const SECURITY_HEADERS = {
   "Content-Security-Policy":
     "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; font-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   "X-Content-Type-Options": "nosniff",
@@ -160,14 +160,22 @@ export function startStream(res: ServerResponse): void {
   res.flushHeaders();
 }
 
-/** Rejects a request that is not for this server's own loopback host, or not a GET. */
-export function guard(req: IncomingMessage, port: number): void {
+/** The refusal of a request that is not for this server's own loopback host. */
+export function foreignHost(): HttpError {
+  return new HttpError(
+    403,
+    "forbidden: this server answers only to its own loopback address",
+  );
+}
+
+/** Rejects a request that is not for this server's own loopback host. */
+export function guardHost(req: IncomingMessage, port: number): void {
   const host = req.headers.host;
-  if (host === undefined || !allowedHosts(port).has(host))
-    throw new HttpError(
-      403,
-      "forbidden: this server answers only to its own loopback address",
-    );
+  if (host === undefined || !allowedHosts(port).has(host)) throw foreignHost();
+}
+
+/** Rejects a request that is not a GET. */
+export function guardMethod(req: IncomingMessage): void {
   if (req.method !== "GET") {
     throw new HttpError(
       405,

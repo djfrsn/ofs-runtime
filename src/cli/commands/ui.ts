@@ -1,6 +1,6 @@
 /**
- * `ofs ui [--port <n>] [--no-open] [--theme <file.css>]`: the control room, a
- * local read-only web page over every registered factory (docs/ui.md).
+ * `ofs ui [--port <n>] [--no-open] [--theme <file.css>] [--next [--host <address>]]`: the control
+ * room, a local read-only web page over every registered factory (docs/ui.md).
  *
  * The work is in `../actions/ui.ts`, which this file imports when the command runs. Like
  * `mcp.ts`, neither imports `../shared.js` or `../exit.js` (they reach the human-only module):
@@ -26,6 +26,14 @@ export const uiCommand: CliCommand = {
       .option(
         "--theme <file.css>",
         "your own theme: a CSS file served at /theme.css, read again on every reload (at most 256 KiB)",
+      )
+      .option(
+        "--next",
+        "serve the new control room, which is being built beside this one",
+      )
+      .option(
+        "--host <address>",
+        "with --next: the address to listen on; only this machine's own (127.0.0.1, ::1, localhost)",
       )
       .action(async (opts: UiOptions) => {
         const { uiAction } = await import("../actions/ui.js");

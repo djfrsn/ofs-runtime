@@ -63,11 +63,11 @@ ignored build outputs. Rebuild what the checks consume or use a throwaway checko
 
 | Owner | Decision in this repository |
 | --- | --- |
-| Worker | On a new workspace install UI then root. Keep dependencies for development. Reinstall the affected package after input or toolchain changes or missing, stale or damaged modules. Exercise affected paths and callers. Report focused commands. |
+| Worker | On a new workspace install `ui` and `app`, then root. Keep dependencies for development. Reinstall the affected package after input or toolchain changes or missing, stale or damaged modules. Exercise affected paths and callers. Report focused commands. |
 | Application | `npm run checkpoint` compares the worktree to the runtime's logged `OFS_TASK_BASE`, including earlier commits, staged and unstaged files, deleted names and untracked nonignored files. The script owns the path rules. |
 | Factory | The implementer gets checkpoint failures in the same conversation. The reviewer reads machine evidence and the diff. The reporter cannot edit. A failed final check goes to a new implementation visit and another review. |
 | Runtime | Run commands with the existing cleaned environment, timeout and cancellation rules. Persist results, rejections, repair context and visit counts. Keep project path rules out of execution code. |
-| CI | Independently check every PR and push to main. Linux runs coverage, floor tests, UI and real Chromium. Windows runs its existing platform steps. npm download caches use both lockfiles. |
+| CI | Independently check every PR and push to main. Linux runs coverage, floor tests, UI and real Chromium. Windows runs its existing platform steps. npm download caches use all three lockfiles. |
 
 Planning has no separate stage here. Reviewers consume the latest results per stage and name.
 Earlier delivery results are history. Ship rework goes through the same path again.
@@ -80,8 +80,9 @@ No real-model tests were moved into CI or run in this study.
 | --- | --- |
 | Only `docs/` or `README.md` | Documentation contract tests, including links and registered diagnostics |
 | Only `ui/src/` | UI production and test type checks |
+| Only `app/src/` | The same for the new page |
 | Only `src/` and `test/`, excluding `src/ui/` | Root type check |
-| Shared server types, mixed areas, manifests, controls, no changes, missing or invalid base, unreadable diff | Both type checks |
+| Shared server types, mixed areas, manifests, controls, no changes, missing or invalid base, unreadable diff | All three type checks |
 
 The fallback broadens static feedback. It cannot reduce final testing. Use `npm test -- test/exec/times.test.ts`
 or `npm --prefix ui test -- src/format.test.ts` for focused behavioural feedback.
@@ -95,7 +96,8 @@ assets. No calculated dependency subset replaces coverage, packaging, end-to-end
 Root `npm ci` invokes `prepare`, which builds the CLI and page. When Vite is absent the build
 installs UI dependencies first. In a fresh checkout the previous explicit UI install then
 installed them again. With existing modules the old order could build against yesterday's UI
-packages. Installing UI first fixes both. The final check uses both lockfiles and clean installs,
+packages. Installing UI first fixes both, and `app/` is installed first for the same
+reason. The final check uses all three lockfiles and clean installs,
 even when the worker prepared the workspace. npm's download cache can survive these installs.
 The UI gate builds its own output. Linux browser tests consume the validated page in
 `dist/ui/app` from root preparation in the same job. Local `npm run test:browser` still builds.

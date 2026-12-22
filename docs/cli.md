@@ -1479,7 +1479,7 @@ evidence sheet of task t-k3m9qa: /path/to/.ofs/factories/web-factory-3f9a1c2e/ev
 ```
 
 
-### `ofs ui [--port <n>] [--no-open] [--theme <file.css>]`
+### `ofs ui [--port <n>] [--no-open] [--theme <file.css>] [--next [--host <address>]]`
 
 The control room: a local, read-only web page over every registered factory of `$OFS_HOME`
 (see [`ui.md`](ui.md)). It starts a server on `127.0.0.1` (and `[::1]` when the machine has it)
@@ -1496,10 +1496,19 @@ variables for `:root[data-theme="custom"]` ([`ui.md`](ui.md#themes)). It is serv
 switcher as the default (the address and a choice the browser remembers come first). A file that cannot be read, is not a regular file or is
 larger than 256 KiB is an error that names `--theme` (exit 2).
 
+`--next` serves the new control room instead, which is being built beside this one
+([`ui.md`](ui.md#the-new-control-room---next)). It takes no `--theme` yet. `--host <address>`
+goes with `--next` only and accepts this machine's own addresses (`127.0.0.1`, `::1`,
+`localhost`), which it listens on anyway. Any other address is an error (exit 2): serving the
+control room on a network needs sign-in, which is not built.
+
 ```console
 $ ofs ui --no-open
 ofs control room: http://127.0.0.1:7419/
   read-only; Ctrl-C stops it
+
+$ ofs ui --next --host 0.0.0.0
+error: --host 0.0.0.0: the control room listens only on this machine (127.0.0.1 and ::1); serving it on a network needs sign-in, which is not built
 
 $ ofs ui --theme missing.css
 error: --theme missing.css: cannot be read

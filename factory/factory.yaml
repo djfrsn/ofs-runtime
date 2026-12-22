@@ -46,6 +46,7 @@ x-ofs:
           - "**/package-lock.json"
           - "scripts/**"
           - "ui/quality/**"
+          - "app/quality/**"
           - "tools/oxlint/**"
           - "**/.oxlintrc*.json"
           - "**/biome.json"
@@ -67,7 +68,10 @@ blueprint:
         # A step runs in the task's workspace folder, which holds the worktree as a folder of
         # the repository's name; the first real task failed here without this line.
         cwd: ofs-runtime
-        command: npm ci --no-audit --no-fund --prefix ui && npm ci --no-audit --no-fund
+        command: >-
+          npm ci --no-audit --no-fund --prefix ui &&
+          npm ci --no-audit --no-fund --prefix app &&
+          npm ci --no-audit --no-fund
         timeoutSeconds: 900
   start:
     to: implement
@@ -123,11 +127,12 @@ blueprint:
       outputs: The title, the summary, the approach and the key functions of the change.
       x-ofs:
         # One durable step. A restart before the push repeats preparation and the gate.
-        # Installing ui first prevents prepare from installing it a second time.
+        # Installing ui and app first prevents prepare from installing them a second time.
         checks:
           - name: check
             run: >-
               npm ci --no-audit --no-fund --prefix ui &&
+              npm ci --no-audit --no-fund --prefix app &&
               npm ci --no-audit --no-fund &&
               npm run check
             timeoutSeconds: 2700

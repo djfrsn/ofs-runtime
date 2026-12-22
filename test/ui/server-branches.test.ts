@@ -15,8 +15,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ReadHome } from "../../src/runtime/read.js";
-import { startUiServer, type UiServer } from "../../src/ui/server/server.js";
-import { http } from "./helpers.js";
+import type { UiServer } from "../../src/ui/server/server.js";
+import { http, startUiServer } from "./helpers.js";
 
 const root = realpathSync.native(
   mkdtempSync(join(tmpdir(), "ofs-ui-branches-")),

@@ -9,12 +9,13 @@ git clone https://github.com/gigabrain-os/ofs-runtime.git
 cd ofs-runtime
 npm install
 npm install --prefix ui
+npm install --prefix app
 npm run check
 ```
 
 `npm run check` is the quality gate: the typecheck, the formatter, the linter and the other
-pinned checks, the deterministic tests with a coverage floor, and the gate of the page's package
-in `ui/`. [`docs/quality.md`](docs/quality.md) says what each part rejects and how the pins work:
+pinned checks, the deterministic tests with a coverage floor, and the gates of the two page packages,
+`ui/` and `app/`. [`docs/quality.md`](docs/quality.md) says what each part rejects and how the pins work:
 new code meets every rule, and the count of old findings may only fall. They need no model,
 no network and no sign-in: agents are played by a scripted fake agent (`src/exec/fake-agent.ts`)
 and a mock ACP agent (`test/harness/fixtures/mock-agent.ts`). CI runs the same on every push.
@@ -61,6 +62,7 @@ task itself.
 | `schemas/` | The spec's JSON Schemas (vendored, unmodified) and the schema of `x-ofs` |
 | `plugin/` | The Claude Code plugin and its eval suite |
 | `src/ui`, `ui/` | The control room: its server (`src/ui`) and its page's package (`ui/`) |
+| `src/app`, `app/` | The new control room (`ofs ui --next`), being built beside it: its server and its page's package |
 | `bombadil/` | Random exploration of the control room's page, run nightly when main changes or by hand ([`README.md`](bombadil/README.md)) |
 | `quality/`, `tools/oxlint/` | The quality gate: pins, fixtures, and the vendored lint plugin |
 

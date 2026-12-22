@@ -14,11 +14,11 @@
  * home is removed at the end.
  */
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { rmSync } from "node:fs";
 import { loadavg } from "node:os";
-import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { scratchHome } from "./scratch-home.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const entry = join(root, "dist", "cli", "main.js");
@@ -64,55 +64,8 @@ function stats(samples) {
   };
 }
 
-/** A scratch home with a checkout of the demo app and three queued tasks. */
-function scratchHome() {
-  const dir = mkdtempSync(join(tmpdir(), "ofs-startup-"));
-  const home = join(dir, "home");
-  const repo = join(dir, "demo-app");
-  mkdirSync(home, { recursive: true });
-  cpSync(join(root, "examples", "demo-app"), repo, { recursive: true });
-  const git = (...args) =>
-    spawnSync("git", ["-C", repo, ...args], { stdio: "ignore" });
-  git("init", "-q", "-b", "main");
-  git(
-    "-c",
-    "user.name=ofs",
-    "-c",
-    "user.email=ofs@example.invalid",
-    "add",
-    "-A",
-  );
-  git(
-    "-c",
-    "user.name=ofs",
-    "-c",
-    "user.email=ofs@example.invalid",
-    "-c",
-    "commit.gpgsign=false",
-    "commit",
-    "-qm",
-    "demo app",
-  );
-  const env = { ...process.env, OFS_HOME: home };
-  const ofs = (args, cwd = root) =>
-    spawnSync(process.execPath, [entry, ...args], {
-      env,
-      cwd,
-      stdio: "ignore",
-    });
-  ofs([
-    "register",
-    join(root, "examples", "sample-factory"),
-    "--checkout",
-    `example/demo-app=${repo}`,
-  ]);
-  for (let i = 0; i < 3; i++)
-    ofs(["run", `startup measurement task ${i}`, "--detach"], repo);
-  return { dir, home, repo };
-}
-
 const given = arg("home", undefined);
-const scratch = given === undefined ? scratchHome() : undefined;
+const scratch = given === undefined ? scratchHome("startup") : undefined;
 const home = scratch?.home ?? given;
 const cwd = scratch?.repo ?? root;
 const env = { ...process.env, OFS_HOME: home };
