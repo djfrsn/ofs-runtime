@@ -3,6 +3,7 @@
  * of `git push` end by starting `git maintenance run --auto --detach`, which outlives the command
  * and creates and removes files in `.git/objects`; a copy made meanwhile lists a file that is
  * gone when it is read (`ENOENT`, syscall `cp`). So no builder of a copied repository starts it.
+ * The tests that use these builders are named in decision D-unsteady-tests-2.
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
