@@ -33,8 +33,8 @@ export default defineConfig({
   plugins: [react(), themeLink()],
   server: {
     host: "127.0.0.1",
-    // The list of colour tokens is the server's (`src/app/server/colour-tokens.ts`).
-    fs: { allow: [".."] },
+    // This package, and the one file of the server the page imports: the list of colour tokens.
+    fs: { allow: [".", "../src/app/server/colour-tokens.ts"] },
     proxy: { "/api": running, "/theme.css": running },
   },
   build: {

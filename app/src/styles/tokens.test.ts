@@ -12,6 +12,7 @@ import {
   type ColourToken,
   LEAST_CONTRAST,
   NEVER_ALONE,
+  OVERLAYS,
   PAIR_RULES,
 } from "../theme/pairs.ts";
 
@@ -47,6 +48,28 @@ function colour(name: string) {
 /** Milliseconds of a duration token. */
 const ms = (name: string) =>
   Number(/^(\d+)ms$/.exec(semantic.get(name) ?? "")?.[1]);
+
+/** x1, y1, x2, y2 of an easing token. */
+const controlPoints = (name: string) =>
+  (/^cubic-bezier\(([^)]*)\)$/.exec(semantic.get(name) ?? "")?.[1] ?? "")
+    .split(",")
+    .map(Number);
+
+/** One coordinate of a curve from 0 to 1, at `t`, with the control points `a` and `b`. */
+const at = (t: number, a: number, b: number) =>
+  3 * (1 - t) ** 2 * t * a + 3 * (1 - t) * t ** 2 * b + t ** 3;
+
+/** How far a move has come, 0 to 1, when `time` (0 to 1) of its duration has passed. */
+function eased(points: readonly number[], time: number): number {
+  const [x1 = 0, y1 = 0, x2 = 0, y2 = 0] = points;
+  let [low, high] = [0, 1];
+  for (let i = 0; i < 40; i++) {
+    const middle = (low + high) / 2;
+    if (at(middle, x1, x2) < time) low = middle;
+    else high = middle;
+  }
+  return at(high, y1, y2);
+}
 
 const PAIRS = PAIR_RULES.flatMap(({ use, colours, on }) =>
   colours.flatMap((mark) => on.map((surface) => ({ use, mark, surface }))),
@@ -155,10 +178,11 @@ describe("contrast", () => {
     expect(text).not.toContain("ink-disabled");
   });
 
-  test("no colour is left out: each is in a pair or named as never alone", () => {
+  test("no colour is left out: each is in a pair, never alone or an overlay", () => {
     const placed = new Set<ColourToken>([
       ...PAIRS.flatMap(({ mark, surface }) => [mark, surface]),
       ...NEVER_ALONE,
+      ...OVERLAYS,
     ]);
     expect(COLOUR_TOKENS.filter((name) => !placed.has(name))).toEqual([]);
     const card = colour("surface-card").light;
@@ -175,24 +199,36 @@ describe("motion", () => {
     expect(ms("duration-pulse")).toBe(1200);
   });
 
-  test("the easing only decelerates and never passes its end", () => {
-    const points = /^cubic-bezier\(([^)]*)\)$/
-      .exec(semantic.get("ease") ?? "")?.[1]
-      ?.split(",")
-      .map(Number);
-    expect(points).toHaveLength(4);
-    const [x1 = -1, y1 = -1, x2 = -1, y2 = -1] = points ?? [];
-    for (const point of [x1, y1, x2, y2]) {
+  test.each([
+    ["ease", [0.2, 0.7, 0.2, 1]],
+    ["ease-pulse", [0.45, 0, 0.55, 1]],
+  ])("%s has the owner's control points, all within 0 and 1", (name, value) => {
+    const points = controlPoints(name);
+    expect(points).toEqual(value);
+    for (const point of points) {
       expect(point).toBeGreaterThanOrEqual(0);
       expect(point).toBeLessThanOrEqual(1);
     }
-    // Its speed along the curve: how far it moves for the time that passes.
-    const speed = (t: number) => {
-      const along = (a: number, b: number) =>
-        3 * (1 - t) ** 2 * a + 6 * (1 - t) * t * (b - a) + 3 * t ** 2 * (1 - b);
-      return along(y1, y2) / along(x1, x2);
-    };
-    const speeds = Array.from({ length: 99 }, (_, i) => speed((i + 1) / 100));
-    expect(speeds).toEqual(speeds.toSorted((a, b) => b - a));
+  });
+
+  test.each(["hover", "popup", "panel", "view"])(
+    "a move of duration-%s covers less in each frame than in the one before",
+    (name) => {
+      const frame = 1000 / 60 / ms(`duration-${name}`);
+      const places = Array.from({ length: Math.ceil(1 / frame) + 1 }, (_, i) =>
+        eased(controlPoints("ease"), Math.min(1, i * frame)),
+      );
+      const steps = places.slice(1).map((place, i) => place - (places[i] ?? 0));
+      expect(steps).toEqual(steps.toSorted((a, b) => b - a));
+    },
+  );
+
+  test("only the pulse takes the pulse's easing, which is the same there and back", () => {
+    const [x1 = -1, y1 = -1, x2 = -1, y2 = -1] = controlPoints("ease-pulse");
+    expect([x1 + x2, y1 + y2]).toEqual([1, 1]);
+    const users = [...semantic, ...component].filter(([, value]) =>
+      value.includes("var(--ofs-ease-pulse)"),
+    );
+    expect(users.map(([name]) => name)).toEqual(["animation-pulse"]);
   });
 });

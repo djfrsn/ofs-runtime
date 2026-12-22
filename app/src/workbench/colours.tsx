@@ -15,7 +15,7 @@ interface Place {
   readonly surface: ColourToken;
 }
 
-/** Where a colour may sit. One that is held to no ratio is shown on a card. */
+/** Where a colour may sit. One that is never alone is shown on a card; an overlay is on nothing. */
 function placesOf(name: ColourToken): Place[] {
   if (NEVER_ALONE.includes(name))
     return [{ use: "mark", surface: "surface-card" }];
@@ -64,7 +64,7 @@ function Swatch(props: { readonly name: ColourToken; readonly mode: Mode }) {
       <span className="bench-value">{value}</span>
       <span className="bench-places">
         {placesOf(name).map(({ use, surface }) => (
-          <span key={surface} className="bench-place">
+          <span key={`${use} ${surface}`} className="bench-place">
             <span
               className="bench-surface"
               data-use={use}

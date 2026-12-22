@@ -18,6 +18,7 @@ export const COLOUR_TOKENS = [
   "surface-wizard-yellow",
   "surface-wizard-lavender",
   "tooltip",
+  "backdrop",
   "ink-900",
   "ink-800",
   "ink-700",

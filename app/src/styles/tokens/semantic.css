@@ -30,6 +30,8 @@
     var(--ofs-violet-950)
   );
   --ofs-tooltip: light-dark(var(--ofs-grey-970), var(--ofs-night-950));
+  /* Not in the design's data: what dims the page behind a dialog, drawn at --ofs-backdrop-opacity. */
+  --ofs-backdrop: light-dark(var(--ofs-grey-1000), var(--ofs-grey-1000));
 
   /* Text, strongest first: 900 to 400. 300 and disabled are for lines and disabled marks only
      (src/theme/pairs.ts). Inverse is text on ink, on the tooltip and on the last heat steps. */
@@ -258,17 +260,19 @@
   --ofs-space-8: 32px;
 
   /*
-   * Motion: solid, sharp, reliable. One easing, which only decelerates and never passes its end.
-   * The pulse is for something live; nothing else repeats.
+   * Motion: solid, sharp, reliable. Everything that moves takes the one easing: it starts at speed,
+   * slows until it rests and never passes its end. The pulse is for something live; nothing else
+   * repeats. It goes there and back, so it alone has a symmetric easing, used for each half.
    */
   --ofs-duration-hover: 120ms;
   --ofs-duration-popup: 160ms;
   --ofs-duration-panel: 180ms;
   --ofs-duration-view: 240ms;
   --ofs-duration-pulse: 1200ms;
-  --ofs-ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --ofs-animation-pulse: ofs-pulse var(--ofs-duration-pulse) var(--ofs-ease)
-    infinite;
+  --ofs-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ofs-ease-pulse: cubic-bezier(0.45, 0, 0.55, 1);
+  --ofs-animation-pulse: ofs-pulse var(--ofs-duration-pulse)
+    var(--ofs-ease-pulse) infinite;
 }
 
 /* The reader's choice of a mode (src/theme/mode.ts); without the attribute the system decides. */
@@ -282,7 +286,7 @@
 
 @keyframes ofs-pulse {
   50% {
-    opacity: 0.35;
+    opacity: 0.4;
   }
 }
 

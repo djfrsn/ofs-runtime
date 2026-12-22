@@ -79,8 +79,8 @@ export const PAIR_RULES: readonly PairRule[] = [
   { use: "text", colours: ["status-fail"], on: ["status-fail-bg"] },
   { use: "text", colours: ["status-warn-ink"], on: ["status-warn-bg"] },
   { use: "text", colours: ["tour-head", "tour-body"], on: ["tour-bg"] },
-  // Not text: in dark the best colour of the design on this button has 4.22:1. Its label needs
-  // another value before the tour is built.
+  // Not text: in dark this has 4.22:1, and no ink of the design reaches 4.5:1 on this button. Its
+  // label needs another value before the tour is built.
   { use: "mark", colours: ["tour-head"], on: ["tour-button"] },
   {
     use: "text",
@@ -134,3 +134,6 @@ export const NEVER_ALONE: readonly ColourToken[] = [
   "stage-triage",
   "chart-orange",
 ];
+
+/** Colours laid over the whole page with an opacity. Nothing sits on one, so none is in a pair. */
+export const OVERLAYS: readonly ColourToken[] = ["backdrop"];

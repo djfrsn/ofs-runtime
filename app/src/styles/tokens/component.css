@@ -1,7 +1,7 @@
 /*
  * Layer 3: the corners, shadows and sizes a part uses. No theme sets these: a theme sets colours
- * only, so it cannot move or resize anything. Shadows and the backdrop lie over other colours and
- * are therefore translucent; they are not colour tokens, and no text is measured against them.
+ * only, so it cannot move or resize anything. Shadows lie over other colours and are therefore
+ * translucent; they are not colour tokens, and no text is measured against them.
  */
 :root {
   --ofs-radius-sm: 6px;
@@ -14,8 +14,8 @@
   --ofs-shadow-composer: 0 2px 10px rgba(0, 0, 0, 0.05);
   --ofs-shadow-toast: 0 4px 16px rgba(0, 0, 0, 0.12);
   --ofs-shadow-tour: 0 8px 24px rgba(30, 60, 160, 0.25);
-  /* Not in the design's data: what dims the page behind a dialog. */
-  --ofs-backdrop: rgba(0, 0, 0, 0.4);
+  /* Not in the design's data: how strongly --ofs-backdrop dims the page behind a dialog. */
+  --ofs-backdrop-opacity: 0.4;
 
   --ofs-size-topbar: 60px;
   --ofs-size-sidebar: 272px;

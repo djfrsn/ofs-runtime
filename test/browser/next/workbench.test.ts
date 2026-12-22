@@ -18,7 +18,7 @@ const AXE = readFileSync(
 
 /** How many tokens each group draws; which ones is the page's own unit test. */
 const GROUPS = [
-  { region: "Colours", tokens: 69 },
+  { region: "Colours", tokens: 70 },
   { region: "Type", tokens: 15 },
   { region: "Space", tokens: 6 },
   { region: "Radius", tokens: 5 },
@@ -74,6 +74,60 @@ const animations = (page: Page) =>
   page.evaluate<number[]>(
     "document.getAnimations().map((a) => a.effect.getComputedTiming().duration)",
   );
+
+interface Pulse {
+  name: string;
+  beat: number;
+  endless: boolean;
+  /** At each quarter of a beat. */
+  opacity: number[];
+}
+
+/** What runs on the box of the pulse; it is stopped to read its opacity at each quarter. */
+const pulseOf = (page: Page) =>
+  page.evaluate<Pulse[]>(`(() => {
+    const box = document.querySelector('[data-token="animation-pulse"] .bench-runner');
+    return box.getAnimations().map((a) => {
+      a.pause();
+      const { duration, iterations } = a.effect.getComputedTiming();
+      const opacity = [0, 1, 2, 3, 4].map((quarter) => {
+        a.currentTime = (quarter * duration) / 4;
+        return Number(Number(getComputedStyle(box).opacity).toFixed(3));
+      });
+      return { name: a.animationName, beat: duration, endless: iterations === Infinity, opacity };
+    });
+  })()`);
+
+interface Move {
+  start: number;
+  end: number;
+  duration: number;
+  /** One for each frame the browser drew, up to three after the duration has passed. */
+  frames: { time: number; left: number; state: string }[];
+}
+
+/** Plays a token's move and reads where its box is in each frame. */
+const framesOf = (page: Page, token: string) =>
+  page.evaluate<Move>(`new Promise((resolve) => {
+    const track = document.querySelector('[data-token="${token}"] .bench-track');
+    const place = () => parseFloat(getComputedStyle(track.firstElementChild).left);
+    const start = place();
+    const frames = [];
+    let late = 0;
+    const read = () => {
+      const [move] = track.firstElementChild.getAnimations();
+      if (move && move.startTime !== null) {
+        const { duration } = move.effect.getComputedTiming();
+        const time = document.timeline.currentTime - move.startTime;
+        frames.push({ time, left: place(), state: move.playState });
+        if (time >= duration) late += 1;
+        if (late === 3) return resolve({ start, end: track.clientWidth - 32, duration, frames });
+      }
+      requestAnimationFrame(read);
+    };
+    track.click();
+    requestAnimationFrame(read);
+  })`);
 
 /** A token as an element of the page computes it. */
 const computed = (page: Page, property: string, value: string) =>
@@ -164,13 +218,49 @@ describe("motion", () => {
         for (const token of DURATIONS) await play(page, token);
         await play(page, "animation-pulse");
         expect(await animations(page)).toEqual([0, 0, 0, 0]);
-        expect(
-          await computed(page, "animation-name", "var(--ofs-animation-pulse)"),
-        ).toBe("none");
+        expect(await pulseOf(page)).toEqual([]);
       },
       { reducedMotion: "reduce" },
     );
   });
+
+  it("the pulse dims evenly to 0.4 and back, for as long as it is on", async () => {
+    await onWorkbench(async (page) => {
+      await play(page, "animation-pulse");
+      expect(await pulseOf(page)).toEqual([
+        {
+          name: "ofs-pulse",
+          beat: 1200,
+          endless: true,
+          opacity: [1, 0.7, 0.4, 0.7, 1],
+        },
+      ]);
+    });
+  });
+
+  // The curve at the length of a pulse has many frames; a change of view is a move as it is used.
+  it.each(["duration-view", "ease"])(
+    "a move never passes its end and has ended within its duration (%s)",
+    async (token) => {
+      await onWorkbench(async (page) => {
+        const { start, end, duration, frames } = await framesOf(page, token);
+        expect(duration).toBe(token === "ease" ? 1200 : 240);
+        expect(end).toBeGreaterThan(start);
+        const places = frames.map(({ left }) => left);
+        // Never past its end, and never back.
+        expect(Math.max(...places)).toBeLessThanOrEqual(end);
+        expect(places).toEqual(places.toSorted((a, b) => a - b));
+        const late = frames.filter(({ time }) => time >= duration);
+        expect(late.length).toBeGreaterThan(0);
+        for (const frame of late)
+          expect(frame).toMatchObject({ left: end, state: "finished" });
+        if (token === "ease")
+          expect(
+            places.filter((left) => left > start && left < end).length,
+          ).toBeGreaterThan(2);
+      });
+    },
+  );
 });
 
 describe("a person's theme", () => {

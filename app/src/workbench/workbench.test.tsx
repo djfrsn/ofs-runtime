@@ -1,6 +1,6 @@
 /** What the workbench draws and does, without a browser; its look and axe: `test/browser/next/`. */
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { expect, onTestFinished, test } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { COLOUR_TOKENS } from "../../../src/app/server/colour-tokens.ts";
 import { asHex } from "./colours.tsx";
 import { Workbench } from "./workbench.tsx";
@@ -33,7 +33,11 @@ const runner = (token: string) =>
     ?.getAttribute("style");
 
 test("every colour is drawn once, on the surfaces the pair list allows", () => {
+  // React reports a key used twice, as for a colour that is both text and a mark on a surface.
+  const reported = vi.spyOn(console, "error").mockReturnValue();
+  onTestFinished(() => reported.mockRestore());
   open();
+  expect(reported.mock.calls).toEqual([]);
   expect(tokensIn("Colours")).toEqual([...COLOUR_TOKENS]);
   expect(new Set(usesOf("ink-400"))).toEqual(new Set(["text"]));
   expect(new Set(usesOf("ink-300"))).toEqual(new Set(["mark"]));

@@ -38,7 +38,7 @@ Every name begins with `--ofs-`. The roles:
 
 | Group | Roles |
 | --- | --- |
-| Surfaces | `surface-window`, `-card`, `-sidebar`, `-canvas`, `-node`, `-hover`, `-active`, `-muted`, `-ink` (the one black element of a view), `-wizard-blue`, `-wizard-yellow`, `-wizard-lavender`; `tooltip` |
+| Surfaces | `surface-window`, `-card`, `-sidebar`, `-canvas`, `-node`, `-hover`, `-active`, `-muted`, `-ink` (the one black element of a view), `-wizard-blue`, `-wizard-yellow`, `-wizard-lavender`; `tooltip`; `backdrop` behind a dialog, drawn at `backdrop-opacity` |
 | Text | `ink-900`, `-800`, `-700`, `-500`, `-400`; `ink-inverse` on dark fills. `ink-300` and `ink-disabled` are for lines and disabled marks, not text |
 | Lines | `line-hairline`, `-node`, `-edge`, `-group`, `-row`; `line-strong` is the dark rule |
 | Accent | `accent` (what a person can act on, and the focus ring), `accent-ring` (a selected node), `accent-wash`, `accent-bubble` |
@@ -50,9 +50,9 @@ Every name begins with `--ofs-`. The roles:
 | Type | `font-sans` for sentences, `font-mono` for identifiers. Styles, as `text-<style>` with its `-size`, `-line`, `-weight` and `-tracking`: `display`, `page-title`, `section-title`, `kpi-value`, `card-title`, `nav`, `body`, `secondary`, `label`, `micro`, `overline`, `mono-title`, `mono-id`, `mono-code`, `mono-micro` |
 | Numbers | `numeric-in-place`, for numbers that change in place: figures of one width |
 | Space | `space-1`, `-2`, `-3`, `-4`, `-6`, `-8`: steps of 4 pixels |
-| Shape | `radius-sm`, `-md`, `-lg`, `-xl`, `-pill`; `shadow-float`, `-composer`, `-toast`, `-tour`; `backdrop` behind a dialog |
+| Shape | `radius-sm`, `-md`, `-lg`, `-xl`, `-pill`; `shadow-float`, `-composer`, `-toast`, `-tour`; `backdrop-opacity` |
 | Sizes | `size-topbar`, `-sidebar`, `-nav-row`, `-button`, `-icon-button`, `-node`, `-inspector` |
-| Motion | `duration-hover`, `-popup`, `-panel`, `-view`, `-pulse`; `ease`; `animation-pulse` |
+| Motion | `duration-hover`, `-popup`, `-panel`, `-view`, `-pulse`; `ease`, `ease-pulse`; `animation-pulse` |
 
 - **Which colour may sit on which surface** is the list in
   [`app/src/theme/pairs.ts`](../../app/src/theme/pairs.ts). A test computes every pair in light and
@@ -73,8 +73,13 @@ The control room feels like a factory: solid, sharp and reliable.
 - Motion marks a change of state, and each kind has one duration: 120 ms for a hover, a fill or a
   selection (`duration-hover`), 160 ms for a popup that appears (`duration-popup`), 180 ms for a
   panel that slides in (`duration-panel`), 240 ms for a change of view (`duration-view`).
-- There is one easing, `ease`. It only decelerates: no overshoot, no bounce, no spring.
-- Only something live repeats: `animation-pulse`, 1.2 seconds a beat.
+- Everything that moves takes one easing, `ease`. It starts at speed, slows down over the whole
+  duration and comes to rest at its end: no overshoot, no bounce, no spring.
+- Only something live repeats: `animation-pulse`, from full to 0.4 opacity and back, 1.2 seconds a
+  beat.
+- The pulse is the one exception to the easing. It does not go to a place and rest there; it dims
+  and brightens like a lamp. With `ease` each half would drop at once and then wait, which is a
+  lurch. `ease-pulse` is symmetric, so both halves are even. Nothing else uses it.
 - When the reader asks for reduced motion every duration is 0 and the pulse does not run. The
   tokens do that, so a component that takes its motion from them needs no rule of its own.
 

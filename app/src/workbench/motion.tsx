@@ -63,7 +63,8 @@ function Pulse() {
       </button>
       <span className="bench-name">animation-pulse</span>
       <span className="bench-value">
-        {motionValue("duration-pulse")}, until it is clicked again
+        {motionValue("duration-pulse")}, {motionValue("ease-pulse")}, until it
+        is clicked again
       </span>
     </li>
   );
