@@ -41,7 +41,7 @@ const STATES: [state: string, part: string, words: RegExp][] = [
   ["gates-open", ".kit-toasts", /3 gates opened/],
   ["rail", ".shell-sidebar[data-rail=true]", /Expand the sidebar/],
   ["actor", ".shell-actor", /Acting as release-desk/],
-  ["no-actor", ".shell-actor", /Your name: unavailable/],
+  ["no-actor", ".shell-actor", /^$/],
   ["not-found", "main", /There is no page at this address/],
   ["plugin-page", ".shell-pages", /Quality/],
   ["loading", "main", /Loading the factories|not built yet/],

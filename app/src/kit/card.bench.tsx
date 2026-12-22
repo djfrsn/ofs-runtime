@@ -28,6 +28,14 @@ export const CARD_STATES: readonly BenchState[] = [
     ),
   },
   {
+    name: "section, compact",
+    draw: (surface) => (
+      <Section title={`Counts on ${surface}`} level={4} compact>
+        Two tasks ran.
+      </Section>
+    ),
+  },
+  {
     name: "section, long text",
     draw: (surface) => (
       <Section title={`${LONG} on ${surface}`} level={4}>

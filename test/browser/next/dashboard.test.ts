@@ -28,14 +28,14 @@ const { on, served, factory } = servedShell();
 const STATES: [state: string, words: RegExp][] = [
   ["nothing-waiting", /Nothing needs you/],
   ["one-of-each", /Gate ship: Ship this change\?/],
-  ["many-waiting", /1 to 6 of 50 rows/],
+  ["many-waiting", /50\s+waiting/],
   ["no-factory", /No factory is registered on this machine/],
   ["one-factory", /ofs register path\/to\/factory/],
   ["six-factories", /design-kit/],
   ["cannot-run", /Cannot run on this machine, 2 things to fix/],
   ["files-do-not-validate", /Files do not validate, 2 errors/],
   ["cannot-be-shown", /Cannot be shown/],
-  ["runner-not-running", /Not running/],
+  ["runner-not-running", /Runner not running/],
   ["long-names", /with-a-name-that-does-not-fit/],
   ["fields-absent", /Held tasks: not available/],
   ["loading", /Loading the runner/],
@@ -67,7 +67,7 @@ describe("every state of the Dashboard", () => {
             expect(found).toEqual([]);
             // The window, the page area and the list are no wider than they are seen.
             const wider = await page.evaluate<number[]>(
-              "[document.documentElement, ...document.querySelectorAll('main, .ofs-table-scroller')].map((e) => e.scrollWidth - e.clientWidth)",
+              "[document.documentElement, ...document.querySelectorAll('main, .ofs-rows')].map((e) => e.scrollWidth - e.clientWidth)",
             );
             expect(wider.filter((width) => width > 0)).toEqual([]);
           },
@@ -77,16 +77,92 @@ describe("every state of the Dashboard", () => {
     );
 });
 
-const ROWS = ".ofs-table tbody tr[data-link=true]";
+it.each(["light", "dark"] as const)(
+  "the runner's commands open behind How (%s), and axe finds nothing",
+  async (colorScheme) => {
+    await on(
+      "/workbench/shell?state=dashboard/nothing-waiting",
+      async (page) => {
+        await page.getByRole("button", { name: "How" }).click();
+        await page.getByRole("dialog", { name: "The runner" }).waitFor();
+        await settled(page);
+        await page.screenshot({
+          path: join(SHOTS, `next-dashboard-how-${colorScheme}.png`),
+        });
+        await page.evaluate(AXE);
+        const found = await page.evaluate<string[]>(
+          "axe.run(document).then((r) => r.violations.map((v) => v.id + ' ' + v.nodes.map((n) => n.target.join(' ')).join(', ')))",
+        );
+        expect(found).toEqual([]);
+      },
+      { colorScheme },
+    );
+  },
+);
 
-/** Every row and card of the page, by what it begins with, and the box it is in. */
-const boxes = (page: Page) =>
-  page.evaluate<Record<string, number>[]>(
-    `[...document.querySelectorAll('main section, main .ofs-stat, ${ROWS}')].map((e) => {
+const ROWS = ".ofs-rows-link";
+
+type Box = Record<"x" | "y" | "width" | "height", number>;
+
+/** The box of everything in the page that the selector names. */
+const boxesOf = (page: Page, selector: string) =>
+  page.evaluate<Box[]>(
+    `[...document.querySelectorAll('${selector}')].map((e) => {
       const { x, y, width, height } = e.getBoundingClientRect();
       return { x, y, width, height };
     })`,
   );
+
+/** Every heading, row and card of the page, and every line of a card. */
+const boxes = (page: Page) =>
+  boxesOf(page, `main h2, main section, main section p, ${ROWS}`);
+
+describe("the size of the page", () => {
+  const cards = (page: Page) => boxesOf(page, "main section");
+
+  it("six healthy factories at 1332 by 836: Needs you and the first row of cards are in the window", async () => {
+    await on("/workbench/shell?state=dashboard/six-factories", async (page) => {
+      await page.setViewportSize({ width: 1332, height: 836 });
+      await page.getByRole("heading", { name: "design-kit" }).waitFor();
+      await settled(page);
+      await page.screenshot({
+        path: join(SHOTS, "next-dashboard-six-factories-1332.png"),
+      });
+      const heading = await page
+        .getByRole("heading", { name: "Needs you" })
+        .boundingBox();
+      if (heading === null) throw new Error("the heading is not drawn");
+      const [first, second, third, fourth] = await cards(page);
+      if (!first || !second || !third || !fourth)
+        throw new Error("there are fewer than four cards");
+      expect(heading.y).toBeGreaterThanOrEqual(0);
+      expect(heading.y + heading.height).toBeLessThan(first.y);
+      expect([second.y, third.y]).toEqual([first.y, first.y]);
+      expect(fourth.y).toBeGreaterThan(first.y);
+      for (const { y, height } of [first, second, third]) {
+        expect(height).toBeLessThanOrEqual(160);
+        expect(y + height).toBeLessThanOrEqual(836);
+      }
+    });
+  });
+
+  it.each([
+    [1332, 3],
+    [1099, 2],
+    [699, 1],
+  ])("in a window %i wide %i cards stand in a row", async (width, count) => {
+    await on("/workbench/shell?state=dashboard/six-factories", async (page) => {
+      await page.setViewportSize({ width, height: 836 });
+      await page.getByRole("heading", { name: "design-kit" }).waitFor();
+      await expect
+        .poll(async () => {
+          const all = await cards(page);
+          return all.filter(({ y }) => y === all[0]?.y).length;
+        })
+        .toBe(count);
+    });
+  });
+});
 
 /** The page over the fixture home, whose overview `change` alters once `now` was called. */
 async function onChanging(
@@ -173,50 +249,44 @@ describe("over the fixture home", () => {
           card.counts.completed += 1_000;
           card.counts.failed += 100;
           card.completedWeek = 1_000;
-          card.thingsToFix = 12;
+          // A problem that is new adds its line to the card; one that is there changes its count.
+          if ((card.thingsToFix ?? 0) > 0) card.thingsToFix = 12;
         }
       },
       async (page, now) => {
         const was = await boxes(page);
-        // The runner, the list and a card each for the factories, at the least.
+        // Two headings, the rows, and the cards with their lines, at the least.
         expect(was.length).toBeGreaterThan(8);
         const text = await page.locator("main").innerText();
         now();
         await expect
           .poll(() => page.locator("main").innerText())
-          .toMatch(/12 things to fix/);
+          .toMatch(/1,000 completed in 7 days/);
         expect(await page.locator("main").innerText()).not.toBe(text);
         expect(await boxes(page)).toEqual(was);
       },
     );
   });
 
-  it("a row that arrives moves nothing below the list, and not the row the pointer is at", async () => {
+  it("a row that arrives moves nothing while the pointer is at a row, and is shown when it leaves", async () => {
     await onChanging(gateOpens, async (page, now) => {
       const row = page.locator(ROWS).first();
       const pointed = await row.innerText();
-      const cards = () =>
-        page.evaluate<number[]>(
-          "[...document.querySelectorAll('main section')].map((e) => e.getBoundingClientRect().y)",
-        );
-      const was = await cards();
+      const was = await boxes(page);
       await row.hover();
       now();
-      await page
-        .getByText("1 change is shown when you leave the list")
-        .waitFor();
+      await page.getByText("1 change is shown when you move away").waitFor();
       expect(await row.innerText()).toBe(pointed);
-      expect(await cards()).toEqual(was);
+      expect(await boxes(page)).toEqual(was);
       await page.mouse.move(0, 0);
       await expect.poll(() => row.innerText()).toMatch(/gift-message/);
-      expect(await cards()).toEqual(was);
     });
   });
 
   it("a row that arrives waits while the keyboard goes from row to row, until it leaves the list", async () => {
     await onChanging(gateOpens, async (page, now) => {
       const rows = page.locator(ROWS);
-      const note = page.getByText("1 change is shown when you leave the list");
+      const note = page.getByText("1 change is shown when you move away");
       const first = await tabToRow(page);
       const were = await rows.allInnerTexts();
       expect(were.length).toBeGreaterThan(1);
@@ -229,7 +299,7 @@ describe("over the fixture home", () => {
       expect(await note.isVisible()).toBe(true);
       const inList = () =>
         page.evaluate<boolean>(
-          "document.activeElement?.closest('.ofs-table') !== null",
+          "document.activeElement?.closest('.ofs-rows') !== null",
         );
       for (let stops = 0; stops < 20 && (await inList()); stops += 1)
         await page.keyboard.press("Tab");

@@ -50,12 +50,15 @@ top bar that says where you are, whether a runner is alive and whether the page 
 names the task of a gate that opens, or says how many opened together. It changes nothing; to start the
 runner it shows the command.
 
-The first page that is built is the **Dashboard**. It says whether a runner is alive, how many slots
-are in use and how many tasks are queued. **Needs you** lists the open gates, the failed tasks and the
-held tasks of every factory, newest first; while the pointer or the keyboard is in the list, rows that
-come or go wait until it leaves. Each factory has a card with its tasks by state, its open gates, what
-it completed in 7 days, its cost, whether it can run on this machine and whether its files validate,
-and a factory that cannot be shown has one that says why. The other pages are not built yet: each says
+The first page that is built is the **Dashboard**. One line says whether a runner is alive, how many
+slots are in use and how many tasks are queued; its button **How** shows the command that starts or
+stops the runner, and where the number of slots is set. **Needs you** lists the open gates, the failed
+tasks and the held tasks of every factory, newest first, each with how long ago it began to wait. While
+the pointer or the keyboard is in the list, or at a link or a command of a card under it, rows that
+come or go wait until it leaves. Each factory has a card: the states its tasks are in, with its open
+gates, what it completed in 7 days, and its cost today and in 7 days. That it cannot run on this
+machine, or that its files do not validate, is said only when it is so, with a link to its Blueprint. A
+factory that cannot be shown has a card that says why. The other pages are not built yet: each says
 where `ofs ui` has what will be there, and Settings, which `ofs ui` does not have, that a factory's
 settings are in its files.
 

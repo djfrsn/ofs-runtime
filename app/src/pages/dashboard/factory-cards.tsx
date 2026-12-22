@@ -1,169 +1,162 @@
 /** One card for each factory, for each that cannot be shown, and for the one that is not there yet. */
 import { Section } from "../../kit/card.tsx";
 import { Command } from "../../kit/command.tsx";
+import { amountText, moneyText, numberText } from "../../kit/format.ts";
 import { Grid, Item, Row, Stack } from "../../kit/layout.tsx";
 import { Link } from "../../kit/link.tsx";
 import { StatusPill } from "../../kit/pill.tsx";
-import { Stat } from "../../kit/stat.tsx";
+import { type StateCount, StateCounts } from "../../kit/state-counts.tsx";
 import { type State, StateMark } from "../../kit/state-mark.tsx";
-import { StateWord, type Tone } from "../../kit/state-word.tsx";
 import { Text } from "../../kit/text.tsx";
-import { ValueView } from "../../kit/value.tsx";
 import { pageAddress } from "../../shell/address.ts";
+import { useColumns } from "./columns.ts";
 import type { CardData, CostData, DashboardData } from "./reads.ts";
-
-const NOT_AVAILABLE = "Not available";
-
-interface Figure {
-  readonly value: number | null;
-  readonly unit: string;
-}
+import type { Hold } from "./still.ts";
 
 /**
- * A cost, and in its unit what kind of figure it is: one that leaves out turns whose cost nobody
- * reported says so, and an estimate is never shown as a reported cost.
+ * A cost, and what kind of figure it is: one that leaves out turns whose cost nobody reported says
+ * so, and an estimate is never shown as a reported cost.
  */
-function costOf(cost: CostData): Figure {
+function costWords(cost: CostData, written: (usd: number) => string): string {
   const { usd, estimatedUsd, reported, estimated, notReported } = cost;
-  if (reported + estimated + notReported === 0)
-    return { value: 0, unit: "USD" };
-  if (usd === null)
-    return {
-      value: estimatedUsd,
-      unit: notReported === 0 ? "USD, estimated" : "USD, partial estimate",
-    };
-  const whole = estimated + notReported === 0;
-  return { value: usd, unit: whole ? "USD" : "USD, in part" };
+  if (reported + estimated + notReported === 0) return written(0);
+  if (usd !== null)
+    return estimated + notReported === 0
+      ? written(usd)
+      : `${written(usd)} in part`;
+  if (estimatedUsd === null) return "not recorded";
+  return notReported === 0
+    ? `${written(estimatedUsd)} estimated`
+    : `${written(estimatedUsd)} partial estimate`;
 }
 
-/** A count of a state is told by the state's mark only where there is something to count. */
-function Count(props: {
-  readonly word: string;
-  readonly tone: Tone;
-  readonly count: number | undefined;
-}) {
-  const { word, tone, count } = props;
-  return (
-    <Stack gap="none">
-      <StateWord tone={count ? tone : "neutral"} word={word} />
-      <ValueView
-        value={
-          count === undefined
-            ? { type: "text", text: NOT_AVAILABLE }
-            : { type: "number", value: count }
-        }
-      />
-    </Stack>
+/** The currency stands once, at the first figure, so that the line fits a card. */
+function costLine({ today, week }: CardData["cost"]): string {
+  const first = costWords(today, moneyText);
+  const second = costWords(
+    week,
+    first === "not recorded" ? moneyText : amountText,
   );
+  return `Cost ${first} today, ${second} in 7 days`;
 }
 
-function Counts(props: {
-  readonly counts: CardData["counts"];
-  readonly held: number | undefined;
-}) {
-  const { counts, held } = props;
-  return (
-    <Grid columns={4} gap="small">
-      <Count word="Queued" tone="neutral" count={counts.queued} />
-      <Count word="Running" tone="pending" count={counts.running} />
-      <Count word="At a gate" tone="warning" count={counts.waiting_gate} />
-      <Count word="Held" tone="warning" count={held} />
-      <Count word="Retrying" tone="pending" count={counts.waiting_retry} />
-      <Count word="Completed" tone="good" count={counts.completed} />
-      <Count word="Failed" tone="bad" count={counts.failed} />
-      <Count word="Cancelled" tone="neutral" count={counts.cancelled} />
-    </Grid>
-  );
-}
-
-interface Finding {
-  readonly state: State | "none";
-  readonly words: string;
-}
+/** What asks for a person first, then what is under way, then what is over: the end may be cut. */
+const stateCounts = (
+  { counts, openGates }: CardData,
+  held: number,
+): StateCount[] => [
+  { tone: "bad", word: "failed", count: counts.failed },
+  {
+    tone: "warning",
+    word: openGates === 1 ? "open gate" : "open gates",
+    count: openGates,
+  },
+  { tone: "warning", word: "held", count: held },
+  { tone: "pending", word: "running", count: counts.running },
+  { tone: "pending", word: "retrying", count: counts.waiting_retry },
+  { tone: "neutral", word: "queued", count: counts.queued },
+  { tone: "good", word: "done", count: counts.completed },
+  { tone: "neutral", word: "cancelled", count: counts.cancelled },
+];
 
 const howMany = (count: number, one: string, more: string) =>
   `${count} ${count === 1 ? one : more}`;
 
-function machineFinding(thingsToFix: number | undefined): Finding {
-  if (thingsToFix === undefined)
-    return {
-      state: "none",
-      words: "Whether it can run on this machine: not available",
-    };
-  if (thingsToFix === 0)
-    return { state: "ok", words: "Can run on this machine" };
-  const things = howMany(thingsToFix, "thing", "things");
-  return {
-    state: "warn",
-    words: `Cannot run on this machine, ${things} to fix`,
-  };
-}
-
-function filesFinding(fileErrors: number | undefined): Finding {
-  if (fileErrors === undefined)
-    return {
-      state: "none",
-      words: "Whether its files validate: not available",
-    };
-  if (fileErrors === 0) return { state: "ok", words: "Files validate" };
-  const errors = howMany(fileErrors, "error", "errors");
-  return { state: "fail", words: `Files do not validate, ${errors}` };
-}
-
-const FindingLine = (props: {
-  readonly finding: Finding;
+/** A line that leads to the factory's Blueprint. */
+const Finding = (props: {
+  readonly state: State | "none";
+  readonly words: string;
   readonly factory: string;
 }) => (
   <Row gap="small">
-    <StateMark state={props.finding.state} />
-    <Link
-      text={props.finding.words}
-      to={{ kind: "inside", path: pageAddress(props.factory, "blueprint") }}
-    />
+    <StateMark state={props.state} />
+    <Item size="fill">
+      <Link
+        text={props.words}
+        to={{ kind: "inside", path: pageAddress(props.factory, "blueprint") }}
+      />
+    </Item>
   </Row>
 );
+
+/** Nothing when it can run, or when its files do not validate: then the line of the files says why. */
+function MachineFinding({ card }: { readonly card: CardData }) {
+  const { id, thingsToFix, fileErrors = 0 } = card;
+  if (thingsToFix === undefined)
+    return fileErrors > 0 ? null : (
+      <Finding
+        state="none"
+        words="Whether it can run on this machine: not available"
+        factory={id}
+      />
+    );
+  if (thingsToFix === 0) return null;
+  const things = howMany(thingsToFix, "thing", "things");
+  return (
+    <Finding
+      state="warn"
+      words={`Cannot run on this machine, ${things} to fix`}
+      factory={id}
+    />
+  );
+}
+
+/** Nothing when its files validate. */
+function FilesFinding({ card }: { readonly card: CardData }) {
+  const { id, fileErrors } = card;
+  if (fileErrors === undefined)
+    return (
+      <Finding
+        state="none"
+        words="Whether its files validate: not available"
+        factory={id}
+      />
+    );
+  if (fileErrors === 0) return null;
+  const errors = howMany(fileErrors, "error", "errors");
+  return (
+    <Finding
+      state="fail"
+      words={`Files do not validate, ${errors}`}
+      factory={id}
+    />
+  );
+}
 
 function FactoryCard(props: {
   readonly card: CardData;
   readonly title: string;
-  /** How many of its tasks are held, where the server says so. */
-  readonly held: number | undefined;
+  readonly held: number;
+  readonly hold: Hold;
 }) {
-  const { card, title, held } = props;
-  const today = costOf(card.cost.today);
-  const week = costOf(card.cost.week);
+  const { card, title, held, hold } = props;
+  const completed =
+    card.completedWeek === undefined
+      ? "Completed in 7 days: not available"
+      : `${numberText(card.completedWeek)} completed in 7 days`;
   return (
-    <Section title={title} level={3}>
-      <Stack>
-        <Grid columns={2}>
-          <Stat label="Open gates" value={card.openGates} />
-          <Stat
-            label="Completed in 7 days"
-            value={card.completedWeek ?? null}
-            empty={NOT_AVAILABLE}
-          />
-          <Stat label="Cost today" {...today} />
-          <Stat label="Cost in 7 days" {...week} />
-        </Grid>
-        <Counts counts={card.counts} held={held} />
-        {/* Both lines are always there, so a fault that comes or goes moves nothing. */}
-        <Stack gap="none">
-          <FindingLine
-            finding={machineFinding(card.thingsToFix)}
-            factory={card.id}
-          />
-          <FindingLine
-            finding={filesFinding(card.fileErrors)}
-            factory={card.id}
-          />
-        </Stack>
+    <Section title={title} level={3} compact>
+      <Stack gap="small">
+        <StateCounts counts={stateCounts(card, held)} empty="No task yet" />
+        <Text text={completed} />
+        <Text text={costLine(card.cost)} />
+        <div {...hold}>
+          <MachineFinding card={card} />
+          <FilesFinding card={card} />
+        </div>
       </Stack>
     </Section>
   );
 }
 
-export function FactoryCards({ data }: { readonly data: DashboardData }) {
-  const { factories, problems, held } = data;
+export function FactoryCards(props: {
+  readonly data: DashboardData;
+  /** For what a reader can press here: no row over it comes or goes meanwhile. */
+  readonly hold: Hold;
+}) {
+  const { data, hold } = props;
+  const { factories, problems, held = [] } = data;
+  const columns = useColumns();
   const all = [...factories, ...problems];
   /** Two checkouts of one factory have one name. */
   const titleOf = ({ id, name }: { id: string; name: string }) =>
@@ -171,13 +164,14 @@ export function FactoryCards({ data }: { readonly data: DashboardData }) {
       ? `${name} (${id})`
       : name;
   return (
-    <Grid columns={2}>
+    <Grid columns={columns}>
       {factories.map((card) => (
         <Item key={card.id}>
           <FactoryCard
             card={card}
             title={titleOf(card)}
-            held={held?.filter(({ factory }) => factory.id === card.id).length}
+            held={held.filter(({ factory }) => factory.id === card.id).length}
+            hold={hold}
           />
         </Item>
       ))}
@@ -186,6 +180,7 @@ export function FactoryCards({ data }: { readonly data: DashboardData }) {
           <Section
             title={titleOf(problem)}
             level={3}
+            compact
             action={<StatusPill state="fail" word="Cannot be shown" />}
           >
             <Text text={problem.message} />
@@ -193,10 +188,12 @@ export function FactoryCards({ data }: { readonly data: DashboardData }) {
         </Item>
       ))}
       <Item>
-        <Section title="Add a factory" level={3}>
+        <Section title="Add a factory" level={3} compact>
           <Stack gap="small">
-            <Text text="Register its folder in your terminal. It appears here by itself." />
-            <Command command="ofs register path/to/factory" />
+            <Text text="Register its folder. It appears here by itself." />
+            <div {...hold}>
+              <Command command="ofs register path/to/factory" />
+            </div>
           </Stack>
         </Section>
       </Item>

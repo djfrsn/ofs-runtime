@@ -1,20 +1,98 @@
 /** The small content: headings, text, values, a list of values, progress, a link and a statistic. */
 import { render, screen } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
-import { numberText, timeText } from "./format.ts";
+import { agoText, moneyText, numberText, timeText } from "./format.ts";
 import { KeyValue } from "./key-value.tsx";
 import { Link } from "./link.tsx";
+import { LinkList, type LinkRow } from "./link-list.tsx";
 import { addressOf } from "./place.ts";
 import { Progress } from "./progress.tsx";
 import { TASKS } from "./samples.ts";
 import { pathOf } from "./sparkline.tsx";
 import { Stat } from "./stat.tsx";
+import { StateCounts } from "./state-counts.tsx";
 import { Heading, Text } from "./text.tsx";
 
 test("a number has its thousands apart, and a time is as wide as every other", () => {
   expect(numberText(1204.567, "USD")).toBe("1,204.57 USD");
   expect(timeText("2026-01-02T03:04:05")).toBe("2026-01-02 03:04:05");
   expect(timeText("soon")).toBe("soon");
+});
+
+test("money has two decimals", () => {
+  expect(moneyText(4.2)).toBe("4.20 USD");
+  expect(moneyText(1204.567)).toBe("1,204.57 USD");
+});
+
+test.each([
+  ["2026-01-15T10:41:01Z", "now"],
+  ["2026-01-15T10:43:00Z", "now"],
+  ["2026-01-15T10:41:00Z", "1 min"],
+  ["2026-01-15T09:42:01Z", "59 min"],
+  ["2026-01-15T09:42:00Z", "1 h"],
+  ["2026-01-14T10:42:01Z", "23 h"],
+  ["2026-01-14T10:42:00Z", "1 d"],
+  ["2025-11-15T10:42:00Z", "61 d"],
+  ["soon", "soon"],
+])("%s is %s ago", (at, words) => {
+  expect(agoText(at, "2026-01-15T10:42:00Z")).toBe(words);
+});
+
+const drawnList = (rows: readonly LinkRow[]) => (
+  <LinkList label="Tasks" rows={rows} now="2026-01-15T10:42:00Z" empty="None" />
+);
+
+test("a row of a list leads to its thing, with the full words and the full time as titles", () => {
+  const at = "2026-01-15T10:30:00Z";
+  const row = {
+    id: "1",
+    to: TASKS,
+    text: "X-1 · name",
+    status: { tone: "bad", word: "Failed: no reason" },
+    of: "storefront",
+    at,
+  } as const;
+  const rows = [row, { ...row, id: "2", at: null }];
+  const { container, rerender } = render(drawnList(rows));
+  const [first, second] = screen.getAllByRole("link");
+  expect(first?.getAttribute("href")).toBe(addressOf(TASKS));
+  expect(first?.textContent).toBe(
+    "X-1 · name Failed: no reason storefront 12 min",
+  );
+  const time = first?.querySelector("time");
+  expect(time?.getAttribute("datetime")).toBe(at);
+  expect(time?.title).toBe(timeText(at));
+  expect(first?.querySelector(".ofs-rows-text")?.getAttribute("title")).toBe(
+    "X-1 · name",
+  );
+  expect(second?.textContent).toContain("not recorded");
+  rerender(drawnList([]));
+  expect(container.textContent).toBe("None");
+});
+
+const drawnCounts = (failed: number) => (
+  <StateCounts
+    counts={[
+      { tone: "bad", word: "failed", count: failed },
+      { tone: "pending", word: "running", count: 0 },
+      { tone: "good", word: "done", count: failed * 1204 },
+    ]}
+    empty="No task yet"
+  />
+);
+
+test("counts are those that are not zero, each with its mark, and all of them as the title", () => {
+  const { container, rerender } = render(drawnCounts(1));
+  const line = container.querySelector("p");
+  expect(line?.textContent.trim()).toBe("1 failed 1,204 done");
+  expect(line?.title).toBe("1 failed, 1,204 done");
+  expect(
+    [...container.querySelectorAll(".kit-mark")].map((mark) =>
+      mark.getAttribute("data-state"),
+    ),
+  ).toEqual(["fail", "ok"]);
+  rerender(drawnCounts(0));
+  expect(container.textContent).toBe("No task yet");
 });
 
 describe("Heading and Text", () => {

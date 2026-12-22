@@ -20,6 +20,7 @@ import {
   STACK_STATES,
 } from "../kit/layout.bench.tsx";
 import { LINK_STATES } from "../kit/link.bench.tsx";
+import { LINK_LIST_STATES } from "../kit/link-list.bench.tsx";
 import { MENU_STATES } from "../kit/menu.bench.tsx";
 import { NAV_STATES } from "../kit/nav.bench.tsx";
 import { DIALOG_STATES, POPOVER_STATES } from "../kit/overlay.bench.tsx";
@@ -27,6 +28,7 @@ import { PILL_STATES } from "../kit/pill.bench.tsx";
 import { PROGRESS_STATES } from "../kit/progress.bench.tsx";
 import { SELECT_STATES } from "../kit/select.bench.tsx";
 import { STAT_STATES } from "../kit/stat.bench.tsx";
+import { STATE_COUNTS_STATES } from "../kit/state-counts.bench.tsx";
 import { TABLE_STATES } from "../kit/table.bench.tsx";
 import { TABS_STATES } from "../kit/tabs.bench.tsx";
 import { HEADING_STATES, TEXT_STATES } from "../kit/text.bench.tsx";
@@ -101,6 +103,8 @@ export const SECTIONS: readonly BenchSection[] = [
   { id: "progress", title: "Progress", states: PROGRESS_STATES },
   { id: "stat", title: "Stat", states: STAT_STATES },
   { id: "table", title: "Table", states: TABLE_STATES },
+  { id: "link-list", title: "LinkList", states: LINK_LIST_STATES },
+  { id: "state-counts", title: "StateCounts", states: STATE_COUNTS_STATES },
   { id: "timeline", title: "Timeline", states: TIMELINE_STATES },
   { id: "chart", title: "Chart", states: CHART_STATES },
   // Not a component: views as data, each drawn from its file.

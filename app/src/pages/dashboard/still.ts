@@ -1,34 +1,37 @@
-/** Rows that stay where they are while the reader is at them. */
+/** Rows that stay where they are while the reader is at them, or at what stands under them. */
 import { type FocusEvent, useState } from "react";
-import type { TableRow } from "../../kit/table-order.ts";
+import type { LinkRow } from "../../kit/link-list.tsx";
+
+/** For an element: while the reader is at it, no row comes or goes. */
+export interface Hold {
+  readonly onPointerEnter: () => void;
+  readonly onPointerLeave: () => void;
+  readonly onFocus: (event: FocusEvent) => void;
+  readonly onBlur: (event: FocusEvent) => void;
+}
 
 interface Still {
-  readonly rows: readonly TableRow[];
+  readonly rows: readonly LinkRow[];
   /** How many rows came or went and are not shown so yet. */
   readonly waiting: number;
-  /** For the element around the rows. */
-  readonly at: {
-    readonly onPointerEnter: () => void;
-    readonly onPointerLeave: () => void;
-    readonly onFocus: (event: FocusEvent) => void;
-    readonly onBlur: (event: FocusEvent) => void;
-  };
+  readonly hold: Hold;
 }
 
 /**
- * While the pointer or the keyboard is at the rows, none is added and none is taken away, so
- * nothing moves away under it; what a row says is still kept current. The rest is shown when the
- * reader leaves. `rows` must be the same array until they change.
+ * While the pointer or the keyboard is at an element with `hold`, no row is added and none is taken
+ * away, so nothing moves away under it; what a row says is still kept current. The rest is shown
+ * when the reader leaves. `rows` must be the same array until they change.
  */
-export function useStill(rows: readonly TableRow[]): Still {
+export function useStill(rows: readonly LinkRow[]): Still {
   const [pointed, setPointed] = useState(false);
   const [focused, setFocused] = useState(false);
   const [kept, setKept] = useState(rows);
+  // The line that says there are none is as high as the first row that takes its place.
   const still = (pointed || focused) && kept.length > 0;
   // During the render, so the new rows are drawn at once and not one frame later.
   if (!still && kept !== rows) setKept(rows);
 
-  const at = {
+  const hold = {
     onPointerEnter: () => setPointed(true),
     onPointerLeave: () => setPointed(false),
     // A click leaves the focus where it was: the reader is there only by the keyboard.
@@ -39,7 +42,7 @@ export function useStill(rows: readonly TableRow[]): Still {
       if (!currentTarget.contains(relatedTarget)) setFocused(false);
     },
   };
-  if (!still) return { rows, waiting: 0, at };
+  if (!still) return { rows, waiting: 0, hold };
   const now = new Map(rows.map((row) => [row.id, row]));
   const here = new Set(kept.map(({ id }) => id));
   const came = rows.filter(({ id }) => !here.has(id)).length;
@@ -47,6 +50,6 @@ export function useStill(rows: readonly TableRow[]): Still {
   return {
     rows: kept.map((row) => now.get(row.id) ?? row),
     waiting: came + went,
-    at,
+    hold,
   };
 }

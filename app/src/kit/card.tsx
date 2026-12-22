@@ -16,9 +16,11 @@ export function Section(props: {
   readonly level?: 2 | 3 | 4;
   /** A control for the whole section, at the end of its heading's line. */
   readonly action?: ReactNode;
+  /** With less room around it, for one of many. */
+  readonly compact?: boolean;
   readonly children: ReactNode;
 }) {
-  const { title, name, level = 2, action, children } = props;
+  const { title, name, level = 2, action, compact, children } = props;
   const id = useId();
   const Heading = `h${level}` as const;
   return (
@@ -26,6 +28,7 @@ export function Section(props: {
       aria-label={name}
       aria-labelledby={name === undefined ? id : undefined}
       className="kit-box kit-section"
+      data-compact={compact}
     >
       <div className="kit-section-head">
         <Heading id={id} className="kit-section-title">

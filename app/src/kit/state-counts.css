@@ -1,0 +1,31 @@
+@import "./kit.css";
+
+.ofs-counts {
+  overflow: hidden;
+  margin: 0;
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-secondary);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-counts-none {
+  color: var(--ofs-ink-500);
+}
+
+/* In the line and not boxes of their own, so the line is cut within a word and not before one. */
+.ofs-counts .ofs-state,
+.ofs-counts .ofs-state-word {
+  display: inline;
+}
+
+.ofs-counts .kit-mark {
+  display: inline-block;
+  box-sizing: border-box;
+  margin-inline-end: var(--ofs-space-1);
+}
+
+.ofs-counts-one:not(:last-child) {
+  margin-inline-end: var(--ofs-space-2);
+}

@@ -128,7 +128,9 @@ They take plain data, and each stands on the window or on a card.
 | `Progress` | How much of a known amount is done: a bar, or a segment for each of up to 24 steps. Without a total it says that the total is not known | For something that only runs: that is a state with its word. For a share that is not on its way to be complete |
 | `Link` | A place in the control room, or an `http` or `https` address, which opens in a new tab. Any other address is drawn as text and not followed | For something that changes anything: that is a button |
 | `Stat` | One number a reader looks for first, with its unit, its change with the word up, down or unchanged, and the tasks behind it | For more than a handful in a view, or for a number that needs its history: a `Chart` |
-| `Table` | Many things with the same typed facts. It sorts by a column's header, pages, and a row may be a link. A column is at least as wide as its header, which is never cut. Long text in a cell is cut, and a button shows all of it: it wraps in its cell, and the columns get narrower before the table scrolls sideways. With `steady` it is as high as a full page whatever it holds, for rows that come and go above other content | For one thing (`KeyValue`), or for what happened in order (`Timeline`) |
+| `Table` | Many things with the same typed facts. It sorts by a column's header, pages, and a row may be a link. A column is at least as wide as its header, which is never cut. Long text in a cell is cut, and a button shows all of it: it wraps in its cell, and the columns get narrower before the table scrolls sideways | For one thing (`KeyValue`), or for what happened in order (`Timeline`) |
+| `LinkList` | A few things that wait, each row a link: what it is, its state with its word, where it is from, and how long ago, with the full time as the title. Long words are cut and are whole in their title. A long list scrolls in place. With none it is one line of text, as high as a row | For things that are sorted, compared or paged: a `Table` |
+| `StateCounts` | How many of a thing are in each state, on one line, without the states that have none. Give the most important first: what does not fit is cut at the end, and the title has all of it | For a figure a view is about: that is a `Stat` |
 | `Timeline` | What happened, oldest first, each row with its time and its state's word; a row from a plugin names it. A long list scrolls in place, and a row that arrives is added at the end | For things that are compared or sorted: a `Table` |
 | `Chart` | How numbers relate: bars, stacked bars, a line over time, a distribution. It always has a sentence and a table with the same numbers. At most five series are drawn; the table has all of them | For one or two numbers (`Stat`), or where the exact value matters more than the course (`Table`) |
 | `ChoiceFilter`, `RangeFilter` | What a reader narrows the tables and charts of the same view by: one of a few options, or two bounds. The view holds the value | For a setting that is kept, or for something that reaches beyond the view |
@@ -171,7 +173,7 @@ Rules they share:
 | `Dialog` | A decision that has to be made before going on. It holds the focus, Escape closes it, and the focus returns to its button | For news (`Toast`), or for content a person compares with the page |
 | `Toast` | News of something that just happened, with the word of its state. It goes by itself. Five are shown at once: with more, the oldest are hidden until there is room. One with the `id` of another replaces it whole. It may have one link, to where the thing itself stays | For anything that needs an answer or must not be missed: that is a gate, or an `ErrorNotice` in its place |
 | `Card` | One thing among others like it | Around a whole page, or inside another card |
-| `Section` | A named part of a page, with a heading and at most one control for all of it | Without a name for it: `Card`, or only space |
+| `Section` | A named part of a page, with a heading and at most one control for all of it. `compact` has less room around it, for one of many | Without a name for it: `Card`, or only space |
 | `Divider` | Two groups in one box that space alone does not part | Between cards, or between the rows of a list |
 | `Loading` | Data that is not here yet. It takes the content's own components as `sizedBy` and is exactly as large as they are | For an action that is under way: the `loading` of its button |
 | `Empty` | There is data and it holds nothing. It says why, and what fills it | For data that could not be read: `Unavailable` or `ErrorNotice` |
@@ -251,7 +253,7 @@ for every 30 seconds and the proposals every minute.
 
 ### Adding a page
 
-A page is one folder, `app/src/pages/<page id>/`, and one line in each of three lists. The Dashboard
+A page is one folder, `app/src/pages/<page id>/`, and one entry in each of three lists. The Dashboard
 ([`dashboard/`](../../app/src/pages/dashboard)) is the example.
 
 The folder has:
@@ -266,9 +268,9 @@ The folder has:
   states. A state of a deeper address, such as a task's, gives it in `at`.
 - **its tests.**
 
-The lines, each added at the end:
+The entries, each added at the end:
 
-| File | What the line does |
+| File | What the entry does |
 | --- | --- |
 | `app/src/pages/registry.ts` | The page is drawn at its address. Its code is loaded when it is first opened. A page without a line says that it is not built yet |
 | `app/src/pages/benches.ts` | The made-up server answers for it, and the workbench lists its states |

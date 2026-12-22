@@ -110,11 +110,9 @@ function Navigation(props: Pick<SidebarProps, "items" | "current" | "rail">) {
   );
 }
 
-/** The name of who is at the page; that it is not known, where the server does not say. */
+/** The name of who is at the page; its empty place, where the server does not say. */
 function Actor({ data }: Pick<SidebarProps, "data">) {
-  if (data === undefined) return <p className="shell-actor" />;
-  if (data.actor === undefined)
-    return <p className="shell-actor">Your name: unavailable</p>;
+  if (data?.actor === undefined) return <p className="shell-actor" />;
   return (
     <p className="shell-actor" title={data.actor.name}>
       Acting as <span className="shell-actor-name">{data.actor.name}</span>

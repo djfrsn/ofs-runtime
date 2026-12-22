@@ -32,7 +32,7 @@ const Overview = z.object({
   factories: z.array(Factory.extend({ openGates: z.number() })),
   /** Factories whose state cannot be read. */
   problems: z.array(Factory.extend({ message: z.string() })),
-  /** Who is at this page. The API has no such field yet, so the page says that it is not known. */
+  /** Who is at this page. The API has no such field yet, so its place in the sidebar is empty. */
   actor: z.object({ name: z.string() }).optional(),
 });
 

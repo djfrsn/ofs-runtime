@@ -98,18 +98,6 @@ export const TABLE_STATES: readonly BenchState[] = [
       />
     ),
   },
-  {
-    name: "Steady, one row",
-    draw: (surface) => (
-      <Table
-        label={`Tasks, steady, ${surface}`}
-        columns={COLUMNS}
-        rows={ROWS.slice(0, 1)}
-        pageSize={5}
-        steady
-      />
-    ),
-  },
   { name: "Loading", draw: without("loading", { kind: "loading" }) },
   { name: "Empty", draw: without("empty") },
   {

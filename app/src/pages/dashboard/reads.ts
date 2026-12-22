@@ -47,6 +47,8 @@ const Card = Factory.extend({
 });
 
 const Dashboard = z.object({
+  /** The server's clock when it answered. */
+  now: z.string(),
   machine: z.object({
     slotsUsed: z.number(),
     limit: z.number(),

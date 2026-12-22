@@ -66,11 +66,9 @@ export function Stat(props: {
   readonly tasks?: Tasks;
   readonly state?: DataState;
   readonly holds?: readonly ("change" | "tasks")[];
-  /** What stands in place of a value that is missing. */
-  readonly empty?: string;
 }) {
   const { label, value, unit, change, tasks, state = READY } = props;
-  const { holds = [], empty = "Not recorded" } = props;
+  const { holds = [] } = props;
   const ready = state.kind === "ready";
   const loading = state.kind === "loading";
   return (
@@ -90,7 +88,7 @@ export function Stat(props: {
             )}
           </>
         ) : (
-          <InPlace state={state} empty={empty} />
+          <InPlace state={state} empty="Not recorded" />
         )}
       </span>
       <Below line="change" awaited={loading && holds.includes("change")}>

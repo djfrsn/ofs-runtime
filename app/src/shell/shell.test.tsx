@@ -99,6 +99,14 @@ test("the navigation draws each item with its label, address and count, a plugin
   expect(heading()).toBe("Quality");
 });
 
+test.each([
+  ["actor", "Acting as release-desk"],
+  ["no-actor", ""],
+])("the foot of the sidebar in the state %s says %j", async (state, words) => {
+  await open(state);
+  expect(document.querySelector(".shell-actor")?.textContent).toBe(words);
+});
+
 test("a count over 99 is 99+", async () => {
   await open("counts-over-99");
   expect(item(/Inbox/).textContent).toBe("Inbox99+ open gates");
