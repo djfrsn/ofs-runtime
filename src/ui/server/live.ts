@@ -2,16 +2,19 @@
  * The live stream (`GET /api/live`, server-sent events). While at least one page is connected,
  * the server checks every factory's log for new events (a read of `MAX(seq)`) every `pollMs`
  * and sends one `append` message per new event: `{ factoryId, seq, taskId, type }`. The page
- * then fetches what it shows. A comment line every 15 s keeps the connection open.
+ * then fetches what it shows. A trigger's poll that starts no task writes no event, so the number
+ * of the newest poll in each poll log is read too, and a new one is sent as `polls`:
+ * `{ factoryId }`. A comment line every 15 s keeps the connection open.
  */
 import type { ServerResponse } from "node:http";
-import type { LiveAppend } from "./api-types.js";
+import type { LiveAppend, LivePolls } from "./api-types.js";
 import type { UiContext } from "./context.js";
 import { startStream } from "./http.js";
 
 export class LiveHub {
   private readonly clients = new Set<ServerResponse>();
   private readonly seqs = new Map<string, number>();
+  private readonly pollSeqs = new Map<string, number>();
   private timer: NodeJS.Timeout | undefined;
   private ping: NodeJS.Timeout | undefined;
 
@@ -46,8 +49,11 @@ export class LiveHub {
   }
 
   private prime(): void {
-    for (const entry of this.ctx.home.factories())
-      this.seqs.set(entry.id, this.ctx.home.store(entry).maxSeq());
+    for (const entry of this.ctx.home.factories()) {
+      const store = this.ctx.home.store(entry);
+      this.seqs.set(entry.id, store.maxSeq());
+      this.pollSeqs.set(entry.id, store.maxPollSeq());
+    }
   }
 
   private start(): void {
@@ -67,11 +73,21 @@ export class LiveHub {
     for (const res of this.clients) res.write(text);
   }
 
+  /** Tells the pages when the factory's poll log holds a poll it did not at the last check. */
+  private announcePolls(factoryId: string, newest: number): void {
+    const last = this.pollSeqs.get(factoryId);
+    this.pollSeqs.set(factoryId, newest);
+    if (last === undefined || newest === last) return;
+    const message: LivePolls = { factoryId };
+    this.send(`event: polls\ndata: ${JSON.stringify(message)}\n\n`);
+  }
+
   /** One check of every factory's log. Exposed for tests. */
   poll(): void {
     try {
       for (const entry of this.ctx.home.factories()) {
         const store = this.ctx.home.store(entry);
+        this.announcePolls(entry.id, store.maxPollSeq());
         const max = store.maxSeq();
         const last = this.seqs.get(entry.id);
         this.seqs.set(entry.id, max);

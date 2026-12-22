@@ -813,6 +813,10 @@ export interface TriggerView {
   lastPoll?: PollView;
   /** Absent when no `ofs start` process polls. */
   nextDue?: string;
+  /** How many of its newest kept polls failed in a row; 0 when its last poll did not fail. */
+  failedInRow: number;
+  /** Every kept poll failed, so the run of failures is at least `failedInRow`. */
+  failedInRowAtLeast: boolean;
 }
 
 /** `GET /api/factory/<id>/triggers`: the factory's poll triggers. */
@@ -1246,6 +1250,11 @@ export interface LiveAppend {
   seq: number;
   taskId: string;
   type: string;
+}
+
+/** A trigger's poll was recorded in some factory's poll log, as the live stream announces it. */
+export interface LivePolls {
+  factoryId: string;
 }
 
 /** The page's built-in themes. The page's own list (`ui/src/theme/themes.ts`) is typed by this. */

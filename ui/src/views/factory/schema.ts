@@ -236,6 +236,8 @@ const triggerView: z.ZodType<TriggerView> = z.object({
   stage: z.string().exactOptional(),
   lastPoll: pollView.exactOptional(),
   nextDue: z.string().exactOptional(),
+  failedInRow: z.number(),
+  failedInRowAtLeast: z.boolean(),
 });
 
 export const factoryTriggersSchema: z.ZodType<FactoryTriggersResponse> =

@@ -120,6 +120,12 @@ export interface ResourceOptions {
    * read is what shows the change. Nothing is shown as loading for a re-read.
    */
   readonly refreshMs?: number;
+  /**
+   * Loads it again when a poll of this factory's triggers is recorded, which writes no event when
+   * it starts no task. A poll announced while a request is in flight is not lost: the resource is
+   * loaded once more after it.
+   */
+  readonly pollsOf?: string;
 }
 
 /**
@@ -137,6 +143,7 @@ export function useResource<T>(
   const follow = options.follow ?? true;
   const debounceMs = options.debounceMs ?? 0;
   const refreshMs = options.refreshMs ?? 0;
+  const pollsOf = options.pollsOf;
   const taskId = options.filter?.taskId;
   const factoryId = options.filter?.factoryId;
   const typesKey = options.filter?.types?.join("\n");
@@ -157,6 +164,7 @@ export function useResource<T>(
   useEffect(() => {
     let active = true;
     let pending = false;
+    let again = false;
     let shown = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const load = () => {
@@ -174,7 +182,15 @@ export function useResource<T>(
         })
         .finally(() => {
           pending = false;
+          if (!active || !again) return;
+          again = false;
+          load();
         });
+    };
+    const onPolls = (polled: string | null) => {
+      if (polled !== null && polled !== pollsOf) return;
+      again = pending;
+      load();
     };
     const onEvents = (messages: readonly LiveAppend[]) => {
       const { matches, debounceMs: wait } = reloadOn.current;
@@ -192,16 +208,19 @@ export function useResource<T>(
     setResource({ kind: "loading" });
     load();
     const unsubscribe = follow ? feed.onAppend(onEvents) : () => undefined;
+    const unsubscribePolls =
+      pollsOf === undefined ? () => undefined : feed.onPolls(onPolls);
     // Besides the events: what the server computes from its own clock goes on changing while the
     // log does not (`refreshMs`).
     const repeat = refreshMs > 0 ? setInterval(load, refreshMs) : null;
     return () => {
       active = false;
       unsubscribe();
+      unsubscribePolls();
       if (timer !== null) clearTimeout(timer);
       if (repeat !== null) clearInterval(repeat);
     };
-  }, [fetcher, feed, path, schema, follow, refreshMs]);
+  }, [fetcher, feed, path, schema, follow, refreshMs, pollsOf]);
 
   return resource;
 }
