@@ -63,6 +63,12 @@ export interface AdapterModels {
    * one).
    */
   levels?: AdapterLevels;
+  /**
+   * The environment variable a run passes the reasoning level in, set only when the agent reports
+   * no reasoning option for this session's model: the level then reaches the agent this way alone,
+   * and nothing checks it against a list (decision 440).
+   */
+  levelEnv?: string;
 }
 
 /** The reasoning levels of one session: the option they came from, the values, and the current one. */
@@ -233,16 +239,24 @@ async function selectedOptions(
   return updated;
 }
 
-/** The reasoning levels of a session, through the adapter's `reasoningVia` route. */
-function levelList(
+/**
+ * How a reasoning level reaches this session's model: the levels of the agent's option, through
+ * the adapter's `reasoningVia` route, or without such an option the variable the adapter passes
+ * the level in. An option that lists no values gives neither: a turn refuses every level there.
+ */
+function levelRoute(
   adapter: AdapterConfig,
   configOptions: SessionConfigOption[],
-): AdapterLevels | undefined {
+): Pick<AdapterModels, "levels" | "levelEnv"> {
   const option = findOption(configOptions, adapter.reasoningVia);
-  if (!option) return undefined;
+  if (!option) {
+    const variable = adapter.reasoningVia.env;
+    return variable ? { levelEnv: variable } : {};
+  }
   const values = optionChoices(option).map((choice) => choice.value);
-  if (values.length === 0) return undefined;
-  return { option: option.id, values, current: String(option.currentValue) };
+  if (values.length === 0) return {};
+  const current = String(option.currentValue);
+  return { levels: { option: option.id, values, current } };
 }
 
 /**
@@ -257,9 +271,11 @@ function modelList(
   configOptions: SessionConfigOption[],
   asked?: string,
 ): AdapterModels {
-  const result: AdapterModels = { adapter: name, models: [] };
-  const levels = levelList(adapter, configOptions);
-  if (levels !== undefined) result.levels = levels;
+  const result: AdapterModels = {
+    adapter: name,
+    models: [],
+    ...levelRoute(adapter, configOptions),
+  };
   if (adapter.modelVia.env) result.env = adapter.modelVia.env;
   if (asked !== undefined) result.asked = asked;
   const option = findOption(configOptions, adapter.modelVia);

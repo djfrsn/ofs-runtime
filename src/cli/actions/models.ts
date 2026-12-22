@@ -37,13 +37,20 @@ function modelPhrase(found: AdapterModels): string {
 /**
  * The reasoning levels the agent offers for the model the session is on: what a role's
  * `reasoningLevel` and `ofs run --effort` may name. Another model may offer other levels, so the
- * line says which model these came from, and whether `--model` chose it.
+ * line says which model these came from, and whether `--model` chose it. Without such an option
+ * the level may still reach the agent in its environment (`levelEnv`), unchecked.
  */
 function printLevels(io: CliIO, found: AdapterModels): void {
-  // Named by both lines below: an agent that reports no model list and no levels would
+  // Named by every line below: an agent that reports no model list and no levels would
   // otherwise say nothing at all about the model `--model` gave it.
   const model = modelPhrase(found);
   const levels = found.levels;
+  if (found.levelEnv !== undefined) {
+    io.stdout(
+      `it reports no reasoning level option for model ${model}; a reasoning level is passed to the agent in its environment (${found.levelEnv}) and is not checked against a list.\n`,
+    );
+    return;
+  }
   if (levels === undefined) {
     io.stdout(
       `it reports no reasoning level option for model ${model}, so a level cannot be selected for it.\n`,
