@@ -1,0 +1,91 @@
+/* Each look names its colours at rest, under the pointer and pressed; the rules are the same. */
+.kit-button {
+  --kit-fill: transparent;
+  --kit-fill-hover: transparent;
+  --kit-fill-pressed: var(--ofs-surface-active);
+  --kit-text: var(--ofs-ink-900);
+  --kit-text-hover: var(--ofs-ink-900);
+  --kit-line: transparent;
+
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ofs-space-2);
+  min-width: var(--ofs-size-button);
+  max-width: 100%;
+  min-height: var(--ofs-size-button);
+  margin: 0;
+  padding: var(--ofs-space-1) var(--ofs-space-4);
+  border: var(--ofs-border-width) solid var(--kit-line);
+  border-radius: var(--ofs-radius-md);
+  background: var(--kit-fill);
+  color: var(--kit-text);
+  font: var(--ofs-text-nav);
+  overflow-wrap: anywhere;
+  transition:
+    background-color var(--ofs-duration-hover) var(--ofs-ease),
+    color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.kit-button[data-look="primary"] {
+  --kit-fill: var(--ofs-surface-ink);
+  --kit-fill-hover: var(--ofs-ink-800);
+  --kit-fill-pressed: var(--ofs-ink-700);
+  --kit-text: var(--ofs-ink-inverse);
+  --kit-text-hover: var(--ofs-ink-inverse);
+}
+
+.kit-button[data-look="secondary"] {
+  --kit-fill: var(--ofs-surface-card);
+  --kit-fill-hover: var(--ofs-surface-hover);
+  --kit-line: var(--ofs-line-node);
+}
+
+.kit-button[data-look="ghost"] {
+  --kit-text: var(--ofs-ink-500);
+}
+
+.kit-button[data-look="icon"] {
+  --kit-fill-hover: var(--ofs-surface-hover);
+  --kit-text: var(--ofs-ink-700);
+
+  width: var(--ofs-size-icon-button);
+  min-width: 0;
+  height: var(--ofs-size-icon-button);
+  min-height: 0;
+  padding: 0;
+}
+
+.kit-button[data-dense="true"] {
+  min-height: var(--ofs-size-button-dense);
+  padding: var(--ofs-space-1) var(--ofs-space-3);
+}
+
+/* One that holds a popover or a dialog open stays filled; a tooltip leaves its control as it is. */
+.kit-button:not(:disabled, [aria-disabled="true"]):is(
+  :hover,
+  [aria-expanded="true"],
+  [data-force="hover"] *
+) {
+  background: var(--kit-fill-hover);
+  color: var(--kit-text-hover);
+}
+
+/* Pressed answers in the frame of the press: there is no fill to wait for. */
+.kit-button:not(:disabled, [aria-disabled="true"]):is(
+  :active,
+  [data-force="pressed"] *
+) {
+  background: var(--kit-fill-pressed);
+  color: var(--kit-text-hover);
+  transition: none;
+}
+
+.kit-button:disabled {
+  --kit-line: transparent;
+
+  background: var(--ofs-surface-muted);
+  color: var(--ofs-ink-disabled);
+  transition: none;
+}

@@ -1,0 +1,96 @@
+/*
+ * What every part of the kit shares. The workbench shows a state without a pointer by putting
+ * `data-force="hover"`, `"pressed"` or `"focus"` on an element around a part. Each part's stylesheet
+ * reads the first two beside `:hover` and `:active`, so what is forced is what is used.
+ */
+[class^="kit-"] {
+  box-sizing: border-box;
+}
+
+[data-force="focus"] :is(button, input, textarea):not(.kit-card-input) {
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
+}
+
+/* Read aloud, not drawn. */
+.kit-spoken {
+  position: absolute;
+  overflow: hidden;
+  width: var(--ofs-border-width);
+  height: var(--ofs-border-width);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Something live: the one thing that moves by itself. Its word stands beside it. */
+.kit-live {
+  flex: none;
+  width: var(--ofs-size-dot);
+  height: var(--ofs-size-dot);
+  border-radius: var(--ofs-radius-pill);
+  background: currentcolor;
+  animation: var(--ofs-animation-pulse);
+}
+
+.kit-icon {
+  flex: none;
+  width: var(--ofs-size-icon);
+  height: var(--ofs-size-icon);
+  fill: none;
+  stroke: currentcolor;
+}
+
+/* Several words in one place, one of them shown: the place is as wide as the widest. */
+.kit-swap {
+  display: inline-grid;
+  justify-items: center;
+}
+
+.kit-swap > * {
+  display: inline-flex;
+  grid-area: 1 / 1;
+  align-items: center;
+  gap: var(--ofs-space-2);
+}
+
+.kit-swap > [aria-hidden="true"] {
+  visibility: hidden;
+}
+
+.kit-swap > [aria-hidden="true"] .kit-live {
+  animation: none;
+}
+
+/* What floats over a page. It fades in where it stands and fades out faster. While it leaves it takes
+   no click, so the page under it answers the next one. */
+.kit-popup {
+  max-width: var(--ofs-size-popup);
+  border: var(--ofs-border-width) solid var(--ofs-line-node);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+  box-shadow: var(--ofs-shadow-float);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-body);
+  overflow-wrap: anywhere;
+  transition: opacity var(--ofs-duration-popup) var(--ofs-ease);
+}
+
+.kit-popup[data-starting-style] {
+  opacity: 0;
+}
+
+.kit-popup[data-ending-style] {
+  opacity: 0;
+  transition: opacity var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.kit-place[data-closed],
+.kit-popup[data-closed] {
+  pointer-events: none;
+}
+
+/* Where a popup is placed; its padding is the gap between the popup and what it belongs to. */
+.kit-place {
+  z-index: 1;
+  padding: var(--ofs-space-1) 0;
+}

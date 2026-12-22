@@ -24,4 +24,40 @@
   --ofs-size-icon-button: 32px;
   --ofs-size-node: 34px;
   --ofs-size-inspector: 439px;
+
+  /*
+   * The controls (src/kit/). What a hand must hit is at least --ofs-size-hit high. The switch's knob
+   * is the track less its border and a gap on each side; --ofs-size-count holds three digits, so a
+   * count that grows from 9 to 100 moves nothing.
+   */
+  --ofs-size-hit: 28px;
+  --ofs-size-button-dense: 34px;
+  --ofs-size-switch: 36px;
+  --ofs-size-switch-height: 20px;
+  --ofs-size-switch-knob: 14px;
+  --ofs-size-switch-gap: 2px;
+  --ofs-size-check: 18px;
+  --ofs-size-check-mark: 10px;
+  --ofs-size-dot: 8px;
+  --ofs-size-icon: 16px;
+  --ofs-size-pill: 22px;
+  --ofs-size-count: 36px;
+  --ofs-size-tab: 200px;
+  --ofs-size-textarea: 96px;
+  --ofs-size-popup: 320px;
+  --ofs-size-toast: 360px;
+  --ofs-size-dialog: 480px;
+
+  /* Paddings of the design that are no step of the space scale. */
+  --ofs-pad-tooltip: 6px 10px;
+  --ofs-pad-section: 20px;
+
+  /* Line widths; the two heavier ones mark a selected card and the active tab. */
+  --ofs-border-width: 1px;
+  --ofs-border-selected: 1.5px;
+  --ofs-border-tab: 2px;
+
+  /* The focus ring, the same on everything that takes the focus. */
+  --ofs-focus-ring: 2px solid var(--ofs-accent);
+  --ofs-focus-offset: 2px;
 }

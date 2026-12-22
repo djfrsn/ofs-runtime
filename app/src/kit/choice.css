@@ -1,0 +1,212 @@
+@import "./kit.css";
+
+/* The whole row answers a click, so what a hand must hit is the row and not the small mark. */
+.kit-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ofs-space-2);
+  min-height: var(--ofs-size-hit);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-body);
+}
+
+.kit-choice-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.kit-choice-detail {
+  display: block;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+}
+
+.kit-choice:has(:disabled),
+.kit-card:has(:disabled),
+:is(.kit-choice, .kit-card):has(:disabled) .kit-choice-detail {
+  color: var(--ofs-ink-disabled);
+}
+
+.kit-choices {
+  display: grid;
+  justify-items: start;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.kit-choices[data-card="true"] {
+  gap: var(--ofs-space-2);
+  justify-items: stretch;
+}
+
+.kit-choices-legend {
+  padding: 0 0 var(--ofs-space-1);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-label);
+}
+
+.kit-switch-word {
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+}
+
+.kit-check,
+.kit-radio,
+.kit-switch {
+  display: inline-grid;
+  flex: none;
+  width: var(--ofs-size-check);
+  height: var(--ofs-size-check);
+  margin: 0;
+  place-items: center;
+  border: var(--ofs-border-width) solid var(--ofs-ink-300);
+  border-radius: var(--ofs-radius-sm);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-900);
+  appearance: none;
+  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.kit-radio {
+  border-radius: var(--ofs-radius-pill);
+}
+
+.kit-switch {
+  width: var(--ofs-size-switch);
+  height: var(--ofs-size-switch-height);
+  padding: 0 var(--ofs-size-switch-gap);
+  border-radius: var(--ofs-radius-pill);
+  justify-items: start;
+}
+
+/* The mark inside: a tick, a dot, the knob. */
+.kit-check::before,
+.kit-radio::before {
+  width: var(--ofs-size-check-mark);
+  height: var(--ofs-size-check-mark);
+  background: var(--ofs-ink-inverse);
+  clip-path: polygon(14% 44%, 0 58%, 38% 94%, 100% 22%, 86% 8%, 37% 66%);
+  content: "";
+  opacity: 0;
+  transition: opacity var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.kit-radio::before {
+  width: var(--ofs-size-dot);
+  height: var(--ofs-size-dot);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-ink-900);
+  clip-path: none;
+}
+
+.kit-switch::before {
+  width: var(--ofs-size-switch-knob);
+  height: var(--ofs-size-switch-knob);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-ink-300);
+  content: "";
+  transition:
+    translate var(--ofs-duration-hover) var(--ofs-ease),
+    background-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.kit-check:checked,
+.kit-switch:checked {
+  border-color: var(--ofs-surface-ink);
+  background: var(--ofs-surface-ink);
+}
+
+.kit-radio:checked {
+  border-color: var(--ofs-ink-900);
+}
+
+.kit-check:checked::before,
+.kit-radio:checked::before {
+  opacity: 1;
+}
+
+/* The way is the length of the track less its height: the knob ends as far from its end. */
+.kit-switch:checked::before {
+  background: var(--ofs-ink-inverse);
+  translate: calc(var(--ofs-size-switch) - var(--ofs-size-switch-height));
+}
+
+:is(.kit-choice, .kit-card):is(:hover, [data-force="hover"] *)
+  :is(.kit-check, .kit-radio, .kit-switch):not(:disabled, :checked) {
+  background: var(--ofs-surface-hover);
+}
+
+:is(.kit-choice, .kit-card):is(:hover, [data-force="hover"] *)
+  :is(.kit-check, .kit-switch):checked:not(:disabled) {
+  background: var(--ofs-ink-800);
+}
+
+:is(.kit-choice, .kit-card):is(:active, [data-force="pressed"] *)
+  :is(.kit-check, .kit-radio, .kit-switch):not(:disabled, :checked) {
+  background: var(--ofs-surface-active);
+  transition: none;
+}
+
+:is(.kit-choice, .kit-card):is(:active, [data-force="pressed"] *)
+  :is(.kit-check, .kit-switch):checked:not(:disabled) {
+  background: var(--ofs-ink-700);
+  transition: none;
+}
+
+:is(.kit-check, .kit-radio, .kit-switch):disabled {
+  border-color: var(--ofs-ink-disabled);
+  background: var(--ofs-surface-muted);
+}
+
+:is(.kit-check, .kit-radio, .kit-switch):disabled::before {
+  background: var(--ofs-ink-disabled);
+}
+
+/* A card. Its heavier edge when it is chosen is drawn over the first one, so nothing inside moves. */
+.kit-card {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ofs-space-3);
+  padding: var(--ofs-space-4);
+  border: var(--ofs-border-width) solid var(--ofs-line-node);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-nav);
+  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.kit-card:has(:checked)::after {
+  position: absolute;
+  border: var(--ofs-border-selected) solid var(--ofs-ink-900);
+  border-radius: inherit;
+  content: "";
+  inset: calc(-1 * var(--ofs-border-width));
+  pointer-events: none;
+}
+
+.kit-card:not(:has(:disabled)):is(:hover, [data-force="hover"] *) {
+  background: var(--ofs-surface-hover);
+}
+
+.kit-card:not(:has(:disabled)):is(:active, [data-force="pressed"] *) {
+  background: var(--ofs-surface-active);
+  transition: none;
+}
+
+.kit-card:has(:disabled) {
+  background: var(--ofs-surface-muted);
+}
+
+/* The ring is the card's: the card is what is chosen. */
+.kit-card:is(:has(:focus-visible), [data-force="focus"] *) {
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
+}
+
+.kit-card-input:focus-visible {
+  outline: none;
+}

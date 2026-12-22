@@ -1,0 +1,40 @@
+@import "./kit.css";
+
+.kit-box {
+  min-width: 0;
+  padding: var(--ofs-space-4);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-body);
+  overflow-wrap: anywhere;
+}
+
+.kit-box.kit-section {
+  padding: var(--ofs-pad-section);
+}
+
+/* As high as a control, with or without one. */
+.kit-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--ofs-size-button);
+  margin: 0 0 var(--ofs-space-2);
+  gap: var(--ofs-space-3);
+}
+
+.kit-section-title {
+  min-width: 0;
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-card-title);
+}
+
+.kit-divider {
+  width: 100%;
+  margin: var(--ofs-space-4) 0;
+  border: 0;
+  border-top: var(--ofs-border-width) solid var(--ofs-line-hairline);
+}

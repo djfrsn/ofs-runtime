@@ -67,6 +67,10 @@ export const PAIR_RULES: readonly PairRule[] = [
     colours: ["ink-inverse"],
     on: ["surface-ink", "tooltip", "heat-4", "heat-5"],
   },
+  // A primary button under the pointer, and pressed.
+  { use: "text", colours: ["ink-inverse"], on: ["ink-800", "ink-700"] },
+  // The pill of something merged: that state has no background of its own.
+  { use: "text", colours: ["status-merge"], on: ["surface-muted"] },
   { use: "text", colours: ["ink-500"], on: ["heat-1"] },
   { use: "text", colours: ["ink-700"], on: ["heat-2"] },
   { use: "text", colours: ["ink-900"], on: ["heat-3"] },
