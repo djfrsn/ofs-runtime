@@ -1,0 +1,36 @@
+{
+  "id": "example.limits/over-rows",
+  "attach": "task",
+  "title": "Over the limit: the rows of a table",
+  "components": 0,
+  "body": [
+    {
+      "type": "table",
+      "label": "Tasks",
+      "columns": [{ "id": "task", "label": "Task", "type": "text" }],
+      "rows": [
+        { "id": "t-1" , "cells": {} }, { "id": "t-2" , "cells": {} }, { "id": "t-3" , "cells": {} }, { "id": "t-4" , "cells": {} }, { "id": "t-5" , "cells": {} }, { "id": "t-6" , "cells": {} }, { "id": "t-7" , "cells": {} }, { "id": "t-8" , "cells": {} }, { "id": "t-9" , "cells": {} }, { "id": "t-10" , "cells": {} },
+        { "id": "t-11" , "cells": {} }, { "id": "t-12" , "cells": {} }, { "id": "t-13" , "cells": {} }, { "id": "t-14" , "cells": {} }, { "id": "t-15" , "cells": {} }, { "id": "t-16" , "cells": {} }, { "id": "t-17" , "cells": {} }, { "id": "t-18" , "cells": {} }, { "id": "t-19" , "cells": {} }, { "id": "t-20" , "cells": {} },
+        { "id": "t-21" , "cells": {} }, { "id": "t-22" , "cells": {} }, { "id": "t-23" , "cells": {} }, { "id": "t-24" , "cells": {} }, { "id": "t-25" , "cells": {} }, { "id": "t-26" , "cells": {} }, { "id": "t-27" , "cells": {} }, { "id": "t-28" , "cells": {} }, { "id": "t-29" , "cells": {} }, { "id": "t-30" , "cells": {} },
+        { "id": "t-31" , "cells": {} }, { "id": "t-32" , "cells": {} }, { "id": "t-33" , "cells": {} }, { "id": "t-34" , "cells": {} }, { "id": "t-35" , "cells": {} }, { "id": "t-36" , "cells": {} }, { "id": "t-37" , "cells": {} }, { "id": "t-38" , "cells": {} }, { "id": "t-39" , "cells": {} }, { "id": "t-40" , "cells": {} },
+        { "id": "t-41" , "cells": {} }, { "id": "t-42" , "cells": {} }, { "id": "t-43" , "cells": {} }, { "id": "t-44" , "cells": {} }, { "id": "t-45" , "cells": {} }, { "id": "t-46" , "cells": {} }, { "id": "t-47" , "cells": {} }, { "id": "t-48" , "cells": {} }, { "id": "t-49" , "cells": {} }, { "id": "t-50" , "cells": {} },
+        { "id": "t-51" , "cells": {} }, { "id": "t-52" , "cells": {} }, { "id": "t-53" , "cells": {} }, { "id": "t-54" , "cells": {} }, { "id": "t-55" , "cells": {} }, { "id": "t-56" , "cells": {} }, { "id": "t-57" , "cells": {} }, { "id": "t-58" , "cells": {} }, { "id": "t-59" , "cells": {} }, { "id": "t-60" , "cells": {} },
+        { "id": "t-61" , "cells": {} }, { "id": "t-62" , "cells": {} }, { "id": "t-63" , "cells": {} }, { "id": "t-64" , "cells": {} }, { "id": "t-65" , "cells": {} }, { "id": "t-66" , "cells": {} }, { "id": "t-67" , "cells": {} }, { "id": "t-68" , "cells": {} }, { "id": "t-69" , "cells": {} }, { "id": "t-70" , "cells": {} },
+        { "id": "t-71" , "cells": {} }, { "id": "t-72" , "cells": {} }, { "id": "t-73" , "cells": {} }, { "id": "t-74" , "cells": {} }, { "id": "t-75" , "cells": {} }, { "id": "t-76" , "cells": {} }, { "id": "t-77" , "cells": {} }, { "id": "t-78" , "cells": {} }, { "id": "t-79" , "cells": {} }, { "id": "t-80" , "cells": {} },
+        { "id": "t-81" , "cells": {} }, { "id": "t-82" , "cells": {} }, { "id": "t-83" , "cells": {} }, { "id": "t-84" , "cells": {} }, { "id": "t-85" , "cells": {} }, { "id": "t-86" , "cells": {} }, { "id": "t-87" , "cells": {} }, { "id": "t-88" , "cells": {} }, { "id": "t-89" , "cells": {} }, { "id": "t-90" , "cells": {} },
+        { "id": "t-91" , "cells": {} }, { "id": "t-92" , "cells": {} }, { "id": "t-93" , "cells": {} }, { "id": "t-94" , "cells": {} }, { "id": "t-95" , "cells": {} }, { "id": "t-96" , "cells": {} }, { "id": "t-97" , "cells": {} }, { "id": "t-98" , "cells": {} }, { "id": "t-99" , "cells": {} }, { "id": "t-100" , "cells": {} },
+        { "id": "t-101" , "cells": {} }, { "id": "t-102" , "cells": {} }, { "id": "t-103" , "cells": {} }, { "id": "t-104" , "cells": {} }, { "id": "t-105" , "cells": {} }, { "id": "t-106" , "cells": {} }, { "id": "t-107" , "cells": {} }, { "id": "t-108" , "cells": {} }, { "id": "t-109" , "cells": {} }, { "id": "t-110" , "cells": {} },
+        { "id": "t-111" , "cells": {} }, { "id": "t-112" , "cells": {} }, { "id": "t-113" , "cells": {} }, { "id": "t-114" , "cells": {} }, { "id": "t-115" , "cells": {} }, { "id": "t-116" , "cells": {} }, { "id": "t-117" , "cells": {} }, { "id": "t-118" , "cells": {} }, { "id": "t-119" , "cells": {} }, { "id": "t-120" , "cells": {} },
+        { "id": "t-121" , "cells": {} }, { "id": "t-122" , "cells": {} }, { "id": "t-123" , "cells": {} }, { "id": "t-124" , "cells": {} }, { "id": "t-125" , "cells": {} }, { "id": "t-126" , "cells": {} }, { "id": "t-127" , "cells": {} }, { "id": "t-128" , "cells": {} }, { "id": "t-129" , "cells": {} }, { "id": "t-130" , "cells": {} },
+        { "id": "t-131" , "cells": {} }, { "id": "t-132" , "cells": {} }, { "id": "t-133" , "cells": {} }, { "id": "t-134" , "cells": {} }, { "id": "t-135" , "cells": {} }, { "id": "t-136" , "cells": {} }, { "id": "t-137" , "cells": {} }, { "id": "t-138" , "cells": {} }, { "id": "t-139" , "cells": {} }, { "id": "t-140" , "cells": {} },
+        { "id": "t-141" , "cells": {} }, { "id": "t-142" , "cells": {} }, { "id": "t-143" , "cells": {} }, { "id": "t-144" , "cells": {} }, { "id": "t-145" , "cells": {} }, { "id": "t-146" , "cells": {} }, { "id": "t-147" , "cells": {} }, { "id": "t-148" , "cells": {} }, { "id": "t-149" , "cells": {} }, { "id": "t-150" , "cells": {} },
+        { "id": "t-151" , "cells": {} }, { "id": "t-152" , "cells": {} }, { "id": "t-153" , "cells": {} }, { "id": "t-154" , "cells": {} }, { "id": "t-155" , "cells": {} }, { "id": "t-156" , "cells": {} }, { "id": "t-157" , "cells": {} }, { "id": "t-158" , "cells": {} }, { "id": "t-159" , "cells": {} }, { "id": "t-160" , "cells": {} },
+        { "id": "t-161" , "cells": {} }, { "id": "t-162" , "cells": {} }, { "id": "t-163" , "cells": {} }, { "id": "t-164" , "cells": {} }, { "id": "t-165" , "cells": {} }, { "id": "t-166" , "cells": {} }, { "id": "t-167" , "cells": {} }, { "id": "t-168" , "cells": {} }, { "id": "t-169" , "cells": {} }, { "id": "t-170" , "cells": {} },
+        { "id": "t-171" , "cells": {} }, { "id": "t-172" , "cells": {} }, { "id": "t-173" , "cells": {} }, { "id": "t-174" , "cells": {} }, { "id": "t-175" , "cells": {} }, { "id": "t-176" , "cells": {} }, { "id": "t-177" , "cells": {} }, { "id": "t-178" , "cells": {} }, { "id": "t-179" , "cells": {} }, { "id": "t-180" , "cells": {} },
+        { "id": "t-181" , "cells": {} }, { "id": "t-182" , "cells": {} }, { "id": "t-183" , "cells": {} }, { "id": "t-184" , "cells": {} }, { "id": "t-185" , "cells": {} }, { "id": "t-186" , "cells": {} }, { "id": "t-187" , "cells": {} }, { "id": "t-188" , "cells": {} }, { "id": "t-189" , "cells": {} }, { "id": "t-190" , "cells": {} },
+        { "id": "t-191" , "cells": {} }, { "id": "t-192" , "cells": {} }, { "id": "t-193" , "cells": {} }, { "id": "t-194" , "cells": {} }, { "id": "t-195" , "cells": {} }, { "id": "t-196" , "cells": {} }, { "id": "t-197" , "cells": {} }, { "id": "t-198" , "cells": {} }, { "id": "t-199" , "cells": {} }, { "id": "t-200" , "cells": {} },
+        { "id": "t-201", "cells": { "task": { "type": "text", "text": "The 201st" } } }
+      ]
+    }
+  ]
+}

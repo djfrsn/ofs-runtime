@@ -29,6 +29,7 @@ import { HEADING_STATES, TEXT_STATES } from "../kit/text.bench.tsx";
 import { TIMELINE_STATES } from "../kit/timeline.bench.tsx";
 import { TOAST_STATES } from "../kit/toast.bench.tsx";
 import { TOOLTIP_STATES } from "../kit/tooltip.bench.tsx";
+import { VIEW_STATES } from "../view/views.bench.tsx";
 import type { BenchState, Surface } from "./bench.tsx";
 
 interface BenchSection {
@@ -89,4 +90,6 @@ export const SECTIONS: readonly BenchSection[] = [
   { id: "table", title: "Table", states: TABLE_STATES },
   { id: "timeline", title: "Timeline", states: TIMELINE_STATES },
   { id: "chart", title: "Chart", states: CHART_STATES },
+  // Not a component: views as data, each drawn from its file.
+  { id: "views", title: "Views", states: VIEW_STATES, on: ["window"] },
 ];

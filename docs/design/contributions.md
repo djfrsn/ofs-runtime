@@ -1,6 +1,8 @@
 # The contribution contract
 
-Status: version 0, approved by the owner on 2026-12-22, not built. It says how
+Status: version 0, approved by the owner on 2026-12-22. Built so far: the schema of a view, its
+limits and what draws it ([The schema](#the-schema)). Not built: the plugin host, the storage, the
+records, and any page that shows a plugin's view other than the workbench. It says how
 a plugin adds to the control room. It replaces the slot lists of
 [`plugins.md`](plugins.md) (section 7) and [`ui-transition.md`](ui-transition.md)
 (section 14). While the version is 0 it is changed whenever a real plugin shows it is not
@@ -43,7 +45,36 @@ way.
 | `attach` | `task`, `factory` or `page` |
 | `title` | Plain text; the navigation label of a page |
 | `summary` | Optional, for a task or a factory: one status and up to two statistics. One view carries both sizes, so a summary cannot disagree with its panel |
-| `body` | A tree of components |
+| `body` | A tree of components: a list, drawn one below the other |
+| `components` | The version of the set the view was written for; the set is at version 0 |
+
+### The schema
+
+- **The module**: [`src/app/view.ts`](../../src/app/view.ts) holds the view, the limits and the
+  check (`checkView`); the schema of each component is beside it, in `view-components.ts`. The page and
+  the command line import the same module, and a plugin host will. Every object is strict: a
+  field it does not name is refused with its path.
+- **What draws it**: [`app/src/view/`](../../app/src/view), with the kit's components and no
+  stylesheet of its own.
+- **The command**: [`ofs view check <file>`](../cli.md#ofs-view-check-file---json) says whether a file
+  is a valid view, and if not, where and why.
+- **The fixtures**: every `*.view.json` in
+  [`app/src/view/fixtures/`](../../app/src/view/fixtures) is drawn at `/workbench?section=views` of
+  `ofs ui --next`. `every-component.view.json` uses each component once, with some of its fields. It
+  does not have: the `gap` of a row or a grid; a plain `text`; the `empty` words of a component; the
+  `to` of a row in a table or a timeline; a column or a value of the type status, link or sparkline,
+  a time in a table or a number in a `keyvalue`; a stacked, line or distribution chart; a choice
+  filter. `productivity.view.json` has a choice filter, a stacked chart and a sparkline column. The
+  schema is the full list.
+
+What the table below leaves open is settled so:
+
+- A link is `{"kind": "outside", "url": …}` or `{"kind": "inside", "path": …}`.
+- A filter names a `field`. It narrows each table with a column of that id, and each chart that gives,
+  in its data's `fields`, one value of that name for each category. A chart is narrowed by its
+  categories, not by its series, and a distribution is not narrowed. A filter that would narrow
+  nothing is refused, unless the view has a component the set lacks: that may be what it narrows.
+- A body whose components only hold others, and hold none, is empty.
 
 ### The components
 
@@ -55,7 +86,7 @@ wherever it fits, so a component is proven before a plugin uses it.
 | `stack`, `row`, `grid`, `split` | Layout: vertical, horizontal, a grid with column spans, two panes. Sizes are steps (small, medium, large, fill), never pixels |
 | `section`, `card`, `tabs`, `divider` | Grouping |
 | `heading`, `text`, `keyvalue`, `badge`, `progress` | Small content. `text` is plain, or `code` with a copy button for a command |
-| `status` | A label and a tone: neutral, good, warning, bad, pending |
+| `status` | A word and a tone: neutral, good, warning, bad, pending |
 | `stat` | A value with a unit and a label, and optionally the tasks behind it |
 | `table` | Typed columns (text, number, time, status, link, sparkline); the host pages and sorts |
 | `timeline` | Timed rows with a status and text |
@@ -79,9 +110,9 @@ have met a limit the set cannot reasonably take in, and recorded as a new mechan
 
 Spacing, type, colour and sizes come from the control room ([`language.md`](language.md)); a
 plugin cannot set a pixel, a font or a colour. What is left to go wrong is composition, and that
-is settled by review: a view is data in a file, the workbench draws any plugin's views from that
-file, and a few page templates give an author a starting shape that matches the control room's
-own pages.
+is settled by review: a view is data in a file, and the workbench draws the files of the fixtures
+folder. Not built: drawing a plugin's files from its own folder, and a few page templates that give
+an author a starting shape that matches the control room's own pages.
 
 ## Rules every contribution follows
 
@@ -96,9 +127,17 @@ own pages.
   then a view changes nothing, and a command to copy is text.
 - **Plain text.** Text from a plugin is evidence from outside and is drawn as written.
 - **Marked.** Every view, row, card and chart from a plugin shows which plugin supplied it.
-- **Bounded.** Proposed, to be measured when the renderer is built: 64 KB a view, 200
-  components, 8 levels deep, 200 table rows a page, 366 points a series, 2,000 characters a
-  text. The host refuses what is over and says which limit.
+
+  *Open point for the owner.* The code does not meet this rule in full. Marked today: a view, beside
+  its title and in each of its states; a summary, at the end of its line; each row of a timeline. Not
+  marked today: a card, a chart, a section and a row of a table inside a view, which stand under the
+  view's own mark. A mark on each of them would repeat one name many times in a frame that already
+  has it. To decide: the mark of the view is enough for what is inside it, or each of them gets its
+  own.
+- **Bounded.** 64 KB a view (as JSON without white space), 200 components, 8 levels deep, 200 rows a
+  table, 366 points a series, 2,000 characters a text. The rows are one page of data from the
+  plugin; the control room shows them ten at a time. A view over a limit is refused whole, and the
+  refusal names the limit, the value found and the path.
 - **Five states, drawn by the host.** Loading, empty, stale with the time of the last good data,
   plugin unavailable, error.
 - **Ordered.** The runtime's own first, then plugins by id. A person may reorder and hide

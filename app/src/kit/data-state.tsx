@@ -23,24 +23,70 @@ export const LoadingWord = (props: { readonly label: string }) => (
   </span>
 );
 
+/** Content that is good, awaited, or from before. */
+type ContentState =
+  | { readonly kind: "ready" }
+  | {
+      readonly kind: "loading";
+      /** What is awaited: "Loading the tasks". */
+      readonly label: string;
+    }
+  | {
+      readonly kind: "stale";
+      /** When the content was right. */
+      readonly lastGood: Date;
+    };
+
+function contentLine(state: ContentState): ReactNode {
+  switch (state.kind) {
+    case "ready":
+      return null;
+    case "loading":
+      return (
+        <p role="status" className="kit-loading-said">
+          <LoadingWord label={state.label} />
+        </p>
+      );
+    case "stale":
+      return <StaleLine lastGood={state.lastGood} />;
+  }
+}
+
+/**
+ * Content through its states. It stays in one place of the tree, so what a reader set in it (a tab,
+ * a sort, a text half typed) is there after it was loading or stale.
+ */
+export function Content(props: {
+  readonly state: ContentState;
+  readonly children: ReactNode;
+}) {
+  const { state, children } = props;
+  const loading = state.kind === "loading";
+  return (
+    <div className={loading ? "kit-loading" : undefined}>
+      {contentLine(state)}
+      <div
+        className={loading ? "kit-loading-size" : undefined}
+        aria-hidden={loading || undefined}
+        inert={loading}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
 /** Not here yet. It is exactly as large as `sizedBy`, so what arrives moves nothing. */
-export function Loading(props: {
+export const Loading = (props: {
   /** What is awaited: "Loading the tasks". */
   readonly label: string;
   /** The content's own components with any text in them: laid out, not drawn and not read. */
   readonly sizedBy: ReactNode;
-}) {
-  return (
-    <div className="kit-loading">
-      <div className="kit-loading-size" aria-hidden="true" inert>
-        {props.sizedBy}
-      </div>
-      <p role="status" className="kit-loading-said">
-        <LoadingWord label={props.label} />
-      </p>
-    </div>
-  );
-}
+}) => (
+  <Content state={{ kind: "loading", label: props.label }}>
+    {props.sizedBy}
+  </Content>
+);
 
 const errorPill = <StatusPill state="fail" word="Error" />;
 
@@ -105,25 +151,27 @@ const WHEN = new Intl.DateTimeFormat("en-GB", {
   timeStyle: "medium",
 });
 
+function StaleLine({ lastGood }: { readonly lastGood: Date }) {
+  return (
+    <p className="kit-stale">
+      <Badge text="Stale" />
+      <span>
+        Last good data:{" "}
+        <time className="kit-stale-time" dateTime={lastGood.toISOString()}>
+          {WHEN.format(lastGood)}
+        </time>
+      </span>
+    </p>
+  );
+}
+
 /** The last good data, still shown, with a line over it that says how old it is. */
-export function Stale(props: {
+export const Stale = (props: {
   /** When the data below was right. */
   readonly lastGood: Date;
   readonly children: ReactNode;
-}) {
-  const { lastGood, children } = props;
-  return (
-    <div>
-      <p className="kit-stale">
-        <Badge text="Stale" />
-        <span>
-          Last good data:{" "}
-          <time className="kit-stale-time" dateTime={lastGood.toISOString()}>
-            {WHEN.format(lastGood)}
-          </time>
-        </span>
-      </p>
-      {children}
-    </div>
-  );
-}
+}) => (
+  <Content state={{ kind: "stale", lastGood: props.lastGood }}>
+    {props.children}
+  </Content>
+);

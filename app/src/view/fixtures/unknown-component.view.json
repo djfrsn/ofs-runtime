@@ -1,0 +1,12 @@
+{
+  "id": "example.future/unknown-component",
+  "attach": "factory",
+  "title": "A component this set lacks",
+  "components": 1,
+  "summary": { "status": { "tone": "neutral", "word": "Written for a later set" } },
+  "body": [
+    { "type": "text", "text": "This is drawn." },
+    { "type": "heatmap", "cells": [[1, 2], [3, 4]] },
+    { "type": "text", "text": "So is this." }
+  ]
+}

@@ -12,7 +12,7 @@ and without colour; commands that a script or an agent reads also take `--json`.
 | Code | Meaning |
 | --- | --- |
 | 0 | Done. A task completed, or it waits at a gate as designed. |
-| 1 | A task failed or was cancelled, a run stopped with an error (for example an agent that is not signed in), a `doctor` check failed, `ofs validate` found errors in the factory, or `ofs verify` found a difference between a task's rows and its log. This is the code for "the check found a problem". |
+| 1 | A task failed or was cancelled, a run stopped with an error (for example an agent that is not signed in), a `doctor` check failed, `ofs validate` found errors in the factory, `ofs view check` refused a view, or `ofs verify` found a difference between a task's rows and its log. This is the code for "the check found a problem". |
 | 2 | Usage or configuration error: bad arguments, an unknown or ambiguous id or factory, an invalid factory or config, a factory this machine cannot run, a gate answer that is not allowed, a human-only command inside an agent session, another `ofs start` running. |
 
 ## Choosing the factory
@@ -1538,6 +1538,29 @@ error: --theme missing.css: cannot be read
 
 $ ofs ui --next --theme square.css
 error: --theme square.css: line 3: --ofs-radius-md is not a colour token; a theme sets colours only
+```
+
+### `ofs view check <file> [--json]`
+
+Says whether a file is a valid view of a plugin for the control room
+([`design/contributions.md`](design/contributions.md#the-schema)), for whoever writes one. It reads
+the file, writes nothing and needs no factory. A view over a limit is refused with the limit, the
+value found and the path; any other refusal names each problem of the schema with its path. A
+component the set does not have refuses nothing: it is reported, and the control room draws a line
+in its place.
+
+Exit 0 for a valid view, 1 for a refused one (also a file that is not JSON), 2 for a file that
+cannot be read. `--json` prints `valid`, `problems` (each with `path` and `message`, and for a limit
+`limit` with its `name`, the `most` it allows and the value `found`) and `missing` (the `path` and
+`name` of each component the set lacks).
+
+```console
+$ ofs view check task-quality.view.json
+valid: example.qa/task-quality (3 components)
+
+$ ofs view check over-rows.view.json
+refused: over-rows.view.json
+  body[0].rows: over the limit of 200 rows in a table: 201 found
 ```
 
 ### `ofs improve --report [--factory F] [--task <id>] [--since <time>] [--include-unvalidated] [--json]`

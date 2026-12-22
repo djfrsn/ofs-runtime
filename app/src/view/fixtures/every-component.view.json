@@ -1,0 +1,155 @@
+{
+  "id": "example.set/every-component",
+  "attach": "factory",
+  "title": "Every component once",
+  "components": 0,
+  "summary": {
+    "status": { "tone": "warning", "word": "One check is late" },
+    "statistics": [{ "label": "Coverage", "value": 92.5, "unit": "%" }]
+  },
+  "body": [
+    {
+      "type": "stack",
+      "gap": "large",
+      "children": [
+        {
+          "type": "row",
+          "sizes": ["fill", "medium"],
+          "children": [
+            { "type": "heading", "text": "Nightly checks" },
+            { "type": "badge", "text": "Draft" }
+          ]
+        },
+        {
+          "type": "grid",
+          "columns": 3,
+          "spans": [1, 2],
+          "children": [
+            {
+              "type": "card",
+              "children": [
+                {
+                  "type": "stat",
+                  "label": "Coverage",
+                  "value": 92.5,
+                  "unit": "%",
+                  "tasks": {
+                    "count": 12,
+                    "to": { "kind": "inside", "path": "/tasks?check=coverage" }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "section",
+              "title": "Last run",
+              "children": [
+                {
+                  "type": "keyvalue",
+                  "pairs": [
+                    { "label": "Runner", "value": { "type": "text", "text": "nightly-3" } },
+                    {
+                      "label": "Started",
+                      "value": { "type": "time", "at": "2026-12-22T01:00:00Z" }
+                    }
+                  ]
+                },
+                { "type": "progress", "label": "Suites done", "done": 7, "total": 9 },
+                { "type": "status", "tone": "warning", "word": "One suite is late" }
+              ]
+            }
+          ]
+        },
+        { "type": "divider" },
+        {
+          "type": "split",
+          "first": "medium",
+          "children": [
+            {
+              "type": "timeline",
+              "label": "Suites as they ended",
+              "rows": [
+                {
+                  "id": "s-1",
+                  "at": "2026-12-22T01:04:00Z",
+                  "status": { "tone": "good", "word": "Passed" },
+                  "text": "unit"
+                },
+                {
+                  "id": "s-2",
+                  "at": "2026-12-22T01:19:00Z",
+                  "status": { "tone": "bad", "word": "Failed" },
+                  "text": "browser"
+                }
+              ]
+            },
+            {
+              "type": "tabs",
+              "label": "How to run it",
+              "items": [
+                {
+                  "label": "Command",
+                  "children": [
+                    { "type": "text", "kind": "code", "text": "npm run test:nightly" }
+                  ]
+                },
+                {
+                  "label": "Report",
+                  "children": [
+                    {
+                      "type": "link",
+                      "text": "The whole report",
+                      "to": { "kind": "outside", "url": "https://example.com/reports/42" }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "filter",
+          "label": "Minutes",
+          "field": "minutes",
+          "by": { "kind": "range", "unit": "minutes" }
+        },
+        {
+          "type": "table",
+          "label": "Suites",
+          "columns": [
+            { "id": "suite", "label": "Suite", "type": "text" },
+            { "id": "minutes", "label": "Minutes", "type": "number", "size": "small" }
+          ],
+          "rows": [
+            {
+              "id": "unit",
+              "cells": {
+                "suite": { "type": "text", "text": "unit" },
+                "minutes": { "type": "number", "value": 4 }
+              }
+            },
+            {
+              "id": "browser",
+              "cells": {
+                "suite": { "type": "text", "text": "browser" },
+                "minutes": { "type": "number", "value": 19 }
+              }
+            }
+          ]
+        },
+        {
+          "type": "chart",
+          "title": "Minutes a suite",
+          "axis": "Suite",
+          "unit": "minutes",
+          "data": {
+            "kind": "bars",
+            "categories": ["unit", "browser"],
+            "series": [{ "label": "Minutes", "values": [4, 19] }],
+            "fields": { "minutes": [4, 19] }
+          }
+        }
+      ]
+    }
+  ]
+}

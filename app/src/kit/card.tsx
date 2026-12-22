@@ -10,17 +10,23 @@ export const Card = (props: { readonly children: ReactNode }) => (
 /** A named part of a page. */
 export function Section(props: {
   readonly title: string;
+  /** Its name for a screen reader, on a page where another section has the same title. */
+  readonly name?: string;
   /** The depth of its heading in the page: 2 under the page's title. */
   readonly level?: 2 | 3 | 4;
   /** A control for the whole section, at the end of its heading's line. */
   readonly action?: ReactNode;
   readonly children: ReactNode;
 }) {
-  const { title, level = 2, action, children } = props;
+  const { title, name, level = 2, action, children } = props;
   const id = useId();
   const Heading = `h${level}` as const;
   return (
-    <section aria-labelledby={id} className="kit-box kit-section">
+    <section
+      aria-label={name}
+      aria-labelledby={name === undefined ? id : undefined}
+      className="kit-box kit-section"
+    >
       <div className="kit-section-head">
         <Heading id={id} className="kit-section-title">
           {title}

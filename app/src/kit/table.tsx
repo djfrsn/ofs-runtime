@@ -23,17 +23,18 @@ function HeaderCell(props: {
   readonly onSort: () => void;
 }) {
   const { column, sort, onSort } = props;
-  if (column.type === "sparkline") return <th scope="col">{column.label}</th>;
+  const { label, type, size = "fill" } = column;
+  if (type === "sparkline")
+    return (
+      <th scope="col" data-size={size}>
+        {label}
+      </th>
+    );
   const direction = sort?.column === column.id ? sort.direction : "none";
   return (
-    <th scope="col" aria-sort={direction} data-type={column.type}>
-      <button
-        type="button"
-        className="ofs-table-sort"
-        title={column.label}
-        onClick={onSort}
-      >
-        <span className="ofs-table-words">{column.label}</span>
+    <th scope="col" aria-sort={direction} data-type={type} data-size={size}>
+      <button type="button" className="ofs-table-sort" onClick={onSort}>
+        <span>{label}</span>
         <span className="ofs-table-arrow" data-direction={direction}>
           <Icon name={direction === "descending" ? "down" : "up"} />
         </span>
@@ -138,16 +139,6 @@ function Pager(props: {
   );
 }
 
-/**
- * The columns' least width together, so a narrow place scrolls and no column vanishes. With long
- * text in full they go down to the small one first: the text wraps where it was out of sight.
- */
-const leastWidth = (columns: readonly Column[], whole: boolean) =>
-  `calc(${columns
-    .map(({ size = "fill" }) => (size === "fill" ? "medium" : size))
-    .map((size) => `var(--ofs-size-column-${whole ? "small" : size})`)
-    .join(" + ")})`;
-
 /** With long text in full a column is no wider than its part of the place the table has. */
 const wholeWidth = (size: "small" | "medium" | "large", columns: number) =>
   `min(var(--ofs-size-column-${size}), max(var(--ofs-size-column-small), 100cqi / ${columns}))`;
@@ -219,7 +210,6 @@ export function Table(props: {
           aria-label={label}
           aria-busy={state.kind === "loading"}
           data-whole={whole}
-          style={{ minWidth: leastWidth(columns, whole) }}
         >
           <colgroup>
             {columns.map(({ id, size = "fill" }) => (
@@ -257,7 +247,9 @@ export function Table(props: {
             {held === 0 && count === 0 && (
               <tr>
                 <td className="ofs-table-notice" colSpan={columns.length}>
-                  <InPlace state={state} empty={empty} />
+                  <div>
+                    <InPlace state={state} empty={empty} />
+                  </div>
                 </td>
               </tr>
             )}
