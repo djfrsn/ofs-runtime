@@ -1,6 +1,6 @@
 # ofs-runtime
 
-[![ci](https://github.com/djfrsn/ofs-runtime/actions/workflows/ci.yml/badge.svg)](https://github.com/djfrsn/ofs-runtime/actions/workflows/ci.yml)
+[![ci](https://github.com/gigabrain-os/ofs-runtime/actions/workflows/ci.yml/badge.svg)](https://github.com/gigabrain-os/ofs-runtime/actions/workflows/ci.yml)
 
 A runtime for the [Open Factory Spec](https://github.com/warpdotdev/open-factory-spec) (OFS) v0.2.0.
 
@@ -61,7 +61,7 @@ The runtime is generic: it holds no workflow of its own. The factory files decid
 ## Install
 
 ```sh
-git clone https://github.com/djfrsn/ofs-runtime.git
+git clone https://github.com/gigabrain-os/ofs-runtime.git
 cd ofs-runtime
 npm install        # also builds dist/
 npm link           # puts `ofs` on your PATH
@@ -69,7 +69,7 @@ ofs doctor         # checks Node, git, the adapters, their sign-in and your regi
 ```
 
 To try it without `npm link`, run `node dist/cli/main.js` in place of `ofs`, or
-`npx github:djfrsn/ofs-runtime <command>` from any folder. The package is not on npm.
+`npx github:gigabrain-os/ofs-runtime <command>` from any folder. The package is not on npm.
 
 Everything the runtime writes — the machine config, each factory's state and event log, and the
 task worktrees — is under `$OFS_HOME`, which defaults to `~/.ofs`; set `OFS_HOME` to put it
@@ -223,7 +223,7 @@ on it. It can start tasks and read tasks, gates and logs. It cannot answer a gat
 or resolve: those stay with you.
 
 ```sh
-claude plugin marketplace add djfrsn/ofs-runtime
+claude plugin marketplace add gigabrain-os/ofs-runtime
 claude plugin install ofs@ofs-runtime
 ```
 

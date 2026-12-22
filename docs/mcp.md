@@ -35,11 +35,11 @@ ofs register path/to/factory --checkout example-org/web=path/to/web
 ### From the marketplace
 
 ```console
-claude plugin marketplace add djfrsn/ofs-runtime
+claude plugin marketplace add gigabrain-os/ofs-runtime
 claude plugin install ofs@ofs-runtime
 ```
 
-or, in one step inside Claude Code 2.1.275 or later: `/plugin install ofs --marketplace djfrsn/ofs-runtime`.
+or, in one step inside Claude Code 2.1.275 or later: `/plugin install ofs --marketplace gigabrain-os/ofs-runtime`.
 
 ### From a local folder
 

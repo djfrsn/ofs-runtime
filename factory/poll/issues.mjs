@@ -11,7 +11,7 @@
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
-const REPOSITORY = "djfrsn/ofs-runtime";
+const REPOSITORY = "gigabrain-os/ofs-runtime";
 const LABEL = "factory";
 const TRUSTED = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
 const CRITERIA_HEADING = /^#{1,6}\s*acceptance criteria\s*:?\s*$/i;

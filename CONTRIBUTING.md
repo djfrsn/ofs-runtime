@@ -5,7 +5,7 @@ Issues and pull requests are welcome.
 ## Setup
 
 ```sh
-git clone https://github.com/djfrsn/ofs-runtime.git
+git clone https://github.com/gigabrain-os/ofs-runtime.git
 cd ofs-runtime
 npm install
 npm install --prefix ui

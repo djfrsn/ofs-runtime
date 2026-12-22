@@ -42,7 +42,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/djfrsn/ofs-runtime.git"
+    "url": "git+https://github.com/gigabrain-os/ofs-runtime.git"
   },
   "dependencies": {
     "@agentclientprotocol/claude-agent-acp": "0.118.1",

@@ -24,7 +24,7 @@ const ONE_WORKTREE: PreparedWorkspace = {
   baseCommit: BASE,
   repos: [
     {
-      repository: "github:djfrsn/ofs-runtime",
+      repository: "github:gigabrain-os/ofs-runtime",
       dir: "ofs-runtime",
       branch: "ofs/t-k3m9qa",
       baseCommit: BASE,
