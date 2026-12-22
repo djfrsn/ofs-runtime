@@ -17,6 +17,9 @@
  *
  * The case's id is the directory's name. Without `checkout.txt` the reviewer works in an empty
  * directory and sees the change in the prompt only.
+ *
+ * What a review of such a case should find is in the case's key. It is read from another
+ * directory (`key.ts`) and never becomes part of the prompt.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -30,6 +33,7 @@ import { criterionIds, REVIEW_RESULT_SCHEMA } from "../judge.js";
 import { reviewPrompt, type ReviewPromptInput } from "../prompt.js";
 import type { ChangedFile } from "../risk.js";
 import { earlierReviews, type ReviewStanding } from "../rounds.js";
+import { loadCaseKey, refuseKeyInCase, type CaseKey } from "./key.js";
 import type { BenchCase } from "./suite.js";
 
 /** The result protocol of a benchmark review: the one a review stage's turn is given. */
@@ -43,8 +47,10 @@ export interface PreparedCase {
   id: string;
   /** The planted bug of a suite case; absent for a clean case and for a replayed one. */
   bug?: BenchCase["bug"];
-  /** True for a plain-files case: a recorded round, with no expected outcome. */
+  /** True for a plain-files case: a recorded round, with no expected outcome but its key's. */
   replay: boolean;
+  /** What a review of a plain-files case should find; only the scoring reads it. */
+  key?: CaseKey;
   prompt: string;
   /** The ids of the criteria the review must answer. */
   criteria: string[];
@@ -222,8 +228,15 @@ function textDiff(
   );
 }
 
-/** A case given as plain files in `dir` (the table above). Throws naming the file that is wrong. */
-export function loadFileCase(dir: string, maxDiffBytes: number): PreparedCase {
+/**
+ * A case given as plain files in `dir` (the table above), with its key when `keysDir` has one.
+ * Throws naming the file that is wrong.
+ */
+export function loadFileCase(
+  dir: string,
+  maxDiffBytes: number,
+  keysDir?: string,
+): PreparedCase {
   const root = resolve(dir);
   const read = (name: string, required: boolean): string | undefined => {
     const file = join(root, name);
@@ -232,6 +245,7 @@ export function loadFileCase(dir: string, maxDiffBytes: number): PreparedCase {
     return undefined;
   };
   const id = basename(root);
+  refuseKeyInCase(root, id);
   const request = (read("request.txt", true) ?? "").trim();
   if (request === "") throw new Error(`${join(root, "request.txt")} is empty`);
   const parts: CaseParts = {
@@ -262,7 +276,13 @@ export function loadFileCase(dir: string, maxDiffBytes: number): PreparedCase {
   const checkout = read("checkout.txt", false);
   if (checkout !== undefined)
     Object.assign(prepared, checkoutOf(root, checkout));
-  return prepared;
+  if (keysDir === undefined) return prepared;
+  const repo = prepared.checkoutRepo;
+  const key = loadCaseKey(keysDir, id, {
+    outside: repo === undefined ? [root] : [root, repo],
+    criteria: prepared.criteria,
+  });
+  return key === undefined ? prepared : { ...prepared, key };
 }
 
 /** `checkout.txt`: a repository's path on the first line, a commit of it on the second. */

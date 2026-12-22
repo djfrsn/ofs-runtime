@@ -20,11 +20,14 @@ const ID = z
     "must be letters, digits, dots, dashes or underscores",
   );
 
+/** A range of lines: the first and the last. */
+export const LINES = z
+  .tuple([z.number().int().min(1), z.number().int().min(1)])
+  .refine(([a, b]) => a <= b, "the first line must not be after the last");
+
 const bugSchema = z.strictObject({
   file: z.string().min(1),
-  lines: z
-    .tuple([z.number().int().min(1), z.number().int().min(1)])
-    .refine(([a, b]) => a <= b, "the first line must not be after the last"),
+  lines: LINES,
   description: z.string().min(1),
 });
 
@@ -80,9 +83,13 @@ export function defaultSuiteDir(): string {
   );
 }
 
-function readYaml<T>(file: string, schema: z.ZodType<T>): T {
-  if (!existsSync(file)) throw new Error(`${file} does not exist`);
-  const result = schema.safeParse(parse(readFileSync(file, "utf8")));
+/** What `file` holds, as the schema reads it; the error names every problem. */
+export function checked<S extends z.ZodType>(
+  file: string,
+  schema: S,
+  value: unknown,
+): z.output<S> {
+  const result = schema.safeParse(value);
   if (!result.success) {
     const issues = result.error.issues
       .map((i) => `  ${i.path.join(".") || "(root)"}: ${i.message}`)
@@ -92,7 +99,12 @@ function readYaml<T>(file: string, schema: z.ZodType<T>): T {
   return result.data;
 }
 
-function unique(ids: string[], what: string, file: string): void {
+function readYaml<S extends z.ZodType>(file: string, schema: S): z.output<S> {
+  if (!existsSync(file)) throw new Error(`${file} does not exist`);
+  return checked(file, schema, parse(readFileSync(file, "utf8")));
+}
+
+export function unique(ids: string[], what: string, file: string): void {
   const seen = new Set<string>();
   for (const id of ids) {
     if (seen.has(id)) throw new Error(`${file}: ${what} ${id} is listed twice`);

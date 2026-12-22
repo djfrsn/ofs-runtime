@@ -3,7 +3,8 @@
  * and a clean detached worktree at the change, with the same prompt a review stage builds
  * (the case's criteria or its request, the diff, no evidence) and the verdict a review stage
  * derives (`judge.ts`). Results are scored in code. A case given as plain files (`case.ts`) is a
- * recorded round replayed: it has no repository and no expected outcome.
+ * recorded round replayed: it has no repository, and no expected outcome unless it has a key
+ * (`key.ts`), against which it is scored defect by defect.
  */
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -28,6 +29,12 @@ import {
   prepareSuiteCase,
   type PreparedCase,
 } from "./case.js";
+import {
+  scoreAgainstKey,
+  summarizeKeys,
+  type KeyScore,
+  type KeySummary,
+} from "./key-score.js";
 import { addUsage, addUsageTotals, NO_USAGE, type Usage } from "./usage.js";
 import { scoreReview, type ReviewOutcome } from "./score.js";
 import type { BenchCase, ReviewerConfig, ReviewerSuite } from "./suite.js";
@@ -40,7 +47,7 @@ export interface ReviewRecord {
   /** Which run of this configuration on this case, from 1 (`--repeat`). */
   run: number;
   planted: boolean;
-  /** True for a plain-files case: a recorded round, with no expected outcome. */
+  /** True for a plain-files case: a recorded round, with no expected outcome but its key's. */
   replay: boolean;
   outcome: ReviewOutcome;
   /** The verdict the runtime derived from the answers, as a review stage does. */
@@ -58,6 +65,8 @@ export interface ReviewRecord {
   turns: number;
   durationMs: number;
   usage: Usage;
+  /** The score per defect; only for a case with a key. */
+  key?: KeyScore;
 }
 
 interface ConfigSummary {
@@ -71,12 +80,20 @@ interface ConfigSummary {
   errors: number;
   durationMs: number;
   usage: Usage;
+  /** The cases with a key, which the catches and false alarms above leave out; absent without one. */
+  key?: KeySummary;
 }
 
 export interface ReviewerBenchReport {
   startedAt: string;
   tolerance: number;
-  cases: Array<{ id: string; planted: boolean; replay: boolean }>;
+  cases: Array<{
+    id: string;
+    planted: boolean;
+    replay: boolean;
+    /** How many defects the case's key lists (0: a clean change); absent without a key. */
+    defects?: number;
+  }>;
   configs: ConfigSummary[];
   reviews: ReviewRecord[];
 }
@@ -283,7 +300,7 @@ function recordOf(
     planted: item.bug !== undefined,
     replay: item.replay,
     outcome: item.replay
-      ? replayOutcome(result)
+      ? replayOutcome(item, result)
       : scoreReview(item, result, input.suite.tolerance),
     verdict: result?.verdict ?? null,
     corrected: answers.corrected,
@@ -292,7 +309,13 @@ function recordOf(
     notes: answers.notes,
     findings: result?.findings ?? [],
   };
-  const spent = { turns, durationMs, usage };
+  const spent: Pick<ReviewRecord, "turns" | "durationMs" | "usage" | "key"> = {
+    turns,
+    durationMs,
+    usage,
+  };
+  if (item.key !== undefined)
+    spent.key = scoreAgainstKey(item.key, result, item.criteria);
   // `error` sits between the result and the cost, as the report has always printed it.
   return result === undefined && error !== undefined
     ? { ...scored, error, ...spent }
@@ -304,9 +327,22 @@ function validResult(outputs: unknown): ReviewResult | undefined {
   return validateResult(outputs) ? outputs : undefined;
 }
 
-/** A replayed round has no expected outcome: it was reviewed, or it gave no valid result. */
-function replayOutcome(result: ReviewResult | undefined): ReviewOutcome {
-  return result === undefined ? "error" : "replayed";
+/** Without a key a replayed round has no expected outcome: it was reviewed, or gave no valid result. */
+function replayOutcome(
+  { key }: PreparedCase,
+  result: ReviewResult | undefined,
+): ReviewOutcome {
+  if (result === undefined) return "error";
+  if (key === undefined) return "replayed";
+  if (key.defects.length > 0) return "scored";
+  return result.verdict === "approved" ? "clean-approved" : "false-alarm";
+}
+
+function caseOf(c: PreparedCase): ReviewerBenchReport["cases"][number] {
+  const shown = { id: c.id, planted: c.bug !== undefined, replay: c.replay };
+  return c.key === undefined
+    ? shown
+    : { ...shown, defects: c.key.defects.length };
 }
 
 function summarize(
@@ -316,9 +352,9 @@ function summarize(
   let usage = NO_USAGE;
   for (const r of reviews) usage = addUsageTotals(usage, r.usage);
   const planted = reviews.filter((r) => r.planted);
-  // A replayed round is neither: nothing says what its review should have found.
+  // A replayed round is neither: only a key, scored apart, says what its review should have found.
   const clean = reviews.filter((r) => !r.planted && !r.replay);
-  return {
+  const summary: ConfigSummary = {
     config: config.name,
     adapter: config.adapter,
     model: config.model,
@@ -330,6 +366,9 @@ function summarize(
     durationMs: reviews.reduce((a, r) => a + r.durationMs, 0),
     usage,
   };
+  const key = summarizeKeys(reviews);
+  if (key !== undefined) summary.key = key;
+  return summary;
 }
 
 export async function runReviewerBench(
@@ -374,11 +413,7 @@ export async function runReviewerBench(
   return {
     startedAt: startedAt.toISOString(),
     tolerance: input.suite.tolerance,
-    cases: prepared.map((c) => ({
-      id: c.id,
-      planted: c.bug !== undefined,
-      replay: c.replay,
-    })),
+    cases: prepared.map(caseOf),
     configs,
     reviews,
   };

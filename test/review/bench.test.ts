@@ -397,6 +397,44 @@ describe("ofs bench reviewers with the fake agent", () => {
     expect(r.err).toContain("sonnet / paginate-offset: caught");
   });
 
+  it("prints for a suite, which has no key, what it printed before keys existed", async () => {
+    const named = "--case paginate-offset --case clean-clamp".split(" ");
+    const r = await run([...named, "--config", "sonnet", "--repo", repo], []);
+    expect(r.code, r.err).toBe(0);
+    // Recorded from the bench as it was before `--keys`; only the times are replaced.
+    const text = r.out
+      .replace(/Run started \S+Z\./, "Run started T.")
+      .replace(/\| [\d.]+ \| 200 \|/, "| S | 200 |");
+    expect(text).toBe(`# Reviewer catch rate
+
+Run started T. A catch: verdict changes_requested and a finding at the planted file, within 3 lines of the planted range. On a clean case anything but approved is a false alarm. A replayed case (plain files) has no expected outcome and counts as neither.
+
+A cost with \`~\` is an estimate: the adapter reported tokens and no cost, and the tokens were priced at the built-in price of the model.
+
+| config | adapter / model | caught / planted | false alarms / clean | errors | time (s) | input tokens | output tokens | cost (USD) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| sonnet | claude-code / sonnet | 1 / 1 | 1 / 1 | 0 | S | 200 | 20 | 0.0020 |
+
+## Per case
+
+| case | sonnet |
+| --- | --- |
+| paginate-offset | caught |
+| clean-clamp (clean) | false-alarm |
+
+## Per review
+
+The verdict is the one the runtime derives: changes_requested exactly when a criterion is not met or a finding blocks.
+
+| case | config | run | verdict | blocking | notes | criteria |
+| --- | --- | --- | --- | --- | --- | --- |
+| paginate-offset | sonnet | 1 | changes_requested | 1 | 0 | request not met |
+| clean-clamp | sonnet | 1 | changes_requested | 1 | 0 | request not met |
+`);
+  });
+});
+
+describe("ofs bench reviewers beside its results", () => {
   it("asks once more after an invalid result, then counts an error", async () => {
     const agents: FakeAgent[] = [];
     let n = 0;

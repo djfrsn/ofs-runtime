@@ -6,6 +6,8 @@
 import type { ReviewResult } from "../prompt.js";
 import type { BenchCase } from "./suite.js";
 
+export type ReviewFinding = ReviewResult["findings"][number];
+
 export type ReviewOutcome =
   /** Planted: changes requested with a finding at the bug. */
   | "caught"
@@ -17,8 +19,10 @@ export type ReviewOutcome =
   | "clean-approved"
   /** Clean: changes requested. */
   | "false-alarm"
-  /** A replayed round (plain files): reviewed, with no expected outcome. */
+  /** A replayed round (plain files) without a key: reviewed, with no expected outcome. */
   | "replayed"
+  /** Plain files with a key that lists defects: scored per defect (`key-score.ts`). */
+  | "scored"
   /** No valid review result (after the one retry). Counts as not caught, or as a false alarm on a clean case. */
   | "error";
 

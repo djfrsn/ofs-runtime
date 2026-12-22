@@ -1,5 +1,5 @@
 /** The work of `ofs bench reviewers`; `src/cli/commands/bench-reviewers.ts` declares it. */
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { resolveAdapters, type AdapterConfig } from "../../harness/adapters.js";
@@ -11,7 +11,7 @@ import {
 import { MemorySessionTable } from "../../harness/session-table.js";
 import type { AgentDriver } from "../../model/types.js";
 import { readConfig } from "../../registry/config.js";
-import { loadFileCase } from "../../review/bench/case.js";
+import { loadFileCase, type PreparedCase } from "../../review/bench/case.js";
 import { renderReviewerMarkdown } from "../../review/bench/report.js";
 import {
   runReviewerBench,
@@ -43,6 +43,8 @@ export interface ReviewerBenchFlags {
   case: string[];
   /** Directories of plain-files cases (`src/review/bench/case.ts`). */
   caseDir?: string[];
+  /** Where the keys of those cases are: `<keys>/<case>/key.json` (`src/review/bench/key.ts`). */
+  keys?: string;
   /** How many times each case is reviewed per configuration. */
   repeat?: string;
   suite?: string;
@@ -122,6 +124,26 @@ async function fixtureRepo(
   return repoDir;
 }
 
+/** The plain-files cases with their keys; with `--keys`, `say` is told of a case that has none. */
+function fileCasesOf(
+  dirs: string[],
+  keys: string | undefined,
+  say: (text: string) => void,
+): PreparedCase[] {
+  if (keys !== undefined && dirs.length === 0)
+    throw new Error("--keys needs the cases the keys are for: give --case-dir");
+  if (keys !== undefined && !existsSync(keys))
+    throw new Error(`--keys ${keys} does not exist`);
+  return dirs.map((dir) => {
+    const item = loadFileCase(dir, DEFAULT_MAX_DIFF_BYTES, keys);
+    if (keys !== undefined && item.key === undefined)
+      say(
+        `case ${item.id} has no ${join(keys, item.id, "key.json")}: it is replayed and not scored\n`,
+      );
+    return item;
+  });
+}
+
 /** Measures how often reviewer models catch planted bugs. */
 export async function benchReviewersAction(
   context: CliContext,
@@ -141,9 +163,7 @@ export async function benchReviewersAction(
       dirs.length > 0 && own.case.length === 0
         ? []
         : pick(suite.cases, own.case, (c) => c.id, "case");
-    const fileCases = dirs.map((dir) =>
-      loadFileCase(dir, DEFAULT_MAX_DIFF_BYTES),
-    );
+    const fileCases = fileCasesOf(dirs, own.keys, (text) => io.stderr(text));
     const machine =
       deps ?? machineReviewerBenchDeps(options.env ?? process.env);
     const adapters = machine.adapters();
