@@ -13,6 +13,7 @@ import { madeUpCard, madeUpOverview } from "../../data/made-up.ts";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { DASHBOARD_BENCH } from "./dashboard.bench.ts";
+import { FactoryCards } from "./factory-cards.tsx";
 import { dashboardQuery } from "./reads.ts";
 import { FIELDS_ABSENT, MANY_WAITING } from "./seed.ts";
 
@@ -127,6 +128,20 @@ test("a factory's card has its counts by state, its open gates, what it complete
     expect(shop).toMatch(words);
   expect(card("release-train").textContent).toMatch(/Held\s*1/);
   expect(card("docs-site").textContent).toMatch(/Cost today\s*Not recorded/);
+  expect(card("docs-site").textContent).toMatch(
+    /Cost in 7 days\s*2\s*USD, partial estimate/,
+  );
+});
+
+test("a count of things to fix that changes leaves the keyboard on its link", () => {
+  const drawn = (thingsToFix: number) => {
+    const factories = [madeUpCard("storefront", 0, { thingsToFix })];
+    return <FactoryCards data={read(madeUpOverview({ factories }))} />;
+  };
+  const { rerender } = render(drawn(2));
+  screen.getByRole("link", { name: /2 things to fix/ }).focus();
+  rerender(drawn(1));
+  expect(document.activeElement?.textContent).toMatch(/1 thing to fix/);
 });
 
 test.each([
@@ -195,6 +210,24 @@ test("a gate that opens is in the list by the live stream, and waits while the p
   await pass();
   expect(count()).toBe(4);
   expect(main()).not.toContain("when you leave the list");
+});
+
+test("a gate that opens waits while the keyboard goes from row to row, until it leaves the list", async () => {
+  const { openGates } = await open("one-of-each");
+  const [first, second] = within(needs()).getAllByRole("link");
+  if (first === undefined || second === undefined) throw new Error("no rows");
+  const count = () => within(needs()).getAllByRole("link").length;
+  act(() => first.focus());
+  act(() => openGates(1));
+  await pass();
+  expect(count()).toBe(3);
+  // A browser draws between the blur of one row and the focus of the next.
+  fireEvent.blur(first, { relatedTarget: second });
+  expect(count()).toBe(3);
+  act(() => second.focus());
+  expect(count()).toBe(3);
+  act(() => second.blur());
+  expect(count()).toBe(4);
 });
 
 test("the first row comes also while the pointer is at the empty list", async () => {

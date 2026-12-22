@@ -262,7 +262,8 @@ The folder has:
 - **its reads**, `reads.ts`: a schema with the fields it uses, and queries that take `Ask`, name in
   `meta.follows` what makes them stale, and do not ask again by time. What the overview has is
   selected from `overviewAnswer`, so the page and the frame ask once and show the same moment.
-- **its made-up answers**, for each state it can be in, and `<page id>.bench.ts`, which names the states.
+- **its made-up answers**, for each state it can be in, and `<page id>.bench.ts`, which names the
+  states. A state of a deeper address, such as a task's, gives it in `at`.
 - **its tests.**
 
 The lines, each added at the end:

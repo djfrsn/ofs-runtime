@@ -113,12 +113,12 @@ function differenceOf(
   id: string,
   pages: Readonly<Record<string, PageBench>>,
 ): Difference | undefined {
-  const [at = "", state = ""] = id.split("/");
-  const page = Object.hasOwn(pages, at) ? pages[at]?.get(state) : undefined;
+  const [of = "", state = ""] = id.split("/");
+  const page = Object.hasOwn(pages, of) ? pages[of]?.get(state) : undefined;
   if (page === undefined) return SEEDS.get(id);
-  const answers = page.server ?? "yes";
+  const { name, at = of, server: answers = "yes" } = page;
   const stream = answers === "no" ? "never" : "live";
-  return { name: page.name, at, page, answers, stream };
+  return { name, at, page, answers, stream };
 }
 
 const TASKS = ["checkout-limits", "search-index", "gift-message"];

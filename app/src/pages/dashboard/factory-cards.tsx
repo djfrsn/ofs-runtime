@@ -27,7 +27,11 @@ function costOf(cost: CostData): Figure {
   const { usd, estimatedUsd, reported, estimated, notReported } = cost;
   if (reported + estimated + notReported === 0)
     return { value: 0, unit: "USD" };
-  if (usd === null) return { value: estimatedUsd, unit: "USD, estimated" };
+  if (usd === null)
+    return {
+      value: estimatedUsd,
+      unit: notReported === 0 ? "USD, estimated" : "USD, partial estimate",
+    };
   const whole = estimated + notReported === 0;
   return { value: usd, unit: whole ? "USD" : "USD, in part" };
 }
@@ -106,6 +110,19 @@ function filesFinding(fileErrors: number | undefined): Finding {
   return { state: "fail", words: `Files do not validate, ${errors}` };
 }
 
+const FindingLine = (props: {
+  readonly finding: Finding;
+  readonly factory: string;
+}) => (
+  <Row gap="small">
+    <StateMark state={props.finding.state} />
+    <Link
+      text={props.finding.words}
+      to={{ kind: "inside", path: pageAddress(props.factory, "blueprint") }}
+    />
+  </Row>
+);
+
 function FactoryCard(props: {
   readonly card: CardData;
   readonly title: string;
@@ -115,11 +132,6 @@ function FactoryCard(props: {
   const { card, title, held } = props;
   const today = costOf(card.cost.today);
   const week = costOf(card.cost.week);
-  // Both lines are always there, so a fault that comes or goes moves nothing.
-  const findings = [
-    machineFinding(card.thingsToFix),
-    filesFinding(card.fileErrors),
-  ];
   return (
     <Section title={title} level={3}>
       <Stack>
@@ -134,16 +146,16 @@ function FactoryCard(props: {
           <Stat label="Cost in 7 days" {...week} />
         </Grid>
         <Counts counts={card.counts} held={held} />
+        {/* Both lines are always there, so a fault that comes or goes moves nothing. */}
         <Stack gap="none">
-          {findings.map(({ state, words }) => (
-            <Row key={words} gap="small">
-              <StateMark state={state} />
-              <Link
-                text={words}
-                to={{ kind: "inside", path: pageAddress(card.id, "blueprint") }}
-              />
-            </Row>
-          ))}
+          <FindingLine
+            finding={machineFinding(card.thingsToFix)}
+            factory={card.id}
+          />
+          <FindingLine
+            finding={filesFinding(card.fileErrors)}
+            factory={card.id}
+          />
         </Stack>
       </Stack>
     </Section>

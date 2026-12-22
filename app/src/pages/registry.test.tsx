@@ -92,6 +92,19 @@ test.each(PAGES)(
   },
 );
 
+test("a state is opened at its page, or deeper where it says so", () => {
+  const states: PageBench = new Map([
+    ["list", { name: "List" }],
+    ["one", { name: "One", at: "tasks/t-1" }],
+  ]);
+  const opened = (state: string) =>
+    seededServer(`tasks/${state}`, {
+      tasks: states,
+    })?.services.addresses.current();
+  expect(opened("list")).toBe(`/${SHOP}/tasks`);
+  expect(opened("one")).toBe(`/${SHOP}/tasks/t-1`);
+});
+
 test("each page that is built has one entry, and states on the workbench", () => {
   const ids = BUILT_PAGES.map(({ id }) => id);
   expect(new Set(ids).size).toBe(ids.length);

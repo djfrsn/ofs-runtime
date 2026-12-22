@@ -11,7 +11,7 @@ interface Still {
     readonly onPointerEnter: () => void;
     readonly onPointerLeave: () => void;
     readonly onFocus: (event: FocusEvent) => void;
-    readonly onBlur: () => void;
+    readonly onBlur: (event: FocusEvent) => void;
   };
 }
 
@@ -34,7 +34,10 @@ export function useStill(rows: readonly TableRow[]): Still {
     // A click leaves the focus where it was: the reader is there only by the keyboard.
     onFocus: ({ target }: FocusEvent) =>
       setFocused(target.matches(":focus-visible")),
-    onBlur: () => setFocused(false),
+    // Also said when the focus goes from one row to the next, and the page is drawn between the two.
+    onBlur: ({ currentTarget, relatedTarget }: FocusEvent) => {
+      if (!currentTarget.contains(relatedTarget)) setFocused(false);
+    },
   };
   if (!still) return { rows, waiting: 0, at };
   const now = new Map(rows.map((row) => [row.id, row]));

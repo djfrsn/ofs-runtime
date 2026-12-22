@@ -111,7 +111,11 @@ export const ONE_OF_EACH = withCards(
       },
       cost: {
         today: madeUpCost(null, { notReported: 1 }),
-        week: madeUpCost(2),
+        week: madeUpCost(null, {
+          estimated: 2,
+          estimatedUsd: 2,
+          notReported: 1,
+        }),
       },
     }),
     madeUpCard("release-train", 2),

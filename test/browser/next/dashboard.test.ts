@@ -133,18 +133,26 @@ function gateOpens(overview: OverviewResponse): void {
   });
 }
 
+/** Where the row leads that has the keyboard's focus; "" when none has it. */
+const focusedRow = (page: Page) =>
+  page.evaluate<string>(
+    `document.activeElement?.closest('${ROWS}') ? document.activeElement.getAttribute('href') : ''`,
+  );
+
+/** Tab until a row of Needs you has the focus, and where that row leads. */
+async function tabToRow(page: Page): Promise<string> {
+  for (let stops = 0; stops < 60 && (await focusedRow(page)) === ""; stops += 1)
+    await page.keyboard.press("Tab");
+  const address = await focusedRow(page);
+  expect(address).toMatch(/^\/[^/]+\/tasks\/t-[^/]+$/);
+  return address;
+}
+
 describe("over the fixture home", () => {
   it("a row of Needs you is reached and followed by keyboard to its task", async () => {
     await on(`/${factory("storefront")}/dashboard`, async (page) => {
       await page.locator(ROWS).first().waitFor();
-      const href = () =>
-        page.evaluate<string>(
-          `document.activeElement?.closest('${ROWS}') ? document.activeElement.getAttribute('href') : ''`,
-        );
-      for (let stops = 0; stops < 60 && (await href()) === ""; stops += 1)
-        await page.keyboard.press("Tab");
-      const address = await href();
-      expect(address).toMatch(/^\/[^/]+\/tasks\/t-[^/]+$/);
+      const address = await tabToRow(page);
       await page.keyboard.press("Enter");
       await expect.poll(() => pathOf(page)).toBe(address);
       await page
@@ -202,6 +210,30 @@ describe("over the fixture home", () => {
       await page.mouse.move(0, 0);
       await expect.poll(() => row.innerText()).toMatch(/gift-message/);
       expect(await cards()).toEqual(was);
+    });
+  });
+
+  it("a row that arrives waits while the keyboard goes from row to row, until it leaves the list", async () => {
+    await onChanging(gateOpens, async (page, now) => {
+      const rows = page.locator(ROWS);
+      const note = page.getByText("1 change is shown when you leave the list");
+      const first = await tabToRow(page);
+      const were = await rows.allInnerTexts();
+      expect(were.length).toBeGreaterThan(1);
+      now();
+      await note.waitFor();
+      await page.keyboard.press("Tab");
+      expect(await focusedRow(page)).toMatch(/\/tasks\/t-/);
+      expect(await focusedRow(page)).not.toBe(first);
+      expect(await rows.allInnerTexts()).toEqual(were);
+      expect(await note.isVisible()).toBe(true);
+      const inList = () =>
+        page.evaluate<boolean>(
+          "document.activeElement?.closest('.ofs-table') !== null",
+        );
+      for (let stops = 0; stops < 20 && (await inList()); stops += 1)
+        await page.keyboard.press("Tab");
+      await expect.poll(() => rows.first().innerText()).toMatch(/gift-message/);
     });
   });
 });
