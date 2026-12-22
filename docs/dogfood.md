@@ -506,6 +506,8 @@ answer and is not built.
 | 3 | 2026-12-21 | 2 | 12 | After implementing: 6 runs, 45 to 55 s, mean 52 s; 5 passed, and the one that failed was the change's own. At delivery: 2 runs, 61 and 62 s, both passed. | yes |
 | 4 | 2026-12-21 | 2 | 14 | After implementing: 5 runs, 47 to 56 s, mean 52 s; 4 passed, and the one that failed was the change's own. At delivery: 2 runs, 61 and 62 s, both passed. | yes |
 | 5 | 2026-12-21 | 1, then 1 | 9 | After implementing: 5 runs, 4 to 56 s; 4 passed, and the one that failed was the change's own. At delivery: 3 runs, 62 s each, all passed. | yes |
+| 6 | 2026-12-22 | 2 (`X-controls`, `X-data-parts`) | not recorded | The times of the check steps were not collected. No step was killed, and no check failed on tests the change did not touch. | yes |
+| 7 | 2026-12-22 | 1, then 1 (`X-renderer`, `X-shell`) | 9.8 | The checkpoint after implementing took 67 to 69 s on `X-shell`. No step was killed. | yes |
 
 ### Batch 1: four tasks, 2026-12-21
 
@@ -833,6 +835,8 @@ Eight tasks, never more than two at once, reviewer `claude-sonnet-5-6` at xhigh,
 | `X-tokens` | 21 min | 2 | $10.79 | the foreman, after looking at the page |
 | `X-controls` | 41 min | 2 | $15.60 | the foreman, after looking at the page |
 | `X-data-parts` | 58 min | 3 | $26.00 | the reviewer once, the foreman once |
+| `X-renderer` | 27 min | 2 | $12.86 | the foreman once, after looking at the page and running its command |
+| `X-shell` | 45 min | 4 | $18.95 | the reviewer twice, the foreman once (the collapsed rail showed no sign of a count) |
 
 **What was seen.**
 - **The new kinds did not lengthen implementing.** First implementing turns took 5 to 28 minutes,
@@ -878,7 +882,7 @@ goes down, and that no cause appears twice after its fix.
 | 2026-12-19 | 17 | 4 | 24% |
 | 2026-12-20 | 12 | 2 | 17% |
 | 2026-12-21 | 15 | 2 | 13% |
-| 2026-12-22 | 15 | 0 | 0% |
+| 2026-12-22 | 17 | 0 | 0% |
 
 The count is of `task.failed` events (one task failed again after a gate and is counted on both
 days). A task that was cancelled by a person is not in it: of the 8 cancelled, 7 were cancelled on
