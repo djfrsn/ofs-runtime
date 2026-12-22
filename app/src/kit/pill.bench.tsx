@@ -48,6 +48,10 @@ export const PILL_STATES: readonly BenchState[] = [
     name: "count, large",
     draw: () => <CountPill count={1204} label="tasks" />,
   },
+  {
+    name: "count, over the most it writes out",
+    draw: () => <CountPill count={140} label="open gates" most={99} />,
+  },
   { name: "source", draw: () => <SourcePill source="GitHub" /> },
   {
     name: "long text",

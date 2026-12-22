@@ -144,3 +144,7 @@
   z-index: 1;
   padding: var(--ofs-space-1) 0;
 }
+
+.kit-place[data-side="right"] {
+  padding: 0 var(--ofs-space-2);
+}

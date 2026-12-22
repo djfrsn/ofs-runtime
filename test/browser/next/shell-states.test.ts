@@ -1,0 +1,100 @@
+/**
+ * The control room's frame in every state it can be in, each over its made-up server
+ * (`/workbench/shell?state=<id>`), in light and in dark: the state says itself in words, axe finds
+ * nothing and the server's policy is not violated. Each is also written as a picture to
+ * `test-output/ui-screenshots`, for a person to look at.
+ */
+import { mkdirSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import type { Page } from "playwright";
+import { describe, expect, it } from "vitest";
+import { SHOTS } from "../helpers.js";
+import { servedShell } from "./shell-support.js";
+import { settled } from "./support.js";
+
+const AXE = readFileSync(
+  createRequire(import.meta.url).resolve("axe-core/axe.min.js"),
+  "utf8",
+);
+
+const { on } = servedShell();
+
+/**
+ * Written out here and not read from the app, so a state that is lost there is missed here: where
+ * each says what it is, and the words.
+ */
+const STATES: [state: string, part: string, words: RegExp][] = [
+  ["runner-alive", ".shell-top", /Runner alive · 2 of 4 slots/],
+  ["runner-not-alive", ".shell-top", /Runner not alive · 2 of 4 slots/],
+  ["live", ".shell-live", /^Live · updated just now$/],
+  ["paused", ".shell-live", /^Paused since 10:42 · retrying$/],
+  ["never-connected", ".shell-live", /^Never connected · retrying$/],
+  ["no-factory", "main", /No factory is registered on this machine/],
+  ["one-factory", ".shell-sidebar", /storefront\s*1 factory/],
+  ["many-factories", ".shell-sidebar", /factory-1\s*24 factories/],
+  ["long-name", ".shell-where", /with-a-name-that-does-not-fit/],
+  ["counts-0", ".shell-pages", /Inbox\s*0 open gates/],
+  ["counts-1", ".shell-pages", /Inbox\s*1 open gate\s/],
+  ["counts-over-99", ".shell-pages", /Inbox\s*99\+ open gates/],
+  ["gate-opens", ".kit-toasts", /A gate is open: checkout-limits/],
+  ["gates-open", ".kit-toasts", /3 gates opened/],
+  ["rail", ".shell-sidebar[data-rail=true]", /Expand the sidebar/],
+  ["actor", ".shell-actor", /Acting as release-desk/],
+  ["no-actor", ".shell-actor", /Your name: unavailable/],
+  ["not-found", "main", /There is no page at this address/],
+  ["plugin-page", ".shell-pages", /Quality/],
+  ["loading", "main", /Loading the factories|not built yet/],
+  ["unavailable", "main", /The control room's server does not answer/],
+];
+
+/** The text of a part that is seen: a word that only keeps its place is left out. */
+const seen = (page: Page, part: string) =>
+  page.evaluate<string>(
+    `(() => { const part = document.querySelector('${part}'); return part === null ? '' : part.innerText.replace(/\\s+/g, ' ').trim(); })()`,
+  );
+
+describe("every state of the frame", () => {
+  for (const colorScheme of ["light", "dark"] as const)
+    it.each(STATES)(
+      `%s (${colorScheme}): it says so, axe finds nothing, and no policy is broken`,
+      async (state, part, words) => {
+        await on(
+          `/workbench/shell?state=${state}`,
+          async (page) => {
+            await expect
+              .poll(() => seen(page, part), { timeout: 10_000 })
+              .toMatch(words);
+            await settled(page);
+            mkdirSync(SHOTS, { recursive: true });
+            await page.screenshot({
+              path: join(SHOTS, `next-shell-${state}-${colorScheme}.png`),
+            });
+            await page.evaluate(AXE);
+            const found = await page.evaluate<string[]>(
+              "axe.run(document).then((r) => r.violations.map((v) => v.id + ' ' + v.nodes.map((n) => n.target.join(' ')).join(', ')))",
+            );
+            expect(found).toEqual([]);
+            expect(
+              await page.evaluate<number>(
+                "document.documentElement.scrollWidth - document.documentElement.clientWidth",
+              ),
+            ).toBe(0);
+          },
+          { colorScheme },
+        );
+      },
+    );
+
+  it("the workbench lists every one of them", async () => {
+    await on("/workbench/shell", async (page) => {
+      await page.getByRole("link", { name: "All states" }).click();
+      const links = page.locator("a[href^='/workbench/shell?state=']");
+      await links.first().waitFor();
+      const listed = await links.evaluateAll((all) =>
+        all.map((link) => link.getAttribute("href")?.split("=")[1]),
+      );
+      expect(listed).toEqual(STATES.map(([state]) => state));
+    });
+  });
+});

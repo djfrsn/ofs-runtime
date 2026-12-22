@@ -111,6 +111,12 @@ export const PAIR_RULES: readonly PairRule[] = [
     colours: ["status-ok-ink", "status-fail"],
     on: ["surface-hover", "surface-active"],
   },
+  // The dot of the collapsed sidebar, which has no word beside it: `status-warn` itself is under 3:1.
+  {
+    use: "mark",
+    colours: ["status-warn-ink"],
+    on: ["surface-sidebar", "surface-hover", "surface-active"],
+  },
   {
     use: "mark",
     colours: [

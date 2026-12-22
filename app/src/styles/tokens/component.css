@@ -19,6 +19,8 @@
 
   --ofs-size-topbar: 60px;
   --ofs-size-sidebar: 272px;
+  /* The sidebar when it is collapsed: a column of icons. */
+  --ofs-size-rail: 56px;
   --ofs-size-nav-row: 36px;
   --ofs-size-button: 36px;
   --ofs-size-icon-button: 32px;

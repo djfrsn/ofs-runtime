@@ -45,12 +45,22 @@ ofs ui --next          # the new page, on the same port and with the same rules
 ```
 
 A new page is being built beside this one, slice by slice ([the plan](design/ui-transition.md)).
-So far it is one page that uses each library the new control room is to be built on and shows the
-newest event live; it has no view of a factory yet. The page is [`app/`](../app), built into
-`dist/app/page`, and its server is `src/app/server/`. The server mounts the same API handlers and
-keeps every rule of the [security model](#security-model) below; besides, it serves the page's
-fonts (`.woff2`) and answers an address of the page (`/f/<factory>/…`) with the page. What the
-libraries needed to run under the policy, and what the server costs in memory, is in
+So far it has the frame: the sidebar with the factory switcher, the search and the navigation, and a
+top bar that says where you are, whether a runner is alive and whether the page is live. A toast
+names the task of a gate that opens, or says how many opened together. The pages themselves are empty:
+each says where `ofs ui` has what will be there, and Settings, which `ofs ui` does not have, that a
+factory's settings are in its files. It changes nothing; to start the runner it shows the command.
+
+Its addresses are `/<factory>/<page>`, where `<factory>` is the factory's id, and deeper:
+`/<factory>/tasks/<task>` and `/<factory>/tasks/<task>/events/<event>`. An address of the page
+described here (`/#/task/<id>` and every other form) leads to the new one. [The
+frame](design/language.md#the-frame) says how it is laid out and how a page is added to it.
+
+The page is [`app/`](../app), built into `dist/app/page`, and its server is `src/app/server/`. The
+server mounts the same API handlers and keeps every rule of the [security model](#security-model)
+below; besides, it serves the page's fonts (`.woff2`) and answers any address of the page, however
+deep, with the page. For those who build it there are the workbench (`/workbench`) and the page that
+uses each library once (`/workbench/proof`). What the libraries needed to run under the policy, and what the server costs in memory, is in
 [Results of the proof](design/proof-results.md). `npm run ui-memory` measures the memory again.
 
 ## Themes
@@ -837,7 +847,8 @@ bench commands, and a refused one with its reasons; that a record text holding `
 as text; and that a factory with no signal says so and what to do next.
 The new page's tests are in `test/browser/next/`: each library does its work under the strict
 policy, no request leaves the page's origin, a new event shows without a reload, and axe-core finds
-no violation of any impact.
+no violation of any impact. Those of its frame (`shell*.test.ts`) draw each of its states, walk the
+navigation by keyboard, follow an old address, and read the sidebar and the toast frame by frame.
 
 axe-core runs on each view under each built-in theme, in light and dark, and must
 find no serious or critical violation; it is injected in a separate browser context that bypasses

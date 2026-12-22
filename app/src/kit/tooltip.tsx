@@ -8,24 +8,33 @@ export function Tooltip(props: {
   readonly text: string;
   /** The control it is about, one that can take the focus. */
   readonly children: ReactElement;
+  /** Beside its control, for one that stands over others in a column. */
+  readonly side?: "top" | "right";
+  /** Never shown, for a control that shows its words itself for now. */
+  readonly disabled?: boolean;
   /** Keeps it shown, for the workbench. */
   readonly open?: boolean;
 }) {
   const { text, children, open = false } = props;
+  const { side = "top", disabled = false } = props;
   const [shown, setShown] = useState(false);
   const id = useId();
   const place = useRef<HTMLSpanElement>(null);
   if (text.trim() === "") return children;
-  const visible = open || shown;
+  const visible = !disabled && (open || shown);
   return (
-    <Base.Root open={visible} onOpenChange={setShown}>
+    <Base.Root open={visible} onOpenChange={setShown} disabled={disabled}>
       <Base.Trigger
         render={children}
         aria-describedby={visible ? id : undefined}
       />
       <span ref={place} className="kit-tooltip-place" />
       <Base.Portal container={place}>
-        <Base.Positioner className="kit-place" positionMethod="fixed">
+        <Base.Positioner
+          className="kit-place"
+          positionMethod="fixed"
+          side={side}
+        >
           <Base.Popup id={id} role="tooltip" className="kit-popup kit-tooltip">
             {text}
           </Base.Popup>

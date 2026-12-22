@@ -103,7 +103,7 @@ export function servedSections() {
       if (reducedMotion !== undefined)
         await w.page.emulateMedia({ reducedMotion });
       if (recorded) await w.page.addInitScript(RECORD);
-      // The pages the samples link to are not built yet, so the server has none of them.
+      // What the samples link to names no factory of the fixture home: a plain page in its place.
       await w.page.route(/\/tasks\b/, (route) =>
         route.fulfill({
           contentType: "text/html",

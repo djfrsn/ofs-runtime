@@ -7,6 +7,7 @@ import { CARD_STATES } from "../kit/card.bench.tsx";
 import { CHART_STATES } from "../kit/chart.bench.tsx";
 import { CHOICE_STATES } from "../kit/choice.bench.tsx";
 import { COMMAND_STATES } from "../kit/command.bench.tsx";
+import { COMMAND_LIST_STATES } from "../kit/command-list.bench.tsx";
 import { DATA_STATES } from "../kit/data-state.bench.tsx";
 import { FIELD_STATES } from "../kit/field.bench.tsx";
 import { FILTER_STATES } from "../kit/filter.bench.tsx";
@@ -18,6 +19,8 @@ import {
   STACK_STATES,
 } from "../kit/layout.bench.tsx";
 import { LINK_STATES } from "../kit/link.bench.tsx";
+import { MENU_STATES } from "../kit/menu.bench.tsx";
+import { NAV_STATES } from "../kit/nav.bench.tsx";
 import { DIALOG_STATES, POPOVER_STATES } from "../kit/overlay.bench.tsx";
 import { PILL_STATES } from "../kit/pill.bench.tsx";
 import { PROGRESS_STATES } from "../kit/progress.bench.tsx";
@@ -29,6 +32,7 @@ import { HEADING_STATES, TEXT_STATES } from "../kit/text.bench.tsx";
 import { TIMELINE_STATES } from "../kit/timeline.bench.tsx";
 import { TOAST_STATES } from "../kit/toast.bench.tsx";
 import { TOOLTIP_STATES } from "../kit/tooltip.bench.tsx";
+import { SHELL_STATES } from "../shell/shell.bench.tsx";
 import { VIEW_STATES } from "../view/views.bench.tsx";
 import type { BenchState, Surface } from "./bench.tsx";
 
@@ -69,6 +73,14 @@ export const SECTIONS: readonly BenchSection[] = [
   },
   { id: "dialog", title: "Dialog", states: DIALOG_STATES, on: ["window"] },
   { id: "toast", title: "Toast", states: TOAST_STATES, on: ["window"] },
+  { id: "nav", title: "Nav row", states: NAV_STATES, on: ["sidebar"] },
+  { id: "menu", title: "Menu", states: MENU_STATES, on: ["window", "sidebar"] },
+  {
+    id: "command-list",
+    title: "Command list",
+    states: COMMAND_LIST_STATES,
+    on: ["window"],
+  },
   { id: "card", title: "Card and section", states: CARD_STATES, ...ANYWHERE },
   {
     id: "data-state",
@@ -92,4 +104,6 @@ export const SECTIONS: readonly BenchSection[] = [
   { id: "chart", title: "Chart", states: CHART_STATES },
   // Not a component: views as data, each drawn from its file.
   { id: "views", title: "Views", states: VIEW_STATES, on: ["window"] },
+  // Not a component either: the frame around every page, each state on a page of its own.
+  { id: "shell", title: "Shell", states: SHELL_STATES, on: ["window"] },
 ];

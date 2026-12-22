@@ -1,0 +1,60 @@
+@import "./kit.css";
+
+/* Out of the flow: what opens in it moves none of the button's neighbours. */
+.kit-menu-place {
+  position: absolute;
+}
+
+/* The popup's own padding holds its rows off the corners; the ring of a row is drawn inside it. */
+.kit-menu {
+  overflow-y: auto;
+  width: var(--ofs-size-popup);
+  max-height: min(var(--available-height), var(--ofs-size-list));
+  padding: var(--ofs-space-1);
+  outline: none;
+}
+
+.kit-menu-choice {
+  display: flex;
+  min-height: var(--ofs-size-nav-row);
+  align-items: center;
+  padding: var(--ofs-space-1) var(--ofs-space-2);
+  border-radius: var(--ofs-radius-md);
+  color: var(--ofs-ink-900);
+  cursor: default;
+  font: var(--ofs-text-nav);
+  gap: var(--ofs-space-2);
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+.kit-menu-choice[data-highlighted] {
+  background: var(--ofs-surface-hover);
+}
+
+.kit-menu-choice:active {
+  background: var(--ofs-surface-active);
+}
+
+.kit-menu-words {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+}
+
+.kit-menu-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kit-menu-detail {
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-mono-micro);
+}
+
+/* As wide with the mark as without it, so the words of every row end at one place. */
+.kit-menu-check {
+  display: inline-flex;
+  flex: none;
+  width: var(--ofs-size-icon);
+}

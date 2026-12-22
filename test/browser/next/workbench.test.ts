@@ -23,7 +23,7 @@ const GROUPS = [
   { region: "Space", tokens: 6 },
   { region: "Radius", tokens: 5 },
   { region: "Shadow", tokens: 4 },
-  { region: "Size", tokens: 7 },
+  { region: "Size", tokens: 8 },
   { region: "Motion", tokens: 6 },
 ];
 

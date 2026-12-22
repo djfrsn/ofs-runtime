@@ -33,6 +33,14 @@ export const TOOLTIP_STATES: readonly BenchState[] = [
     ),
   },
   {
+    name: "open, beside its control",
+    draw: () => (
+      <Tooltip text="Starts a new turn" side="right" open>
+        <Button>Retry</Button>
+      </Tooltip>
+    ),
+  },
+  {
     name: "no text",
     draw: () => (
       <Tooltip text="" open>

@@ -2,7 +2,8 @@
 
 What slice 0 of [the plan](ui-transition.md) found: which libraries run under the control room's
 Content-Security-Policy, what each needed for that, what the new server costs in memory, and how
-large the built page is. The page is `ofs ui --next`; the tests are in `test/browser/next/`.
+large the built page is. The proof page is now at `/workbench/proof` of `ofs ui --next`; its tests
+are in `test/browser/next/proof.test.ts`. The figures below are those of slice 0.
 
 **No library was dropped, and the policy was not changed.** The header is the one today's page has
 (`SECURITY_HEADERS` in `src/ui/server/http.ts`, used by both servers). Four libraries needed a
@@ -25,7 +26,7 @@ setting or another way of use, and slices that use them must keep to it.
 
 Not tried here, because the slice did not ask for them: TanStack Query, TanStack Router, Lucide,
 tailwind-variants, and Tailwind in the new package (today's page already uses Tailwind under the
-same policy).
+same policy). TanStack Query 5.108.9 came with slice 2 and runs under the policy without a setting.
 
 axe-core finds no violation of any impact on the page, in light and in dark, at rest and with each
 popup open.

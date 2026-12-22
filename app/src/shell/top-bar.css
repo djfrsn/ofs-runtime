@@ -1,0 +1,84 @@
+/* One height, whatever is in it: nothing that arrives here moves the page under it. */
+.shell-top {
+  display: flex;
+  box-sizing: border-box;
+  min-width: 0;
+  height: var(--ofs-size-topbar);
+  align-items: center;
+  padding: 0 var(--ofs-space-6);
+  border-bottom: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  background: var(--ofs-surface-window);
+  font: var(--ofs-text-nav);
+  gap: var(--ofs-space-4);
+  white-space: nowrap;
+}
+
+.shell-where {
+  min-width: 0;
+  flex: 1;
+}
+
+.shell-crumbs {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  margin: 0 calc(-1 * var(--ofs-space-1));
+  padding: 0;
+  list-style: none;
+}
+
+/*
+ * A long name is cut; the name of the page gives way last. Its padding is room for the focus ring,
+ * and the list's margin takes it back, so the first name stands over the page's heading.
+ */
+.shell-crumb {
+  overflow: hidden;
+  min-width: 0;
+  padding: var(--ofs-space-1);
+  color: var(--ofs-ink-500);
+  text-overflow: ellipsis;
+}
+
+.shell-crumb[aria-current="page"] {
+  flex: none;
+  color: var(--ofs-ink-900);
+}
+
+.shell-crumb + .shell-crumb::before {
+  margin: 0 var(--ofs-space-2) 0 0;
+  color: var(--ofs-ink-500);
+  content: "/" / "";
+}
+
+.shell-crumb-link {
+  display: block;
+  overflow: hidden;
+  min-width: var(--ofs-size-hit);
+  padding: var(--ofs-space-1) 0;
+  border-radius: var(--ofs-radius-sm);
+  color: inherit;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  transition: color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.shell-crumb-link:hover {
+  color: var(--ofs-ink-900);
+}
+
+.shell-crumb-link:active {
+  color: var(--ofs-ink-900);
+  transition: none;
+}
+
+/* The mark holds its place when the words beside it change. */
+.shell-live {
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-label);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.shell-top .kit-swap {
+  justify-items: start;
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
