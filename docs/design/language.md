@@ -216,8 +216,9 @@ bar, and the page area under it.
 - **Sizes**: the sidebar is `size-sidebar` wide, or `size-rail` when it is collapsed; the top bar is
   `size-topbar` high; a row of the navigation is `size-nav-row` high. The sidebar is on
   `surface-sidebar`, the top bar on `surface-window` with a hairline under it.
-- **Only the page area scrolls**, and only the width of the sidebar moves it. A count, a word of the
-  runner or of the badge has its room before it arrives.
+- **The page area scrolls by itself**, under a sidebar and a top bar that stay; in a low window the
+  navigation scrolls in the sidebar too. Only the width of the sidebar moves the page area: a count,
+  or other words of the runner or the badge, do not.
 - **Collapsed**, the sidebar shows the icons, each at the place it had, with its words as a tooltip.
   The browser remembers the choice. In a window under 1100 pixels wide the sidebar is collapsed until
   it is opened there, which is not remembered.
@@ -236,11 +237,15 @@ of `OWN_PAGES`, its id in `PAGES` of `address.ts`, and an icon in the kit. A plu
 attaches to `page` is an item after them, by id, from `pluginPages` of the shell's services; nothing
 fills that list until there is a plugin host.
 
-**Data** is read by one module, [`reads.ts`](../../app/src/data/reads.ts), the only one that knows the
-API's addresses. A query names in `meta.follows` the changes that make it stale, each a factory and a
-kind (`tasks`, `gates`, `proposals`, `polls`, `task:<id>`, `plugin:<id>`), and the live stream marks
-those (`live.ts`, `stale.ts`). No event tells that a runner died or a proposal was made, so the
-runner is also asked for every 30 seconds and the proposals every minute.
+**The data of the frame and the pages** is read through one module,
+[`reads.ts`](../../app/src/data/reads.ts), which knows the addresses of the API it reads. Two things
+are asked for elsewhere: the live stream, opened in `main.tsx`, and the colours of a theme, read in
+`theme/theme.ts`. A query names in `meta.follows` the changes that make it stale, each a factory and a
+kind. A message of the live stream marks `tasks`, `task:<id>`, `gates`, `proposals` or `polls`
+(`live.ts`), and a new connection or a factory that became readable marks everything (`stale.ts`). A
+query may also follow `plugin:<id>`, but no message names a plugin yet, so only what marks everything
+refreshes it. No event tells that a runner died or a proposal was made, so the runner is also asked
+for every 30 seconds and the proposals every minute.
 
 ## Behaviour
 

@@ -1,7 +1,8 @@
 /**
- * Everything the page reads: the one module that knows the addresses of the server's API
- * (`src/ui/server/api-types.ts` has its answers). Every request is a GET, so none changes the
- * runtime. A schema names only the fields that are used here.
+ * What the frame and its pages read: the module that knows the addresses of the server's API
+ * (`src/ui/server/api-types.ts` has its answers). The live stream is opened in `main.tsx`, and a
+ * theme's colours are read in `theme/theme.ts`. Every request is a GET, so none changes the runtime.
+ * A schema names only the fields that are used here.
  */
 import { QueryClient, queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
@@ -60,14 +61,14 @@ async function read<T>(
   return found;
 }
 
-/** Null when the server has no such thing. */
+/** Null when the server has no such thing, or says that nothing can have such a name (400). */
 async function find<T>(
   ask: Ask,
   path: string,
   schema: z.ZodType<T>,
 ): Promise<T | null> {
   const reply = await ask(path);
-  if (reply.status === 404) return null;
+  if (reply.status === 404 || reply.status === 400) return null;
   if (!reply.ok) throw new Error(`${path} answered ${reply.status}`);
   return schema.parse(await reply.json());
 }
@@ -122,6 +123,9 @@ export const ownerQuery = (ask: Ask, { kind, id }: Named) =>
       const found = await find(ask, path, TaskOwner);
       return found?.task.factory.id ?? null;
     },
+    // Asked again by time only until the server has answered.
+    refetchInterval: ({ state }) =>
+      state.status === "error" ? RUNNER_MS : false,
   });
 
 /** The page's one query client. */

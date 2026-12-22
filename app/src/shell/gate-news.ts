@@ -34,7 +34,7 @@ export function gateNews(
   const names = new Map(gates.map(({ factory: { id, name } }) => [id, name]));
   return {
     state: "warn",
-    title: `${gates.length} gates are open`,
+    title: `${gates.length} gates opened`,
     // The Inbox is of one factory: said where it does not hold all of them.
     description: names.size > 1 ? `In ${[...names.values()].join(", ")}` : "",
     link: {

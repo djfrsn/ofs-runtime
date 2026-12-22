@@ -219,13 +219,13 @@ test("a gate that opens raises the count and is one toast that names its task; s
   await pass();
   expect(item(/Inbox/).textContent).toBe("Inbox6 open gates");
   expect(toasts()).toHaveLength(1);
-  expect(toasts()[0]?.textContent).toContain("3 gates are open");
+  expect(toasts()[0]?.textContent).toContain("3 gates opened");
 });
 
 test("gates of several factories name them, and lead to the Inbox of the one the reader is in", () => {
   const gates = [gate("a", "storefront"), gate("b", "docs-site")];
   expect(gateNews(gates, "b")).toMatchObject({
-    title: "2 gates are open",
+    title: "2 gates opened",
     description: "In storefront, docs-site",
     link: { to: { path: "/b/inbox" } },
   });
@@ -273,6 +273,41 @@ test("an old address of a task that is gone is not found, and the old kit is the
   cleanup();
   const { leave } = await startAt("#/kit");
   expect(leave).toHaveBeenCalledWith("/workbench");
+});
+
+test("a task id the server refuses is not found; a server that fails is asked again until it answers", async () => {
+  const plain = seededServer("live")?.services;
+  if (plain === undefined) throw new Error("no state live");
+  let status = 400;
+  const services: Services = {
+    ...plain,
+    ask: (path) =>
+      path.startsWith("/api/task/")
+        ? Promise.resolve(
+            new Response(
+              JSON.stringify({
+                task: {
+                  factory: { id: "docs-site-00000002", name: "docs-site" },
+                },
+              }),
+              { status },
+            ),
+          )
+        : plain.ask(path),
+  };
+  plain.addresses.replace("/#/task/x");
+  render(<Shell services={services} />);
+  await pass();
+  expect(heading()).toBe("Not found");
+  cleanup();
+  status = 500;
+  plain.addresses.replace("/#/task/t-1");
+  render(<Shell services={services} />);
+  await pass(5000);
+  expect(heading()).toBe("Unavailable");
+  status = 200;
+  await pass(31_000);
+  expect(plain.addresses.current()).toBe("/docs-site-00000002/tasks/t-1");
 });
 
 test("an address of no factory is not found, and leads on to one there is", async () => {

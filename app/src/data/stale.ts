@@ -49,6 +49,8 @@ export interface StaleMarks {
 
 export function staleMarks(client: QueryClient): StaleMarks {
   const waiting = new Map<string, LiveKey>();
+  /** Queries that were being read when a change of theirs came: each is read once more after it. */
+  let behind: ReadonlySet<Query> = new Set();
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const later = () => {
@@ -56,21 +58,18 @@ export function staleMarks(client: QueryClient): StaleMarks {
   };
   function refresh(): void {
     timer = undefined;
-    const changed = [...waiting];
+    const changed = [...waiting.values()];
     waiting.clear();
-    const reading = client
-      .getQueryCache()
-      .findAll({ predicate: (query) => query.state.fetchStatus !== "idle" });
-    // An answer on its way may be from before the change. It is let through, because one that is
-    // always asked for again never comes, and the change is marked after it.
-    for (const [name, key] of changed)
-      if (reading.some((query) => follows(query, key))) waiting.set(name, key);
-    void client.invalidateQueries({
+    const stale = client.getQueryCache().findAll({
       predicate: (query) =>
-        !reading.includes(query) &&
-        changed.some(([, key]) => follows(query, key)),
+        behind.has(query) || changed.some((key) => follows(query, key)),
     });
-    if (waiting.size > 0) later();
+    // An answer on its way may be from before the change. It is let through, because one that is
+    // always asked for again never comes, and the query is marked after it.
+    behind = new Set(stale.filter(({ state }) => state.fetchStatus !== "idle"));
+    const now = new Set(stale.filter((query) => !behind.has(query)));
+    void client.invalidateQueries({ predicate: (query) => now.has(query) });
+    if (behind.size > 0) later();
   }
 
   return {
@@ -82,6 +81,7 @@ export function staleMarks(client: QueryClient): StaleMarks {
       clearTimeout(timer);
       timer = undefined;
       waiting.clear();
+      behind = new Set();
     },
   };
 }

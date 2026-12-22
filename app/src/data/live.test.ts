@@ -2,7 +2,7 @@
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { followLive, type LiveState } from "./live.ts";
-import { type LiveKey, staleMarks } from "./stale.ts";
+import { EVERYTHING, type LiveKey, staleMarks } from "./stale.ts";
 
 const SHOP = "storefront-00000001";
 const DOCS = "docs-site-00000002";
@@ -152,6 +152,34 @@ test("a connection marks everything: what happened before it is told by nobody",
   const every = Object.keys(KEYS).toSorted();
   expect(await since("hello")).toEqual(every);
   expect(await since("factories")).toEqual(every);
+  stop();
+});
+
+test("a change during the reads of several queries is read once more by each, and then no more", async () => {
+  const client = new QueryClient();
+  const reads = { overview: 0, proposals: 0, quick: 0 };
+  const slow = (name: keyof typeof reads, ms: number) =>
+    new QueryObserver(client, {
+      queryKey: [name],
+      queryFn: async () => {
+        reads[name] += 1;
+        await new Promise((resolve) => setTimeout(resolve, ms));
+        return name;
+      },
+      staleTime: Number.POSITIVE_INFINITY,
+      meta: { follows: [{ factory: SHOP, kind: "tasks" }] },
+    }).subscribe(() => {});
+  const stops = [
+    slow("overview", 400),
+    slow("proposals", 700),
+    slow("quick", 10),
+  ];
+  const { mark, stop } = staleMarks(client);
+  await vi.advanceTimersByTimeAsync(50);
+  mark([EVERYTHING]);
+  await vi.advanceTimersByTimeAsync(20_000);
+  expect(reads).toEqual({ overview: 2, proposals: 2, quick: 2 });
+  for (const end of stops) end();
   stop();
 });
 

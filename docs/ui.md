@@ -47,8 +47,9 @@ ofs ui --next          # the new page, on the same port and with the same rules
 A new page is being built beside this one, slice by slice ([the plan](design/ui-transition.md)).
 So far it has the frame: the sidebar with the factory switcher, the search and the navigation, and a
 top bar that says where you are, whether a runner is alive and whether the page is live. A toast
-names the task of a gate that opens. The pages themselves are empty: each says where `ofs ui` has
-what will be there. It changes nothing; where you would act it shows the command to run.
+names the task of a gate that opens, or says how many opened together. The pages themselves are empty:
+each says where `ofs ui` has what will be there, and Settings, which `ofs ui` does not have, that a
+factory's settings are in its files. It changes nothing; to start the runner it shows the command.
 
 Its addresses are `/<factory>/<page>`, where `<factory>` is the factory's id, and deeper:
 `/<factory>/tasks/<task>` and `/<factory>/tasks/<task>/events/<event>`. An address of the page

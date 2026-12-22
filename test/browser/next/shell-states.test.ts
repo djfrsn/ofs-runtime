@@ -38,7 +38,7 @@ const STATES: [state: string, part: string, words: RegExp][] = [
   ["counts-1", ".shell-pages", /Inbox\s*1 open gate\s/],
   ["counts-over-99", ".shell-pages", /Inbox\s*99\+ open gates/],
   ["gate-opens", ".kit-toasts", /A gate is open: checkout-limits/],
-  ["gates-open", ".kit-toasts", /3 gates are open/],
+  ["gates-open", ".kit-toasts", /3 gates opened/],
   ["rail", ".shell-sidebar[data-rail=true]", /Expand the sidebar/],
   ["actor", ".shell-actor", /Acting as release-desk/],
   ["no-actor", ".shell-actor", /Your name: unavailable/],
