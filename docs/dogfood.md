@@ -686,8 +686,15 @@ issue; a poll in that time would have found nothing and tried again.
 file. The task failed in 126 ms, before any stage or agent turn, with the step's name and its
 output as the reason, as the runtime documents. The step now names the worktree (`cwd`). The
 foreman's wait did not report the failure for 40 minutes: the task had failed before the wait
-started, and the wait fires on a change of state. **Not run yet:** the task after a retry, so
-no task has passed its setup step, and none has run on `claude-opus-5-6`.
+started, and the wait fires on a change of state. The failed task was not retried (a person's command, and nobody was at the machine).
+
+**The same work as a new task, `t-tg9c7t` (`X-models-env-level`), 2026-12-22.** The first task
+to pass a setup step (the install took 5 s, the packages being cached), the first on
+`claude-opus-5-6` (its session record names that model on every message) and the first whose
+decision went into a file of its own (`docs/decisions/`), so nothing was numbered or merged by
+hand. One implementer visit, one review, approved with no finding; 6 minutes from start to the
+ship gate, $1.34; its pull request passed CI and closed the issue. One task says nothing yet
+about the model's rate of approval or cost.
 
 **Two models newer than the agent's own list.** `claude-opus-5-6` and `claude-sonnet-5-6`
 answered prompts on the day they were published, while the newest Claude Code did not list
