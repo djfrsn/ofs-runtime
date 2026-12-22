@@ -45,10 +45,10 @@ describe("what the task asked for", () => {
         ?.payload["effort"],
     ).toEqual(ASKED);
     const log = await cli(["log", taskId], { home });
-    expect(log.out).toContain("(effort worker=high, reviewer=low)");
+    expect(log.out).toContain("(effort implementer=high, reviewer=low)");
 
     const text = await cli(["show", taskId], { home });
-    expect(text.out).toContain("effort: worker=high, reviewer=low");
+    expect(text.out).toContain("effort: implementer=high, reviewer=low");
     const shown = await cli(["show", taskId, "--json"], { home });
     expect(
       parseJson(

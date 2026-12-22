@@ -87,7 +87,7 @@ permissions:
 acknowledgeLocalRunners: false
 
 # The MCP server (`ofs mcp`, docs/mcp.md): start a detached `ofs start --drain` for tasks
-# queued through MCP when no runtime process is running.
+# queued through MCP when no runner is running.
 mcp:
   autoStart: true
 
@@ -97,7 +97,7 @@ mcp:
 # model (`ofs validate` warns with `roles/partial`).
 roles:
   foreman: { adapter: claude-code, model: sonnet }
-  worker: { adapter: claude-code, model: opus }
+  implementer: { adapter: claude-code, model: opus }   # `worker` is the older name of this role
   reviewer:
     adapter: claude-code
     model: sonnet
@@ -164,7 +164,7 @@ prices:
 | `commands.env.pass` | `[]` | Names of this machine's own environment that a command the runtime runs for a factory (a check, a gate's `openIf`, a proof command, a benchmark task's check, a command stage's `x-ofs.run`, a poll trigger's `x-ofs.poll.run`) may see, besides the fixed list below. An exact variable name, or a prefix ending in `*` (`NPM_CONFIG_*`). A name is passed when this machine's environment has it; one it lacks is not an error. Anything that is not a list of such strings is refused with the config's other problems. On Windows names are compared without regard to case. |
 | `permissions` | none | A policy override (`default`, `mode: extend \| replace`, `rules`), the shape of `x-ofs.permissions`. |
 | `acknowledgeLocalRunners` | `false` | Without it, a worker that names a `runner` is refused (`harness/runner-local-only`). |
-| `roles` | none | Role name to `{ adapter, model, reasoningLevel?, family?, escalation?, candidates? }`. A worker that declares the role (`x-role`) runs on this adapter and model. `escalation` (`{ model, adapter?, reasoningLevel?, family? }`) is used for high-risk reviews; `candidates` are more reviewers (each with an optional `escalation`; at high risk only entries that have one are considered, when any has); `family` overrides the derived model family. An unmapped role or an unknown adapter is an error (`roles/unmapped`, `roles/unknown-adapter`); a factory that declares roles on some of its workers only is a warning (`roles/partial`), because the others run on the factory's own adapter and model whatever is mapped here. `reasoningLevel` here is the level every task of that role runs at; one task can ask for another with `ofs run --effort` ([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---ticket-k---onto-t---attach-file---detach---json)). See [`review.md`](review.md). |
+| `roles` | none | Role name to `{ adapter, model, reasoningLevel?, family?, escalation?, candidates? }`. A worker that declares the role (`x-role`) runs on this adapter and model. The role that writes code is `implementer`; `worker` is its older name and is read as the same role, here and in `x-role`. A file that gives both with different values is refused with a message that names both keys (D-names-1). `escalation` (`{ model, adapter?, reasoningLevel?, family? }`) is used for high-risk reviews; `candidates` are more reviewers (each with an optional `escalation`; at high risk only entries that have one are considered, when any has); `family` overrides the derived model family. An unmapped role or an unknown adapter is an error (`roles/unmapped`, `roles/unknown-adapter`); a factory that declares roles on some of its workers only is a warning (`roles/partial`), because the others run on the factory's own adapter and model whatever is mapped here. `reasoningLevel` here is the level every task of that role runs at; one task can ask for another with `ofs run --effort` ([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---attach-file---detach---json)). See [`review.md`](review.md). |
 | `gateNotes.staleMinutes` | `30` | How long a note on an open gate stays fresh (`ofs gate note`, [`cli.md`](cli.md#ofs-gate-note-gate-id---text-text---as-delegate---json-ofs-gate-note-gate-id---clear---as-delegate---json)). A note older than this is shown as stale by every reader. Staleness is computed when the note is read, from the event's time and the reader's clock, and is never written to the log or the state store. A whole number of minutes, at least 1. |
 | `triggers.keepDays` | `30` | How many days a factory's poll log keeps the record of a poll ([`execution.md`](execution.md#poll-triggers)). A poll's record is working data: when the runtime records a poll it removes, in the same transaction, the records of that automation that are older than this **and** not among its last `triggers.keepPolls`. No task, event or key is removed: the keys that have started a task are read from the event log, not from these records. A whole number of days, at least 1; anything else is refused with the config's other problems. `ofs doctor` shows the values in force. |
 | `triggers.keepPolls` | `50` | How many of each automation's last polls are kept whatever their age, so an automation that polls rarely keeps its recent history. A whole number, at least 1. |
@@ -451,7 +451,7 @@ Not under this rule:
   sign-in, which is exactly what a check may not see.
 - **The runtime's own programs**: its `git` commands (worktrees, clean checkouts, fetching
   components), a reviewer benchmark's fixture generator, the program that opens the evidence
-  sheet or the control room, and the runtime process the MCP server starts. Nobody writes these commands in a
+  sheet or the control room, and the runner the MCP server starts. Nobody writes these commands in a
   factory or a plan, and `git` may need the machine's credential helper or SSH agent.
 
 ## Everything under `$OFS_HOME`

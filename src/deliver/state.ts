@@ -38,6 +38,23 @@ export function taskTicket(events: readonly OfsEvent[]): string | undefined {
   return undefined;
 }
 
+/** What people call a task beside its id: its ticket key and its friendly name, when it has them. */
+export interface TaskLabels {
+  ticket?: string;
+  name?: string;
+}
+
+/** The ticket key and the name of the task (`ofs run --ticket`, `--name`), from `task.created`. */
+export function taskLabels(events: readonly OfsEvent[]): TaskLabels {
+  const out: TaskLabels = {};
+  const created = events.find((event) => event.type === "task.created");
+  if (created?.type !== "task.created") return out;
+  const { ticket, name } = created.payload;
+  if (ticket !== undefined) out.ticket = ticket;
+  if (name !== undefined) out.name = name;
+  return out;
+}
+
 /**
  * The task this task was started on top of, from its `task.created`: the parent's task id and
  * the branch the parent's own log records. Undefined for a task that stands on its own.

@@ -74,12 +74,11 @@ export function formatGate(
   gate: GateSummary,
   options: { presented?: boolean } = {},
 ): string {
-  // The task's ticket key is named beside its id, so a person reading the inbox can tell which
-  // slice of the plan each gate belongs to (decision 403).
-  const task =
-    gate.ticket === undefined
-      ? `task ${gate.taskId}`
-      : `task ${gate.taskId} (ticket ${gate.ticket})`;
+  // The task's name and ticket key stand beside its id, so a person reading the open gates can
+  // tell which piece of work each one belongs to (decisions 403 and D-names-1).
+  const id =
+    gate.name === undefined ? gate.taskId : `${gate.taskId} "${gate.name}"`;
+  const task = taskName(id, gate.ticket);
   const out = [
     `gate ${gate.id}  ${gate.factory.name} / ${task} / stage ${gate.stage} / gate ${gate.gate}  (open ${age(gate.ageSeconds)})`,
     `  question: ${gate.question.trim()}`,

@@ -88,6 +88,8 @@ export interface TaskFacts {
    * reader built on the index has it without a second read of the log.
    */
   ticket?: string;
+  /** The friendly name of the task, from `task.created` (`ofs run --name`); folded as the key is. */
+  name?: string;
   createdAt?: string;
   /** Latest status in the log (`queued` after `task.created`). */
   status?: TaskStatusName;
@@ -168,8 +170,11 @@ export function foldTaskFacts(
   switch (event.type) {
     case "task.created": {
       facts.createdAt = event.time;
-      const ticket = textOf(fieldsOf(event.payload)["ticket"]);
+      const payload = fieldsOf(event.payload);
+      const ticket = textOf(payload["ticket"]);
       if (ticket !== undefined) facts.ticket = ticket;
+      const name = textOf(payload["name"]);
+      if (name !== undefined) facts.name = name;
       setStatus(facts, "queued", event.time);
       break;
     }

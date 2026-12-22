@@ -53,7 +53,7 @@ export function acceptAction(
           );
         if (accepted.length > 0)
           io.stdout(
-            "they continue on their next run (ofs resume <task>, or a runtime process)\n",
+            "they continue on their next run (ofs resume <task>, or a runner)\n",
           );
       }
       return EXIT.ok;

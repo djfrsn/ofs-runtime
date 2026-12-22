@@ -284,7 +284,7 @@ describe("an unchanged factory", () => {
     expect(started.out).toContain(
       `task ${changed.taskId}: the files of factory ${changed.name} changed`,
     );
-    expect(started.out).toContain("runtime stopped: 2 runs, 0 with errors");
+    expect(started.out).toContain("runner stopped: 2 runs, 0 with errors");
     expect(count(changed, "factory.changed")).toBe(1);
   });
 });

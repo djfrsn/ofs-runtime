@@ -30,6 +30,7 @@ import type { Runtime } from "../runtime/runtime.js";
 import {
   ensureRuntimeProcess,
   type AutoStartOptions,
+  nextStep,
   type RuntimeProcessState,
 } from "./autostart.js";
 import {
@@ -115,13 +116,20 @@ export const schemas = {
       .array(z.string().min(1))
       .optional()
       .describe(
-        "Reasoning level for this task only, in place of the level the machine config gives the role: `high` for the role `worker` (the one that does the work), or `reviewer=high` for another role. One entry per role. Only when the user asks for it; which levels an agent offers is its own business.",
+        "Reasoning level for this task only, in place of the level the machine config gives the role: `high` for the role `implementer` (the one that does the work), or `reviewer=high` for another role. One entry per role. Only when the user asks for it; which levels an agent offers is its own business.",
       ),
     criteria: z
       .array(z.string().min(1))
       .optional()
       .describe(
         "The acceptance criteria of the request, one statement per entry, when the user gives them or the factory requires them (x-ofs.request.criteria: required): what must be true when the work is done, best written as given/when/then. They are recorded with the task as AC1, AC2, ... in this order, given to the implementing stages, and validated one by one by a review.",
+      ),
+    name: z
+      .string()
+      .min(1)
+      .optional()
+      .describe(
+        "A friendly label for the task in a few words, one line of at most 100 characters. It is shown wherever the task is; without one, its ticket is shown there.",
       ),
     ticket: z
       .string()
@@ -316,17 +324,6 @@ export async function listFactoriesTool(
   return result;
 }
 
-function nextStep(state: RuntimeProcessState): string {
-  switch (state) {
-    case "already_running":
-      return "A runtime process (ofs start) is running and will pick the task up. Check on it later with get_task; it may stop at a gate the human answers.";
-    case "started":
-      return "No runtime process was running, so one was started in the background (ofs start --drain); it runs the task and exits when nothing is left. Check on it later with get_task; it may stop at a gate the human answers.";
-    case "not_running":
-      return "The task is queued, but no runtime process is running and auto-start is off in the machine config (mcp.autoStart). Tell the user to run `ofs start` (or `ofs resume <task>`) in their own terminal.";
-  }
-}
-
 /**
  * The options of one `start_task`, in the words of the runtime API. The fields the CLI also has
  * follow the same rules; what breaks one is a tool error before the task exists.
@@ -337,6 +334,7 @@ function startOptionsOf(
 ): StartOptions {
   const start: StartOptions = { request: args.request, factory, detach: true };
   if (args.stage !== undefined) start.entryStage = args.stage;
+  if (args.name !== undefined) start.name = args.name;
   if (args.ticket !== undefined) start.ticket = args.ticket;
   if (args.onto !== undefined) start.onto = args.onto;
   if (args.effort !== undefined && args.effort.length > 0) {

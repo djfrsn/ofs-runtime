@@ -14,6 +14,7 @@ import { ticketKeyProblem } from "../deliver/tracker.js";
 import type { DocumentCandidate } from "../documents/attach.js";
 import { criteriaRefusal } from "../exec/criteria.js";
 import { effortProblem, type TaskEffort } from "../exec/effort.js";
+import { taskNameProblem } from "../exec/task-name.js";
 import type { RiskTier, TaskCriterion, TaskTrigger } from "../exec/events.js";
 import type { FactorySourceRecord } from "../exec/factory-source-types.js";
 import { gateNoteView } from "../exec/gate-note.js";
@@ -35,7 +36,7 @@ import {
   gateSummary,
   locateTask,
   noteStaleMinutes,
-  storedTicket,
+  storedLabels,
   taskHolds,
   taskNamed,
   taskSummary,
@@ -77,8 +78,8 @@ export interface RunSummary {
 function runSummary(runtime: Runtime, out: TaskOutcome): RunSummary {
   const store = runtime.store(out.factory);
   const now = store.now();
-  // The gate a run stops at names the task's ticket key beside its id, as the inbox does.
-  const ticket = storedTicket(store, out.taskId);
+  // The gate a run stops at names the task's ticket key and name, as `ofs gates` does.
+  const labels = storedLabels(store, out.taskId);
   // Asked for only when a gate carries a note: the machine config is read from disk each time.
   const stale = () => noteStaleMinutes(runtime);
   const summary: RunSummary = {
@@ -90,7 +91,7 @@ function runSummary(runtime: Runtime, out: TaskOutcome): RunSummary {
         out.factory,
         g,
         now,
-        ticket,
+        labels,
         gateNoteView(store, g, now, stale),
       ),
     ),
@@ -101,7 +102,7 @@ function runSummary(runtime: Runtime, out: TaskOutcome): RunSummary {
       loggedWorktrees(store, out.taskId),
     ),
   };
-  if (ticket !== undefined) summary.ticket = ticket;
+  if (labels.ticket !== undefined) summary.ticket = labels.ticket;
   if (out.failureReason !== undefined)
     summary.failureReason = out.failureReason;
   const task = store.getTask(out.taskId);
@@ -141,6 +142,11 @@ export interface StartOptions extends RunHooks {
    * the task exists (docs/delivery.md).
    */
   ticket?: string;
+  /**
+   * A friendly name for the task (`ofs run --name`, the `name` field of `start_task`), shown where
+   * the task is. One that breaks a rule of `src/exec/task-name.ts` is refused before the task exists.
+   */
+  name?: string;
   /**
    * The reasoning level this task asks for, per role (`ofs run --effort`, the `effort` field of
    * `start_task`). It replaces the `reasoningLevel` of that role for this task only; a level
@@ -278,8 +284,8 @@ function ontoFor(
 /**
  * What a task may not be started with, each refused before the task exists (`LookupError`): an
  * entry stage the blueprint does not have or that is past a delivery's guard, a ticket key
- * nothing may link to, an effort whose role or level breaks a rule, and a request without
- * acceptance criteria in a factory that requires them.
+ * nothing may link to, a name that is not one short line, an effort whose role or level breaks a
+ * rule, and a request without acceptance criteria in a factory that requires them.
  */
 function refuseStart(prepared: FactoryRuntime, options: StartOptions): void {
   if (options.entryStage !== undefined) {
@@ -306,6 +312,9 @@ function refuseStart(prepared: FactoryRuntime, options: StartOptions): void {
       `ticket ${JSON.stringify(options.ticket)} is not a ticket key: ${keyProblem}`,
     );
   }
+  const nameProblem =
+    options.name === undefined ? undefined : taskNameProblem(options.name);
+  if (nameProblem !== undefined) throw new LookupError(`name: ${nameProblem}`);
   // A level is checked here too: one recorded on `task.created` is used by every session of the
   // task, so a role that is not a role name or a level that is not a word would travel with it.
   const effort =
@@ -332,6 +341,7 @@ async function startOn(
     createOptions.entryStage = options.entryStage;
   if (options.risk !== undefined) createOptions.risk = options.risk;
   if (options.ticket !== undefined) createOptions.ticket = options.ticket;
+  if (options.name !== undefined) createOptions.name = options.name.trim();
   if (options.effort !== undefined && Object.keys(options.effort).length > 0)
     createOptions.effort = options.effort;
   if (options.criteria !== undefined) createOptions.criteria = options.criteria;

@@ -32,7 +32,7 @@ export const spawnDetached: SpawnDetached = (request) => {
   });
   child.on("error", (error) =>
     process.stderr.write(
-      `ofs mcp: could not start the runtime process: ${error.message}\n`,
+      `ofs mcp: could not start the runner: ${error.message}\n`,
     ),
   );
   child.unref();
@@ -51,6 +51,18 @@ export type RuntimeProcessState =
   | "started"
   /** None is alive and auto-start is off in the machine config: the user runs `ofs start`. */
   | "not_running";
+
+/** What `start_task` says happens next with the task it queued. */
+export function nextStep(state: RuntimeProcessState): string {
+  switch (state) {
+    case "already_running":
+      return "A runner (ofs start) is running and will pick the task up. Check on it later with get_task; it may stop at a gate the human answers.";
+    case "started":
+      return "No runner was running, so one was started in the background (ofs start --drain); it runs the task and exits when nothing is left. Check on it later with get_task; it may stop at a gate the human answers.";
+    case "not_running":
+      return "The task is queued, but no runner is running and auto-start is off in the machine config (mcp.autoStart). Tell the user to run `ofs start` (or `ofs resume <task>`) in their own terminal.";
+  }
+}
 
 export interface AutoStartOptions {
   spawn?: SpawnDetached;

@@ -27,7 +27,7 @@ import {
   gateSummary,
   locateGate,
   noteStaleMinutes,
-  storedTicket,
+  storedLabels,
   type GateSummary,
 } from "./records.js";
 import type { Runtime } from "./runtime.js";
@@ -66,7 +66,7 @@ function summaryOf(
       ? undefined
       : noteView(written.note, now, () => written.staleMinutes);
   // The gate names its task's ticket key beside its id, as every other reader does (403).
-  return gateSummary(entry, gate, now, storedTicket(store, gate.taskId), view);
+  return gateSummary(entry, gate, now, storedLabels(store, gate.taskId), view);
 }
 
 /**

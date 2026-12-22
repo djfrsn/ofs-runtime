@@ -160,7 +160,7 @@ export function taskDetail(
   const stale = options.noteStaleMinutes;
   const now = options.now ?? store.now();
   const summary = taskSummary(entry, task, store);
-  // Each gate of the task names the task's key beside its id, as the inbox does (403). Only
+  // Each gate names the task's key and name beside its id, as `ofs gates` does (403). Only
   // an open gate can carry a note (the answer ends it), so an answered one is not read for.
   const gates = store
     .listGates({ taskId: task.id })
@@ -169,7 +169,7 @@ export function taskDetail(
         entry,
         g,
         now,
-        summary.ticket,
+        summary,
         g.status === "open" ? gateNoteView(store, g, now, stale) : undefined,
       ),
     );

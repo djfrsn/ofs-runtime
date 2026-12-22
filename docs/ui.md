@@ -116,7 +116,8 @@ links and the back button work:
 
 **Overview.** At the top, in words as plain as the heading: **runtime process running**, or **no
 runtime process: queued and running tasks will not move**. That is the one fact that decides
-whether anything on the page is moving. Beside it, run slots in use out of the machine limit; when
+whether anything on the page is moving (the runtime process is the page's word for the runner,
+`ofs start`). Beside it, run slots in use out of the machine limit; when
 no process is alive and tasks are queued or running, a callout says they will not move until you
 run `ofs start`.
 
@@ -159,7 +160,7 @@ failed check are counted on their own and are not rework*. A task with rejected 
 can therefore show `0` here — the column says what it counts, in its header's tooltip and in the
 legend under the table, so the zero is never a bare one (decision 195).
 
-A task whose status is `running` while **no runtime process is alive** is shown as **running · no
+A task whose status is `running` while **no runner is alive** is shown as **running · no
 runtime process** — in the list, on the board and on its own page. The status is what the log says;
 whether anything is working on it is what the machine says, and the page says both.
 
@@ -553,7 +554,7 @@ and while the task is still `running`. Only the latest one can be running — a 
 asked one at a time — so an older announcement without an answer is a turn that died with its
 process, and showing it would be a lie. It reads *Turn running since `<time>`*, with the stage (or
 the decision), the attempt, and the worker, adapter and model the turn runs on. It goes away as
-soon as the turn completes or the task leaves `running`. When **no runtime process is alive** — the
+soon as the turn completes or the task leaves `running`. When **no runner is alive** — the
 same fact the overview shows — it says *Turn started `<time>`; no runtime process is running it
 now* instead: the turn was announced and nothing is working on it, which is what a runner that
 died leaves behind. This changes nothing in the task list: its *In status* cell still says when
@@ -783,8 +784,8 @@ when the stream stops, and that no view scrolls sideways in a window from 1360 p
 wide, under each built-in theme. For what the page says
 in words: that "Needs you" carries what it counts and the document title the same count, that a
 failed task shows its `ofs retry` command with the note that only a person runs it, that the
-overview says whether a runtime process is alive and the header badge names the event feed, that a
-`running` task with no runtime process says so in the list, on the board and on its page, that the
+overview says whether a runner is alive and the header badge names the event feed, that a
+`running` task with no runner says so in the list, on the board and on its page, that the
 Finished column sorts the list and the address keeps the sort, that no status meaning is cut off,
 that Rework is stated in the same words in the list and in the Numbers view, that a task's stage
 summary names who ran each visit and links into the timeline, and that Duration, a cost gap and a

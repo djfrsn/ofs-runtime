@@ -15,7 +15,7 @@ export const gateCommand: CliCommand = {
       .description(
         "Say on an open gate that you are looking at it and what you are doing (it answers nothing and stops nobody from answering)",
       )
-      .argument("<gate-id>", "the gate id, as ofs inbox shows it")
+      .argument("<gate-id>", "the gate id, as ofs gates shows it")
       .option("--text <text>", "what you are doing, one line")
       .option("--clear", "withdraw the note the gate carries now")
       .option(

@@ -160,7 +160,7 @@ task's branch started (`ofs/<task>`), its head commit the branch's tip.
 The plan is approved when a person answers the plan gate with an approving answer. The runtime
 then records `proof.plan.approved` with the plan's digest.
 
-- The gate's prompt, as `ofs run` and `ofs inbox` print it, is the gate's own prompt followed by
+- The gate's prompt, as `ofs run` and `ofs gates` print it, is the gate's own prompt followed by
   the whole plan: every criterion, its proof, and **every command the runtime will run**, so the
   person approves exactly what will run.
 - An agent cannot ask for the plan gate mid-work (`needs_gate`); that request is refused. The

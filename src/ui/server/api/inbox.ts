@@ -10,7 +10,7 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { taskTicket } from "../../../deliver/state.js";
+import { taskLabels } from "../../../deliver/state.js";
 import { renderSheet } from "../../../proof/sheet.js";
 import { proofSummary } from "../../../proof/summary.js";
 import { answererText } from "../../../exec/answerer.js";
@@ -85,8 +85,8 @@ function openGateView(store: Store, gate: GateSummary): InboxGateView {
   const plan = proofSummary(events).plan;
   const accepted = store.outputs(gate.taskId)[gate.stage];
   return {
-    // The task's ticket key comes from the log this already read (`ofs run --ticket`).
-    ...gateView(gate, request, taskTicket(events)),
+    // The task's ticket key and name come from the log this already read.
+    ...gateView(gate, request, taskLabels(events)),
     request,
     outputs: accepted
       ? { visit: accepted.visit, outputs: accepted.outputs }
@@ -117,12 +117,7 @@ function answeredView(
   record: GateRecord,
 ): AnsweredGateView {
   const index = ctx.index(entry);
-  const gate = gateSummary(
-    entry,
-    record,
-    ctx.now(),
-    index.task(record.taskId).ticket,
-  );
+  const gate = gateSummary(entry, record, ctx.now(), index.task(record.taskId));
   const fact = index.gateAnswers.get(gate.id);
   const view: AnsweredGateView = {
     factory: gate.factory,
@@ -136,6 +131,7 @@ function answeredView(
     openedAt: gate.openedAt,
   };
   if (gate.ticket !== undefined) view.ticket = gate.ticket;
+  if (gate.name !== undefined) view.name = gate.name;
   addAnswer(view, gate, record, fact);
   return view;
 }

@@ -29,12 +29,12 @@ export async function continueAfter(
   if (!how.run) {
     if (!how.json)
       io.stdout(
-        `${named} continues on its next run (ofs resume ${task.id}, or a runtime process)\n`,
+        `${named} continues on its next run (ofs resume ${task.id}, or a runner)\n`,
       );
     return EXIT.ok;
   }
   if (runtimeProcessAlive(runtime)) {
-    if (!how.json) io.stdout(`the runtime process picks ${named} up\n`);
+    if (!how.json) io.stdout(`the runner picks ${named} up\n`);
     return EXIT.ok;
   }
   return continueHere(runtime, io, task.id, how.json);

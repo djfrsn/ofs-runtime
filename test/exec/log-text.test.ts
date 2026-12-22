@@ -102,7 +102,7 @@ describe("people's interventions and the runtime's own events", () => {
       "runner stopped (completed)",
       "error during turn: boom",
       "turn stopped: the task was cancelled",
-      "turn stopped: the runtime was told to quit",
+      "turn stopped: the runner was told to quit",
     ]);
   });
 

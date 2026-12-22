@@ -16,6 +16,25 @@ export const GATE_NOTE_TEXT_MAX = 200;
 export const DEFAULT_NOTE_STALE_MINUTES = 30;
 
 /**
+ * What a note, and a task's name (`task-name.ts`), may not hold: anything that is not one line of
+ * plain text. Every control character (`\p{Cc}`: the line feed, the carriage return, the tab, the
+ * escape character and the next-line character), the Unicode line and paragraph separators
+ * (U+2028, U+2029), and the bidirectional overrides and isolates (U+202A to U+202E, U+2066 to
+ * U+2069).
+ *
+ * Both are printed as they were written, inside the lines of `ofs gates` and `ofs show`: an
+ * escape sequence or a direction override there would rewrite the display around it, and a
+ * delegate's note must not be able to do that. Nothing else is taken out of the text.
+ *
+ * Built from a string, not written as a regular expression literal: U+2028 and U+2029 end a line
+ * of source, so a literal that holds them is not one expression.
+ */
+export const NOT_ONE_LINE = new RegExp(
+  "[\\p{Cc}\\u2028\\u2029\\u202a-\\u202e\\u2066-\\u2069]",
+  "u",
+);
+
+/**
  * The note of a gate as the log holds it: who wrote it, what they said and when. Here, and not in
  * `gate-note.ts`, because the replay of a task's log (`rebuild.ts`) carries it too and that module
  * must reach no part of the state store.

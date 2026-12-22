@@ -31,7 +31,7 @@ export class RuntimeBusyError extends Error {
   readonly pid: number;
 
   constructor(pid: number) {
-    super(`another runtime process (pid ${pid}) is running on this OFS_HOME`);
+    super(`another runner (pid ${pid}) is running on this OFS_HOME`);
     this.pid = pid;
   }
 }

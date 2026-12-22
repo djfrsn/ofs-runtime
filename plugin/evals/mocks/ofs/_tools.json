@@ -19,7 +19,7 @@
     },
     {
       "name": "start_task",
-      "description": "Hand a piece of work to a software factory: creates a task (queued) for the request and returns its id, the factory, and what happens next. The factory is the one named by `factory`, else the one chosen by `cwd` (inside a factory folder, or the factory that drives the git repository checked out at `cwd`); always pass your working directory as `cwd`. If no runtime process is running, one is started in the background unless the machine config turns that off; the result says which.",
+      "description": "Hand a piece of work to a software factory: creates a task (queued) for the request and returns its id, the factory, and what happens next. The factory is the one named by `factory`, else the one chosen by `cwd` (inside a factory folder, or the factory that drives the git repository checked out at `cwd`); always pass your working directory as `cwd`. If no runner is running, one is started in the background unless the machine config turns that off; the result says which.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -46,7 +46,7 @@
             "minLength": 1
           },
           "effort": {
-            "description": "Reasoning level for this task only, in place of the level the machine config gives the role: `high` for the role `worker` (the one that does the work), or `reviewer=high` for another role. One entry per role. Only when the user asks for it; which levels an agent offers is its own business.",
+            "description": "Reasoning level for this task only, in place of the level the machine config gives the role: `high` for the role `implementer` (the one that does the work), or `reviewer=high` for another role. One entry per role. Only when the user asks for it; which levels an agent offers is its own business.",
             "items": {
               "minLength": 1,
               "type": "string"
@@ -60,6 +60,11 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "name": {
+            "description": "A friendly label for the task in a few words, one line of at most 100 characters. It is shown wherever the task is; without one, its ticket is shown there.",
+            "type": "string",
+            "minLength": 1
           },
           "ticket": {
             "type": "string",

@@ -1,7 +1,7 @@
 import type { RunOptions } from "../actions/run.js";
 import type { CliCommand } from "../context.js";
 
-/** `ofs run "<request>" [--factory F] [--stage S] [--risk T] [--effort L] [--criteria F] [--ticket K] [--onto T] [--attach F] [--detach] [--json]` */
+/** `ofs run "<request>" [--factory F] [--stage S] [--risk T] [--effort L] [--criteria F] [--name N] [--ticket K] [--onto T] [--attach F] [--detach] [--json]` */
 export const runCommand: CliCommand = {
   register(program, context) {
     program
@@ -24,12 +24,16 @@ export const runCommand: CliCommand = {
       )
       .option(
         "--effort <level>",
-        "reasoning level for this task only, in place of the configured one: `<level>` for the role `worker` (the implementer), or `<role>=<level>` for another role; repeatable (docs/cli.md)",
+        "reasoning level for this task only, in place of the configured one: `<level>` for the role `implementer`, or `<role>=<level>` for another role; repeatable (docs/cli.md)",
         (value: string, all: string[] = []) => [...all, value],
       )
       .option(
         "--criteria <file>",
         "a text file with the acceptance criteria of the request: a numbered list, or paragraphs separated by a blank line (docs/cli.md). They are recorded with the task as AC1, AC2, ..., given to the implementing stages and validated by a review",
+      )
+      .option(
+        "--name <text>",
+        "a friendly label for the task, one line of at most 100 characters; it is shown wherever the task is (without one, its ticket is shown there)",
       )
       .option(
         "--ticket <key>",
@@ -44,10 +48,7 @@ export const runCommand: CliCommand = {
         "attach a document to the task (.html, .htm, .md or .txt; repeatable)",
         (file: string, all: string[] = []) => [...all, file],
       )
-      .option(
-        "--detach",
-        "only queue the task; a runtime process (ofs start) runs it",
-      )
+      .option("--detach", "only queue the task; a runner (ofs start) runs it")
       .option("--json", "print only the result, as JSON")
       .action(async (request: string, opts: RunOptions) => {
         const { runAction } = await import("../actions/run.js");

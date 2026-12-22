@@ -68,7 +68,7 @@ describe("eval (e): ofs start --drain", () => {
         `queue-factory ${taskId} waiting_gate at gate ship \\((g-[a-z0-9]+)\\)`,
       ),
     );
-    expect(first.out).toContain("runtime stopped: 1 run, 0 with errors");
+    expect(first.out).toContain("runner stopped: 1 run, 0 with errors");
     const gateId = present(
       /at gate ship \((g-[a-z0-9]+)\)/.exec(first.out)?.[1],
       "the gate id",
@@ -76,7 +76,7 @@ describe("eval (e): ofs start --drain", () => {
 
     // Nothing runnable while the gate is open: drain exits at once.
     const idle = await cli(["start", "--drain"], opts);
-    expect(idle.out).toContain("runtime stopped: 0 runs");
+    expect(idle.out).toContain("runner stopped: 0 runs");
 
     // Answer without running; the runtime process picks the task up.
     const answered = await cli(["answer", gateId, "approve", "--no-run"], opts);
@@ -175,7 +175,7 @@ describe("eval (e): ofs start --drain", () => {
     expect(started.out).toContain(
       `broken-factory ${taskId} stopped with an error: repository acme-test/nowhere has no checkout on this machine. Map it with: ofs checkout acme-test/nowhere <dir>`,
     );
-    expect(started.out).toContain("runtime stopped: 1 run, 1 with errors");
+    expect(started.out).toContain("runner stopped: 1 run, 1 with errors");
   });
 });
 
@@ -196,7 +196,7 @@ describe("the ofs start lock", () => {
       const viaCli = await cli(["start", "--drain"], { home });
       expect(viaCli.code).toBe(2);
       expect(viaCli.err).toContain(
-        `another runtime process (pid ${process.pid}) is running`,
+        `another runner (pid ${process.pid}) is running`,
       );
       controller.abort();
       await loop;
@@ -259,9 +259,7 @@ describe("ofs start with a live runtime process", () => {
       await new Promise((r) => setTimeout(r, 30));
       const answered = await cli(["answer", gateId, "approve"], opts);
       expect(answered.code).toBe(0);
-      expect(answered.out).toContain(
-        `the runtime process picks task ${taskId} up`,
-      );
+      expect(answered.out).toContain(`the runner picks task ${taskId} up`);
       expect(answered.out).not.toContain("completed");
       // The deadline only finds a task the running process never picks up: the loop leaves as
       // soon as it is completed, and a loaded machine takes longer to get there.

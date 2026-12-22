@@ -17,6 +17,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { isAbsolute, join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { parse, stringify } from "yaml";
 import { z } from "zod";
 import { ofsHome } from "../exec/home.js";
@@ -148,7 +149,7 @@ const commandsSchema = z
 
 const mcpSchema = z
   .object({
-    /** `start_task` starts a detached `ofs start --drain` when no runtime process is alive. */
+    /** `start_task` starts a detached `ofs start --drain` when no runner is alive. */
     autoStart: z.boolean().default(true),
   })
   .strict();
@@ -306,6 +307,11 @@ export function parseConfig(
   ).diagnostics) {
     problems.push(`  ${d.message}`);
   }
+  const { implementer, worker } = config.roles ?? {};
+  if (implementer && worker && !isDeepStrictEqual(implementer, worker))
+    problems.push(
+      "  roles: `roles.implementer` and `roles.worker` are the same role and are given different values; keep `roles.implementer`",
+    );
   if (problems.length > 0)
     throw new MachineConfigError(
       `${where} is invalid:\n${problems.join("\n")}`,
@@ -313,10 +319,19 @@ export function parseConfig(
   return config;
 }
 
-/** Reads `$OFS_HOME/config.yaml`. A missing file is the default config. */
+/** `$OFS_HOME/config.yaml`, or the default config; `implementer` is also under its older name `worker` (D-names-1). */
 export function readConfig(
   env: NodeJS.ProcessEnv = process.env,
 ): MachineConfig {
+  const config = readWritten(env);
+  const role = config.roles?.["implementer"] ?? config.roles?.["worker"];
+  if (role === undefined) return config;
+  const roles = { ...config.roles, implementer: role, worker: role };
+  return { ...config, roles };
+}
+
+/** The config with the keys the file has, as it is changed and written back. */
+function readWritten(env: NodeJS.ProcessEnv): MachineConfig {
   const file = configPath(env);
   if (!existsSync(file)) return defaultConfig();
   let raw: unknown;
@@ -462,12 +477,12 @@ export function writeConfig(
   }
 }
 
-/** Read, change, write. */
+/** Read, change, write. The file keeps the name it gives a role (`readConfig`). */
 export function updateConfig<T>(
   env: NodeJS.ProcessEnv,
   change: (config: MachineConfig) => T,
 ): T {
-  const config = readConfig(env);
+  const config = readWritten(env);
   const result = change(config);
   writeConfig(config, env);
   return result;

@@ -12,8 +12,23 @@ import type { OfsEvent } from "./events.js";
 /** A reasoning level per role name, as the task recorded it. */
 export type TaskEffort = Record<string, string>;
 
-/** The role the plain form (`--effort high`) names: the worker that does the work. */
-const DEFAULT_EFFORT_ROLE = "worker";
+/** The role the plain form (`--effort high`) names: the one that writes the code. */
+const IMPLEMENTER = "implementer";
+/**
+ * The older name of that role, still read as the same role (D-names-1). An effort is recorded
+ * under it, so that the events and the JSON answers keep the key they always had.
+ */
+const IMPLEMENTER_KEY = "worker";
+
+/** The key a role's level is recorded under. */
+function effortKey(role: string): string {
+  return role === IMPLEMENTER ? IMPLEMENTER_KEY : role;
+}
+
+/** The name a person reads for a recorded key. */
+function shownRole(key: string): string {
+  return key === IMPLEMENTER_KEY ? IMPLEMENTER : key;
+}
 
 /**
  * What a level may look like. Which levels exist is the agent's own business (each adapter
@@ -27,22 +42,23 @@ function pairProblem(role: string, level: string): string | undefined {
   if (!ROLE_NAME.test(role))
     return `${JSON.stringify(role)} is not a role name: a letter or digit, then letters, digits, \`-\` and \`_\``;
   if (!LEVEL_PATTERN.test(level))
-    return `the level of role \`${role}\` is ${JSON.stringify(level)}, which is not ${EFFORT_LEVEL_RULE}`;
+    return `the level of role \`${shownRole(role)}\` is ${JSON.stringify(level)}, which is not ${EFFORT_LEVEL_RULE}`;
   return undefined;
 }
 
 /**
  * The level an effort names for a role, when it names one. Own entries only: `constructor` and
  * `toString` are role names like any other, and what a task did not ask for must not come out of
- * `Object.prototype`.
+ * `Object.prototype`. The implementer's level is found under either of its two names.
  */
 export function effortLevel(
   effort: TaskEffort,
   role: string | undefined,
 ): string | undefined {
-  return role !== undefined && Object.hasOwn(effort, role)
-    ? effort[role]
-    : undefined;
+  if (role === undefined) return undefined;
+  const key = effortKey(role);
+  const name = [key, shownRole(key)].find((n) => Object.hasOwn(effort, n));
+  return name === undefined ? undefined : effort[name];
 }
 
 /** The first rule an effort breaks, or undefined when every role and level fits. */
@@ -56,8 +72,8 @@ export function effortProblem(effort: TaskEffort): string | undefined {
 
 /**
  * The values of `--effort` (and of `start_task`'s `effort`) as one effort: `high` is the level of
- * the role `worker`, `reviewer=high` names another role, and the same role twice is a mistake,
- * not a silent last word.
+ * the role `implementer` (`worker` is its older name), `reviewer=high` names another role, and the
+ * same role twice is a mistake, not a silent last word.
  */
 export function parseEffort(
   values: readonly string[],
@@ -65,7 +81,7 @@ export function parseEffort(
   const effort: TaskEffort = {};
   for (const value of values) {
     const at = value.indexOf("=");
-    const role = at < 0 ? DEFAULT_EFFORT_ROLE : value.slice(0, at);
+    const role = effortKey(at < 0 ? IMPLEMENTER : value.slice(0, at));
     const level = at < 0 ? value : value.slice(at + 1);
     const problem = pairProblem(role, level);
     if (problem !== undefined) return { problem };
@@ -74,7 +90,7 @@ export function parseEffort(
     const earlier = effortLevel(effort, role);
     if (earlier !== undefined)
       return {
-        problem: `role \`${role}\` is given twice (\`${earlier}\` and \`${level}\`)`,
+        problem: `role \`${shownRole(role)}\` is given twice (\`${earlier}\` and \`${level}\`)`,
       };
     effort[role] = level;
   }
@@ -103,9 +119,9 @@ export function withTaskEffort(
   return { ...worker, harness: { ...worker.harness, reasoningLevel: level } };
 }
 
-/** `worker=high, reviewer=low`: how `ofs show` and the task's log line say it. */
+/** `implementer=high, reviewer=low`: how `ofs show` and the task's log line say it. */
 export function effortText(effort: TaskEffort): string {
   return Object.entries(effort)
-    .map(([role, level]) => `${role}=${level}`)
+    .map(([role, level]) => `${shownRole(role)}=${level}`)
     .join(", ");
 }

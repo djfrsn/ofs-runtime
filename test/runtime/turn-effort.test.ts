@@ -350,7 +350,7 @@ describe("where else the effort a turn reports is read", () => {
       source: "selected",
     });
     const text = await cli(["show", taskId], { home });
-    expect(text.out).toContain("  effort: worker=high\n");
+    expect(text.out).toContain("  effort: implementer=high\n");
     expect(text.out).toMatch(
       /^ {2}reported effort: .*high \(selected\) on 1 turn/m,
     );

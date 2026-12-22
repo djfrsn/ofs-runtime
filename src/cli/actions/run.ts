@@ -20,10 +20,12 @@ export interface RunOptions {
   factory?: string;
   stage?: string;
   risk?: string;
-  /** `<level>` (the role `worker`) or `<role>=<level>`, once per role. */
+  /** `<level>` (the role `implementer`) or `<role>=<level>`, once per role. */
   effort?: string[];
   /** A text file with the acceptance criteria of the request. */
   criteria?: string;
+  /** A friendly label for the task. */
+  name?: string;
   ticket?: string;
   onto?: string;
   attach?: string[];
@@ -64,6 +66,7 @@ function startOptions(request: string, opts: RunOptions): StartOptions {
   if (opts.factory !== undefined) start.factory = opts.factory;
   if (opts.stage !== undefined) start.entryStage = opts.stage;
   if (opts.risk !== undefined && isTier(opts.risk)) start.risk = opts.risk;
+  if (opts.name !== undefined) start.name = opts.name;
   if (opts.ticket !== undefined) start.ticket = opts.ticket;
   if (opts.onto !== undefined) start.onto = opts.onto;
   if (opts.detach) start.detach = true;
@@ -122,7 +125,7 @@ export function runAction(
         );
         if (!runtimeProcessAlive(runtime))
           io.stdout(
-            "no runtime process is running; start one with: ofs start (or run it here with: ofs resume " +
+            "no runner is running; start one with: ofs start (or run it here with: ofs resume " +
               task.id +
               ")\n",
           );

@@ -84,6 +84,8 @@ export interface PayloadMap extends ModulePayloads {
     risk?: RiskTier;
     /** The ticket key of the task (`ofs run --ticket`, `start_task`): docs/delivery.md. */
     ticket?: string;
+    /** The task's friendly name (`ofs run --name`, `start_task`): a label (`task-name.ts`). */
+    name?: string;
     /**
      * The name of the task's branch, decided when it is created (`src/exec/task-branch.ts`):
      * `ofs/<key>-<task id>` with a ticket key, `ofs/<task id>` without. Absent in a log written

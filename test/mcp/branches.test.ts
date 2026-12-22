@@ -67,8 +67,8 @@ describe("error text", () => {
 
 describe("what each status means", () => {
   it.each([
-    ["queued", "Waiting for a runtime process"],
-    ["running", "A runtime process is working on it."],
+    ["queued", "Waiting for a runner"],
+    ["running", "A runner is working on it."],
     ["waiting_gate", "Stopped at a gate"],
     ["waiting_retry", "asked to be run again later"],
     ["completed", "Finished."],

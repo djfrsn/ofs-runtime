@@ -30,6 +30,26 @@ Task and gate ids (`t-k3m9qa`, `g-x7cw2p`) are looked up across every registered
 `show`, `log`, `answer`, `cancel`, `retry`, `resolve <task>`, `accept` and `resume` need no
 `--factory`.
 
+## Older names
+
+These names were changed (D-names-1). The older one stays as an alias and does the same:
+
+| Name | Alias |
+| --- | --- |
+| `ofs gates` | `ofs inbox` |
+| the role `implementer`: the key `roles.implementer` of the machine config ([`config.md`](config.md)), `x-role: implementer` of a factory's worker, `ofs run --effort implementer=<level>` and `effort` of the MCP tool `start_task` | `worker` in the same places |
+
+No other command and no MCP tool was renamed (the tool for open gates was `list_gates` already).
+
+**Not renamed**: the event types in a task's log, the field names of JSON answers and of the
+control room's API, ids, and the flags that existed. So a task's effort for the implementer is
+still under the key `worker` in the log and in JSON, `start_task` still answers with
+`runtimeProcess`, and `--ticket` still names the task's branch. `workers:` in a factory's files, and
+the word worker for what is defined there, are the Open Factory Spec's and stay.
+
+The **runner** is the process `ofs start` runs. (The events `runner.started` and `runner.stopped` in
+a task's log are older and wider: any process that runs the task writes them, `ofs run` too.)
+
 ## Commands
 
 ### `ofs validate <dir> [--json] [--source <path-or-git> ...] [--refresh] [--offline]`
@@ -342,7 +362,7 @@ whatever the agent itself is configured with, unless the adapter passes it in an
 variable). Exit 2 for an unknown adapter, which lists the known ones; exit 1 when the agent is
 not installed, is not signed in, or stops with an error — each naming what to do about it.
 
-### `ofs run "<request>" [--factory F] [--stage S] [--risk low|medium|high] [--effort L] [--criteria <file>] [--ticket K] [--onto T] [--attach <file>] [--detach] [--json]`
+### `ofs run "<request>" [--factory F] [--stage S] [--risk low|medium|high] [--effort L] [--criteria <file>] [--name N] [--ticket K] [--onto T] [--attach <file>] [--detach] [--json]`
 
 Creates a task and runs it here until it completes, fails or waits at a gate, printing each
 step as it is committed. At a gate it prints the gate id, the question, the allowed answers and
@@ -387,8 +407,8 @@ request without criteria is refused before the task exists (exit 2), in the same
 config gives the role (`roles.<role>.reasoningLevel`, [`config.md`](config.md)). Hard work can
 have a high level without every task paying for it.
 
-`--effort high` is the level of the role **`worker`** — the one that does the work — and of that
-role only: the reviewer, the routing worker (the foreman) and the reporter keep their configured
+`--effort high` is the level of the role **`implementer`** — the one that does the work, `worker` by
+its [older name](#older-names) — and of that role only: the reviewer, the routing worker (the foreman) and the reporter keep their configured
 levels. `--effort <role>=<level>` names another role, and the option may be given more than once
 (the same role twice is a usage error, not a silent last word):
 
@@ -415,8 +435,8 @@ a task continued with `ofs resume`, an `ofs retry` and every rework round. A ses
 reopens that no longer offers the level is given up on and the work goes on in a new conversation
 with the earlier context replayed, rather than failing a task that only had to be resumed
 ([`harness.md`](harness.md#sessions)). It is recorded on
-`task.created`, so it is in the task's log, in `ofs show` (`effort: worker=high`, field `effort`
-with `--json`), in the MCP task record and in the control room's API. A task started with
+`task.created`, so it is in the task's log, in `ofs show` (`effort: implementer=high`, field `effort`
+with `--json`, where the key is `worker`), in the MCP task record and in the control room's API. A task started with
 `--onto` does **not** inherit the parent's level; give it its own. The runtime never sets a level
 itself: it is not computed from the risk tier, the files changed or anything else.
 
@@ -429,8 +449,19 @@ the level it runs at ([`review.md`](review.md#the-most-independent-reviewer)). T
 really runs at is in its `review.assigned` event, resolved when the visit started
 ([`events.md`](events.md)).
 
+**`--name <text>`** gives the task a friendly label, for people. It is shown by `ofs tasks`,
+`ofs show` and `ofs gates`, and is the field `name` of their `--json`, of the MCP records and of
+the control room's API. A task without one has no such field, and its ticket stands where a name
+would. A name is one line of plain text, at most 100 characters and not empty; anything else is a
+usage error (exit 2) before the task is created. It is only a label: it is in no branch, two tasks
+may have the same one, and a command finds a task by its id or its ticket key.
+
+```console
+$ ofs run "The login form refuses valid passwords" --name "Fix login" --ticket OFS-13
+```
+
 **`--ticket <key>`** records the ticket — or the slice of the plan — this task belongs to. The key
-is shown wherever the task is (`ofs tasks`, `ofs show`, `ofs log`, `ofs inbox`, the line a run
+is shown wherever the task is (`ofs tasks`, `ofs show`, `ofs log`, `ofs gates`, the line a run
 ends with — `task t-k3m9qa (ticket 0.2.5-2) completed` — and the field `ticket` of the outcome
 `--json` prints, the MCP task record and the control room), **names the task** wherever a task id
 does
@@ -545,12 +576,12 @@ task t-k3m9qa in web-factory stopped with this error and is queued; its state an
 
 ### `ofs start [--drain]`
 
-The long-running runtime process for every registered factory. It picks up queued tasks, tasks
+The runner: one long-running process for every registered factory. It picks up queued tasks, tasks
 whose gate has been answered, tasks left running by a process that died (once their lease
 expired), tasks whose waiting command stage is due to run again, and finished tasks whose
 `x-ofs.finally` steps a dead process left unfinished — within the parallel limit. One per
 `$OFS_HOME`: a second one exits with code 2. Its heartbeat tells `answer` and `retry` that a
-runtime process will continue the task. `--drain` exits when nothing is runnable, which a task
+runner will continue the task. `--drain` exits when nothing is runnable, which a task
 waiting for a time that has not come is not. A task whose run stops with an error is not retried
 for a minute (with `--drain`, not again in this process). Each run reads the factory's files
 again: when they changed since the build the process keeps, the task runs on a new build of them,
@@ -581,20 +612,20 @@ the MCP server never do ([`execution.md`](execution.md#poll-triggers)).
 
 ```console
 $ ofs start --drain
-runtime started: 2 factories, up to 2 tasks at a time (drain)
+runner started: 2 factories, up to 2 tasks at a time (drain)
 running web-factory t-k3m9qa (queued)
 poll web-factory/issues: 2 items, 1 new; started t-p4n8vd (issue-12)
 web-factory t-k3m9qa waiting_gate at gate ship (g-x7cw2p)
 running web-factory t-p4n8vd (queued)
 web-factory t-p4n8vd waiting_gate at gate ship (g-m2qa7c)
-runtime stopped: 2 runs, 0 with errors
+runner stopped: 2 runs, 0 with errors
 ```
 
 What is armed and what it did: [`ofs triggers`](#ofs-triggers-automation---factory-f---limit-n---failed---json).
 
 ### `ofs stop [--now]`
 
-Asks the runtime process of this `$OFS_HOME` (`ofs start`, also one the MCP server started) to
+Asks the runner of this `$OFS_HOME` (`ofs start`, also one the MCP server started) to
 stop, and returns when that process has exited. The process starts no new step, lets each running
 step end and commit (an agent's turn, a check, a command stage), and exits; every task goes on from
 there at the next start, and no turn is paid for twice. A turn can take long, and the command waits
@@ -602,8 +633,8 @@ as long as it takes. Ctrl-C ends only the waiting: the process still stops.
 
 ```console
 $ ofs stop
-stopping the runtime process (pid 41234): waiting for 2 running steps to end
-the runtime process (pid 41234) stopped: waited 3m 12s for 2 running steps
+stopping the runner (pid 41234): waiting for 2 running steps to end
+the runner (pid 41234) stopped: waited 3m 12s for 2 running steps
 ```
 
 `--now` does not wait. The agents and commands that run are stopped, their steps are not
@@ -620,14 +651,14 @@ next start does depends on the step that was cut:
 
 It also works while an `ofs stop` without it is waiting; that one then says that it was overtaken.
 
-With no runtime process, or when a dead one only left its heartbeat behind, it says so and exits 0
+With no runner, or when a dead one only left its heartbeat behind, it says so and exits 0
 at once. It exits 1, with the reason, when the process cannot be asked (it runs a version from
 before this command: stop that one with Ctrl-C), when a process with the recorded id still runs but
 its heartbeat stopped (nothing is asked of it: it hangs, the machine was asleep a moment ago, or
 the id belongs to another program by now), and when it was asked but no longer answers and does not
 exit. The request is written to `runtime.db`, where the process looks for it, and is no
-signal, so it works the same on Windows. A foreground `ofs run` or `ofs resume` is not a runtime
-process and is not stopped.
+signal, so it works the same on Windows. A foreground `ofs run` or `ofs resume` is not the runner
+and is not stopped.
 
 An agent of a running task is refused (exit code 2, `OFS_AGENT_SESSION` is set): it would wait for
 its own turn. A command the runtime runs (a command stage, a check, a setup or `finally` step) is
@@ -636,7 +667,7 @@ that step's time limit.
 
 ### `ofs restart [--drain]`
 
-`ofs stop`, and then this command becomes the runtime process, as [`ofs start`](#ofs-start---drain)
+`ofs stop`, and then this command becomes the runner, as [`ofs start`](#ofs-start---drain)
 with the same options. It is the one command to run after the runtime itself was updated: the
 running steps end on the old version and the tasks go on with the new one. Like `ofs start` it
 keeps running, so a script or an agent runs it in the background. When nothing ran it just starts.
@@ -744,12 +775,13 @@ the automation has in all). A poll is its row of the poll log
 `new`, `started[]` (`key`, `taskId`), `held[]` (keys), `refused[]` (`key`, `reason`) and
 `output` (the tail of a failed poll's output).
 
-### `ofs inbox [--json]`
+### `ofs gates [--json]`
 
-The open gates of every factory, each labelled with its factory, task, stage, gate name,
-question, allowed answers and age. The task's **ticket key** is named beside its id when it carries
-one (`web-factory / task t-k3m9qa (ticket 0.2.5-2) / stage implement / gate ship`; field `ticket`
-with `--json`), so a person can tell which slice of the plan each gate belongs to. A gate someone said they are looking at carries a
+Alias: `ofs inbox`. The open gates of every factory, each labelled with its factory, task, stage,
+gate name, question, allowed answers and age. The task's **name** and **ticket key** stand beside its
+id when it has them
+(`web-factory / task t-k3m9qa "Fix login" (ticket 0.2.5-2) / stage implement / gate ship`; fields
+`name` and `ticket` with `--json`), so a person can tell which slice of the plan each gate belongs to. A gate someone said they are looking at carries a
 `note: ...` line with who, how long ago and what they are doing, marked `(stale)` past the
 machine's limit (`ofs gate note`); it says nothing about who may answer.
 
@@ -813,7 +845,7 @@ while reads again rather than ageing it itself: the control room's gate views re
 $ ofs gate note g-x7cw2p --text "verifying the branch, checks running"
 noted gate ship (g-x7cw2p) of task t-k3m9qa in web-factory as human: verifying the branch, checks running
 
-$ ofs inbox
+$ ofs gates
 gate g-x7cw2p  web-factory / task t-k3m9qa / stage implement / gate ship  (open 42m)
   question: Ship the change?
   note: human, 5m ago: verifying the branch, checks running
@@ -827,9 +859,10 @@ withdrew the note on gate ship (g-x7cw2p) of task t-k3m9qa in web-factory
 ### `ofs tasks [--factory F] [--ticket K] [--json]`
 
 Tasks of the chosen factory; of every factory when neither `--factory` nor the current
-directory chooses one. The columns are the task id, its **ticket key** (empty when it has none),
-the status, the factory, the time it was created and the first line of the request; with `--json`
-the key is the field `ticket`. A held task has a `held: ...` line under it (see `ofs show`). A task
+directory chooses one. The columns are the task id, its **name** with its **ticket key** in
+parentheses (the key alone when it has no name, empty when it has neither), the status, the factory,
+the time it was created and the first line of the request; with `--json` they are the fields `name`
+and `ticket`. A held task has a `held: ...` line under it (see `ofs show`). A task
 a person finished by hand reads `failed (resolved)` or `cancelled (resolved)` in the status column
 (`ofs resolve <task>`).
 
@@ -888,7 +921,8 @@ flag instead: `ofs score --task agreement`.
 
 ### `ofs show <task> [--json] [--times] [--wide]`
 
-The **ticket key** of the task on a line of its own when it carries one (`ticket: 0.2.5-2`, field
+The **name** of the task on a line of its own when it has one (`name: Fix login`, field `name` with
+`--json`); its **ticket key** on another when it carries one (`ticket: 0.2.5-2`, field
 `ticket` with `--json`, and the same field in `ofs tasks --json`, the MCP task record and the
 control room's API); for a task a poll trigger started, the automation and the item's key it
 came from (`started by: automation issues, item "issue-12"`, field `trigger` with `--json`:
@@ -901,7 +935,7 @@ uncommitted changes in the factory's folder`, or `not recorded` for a task from 
 recorded; field `factorySource`, also in the MCP task record and the control room's API —
 [`execution.md`](execution.md#where-the-files-come-from)), what holds the task until a person acts (a line `held: ...` for each, field `holds` with
 `--json`), the reasoning level the task asked for when it asked for one
-(`effort: worker=high`, field `effort`), workspace, and for each repository the task
+(`effort: implementer=high`, field `effort`), workspace, and for each repository the task
 branch **as the task's own log records it** (never rebuilt from the id, and never read from the
 workspace manifest, which an agent can write), the worktree path, the
 base and head commits and a `git -C <checkout> log --oneline <base>..<branch>` command to look at
@@ -1254,8 +1288,8 @@ opened again, and the task waits there until a person answers it with `ofs answe
 Cancels a task that has not finished, a task waiting to run a command again included: no later
 run happens. Its worktree and branch are kept until `ofs clean`. Human only.
 
-The command returns at once. When a runtime process (`ofs start`, or an `ofs run` in another
-terminal) is working on the task, that process notices the cancel at its next poll (half a
+The command returns at once. When the runner (`ofs start`), or an `ofs run` in another
+terminal, is working on the task, that process notices the cancel at its next poll (half a
 second by default) and **stops the work in flight**: an agent in a turn is told to stop
 (`session/cancel`) and killed if it has not stopped 10 seconds later (with its process group; on
 Windows the adapter process alone); a running check, `openIf` command or command stage is killed
@@ -1265,7 +1299,7 @@ starts the next queued task. The task stays `cancelled`: the stopped work is not
 ([`execution.md`](execution.md#a-cancel-while-a-runner-works)).
 
 When the factory declares `x-ofs.finally` steps, its files are the ones the task ran under, and
-no runtime process holds the task, **this
+no process is running the task, **this
 command runs them**, so it can take as long as the steps do. Each one is printed as it runs:
 
 ```console
@@ -1277,7 +1311,7 @@ task t-k3m9qa in web-factory is cancelled
 ### `ofs retry <task> [--note "..."] [--no-run] [--json]`
 
 Makes a failed task runnable again from the step that failed, then continues it here unless
-`--no-run` or a runtime process is alive. Human only.
+`--no-run` or a runner is alive. Human only.
 
 A task that failed because its command stage reached the limit of
 [`x-ofs.run.retry`](execution.md#running-a-command-again-later) runs that command again at once
@@ -1299,7 +1333,7 @@ error: task t-k3m9qa: the files of factory web-factory changed since the task st
 
 `ofs accept <task>` reads and validates the factory's files as they are now, logs
 `factory.accepted` with its digest, who and the channel, and continues the task here under the
-new files unless `--no-run` or a runtime process is alive. It refuses a finished task and a task
+new files unless `--no-run` or a runner is alive. It refuses a finished task and a task
 that already runs under these files.
 
 `--all` does the same for every unfinished task of the factory (`--factory`, or the current
@@ -1366,7 +1400,7 @@ that lists them, as it is everywhere else.
 Runs a benchmark suite of the factory: every configuration on every task, each trial in a clean
 worktree at the task's pinned commits. The outcome comes from the task's check commands; the
 judge's verdict is reported separately. Prints a comparison of the configurations and stores it.
-Benchmark trials never appear in `ofs tasks` or `ofs inbox`.
+Benchmark trials never appear in `ofs tasks` or `ofs gates`.
 
 A configuration that could not run — the provider or the configuration refused every turn, so
 nothing was measured — is reported as not run with the reason, kept out of the pass rates, named
@@ -1605,7 +1639,7 @@ terminal check do not apply. It is refused instead (exit 2, one sentence each) w
 
 The answer is logged with `by: "delegate"`, `delegate: <name>` and `rule` (the factory, gate,
 stage and answers of the rule that allowed it, as declared). `ofs log` prints
-`gate <gate> answered by <name> (delegate) via cli`, and `ofs show --json`, `ofs inbox --json`,
+`gate <gate> answered by <name> (delegate) via cli`, and `ofs show --json`, `ofs gates --json`,
 the MCP task record and the control room's API carry the same words in `answerer`, beside
 `answeredBy` (the kind) and `delegate` (the name). A delegate answers **through the CLI only**:
 the MCP server has no tool for it, and the control room cannot answer at all.

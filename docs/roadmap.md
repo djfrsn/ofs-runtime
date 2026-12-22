@@ -54,7 +54,7 @@ Control-room items say whether they concern the **server** (routes, numbers; kep
   the "extra" environment, which wins over the rule; it now hands the rule instead (239). `ofs doctor`
   prints the names. Not under the rule, on purpose: the runtime's own `git` commands (worktrees,
   checkouts, fetching components), a reviewer benchmark's fixture generator, the program that
-  opens the evidence sheet or the control room, the runtime process that the MCP server starts,
+  opens the evidence sheet or the control room, the runner that the MCP server starts,
   and agent processes (`src/harness/env.ts`). None of them is a command a factory or an agent
   writes. Source: code.
 - **E4. The rules that keep agents away from the human-only commands and the state folder match
@@ -99,7 +99,7 @@ Control-room items say whether they concern the **server** (routes, numbers; kep
   after the checks and the review if it names a later stage (`src/mcp/tools.ts`; `entryStage` in
   `src/exec/executor.ts`). Source: code.
 - **E7. A task's rules can change while it runs.** Detected now (decisions 256 to
-  259). A runtime process keeps a build of a factory while the factory has a task in flight, and each
+  259). A runner keeps a build of a factory while the factory has a task in flight, and each
   run reads the files again and runs on a build of them (`src/runtime/runtime.ts`, `use`; decision
   260), so a kept build never stops a task; every new process (a resume after a gate, a
   crash) reads the files again. `task.created` now records a

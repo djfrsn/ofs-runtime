@@ -115,7 +115,7 @@ function describe(e: OfsEvent, taskPrefix: string): string | undefined {
 /** Why work in flight was stopped (`work.stopped`). */
 const STOPPED_FOR = {
   cancelled: "the task was cancelled",
-  quit: "the runtime was told to quit",
+  quit: "the runner was told to quit",
 };
 
 /** A task's own events, its runners and errors. */
