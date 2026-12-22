@@ -1,11 +1,11 @@
 /**
  * The work of `ofs log`; `src/cli/commands/log.ts` declares the command.
  *
- * The text has a header naming the task, its factory and its ticket key, so a reader who looked
- * the task up by key sees which task they got. `--json` has none: its lines are the events
- * exactly as stored, and `task.created` carries the key among them.
+ * The text has a header with the task's id and name, its factory and its ticket key, so a reader
+ * who looked the task up by key sees which task they got. `--json` has none: its lines are the
+ * events exactly as stored, and `task.created` carries the name and the key among them.
  */
-import { taskTicket } from "../../deliver/state.js";
+import { taskLabels } from "../../deliver/state.js";
 import { renderLogJsonl, renderLogText } from "../../exec/log.js";
 import { readTaskLog } from "../../runtime/read.js";
 import type { CliContext } from "../context.js";
@@ -30,12 +30,12 @@ export function logAction(
       context.io.stdout(renderLogJsonl(events));
       return EXIT.ok;
     }
-    const ticket = taskTicket(events);
+    const { ticket, name } = taskLabels(events);
     const created = events.find((e) => e.type === "task.created");
     const trigger =
       created?.type === "task.created" ? created.payload.trigger : undefined;
     context.io.stdout(
-      `task ${log.taskId} in ${log.factory.name}${ticket === undefined ? "" : ` (ticket ${ticket})`}${trigger === undefined ? "" : ` (started by automation ${trigger.automation}, item ${JSON.stringify(trigger.key)})`}\n`,
+      `task ${log.taskId}${name === undefined ? "" : ` "${name}"`} in ${log.factory.name}${ticket === undefined ? "" : ` (ticket ${ticket})`}${trigger === undefined ? "" : ` (started by automation ${trigger.automation}, item ${JSON.stringify(trigger.key)})`}\n`,
     );
     context.io.stdout(renderLogText(events));
     return EXIT.ok;

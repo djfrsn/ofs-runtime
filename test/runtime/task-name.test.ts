@@ -27,6 +27,8 @@ const temp = useTemp();
 const NAME = "Fix login";
 
 const Named = z.looseObject({ name: z.string().optional() });
+/** What `ofs run --json` prints when the run ends: the outcome is the `RunSummary`. */
+const Ran = z.looseObject({ outcome: Named });
 const Listed = z.looseObject({ id: z.string(), name: z.string().optional() });
 const Gate = z.looseObject({ taskId: z.string(), name: z.string().optional() });
 
@@ -74,6 +76,25 @@ describe("a task started with --name", () => {
     const open = await out(s, "gates");
     expect(open).toContain(`task ${id} "${NAME}" / stage implement`);
     expect(open).toContain(`task ${both} "${NAME}" (ticket ${KEY}) / stage`);
+  });
+
+  it("has it in the outcome of ofs run, printed and as JSON, and in ofs log", async () => {
+    const s = await scratchHome(temp, "outcome");
+    const start = ["run", "the login fails", "--factory", s.factory];
+    const flags = ["--name", NAME, "--ticket", KEY];
+
+    const printed = await out(s, ...start, ...flags);
+    const id = taskIdFrom(printed);
+    const named = `task ${id} "${NAME}"`;
+    expect(printed).toContain(`${named} (ticket ${KEY}) waits at a gate\n`);
+    expect(await out(s, "log", id)).toContain(
+      `${named} in ${s.factory} (ticket ${KEY})\n`,
+    );
+
+    const ended = await out(s, ...start, ...flags, "--json");
+    expect(parseJson(Ran, ended).outcome.name).toBe(NAME);
+    const plain = await out(s, ...start, "--json");
+    expect(parseJson(Ran, plain).outcome).not.toHaveProperty("name");
   });
 
   it("has it in the MCP records and in the control room's API", async () => {

@@ -364,7 +364,10 @@ export interface FinallyProblemView {
   name: string;
   /** The end it followed: `completed`, `failed` or `cancelled`. */
   end: string;
-  /** `fail`, `timeout`, `not-started`, or `started` for a step the process died in. */
+  /**
+   * `fail`, `timeout`, `not-started`, `started` for a step the process died in, or `not-run` for
+   * one that was not run because the factory's files changed before it started.
+   */
   result: string;
   exitCode?: number | null;
   /** What went wrong and where its output is. */

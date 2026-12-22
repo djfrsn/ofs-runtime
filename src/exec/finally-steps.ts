@@ -19,7 +19,7 @@ import {
   type RunShell,
 } from "./config.js";
 import type { OfsEvent } from "./events.js";
-import { lastEnd, type TaskEnd } from "./finally-log.js";
+import { lastEnd, type EndRecord, type TaskEnd } from "./finally-log.js";
 
 export * from "./finally-log.js";
 
@@ -199,7 +199,7 @@ export interface StepState {
 export function stepStates(
   events: readonly OfsEvent[],
   endSeq: number,
-  steps: readonly FinallyStep[],
+  steps: readonly Pick<FinallyStep, "name">[],
 ): StepState[] {
   const started = new Set<string>();
   const ended = new Set<string>();
@@ -230,4 +230,45 @@ export function pendingFinally(
   return stepStates(events, end.seq, steps).some(
     (state) => !state.ended && !state.dangling,
   );
+}
+
+/**
+ * The steps the log says the task's end owed (`finally.owed`) that never started, while no
+ * `finally.not_run` of that end says so yet; undefined when there are none. Read from the log
+ * alone, so it holds when the factory's files no longer declare those steps.
+ */
+export function unrunSteps(
+  events: readonly OfsEvent[],
+): { end: EndRecord; steps: string[] } | undefined {
+  const end = lastEnd(events);
+  if (end === undefined) return undefined;
+  let owed: string[] = [];
+  for (const event of events) {
+    if (event.type === "finally.owed" && event.payload.endSeq === end.seq)
+      owed = event.payload.steps;
+    else if (
+      event.type === "finally.not_run" &&
+      event.payload.endSeq === end.seq
+    )
+      return undefined;
+  }
+  const steps = stepStates(
+    events,
+    end.seq,
+    owed.map((name) => ({ name })),
+  )
+    .filter((state) => !state.ended && !state.dangling)
+    .map((state) => state.name);
+  return steps.length === 0 ? undefined : { end, steps };
+}
+
+/**
+ * Whether a process has something to do for the task's end: steps of `steps` to run, or steps of
+ * the end to record as not run. Which of the two it is, the run decides (`Executor.run`).
+ */
+export function endOwes(
+  events: readonly OfsEvent[],
+  steps: readonly FinallyStep[],
+): boolean {
+  return pendingFinally(events, steps) || unrunSteps(events) !== undefined;
 }

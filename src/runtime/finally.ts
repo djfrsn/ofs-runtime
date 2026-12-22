@@ -86,6 +86,15 @@ function readFinallySteps(path: string): FinallyStep[] | undefined {
   return steps;
 }
 
+/** The steps the registered folder declares now; undefined when they cannot be read. */
+export function folderFinallySteps(path: string): FinallyStep[] | undefined {
+  try {
+    return readFinallySteps(path);
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Whether the factory's files, as they are now, are the ones the task ran under. The steps of an
  * end are commands of those files: under other files (changed and not accepted, or not valid)

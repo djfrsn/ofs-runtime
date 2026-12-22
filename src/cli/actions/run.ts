@@ -121,7 +121,7 @@ export function runAction(
       else {
         // The key beside the id, so a queued task says which slice of the plan it is (403).
         io.stdout(
-          `queued ${taskName(task.id, task.ticket)} in ${task.factory.name}\n`,
+          `queued ${taskName(task.id, task.ticket, task.name)} in ${task.factory.name}\n`,
         );
         if (!runtimeProcessAlive(runtime))
           io.stdout(

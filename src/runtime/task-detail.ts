@@ -41,7 +41,13 @@ interface FinallyStepSummary {
   name: string;
   /** The end the run belongs to. */
   end: string;
-  result: "success" | "fail" | "timeout" | "not-started" | "started";
+  result:
+    | "success"
+    | "fail"
+    | "timeout"
+    | "not-started"
+    | "started"
+    | "not-run";
   exitCode?: number | null;
   /** Why it did not succeed; absent for a step that succeeded. */
   reason?: string;
@@ -91,8 +97,9 @@ export interface TaskDetail extends TaskSummary {
 
 /**
  * The `x-ofs.finally` steps of the task's last end that did not succeed, from the log: a step
- * that failed, timed out or could not be started, and one that started and has no end (the
- * process died while it ran, and it is not run again). A failed cleanup is not silent.
+ * that failed, timed out or could not be started, one that started and has no end (the process
+ * died while it ran, and it is not run again), and one that was not run because the factory's
+ * files changed before it started. A failed cleanup is not silent.
  */
 function finallyProblems(store: Store, taskId: string): FinallyStepSummary[] {
   // The task page is polled, so this reads the few types that decide it, not the whole log.
@@ -109,6 +116,18 @@ function finallyProblems(store: Store, taskId: string): FinallyStepSummary[] {
         reason:
           "the step started and has no end in the log: the process died while it ran, and the runtime does not run it again",
       });
+    } else if (
+      event.type === "finally.not_run" &&
+      event.payload.endSeq === end.seq
+    ) {
+      // A later start of the step replaces this: the files came back and it was run.
+      for (const name of event.payload.steps)
+        out.set(name, {
+          name,
+          end: end.end,
+          result: "not-run",
+          reason: event.payload.reason,
+        });
     } else if (
       event.type === "finally.ended" &&
       event.payload.endSeq === end.seq

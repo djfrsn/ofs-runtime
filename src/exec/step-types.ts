@@ -39,6 +39,31 @@ export interface StepPayloadMap {
     /** What went wrong; absent when `result` is `success`. */
     reason?: string;
   };
+  /**
+   * The steps an end has still to run, written once per end before the first of them. The log
+   * holds a step's name nowhere else until it starts, and the factory's files may change before
+   * another process looks at the end: this is how that process knows what it does not run.
+   */
+  "finally.owed": {
+    end: TaskStatusValue;
+    endSeq: number;
+    /** Names of the steps, in order. */
+    steps: string[];
+  };
+  /**
+   * Steps of `finally.owed` that never started and that a later process did not run, because the
+   * factory's files are not the ones the task ran under. Written once per end.
+   */
+  "finally.not_run": {
+    end: TaskStatusValue;
+    endSeq: number;
+    /** Names of the steps, in order. */
+    steps: string[];
+    /** The digest the task ran under, and the digest of the files that process found. */
+    from: string;
+    to: string;
+    reason: string;
+  };
   // --- the steps of `x-ofs.setup` ----------------------------------------------
   /**
    * One step of the setup ran, once per task before its first stage. A `success` for every step
