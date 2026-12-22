@@ -28,6 +28,24 @@ itself; `test/hermetic-env.test.ts` fails if a test reads one from the surroundi
 `npm run test:real` drives real agents with the sign-in on your machine and spends model credit.
 It never runs in CI. Choose the adapter and model with `OFS_REAL_ADAPTER` and `OFS_REAL_MODEL`.
 
+## Giving work to this repository's factory
+
+This repository is built by its own factory ([`factory/`](factory), [`docs/dogfood.md`](docs/dogfood.md)).
+Work reaches it in two ways:
+
+- **An issue with the label `factory`.** The factory polls the open issues every ten minutes and
+  starts one task for each labelled issue, once, with the ticket `I-<number>`. Only an issue
+  written by an owner, member or collaborator of the repository is taken; anybody else's is
+  ignored, label or not. Write what should change and why, and under a heading
+  `Acceptance criteria` a numbered list of given/when/then sentences: the review judges the change
+  against exactly those. A pull request that says `Closes #<number>` closes the issue when it
+  merges. `ofs triggers issues` shows each poll and what it started.
+- **`ofs run`** on the machine that runs the factory, with `--ticket` and `--criteria`
+  ([`docs/cli.md`](docs/cli.md)).
+
+An agent that finds work outside its own task files an issue with that label; it does not start a
+task itself.
+
 ## Where things are
 
 | Folder | What |

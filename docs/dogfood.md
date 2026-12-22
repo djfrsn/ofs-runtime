@@ -743,6 +743,35 @@ reviewers apart: each catches every planted bug. `claude-sonnet-5-6` wrote about
 tokens for a recorded review at `high` and 27,400 at `xhigh`, against about 2,000 for
 `claude-sonnet-5-5`, which is the evidence that the level passed in the environment is applied.
 
+## Failed tasks: cause and fix
+
+Every task that ended as failed gets a row here, with the cause found by reading the task and
+not its stage times, the fix, and where the fix acts. The aim is that the share of failed tasks
+goes down, and that no cause appears twice after its fix.
+
+| Day (UTC) | Tasks started | Failed | Share |
+| --- | --- | --- | --- |
+| 2026-12-17 | 12 | 1 | 8% |
+| 2026-12-19 | 17 | 4 | 24% |
+| 2026-12-20 | 12 | 2 | 17% |
+| 2026-12-21 | 15 | 2 | 13% |
+| 2026-12-22 | 4 | 0 | 0% |
+
+The count is of `task.failed` events (one task failed again after a gate and is counted on both
+days). A task that was cancelled by a person is not in it: of the 8 cancelled, 7 were cancelled on
+2026-12-20 while their agents ran the whole suite against each other, which is the second cause
+below.
+
+| Cause | Tasks | Fix | Where it acts | Seen again after the fix |
+| --- | --- | --- | --- | --- |
+| The review had no end: with no criteria to judge against, each review found something new, and the implementer ran out of visits. | `t-ecsu23`, `t-62a9e7`, `t-7pbue5`, `t-mvqf26`, `t-xhk6kn`, `t-63586t` | A review against the task's acceptance criteria and a short list of blocking kinds (decisions 418 to 423), on for this factory since 2026-12-21. | The runtime's review brief; every task is started with `--criteria`. | No, in 11 tasks: 9 approved on the first review, 2 on the second. |
+| The check was the whole suite, and several tasks ran it at once on one machine until it failed on tests the change did not touch. | `t-zvqg4g` (read from the record of that day, not from its turns) | Checks that take turns, a faster suite, the stage's prompt telling the agent to run the tests of what it changed, and the foreman's limits in `CLAUDE.md`. | The runtime's check queue, the implementer's prompt, the foreman. | No. |
+| This factory's first setup step ran in the workspace folder, not the worktree. | `t-z3g62a` | The step names the worktree (`cwd`). | `factory/factory.yaml`. | No, in 5 tasks. |
+
+**What the runtime records, and what it does not.** A failure is a `task.failed` event with the
+step and the reason, and `ofs improve --report` counts failures with the other signals. Nothing
+records the cause a person or an agent found, or the fix: that is this table, kept by hand.
+
 ## Work that arrives by itself: issues labelled `factory`
 
 This factory has one poll trigger (`factory/automations/issues`, decisions 428 to 436). Every ten
