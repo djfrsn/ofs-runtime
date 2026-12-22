@@ -17,6 +17,75 @@ function oneRepository(f: Fixture): Fixture {
 
 export const DELIVER_CASES: Case[] = [
   {
+    name: "deliver: rework requires an actual delivery check",
+    base: "full",
+    mutate: (f) =>
+      oneRepository(f).set(F, [...STAGES, "wrapup", "x-ofs"], {
+        deliver: { rework: "triage" },
+      }),
+    expect: [["x-ofs/deliver-rework", F]],
+  },
+  {
+    name: "deliver: a read-only sibling cannot repair the failed change",
+    base: "full",
+    mutate: (f) =>
+      oneRepository(f)
+        .set(F, [...STAGES, "triage", "x-ofs"], { readOnly: true })
+        .set(F, [...STAGES, "wrapup", "x-ofs"], {
+          checks: [{ name: "gate", run: "npm test" }],
+          deliver: { rework: "triage" },
+        }),
+    expect: [["x-ofs/deliver-rework", F]],
+  },
+  {
+    name: "deliver: rework cannot jump into another scope",
+    base: "full",
+    mutate: (f) =>
+      oneRepository(f).set(F, [...STAGES, "wrapup", "x-ofs"], {
+        checks: [{ name: "gate", run: "npm test" }],
+        deliver: { rework: "code" },
+      }),
+    expect: [["x-ofs/deliver-rework", F]],
+  },
+  {
+    name: "deliver: a sync needs rework, where a conflict goes back to",
+    base: "full",
+    mutate: (f) =>
+      oneRepository(f).set(F, [...STAGES, "wrapup", "x-ofs"], {
+        checks: [{ name: "gate", run: "npm test" }],
+        deliver: { sync: true },
+      }),
+    expect: [["x-ofs/deliver-sync", F]],
+  },
+  {
+    name: "deliver: a sync beside rework, with checks, is valid",
+    base: "full",
+    mutate: (f) =>
+      oneRepository(f).set(F, [...STAGES, "wrapup", "x-ofs"], {
+        checks: [{ name: "gate", run: "npm test" }],
+        deliver: { rework: "triage", sync: true, base: "main" },
+      }),
+    expect: [],
+  },
+  {
+    name: "deliver: sync off needs nothing",
+    base: "full",
+    mutate: (f) =>
+      oneRepository(f).set(F, [...STAGES, "wrapup", "x-ofs"], {
+        deliver: { sync: false },
+      }),
+    expect: [],
+  },
+  {
+    name: "deliver: sync is true or false",
+    base: "full",
+    mutate: (f) =>
+      oneRepository(f).set(F, [...STAGES, "wrapup", "x-ofs"], {
+        deliver: { sync: "yes" },
+      }),
+    expect: [["schema/type", F]],
+  },
+  {
     name: "deliver: a delivering leaf stage of a one-repository factory is valid",
     base: "full",
     mutate: (f) =>
@@ -42,6 +111,44 @@ export const DELIVER_CASES: Case[] = [
         deliver: { base: "main", squash: true },
       }),
     expect: [["schema/unknown-property", F]],
+  },
+  {
+    name: "deliver: the kinds of artifacts it publishes are valid",
+    base: "full",
+    mutate: (f) =>
+      oneRepository(f).set(F, [...STAGES, "wrapup", "x-ofs"], {
+        deliver: {
+          artifacts: { evidence: true, review: true, documents: false },
+        },
+      }),
+    expect: [],
+  },
+  {
+    name: "deliver: artifacts: true is every kind",
+    base: "full",
+    mutate: (f) =>
+      oneRepository(f).set(F, [...STAGES, "wrapup", "x-ofs"], {
+        deliver: { artifacts: true },
+      }),
+    expect: [],
+  },
+  {
+    name: "deliver: an unknown kind of artifact",
+    base: "full",
+    mutate: (f) =>
+      oneRepository(f).set(F, [...STAGES, "wrapup", "x-ofs"], {
+        deliver: { artifacts: { review: true, proofs: true } },
+      }),
+    expect: [["schema/unknown-property", F]],
+  },
+  {
+    name: "deliver: artifacts that are neither a switch nor a mapping of kinds",
+    base: "full",
+    mutate: (f) =>
+      oneRepository(f).set(F, [...STAGES, "wrapup", "x-ofs"], {
+        deliver: { artifacts: "all" },
+      }),
+    expect: [["schema/type", F]],
   },
   {
     name: "deliver: on a stage that holds nested stages",

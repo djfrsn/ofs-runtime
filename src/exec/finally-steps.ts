@@ -18,13 +18,10 @@ import {
   RUN_SHELLS,
   type RunShell,
 } from "./config.js";
-import type { EventType, OfsEvent, TaskStatusValue } from "./events.js";
+import type { OfsEvent } from "./events.js";
+import { lastEnd, type TaskEnd } from "./finally-log.js";
 
-/** The ends a task can reach; `x-ofs.finally` runs after each of them. */
-export type TaskEnd = Extract<
-  TaskStatusValue,
-  "completed" | "failed" | "cancelled"
->;
+export * from "./finally-log.js";
 
 /** One step of `x-ofs.finally`, as the runtime runs it. */
 export interface FinallyStep {
@@ -81,16 +78,32 @@ export function finallySteps(factory: EffectiveFactory): FinallyStep[] {
  * `finally` names no shared component, so nothing has to be resolved to read it.
  */
 export function finallyStepsOf(ext: JsonObject): FinallyStep[] {
-  const x = mapping(ext["x-ofs"]);
-  const list = x?.["finally"];
-  if (list === undefined || list === null) return [];
-  if (!Array.isArray(list))
-    throw new ConfigError("blueprint: x-ofs.finally must be a list");
-  return list.map((item, i) => readStep(item, i));
+  return stepsOf(ext, "finally");
 }
 
-function readStep(item: Json, index: number): FinallyStep {
-  const where = `blueprint: x-ofs.finally[${index}]`;
+/** The lists of steps the blueprint may declare: at every end of a task, and once at its start. */
+export type StepList = "finally" | "setup";
+
+/**
+ * The steps of `x-ofs.setup`, which runs once before a task's first stage: declared as the steps
+ * of `x-ofs.finally` are, and read by the same code (docs/execution.md).
+ */
+export function setupSteps(factory: EffectiveFactory): FinallyStep[] {
+  return stepsOf(factory.blueprint?.ext ?? {}, "setup");
+}
+
+function stepsOf(ext: JsonObject, list: StepList): FinallyStep[] {
+  const x = mapping(ext["x-ofs"]);
+  const given = x?.[list];
+  if (given === undefined || given === null) return [];
+  if (!Array.isArray(given))
+    throw new ConfigError(`blueprint: x-ofs.${list} must be a list`);
+  return given.map((item, i) =>
+    readStep(item, `blueprint: x-ofs.${list}[${i}]`),
+  );
+}
+
+function readStep(item: Json, where: string): FinallyStep {
   const entry = StepEntry.safeParse(item);
   if (!entry.success) {
     throw new ConfigError(
@@ -123,9 +136,9 @@ export interface FinallyContext {
   taskId: string;
   /** The task's branch, or the empty string when the task has no git worktree. */
   branch: string;
-  /** The end the task reached. */
-  end: TaskEnd;
-  /** The failure or cancel reason; empty for a completed task. */
+  /** The end the task reached; `running` for a step of `x-ofs.setup`. */
+  end: TaskEnd | "running";
+  /** The failure or cancel reason; empty for a completed task and for a setup step. */
   reason: string;
   /** Latest outputs of each stage of this task. */
   outputs: StageOutputs;
@@ -173,36 +186,6 @@ export function finallyEnv(
   return Object.fromEntries(env);
 }
 
-/** The end a task's log last reached, and the event that recorded it. */
-export interface EndRecord {
-  end: TaskEnd;
-  /** Sequence number of the event of that end: which end a step's run belongs to. */
-  seq: number;
-  reason: string;
-}
-
-/**
- * The end the task is at now, or undefined when it is not at one: the last end event of the log,
- * unless a `task.retried` came after it (the task left that end and may reach another).
- */
-export function lastEnd(events: readonly OfsEvent[]): EndRecord | undefined {
-  let record: EndRecord | undefined;
-  for (const event of events) {
-    if (event.type === "task.retried") record = undefined;
-    else if (event.type === "task.completed")
-      record = { end: "completed", seq: event.seq, reason: "" };
-    else if (event.type === "task.failed")
-      record = { end: "failed", seq: event.seq, reason: event.payload.reason };
-    else if (event.type === "task.cancelled")
-      record = {
-        end: "cancelled",
-        seq: event.seq,
-        reason: event.payload.reason,
-      };
-  }
-  return record;
-}
-
 /** What the log says about one step of one end of the task. */
 export interface StepState {
   name: string;
@@ -232,20 +215,6 @@ export function stepStates(
     dangling: started.has(step.name) && !ended.has(step.name),
   }));
 }
-
-/**
- * The event types `lastEnd` and `stepStates` read. A caller that only asks whether steps are
- * owed takes these from the log by type (`Store.eventsOf`) instead of the whole log: every
- * process that looks at the factory asks it for every finished task.
- */
-export const FINALLY_LOG_TYPES: readonly EventType[] = [
-  "task.completed",
-  "task.failed",
-  "task.cancelled",
-  "task.retried",
-  "finally.started",
-  "finally.ended",
-];
 
 /**
  * Whether the task is at an end whose steps have not all finished and can still run: the crash

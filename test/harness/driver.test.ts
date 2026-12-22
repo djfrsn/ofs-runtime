@@ -352,6 +352,50 @@ describe("AcpAgentDriver session settings", () => {
     });
     expect(two.usage?.costUsd).toBeCloseTo(0.01);
   });
+
+  it("estimates a turn whose model has a price, and leaves one whose model has none", async () => {
+    const driver = makeDriver(undefined, {
+      prices: {
+        models: {
+          "gpt-5.6-luna": { input: 0.2, cachedInput: 0.02, output: 1.2 },
+        },
+        // The mock reports its own name for the model, as Claude Code does (docs/harness.md).
+        aliases: { mock: { "mock-large": "gpt-5.6-luna" } },
+      },
+    });
+    const tokens = {
+      inputTokens: 1900,
+      outputTokens: 20,
+      cachedReadTokens: 800,
+      cachedWriteTokens: 100,
+    };
+    const priced = await driver.runTurn(
+      turn(work.dir, "@tokens-only", {
+        worker: worker({}, { model: "mock-large" }),
+      }),
+    );
+    expect(priced.usage).toEqual({
+      ...tokens,
+      // 1000 fresh input, 800 cached reads, 100 cache writes (at the input price) and 20 output.
+      estimatedCostUsd: (1000 * 0.2 + 800 * 0.02 + 100 * 0.2 + 20 * 1.2) / 1e6,
+      estimatePrices: {
+        model: "gpt-5.6-luna",
+        source: "config",
+        input: 0.2,
+        cachedInput: 0.02,
+        cacheWrite: 0.2,
+        output: 1.2,
+      },
+    });
+    // The same tokens on a model no price names: the split is kept, and nothing is estimated.
+    const unpriced = await driver.runTurn(
+      turn(work.dir, "@tokens-only", {
+        sessionKey: "task-1:other",
+        worker: worker({}, { model: "mock-small" }),
+      }),
+    );
+    expect(unpriced.usage).toEqual(tokens);
+  });
 });
 
 describe("AcpAgentDriver failures", () => {
@@ -373,13 +417,20 @@ describe("AcpAgentDriver failures", () => {
   });
 
   it("cancels a turn on AbortSignal", async () => {
-    const driver = makeDriver();
     const controller = new AbortController();
-    setTimeout(() => controller.abort(), 200);
+    const driver = makeDriver(undefined, {
+      onEvent: (event) => {
+        if (event.type === "text" && event.text === "ready") controller.abort();
+      },
+    });
     const error = await rejection(
-      driver.runTurn(turn(work.dir, "@sleep", { signal: controller.signal })),
+      driver.runTurn(
+        turn(work.dir, "@sleep ready", { signal: controller.signal }),
+      ),
     );
     expect(error.code).toBe("cancelled");
+    // The mock acknowledged cancellation and the same live session can take another turn.
+    expect((await driver.runTurn(turn(work.dir, "@echo"))).resumed).toBe(true);
   });
 
   it("reports an agent crash", async () => {

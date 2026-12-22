@@ -10,7 +10,11 @@
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { buildCommandEnv, type CommandEnvRule } from "./command-env.js";
-import { runShellCommand, type CommandResult } from "./commands.js";
+import {
+  runShellCommand,
+  type CommandOptions,
+  type CommandResult,
+} from "./commands.js";
 import {
   finallyEnv,
   lastEnd,
@@ -23,7 +27,9 @@ import {
   newEvent,
   type FinallyOutcome,
   type NewEvent,
+  type OfsEvent,
   type PayloadMap,
+  type TextRef,
 } from "./events.js";
 import { taskWorkspacePath } from "./home.js";
 import { rootRunId } from "./ids.js";
@@ -61,7 +67,7 @@ export interface FinallyRunOptions {
 }
 
 /** The task's branch as its log records it, or the empty string when it has none. */
-function branchOf(options: FinallyRunOptions): string {
+function branchOf(options: { store: Store; taskId: string }): string {
   const record = workspaceRecord(options.store.events(options.taskId));
   return record?.repos[0]?.branch ?? "";
 }
@@ -131,36 +137,87 @@ async function runStep(run: StepRun): Promise<FinallyStepReport> {
   // Written on its own before the step starts: a log that holds it without a `finally.ended`
   // says the process died while the step ran, and that step is not run again.
   store.append(taskId, [newEvent("finally.started", started)], ctx);
-  const began = store.now();
-  const result = await runShellCommand(shellArgv(step.shell, step.command), {
-    cwd: step.cwd ? resolve(dir, step.cwd) : dir,
-    timeoutMs: step.timeoutSeconds * 1000,
+  const ran = await execStep({
+    store,
+    step,
+    dir,
     env: buildCommandEnv(options.commands, finallyEnv(step, context)),
   });
-  const output = store.putText(result.output, { blob: true });
-  const where = output.blob ?? "the event log";
-  const outcome = stepOutcome(result);
   const ended: PayloadMap["finally.ended"] = {
     end: end.end,
     endSeq: end.seq,
     step: step.name,
     index,
-    exitCode: result.exitCode,
-    timedOut: result.timedOut,
-    durationMs: store.now() - began,
-    result: outcome,
-    output,
+    exitCode: ran.result.exitCode,
+    timedOut: ran.result.timedOut,
+    durationMs: ran.durationMs,
+    result: ran.outcome,
+    output: ran.output,
   };
-  const reason = stepReason(step, result, outcome, where);
-  if (reason !== undefined) ended.reason = reason;
+  if (ran.reason !== undefined) ended.reason = ran.reason;
   const events: NewEvent[] = [newEvent("finally.ended", ended)];
   store.append(taskId, events, ctx);
   return {
     name: step.name,
-    result: outcome,
-    exitCode: result.exitCode,
+    result: ran.outcome,
+    exitCode: ran.result.exitCode,
+    where: ran.where,
+  };
+}
+
+/** What `execStep` runs: one step, in a folder, with its whole environment built. */
+interface StepExec {
+  store: Store;
+  step: FinallyStep;
+  /** The task's workspace folder: where a step runs unless it names a `cwd`. */
+  dir: string;
+  env: NodeJS.ProcessEnv;
+  /** Aborted: the step and what it started are killed, as at its time limit. */
+  signal?: AbortSignal;
+}
+
+/** How one run of a step went: its command's result, its output kept as a blob, and why it failed. */
+interface StepRan {
+  result: CommandResult;
+  outcome: FinallyOutcome;
+  durationMs: number;
+  output: TextRef;
+  /** Where the step's output is: its blob. */
+  where: string;
+  /** Why the step did not succeed; absent when it did. */
+  reason?: string;
+}
+
+/**
+ * Runs one step of `x-ofs.finally` or `x-ofs.setup` and keeps its output. Logs nothing: each list
+ * records its steps in its own events.
+ */
+async function execStep(exec: StepExec): Promise<StepRan> {
+  const { store, step, dir } = exec;
+  const began = store.now();
+  const options: CommandOptions = {
+    cwd: step.cwd ? resolve(dir, step.cwd) : dir,
+    timeoutMs: step.timeoutSeconds * 1000,
+    env: exec.env,
+  };
+  if (exec.signal !== undefined) options.signal = exec.signal;
+  const result = await runShellCommand(
+    shellArgv(step.shell, step.command),
+    options,
+  );
+  const output = store.putText(result.output, { blob: true });
+  const where = output.blob ?? "the event log";
+  const outcome = stepOutcome(result);
+  const ran: StepRan = {
+    result,
+    outcome,
+    durationMs: store.now() - began,
+    output,
     where,
   };
+  const reason = stepReason(step, result, outcome, where);
+  if (reason !== undefined) ran.reason = reason;
+  return ran;
 }
 
 function stepOutcome(result: CommandResult): FinallyOutcome {
@@ -184,4 +241,140 @@ function stepReason(
     return `the step could not be run with ${step.shell}; the message is in ${where}`;
   }
   return `the step ended with exit code ${result.exitCode}; its output is in ${where}`;
+}
+
+// --- the steps of `x-ofs.setup` ------------------------------------------------------------
+//
+// Once per task, after its workspace was prepared for the first time and before its first stage
+// (docs/execution.md). A step is declared, built and run exactly as a step of `x-ofs.finally` is
+// (`execStep`); only what follows differs. Each step that ran is one `setup.ran` event. A step
+// that does not succeed ends the setup: the steps after it do not run and the caller fails the
+// task with the reason returned here. The log is what says the setup is done, so a later run of
+// the task (a gate answered, a restart of the runtime, a later visit of a stage) runs no step
+// again, and a run after a crash in the middle runs only the steps with no success in the log.
+// Here rather than in a module of its own, so that no command loads one more module.
+
+/** Longest piece of a failed step's output that the task's failure reason holds, in characters. */
+const REASON_TAIL_CHARS = 2000;
+
+/** The event types `setupOwed` reads. */
+const SETUP_LOG_TYPES = ["stage.started", "setup.ran"] as const;
+
+/**
+ * The steps the task still owes, in order, with their position in the list. None when the factory
+ * declares none, and none once a stage started: the setup comes before the first stage, and a task
+ * that started one is past it. A step that did not succeed starts the count again, so the run
+ * after `ofs retry` begins at the first step.
+ */
+function setupOwed(
+  events: readonly OfsEvent[],
+  steps: readonly FinallyStep[],
+): { step: FinallyStep; index: number }[] {
+  if (steps.length === 0) return [];
+  if (events.some((e) => e.type === "stage.started")) return [];
+  const passed = new Set<string>();
+  for (const event of events) {
+    if (event.type !== "setup.ran") continue;
+    if (event.payload.result === "success") passed.add(event.payload.step);
+    else passed.clear();
+  }
+  return steps
+    .map((step, index) => ({ step, index }))
+    .filter(({ step }) => !passed.has(step.name));
+}
+
+export interface SetupRunOptions {
+  store: Store;
+  taskId: string;
+  steps: readonly FinallyStep[];
+  /** The machine's rule for the environment of commands the runtime runs (docs/config.md). */
+  commands: CommandEnvRule;
+  /** Aborted when the task is cancelled: the step running is killed and nothing more runs. */
+  signal?: AbortSignal;
+  /** Called before each step runs. */
+  onStep?: (step: FinallyStep) => void;
+}
+
+/** How a run of the setup ended. */
+export type SetupResult =
+  | { kind: "done" }
+  /** A step did not succeed: the task fails with `reason`. */
+  | { kind: "failed"; reason: string }
+  /** The task was cancelled while a step ran; that step is not logged. */
+  | { kind: "stopped" };
+
+/** Runs the setup steps the task still owes, in order, and stops at the first that fails. */
+export async function runSetupSteps(
+  options: SetupRunOptions,
+): Promise<SetupResult> {
+  const { store, taskId } = options;
+  const owed = setupOwed(
+    store.eventsOf(taskId, SETUP_LOG_TYPES),
+    options.steps,
+  );
+  if (owed.length === 0) return { kind: "done" };
+  const context: FinallyContext = {
+    taskId,
+    branch: branchOf(options),
+    end: "running",
+    reason: "",
+    outputs: store.outputs(taskId),
+  };
+  const dir = taskWorkspacePath(store.paths, taskId);
+  for (const { step, index } of owed) {
+    options.onStep?.(step);
+    const exec: StepExec = {
+      store,
+      step,
+      dir,
+      env: buildCommandEnv(options.commands, finallyEnv(step, context)),
+    };
+    if (options.signal !== undefined) exec.signal = options.signal;
+    const ran = await execStep(exec);
+    if (options.signal?.aborted) return { kind: "stopped" };
+    store.append(
+      taskId,
+      [newEvent("setup.ran", setupPayload(step, index, ran))],
+      { runId: rootRunId(taskId) },
+    );
+    if (ran.outcome !== "success")
+      return { kind: "failed", reason: setupFailureReason(step, ran) };
+  }
+  return { kind: "done" };
+}
+
+function setupPayload(
+  step: FinallyStep,
+  index: number,
+  ran: StepRan,
+): PayloadMap["setup.ran"] {
+  const out: PayloadMap["setup.ran"] = {
+    step: step.name,
+    index,
+    shell: step.shell,
+    command: step.command,
+    exitCode: ran.result.exitCode,
+    timedOut: ran.result.timedOut,
+    durationMs: ran.durationMs,
+    result: ran.outcome,
+    output: ran.output,
+  };
+  if (step.cwd !== undefined) out.cwd = step.cwd;
+  if (ran.reason !== undefined) out.reason = ran.reason;
+  return out;
+}
+
+/** The task's failure reason: the step, what happened, and the tail of its output. */
+function setupFailureReason(step: FinallyStep, ran: StepRan): string {
+  const name = JSON.stringify(step.name);
+  const what =
+    ran.outcome === "timeout"
+      ? `timed out after ${step.timeoutSeconds}s`
+      : ran.outcome === "not-started"
+        ? `could not be run with ${step.shell}`
+        : `ended with exit code ${ran.result.exitCode}`;
+  const tail = ran.result.output.trimEnd().slice(-REASON_TAIL_CHARS);
+  const output =
+    tail === "" ? "it wrote no output" : `the end of its output:\n${tail}`;
+  return `setup step ${name} ${what}; ${output}`;
 }

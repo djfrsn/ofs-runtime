@@ -104,6 +104,7 @@ const document: z.ZodType<TaskDocumentView> = z.object({
 const taskDetail: z.ZodType<TaskDetailView> = z.object({
   factory: factoryRefSchema,
   id: z.string(),
+  ticket: z.string().exactOptional(),
   title: z.string(),
   status: taskStatusSchema,
   stage: z.string().exactOptional(),
@@ -162,6 +163,9 @@ const event: z.ZodType<EventView> = z.looseObject({
   worker: z.string().exactOptional(),
   adapter: z.string().exactOptional(),
   model: z.string().exactOptional(),
+  reasoning: z
+    .object({ level: z.string(), source: z.string() })
+    .exactOptional(),
   type: z.string(),
   payload: z.unknown().exactOptional(),
 });

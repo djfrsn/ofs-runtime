@@ -45,9 +45,6 @@
     "src/resolve/params.ts": {
       "type assertion": 1
     },
-    "src/review/bench/run.ts": {
-      "type assertion": 1
-    },
     "src/review/diff.ts": {
       "type assertion": 1
     }
@@ -80,7 +77,7 @@
     },
     "src/harness/driver.ts": {
       "anti-slop(no-conditional-empty-object-spread)": 3,
-      "eslint(complexity)": 2
+      "eslint(complexity)": 1
     },
     "src/harness/env.ts": {
       "anti-slop(no-known-value-widening)": 1
@@ -181,17 +178,11 @@
     "src/resolve/refs.ts": {
       "typescript(no-non-null-assertion)": 2
     },
-    "src/review/bench/run.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
-    },
     "src/review/diff.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "src/review/policy.ts": {
       "anti-slop(no-runtime-typeof)": 2
-    },
-    "src/review/prompt.ts": {
-      "unicorn(no-thenable)": 1
     },
     "src/review/risk.ts": {
       "anti-slop(no-runtime-typeof)": 4
@@ -217,9 +208,6 @@
     },
     "src/runtime/run.ts": {
       "eslint(complexity)": 1
-    },
-    "src/runtime/runtime.ts": {
-      "eslint(max-params)": 1
     }
   }
 }

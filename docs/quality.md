@@ -6,9 +6,17 @@ One command is the bar for every change:
 npm run check
 ```
 
-A person runs it, CI runs it on every push, and the repository's own factory runs it after each
-`implement` stage. It needs no model, no network and no sign-in. The control room in a real
-browser is a second command, `npm run test:browser`; CI runs both.
+A person runs it locally. This factory runs it after each implementation turn, and again on
+each delivery candidate after clean installs (389).
+Linux CI runs it on pull requests, merge groups and pushes to main. During implementation, use focused tests
+and leave `npm run checkpoint` to the factory. See [Verification](verification.md) for the policy,
+measurements and adoption guide. Once dependencies are installed, the gate needs no model,
+network or sign-in. Linux CI runs the Chromium suite in parallel on a second runner.
+Both runners install both packages and build the app from the same commit. CI launches
+Playwright's default headless shell. The browser job caches it and FFmpeg by platform,
+Playwright version and browser manifest. Every run installs system dependencies and
+any missing binaries. The required
+`test` check depends on both suites. Locally use `npm run test:browser` for the browser suite.
 
 ## What it checks
 
@@ -20,6 +28,8 @@ browser is a second command, `npm run test:browser`; CI runs both.
 | Tests and coverage | `npm run test:coverage` | A failing test, or coverage of `src` under the floor: 90% of lines, statements and functions, 80% of branches |
 | The floor | `npm run test:floor` | A gate that accepts a fixture it exists to reject, or rejects it for another reason |
 | The page's package | `npm run check:ui` | Any finding at all in [`ui/`](../ui): it has its own gate and nothing pinned |
+
+The startup check is part of the tests: see [How long a command takes to start](#how-long-a-command-takes-to-start).
 
 The linter is oxlint with its correctness and suspicious rules as errors, limits on size and
 complexity (a function of at most 150 lines and complexity 15, a file of at most 500 lines, at
@@ -33,6 +43,96 @@ The stricter compiler flags are in `tsconfig.strict.json`: `exactOptionalPropert
 `noPropertyAccessFromIndexSignature`, `noImplicitReturns`, `noUnusedLocals`,
 `noUnusedParameters`, `noUncheckedSideEffectImports`, `erasableSyntaxOnly` and
 `isolatedModules`. The unused-code check is Knip (`knip.json`).
+
+## How long a command takes to start
+
+`ofs --version` once loaded 708 modules — every command's imports, because registering a command
+imported its implementation. It is now one file: each command's work loads when that command runs
+(decision 371), and the entry `bin` points at is a single bundle (372).
+
+What the gate checks is a **count of modules**, not a time: `test/cli/startup.test.ts` runs a
+command under a loader hook (`scripts/count-modules.mjs`) and fails when the count is over its
+ceiling. A count is the same on an idle machine and on a loaded CI runner, which a wall-clock
+limit is not (374). It runs inside `npm run test:coverage`, so inside `npm run check`, on
+Windows as everywhere else. Both builds of the same source are counted, because each hides what
+the other shows: the built modules (`tsc`, what the ceiling on registration is about) and the
+bundle (what a person runs). To see what a count is made of:
+
+```sh
+COUNT_MODULES_LIST=1 node --import ./scripts/count-modules.mjs dist/cli/main.js --version
+```
+
+What a person installs is checked beside it: `test/cli/packed.test.ts` runs `npm pack`, unpacks
+the tarball into a folder of its own under `node_modules/.cache/` and runs the `ofs` in it —
+`--version`, `--help`, `tasks`, and `validate` on the example factory the package ships. Nothing
+is installed, so the test needs neither the network nor the npm cache: the unpacked package finds
+its dependencies in the checkout's `node_modules`, and everything else it reads is what the
+tarball holds, so a file the CLI needs that `files` leaves out fails it, and so does a bundle that
+does not load. Because that `node_modules` holds the dev dependencies too, the same file reads
+the imports of every shipped module and fails on a package that `dependencies` does not declare.
+It does not exercise npm's own resolution of the dependency tree or the `node_modules/.bin` shim.
+The binary tests share a fresh build under `node_modules/.cache/` for each run. They compile
+the modules once and bundle the CLI entry in a separate copy of the package. The packed-package
+test reads the checkout's existing `dist/`, which the tests leave untouched.
+
+`npm run startup` (`scripts/startup-time.mjs`) reports wall-clock times for `node -e 0`,
+`ofs --version`, `ofs --help` and `ofs tasks` over several runs, on a scratch home it builds
+itself with three queued tasks. **It fails nothing**, and no check may rest on it.
+
+Measured with that script on macOS (Node 24.18.1), 9 runs each, the two builds one after the
+other so that both saw the same machine. It was **not a quiet machine**: the load average was
+about 54 (it is shared with other work), and a bare `node -e 0` took 25 ms (min) / 28 ms (median)
+in the "before" run and 31 / 34 ms in the "after" run — that is the floor any `ofs` run starts
+from. The same measurement before and after the change:
+
+| Command | Modules before | Modules after | Before, min / median | After, min / median |
+| --- | --- | --- | --- | --- |
+| `ofs --version` | 708 | 1 | 285 / 336 ms | 38 / 42 ms |
+| `ofs --help` | 708 | 1 | 282 / 311 ms | 38 / 44 ms |
+| `ofs tasks` (a home with 3 tasks) | 708 | 273 | 335 / 684 ms | 225 / 243 ms |
+
+The target for `ofs --version` is under 100 ms and it is met, at 42 ms, 8 ms over a bare
+`node -e 0`. **The target for `ofs tasks` is under 150 ms and it is missed by about 93 ms**
+(243 ms median, 225 ms min; the shortfall is the same under either statistic). What it still
+loads: 273 modules, of which 169 are zod and yaml, which `registry/config.ts` reads
+`$OFS_HOME/config.yaml` with — every command does that. The rest is the read path of the runtime
+(the state stores, the task records, the registry) and the runtime assembly without the executor
+and without the validator, neither of which a command that only reads loads any more
+(373). Bringing it under the target means reading the machine config without a schema
+library, which is a change of its own and not one this change made.
+
+## What the runtime costs per task
+
+`npm run task-overhead` (`scripts/task-overhead.mjs`, after `npm run build`) runs one task of
+this repository's own factory with the scripted agent, whose turns take no time, and prints the
+time between the task's events grouped by the step that committed them, and the total with and
+without the stand-in checks. The setup is the one of `test/runtime/own-factory.test.ts`, made
+from `dist/`: a copy of `factory/` whose checkpoint and delivery check each only
+start `node`, a local bare repository as the remote, a fake `gh`, a scratch home. The task
+changes one document, so the `ship` gate stays shut and the task ends by itself. **It fails
+nothing**, and no test asserts a time (385). It does not run on Windows (its fake `gh` is a
+shell script).
+
+For a real verification [measurement](verification.md#cost-of-seven-changes), build a trusted
+committed checkout and run `npm run task-overhead -- --verify`. It clones HEAD, uses the real
+factory checks and two scripted review kickbacks, and can contact the npm registry. The forge
+and agent stay local. A failed check or an unexpected sequence fails the benchmark.
+
+Historical measurement before moving the gate, with one stand-in check on macOS (Node 24.18.1), 3 runs, load average about 1.4:
+
+```text
+  step                           times  median of the time before its commit
+  edge                               4      37 ms
+  stage.started                      4      57 ms
+  turn                               1       1 ms
+  stage.ended                        4     264 ms
+  gate.evaluated                     1      32 ms
+  task.completed                     1       1 ms
+  (after the last step)              1       0 ms
+  the task, first to last event  min    387 ms  median    388 ms  max    399 ms
+  the stand-in check             min     21 ms  median     22 ms  max     23 ms
+  the task without the check     min    364 ms  median    367 ms  max    377 ms
+```
 
 ## Pins: a count that may only fall
 
@@ -69,6 +169,68 @@ The checks behind the pins, each of which can be run alone (`node quality/ratche
 | `unused` | Unused files, exports, exported types and dependencies |
 | `escapes` | Comments that switch a check off (`oxlint-disable`, `@ts-expect-error` and the like). None existed when the gate was made, so none is pinned |
 | `assertions` | Every type assertion, with or without a `SAFETY:` comment. The linter accepts an assertion that has the comment; this count does not fall when a comment is written, only when the assertion is removed |
+
+## When a test starts a process
+
+On a machine with many cores several copies of the suite run at once, and every process a test
+starts is assessed by the operating system's code-signing services before it runs. The suite
+used to start about 13,600 (87% of them `git`); the number of launches, not the work in them,
+set the speed. So:
+
+- A test that only needs what a command prints and its exit code calls the CLI in process:
+  `cli()` in `test/runtime/helpers.ts`, which passes the home, current directory, environment
+  and drivers in. It starts nothing.
+- A test starts a real process only where the process boundary is what it tests: signals and
+  kills, crash and resume, a detached `ofs start`, the human channel's terminal checks, the
+  environment of commands the runtime runs, agent adapters, the packed package, `test/browser/`.
+- A test that needs a repository holding some files does not run `git init`, `add` and `commit`
+  itself: `copyRepo` and `copyRemote` in `test/helpers/repo-template.ts` build it with git once
+  per test process and copy it. A test builds its own only when the history is what it tests
+  (several commits, branches, a merge). For repeated setup with the same history, use
+  `copyGitFixture` with a unique scenario name that includes every option affecting setup.
+  The commits and refs are real. Each test may change its own copy.
+- A repository that is copied must be still. `git commit` and `git push` start a detached
+  `git maintenance`, which writes in `.git/objects` after the command has returned, so the tests'
+  `.gitconfig` (`test/helpers/no-default-home.ts`) turns it off. A helper that gives git another
+  global config passes `-c maintenance.auto=false` itself.
+- Benchmark suites share one history built by `examples/bench/make-repo.mjs` per run.
+  Each suite copies the whole repository before checking out a commit or creating worktrees.
+  A watch rerun uses a new build folder. Outside global setup the fixture script runs directly.
+- The control room's tests get a fixture home from `makeFixture()` (`test/ui/helpers.ts`), which
+  copies one built per run (`test/ui/fixture-template.ts`, made ready by
+  `test/helpers/global-setup.ts`). The template records which files contain its
+  paths or factory ids after the databases are checkpointed. Each copy rewrites those files
+  before renaming the factory folders.
+  For the large case, the fixture builder adds the bulk factory and 5,000-event task only
+  to the private copy. The standard histories are built once across sizes.
+
+A test does not start a program it has just written when the same program can be written once
+for the whole run: a macOS machine assesses a program the first time it starts at a path it has
+not seen, and a copy of `node` made per test (the old fake `gh`) cost the machine's
+`syspolicyd` 10 to 20 CPU seconds per test file and slowed every file beside it five times over.
+`test/helpers/fake-gh.ts` copies `node` as `gh` once per run, into the run folder (a copy, never a
+hard link: a link is the machine's own `node`, and decision 386 says what that cost). The counter's last
+column says how many seconds ago the started program was written when that is under a minute.
+
+Windows CI splits the root suite across two fresh runners. Each installs both packages.
+Shard 1 also runs the other Windows checks. Both shards finish even if one fails, and
+`test-windows` requires the matrix to succeed. This trades a second install for less
+elapsed time. To reproduce either partition, run `npx vitest run --shard=1/2` or
+`npx vitest run --shard=2/2` from the root. Local `npm run check` runs the whole suite.
+
+Each shard lists its ten slowest files in the job summary, including on passing runs.
+The Vitest JSON report measures from the first test start through the last test finish.
+File spans overlap and omit setup before the first test. Use the job step duration for
+the total. To inspect a local report, run `node .github/windows-summary.mjs vitest-report.json`.
+
+To profile browser accessibility and layout checks, build once with `npm run build`, then run
+`OFS_UI_ACCESS_TIMING=1 npx vitest run --config vitest.browser.config.ts --reporter=default test/browser/app/access.test.ts`.
+The per-case timings are diagnostic only. All themes, schemes, views and widths still run.
+
+To count the launches of a run: `OFS_SPAWN_LOG=/tmp/spawns.tsv npx vitest run [path]`, then
+`node scripts/spawn-report.mjs /tmp/spawns.tsv` (launches per program and per test file; the log
+says whether `src/` or the test asked). `test/helpers/count-spawns.ts` sees the launches of the
+test process only, not what a launched program starts in turn.
 
 ## The page's package
 

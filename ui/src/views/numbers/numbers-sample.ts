@@ -27,6 +27,8 @@ export function sampleGroup(
     cost: {
       sum: m(0.7313, COMPLETED),
       median: m(0.1201, COMPLETED),
+      estimated: m(null),
+      turnsEstimated: m(null),
       tasksNotReported: m(0),
       turnsNotReported: m(9, COMPLETED),
     },

@@ -79,7 +79,11 @@ export class Script {
         return {
           result: {
             status: "done",
-            outputs: { verdict: "approved", findings: [] },
+            outputs: {
+              verdict: "approved",
+              criteria: answeredCriteria(turn.prompt),
+              findings: [],
+            },
           },
           text: "The change matches the criteria.",
           usage: COST(0.0219, 3100, 120),
@@ -172,6 +176,27 @@ export class Script {
         };
     }
   }
+}
+
+/**
+ * Every criterion the review prompt lists, answered as met: the ids of the task's proof plan or
+ * of the criteria given with its request, else the request itself (`request`).
+ */
+function answeredCriteria(
+  prompt: string,
+): Array<{ id: string; met: boolean; evidence: string }> {
+  const section = prompt.slice(
+    prompt.indexOf("## Acceptance criteria"),
+    prompt.indexOf("## The change"),
+  );
+  const ids = [...section.matchAll(/^- `([^`]+)` /gm)].flatMap((m) =>
+    m[1] === undefined ? [] : [m[1]],
+  );
+  return (ids.length > 0 ? ids : ["request"]).map((id) => ({
+    id,
+    met: true,
+    evidence: "The change matches it.",
+  }));
 }
 
 /** A scorer's verdict: the benchmark's correctness judge reads the code checks, the others agree. */

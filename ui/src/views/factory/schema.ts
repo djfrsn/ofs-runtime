@@ -1,7 +1,8 @@
 /**
  * The two responses the map reads, parsed where they enter the page: the map of one factory
  * (`/api/factory/<id>`, or `/api/factory` for the first one) and where its tasks are
- * (`/api/factory/<id>/live`, with `?stage=` for that stage's recent visits). Each schema is
+ * (`/api/factory/<id>/live`, with `?stage=` for that stage's recent visits), and its poll triggers
+ * (`/api/factory/<id>/triggers`). Each schema is
  * declared as producing the server's own type, so the compiler says when the two drift apart.
  */
 import { z } from "zod";
@@ -9,6 +10,7 @@ import type {
   DiagnosticView,
   FactoryLiveResponse,
   FactoryMapResponse,
+  FactoryTriggersResponse,
   MapBlueprintView,
   MapCheckView,
   MapComponentView,
@@ -24,6 +26,8 @@ import type {
   MapTaskPositionView,
   MapVisitView,
   MapWorkerView,
+  PollView,
+  TriggerView,
 } from "../../../../src/ui/server/api-types.ts";
 import { factoryRefSchema, taskStatusSchema } from "../../data/schemas.ts";
 
@@ -208,6 +212,42 @@ const visit: z.ZodType<MapVisitView> = z.object({
   visit: z.number(),
   at: z.string(),
 });
+
+const pollView: z.ZodType<PollView> = z.object({
+  automation: z.string(),
+  at: z.string(),
+  result: z.enum(["ok", "failed"]),
+  reason: z.string().exactOptional(),
+  exitCode: z.number().nullable(),
+  items: z.number(),
+  new: z.number(),
+  started: z.array(z.object({ key: z.string(), taskId: z.string() })),
+  held: strings,
+  refused: z.array(z.object({ key: z.string(), reason: z.string() })),
+  output: z.string().exactOptional(),
+});
+
+const triggerView: z.ZodType<TriggerView> = z.object({
+  automation: z.string(),
+  schedule: strings,
+  run: z.string(),
+  maxItems: z.number(),
+  timeoutSeconds: z.number(),
+  stage: z.string().exactOptional(),
+  lastPoll: pollView.exactOptional(),
+  nextDue: z.string().exactOptional(),
+  failedInRow: z.number(),
+  failedInRowAtLeast: z.boolean(),
+});
+
+export const factoryTriggersSchema: z.ZodType<FactoryTriggersResponse> =
+  z.object({
+    now: z.string(),
+    polling: z.boolean(),
+    factory: z.object({ id: z.string(), name: z.string() }),
+    triggers: z.array(triggerView),
+    problem: z.string().exactOptional(),
+  });
 
 export const factoryLiveSchema: z.ZodType<FactoryLiveResponse> = z.object({
   now: z.string(),

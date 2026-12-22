@@ -3,7 +3,7 @@
  * a large blueprint is whole on the first look; zoom changes the drawing and never the page. The
  * readout says the scale to a screen reader as it changes.
  */
-import { type RefObject, useCallback, useEffect, useState } from "react";
+import { type RefObject, useCallback, useLayoutEffect, useState } from "react";
 import { Button } from "../../kit/button.tsx";
 import { Icon } from "../../kit/icons.tsx";
 
@@ -43,7 +43,9 @@ export function useZoom(
     const scale = room > 0 && width > 0 ? Math.min(1, room / width) : 1;
     setZoom({ index: nearest(scale), scale });
   }, [width, frame]);
-  useEffect(() => fit(), [fit]);
+  // Before the drawing is shown, not after: a fit that ran later would undo a press on a zoom
+  // button made in between.
+  useLayoutEffect(() => fit(), [fit]);
   const step = useCallback((by: number) => {
     setZoom((now) => {
       const index = Math.min(ZOOMS.length - 1, Math.max(0, now.index + by));

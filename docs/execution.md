@@ -20,7 +20,7 @@ choice the spec does not make is marked **Choice**.
 | `hold-types.ts`, `hold-log.ts` | The events that hold a task until a person acts, and their lines in the text log |
 | `commands.ts`, `shells.ts`, `command-stage.ts` | Running a command: checks and `openIf` through this machine's shell, a command stage through the shell its factory names |
 | `retry.ts` | When the next run of a command stage is due and which limit ends the waiting (`x-ofs.run.retry`) |
-| `finally-steps.ts`, `finally-run.ts` | The steps of `x-ofs.finally`: reading them, their environment, and running the ones an end still owes |
+| `finally-steps.ts`, `finally-run.ts` | The steps of `x-ofs.finally` and `x-ofs.setup`: reading them, their environment, running the ones an end still owes, and the setup steps a task still owes before its first stage |
 | `edge-when.ts` | `x-ofs.when` on an edge, as the runtime reads it |
 | `edge-output.ts` | Edges the runtime follows from a stage's outputs or from a gate's answer |
 | `edge-gate.ts` | The gate answers such an edge reads, taken from the log alone (decision 254) |
@@ -47,6 +47,11 @@ choice the spec does not make is marked **Choice**.
   `stage_outputs` and `gates` are caches, updated from each event in the same
   transaction. `turns` holds the full transcript (prompt and reply per turn) for
   replay. `sessions` implements `SessionTable`. `leases` guards runners.
+  `live_turns` holds the turn each runner is running right now, which only the
+  times report reads ([events.md](events.md#the-turn-a-runner-is-running-now));
+  nothing of a task's state is built from it, and it is created outside the
+  migrations, so it leaves the schema version — and what a read-only open
+  accepts — where it was.
 
 ## The state kept twice, and `ofs verify`
 
@@ -166,9 +171,45 @@ under (decisions 256 to 260, roadmap E7):
 - A person accepts with `ofs accept <task>` or `ofs accept --all`
   ([`cli.md`](cli.md)), a human-only command: it reads and validates the factory's
   files as they are now and logs `factory.accepted` with that digest, who and the channel. The
-  task's next run continues under the new files.
+  task's next run continues under the new files. The task is named by its id or by a ticket key of
+  the factory the current directory chooses; `--factory` belongs to `--all`, so giving it together
+  with a task is a usage error ([`cli.md`](cli.md#naming-a-task-by-its-ticket-key)).
 - A task created before 0.2.3 has no digest. Its first run records the digest it
   sees in `factory.digest_recorded` (`late: true`) and continues.
+
+### Where the files come from
+
+A registered factory is read from its **working tree** or from a **branch**
+([`config.md`](config.md#where-a-factory-is-read-from), decisions 414 to 417).
+`task.created` records which in `factorySource`: the source (`worktree` or `branch`), the
+commit, and
+
+- for a branch: the branch named, and `fetchFailed` when the fetch of a remote-tracking branch
+  failed and the commit already there was used (it names the remote and git's exit code, not
+  git's output);
+- for the working tree: the branch checked out (`checkedOut`, absent on a detached HEAD), its
+  `upstream` and how many commits it is `behind` that upstream as last fetched (absent without
+  one), and whether the factory's folder had uncommitted changes (`dirty`, untracked files
+  included). A folder outside git records only the source; a repository with no commit yet
+  records no commit and no upstream, and the rest as above.
+
+`ofs show` says it in one line (`factory read from:`), and `--json`, the MCP task record and the
+control room's `/api/task/<id>` carry it as `factorySource`. A task created before this was
+recorded has none: it reads as "not recorded", `ofs verify` finds nothing to say about it, and it
+runs on the working tree.
+
+Every later run of a task — a resume, a retry, an answered gate, `ofs start`, the steps of its
+end — reads the factory from the **task's own source**, not from the setting as it is now. "The
+files as they are now" in the rule above means, for each source:
+
+- **Working tree**: the files in the registered folder at the time of the run. An edit there,
+  committed or not, is a change: it stops the task until a person accepts it, as above.
+- **Branch**: the files of the commit the task recorded. A later commit on the branch does not
+  reach the task, and neither does a change of the setting (another branch, or back to the
+  working tree): they affect new tasks only. The digest of a commit's files changes only when
+  something outside them does — the machine's `defaultHarness`, or a shared component a source
+  resolves to another version — and then the same rule applies: `factory.changed`, a hold,
+  and `ofs accept`, which takes the digest of the task's commit read again.
 
 What the digest covers: the factory as `validateFactory` resolves it from its
 files, before this machine's roles are applied — the effective graph after
@@ -318,12 +359,36 @@ feedback the agent would have got next), so `retryTask` can continue from it.
 
 An `edge` turn, a `gate` turn (the scope worker deciding a conditional gate), a
 `judge` turn, every turn of a review stage (`x-ofs.review`,
-[review.md](review.md)) and every turn of a delivering stage (`x-ofs.deliver`,
-[delivery.md](delivery.md)) may not change the task's files. A delivering stage's
-turn writes the pull request's description and nothing else, so what is delivered
-is the commit the review saw (305). Two things hold them to it;
+[review.md](review.md)), every turn of a delivering stage (`x-ofs.deliver`,
+[delivery.md](delivery.md)) and every turn of a stage a factory declares
+**read-only** (`x-ofs.readOnly: true`) may not change the task's files. A
+delivering stage's turn writes the pull request's description and nothing else, so
+what is delivered is the commit the review saw (305). Two things hold them to it;
 a judge turn only the first, because it runs outside the executor's turns, in an
 empty folder of its own (285).
+
+**`x-ofs.readOnly`** is the general form of this for a stage that works for an
+agent: a stage that plans, reads or judges and whose change belongs to the stage
+that follows it (decision 364). It is a boolean on a leaf stage an
+agent works, and nothing else of the stage changes: its outputs, its schema, its
+checks, its gates and its session are what the factory writes.
+
+```yaml
+plan_fix:
+  worker: planner
+  prompt: Write the plan of the fix. Change no file.
+  outputs: The plan, and the acceptance criteria under "x-proof".
+  x-ofs:
+    readOnly: true
+```
+
+`ofs validate` refuses it on a stage that holds nested stages
+(`x-ofs/read-only-on-scope-stage`) and beside `x-ofs.run`
+(`x-ofs/read-only-with-run`): neither runs a turn, so the setting would hold
+nothing back. A review stage's and a delivering stage's turns are held to the same
+rule by their own settings, so `readOnly` beside one of them changes nothing and is
+accepted. [`examples/review-loop-factory`](../examples/review-loop-factory) uses it
+for the stage that plans a fix from a review ([review-loop.md](review-loop.md)).
 
 **The permission rules of the turn's kind** ([harness.md](harness.md#permission-policy)).
 The driver decides each permission request by the turn in flight: an edge, gate
@@ -359,13 +424,18 @@ branch:
    content and come back as they were. Putting back that does not reach the
    recorded state is an error of the run (an `error` event; the run stops), and
    the next turn of the task tries again (below).
-3. The turn of a review stage or of a delivering stage is rejected like a failed
-   check: it uses an attempt and the next attempt is told which files it changed
-   and that they were undone. A reviewer is told to report what should change as
-   findings instead; a delivering stage is told that the commit which is pushed is
-   the one the review saw, and to let the task go back to the stage that makes the
-   change. An edge or gate turn is asked again the way an answer that cannot be
-   read is (`edge.rejected`, `gate.rejected`, bounded by `maxAttempts`; 286).
+3. The turn of a review stage, of a delivering stage or of a read-only stage is
+   rejected like a failed check: it uses an attempt and the next attempt is told
+   which files it changed and that they were undone. A reviewer is told to report
+   what should change as findings instead; a delivering stage is told that the
+   commit which is pushed is the one the review saw, and to let the task go back to
+   the stage that makes the change; a read-only stage is told to write what should
+   change into its outputs. An edge or gate turn is asked again the way an answer
+   that cannot be read is (`edge.rejected`, `gate.rejected`, bounded by
+   `maxAttempts`; 286).
+
+`turn.started` carries which kind of turn it was (`deliver`, `readOnly`), so a
+crash is put back and reported with the right reason.
 
 **A crash between the turn and the putting back** (287). The next turn
 of the task, whatever its kind, first looks at the task's latest `turn.started`:
@@ -467,7 +537,8 @@ After the stage turn, in this order:
    shell via `spawn(shell)`: `/bin/sh`, and `cmd.exe` on Windows, where a check
    written for `sh` does not run; async, killed with what it started at
    `timeoutSeconds` as a command stage is (below), default 600, with the cleaned
-   environment of [`config.md`](config.md)). Only
+   environment of [`config.md`](config.md) and the task's base
+   ([The base a command is given](#the-base-a-command-is-given))). Only
    the exit code counts; the agent's claims count for nothing. A non-zero exit
    is a rejection; the output tail goes back to the stage. Each check is its own
    committed step. Only a **leaf** stage runs checks: a stage that holds nested
@@ -475,7 +546,8 @@ After the stage turn, in this order:
    `ofs validate` (`x-ofs/checks-on-scope-stage`) rather than skipped in
    silence.
 
-A rejection sends the reason (and check output) to the same conversation and
+With [delivery rework](delivery.md#delivery-rework), a failed check rejects the delivery
+and starts a repair visit. Otherwise a rejection sends the reason (and check output) to the same conversation and
 asks again. The follow-up message is stored by digest (a blob when long), so
 check output never sits inline in a logged position. `x-ofs.maxAttempts` (default 3, factory default
 `x-ofs.defaults.maxAttempts`) is the number of **re-asks** per visit: a stage
@@ -605,12 +677,13 @@ What the command gets instead:
 | `OFS_STAGE` | The stage |
 | `OFS_TASK_BRANCH` | The task's branch, or empty when the task has no git worktree |
 | `OFS_OUTPUTS_FILE` | The outputs file of this run (see below) |
+| `OFS_TASK_BASE` | The task's base ([below](#the-base-a-command-is-given)); absent when the log holds none for the repository the command runs in |
 
-`x-ofs.run.env` **adds** more; it cannot replace the four above or the
-agent-session marker (decision 222). Naming one of them is refused at
+`x-ofs.run.env` **adds** more; it cannot replace the four above, `OFS_TASK_BASE`
+or the agent-session marker (decision 222). Naming one of them is refused at
 `ofs validate` (`x-ofs/run-reserved-env-name`), and the runtime sets its own
 values after the stage's, so a graph that reaches the executor without that check
-still cannot move `OFS_OUTPUTS_FILE` or clear the marker. Each value is a literal
+still cannot move `OFS_OUTPUTS_FILE`, invent a base or clear the marker. Each value is a literal
 string or **exactly one** reference, written with no spaces inside the braces:
 `{{task.id}}`, `{{task.branch}}` or `{{outputs.<stage>.<key>}}`, where `<key>` is
 a top-level key of that stage's latest outputs in this task (a value that is not
@@ -661,6 +734,47 @@ gates only: there is no worker turn that could ask for one.
 
 These commands are the factory author's, like checks. They are not under the
 agents' permission policy ([harness.md](harness.md)).
+
+### The base a command is given
+
+A check, a gate's `x-ofs.openIf` and a command stage are given **`OFS_TASK_BASE`**:
+the full commit id the repository the command runs in was prepared at, as the
+task's own log holds it (`workspace.prepared`, decision 235;
+`src/exec/task-base.ts`). A condition over "what this task changed" is written
+against it — `git diff "$OFS_TASK_BASE" HEAD` — and never against a ref of the
+worktree such as `origin/HEAD`, which the task's agent can move (E6,
+[roadmap.md](roadmap.md)).
+
+- **Which repository.** The folder the command runs in: the task's workspace, or
+  the folder a command stage's `cwd` names under it. A task with several
+  worktrees gets the base of the one the command works in, and a command that
+  runs outside all of them gets no base.
+- **Absent, not empty**, when the task's log holds no base for that repository (a
+  plain-folder workspace, a folder outside the worktrees). A command that reads
+  it sees an unset variable and decides what that means; the `openIf` of
+  [`factory/`](../factory/factory.yaml) opens its gate.
+- **The runtime's alone.** It is set, or taken away, **after** the cleaned
+  environment is built, so neither the machine's own environment nor a
+  `commands.env.pass` entry that names it
+  ([config.md](config.md#what-a-command-the-runtime-runs-sees-and-why)) nor an
+  `x-ofs.run.env` of the stage can give a command a base of its own
+  (decision 351). Every spelling of the name goes before the runtime's own is
+  set, whatever its case: Windows resolves a variable without regard to case, so
+  a name that differs only in case would be a second answer to
+  `%OFS_TASK_BASE%` there.
+- A proof command keeps its own rule ([proof.md](proof.md)) and is not given it:
+  it runs in a clean checkout of its own, which is not the task's workspace.
+- **After a target sync** ([delivery.md](delivery.md#syncing-with-the-target-branch)) it is
+  measured from the target the task's log says it last synced with, so the target's commits a
+  merge brought in are not the task's change and `git diff "$OFS_TASK_BASE" HEAD` stays the
+  task's own. It is the merge base of that target and `HEAD`: once `HEAD` holds the target, the
+  target itself. It never moves back: a merge base the recorded base already holds (after a first
+  conflict, the recorded base itself) gives the recorded base, while one that is not in the
+  recorded base's history is taken — whether it descends from the recorded base, or shares no
+  line with it, as when the task's parent was squash-merged into the target: after a later
+  conflict that is the earlier target the branch already holds. For a task that never synced it
+  is the recorded base (decision 409). A last look before the push that names a target the
+  checks did not run with runs them again, so the value they were given is the published one's.
 
 ### Documents of a task
 
@@ -901,6 +1015,60 @@ finished. `ofs cancel` follows the same rule when it runs the steps itself: a ta
 while the factory's files are changed and not accepted is cancelled, and its steps are not run
 (decision 282).
 
+### Steps that run once before the first stage (`x-ofs.setup`)
+
+The blueprint can carry a second list of steps, which the runtime runs **once per task**,
+after it prepared the task's workspace and before the first stage starts — the place for what
+every agent of the factory would otherwise do itself in its first minute, such as installing
+dependencies:
+
+```yaml
+blueprint:
+  worker: foreman
+  x-ofs:
+    setup:
+      - name: install
+        shell: sh
+        command: npm ci --no-audit --no-fund
+        timeoutSeconds: 900
+  start: { to: implement }
+  stages: ...
+```
+
+**Declared as `x-ofs.finally` is.** The same keys, the same validation (with codes of its own,
+`x-ofs/setup-*`, whose messages name the step), the same place (the blueprint and nowhere
+else), the same command environment, the same default folder (the task's workspace) and the
+same variables; `OFS_TASK_STATUS` is `running` and `OFS_TASK_REASON` is empty. The runtime
+knows nothing about what a step does. An agent is sent nothing about the setup.
+
+**When they run.** In order, once, after `workspace.prepared` and before the first
+`stage.started`. Never again for the same task: not after a gate is answered, not after the
+runtime restarts, not on a later visit of a stage. Each step that ran is one `setup.ran` event
+([events.md](events.md)) with its result, exit code, duration and its output kept as a check's
+is; the log is what says the setup is done, and a later run of the task reads it from there.
+`ofs log` shows each step with whether it passed and how long it took, and the time it took is
+counted as the runtime's commands in a task's times.
+
+**A failure ends the setup and fails the task.** A step that exits non-zero, passes its
+`timeoutSeconds` or cannot be started stops the setup: the steps after it do not run, no stage
+starts, and the task fails with a reason that names the step, says what happened (the exit
+code, or that it timed out) and holds the tail of its output. The steps of `x-ofs.finally`
+run for that task as for any other failed task. `ofs retry` runs the setup again **from its
+first step**; when it passes, the first stage starts. A process that dies while a step runs
+leaves no `setup.ran` for it, so the next run runs that step again (decision 441).
+
+A factory without `x-ofs.setup` runs nothing and logs no new event.
+
+**What it costs**, and what this does not solve:
+
+- **Every task pays the setup**, also one that changes only documents: the steps run before
+  anything is known about the task's change.
+- **It is not repeated when the task changes what a step read.** A task that edits a lockfile
+  still works on the packages installed before its first stage; a check of the stage, not the
+  setup, is what judges the change.
+- **A clean install in a delivery check stays what it is.** The setup does not replace it, and
+  the delivery check does not reuse what the setup installed.
+
 ### Gates
 
 In declaration order, after the stage's work passed its checks:
@@ -908,7 +1076,7 @@ In declaration order, after the stage's work passed its checks:
 | Gate | Decided by |
 | --- | --- |
 | no `when` (or an empty one) | opens |
-| `x-ofs.openIf: { run }` | the command: exit 0 opens. No model call. **Choice:** takes precedence over `when`; a timeout counts as not open |
+| `x-ofs.openIf: { run }` | the command: exit 0 opens. No model call. It is given the task's base ([above](#the-base-a-command-is-given)). **Choice:** takes precedence over `when`; a timeout counts as not open |
 | `when` | the scope worker, in a `gate` turn answering `{ "open": true \| false }` (re-asked like edges, bounded by the stage's `maxAttempts`) |
 
 An open gate is a row (and a `gate.opened` event with the prompt, the expected
@@ -1028,6 +1196,133 @@ conversation key, for a driver that cannot resume. It is absent for a new key.
 The result of a nested scope (and of the task) is
 `{ stages: { <stage>: <latest outputs> }, endedAt: <stage that took end> }`.
 
+## Poll triggers
+
+A task usually starts when a person or an agent starts it. A **poll trigger** starts work that
+arrives by itself: `ofs start` runs a command on a schedule, the command lists items (open issues
+with a label, pull requests to review), and each new item becomes one task, once
+([`examples/poll-factory`](../examples/poll-factory)).
+
+A poll trigger is an automation (`automations/<name>/automation.md`) with a trigger of
+`provider: schedule` and, in the automation's own `x-ofs`, `poll`:
+
+```yaml
+---
+triggers:
+  - provider: schedule
+    event: cron_fired
+    schedule:
+      cron: "*/15 * * * *"
+x-ofs:
+  poll:
+    run: node inbox/list.mjs   # required
+    timeoutSeconds: 60         # default 120
+    maxItems: 10               # default 20
+---
+An issue of the tracker is labelled ready. Make the change it asks for.
+```
+
+**What is fired.** Only an automation with `x-ofs.poll` (and not `enabled: false`). Every other
+automation, and every webhook, is validated and never fired, as before. Only `ofs start` polls:
+`ofs run`, `ofs resume` and the MCP server never run a poll command.
+
+**The schedule** is the `cron` of each schedule trigger, read in UTC: five fields (minute, hour,
+day of the month, month, day of the week) with numbers, `*`, lists, ranges and steps, or
+`@hourly`, `@daily` and `@weekly`. When both day fields are restricted, a day matching either
+one is due, as in cron. With several schedule triggers the poll is due at the first of them. A
+cron this runtime cannot read (`@every 1h`, `@monthly`, names such as `JAN`, a value out of
+range, a date that never comes) is an error of `ofs validate`
+(`automations/poll-cron-unreadable`), as are a poll without `run`
+(`automations/poll-without-command`) and one without a schedule trigger
+(`automations/poll-without-schedule`); see [validation.md](validation.md). The cron code is
+reported also for a cron the spec's own pattern refuses (four fields), beside the schema's
+error. Only `poll` of an automation's `x-ofs` is checked: other keys there are accepted as
+before.
+
+**When it runs.** On the runtime's clock, the same clock the event times and the waits of
+[a command stage](#running-a-command-again-later) use, which a test replaces. The first time
+`ofs start` sees a trigger it records that time (`trigger_armed`), and the trigger is first due
+at the next time of its schedule after it. After that it is due at the next time after its last
+poll. A poll that was due while no runtime ran is run **once** when `ofs start` starts, not once
+per missed time. One poll of an automation runs at a time; polls run beside the tasks and hold
+no run slot. The factory's automations are read again at most once a minute of that clock.
+
+**The command** runs like a command stage's: the machine's shell, the folder the factory's files
+are read from as its directory, and the cleaned command environment. For a factory read from
+the working tree that is its registered folder; for one read from a branch it is the copy of
+the branch's commit, never the working tree, so a script there that nobody committed does not
+run. The poll reads its trigger from that same copy, holds it until the command ends, and
+creates its tasks on that commit
+([config.md](config.md)), with nothing of a task. Its output is data and never an instruction:
+only the fields below are read from it. It prints one JSON object per line on standard output:
+
+| Field | |
+| --- | --- |
+| `key` | Required, a non-empty string of at most 256 characters: what the item is (an issue number, a pull request's URL). A key starts a task **once ever** for that automation of that factory. |
+| `request` | Required, a non-empty string. The task's request is the automation's own text (its body), a blank line, then this. |
+| `ticket` | Optional: the task's ticket key, as with `ofs run --ticket`. |
+| `criteria` | Optional, a list of strings: the task's acceptance criteria, as with `start_task`'s `criteria`. |
+
+Blank lines are left out. A key listed twice in one poll is one item.
+
+**A poll that fails** — a non-zero exit, a timeout, more than a million characters of output, or
+one line that is not a valid item — starts nothing, not even the valid items of the same
+listing, is logged with the reason and the tail of its output, and is tried again at the next
+due time. No item of a failed poll is marked seen. Its record still counts what it listed: the
+valid items it printed (also those after a line that is not one; the reason names the first
+such line) and how many of them were new.
+
+**What a poll starts.** The items whose key no task of the automation carries yet are new. Each
+new one is started as `ofs run --detach` starts a task: created `queued` at the blueprint's
+start (or at the automation's `stage`), through the same checks, and picked up by `ofs start`
+within the limit of tasks at once. At most `maxItems` start in one poll; the other new items
+are logged as **held** and, not being seen, start at a later poll. An item the factory refuses
+(no `criteria` where the factory requires them, a ticket key that is not valid, an entry stage
+it does not have) starts nothing, is logged with its key and the reason, is not marked seen, and
+is logged again only when its reason changes. The reason each item still refused was last logged
+with is kept beside the poll log, one row per item (`trigger_refusals`), apart from the records'
+lifetime: the row stays until the item's key starts a task, also while listings leave the item
+out. Each poll, the first one of an `ofs start` process included, looks up only the keys it
+lists, so that read grows with the listing, not with the number of polls behind it. A store
+written before this table has its rows filled once from its poll records when a runtime first
+opens it to write.
+
+**What is recorded.** Which keys have started a task is read from the event log: a task a
+trigger started records `trigger: { automation, key }` on its `task.created`
+([events.md](events.md)), and `ofs show` and `ofs log` name both ([cli.md](cli.md)). Every poll
+goes into the factory's **poll log**, a table of the state store beside the event log
+(`trigger_polls`; a record is never changed), with its automation, its start time, `result`
+(`ok` or `failed`), the `reason` of a failed one, its `exitCode`, how many `items` it listed, how
+many were `new`, the tasks it `started` with their keys, the keys it `held`, and the items it
+`refused` with their reasons. The poll log holds no state of a task and nothing is rebuilt from
+it; a store written by an earlier version has none, and reads as one without polls.
+
+**How long a poll's record is kept.** A poll's record is working data
+([principles.md](principles.md)): it is kept **30 days**, and the last **50** polls of each
+automation are kept whatever their age, so a trigger that polls rarely keeps its recent history.
+When the runtime records a poll it removes, in the same transaction, the records of that
+automation that are both older than the kept days and not among its last kept polls; no command
+has to be run. The machine config sets both (`triggers.keepDays`, `triggers.keepPolls`,
+[config.md](config.md)) and `ofs doctor` shows the values in force. Nothing else is removed: no
+task, no event, no key. Which keys have started a task does not depend on these records: it is
+read from the event log, so a key whose poll's record is gone still starts no second task.
+
+`ofs start` prints one line per poll:
+
+```console
+poll poll-factory/issues: 2 items, 2 new; started t-k3m9qa (issue-1), t-x7cw2p (issue-2)
+poll poll-factory/issues failed: the command exited with code 3; nothing started, polled again at its next due time
+```
+
+**Seeing the triggers.** `ofs triggers` lists each poll trigger with its schedule, its last poll
+and when it is next due, and `ofs triggers <automation>` that trigger's last polls, newest first
+([cli.md](cli.md#ofs-triggers-automation---factory-f---limit-n---failed---json)); the control room shows
+the same on the factory's page ([ui.md](ui.md)). Both read the poll log and `trigger_armed`
+read-only and never poll. The next due time they give is the one the scheduler above computes:
+the first time of the schedule after the later of the last poll and when the trigger was armed
+(now, for a trigger `ofs start` has not seen yet). It holds only while an `ofs start` process
+runs; without one they say the triggers are not being polled, and give no due time.
+
 ## Crashes, leases and errors
 
 - Every step is committed before the next starts. `run` on a task left
@@ -1076,8 +1371,9 @@ The result of a nested scope (and of the task) is
 
 ## Interventions
 
-- `cancelTask(store, task, { by, channel, reason })`: any unfinished task. A
-  runner working on it drops its current step at commit and stops.
+- `cancelTask(store, task, { by, channel, reason })`: any unfinished task. It
+  only writes `task.cancelled`; what a runner working on the task does about it
+  is under [A cancel while a runner works](#a-cancel-while-a-runner-works).
 - `retryTask(store, task, { by, channel, note })`: a failed task only. It
   continues from the failed step: attempts start again at 1, so a stage gets
   `maxAttempts + 1` more turns (the first carries the feedback it would have got
@@ -1086,6 +1382,60 @@ The result of a nested scope (and of the task) is
   at its limit ([above](#the-gate-at-a-visit-limit)) rarely gets this far: such a
   task waits at the gate instead of failing.
 - `task.override` is a reserved event type; no function writes it yet.
+
+### A cancel while a runner works
+
+`ofs cancel` is usually run in another process than the one that works on the
+task, and all it does is write `task.cancelled`. So the runner looks: the timer
+of a run that renews the task's lease also reads the task's status, every
+`pollMs` of the runtime (500 ms by default; `ExecutorOptions.cancelPollMs`).
+When the status is `cancelled`, the run's abort signal fires and the work in
+flight is stopped (decision 378):
+
+| Work in flight | How it is stopped |
+| --- | --- |
+| an agent turn (a stage's, an edge's, a gate's) | as a cut turn is: `session/cancel`, then `cancelGraceMs` (10 s) for the agent to stop, then the agent process is killed, with its process group where there is one: on Windows the adapter process alone ([harness.md](harness.md#errors)) |
+| a check, a gate's `openIf` command, a command stage's command | as at its timeout: the command's process group is killed (on Windows `taskkill /t /f`, as described for a command stage above) |
+
+So a cancel stops the work within about one poll interval when the agent or the
+command obeys, and within the poll interval plus the grace time and the few
+seconds a process is given to exit when the agent ignores `session/cancel`.
+
+The task stays `cancelled`. The stopped work writes no failure, no rejected
+output, no `check.ran`, no `command.ended` and no retry: the log gets one
+`work.stopped` event that names the phase (`during`) and the reason
+(`cancelled`), then the task's `x-ofs.finally` steps and `runner.stopped`.
+`ofs verify` finds nothing to report on such a log. A stopped turn leaves its
+`turn.started` without a `turn.completed`, and a stopped command stage its
+`command.started` without a `command.ended`, as a crash does.
+
+The run slot is free when the run returns, and `ofs start` then starts the
+next queued task or answered gate at once. The run returns once the work has
+stopped, the task's agent processes are stopped (below; stdin is closed, and a
+process that does not exit is given a few seconds before each signal) and the
+`x-ofs.finally` steps of the cancelled task have run.
+
+A lost lease aborts the same signal, so a check, an `openIf` command or a
+command stage of a runner that lost its task to another one is now killed too,
+where it used to run to its end before the commit refused it.
+
+Not stopped this way, because they take no abort signal: preparing the
+workspace, the runtime's own git commands (the commit after a stage, the guard
+of a turn that may not change files), collecting proof, a delivery and posting
+a review. A cancel during one of them takes effect when it returns: the step is
+dropped at its commit, as before, and no `work.stopped` is written.
+
+### Agent processes end with the run
+
+When a run of a task ends — the task completed, failed, was cancelled, stopped
+with an error, waits at a gate or waits for the next run of a command stage —
+the executor has the driver stop the agent processes that only this task's
+turns used (`AgentDriver.closeTask`, decision 379). The task's sessions
+stay in the session table: its next turn, after a gate is answered for
+example, starts a new process and loads the session by its id (`session/load`)
+when the adapter can, and otherwise opens a new session with the replay of the
+earlier turns ([harness.md](harness.md#sessions)). No process is kept alive
+for a task that waits: a gate can stay open for days.
 
 ## Workspaces
 
@@ -1150,9 +1500,11 @@ so a re-issued turn gets the same reply.
   runtime's own: a fixed list of what a shell and the common tools need, the
   names the machine config passes through (`commands.env.pass`), and on top of
   those what the runtime sets for the command itself (`OFS_TASK_ID`, `OFS_STAGE`,
-  and for a command stage `OFS_TASK_BRANCH`, `OFS_OUTPUTS_FILE` and its
+  `OFS_TASK_BASE`, and for a command stage `OFS_TASK_BRANCH`,
+  `OFS_OUTPUTS_FILE` and its
   `x-ofs.run.env`) and the agent-session marker when the runtime carries one,
-  which win. A check and an `openIf` command also get `ExecutorOptions.env`, an
+  which win. `OFS_TASK_BASE` is set, or taken away, last of all
+  ([above](#the-base-a-command-is-given)). A check and an `openIf` command also get `ExecutorOptions.env`, an
   embedder's own extra (a benchmark trial passes the runtime's whole environment
   there); a **command stage does not** (decision 248). The list and the reason for each
   group are in `src/exec/command-env.ts`; what a command sees and why is in

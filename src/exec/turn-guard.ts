@@ -13,6 +13,7 @@
  */
 import { turnAccess } from "../harness/permissions-turn.js";
 import type { TurnKind } from "../model/types.js";
+import type { StageSettings } from "./config.js";
 import { newEvent, type EventContext } from "./events.js";
 import type { Store } from "./store.js";
 import type {
@@ -35,6 +36,7 @@ export interface GuardedTurn {
   kind: TurnKind;
   review?: boolean | undefined;
   deliver?: boolean | undefined;
+  readOnly?: boolean | undefined;
   sessionKey: string;
   attempt: number;
   visit?: number | undefined;
@@ -42,10 +44,11 @@ export interface GuardedTurn {
 
 /**
  * Whether a turn may not change the task's worktrees: an edge or gate turn, or the turn of a
- * review stage or of a delivering stage (a judge's turn never comes through the executor).
+ * review stage, of a delivering stage or of a read-only stage (a judge's turn never comes through
+ * the executor).
  */
 function guardsTurn(
-  turn: Pick<GuardedTurn, "kind" | "review" | "deliver">,
+  turn: Pick<GuardedTurn, "kind" | "review" | "deliver" | "readOnly">,
 ): boolean {
   return turnAccess(turn) !== "full";
 }
@@ -112,11 +115,14 @@ async function recoverInterrupted(g: TurnGuardContext): Promise<void> {
     if (value !== undefined) ctx[key] = value;
   }
   await undo(g, {
-    // Of the turns of kind `stage`, only a review stage's and a delivering stage's are guarded,
-    // and `turn.started` says which this was.
+    // Of the turns of kind `stage`, only a review stage's, a delivering stage's and a read-only
+    // stage's are guarded, and `turn.started` says which this was.
     turn: {
       ...event.payload,
-      review: event.payload.kind === "stage" && event.payload.deliver !== true,
+      review:
+        event.payload.kind === "stage" &&
+        event.payload.deliver !== true &&
+        event.payload.readOnly !== true,
     },
     before,
     changes,
@@ -148,6 +154,7 @@ async function undo(g: TurnGuardContext, u: Undo): Promise<void> {
   };
   if (u.turn.visit !== undefined) payload.visit = u.turn.visit;
   if (u.turn.deliver === true) payload.deliver = true;
+  if (u.turn.readOnly === true) payload.readOnly = true;
   g.store.append(
     g.workspace.taskId,
     [newEvent("turn.changes_undone", payload)],
@@ -166,8 +173,11 @@ const WHY = {
 /** The same, for the turn of a delivering stage: it writes the description and nothing else. */
 const DELIVER_WHY = "a delivering stage's turn does not change files";
 
+/** The same, for a stage its factory declared read-only (`x-ofs.readOnly`). */
+const READ_ONLY_WHY = "a read-only stage's turn does not change files";
+
 /** The reason a review stage's result is rejected when its turn's changes were undone. */
-export function reviewUndoneReason(undone: string): string {
+function reviewUndoneReason(undone: string): string {
   return `The review was not accepted: ${undone}. Do not change files in a review: report what should change as findings.`;
 }
 
@@ -175,8 +185,30 @@ export function reviewUndoneReason(undone: string): string {
  * The reason a delivering stage's result is rejected when its turn's changes were undone: what is
  * delivered has to be what was reviewed, so the turn only writes the stage's outputs.
  */
-export function deliverUndoneReason(undone: string): string {
+function deliverUndoneReason(undone: string): string {
   return `The delivery was not accepted: ${undone}. A delivering stage's turn only writes the outputs of the pull request: the commit that is pushed is the one the review saw, so make no change here. If the change needs more work, say so and let the task go back to the stage that makes it.`;
+}
+
+/**
+ * The reason a read-only stage's result is rejected when its turn's changes were undone: such a
+ * stage writes its outputs — a plan, an answer — and a later stage makes the change.
+ */
+function readOnlyUndoneReason(undone: string): string {
+  return `The result was not accepted: ${undone}. This stage is declared read-only (x-ofs.readOnly): write what should change into your outputs, and the stage that follows makes the change.`;
+}
+
+/**
+ * The reason a stage's result is rejected when the guard undid what its turn changed: which of the
+ * three kinds of stage whose turn may not change files this was.
+ */
+export function stageUndoneReason(
+  stage: Pick<StageSettings, "deliver" | "readOnly">,
+  undone: string,
+): string {
+  if (stage.deliver !== undefined) return deliverUndoneReason(undone);
+  return stage.readOnly === true
+    ? readOnlyUndoneReason(undone)
+    : reviewUndoneReason(undone);
 }
 
 /**
@@ -197,6 +229,11 @@ function undoneMessage(turn: GuardedTurn, changes: TreeChange[]): string {
   ]
     .filter((s) => s !== undefined)
     .join(" and ");
-  const why = turn.deliver === true ? DELIVER_WHY : WHY[turn.kind];
-  return `your turn changed ${what || "the worktree's index"}, but ${why}; the runtime kept the changes in its log and put the worktree back as it was before your turn`;
+  return `your turn changed ${what || "the worktree's index"}, but ${undoneWhy(turn)}; the runtime kept the changes in its log and put the worktree back as it was before your turn`;
+}
+
+/** Why the turn may not change files, for the sentence above. */
+function undoneWhy(turn: GuardedTurn): string {
+  if (turn.deliver === true) return DELIVER_WHY;
+  return turn.readOnly === true ? READ_ONLY_WHY : WHY[turn.kind];
 }

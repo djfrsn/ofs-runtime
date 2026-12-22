@@ -30,7 +30,12 @@ import {
   type DelegateRule,
   type GatePlace,
 } from "../registry/delegates.js";
-import { gateSummary, locateGate, type GateSummary } from "./records.js";
+import {
+  gateSummary,
+  locateGate,
+  storedTicket,
+  type GateSummary,
+} from "./records.js";
 import type { Runtime } from "./runtime.js";
 
 /** A delegate's answer that is refused, with the one sentence that says why. Exit code 2. */
@@ -64,6 +69,33 @@ function personOnly(store: Store, gate: GateRecord): boolean {
     );
 }
 
+/**
+ * The rule of `delegate` that covers this gate, or the sentence that refuses it. `action` is what
+ * the delegate was asked to do, for the refusal (`answer a gate`, `note a gate`). What the rule's
+ * `answers` allow is not looked at here: an answer is checked against them, a note is not
+ * (decision 392).
+ */
+export function coveringRuleOf(
+  runtime: Runtime,
+  place: GatePlace,
+  delegate: string,
+  action: string,
+): DelegateRule {
+  const mapping = runtime.config().delegates?.[delegate];
+  if (mapping === undefined) {
+    throw new DelegateError(
+      `refusing to ${action} as ${delegate}: this machine declares no delegate ${JSON.stringify(delegate)} (declare it under \`delegates\` in config.yaml, see docs/config.md).`,
+    );
+  }
+  const rule = coveringRule(mapping, place);
+  if (rule === undefined) {
+    throw new DelegateError(
+      `refusing to ${action} as ${delegate}: no rule of this delegate covers ${placeText(place)}.`,
+    );
+  }
+  return rule;
+}
+
 /** The rule of `delegate` that allows `choice` at this gate, or the sentence that refuses it. */
 function allowingRule(
   runtime: Runtime,
@@ -72,18 +104,7 @@ function allowingRule(
   choice: string | undefined,
 ): DelegateRule {
   const { delegate } = actor;
-  const mapping = runtime.config().delegates?.[delegate];
-  if (mapping === undefined) {
-    throw new DelegateError(
-      `refusing to answer a gate as ${delegate}: this machine declares no delegate ${JSON.stringify(delegate)} (declare it under \`delegates\` in config.yaml, see docs/config.md).`,
-    );
-  }
-  const rule = coveringRule(mapping, place);
-  if (rule === undefined) {
-    throw new DelegateError(
-      `refusing to answer a gate as ${delegate}: no rule of this delegate covers ${placeText(place)}.`,
-    );
-  }
+  const rule = coveringRuleOf(runtime, place, delegate, "answer a gate");
   if (
     rule.answers !== undefined &&
     (choice === undefined || !rule.answers.includes(choice))
@@ -96,7 +117,7 @@ function allowingRule(
 }
 
 /** The rule as it is written into the event: the fields the person declared, and no others. */
-function ruleRecord(rule: DelegateRule): DelegateRulePayload {
+export function ruleRecord(rule: DelegateRule): DelegateRulePayload {
   const out: DelegateRulePayload = { factory: rule.factory, gate: rule.gate };
   if (rule.stage !== undefined) out.stage = rule.stage;
   if (rule.answers !== undefined) out.answers = [...rule.answers];
@@ -104,7 +125,7 @@ function ruleRecord(rule: DelegateRule): DelegateRulePayload {
 }
 
 /** Where the gate is, by the names a rule may use. */
-function placeOf(entry: RegisteredFactory, gate: GateRecord): GatePlace {
+export function placeOf(entry: RegisteredFactory, gate: GateRecord): GatePlace {
   return {
     factoryId: entry.id,
     factoryName: entry.name,
@@ -114,18 +135,24 @@ function placeOf(entry: RegisteredFactory, gate: GateRecord): GatePlace {
 }
 
 /**
- * A worker of a task never answers a gate, delegate or not: the runtime marks every agent process
- * it starts, and a command of such a process is refused whether the marker reaches this command
- * through the runtime's environment or through this process's own.
+ * A worker of a task never answers a gate and never notes one, delegate or not: the runtime marks
+ * every agent process it starts, and a command of such a process is refused whether the marker
+ * reaches this command through the runtime's environment or through this process's own. `action`
+ * is what was asked, and `why` the half-sentence that says what a worker never does.
  */
-function refuseInsideAgentSession(runtime: Runtime, delegate: string): void {
+export function refuseInsideAgentSession(
+  runtime: Runtime,
+  delegate: string,
+  action = "answer a gate",
+  why = "a worker of a task never answers a gate",
+): void {
   if (
     !isSet(process.env[AGENT_SESSION_MARKER]) &&
     !isSet(runtime.env[AGENT_SESSION_MARKER])
   )
     return;
   throw new DelegateError(
-    `refusing to answer a gate as ${delegate}: this command runs inside an agent session (${AGENT_SESSION_MARKER} is set), and a worker of a task never answers a gate.`,
+    `refusing to ${action} as ${delegate}: this command runs inside an agent session (${AGENT_SESSION_MARKER} is set), and ${why}.`,
   );
 }
 
@@ -161,5 +188,11 @@ export function answerGateAsDelegate(
   if (answer.choice !== undefined) input.choice = answer.choice;
   if (answer.text !== undefined) input.text = answer.text;
   const answered = writeAnswer(store, gateId, input, DELEGATE_BY);
-  return gateSummary(entry, answered, store.now());
+  // The answer names the task's ticket key beside its id, as every other reader does (403).
+  return gateSummary(
+    entry,
+    answered,
+    store.now(),
+    storedTicket(store, answered.taskId),
+  );
 }

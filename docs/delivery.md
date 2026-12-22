@@ -15,7 +15,9 @@ method and every `gh stack` subcommand included, while reading one stays allowed
 This is patch 0.2.4 ([`roadmap.md`](roadmap.md)). It delivers **one repository per task**, writes
 the description of decision 251 (the ticket, the approach, the key functions and the test plan
 built from the log), and puts the pull request of a task that was started on top of another task
-into a stack with its parents' ([below](#a-task-on-top-of-another-task)).
+into a stack with its parents' ([below](#a-task-on-top-of-another-task)). Patch 0.2.5 adds the
+**pull request artifacts** a factory can turn on ([below](#pull-request-artifacts)): the documents
+the runtime already makes, published on the pull request it opened.
 
 ## What a factory declares
 
@@ -35,8 +37,15 @@ blueprint:
         deliver:
           base: main      # optional; default: the default branch the remote reports
           draft: false    # optional; default false
+          ready: false    # optional; default false: take an approved draft out of draft
           review: false   # optional; default false: close with the factory's own review
           as: team-bot    # optional; default: this machine's own gh sign-in
+          # rework: implement and sync: true (both optional): see "Delivery rework" and
+          # "Syncing with the target branch" below
+          artifacts:      # optional; default: nothing is published on the pull request
+            evidence: true
+            review: true
+            documents: true
       to: end
 ```
 
@@ -63,6 +72,16 @@ blueprint:
 | `approach` | 1500 characters | A few short points a developer reads in a minute |
 | `keyFunctions` | 8 entries of `{ path, name, why }` (200 / 120 / 200 characters) | The functions, types or files that carry the change |
 
+The stage **ends** with one output more, which no turn writes: `pullRequest`, the address of the
+pull request the runtime opened or updated. It is in `output.accepted` and in the stage's outputs,
+so a stage after the delivery is given it in its prompt like any other output of an earlier stage
+and never has to ask `gh` for it; a stage whose delivery did not finish has no such output, and
+neither has any other stage (decision 353). A command stage reads it with
+`{{outputs.<the delivering stage>.pullRequest}}` in `x-ofs.run.env`
+([execution.md](execution.md#a-command-stage)), which is how the wait of
+[`examples/review-loop-factory`](../examples/review-loop-factory) is told which pull request to ask
+GitHub about ([review-loop.md](review-loop.md)).
+
 A reply that does not match — an approach over the limit, a ninth key function, a missing field —
 is rejected and the stage is asked again, within `x-ofs.maxAttempts`, like any invalid output.
 The runtime adds a section to the stage's prompt that says what each one is for, so a factory does
@@ -80,7 +99,9 @@ place marked exactly once as `{key}`. The address must be `https` and hold `{key
 `ofs validate` refuses anything else (`x-ofs/invalid-tracker`). No tracker is built in, and a
 factory that declares none still takes a task's ticket — it is then shown as text.
 
-[`examples/deliver-factory`](../examples/deliver-factory) implements, reviews and delivers.
+[`examples/deliver-factory`](../examples/deliver-factory) implements, reviews and delivers, and
+[`factory/`](../factory/factory.yaml), the factory this repository uses for its own changes, does
+the same between its `review` stage and its `ship` gate ([`dogfood.md`](dogfood.md)).
 
 ## What a person sets up
 
@@ -138,7 +159,9 @@ means the machine's own `gh` sign-in, and a stage that names no identity acts as
 own sign-in exactly as it always has.
 
 **Which commands run as it.** Every `gh` command of that delivery: `pr list`, `pr create`,
-`pr edit`, `pr view` (of a parent's pull request), `extension list` and `stack link`. The token
+`pr edit`, `pr ready`, `pr view` (of a parent's pull request), `extension list` and `stack link`.
+A review stage names its own identity, and its one `gh api` runs as that one
+([`review.md`](review.md#posting-a-review-on-the-pull-request)). The token
 is `GH_TOKEN` in the environment of each of those processes, with `GH_HOST` beside it when the
 host is not `github.com`, and nothing else of the cleaned environment changes
 ([`config.md`](config.md#what-a-command-the-runtime-runs-sees-and-why)).
@@ -200,11 +223,18 @@ declares for it and whether that source answers, and prints no token
 
 ## The push
 
-- **What is pushed:** exactly `refs/heads/<the task's branch>`, as one refspec with the same ref
-  on both sides, so neither git's push default nor a configured upstream can widen it. The
-  target branch is never pushed, and no other ref is (decision 234).
+- **What is pushed:** exactly `refs/heads/<the task's branch>`, as one refspec. Ordinarily the source is
+  the same branch (decision 234). With delivery rework the branch must match this attempt’s
+  successful final check. The source is pinned to that commit so a later branch move cannot
+  change what reaches the remote (decision 387). The target branch is never pushed.
 - **The branch name** comes from the task's log (`workspace.prepared`), never from a file an agent
-  can write (decision 235).
+  can write (decision 235) and never rebuilt from the task id. A task that carries a **ticket key**
+  is on `ofs/<key>-<task id>`, so the branch and the pull request on it say which slice of the plan
+  arrived; a task without one is on `ofs/<task id>`. The name is chosen **when the task is
+  created** and written into its `task.created`, so a task whose `task.created` holds no branch name
+  — one created by any version before the one that ships this, the published 0.2.5 included — is on
+  `ofs/<task id>` however long after the change it is first run, and a task whose workspace already
+  exists keeps the branch its commits are on (decision 404).
 - **Where to:** the remote the task's checkout was cloned from. The runtime takes the one worktree
   the task's log names, and in it the remote `origin`; a checkout with no `origin` and exactly one
   remote uses that one, and a checkout with several remotes and no `origin` is refused. When the
@@ -238,12 +268,37 @@ remote the push used.
 
 So a stage visited again, a retried task and a process restarted after a crash never open a second
 pull request. An update does not change the draft state of a pull request that exists:
-`x-ofs.deliver.draft` says only how one is opened. It does set the **target branch**, because the
+`x-ofs.deliver.draft` says only how one is opened — with one exception, `x-ofs.deliver.ready`
+([below](#a-draft-that-the-review-approved)). It does set the **target branch**, because the
 base of a task on top of another one changes when that task's pull request is merged or closed: the
 base the log records is the base the pull request has (decision 316).
 
 The description is written to a file under `$OFS_HOME/factories/<id>/deliver/<task>/`, which only
 the runtime and `gh` read, so no text an agent wrote is ever part of a command line.
+
+### A draft that the review approved
+
+A factory that has the runtime post its reviews on the pull request
+([`review.md`](review.md#posting-a-review-on-the-pull-request)) delivers a **draft** after
+`implement` — a review is posted on a pull request, so the pull request comes first — reviews it,
+and publishes it once the review approved. The step that publishes it is a **later delivering
+stage** with `x-ofs.deliver.ready: true` (decision 355): it updates the same pull request, so
+the description is rewritten with the review section, and
+
+```sh
+gh pr ready <number>
+```
+
+takes it out of draft. The runtime runs that command only when the pull request **is** a draft and
+the task's **log** holds an approving review of a review stage — never from a file or an output an
+agent can write. Otherwise it is not run and the pull request stays as it is.
+`deliver.pull_request` then carries `readied: true` and `draft: false`. A failing `gh pr ready`
+fails the stage's attempt, like a failing `gh pr edit`: the pull request is open and the next
+attempt finds it.
+
+`examples/post-review-factory` is the whole shape: `implement` → `deliver` (a draft) → `review`
+(which the runtime posts) → `publish` (`ready: true`), with the review's verdict deciding
+between `implement` and `publish`.
 
 ### The description
 
@@ -279,6 +334,7 @@ left for a later task; the test covers it as skipped.
 
 Verdict: approved, after 2 review(s).
 What the last review found (1):
+Notes, which did not block (1):
 - low, src/greet.js:12: a name of its own would read better
 
 Written by the ofs runtime for task t-k3m9qa: the summary, the approach and the key functions are the delivering stage's own words; the test plan is the runtime's own record.
@@ -293,16 +349,21 @@ Where each part comes from:
 | **The stacked-on line** | The pull request of the task this one is on top of, as a link built from that task's `deliver.pull_request`; absent when the pull request is in no stack |
 | **Approach** | The stage's `approach` output, escaped |
 | **Key functions** | The stage's `keyFunctions`, each checked against the delivered commit and written as a link to its line |
-| **Test plan** | The runtime's log: the checks it ran on the delivered commit and the criteria of the approved proof plan |
-| **Review** | The log of the task's review stage; only with `x-ofs.deliver.review: true`, and last |
+| **Test plan** | The runtime's log: the checks it ran on the delivered commit, the target sync of that commit when the stage syncs ([below](#syncing-with-the-target-branch)), and the criteria of the approved proof plan |
+| **Review** | The log of the task's review stage; only with `x-ofs.deliver.review: true`, and last. The last review's findings are listed as `Blocking (n):` and `Notes, which did not block (n):`, from what each finding says it blocks as ([review.md](review.md#the-review-stage)); a review recorded before findings said so is listed as one list |
 | The footer | The runtime, with the task id |
 
 **The ticket.** The key belongs to the task: `ofs run --ticket <key>` or the `ticket` field of
-the MCP tool `start_task`, recorded with `task.created`. A key is letters, digits, `-`, `_` and
-`#`, at most 64 characters; a key that does not fit is a usage error before the task exists
-(exit 2, an error result for `start_task`; decision 306), and it is percent-encoded
-where it goes into the tracker's address. The line reads `Jira: [OFS-13](https://…/browse/OFS-13)`
-with a tracker declared, and `Ticket: OFS-13` — text, with no link — without one.
+the MCP tool `start_task`, recorded with `task.created`. A key is letters, digits, `.`, `-`, `_`
+and `#`, at most 64 characters, with no leading `.`, no `..`, no reserved Windows device name
+before a dot (`CON.`, `NUL.`, `COM1.`, …) and never the shape of a task id (decision 402); a key that does not fit is a usage error before the task exists (exit 2, an
+error result for `start_task`; decision 306), and it is percent-encoded where it goes into the
+tracker's address. The line reads `Jira: [OFS-13](https://…/browse/OFS-13)` with a tracker
+declared, and `Ticket: OFS-13` — text, with no link — without one.
+
+The key is not only the ticket line: it is shown wherever the task is, it **names the task**
+wherever a task id does ([`cli.md`](cli.md#naming-a-task-by-its-ticket-key)), and it is in the name
+of the task's branch, `ofs/<key>-<task id>` ([above](#the-push)).
 
 **Key functions.** The runtime checks each entry against the commit it delivers: the path is a
 file of that commit, and that file holds the name as a whole word. Each one becomes a link to
@@ -326,7 +387,10 @@ on an earlier commit gets no line at all (decision 300).
 **Review**, optional and last: **what was found and what was fixed**, read from the log of the
 task's review stage ([`review.md`](review.md)) — the verdict, how many reviews there were, the
 findings of every review before the last one line each, marked as raised in that review, and then
-what the last review found. Off by default; `x-ofs.deliver.review: true` asks for it.
+what the last review found. A finding's line holds the first 200 characters of its description and
+ends in `…` when the description is longer (decision 377): the whole finding is in the task's
+log, in the review artifact and, for a factory that posts its reviews, on the pull request. Off
+by default; `x-ofs.deliver.review: true` asks for it.
 
 A finding of an earlier review is **not called fixed unless the log shows it**: the rule is that
 the next review by the same stage does not list it again — the same file, the same line and the
@@ -361,6 +425,116 @@ it cannot
 The runtime adds nothing else an agent wrote. The title is made one line the same way; it is an
 argument of `gh`, never Markdown.
 
+## Pull request artifacts
+
+GitHub can hold Markdown and HTML documents on a pull request, each tied to a commit, in an
+**Artifacts** tab. A delivering stage can have the runtime publish the documents it already makes
+there, so a reader of the pull request sees the evidence and the spec without the machine the task
+ran on:
+
+```yaml
+x-ofs:
+  deliver:
+    artifacts:          # off by default
+      evidence: true    # the evidence sheet of the task, when the factory makes one
+      review: true      # the reviews of the task, as one HTML document
+      documents: true   # every document attached to the task
+```
+
+`artifacts: true` turns every kind on; a mapping turns on exactly the kinds it sets to `true`, and
+each one is off by default, so a factory that wants the spec on the pull request and not the whole
+evidence sheet beside it writes `{ documents: true }` (345). A mapping that turns nothing on
+says the same as leaving the setting out. An unknown key under `artifacts` is refused at
+`ofs validate` (`schema/unknown-property`), and so is a value that is neither a switch nor a
+mapping of the three kinds (`schema/type`).
+
+**What is published, and under which name.** Each kind has **one fixed name per task**, so a
+second delivery replaces what the first published instead of adding a copy. Every name carries the
+task's id, which is what makes it fixed and says which task the document belongs to (346):
+
+| Kind | Name | `type` | What it is |
+| --- | --- | --- | --- |
+| `evidence` | `ofs-evidence-<task>.html` | `embedded_html` | The evidence sheet of [proof.md](proof.md#the-evidence-sheet), as `ofs evidence` writes it |
+| `review` | `ofs-review-<task>.html` | `embedded_html` | Every round of every review stage: its verdict and its findings, each with file, line, severity and description |
+| `documents` | `ofs-document-<task>-<document>` | `embedded_html` or `generic` | One per document attached to the task ([execution.md](execution.md#documents-of-a-task)), its newest version, under the document's own name |
+
+Both documents the runtime renders are built from the task's event log alone, by the runtime, with
+**no model call**: one HTML file each, with no script, nothing loaded from anywhere (a
+Content-Security-Policy forbids it), its styles inline, light and dark mode, and every value
+HTML-escaped — the rules the evidence sheet already follows. An attached document is published as
+it was attached: HTML as `embedded_html`, Markdown and plain text as `generic`, which is what
+GitHub reads as Markdown (347). No extension is needed in a name and none is checked for.
+
+A kind that is on and has nothing to publish — a factory that makes no evidence sheet, a task with
+no review or no document — publishes nothing and records nothing (349). A review stage whose
+review was **skipped** counts as no review, whether the policy skipped it for low risk
+([`review.md`](review.md)) or the stage returned a skipped result: the log then names a review
+stage and holds no verdict and no finding, so nothing is published for it. A task whose other
+review stage did review has that stage's rounds published, and the skipped one is not named in the
+document.
+
+**The call**, once per document, after the pull request was opened or updated:
+
+```sh
+gh api --method PUT repos/<owner>/<name>/pulls/<number>/artifacts/<name> --include --input <file>
+```
+
+- The file holds `type`, `body` and `commit_oid` as JSON and is written under
+  `$OFS_HOME/factories/<id>/deliver/<task>/`, beside the description's own file: the text of a
+  document is never part of a command line.
+- **`commit_oid` is always sent**, and it is the delivered commit: without it the artifact is tied
+  to no commit.
+- `--include` prints the status line, which says whether GitHub created the artifact (201) or
+  replaced the one that had that name (200). The event records which it was (348).
+- It runs under the identity the stage names (`x-ofs.deliver.as`), with the token handled exactly
+  as every other `gh` of the delivery handles it: `GH_TOKEN` in those processes only, and scrubbed
+  out of every text the runtime keeps.
+- `--hostname` is given when the remote's URL is a forge URL, because `gh api` takes no `--repo`.
+- It needs **no `gh` extension** and nothing else installed, so `ofs doctor` asks for nothing new.
+- It runs **after the pull request and before the stack step**: the pull request the artifacts hang
+  on exists by then, and a stack that cannot be made does not keep the evidence and the spec off
+  the pull request (350).
+
+**The size.** A body over **3 MiB** is not sent at all and is recorded as skipped with its size. A
+body of 4 MiB was accepted by GitHub and one of 16 MiB refused when this was tried by hand, so the
+runtime keeps a margin under what was accepted (348). An evidence sheet with large images
+inline is the one document that reaches the limit; an attached document is at most 2 MiB by its own
+rule.
+
+**A failed publish never fails the delivery or the task.** The pull request is the delivery, and
+the Artifacts tab is a public preview that may be off for the repository or the account. Each of
+these is recorded as `deliver.artifact_skipped` with its cause and one sentence for a person, and
+is reported by `ofs log` and `ofs show`:
+
+| Cause | What happened |
+| --- | --- |
+| `too-large` | The body is over 3 MiB; nothing was sent |
+| `publish-failed` | `gh api` failed or GitHub refused: the preview is off for the repository, a permission is missing, the server does not know the route, or the answer carried no status line |
+| `content-missing` | The text of an attached document is not in this factory's blobs any more |
+
+Nothing is taken back, the stage's attempt does not fail, and the next delivery publishes the same
+names again.
+
+**What is not known.** GitHub's feature is a public preview; the route was tried by hand once,
+on 2026-12-19 ([roadmap.md](roadmap.md)), and by one real delivery the day after. Three things
+are open:
+
+- **How GitHub shows the HTML**: whether a script in it would run, which styles survive, and what a
+  reader sees. The two documents the runtime renders hold no script and load nothing, so nothing of
+  theirs depends on the answer. A person also sees the tab only after turning the preview on for
+  their own account.
+- **What a GitHub App needs** on other repositories and plans. Seen once, on 2026-12-20, on a
+  private repository: a delivery under an App identity opened the pull request and published two
+  artifacts (a review document as `embedded_html` and an attached Markdown document as `generic`),
+  each answered with 201, with the installation token the runtime asks for — `pull_requests:
+  write` and `contents: read` and nothing more ([`status.md`](status.md)). A publish that replaces
+  an artifact (200) and the evidence sheet as an artifact have not been seen for real. Where the
+  route asks for more, the publish is refused and recorded like any other refusal, and the pull
+  request stands.
+- **GitHub Enterprise Server**: whether the route exists there. `--hostname` names the host of the
+  remote, and a server that does not know the route answers 404, which is recorded as
+  `publish-failed`.
+
 ## When it cannot be done
 
 The attempt fails and the stage is asked again (within `x-ofs.maxAttempts`), with a message that
@@ -383,6 +557,10 @@ The push happens before `gh`, so a delivery that fails at the pull request has a
 work on the remote: nothing is lost. Everything that can still reject the attempt happens before
 the push, the whole description included: a `bad-key-functions` attempt never reaches the remote,
 and neither does one that could not act as the identity the stage names.
+
+The pull request artifacts are published **after** the pull request too, and a publish that fails
+is neither a `deliver.failed` nor a cause above: it is its own event and the attempt goes on
+([above](#pull-request-artifacts)).
 
 The stack is made **after** the pull request, so a failure there is its own event,
 `deliver.stack_failed`, and not `deliver.failed`: the log keeps the `deliver.pull_request` of the
@@ -410,10 +588,12 @@ Work that builds on a task whose pull request is not merged yet starts **on top 
 ofs run "Add the gift message to the order form" --onto t-k3m9qa
 ```
 
-and the `onto` field of the MCP tool `start_task` does the same. The parent is named by **task
-id**, never by a branch name a caller types: the runtime reads the branch from the parent's own
+and the `onto` field of the MCP tool `start_task` does the same. The parent is named by its **task
+id**, or by a **ticket key** only one task of that factory carries (decision 403), and never by
+a branch name a caller types: the runtime reads the branch from the parent's own
 `workspace.prepared` event, which no agent can write (decision 307, the rule of
-decision 235). It is recorded with `task.created` (`onto: { task, branch }`).
+decision 235). It is recorded with `task.created` (`onto: { task, branch }`), by the parent's task
+id whichever name was typed.
 
 - **The workspace** of the child is prepared from the parent's branch instead of the repository's
   default branch, and the tip of that branch is the child's **base commit** — in
@@ -545,9 +725,218 @@ passes that gate, and what follows it is guarded.
   `ofs tasks --json`, the MCP task record and the control room's API for a task carry the same
   record, read from the log (`onto` and the stack's URLs); the task page shows the pull request as
   a link, and there is no view of its own for a stack.
+- `ofs show <task>` also lists the **artifacts** of the last delivery under the pull request, one
+  per line — the name, the kind, the type, the bytes and whether GitHub created or replaced it —
+  and every document that was not published with its cause and reason (field `artifacts`, in
+  `ofs tasks --json`, the MCP task record and the control room's API too). Only the newest
+  delivery's round is listed: an older one said what an older commit held.
 - `ofs log <task>` has one line per delivery event.
 - The events and their fields are in [`events.md`](events.md): `deliver.started`,
   `deliver.pushed`, `deliver.pull_request`, `deliver.failed`, `deliver.stack_linked`,
-  `deliver.stack_skipped` and `deliver.stack_failed`.
+  `deliver.stack_skipped`, `deliver.stack_failed`, `deliver.artifact_published`,
+  `deliver.artifact_skipped` and `deliver.synced`. The task's page knows `deliver.synced` by
+  type and shows it with the commits (the overlapping or conflicted files listed);
+  `ofs show <task> --times` lists each sync with its time and its fetch's.
 - There is no cache column for a delivery (decision 295), so `rebuildTaskState` and
   `ofs verify` have nothing new to compare: the log is the only place it is written.
+
+## Delivery rework
+
+Set `x-ofs.deliver.rework` to the name of a writable sibling agent stage to send a failed
+delivery check back to someone who can fix it (decision 387). Put the commands in
+the delivering stage's `x-ofs.checks`. See [the policy and example](verification.md).
+Omitting the option keeps the same-stage retry behaviour.
+
+The target must already have completed in the current scope. The runtime requires a workspace
+provider with snapshots of one Git worktree. Before and after each command the worktree must
+be clean and at the delivering stage's starting commit. A mismatch before execution produces
+a rejection without a check event. A mismatch afterwards fails the check even on exit zero.
+The PR test plan uses the candidate recorded in `check.ran.checkedCommit` when present.
+Generated files should be ignored. Git cleanliness does not certify installed dependencies.
+
+The rejected delivery neither pushes nor closes the stage as successful. The repair stage
+gets the failure and command output with its usual instructions on a new, counted visit.
+Its ordinary outgoing edges apply. Route repairs through review. Missing prior work fails
+the task. Repair entry past the visit limit fails like direct entry, without offering an
+acceptance path around a failed check. A human retry can grant another visit. Rejected
+reporter output and forge errors still use normal attempt limits.
+
+When the delivering stage syncs with its target ([below](#syncing-with-the-target-branch)), the
+starting commit is followed by the merge the runtime made in that visit: the checks expect the
+newest merge commit a `deliver.synced` of the visit names, and the push is pinned to it.
+
+## Syncing with the target branch
+
+While a task runs, other pull requests merge into the branch its pull request targets. A clean
+check on the task's own commit then says nothing about what will land, and a pull request that
+conflicts with its target gets no CI from the forge. `x-ofs.deliver.sync: true` moves that to the
+left: the runtime brings the task's branch up to date with the target **before** the delivery
+checks run, so they run on what will land and the pull request never arrives conflicted.
+
+```yaml
+deliver:
+  worker: reporter
+  x-ofs:
+    checks:
+      - name: check
+        run: npm ci && npm run check
+    deliver:
+      rework: implement   # required beside sync: where a conflict goes
+      sync: true          # optional; default false
+      base: main
+```
+
+Off unless a factory asks for it, and only beside `rework` (`x-ofs/deliver-sync` at
+`ofs validate`). [`factory/`](../factory/factory.yaml) turns it on.
+
+**What happens**, before the first check of each attempt of the stage, in a step of its own:
+
+1. The candidate is checked first, as without the setting: the worktree must be clean and at the
+   commit the stage started at. A worktree with a change or an unexpected commit is refused and
+   sent through `rework` as before; the sync never runs on it and never touches it.
+2. The runtime fetches the target branch from the delivery's remote with the delivery's `git`
+   environment, hooks off. The target is the branch the pull request will go against, by the
+   delivery's own rule ([The push](#the-push)): the stage's `base` or the remote's default
+   branch, and for a task on top of another task ([below](#a-task-on-top-of-another-task)) the
+   parent's branch while the parent's pull request is open (read with `gh`, as the delivery reads
+   it). The base an open pull request has now is not read: the update after the push gives it the
+   delivery's base ([The pull request](#the-pull-request)), and that is the one synced with. A
+   base that is not a branch name git accepts (`git check-ref-format`) is never fetched. The fetch
+   updates no remote-tracking branch of the checkout (the worktrees share them); the target's head
+   is read from the worktree's own `FETCH_HEAD`.
+3. When the candidate already holds that commit, nothing is merged (`current`).
+4. Otherwise the runtime makes the merge itself, **without the worktree**: `git merge-tree
+   --write-tree` merges the candidate and the target into a tree, and `git commit-tree` writes a
+   merge commit of it with the identity the runtime commits a stage's work with (the checkout's,
+   else `ofs-runtime`). Never a rebase: the commits a review has seen keep their ids, and the
+   reviewed commit is the merge's first parent (`merged`). Nothing of the branch, the index or the
+   files changes while the sync runs, so a cancel or a crash in the middle leaves at most a commit
+   no ref names. Every git command of the sync and of the move below runs with hooks, the
+   file-system monitor and signing off. A merge driver the checkout's own git configuration
+   declares (`local` or `worktree` scope, or a `-c` of the environment) — a program, and that
+   configuration is writable by an agent — is switched off: a file with such a driver is a
+   conflict, which goes through `rework`. A filter declared there cannot be switched off without
+   changing the files git writes, so the sync does not run beside one (`blocked`); a driver or a
+   filter of the user's or the machine's configuration (`global`, `system`), such as Git LFS's,
+   runs as it does in every checkout. A configuration that cannot be read, or names a driver no
+   `-c` can name, is `blocked` too: a cause an agent can make never lets the delivery go on
+   without the look. Git's own drivers (`text`, `union`, `binary`) are unaffected.
+5. The event naming the merge is committed with the step. Only then is the branch moved to the
+   merge, and only when the worktree is on the task's branch, at the merge's first parent, with
+   no change to a tracked file, for a run that was not cancelled; anything else is left exactly
+   as it is and refused by the candidate check. Nothing is ever reset or aborted. The move touches
+   no other branch: the files move by `git checkout --detach --no-overwrite-ignore` of the merge
+   (git itself refuses to overwrite an ignored or untracked file at a path the target starts to
+   track), the task's branch by `git update-ref` only while it is still at the merge's parent,
+   and HEAD is then attached to it again; a branch someone switched to meanwhile is left where it
+   was. Files in the way send the work through `rework` with their paths, listed as untrusted
+   text; any other failure (a locked index, a branch that moved) rejects the attempt with git's
+   exit code, and the next attempt moves it again. A run cancelled while the files move checks the
+   branch out again. A move a stop interrupted is taken up where it stopped: with HEAD detached at
+   the merge, the branch is moved if it is still at the merge's parent and HEAD attached to it.
+   The event names a merge *made*; the branch holds it only once the move succeeded, and a move
+   that did not is recorded by the rework or the rejection that follows.
+6. The checks run on that merge, and the push is pinned to it (decision 387).
+7. **The last look, just before the push**: after the checks, the evidence, the documents of the
+   step and the description's git reads (its key functions), the delivery fetches the target once
+   more (`recheck: true`) on the base the delivery asks for, the one the update after the push
+   gives the pull request. Nothing of the pull request changes before the push, so a look that
+   sends the work elsewhere leaves it as it was. After the look come only the text of the
+   description (no git) and the push. When the target moved meanwhile, its head is merged on top
+   of the checked merge in the same way and the checks run again from the first; a conflict goes
+   through `rework`. A target in place whose base and commit the attempt's newest sync already
+   named is not recorded again; any other (the newest sync's fetch failed, or it named another
+   base or commit) is recorded and the checks run again from the first, since they ran with
+   `OFS_TASK_BASE` measured from another target. A target that kept moving is bounded: a look that
+   would send the checks round a fourth time in one attempt (three merges or new targets already)
+   is recorded as `blocked`, with no merge in it, the attempt is rejected — nothing is pushed —
+   and the next attempt syncs and checks again. A fetch that fails is recorded and the delivery
+   goes on (decision 413). So the newest sync in the log always names the base and target
+   the delivered commit was last looked at and checked with.
+
+**A conflict is not a failure of the task.** Nothing was changed — the branch is as the review saw
+it — and the work goes back through `rework` exactly as a failed delivery check does: a new,
+counted visit of the repair stage whose repair text names the target's commit and asks for `git
+merge <commit>` — the commit is fetched already — with the conflicts resolved; the runtime's
+commit of the stage's work concludes the merge, even when the resolution keeps the branch's own
+files and so changes none (a merge in progress is always committed). A factory that turns that
+commit off (`x-ofs.defaults.commit: off`) is asked in the repair to conclude the merge itself
+(`git commit --no-edit`). Every conflicted file is listed, one per line as a JSON string, in the part of
+the repair that is untrusted output, so a file's name cannot pose as an instruction. Its ordinary
+edges apply, so a review follows, and the next delivery syncs again (`conflict`, decision
+410). A target that shares no history with the branch (it was replaced) cannot be merged at
+all, and is sent through `rework` the same way with the reason (`refused`): delivering a branch
+known not to hold its target is what the setting is there to prevent.
+
+**A sync that cannot happen does not stop the delivery**: a fetch that fails (no network, no
+remote, no such branch), no `gh` to read a parent's pull request, a task with no single worktree.
+The event says the sync did not happen and why (`failed`), in the runtime's words only — neither
+git's nor gh's output is kept, since an error of a fetch can quote the remote's address and an
+address can carry a credential; where the delivery's own message would quote it, the event names
+its cause only — and the delivery goes on as it would without the setting. Once the target
+is fetched and the branch is known not to hold it, though, a merge git cannot make (a `git`
+older than 2.38, which cannot merge without a worktree, or a commit it could not write) rejects
+the attempt and nothing is pushed (`blocked`): a commit known to lack its target is not published.
+
+**A stack.** The sync merges the base the delivery asks for, the parent's branch while the
+parent's pull request is open. A pull request already in a stack keeps its base: GitHub does not
+let it be changed, and the update keeps the one it has (decision 320) and records it
+(`deliver.pull_request.base`); that kept base was not looked at by the sync. When a parent is
+merged while its child's checks run, the child's last look merges the default branch on top of
+a branch that holds the parent's commits already — it was started on them — so its history keeps
+them, as it would without the sync; what the forge shows as the child's change is measured from
+the merge base, which the merge moves to the default branch's head.
+
+**What a reviewer, the risk rules and a check read** keeps its meaning: after a sync, the task's
+change is measured from the target the log says it last synced with, as the forge measures a
+pull request — not from the commit the task was prepared at. The diff the review stage gives a
+reviewer (`src/review/diff.ts`), the risk tier computed from it, the lines a posted review may
+comment on, and `OFS_TASK_BASE` all take that base, so the target's commits a merge brought in are
+never read as the task's change. The base is the merge base of the target and the head: once the
+branch holds the target, the target itself. It never moves back: a merge base the recorded base
+already holds gives the recorded base (after a first conflict not merged yet, the merge base is
+the recorded base itself), while one that is not in the recorded base's history is taken, whether
+it descends from it or shares no line with it — as for a task started on top of a parent that was
+squash-merged into the target, whose recorded base (the parent's tip) is no ancestor of the
+target. After a conflict with a target that moved again it is the earlier target the branch
+already holds. For a task that never synced it is the recorded base (decision 409). The
+lines a posted review may comment on belong to the published commit, so they are measured from
+the target synced before the last `deliver.pull_request`: a later delivery that fetched another
+target and then went to rework, or failed, published nothing.
+
+**When a new review is needed.** A merge that brought in nothing the reviewed change touches
+needs none. A conflict went through `rework` and is reviewed as any repair is. Between the two is
+a clean merge that changed files the task also changed — git merged both sides without a
+conflict. Such a merge is checked and delivered without another review: the clean check runs on
+the merged result. The files are recorded in the event (`overlap`), and the pull request's test
+plan leaves its box empty for a person: "left for a person: git merged files both sides changed
+without a conflict, read them in the merge", with the files (decision 411).
+
+**The record.** One `deliver.synced` per sync before the checks, whatever came of it, and one per
+last look that did not find in place the base and target the attempt's newest sync named
+([`events.md`](events.md)): the target branch and
+commit, the commit before, the merge commit, the overlapping files or the conflicts (at most 50
+names, with the count) — or that git could not list the files the two sides changed
+(`overlapUnread`), which is left for a person like an overlap — or why it did not happen, with how
+long the fetch and the whole sync took. `ofs log` has a line for it (file names quoted),
+`ofs show <task> --times` lists it as runtime time with the fetch's share, the task's page shows
+it, and the test plan has a line for the runtime's merges the delivered commit holds — every merge
+the log names that git finds in the delivered commit's history (`git merge-base --is-ancestor`),
+however many commits of the task came after; an overlap in any of them stays left for a person
+whatever a later merge or attempt found — and, for each base the commit was looked at with, one
+for the newest sync of that commit: ticked when it held the target, unticked when the sync did
+not happen.
+
+**A restart.** The sync's event is committed with the step, before the branch moves and before the
+first check runs. A restart before the event repeats the fetch and the merge, which had changed
+nothing yet. A restart after it repeats the move of the branch to the merge the event names (or
+nothing when the branch is there already) and the check, and does not sync again
+in that attempt. A later attempt or visit of the stage syncs again, on top of the merge before it,
+so a pull request updated after the target moved again is merged once more and never rewritten.
+
+**A table every change adds to.** `docs/decisions.md` merges by union (`.gitattributes`), so two
+branches that each added rows merge without a conflict and a sync of such a branch goes through.
+Union merging does not number the rows: each arrives with the placeholder id its branch gave it,
+two branches can still carry the same placeholder, and the numbers are given at merge
+(`node scripts/number-decisions.mjs`). It keeps both sides of any other edit to the same lines,
+too — a reworded row is kept twice — so only appending rows is safe there.

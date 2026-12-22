@@ -45,15 +45,31 @@
             "type": "string",
             "minLength": 1
           },
+          "effort": {
+            "description": "Reasoning level for this task only, in place of the level the machine config gives the role: `high` for the role `worker` (the one that does the work), or `reviewer=high` for another role. One entry per role. Only when the user asks for it; which levels an agent offers is its own business.",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "criteria": {
+            "description": "The acceptance criteria of the request, one statement per entry, when the user gives them or the factory requires them (x-ofs.request.criteria: required): what must be true when the work is done, best written as given/when/then. They are recorded with the task as AC1, AC2, ... in this order, given to the implementing stages, and validated one by one by a review.",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          },
           "ticket": {
             "type": "string",
             "minLength": 1,
-            "description": "Key of the ticket this task belongs to (for example OFS-13), when the user names one. The pull request's description links it through the factory's tracker."
+            "description": "Key of the ticket or slice of the plan this task belongs to (for example OFS-13 or 0.2.5-2), when the user names one. It is shown wherever the task is, names the task wherever a task id does, and is in the name of the task's branch; the pull request's description links it through the factory's tracker. Letters, digits, ., -, _ and #, at most 64 characters, no leading . and no .., never the shape of a task id, and never a reserved Windows device name before a dot (CON., NUL., COM1., ...)."
           },
           "onto": {
             "type": "string",
             "minLength": 1,
-            "description": "Task id of a task of the same factory to start this one on top of, when the user asks for work that builds on a task that is not merged yet. Its workspace is prepared from that task's branch and its pull request is opened against it."
+            "description": "A task of the same factory to start this one on top of, when the user asks for work that builds on a task that is not merged yet: its task id, or a ticket key only one task of that factory carries. Its workspace is prepared from that task's branch and its pull request is opened against it."
           },
           "documents": {
             "type": "array",
@@ -102,7 +118,7 @@
           "task": {
             "type": "string",
             "minLength": 1,
-            "description": "Task id, e.g. t-k3m9qa"
+            "description": "Task id, e.g. t-k3m9qa, or a ticket key that exactly one task of the registered factories carries, e.g. 0.2.5-2 (these tools take no factory, so a key two factories use names neither task)"
           }
         },
         "required": [
@@ -187,7 +203,7 @@
           "task": {
             "type": "string",
             "minLength": 1,
-            "description": "Task id, e.g. t-k3m9qa"
+            "description": "Task id, e.g. t-k3m9qa, or a ticket key that exactly one task of the registered factories carries, e.g. 0.2.5-2 (these tools take no factory, so a key two factories use names neither task)"
           },
           "tail": {
             "description": "How many of the last log lines to return (default 40, at most 200).",

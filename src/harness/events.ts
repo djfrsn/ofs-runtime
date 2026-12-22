@@ -51,6 +51,8 @@ export type HarnessEvent =
       outputTokens?: number;
       /** Cost as the adapter reported it (may be cumulative for the agent process). */
       reportedCostUsd?: number;
+      /** What the runtime estimated this turn cost, when the adapter reported no cost. */
+      estimatedCostUsd?: number;
     };
 
 export type HarnessEventListener = (event: HarnessEvent) => void;

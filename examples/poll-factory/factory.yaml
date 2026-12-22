@@ -1,0 +1,43 @@
+schemaVersion: "0.2.0"
+name: poll-factory
+description: >-
+  Shows a poll trigger: work that arrives by itself. `ofs start` runs the command of
+  `automations/issues` on its schedule; the command lists items, one JSON object per line, and
+  each new one starts one task, once. Here the command reads the items from a file of this folder
+  (`inbox/issues.jsonl`), so the example needs nothing outside; a real one would ask a tracker for
+  open issues with a label, or a forge for pull requests to review.
+
+codeForges:
+  - github
+
+repositories:
+  - owner: example
+    name: demo-app
+
+workerDefaults:
+  model: sonnet
+
+blueprint:
+  worker: foreman
+  start:
+    to: implement
+  stages:
+    implement:
+      worker: implementer
+      prompt: |
+        Make the change the request describes. Keep the diff small.
+        Do not commit and do not push; the runtime commits your work.
+      outputs: A one-line summary of the change.
+      x-ofs:
+        outputSchema:
+          type: object
+          required: [summary]
+          properties:
+            summary: { type: string }
+      to: report
+
+    report:
+      worker: foreman
+      prompt: Summarise what changed, and name the item the task came from.
+      outputs: A short report.
+      to: end

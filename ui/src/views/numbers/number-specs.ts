@@ -9,11 +9,12 @@ import type {
   MeasureView,
   NumbersGroupView,
 } from "../../../../src/ui/server/api-types.ts";
-import { plural, turnsWithNoCost } from "../../format.ts";
+import { estimatedNote, plural, turnsWithNoCost } from "../../format.ts";
 import {
   costValue,
   countText,
   durationValue,
+  estimatedValue,
   meanText,
   shareValue,
 } from "./numbers-format.ts";
@@ -105,6 +106,12 @@ export function costSpecs(
   const turns = cost.turnsNotReported.value;
   const gap = turns !== null && turns > 0 ? turnsWithNoCost(turns) : undefined;
   const completed = `of ${plural(completedCount(group), "completed task")}`;
+  // A sum that has an estimate beside it says so, so nobody reads one as the other.
+  const alsoEstimated =
+    cost.estimated.value === null
+      ? undefined
+      : estimatedNote(cost.estimated.value, cost.turnsEstimated.value ?? 0);
+  const sumNote = [alsoEstimated, gap].filter((p) => p !== undefined);
   return [
     {
       id: "costSum",
@@ -113,8 +120,21 @@ export function costSpecs(
       measure: cost.sum,
       definition: definitionOf(definitions, "costSum"),
       sample: costSample(group),
-      note: cost.sum.value === null ? undefined : gap,
+      note:
+        cost.sum.value === null || sumNote.length === 0
+          ? undefined
+          : sumNote.join(" · "),
       why: costWhy(group),
+    },
+    {
+      id: "costEstimated",
+      label: "Estimated, beside the sum",
+      value: estimatedValue(cost.estimated),
+      measure: cost.estimated,
+      definition: definitionOf(definitions, "costEstimated"),
+      sample: `in the agent turns ${completed}`,
+      note: alsoEstimated,
+      why: NOT_IN_LOG,
     },
     {
       id: "costMedian",

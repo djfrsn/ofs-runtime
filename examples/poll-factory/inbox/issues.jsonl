@@ -1,0 +1,2 @@
+{"key": "issue-1", "request": "Add a greeting function to greet.js.", "criteria": ["greet() returns a greeting"]}
+{"key": "issue-2", "request": "Add a farewell function to greet.js."}

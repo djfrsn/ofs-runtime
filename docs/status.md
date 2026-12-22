@@ -1,6 +1,6 @@
 # Status
 
-The current version is 0.2.4. This page says, for each published tag, what that version holds
+The current version is 0.2.7. This page says, for each published tag, what that version holds
 and what was run for it. What is still missing, weak or unverified, and a proposed order for the
 next versions, is in [`roadmap.md`](roadmap.md).
 
@@ -17,6 +17,9 @@ never run in CI.
 | `v0.2.2` | `53910c4` | Command stages and edges decided by output, the quality gate, the rebuilt control room page, hardening items E1 to E3 and part of E4, `ofs verify`, the Windows test job, smaller changes listed below | Linux: 1370, 14 skipped, 406 of the page's own and 70 browser tests. Windows: 1374, 10 skipped, 406 of the page's own |
 | `v0.2.3` | `e5c8ccd` | Running a command again later and steps that run when a task ends, the two guards delivery rests on (a gate's answer, the factory's files), documents attached to a task, permissions by the kind of the turn, the review told where it stands | Linux: 1549, 14 skipped, 419 of the page's own and 71 browser tests. Windows: 1551, 12 skipped, 419 of the page's own |
 | `v0.2.4` | `c89efcc` | Delivery by the runtime: it pushes a task's branch and opens or updates its pull request, writes the description, and delivers a task started on top of another one as a stacked pull request | Linux: 1682, 14 skipped, 421 of the page's own and 71 browser tests. Windows: 1684, 12 skipped, 421 of the page's own |
+| `v0.2.5` | `136fc4f` | Named GitHub identities; this repository's factory delivers a pull request and its `ship` gate decides against the base from the task's log; a factory's review posted on the pull request; the review loop from people as an example factory; pull request artifacts. Beside it: edges decided by a gate's answer, delegates, `ofs resolve <task>`, a gate at a visit limit, estimated cost, a faster CLI start, a cancel that stops the work in flight. | Deterministic tests on Linux and Windows (1,955 passed, 19 skipped on the release commit; the Windows job passed on its second run, after a temporary folder could not be removed in one test); the page's 426 tests; 71 browser tests on one machine; one real run of each of the four GitHub features against a scratch repository; the package installed from the tag and three commands run from it. |
+| `v0.2.7` | `e591a7e` | Tasks that meet on the same files (a delivery that takes in its target branch); poll triggers, with `ofs triggers` and the control room's list; a review against acceptance criteria in place of the adversarial one, and a replay of recorded reviews; a factory read from a named branch; the reasoning effort of every turn in the record. 0.2.6 has no tag of its own | CI passed on Linux and Windows at the tag; its counts were not read. On macOS, the whole gate on the same tree: 2439, 20 skipped, and 438 of the page's own |
+| `v0.2.8` | `1804498` | Setup steps a factory declares (`x-ofs.setup`); a reasoning level passed in the agent's environment, for models newer than the agent's own list; this repository's factory polling its issues; decisions kept in a file per change; harder cases for the reviewer benchmark; the control room's triggers list kept current | CI green on the tagged commit; counts from the gate run on the release branch on macOS: 2507, 20 skipped, and 444 of the page's |
 
 Of the skipped tests, 2 need a local clone of Warp's components and 1 is a rule fixture marked to
 skip. The others depend on the machine: on Linux, tests of a shell it does not have (Windows
@@ -58,7 +61,7 @@ quoted for `sh`, or a machine that lacks one of the shells.
 **Not run for 0.1.0.**
 
 - `npm link` (it changes the machine's global packages). Verified instead: a fresh clone with
-  `npm install`, and `npx github:djfrsn/ofs-runtime`, both with a scratch npm cache.
+  `npm install`, and `npx github:gigabrain-os/ofs-runtime`, both with a scratch npm cache.
 - Installing the plugin from the marketplace (`claude plugin marketplace add`, `claude plugin
   install`). Only `claude plugin validate` ran, on the plugin and on the marketplace manifest. At
   v0.2.1 the plugin and the marketplace manifest still pass `claude plugin validate`.
@@ -332,3 +335,136 @@ scratch home with the implementer on `gpt-6.1-terra` and the reviewer on Sonnet.
 - A delivery from this repository's own factory: its `ship` gate still leaves the merge to a
   person, and the gate does not yet decide against the base from the log (the open half of E6).
 - Any forge but GitHub, any real-model run on Windows or Linux, a person at any gate.
+
+## v0.2.7: tasks that meet, poll triggers, and a review against criteria
+
+Two patches of the roadmap in one tag; 0.2.6 has no tag of its own.
+
+- **0.2.6, tasks that meet on the same files.** Before the delivery checks the runtime fetches
+  the target branch and merges it into the task's branch (`x-ofs.deliver.sync`); a conflict goes
+  back to the implementer and is reviewed again; nothing is force-pushed. Not built: sending a
+  task back when the forge's merge queue rejects its pull request, which waits for a repository
+  that has a queue.
+- **0.2.7, poll triggers.** An automation with a schedule and `x-ofs.poll` is polled by
+  `ofs start`, and each new item starts one task, once. `ofs triggers` and the control room list
+  them.
+- **The review.** One behaviour replaces the adversarial review: a request carries acceptance
+  criteria, the reviewer answers each, and beyond them only a security hole, lost data or a
+  regression blocks. `ofs bench reviewers` replays a recorded review against any model.
+- **Beside them:** a factory read from a named branch, with its guard; the reasoning effort of
+  every turn in the record; a faster CI in four jobs; `docs/principles.md`.
+
+**Real runs.** Six tasks went through this repository's factory under the new review and were
+approved and merged ([`dogfood.md`](dogfood.md), batches 3 to 5), one of them after its target
+moved twice.
+
+**Not run for 0.2.7:** no poll trigger has polled for real; the runtime's own conflict path in
+the delivery sync has run only with a scripted agent; a factory read from a branch has not been
+used for real tasks; the review against criteria was replayed on four recorded tasks and used
+on six, all of this repository.
+
+## v0.2.8: setup steps, models newer than the agent, and a factory fed by its issues
+
+Work of 2026-12-21 and 22, after `v0.2.7`. The record of the runs is in
+[`dogfood.md`](dogfood.md).
+
+- **Setup steps.** `blueprint.x-ofs.setup` lists commands the runtime runs once per task, after
+  the worktree is made and before the first stage; a step that fails ends the task with the
+  step's output as the reason, and `ofs retry` runs the setup again from its first step
+  (decision 441). A step runs in the task's workspace folder unless it names a `cwd`. Real runs:
+  four tasks of this repository's factory, 5 to 6 s each with the packages cached; and one
+  failure, of this factory's own first declaration.
+- **A reasoning level in the agent's environment.** The Claude adapter passes the level in
+  `CLAUDE_CODE_EFFORT_LEVEL` as well as by the agent's option, so a model the agent does not
+  list yet still gets it (decision 440); `ofs models` says when that is the only way. Real runs:
+  `claude-opus-5-6` as implementer in four tasks, `claude-sonnet-5-6` as a reviewer in the
+  benchmark. That the level is applied is read from output token counts, not from the agent.
+- **This repository's factory polls its issues.** An open issue with the label `factory`,
+  written by an owner, member or collaborator, starts one task. One real poll started one task.
+- **Decisions in a file per change**, numbered once before a release by
+  `scripts/number-decisions.mjs`. This release is the first numbered that way: six rows, 442 to
+  447.
+- **The reviewer benchmark.** Ten harder cases, each with a proof that runs without a model, and
+  cases that carry acceptance criteria. Not achieved: the cases do not tell reviewers apart;
+  every set-up tried, the smallest model included, catches nearly all of them.
+- **The control room's triggers list** shows a new poll without a reload.
+- **Two unsteady tests** fixed at their cause: the zoom's first fit after the drawing was shown
+  (a fault of the page), and `git maintenance` writing in a repository a test was copying.
+
+**Not run:** a setup step on Windows outside the tests; a poll of issues that lists more than
+one item; the delivery sync's own conflict path, as before.
+
+## v0.2.5: the review loop, identities, and what a pull request carries
+
+The fourth patch of the path from a ticket to a pull request ([`roadmap.md`](roadmap.md), patch
+0.2.5). Five parts, each with deterministic tests in CI on Linux and Windows: named GitHub
+identities; this repository's own factory delivering a pull request, with a `ship` gate that
+decides against the base from the task's log; a factory's review posted on the pull request; the
+review loop from people as an example factory, with a read-only stage setting; pull request
+artifacts. Built beside it and in this tag: an edge decided by a gate's answer, delegates for
+gate answers, `ofs resolve <task>`, a gate at a stage's visit limit, an estimated cost for turns
+that report tokens and no cost, a CLI that loads a command's code when it runs (measured once on
+one quiet machine: `ofs --version` 26 ms, `ofs tasks` 108 ms), a cancel from another process
+that stops the work in flight, and TypeScript 7.1.
+
+How it was built, what it cost and what went wrong on the way is in
+[`dogfood.md`](dogfood.md): the work of several tasks was taken by hand from their worktrees.
+
+**Not run for 0.2.5:** this repository's own factory has not delivered a pull request to this
+repository; no task has run under `ofs start` with a real agent since the cancel change; the
+roles changed on the dogfood home (another routing model, another reviewer, a lower reasoning
+level) were never observed in a finished task. What the real runs below left out is listed
+under them.
+
+### One real run of each GitHub feature, before the tag
+
+Patch 0.2.5 ([`roadmap.md`](roadmap.md)) was built with deterministic tests only. On 2026-12-20
+(UTC) each of its four GitHub features was run once for real, on `main` at `f988caa`, against a
+private scratch repository with no branch protection and no ruleset. Every task ran on a scratch
+home, on copies of the example factories pointed at that repository, with `node --test` as the
+check, Claude Code with Sonnet for the implementer, the reviewer and the planner, and Haiku for the
+foreman and for the reporter of this repository's factory. Two identities: the machine's own `gh`
+sign-in (the repository's owner) and a GitHub App installed on the repository. `ofs verify` found
+no task that differs from its log in any of the four homes. The pull requests were left open.
+
+| Feature | What ran | Result |
+| --- | --- | --- |
+| Delivery under a named identity, with artifacts ([`delivery.md`](delivery.md)) | `examples/deliver-factory` with `x-ofs.deliver.as` naming the App, `artifacts: { review, documents }`, a task with `--ticket` and one attached Markdown document: implement, review (approved), deliver. [Pull request 20](https://github.com/djfrsn/ofs-scratch/pull/20) | **Worked.** GitHub shows the pull request opened by the App's bot account, with the description the runtime wrote (summary, ticket line as a link, approach, four key functions as permalinks to the delivered commit, one ticked check). The artifacts route lists both documents the log says were created, each tied to the delivered commit and created by the App: `ofs-review-<task>.html` (`embedded_html`, 2481 bytes) and `ofs-document-<task>-spec-clamp.md` (`generic`, 186 bytes). The installation token with `pull_requests: write` and `contents: read` was enough for both. 0.28 USD reported. |
+| A review posted on the pull request ([`review.md`](review.md)) | `examples/post-review-factory`, the pull request opened by the machine's own sign-in and `x-ofs.postReview.as` naming the App. Three tasks: one clean change ([21](https://github.com/djfrsn/ofs-scratch/pull/21)), and two whose request left a defect in the first pass ([22](https://github.com/djfrsn/ofs-scratch/pull/22), and [26](https://github.com/djfrsn/ofs-scratch/pull/26) after the fix below) | **Worked after a fix.** Each review in the log is a review on GitHub by the App's bot account, on the commit the log names, with the event the log names: `APPROVED` on 21; `CHANGES_REQUESTED` with one comment on `average.mjs` line 3 and then `APPROVED` on 22; `CHANGES_REQUESTED` with two line comments and then `APPROVED` on 26. The body is the runtime's one sentence. After each approving review the later delivery took the draft out of draft and wrote the Review section. **Found:** on 22 the finding of 463 characters was posted as its first 200, cut inside a word with no mark, and the same in the description's Review section. Fixed (decision 377) and run again on the branch with the fix, not on `f988caa`: on 26 the two findings of 231 and 236 characters are on GitHub whole, and the description's lines end in `…`. 0.32, 0.63 and 0.59 USD reported. |
+| The review loop from people ([`review-loop.md`](review-loop.md)) | `examples/review-loop-factory` with the delivery under the App, so that the owner is not the author, and the wait's interval set to 15 seconds. One task, one round: wait (four runs of the command, the first three with no review) → the owner requests changes with one line comment → `plan_fix` → `approve` at the plan gate → `fix`, with the three criteria of the approved plan proven by the runtime → the same pull request updated → wait (five runs) → the owner approves → completed. [Pull request 23](https://github.com/djfrsn/ofs-scratch/pull/23) | **Worked, with the example unchanged.** The risk that GitHub leaves `reviewDecision` empty without a review requirement did not hold for the owner's reviews: the wait's own query returned no decision before a review, `CHANGES_REQUESTED` after the request, `CHANGES_REQUESTED` still after the fix was pushed (the wait went on, as decision 368 says), and `APPROVED` after the approval. The plan stage was given the review's body and its line comment as `words.mjs:1: …`. The pull request has two commits and its test plan lists the check and the three criteria, all ticked. Every edge was taken by code, by an output or by the gate's answer. **Seen beside it:** the App's own approving reviews on 21, 22 and 26 left `reviewDecision` empty, so a review posted by the factory under an App is no verdict to this wait. 0.46 USD reported. |
+| This repository's factory: `deliver` and the `ship` gate ([`dogfood.md`](dogfood.md)) | A copy of `factory/` pointed at the scratch repository, with `node --test` in place of the install and `npm run check` and a short implement prompt. A task that adds two files at the root ([24](https://github.com/djfrsn/ofs-scratch/pull/24)) and a task that adds only `docs/notes.md` ([25](https://github.com/djfrsn/ofs-scratch/pull/25)) | **Worked.** 24: implement, review (approved with a low finding), deliver (pull request opened), `ship` gate **opened** (`openIf` exit 0). `rework` with a note sent the task back to `implement`; review, deliver again: the **same** pull request, now with two commits and a Review section that says which finding was raised again; the gate opened again and `ship` completed the task. Nothing was merged. 25: the gate **stayed closed** (`openIf` exit 1) and the task completed with its pull request open. 0.66 and 0.26 USD reported. |
+
+**Who answered the gates: not a person.** The three gates (`approve-plan` once, `ship` twice)
+were answered by the coding agent that made the runs, on the scratch homes, by removing the
+coding-agent markers and setting `OFS_HUMAN_NON_INTERACTIVE=1`, as the tests do. The log records
+each as `by: human`, `interactive: false`. The two reviews of the review loop were written by the
+same agent through the owner's `gh` sign-in.
+
+**Smaller things the runs showed.**
+
+- A delivering stage that named a changed text file as a key function, with the path as its name,
+  was refused once (`bad-key-functions`: the file does not hold its own path as a word) and then
+  delivered with no key function. The prompt says "functions, types or files".
+- `examples/review-loop-factory` names its repository a second time, in the implementer's
+  `requiredRepos`: a copy pointed at another repository is invalid until both are changed.
+- Haiku as the reporter did not start its ship note with the pull request's address, as the stage's
+  prompt asks.
+- A comment on a line that a later push changed is shown by GitHub as outdated (`line` empty,
+  `original_line` 3).
+- Every `#` was missing from `docs/execution.md` and `docs/review-loop.md` on `main`: no heading,
+  and every link to a section broken. Both are restored, and a test now fails on a document
+  without its title or with a link to a heading that does not exist.
+
+**Not run for 0.2.5.**
+
+- For real: the evidence sheet as an artifact, a delivery that replaces an artifact, an artifact
+  the route refuses or one over the size limit; a review with a finding outside the diff, a review
+  posted by the identity that opened the pull request (the comment form), a posting that fails; in
+  the review loop a second round, several reviewers, `revise` and `stop`, the gate at the visit
+  limit, a pull request closed or merged during the wait, a wait at its real interval of five
+  minutes, a repository that requires reviews.
+- This repository's factory against this repository with the new `deliver` stage and gate.
+- Any forge but GitHub, a GitHub Enterprise host, any real-model run on Windows or Linux, a person
+  at any gate.
+
+Reported cost of the seven tasks: 3.20 USD.

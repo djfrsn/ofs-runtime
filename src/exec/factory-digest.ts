@@ -17,6 +17,7 @@
 import { createHash } from "node:crypto";
 import type { EffectiveFactory } from "../model/types.js";
 import { newEvent, type PayloadMap } from "./events.js";
+import type { FactorySourceRecord } from "./factory-source-types.js";
 import type { TaskHold } from "./hold-types.js";
 import { rootRunId } from "./ids.js";
 import type { Store } from "./store.js";
@@ -104,7 +105,6 @@ export function factoryState(store: Store, taskId: string): FactoryState {
     "factory.accepted",
     "factory.changed",
   ]);
-  const lastStep = store.lastSeqOf(taskId, "step.committed");
   const state: FactoryState = {};
   let pending: { seq: number; change: PendingChange } | undefined;
   for (const event of events) {
@@ -126,9 +126,26 @@ export function factoryState(store: Store, taskId: string): FactoryState {
     }
   }
   // A change the task continued past (the files went back to the task's digest) is not pending.
-  if (pending !== undefined && pending.seq > lastStep)
+  if (
+    pending !== undefined &&
+    pending.seq > store.lastSeqOf(taskId, "step.committed")
+  )
     state.pending = pending.change;
   return state;
+}
+
+/**
+ * Where the task's factory was read from, from its `task.created` (414); undefined for a
+ * task created before the source was recorded.
+ */
+export function factorySource(
+  store: Store,
+  taskId: string,
+): FactorySourceRecord | undefined {
+  const [created] = store.eventsOf(taskId, ["task.created"]);
+  return created?.type === "task.created"
+    ? created.payload.factorySource
+    : undefined;
 }
 
 /** The run stops because the factory changed since the task started. */
@@ -232,8 +249,7 @@ export async function checkFactoryDigest(
 }
 
 /** A change waiting for a person, as a hold of `ofs show` and the API. */
-export function factoryHolds(store: Store, taskId: string): TaskHold[] {
-  const { pending } = factoryState(store, taskId);
+export function factoryHolds({ pending }: FactoryState): TaskHold[] {
   if (pending === undefined) return [];
   return [
     {

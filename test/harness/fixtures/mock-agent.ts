@@ -1,13 +1,26 @@
 /**
- * A scripted ACP agent for deterministic harness tests. Run by Node with type stripping;
- * it imports only the ACP SDK.
+ * A scripted ACP agent for deterministic harness tests. Run by Node with type stripping.
  *
  * Environment:
  *   MOCK_STATE_DIR  directory where sessions are persisted (so `session/load` works across processes)
- *   MOCK_LOAD       `0` to not advertise `loadSession`
+ *   MOCK_LOAD       `0` to not advertise `loadSession`; `no-effort` to omit `effort` from a load;
+ *                   `updates` to send a load's options as a `config_option_update` instead
  *   MOCK_HTTP_MCP   `0` to not advertise HTTP MCP servers
  *   MOCK_AUTH       `required` to fail `session/new` with `auth_required`
- *   MOCK_MODELS     `0` to report no `model` config option at all
+ *   MOCK_MODEL      the model the session opens on; `<id>-alias` names `<id>` (as Claude's
+ *                   `claude-sonnet-4-5` names `sonnet`), and an id it cannot resolve to one of
+ *                   its models leaves its own default selected
+ *   MOCK_MODELS     `0` for no `model` option; `sticky` to answer a model change and keep the old
+ *                   value, `sticky-blind` to do that and ignore `MOCK_MODEL` too;
+ *                   `mock-large` offers an extra reasoning level, as agents may do per model
+ *   MOCK_EFFORT     `0` for no reasoning level option at all
+ *   MOCK_SET_MODE   `<level>`: session modes in place of a `mode` option; switching mode also
+ *                   switches the reasoning level to `<level>` and announces it (`mock-config.ts`);
+ *                   `MOCK_SET_MODE_MODEL=<model>` makes it switch the model too
+ *   MOCK_AFTER_SET  `<level>`: as it answers a reasoning level change, the agent moves to
+ *                   `<level>` and announces it, the update sent just before the answer, which
+ *                   still holds the level it was asked for (`mock-config.ts`); MOCK_AFTER_NEW:
+ *                   the same as it answers `session/new`
  *   MOCK_EXIT       an exit code to exit with at once, before answering anything
  *   MOCK_CHILD      `1` to start a long-lived child process in the agent's process group (like the
  *                   Claude adapter's agent CLI), which outlives the agent unless it is signalled
@@ -22,11 +35,13 @@
  *   @history         reply with the prompts of earlier turns in this session
  *   @meta            reply with the `_meta` and MCP server names of session/new or session/load
  *   @config          reply with the current config option values
+ *   @effort <level> [later|crash]  switch its own reasoning level and report it, `later` between turns, `crash` then die (`mock-effort.ts`)
  *   @tool <kind> <command-or-path>   ask permission for a tool call, then reply ALLOWED or DENIED
- *   @tick <count> <gapMs>      send <count> session updates (a different kind each time) <gapMs> apart, then end the turn
+ *   @tick <count> <gapMs>      send <count> session updates (a different kind each time) <gapMs> apart until finished or cancelled
+ *   @calls <step>...           tool calls over time: `+a` reports call `a` as pending, `-a` as completed, `!a` as failed, a number waits that many ms
  *   @tool-hang <title>         report an `execute` tool call as pending, then wait for ever (a command that hangs)
  *   @permission-hang <command> ask permission for an `execute` tool call (nothing else), then wait for ever
- *   @sleep           wait until cancelled
+ *   @sleep [ready]   wait until cancelled, optionally sending a readiness message
  *   @hang            ignore cancellation and never answer
  *   @crash           exit with code 3
  *   @auth            reply like an agent that is not signed in
@@ -42,9 +57,21 @@ import {
   ndJsonStream,
   RequestError,
   type AgentContext,
-  type SessionConfigOption,
   type SessionUpdate,
 } from "@agentclientprotocol/sdk";
+import {
+  configOptions,
+  keepsItsModel,
+  LOADED_KEY,
+  mockCapabilities,
+  openingConfig,
+  resolveModel,
+  changeAfter,
+  sessionModes,
+  switchMode,
+} from "./mock-config.ts";
+import { changeEffort } from "./mock-effort.ts";
+import { ticks } from "./mock-ticks.ts";
 
 /** A session as the mock agent saves it in its state folder. */
 const mockSessionSchema = z.object({
@@ -93,37 +120,6 @@ function restore(id: string): MockSession | undefined {
   }
 }
 
-function configOptions(session: MockSession): SessionConfigOption[] {
-  const select = (
-    id: string,
-    category: string,
-    values: string[],
-  ): SessionConfigOption => ({
-    id,
-    name: id,
-    category,
-    type: "select",
-    currentValue: session.config[id] ?? values[0] ?? "",
-    options: values.map((value) => ({ value, name: value })),
-  });
-  const models: SessionConfigOption = {
-    id: "model",
-    name: "Model",
-    category: "model",
-    type: "select",
-    currentValue: session.config["model"] ?? "mock-small",
-    options: [
-      { value: "mock-small", name: "Mock Small" },
-      { value: "mock-large", name: "Mock Large" },
-    ],
-  };
-  return [
-    select("mode", "mode", ["auto", "ask"]),
-    ...(process.env["MOCK_MODELS"] === "0" ? [] : [models]),
-    select("effort", "thought_level", ["low", "high"]),
-  ];
-}
-
 async function update(
   client: AgentContext,
   sessionId: string,
@@ -143,53 +139,31 @@ async function say(
   });
 }
 
-/** One update of `@tick`, a different kind each time: every kind is activity in a turn. */
-async function tick(
+/** `@calls <step>...`: tool calls that start and end when the prompt says, so two can overlap. */
+async function calls(
   client: AgentContext,
   sessionId: string,
-  i: number,
+  steps: string[],
 ): Promise<void> {
-  switch (i % 5) {
-    case 0:
-      await say(client, sessionId, `tick ${i}`);
-      break;
-    case 1:
-      await update(client, sessionId, {
-        sessionUpdate: "agent_thought_chunk",
-        content: { type: "text", text: `thinking ${i}` },
-      });
-      break;
-    case 2:
+  for (const step of steps) {
+    const toolCallId = step.slice(1);
+    if (/^\d+$/.test(step))
+      await new Promise((resolve) => setTimeout(resolve, Number(step)));
+    else if (step.startsWith("+"))
       await update(client, sessionId, {
         sessionUpdate: "tool_call",
-        toolCallId: `tick-${i}`,
-        title: `tick ${i}`,
-        kind: "other",
+        toolCallId,
+        title: `execute ${toolCallId}`,
+        kind: "execute",
         status: "pending",
+        rawInput: { command: toolCallId },
       });
-      break;
-    case 3:
+    else
       await update(client, sessionId, {
         sessionUpdate: "tool_call_update",
-        toolCallId: `tick-${i - 1}`,
-        status: "completed",
+        toolCallId,
+        status: step.startsWith("!") ? "failed" : "completed",
       });
-      break;
-    default:
-      await update(client, sessionId, { sessionUpdate: "plan", entries: [] });
-  }
-}
-
-/** `@tick <count> <gapMs>`: an agent that keeps working, however long the turn runs. */
-async function ticks(
-  client: AgentContext,
-  sessionId: string,
-  rest: string[],
-): Promise<void> {
-  const [count = "5", gap = "50"] = rest;
-  for (let i = 0; i < Number(count); i += 1) {
-    if (i > 0) await new Promise((resolve) => setTimeout(resolve, Number(gap)));
-    await tick(client, sessionId, i);
   }
 }
 
@@ -231,33 +205,73 @@ async function permissionHang(
   await new Promise(() => undefined);
 }
 
+async function sleepUntilCancelled(
+  client: AgentContext,
+  sessionId: string,
+  readiness: string | undefined,
+): Promise<void> {
+  const cancelled = new Promise<void>((resolve) =>
+    cancels.set(sessionId, resolve),
+  );
+  try {
+    if (readiness !== undefined) await say(client, sessionId, readiness);
+    await cancelled;
+  } finally {
+    cancels.delete(sessionId);
+  }
+}
+
+/**
+ * The usage a turn reports. `@tokens-only` reports tokens with a cached split and no cost at all,
+ * as `codex` does; every other turn reports the small totals the cost tests expect.
+ */
+function reportedUsage(tokensOnly: boolean) {
+  return tokensOnly
+    ? {
+        inputTokens: 1000,
+        outputTokens: 20,
+        cachedReadTokens: 800,
+        cachedWriteTokens: 100,
+        totalTokens: 1920,
+      }
+    : { inputTokens: 10, outputTokens: 5, totalTokens: 15 };
+}
+
 const app = agent({ name: "mock-agent" })
   .onRequest("initialize", () => ({
     protocolVersion: 1,
-    agentCapabilities: {
-      loadSession: process.env["MOCK_LOAD"] !== "0",
-      mcpCapabilities: {
-        http: process.env["MOCK_HTTP_MCP"] !== "0",
-        sse: false,
-      },
-    },
+    agentCapabilities: mockCapabilities(),
     authMethods: [],
   }))
-  .onRequest("session/new", ({ params }) => {
+  .onRequest("session/new", async ({ params, client }) => {
     if (process.env["MOCK_AUTH"] === "required")
       throw RequestError.authRequired();
     const session: MockSession = {
       id: randomUUID(),
       cwd: params.cwd,
       prompts: [],
-      config: {},
+      config: openingConfig(),
       meta: params._meta ?? null,
       mcp: params.mcpServers.map((s) => s.name),
       cost: 0,
     };
     sessions.set(session.id, session);
     save(session);
-    return { sessionId: session.id, configOptions: configOptions(session) };
+    const answer = {
+      sessionId: session.id,
+      configOptions: configOptions(session.config),
+      ...sessionModes(),
+    };
+    const after = changeAfter(session.config, "new");
+    if (after) await update(client, session.id, after);
+    return answer;
+  })
+  .onRequest("session/set_mode", async ({ params, client }) => {
+    const session = sessions.get(params.sessionId);
+    if (!session) throw RequestError.resourceNotFound(params.sessionId);
+    const announced = switchMode(session.config, params.modeId);
+    if (announced) await update(client, session.id, announced);
+    return {};
   })
   .onRequest("session/load", async ({ params, client }) => {
     if (process.env["MOCK_LOAD"] === "0")
@@ -266,7 +280,9 @@ const app = agent({ name: "mock-agent" })
     if (!session) throw RequestError.resourceNotFound(params.sessionId);
     session.meta = params._meta ?? null;
     session.mcp = params.mcpServers.map((s) => s.name);
-    session.config = {};
+    // The session is continued from disk: `MOCK_LOAD=no-effort` leaves its reasoning option
+    // out from here on, as ACP lets a load report fewer options than `session/new` did.
+    session.config = { ...openingConfig(), [LOADED_KEY]: "1" };
     sessions.set(session.id, session);
     // Replay the history, as ACP requires.
     for (const prompt of session.prompts) {
@@ -280,21 +296,42 @@ const app = agent({ name: "mock-agent" })
         `(replayed answer to: ${prompt.slice(0, 20)})`,
       );
     }
-    return { configOptions: configOptions(session) };
+    // `MOCK_LOAD=updates`: the options come as a `config_option_update` during the load, and the
+    // answer leaves its optional `configOptions` out.
+    if (process.env["MOCK_LOAD"] === "updates") {
+      await update(client, session.id, {
+        sessionUpdate: "config_option_update",
+        configOptions: configOptions(session.config),
+      });
+      return {};
+    }
+    return { configOptions: configOptions(session.config) };
   })
-  .onRequest("session/set_config_option", ({ params }) => {
+  .onRequest("session/set_config_option", async ({ params, client }) => {
     const session = sessions.get(params.sessionId);
     if (!session) throw RequestError.resourceNotFound(params.sessionId);
-    const option = configOptions(session).find((o) => o.id === params.configId);
-    const value = String(params.value);
-    const allowed =
-      option && option.type === "select"
-        ? option.options.map((o) => ("value" in o ? o.value : ""))
-        : [];
-    if (!allowed.includes(value))
-      throw RequestError.invalidParams({ value }, `unknown value ${value}`);
-    session.config[params.configId] = value;
-    return { configOptions: configOptions(session) };
+    const option = configOptions(session.config).find(
+      (o) => o.id === params.configId,
+    );
+    // A model may be asked for under another name, which this agent resolves to the one it
+    // reports; any other option takes the value as it is. An id it cannot resolve is refused.
+    const value =
+      params.configId === "model"
+        ? resolveModel(String(params.value))
+        : String(params.value);
+    const choices = option?.type === "select" ? option.options : [];
+    if (!choices.some((o) => "value" in o && o.value === value))
+      throw RequestError.invalidParams(
+        { value: params.value },
+        `unknown value ${String(params.value)}`,
+      );
+    // `sticky`: answer a **model** change as if it was taken, and keep the value it had.
+    if (!(keepsItsModel() && params.configId === "model"))
+      session.config[params.configId] = value;
+    const answer = { configOptions: configOptions(session.config) };
+    const after = changeAfter(session.config, params.configId);
+    if (after) await update(client, session.id, after);
+    return answer;
   })
   .onNotification("session/cancel", ({ params }) => {
     cancels.get(params.sessionId)?.();
@@ -348,6 +385,9 @@ const app = agent({ name: "mock-agent" })
       case "@config":
         await say(client, session.id, JSON.stringify(session.config));
         break;
+      case "@effort":
+        await changeEffort(client, session, rest, () => save(session));
+        break;
       case "@tool": {
         const [kind = "other", ...target] = rest;
         const arg = target.join(" ");
@@ -394,7 +434,10 @@ const app = agent({ name: "mock-agent" })
         break;
       }
       case "@tick":
-        await ticks(client, session.id, rest);
+        stopReason = await ticks(client, session.id, rest, cancels);
+        break;
+      case "@calls":
+        await calls(client, session.id, rest);
         break;
       case "@tool-hang":
         await toolHang(client, session.id, rest.join(" "));
@@ -403,7 +446,7 @@ const app = agent({ name: "mock-agent" })
         await permissionHang(client, session.id, rest.join(" "));
         break;
       case "@sleep":
-        await new Promise<void>((resolve) => cancels.set(session.id, resolve));
+        await sleepUntilCancelled(client, session.id, rest[0]);
         stopReason = "cancelled";
         break;
       case "@hang":
@@ -426,19 +469,22 @@ const app = agent({ name: "mock-agent" })
       case "@auth":
         await say(client, session.id, "Not logged in · Please run /login");
         break;
+      // An agent that reports tokens with a cached split and no cost at all (like `codex`).
+      case "@tokens-only":
+        await say(client, session.id, "tokens but no cost");
+        break;
       default:
         await say(client, session.id, `unknown directive ${command}`);
     }
-    await update(client, session.id, {
-      sessionUpdate: "usage_update",
-      used: 100,
-      size: 1000,
-      cost: { amount: session.cost, currency: "USD" },
-    });
-    return {
-      stopReason,
-      usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
-    };
+    const tokensOnly = command === "@tokens-only";
+    if (!tokensOnly)
+      await update(client, session.id, {
+        sessionUpdate: "usage_update",
+        used: 100,
+        size: 1000,
+        cost: { amount: session.cost, currency: "USD" },
+      });
+    return { stopReason, usage: reportedUsage(tokensOnly) };
   });
 
 const stream = ndJsonStream(

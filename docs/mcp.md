@@ -10,7 +10,8 @@ register a factory or change the machine config.** A gate is answered only by yo
 **through the CLI only** (`ofs answer --as <delegate>`,
 [`cli.md`](cli.md#who-can-answer-a-gate)): no tool here takes `--as`, and the server cannot reach
 the code that records such an answer. The server has no tool for any of these, and no module of
-the server (`src/mcp`, `src/cli/commands/mcp.ts`) imports, directly or through another module, the
+the server (`src/mcp`, `src/cli/commands/mcp.ts` and `src/cli/actions/mcp.ts`) imports, directly
+or through another module (a dynamic import included), the
 code that does them (`src/runtime/human.ts`, `src/runtime/delegate.ts`, `src/exec/gates.ts`,
 `src/exec/interventions.ts`); tests check both. (The `ofs` program as a whole still contains your
 own commands.)
@@ -34,11 +35,11 @@ ofs register path/to/factory --checkout example-org/web=path/to/web
 ### From the marketplace
 
 ```console
-claude plugin marketplace add djfrsn/ofs-runtime
+claude plugin marketplace add gigabrain-os/ofs-runtime
 claude plugin install ofs@ofs-runtime
 ```
 
-or, in one step inside Claude Code 2.1.275 or later: `/plugin install ofs --marketplace djfrsn/ofs-runtime`.
+or, in one step inside Claude Code 2.1.275 or later: `/plugin install ofs --marketplace gigabrain-os/ofs-runtime`.
 
 ### From a local folder
 
@@ -68,11 +69,11 @@ so. With an empty `$OFS_HOME` every list is empty and comes with a hint to run `
 | Tool | Input | Returns |
 | --- | --- | --- |
 | `list_factories` | none | Each registered factory: name, id, folder, the repositories it drives (with the mapped checkout or `null`), running / queued / waiting tasks, open gates. |
-| `start_task` | `request`, `factory?`, `cwd?`, `stage?`, `ticket?`, `onto?`, `documents?` | Creates a queued task. Returns the task, the factory, `runtimeProcess` (`already_running`, `started` or `not_running`) and `next`, what happens now. |
-| `get_task` | `task` | Status and what it means, position (scopes, phase, stage), `openGate` (below), answered gates (`answeredBy` is `human` or `delegate`, `delegate` names the delegate and `answerer` is who answered in words), accepted outputs per stage (long texts cut), visits, result, `costUsd` when the agents reported cost, workspace, and `pullRequest` (url, number, base, draft, and `stack` — the URLs of its stack, bottom to top — when it is in one) when the runtime delivered one, and `onto` (the task this one was started on top of) when it is on top of one ([`delivery.md`](delivery.md)), and `resolved` (`commit?`, `repo?`, `note`, `by`, `at`) when a person finished a failed or cancelled task by hand ([`cli.md`](cli.md), decision 335). |
-| `list_tasks` | `factory?`, `status?` | Up to 50 tasks, newest first: id, factory, status, request. |
+| `start_task` | `request`, `factory?`, `cwd?`, `stage?`, `effort?`, `criteria?`, `ticket?`, `onto?`, `documents?` | Creates a queued task. Returns the task, the factory, `runtimeProcess` (`already_running`, `started` or `not_running`) and `next`, what happens now. |
+| `get_task` | `task` | The task's `ticket` when it carries one, status and what it means, position (scopes, phase, stage), `openGate` (below), answered gates (`answeredBy` is `human` or `delegate`, `delegate` names the delegate and `answerer` is who answered in words), accepted outputs per stage (long texts cut), visits, result, what the task's agent turns cost — `costUsd` (what the adapters reported), `estimatedCostUsd` (what the runtime estimated for turns that reported none, never part of `costUsd`) and `cost` (the same in words, with the turns that reported neither; [`events.md`](events.md#what-a-turn-cost)) — `reportedEffort` (the reasoning levels the agents reported for its turns, counted in words: `medium (default) on 3 turns, not reported on 1 turn`; not the level the task asked for, which is `effort`) and `turnEffort` (one line per completed turn, numbered by its event in the log: `#42 stage implement, visit 1, attempt 1: claude-code/opus, effort high (selected)`; decision 407), workspace, and `pullRequest` (url, number, base, draft, and `stack` — the URLs of its stack, bottom to top — when it is in one) when the runtime delivered one, and `onto` (the task this one was started on top of) when it is on top of one ([`delivery.md`](delivery.md)), and `resolved` (`commit?`, `repo?`, `note`, `by`, `at`) when a person finished a failed or cancelled task by hand ([`cli.md`](cli.md), decision 335). |
+| `list_tasks` | `factory?`, `status?` | Up to 50 tasks, newest first: id, `ticket` when it carries one, factory, status, request. |
 | `list_gates` | `factory?` | Open gates, oldest first (below). |
-| `get_task_log` | `task`, `tail?` (1 to 200, default 40) | The last lines of the task's event log as text, at most 12,000 characters. |
+| `get_task_log` | `task`, `tail?` (1 to 200, default 40) | The task's id and its `ticket` when it carries one, and the last lines of its event log as text, at most 12,000 characters. The line of each agent turn names its adapter, model and the reasoning effort its agent reported, as `ofs log` does. |
 
 **Choosing the factory** (`start_task`): `factory` (name or id) when given; else from `cwd`, as
 the CLI does from its current directory: inside a registered factory's folder, that factory;
@@ -86,14 +87,48 @@ blueprint's start. It is refused, as a tool error that names the stage, when the
 ([`delivery.md`](delivery.md#where-a-task-may-start)): a task cannot be steered past its own
 review to a pull request.
 
-**The ticket** (`start_task`): `ticket` is the key of the ticket the task belongs to. The
-description of the pull request the runtime opens carries one line with it, as a link when the
-factory names its tracker ([`delivery.md`](delivery.md#the-description)). A key is letters,
-digits, `-`, `_` and `#`, at most 64 characters; anything else is a tool error before the task is
-created.
+**The reasoning effort** (`start_task`): `effort` is a list of levels this task runs at, in place
+of the levels the machine config gives the roles — the same forms as `ofs run --effort`
+([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---ticket-k---onto-t---attach-file---detach---json)):
+`["high"]` is the level of the role `worker` (the one that does the work) and `["reviewer=high"]`
+names another role. One entry per role; the same role twice, an empty level, a level that is not
+a plain word (a letter or digit first, then letters, digits, `-` and `_`, at most 32 characters in
+all) and a role name that is not one are tool errors before the task is created. The level
+holds for the whole task and is on its record (`effort`), which `get_task` returns. Pass it only
+when the user asks for a level: which levels an agent offers is the agent's own business, and
+nothing in the runtime chooses one.
 
-**On top of another task** (`start_task`): `onto` is the task id of a task of the same factory
-this one starts on top of — its workspace is prepared from that task's branch and its pull request
+**Acceptance criteria** (`start_task`): `criteria` is a list of statements, one per entry, of what
+must be true when the work is done — the same thing `ofs run --criteria` reads from a file
+([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---ticket-k---onto-t---attach-file---detach---json)).
+They are recorded with the task as `AC1`, `AC2`, ... in the order given, are on the record
+`get_task` returns (`criteria`), reach the implementing stages' prompt, and are answered one by
+one by a review. A list with no statement, more than 50, or one longer than 4000 characters is a
+tool error before the task is created. A factory that requires criteria
+(`x-ofs.request.criteria: required`) refuses a `start_task` without them, as a tool error in the
+words `ofs run` uses, which names the setting and this field.
+
+**The ticket** (`start_task`): `ticket` is the key of the ticket — or of the slice of the plan —
+the task belongs to. It is in the task record of every tool that returns one (field `ticket`),
+**names the task** wherever a task id does (below), and is in the name of the task's branch,
+`ofs/<key>-<task id>`. The description of the pull request the runtime opens carries one line with
+it, as a link when the factory names its tracker
+([`delivery.md`](delivery.md#the-description)). A key is letters, digits, `.`, `-`, `_` and `#`, at
+most 64 characters, with no leading `.`, no `..`, no reserved Windows device name before a dot
+(`CON.`, `NUL.`, `COM1.`, …) and never the shape of a task id (decision 402); anything else is a
+tool error before the task is created.
+
+**Naming a task** (`get_task`, `get_task_log`): the `task` argument is a **task id** when it fits
+the task id pattern (`t-` and 4 to 16 lower-case letters or digits) and a **ticket key** otherwise.
+Neither tool takes a factory, so a key is looked up across **every registered factory**: a key
+exactly one task carries names that task, and a key several carry — in one factory or in two —
+names none of them and is a tool error that lists them
+([`cli.md`](cli.md#naming-a-task-by-its-ticket-key), decision 403). Both tools answer with the
+task's own id and its `ticket`, so the agent sees which task a key resolved to.
+
+**On top of another task** (`start_task`): `onto` names a task of the same factory this one starts
+on top of — its task id, or a ticket key only one task of that factory carries (decision 403).
+Its workspace is prepared from that task's branch and its pull request
 is opened against it and stacked on it
 ([`delivery.md`](delivery.md#a-task-on-top-of-another-task)). A parent that does not exist, one of
 another factory, one with no single git worktree, one that failed or was cancelled, and `onto`
@@ -107,10 +142,17 @@ allowed, as an empty file is), and a batch that breaks one is a tool error namin
 the rule, before the task is created. The task
 page of the control room shows them and every stage of the task is given their text.
 
-**A gate** (in `openGate` and `list_gates`): `gateId`, `factory`, `taskId`, `stage`, `gate`,
+**A gate** (in `openGate` and `list_gates`): `gateId`, `factory`, `taskId`, `ticket` (the key of
+the gate's task, when it carries one), `stage`, `gate`,
 `question`, `presented` (what the worker presented), `allowedAnswers` (a list, or
 `{ freeText }`), `ageSeconds`, `openedAt`, `humanRunsOneOf` (the exact commands, for example
-`ofs answer g-x7cw2p approve`) and `note`, which tells the agent that only the human runs them.
+`ofs answer g-x7cw2p approve`) and `humanAnswersOnly`, which tells the agent that only the human
+runs them. When someone said they are looking at the gate, it also carries `note` (`by`,
+`delegate?`, `text`, `at`, `stale`): the note of `ofs gate note`. A note answers nothing and keeps
+nobody from answering, and **this server cannot write one**: only the CLI does, as for a delegate's
+answer. The standing statement was called `note` until the note took that name (decision
+`393`); `list_gates` still carries its own `note` beside `openGates`, which is that statement
+for the list as a whole.
 
 **Runtime process.** `start_task` only queues the task. If no `ofs start` process is alive it
 starts one in the background: the same Node binary running this package's CLI with

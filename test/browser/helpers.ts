@@ -10,7 +10,7 @@
  * download), `msedge`, or `chromium` (Playwright's own build, which CI installs with
  * `npx playwright install --with-deps chromium`).
  */
-import { accessSync, constants, mkdtempSync, rmSync } from "node:fs";
+import { accessSync, constants, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,11 +20,12 @@ import {
   type BrowserContext,
   type Page,
 } from "playwright";
+import { copyFixture } from "../ui/fixture-template.js";
 import { ReadHome } from "../../src/runtime/read.js";
 import {
   FIXTURE_NOW,
-  makeFixtureHome,
   type FixtureManifest,
+  type FixtureOptions,
 } from "../../src/ui/fixture/make-fixture-home.js";
 import {
   startUiServer,
@@ -71,12 +72,20 @@ export interface SetupOptions {
   themeFile?: string;
 }
 
+/** Keep screenshot paths anonymous. Each browser file gets a private, writable copy. */
+export async function browserFixture(options: FixtureOptions = {}) {
+  return copyFixture(options, {
+    base: TEMP_BASE,
+    prefix: "ofs-control-room-",
+    folder: "fixture",
+  });
+}
+
 export async function setup(options: SetupOptions = {}): Promise<Setup> {
   // A folder of this run's own: two runs at the same time never share one, and nothing outside it
   // is ever removed.
-  const root = mkdtempSync(join(TEMP_BASE, "ofs-control-room-"));
+  const { dir: root, manifest } = await browserFixture();
   const dir = join(root, "fixture");
-  const manifest = await makeFixtureHome(dir);
   const env = { ...process.env, OFS_HOME: manifest.home };
   const now = () => FIXTURE_NOW;
   const home = new ReadHome({ env, now });

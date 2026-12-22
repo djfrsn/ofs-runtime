@@ -6,6 +6,7 @@
 import type {
   FactoryLiveResponse,
   FactoryMapResponse,
+  FactoryTriggersResponse,
   MapBlueprintView,
 } from "../../../../src/ui/server/api-types.ts";
 import { type FakeAnswer, json } from "../../testing/fakes.ts";
@@ -172,7 +173,42 @@ export function liveResponse(
   };
 }
 
-/** The fake server's table for factory `f-1`: its map, its live layer, the visits of `build`. */
+/** Factory `f-1`'s poll triggers: one that polled and started a task, polled by `ofs start`. */
+export function triggersResponse(
+  over: Partial<FactoryTriggersResponse> = {},
+): FactoryTriggersResponse {
+  return {
+    now: NOW,
+    polling: true,
+    factory: { id: "f-1", name: "storefront" },
+    triggers: [
+      {
+        automation: "inbox",
+        schedule: ["*/15 * * * *"],
+        run: "node list.mjs",
+        maxItems: 20,
+        timeoutSeconds: 120,
+        lastPoll: {
+          automation: "inbox",
+          at: "2026-03-08T11:45:00.000Z",
+          result: "ok",
+          exitCode: 0,
+          items: 2,
+          new: 1,
+          started: [{ key: "issue-7", taskId: "t-7" }],
+          held: [],
+          refused: [],
+        },
+        nextDue: "2026-03-08T12:00:00.000Z",
+        failedInRow: 0,
+        failedInRowAtLeast: false,
+      },
+    ],
+    ...over,
+  };
+}
+
+/** The fake server's table for factory `f-1`: its map, its live layer, the visits of `build`, its triggers. */
 export function answers(
   map: FactoryMapResponse = mapResponse(),
 ): Map<string, FakeAnswer> {
@@ -180,6 +216,7 @@ export function answers(
     ["/api/factory", json(map)],
     ["/api/factory/f-1", json(map)],
     ["/api/factory/f-1/live", json(liveResponse())],
+    ["/api/factory/f-1/triggers", json(triggersResponse())],
     [
       "/api/factory/f-1/live?stage=build",
       json(

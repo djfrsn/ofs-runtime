@@ -14,7 +14,11 @@ import {
   deliverSettings,
   type DeliverSpec,
 } from "../deliver/settings.js";
-import { REVIEW_RESULT_SCHEMA } from "../review/prompt.js";
+import { REVIEW_RESULT_SCHEMA } from "../review/judge.js";
+import {
+  postReviewSettings,
+  type PostReviewSpec,
+} from "../review/post-settings.js";
 import { reviewSettings, type ReviewSettings } from "../review/settings.js";
 
 /**
@@ -45,8 +49,12 @@ export interface StageSettings {
   session: "worker" | "fresh";
   /** `x-ofs.review`: a review stage (docs/review.md). Its session is always fresh and its outputs follow the review result schema. */
   review?: ReviewSettings;
+  /** `x-ofs.postReview`: the runtime posts this stage's review on the pull request (docs/review.md). */
+  postReview?: PostReviewSpec;
   /** `x-ofs.deliver`: the runtime pushes and opens the pull request when the stage's work is committed (docs/delivery.md). */
   deliver?: DeliverSpec;
+  /** `x-ofs.readOnly`: the stage's turn may not change files (docs/execution.md). */
+  readOnly?: true;
 }
 
 export interface GateSettings {
@@ -258,6 +266,10 @@ export function stageSettings(stage: Stage, defaults: Defaults): StageSettings {
     settings.review = review;
     settings.session = "fresh";
     settings.outputSchema = REVIEW_RESULT_SCHEMA;
+    // The posting is a step of a review stage, so it is read only for one (`ofs validate` refuses
+    // it elsewhere); without it nothing is posted and no `gh` runs (docs/review.md).
+    const post = setting(() => postReviewSettings(x["postReview"], where));
+    if (post) settings.postReview = post;
   }
   // A delivering stage's outputs are the runtime's too: the parts of the pull request's
   // description an agent supplies. `ofs validate` refuses `x-ofs.outputSchema` beside it.
@@ -266,7 +278,29 @@ export function stageSettings(stage: Stage, defaults: Defaults): StageSettings {
     settings.deliver = deliver;
     settings.outputSchema = DELIVER_OUTPUT_SCHEMA;
   }
+  if (readOnlyStage(x["readOnly"], where, settings)) settings.readOnly = true;
   return settings;
+}
+
+/**
+ * `x-ofs.readOnly`: a stage whose turn may not change files. The permission rules of the turn's
+ * kind refuse its edits and the guard by result undoes a change it made anyway
+ * (docs/execution.md). A review stage's and a delivering stage's turns are held to that by their
+ * own settings and keep their own reasons, so the setting beside one of them changes nothing.
+ */
+function readOnlyStage(
+  value: unknown,
+  where: string,
+  settings: StageSettings,
+): boolean {
+  const readOnly = z.boolean().safeParse(value ?? false);
+  if (!readOnly.success)
+    throw new ConfigError(`${where}: x-ofs.readOnly must be true or false`);
+  return (
+    readOnly.data &&
+    settings.review === undefined &&
+    settings.deliver === undefined
+  );
 }
 
 export function gateSettings(stage: Stage, gate: Gate): GateSettings {

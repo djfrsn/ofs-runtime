@@ -328,6 +328,12 @@ export interface TurnRequest {
    * like a review's (docs/delivery.md). Omitted for every other turn.
    */
   deliver?: boolean;
+  /**
+   * A turn of a stage declared read-only (`x-ofs.readOnly`): it writes the stage's outputs and
+   * changes no file, so the driver refuses its edits, deletes and moves as it does a review's
+   * (docs/execution.md). Omitted for every other turn.
+   */
+  readOnly?: boolean;
   /** The worker whose session runs this turn. */
   worker: EffectiveWorker;
   /**
@@ -361,6 +367,16 @@ export interface TurnRequest {
    */
   limits?: TurnLimits;
   signal?: AbortSignal;
+  /**
+   * Called while the turn runs: when a tool call is first reported and when it reaches a final
+   * status, with every call of the turn so far. The executor records them so that a report of
+   * where the task's time went, made by another process while the turn runs, can split it
+   * (`ofs show <task> --times`, 394). Omitted: nothing of the turn is recorded until
+   * it ends.
+   */
+  onToolCalls?: (calls: readonly ToolCallRecord[]) => void;
+  /** The driver opened or loaded the turn's session, before the prompt; `configured` false: its settings failed (405). */
+  onSession?: (opened: OpenedSession, configured: boolean) => void;
 }
 
 export interface ToolCallRecord {
@@ -372,6 +388,53 @@ export interface ToolCallRecord {
   /** What the runtime's permission policy answered, when the agent asked. */
   permission?: "allowed" | "denied";
   status?: string;
+  /**
+   * When the driver first heard of the call (a `tool_call`, an update or a permission request),
+   * ISO 8601. Absent in turns stored before the runtime recorded times (docs/harness.md).
+   */
+  startedAt?: string;
+  /** When the call first reached a final status (`completed` or `failed`); absent when it never did. */
+  endedAt?: string;
+  /** When the permission policy answered the agent's request for this call. */
+  permissionAt?: string;
+}
+
+/**
+ * The prices an estimated cost was computed from, in US dollars per million tokens, kept with the
+ * estimate so that a later change to the price table does not rewrite what a turn was estimated
+ * at. `source` is `default` for a price of the runtime version that wrote it and `config` for one
+ * the machine config set. See `src/harness/prices.ts` and docs/config.md.
+ */
+export interface EstimatePrices {
+  /** The model id the price was matched under, which need not be the turn's `model`. */
+  model: string;
+  source: "default" | "config";
+  input: number;
+  cachedInput: number;
+  cacheWrite: number;
+  output: number;
+}
+
+/**
+ * What an agent reported about a turn, and the cost the runtime estimated when it reported none.
+ * `costUsd` is a cost an adapter reported and is never estimated over; `estimatedCostUsd` is the
+ * runtime's own figure and is never a reported cost. A turn with neither is "not reported", which
+ * is never read as zero. See docs/events.md.
+ */
+export interface TurnUsage {
+  /** Every input token of the turn, cached reads and cache writes included. */
+  inputTokens?: number;
+  outputTokens?: number;
+  /** Part of `inputTokens`: tokens read from the prompt cache. */
+  cachedReadTokens?: number;
+  /** Part of `inputTokens`: tokens written to the prompt cache. */
+  cachedWriteTokens?: number;
+  /** The cost the adapter reported for this turn, in USD. */
+  costUsd?: number;
+  /** The cost the runtime estimated from the tokens above and a price, in USD. */
+  estimatedCostUsd?: number;
+  /** The prices `estimatedCostUsd` was computed from. */
+  estimatePrices?: EstimatePrices;
 }
 
 export interface TurnResult {
@@ -380,13 +443,19 @@ export interface TurnResult {
   /** True when an existing adapter session was continued or loaded for `sessionKey`. */
   resumed: boolean;
   toolCalls: ToolCallRecord[];
-  usage?: { inputTokens?: number; outputTokens?: number; costUsd?: number };
+  usage?: TurnUsage;
   stopReason?: string;
   /** The adapter's session id (ACP `sessionId`) the turn ran in, when known. Logged in session events. */
   sessionId?: string;
   /** The model that answered, when the adapter reports it (else `worker.harness.model` is logged). */
   model?: string;
+  reasoning?: { level: string; source: "selected" | "default" }; // absent: not reported
 }
+/** A session opened (`new`), loaded (`load`) or kept with a changed level (`reuse`) for a turn; `reasoning` as the agent reports it. */
+export type OpenedSession = Pick<TurnResult, "model" | "reasoning"> & {
+  sessionId: string;
+  action: "new" | "load" | "reuse";
+};
 
 /**
  * Runs agent turns. Implemented by the ACP harness layer for real agents and by the
@@ -398,6 +467,11 @@ export interface TurnResult {
  */
 export interface AgentDriver {
   runTurn(request: TurnRequest): Promise<TurnResult>;
+  /**
+   * Stop the child processes started for this task's turns; its sessions stay recorded, so a
+   * later turn of the task loads or replays them. Called when a run of the task ends.
+   */
+  closeTask?(taskId: string): Promise<void>;
   /** Release every session and child process. */
   close(): Promise<void>;
 }

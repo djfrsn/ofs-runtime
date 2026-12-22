@@ -10,7 +10,11 @@
  * Symlinks are never followed.
  */
 import { posix } from "node:path";
-import semver from "semver";
+import clean from "semver/functions/clean.js";
+import eq from "semver/functions/eq.js";
+import major from "semver/functions/major.js";
+import rcompare from "semver/functions/rcompare.js";
+import valid from "semver/functions/valid.js";
 import type { Diagnostic, JsonObject } from "../../model/types.js";
 import { parseMarkdownWithFrontmatter } from "../../load/frontmatter.js";
 import {
@@ -150,7 +154,7 @@ export class RegistrySource implements ComponentSource {
       for (const entry of entries) {
         const stored = this.storedVersion(kind, parent, base, entry);
         if (!stored) continue;
-        const twin = found.find((v) => semver.eq(v.version, stored.version));
+        const twin = found.find((v) => eq(v.version, stored.version));
         if (twin)
           throw new ResolveError(
             "extends/invalid-component",
@@ -164,7 +168,7 @@ export class RegistrySource implements ComponentSource {
         `${this.description}: ${parent} is a symlink; symlinks are not followed`,
       );
     }
-    found.sort((a, b) => semver.rcompare(a.version, b.version));
+    found.sort((a, b) => rcompare(a.version, b.version));
     this.cache.set(key, found);
     return found;
   }
@@ -202,15 +206,15 @@ export class RegistrySource implements ComponentSource {
     const version = data["version"];
     if (
       !isString(version) ||
-      semver.valid(version) === null ||
-      semver.clean(version) !== version
+      valid(version) === null ||
+      clean(version) !== version
     ) {
       throw new ResolveError(
         "extends/invalid-component",
         `${where}: \`version\` must be a semantic version such as "1.0.0"`,
       );
     }
-    if (suffix !== undefined && semver.major(version) !== Number(suffix)) {
+    if (suffix !== undefined && major(version) !== Number(suffix)) {
       throw new ResolveError(
         "extends/invalid-component",
         `${where}: version ${version} is not on the maintenance line @${suffix}`,

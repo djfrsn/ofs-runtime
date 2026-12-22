@@ -7,6 +7,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { readConfig, writeConfig } from "../../src/registry/config.js";
+import { copyCheckout, copyRemote } from "./repo-template.js";
 import { fakeGh, type FakeGh, type GhReply } from "./fake-gh.js";
 
 const IDENTITY = [
@@ -34,30 +35,39 @@ export function refsOf(repo: string): string[] {
 }
 
 /** A bare repository that stands in for the remote, with `main` and one commit on it. */
-export function makeRemote(dir: string, files: Record<string, string>): string {
-  const bare = join(dir, "demo-app.git");
-  mkdirSync(bare, { recursive: true });
-  git(bare, "init", "--bare", "-q", "-b", "main");
-  const seed = join(dir, "seed");
-  mkdirSync(seed, { recursive: true });
-  git(seed, "init", "-q", "-b", "main");
-  for (const [name, text] of Object.entries(files))
-    writeFileSync(join(seed, name), text);
-  git(seed, "add", ".");
-  git(seed, "commit", "-q", "-m", "initial");
-  git(seed, "remote", "add", "origin", bare);
-  git(seed, "push", "-q", "origin", "main");
-  return bare;
+export function makeRemote(
+  dir: string,
+  files: Record<string, string>,
+  name = "demo-app",
+): string {
+  const bare = join(dir, `${name}.git`);
+  return copyRemote(bare, files);
 }
 
 /**
  * A clone of the remote as this machine's checkout. A clone is what a person has, and it is what
  * sets `refs/remotes/origin/HEAD`, from which the runtime takes the default target branch.
  */
-export function cloneCheckout(dir: string, remote: string): string {
-  const checkout = join(dir, "demo-app");
+export function cloneCheckout(
+  dir: string,
+  remote: string,
+  name = "demo-app",
+): string {
+  const checkout = join(dir, name);
   git(dir, "clone", "-q", remote, checkout);
   return checkout;
+}
+
+/** Independent copies of a bare remote and its initial clone, with Git's branch tracking. */
+export function makeDeliveryRepos(
+  remoteDir: string,
+  checkoutDir: string,
+  files: Record<string, string>,
+  name = "demo-app",
+) {
+  const remote = makeRemote(remoteDir, files, name);
+  const checkout = copyCheckout(join(checkoutDir, name), files, remote);
+  return { remote, checkout };
 }
 
 /** A commit on a branch of the remote, as another person's push would leave it. */
@@ -79,7 +89,7 @@ export function commitOnRemote(
 /** The `review` stage of a factory that has its change reviewed before it delivers. */
 const REVIEW_STAGE = `    review:
       worker: reviewer
-      prompt: Pay attention to inputs the tests do not cover.
+      prompt: For each criterion, name the test that shows it, or say that no test does.
       x-ofs:
         review: true
       to: deliver
@@ -128,6 +138,13 @@ export function writeDeliverFactory(
     /** `x-ofs.deliver.as`: the identity the delivery's `gh` commands act as. */
     as?: string;
     /**
+     * `x-ofs.deliver.artifacts`: which documents of the task the delivery publishes on the pull
+     * request. Left out, the stage publishes none, which is the default (docs/delivery.md).
+     */
+    artifacts?:
+      | true
+      | { evidence?: boolean; review?: boolean; documents?: boolean };
+    /**
      * A check of the `implement` stage. How a test says what a command the runtime runs is given:
      * a delivery's token reaches the one `gh` process and nothing else (docs/delivery.md).
      */
@@ -139,6 +156,14 @@ export function writeDeliverFactory(
     writeFileSync(join(dir, rel), text);
   };
   mkdirSync(dir, { recursive: true });
+  const artifacts =
+    options.artifacts === undefined
+      ? ""
+      : options.artifacts === true
+        ? "          artifacts: true\n"
+        : `          artifacts:\n${Object.entries(options.artifacts)
+            .map(([kind, on]) => `            ${kind}: ${on}\n`)
+            .join("")}`;
   const tracker =
     options.tracker === undefined
       ? ""
@@ -184,7 +209,7 @@ ${options.reviewStage === true ? REVIEW_STAGE : ""}    deliver:
 ${options.maxAttempts === undefined ? "" : `        maxAttempts: ${options.maxAttempts}\n`}        deliver:
 ${options.noBase === true ? "" : "          base: main\n"}${options.as === undefined ? "" : `          as: ${options.as}\n`}          draft: ${options.draft === true ? "true" : "false"}
           review: ${options.deliverReview === true ? "true" : "false"}
-      to: verify
+${artifacts}      to: verify
     verify:
       worker: foreman
       prompt: Say whether the pull request has to be delivered again.
@@ -226,7 +251,7 @@ ${options.noBase === true ? "" : "          base: main\n"}${options.as === undef
  * Maps every role the example factory's workers declare, as docs/review.md does. Written before
  * the factory is registered, which refuses a role this machine does not map.
  */
-export function mapRoles(home: string): void {
+export function mapRoles(home: string, extra: string[] = []): void {
   const env = { OFS_HOME: home };
   const config = readConfig(env);
   config.roles = {
@@ -234,6 +259,9 @@ export function mapRoles(home: string): void {
     worker: { adapter: "claude-code", model: "opus" },
     reviewer: { adapter: "claude-code", model: "sonnet" },
   };
+  // A factory with more roles than the example's (this repository's own has a reporter).
+  for (const role of extra)
+    config.roles[role] = { adapter: "claude-code", model: "haiku" };
   writeConfig(config, env);
 }
 

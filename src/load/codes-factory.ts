@@ -201,6 +201,26 @@ export const FACTORY_CODES = {
     severity: "error",
     summary: "Two inline schedules of one automation share a `name`.",
   },
+  "automations/poll-cron-unreadable": {
+    section: "§5.4",
+    by: "code",
+    severity: "error",
+    summary:
+      "An automation with `x-ofs.poll` has a schedule `cron` this runtime cannot read: not five fields of numbers, `*`, lists, ranges and steps, and not `@hourly`, `@daily` or `@weekly`; or one no date matches.",
+  },
+  "automations/poll-without-command": {
+    section: "§5.4",
+    by: "code",
+    severity: "error",
+    summary: "`x-ofs.poll` has no command: `run` is missing or blank.",
+  },
+  "automations/poll-without-schedule": {
+    section: "§5.4",
+    by: "code",
+    severity: "error",
+    summary:
+      "An automation with `x-ofs.poll` has no trigger with `provider: schedule`, so it would never be polled.",
+  },
 
   // --- §5.6 webhooks ---------------------------------------------------------
   "webhooks/invalid-header-name": {
@@ -318,5 +338,42 @@ export const FACTORY_CODES = {
     by: "code",
     severity: "error",
     summary: "Two configurations of one suite share a `name`.",
+  },
+  // --- `x-ofs.setup` on the blueprint: the steps run once before a task's first stage
+  // (docs/execution.md). They mirror the codes of `x-ofs.finally`; the env rules share the
+  // codes of a command stage.
+  "x-ofs/setup-unknown-key": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "A key of an `x-ofs.setup` step other than `name`, `shell`, `command`, `cwd`, `timeoutSeconds` and `env`.",
+  },
+  "x-ofs/setup-missing-field": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "An `x-ofs.setup` step without a `name`, a `shell` or a `command`.",
+  },
+  "x-ofs/setup-duplicate-name": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary: "Two steps of `x-ofs.setup` share a name.",
+  },
+  "x-ofs/setup-placeholder-in-command": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "`{{` in the `command` or `cwd` of an `x-ofs.setup` step: a value of the task reaches it through `env`, never as text.",
+  },
+  "x-ofs/setup-not-on-blueprint": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "`x-ofs.setup` somewhere other than the blueprint: the steps run once for the whole task, before its first stage.",
   },
 } as const satisfies Record<string, CodeInfo>;

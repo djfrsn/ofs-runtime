@@ -1,7 +1,14 @@
 /**
  * The header: the product name, the navigation, the theme switcher, the "read-only" note and the
- * event-feed badge. A narrow window shows the navigation's icons alone; the labels stay in the
- * markup for the keyboard, the tooltip and a screen reader.
+ * event-feed badge. It never makes the page scroll sideways, so it has three layouts, by the
+ * width of the window (the breakpoints are in `styles.css`):
+ *
+ * - from `nav` up, one row with the navigation's labels;
+ * - under `nav`, one row with the navigation's icons alone. The labels stay in the markup for the
+ *   keyboard, the tooltip and a screen reader;
+ * - under `sm` (a phone), two rows: the navigation's icons have the second row to themselves.
+ *
+ * In each of them the words of the feed badge are what gives way when a theme's type is wider.
  */
 import type { ChangeEvent } from "react";
 import { clock } from "../format.ts";
@@ -25,7 +32,11 @@ function NavLinks(props: {
 }) {
   const active = navGroup(props.current);
   return (
-    <nav aria-label="Views" data-slot="nav" className="flex gap-3xs">
+    <nav
+      aria-label="Views"
+      data-slot="nav"
+      className="flex gap-3xs max-sm:order-last max-sm:w-full"
+    >
       {NAV.map((entry) => {
         const isActive = entry.view === active;
         const count =
@@ -48,7 +59,7 @@ function NavLinks(props: {
             )}
           >
             <Icon name={entry.icon} />
-            <span className="max-md:sr-only">{entry.label}</span>
+            <span className="max-nav:sr-only">{entry.label}</span>
             {count === null ? null : (
               <span
                 data-slot="nav-count"
@@ -86,8 +97,10 @@ function FeedBadge(props: { readonly state: FeedState }) {
       }
       className={cx(
         // The last thing in the row gives way first: a theme with wider type cuts these words
-        // short, and the page never scrolls sideways for its header.
-        "flex min-w-0 items-center gap-xs whitespace-nowrap text-sm",
+        // short, and the page never scrolls sideways for its header. On a phone's first row it
+        // takes the room the row has left and no more (a basis of nothing, so it never wraps onto
+        // a row of its own), and stays at the row's end.
+        "flex min-w-0 items-center gap-xs whitespace-nowrap text-sm max-sm:flex-1 max-sm:basis-0 max-sm:justify-end",
         state.live ? "text-muted" : "font-semibold text-ink",
       )}
     >
@@ -154,7 +167,7 @@ export function Header(props: {
   return (
     <header
       data-slot="header"
-      className="sticky top-0 z-10 flex h-header items-center gap-lg frame-b border-line bg-header px-lg max-md:gap-sm max-md:px-md"
+      className="sticky top-0 z-10 flex h-header items-center gap-lg frame-b border-line bg-header px-lg max-md:gap-sm max-md:px-md max-sm:h-header-tall max-sm:flex-wrap max-sm:content-center max-sm:gap-y-2xs"
     >
       <a
         href="#/"
@@ -172,7 +185,7 @@ export function Header(props: {
         </span>
       </a>
       <NavLinks current={props.current} openGates={props.openGates} />
-      <div className="flex-1" />
+      <div className="flex-1 max-sm:hidden" />
       <ThemeSwitcher
         themes={props.themes}
         theme={props.theme}

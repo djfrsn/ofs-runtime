@@ -138,11 +138,12 @@ async function commitOf(
  */
 export async function resolveTask(
   runtime: Runtime,
-  taskId: string,
+  named: string,
   options: ResolveOptions,
 ): Promise<TaskSummary> {
   assertHuman(runtime, "resolve a task");
-  const { entry, store, task } = locateTask(runtime, taskId);
+  const { entry, store, task } = locateTask(runtime, named);
+  const taskId = task.id;
   // The status and the note before any git: a person is told what the task is, not that a
   // commit of a task they may not resolve could not be found.
   assertResolvable(taskId, task.status, options.note);
@@ -158,9 +159,5 @@ export async function resolveTask(
   };
   if (options.interactive !== undefined) who.interactive = options.interactive;
   writeResolution(store, taskId, resolution, who);
-  return taskSummary(
-    entry,
-    store.getTask(taskId) ?? locateTask(runtime, taskId).task,
-    store,
-  );
+  return taskSummary(entry, store.getTask(taskId) ?? task, store);
 }

@@ -6,7 +6,7 @@
  */
 import { accessSync, constants, existsSync } from "node:fs";
 import { createRequire } from "node:module";
-import { delimiter, isAbsolute, join } from "node:path";
+import { delimiter, dirname, isAbsolute, join } from "node:path";
 import { z } from "zod";
 import type { Diagnostic, JsonObject } from "../model/types.js";
 import { DEFAULT_BILLING_KEYS } from "./env.js";
@@ -86,8 +86,12 @@ const FULL_MCP: McpTransportSupport = { stdio: true, http: true, sse: true };
 
 /** Absolute path of the Claude ACP adapter entry point in this package's `node_modules`. */
 export function claudeAdapterEntry(): string {
+  // The package exports only its library and its `package.json`; the program is its `bin`.
   const require = createRequire(import.meta.url);
-  return require.resolve("@agentclientprotocol/claude-agent-acp/dist/index.js");
+  const manifest = require.resolve(
+    "@agentclientprotocol/claude-agent-acp/package.json",
+  );
+  return join(dirname(manifest), "dist", "index.js");
 }
 
 /** The built-in adapter presets. */
@@ -112,7 +116,13 @@ export function builtinAdapters(): Record<string, AdapterConfig> {
         category: "model",
         env: "ANTHROPIC_MODEL",
       },
-      reasoningVia: { configOptions: ["effort"], category: "thought_level" },
+      // Also in the environment: the agent offers its option only for the models its own list
+      // knows, and a model newer than that list still takes the level this way (decision 440).
+      reasoningVia: {
+        configOptions: ["effort"],
+        category: "thought_level",
+        env: "CLAUDE_CODE_EFFORT_LEVEL",
+      },
       systemPrompt: "meta",
       sessionMeta: {
         claudeCode: {

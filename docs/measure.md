@@ -47,7 +47,10 @@ x-ofs:
 ### Scoring a task
 
 `scoreTask({ factory, store, taskId, driver, scorer?, ignoreSampling?, force? })`, or
-`ofs score <task> [--scorer <name>]`.
+`ofs score <task> [--scorer <name>]`. The task is named by its id or by a ticket key only one task
+of the factory carries ([`cli.md`](cli.md#naming-a-task-by-its-ticket-key)); `--task <task>` names
+it instead of the argument, for the one key this command reads as its own subcommand
+(`agreement`).
 
 - Only a task that has **completed or failed** is scored (**Choice:** a failed task can be
   judged too; a queued, running or waiting task cannot).
@@ -68,7 +71,10 @@ x-ofs:
   ````
   A missing block or a label the scorer does not define is rejected (`score.rejected`) and the
   judge is asked again in the same conversation, at most `maxAttempts` more times; then
-  `score.failed` and no score.
+  `score.failed` and no score. A judge turn that throws after earlier ones returned (the agent
+  exited on a re-ask) records those turns and `score.failed` before the error goes on, so their
+  replies, cost and reasoning effort stay in the log (decision 408). The judge's session
+  is recorded as it opens (`session.configured`), with the effort its agent reported.
 - The judge works in an empty scratch directory (it is a tool-using agent; it never gets a
   workspace it could change) and in a new conversation key per judgement, so a re-score never
   sees an earlier verdict.
@@ -287,8 +293,9 @@ run; edit the suite's `configurations` to models your agent offers.
 ## CLI wiring
 
 `src/cli/commands/score.ts` and `bench.ts` depend only on the `MeasureDeps` interface
-(`src/measure/deps.ts`). `src/runtime/measure.ts` implements it from the machine config and the
-registry: the factory is chosen as every other command chooses it, the repository -> checkout
+(`src/measure/deps.ts`); their work is in `src/cli/actions/`, loaded when the command runs, and
+the runtime's own deps are assembled then too (`src/cli/measure-deps.ts`, decision 371).
+`src/runtime/measure.ts` implements it from the machine config and the registry: the factory is chosen as every other command chooses it, the repository -> checkout
 map comes from `config.yaml`, and judges and trials get their own agent drivers with the
 factory's adapters and permission policy. Tests pass their own `MeasureDeps` to
 `createScoreCommand(deps)` and `createBenchCommand(deps)`.

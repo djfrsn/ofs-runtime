@@ -70,9 +70,15 @@ function stageVisitViews(store: Store, taskId: string): StageVisitView[] {
 
 function taskDetailView(ctx: UiContext, taskId: string): TaskResponse {
   const { entry, store, task } = findTask(ctx, taskId);
-  const detail = getTask(ctx.home, taskId, { transcriptCost: false });
-  const facts = ctx.index(entry).task(taskId);
   const now = ctx.now();
+  // This server's clock, so a gate's note is as stale here as it is in the inbox and the overview.
+  // The effort of each turn is on its event (the events endpoint), so the header reads none.
+  const detail = getTask(ctx.home, taskId, {
+    transcriptCost: false,
+    reportedEffort: false,
+    now,
+  });
+  const facts = ctx.index(entry).task(taskId);
   const end =
     TERMINAL_STATUSES.some((status) => status === task.status) &&
     facts.statusSince !== undefined
@@ -115,6 +121,10 @@ function taskDetailView(ctx: UiContext, taskId: string): TaskResponse {
   if (task.failureReason !== undefined) view.failureReason = task.failureReason;
   if (detail.onto !== undefined)
     view.onto = { task: detail.onto.task, branch: detail.onto.branch };
+  if (detail.effort !== undefined) view.effort = { ...detail.effort };
+  // Where the task's factory was read from (414); absent for a task from before the record.
+  if (detail.factorySource !== undefined)
+    view.factorySource = { ...detail.factorySource };
   if (detail.delivery !== undefined) {
     const d = detail.delivery;
     view.delivery = {

@@ -170,6 +170,8 @@ function git(cwd, args, env = {}) {
       '-c', 'core.autocrlf=false',
       '-c', 'core.fileMode=false',
       '-c', 'init.defaultBranch=main',
+      // No detached `git maintenance` that still writes in the repository when it is copied.
+      '-c', 'maintenance.auto=false',
       ...args,
     ],
     {

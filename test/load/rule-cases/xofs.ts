@@ -152,6 +152,23 @@ export const XOFS_CASES: Case[] = [
     expect: [["x-ofs/invalid-output-schema", F]],
   },
   {
+    name: "x-ofs: outputSchema has an unresolved reference",
+    base: "full",
+    mutate: (f) =>
+      f.set(F, [...CODE, "x-ofs", "outputSchema"], { $ref: "#/$defs/missing" }),
+    expect: [["x-ofs/invalid-output-schema", F]],
+  },
+  {
+    name: "x-ofs: separate output schemas can use the same identifier",
+    base: "full",
+    mutate: (f) => {
+      const $id = "urn:ofs:rule-output";
+      f.set(F, [...CODE, "x-ofs", "outputSchema"], { $id, type: "object" });
+      f.set(F, [...CHECK, "x-ofs", "outputSchema"], { $id, type: "string" });
+    },
+    expect: [],
+  },
+  {
     name: "x-ofs: turn limits on a stage and as a factory default are valid",
     base: "full",
     mutate: (f) => {
@@ -428,5 +445,35 @@ export const XOFS_CASES: Case[] = [
     mutate: (f) =>
       f.set(F, [...CODE, "x-ofs", "documents"], [{ name: "design.html" }]),
     expect: [["schema/required", F]],
+  },
+
+  // ----- x-ofs.readOnly ------------------------------------------------------
+  {
+    name: "readOnly: a leaf stage whose turn may not change files is valid",
+    base: "full",
+    mutate: (f) => f.set(F, [...CODE, "x-ofs", "readOnly"], true),
+    expect: [],
+  },
+  {
+    name: "readOnly: on a stage that holds nested stages",
+    base: "full",
+    mutate: (f) => f.set(F, [...DELIVER, "x-ofs"], { readOnly: true }),
+    expect: [["x-ofs/read-only-on-scope-stage", F]],
+  },
+  {
+    name: "readOnly: next to a command stage",
+    base: "full",
+    mutate: (f) =>
+      f.set(F, [...STAGES, "wrapup", "x-ofs"], {
+        readOnly: true,
+        run: { shell: "sh", command: "report --task" },
+      }),
+    expect: [["x-ofs/read-only-with-run", F]],
+  },
+  {
+    name: "readOnly: not a boolean",
+    base: "full",
+    mutate: (f) => f.set(F, [...CODE, "x-ofs", "readOnly"], "yes"),
+    expect: [["schema/type", F]],
   },
 ];

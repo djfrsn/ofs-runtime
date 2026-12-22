@@ -78,6 +78,41 @@ function missingRoot(entry: RegisteredFactory): DiagnosticView {
   };
 }
 
+/**
+ * The folder the map reads the factory from: its working tree, or the commit its source branch
+ * names as last fetched, from the copy a task or `ofs register` wrote (a viewer neither fetches
+ * nor writes a copy; 417). A source that cannot be read, or a commit not copied yet, is a
+ * diagnostic that names the setting.
+ */
+async function mapRoot(
+  entry: RegisteredFactory,
+  env: NodeJS.ProcessEnv,
+): Promise<{ root: string } | { problem: DiagnosticView }> {
+  // A branch is read from git, also when the checkout is on a branch without the folder.
+  if (entry.source === undefined)
+    return existsSync(entry.path)
+      ? { root: entry.path }
+      : { problem: missingRoot(entry) };
+  const sources = await import("../../registry/factory-source.js");
+  try {
+    const read = await sources.readSource(entry, env, {
+      withState: false,
+      fetch: false,
+      copy: false,
+    });
+    return { root: read.root };
+  } catch (error) {
+    if (!(error instanceof sources.FactorySourceError)) throw error;
+    return {
+      problem: {
+        code: "factory/source",
+        severity: "error",
+        message: error.message,
+      },
+    };
+  }
+}
+
 function diagnosticView(d: Diagnostic): DiagnosticView {
   const out: DiagnosticView = {
     code: d.code,
@@ -366,16 +401,16 @@ export async function factoryMap(
       other: [],
     },
   };
-  if (!existsSync(entry.path)) {
-    const gone = missingRoot(entry);
+  const source = await mapRoot(entry, ctx.home.env);
+  if ("problem" in source) {
     return {
       ...base,
-      diagnostics: [gone],
-      readiness: { ...base.readiness, other: [gone.message] },
+      diagnostics: [source.problem],
+      readiness: { ...base.readiness, other: [source.problem.message] },
     };
   }
 
-  const { effective, diagnostics } = await validateFactory(entry.path, {
+  const { effective, diagnostics } = await validateFactory(source.root, {
     defaultHarnessType: config.defaultHarness,
     ...componentSourceOptions(config, ctx.home.env),
     // A viewer never fetches: a git component source is read from its cache or reported.

@@ -4,8 +4,9 @@
  * `exec/resolve-task.ts`, directly or through another module. Also: the real detached spawn
  * leaves nothing attached.
  */
-import { readdirSync, readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { spawnDetached } from "../../src/mcp/autostart.js";
@@ -16,6 +17,10 @@ const FORBIDDEN = [
   "runtime/human.ts",
   // Answering a gate as a delegate of a person (`ofs answer --as`, 331): the CLI only.
   "runtime/delegate.ts",
+  // Writing the note on an open gate (`ofs gate note`, 391): the CLI only. Reading one back
+  // (`exec/gate-note.ts`) is not here: the gate records this server sends carry the note.
+  "runtime/gate-note.ts",
+  "exec/gate-note-write.ts",
   "exec/gates.ts",
   "exec/interventions.ts",
   // Accepting a change of a factory's files for a task (decision 257).
@@ -24,8 +29,10 @@ const FORBIDDEN = [
   "runtime/resolve.ts",
   "exec/resolve-task.ts",
   "exec/index.ts",
-  "cli/exit.ts",
-  "cli/shared.ts",
+  // The CLI modules that reach the human-only ones: the terminal check of a person's command,
+  // and the error printer, which holds every error type of the runtime (371).
+  "cli/human-terminal.ts",
+  "cli/report-error.ts",
   // Starting and dismissing a factory proposal (`ofs improve`) is human-only too.
   "runtime/improve.ts",
   "improve/propose.ts",
@@ -67,8 +74,12 @@ describe("import graph of the MCP server", () => {
     expect(reached).toContain("runtime/api.ts");
     expect(reached).toContain("exec/store.ts");
     for (const file of FORBIDDEN) expect(reached, file).not.toContain(file);
-    // No dynamic import anywhere in the server.
+    // Every dynamic import names its module as a string, so the walk above follows it: the
+    // command file imports its own implementation that way (371), and no module of the
+    // server may import anything the walk cannot see.
     for (const entry of entries)
+      expect(readFileSync(entry, "utf8")).not.toMatch(/\bimport\(\s*[^'"]/);
+    for (const entry of entries.filter((e) => e.includes(`${sep}mcp${sep}`)))
       expect(readFileSync(entry, "utf8")).not.toMatch(/\bimport\(/);
   });
 
@@ -76,19 +87,35 @@ describe("import graph of the MCP server", () => {
     const fromAnswer = reach([join(SRC, "cli/commands/answer.ts")]);
     expect(fromAnswer).toContain("runtime/human.ts");
     expect(fromAnswer).toContain("runtime/delegate.ts");
-    expect(reach([join(SRC, "cli/shared.ts")])).toContain("exec/gates.ts");
-    const fromResolve = reach([join(SRC, "cli/commands/resolve-task.ts")]);
+    expect(reach([join(SRC, "cli/report-error.ts")])).toContain(
+      "exec/gates.ts",
+    );
+    const fromGate = reach([join(SRC, "cli/commands/gate.ts")]);
+    expect(fromGate).toContain("runtime/gate-note.ts");
+    expect(fromGate).toContain("exec/gate-note-write.ts");
+    const fromResolve = reach([join(SRC, "cli/commands/resolve.ts")]);
     expect(fromResolve).toContain("runtime/resolve.ts");
     expect(fromResolve).toContain("exec/resolve-task.ts");
   });
 });
 
 describe("spawnDetached", () => {
-  it("starts a detached process with no stdio that runs on its own", async () => {
+  it("starts a detached process with no stdio that runs on its own", async ({
+    onTestFinished,
+  }) => {
+    const cwd = mkdtempSync(join(tmpdir(), "ofs-detached-"));
+    onTestFinished(() => rmSync(cwd, { recursive: true, force: true }));
     const started = spawnDetached({
       command: process.execPath,
-      args: ["-e", "setTimeout(() => {}, 200)"],
-      cwd: process.cwd(),
+      args: [
+        "-e",
+        // Resolve the marker from the requested cwd, then release the Windows
+        // directory handle before publishing completion and exiting.
+        `const done = require("node:path").resolve("done");
+         process.chdir("..");
+         setImmediate(() => require("node:fs").writeFileSync(done, String(process.pid)));`,
+      ],
+      cwd,
       env: process.env,
     });
     expect(started.pid).toBeGreaterThan(0);
@@ -98,5 +125,6 @@ describe("spawnDetached", () => {
     while (pidAlive(pid) && Date.now() < deadline)
       await new Promise((r) => setTimeout(r, 50));
     expect(pidAlive(pid)).toBe(false);
+    expect(readFileSync(join(cwd, "done"), "utf8")).toBe(String(pid));
   });
 });

@@ -12,7 +12,13 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join, relative, sep } from "node:path";
-import { git, gitOk, realPath, workTreeRoot } from "../registry/git.js";
+import {
+  git,
+  gitOk,
+  hasIdentity,
+  realPath,
+  workTreeRoot,
+} from "../registry/git.js";
 import { FALLBACK_IDENTITY } from "../registry/worktrees.js";
 import type { ChangedPath } from "./loosen.js";
 import type { Pattern } from "./patterns.js";
@@ -175,11 +181,7 @@ async function gitWorkspace(
           "the change is empty for git (only ignored files changed)",
         );
       const identity: string[] = [];
-      const name = (await git(worktree, ["config", "user.name"])).stdout.trim();
-      const email = (
-        await git(worktree, ["config", "user.email"])
-      ).stdout.trim();
-      if (name === "" || email === "")
+      if (!(await hasIdentity(worktree)))
         identity.push(
           "-c",
           `user.name=${FALLBACK_IDENTITY.name}`,

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { resolve } from "node:path";
+import type { FactorySourceRecord } from "./factory-source-types.js";
 import { Ajv, type ValidateFunction } from "ajv";
 import type {
   AgentDriver,
@@ -30,6 +30,7 @@ import { sessionDocumentsSection, withDocuments } from "../documents/prompt.js";
 import { collectStageDocuments } from "../documents/stage.js";
 import { buildCommandEnv, type CommandEnvRule } from "./command-env.js";
 import {
+  commandCwd,
   commandEnv,
   exitCodeListed,
   exitCodeMapping,
@@ -39,14 +40,30 @@ import {
   startedWithoutEnd,
   type OutputsFile,
 } from "./command-stage.js";
+import { LiveTurnWriter } from "./live-turn.js";
+import { storedCriteriaSection } from "./criteria.js";
+import { taskEffort, withTaskEffort, type TaskEffort } from "./effort.js";
+import { commandTaskBase, withTaskBase } from "./task-base.js";
+import {
+  capped,
+  deliveryHead,
+  inTheWayRepair,
+  lastLookDue,
+  syncDue,
+  syncRepair,
+  syncRoute,
+  TARGET_MOVED,
+} from "./delivery-sync.js";
 import { retryDecision, waitingFor } from "./retry.js";
-import { runFinallySteps } from "./finally-run.js";
+import { runFinallySteps, runSetupSteps } from "./finally-run.js";
 import {
   finallySteps,
   FINALLY_LOG_TYPES,
   pendingFinally,
+  setupSteps,
   type FinallyStep,
 } from "./finally-steps.js";
+import { stoppedByCancel, watchRun, workStopped } from "./cancel-watch.js";
 import { runCommand, runShellCommand, type CommandResult } from "./commands.js";
 import {
   ConfigError,
@@ -60,9 +77,15 @@ import {
   type StageSettings,
 } from "./config.js";
 import { stageDelivery, type DeliveryOutcome } from "../deliver/deliver.js";
+import { postStageReview } from "../review/post-step.js";
 import type { Identities } from "../identity/tokens.js";
+import { withPullRequest } from "../deliver/outputs.js";
 import { deliverPrompt } from "../deliver/prompt.js";
-import { taskOnto } from "../deliver/state.js";
+import { syncedTarget, taskOnto } from "../deliver/state.js";
+import { syncTarget } from "../deliver/sync.js";
+import { advanceToMerge } from "../deliver/sync-advance.js";
+import { attemptSyncs, newestMerge } from "../deliver/sync-log.js";
+import type { BeforePush } from "../deliver/fresh.js";
 import type { TaskOnto } from "../deliver/stack-types.js";
 import { factoryTracker } from "../deliver/tracker.js";
 import { chooseByCondition } from "./edge-output.js";
@@ -86,6 +109,7 @@ import {
   type VisitLimitEdgePayload,
 } from "./visit-limit-types.js";
 import { shellArgv } from "./shells.js";
+import { taskBranchName, taskCreatedBranch } from "./task-branch.js";
 import {
   isSimulatedCrash,
   LeaseLostError,
@@ -99,8 +123,11 @@ import {
   type EdgeOption,
   type EventContext,
   type NewEvent,
+  type OfsEvent,
   type PayloadMap,
   type RiskTier,
+  type TaskCriterion,
+  type TaskTrigger,
   type TurnCutPayload,
 } from "./events.js";
 import { BlueprintIndex } from "./graph.js";
@@ -115,7 +142,8 @@ import {
   stageProtocol,
   stagePrompt,
 } from "./prompts.js";
-import { ReviewPolicy } from "../review/policy.js";
+import { acceptReviewOutputs } from "../review/judge.js";
+import { ReviewPolicy, type ReviewAssignment } from "../review/policy.js";
 import {
   parseEdgeReply,
   parseGateReply,
@@ -140,13 +168,14 @@ import {
 } from "./workspace.js";
 import { prepareWorkspace } from "./workspace-record.js";
 import {
-  deliverUndoneReason,
   guardAfter,
   guardBefore,
-  reviewUndoneReason,
+  stageUndoneReason,
   unlessUndone,
   type TurnGuardContext,
 } from "./turn-guard.js";
+import { reportedContext, sessionConfigured } from "./turn-cost.js";
+import { toolTime } from "./turn-times.js";
 import {
   checkStageOutputs,
   evidenceStartRefusal,
@@ -178,7 +207,14 @@ export interface ExecutorOptions {
   /** Default: a plain folder per task under `$OFS_HOME/factories/<id>/workspaces/`. */
   workspaces?: WorkspaceProvider;
   /** A runner holds a task's lease for this long without a heartbeat. Default 60 s. */
-  leaseTtlMs?: number;
+  leaseTtlMs?: number | undefined;
+  /** How often a run reads whether its task was cancelled by another process. Default 500 ms. */
+  cancelPollMs?: number | undefined;
+  /**
+   * How often at most the record of the turn a runner is running is written while the turn runs
+   * (`live-turn.ts`). Default `LIVE_TURN_WRITE_MS`; 0 writes every change, which tests use.
+   */
+  liveTurnMs?: number | undefined;
   /** Called after each committed step. Tests throw `SimulatedCrash` here to kill the run. */
   onStep?: (info: StepInfo) => void;
   /**
@@ -233,6 +269,8 @@ interface RunState {
   task: TaskRecord;
   workspace: PreparedWorkspace;
   signal: AbortSignal;
+  /** The runner of this run: the owner of the task's lease (`RunnerState.owner`). */
+  runner: string;
 }
 
 type EdgesPhase = Extract<Phase, { kind: "edges" }>;
@@ -325,6 +363,8 @@ interface TurnAsk {
   review?: boolean;
   /** A delivering stage's turn: it may not change files either (docs/delivery.md). */
   deliver?: boolean;
+  /** A read-only stage's turn (`x-ofs.readOnly`): it may not change files (docs/execution.md). */
+  readOnly?: boolean;
 }
 
 /** A turn's result, its transcript row and events, and what the guard undid (docs/execution.md). */
@@ -362,6 +402,15 @@ interface AcceptedOutputs {
   /** The gates requested and answered in the visit. */
   requested: string[];
   events: NewEvent[];
+}
+
+/** The last look before the push of a stage that syncs: the delivery's hook, and what it found. */
+interface LastLook {
+  hook?: BeforePush;
+  /** The events of the looks that let the delivery go on. */
+  events: NewEvent[];
+  /** The step to commit instead of the delivery, when a look sent the work elsewhere. */
+  held?: Commit;
 }
 
 /** What one run of a command stage ended as, and the outputs it leaves behind. */
@@ -442,6 +491,16 @@ function defined<T extends object>(value: T): Defined<T> {
   ) as Defined<T>;
 }
 
+function checkFailure(
+  run: CommandResult,
+  changed: boolean,
+  seconds: number,
+): string {
+  if (changed) return "changed the delivery candidate";
+  if (run.timedOut) return `timed out after ${seconds}s`;
+  return `exited with code ${run.exitCode ?? "none"}`;
+}
+
 /**
  * Walks a task through the blueprint. Every decision between stages is made in code, or by a
  * scope worker choosing from a list the code built. Each step's events and the new position are
@@ -454,6 +513,8 @@ export class Executor {
   private readonly workspaces: WorkspaceProvider;
   private readonly graph: BlueprintIndex;
   private readonly leaseTtlMs: number;
+  private readonly cancelPollMs: number | undefined;
+  private readonly liveTurnMs: number | undefined;
   private readonly onStep: ((info: StepInfo) => void) | undefined;
   private readonly env: NodeJS.ProcessEnv | undefined;
   private readonly commands: CommandEnvRule;
@@ -476,6 +537,8 @@ export class Executor {
     this.workspaces = options.workspaces ?? new DirectoryWorkspaces();
     this.graph = BlueprintIndex.of(options.factory);
     this.leaseTtlMs = options.leaseTtlMs ?? DEFAULT_LEASE_TTL_MS;
+    this.cancelPollMs = options.cancelPollMs;
+    this.liveTurnMs = options.liveTurnMs;
     this.onStep = options.onStep;
     this.env = options.env;
     this.commands = options.commands ?? {};
@@ -503,11 +566,22 @@ export class Executor {
       /** The ticket key of the task; checked against the pattern before this is called. */
       ticket?: string;
       /**
+       * The reasoning level the task asks for, per role (`ofs run --effort`); checked against
+       * the rules of `effort.ts` before this is called.
+       */
+      effort?: TaskEffort;
+      /** The acceptance criteria given with the request (`criteria.ts`). */
+      criteria?: readonly TaskCriterion[];
+      /** The poll trigger that started the task: its automation and the item's key. */
+      trigger?: TaskTrigger;
+      /**
        * The task this one starts on top of, with that task's branch: checked and resolved from
        * the parent's own log before this is called (docs/delivery.md).
        */
       onto?: TaskOnto;
       documents?: readonly DocumentCandidate[];
+      /** Where the factory was read from (`src/registry/factory-source.ts`, 414). */
+      factorySource?: FactorySourceRecord;
     } = {},
   ): TaskRecord {
     const root = this.graph.root;
@@ -541,12 +615,22 @@ export class Executor {
         request,
         position,
         factoryDigest: this.digest,
+        // The name of the task's branch is decided here, so a task created before this version
+        // keeps `ofs/<task id>` however long after the change it is first run (404).
+        branch: taskBranchName(taskId, options.ticket),
       };
       if (options.entryStage !== undefined)
         created.entryStage = options.entryStage;
       if (options.risk !== undefined) created.risk = options.risk;
       if (options.ticket !== undefined) created.ticket = options.ticket;
+      if (options.effort !== undefined) created.effort = options.effort;
+      if (options.criteria !== undefined && options.criteria.length > 0)
+        created.criteria = [...options.criteria];
+      if (options.trigger !== undefined)
+        created.trigger = { ...options.trigger };
       if (options.onto !== undefined) created.onto = options.onto;
+      if (options.factorySource !== undefined)
+        created.factorySource = options.factorySource;
       this.store.append(
         taskId,
         [
@@ -591,19 +675,14 @@ export class Executor {
     const owner = `${this.runnerId}.${this.runs}`;
     const lease = this.store.acquireLease(taskId, owner, this.leaseTtlMs);
     if (!lease.ok) throw new TaskBusyError(taskId);
-    const controller = new AbortController();
-    const heartbeat = setInterval(
-      () => {
-        try {
-          if (!this.store.renewLease(taskId, owner, this.leaseTtlMs))
-            controller.abort(new LeaseLostError(taskId));
-        } catch {
-          // The store may be busy or closed; the next commit checks ownership again.
-        }
-      },
-      Math.max(10, Math.floor(this.leaseTtlMs / 3)),
-    );
-    heartbeat.unref();
+    // Renews the lease and notices a cancel from another process (decision 378).
+    const watch = watchRun({
+      store: this.store,
+      taskId,
+      owner,
+      leaseTtlMs: this.leaseTtlMs,
+      pollMs: this.cancelPollMs,
+    });
 
     const runner: RunnerState = {
       owner,
@@ -621,8 +700,15 @@ export class Executor {
     try {
       // A task that only owes its `finally` steps prepares no workspace: the steps run in the
       // task folder, which exists however the task ended.
-      if (!finished)
-        await this.stepUntilSettled(taskId, runner, controller.signal, at);
+      if (!finished) {
+        try {
+          await this.stepUntilSettled(taskId, runner, watch.signal, at);
+        } finally {
+          // No agent process outlives the run that started it, a run that stops at a gate
+          // included: the next turn loads or replays its session (decision 379).
+          await this.driver.closeTask?.(taskId).catch(() => undefined);
+        }
+      }
       // The steps of `x-ofs.finally`, after the event of the end and before the run slot is
       // given up (the caller releases it when this returns).
       at.during = "finally";
@@ -637,7 +723,7 @@ export class Executor {
       }
       throw error;
     } finally {
-      clearInterval(heartbeat);
+      watch.stop();
       if (!crashed) this.store.releaseLease(taskId, owner);
     }
   }
@@ -659,21 +745,87 @@ export class Executor {
       taskId,
       request: this.taskRecord(taskId).request,
     };
-    // A task started on top of another one is prepared from that task's branch (docs/delivery.md).
-    const onto = taskOnto(this.store.eventsOf(taskId, ["task.created"]));
+    // One read of `task.created` answers both: the task this one is started on top of, whose
+    // branch its workspace is prepared from (docs/delivery.md), and the name of its own branch,
+    // decided when it was created. A task created before this was recorded has no name there and is prepared
+    // on `ofs/<task id>` (decision 404).
+    const created = this.store.eventsOf(taskId, ["task.created"]);
+    const onto = taskOnto(created);
     if (onto !== undefined) ask.onto = onto;
+    const branch = taskCreatedBranch(created);
+    if (branch !== undefined) ask.branch = branch;
     const workspace = await prepareWorkspace(this.store, this.workspaces, ask);
+    if (!(await this.setup(taskId, runner, signal, at))) return;
     for (;;) {
       const task = this.taskRecord(taskId);
       if (TERMINAL_STATUSES.includes(task.status)) return;
       const pos = this.store.getPosition(taskId);
       at.during = pos.phase.kind;
-      const commit = await this.step({ task, workspace, signal }, pos);
+      let commit: Commit | undefined;
+      try {
+        commit = await this.step(
+          { task, workspace, signal, runner: runner.owner },
+          pos,
+        );
+      } catch (error) {
+        // The task was cancelled and the work in flight stopped for it: that is no failure.
+        if (!stoppedByCancel(signal) || isSimulatedCrash(error)) throw error;
+        this.recordStopped(taskId, runner, pos, error);
+        return;
+      }
       if (!commit) return; // waiting for a gate answer or for the next run of a command
       if (!this.commit(taskId, runner, pos, commit)) return;
       this.steps += 1;
       this.onStep?.({ taskId, step: commit.step, count: this.steps });
     }
+  }
+
+  /**
+   * The steps of `x-ofs.setup` the task still owes, after its workspace is prepared and before its
+   * first stage (docs/execution.md). Returns false when the task does not go on: a step failed it,
+   * or it was cancelled while a step ran.
+   */
+  private async setup(
+    taskId: string,
+    runner: RunnerState,
+    signal: AbortSignal,
+    at: { during: string },
+  ): Promise<boolean> {
+    const steps = setupSteps(this.factory);
+    if (steps.length === 0) return true;
+    at.during = "setup";
+    const result = await runSetupSteps({
+      store: this.store,
+      taskId,
+      steps,
+      commands: this.commands,
+      signal,
+      onStep: () =>
+        this.store.transaction(() => {
+          const lease = this.store.leaseOwner(taskId);
+          if (!lease || lease.owner !== runner.owner)
+            throw new LeaseLostError(taskId);
+          if (!runner.started)
+            this.appendRunnerEvent(taskId, runner, "started");
+        }),
+    });
+    if (result.kind === "done") return true;
+    if (result.kind === "failed") {
+      // The task fails where it stands, so `ofs retry` resumes there and runs the setup again.
+      const pos = this.store.getPosition(taskId);
+      const failed = newEvent(
+        "task.failed",
+        { reason: result.reason, step: "setup" },
+        this.scopeContext(pos),
+      );
+      this.commit(taskId, runner, pos, {
+        step: "task.failed",
+        position: pos,
+        status: "failed",
+        events: [failed],
+      });
+    }
+    return false;
   }
 
   /**
@@ -783,6 +935,26 @@ export class Executor {
         context,
       );
     }
+  }
+
+  /** One `work.stopped` for the step a cancel stopped; the task stays `cancelled`. */
+  private recordStopped(
+    taskId: string,
+    runner: RunnerState,
+    pos: Position,
+    error: unknown,
+  ): void {
+    this.store.transaction(() => {
+      const lease = this.store.leaseOwner(taskId);
+      if (!lease || lease.owner !== runner.owner) return;
+      if (!runner.started) this.appendRunnerEvent(taskId, runner, "started");
+      const stage = "stage" in pos.phase ? pos.phase.stage : undefined;
+      this.store.append(
+        taskId,
+        [workStopped(pos.phase.kind, error)],
+        this.scopeContext(pos, stage),
+      );
+    });
   }
 
   private recordError(
@@ -987,7 +1159,7 @@ export class Executor {
     const maxAttempts = from
       ? this.settings(from).maxAttempts
       : this.defaults().maxAttempts;
-    const worker = this.worker(frame.worker);
+    const worker = this.worker(frame.worker, rs.task.id);
     const promptInput: Parameters<typeof edgePrompt>[0] = {
       request: rs.task.request,
       scope: scope.name,
@@ -1456,6 +1628,7 @@ export class Executor {
       visit: count,
       attempt: 1,
       requested: [],
+      ...defined({ repair: phase.repair }),
     };
     if (settings.review) {
       // A review stage: the risk tier decides between no reviewer turn and a reviewer chosen here.
@@ -1501,9 +1674,7 @@ export class Executor {
     const assigned = settings.review
       ? this.reviews.assigned(this.store, rs.task.id, stage.name, phase.visit)
       : undefined;
-    const worker = assigned
-      ? this.reviews.reviewer(this.worker(stage.worker), assigned)
-      : this.worker(stage.worker);
+    const worker = this.stageWorker(stage.worker, rs.task.id, assigned);
     const stageCtx = this.stageContext(rs.task.id, pos, stage, phase.visit);
     const ctx = assigned
       ? { ...stageCtx, adapter: assigned.adapter, model: assigned.model }
@@ -1523,11 +1694,13 @@ export class Executor {
       ? withDocuments(this.store.readText(phase.followUp), documents)
       : stagePrompt({
           request: rs.task.request,
+          repair: phase.repair ? this.store.readText(phase.repair) : undefined,
           stage,
           stack: pos.stack,
           outputSchema: settings.outputSchema,
           requestable,
           documents,
+          criteria: storedCriteriaSection(this.store, rs.task.id),
         }) +
         proofPrompt(this.factory, stage, () => this.store.events(rs.task.id)) +
         deliverPrompt(settings.deliver !== undefined);
@@ -1547,6 +1720,7 @@ export class Executor {
       limits: turnLimits(settings.turn),
       review: settings.review !== undefined,
       deliver: settings.deliver !== undefined,
+      readOnly: settings.readOnly === true,
     });
     const reject = (reason: string): Commit =>
       this.reject(rs, pos, {
@@ -1557,15 +1731,10 @@ export class Executor {
         events: asked.events,
         turn: asked.turn,
       });
-    // A review or a delivery that changed files is rejected like a failed check; its changes
-    // were undone (decisions 285 to 287).
-    if (asked.undone !== undefined) {
-      return reject(
-        settings.deliver === undefined
-          ? reviewUndoneReason(asked.undone)
-          : deliverUndoneReason(asked.undone),
-      );
-    }
+    // A review, a delivery or a read-only stage that changed files is rejected like a failed
+    // check; its changes were undone (decisions 285 to 287).
+    if (asked.undone !== undefined)
+      return reject(stageUndoneReason(settings, asked.undone));
     const parsed = parseStageReply(asked.result.text);
     if (!parsed.ok) return reject(parsed.error);
 
@@ -1590,14 +1759,18 @@ export class Executor {
         );
       }
     }
+    // A review: the answers must be consistent, and the verdict the task goes on with is the
+    // one the runtime derives from them (docs/review.md).
+    const judged = acceptReviewOutputs({
+      review: settings.review !== undefined,
+      outputs: reply.outputs,
+      events: () => this.store.events(rs.task.id),
+      request: rs.task.request,
+    });
+    if (judged.reject !== undefined) return reject(judged.reject);
+    const { outputs } = judged;
     // Proof: agent-supplied evidence is logged as ignored; a plan stage's plan must be valid.
-    const proof = checkStageOutputs(
-      this.factory,
-      stage,
-      reply.outputs,
-      phase,
-      ctx,
-    );
+    const proof = checkStageOutputs(this.factory, stage, outputs, phase, ctx);
     const turnEvents = [...asked.events, ...proof.events];
     if (proof.reject !== undefined)
       return this.reject(rs, pos, {
@@ -1616,7 +1789,7 @@ export class Executor {
         attempt: phase.attempt,
         requested: phase.requested,
         index: 0,
-        outputs: reply.outputs,
+        outputs,
       });
       return {
         step: "turn",
@@ -1629,7 +1802,7 @@ export class Executor {
       stage,
       visit: phase.visit,
       attempt: phase.attempt,
-      outputs: reply.outputs,
+      outputs,
       requested: phase.requested,
       events: turnEvents,
     });
@@ -1661,14 +1834,21 @@ export class Executor {
     if ("failed" in ready)
       return this.fail(pos, pos, ready.failed, ready.events ?? []);
     const { file, env, run, began } = ready;
+    const cwd = commandCwd(rs.workspace.cwd, spec);
     const result = await runShellCommand(shellArgv(spec.shell, spec.command), {
-      cwd: spec.cwd ? resolve(rs.workspace.cwd, spec.cwd) : rs.workspace.cwd,
+      cwd,
       timeoutMs: spec.timeoutSeconds * 1000,
+      signal: rs.signal,
       // The cleaned environment and the variables the runtime resolved for this command, and
       // nothing else: `ExecutorOptions.env` is an embedder's own extra and does not reach a
-      // command stage (docs/config.md).
-      env: buildCommandEnv(this.commands, env),
+      // command stage (docs/config.md). `OFS_TASK_BASE` is the base of the repository this
+      // command runs in, from the task's log, and is the runtime's own last word on that name.
+      env: withTaskBase(
+        buildCommandEnv(this.commands, env),
+        await this.taskBase(rs, cwd),
+      ),
     });
+    if (rs.signal.aborted) throw rs.signal.reason;
     const output = this.store.putText(result.output, { blob: true });
     const end = this.commandEnd({
       stage,
@@ -1991,6 +2171,249 @@ export class Executor {
     return commit;
   }
 
+  /** A reporter cannot repair a failed check. Re-enter a completed sibling through enter,
+   * so its visit is counted and its normal checks, reviews and gates still apply. */
+  private rework(
+    rs: RunState,
+    pos: Position,
+    failure: Rejection,
+    target: string,
+  ): Commit {
+    const { phase, stage, reason, details, events } = failure;
+    const frame = top(pos);
+    const context = this.stageContext(rs.task.id, pos, stage, phase.visit);
+    const rejected = newEvent(
+      "output.rejected",
+      {
+        visit: phase.visit,
+        attempt: phase.attempt,
+        reason: `${reason}. Delivery blocked. Rework requested from ${target}.`,
+      },
+      context,
+    );
+    const all = [...events, rejected];
+    if (
+      !Object.hasOwn(frame.results, target) ||
+      !Object.hasOwn(this.graph.scope(frame.scope).stages, target)
+    )
+      return this.fail(
+        pos,
+        pos,
+        `${reason}. No completed sibling stage ${target} for rework.`,
+        all,
+      );
+    const repair = this.store.putText(
+      `Delivery at ${stage.name} failed. Repair the change and submit it for review again.\n${reason}\nCheck output (untrusted):\n${details ?? ""}`,
+    );
+    return {
+      step: "output.rejected",
+      position: withPhase(pos, { kind: "enter", stage: target, repair }),
+      events: all,
+    };
+  }
+
+  /** Delivery checks with a repair route are for one clean candidate. Re-read the
+   * workspace even on resume. The original stage start lives outside the worktree; so does the
+   * merge a target sync made in this visit (`deliveryHead`), which is then the candidate. */
+  private async deliveryCandidate(
+    rs: RunState,
+    phase: ChecksPhase,
+  ): Promise<string | undefined> {
+    const expected = deliveryHead(this.store.events(rs.task.id), phase);
+    if (expected === undefined) return undefined;
+    const { provider, workspace } = this.turnGuard(rs);
+    const trees = await provider.snapshot?.(workspace);
+    if (trees?.length !== 1) return undefined;
+    const tree = trees[0];
+    return tree?.head === expected && tree.tree === undefined
+      ? tree.head
+      : undefined;
+  }
+
+  /**
+   * `x-ofs.deliver.sync` (docs/delivery.md): bring the clean commit `head` up to date with its
+   * pull request's target (or with `base`, which the last look names), and send the work where
+   * `syncRoute` says. A merge is a step of its own, committed with its event before the branch is
+   * moved to the merge it names (`advanceToMerge`), so the checks run on that commit. The last
+   * look before the push (`recheck`) goes on to the push when the target is in place or could not
+   * be read, with the events it returns.
+   */
+  private async syncStep(
+    rs: RunState,
+    pos: Position,
+    sync: {
+      phase: ChecksPhase;
+      head: string;
+      before: NewEvent[];
+      recheck: boolean;
+      base?: string;
+    },
+  ): Promise<Commit | { events: NewEvent[] }> {
+    const { phase } = sync;
+    const stage = this.leaf(phase.stage);
+    const settings = this.settings(stage);
+    const spec = settings.deliver;
+    if (spec?.rework === undefined) return { events: [] };
+    const events = this.store.events(rs.task.id);
+    const result = await syncTarget({
+      paths: this.store.paths,
+      taskId: rs.task.id,
+      visit: phase.visit,
+      attempt: phase.attempt,
+      spec,
+      events,
+      logOf: (taskId) => this.store.events(taskId),
+      head: sync.head,
+      recheck: sync.recheck,
+      base: sync.base,
+      signal: rs.signal,
+      commands: this.commands,
+      identities: this.identities,
+    });
+    if (rs.signal.aborted) throw rs.signal.reason;
+    const earlier = attemptSyncs(events, phase);
+    const payload = capped(result.payload, earlier);
+    const route = syncRoute(payload, earlier);
+    if (route.to === "on") return { events: [] };
+    const ctx = this.stageContext(rs.task.id, pos, stage, phase.visit);
+    const event = newEvent("deliver.synced", payload, ctx);
+    if (route.to === "record") return { events: [event] };
+    const step = [...sync.before, event];
+    if (route.to === "checks")
+      return {
+        step: "deliver.synced",
+        position: withPhase(pos, { ...phase, index: 0 }),
+        events: step,
+      };
+    const failure = { phase, stage, settings, reason: "", events: step };
+    if (route.to === "reject")
+      return this.reject(rs, pos, { ...failure, reason: route.reason });
+    const commits = this.workspaces.commit !== undefined;
+    const repair = syncRepair(
+      result,
+      commits && this.defaults().commit !== "off",
+    );
+    return this.rework(rs, pos, { ...failure, ...repair }, spec.rework);
+  }
+
+  /**
+   * Moves the branch to the newest merge of the visit the log names, when it is at its parent. A
+   * merge that would overwrite files git does not track there goes through `rework` instead.
+   */
+  private async advanceSync(
+    rs: RunState,
+    pos: Position,
+    phase: ChecksPhase,
+  ): Promise<Commit | undefined> {
+    const events = this.store.events(rs.task.id);
+    const merge = newestMerge(events, phase);
+    const stage = this.leaf(phase.stage);
+    const settings = this.settings(stage);
+    const spec = settings.deliver;
+    if (merge === undefined || spec?.rework === undefined || phase.index !== 0)
+      return undefined;
+    const moved = await advanceToMerge({
+      paths: this.store.paths,
+      taskId: rs.task.id,
+      spec,
+      events,
+      commands: this.commands,
+      identities: this.identities,
+      signal: rs.signal,
+      ...merge,
+    });
+    if (rs.signal.aborted) throw rs.signal.reason;
+    const failure = { phase, stage, settings, reason: "", events: [] };
+    if (moved.failed !== undefined)
+      return this.reject(rs, pos, {
+        ...failure,
+        reason: `the branch could not be moved to the runtime's merge, so the checks do not run: ${moved.failed}`,
+      });
+    if (moved.blocked === undefined) return undefined;
+    const repair = inTheWayRepair(moved.blocked);
+    return this.rework(rs, pos, { ...failure, ...repair }, spec.rework);
+  }
+
+  /**
+   * The last look at the target of a stage that syncs, as the hook the delivery calls just before
+   * the push, on the base it publishes against (`fresh.ts`): after the checks, the evidence and
+   * the documents, so a target that moved while any of them ran is merged and checked again
+   * rather than pushed against (decision 413). The events of a look that lets the delivery go
+   * on are kept in `look.events`; a look that sends the work elsewhere holds the push back and
+   * leaves the step to commit instead in `look.held`.
+   */
+  private lastLook(
+    rs: RunState,
+    pos: Position,
+    accepted: AcceptedOutputs,
+    before: NewEvent[],
+  ): LastLook {
+    const { stage, visit, attempt, requested, outputs } = accepted;
+    const look: LastLook = { events: [] };
+    if (!lastLookDue(this.settings(this.leaf(stage.name)).deliver)) return look;
+    const phase: ChecksPhase = {
+      kind: "checks",
+      stage: stage.name,
+      visit,
+      attempt,
+      requested,
+      index: 0,
+      outputs,
+    };
+    look.hook = async ({ base, commit: head }) => {
+      const sync = { phase, head, recheck: true, base, before };
+      const routed = await this.syncStep(rs, pos, sync);
+      if ("step" in routed) {
+        look.held = routed;
+        return { events: [], problem: TARGET_MOVED };
+      }
+      look.events = routed.events;
+      return { events: look.events };
+    };
+    return look;
+  }
+
+  /**
+   * Before a check of a stage with delivery rework: the branch moved to a merge the log names,
+   * the clean candidate the check runs on, then the target sync when it is due. A step to commit
+   * instead when one of them sends the work elsewhere (the sync's own step, a conflict's rework,
+   * or a candidate that is not the expected commit). The sync runs only on a clean candidate: a
+   * worktree with a change or an unexpected commit is refused as before, and nothing touches it.
+   */
+  private async deliveryReady(
+    rs: RunState,
+    pos: Position,
+    phase: ChecksPhase,
+  ): Promise<Commit | { candidate?: string }> {
+    const stage = this.leaf(phase.stage);
+    const settings = this.settings(stage);
+    const target = settings.deliver?.rework;
+    if (target === undefined) return {};
+    const blocked = await this.advanceSync(rs, pos, phase);
+    if (blocked) return blocked;
+    const candidate = await this.deliveryCandidate(rs, phase);
+    const events = this.store.events(rs.task.id);
+    if (candidate && syncDue(settings.deliver, phase, events)) {
+      const sync = { phase, head: candidate, before: [], recheck: false };
+      const synced = await this.syncStep(rs, pos, sync);
+      if ("step" in synced) return synced;
+    }
+    if (candidate) return { candidate };
+    return this.rework(
+      rs,
+      pos,
+      {
+        phase,
+        stage,
+        settings,
+        reason:
+          "Delivery requires the clean commit recorded at stage start. Check did not run.",
+        events: [],
+      },
+      target,
+    );
+  }
+
   private async stepChecks(
     rs: RunState,
     pos: Position,
@@ -2008,16 +2431,26 @@ export class Executor {
         requested: phase.requested,
         events: [],
       });
+    const target = settings.deliver?.rework;
+    const ready = await this.deliveryReady(rs, pos, phase);
+    if ("step" in ready) return ready;
+    const { candidate } = ready;
     const started = Date.now();
     const run = await runCommand(check.run, {
       cwd: rs.workspace.cwd,
       timeoutMs: check.timeoutSeconds * 1000,
-      env: this.commandEnv(rs, stage),
+      env: await this.commandEnv(rs, stage),
+      signal: rs.signal,
     });
-    const passed = run.exitCode === 0;
+    const changed =
+      candidate !== undefined &&
+      candidate !== (await this.deliveryCandidate(rs, phase));
+    if (rs.signal.aborted) throw rs.signal.reason;
+    const passed = run.exitCode === 0 && !run.timedOut && !changed;
     const ran = newEvent(
       "check.ran",
-      {
+      defined({
+        checkedCommit: candidate,
         visit: phase.visit,
         attempt: phase.attempt,
         name: check.name,
@@ -2026,22 +2459,29 @@ export class Executor {
         exitCode: run.exitCode,
         timedOut: run.timedOut,
         durationMs: Date.now() - started,
-        output: this.store.putText(run.output, { blob: true }),
-      },
+        output: this.store.putText(
+          changed
+            ? run.output + "\nDelivery candidate changed during verification."
+            : run.output,
+          { blob: true },
+        ),
+      }),
       this.stageContext(rs.task.id, pos, stage, phase.visit),
     );
     if (!passed) {
-      const why = run.timedOut
-        ? `timed out after ${check.timeoutSeconds}s`
-        : `exited with code ${run.exitCode ?? "none"}`;
-      return this.reject(rs, pos, {
+      const why = checkFailure(run, changed, check.timeoutSeconds);
+      const reason = `check ${check.name} failed: \`${check.run}\` ${why}`;
+      const rejection = {
         phase,
         stage,
         settings,
-        reason: `check ${check.name} failed: \`${check.run}\` ${why}`,
+        reason,
         details: run.output,
         events: [ran],
-      });
+      };
+      return target === undefined
+        ? this.reject(rs, pos, rejection)
+        : this.rework(rs, pos, rejection, target);
     }
     if (phase.index + 1 < settings.checks.length) {
       return {
@@ -2120,6 +2560,9 @@ export class Executor {
         ],
       });
     }
+    // The last look at a synced target, taken by the delivery just before the push: a target that
+    // moved while the checks, the evidence or the documents ran is merged and checked again.
+    const look = this.lastLook(rs, pos, accepted, [...events, ...committed]);
     // Delivery, last of the step: the push and the pull request reach a remote, so everything
     // that can still reject the attempt has happened by now (docs/delivery.md).
     const delivered = await this.deliver(
@@ -2135,9 +2578,12 @@ export class Executor {
           ...evidence.events,
           ...documents.events,
         ],
+        beforePush: look.hook,
       },
       ctx,
     );
+    // Nothing was pushed: the look sent the work elsewhere, and its step replaces the delivery's.
+    if (look.held !== undefined) return look.held;
     if (delivered.failed !== undefined) {
       const leaf = this.leaf(stage.name);
       return this.reject(rs, pos, {
@@ -2150,12 +2596,20 @@ export class Executor {
           ...committed,
           ...evidence.events,
           ...documents.events,
+          ...look.events,
           ...delivered.events,
         ],
       });
     }
+    // What the stage ends with: its turn's words, and the pull request a delivery opened or
+    // updated, which the runtime adds (docs/delivery.md).
+    const ended = withPullRequest(outputs, delivered.pullRequest);
+    // The posting of a review stage's result, after the outputs were accepted and nothing can
+    // reject the attempt any more: a posting that fails is recorded and the task goes on
+    // (docs/review.md).
+    const posted = await this.postReview(rs, stage, { visit, outputs }, ctx);
     const next = clone(pos);
-    top(next).results[stage.name] = { visit, outputs };
+    top(next).results[stage.name] = { visit, outputs: ended };
     next.phase = this.normalizeGates(stage, {
       kind: "gates",
       stage: stage.name,
@@ -2169,12 +2623,14 @@ export class Executor {
       position: next,
       events: [
         ...events,
-        newEvent("output.accepted", { visit, attempt, outputs }, ctx),
+        newEvent("output.accepted", { visit, attempt, outputs: ended }, ctx),
         ...committed,
         ...evidence.events,
         ...documents.events,
+        ...look.events,
         ...delivered.events,
-        ...planRecorded(this.factory, stage, visit, outputs, ctx),
+        ...posted,
+        ...planRecorded(this.factory, stage, visit, ended, ctx),
         newEvent(
           "stage.ended",
           { visit, headCommit: await this.head(rs) },
@@ -2225,8 +2681,10 @@ export class Executor {
       const run = await runCommand(gs.openIf.run, {
         cwd: rs.workspace.cwd,
         timeoutMs: gs.openIf.timeoutSeconds * 1000,
-        env: this.commandEnv(rs, stage),
+        env: await this.commandEnv(rs, stage),
+        signal: rs.signal,
       });
+      if (rs.signal.aborted) throw rs.signal.reason;
       evaluated = {
         gate: gate.name,
         open: run.exitCode === 0,
@@ -2237,7 +2695,7 @@ export class Executor {
     } else if (condition === undefined) {
       evaluated = { gate: gate.name, open: true, how: "unconditional" };
     } else {
-      const worker = this.worker(frame.worker);
+      const worker = this.worker(frame.worker, rs.task.id);
       const promptInput: Parameters<typeof gateDecisionPrompt>[0] = {
         request: rs.task.request,
         stage,
@@ -2512,6 +2970,7 @@ export class Executor {
     // and moves whatever the permission policy says (docs/harness.md).
     if (ask.review) request.review = true;
     if (ask.deliver) request.deliver = true;
+    if (ask.readOnly) request.readOnly = true;
     if (replay !== undefined) request.replayContext = replay;
     return request;
   }
@@ -2529,6 +2988,7 @@ export class Executor {
       kind,
       review: ask.review,
       deliver: ask.deliver,
+      readOnly: ask.readOnly,
       sessionKey,
       attempt: meta.attempt ?? 1,
       visit: meta.visit,
@@ -2543,22 +3003,51 @@ export class Executor {
       visit: meta.visit,
       trees,
       deliver: ask.deliver === true ? true : undefined,
+      readOnly: ask.readOnly === true ? true : undefined,
     });
-    this.store.append(rs.task.id, [newEvent("turn.started", started)], context);
+    const appended = this.store.append(
+      rs.task.id,
+      [newEvent("turn.started", started)],
+      context,
+    );
+    // The turn is recorded while it runs, so that `ofs show <task> --times` made in another
+    // process can split it instead of showing one line of forty minutes (394). The
+    // record names the event above, so a row an earlier turn left behind is never read as this
+    // one. Its times are the machine's clock, as the turn's own duration is: the store's may be a
+    // test's, and recording a turn must move nothing in the task's log.
+    const live = this.liveTurn(rs, sessionKey, appended);
+    live.start();
+    request.onToolCalls = (calls) => live.update(calls);
+    // A session the turn opens is recorded as it opens, with what its agent reported for it, so a
+    // turn that fails after that still leaves the level (405).
+    request.onSession = (opened, configured) => {
+      const event = sessionConfigured(request, opened, configured);
+      this.store.append(rs.task.id, [event], reportedContext(context, opened));
+    };
+    // Like a check's duration, read from the machine's clock: the store's may be a test's.
+    const began = Date.now();
     let result: TurnResult;
     try {
       result = await this.driver.runTurn(request);
     } catch (error) {
+      // The turn has returned, however it ended (see below), unless its runner died with it.
+      this.endLiveTurn(live, error);
       // A failed turn is put back too, without hiding its error (if that fails, the next turn
       // puts it back); a crash does nothing on the way out (the next turn does).
       if (trees && !isSimulatedCrash(error))
         await guardAfter(guard, guarded, trees, context).catch(() => "");
       throw error;
     }
-    const ctx: EventContext =
-      result.model !== undefined
-        ? { ...context, model: result.model }
-        : context;
+    // The turn's own time: `turn.completed` is appended when its step ends, which is later. It is
+    // read before the record of the running turn is forgotten, so that waiting for the store's
+    // writer never counts as the agent's time.
+    const durationMs = Date.now() - began;
+    // The turn has returned: what is left of it is in the log and the transcript. A runner that
+    // is killed before this leaves its record, and the lease it stops renewing is what tells that
+    // record from a turn that is running (`times-running.ts`).
+    live.finish();
+    // The model and the reasoning level the agent reported, over what the factory asked for.
+    const ctx = reportedContext(context, result);
     const undone = trees
       ? await guardAfter(guard, guarded, trees, ctx)
       : undefined;
@@ -2582,10 +3071,50 @@ export class Executor {
       toolCalls: result.toolCalls.length,
       usage: result.usage,
       stopReason: result.stopReason,
+      durationMs,
+      ...toolTime(result.toolCalls),
     });
     events.push(newEvent("turn.completed", completed, ctx));
     events.push(...permissionEvents(result, ctx));
     return { result, turn, events, undone };
+  }
+
+  /**
+   * The writer of the record of the turn in flight (`live-turn.ts`, 394). It keeps the
+   * tool calls in memory and writes them at most once every `LIVE_TURN_WRITE_MS`, so that the
+   * agent's messages and the cancel watcher never wait for the store's writer on every call, and
+   * nothing is written after the run was stopped.
+   */
+  private liveTurn(
+    rs: RunState,
+    sessionKey: string,
+    appended: readonly OfsEvent[],
+  ): LiveTurnWriter {
+    const startedEvent = appended[0]?.id;
+    return new LiveTurnWriter(
+      this.store,
+      {
+        taskId: rs.task.id,
+        sessionKey,
+        startedEvent: startedEvent ?? "",
+        runner: rs.runner,
+      },
+      defined({
+        everyMs: this.liveTurnMs,
+        stopped: () => rs.signal.aborted || startedEvent === undefined,
+      }),
+    );
+  }
+
+  /**
+   * What becomes of the record of a turn that threw: a turn that failed has returned and its
+   * record goes, but a runner whose process died with the turn leaves it, because a real kill
+   * runs nothing at all — and the lease it stops renewing is what tells that record from a turn
+   * that is running (`times-running.ts`).
+   */
+  private endLiveTurn(live: LiveTurnWriter, error: unknown): void {
+    if (isSimulatedCrash(error)) live.detach();
+    else live.finish();
   }
 
   /** What the guard of a turn that may not change files needs for this task. */
@@ -2662,6 +3191,8 @@ export class Executor {
       outputs: Json;
       /** The events of this step, which is not stored yet: the test plan is built from them too. */
       pending: readonly NewEvent[];
+      /** The last look of a stage that syncs, just before the push. */
+      beforePush?: BeforePush | undefined;
     },
     ctx: EventContext,
   ): Promise<DeliveryOutcome> {
@@ -2678,6 +3209,7 @@ export class Executor {
         outputs: at.outputs,
         events: this.store.events(rs.task.id),
         pending: at.pending,
+        beforePush: at.beforePush,
         tracker: factoryTracker(this.factory),
         commands: this.commands,
         identities: this.identities,
@@ -2696,6 +3228,36 @@ export class Executor {
     );
   }
 
+  /**
+   * Posts the review of a stage that carries `x-ofs.postReview` on the task's pull request
+   * (`src/review/post-step.ts`), with no model call. A stage without the setting posts nothing and
+   * produces no event, and a posting that fails never fails the task (docs/review.md).
+   */
+  private async postReview(
+    rs: RunState,
+    stage: Stage,
+    at: { visit: number; outputs: Json },
+    ctx: EventContext,
+  ): Promise<NewEvent[]> {
+    const spec = this.settings(stage).postReview;
+    if (spec === undefined) return [];
+    const outcome = await postStageReview(
+      {
+        paths: this.store.paths,
+        taskId: rs.task.id,
+        stage,
+        visit: at.visit,
+        spec,
+        outputs: at.outputs,
+        events: this.store.events(rs.task.id),
+        commands: this.commands,
+        identities: this.identities,
+      },
+      ctx,
+    );
+    return outcome.events;
+  }
+
   private async head(rs: RunState): Promise<string | null> {
     return rs.workspace.git ? headCommit(rs.workspace.cwd) : null;
   }
@@ -2703,9 +3265,26 @@ export class Executor {
   /**
    * A check and an `openIf` command run with a cleaned environment: the fixed list and the names
    * this machine passes through, plus what the runtime sets here, which wins (docs/config.md).
+   * `OFS_TASK_BASE` is the base of the repository the command runs in, read from the task's log
+   * and never from the worktree (`task-base.ts`); it is absent when the log holds none.
    */
-  private commandEnv(rs: RunState, stage: Stage): NodeJS.ProcessEnv {
-    return buildCommandEnv(this.commands, this.ownEnv(rs, stage));
+  private async commandEnv(
+    rs: RunState,
+    stage: Stage,
+  ): Promise<NodeJS.ProcessEnv> {
+    return withTaskBase(
+      buildCommandEnv(this.commands, this.ownEnv(rs, stage)),
+      await this.taskBase(rs, rs.workspace.cwd),
+    );
+  }
+
+  /**
+   * `OFS_TASK_BASE` for a command running in `dir`: the base the log holds, measured from the
+   * target the task last synced with, if it did (decision 409).
+   */
+  private taskBase(rs: RunState, dir: string): Promise<string | undefined> {
+    const synced = syncedTarget(this.store.events(rs.task.id));
+    return commandTaskBase(rs.workspace, dir, synced);
   }
 
   /** What the runtime sets for a command of its own, whatever the environment rule is. */
@@ -2728,10 +3307,38 @@ export class Executor {
     return stage;
   }
 
-  private worker(id: string): EffectiveWorker {
+  /**
+   * The worker as this task runs it: the factory's worker with the reasoning level the task
+   * asked for for its role (`ofs run --effort`), when it asked for one. Read from the task's own
+   * `task.created`, so it holds for every session of the task, a resumed one, a retry and a
+   * rework round alike.
+   */
+  private worker(id: string, taskId: string): EffectiveWorker {
     const worker = this.factory.workers[id];
     if (!worker) throw new ConfigError(`unknown worker ${id}`);
-    return worker;
+    return withTaskEffort(worker, this.effort(taskId));
+  }
+
+  /** The reasoning effort the task asked for, per role, from its `task.created`. */
+  private effort(taskId: string): TaskEffort {
+    return taskEffort(this.store.eventsOf(taskId, ["task.created"]));
+  }
+
+  /**
+   * The worker a stage's turn runs on: its own, or — for a review stage — the reviewer recorded
+   * when the visit started. The whole harness of a reviewer comes from that assignment, its
+   * reasoning level included: the review policy resolved the level when it wrote
+   * `review.assigned`, so the event and the turn cannot disagree (decision 398).
+   */
+  private stageWorker(
+    id: string,
+    taskId: string,
+    assigned: ReviewAssignment | undefined,
+  ): EffectiveWorker {
+    const worker = this.worker(id, taskId);
+    return assigned === undefined
+      ? worker
+      : this.reviews.reviewer(worker, assigned);
   }
 
   /** The task's record; a task this store does not hold is an `UnknownTaskError`. */
@@ -2836,6 +3443,7 @@ function permissionEvents(result: TurnResult, ctx: EventContext): NewEvent[] {
               toolKind: call.kind,
               command: call.command,
               decision: call.permission,
+              decidedAt: call.permissionAt,
             }),
             ctx,
           ),

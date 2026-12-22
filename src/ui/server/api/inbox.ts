@@ -10,6 +10,7 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { taskTicket } from "../../../deliver/state.js";
 import { renderSheet } from "../../../proof/sheet.js";
 import { proofSummary } from "../../../proof/summary.js";
 import { answererText } from "../../../exec/answerer.js";
@@ -17,9 +18,11 @@ import type { OfsEvent } from "../../../exec/events.js";
 import type { GateAnswerFact } from "../../../numbers/gates.js";
 import type { RegisteredFactory } from "../../../registry/config.js";
 import type { GateRecord, Store } from "../../../exec/store.js";
+import { gateNoteView } from "../../../exec/gate-note.js";
 import {
   answerableGates,
   gateSummary,
+  noteStaleMinutes,
   type GateSummary,
 } from "../../../runtime/records.js";
 import type {
@@ -82,7 +85,8 @@ function openGateView(store: Store, gate: GateSummary): InboxGateView {
   const plan = proofSummary(events).plan;
   const accepted = store.outputs(gate.taskId)[gate.stage];
   return {
-    ...gateView(gate, request),
+    // The task's ticket key comes from the log this already read (`ofs run --ticket`).
+    ...gateView(gate, request, taskTicket(events)),
     request,
     outputs: accepted
       ? { visit: accepted.visit, outputs: accepted.outputs }
@@ -112,8 +116,14 @@ function answeredView(
   store: Store,
   record: GateRecord,
 ): AnsweredGateView {
-  const gate = gateSummary(entry, record, ctx.now());
-  const fact = ctx.index(entry).gateAnswers.get(gate.id);
+  const index = ctx.index(entry);
+  const gate = gateSummary(
+    entry,
+    record,
+    ctx.now(),
+    index.task(record.taskId).ticket,
+  );
+  const fact = index.gateAnswers.get(gate.id);
   const view: AnsweredGateView = {
     factory: gate.factory,
     id: gate.id,
@@ -125,6 +135,7 @@ function answeredView(
     expectedOutputs: gate.expectedOutputs,
     openedAt: gate.openedAt,
   };
+  if (gate.ticket !== undefined) view.ticket = gate.ticket;
   addAnswer(view, gate, record, fact);
   return view;
 }
@@ -165,12 +176,24 @@ function inbox(ctx: UiContext, url: URL): InboxResponse {
   const limit = intParam(url, "answered", ANSWERED_PAGE, MAX_ANSWERED_PAGE);
   const offset = intParam(url, "offset", 0);
   const now = ctx.now();
+  const stale = () => noteStaleMinutes(ctx.home);
   const open: InboxGateView[] = [];
   const answered: AnsweredGateView[] = [];
   for (const entry of ctx.home.factories()) {
     const store = ctx.home.store(entry);
     for (const gate of answerableGates(store))
-      open.push(openGateView(store, gateSummary(entry, gate, now)));
+      open.push(
+        openGateView(
+          store,
+          gateSummary(
+            entry,
+            gate,
+            now,
+            undefined,
+            gateNoteView(store, gate, now, stale),
+          ),
+        ),
+      );
     for (const gate of store.listGates({ status: "answered" }))
       answered.push(answeredView(ctx, entry, store, gate));
   }

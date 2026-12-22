@@ -45,7 +45,7 @@ blueprint:
 
     review:
       worker: reviewer
-      prompt: Pay attention to inputs the tests do not cover.
+      prompt: For each criterion, name the test that shows it, or say that no test does.
       x-ofs:
         review: true
         maxVisits: 3
@@ -79,4 +79,16 @@ blueprint:
           draft: false
           # `review: true` closes the description with the outcome of this factory's own review.
           review: false
+          # The documents the runtime already makes, published on the pull request after it was
+          # opened or updated, each under one fixed name per task (docs/delivery.md). GitHub's
+          # Artifacts tab is a public preview, so a publish that is refused is recorded and
+          # reported and never fails the delivery. `artifacts: true` turns every kind on.
+          artifacts:
+            # This factory makes no evidence sheet (it declares no proof plan), so `evidence: true`
+            # would publish nothing here. A factory with `x-ofs.evidence: collect` turns it on.
+            evidence: false
+            # The reviews of the task, as one self-contained HTML document.
+            review: true
+            # Every document attached to the task (`ofs run --attach`, `x-ofs.documents`).
+            documents: true
       to: end

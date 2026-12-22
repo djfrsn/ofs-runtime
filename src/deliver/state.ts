@@ -6,7 +6,9 @@
  * (decision 295), so nothing can say a task has a pull request that its events do not.
  */
 import type { OfsEvent } from "../exec/events.js";
+import type { TaskArtifact } from "./artifact-types.js";
 import type { TaskOnto, TaskStack } from "./stack-types.js";
+import type { SyncTime } from "./sync-types.js";
 import type { TaskDelivery } from "./types.js";
 
 /** The event types this module reads. */
@@ -21,6 +23,8 @@ export const DELIVER_LOG_TYPES = [
   "deliver.stack_linked",
   "deliver.stack_skipped",
   "deliver.stack_failed",
+  "deliver.artifact_published",
+  "deliver.artifact_skipped",
 ] as const;
 
 /**
@@ -61,6 +65,40 @@ export function taskStack(events: readonly OfsEvent[]): TaskStack | undefined {
       const p = event.payload;
       found = { urls: p.urls, result: p.result, at: event.time };
       if (p.stack !== undefined) found.stack = p.stack;
+    }
+  }
+  return found;
+}
+
+/**
+ * The pull request artifacts of the task's **last** delivery, in the order that delivery recorded
+ * them: what was published and what was not. A new delivery publishes the same names again, so
+ * only the newest round says what is on the pull request now (docs/delivery.md).
+ */
+export function taskArtifacts(events: readonly OfsEvent[]): TaskArtifact[] {
+  let found: TaskArtifact[] = [];
+  for (const event of events) {
+    // Every delivery starts a new round: the one before it said what an older commit held.
+    if (event.type === "deliver.started") found = [];
+    else if (event.type === "deliver.artifact_published") {
+      const p = event.payload;
+      found.push({
+        name: p.name,
+        kind: p.kind,
+        type: p.type,
+        bytes: p.bytes,
+        result: p.result,
+      });
+    } else if (event.type === "deliver.artifact_skipped") {
+      const p = event.payload;
+      found.push({
+        name: p.name,
+        kind: p.kind,
+        type: p.type,
+        bytes: p.bytes,
+        cause: p.cause,
+        reason: p.reason,
+      });
     }
   }
   return found;
@@ -107,4 +145,56 @@ export function deliveryStartedWithoutEnd(
       open = false;
   }
   return open;
+}
+
+/**
+ * The target the task's change is measured from since its last target sync that fetched one
+ * (`deliver.synced`, `x-ofs.deliver.sync`): the diff a reviewer reads, the risk rules and
+ * `OFS_TASK_BASE` take the merge base of it and the task's head (`ownChangeBase` in
+ * `src/exec/task-base.ts`). A conflict counts too: the target is fetched, and the implementer is
+ * asked to merge that very commit. Undefined for a task that never synced. Here, with the other
+ * readers of a delivery, because a read command loads this module already.
+ */
+export function syncedTarget(events: readonly OfsEvent[]): string | undefined {
+  let target: string | undefined;
+  for (const e of events)
+    if (e.type === "deliver.synced" && e.payload.target !== undefined)
+      target = e.payload.target;
+  return target;
+}
+
+/**
+ * The target the last published commit was synced with: `syncedTarget` of the log up to the last
+ * `deliver.pull_request`. A later delivery that synced with another target and then went to
+ * rework, or failed, published nothing, so its target is not the published commit's.
+ */
+export function publishedTarget(
+  events: readonly OfsEvent[],
+): string | undefined {
+  const published = events.findLastIndex(
+    (e) => e.type === "deliver.pull_request",
+  );
+  return syncedTarget(events.slice(0, published + 1));
+}
+
+/** Every target sync of the log, in log order, for `ofs show <task> --times`. */
+export function taskSyncTimes(events: readonly OfsEvent[]): SyncTime[] {
+  return events.flatMap((e) =>
+    e.type === "deliver.synced"
+      ? [
+          {
+            eventId: e.id,
+            stage: e.stage ?? "?",
+            visit: e.payload.visit,
+            attempt: e.payload.attempt,
+            outcome: e.payload.outcome,
+            base: e.payload.base,
+            target: e.payload.target,
+            merged: e.payload.merged,
+            fetchMs: e.payload.fetchMs,
+            durationMs: e.payload.durationMs,
+          },
+        ]
+      : [],
+  );
 }

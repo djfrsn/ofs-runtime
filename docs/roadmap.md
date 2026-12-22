@@ -1,7 +1,7 @@
 # Roadmap
 
 This is a proposal; the owner decides. The owner has decided the order of versions: the work of
-[issue 1](https://github.com/djfrsn/ofs-runtime/issues/1) ships first, in patch releases of 0.2
+[issue 1](https://github.com/gigabrain-os/ofs-runtime/issues/1) ships first, in patch releases of 0.2
 (0.2.2 onward), and 0.3 then holds what remains of what was built. The split into patches and
 slices below is a proposal. Three things that are not in the issue are proposed as patches too:
 what happens when tasks meet on the same files (0.2.6, among the issue's patches), follow-ups, a
@@ -277,7 +277,7 @@ Control-room items say whether they concern the **server** (routes, numbers; kep
   shows the chosen one from its own address, under its own policy (`sandbox` with no allowances,
   `default-src 'none'`), in a frame that cannot reach the page — the way the evidence sheet is
   ([`ui.md`](ui.md)). Left: the page cannot write, so nobody attaches a document from the control
-  room (0.2.9); earlier versions are listed by `ofs show` and read by `ofs document`, but the page
+  room (0.3-b); earlier versions are listed by `ofs show` and read by `ofs document`, but the page
   shows only the newest; a document still does not reach an owner on another device (U1). Server
   and page. Source: the owner.
 
@@ -386,7 +386,7 @@ work below; the rest is under "Not planned".
 
 ## Proposed 0.2.x: commands the factory declares and the runtime runs
 
-[Issue 1](https://github.com/djfrsn/ofs-runtime/issues/1) asks for a factory that runs a team's
+[Issue 1](https://github.com/gigabrain-os/ofs-runtime/issues/1) asks for a factory that runs a team's
 delivery from a ticket to a pull request, with every touch of an outside system done by a command
 the factory declares and the runtime runs. Its eight parts, in short:
 
@@ -450,9 +450,9 @@ pulled into the first patch (item F9), before anything else of the issue is buil
   pre-approved.
 - **O4. Answering from the page:** the PIN, the lock, the session. A PIN on a loopback-only page
   lets a person at the machine answer in the browser; it does not reach an owner on another
-  device (item U1 stays open). Needed before 0.2.9.
+  device (item U1 stays open). Needed before 0.3-b.
 - **O5. Pre-approved gates:** how an answer given by a run-to target is recorded, so the log and
-  the control room never show it as a person's answer to that gate. Needed before 0.2.8.
+  the control room never show it as a person's answer to that gate. Needed before 0.3-a.
 - **O15. The GitHub identities a factory acts as** (see 0.2.5). Decided for this repository:
   the owner's account opens the pull requests and a GitHub App on the owner's account posts the
   reviews. **Decided (2026-12-19):** the shape of the setting as 0.2.5 proposed it, built as
@@ -647,12 +647,21 @@ merged before the child is delivered, the fix of decision 320, the extension mis
 
 #### 0.2.5: the review loop and the validation level
 
-**Being built**, as separate tasks on this repository's own factory. Nothing of it waits for a
-decision. On `main`, untagged: named identities (decisions 324 to 330; deterministic tests only,
-no run against GitHub). To come, in this order: this repository's factory delivers a pull
-request, and its `ship` gate decides against the base from the log (the open half of E6);
-posting the factory's own review under the App identity; the review loop from people; pull
-request artifacts last.
+**All five parts are in `v0.2.5`.** Each of the four GitHub features ran once for real against a scratch
+repository on 2026-12-20 ([status.md](status.md) says what ran and what did not); one defect was
+found and fixed (decision 377).
+
+1. Named identities (decisions 324 to 330).
+2. This repository's factory delivers a pull request, and its `ship` gate decides against the
+   base from the task's log, which closes the open half of E6 (decisions 351 to 353).
+3. A factory's review posted on the pull request, under its own identity when one is named
+   (`x-ofs.postReview`, decisions 354 to 358).
+4. The review loop from people, as `examples/review-loop-factory`, with a read-only stage setting
+   (`x-ofs.readOnly`, decisions 364 to 368).
+5. Pull request artifacts (decisions 345 to 350).
+
+Also in the tag: a cancel that stops the work in flight (decisions 378 and 379), found in the
+run recorded in [dogfood.md](dogfood.md).
 
 Built beside it, on `main`, because real runs asked for them:
 
@@ -671,6 +680,31 @@ Built beside it, on `main`, because real runs asked for them:
 - **A gate at a stage's visit limit** (`x-ofs.atVisitLimit`, decisions 337 to 342): the task
   asks a person (accept, again, stop) in place of failing. This repository's `implement` stage
   uses it. Not yet reached in a real task.
+- **An estimated cost for turns that report tokens and no cost** (decisions 359 to 363): a price
+  table keyed by model id, with defaults from the providers' price pages and the machine config
+  over them. A reported cost and an estimate are never added into one figure.
+- **TypeScript 7.1** (decisions 343 and 344).
+
+- **CLI startup time** (decisions 371 to 374): a command's code loads when the command runs and
+  the CLI is one bundled file.
+- **Fewer processes per run of the test suite** (decisions 369, 370, 375, 376): 13,646 were
+  counted and about 9,400 are left; what is left is the runtime's own work per task.
+
+After the tag, in work or saved on branches:
+
+- **The test suite's wall time** (decision 380): on one macOS machine a whole run took 155 s and
+  takes 31 s, because the tests' fake `gh` was a fresh copy of `node` per test and the system
+  assesses every new program, one at a time. Not faster on CI's Linux job.
+- **Where a task's time went** (key `X-turn-times`, decisions 381 to 385): tool calls
+  carry their times, `turn.completed` the turn's duration and its tool time, and
+  `ofs show <task> --times` prints the split per stage visit and the commands that took the most
+  time. Run on the mock and the scripted agent only, not on a real agent's log yet.
+- A queue for heavy checks; ticket keys wherever a task is shown; a note on a gate that it is
+  being verified; the reasoning effort of every turn in the log, and an effort per run.
+
+Later, not started: tests that wait for an event and take a clock in place of wall-clock
+deadlines, and a fast tier of tests an agent runs while it works; a benchmark of reviewer models
+on diffs with known defects.
 
 The control room's part of `resolve` is being designed separately.
 
@@ -777,6 +811,20 @@ The control room's part of `resolve` is being designed separately.
 
 #### 0.2.6: tasks that meet on the same files
 
+**State on 2026-12-21: built, except the merge queue part.** Built as `x-ofs.deliver.sync`
+(key `X-deliver-sync`, decisions 409 to 413; [`delivery.md`](delivery.md#syncing-with-the-target-branch)):
+before the delivery checks the runtime fetches the target and merges it into the task's branch
+without touching the worktree; a clean merge is checked and pushed; a conflict goes back to the
+implementer with the files named and is reviewed again; nothing is force-pushed. A later review
+is shown the repair without the target's files (decision 423). O13 and O14 are decided
+(decisions 424 and 425). **Left:** the part that sends a task back when the forge's merge queue
+rejects its pull request. There is no queue to build it against until the repository is owned by
+an organization, so it moved to
+[that section](#with-the-new-control-room-and-the-plugin-work-the-repository-moves-to-an-organization).
+The real run with two tasks that met is in [`dogfood.md`](dogfood.md), batches 3 to 5: a clean
+merge by the runtime and a conflict resolved after a `rework`; the runtime's own conflict path
+has had no real run.
+
 This patch is not part of issue 1. It is the owner's design for item D1.
 
 - **The design.** Tasks are not queued and declare no areas of the repository. They run freely,
@@ -828,6 +876,14 @@ This patch is not part of issue 1. It is the owner's design for item D1.
 
 #### 0.2.7: poll triggers
 
+**Built, 2026-12-21** (keys `0.2.7-1` and `0.2.7-2`, decisions 428 to 436, 438 and 439;
+[`execution.md`](execution.md)). O2 is decided: a poll trigger is an automation with a schedule
+trigger and `x-ofs.poll`. `ofs start` runs each one when its cron is due; every new item starts
+one queued task, once ever by its key; a failed poll starts nothing. `ofs triggers` and the
+control room's factory page list them; `ofs triggers --failed` exits with 1 for a monitor; a
+poll's record is kept 30 days and at least the last 50 per automation. C1 was not pulled
+forward. One trigger has polled for real on this repository's factory, on 2026-12-21 ([`dogfood.md`](dogfood.md)).
+
 - **Changes.** `ofs start` runs each trigger on its schedule; each new item (by its key, once
   ever) starts a task; every poll and every start is in the log; a failed poll starts nothing. The
   README's "automations are never fired" changes. The control room lists the triggers (page).
@@ -839,7 +895,12 @@ This patch is not part of issue 1. It is the owner's design for item D1.
 - **Size.** Medium to large for a patch: a scheduler, which can share the timer of 0.2.3.
 - **Depends on.** 0.2.3; O2 (automation or `x-ofs.triggers`).
 
-#### 0.2.8: run to a checkpoint
+#### 0.3-a: run to a checkpoint
+
+**Moved, 2026-12-22.** This patch and the next were planned as 0.2.8 and 0.2.9. The owner put both
+after the move to the rebuilt control room: answering gates would otherwise be built twice, once
+on the page the rebuild replaces. They are named 0.3-a and 0.3-b here; the tag `v0.2.8` holds other
+work ([`status.md`](status.md)).
 
 - **Changes.** The factory names checkpoints; each approval says how far the task runs (next
   stage, a checkpoint, the pull request); pre-approvable gates on the way are answered by that
@@ -853,9 +914,9 @@ This patch is not part of issue 1. It is the owner's design for item D1.
 - **Size.** Large for a patch: it changes what a gate answer means.
 - **Depends on.** 0.2.4; O5.
 
-#### 0.2.9: answering gates in the control room
+#### 0.3-b: answering gates in the control room
 
-- **Changes.** Approve, revise and reject (and the checkpoint answers of 0.2.8) on the inbox and
+- **Changes.** Approve, revise and reject (and the checkpoint answers of 0.3-a) on the inbox and
   the task page, behind a PIN set in the terminal and stored as a slow hash; a lock after a period
   of no activity; answers recorded with `channel: ui`. Issue part 5.
 - **This reverses the control room's read-only structure.** Its tests now assert that the server
@@ -871,7 +932,7 @@ This patch is not part of issue 1. It is the owner's design for item D1.
   request from an agent's shell with no session is refused; the answer in the log matches one
   typed at the terminal except for its channel. The browser tests run on the rebuilt page.
 - **Size.** Medium to large for a patch, and a security change.
-- **Depends on.** The rebuilt page; 0.2.8; O4. It does not close U1.
+- **Depends on.** The rebuilt page; 0.3-a; O4. It does not close U1.
 
 ### Overlaps with "What remains"
 
@@ -911,7 +972,7 @@ one a stuck agent reaches. Nothing of it is built.
 - A worker can ask a person only where its stage declares a gate (`needs_gate`), once per visit.
 - A completed task takes nothing more. A failed one takes `ofs retry --note` at a terminal, from
   the step that failed (item D2).
-- The page is read-only. 0.2.9 adds its first write path.
+- The page is read-only. 0.3-b adds its first write path.
 - All three adapters advertise an extension that puts a message into a running turn. This runtime
   never calls it, and what it does when no turn is running differs per adapter
   ([`design/agent-messaging.md`](design/agent-messaging.md), "How a message can reach an agent").
@@ -925,7 +986,7 @@ one a stuck agent reaches. Nothing of it is built.
     who, the channel, and whether a terminal was attached. It goes through the human channel, as a
     gate answer does (`src/runtime/human.ts`), so an agent cannot send one. At a terminal:
     `ofs say <task> [--to <worker>] "..."`. On the page: a box under the thread, inside the
-    unlocked session of 0.2.9.
+    unlocked session of 0.3-b.
   - **Delivery between turns.** The message is the next prompt of that conversation, or is put in
     front of the runtime's own next prompt when there is one (check output, review findings).
   - **Delivery during a turn.** By default the message waits for the turn to end. The runtime
@@ -942,7 +1003,7 @@ one a stuck agent reaches. Nothing of it is built.
   - **The control room.** A list of runs, in flight and ended, with the ones that wait for a
     person first; the thread on the task page. The server routes are new; the views belong to the
     rebuilt page.
-- **Pulled forward.** As 0.2.9: the part of E4 about `$OFS_HOME`, and E5.
+- **Pulled forward.** As 0.3-b: the part of E4 about `$OFS_HOME`, and E5.
 - **Eval.** Tests with the scripted agent: a message between turns is in the next prompt, word for
   word; a message during a turn causes one more turn before the stage's result is accepted; an
   interrupt cancels the turn and counts as neither a cut nor an attempt; a `blocked` result makes
@@ -950,7 +1011,7 @@ one a stuck agent reaches. Nothing of it is built.
   crash a message that was logged and not yet delivered is delivered once. Browser tests of the
   thread and the list. One real run in which a person steers a running task.
 - **Size.** Large for a patch.
-- **Depends on.** 0.2.9 (the write path and its session); the rebuilt page; O10, O11.
+- **Depends on.** 0.3-b (the write path and its session); the rebuilt page; O10, O11.
 
 #### 0.2.11: a follow-up to a run that has ended
 
@@ -981,7 +1042,7 @@ one a stuck agent reaches. Nothing of it is built.
   design A of the proposal.
 - **Nothing tells a person who is not looking** that a run waits for them (item U3).
 
-**Why here.** It shares the write path of 0.2.9 and needs the rebuilt page, so it follows 0.2.9
+**Why here.** It shares the write path of 0.3-b and needs the rebuilt page, so it follows 0.3-b
 directly. It comes before the policy below because the owner asked for it first.
 
 **Decisions the owner makes before code:**
@@ -1136,7 +1197,7 @@ only fields of the vendored schema (checked against `schemas/ofs-0.2.0/`). The n
 - **Changes.** Everything under "What is new", with `mode: shadow` only. The gate opens as today.
   `autonomy.assessed` records what the policy would have done. When the gate is answered, the
   answer is the label: an answer entered at a terminal by a person (`interactive: true`), or from
-  the page once 0.2.9 exists. An answer entered without a terminal, as every answer in
+  the page once 0.3-b exists. An answer entered without a terminal, as every answer in
   [`dogfood.md`](dogfood.md) was, is not a label. Once 0.2.4 exists, the outcome of the pull
   request can be a second source of labels (merged as it was, changes asked for, reverted); that
   is a command the owner runs, not a watcher. The control room's task view shows the assessment
@@ -1148,7 +1209,7 @@ only fields of the vendored schema (checked against `schemas/ofs-0.2.0/`). The n
   home gives the same result twice. One real run on this repository's factory, with the cost of
   the three judge turns recorded.
 - **Size.** Medium.
-- **Depends on.** O6, O7. Nothing of 0.2.2 to 0.2.9 except, for the second source of labels,
+- **Depends on.** O6, O7. Nothing of 0.2.2 to 0.2.7, 0.3-a or 0.3-b except, for the second source of labels,
   0.2.4. It can move earlier if the owner wants the record to start sooner; the numbers of the
   patches then shift.
 
@@ -1285,6 +1346,114 @@ differences:
 
 Left open for a design: U1 (the owner's direction is a hosted page through a Cloudflare tunnel;
 answering from another device in a way an agent cannot use is not designed), C4.
+
+## With the new control room and the plugin work: the repository moves to an organization
+
+Decided by the owner on 2026-12-21; done when that work starts, at a moment when no task runs.
+
+**Moved on 2026-12-22** to `gigabrain-os/ofs-runtime`, with no task running. The addresses in the
+documents, the package and this repository's factory follow in the same change. The queue and the
+last item below are not done with it.
+
+Why: a merge queue. Four tasks that finished within an hour took 50 minutes to merge one after
+another ([`dogfood.md`](dogfood.md), batch 1), and GitHub's merge queue is offered only to a
+repository an organization owns. A third-party queue was turned down: it would need write access
+to `main`. CI already runs on `merge_group`, so the queue can be turned on the day of the move.
+
+What the move changes, to be done together:
+
+- The repository's address. The forge redirects the old one; the git remotes, the links in the
+  documents and in the package, and the registration of this repository's own factory are updated.
+- The GitHub App that posts reviews is installed on the organization.
+- The queue is turned on for `main`, with `test` and `test-windows` required and a linear history
+  (squash or rebase).
+- What 0.2.6 left: a task whose pull request the queue rejects goes back to its implementer, as
+  for a conflict. It is built then, against the real queue, with a wait step that reads the
+  pull request's state.
+
+Until then the finishing line is kept short by other means: a task's branch is brought up to
+date before the delivery check (key `X-deliver-sync`), the table of decisions merges by union,
+a batch is chosen by the files its tasks change, and finished tasks are merged one at a time.
+
+## After the plugin host: performance that is measured, not claimed
+
+Agreed with the owner on 2026-12-21 as a direction; a design note comes before any code. It is
+to be built as a plugin, as the second real user of the host's steps beside posting reviews
+([`design/plugins.md`](design/plugins.md)).
+
+**What it is.** A change that claims to be faster is checked by the runtime, as proof checks a
+criterion ([`proof.md`](proof.md)): what is measured is declared before the work starts, the
+runtime measures it, and what the agent reports about its own result is ignored.
+
+- **A scenario is declared up front**: a command or a request to a route, what is measured, how
+  many runs, and the target. Commands and routes first. A scripted series of steps in a page
+  comes later: it is the least repeatable kind, and counts will carry more weight there than time.
+- **The runtime measures the base commit and the change in one session**, the runs of the two
+  interleaved, alone in the queue of heavy steps. A result is never compared with a number
+  stored earlier: the machine's load changes more than many real improvements.
+- **The result has a spread**, and "no difference that can be told" is a result. Where a count
+  exists (modules loaded, processes started, requests, bytes, tokens) it is recorded beside the
+  time, because a count does not change with load.
+- **It is recorded as a fact on the task** and shown with it.
+- **Two uses.** A gate on a change that claims to be faster; and a guard on any change, with a
+  small fast set of scenarios that must not get slower.
+- **Hill climbing.** An agent is given the scenario and the target and works in a loop while the
+  runtime keeps the score. The scenario and its correctness checks are fixed before the loop
+  starts and the agent cannot change them: an agent that optimizes a number will otherwise
+  improve the number and not the product.
+
+**Several agents on one task.** The same request, starting commit and scenario are given to
+several configurations (a model each), as `ofs bench` already runs one task under several. All
+results are measured in one session with the base. A person is shown, per configuration, the
+measured gain with its spread, whether the correctness checks pass, the size of the change, the
+time and the cost, and picks one at a gate; a factory may declare a rule that picks when no
+person is there. The cost of every configuration is shown before the run starts.
+
+**The other branches are kept.** After the pick, an analysis may run, by default and with a
+model the user chooses: it reads the results that were not picked and says whether anything in
+them would improve the one that was.
+
+## A task's setup, and environments an agent can use and restart
+
+Agreed with the owner on 2026-12-21 as a direction, in two parts; a design note comes before any
+code.
+
+**What there is today.** The runtime gives every task its own git worktree before the first
+agent turn. It runs no setup in it: dependencies are installed inside the check commands, or by
+the agent when it finds them missing. An agent that wants to try the application starts it
+itself. A factory can already declare steps that run at every end of a task (`x-ofs.finally`,
+0.2.3), which is where a teardown goes; there is no step after the worktree is made. `ofs clean`
+removes the worktrees of ended tasks when a person runs it, and nothing times out.
+
+**Part 1, in the core: a setup command. Built, 2026-12-21** (`x-ofs.setup`, key `X-setup`, decision 441; [`execution.md`](execution.md)); this repository's factory installs its dependencies with it. One task has passed the step for real ([`dogfood.md`](dogfood.md)).
+
+**What part 1 is.** A factory declares commands that the runtime runs
+once after it made the worktree, before the first agent turn. The other end exists: `x-ofs.finally`
+runs at every end of a task (completed, failed, cancelled). The runtime owns the life of the
+worktree, so it owns these two moments. This pays off at once for a factory whose every check installs its
+dependencies again.
+
+**Part 2, as a plugin: environments.** A running instance of the application for the agent to
+use, which is also what a judge that uses the application as a person would needs.
+
+- **A factory declares which environments exist and their parts** (for example `web`, `api`,
+  `db`); a task or a stage asks for one. A task that changes documents asks for none.
+- **A provider starts and stops them behind one contract**: a dev server, a compose file and a
+  remote preview are three providers. The provider returns what the agent needs (an address, a
+  port, a database name), and the runtime hands out what parallel tasks would collide on.
+- **One way for the agent to restart, whatever is behind it.** After it changed code the agent
+  asks the runtime to restart the environment, or the parts of it that it names, from the parts
+  the factory declared. The same request works with every provider, and the restart is recorded
+  in the task's log.
+- **The runtime guarantees the cleanup, not the provider.** Each instance is recorded in the log
+  when it starts, so a restart of the runtime still knows what to stop. An instance is working
+  data ([`principles.md`](principles.md)): it ends with the task, and a time limit covers a task
+  that waits at a gate.
+
+**To settle in the design note:** whether an instance lives for the whole task or for a stage
+(the first holds memory while a task waits at a gate; the second starts more often); that an
+instance may have to stay up at the ship gate for a person to try the change, since shipped is
+not merged; and what an agent's restart may and may not touch.
 
 ## Not planned
 

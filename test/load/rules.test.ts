@@ -16,6 +16,7 @@ import { COMPONENT_CASES } from "./rule-cases/components.js";
 import { FACTORY_CASES } from "./rule-cases/factory.js";
 import { FILE_CASES } from "./rule-cases/files.js";
 import { FINALLY_CASES } from "./rule-cases/finally.js";
+import { POST_REVIEW_CASES } from "./rule-cases/post-review.js";
 import { RESOURCE_CASES } from "./rule-cases/resources.js";
 import { SCHEMA_CASES } from "./rule-cases/schema.js";
 import { type Case, ROOT } from "./rule-cases/support.js";
@@ -30,6 +31,7 @@ const cases: Case[] = [
   ...COMMAND_CASES,
   ...EDGE_GATE_CASES,
   ...DELIVER_CASES,
+  ...POST_REVIEW_CASES,
   ...FINALLY_CASES,
   ...COMPONENT_CASES,
   ...FACTORY_CASES,
@@ -44,14 +46,14 @@ function key([code, file]: [string, string]): string {
  * Copies still on disk. A case removes its own as its last step, so the cleanup of a few hundred
  * copies is not one hook that can time out; this removes the copies of the cases that failed.
  */
-const created: Fixture[] = [];
+const created = new Set<Fixture>();
 afterAll(() => created.forEach((f) => f.cleanup()));
 
 describe("validateFactory fixture cases", () => {
   for (const c of cases) {
     it.skipIf(c.skip === true)(c.name, async () => {
       const fixture = Fixture.copy(c.base);
-      created.push(fixture);
+      created.add(fixture);
       c.mutate?.(fixture);
       const { diagnostics } = await validateFactory(
         fixture.root,
@@ -71,6 +73,7 @@ describe("validateFactory fixture cases", () => {
         expect(d.message).not.toContain(dirname(fixture.root));
       }
       fixture.cleanup();
+      created.delete(fixture);
     });
   }
 });
@@ -79,7 +82,7 @@ describe("validateFactory fixture cases", () => {
 
 async function effectiveOf(base: Base): Promise<EffectiveFactory> {
   const fixture = Fixture.copy(base);
-  created.push(fixture);
+  created.add(fixture);
   const { effective, diagnostics } = await validateFactory(fixture.root);
   expect(diagnostics).toEqual([]);
   if (!effective) throw new Error("no effective factory");

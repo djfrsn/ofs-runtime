@@ -1,6 +1,6 @@
 # ofs-runtime
 
-[![ci](https://github.com/djfrsn/ofs-runtime/actions/workflows/ci.yml/badge.svg)](https://github.com/djfrsn/ofs-runtime/actions/workflows/ci.yml)
+[![ci](https://github.com/gigabrain-os/ofs-runtime/actions/workflows/ci.yml/badge.svg)](https://github.com/gigabrain-os/ofs-runtime/actions/workflows/ci.yml)
 
 A runtime for the [Open Factory Spec](https://github.com/warpdotdev/open-factory-spec) (OFS) v0.2.0.
 
@@ -28,7 +28,8 @@ Codex or OpenCode. The process is enforced in code, not by asking a model to fol
 - **Permissions.** Agents ask the runtime before running a command or editing a file. One policy
   applies to every agent; `git push`, `gh pr merge`, `sudo`, the human-only `ofs` commands and
   anything that names the state folder outside the task's workspace are denied by default.
-- **Isolation.** Each task works in its own git worktree on a branch `ofs/<task>`. The files and
+- **Isolation.** Each task works in its own git worktree on a branch `ofs/<task>` — or
+  `ofs/<key>-<task>` when the task carries a ticket key (`ofs run --ticket`). The files and
   the branch you have checked out are not changed; your repository's `.git` gains the task branch
   and a worktree entry.
 - **A complete log.** Every decision, turn, check, gate answer and commit is an event in an
@@ -46,7 +47,7 @@ Codex or OpenCode. The process is enforced in code, not by asking a model to fol
 
 The runtime is generic: it holds no workflow of its own. The factory files decide everything.
 
-**Status:** v0.2.4. It runs real factories on real models, on one machine. It is young: read
+**Status:** v0.2.8. It runs real factories on real models, on one machine. It is young: read
 [Known limits](#known-limits) and [`docs/status.md`](docs/status.md) before relying on it.
 
 ## Requirements
@@ -60,7 +61,7 @@ The runtime is generic: it holds no workflow of its own. The factory files decid
 ## Install
 
 ```sh
-git clone https://github.com/djfrsn/ofs-runtime.git
+git clone https://github.com/gigabrain-os/ofs-runtime.git
 cd ofs-runtime
 npm install        # also builds dist/
 npm link           # puts `ofs` on your PATH
@@ -68,7 +69,7 @@ ofs doctor         # checks Node, git, the adapters, their sign-in and your regi
 ```
 
 To try it without `npm link`, run `node dist/cli/main.js` in place of `ofs`, or
-`npx github:djfrsn/ofs-runtime <command>` from any folder. The package is not on npm.
+`npx github:gigabrain-os/ofs-runtime <command>` from any folder. The package is not on npm.
 
 Everything the runtime writes — the machine config, each factory's state and event log, and the
 task worktrees — is under `$OFS_HOME`, which defaults to `~/.ofs`; set `OFS_HOME` to put it
@@ -181,7 +182,7 @@ A worker's `harness.type` (or the machine's default) selects the adapter.
 
 | `harness.type` | Program | Tested with | Result |
 | --- | --- | --- | --- |
-| `claude-code` | `@agentclientprotocol/claude-agent-acp` 0.66.0 (bundled) | Haiku, Sonnet | **Tested.** A bug fix with a check, session resume, a denied command, a gate and its answer (entered by the test or the test operator, not by a person), a benchmark. Permission requests go through the runtime's policy. |
+| `claude-code` | `@agentclientprotocol/claude-agent-acp` 0.118.1 (bundled, with Claude Code 2.1.347) | Haiku 4.5, Opus 5.5 | **Tested.** On 0.118.1: the adapter test (a bug fix with a check, session resume, a denied command). The rest of this row was run on 0.66.0 and not again: A bug fix with a check, session resume, a denied command, a gate and its answer (entered by the test or the test operator, not by a person), a benchmark. Permission requests go through the runtime's policy. |
 | `codex` | `codex-acp` 1.1.7 with Codex CLI 0.156.1 (install it yourself) | `gpt-5.6-luna` | **Partly tested.** The whole-runtime run passed twice (fix, check, gate, an answer entered by the test, report). Codex ran in its own sandbox and sent no permission request, so the runtime's policy was not exercised; the preset says so (`permissionRequests: false`), and `ofs validate` and `ofs doctor` warn for every worker that can run on it. Session resume and reasoning levels: not tested. |
 | `opencode` | `opencode acp` 1.18.30 (install it yourself) | one free hosted model | **Partly tested.** Same run as Codex, passed twice. It sent no permission request either: its own permission settings applied. Session resume: not tested. |
 | anything else | any ACP agent, added under `adapters:` in the machine config | none | **Untested.** |
@@ -195,11 +196,13 @@ All of these runs were on macOS. The table says what was run, not what should wo
 | `ofs validate <dir>` | Checks a factory folder against the spec's schemas and cross-file rules. |
 | `ofs resolve <dir>` | Prints the factory after every `extends` is expanded. With a task id instead, it marks a task a person finished by hand (below). |
 | `ofs register <dir>`, `unregister`, `checkout`, `list`, `doctor` | The machine's registry of factories and repository checkouts. |
-| `ofs models <adapter>` | The models that agent offers on this machine, and its default. Sends no prompt, spends nothing. |
+| `ofs models <adapter>` | The models and reasoning levels that agent offers on this machine, and its default. Sends no prompt, spends nothing. |
 | `ofs run "<request>"` | Creates a task and runs it here until it completes, fails or waits at a gate. |
 | `ofs start [--drain]` | One long-running process for every registered factory, with a global parallel limit. |
+| `ofs triggers [<automation>]` | The poll triggers `ofs start` runs: each one's schedule, last poll and next due time, or one trigger's polls. Reads only. |
 | `ofs inbox` | The open gates of every factory. |
 | `ofs answer <gate> [choice]` | Answers a gate. Human only. |
+| `ofs gate note <gate> --text "..."` | Says on an open gate who is looking at it and what they are doing. It answers nothing and stops nobody from answering. |
 | `ofs tasks`, `show <task>`, `log <task>` | What is running, a task's state, and its full event log. |
 | `ofs verify <task>`, `verify --all` | Rebuilds a task from its events and reports where the state rows the runtime reads no longer agree with them. Reads only. |
 | `ofs cancel`, `retry`, `resume`, `clean` | Stop a task (human only), retry a failed one (human only), continue one, remove finished worktrees. |
@@ -220,7 +223,7 @@ on it. It can start tasks and read tasks, gates and logs. It cannot answer a gat
 or resolve: those stay with you.
 
 ```sh
-claude plugin marketplace add djfrsn/ofs-runtime
+claude plugin marketplace add gigabrain-os/ofs-runtime
 claude plugin install ofs@ofs-runtime
 ```
 
@@ -262,6 +265,14 @@ task ends, however it ends, without changing its result;
 [`examples/wait-factory`](examples/wait-factory) shows both. Details:
 [`docs/execution.md`](docs/execution.md).
 
+Work can also **arrive by itself**. An automation with a schedule trigger and `x-ofs.poll` is a
+poll trigger: `ofs start` runs its command when the schedule is due, the command lists items
+(open issues with a label, pull requests to review) one JSON object per line, and each new item
+starts one task, once ever for its key. Every poll is in the factory's poll log, and a task a
+trigger started names its automation and item in `ofs show` and `ofs log`;
+[`examples/poll-factory`](examples/poll-factory) lists two items from a file
+([`docs/execution.md`](docs/execution.md#poll-triggers)).
+
 A stage can also **deliver** (`x-ofs.deliver`): when its checks pass and the runtime has made its
 commit, the runtime pushes the task's branch and opens the pull request with `gh`, or updates the
 one that is already open — so a retried task and a restart after a crash never open a second one.
@@ -271,9 +282,23 @@ factory's own review when it asks for one. The stage's agent supplies the words,
 box or a link; `git push` and every `gh` command that opens or changes a pull request stay denied
 to agents, and a delivering stage's turn may not change files. The stage can name the GitHub
 **identity** its `gh` commands act as (`x-ofs.deliver.as`) — a factory used by a team acts as a
-tool of the team — and the machine config says where that name's token comes from.
+tool of the team — and the machine config says where that name's token comes from. It can also
+publish the documents the runtime already makes **on the pull request**
+(`x-ofs.deliver.artifacts`, off by default): the evidence sheet, the reviews as one HTML document,
+and every document attached to the task, each under one fixed name per task, with a refused
+publish recorded and never failing the delivery.
 [`examples/deliver-factory`](examples/deliver-factory) implements, reviews and
-delivers. Details: [`docs/delivery.md`](docs/delivery.md).
+delivers, and so does [`factory/`](factory/factory.yaml), the factory this repository uses on
+itself. Details: [`docs/delivery.md`](docs/delivery.md).
+
+After the pull request is open, people review it. A factory can **wait for that review and act on
+it**: a command stage asks `gh` for the pull request's review state until a person has approved it
+or asked for changes, a read-only stage (`x-ofs.readOnly`) plans the fix and names the level each
+part of it will be validated at, a person approves that plan at a gate, and the fix is made, proven
+at exactly that level and pushed to the same pull request. Every edge of the loop is decided by an
+output or by a person's answer, and a long exchange asks a person at the loop's visit limit instead
+of failing. [`examples/review-loop-factory`](examples/review-loop-factory) is the whole loop.
+Details: [`docs/review-loop.md`](docs/review-loop.md).
 
 `ofs validate <dir>` tells you what is wrong, with the file and the place in it. Shared
 components (`extends: warp/<name>@<version>`) are resolved from a local folder or a git
@@ -305,7 +330,12 @@ nothing from another site; it cannot answer, cancel, retry, resolve or start any
 shows an answer typed by a script as "not a person". See [`docs/ui.md`](docs/ui.md). This
 repository was changed through its own factory while the page was built;
 [`docs/dogfood.md`](docs/dogfood.md) is
-the record, with the costs and what went wrong.
+the record, with the costs and what went wrong. A task of that factory
+([`factory/`](factory/factory.yaml)) implements, has the diff reviewed on another model, lets the
+runtime open the **pull request**, and then waits at its `ship` gate: answering `ship` means a
+person merges that pull request, and `rework` sends the task back and updates the same one. The
+gate decides whether to open from the base the runtime's own log holds, so a task cannot steer
+past it by moving a ref in its worktree.
 
 ![The control room overview](docs/images/ui/overview-light.png)
 
@@ -357,15 +387,24 @@ Try it with [`examples/proof-factory`](examples/proof-factory). Details:
   different model family first, then a different model, then the same model in a new session.
   The level is recorded in the log and on the evidence sheet. Model names are examples: use the
   ones your account offers.
-- **The reviewer sees only the criteria, the diff and the runtime's evidence**, under an
-  adversarial brief, always in a new session. It never sees the author's conversation or summary.
+- **The reviewer sees only the criteria, the diff and the runtime's evidence**, always in a new
+  session. It answers each acceptance criterion as met or not met; beyond the criteria only a
+  security hole, lost data or a regression sends a change back, and the runtime derives the
+  verdict. It never sees the author's conversation or summary.
 - **Risk tiers** are computed from factory rules (paths touched, diff size, whether tests
   changed) and a tier you declare with `ofs run --risk`. Low: machine checks only. Medium: the
   reviewer. High: an escalation model, chosen for independence among the entries that have one
   (so give an independent candidate its own `escalation`); with none set, the standard model, and
   the log and the sheet say so. A model can raise the tier, never lower it.
 
-Try it with [`examples/review-factory`](examples/review-factory). Details:
+- **Each review on the pull request** (off by default). `x-ofs.postReview` on a review stage has
+  the runtime post that review as a GitHub review — one comment per finding on its file and line,
+  and a finding on a line the diff does not hold in the review's body — under an identity of its
+  own, so teammates read and reply to it where they read the change. A posting that fails is
+  recorded and never fails the task.
+
+Try it with [`examples/review-factory`](examples/review-factory), and the posting with
+[`examples/post-review-factory`](examples/post-review-factory). Details:
 [`docs/review.md`](docs/review.md).
 
 ## Measure
@@ -413,8 +452,10 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
   identity** a delivering stage asks for (`x-ofs.deliver.as`): it goes to the `gh` processes of
   that one delivery, is held in memory only, and is scrubbed out of every text that could reach an
   event or a log ([`docs/delivery.md`](docs/delivery.md)).
-- **Automations, schedules and webhooks are validated but never fired.** Tasks start from the
-  CLI or the MCP server.
+- **Only poll triggers are fired.** `ofs start` fires an automation with a schedule trigger and
+  `x-ofs.poll` ([`docs/execution.md`](docs/execution.md#poll-triggers)). Webhooks, event
+  triggers and automations without `x-ofs.poll` are validated but never fired; other tasks start
+  from the CLI or the MCP server.
 - **Code forges: one pull request per task, on GitHub.** A stage with `x-ofs.deliver` has the
   runtime push the task's branch and open or update its pull request with `gh`
   ([`docs/delivery.md`](docs/delivery.md)); `git push` and every `gh` command that opens or
@@ -425,9 +466,11 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
   run once against GitHub, with two tasks. A delivering stage can name the **identity** its `gh`
   commands act as (`x-ofs.deliver.as`), and the machine config says where that name's token comes
   from — the machine's own `gh` sign-in, a variable, a program that prints one, or a GitHub App;
-  that has not been run against GitHub yet. Not yet: a force push (never in this version), reviews
-  posted on a pull request, any forge but GitHub, and a task whose change spans several
-  repositories.
+  that was run once against GitHub, with a GitHub App. A review stage can have each of its reviews
+  posted on the pull request as a GitHub review (`x-ofs.postReview`), under an identity of its own;
+  that was run against GitHub with three tasks, under a GitHub App
+  ([`docs/status.md`](docs/status.md)). Not yet: a force push (never in this version), any forge
+  but GitHub, and a task whose change spans several repositories.
 - **Shared components.** Withdrawn releases and "keep the version already applied" (a lock file)
   are not implemented. Warp's public components are not bundled (they carry no license); point a
   source at them yourself.
@@ -481,12 +524,15 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
 | [`docs/review.md`](docs/review.md) | Roles per machine, risk tiers, the most independent reviewer, `ofs bench reviewers` |
 | [`docs/proof.md`](docs/proof.md) | Proof plans, evidence the runtime collects, the evidence sheet |
 | [`docs/delivery.md`](docs/delivery.md) | The push and the pull request the runtime opens, and what a person sets up for it |
+| [`docs/review-loop.md`](docs/review-loop.md) | The review loop from people: the wait on the pull request, the fix plan approved at a gate, the update push |
 | [`docs/ui.md`](docs/ui.md) | The control room (`ofs ui`): views, numbers, security model, browser tests |
 | [`docs/improve.md`](docs/improve.md) | `ofs improve`: signals, patterns, proposals, what a proposal may change and how it is checked |
 | [`docs/dogfood.md`](docs/dogfood.md) | The record of this repository changed through its own factory: tasks, costs, interventions, frictions |
+| [`docs/principles.md`](docs/principles.md) | What the project is trying to be, in three parts, and what every feature is designed and reviewed against |
 | [`docs/quality.md`](docs/quality.md) | The quality gate: what `npm run check` rejects, and the pins that may only fall |
 | [`docs/status.md`](docs/status.md) | Each milestone, its eval, and the real result |
 | [`docs/roadmap.md`](docs/roadmap.md) | What remains, and a proposed order for 0.2.x and 0.3 |
+| [`docs/design/plugins.md`](docs/design/plugins.md) | A proposal for runtime plugins, not built: an extension host fed by events, and outcomes that arrive after delivery |
 | [`docs/design/agent-messaging.md`](docs/design/agent-messaging.md) | A proposal for messages between agents, not planned; what the agent adapters do with a client's tools |
 
 ## Development

@@ -5,7 +5,7 @@ Issues and pull requests are welcome.
 ## Setup
 
 ```sh
-git clone https://github.com/djfrsn/ofs-runtime.git
+git clone https://github.com/gigabrain-os/ofs-runtime.git
 cd ofs-runtime
 npm install
 npm install --prefix ui
@@ -28,6 +28,24 @@ itself; `test/hermetic-env.test.ts` fails if a test reads one from the surroundi
 `npm run test:real` drives real agents with the sign-in on your machine and spends model credit.
 It never runs in CI. Choose the adapter and model with `OFS_REAL_ADAPTER` and `OFS_REAL_MODEL`.
 
+## Giving work to this repository's factory
+
+This repository is built by its own factory ([`factory/`](factory), [`docs/dogfood.md`](docs/dogfood.md)).
+Work reaches it in two ways:
+
+- **An issue with the label `factory`.** The factory polls the open issues every ten minutes and
+  starts one task for each labelled issue, once, with the ticket `I-<number>`. Only an issue
+  written by an owner, member or collaborator of the repository is taken; anybody else's is
+  ignored, label or not. Write what should change and why, and under a heading
+  `Acceptance criteria` a numbered list of given/when/then sentences: the review judges the change
+  against exactly those. A pull request that says `Closes #<number>` closes the issue when it
+  merges. `ofs triggers issues` shows each poll and what it started.
+- **`ofs run`** on the machine that runs the factory, with `--ticket` and `--criteria`
+  ([`docs/cli.md`](docs/cli.md)).
+
+An agent that finds work outside its own task files an issue with that label; it does not start a
+task itself.
+
 ## Where things are
 
 | Folder | What |
@@ -43,14 +61,17 @@ It never runs in CI. Choose the adapter and model with `OFS_REAL_ADAPTER` and `O
 | `schemas/` | The spec's JSON Schemas (vendored, unmodified) and the schema of `x-ofs` |
 | `plugin/` | The Claude Code plugin and its eval suite |
 | `src/ui`, `ui/` | The control room: its server (`src/ui`) and its page's package (`ui/`) |
+| `bombadil/` | Random exploration of the control room's page, run nightly when main changes or by hand ([`README.md`](bombadil/README.md)) |
 | `quality/`, `tools/oxlint/` | The quality gate: pins, fixtures, and the vendored lint plugin |
 
 [`docs/architecture.md`](docs/architecture.md) explains how the layers fit.
 
 ## Rules of the project
 
+- **Design against the principles.** [`docs/principles.md`](docs/principles.md) says what the
+  project is (a small core others build on), how it behaves and who it is for. A change that gives one up says so in `docs/decisions.md`.
 - **Follow the spec.** The pinned version is in `schemas/ofs-0.2.0/SOURCE.md`. Where the spec
-  leaves a choice open, take the simplest one and add a row to `docs/decisions.md`.
+  leaves a choice open, take the simplest one and record it as a decision, in a file of your change under `docs/decisions/` (the head of `docs/decisions.md` says how).
 - **Enforce in code.** If the spec says a runtime must reject what it cannot enforce, reject it.
 - **Gates are for people.** Nothing an agent can call may answer a gate, cancel or retry a task.
   A gate may also be answered by a delegate a person declared (`ofs answer --as`,

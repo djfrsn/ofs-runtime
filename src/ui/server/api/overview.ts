@@ -5,22 +5,30 @@ import {
   standardRanges,
   TASK_STATUSES,
 } from "../../../numbers/index.js";
+import { gateNoteView } from "../../../exec/gate-note.js";
 import {
   answerableGates,
   gateSummary,
+  noteStaleMinutes,
   type GateSummary,
 } from "../../../runtime/records.js";
 import type {
   CostView,
   FactoryCardView,
   FailedTaskView,
+  GateNoteView,
   GateView,
   OverviewResponse,
 } from "../api-types.js";
 import { titleOf, type UiContext } from "../context.js";
 import type { Route } from "../routes.js";
 
-export function gateView(gate: GateSummary, request: string): GateView {
+export function gateView(
+  gate: GateSummary,
+  request: string,
+  /** The ticket key of the gate's task, when the caller read it (`GateSummary.ticket` else). */
+  ticket = gate.ticket,
+): GateView {
   const view: GateView = {
     factory: gate.factory,
     id: gate.id,
@@ -35,13 +43,27 @@ export function gateView(gate: GateSummary, request: string): GateView {
     openedAt: gate.openedAt,
     answerCommands: gate.answerCommands,
   };
+  if (ticket !== undefined) view.ticket = ticket;
   if (gate.answers !== undefined) view.answers = gate.answers;
+  // Who is looking at the gate, when someone said so (`ofs gate note`). The page shows it and
+  // cannot write one: only the CLI writes a note.
+  if (gate.note !== undefined) {
+    const note: GateNoteView = {
+      by: gate.note.by,
+      text: gate.note.text,
+      at: gate.note.at,
+      stale: gate.note.stale,
+    };
+    if (gate.note.delegate !== undefined) note.delegate = gate.note.delegate;
+    view.note = note;
+  }
   return view;
 }
 
 function overview(ctx: UiContext): OverviewResponse {
   const { home } = ctx;
   const now = ctx.now();
+  const stale = () => noteStaleMinutes(home);
   const ranges = standardRanges(now, ctx.offsetMinutes());
   const gates: GateView[] = [];
   const failed: FailedTaskView[] = [];
@@ -61,19 +83,27 @@ function overview(ctx: UiContext): OverviewResponse {
     for (const g of open)
       gates.push(
         gateView(
-          gateSummary(entry, g, now),
+          gateSummary(
+            entry,
+            g,
+            now,
+            undefined,
+            gateNoteView(store, g, now, stale),
+          ),
           store.getTask(g.taskId)?.request ?? "",
+          index.task(g.taskId).ticket,
         ),
       );
     for (const t of store.listTasks({ status: "failed" })) {
+      const facts = index.task(t.id);
       const item: FailedTaskView = {
         factory: { id: entry.id, name: entry.name },
         id: t.id,
         title: titleOf(t.request),
       };
+      if (facts.ticket !== undefined) item.ticket = facts.ticket;
       if (t.failureReason !== undefined) item.failureReason = t.failureReason;
-      const since = index.task(t.id).statusSince;
-      if (since !== undefined) item.since = since;
+      if (facts.statusSince !== undefined) item.since = facts.statusSince;
       failed.push(item);
     }
     const cost = (range: typeof ranges.today): CostView =>

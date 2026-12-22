@@ -8,6 +8,7 @@ import { factoryPaths, taskWorkspaceSpellings } from "../exec/home.js";
 import type { OfsEvent } from "../exec/events.js";
 import { loadFactory } from "../load/index.js";
 import type { RegisteredFactory } from "../registry/config.js";
+import { viewedSourceFolder } from "../registry/git.js";
 import type { StoreSource } from "../runtime/records.js";
 import {
   buildReport,
@@ -41,13 +42,19 @@ interface ImproveConfig {
 }
 
 /** The improve settings and the opted-in scorers, from the factory's files (no resolution, no network). */
-async function readImproveConfig(root: string): Promise<ImproveConfig> {
-  const { loaded } = await loadFactory(root);
+async function readImproveConfig(
+  root: string | undefined,
+): Promise<ImproveConfig> {
+  const { loaded } =
+    root === undefined ? { loaded: undefined } : await loadFactory(root);
   if (!loaded)
     return {
       settings: { ...DEFAULT_IMPROVE },
       improveScorers: [],
-      problem: `factory.yaml at the factory root cannot be read`,
+      problem:
+        root === undefined
+          ? "the commit the factory's source branch names is not copied yet (a task or ofs register copies it)"
+          : `factory.yaml at the factory root cannot be read`,
     };
   const improveScorers = Object.entries(loaded.scorers)
     .filter(([, s]) => scorerOptsIn(s.data))
@@ -73,10 +80,19 @@ function signalEvents(
 export interface ReportRequest {
   /** Only signals at or after this time (ms). */
   since?: number;
-  /** Only this task's signals, each pattern a candidate. */
+  /**
+   * Only this task's signals, each pattern a candidate. A task **id**: a ticket key a person
+   * typed is resolved to one before it reaches here (decision 403).
+   */
   task?: string;
   /** Count failing scores of scorers that are not validated, labelled. */
   includeUnvalidated?: boolean;
+  /**
+   * The folder the factory's settings and scorers are read from: the source a proposal is made
+   * from. Default: the folder a viewer reads (`viewedSourceFolder`, 417), never the working
+   * tree of a factory read from a branch.
+   */
+  root?: string;
 }
 
 export interface FactoryImproveReport extends ImproveReport {
@@ -95,17 +111,19 @@ export async function improveReport(
   env: NodeJS.ProcessEnv,
   request: ReportRequest = {},
 ): Promise<FactoryImproveReport> {
-  const config = await readImproveConfig(entry.path);
+  const config = await readImproveConfig(
+    request.root ?? viewedSourceFolder(entry, env),
+  );
   const paths = factoryPaths({ name: entry.name, root: entry.path }, env);
   const signals = extractSignals(signalEvents(source, entry), {
     improveScorers: new Set(config.improveScorers),
     workspaceOf: (taskId) => taskWorkspaceSpellings(paths, taskId),
     includeUnvalidated: request.includeUnvalidated === true,
   });
-  const records = readProposals(stateDir(entry, env));
+  const proposals = listProposals(entry, env);
   const options: ReportOptions = {
     settings: config.settings,
-    used: usedEventIds(records),
+    used: usedEventIds(proposals),
   };
   if (request.since !== undefined) options.since = request.since;
   if (request.task !== undefined) options.task = request.task;
@@ -113,7 +131,7 @@ export async function improveReport(
   const openProposals: Record<string, string[]> = {};
   // A pattern has an open proposal when one was made on it, or on a pattern that shares its
   // signals (a roll-up and its members).
-  for (const r of records.map(viewProposal)) {
+  for (const r of proposals) {
     if (r.current !== "open") continue;
     const events = new Set(r.pattern.eventIds);
     for (const p of report.patterns) {

@@ -1,0 +1,64 @@
+/**
+ * One poll of a poll trigger as the factory's poll log keeps it (docs/execution.md, "Poll
+ * triggers"). The log is a table of the state store next to the event log; `src/exec/store.ts`
+ * writes and reads it.
+ */
+
+/** A task a poll started, with the key of the item it came from. */
+interface PollStarted {
+  key: string;
+  taskId: string;
+}
+
+/** An item the factory refused, with why. */
+interface PollRefused {
+  key: string;
+  reason: string;
+}
+
+export interface PollRecord {
+  /** The automation's name: its directory under `automations/`. */
+  automation: string;
+  /** When the poll started, ISO 8601, on the runtime's clock. */
+  at: string;
+  /** `failed`: a non-zero exit, a timeout, or a line that is not a valid item; nothing started. */
+  result: "ok" | "failed";
+  /** Why a failed poll failed. */
+  reason?: string;
+  /** The command's exit code; null when it was stopped (a timeout) or did not start. */
+  exitCode: number | null;
+  /** How many valid items the command listed; for a failed poll, those before the first bad line. */
+  items: number;
+  /** How many of them no task of this automation had started before. */
+  new: number;
+  started: PollStarted[];
+  /** New items over `maxItems`: not started, not seen, started by a later poll. */
+  held: string[];
+  /** Items the factory refused, each logged again only when its reason changes. */
+  refused: PollRefused[];
+  /** The tail of the command's output, for a failed poll. */
+  output?: string;
+}
+
+/**
+ * How long the poll log keeps a poll's record: a record is removed once it is older than `days`
+ * and is not one of the last `polls` of its automation. The machine config sets both
+ * (`triggers.keepDays`, `triggers.keepPolls`, docs/config.md).
+ */
+export interface PollKeep {
+  days: number;
+  polls: number;
+}
+
+/** The last polls of one automation, newest first, and how many it has in all (`Store.recentPolls`). */
+export interface RecentPolls {
+  polls: PollRecord[];
+  total: number;
+}
+
+/** How many of one automation's newest kept polls failed in a row (`Store.failedInRow`). */
+export interface FailedInRow {
+  polls: number;
+  /** Every kept poll failed: older polls may have been removed, so the run is at least `polls`. */
+  everyKept: boolean;
+}

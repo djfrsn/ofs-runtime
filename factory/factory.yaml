@@ -2,21 +2,26 @@ schemaVersion: "0.2.0"
 name: ofs-runtime
 description: >-
   The factory this repository uses for its own changes. An implementer makes the change, the
-  runtime runs the hard checks itself (the install and `npm run check`), a reviewer on another
-  model reviews the diff in a new session, and a person decides at the `ship` gate. Changes
-  that touch only the control room and the documents skip the gate (see docs/dogfood.md).
+  runtime checks the change, and another model reviews the diff in a new session. The runtime
+  runs a clean quality gate before opening or updating the pull request. A person
+  decides at the `ship` gate whether to merge it. Changes that touch only the control room and
+  the documents skip the human question (see docs/dogfood.md).
 
 codeForges:
   - github
 
 repositories:
-  - owner: djfrsn
+  - owner: gigabrain-os
     name: ofs-runtime
 
 workerDefaults:
   model: sonnet
 
 x-ofs:
+  # A request names its acceptance criteria (`ofs run --criteria`): the implementer builds them
+  # and the reviewer checks them, one by one. A request without them is refused.
+  request:
+    criteria: required
   defaults:
     maxAttempts: 3
     # Six, since 2026-12-19: three tasks on what keeps people in control each ended at four with
@@ -37,6 +42,9 @@ x-ofs:
           - "factory/**"
           # The quality gate itself: a change here can weaken every check (docs/quality.md).
           - "quality/**"
+          - "**/package.json"
+          - "**/package-lock.json"
+          - "scripts/**"
           - "ui/quality/**"
           - "tools/oxlint/**"
           - "**/.oxlintrc*.json"
@@ -48,6 +56,19 @@ x-ofs:
 
 blueprint:
   worker: foreman
+  x-ofs:
+    # Once per task, after its worktree is made and before the first stage (docs/execution.md):
+    # every implementer used to spend its first minute finding the dependencies missing and
+    # installing them. Not repeated when a task changes a lock file; the delivery check still
+    # installs from clean.
+    setup:
+      - name: install
+        shell: sh
+        # A step runs in the task's workspace folder, which holds the worktree as a folder of
+        # the repository's name; the first real task failed here without this line.
+        cwd: ofs-runtime
+        command: npm ci --no-audit --no-fund --prefix ui && npm ci --no-audit --no-fund
+        timeoutSeconds: 900
   start:
     to: implement
   stages:
@@ -57,18 +78,19 @@ blueprint:
         file: stages/implement.md
       outputs: A summary of the change, the files changed, and how it was tested.
       x-ofs:
-        # At the limit the task asks the person instead of failing: take the work as it is (the
-        # task goes on to `ship`), allow one more round, or stop (docs/execution.md).
+        # At the limit the task asks the person instead of failing: take the work as it is,
+        # allow one more round, or stop (docs/execution.md). `accept` is `deliver`, not `ship`,
+        # so accepted work reaches the gate as a pull request like every other change; the
+        # description then carries the review that did not approve it (decision 352).
         atVisitLimit:
           gate: true
-          accept: ship
+          accept: deliver
         checks:
-          - name: install
-            run: npm ci --no-audit --no-fund && npm ci --no-audit --no-fund --prefix ui
-            timeoutSeconds: 900
-          # The whole gate, the same command a person and CI run (docs/quality.md).
-          - name: check
-            run: npm run check
+          # The quick scoped check first, then the whole gate on the implementer's own
+          # packages: a failure comes back in the same conversation, before a reviewer is
+          # asked (decision 389). The clean gate at delivery is still the one that counts.
+          - name: checkpoint
+            run: npm run checkpoint && npm run check
             timeoutSeconds: 1800
       to: review
 
@@ -79,10 +101,47 @@ blueprint:
       x-ofs:
         review: true
       to:
+        # Both edges carry a condition on the review's verdict, so the runtime follows the list
+        # itself: nothing but the review decides whether the change is delivered.
         - stage: implement
           when: The review requested changes (verdict changes_requested).
-        - stage: ship
+          x-ofs:
+            when: { output: verdict, equals: changes_requested }
+        - stage: deliver
           when: The review approved the change (verdict approved).
+          x-ofs:
+            when: { output: verdict, equals: approved }
+
+    # The runtime pushes the task's branch and opens the pull request, or updates the one that is
+    # already open, after this stage's commit (docs/delivery.md). The turn writes the words of
+    # the description and may not change files, so what is delivered is the commit the review
+    # saw; no agent of this factory pushes or runs `gh`.
+    deliver:
+      worker: reporter
+      prompt:
+        file: stages/deliver.md
+      outputs: The title, the summary, the approach and the key functions of the change.
+      x-ofs:
+        # One durable step. A restart before the push repeats preparation and the gate.
+        # Installing ui first prevents prepare from installing it a second time.
+        checks:
+          - name: check
+            run: >-
+              npm ci --no-audit --no-fund --prefix ui &&
+              npm ci --no-audit --no-fund &&
+              npm run check
+            timeoutSeconds: 2700
+        deliver:
+          rework: implement
+          # Before the check, main is merged into the task's branch, so the gate runs on what
+          # will land and the pull request never arrives conflicted; a conflict goes back to
+          # `implement` like a failed check (docs/delivery.md, decision 412).
+          sync: true
+          base: main
+          draft: false
+          # The description ends with what the reviews found and what was fixed.
+          review: true
+      to: ship
 
     ship:
       worker: reporter
@@ -92,17 +151,26 @@ blueprint:
       gates:
         ship:
           prompt: >-
-            Read the note, the review and the diff of the task branch. Answer 'ship' to accept
-            the change as it is (you merge the branch yourself), or 'rework' with what to change.
+            Read the note, the review and the pull request of this task. Answer 'ship' to accept
+            the change as it is — you merge the pull request yourself; the runtime never merges
+            and never pushes to the target branch — or 'rework' with what to change, which sends
+            the task back to `implement` and delivers again to the same pull request.
           outputs: "'ship', or 'rework' with notes."
           x-ofs:
             answers: [ship, rework]
             # Computed by the runtime, not by a model: the gate opens when the task changed any
-            # file outside the control room and the documents.
+            # file outside the control room and the documents. The base is `OFS_TASK_BASE`, the
+            # commit this task's workspace was prepared at as the runtime's own log holds it, so
+            # a ref the task moved in its worktree cannot change the answer; without it the gate
+            # opens. One `node` call, so this machine's shell — `cmd.exe` on Windows — runs the
+            # same line, and nothing of it is expanded by either shell (decision 351).
             openIf:
               run: >-
-                git diff --name-only "$(git merge-base HEAD origin/HEAD 2>/dev/null || git rev-list --max-parents=0 HEAD | tail -1)" HEAD
-                | grep -qvE '^(src/ui/|src/numbers/|test/ui/|test/browser/|test/numbers/|ui/src/|docs/)'
+                node -e "const b=process.env.OFS_TASK_BASE;if(!b)process.exit(0);
+                const a=['diff','--quiet',b,'HEAD','--','.'];
+                for(const p of ['src/ui','src/numbers','test/ui','test/browser','test/numbers','ui/src','docs'])a.push(':(exclude)'+p);
+                const r=require('node:child_process').spawnSync('git',a,{stdio:'ignore'});
+                process.exit(r.status===0?1:0)"
       to:
         # Decided by the person's answer, in code: no model picks this edge (docs/execution.md).
         - stage: implement

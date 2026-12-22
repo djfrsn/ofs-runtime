@@ -6,7 +6,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { AGENT_SESSION_MARKER } from "../../src/harness/env.js";
-import { HUMAN_NON_INTERACTIVE } from "../../src/cli/shared.js";
+import { HUMAN_NON_INTERACTIVE } from "../../src/cli/human-terminal.js";
 import { readBlob } from "../../src/proof/blobs.js";
 import { proofSummary } from "../../src/proof/summary.js";
 import type { JsonObject } from "../../src/model/types.js";

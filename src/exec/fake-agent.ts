@@ -5,6 +5,7 @@ import type {
   AgentDriver,
   Json,
   JsonObject,
+  OpenedSession,
   SessionTable,
   ToolCallRecord,
   TurnKind,
@@ -44,6 +45,11 @@ export interface FakeReply {
    */
   asks?: FakeAsk[];
   usage?: TurnResult["usage"];
+  /**
+   * The reasoning level the agent reports for this turn's session, over the one
+   * `FakeAgentOptions.reasoningDefault` gives: a level that changed between two turns.
+   */
+  reasoning?: TurnResult["reasoning"];
   /** The stop reason the adapter reports. Default `end_turn`. */
   stopReason?: string;
   /** Throw `SimulatedCrash` after applying `files`, as if the process died mid-turn. */
@@ -70,12 +76,36 @@ export interface FakeAgentOptions {
   crashOnCalls?: number[];
   /** The policy `FakeReply.asks` are decided by. Default: `defaultPermissionPolicy()`. */
   policy?: PermissionPolicy;
+  /**
+   * The agent's own reasoning level, as a real adapter reports it from its `reasoningVia`
+   * option: a turn whose worker sets `harness.reasoningLevel` reports that level as `selected`,
+   * any other this one as `default`. Absent: an agent that offers no such option and reports none.
+   */
+  reasoningDefault?: string;
+  /** Report each session it opens through `TurnRequest.onSession`, as the real driver does. */
+  reportSessions?: boolean;
+}
+
+/** The reasoning level the fake agent reports for a turn, like `reportedReasoning` in `src/harness/session-setup.ts`. */
+function fakeReasoning(
+  reply: FakeReply,
+  request: TurnRequest,
+  fallback: string | undefined,
+): TurnResult["reasoning"] {
+  if (reply.reasoning !== undefined) return reply.reasoning;
+  if (fallback === undefined) return undefined;
+  const selected = request.worker.harness.reasoningLevel;
+  return selected
+    ? { level: selected, source: "selected" }
+    : { level: fallback, source: "default" };
 }
 
 export class FakeAgent implements AgentDriver {
   /** Every request received, in order (including ones that crashed). */
   readonly calls: TurnRequest[] = [];
   private readonly memory = new Map<string, number>();
+  /** The session keys whose session this instance has opened (`reportSessions`). */
+  private readonly opened = new Set<string>();
   private closed = false;
   private readonly script: FakeScript;
   private readonly options: FakeAgentOptions;
@@ -93,13 +123,14 @@ export class FakeAgent implements AgentDriver {
         `fake agent crashed on call ${this.calls.length}`,
       );
     }
+    const sessionId = `fake-${createHash("sha256").update(request.sessionKey).digest("hex").slice(0, 12)}`;
+    this.reportSession(request, sessionId);
     const reply = await this.script(request);
     if (reply.delayMs) await new Promise((r) => setTimeout(r, reply.delayMs));
     if (reply.files) applyFiles(request.cwd, reply.files);
     if (reply.crash)
       throw new SimulatedCrash(`fake agent crashed in ${describe(request)}`);
 
-    const sessionId = `fake-${createHash("sha256").update(request.sessionKey).digest("hex").slice(0, 12)}`;
     const resumed = this.countTurn(request, sessionId);
     const result: TurnResult = {
       text: replyText(reply),
@@ -112,11 +143,36 @@ export class FakeAgent implements AgentDriver {
       stopReason: reply.stopReason ?? "end_turn",
     };
     if (reply.usage) result.usage = reply.usage;
+    const reasoning = fakeReasoning(
+      reply,
+      request,
+      this.options.reasoningDefault,
+    );
+    if (reasoning !== undefined) result.reasoning = reasoning;
     return result;
   }
 
   async close(): Promise<void> {
     this.closed = true;
+  }
+
+  /**
+   * With `reportSessions`: the first turn of a session key on this instance opens its session
+   * (`load` when the session table has it from an earlier process, else `new`) and reports it
+   * before the script runs, as `AcpAgentDriver` does, with the level `reasoningDefault` gives.
+   */
+  private reportSession(request: TurnRequest, sessionId: string): void {
+    if (!this.options.reportSessions || this.opened.has(request.sessionKey))
+      return;
+    this.opened.add(request.sessionKey);
+    const known = this.options.sessions?.get(request.sessionKey);
+    const opened: OpenedSession = {
+      sessionId,
+      action: known === undefined ? "new" : "load",
+    };
+    const level = fakeReasoning({}, request, this.options.reasoningDefault);
+    if (level !== undefined) opened.reasoning = level;
+    request.onSession?.(opened, true);
   }
 
   /** One asked tool call, decided as `AcpAgentDriver` decides a permission request. */

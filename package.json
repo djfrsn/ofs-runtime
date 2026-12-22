@@ -1,6 +1,6 @@
 {
   "name": "ofs-runtime",
-  "version": "0.2.4",
+  "version": "0.2.8",
   "description": "A generic runtime for the Open Factory Spec (OFS) v0.2.0: loads a software factory, resolves shared components, and runs its blueprint stage by stage through coding agents over ACP.",
   "license": "MIT",
   "type": "module",
@@ -20,8 +20,10 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && node scripts/build-ui-app.mjs",
+    "build": "tsc -p tsconfig.build.json && node scripts/bundle-cli.mjs && node scripts/build-ui-app.mjs",
     "prepare": "npm run build",
+    "startup": "node scripts/startup-time.mjs",
+    "task-overhead": "node scripts/task-overhead.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "node quality/ratchet.ts check lint lint-types",
     "pins": "node quality/ratchet.ts check",
@@ -34,15 +36,16 @@
     "test:real": "vitest run --config vitest.real.config.ts",
     "test:browser": "npm run build && vitest run --config vitest.browser.config.ts",
     "ui:fixture": "node dist/ui/fixture/make-fixture-home.js",
+    "checkpoint": "node quality/checkpoint.ts",
     "check:ui": "npm --prefix ui run check",
     "check": "npm run typecheck && npm run format:check && npm run pins && npm run test:coverage && npm run test:floor && npm run check:ui"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/djfrsn/ofs-runtime.git"
+    "url": "git+https://github.com/gigabrain-os/ofs-runtime.git"
   },
   "dependencies": {
-    "@agentclientprotocol/claude-agent-acp": "0.66.0",
+    "@agentclientprotocol/claude-agent-acp": "0.118.1",
     "@agentclientprotocol/sdk": "1.3.0",
     "@modelcontextprotocol/sdk": "1.32.2",
     "ajv": "8.20.0",
@@ -58,11 +61,12 @@
     "@types/semver": "7.8.0",
     "@vitest/coverage-v8": "5.1.2",
     "axe-core": "4.14.1",
+    "esbuild": "0.28.2",
     "knip": "6.29.0",
     "oxlint": "1.78.0",
     "oxlint-tsgolint": "7.0.2001",
     "playwright": "1.66.0",
-    "typescript": "6.0.3",
+    "typescript": "7.1.2",
     "vitest": "5.1.2"
   }
 }

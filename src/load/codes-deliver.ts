@@ -40,6 +40,21 @@ export const DELIVER_CODES = {
     summary:
       "`x-ofs.tracker.url` cannot hold a ticket key: it is not an https address, or it does not hold `{key}` exactly once.",
   },
+  "x-ofs/deliver-rework": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary: "Delivery rework needs checks and a writable sibling agent stage.",
+    postExpansion: true,
+  },
+  "x-ofs/deliver-sync": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "`x-ofs.deliver.sync` without `x-ofs.deliver.rework`: a conflict of the merge goes back through rework, so a stage that syncs needs one.",
+    postExpansion: true,
+  },
   "x-ofs/deliver-several-repositories": {
     section: "x-ofs",
     by: "code",

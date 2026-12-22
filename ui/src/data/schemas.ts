@@ -11,9 +11,11 @@ import type {
   FactoryProblemView,
   FactoryRefView,
   FailedTaskView,
+  GateNoteView,
   GateView,
   InboxCountResponse,
   LiveAppend,
+  LivePolls,
   MachineView,
   OverviewResponse,
   TaskStatus,
@@ -27,10 +29,21 @@ const factoryRef = z.object({
 const cost = z.object({
   usd: z.number().nullable(),
   reported: z.number(),
+  estimatedUsd: z.number().nullable(),
+  estimated: z.number(),
   notReported: z.number(),
   inputTokens: z.number().nullable(),
   outputTokens: z.number().nullable(),
 }) satisfies z.ZodType<CostView>;
+
+/** Who is looking at a gate and what they are doing (`ofs gate note`); the page cannot write one. */
+const gateNote = z.object({
+  by: z.string(),
+  delegate: z.string().exactOptional(),
+  text: z.string(),
+  at: z.string(),
+  stale: z.boolean(),
+}) satisfies z.ZodType<GateNoteView>;
 
 const gate = z.object({
   factory: factoryRef,
@@ -46,6 +59,7 @@ const gate = z.object({
   mode: z.enum(["requested", "completion", "limit"]),
   openedAt: z.string(),
   answerCommands: z.array(z.string()),
+  note: gateNote.exactOptional(),
 }) satisfies z.ZodType<GateView>;
 
 const failedTask: z.ZodType<FailedTaskView> = z.object({
@@ -110,6 +124,10 @@ export const liveAppendSchema: z.ZodType<LiveAppend> = z.object({
   seq: z.number(),
   taskId: z.string(),
   type: z.string(),
+});
+
+export const livePollsSchema: z.ZodType<LivePolls> = z.object({
+  factoryId: z.string(),
 });
 
 /** The body of an error response: `{ "error": "..." }`. */

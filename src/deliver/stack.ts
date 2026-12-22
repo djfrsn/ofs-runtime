@@ -62,6 +62,20 @@ export interface StackPlan {
   reason?: string;
 }
 
+/**
+ * The branch the pull request is opened against: the parent's branch while the parent's own pull
+ * request is open, else the stage's `x-ofs.deliver.base` or the remote's default branch, which
+ * `deliveryTarget` already chose. A declared base wins, and `planStack` has then left the chain
+ * empty (decision 309).
+ */
+export function stackBase(
+  target: DeliveryTarget,
+  plan: StackPlan | undefined,
+): string {
+  if (plan === undefined || plan.open.length === 0) return target.base;
+  return plan.onto.branch;
+}
+
 /** What `gh pr view --json number,state,url` answers. */
 const PrView = z.looseObject({ state: z.string() });
 

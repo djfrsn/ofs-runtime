@@ -3,6 +3,7 @@ import type { FactoryTree } from "./loader.js";
 import { type DocumentKind, validateDocument } from "./schemas.js";
 import {
   checkAllXOfs,
+  checkAutomationXOfs,
   checkBenchmarkTaskXOfs,
   checkMcpServersXOfs,
   checkScorerXOfs,
@@ -41,7 +42,10 @@ export function checkSchemas(tree: FactoryTree): SchemaCheckResult {
       ...checkWorkerXOfs(doc.data, doc.file),
     );
   }
-  for (const doc of Object.values(tree.automations)) run("automation", doc);
+  for (const doc of Object.values(tree.automations)) {
+    run("automation", doc);
+    diagnostics.push(...checkAutomationXOfs(doc.data, doc.file));
+  }
   for (const doc of Object.values(tree.runners)) run("runner", doc);
   for (const doc of Object.values(tree.webhooks)) run("webhook", doc);
   for (const doc of Object.values(tree.scorers)) {

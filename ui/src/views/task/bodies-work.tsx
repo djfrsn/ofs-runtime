@@ -37,7 +37,12 @@ import {
 import { Disclosure, TextBlock } from "../../kit/text.tsx";
 
 const usage = lenient(
-  z.object({ inputTokens: count, outputTokens: count, costUsd: count }),
+  z.object({
+    inputTokens: count,
+    outputTokens: count,
+    costUsd: count,
+    estimatedCostUsd: count,
+  }),
 );
 const turn = lenient(
   z.object({
@@ -51,12 +56,20 @@ const turn = lenient(
     reply: textRef,
   }),
 );
+const configured = lenient(
+  z.object({
+    sessionKey: z.string().catch(""),
+    action: text,
+    configured: z.boolean().optional().catch(undefined),
+  }),
+);
 const permission = lenient(
   z.object({ decision: text, toolKind: named, command: text, tool: text }),
 );
 const check = lenient(
   z.object({
     name: named,
+    checkedCommit: text,
     passed: yes,
     timedOut: yes,
     exitCode: z.number().nullable().optional().catch(undefined),
@@ -162,6 +175,15 @@ function turnWho(event: EventView): string {
     .join(" · ");
 }
 
+/**
+ * The reasoning level the agent reported for a returned turn and who decided it; a turn whose
+ * agent reported none, or one logged before the runtime recorded it, says "not reported".
+ */
+function turnEffort(event: EventView): string {
+  const r = event.reasoning;
+  return `effort ${r === undefined ? "not reported" : `${r.level} (${r.source})`}`;
+}
+
 function Usage(props: { readonly usage: z.infer<typeof usage> }) {
   const u = props.usage;
   const counted =
@@ -171,15 +193,54 @@ function Usage(props: { readonly usage: z.infer<typeof usage> }) {
   return (
     <>
       {counted}
-      {u.costUsd === undefined ? (
-        <span data-slot="cost-value" data-missing="true" className="italic">
-          cost not reported
-        </span>
-      ) : (
+      {u.costUsd !== undefined ? (
         <span data-slot="cost-value" className="font-semibold text-ink-2">
           {money(u.costUsd)}
         </span>
+      ) : u.estimatedCostUsd !== undefined ? (
+        // An estimate is marked as one: it is not a cost the adapter reported.
+        <span
+          data-slot="cost-value"
+          data-estimated="true"
+          className="font-semibold text-ink-2"
+          title="estimated from the turn's tokens and the model's price; the adapter reported no cost"
+        >
+          ~{money(u.estimatedCostUsd)} estimated
+        </span>
+      ) : (
+        <span data-slot="cost-value" data-missing="true" className="italic">
+          cost not reported
+        </span>
       )}
+    </>
+  );
+}
+
+/**
+ * What became of the session: opened, loaded, or kept with a level the agent changed; and when
+ * selecting its settings failed (`configured: false`), that it did.
+ */
+function sessionHow(
+  action: string | undefined,
+  settled: boolean | undefined,
+): string {
+  if (action === "reuse") return "kept, level changed";
+  const how = action === "load" ? "loaded" : "opened";
+  return settled === false ? `${how}, configuring it failed` : how;
+}
+
+/** A session opened, loaded or kept for a turn, and the level its agent reported for it. */
+function SessionConfigured(props: BodyProps) {
+  const p = configured.parse(props.event.payload);
+  return (
+    <>
+      <Title>
+        Session {sessionHow(p.action, p.configured)}
+        <Aside mono> {p.sessionKey}</Aside>
+      </Title>
+      <p className="m-0 mt-3xs text-sm text-muted">
+        {turnWho(props.event)} · {turnEffort(props.event)}
+      </p>
     </>
   );
 }
@@ -212,8 +273,8 @@ function TurnCompleted(props: BodyProps) {
         )}
       </Title>
       <p className="m-0 mt-3xs text-sm text-muted">
-        {turnWho(event)} · {plural(p.toolCalls, "tool call")} ·{" "}
-        <Usage usage={p.usage} />
+        {turnWho(event)} · {turnEffort(event)} ·{" "}
+        {plural(p.toolCalls, "tool call")} · <Usage usage={p.usage} />
       </p>
       {p.reply === undefined ? null : <Preview textRef={p.reply} />}
       <div className="mt-3xs flex flex-wrap items-center gap-x-sm">
@@ -271,6 +332,7 @@ function CheckRan(props: BodyProps) {
           {" "}
           · {exit} · {duration(p.durationMs)}
           {attempt}
+          {p.checkedCommit ? ` · commit ${p.checkedCommit.slice(0, 12)}` : ""}
         </Aside>
       </Title>
       <Code>{p.command}</Code>
@@ -384,6 +446,7 @@ function WorkspacePrepared(props: BodyProps) {
 }
 
 export const WORK_BODIES = [
+  ["session.configured", SessionConfigured],
   ["turn.started", TurnStarted],
   ["turn.completed", TurnCompleted],
   ["permission.decided", PermissionDecided],

@@ -1,0 +1,94 @@
+schemaVersion: "0.2.0"
+name: post-review-factory
+description: >-
+  Implements a small change, delivers it as a **draft** pull request, has it reviewed, and has the
+  runtime post that review on the pull request as a GitHub review — one comment per finding on its
+  file and line. When the review approves, a second delivery marks the pull request ready for
+  review. No agent of this factory pushes, opens a pull request or posts a review; the permission
+  policy denies all three (see docs/review.md and docs/delivery.md).
+
+codeForges:
+  - github
+
+# One repository: a delivery drives one repository a task works in.
+repositories:
+  - owner: example
+    name: demo-app
+
+workerDefaults:
+  # Required by the spec; every worker here declares a role, so a machine's role mappings
+  # replace it (docs/review.md).
+  model: sonnet
+
+blueprint:
+  worker: foreman
+  start:
+    to: implement
+  stages:
+    implement:
+      worker: implementer
+      prompt: Make the change the request describes. Keep the diff small and add or update tests.
+      outputs: A one-paragraph summary of the change.
+      x-ofs:
+        checks:
+          - name: tests
+            run: npm test
+            timeoutSeconds: 600
+      to: deliver
+
+    # The order a factory that posts its reviews needs: the pull request comes **before** the
+    # review, because a review is posted on a pull request. It is opened as a draft, so nobody is
+    # asked to merge work this factory has not reviewed yet.
+    deliver:
+      worker: implementer
+      prompt: >-
+        Write the description of the pull request for the change of this task. Do not push and do
+        not run gh: the runtime delivers.
+      outputs: The title, the summary, the approach and the key functions of the change.
+      x-ofs:
+        deliver:
+          draft: true
+          # The identity the pull request is opened as. GitHub refuses "request changes" and
+          # "approve" from the identity that opened a pull request, so this one and the one the
+          # review is posted as are two different names (docs/review.md).
+          as: pr-bot
+      to: review
+
+    review:
+      worker: reviewer
+      prompt: For each criterion, name the test that shows it, or say that no test does.
+      x-ofs:
+        review: true
+        maxVisits: 3
+        # Each review of this stage is also posted on the task's pull request, as the identity
+        # `review-bot`. Off by default: a factory that declares nothing posts nothing.
+        postReview:
+          as: review-bot
+      to:
+        # Both edges carry a condition on the review's verdict, so the runtime follows the list
+        # itself: nothing but the review decides what happens to the change.
+        - stage: implement
+          when: The review requested changes (verdict changes_requested).
+          x-ofs:
+            when: { output: verdict, equals: changes_requested }
+        - stage: publish
+          when: The review approved the change (verdict approved).
+          x-ofs:
+            when: { output: verdict, equals: approved }
+
+    # The later step that publishes the draft: it updates the same pull request — the description
+    # now closes with the outcome of the factory's own review — and `ready: true` takes it out of
+    # draft, which the runtime does only because the task's log holds an approving review.
+    publish:
+      worker: implementer
+      prompt: >-
+        Write the description of the pull request again, now that the review has approved the
+        change. Do not push and do not run gh: the runtime delivers.
+      outputs: The title, the summary, the approach and the key functions of the change.
+      x-ofs:
+        deliver:
+          draft: true
+          ready: true
+          review: true
+          as: pr-bot
+      to: end

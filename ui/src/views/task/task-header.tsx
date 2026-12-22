@@ -1,5 +1,6 @@
 /**
- * The task's header: where it belongs, its id and status (symbol, word and meaning), the full
+ * The task's header: where it belongs, its id with its ticket key beside it when it carries one,
+ * its status (symbol, word and meaning), the full
  * request, why it failed and the command that retries it, and the facts: position, workspace,
  * repositories with their branches and commits, times, duration (with what it measures), tokens,
  * cost (with the turns that reported none named), rework, events and the evidence sheet.
@@ -118,10 +119,15 @@ function CostValue(props: { readonly task: TaskDetailView }) {
   const cost = costText(props.task.cost);
   return (
     <span data-slot="cost">
-      {props.task.cost.usd === null ? (
+      {cost.missing ? (
         <Missing>{cost.main}</Missing>
       ) : (
-        <span data-slot="cost-value" className="font-semibold">
+        // An estimate is a figure, not a gap: it is shown as one, marked by its `~` and its note.
+        <span
+          data-slot="cost-value"
+          data-estimated={cost.estimated ? "true" : undefined}
+          className="font-semibold"
+        >
           {cost.main}
         </span>
       )}
@@ -256,6 +262,16 @@ export function TaskHeader(props: {
         <ViewTitle verbatim>
           <span className="font-mono">{task.id}</span>
         </ViewTitle>
+        {/* The ticket key beside the id: which slice of the plan this task is. `break-all`
+            because a key of 64 letters has nothing to wrap at. */}
+        {task.ticket === undefined ? null : (
+          <span
+            data-slot="task-ticket"
+            className="font-mono text-md text-ink-2 break-all"
+          >
+            {task.ticket}
+          </span>
+        )}
         <StatusBadge
           status={task.status}
           meaning

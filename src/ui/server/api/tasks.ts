@@ -21,8 +21,9 @@ export function taskRow(
   ctx: UiContext,
   entry: RegisteredFactory,
   task: TaskRecord,
+  index = ctx.index(entry),
 ): TaskRowView {
-  const facts = ctx.index(entry).task(task.id);
+  const facts = index.task(task.id);
   const row: TaskRowView = {
     factory: { id: entry.id, name: entry.name },
     id: task.id,
@@ -32,6 +33,7 @@ export function taskRow(
     cost: { ...facts.cost },
     rework: reworkCount(facts),
   };
+  if (facts.ticket !== undefined) row.ticket = facts.ticket;
   if (facts.stage !== undefined) row.stage = facts.stage;
   if (facts.statusSince !== undefined) row.statusSince = facts.statusSince;
   if (task.retryDueAt !== undefined)
@@ -42,10 +44,10 @@ export function taskRow(
   // A person finished this task's work by hand: the status stays as it is (335).
   if (task.resolved !== undefined) row.resolved = task.resolved;
   const store = ctx.home.store(entry);
-  const holds = taskHolds(store, task);
+  const state = factoryState(store, task.id);
+  const holds = taskHolds(store, task, state);
   if (holds.length > 0) row.holds = holds;
-  const { digest } = factoryState(store, task.id);
-  if (digest !== undefined) row.factoryDigest = digest;
+  if (state.digest !== undefined) row.factoryDigest = state.digest;
   return row;
 }
 
@@ -67,10 +69,15 @@ function tasks(ctx: UiContext, url: URL): TasksResponse {
   for (const entry of entries) {
     if (factoryId !== null && entry.id !== factoryId) continue;
     const store = ctx.home.store(entry);
-    for (const task of wanted !== undefined
-      ? store.listTasks({ status: wanted })
-      : store.listTasks()) {
-      const row = taskRow(ctx, entry, task);
+    const records =
+      wanted !== undefined
+        ? store.listTasks({ status: wanted })
+        : store.listTasks();
+    if (records.length === 0) continue;
+    // Refresh the index once for this factory's list, after reading its tasks.
+    const index = ctx.index(entry);
+    for (const task of records) {
+      const row = taskRow(ctx, entry, task, index);
       if (row.stage !== undefined) stages.add(row.stage);
       rows.push(row);
     }

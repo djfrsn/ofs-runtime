@@ -123,7 +123,7 @@ function deliveringStage(
  * pull request belongs to is not decided; a later patch of 0.2.4 builds stacked pull requests
  * across repositories.
  */
-export function checkDeliverRepositories(
+function checkDeliverRepositories(
   effective: EffectiveFactory,
   file = "factory.yaml",
 ): Diagnostic[] {
@@ -138,5 +138,71 @@ export function checkDeliverRepositories(
       `stage ${JSON.stringify(found.name)} declares x-ofs.deliver, and the factory drives ${repositories.length} repositories: this patch delivers one repository per task, and a later patch of 0.2.4 delivers a change that spans several (stacked pull requests). Declare one repository, or drop the delivery`,
       { file, pointer: found.pointer },
     ),
+  ];
+}
+
+/** A repair must go through an ordinary worker and the factory's normal edges again. */
+function checkDeliveryRework(scope: Scope, at = "/blueprint"): Diagnostic[] {
+  const errors: Diagnostic[] = [];
+  for (const stage of Object.values(scope.stages)) {
+    const here = pointer(at, "stages", stage.name);
+    if (stage.kind === "scope")
+      errors.push(...checkDeliveryRework(stage.scope, here));
+    const settings = stage.ext[KEY];
+    if (!isObject(settings)) continue;
+    const delivery = settings["deliver"];
+    if (
+      isObject(delivery) &&
+      delivery["sync"] === true &&
+      !isString(delivery["rework"])
+    )
+      errors.push(syncWithoutRework(stage.name, here));
+    if (!isObject(delivery) || !isString(delivery["rework"])) continue;
+    const checks = settings["checks"];
+    const name = delivery["rework"];
+    if (
+      !Array.isArray(checks) ||
+      checks.length === 0 ||
+      name === stage.name ||
+      !writable(scope, name)
+    ) {
+      errors.push(
+        diag(
+          "x-ofs/deliver-rework",
+          `stage ${stage.name}: x-ofs.deliver.rework needs checks and a writable sibling agent stage, got ${JSON.stringify(name)}`,
+          {
+            file: "factory.yaml",
+            pointer: pointer(here, KEY, "deliver", "rework"),
+          },
+        ),
+      );
+    }
+  }
+  return errors;
+}
+
+/** A sync's conflict goes back through rework, so a stage that syncs names where to. */
+function syncWithoutRework(stage: string, here: string): Diagnostic {
+  return diag(
+    "x-ofs/deliver-sync",
+    `stage ${stage}: x-ofs.deliver.sync needs x-ofs.deliver.rework, the stage a conflict of the merge goes back to`,
+    { file: "factory.yaml", pointer: pointer(here, KEY, "deliver", "sync") },
+  );
+}
+
+function writable(scope: Scope, name: string): boolean {
+  const stage = scope.stages[name];
+  if (stage?.kind !== "leaf") return false;
+  const x = stage.ext[KEY];
+  return (
+    !isObject(x) || !(x["run"] || x["review"] || x["deliver"] || x["readOnly"])
+  );
+}
+
+export function checkDelivery(effective: EffectiveFactory): Diagnostic[] {
+  if (!effective.blueprint) return [];
+  return [
+    ...checkDeliverRepositories(effective),
+    ...checkDeliveryRework(effective.blueprint.root),
   ];
 }

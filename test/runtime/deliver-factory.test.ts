@@ -13,9 +13,8 @@ import type { OfsEvent } from "../../src/exec/events.js";
 import { readTaskLog } from "../../src/exec/log.js";
 import { Store } from "../../src/exec/store.js";
 import {
-  cloneCheckout,
   git,
-  makeRemote,
+  makeDeliveryRepos,
   mapRoles,
   refsOf,
   setupGh,
@@ -59,7 +58,11 @@ const RULES: FakeRule[] = [
   {
     kind: "stage",
     stage: "review",
-    reply: reply.done({ verdict: "approved", findings: [] }),
+    reply: reply.done({
+      verdict: "approved",
+      criteria: [{ id: "request", met: true, evidence: "scripted" }],
+      findings: [],
+    }),
   },
   {
     kind: "stage",
@@ -87,15 +90,23 @@ async function setup() {
   const factory = join(temp("factory"), "deliver-factory");
   cpSync(EXAMPLE, factory, { recursive: true });
   const remoteDir = temp("remote");
-  const remote = makeRemote(remoteDir, SEED);
-  const checkout = cloneCheckout(temp("checkout"), remote);
+  const { remote, checkout } = makeDeliveryRepos(
+    remoteDir,
+    temp("checkout"),
+    SEED,
+  );
   mapRoles(home);
   const registered = await cli(
     ["register", factory, "--checkout", `example/demo-app=${checkout}`],
     { home },
   );
   expect(registered.code, registered.out + registered.err).toBe(0);
-  const gh = setupGh(temp("gh"), home, [NO_OPEN_PR, createsPr(PR_URL)]);
+  const gh = setupGh(temp("gh"), home, [
+    NO_OPEN_PR,
+    createsPr(PR_URL),
+    // The example publishes its reviews on the pull request (docs/delivery.md).
+    { match: ["api"], stdout: "HTTP/2.0 201 Created\r\n\r\n{}\n" },
+  ]);
   const drivers = fakeDrivers(RULES);
   return {
     home,
@@ -167,13 +178,19 @@ function expectOnlyBranchPushed(
 /**
  * `gh` was asked for an open pull request of that head branch first and then to open one, with
  * the right head, base and title, and a body file holding the escaped summary and the footer.
+ * The example publishes its reviews on the pull request, which is the one call after that.
  */
 function expectGhOpenedOnce(s: Setup, branch: string, taskId: string): void {
   const calls = s.gh.calls();
   expect(calls.map((c) => c.args.slice(0, 2))).toEqual([
     ["pr", "list"],
     ["pr", "create"],
+    ["api", "--method"],
   ]);
+  const published = present(calls[2], "the gh api call").args;
+  expect(published[3]).toBe(
+    `repos/example/demo-app/pulls/7/artifacts/ofs-review-${taskId}.html`,
+  );
   const list = present(calls[0], "the gh pr list call").args;
   expect(list).toContain("--json");
   expect(list[list.indexOf("--head") + 1]).toBe(branch);

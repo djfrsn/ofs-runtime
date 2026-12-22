@@ -9,11 +9,13 @@ import { describe, expect, it } from "vitest";
 import type { TurnRequest } from "../../src/model/types.js";
 import { cli, fakeDrivers, taskIdFrom, useTemp } from "../runtime/helpers.js";
 import {
+  APPROVED,
   IMPLEMENTER_CHAT,
   IMPLEMENTER_SUMMARY,
   logOf,
   registered,
   REVIEW_INSTRUCTIONS,
+  reviewResult,
   reviewRules,
 } from "./helpers.js";
 import { ANTHROPIC_ONLY, MIXED, OPENAI_ONLY } from "./machines.js";
@@ -86,7 +88,9 @@ describe("review stages on three machine configurations", () => {
 
       // Only criteria, diff and evidence; never the implementer's conversation or summary.
       const prompt = review?.prompt ?? "";
-      expect(prompt).toContain("You are an adversarial code reviewer");
+      expect(prompt).toContain(
+        "You review this change against its acceptance criteria.",
+      );
       expect(prompt).toContain("> Add a greet function to src/greet.js.");
       expect(prompt).toContain(
         "+export const greet = (name) => `Hello, ${name}!`;",
@@ -139,10 +143,7 @@ describe("review stages on three machine configurations", () => {
       const accepted = log.find(
         (e) => e.type === "output.accepted" && e.stage === "review",
       );
-      expect(accepted?.payload["outputs"]).toEqual({
-        verdict: "approved",
-        findings: [],
-      });
+      expect(accepted?.payload["outputs"]).toEqual(APPROVED);
       const order = log.filter((e) => e.stage === "review").map((e) => e.type);
       expect(order.slice(0, 4)).toEqual([
         "visit.counted",
@@ -159,17 +160,14 @@ describe("review stages on three machine configurations", () => {
     const { home, repo } = await registered(temp, ANTHROPIC_ONLY, {
       reviewXofs: { review: true, session: "worker" },
     });
-    const findings = {
-      verdict: "changes_requested",
-      findings: [
-        {
-          file: "src/greet.js",
-          line: 1,
-          severity: "high",
-          description: "no name check",
-        },
-      ],
-    };
+    const findings = reviewResult([
+      {
+        file: "src/greet.js",
+        line: 1,
+        severity: "high",
+        description: "no name check",
+      },
+    ]);
     const drivers = fakeDrivers(
       reviewRules({
         extra: [
@@ -223,7 +221,9 @@ describe("review stages on three machine configurations", () => {
     expect(again).toContain(
       "- Review 1 (entry 1): changes_requested, 1 finding(s)",
     );
-    expect(again).toContain("  - `src/greet.js:1` (high): no name check");
+    expect(again).toContain(
+      "  - `src/greet.js:1` (high, blocked: criterion): no name check",
+    );
   });
 
   it("an invalid review result is rejected against the review schema and asked again in the same session", async () => {

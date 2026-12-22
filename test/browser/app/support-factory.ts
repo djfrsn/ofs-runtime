@@ -4,16 +4,13 @@
  * server of the page, waiting with a timeout that holds on a loaded machine, and finding a
  * stage box or a focused element by what a person or a screen reader is given.
  */
-import { mkdtempSync, rmSync } from "node:fs";
+import { rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Locator, Page } from "playwright";
 import { ReadHome } from "../../../src/runtime/read.js";
-import {
-  FIXTURE_NOW,
-  makeFixtureHome,
-} from "../../../src/ui/fixture/make-fixture-home.js";
+import { FIXTURE_NOW } from "../../../src/ui/fixture/make-fixture-home.js";
 import { startUiServer } from "../../../src/ui/server/server.js";
-import { APP_ROOT, TEMP_BASE, type Setup } from "../helpers.js";
+import { APP_ROOT, browserFixture, type Setup } from "../helpers.js";
 
 /** The fixture's clock, for a server of a test's own. */
 const now = () => FIXTURE_NOW;
@@ -47,13 +44,11 @@ export async function ownHome(
     readonly before?: (home: ReadHome) => void;
   } = {},
 ): Promise<Setup> {
-  const root = mkdtempSync(join(TEMP_BASE, "ofs-control-room-own-"));
+  const { dir: root, manifest } = await browserFixture({
+    large: options.large === true,
+  });
   try {
     const dir = join(root, "fixture");
-    const manifest = await makeFixtureHome(
-      dir,
-      options.large === true ? { large: true } : {},
-    );
     const env = { ...process.env, OFS_HOME: manifest.home };
     const home = new ReadHome({ env, now });
     options.before?.(home);

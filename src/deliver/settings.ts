@@ -27,6 +27,12 @@ const DELIVER_NAME_MAX = 120;
 export const DELIVER_WHY_MAX = 200;
 
 /**
+ * Most characters of a review finding's description on its one line of the description's Review
+ * section. A finding has no limit of its own, so a longer one is cut here and marked as cut.
+ */
+export const DELIVER_FINDING_MAX = 200;
+
+/**
  * The outputs of a delivering stage, set by the runtime as a review stage's are: the parts of the
  * description an agent supplies, each with its limit. A stage that declares `x-ofs.deliver`
  * cannot declare `x-ofs.outputSchema` beside it (`ofs validate` refuses it). Everything else in
@@ -55,16 +61,51 @@ export const DELIVER_OUTPUT_SCHEMA: JsonObject = {
   },
 };
 
+/**
+ * Which documents of the task a delivery publishes as pull request artifacts
+ * (`x-ofs.deliver.artifacts`, docs/delivery.md). Three switches rather than one, because the three
+ * kinds say different things to a reader and a factory that wants the spec on the pull request
+ * does not always want the whole evidence sheet beside it (345). Each one is off by default;
+ * a stage that turns none on publishes nothing and makes no extra call.
+ */
+export interface ArtifactsSpec {
+  /** The evidence sheet of the task, when the factory makes one (docs/proof.md). */
+  evidence: boolean;
+  /** The reviews of the task as one self-contained HTML document. */
+  review: boolean;
+  /** Every document attached to the task: HTML as HTML, Markdown as Markdown. */
+  documents: boolean;
+}
+
 export interface DeliverSpec {
+  /** A failed delivery check sends the work back to this stage for a new visit. */
+  rework?: string;
+  /**
+   * Before the checks run, bring the task's branch up to date with the target branch: fetch it
+   * and merge it in (`x-ofs.deliver.sync`, docs/delivery.md). Only beside `rework`. Off unless set.
+   */
+  sync?: true;
   /**
    * The pull request's target branch. Absent: the default branch the remote reports
    * (`refs/remotes/<remote>/HEAD`). It is never pushed.
    */
   base?: string;
+  /**
+   * The documents this delivery publishes on the pull request. Absent means off: no artifact is
+   * published and no call is made for one.
+   */
+  artifacts?: ArtifactsSpec;
   /** Open the pull request as a draft. An update never changes this. */
   draft: boolean;
   /** Close the description with the outcome of the factory's own review. Off by default. */
   review: boolean;
+  /**
+   * Mark a pull request that is open as a draft ready for review, when the task's log holds an
+   * approving review (`x-ofs.deliver.ready`, docs/delivery.md). Off by default. It is how the
+   * second delivery of a factory that opens a draft, has it reviewed and posts that review
+   * publishes the pull request once the review approved (decision 355).
+   */
+  ready: boolean;
   /**
    * The identity the `gh` commands of this delivery act as (`x-ofs.deliver.as`, docs/delivery.md).
    * The factory holds the name only; this machine says where that name's token comes from
@@ -74,12 +115,42 @@ export interface DeliverSpec {
   as?: string;
 }
 
+const ArtifactsValue = z.union([
+  z.boolean(),
+  z.strictObject({
+    evidence: z.boolean().optional(),
+    review: z.boolean().optional(),
+    documents: z.boolean().optional(),
+  }),
+]);
+
 const DeliverValue = z.strictObject({
+  rework: z.string().min(1).optional(),
+  sync: z.boolean().optional(),
   base: z.string().min(1).optional(),
   draft: z.boolean().optional(),
   review: z.boolean().optional(),
+  ready: z.boolean().optional(),
   as: z.string().regex(IDENTITY_NAME).optional(),
+  artifacts: ArtifactsValue.optional(),
 });
+
+/**
+ * The kinds of `x-ofs.deliver.artifacts`: `true` is every kind, a mapping is the kinds it sets to
+ * true, and anything that turns nothing on is the same as off.
+ */
+function artifactSettings(
+  value: z.output<typeof ArtifactsValue> | undefined,
+): ArtifactsSpec | undefined {
+  if (value === undefined || value === false) return undefined;
+  if (value === true) return { evidence: true, review: true, documents: true };
+  const spec: ArtifactsSpec = {
+    evidence: value.evidence ?? false,
+    review: value.review ?? false,
+    documents: value.documents ?? false,
+  };
+  return spec.evidence || spec.review || spec.documents ? spec : undefined;
+}
 
 /** The delivery settings of an `x-ofs.deliver` value, or undefined when the stage delivers nothing. */
 export function deliverSettings(
@@ -88,19 +159,24 @@ export function deliverSettings(
 ): DeliverSpec | undefined {
   if (value === undefined || value === null || value === false)
     return undefined;
-  if (value === true) return { draft: false, review: false };
+  if (value === true) return { draft: false, review: false, ready: false };
   const parsed = DeliverValue.safeParse(value);
   if (!parsed.success) {
     throw new Error(
-      `${where}: x-ofs.deliver must be true or a mapping with an optional base (the target branch), draft (true or false), review (true or false) and as (the name of an identity: letters, digits, - and _)`,
+      `${where}: x-ofs.deliver must be true or a mapping with an optional rework (a stage name), sync (true or false), base (the target branch), draft (true or false), review (true or false), ready (true or false), as (the name of an identity: letters, digits, - and _) and artifacts (true, or a mapping of evidence, review and documents)`,
     );
   }
   const spec: DeliverSpec = {
     draft: parsed.data.draft ?? false,
     review: parsed.data.review ?? false,
+    ready: parsed.data.ready ?? false,
   };
+  if (parsed.data.rework !== undefined) spec.rework = parsed.data.rework;
+  if (parsed.data.sync === true) spec.sync = true;
   if (parsed.data.base !== undefined) spec.base = parsed.data.base;
   if (parsed.data.as !== undefined) spec.as = parsed.data.as;
+  const artifacts = artifactSettings(parsed.data.artifacts);
+  if (artifacts !== undefined) spec.artifacts = artifacts;
   return spec;
 }
 

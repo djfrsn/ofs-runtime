@@ -1,9 +1,16 @@
 import type { Json, TurnKind } from "../model/types.js";
+import type { ArtifactPayloadMap } from "../deliver/artifact-types.js";
 import type { DeliverPayloadMap } from "../deliver/types.js";
 import type { StackPayloadMap, TaskOnto } from "../deliver/stack-types.js";
+import type { WorkStoppedPayloadMap } from "./cancel-watch.js";
 import type { HoldPayloadMap } from "./hold-types.js";
-import type { TreeSnapshot, TurnGuardPayloadMap } from "./turn-guard-types.js";
+import type { TurnGuardPayloadMap } from "./turn-guard-types.js";
 import type { DocumentPayloadMap } from "../documents/types.js";
+import type { GateNotePayloadMap } from "./gate-note-types.js";
+import type { FactorySourceRecord } from "./factory-source-types.js";
+import type { PostReviewPayloadMap } from "../review/post-types.js";
+import type { SessionConfigPayloadMap } from "./session-config-types.js";
+import type { StepPayloadMap } from "./step-types.js";
 import type { Position } from "./position.js";
 import type {
   ProofAgentEvidenceIgnoredPayload,
@@ -19,16 +26,18 @@ import type {
 import type {
   BenchCheckPayload,
   CommandOutcome,
+  DelegateRulePayload,
   EdgeChoice,
   EdgeOption,
-  FinallyOutcome,
   GateMode,
   ReviewIndependence,
   RiskTier,
   ScoreTarget,
+  TaskCriteriaPayload,
   TaskResolvedPayload,
   TextRef,
   TurnCutPayload,
+  TurnTimesPayload,
   Usage,
   WorkspacePreparedPayload,
 } from "./event-payloads.js";
@@ -38,9 +47,8 @@ import type {
 export * from "./event-payloads.js";
 
 /**
- * The event log: one append-only log per factory, the source of truth of every run.
- * Every type and payload is documented in `docs/events.md`. Bump `EVENT_SCHEMA_VERSION` on any
- * incompatible change and keep readers able to read older versions.
+ * The event log: one append-only log per factory, the source of truth of every run (`docs/events.md`).
+ * Bump `EVENT_SCHEMA_VERSION` on any incompatible change and keep readers able to read older versions.
  */
 export const EVENT_SCHEMA_VERSION = 1;
 
@@ -54,37 +62,41 @@ export type TaskStatusValue =
   | "failed"
   | "cancelled";
 
-/**
- * Every event type and its payload; the events that hold a task are in `HoldPayloadMap`, the
- * ones of a task's documents in `DocumentPayloadMap`, the guard of a turn's result in
- * `TurnGuardPayloadMap`, the push and the pull request of a delivery in `DeliverPayloadMap`,
- * and the stack of a delivery in `StackPayloadMap`.
- */
+/** Every event type and its payload; these modules carry their own (see each of them). */
 type ModulePayloads = HoldPayloadMap &
+  WorkStoppedPayloadMap &
   DocumentPayloadMap &
   TurnGuardPayloadMap &
   DeliverPayloadMap &
-  StackPayloadMap;
-/**
- * One rule of the machine config's `delegates` as it was declared (`src/registry/delegates.ts`):
- * the record of why a delegate's answer was allowed. The executor never reads it.
- */
-export interface DelegateRulePayload {
-  factory: string;
-  gate: string;
-  stage?: string;
-  answers?: string[];
-}
+  StackPayloadMap &
+  ArtifactPayloadMap &
+  PostReviewPayloadMap &
+  SessionConfigPayloadMap &
+  GateNotePayloadMap &
+  StepPayloadMap;
 
 export interface PayloadMap extends ModulePayloads {
   // --- task lifecycle ------------------------------------------------------
   /** `risk`: docs/review.md. `factoryDigest`: decision 256, absent before 0.2.3. */
-  "task.created": {
+  "task.created": TaskCriteriaPayload & {
     request: string;
     entryStage?: string;
     risk?: RiskTier;
     /** The ticket key of the task (`ofs run --ticket`, `start_task`): docs/delivery.md. */
     ticket?: string;
+    /**
+     * The name of the task's branch, decided when it is created (`src/exec/task-branch.ts`):
+     * `ofs/<key>-<task id>` with a ticket key, `ofs/<task id>` without. Absent in a log written
+     * by a version before the one that records it (the published 0.2.5 included), and such a
+     * task is on `ofs/<task id>` whenever its workspace is first prepared, key or no key (404).
+     */
+    branch?: string;
+    /**
+     * The reasoning level this task asked for, per role (`ofs run --effort`, `start_task`'s
+     * `effort`): it replaces the role's configured `reasoningLevel` for this task only
+     * (docs/cli.md, `src/exec/effort.ts`).
+     */
+    effort?: Record<string, string>;
     /**
      * The task this one was started on top of (`ofs run --onto`, `start_task`'s `onto`), with
      * that task's branch as its own log records it: docs/delivery.md.
@@ -92,6 +104,8 @@ export interface PayloadMap extends ModulePayloads {
     onto?: TaskOnto;
     position: Position;
     factoryDigest?: string;
+    /** Where the factory was read from (docs/execution.md, 414); absent before it was recorded. */
+    factorySource?: FactorySourceRecord;
   };
   "task.completed": { result: Json };
   "task.failed": { reason: string; step: string };
@@ -176,25 +190,6 @@ export interface PayloadMap extends ModulePayloads {
     replayed: boolean;
   };
   "session.resumed": { sessionKey: string; sessionId: string | null };
-  /**
-   * The one event written before its step ends: appended in its own transaction right before the
-   * runtime asks an agent for a turn, so a turn of twenty minutes is visible while it runs. The
-   * worker, adapter and model are the envelope's, as in `turn.completed`. Nothing counts it; a turn
-   * never completed is asked again. `trees`: see `TreeSnapshot` (docs/execution.md).
-   */
-  "turn.started": {
-    kind: TurnKind;
-    sessionKey: string;
-    attempt: number;
-    visit?: number;
-    trees?: TreeSnapshot[];
-    /**
-     * A turn of a delivering stage (`x-ofs.deliver`), which may not change files as a review
-     * stage's turn may not: so a crash during it is put back with the right reason. Written
-     * only when it is true.
-     */
-    deliver?: boolean;
-  };
   "turn.completed": {
     kind: TurnKind;
     sessionKey: string;
@@ -207,16 +202,20 @@ export interface PayloadMap extends ModulePayloads {
     toolCalls: number;
     usage?: Usage;
     stopReason?: string;
-  };
+  } & TurnTimesPayload;
   "permission.decided": {
     tool: string;
     toolKind: string;
     command?: string;
     decision: "allowed" | "denied";
+    /** When the policy answered (ISO 8601); the event's own `time` is when it was appended. */
+    decidedAt?: string;
   };
   "output.rejected": { visit: number; attempt: number; reason: string };
   "output.accepted": { visit: number; attempt: number; outputs: Json };
   "check.ran": {
+    /** Clean candidate at the start of a guarded delivery check. */
+    checkedCommit?: string;
     visit: number;
     attempt: number;
     name: string;
@@ -274,37 +273,6 @@ export interface PayloadMap extends ModulePayloads {
     firstStartedAt: string;
     maxRuns?: number;
     timeoutSeconds?: number;
-  };
-  // --- the steps of `x-ofs.finally` (docs/execution.md) --------------------
-  /**
-   * Written on its own right before one step starts, so a log that holds it without a
-   * `finally.ended` says the process died while the step ran: that step is not run again.
-   */
-  "finally.started": {
-    /** The end the step belongs to, and the sequence number of the event of that end. */
-    end: TaskStatusValue;
-    endSeq: number;
-    step: string;
-    /** Position of the step in `x-ofs.finally` (0-based). */
-    index: number;
-    shell: string;
-    command: string;
-    cwd?: string;
-  };
-  /** One step ended, however it ended. Nothing about the task's status or result changes. */
-  "finally.ended": {
-    end: TaskStatusValue;
-    endSeq: number;
-    step: string;
-    index: number;
-    exitCode: number | null;
-    timedOut: boolean;
-    durationMs: number;
-    result: FinallyOutcome;
-    /** Standard output and error, as a check's output: a blob. */
-    output: TextRef;
-    /** What went wrong; absent when `result` is `success`. */
-    reason?: string;
   };
   // --- gates -------------------------------------------------------------------
   "gate.evaluated": {
@@ -461,6 +429,8 @@ export interface EventContext {
   /** `worker.harness.type` */
   adapter?: string;
   model?: string;
+  /** The reasoning level the agent reported for a turn's session; absent: not reported (`turn-cost.ts`). */
+  reasoning?: { level: string; source: "selected" | "default" };
 }
 
 interface Envelope<T extends EventType> extends EventContext {

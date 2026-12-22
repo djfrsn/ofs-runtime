@@ -1,7 +1,12 @@
+import { chmodSync } from "node:fs";
 import { afterAll, describe, expect, it } from "vitest";
 import { loadFactory, validateFactory } from "../../src/load/index.js";
 import { parseMarkdownWithFrontmatter } from "../../src/load/frontmatter.js";
-import { normaliseNewlines } from "../../src/load/fs.js";
+import {
+  entryKind,
+  listEntries,
+  normaliseNewlines,
+} from "../../src/load/fs.js";
 import { parseYamlMapping } from "../../src/load/yaml.js";
 import type { Diagnostic } from "../../src/model/types.js";
 import { Fixture } from "../helpers/fixture.js";
@@ -166,5 +171,28 @@ describe("loadFactory", () => {
       ["schema/unknown-property", "/colour"],
       ["schema/enum", "/workerRole"],
     ]);
+  });
+});
+
+describe("factory directory entries", () => {
+  it("preserves child lookup results when a directory is readable but not searchable", () => {
+    const fixture = Fixture.copy("minimal");
+    created.push(fixture);
+    fixture.write("entries/worker.md", "worker");
+    const dir = fixture.path("entries");
+    const diagnostics: Diagnostic[] = [];
+    try {
+      chmodSync(dir, 0o400);
+      // Privileged users and Windows may still be able to look up the child.
+      expect(listEntries(fixture.root, "entries", diagnostics)).toEqual([
+        {
+          name: "worker.md",
+          kind: entryKind(fixture.root, "entries/worker.md"),
+        },
+      ]);
+      expect(diagnostics).toEqual([]);
+    } finally {
+      chmodSync(dir, 0o700);
+    }
   });
 });

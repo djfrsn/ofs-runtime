@@ -661,7 +661,7 @@ itself is worth building now is open, because the record shows no task that need
 ## Recommendation and decisions
 
 Build A, as the first slice after 0.3. The owner has put the patches of
-[issue 1](https://github.com/djfrsn/ofs-runtime/issues/1) first, and the roadmap's 0.3 holds what
+[issue 1](https://github.com/gigabrain-os/ofs-runtime/issues/1) first, and the roadmap's 0.3 holds what
 remains of what was built; a new feature belongs in neither. If the owner wants it sooner, the
 earliest safe point is after 0.2.4, which closes E5.
 

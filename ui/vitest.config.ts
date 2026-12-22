@@ -4,6 +4,10 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   plugins: [react()],
   test: {
+    // Each UI file gets a fresh worker and DOM. Threads avoid a new Node process
+    // per file. The root suite keeps separate processes for its process-level tests.
+    pool: "threads",
+    isolate: true,
     environment: "happy-dom",
     include: ["src/**/*.test.{ts,tsx}"],
     setupFiles: ["src/test-setup.ts"],

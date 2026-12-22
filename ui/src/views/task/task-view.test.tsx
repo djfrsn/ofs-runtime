@@ -109,6 +109,24 @@ test("the header says what the task is, what it waits on, and what its numbers m
   ).toBe(`#/task/${TASK}/e-e-plan1`);
 });
 
+test("the ticket key is beside the id when the task carries one, and absent when it does not", async () => {
+  const { view } = setup(`#/task/${TASK}`, standard());
+  await screen.findByRole("heading", { level: 1, name: TASK });
+  // A task without a key shows no ticket at all.
+  expect(document.querySelector('[data-slot="task-ticket"]')).toBeNull();
+  view.unmount();
+
+  setup(`#/task/${TASK}`, [
+    [TASK_PATH, json(response({ ticket: "0.2.5-2" }))],
+    ...standard().slice(1),
+  ]);
+  await screen.findByRole("heading", { level: 1, name: TASK });
+  const titleRow = document.querySelector('[data-slot="task-title-row"]');
+  expect(
+    titleRow?.querySelector('[data-slot="task-ticket"]')?.textContent,
+  ).toBe("0.2.5-2");
+});
+
 test("the timeline groups the events, hides runtime steps at first, and a chip shows them", async () => {
   setup(`#/task/${TASK}`, standard());
   await screen.findByText("Task created");
@@ -248,6 +266,8 @@ test("a failed task shows why and the command that retries it", async () => {
     cost: {
       usd: null,
       reported: 0,
+      estimatedUsd: null,
+      estimated: 0,
       notReported: 2,
       inputTokens: null,
       outputTokens: null,

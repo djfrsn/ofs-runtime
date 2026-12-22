@@ -19,19 +19,44 @@ export interface FactoryRefView {
   name: string;
 }
 
-/** Cost the agents reported. `usd: null` means no turn reported one; `notReported` counts the turns that did not. */
+/**
+ * Cost the agents reported, and the cost the runtime estimated for turns that reported none
+ * (docs/events.md). `usd: null` means no turn reported one; `estimatedUsd` is never part of `usd`,
+ * so a reader always knows which kind of figure it has. `notReported` counts the turns with
+ * neither, which are never read as zero.
+ */
 export interface CostView {
   usd: number | null;
   reported: number;
+  estimatedUsd: number | null;
+  estimated: number;
   notReported: number;
   inputTokens: number | null;
   outputTokens: number | null;
+}
+
+/** Who is looking at a gate and what they are doing (`ofs gate note`, docs/cli.md). */
+export interface GateNoteView {
+  /** `human` for a person, `delegate` for a delegate of one. */
+  by: string;
+  delegate?: string;
+  text: string;
+  /** When the note was written. */
+  at: string;
+  /**
+   * True when it is older than the machine's limit; computed when the server read it, never
+   * stored. A gate nobody touches sends no event, so a view that shows gates reads them again
+   * every minute (`GATE_REFRESH`) and this answer is never older than that.
+   */
+  stale: boolean;
 }
 
 export interface GateView {
   factory: FactoryRefView;
   id: string;
   taskId: string;
+  /** The ticket key of the gate's task, beside its id; absent when it carries none. */
+  ticket?: string;
   /** First line of the task's request. */
   taskTitle: string;
   stage: string;
@@ -44,11 +69,15 @@ export interface GateView {
   openedAt: string;
   /** The exact `ofs answer` commands (one per allowed answer, or one with free text). */
   answerCommands: string[];
+  /** The note that stands on the gate; absent when nobody noted it. The page cannot write one. */
+  note?: GateNoteView;
 }
 
 export interface FailedTaskView {
   factory: FactoryRefView;
   id: string;
+  /** The ticket key of the task, beside its id; absent when it carries none. */
+  ticket?: string;
   title: string;
   failureReason?: string;
   /** When the task entered `failed`. */
@@ -130,6 +159,8 @@ export interface AnsweredGateView {
   factory: FactoryRefView;
   id: string;
   taskId: string;
+  /** The ticket key of the gate's task, beside its id; absent when it carries none. */
+  ticket?: string;
   /** First line of the task's request. */
   taskTitle: string;
   stage: string;
@@ -198,6 +229,12 @@ export interface TaskHoldView {
 export interface TaskRowView {
   factory: FactoryRefView;
   id: string;
+  /**
+   * The ticket key of the task (`ofs run --ticket`): the slice of the plan it is. The list shows
+   * it beside the id and its filter matches it; absent when the task carries none. The task's own
+   * page carries it too (`TaskDetailView` extends this).
+   */
+  ticket?: string;
   /** First line of the request. */
   title: string;
   status: TaskStatus;
@@ -345,7 +382,30 @@ export interface TaskDeliveryView {
   stack?: string[];
 }
 
+/**
+ * Where a task's factory was read from, as its `task.created` records it (docs/execution.md,
+ * 414): the working tree of the registered folder, or the commit a branch named.
+ */
+export interface FactorySourceView {
+  source: "worktree" | "branch";
+  /** `branch`: the branch the machine config named. */
+  branch?: string;
+  /** The commit read (`branch`) or checked out (`worktree`); absent outside a git repository. */
+  commit?: string;
+  /** `branch`: why the fetch failed; the commit already there was used. */
+  fetchFailed?: string;
+  /** `worktree`: the branch checked out; absent on a detached HEAD. */
+  checkedOut?: string;
+  upstream?: string;
+  /** `worktree`: commits behind the upstream, as last fetched. */
+  behind?: number;
+  /** `worktree`: whether the factory's folder had uncommitted changes. */
+  dirty?: boolean;
+}
+
 export interface TaskDetailView extends TaskRowView {
+  /** Where the task's factory was read from; absent for a task created before it was recorded. */
+  factorySource?: FactorySourceView;
   request: string;
   failureReason?: string;
   position: { scopes: string[]; phase: string; stage?: string };
@@ -371,6 +431,12 @@ export interface TaskDetailView extends TaskRowView {
    * for a task that stands on its own.
    */
   onto?: { task: string; branch: string };
+  /**
+   * The reasoning level the task asked for, per role (`ofs run --effort`): the level its
+   * workers of that role run at in place of the configured one. Absent for a task that asked
+   * for none (docs/cli.md).
+   */
+  effort?: Record<string, string>;
   /** An `ofs start` process holds the lock: a task shown as `running` really has one running it. */
   runtimeAlive: boolean;
 }
@@ -425,6 +491,11 @@ export interface EventView {
   worker?: string;
   adapter?: string;
   model?: string;
+  /**
+   * The reasoning level the agent reported for a turn's session and who decided it (`selected`
+   * or `default`), on the events a turn writes when it returns; absent: not reported (docs/events.md).
+   */
+  reasoning?: { level: string; source: string };
   type: string;
   payload?: unknown;
 }
@@ -716,6 +787,59 @@ export interface FactoryLiveResponse {
   visits: MapVisitView[];
 }
 
+/** One poll of a poll trigger, as the poll log keeps it (`ofs triggers`, docs/cli.md). */
+export interface PollView {
+  automation: string;
+  at: string;
+  result: "ok" | "failed";
+  reason?: string;
+  exitCode: number | null;
+  items: number;
+  new: number;
+  started: Array<{ key: string; taskId: string }>;
+  held: string[];
+  refused: Array<{ key: string; reason: string }>;
+  output?: string;
+}
+
+/** One poll trigger: what it is, its last poll and when it is next due. */
+export interface TriggerView {
+  automation: string;
+  schedule: string[];
+  run: string;
+  maxItems: number;
+  timeoutSeconds: number;
+  stage?: string;
+  lastPoll?: PollView;
+  /** Absent when no `ofs start` process polls. */
+  nextDue?: string;
+  /** How many of its newest kept polls failed in a row; 0 when its last poll did not fail. */
+  failedInRow: number;
+  /** Every kept poll failed, so the run of failures is at least `failedInRow`. */
+  failedInRowAtLeast: boolean;
+}
+
+/** `GET /api/factory/<id>/triggers`: the factory's poll triggers. */
+export interface FactoryTriggersResponse {
+  now: string;
+  /** Whether an `ofs start` process runs: only then are the triggers polled. */
+  polling: boolean;
+  factory: { id: string; name: string };
+  triggers: TriggerView[];
+  /** Why the triggers could not be read. */
+  problem?: string;
+}
+
+/** `GET /api/factory/<id>/triggers/<automation>`: that trigger's last polls, newest first. */
+export interface TriggerPollsResponse {
+  now: string;
+  polling: boolean;
+  factory: { id: string; name: string };
+  trigger: TriggerView;
+  polls: PollView[];
+  total: number;
+}
+
 // ---------------------------------------------------------------------------
 // The numbers (`#/numbers`)
 // ---------------------------------------------------------------------------
@@ -764,6 +888,10 @@ export interface NumbersGroupView {
   cost: {
     sum: MeasureView;
     median: MeasureView;
+    /** What the runtime estimated for turns that reported no cost; never part of `sum`. */
+    estimated: MeasureView;
+    /** Agent turns with an estimated cost. */
+    turnsEstimated: MeasureView;
     tasksNotReported: MeasureView;
     turnsNotReported: MeasureView;
   };
@@ -1122,6 +1250,11 @@ export interface LiveAppend {
   seq: number;
   taskId: string;
   type: string;
+}
+
+/** A trigger's poll was recorded in some factory's poll log, as the live stream announces it. */
+export interface LivePolls {
+  factoryId: string;
 }
 
 /** The page's built-in themes. The page's own list (`ui/src/theme/themes.ts`) is typed by this. */

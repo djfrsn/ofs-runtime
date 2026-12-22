@@ -3,27 +3,13 @@
  * store, agent driver, workspaces and executor. One `Runtime` serves every factory on the
  * machine; each factory keeps its own store, sessions and workspaces.
  */
-import type { CommandEnvRule } from "../exec/command-env.js";
-import { factoryDefaults } from "../exec/config.js";
-import {
-  Executor,
-  type ExecutorOptions,
-  type StepInfo,
-} from "../exec/executor.js";
-import { factoryDigest } from "../exec/factory-digest.js";
+import { factoryDigest, factorySource } from "../exec/factory-digest.js";
 import { ofsHome } from "../exec/home.js";
-import { checkRunShells } from "../exec/shells.js";
 import { Store, type StoreOptions } from "../exec/store.js";
 import { resolveAdapters, type AdapterConfig } from "../harness/adapters.js";
-import { checkCapabilities } from "../harness/capabilities.js";
-import {
-  AcpAgentDriver,
-  type AcpAgentDriverOptions,
-} from "../harness/driver.js";
+import type { AcpAgentDriverOptions } from "../harness/driver.js";
 import type { HarnessEventListener } from "../harness/events.js";
-import { factoryPermissionPolicy } from "../harness/factory-policy.js";
 import type { PermissionPolicy } from "../harness/permissions.js";
-import { validateFactory } from "../load/index.js";
 import {
   turnLimits,
   type AgentDriver,
@@ -37,14 +23,43 @@ import {
   type MachineConfig,
   type RegisteredFactory,
 } from "../registry/config.js";
+import type {
+  BranchCommit,
+  ReadOptions,
+  SourceRead,
+} from "../registry/factory-source.js";
 import { findCheckout, findFactory } from "../registry/registry.js";
-import { GitWorktreeWorkspaces } from "../registry/worktrees.js";
 import type { ForgeFetch } from "../identity/forge.js";
-import { machineIdentities } from "../identity/machine.js";
-import type { Identities } from "../identity/tokens.js";
+import type { BuildPool } from "./build-pool.js";
 import { MachineState, type MachineTiming } from "./machine.js";
-import { ReviewPolicy } from "../review/policy.js";
+import type { CheckedSnapshots } from "../registry/snapshot-check.js";
 import { applyRoles, workerRoleAdapters } from "../review/roles.js";
+// Types only: the class is loaded when a factory is built, as the executor is (373).
+import type {
+  BuildUse,
+  FactoryRuntime,
+  FactoryRuntimeOptions,
+  LoadedFactory,
+} from "./factory-runtime.js";
+
+export type { BuildUse, FactoryRuntime } from "./factory-runtime.js";
+
+/** The factory cannot run: invalid files, unsupported capabilities, a bad policy or config. */
+export class FactoryNotRunnableError extends Error {
+  readonly factory: RegisteredFactory;
+  /** What was found: the errors that stop the factory, and the warnings found along the way. */
+  readonly diagnostics: Diagnostic[];
+
+  constructor(
+    factory: RegisteredFactory,
+    diagnostics: Diagnostic[],
+    message?: string,
+  ) {
+    super(message ?? `factory ${factory.name} (${factory.id}) cannot run`);
+    this.factory = factory;
+    this.diagnostics = diagnostics;
+  }
+}
 
 /** What a driver factory gets to build the agent driver of one factory. */
 interface DriverContext {
@@ -82,114 +97,6 @@ export interface RuntimeOptions {
   forge?: ForgeFetch;
 }
 
-/** The factory cannot run: invalid files, unsupported capabilities, a bad policy or config. */
-export class FactoryNotRunnableError extends Error {
-  readonly factory: RegisteredFactory;
-  /** What was found: the errors that stop the factory, and the warnings found along the way. */
-  readonly diagnostics: Diagnostic[];
-
-  constructor(
-    factory: RegisteredFactory,
-    diagnostics: Diagnostic[],
-    message?: string,
-  ) {
-    super(message ?? `factory ${factory.name} (${factory.id}) cannot run`);
-    this.factory = factory;
-    this.diagnostics = diagnostics;
-  }
-}
-
-/** Options of a `FactoryRuntime`, passed on to its executor. */
-interface FactoryRuntimeOptions {
-  leaseTtlMs?: number;
-  env?: NodeJS.ProcessEnv;
-  review?: ReviewPolicy;
-  /** The machine's rule for the environment of check and `openIf` commands (docs/config.md). */
-  commands?: CommandEnvRule;
-  /** This machine's named GitHub identities, for a delivering stage's `x-ofs.deliver.as`. */
-  identities?: Identities;
-  /** Digest of the factory as its files resolve, before this machine's roles (decision 256). */
-  digest: string;
-  /** The digest of the factory's files as they are now, read again (decision 260). */
-  fresh: () => Promise<string>;
-}
-
-/** A build of a factory used by one run. Call `done` when the run ends. */
-export interface BuildUse {
-  build: FactoryRuntime;
-  done: () => Promise<void>;
-}
-
-/** A factory's files, read and validated, with the machine config they were read with. */
-interface LoadedFactory {
-  config: MachineConfig;
-  validated: EffectiveFactory;
-  diagnostics: Diagnostic[];
-}
-
-/** A registered factory, validated and ready to run tasks. */
-export class FactoryRuntime {
-  private readonly listeners = new Set<(info: StepInfo) => void>();
-  readonly executor: Executor;
-  /**
-   * Builds another agent driver with this factory's adapters and permission policy, on the given
-   * session table (scorers and benchmarks use their own, so they never touch the factory's
-   * sessions). The caller closes it. Set by the runtime.
-   */
-  createDriver?: (sessions: SessionTable) => AgentDriver;
-  readonly entry: RegisteredFactory;
-  readonly effective: EffectiveFactory;
-  readonly store: Store;
-  readonly driver: AgentDriver;
-  /** Warnings from validation and the capability check. */
-  readonly warnings: Diagnostic[];
-  /** The digest new tasks record and running tasks are checked against (decision 256). */
-  readonly digest: string;
-
-  constructor(
-    entry: RegisteredFactory,
-    effective: EffectiveFactory,
-    store: Store,
-    driver: AgentDriver,
-    warnings: Diagnostic[],
-    workspaces: GitWorktreeWorkspaces,
-    options: FactoryRuntimeOptions,
-  ) {
-    this.entry = entry;
-    this.effective = effective;
-    this.store = store;
-    this.driver = driver;
-    this.warnings = warnings;
-    this.digest = options.digest;
-    const executorOptions: ExecutorOptions = {
-      factory: effective,
-      store,
-      driver,
-      workspaces,
-      factoryDigest: options.digest,
-      freshDigest: options.fresh,
-      onStep: (info) => {
-        for (const listener of this.listeners) listener(info);
-      },
-    };
-    if (options.leaseTtlMs !== undefined)
-      executorOptions.leaseTtlMs = options.leaseTtlMs;
-    if (options.env !== undefined) executorOptions.env = options.env;
-    if (options.review !== undefined) executorOptions.review = options.review;
-    if (options.commands !== undefined)
-      executorOptions.commands = options.commands;
-    if (options.identities !== undefined)
-      executorOptions.identities = options.identities;
-    this.executor = new Executor(executorOptions);
-  }
-
-  /** Called after every committed step of any task of this factory. Returns the unsubscribe function. */
-  onStep(listener: (info: StepInfo) => void): () => void {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
-  }
-}
-
 export class Runtime {
   readonly env: NodeJS.ProcessEnv;
   /** The one request an App identity makes; `ofs doctor` makes it too (docs/delivery.md). */
@@ -199,14 +106,15 @@ export class Runtime {
   readonly machine: MachineState;
   private readonly options: RuntimeOptions;
   private readonly stores = new Map<string, Store>();
-  /** The newest build of each factory, by id. */
-  private readonly prepared = new Map<string, Promise<FactoryRuntime>>();
-  /** Builds a newer one replaced that runs still use, by factory id (decision 260). */
-  private readonly retired = new Map<string, Set<FactoryRuntime>>();
-  /** How many runs use each build (`use`). */
-  private readonly users = new Map<FactoryRuntime, number>();
-  /** The last `use` of each factory: one at a time reads the files and rebuilds. */
+  /** The builds of each factory and source of its files, by `buildKey` (414, decision 260). */
+  private pool: BuildPool<FactoryRuntime> | undefined;
+  /** The last `use` of each build key: one at a time reads the files and rebuilds. */
   private readonly using = new Map<string, Promise<FactoryRuntime>>();
+  /**
+   * The copies of commits this runtime verified, with the state of each folder then: a task start
+   * or a poll verifies a copy's contents again only when its folder changed (427).
+   */
+  private readonly snapshots: CheckedSnapshots = new Map();
 
   constructor(options: RuntimeOptions = {}) {
     this.options = options;
@@ -235,8 +143,7 @@ export class Runtime {
   }
 
   /**
-   * The state store of a registered factory, opened by its registered name and path (so a
-   * renamed factory.yaml cannot move its state). Needs no valid factory.
+   * A registered factory's state store, by its registered name and path. Needs no valid factory.
    */
   store(entry: RegisteredFactory): Store {
     let store = this.stores.get(entry.id);
@@ -257,124 +164,179 @@ export class Runtime {
     return store;
   }
 
-  /** Validates the factory, checks capabilities and builds its driver and executor (cached). */
-  prepare(entry: RegisteredFactory): Promise<FactoryRuntime> {
-    return this.prepared.get(entry.id) ?? this.newest(entry, this.build(entry));
+  /**
+   * Where the factory's files are read from (414): for an existing task (`taskId`) the source
+   * its log records, for a new task the setting as it is now (`read`: a remote-tracking branch is
+   * fetched unless `fetch: false`; `withState: false` leaves out the working tree's git state). A
+   * source that cannot be read refuses the factory.
+   */
+  async source(
+    entry: RegisteredFactory,
+    taskId?: string,
+    read: ReadOptions = {},
+  ): Promise<SourceRead> {
+    // Loaded here: reading the state of a task needs no git source (373).
+    const sources = await import("../registry/factory-source.js");
+    try {
+      return taskId === undefined
+        ? await sources.readSource(entry, this.env, {
+            ...read,
+            checked: this.snapshots,
+          })
+        : await sources.readTaskSource(
+            entry,
+            factorySource(this.store(entry), taskId),
+            this.env,
+            this.snapshots,
+          );
+    } catch (error) {
+      if (error instanceof sources.FactorySourceError)
+        throw new FactoryNotRunnableError(entry, [], error.message);
+      throw error;
+    }
   }
 
-  /** The digest of the factory's files as they are now: validation only, no driver. */
-  async freshDigest(entry: RegisteredFactory): Promise<string> {
-    return factoryDigest((await this.load(entry)).validated);
+  /**
+   * Validates the factory, checks capabilities and builds its driver and executor (cached per
+   * source), from `read` or else from the source a new task would read.
+   */
+  async prepare(
+    entry: RegisteredFactory,
+    read?: SourceRead,
+  ): Promise<FactoryRuntime> {
+    const from =
+      read ?? (await this.source(entry, undefined, { withState: false }));
+    const key = buildKey(entry, from);
+    const pool = await this.builds();
+    return pool.get(key) ?? pool.newest(key, this.build(entry, from));
+  }
+
+  /**
+   * The digest of the factory's files as they are now, validation only and no driver: from the
+   * source of the task `taskId`, or the source a new task would read.
+   */
+  async freshDigest(
+    entry: RegisteredFactory,
+    taskId?: string,
+  ): Promise<string> {
+    const read = await this.source(entry, taskId, { withState: false });
+    return factoryDigest((await this.load(entry, read)).validated);
   }
 
   /**
    * A build of the factory's files as they are now, for one run (decision 260): the
    * newest build when its digest is the files', else a new build, which becomes the newest. A
-   * replaced build stays open while runs use it and is closed when the last one ends.
+   * replaced build stays open while runs use it and is closed when the last one ends. With
+   * `taskId` the files are read from that task's recorded source, else from the setting a new
+   * task would use (414), at the commit `at` when a selection already resolved the branch.
    */
-  async use(entry: RegisteredFactory): Promise<BuildUse> {
-    const previous = this.using.get(entry.id);
-    const next = (previous ?? Promise.resolve(undefined))
+  async use(
+    entry: RegisteredFactory,
+    taskId?: string,
+    at?: BranchCommit,
+  ): Promise<BuildUse> {
+    // Before the source is read: the key is held in the same step in which it is known.
+    const pool = await this.builds();
+    const read = await this.source(entry, taskId, { at });
+    const key = buildKey(entry, read);
+    // Held until the run is done: releasing idle builds leaves this key's build alone.
+    pool.hold(key);
+    const next = (this.using.get(key) ?? Promise.resolve(undefined))
       .catch(() => undefined)
       .then(async () => {
-        const build = await this.current(entry);
-        this.users.set(build, (this.users.get(build) ?? 0) + 1);
+        const build = await this.current(entry, key, read);
+        pool.use(build);
         return build;
       });
-    this.using.set(entry.id, next);
-    const build = await next;
+    this.using.set(key, next);
+    let build: FactoryRuntime;
+    try {
+      build = await next;
+    } catch (error) {
+      pool.drop(key);
+      throw error;
+    } finally {
+      // Settled, the chain holds nothing a later `use` must wait for: no build is kept by it.
+      if (this.using.get(key) === next) this.using.delete(key);
+    }
     let ended = false;
     return {
       build,
+      source: read.record,
+      root: read.root,
       done: async () => {
         if (ended) return;
         ended = true;
-        await this.unuse(entry, build);
+        pool.drop(key);
+        await pool.unuse(key, build);
       },
     };
   }
 
-  /** Closes the driver of a prepared factory (stopping its agent processes); the next `prepare` builds a new one. */
+  /** Closes the drivers of a prepared factory (stopping its agent processes); the next `prepare` builds new ones. */
   async release(entry: RegisteredFactory): Promise<void> {
-    const pending = this.prepared.get(entry.id);
-    this.prepared.delete(entry.id);
-    const ready = await pending?.catch(() => undefined);
-    await ready?.driver.close();
+    await this.pool?.release(entry.id, false);
+  }
+
+  /**
+   * Closes the builds of a factory that no run holds now: a commit whose last task ended, and
+   * the working tree's build between runs. A build a run uses is left alone.
+   */
+  async releaseIdle(entry: RegisteredFactory): Promise<void> {
+    await this.pool?.release(entry.id, true);
   }
 
   async close(): Promise<void> {
-    const all = [...this.prepared.values()];
-    this.prepared.clear();
-    const retired = [...this.retired.values()].flatMap((set) => [...set]);
-    this.retired.clear();
-    for (const pending of all) {
-      const ready = await pending.catch(() => undefined);
-      await ready?.driver.close().catch(() => undefined);
-    }
-    for (const build of retired)
-      await build.driver.close().catch(() => undefined);
+    await this.pool?.close();
     for (const store of this.stores.values()) store.close();
     this.stores.clear();
     this.machine.close();
   }
 
-  /** Makes `pending` the newest build of the factory; a failed build is forgotten. */
-  private newest(
-    entry: RegisteredFactory,
-    pending: Promise<FactoryRuntime>,
-  ): Promise<FactoryRuntime> {
-    this.prepared.set(entry.id, pending);
-    pending.catch(() => {
-      if (this.prepared.get(entry.id) === pending)
-        this.prepared.delete(entry.id);
-    });
-    return pending;
+  /** The pool of builds, made with the first build: a command that reads state keeps none (373). */
+  private async builds(): Promise<BuildPool<FactoryRuntime>> {
+    const { BuildPool } = await import("./build-pool.js");
+    // After the load, in one step: two first builds at once share one pool.
+    this.pool ??= new BuildPool<FactoryRuntime>();
+    return this.pool;
   }
 
   /** The newest build when the files are still the ones it was built from, else a new build. */
-  private async current(entry: RegisteredFactory): Promise<FactoryRuntime> {
-    const newest = await this.prepared.get(entry.id)?.catch(() => undefined);
-    if (newest === undefined) return this.prepare(entry);
-    const loaded = await this.load(entry);
+  private async current(
+    entry: RegisteredFactory,
+    key: string,
+    read: SourceRead,
+  ): Promise<FactoryRuntime> {
+    const pool = await this.builds();
+    const newest = await pool.get(key)?.catch(() => undefined);
+    if (newest === undefined) return this.prepare(entry, read);
+    const loaded = await this.load(entry, read);
     if (factoryDigest(loaded.validated) === newest.digest) return newest;
     // The files changed since the newest build: it is kept only for the runs that use it.
-    if ((this.users.get(newest) ?? 0) === 0)
-      await newest.driver.close().catch(() => undefined);
-    else {
-      const set = this.retired.get(entry.id) ?? new Set<FactoryRuntime>();
-      set.add(newest);
-      this.retired.set(entry.id, set);
-    }
-    return this.newest(entry, this.assemble(entry, loaded));
+    await pool.replace(key, newest);
+    return pool.newest(key, this.assemble(entry, loaded));
   }
 
-  /** A run ended on `build`: a replaced build no run uses any more is closed. */
-  private async unuse(
+  private async build(
     entry: RegisteredFactory,
-    build: FactoryRuntime,
-  ): Promise<void> {
-    const left = (this.users.get(build) ?? 1) - 1;
-    if (left > 0) {
-      this.users.set(build, left);
-      return;
-    }
-    this.users.delete(build);
-    if (this.retired.get(entry.id)?.delete(build))
-      await build.driver.close().catch(() => undefined);
+    read: SourceRead,
+  ): Promise<FactoryRuntime> {
+    return this.assemble(entry, await this.load(entry, read));
   }
 
-  private async build(entry: RegisteredFactory): Promise<FactoryRuntime> {
-    return this.assemble(entry, await this.load(entry));
-  }
-
-  /** Reads and validates the factory's files; refuses invalid files and a changed name. */
-  private async load(entry: RegisteredFactory): Promise<LoadedFactory> {
+  /** Reads and validates the factory's files from `read` (the validator loads here, 373); refuses invalid files and a changed name. */
+  private async load(
+    entry: RegisteredFactory,
+    read: SourceRead,
+  ): Promise<LoadedFactory> {
     const config = this.config();
+    const { validateFactory } = await import("../load/index.js");
     const { effective: validated, diagnostics } = await validateFactory(
-      entry.path,
+      read.root,
       {
         defaultHarnessType: config.defaultHarness,
         ...componentSourceOptions(config, this.env),
+        offline: read.offline === true,
       },
     );
     if (!validated)
@@ -390,14 +352,15 @@ export class Runtime {
         `factory.yaml now names the factory ${validated.name}, but it is registered as ${entry.name}; run: ofs register ${entry.path}`,
       );
     }
-    return { config, validated, diagnostics };
+    return { config, validated, diagnostics, read };
   }
 
   /** Builds the driver and executor of a validated factory, after the machine's checks. */
   private async assemble(
     entry: RegisteredFactory,
-    { config, validated, diagnostics }: LoadedFactory,
+    { config, validated, diagnostics, read }: LoadedFactory,
   ): Promise<FactoryRuntime> {
+    const assembly = await import("./assembly.js");
     const problems: Diagnostic[] = [];
     const { adapters, diagnostics: adapterDiagnostics } = resolveAdapters(
       config.adapters,
@@ -406,18 +369,18 @@ export class Runtime {
     // Workers with a role (`x-role`) get the adapter and model this machine maps the role to.
     const roles = applyRoles(validated, config.roles ?? {}, adapters);
     const effective = roles.effective;
-    problems.push(...roles.diagnostics);
     problems.push(
-      ...checkCapabilities(effective, adapters, {
+      ...roles.diagnostics,
+      ...assembly.checkCapabilities(effective, adapters, {
         acknowledgeLocalRunner: config.acknowledgeLocalRunners,
         // A review picks one of the role's candidates per task: warn about all of their adapters.
         alsoRunsOn: workerRoleAdapters(effective, config.roles ?? {}),
       }),
       // A command stage whose shell this machine lacks fails every visit, and there is nobody to
       // ask again: the factory is refused before a task starts (docs/execution.md).
-      ...checkRunShells(effective, this.env),
+      ...assembly.checkRunShells(effective, this.env),
     );
-    const factoryPolicy = factoryPermissionPolicy({
+    const factoryPolicy = assembly.factoryPermissionPolicy({
       factory: effective,
       machine: config.permissions,
       env: this.env,
@@ -458,39 +421,45 @@ export class Runtime {
         env: this.env,
         // Turns that belong to no stage (a judge, an improvement proposal) carry no limits
         // of their own: the factory's defaults are the driver's (docs/harness.md).
-        turnLimits: turnLimits(factoryDefaults(effective).turn),
+        turnLimits: turnLimits(assembly.factoryDefaults(effective).turn),
+        prices: config.prices,
       };
       if (context.onEvent) driverOptions.onEvent = context.onEvent;
-      return new AcpAgentDriver(driverOptions);
+      return new assembly.AcpAgentDriver(driverOptions);
     };
     const driver = createDriver(store.sessions);
-    const workspaces = new GitWorktreeWorkspaces({
+    const workspaces = new assembly.GitWorktreeWorkspaces({
       checkoutFor: (repo) => findCheckout(this.config(), repo),
     });
     const runtimeOptions: FactoryRuntimeOptions = {
+      executorClass: (await import("../exec/executor.js")).Executor,
       // The factory's own files, before this machine's roles: the machine config is not in it.
       digest: factoryDigest(validated),
-      fresh: () => this.freshDigest(entry),
-      review: new ReviewPolicy({ roles: config.roles ?? {} }),
+      // Read again from the same source: the working tree, or the same commit (414).
+      fresh: async () =>
+        factoryDigest((await this.load(entry, read)).validated),
+      review: assembly.reviewPolicyFor(config.roles ?? {}, validated, adapters),
       // The commands the runtime runs for this factory see the fixed list and the names this
       // machine passes through, and nothing else of the runtime's environment (docs/config.md).
       commands: { parent: this.env, pass: config.commands.env.pass },
-      identities: machineIdentities(config, this.env, this.forge),
+      identities: assembly.machineIdentities(config, this.env, this.forge),
+      leaseTtlMs: this.options.leaseTtlMs,
+      cancelPollMs: this.pollMs,
     };
-    if (this.options.leaseTtlMs !== undefined)
-      runtimeOptions.leaseTtlMs = this.options.leaseTtlMs;
-    const prepared = new FactoryRuntime(
-      entry,
-      effective,
-      store,
-      driver,
-      warnings,
-      workspaces,
+    const built = await import("./factory-runtime.js");
+    const prepared = new built.FactoryRuntime(
+      { entry, effective, store, driver, warnings, workspaces },
       runtimeOptions,
     );
     prepared.createDriver = createDriver;
     return prepared;
   }
+}
+
+/** The key of a build: the factory and the source of its files, `worktree` or a commit (414). */
+function buildKey(entry: RegisteredFactory, read: SourceRead): string {
+  // A build validated offline is not one a run may use.
+  return `${entry.id}\n${read.key}${read.offline ? "\noffline" : ""}`;
 }
 
 /** Opens the runtime for this machine (`$OFS_HOME` from `env`). Close it when done. */

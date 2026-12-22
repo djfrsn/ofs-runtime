@@ -115,21 +115,34 @@ describe("a task as the agent sees it", () => {
           },
         },
         result: { note: long },
-        costUsd: 0.25,
+        cost: {
+          turns: 3,
+          reportedUsd: 0.25,
+          estimatedUsd: 0.01,
+          reported: 1,
+          estimated: 1,
+          notReported: 1,
+        },
       });
       expect(view.meaning).toBe(statusMeaning("failed"));
       expect(view.failureReason).toBe(cut(long, 2000));
       expect(view.failureReason).toHaveLength(2000);
-      expect(view.openGate?.note).toBe(HUMAN_ONLY_NOTE);
+      expect(view.openGate?.humanAnswersOnly).toBe(HUMAN_ONLY_NOTE);
       expect(
-        view.moreOpenGates?.map((g) => [g.allowedAnswers, g.note]),
+        view.moreOpenGates?.map((g) => [g.allowedAnswers, g.humanAnswersOnly]),
       ).toEqual([[{ freeText: "Say why." }, HUMAN_ONLY_NOTE]]);
       expect(view.outputs["implement"]?.outputs).toEqual({
         list: [...Array.from({ length: 50 }, (_, i) => i), "… 2 more items"],
         text: cut(long, 1500),
       });
       expect(view.result).toEqual({ note: cut(long, 1500) });
+      // An estimate is never read as a reported cost: two fields, and a sentence that says which
+      // part of the sum is which.
       expect(view.costUsd).toBe(0.25);
+      expect(view.estimatedCostUsd).toBe(0.01);
+      expect(view.cost).toBe(
+        "$0.2500 reported; ~$0.0100 estimated over 1 turn; 1 turn reported no cost",
+      );
 
       // A task waiting to run a command again says when the next run is due, so an agent that
       // relays the status says that nothing has to be done to it (docs/execution.md).

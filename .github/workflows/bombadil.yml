@@ -1,0 +1,139 @@
+name: Bombadil
+
+on:
+  schedule:
+    - cron: '37 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: bombadil
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: read
+    outputs:
+      run: ${{ steps.history.outputs.run }}
+    steps:
+      - name: Check for a previous run on this commit
+        id: history
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          api="repos/$GITHUB_REPOSITORY/actions"
+          previous=$(gh api "$api/workflows/bombadil.yml/runs?branch=main&head_sha=$GITHUB_SHA&status=completed" \
+            --jq 'first(.workflow_runs[] | select(.conclusion == "success" or .conclusion == "failure") | [.id, .conclusion] | @tsv) // empty')
+          if [[ -n "$previous" ]]; then
+            read -r id result <<< "$previous"
+            # A failed history lookup is different from a failed exploration.
+            if [[ "$result" == failure ]]; then
+              result=$(gh api "$api/runs/$id/jobs" --jq '.jobs[] | select(.name == "explore") | .conclusion')
+            fi
+            if [[ "$result" == success || "$result" == failure ]]; then
+              echo "Skipping unchanged main at $GITHUB_SHA (run $id)." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          fi
+          echo "run=true" >> "$GITHUB_OUTPUT"
+
+  explore:
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            ui/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: ui
+      - run: npm run build
+      - name: Install Bombadil v0.9.0
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o bombadil https://github.com/antithesishq/bombadil/releases/download/v0.9.0/bombadil-x86_64-linux
+          echo '8c5d4a2963a2856931f3251630c5627b8b5e84cd1c5f02f0198f6db23c00b7a4  bombadil' | sha256sum -c -
+          chmod +x bombadil
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      - name: Explore the fixture and shrink violations
+        id: explore
+        shell: bash
+        run: |
+          export CHROME
+          CHROME=$(command -v google-chrome)
+          "$CHROME" --version
+          fixture=$(mktemp -d)
+          address=$(mktemp)
+          node bombadil/serve.mjs "$fixture" > "$address" &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true; wait "$server" || true' EXIT
+          for _ in {1..100}; do
+            kill -0 "$server"
+            if read -r URL < "$address"; then break; fi
+            sleep 0.1
+          done
+          [[ "$URL" =~ ^http://127\.0\.0\.1:[0-9]+/$ ]] || { echo "Missing fixture URL"; exit 1; }
+
+          options=(--headless --chrome-variant full --no-sandbox --no-screenshots)
+          start=$SECONDS
+          status=0
+          bombadil browser test "${options[@]}" --time-limit 60s \
+            --output-path run.bin "$URL" bombadil/spec.ts > bombadil.log 2>&1 || status=$?
+          echo "Bombadil exited $status after $((SECONDS - start)) s" | tee -a "$GITHUB_STEP_SUMMARY"
+          case "$status" in
+            0) ;;
+            2) echo "violation=true" >> "$GITHUB_OUTPUT" ;;
+            *) cat bombadil.log; exit "$status" ;;
+          esac
+          if states=$(bombadil trace --json run.bin | wc -l); then
+            echo "States: $states" | tee -a "$GITHUB_STEP_SUMMARY"
+          elif [[ "$status" == 0 ]]; then
+            exit 1
+          fi
+          if [[ "$status" == 0 ]]; then exit 0; fi
+
+          grep -oE '[[:alnum:]_$]+ was violated' bombadil.log | cut -d' ' -f1 | sort -u > properties || true
+          if [[ ! -s properties ]]; then
+            echo "No property names found. See bombadil.log." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          while read -r property; do
+            echo "### $property" | tee -a "$GITHUB_STEP_SUMMARY"
+            file="shrunk-$property.bin"
+            bombadil browser shrink "${options[@]}" --time-limit 2m --property "$property" \
+              --trace run.bin --output-path "$file" "$URL" bombadil/spec.ts \
+              >> bombadil.log 2>&1 || echo "Shrink failed. See bombadil.log." >> "$GITHUB_STEP_SUMMARY"
+            if [[ -s "$file" ]]; then
+              {
+                echo '~~~'
+                bombadil trace "$file" || echo "Cannot read $file"
+                echo '~~~'
+              } | tee -a "$GITHUB_STEP_SUMMARY"
+            fi
+          done < properties
+          exit 2
+
+      - uses: actions/upload-artifact@v4
+        if: failure() && steps.explore.outputs.violation == 'true'
+        with:
+          name: bombadil
+          retention-days: 14
+          path: |
+            bombadil.log
+            run.bin
+            shrunk-*.bin

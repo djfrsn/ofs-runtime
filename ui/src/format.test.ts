@@ -10,6 +10,7 @@ import {
   clock,
   costText,
   duration,
+  estimatedNote,
   money,
   msText,
   NOT_REPORTED,
@@ -75,26 +76,77 @@ test("tokens, shares and sizes; a value not reported is never a zero", () => {
 });
 
 test("a cost says its gaps, and one no turn reported is never $0.00", () => {
-  const base = { inputTokens: null, outputTokens: null };
+  const base = {
+    inputTokens: null,
+    outputTokens: null,
+    estimatedUsd: null,
+    estimated: 0,
+  };
   expect(costText({ ...base, usd: null, reported: 0, notReported: 0 })).toEqual(
-    { main: "—", note: "no agent turns", missing: true },
+    { main: "—", note: "no agent turns", missing: true, estimated: false },
   );
   expect(costText({ ...base, usd: null, reported: 0, notReported: 2 })).toEqual(
-    { main: "not reported", note: "2 turns reported no cost", missing: true },
+    {
+      main: "not reported",
+      note: "2 turns reported no cost",
+      missing: true,
+      estimated: false,
+    },
   );
   expect(costText({ ...base, usd: 1.2, reported: 1, notReported: 1 })).toEqual({
     main: "$1.20",
     note: "1 turn reported no cost",
     missing: false,
+    estimated: false,
   });
   expect(costText({ ...base, usd: 0, reported: 3, notReported: 0 })).toEqual({
     main: "$0.00",
     note: null,
     missing: false,
+    estimated: false,
   });
   expect(turnsWithNoCost(1)).toBe("1 turn reported no cost");
   expect(turnsWithNoCost(3)).toBe("3 turns reported no cost");
   expect(plural(1, "child", "children")).toBe("1 child");
+});
+
+test("an estimated cost is marked as one and is never added into a reported sum", () => {
+  const base = { inputTokens: null, outputTokens: null };
+  // Nothing reported, everything estimated: the amount is shown, marked as an estimate.
+  expect(
+    costText({
+      ...base,
+      usd: null,
+      reported: 0,
+      estimatedUsd: 0.0042,
+      estimated: 2,
+      notReported: 0,
+    }),
+  ).toEqual({
+    main: "~$0.0042",
+    note: "~$0.0042 estimated from token prices over 2 turns",
+    missing: false,
+    estimated: true,
+  });
+  // A mixed sum: the number is the reported cost, and the note says what is estimated beside it.
+  expect(
+    costText({
+      ...base,
+      usd: 1.2,
+      reported: 1,
+      estimatedUsd: 0.5,
+      estimated: 1,
+      notReported: 1,
+    }),
+  ).toEqual({
+    main: "$1.20",
+    note: "~$0.50 estimated from token prices over 1 turn · 1 turn reported no cost",
+    missing: false,
+    estimated: false,
+  });
+  expect(estimatedNote(0.5, 1)).toBe(
+    "~$0.50 estimated from token prices over 1 turn",
+  );
 });
 
 test("times are local, say a gap as a dash, and keep a text that is no time", () => {

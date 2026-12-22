@@ -121,10 +121,22 @@ function columns(props: {
       key: "task",
       header: "Task",
       className: "w-24",
+      // The ticket key under the id: which slice of the plan this task is (`ofs run --ticket`).
       cell: (task) => (
-        <a href={taskLink(task)} className="font-mono">
-          <Verbatim>{task.id}</Verbatim>
-        </a>
+        <>
+          <a href={taskLink(task)} className="font-mono">
+            <Verbatim>{task.id}</Verbatim>
+          </a>
+          {task.ticket === undefined ? null : (
+            // `break-all`: a key of 64 letters has nothing to wrap at, and the column is narrow.
+            <span
+              data-slot="task-ticket"
+              className="block font-mono text-sm text-muted break-all"
+            >
+              <Verbatim>{task.ticket}</Verbatim>
+            </span>
+          )}
+        </>
       ),
     },
     {

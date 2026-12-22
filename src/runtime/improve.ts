@@ -16,10 +16,12 @@ import type { ProposalRecord } from "../improve/records.js";
 import { IMPROVE_SYSTEM_PROMPT } from "../improve/prompt.js";
 import type { Pattern } from "../improve/patterns.js";
 import { improveSettings } from "../improve/settings.js";
+import { TASK_ID_PATTERN } from "../exec/ids.js";
 import { validateFactory } from "../load/index.js";
 import type { EffectiveWorker } from "../model/types.js";
 import { componentSourceOptions } from "../registry/config.js";
 import { chooseFactory } from "./api.js";
+import { taskNamed } from "./records.js";
 import type { Runtime } from "./runtime.js";
 
 export { ImproveError } from "../improve/record-write.js";
@@ -75,8 +77,21 @@ export async function runImprove(
   const entry = await chooseFactory(runtime, options.factory);
   const request: ReportRequest = {};
   if (options.since !== undefined) request.since = options.since;
-  if (options.task !== undefined) request.task = options.task;
+  // `task` is a task id or a ticket key only one task of this factory carries (403); the
+  // factory is known only here, so a key is resolved in its store. A task id needs no lookup.
+  if (options.task !== undefined) {
+    request.task = TASK_ID_PATTERN.test(options.task)
+      ? options.task
+      : taskNamed(
+          runtime.store(entry),
+          options.task,
+          `${entry.name} (${entry.id})`,
+        ).id;
+  }
   if (options.includeUnvalidated) request.includeUnvalidated = true;
+  // The report and the worker read the same files: the source a new task would read (414).
+  const read = await runtime.source(entry, undefined, { withState: false });
+  request.root = read.root;
   const report = await improveReport(runtime, entry, runtime.env, request);
   const chosen = pick(report, options.pattern);
   const candidates = report.patterns.filter((p) => p.candidate);
@@ -92,7 +107,7 @@ export async function runImprove(
   if (typeof chosen === "string")
     return { kind: "none", report, reason: chosen };
 
-  const prepared = await runtime.prepare(entry);
+  const prepared = await runtime.prepare(entry, read);
   const createDriver = prepared.createDriver;
   if (!createDriver)
     throw new Error(`factory ${entry.name} has no driver factory`);

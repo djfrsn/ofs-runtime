@@ -21,7 +21,7 @@ import {
   retryTask as writeRetry,
   type Who,
 } from "../exec/interventions.js";
-import { TERMINAL_STATUSES } from "../exec/store.js";
+import { TERMINAL_STATUSES, type TaskRecord } from "../exec/store.js";
 import type { RegisteredFactory } from "../registry/config.js";
 import type { FinallyStep } from "../exec/finally-steps.js";
 import { AGENT_SESSION_MARKER } from "../harness/env.js";
@@ -37,6 +37,7 @@ import {
   gateSummary,
   locateGate,
   locateTask,
+  storedTicket,
   taskSummary,
   type GateSummary,
   type TaskSummary,
@@ -89,7 +90,7 @@ export function agentMarker(env: NodeJS.ProcessEnv): string | undefined {
 export class HumanOnlyError extends Error {
   constructor(action: string, why: string) {
     super(
-      `refusing to ${action}: ${why}. Only a person answers gates, cancels, retries or resolves tasks, accepts a changed factory, and starts or dismisses factory proposals; run the command in your own terminal.`,
+      `refusing to ${action}: ${why}. Only a person answers gates, cancels, retries or resolves tasks, accepts a changed factory, changes where one is read from or unregisters one with tasks, and starts or dismisses factory proposals; run the command in your own terminal.`,
     );
   }
 }
@@ -98,7 +99,10 @@ export class HumanOnlyError extends Error {
  * Throws when the runtime's environment (for the CLI: the process environment) carries an agent
  * marker, or when this process runs inside an agent session the runtime started.
  */
-export function assertHuman(runtime: Runtime, action: string): void {
+export function assertHuman(
+  runtime: Pick<Runtime, "env">,
+  action: string,
+): void {
   const own = process.env[AGENT_SESSION_MARKER];
   const marker =
     own !== undefined && own !== ""
@@ -144,7 +148,13 @@ export function answerGate(
   if (answer.choice !== undefined) input.choice = answer.choice;
   if (answer.text !== undefined) input.text = answer.text;
   const gate = writeAnswer(store, gateId, input, who.by ?? "human");
-  return gateSummary(entry, gate, store.now());
+  // The answer names the task's ticket key beside its id, as every other reader does (403).
+  return gateSummary(
+    entry,
+    gate,
+    store.now(),
+    storedTicket(store, gate.taskId),
+  );
 }
 
 /**
@@ -154,14 +164,17 @@ export function answerGate(
  */
 export async function cancelTask(
   runtime: Runtime,
-  taskId: string,
+  named: string,
   options: HumanActor & {
     reason?: string;
     onFinallyStep?: (step: FinallyStep) => void;
   } = {},
 ): Promise<TaskSummary> {
   assertHuman(runtime, "cancel a task");
-  const { entry, store } = locateTask(runtime, taskId);
+  // The task is named by its id or by a ticket key only one task carries (decision 403);
+  // everything after this point uses the task's own id.
+  const { entry, store, task } = locateTask(runtime, named);
+  const taskId = task.id;
   writeCancel(store, taskId, {
     by: options.by ?? "human",
     channel: options.channel ?? "cli",
@@ -178,25 +191,24 @@ export async function cancelTask(
     const config = runtime.config();
     const run: Parameters<typeof runFinallyForTask>[3] = {
       commands: { parent: runtime.env, pass: config.commands.env.pass },
+      // The steps of the task's own source: a branch task's commit (415).
+      root: (await runtime.source(entry, taskId, { withState: false })).root,
     };
     if (options.onFinallyStep !== undefined) run.onStep = options.onFinallyStep;
     await runFinallyForTask(entry, store, taskId, run);
   }
-  return taskSummary(
-    entry,
-    store.getTask(taskId) ?? locateTask(runtime, taskId).task,
-    store,
-  );
+  return taskSummary(entry, store.getTask(taskId) ?? task, store);
 }
 
 /** Makes a failed task runnable again from the step that failed. */
 export function retryTask(
   runtime: Runtime,
-  taskId: string,
+  named: string,
   options: HumanActor & { note?: string } = {},
 ): TaskSummary {
   assertHuman(runtime, "retry a task");
-  const { entry, store } = locateTask(runtime, taskId);
+  const { entry, store, task } = locateTask(runtime, named);
+  const taskId = task.id;
   writeRetry(store, taskId, {
     by: options.by ?? "human",
     channel: options.channel ?? "cli",
@@ -205,11 +217,7 @@ export function retryTask(
       : {}),
     ...(options.note !== undefined ? { note: options.note } : {}),
   });
-  return taskSummary(
-    entry,
-    store.getTask(taskId) ?? locateTask(runtime, taskId).task,
-    store,
-  );
+  return taskSummary(entry, store.getTask(taskId) ?? task, store);
 }
 
 /**
@@ -265,16 +273,16 @@ function actorOf(actor: HumanActor): Who {
  */
 export async function acceptFactoryChange(
   runtime: Runtime,
-  taskId: string,
+  named: string,
   actor: HumanActor = {},
 ): Promise<AcceptedChange> {
   assertHuman(runtime, "accept a factory change");
-  const { entry, store } = locateTask(runtime, taskId);
-  const digest = await runtime.freshDigest(entry);
-  const accepted = acceptFactory(store, taskId, digest, actorOf(actor));
-  const task = locateTask(runtime, taskId).task;
+  const { entry, store, task } = locateTask(runtime, named);
+  // From the task's own source: the working tree as it is now, or the task's commit (415).
+  const digest = await runtime.freshDigest(entry, task.id);
+  const accepted = acceptFactory(store, task.id, digest, actorOf(actor));
   const out: AcceptedChange = {
-    task: taskSummary(entry, task, store),
+    task: taskSummary(entry, store.getTask(task.id) ?? task, store),
     digest: accepted.digest,
   };
   if (accepted.from !== undefined) out.from = accepted.from;
@@ -293,20 +301,38 @@ export async function acceptFactoryChanges(
 ): Promise<AcceptedChange[]> {
   assertHuman(runtime, "accept a factory change");
   const store = runtime.store(entry);
-  const digest = await runtime.freshDigest(entry);
-  const out: AcceptedChange[] = [];
+  // Each task from its own source (415), one read per source, and every source read and
+  // validated before the first acceptance is written: a source that fails accepts nothing.
+  const digests = new Map<string, Promise<string>>();
+  const changed: { task: TaskRecord; current: string; digest: string }[] = [];
   for (const task of store.listTasks()) {
     if (TERMINAL_STATUSES.includes(task.status)) continue;
     const current = factoryState(store, task.id).digest;
-    if (current === undefined || current === digest) continue;
-    acceptFactory(store, task.id, digest, actorOf(actor));
-    out.push({
-      task: taskSummary(entry, store.getTask(task.id) ?? task, store),
-      from: current,
-      digest,
-    });
+    if (current === undefined) continue;
+    const read = await runtime.source(entry, task.id, { withState: false });
+    const reading =
+      digests.get(read.key) ?? runtime.freshDigest(entry, task.id);
+    digests.set(read.key, reading);
+    const digest = await reading;
+    if (current !== digest) changed.push({ task, current, digest });
   }
-  return out;
+  // One transaction for the batch, each task checked again inside it: one that ended, or whose
+  // digest another process accepted meanwhile, is left as it now is, not refused half-way.
+  return store.transaction(() => {
+    const out: AcceptedChange[] = [];
+    for (const { task, current, digest } of changed) {
+      const now = store.getTask(task.id);
+      if (!now || TERMINAL_STATUSES.includes(now.status)) continue;
+      if (factoryState(store, task.id).digest !== current) continue;
+      acceptFactory(store, task.id, digest, actorOf(actor));
+      out.push({
+        task: taskSummary(entry, store.getTask(task.id) ?? task, store),
+        from: current,
+        digest,
+      });
+    }
+    return out;
+  });
 }
 
 /** The change in words: `abc123def456 -> 0f1e2d3c4b5a`. */

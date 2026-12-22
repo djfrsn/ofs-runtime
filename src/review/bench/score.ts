@@ -17,6 +17,8 @@ export type ReviewOutcome =
   | "clean-approved"
   /** Clean: changes requested. */
   | "false-alarm"
+  /** A replayed round (plain files): reviewed, with no expected outcome. */
+  | "replayed"
   /** No valid review result (after the one retry). Counts as not caught, or as a false alarm on a clean case. */
   | "error";
 
@@ -50,7 +52,7 @@ function isCatch(
 }
 
 export function scoreReview(
-  benchCase: BenchCase,
+  benchCase: Pick<BenchCase, "bug">,
   result: ReviewResult | undefined,
   tolerance: number,
 ): ReviewOutcome {

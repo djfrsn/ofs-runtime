@@ -174,7 +174,7 @@ describe("standingSection", () => {
 });
 
 describe("the prompt outside a task, and the brief", () => {
-  it("has no standing section, and a brief that lets instructions approve with findings", () => {
+  it("has no standing section, and a brief under which a note is listed and never blocks", () => {
     const prompt = reviewPrompt({
       title: "trial",
       context: readReviewContext([], "Add greet."),
@@ -182,10 +182,11 @@ describe("the prompt outside a task, and the brief", () => {
       protocol: "PROTOCOL",
     });
     expect(prompt).not.toContain("## Where this review stands");
-    // The brief must not forbid what a factory's own instructions may ask for at a late review.
-    expect(REVIEW_BRIEF).not.toContain("Approve only when you found none");
+    // What is found beyond the blocking kinds still reaches the person who merges: as a note,
+    // under either verdict. The verdict itself is derived by the runtime, not ruled by a prompt.
     expect(REVIEW_BRIEF).toContain(
-      "or when the instructions that follow say to approve with the findings listed",
+      'Everything else you notice is a note (`blocks: "none"`). List it. It never blocks.',
     );
+    expect(REVIEW_BRIEF).toContain("the runtime derives it");
   });
 });

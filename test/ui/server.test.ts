@@ -121,6 +121,8 @@ describe("routes", () => {
     expect(o.factories[0]?.cost.today).toEqual({
       usd: 0.096,
       reported: 3,
+      estimatedUsd: null,
+      estimated: 0,
       notReported: 0,
       inputTokens: 10000,
       outputTokens: 1110,
@@ -133,6 +135,13 @@ describe("routes", () => {
   it("tasks: every task with its row numbers; filters by factory and status; bad filters are refused", async () => {
     const all = await json<TasksResponse>(port, "/api/tasks");
     expect(all.tasks).toHaveLength(12);
+    const waiting = task("waiting");
+    const row = all.tasks.find((t) => t.id === waiting);
+    const header = await json<TaskResponse>(port, `/api/task/${waiting}`);
+    expect(row?.factoryDigest).toBeDefined();
+    expect(row?.factoryDigest).toBe(header.task.factoryDigest);
+    expect(row?.holds).toEqual(header.task.holds);
+    expect(row?.cost).toEqual(header.task.cost);
     const kickback = all.tasks.find((t) => t.id === task("kickback"));
     expect(kickback).toMatchObject({
       status: "completed",
@@ -143,6 +152,8 @@ describe("routes", () => {
     expect(queued?.cost).toEqual({
       usd: null,
       reported: 0,
+      estimatedUsd: null,
+      estimated: 0,
       notReported: 0,
       inputTokens: null,
       outputTokens: null,

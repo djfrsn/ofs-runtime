@@ -31,6 +31,7 @@ import type {
 } from "../../src/improve/records.js";
 import { improveFactory, HumanOnlyError } from "../../src/runtime/human.js";
 import { openRuntime } from "../../src/runtime/runtime.js";
+import { copyGitFixture } from "../helpers/repo-template.js";
 import {
   cli,
   fakeDrivers,
@@ -150,13 +151,16 @@ async function setup(
   let repo: string | undefined;
   let factory: string;
   if (options.git !== false) {
-    repo = temp("repo");
-    gitIn(repo, "init", "-q", "-b", "main");
-    factory = writeE2EFactory(join(repo, "factory"), options);
-    mkdirSync(join(repo, "src"), { recursive: true });
-    writeFileSync(join(repo, "src/app.txt"), "product code\n");
-    gitIn(repo, "add", ".");
-    gitIn(repo, "commit", "-q", "-m", "initial");
+    const scenario = `improve-propose/${options.suite !== false}/${options.maxTurns ?? "default"}`;
+    repo = copyGitFixture(temp("repo"), scenario, (seed) => {
+      gitIn(seed, "init", "-q", "-b", "main");
+      writeE2EFactory(join(seed, "factory"), options);
+      mkdirSync(join(seed, "src"), { recursive: true });
+      writeFileSync(join(seed, "src/app.txt"), "product code\n");
+      gitIn(seed, "add", ".");
+      gitIn(seed, "commit", "-q", "-m", "initial");
+    });
+    factory = join(repo, "factory");
   } else {
     factory = writeE2EFactory(temp("plain"), options);
   }
@@ -688,10 +692,14 @@ describe("ofs improve: used signals", () => {
     const s = await setup();
     const record = (await improve(s, [GOOD])).record!;
     const repo = s.repo!;
+    const before = await report(s);
+    expect(before.excluded.used).toBe(0);
+    expect(before.openProposals[record.pattern.id]).toEqual([record.id]);
     git(repo, "merge", "-q", "--ff-only", record.git!.branch);
     expect((await list(s)).map((v) => v.current)).toEqual(["merged"]);
     const after = await report(s);
     expect(after.excluded.used).toBe(3);
+    expect(after.openProposals[record.pattern.id]).toBeUndefined();
     expect(after.patterns.some((p) => p.candidate)).toBe(false);
     expect(
       (

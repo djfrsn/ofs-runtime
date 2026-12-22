@@ -183,12 +183,11 @@ export function viewProposal(record: ProposalRecord): ProposalView {
 }
 
 /** Event ids of the signals behind proposals a person merged or dismissed: they are not counted again. */
-export function usedEventIds(records: readonly ProposalRecord[]): Set<string> {
+export function usedEventIds(proposals: readonly ProposalView[]): Set<string> {
   const out = new Set<string>();
-  for (const r of records) {
-    const state = proposalState(r);
-    if (state === "merged" || state === "dismissed")
-      for (const id of r.pattern.eventIds) out.add(id);
+  for (const proposal of proposals) {
+    if (proposal.current === "merged" || proposal.current === "dismissed")
+      for (const id of proposal.pattern.eventIds) out.add(id);
   }
   return out;
 }

@@ -3,7 +3,13 @@
  * stays small; every gate carries the command the human runs and the statement that the agent
  * must not run it.
  */
+import type { FactorySourceRecord } from "../exec/factory-source-types.js";
 import type { TaskResolution } from "../exec/resolution.js";
+import {
+  costTotalsText,
+  turnEffortLine,
+  turnEffortsText,
+} from "../exec/turn-cost.js";
 import type { GateSummary, TaskDetail, TaskSummary } from "../runtime/api.js";
 import type { Json } from "../model/types.js";
 
@@ -43,6 +49,11 @@ export interface AgentGate {
   gateId: string;
   factory: string;
   taskId: string;
+  /**
+   * The ticket key of the gate's task, beside its id: which slice of the plan the gate belongs to
+   * (`ofs run --ticket`). Absent when the task carries none.
+   */
+  ticket?: string;
   stage: string;
   gate: string;
   question: string;
@@ -53,11 +64,48 @@ export interface AgentGate {
   openedAt: string;
   /** The commands the human runs, one per allowed answer. */
   humanRunsOneOf: string[];
-  note: string;
+  /**
+   * The standing statement that only the human answers a gate. It was called `note` until the
+   * note of `ofs gate note` took that name (decision 393): one record cannot have two fields
+   * called `note`, and the note is the one a reader looks for under that name.
+   */
+  humanAnswersOnly: string;
+  /**
+   * Who is looking at this gate and what they are doing, when someone said so (`ofs gate note`,
+   * docs/cli.md). It is a record, not a claim on the gate: it neither answers it nor keeps anyone
+   * from answering, and **this server cannot write one** — only the CLI does.
+   */
+  note?: AgentGateNote;
+}
+
+/** The note on a gate, as an agent-facing record carries it. */
+interface AgentGateNote {
+  /** `human` for a person, `delegate` for a delegate of one. */
+  by: string;
+  delegate?: string;
+  text: string;
+  at: string;
+  /** True when the note is older than the machine's limit (docs/config.md). */
+  stale: boolean;
+}
+
+/** The gate's note for an agent, or nothing when no note stands on it. */
+function agentGateNote(gate: GateSummary): AgentGateNote | undefined {
+  const { note } = gate;
+  if (note === undefined) return undefined;
+  const out: AgentGateNote = {
+    by: note.by,
+    text: cut(note.text, 500),
+    at: note.at,
+    stale: note.stale,
+  };
+  if (note.delegate !== undefined) out.delegate = note.delegate;
+  return out;
 }
 
 export function agentGate(gate: GateSummary): AgentGate {
-  return {
+  const note = agentGateNote(gate);
+  const out: AgentGate = {
     gateId: gate.id,
     factory: gate.factory.name,
     taskId: gate.taskId,
@@ -72,8 +120,11 @@ export function agentGate(gate: GateSummary): AgentGate {
     ageSeconds: gate.ageSeconds,
     openedAt: gate.openedAt,
     humanRunsOneOf: gate.answerCommands,
-    note: HUMAN_ONLY_NOTE,
+    humanAnswersOnly: HUMAN_ONLY_NOTE,
   };
+  if (gate.ticket !== undefined) out.ticket = gate.ticket;
+  if (note !== undefined) out.note = note;
+  return out;
 }
 
 export interface AgentTask {
@@ -85,6 +136,11 @@ export interface AgentTask {
   updatedAt: string;
   entryStage?: string;
   failureReason?: string;
+  /**
+   * The ticket key of the task (`ofs run --ticket`, `start_task`'s `ticket`): the slice of the
+   * plan it is. It names the task wherever a task id does. Absent when it carries none.
+   */
+  ticket?: string;
   /** `waiting_retry`: when the next run of the waiting command stage is due. */
   retryDueAt?: string;
   /**
@@ -103,6 +159,17 @@ export interface AgentTask {
   };
   /** The task this one was started on top of (`ofs run --onto`), when it is on top of one. */
   onto?: string;
+  /**
+   * The reasoning level the task asked for, per role (`ofs run --effort`, `start_task`'s
+   * `effort`), when it asked for one.
+   */
+  effort?: Record<string, string>;
+  /**
+   * Where the task's factory was read from (the working tree or a branch, the commit, and for
+   * the working tree its state), from its `task.created`; absent for a task created before it
+   * was recorded (414).
+   */
+  factorySource?: FactorySourceRecord;
 }
 
 export function agentTask(task: TaskSummary, requestMax = 300): AgentTask {
@@ -114,6 +181,7 @@ export function agentTask(task: TaskSummary, requestMax = 300): AgentTask {
     createdAt: task.createdAt,
     updatedAt: task.updatedAt,
   };
+  if (task.ticket !== undefined) out.ticket = task.ticket;
   // A waiting task needs nothing done to it; the time says when it goes on by itself.
   if (task.retryDueAt !== undefined) out.retryDueAt = task.retryDueAt;
   if (task.resolved !== undefined) {
@@ -121,6 +189,9 @@ export function agentTask(task: TaskSummary, requestMax = 300): AgentTask {
   }
   if (task.entryStage !== undefined) out.entryStage = task.entryStage;
   if (task.onto !== undefined) out.onto = task.onto.task;
+  if (task.effort !== undefined) out.effort = task.effort;
+  if (task.factorySource !== undefined)
+    out.factorySource = { ...task.factorySource };
   if (task.delivery !== undefined) {
     out.pullRequest = {
       url: task.delivery.url,
@@ -171,6 +242,8 @@ interface AnsweredGate {
 
 /** A task, what its status means, where it is and the gate it waits at. */
 interface AgentTaskState extends AgentTask {
+  /** The acceptance criteria given with the request (`start_task`'s `criteria`), when it has any. */
+  criteria?: TaskDetail["criteria"];
   meaning: string;
   position: TaskDetail["position"];
   openGate: AgentGate | null;
@@ -183,7 +256,38 @@ interface AgentTaskProgress extends AgentTaskState {
   outputs: TaskDetail["outputs"];
   visits: TaskDetail["visits"];
   result?: Json;
+  /** Sum of the cost the adapters reported, in USD; absent when none reported one. */
   costUsd?: number;
+  /**
+   * Sum of the cost the runtime estimated for turns whose adapter reported none, in USD. It is
+   * **not** a reported cost and is never part of `costUsd`.
+   */
+  estimatedCostUsd?: number;
+  /** What the turns cost, in words: what was reported, what was estimated, what was neither. */
+  cost?: string;
+  /**
+   * The reasoning levels the agents reported for the task's turns, counted, in words
+   * (`medium (default) on 3 turns`). Absent before a turn ends. Not the level the task asked
+   * for, which is `effort`.
+   */
+  reportedEffort?: string;
+  /**
+   * Every completed turn in log order with the level its agent reported, one line each
+   * (`stage implement, attempt 1: claude-code/opus, effort high (selected)`). Absent before a
+   * turn ends.
+   */
+  turnEffort?: string[];
+}
+
+/** The effort of the task's turns, counted and per turn, as `get_task` carries them. */
+function effortOf(
+  turns: TaskDetail["reportedEffort"],
+): Pick<AgentTaskProgress, "reportedEffort" | "turnEffort"> {
+  if (turns === undefined || turns.length === 0) return {};
+  return {
+    reportedEffort: turnEffortsText(turns),
+    turnEffort: turns.map(turnEffortLine),
+  };
 }
 
 /** What `get_task` returns. */
@@ -201,6 +305,8 @@ function answeredGate(g: GateSummary): AnsweredGate {
 }
 
 export function agentTaskDetail(task: TaskDetail): AgentTaskDetail {
+  const criteria =
+    task.criteria === undefined ? {} : { criteria: task.criteria };
   const outputs: TaskDetail["outputs"] = {};
   for (const [stage, o] of Object.entries(task.outputs))
     outputs[stage] = { visit: o.visit, outputs: bounded(o.outputs) };
@@ -210,6 +316,7 @@ export function agentTaskDetail(task: TaskDetail): AgentTaskDetail {
   const [firstOpen, ...moreOpen] = task.openGates;
   const state: AgentTaskState = {
     ...agentTask(task, 2000),
+    ...criteria,
     meaning: statusMeaning(task.status),
     position: task.position,
     openGate: firstOpen ? agentGate(firstOpen) : null,
@@ -222,6 +329,16 @@ export function agentTaskDetail(task: TaskDetail): AgentTaskDetail {
     visits: task.visits,
   };
   if (task.result !== undefined) progress.result = bounded(task.result);
-  if (task.costUsd !== undefined) progress.costUsd = task.costUsd;
-  return { ...progress, workspace: task.workspace };
+  if (task.cost !== undefined && task.cost.turns > 0) {
+    if (task.cost.reportedUsd !== undefined)
+      progress.costUsd = task.cost.reportedUsd;
+    if (task.cost.estimatedUsd !== undefined)
+      progress.estimatedCostUsd = task.cost.estimatedUsd;
+    progress.cost = costTotalsText(task.cost);
+  }
+  return {
+    ...progress,
+    ...effortOf(task.reportedEffort),
+    workspace: task.workspace,
+  };
 }

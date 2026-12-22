@@ -4,9 +4,14 @@ import type { OfsEvent, TextRef, WorkspacePreparedPayload } from "./events.js";
 import { answererText } from "./answerer.js";
 import { describeDeliverEvent } from "../deliver/log-text.js";
 import { describeEdgeChoice } from "./edge-log.js";
+import { effortText } from "./effort.js";
+import { describeGateNoteEvent } from "./gate-note.js";
 import { describeHoldEvent } from "./hold-log.js";
+import { describePostReviewEvent } from "../review/post-log.js";
 import { resolvedLogText } from "./resolution.js";
+import { describeStepEvent, quote, stepDurationSuffix } from "./finally-log.js";
 import type { Store } from "./store.js";
+import { describeSessionConfigured, turnLineSuffix } from "./turn-cost.js";
 
 /** Reading and rendering the event log. No CLI dependencies: `ofs log` wraps these. */
 
@@ -39,9 +44,11 @@ const RUNTIME_ONLY = new Set([
   "runner.started",
   "runner.stopped",
   "error",
+  "work.stopped",
   "step.committed",
   "visit.counted",
   "turn.started",
+  "session.configured",
 ]);
 
 /** The prefix of a session key that names its task (`<taskId>:`). */
@@ -62,7 +69,10 @@ export function renderLogText(
     const text = describe(event, sessionKeyPrefix(event.taskId));
     if (text === undefined) continue;
     const prefix = options.deterministic ? "" : `${event.time} #${event.seq} `;
-    lines.push(`${prefix}${"  ".repeat(depth)}${text}`);
+    const cost = options.deterministic
+      ? ""
+      : `${stepDurationSuffix(event)}${turnLineSuffix(event)}`; // decision 363
+    lines.push(`${prefix}${"  ".repeat(depth)}${text}${cost}`);
     if (event.type === "scope.entered") depth += 1;
   }
   return lines.join("\n") + (lines.length ? "\n" : "");
@@ -75,13 +85,6 @@ export function renderTrace(events: readonly OfsEvent[]): string {
 
 function compact(value: Json): string {
   return JSON.stringify(value);
-}
-
-function quote(text: string, max = 160): string {
-  const flat = text.replace(/\s+/g, " ").trim();
-  return JSON.stringify(
-    flat.length > max ? `${flat.slice(0, max - 1)}…` : flat,
-  );
 }
 
 function textOf(ref: TextRef): string {
@@ -116,7 +119,7 @@ function describeTaskEvent(
 ): string | undefined {
   switch (e.type) {
     case "task.created":
-      return `task created: ${quote(e.payload.request)}${e.payload.entryStage ? ` (entry stage ${e.payload.entryStage})` : ""}`;
+      return `task created: ${quote(e.payload.request)}${e.payload.entryStage ? ` (entry stage ${e.payload.entryStage})` : ""}${e.payload.effort ? ` (effort ${effortText(e.payload.effort)})` : ""}`;
     case "task.completed":
       return `task completed`;
     case "task.failed":
@@ -133,6 +136,8 @@ function describeTaskEvent(
       return `runner stopped (${e.payload.status})`;
     case "error":
       return `error during ${e.payload.during}: ${e.payload.message}`;
+    case "work.stopped":
+      return `${e.payload.during} stopped: the task was ${e.payload.reason}`;
     default:
       return undefined;
   }
@@ -256,7 +261,7 @@ function describeOutputEvent(
   }
 }
 
-/** The command of a command stage, the wait it asks for, and the steps of `x-ofs.finally`. */
+/** The command of a command stage and the wait it asks for. */
 function describeCommandEvent(
   e: OfsEvent,
   _labels: EventLabels,
@@ -269,10 +274,6 @@ function describeCommandEvent(
     // The due time itself is left out: a trace holds no times, and the interval says the same.
     case "command.retry_scheduled":
       return `command asks to run again in ${e.payload.intervalSeconds}s (run ${e.payload.run}${e.payload.maxRuns === undefined ? "" : ` of ${e.payload.maxRuns}`})`;
-    case "finally.started":
-      return `finally ${e.payload.step} started (${e.payload.shell}, after ${e.payload.end}): ${quote(e.payload.command)}`;
-    case "finally.ended":
-      return `finally ${e.payload.step} ended: ${e.payload.result}${e.payload.result === "success" ? "" : ` (exit ${e.payload.exitCode ?? "none"})`}`;
     default:
       return undefined;
   }
@@ -415,13 +416,17 @@ const DESCRIBERS = [
   describeTurnEvent,
   describeOutputEvent,
   describeCommandEvent,
+  describeStepEvent,
   describeGateEvent,
   describeAnswerEvent,
+  describeGateNoteEvent,
   describeHoldEvent,
   describeDeliverEvent,
   describeMeasureEvent,
   describeReviewEvent,
+  describePostReviewEvent,
   describeProofEvent,
+  describeSessionConfigured,
 ];
 
 const targetText = (t: { kind: string; name?: string }): string =>
@@ -478,7 +483,7 @@ export function normalizeEvents(events: readonly OfsEvent[]): unknown[] {
     const out: unknown = JSON.parse(json);
     if (!isEventJson(out)) return out;
     delete out.factoryId;
-    if (out.type === "check.ran") out.payload["durationMs"] = 0;
+    if ("durationMs" in out.payload) out.payload["durationMs"] = 0;
     if (out.type === "runner.started" || out.type === "runner.stopped")
       out.payload["runner"] = "R";
     if (out.type === "runner.started" && out.payload["takeover"])

@@ -19,6 +19,7 @@ import {
   runTask,
   useProofTemp,
 } from "../proof/helpers.js";
+import { reviewResult } from "./helpers.js";
 
 const t = useProofTemp();
 const SUMMARY = "IMPLEMENTER-SUMMARY-52c1";
@@ -107,7 +108,7 @@ const RULES: FakeRule[] = [
     reply: {
       result: {
         status: "done",
-        outputs: { verdict: "approved", findings: [] },
+        outputs: reviewResult([], ["c1", "c2"]),
       },
     },
   },

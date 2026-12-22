@@ -18,10 +18,12 @@ import { checkEdgeList } from "./xofs-edge.js";
 import { checkStageDocuments } from "./xofs-documents.js";
 import {
   checkFinally,
+  NOT_ON_BLUEPRINT_CODES,
   refuseFinally,
   refuseFinallyElsewhere,
 } from "./xofs-finally.js";
 import { checkFactoryTracker, checkStageDeliver } from "./xofs-deliver.js";
+import { checkStageReadOnly } from "./xofs-read-only.js";
 import { checkStageRun } from "./xofs-run.js";
 
 // The rules of `x-ofs.atVisitLimit` and of the gate name the runtime keeps live next door;
@@ -48,6 +50,7 @@ export function checkStageXOfs(
   const out = [...misplaced, ...checkStageRun(stage, file, stagePointer)];
   out.push(...checkStageDeliver(stage, file, stagePointer));
   out.push(...checkStageDocuments(stage, file, stagePointer));
+  out.push(...checkStageReadOnly(stage, file, stagePointer));
   out.push(...duplicateCheckNames(value, file, at, "stage"));
   out.push(...checkTurn(value["turn"], file, pointer(at, "turn")));
   if (value["outputSchema"] !== undefined) {
@@ -160,6 +163,20 @@ export function checkWorkerXOfs(data: JsonObject, file: string): Diagnostic[] {
     ...validateXOfs("worker", value, file, at),
     ...refuseFinally(value, "a worker", file, at),
   ];
+}
+
+/**
+ * `x-ofs.poll` in an automation's frontmatter (docs/execution.md); its rules are in
+ * `rules/automations.ts`. Only `poll` is checked: the other keys of an automation's `x-ofs` were
+ * accepted before poll triggers existed, and still are.
+ */
+export function checkAutomationXOfs(
+  data: JsonObject,
+  file: string,
+): Diagnostic[] {
+  const value = data[KEY];
+  if (!isObject(value) || value["poll"] === undefined) return [];
+  return validateXOfs("poll", value["poll"], file, pointer("", KEY, "poll"));
 }
 
 /** `x-ofs` in a benchmark task file (outcome checks, scripted gate answers). */
@@ -290,7 +307,7 @@ export function checkAllXOfs(factory: JsonObject, file: string): Diagnostic[] {
   // Every other `x-ofs` of the document, so a place nobody listed is still refused.
   const reported = new Set(
     out
-      .filter((d) => d.code === "x-ofs/finally-not-on-blueprint")
+      .filter((d) => NOT_ON_BLUEPRINT_CODES.has(d.code))
       .map((d) => d.pointer ?? ""),
   );
   out.push(...refuseFinallyElsewhere(factory, file, reported));

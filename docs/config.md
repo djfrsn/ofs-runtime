@@ -23,6 +23,10 @@ factories:
   - id: docs-factory-8b07d4aa
     name: docs-factory
     path: /path/to/factories/docs
+    # Read the factory from what origin/main holds instead of the files in its folder
+    # (see "Where a factory is read from" below). Written by `ofs register --branch`.
+    source:
+      branch: origin/main
 
 # Repository -> local checkout (a git work tree). Key: owner/name, or forge:owner/name
 # when the factories on this machine declare the same owner/name on several forges.
@@ -61,8 +65,8 @@ limits:
     docs-factory: 1
 
 # The commands the runtime runs for a factory (a stage's x-ofs.checks, a gate's x-ofs.openIf,
-# a proof command, a benchmark task's checks, a command stage's x-ofs.run) get a cleaned
-# environment: a fixed list of variables a shell and the common tools need, and the names below.
+# a proof command, a benchmark task's checks, a command stage's x-ofs.run, a poll trigger's
+# x-ofs.poll.run) get a cleaned environment: a fixed list of variables a shell and the common tools need, and the names below.
 # Each entry is an exact variable name or a prefix ending in `*`; a name is passed when this
 # machine's own environment has it. See "What a command sees" below.
 commands:
@@ -134,25 +138,39 @@ delegates:
         answers: [approve]
       - factory: docs-factory
         gate: ship
+
+# Token prices (see below): US dollars per million tokens, over the built-in table. An entry
+# replaces the built-in entry of that model id as a whole. `aliases` maps a name one adapter
+# reports (Claude Code answers `claude-haiku-4-5` with its own short name) to a model id above.
+prices:
+  models:
+    gpt-6.1-sol: { input: 2, cachedInput: 0.1, output: 10 }
+  aliases:
+    claude-code:
+      haiku: claude-haiku-4-5
 ```
 
 ## Fields
 
 | Field | Default | Meaning |
 | --- | --- | --- |
-| `factories` | `[]` | Registered factories: `id`, `name`, absolute `path` of the folder holding `factory.yaml`. |
+| `factories` | `[]` | Registered factories: `id`, `name`, absolute `path` of the folder holding `factory.yaml`, and `source` (optional): where the factory's files are read from. Left out, the working tree of `path`; `{ branch: <name> }`, the commit that branch of `path`'s repository names ([below](#where-a-factory-is-read-from)). A commit id, `HEAD`, a `refs/…` name and anything that is not a branch name are refused with the config's other problems. |
 | `checkouts` | `{}` | Repository key (`owner/name` or `forge:owner/name`) to the absolute path of its checkout. |
 | `adapters` | none | Passed to `resolveAdapters`: override any field of a preset, or add an adapter (a new one must set `command`). |
 | `defaultHarness` | `claude-code` | Harness type of the `model:` shorthand. |
 | `sources` | `[]` | Component sources (`{ git, ref?, path? }` or `{ path }`). Kept for the resolver; not used yet. |
 | `limits.parallelRuns` | `2` | Machine-wide limit on running tasks (see below). |
 | `limits.factories` | `{}` | Per-factory share of that limit, keyed by factory name or id. |
-| `commands.env.pass` | `[]` | Names of this machine's own environment that a command the runtime runs for a factory (a check, a gate's `openIf`, a proof command, a benchmark task's check, a command stage's `x-ofs.run`) may see, besides the fixed list below. An exact variable name, or a prefix ending in `*` (`NPM_CONFIG_*`). A name is passed when this machine's environment has it; one it lacks is not an error. Anything that is not a list of such strings is refused with the config's other problems. On Windows names are compared without regard to case. |
+| `commands.env.pass` | `[]` | Names of this machine's own environment that a command the runtime runs for a factory (a check, a gate's `openIf`, a proof command, a benchmark task's check, a command stage's `x-ofs.run`, a poll trigger's `x-ofs.poll.run`) may see, besides the fixed list below. An exact variable name, or a prefix ending in `*` (`NPM_CONFIG_*`). A name is passed when this machine's environment has it; one it lacks is not an error. Anything that is not a list of such strings is refused with the config's other problems. On Windows names are compared without regard to case. |
 | `permissions` | none | A policy override (`default`, `mode: extend \| replace`, `rules`), the shape of `x-ofs.permissions`. |
 | `acknowledgeLocalRunners` | `false` | Without it, a worker that names a `runner` is refused (`harness/runner-local-only`). |
-| `roles` | none | Role name to `{ adapter, model, reasoningLevel?, family?, escalation?, candidates? }`. A worker that declares the role (`x-role`) runs on this adapter and model. `escalation` (`{ model, adapter?, reasoningLevel?, family? }`) is used for high-risk reviews; `candidates` are more reviewers (each with an optional `escalation`; at high risk only entries that have one are considered, when any has); `family` overrides the derived model family. An unmapped role or an unknown adapter is an error (`roles/unmapped`, `roles/unknown-adapter`); a factory that declares roles on some of its workers only is a warning (`roles/partial`), because the others run on the factory's own adapter and model whatever is mapped here. See [`review.md`](review.md). |
+| `roles` | none | Role name to `{ adapter, model, reasoningLevel?, family?, escalation?, candidates? }`. A worker that declares the role (`x-role`) runs on this adapter and model. `escalation` (`{ model, adapter?, reasoningLevel?, family? }`) is used for high-risk reviews; `candidates` are more reviewers (each with an optional `escalation`; at high risk only entries that have one are considered, when any has); `family` overrides the derived model family. An unmapped role or an unknown adapter is an error (`roles/unmapped`, `roles/unknown-adapter`); a factory that declares roles on some of its workers only is a warning (`roles/partial`), because the others run on the factory's own adapter and model whatever is mapped here. `reasoningLevel` here is the level every task of that role runs at; one task can ask for another with `ofs run --effort` ([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---ticket-k---onto-t---attach-file---detach---json)). See [`review.md`](review.md). |
+| `gateNotes.staleMinutes` | `30` | How long a note on an open gate stays fresh (`ofs gate note`, [`cli.md`](cli.md#ofs-gate-note-gate-id---text-text---as-delegate---json-ofs-gate-note-gate-id---clear---as-delegate---json)). A note older than this is shown as stale by every reader. Staleness is computed when the note is read, from the event's time and the reader's clock, and is never written to the log or the state store. A whole number of minutes, at least 1. |
+| `triggers.keepDays` | `30` | How many days a factory's poll log keeps the record of a poll ([`execution.md`](execution.md#poll-triggers)). A poll's record is working data: when the runtime records a poll it removes, in the same transaction, the records of that automation that are older than this **and** not among its last `triggers.keepPolls`. No task, event or key is removed: the keys that have started a task are read from the event log, not from these records. A whole number of days, at least 1; anything else is refused with the config's other problems. `ofs doctor` shows the values in force. |
+| `triggers.keepPolls` | `50` | How many of each automation's last polls are kept whatever their age, so an automation that polls rarely keeps its recent history. A whole number, at least 1. |
 | `mcp.autoStart` | `true` | When `start_task` (MCP) queues a task and no `ofs start` process is alive, start a detached `ofs start --drain`. With `false` the task stays queued until the user runs `ofs start`. |
 | `identities` | none | Identity name (letters, digits, `-`, `_`) to one source: `{ source: gh }`, `{ source: env, name: <VARIABLE> }`, `{ source: command, run: [<program>, <arg>…] }` or `{ source: app, appId, installationId, keyFile }`. A delivering stage names one with `x-ofs.deliver.as` and the `gh` commands of that delivery act as it ([`delivery.md`](delivery.md#the-identity-a-delivery-acts-as)). An unknown key, an unknown source and a name that is not a name are refused with the config's other problems; `keyFile` must be absolute. The reserved name `default` means this machine's own `gh` sign-in and can only be declared as `{ source: gh }`. A name a factory uses and this file does not declare is an on-machine error (`identity/unmapped`), as an unmapped role is. |
+| `prices` | none | Token prices per model, over the built-in ones: `models` (model id to `{ input, cachedInput, cacheWrite?, output }` in US dollars per million tokens) and `aliases` (adapter name to the names that adapter reports for a model id of `models`). An entry replaces the built-in entry of the same model id as a whole. See "Token prices and the estimated cost of a turn" below. |
 | `delegates` | none | Delegate name (letters, digits, `-` and `_`) to `{ gates: [ { factory, gate, stage?, answers? } … ] }`: the gates that delegate may answer for you with `ofs answer --as <name>`. `factory` names one factory by its id or its name; `*` is refused, so several factories need one rule each. `stage` narrows a rule to the gate of one stage; a rule without it covers that gate in every stage that declares it. `answers` limits the rule to those choices; without it the rule allows every answer the gate declares. A rule is matched by the factory, the gate name and the stage, in that order, and the first rule that covers the gate is the one recorded in `gate.answered`. Unknown keys and a name with other characters are refused with the config's other problems. See [`cli.md`](cli.md#who-can-answer-a-gate). |
 
 ## How the runtime uses it
@@ -162,7 +180,8 @@ delegates:
   refuses the factory rather than dropping a rule.
 - **Checkouts.** For each task, each non-deferred repository of the factory gets a git
   worktree of its checkout under `$OFS_HOME/factories/<id>/workspaces/<task>/<repo>`, on a new
-  branch `ofs/<task>` cut from the checkout's default branch tip (`origin/HEAD`, else `HEAD`), or
+  branch — `ofs/<task>`, or `ofs/<key>-<task>` when the task carries a ticket key (decision
+  404) — cut from the checkout's default branch tip (`origin/HEAD`, else `HEAD`), or
   from the branch of the task this one was started on top of (`ofs run --onto`,
   [`delivery.md`](delivery.md#a-task-on-top-of-another-task)).
   The checkout's working tree and current branch are never changed. The checkout key with a
@@ -172,6 +191,144 @@ delegates:
   foreground `ofs run`, `ofs answer`, `ofs retry` and `ofs resume`; a foreground command that
   finds no free slot says so and waits. A slot whose process died or whose heartbeat stopped
   is taken over.
+
+## Where a factory is read from
+
+A registered factory's definition — `factory.yaml`, its workers, prompts, scorers and every
+other file of its folder — is read from one of two sources (decisions 414 to 417):
+
+- **The working tree** (the default, no `source`): the files in the registered folder as they
+  are, whatever branch is checked out and whatever is not committed. This is the way to try a
+  change to a factory from your own folder.
+- **A branch** (`source.branch`): the files of the factory's folder at the commit a branch of
+  that folder's repository names, never the working tree. Name a local branch (`main`) or a
+  remote-tracking one (`origin/main`); a commit id is refused, since the source is a name that
+  moves. A name is looked up as git looks it up: a local branch of that name first, then a
+  remote-tracking one. An alias is not a branch: `origin/HEAD`, or any symbolic ref, is refused
+  with the name of the branch it points to. This is the way to say "our factory is what is on
+  main".
+
+Set it with `ofs register <path> --branch <name>`, and change it later with the same command:
+`ofs register <path> --branch <other>` names another branch, and `ofs register <path>
+--worktree` goes back to the working tree. Registering again without either keeps the source the
+entry has. `ofs register` validates the factory from the source it sets, so a branch whose
+factory is not valid is refused, and so is a change of the source that would rename the factory
+(its id, and so its tasks, follow the name): change the source while the names agree. Registering
+a factory read from a branch again, after the branch moved to a commit that names it differently,
+is refused for the same reason. Changing the source of a factory registered already is for a
+person, like accepting a changed factory: inside a coding agent, or without an interactive
+terminal (unless `OFS_HUMAN_NON_INTERACTIVE=1`), `--branch` or `--worktree` that would change it is
+refused; registering it again as it is is not. The same holds for a factory whose state store
+holds tasks, also once it is no longer registered: unregistering it, and registering its folder
+again (same name, so the same id and store) with another source than its newest task was
+started from, are a person's commands. A first registration of a folder with no store, and one
+with the source its tasks were started from, are not. A factory read from a branch may be registered by
+a path your checkout does not hold (the branch holds the folder); one read from the working tree
+needs the folder. When another command registers or unregisters the same folder while `ofs
+register` validates it, `ofs register` writes nothing and asks to be run again, rather than undo
+the other command. `ofs list` shows the source of each registered factory.
+
+With a branch, the commit is resolved when a task is created: a remote-tracking branch is fetched
+first (`git fetch <remote> +refs/heads/<branch>:refs/remotes/<remote>/<branch>`, ignoring the
+remote's configured mappings, with no tags, no submodules, no `FETCH_HEAD`, no prune and no
+hooks). When that fetch fails, the commit already there is used and the task's record says so,
+naming the remote and git's exit code (never git's own output, which can hold an address or a
+credential). The files of the factory's folder at that commit are copied out of git's objects
+(no checkout, replace objects ignored) into `$OFS_HOME/factory-sources/<hash of the
+path>/<commit>/`, written once and never changed; the runtime runs the factory from that copy.
+The copy keeps the repository's layout, and beside the factory's folder it holds every folder of
+the same repository that the factory's `x-ofs.sources` names by a relative `path` (such as
+`../components`, or `..\components` on Windows, where the loader reads it so), at the same
+commit, so its components resolve as they would in the working tree; a `path` outside the
+repository is not copied. The copy holds plain files only: a symbolic link, a file name that is
+not valid UTF-8 or not a plain relative name, or two names (of files, or of folders) that would
+be one on a case-insensitive file system refuse the task, and a submodule is left out; a name is
+copied as git holds it, a leading byte-order mark included. Before a copy is reused it is
+verified against its commit: it must hold the same paths, and nothing else, with the same
+contents by git's own object ids. A copy that does not (a file edited, even to the same length,
+added or removed) is not used: it is copied again from git and the rebuild is written to
+`$OFS_HOME/factory-sources/rebuilt.log`, so a resumed task runs its committed definition. A process
+verifies a copy the first time it uses it and again only when the state of the copy's folder
+changed (a file's size, inode, mode or times, or an entry added or removed); a task start or a
+poll of `ofs start` otherwise reads the copy's two small records (`factory-path` and the list of
+its files) and lists and stats its entries, and reads no file of the factory and runs no git. A
+copy whose folder, `tree/` or `factory-path` is a symbolic link is not used either: it is
+copied again. A copy whose commit git can no longer read cannot be verified, and refuses the task. Your checkout, index and branch
+are never touched; the fetch updates only that remote-tracking branch, and your checkout may be on
+a branch that does not hold the factory's folder at all, or holds a file or a symbolic link in its
+place (a link is not followed: the folder is the registered path in the repository). A branch that does not exist, or a folder that is not in a git repository,
+refuses the task (and `ofs register`) with a message that names `source.branch` and how to change
+it; when a factory is chosen by the checkout and none matches, that message is given for each
+factory whose branch could not be read.
+
+The task runs on that commit to its end: a later commit on the branch, or a change of the
+setting, affects new tasks only. A task created before this was recorded, or under the working
+tree, reads the working tree. What a retry or a resume does when the definition changed is the
+rule of [`execution.md`](execution.md#the-factory-a-task-runs-under). Every task records where
+its factory was read from (`ofs show`, `--json`, the MCP task record and the control room's
+`/api/task/<id>`).
+
+When the factory of a new task is chosen by the checkout `ofs run` (or the MCP `start_task`) is
+run in, a remote-tracking source is fetched first and its `factory.yaml` is read there, so a
+repository newly declared upstream chooses its factory; the task is created from the registry
+entry as it was chosen, on that commit, even if the branch or the setting moves meanwhile. Other
+commands that choose a factory (`ofs tasks`, `ofs show`, …) and `ofs doctor --offline` read the
+branch as last fetched, without fetching; in a partial clone they fetch no missing file either
+(`GIT_NO_LAZY_FETCH`), and a file the clone does not hold yet is reported; `ofs doctor
+--offline` validates the factory without fetching a git component source either. `ofs improve`
+reads its settings and scorers from the same source as the worker it runs, and `ofs improve
+--report` from the copy the control room reads. The control room fetches nothing and copies nothing: its map and its overview read the
+copy of the commit the branch names as last fetched, and report a commit not copied yet (a task
+created on it, or `ofs register`, copies it).
+
+## Token prices and the estimated cost of a turn
+
+Some adapters report what a turn cost and some only report its tokens
+(`claude-code` reports a cost, `codex` does not). A turn whose adapter reported
+no cost is **not reported**, never zero — but when the runtime knows what that
+turn's model charges, it records an **estimate** beside the tokens, in a field of
+its own, so an estimate can never be read as a reported cost
+([events.md](events.md#what-a-turn-cost)).
+
+The prices are in US dollars **per million tokens**: `input` (tokens that were
+neither read from nor written to the prompt cache), `cachedInput` (tokens read
+from it), `cacheWrite` (tokens written to it) and `output`. `cacheWrite` may be
+left out, and is then the `input` price — which is what a provider that
+publishes no cache-write price charges for one.
+
+The built-in table (`src/harness/prices.ts`) holds the models this repository's
+documents and examples name, each taken from its provider's own published price
+page:
+
+| Provider | Page | Read on | Models |
+| --- | --- | --- | --- |
+| Anthropic | <https://platform.claude.com/docs/en/about-claude/pricing> | 2026-12-19 | `claude-fable-5`, `claude-haiku-4-5` |
+| OpenAI | <https://developers.openai.com/api/docs/pricing> | 2026-12-19 | `gpt-5.6-luna`, `gpt-6.1-sol`, `gpt-6.1-terra` |
+
+A model whose price is not on its provider's page has **no** default:
+`gpt-6.3-sol` ([benchmarks.md](benchmarks.md)) is not on the OpenAI page, and
+Claude Code's short names `opus`, `sonnet` and `haiku` are not model ids on
+Anthropic's page at all. Turns on them stay "not reported" until a person sets a
+price or an alias here.
+
+**How a model id is matched.** The model a turn records is looked up, in order,
+as it stands; without a provider prefix (`openai/gpt-5.6-luna` →
+`gpt-5.6-luna`); then each of those two without a trailing date
+(`claude-haiku-4-5-20251001` → `claude-haiku-4-5`). Each of those is looked up in the
+adapter's `aliases` table first and then in `models`. There is no other rule:
+nothing is guessed from a prefix or a family name, so a model id the table does
+not name has no price.
+
+**What an alias does.** An alias maps a name one adapter reports to a model id in
+`models` — it never carries a price of its own. It exists because an agent may
+resolve a model name itself: Claude Code turns `claude-haiku-4-5` into its own
+short name `haiku` and reports that back ([harness.md](harness.md)). Which
+generation such a short name means depends on the account and changes over time,
+so no short name has a default: map the ones your account uses.
+
+Correcting a price does not rewrite history. Each estimate keeps the prices it
+was computed from, so old turns keep the figures they were estimated at and only
+later turns use the new price.
 
 ## What a command the runtime runs sees, and why
 
@@ -200,6 +357,17 @@ rule, decision 279), and keeps
 `OFS_AGENT_SESSION` exactly as it has it, so a command started by a runtime that itself runs
 inside an agent session still cannot answer a gate. These win over both groups.
 
+A check, a gate's `x-ofs.openIf` and a command stage also get **`OFS_TASK_BASE`**: the commit the
+repository the command runs in was prepared at, from the task's log
+([execution.md](execution.md#the-base-a-command-is-given)). The runtime sets it, or takes the name
+away when the log holds no base, **after** this whole environment is built, and it takes away
+every spelling of the name whatever its case (Windows resolves a variable without regard to
+case) — so a machine that lists `OFS_TASK_BASE` in `commands.env.pass`, and a stage that names it
+in `x-ofs.run.env`, reach no command under it, and a condition over what a task changed cannot be
+steered by the task (decision 351). A `finally` step and a proof command are not given it.
+Once a delivery synced the task's branch with its target, the base is measured from that
+target ([delivery.md](delivery.md#syncing-with-the-target-branch), decision 409).
+
 `ofs doctor` prints the names — never the values — a command would be given on this machine,
 under a heading of its own, so a tool that cannot find a variable it needs is one list away
 from the reason.
@@ -209,7 +377,8 @@ same rule (decision 293), with `GIT_TERMINAL_PROMPT=0` and `gh`'s own quiet sett
 top: a delivery runs with nobody at the terminal, and a credential of this machine reaches `gh`
 only through the fixed list (`HOME`, and `USERPROFILE` and `APPDATA` on Windows, where a
 `gh auth login` keeps its sign-in) or a name in `commands.env.pass` (`GH_TOKEN`). The runtime
-never reads, prints or logs a token.
+never reads, prints or logs a token. The fetch and the merge of a target sync
+(`x-ofs.deliver.sync`) run as that delivery's `git` does, with the same environment.
 
 **A delivery that acts as a named identity** (`identities` above, `x-ofs.deliver.as`) adds
 `GH_TOKEN` — and `GH_HOST` when the host is not `github.com` — to that same cleaned environment,
@@ -264,6 +433,8 @@ $OFS_HOME/
   config.yaml                          # this file
   runtime.db                           # run slots and the `ofs start` lock and heartbeat
   cache/                               # fetched components (later)
+  factory-sources/<hash>/<commit>/     # a factory's folder at a commit of its source branch, read once
+  factory-sources/rebuilt.log          # one line for each copy that did not match its commit and was rebuilt
   factories/<id>/state.db              # one state store per factory: tasks, gates, events, sessions
   factories/<id>/blobs/                # long texts of the event log
   factories/<id>/commands/<task>/      # the outputs file of each command stage run (outside the worktrees)

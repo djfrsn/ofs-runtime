@@ -24,6 +24,8 @@ function detail(over: Partial<TaskDetailView> = {}): TaskDetailView {
     cost: {
       usd: 0.0836,
       reported: 2,
+      estimatedUsd: null,
+      estimated: 0,
       notReported: 1,
       inputTokens: 8200,
       outputTokens: 970,
@@ -58,6 +60,8 @@ function detail(over: Partial<TaskDetailView> = {}): TaskDetailView {
         cost: {
           usd: null,
           reported: 0,
+          estimatedUsd: null,
+          estimated: 0,
           notReported: 1,
           inputTokens: null,
           outputTokens: null,

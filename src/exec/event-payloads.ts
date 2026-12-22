@@ -6,7 +6,7 @@
  * They live apart from `PayloadMap` only so that neither file grows past what one screenful of
  * `docs/events.md` describes; nothing here knows about a task, a store or a step.
  */
-import type { Json } from "../model/types.js";
+import type { Json, TurnUsage } from "../model/types.js";
 
 /**
  * A piece of text kept by digest. Short texts are inline in `text`. Longer ones (and every check
@@ -20,6 +20,34 @@ export interface TextRef {
   text?: string;
   blob?: string;
   excerpt?: { head: string; tail: string };
+}
+
+/** One acceptance criterion given with a task's request (`src/exec/criteria.ts`). */
+export interface TaskCriterion {
+  /** `AC1`, `AC2`, ... in the order they were given. */
+  id: string;
+  text: string;
+}
+
+/** The part of `task.created` that carries the request's acceptance criteria and the trigger that started it. */
+export interface TaskCriteriaPayload {
+  /**
+   * The acceptance criteria given with the request (`ofs run --criteria`, `start_task`'s
+   * `criteria`). Absent for a task that was given none, and in every log written before the
+   * version that records them.
+   */
+  criteria?: TaskCriterion[];
+  /**
+   * The poll trigger that started the task (docs/execution.md, "Poll triggers"): the automation
+   * and the key of the item it listed. Absent for a task a person or an agent started.
+   */
+  trigger?: TaskTrigger;
+}
+
+/** Where a task a poll trigger started came from: its automation and the item's key. */
+export interface TaskTrigger {
+  automation: string;
+  key: string;
 }
 
 export interface EdgeOption {
@@ -72,12 +100,11 @@ export interface EdgeConditionPayload {
 /** Longest value an `edge.chosen` event holds as it is; a longer one goes in by digest. */
 export const MAX_LOGGED_VALUE = 200;
 
-/** What an agent reported about a turn's cost. */
-export interface Usage {
-  inputTokens?: number;
-  outputTokens?: number;
-  costUsd?: number;
-}
+/**
+ * What an agent reported about a turn's cost, and what the runtime estimated when it reported
+ * none. One shape for the event log, the transcript and the driver: see `TurnUsage`.
+ */
+export type Usage = TurnUsage;
 
 /**
  * A turn the runtime cut (docs/harness.md): which limit cut it, that limit in seconds, and the
@@ -171,8 +198,36 @@ export type CommandOutcome =
 /** How one `x-ofs.finally` step ended. There is no `retry`: a step runs once per end. */
 export type FinallyOutcome = "success" | "fail" | "timeout" | "not-started";
 
+/**
+ * One rule of the machine config's `delegates` as it was declared (`src/registry/delegates.ts`):
+ * the record of why a delegate's answer, or its note on a gate, was allowed. The executor never
+ * reads it.
+ */
+export interface DelegateRulePayload {
+  factory: string;
+  gate: string;
+  stage?: string;
+  answers?: string[];
+}
+
 export type RiskTier = "low" | "medium" | "high";
 export type ReviewIndependence =
   | "different-family"
   | "different-model"
   | "same-model-new-session";
+
+/**
+ * Where the time of a turn went, in `turn.completed`. Every field is absent in a log written
+ * before the runtime recorded them, and a reader must take that as "not recorded", never as zero.
+ */
+export interface TurnTimesPayload {
+  /** How long the driver's turn took, from the request to its result, as a check's `durationMs`. */
+  durationMs?: number;
+  /**
+   * Wall time covered by at least one tool call of the turn: overlapping calls are counted once.
+   * Absent when the driver gave no times for the turn's calls (`src/exec/turn-times.ts`).
+   */
+  toolMs?: number;
+  /** How many of the turn's `toolCalls` have a start and an end, and so are in `toolMs`. */
+  toolCallsTimed?: number;
+}

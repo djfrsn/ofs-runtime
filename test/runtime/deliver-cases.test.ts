@@ -13,7 +13,7 @@ import { rootRunId } from "../../src/exec/ids.js";
 import { readTaskLog } from "../../src/exec/log.js";
 import { Store } from "../../src/exec/store.js";
 import {
-  cloneCheckout,
+  makeDeliveryRepos,
   commitOnRemote,
   makeRemote,
   refsOf,
@@ -97,11 +97,15 @@ async function setup(options: SetupOptions) {
   if (options.forge !== undefined) spec.forge = options.forge;
   const factory = writeDeliverFactory(join(temp("factory"), FACTORY), spec);
   const remoteDir = temp("remote");
-  const remote = makeRemote(remoteDir, { "README.md": "# demo app\n" });
-  const checkout =
+  const seed = { "README.md": "# demo app\n" };
+  const checkoutDir = temp("checkout");
+  const { remote, checkout } =
     options.origin === undefined
-      ? cloneCheckout(temp("checkout"), remote)
-      : makeRepo(join(temp("checkout"), "demo-app"), options.origin);
+      ? makeDeliveryRepos(remoteDir, checkoutDir, seed)
+      : {
+          remote: makeRemote(remoteDir, seed),
+          checkout: makeRepo(join(checkoutDir, "demo-app"), options.origin),
+        };
   const registered = await cli(
     ["register", factory, "--checkout", `example/demo-app=${checkout}`],
     { home },

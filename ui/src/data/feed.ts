@@ -3,8 +3,9 @@
  * shows whether the feed is live, and since when it is not. This is the state of the page's
  * feed, not of the runtime (decision 192). A dropped connection is opened again every few seconds.
  */
+import type { z } from "zod";
 import type { LiveAppend } from "../../../src/ui/server/api-types.ts";
-import { liveAppendSchema } from "./schemas.ts";
+import { liveAppendSchema, livePollsSchema } from "./schemas.ts";
 
 export type FeedState =
   | { readonly live: true }
@@ -14,6 +15,7 @@ export type FeedState =
 export interface FeedHandlers {
   onHello(): void;
   onAppend(data: string): void;
+  onPolls(data: string): void;
   onFactories(): void;
   onError(closed: boolean): void;
 }
@@ -25,6 +27,7 @@ export const browserFeedSource: FeedSource = (handlers) => {
   const source = new EventSource("/api/live");
   source.addEventListener("hello", () => handlers.onHello());
   source.addEventListener("append", (event) => handlers.onAppend(event.data));
+  source.addEventListener("polls", (event) => handlers.onPolls(event.data));
   source.addEventListener("factories", () => handlers.onFactories());
   source.addEventListener("error", () =>
     handlers.onError(source.readyState === EventSource.CLOSED),
@@ -67,14 +70,17 @@ export function feedMatcher(
 }
 
 type AppendListener = (messages: readonly LiveAppend[]) => void;
+/** Told the factory whose trigger polled, or null when it may be any of them. */
+type PollsListener = (factoryId: string | null) => void;
 type StateListener = (state: FeedState) => void;
 
 const BATCH_MS = 150;
 const RETRY_MS = 3000;
 
-function parseAppend(data: string): LiveAppend | null {
+/** A message's data as its schema has it; null when it is anything else. */
+function parseMessage<T>(data: string, schema: z.ZodType<T>): T | null {
   try {
-    const parsed = liveAppendSchema.safeParse(JSON.parse(data));
+    const parsed = schema.safeParse(JSON.parse(data));
     return parsed.success ? parsed.data : null;
   } catch {
     return null;
@@ -86,6 +92,7 @@ export class LiveFeed {
   private state: FeedState;
   private readonly stateListeners = new Set<StateListener>();
   private readonly appendListeners = new Set<AppendListener>();
+  private readonly pollsListeners = new Set<PollsListener>();
   private batch: LiveAppend[] = [];
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -125,6 +132,19 @@ export class LiveFeed {
     return () => this.appendListeners.delete(listener);
   }
 
+  /**
+   * Called when a trigger's poll was recorded, and with null each time the connection opens: a
+   * poll recorded while there was no connection is not announced afterwards.
+   */
+  onPolls(listener: PollsListener): () => void {
+    this.pollsListeners.add(listener);
+    return () => this.pollsListeners.delete(listener);
+  }
+
+  private emitPolls(factoryId: string | null): void {
+    for (const listener of this.pollsListeners) listener(factoryId);
+  }
+
   private set(state: FeedState): void {
     if (state.live === this.state.live) return;
     this.state = state;
@@ -137,15 +157,22 @@ export class LiveFeed {
 
   private open(): void {
     this.close = this.source({
-      onHello: () => this.set({ live: true }),
+      onHello: () => {
+        this.set({ live: true });
+        this.emitPolls(null);
+      },
       onAppend: (data) => this.queue(data),
+      onPolls: (data) => {
+        const message = parseMessage(data, livePollsSchema);
+        if (message !== null) this.emitPolls(message.factoryId);
+      },
       onFactories: () => this.emit([]),
       onError: (closed) => this.failed(closed),
     });
   }
 
   private queue(data: string): void {
-    const message = parseAppend(data);
+    const message = parseMessage(data, liveAppendSchema);
     if (message === null) return;
     this.batch.push(message);
     if (this.flushTimer !== null) return;

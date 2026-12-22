@@ -18,6 +18,7 @@ import type {
   SessionTable,
   ToolCallRecord,
   TurnKind,
+  TurnUsage,
 } from "../model/types.js";
 import {
   EVENT_SCHEMA_VERSION,
@@ -36,6 +37,12 @@ import {
   type FactoryPaths,
 } from "./home.js";
 import { shortId } from "./ids.js";
+import type {
+  FailedInRow,
+  PollKeep,
+  PollRecord,
+  RecentPolls,
+} from "./poll-types.js";
 import { projectEvent } from "./projection.js";
 import type { Position } from "./position.js";
 import type { GateState, TaskState } from "./rebuild.js";
@@ -109,13 +116,41 @@ export interface TurnRecord {
   prompt: string;
   text: string;
   toolCalls: ToolCallRecord[];
-  usage?: { inputTokens?: number; outputTokens?: number; costUsd?: number };
+  usage?: TurnUsage;
   resumed: boolean;
   stopReason?: string;
   createdAt: number;
 }
 
 export type NewTurn = Omit<TurnRecord, "id" | "createdAt">;
+
+/**
+ * The turn a runner is running at this moment, as that runner's process records it: one row per
+ * task and conversation, written when the turn starts and whenever one of its tool calls starts
+ * or ends, deleted when the turn returns (394). It is not part of the log: a report
+ * made by another process reads it to split a turn that has not ended, and a row left behind by
+ * a runner that died is recognised by its `runner` no longer holding the task's lease.
+ */
+export interface LiveTurnRecord {
+  taskId: string;
+  sessionKey: string;
+  /**
+   * The id of the turn's `turn.started` event. A report takes the record for the turn the log
+   * holds open only when the two are the same event, so a row a failed delete left behind is
+   * never read as the next turn of that conversation.
+   */
+  startedEvent: string;
+  /** The runner that is running the turn: the owner of the task's lease (`leaseOwner`). */
+  runner: string;
+  /**
+   * When the runner started the turn, and when it last wrote this row. Both come from the
+   * caller's clock, the machine's, as a turn's `durationMs` does: the store's clock may be a
+   * test's or a fixture's, and recording a turn must not move the times of the task's events.
+   */
+  startedAt: number;
+  updatedAt: number;
+  toolCalls: ToolCallRecord[];
+}
 
 export interface StoreOptions {
   /** Clock in milliseconds. Injected by tests (lease expiry, event times). Default `Date.now`. */
@@ -131,6 +166,9 @@ export interface StoreOptions {
    */
   area?: string;
 }
+
+/** How long a write waits for another process's writer by default (`StoreOptions.busyTimeoutMs`). */
+const DEFAULT_BUSY_TIMEOUT_MS = 5000;
 
 /** Texts up to this many bytes stay inline in events; longer ones go to a blob file. */
 export const INLINE_TEXT_LIMIT = 2048;
@@ -264,6 +302,64 @@ const MIGRATIONS: readonly string[] = [
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
 
+/**
+ * The turn each runner is running right now, with the tool calls it has reported so far, so that
+ * `ofs show <task> --times` made by another process can split a turn that has not ended
+ * (394). It is **not** a migration and does not raise `SCHEMA_VERSION`: it holds no
+ * state of a task, nothing is rebuilt from it, and a store without it reads exactly as before.
+ * Were it a migration, every store on the machine would be a version behind until a writable
+ * command opened it, and the control room, which opens stores read-only, would show no task at
+ * all in the meantime. A writable open creates it; a read-only open of a store this runtime has
+ * never written finds no table and reports no running turn (`liveTurns`).
+ */
+const LIVE_TURNS_TABLE = `
+  CREATE TABLE IF NOT EXISTS live_turns (
+    task_id TEXT NOT NULL,
+    session_key TEXT NOT NULL,
+    started_event TEXT NOT NULL,
+    runner TEXT NOT NULL,
+    started_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    tool_calls TEXT NOT NULL,
+    PRIMARY KEY (task_id, session_key)
+  );
+`;
+
+/**
+ * The factory's poll log (docs/execution.md, "Poll triggers"): when `ofs start` first saw each
+ * poll trigger, the polls it ran, and the reason each item still refused was last logged with.
+ * Outside the migrations for the reason `LIVE_TURNS_TABLE` gives: it holds no state of a task and
+ * nothing of a task is rebuilt from it, so a store without it (one a runtime before poll triggers
+ * wrote, opened read-only) reads as one with no poll. A poll's record is working data: it is
+ * never changed, and `recordPoll` removes the old ones (`PollKeep`), so the trigger that once
+ * kept rows from being deleted is dropped. Which keys a trigger has started a task for is not
+ * kept here: it is read from the event log, the `trigger` of each `task.created`.
+ */
+const POLL_TABLES = `
+  CREATE TABLE IF NOT EXISTS trigger_armed (
+    automation TEXT PRIMARY KEY,
+    at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS trigger_polls (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    automation TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    body TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS trigger_polls_by_automation ON trigger_polls (automation, seq);
+  CREATE TRIGGER IF NOT EXISTS trigger_polls_no_update BEFORE UPDATE ON trigger_polls
+    BEGIN SELECT RAISE(ABORT, 'a poll record is never changed'); END;
+  DROP TRIGGER IF EXISTS trigger_polls_no_delete;
+  CREATE TABLE IF NOT EXISTS trigger_refusals (
+    automation TEXT NOT NULL,
+    key TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    PRIMARY KEY (automation, key)
+  );
+`;
+
+const DAY_MS = 86_400_000;
+
 /** A store opened read-only whose schema this runtime cannot read: none yet, older (not migrated) or newer. */
 export class StoreSchemaError extends Error {
   /** The version found in the file (0 when it has no schema table). */
@@ -296,6 +392,8 @@ export class Store {
   /** True when opened with `openReadOnly`: every write method throws. */
   readonly readOnly: boolean;
   private readonly db: DatabaseSync;
+  /** The busy timeout the connection was opened with, restored after a write that may not wait. */
+  private readonly busyTimeoutMs: number;
   private depth = 0;
 
   private constructor(
@@ -303,9 +401,11 @@ export class Store {
     db: DatabaseSync,
     now: () => number,
     readOnly = false,
+    busyTimeoutMs = DEFAULT_BUSY_TIMEOUT_MS,
   ) {
     this.paths = paths;
     this.db = db;
+    this.busyTimeoutMs = busyTimeoutMs;
     this.now = now;
     this.readOnly = readOnly;
     this.sessions = {
@@ -324,13 +424,23 @@ export class Store {
     const paths =
       options.area === undefined ? base : areaPaths(base, options.area);
     mkdirSync(paths.dir, { recursive: true });
-    const db = new DatabaseSync(paths.stateDb, {
-      timeout: options.busyTimeoutMs ?? 5000,
-    });
-    const store = new Store(paths, db, options.now ?? Date.now);
+    const busyTimeoutMs = options.busyTimeoutMs ?? DEFAULT_BUSY_TIMEOUT_MS;
+    const db = new DatabaseSync(paths.stateDb, { timeout: busyTimeoutMs });
+    const store = new Store(
+      paths,
+      db,
+      options.now ?? Date.now,
+      false,
+      busyTimeoutMs,
+    );
     try {
       db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;");
       store.migrate();
+      // Outside the migrations on purpose: see `LIVE_TURNS_TABLE`.
+      db.exec(LIVE_TURNS_TABLE);
+      const seedRefusals = !store.hasPollTable("trigger_refusals");
+      db.exec(POLL_TABLES);
+      if (seedRefusals) store.seedRefusals();
       store.checkIdentity(factory.name);
     } catch (error) {
       db.close();
@@ -354,9 +464,10 @@ export class Store {
   ): Store {
     if (!existsSync(paths.stateDb))
       throw new Error(`no state store at ${paths.stateDb}`);
+    const busyTimeoutMs = options.busyTimeoutMs ?? DEFAULT_BUSY_TIMEOUT_MS;
     const db = new DatabaseSync(paths.stateDb, {
       readOnly: true,
-      timeout: options.busyTimeoutMs ?? 5000,
+      timeout: busyTimeoutMs,
     });
     try {
       const table = db
@@ -384,7 +495,7 @@ export class Store {
       db.close();
       throw error;
     }
-    return new Store(paths, db, options.now ?? Date.now, true);
+    return new Store(paths, db, options.now ?? Date.now, true, busyTimeoutMs);
   }
 
   get factoryId(): string {
@@ -478,6 +589,31 @@ export class Store {
     }
   }
 
+  /**
+   * Runs `fn` with one consistent read of the database (`BEGIN DEFERRED`, which WAL serves from
+   * one snapshot), so that two reads of a running task cannot disagree: a report that read the
+   * turn a runner is running and then the task's log would otherwise be able to see the record of
+   * one turn beside the `turn.started` of the next. Writes nothing, and works on a store opened
+   * read-only. `fn` must be synchronous, as in `transaction`; nested calls join the outer one.
+   */
+  snapshot<T>(fn: () => T): T {
+    if (this.depth > 0) return fn();
+    this.db.exec("BEGIN DEFERRED");
+    this.depth += 1;
+    try {
+      const result = fn();
+      if (result instanceof Promise)
+        throw new Error("store snapshots must be synchronous");
+      this.db.exec("COMMIT");
+      return result;
+    } catch (error) {
+      if (this.db.isTransaction) this.db.exec("ROLLBACK");
+      throw error;
+    } finally {
+      this.depth -= 1;
+    }
+  }
+
   // -------------------------------------------------------------------------
   // Ids and blobs
   // -------------------------------------------------------------------------
@@ -557,6 +693,8 @@ export class Store {
         for (const key of ["stage", "worker", "adapter", "model"] as const) {
           if (context[key] !== undefined) about[key] = context[key];
         }
+        if (context.reasoning !== undefined)
+          about.reasoning = context.reasoning;
         // SAFETY: `e` is a NewEvent, so its type and payload belong together; the envelope
         // around them is the one every OfsEvent has.
         const event = {
@@ -901,6 +1039,339 @@ export class Store {
             )
             .all(taskId, sessionKey);
     return rows.map(turnFromRow);
+  }
+
+  // -------------------------------------------------------------------------
+  // The turn running now (not part of the log; see `LiveTurnRecord`)
+  // -------------------------------------------------------------------------
+
+  /**
+   * Records the turn the runner is running now, with the tool calls it has so far. Only the
+   * **owner** of the task's lease writes: a runner that was paused past its lease and comes back
+   * with a late tool call must not overwrite the record of the runner that took the task over.
+   * Returns false when it did not write.
+   *
+   * Ownership, not an unexpired lease: the check reads no clock, because the store's clock is
+   * injectable and counted (recording a turn must not move the times of a task's events), and a
+   * runner whose lease has expired with no successor is still the runner of the task and still
+   * records the truth about what it is doing. Whether that record is a *running* turn is decided
+   * where a clock is at hand: in the report (`runningTurnOf`, 394).
+   *
+   * The write **never waits** for another process's writer: the busy timeout is zero for the
+   * length of it, and a database another runner is writing to gives up at once and returns false.
+   * A turn is the agent's work; the recording of it must not hold the runner's event loop, which
+   * answers the agent's permission requests and reads whether the task was cancelled.
+   */
+  putLiveTurn(turn: LiveTurnRecord): boolean {
+    this.assertWritable();
+    this.db.exec("PRAGMA busy_timeout = 0");
+    try {
+      return this.transaction(() => {
+        if (this.leaseOwner(turn.taskId)?.owner !== turn.runner) return false;
+        this.db
+          .prepare(
+            `INSERT INTO live_turns (task_id, session_key, started_event, runner, started_at, updated_at, tool_calls)
+             VALUES (?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT (task_id, session_key) DO UPDATE SET started_event = excluded.started_event,
+               runner = excluded.runner, started_at = excluded.started_at,
+               updated_at = excluded.updated_at, tool_calls = excluded.tool_calls`,
+          )
+          .run(
+            turn.taskId,
+            turn.sessionKey,
+            turn.startedEvent,
+            turn.runner,
+            turn.startedAt,
+            turn.updatedAt,
+            JSON.stringify(turn.toolCalls),
+          );
+        return true;
+      });
+    } catch {
+      // Another process holds the writer: the next flush of the record tries again.
+      return false;
+    } finally {
+      this.db.exec(`PRAGMA busy_timeout = ${this.busyTimeoutMs}`);
+    }
+  }
+
+  /**
+   * Forgets the turn this runner was running in this conversation: it has returned, however it
+   * ended. A runner deletes only its own record, never the one of a runner that took the task
+   * over while it was away.
+   */
+  clearLiveTurn(taskId: string, sessionKey: string, runner: string): void {
+    this.assertWritable();
+    this.db
+      .prepare(
+        "DELETE FROM live_turns WHERE task_id = ? AND session_key = ? AND runner = ?",
+      )
+      .run(taskId, sessionKey, runner);
+  }
+
+  /**
+   * The turns of the task that no runner has finished writing, oldest start first. Empty for a
+   * store this runtime has never opened writable, which has no such table (`LIVE_TURNS_TABLE`):
+   * an older runtime's store reads as one with no runner at work, not as an error.
+   */
+  liveTurns(taskId: string): LiveTurnRecord[] {
+    const table = this.db
+      .prepare(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'live_turns'",
+      )
+      .get();
+    if (!table) return [];
+    const rows = this.db
+      .prepare(
+        "SELECT * FROM live_turns WHERE task_id = ? ORDER BY started_at, session_key",
+      )
+      .all(taskId);
+    return rows.map((r) => ({
+      taskId: str(r["task_id"]),
+      sessionKey: str(r["session_key"]),
+      startedEvent: str(r["started_event"]),
+      runner: str(r["runner"]),
+      startedAt: num(r["started_at"]),
+      updatedAt: num(r["updated_at"]),
+      toolCalls: parse<ToolCallRecord[]>(r["tool_calls"]),
+    }));
+  }
+
+  // -------------------------------------------------------------------------
+  // The poll log (`POLL_TABLES`)
+  // -------------------------------------------------------------------------
+
+  /** Whether a table of the poll log exists: a store opened read-only may have none. */
+  private hasPollTable(name: string): boolean {
+    return (
+      this.db
+        .prepare(
+          "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+        )
+        .get(name) !== undefined
+    );
+  }
+
+  private hasPollLog(): boolean {
+    return this.hasPollTable("trigger_polls");
+  }
+
+  /**
+   * When `ofs start` first saw the poll trigger of `automation`: recorded at `at` the first time
+   * and kept, so a trigger that has never polled comes due on its schedule across restarts.
+   */
+  armTrigger(automation: string, at: number): number {
+    this.assertWritable();
+    this.db
+      .prepare(
+        "INSERT OR IGNORE INTO trigger_armed (automation, at) VALUES (?, ?)",
+      )
+      .run(automation, at);
+    return num(
+      this.db
+        .prepare("SELECT at FROM trigger_armed WHERE automation = ?")
+        .get(automation)?.["at"],
+    );
+  }
+
+  /**
+   * Appends one poll to the poll log and, in the same transaction, removes the records of its
+   * automation that are older than `keep.days` on the store's clock and not among its last
+   * `keep.polls`. Nothing else is removed: no task, no event, no key.
+   *
+   * `refusals`, given for a poll that did not fail, are the items it refused, with the reason
+   * last logged for each (`pollRefusals`): their rows are written, and the rows of the keys it
+   * started are removed. A refusal's row does not share the records' lifetime: it stays until its
+   * key starts a task, also while listings leave the item out.
+   */
+  recordPoll(
+    poll: PollRecord,
+    options: { keep: PollKeep; refusals?: ReadonlyMap<string, string> },
+  ): void {
+    this.assertWritable();
+    const { keep } = options;
+    const { automation } = poll;
+    const at = Date.parse(poll.at);
+    const before = this.now() - keep.days * DAY_MS;
+    this.transaction(() => {
+      this.db
+        .prepare(
+          "INSERT INTO trigger_polls (automation, at, body) VALUES (?, ?, ?)",
+        )
+        .run(automation, at, JSON.stringify(poll));
+      this.db
+        .prepare(
+          `DELETE FROM trigger_polls WHERE automation = ? AND at < ? AND seq NOT IN
+             (SELECT seq FROM trigger_polls WHERE automation = ? ORDER BY seq DESC LIMIT ?)`,
+        )
+        .run(automation, before, automation, keep.polls);
+      if (options.refusals === undefined) return;
+      this.writeRefusals(
+        automation,
+        options.refusals,
+        poll.started.map((s) => s.key),
+      );
+    });
+  }
+
+  /** Writes the reasons of the items refused, and removes those of the keys `started`. */
+  private writeRefusals(
+    automation: string,
+    refusals: ReadonlyMap<string, string>,
+    started: readonly string[],
+  ): void {
+    const write = this.db.prepare(
+      `INSERT INTO trigger_refusals (automation, key, reason) VALUES (?, ?, ?)
+         ON CONFLICT (automation, key) DO UPDATE SET reason = excluded.reason`,
+    );
+    for (const [key, reason] of refusals) write.run(automation, key, reason);
+    const remove = this.db.prepare(
+      "DELETE FROM trigger_refusals WHERE automation = ? AND key = ?",
+    );
+    for (const key of started) remove.run(automation, key);
+  }
+
+  /**
+   * Fills the refusals table the first time it is made, in a store whose poll records were
+   * written before it: each item's last logged reason, unless a later poll started it. Read once,
+   * when the store is upgraded; afterwards the reasons are read from the table alone.
+   */
+  private seedRefusals(): void {
+    const last = new Map<string, Map<string, string>>();
+    const rows = this.db
+      .prepare("SELECT automation, body FROM trigger_polls ORDER BY seq")
+      .all();
+    for (const row of rows) {
+      const automation = str(row["automation"]);
+      const said = last.get(automation) ?? new Map<string, string>();
+      last.set(automation, said);
+      const poll = parse<PollRecord>(row["body"]);
+      for (const r of poll.refused) said.set(r.key, r.reason);
+      for (const s of poll.started) said.delete(s.key);
+    }
+    this.transaction(() => {
+      for (const [automation, said] of last)
+        this.writeRefusals(automation, said, []);
+    });
+  }
+
+  /**
+   * The reason each of `keys` of `automation` still refused was last logged with, by key: one row
+   * looked up per key a poll lists, whatever the number of polls or refused keys behind it.
+   */
+  pollRefusals(
+    automation: string,
+    keys: readonly string[],
+  ): Map<string, string> {
+    const said = new Map<string, string>();
+    if (!this.hasPollTable("trigger_refusals")) return said;
+    const read = this.db.prepare(
+      "SELECT reason FROM trigger_refusals WHERE automation = ? AND key = ?",
+    );
+    for (const key of keys) {
+      const row = read.get(automation, key);
+      if (row !== undefined) said.set(key, str(row["reason"]));
+    }
+    return said;
+  }
+
+  /** The number of the newest poll recorded, of any automation (0 when none): one index lookup. */
+  maxPollSeq(): number {
+    if (!this.hasPollLog()) return 0;
+    return num(
+      this.db
+        .prepare("SELECT COALESCE(MAX(seq), 0) AS seq FROM trigger_polls")
+        .get()?.["seq"],
+    );
+  }
+
+  /** When the last poll of `automation` started, in clock ms; undefined when it never polled. */
+  lastPollAt(automation: string): number | undefined {
+    if (!this.hasPollLog()) return undefined;
+    return optNum(
+      this.db
+        .prepare("SELECT MAX(at) AS at FROM trigger_polls WHERE automation = ?")
+        .get(automation)?.["at"],
+    );
+  }
+
+  /** When `ofs start` first saw the poll trigger of `automation`; undefined when it never did. Reads only. */
+  armedAt(automation: string): number | undefined {
+    if (!this.hasPollLog()) return undefined;
+    return optNum(
+      this.db
+        .prepare("SELECT at FROM trigger_armed WHERE automation = ?")
+        .get(automation)?.["at"],
+    );
+  }
+
+  /** The last `limit` polls of `automation`, newest first, and how many it has in all. Reads only. */
+  recentPolls(automation: string, limit: number): RecentPolls {
+    if (!this.hasPollLog()) return { polls: [], total: 0 };
+    const rows = this.db
+      .prepare(
+        "SELECT body FROM trigger_polls WHERE automation = ? ORDER BY seq DESC LIMIT ?",
+      )
+      .all(automation, limit);
+    const total = num(
+      this.db
+        .prepare("SELECT COUNT(*) AS n FROM trigger_polls WHERE automation = ?")
+        .get(automation)?.["n"],
+    );
+    return { polls: rows.map((r) => parse<PollRecord>(r["body"])), total };
+  }
+
+  /**
+   * How many of `automation`'s newest kept polls failed in a row, and whether every kept poll
+   * failed (then the run may be longer: older polls were removed). Reads only.
+   */
+  failedInRow(automation: string): FailedInRow {
+    if (!this.hasPollLog()) return { polls: 0, everyKept: false };
+    const rows = this.db
+      .prepare(
+        "SELECT body FROM trigger_polls WHERE automation = ? ORDER BY seq DESC",
+      )
+      .iterate(automation);
+    let polls = 0;
+    for (const row of rows) {
+      if (parse<PollRecord>(row["body"]).result !== "failed")
+        return { polls, everyKept: false };
+      polls += 1;
+    }
+    return { polls, everyKept: polls > 0 };
+  }
+
+  /** The polls of the factory, or of one automation, oldest first. */
+  polls(automation?: string): PollRecord[] {
+    if (!this.hasPollLog()) return [];
+    const rows =
+      automation === undefined
+        ? this.db.prepare("SELECT body FROM trigger_polls ORDER BY seq").all()
+        : this.db
+            .prepare(
+              "SELECT body FROM trigger_polls WHERE automation = ? ORDER BY seq",
+            )
+            .all(automation);
+    return rows.map((r) => parse<PollRecord>(r["body"]));
+  }
+
+  /**
+   * The keys of the items `automation`'s poll trigger has started a task for, read from the
+   * event log (the `trigger` of each `task.created`): a key starts a task once ever.
+   */
+  triggerKeys(automation: string): Set<string> {
+    const rows = this.db
+      .prepare(
+        "SELECT body FROM events WHERE type = 'task.created' AND body LIKE '%\"trigger\":%'",
+      )
+      .all();
+    const keys = new Set<string>();
+    for (const row of rows) {
+      const event = parse<EventOf<"task.created">>(row["body"]);
+      const trigger = event.payload.trigger;
+      if (trigger?.automation === automation) keys.add(trigger.key);
+    }
+    return keys;
   }
 
   // -------------------------------------------------------------------------

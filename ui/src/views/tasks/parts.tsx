@@ -12,7 +12,10 @@ import { StatusBadge } from "../../kit/badge.tsx";
 import { cx } from "../../kit/cx.ts";
 import { Icon } from "../../kit/icons.tsx";
 
-/** A cost: "not reported" (never "$0.00") when no turn reported one, and the gap in words. */
+/**
+ * A cost: "not reported" (never "$0.00") when no turn reported one, an estimate marked as one
+ * ("~$0.01"), and the gap in words.
+ */
 export function CostCell(props: { readonly cost: CostView }) {
   const text = costText(props.cost);
   return (
@@ -24,6 +27,7 @@ export function CostCell(props: { readonly cost: CostView }) {
       <span
         data-slot="cost-value"
         data-missing={text.missing ? "true" : undefined}
+        data-estimated={text.estimated ? "true" : undefined}
         className={cx(text.missing && "text-muted italic")}
       >
         {text.main}

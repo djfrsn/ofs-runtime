@@ -10,9 +10,12 @@ through `@agentclientprotocol/sdk` (pinned 1.3.0). The layer implements the
 | `adapters.ts` | Adapter config (plain data), the built-in presets, merging the machine config's `adapters`. |
 | `env.ts` | The environment of an agent child process. |
 | `acp-client.ts` | One agent process: spawn, `initialize`, `session/new`, `session/load`, config options, `session/prompt`, cancel, timeouts, shutdown. |
-| `turn.ts` | Collects a turn from `session/update` notifications: text, tool calls, cost. |
+| `turn.ts` | Collects a turn from `session/update` notifications: text, tool calls and their times, cost. |
 | `turn-watch.ts` | The stall clock of a running turn and the optional hard limit on its wall time. |
+| `prices.ts` | What a model's tokens cost: the built-in table, the machine config's `prices` over it, and how a model id is matched. |
+| `turn-usage.ts` | The usage recorded for a turn: the tokens, this turn's share of a cumulative cost, and the estimate when no cost was reported. |
 | `session-setup.ts` | `_meta`, MCP servers, mode/model/reasoning selection, the first prompt. |
+| `options.ts` | A session's config options as the agent reports them: a select's values, the option a setting goes through, the level read back. |
 | `models.ts` | `listAdapterModels`: the models an agent offers here, read from one promptless session (`ofs models`). |
 | `driver.ts` | `AcpAgentDriver`: maps `sessionKey` to ACP sessions, answers permission requests. |
 | `permissions.ts` | The permission policy and its evaluation. |
@@ -104,7 +107,7 @@ Presets:
 
 | Type | Command | Strips | Notes |
 | --- | --- | --- | --- |
-| `claude-code` | this Node binary + `@agentclientprotocol/claude-agent-acp/dist/index.js` from this package's `node_modules` (never `PATH`) | `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` | model through `ANTHROPIC_MODEL` and the `model` option, reasoning through `effort`, system prompt through `_meta`, mode `default`, isolation `_meta` (below). |
+| `claude-code` | this Node binary + `@agentclientprotocol/claude-agent-acp/dist/index.js` from this package's `node_modules` (never `PATH`) | `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` | model through `ANTHROPIC_MODEL` and the `model` option, reasoning through the `effort` option and `CLAUDE_CODE_EFFORT_LEVEL`, system prompt through `_meta`, mode `default`, isolation `_meta` (below). |
 | `codex` | `codex-acp` | `OPENAI_API_KEY` | model through `model`, reasoning through `reasoning_effort` (offered after a model is chosen). `permissionRequests: false`: it runs in its own default mode and asks the runtime nothing ([below](#what-each-adapter-asks-about)). |
 | `opencode` | `opencode acp` | all default billing keys | model through `model`, reasoning through `effort`. |
 
@@ -196,17 +199,91 @@ Per `sessionKey`, in order:
 2. A `SessionTable` record for the same adapter and workspace, and the adapter declares and
    the agent reports `loadSession`: `session/load` with the same `_meta` and MCP servers as
    `session/new`, `resumed: true`. History the agent replays during the load is ignored.
-   If the load fails with a protocol error (for example the session is gone) the driver
-   reports a `load-failed` event and goes on with step 3.
+   If the load fails with a protocol error (for example the session is gone), or the loaded
+   session cannot be configured as the turn asks (a `config` error: ACP lets `session/load`
+   report fewer config options than `session/new` did, so a model or a reasoning level the agent
+   offered then may be unselectable now), the driver reports a `load-failed` event and goes on
+   with step 3 — a task that asked for a reasoning level (`ofs run --effort`) is continued in a
+   new conversation rather than failed on being resumed (decision 400). The abandoned session
+   is left to the process rather than closed: `session/close` is a tidy-up, and one whose timeout
+   takes the process down would cost the task the very recovery this is. Anything else —
+   the agent exited, a timeout, nobody signed in — fails the turn, since another session would not
+   answer it, and so does any failure on a process that has already exited: asking a dead process
+   for a session would replace the real cause with a closed-connection error (401).
 3. `session/new`; the first prompt gets the worker prompt (for `prompt` adapters) and the
    executor's `replayContext`. `resumed: false`.
 
 After a session opens the driver selects the adapter's `mode`, then `harness.model`, then
 `harness.reasoningLevel`, and checks each value the agent reports back. A model or reasoning
 level the agent does not offer fails the turn with a `config` error that lists what it
-offers. When the agent resolves a model name itself (Claude turns `claude-haiku-4-5` into
-`haiku` through the config option) the event reports what it chose. For Claude the model is
-also passed as `ANTHROPIC_MODEL`, which selects the exact id.
+offers — but only when the agent answered the request: one that exited, timed out or is not
+signed in while it was asked is reported as that, and not as a model to fix (401). When the
+agent resolves a model name itself (Claude turns `claude-haiku-4-5` into `haiku` through the
+config option) the event reports what it chose: an option that moves to a name it did not hold is
+the agent saying it took the request. An answer that leaves the name the option already held
+fails the turn, whatever the agent lists and however the id reached it, because that reply is
+the same from an agent that resolved the id and from one that ignored it — and no turn may run
+on a model nobody asked for (399). For
+Claude the model is also passed as `ANTHROPIC_MODEL`, which selects the exact id — and that id is
+what the turn is recorded as running on, because a picker's name can stand for several versions
+of a model and the prices are keyed by the id (`claude-haiku-4-5` is in the built-in table, the
+`haiku` the option reports is not).
+
+The driver reads the level off the worker it is given; which level that is, the executor
+decides, highest first: the level the task asked for for the worker's role
+(`ofs run --effort`,
+[`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---ticket-k---onto-t---attach-file---detach---json)),
+the role's `reasoningLevel` in the machine config, the worker's own `harness.reasoningLevel`
+from the factory files, and last the level the agent uses by default. No list of levels is kept
+anywhere, because every agent has its own: whether the agent offers the word is settled here and
+only here. What is checked earlier is the **shape** of a level a person types — `ofs run
+--effort` and `start_task` refuse one that is empty or is not a plain word, before the task is
+created (decision 397) — and nothing else about it.
+
+**A model the agent's own list does not know yet.** Claude Code offers its `effort` option only
+for the models in its list, and a model published after the installed agent is not in it: the
+model answers, and no level can be selected for it. So the Claude adapter also starts the agent
+with the level in its environment (`reasoningVia.env`, as `modelVia.env` does for the model;
+decision 440). When the agent offers the option, nothing changes: the level is selected and
+checked as above, and a word the option does not list is still refused. When it offers none, or refuses a level its own list still showed (it takes the option away a
+moment after the model changes), the
+turn runs with the level from the environment, the `config` event says `via: "env"`, and the
+turn reports no level, because the agent confirmed none: a mistyped level is not caught for such
+a model. An adapter without `reasoningVia.env` refuses the turn as before.
+
+Once the session is configured, the driver **reads the level back** from the same option the
+selection uses (`reasoningVia`, for every adapter that has one, `reportedReasoning` in `options.ts`),
+whether or not it selected anything: `TurnResult.reasoning` is `{ level, source }`, the level
+the agent reports for the session, `selected` when that level is the worker's `reasoningLevel`
+(compared without case) and `default` for any other level, the agent's own. An agent that
+offers no such option, or reports no value for it, has none: the field is absent, nothing is
+guessed, and every reader says "not reported". A session the driver keeps follows the agent's
+`config_option_update` notifications, during a turn and between turns, so the next turn
+reports the level the agent last announced; a session it loads again (`session/load`) is read
+again, so a level that changed between two turns of one session shows on the second. The
+options of a load are the answer's `configOptions`, or, when the answer leaves that optional
+field out, the last `config_option_update` the agent sent while it loaded. While the session is
+configured the driver keeps whichever came last, a `config_option_update` (an agent may announce
+a level while it answers `session/set_mode`, whose answer carries no options) or the answer to
+`session/set_config_option`; every selection step compares with those, and the model and level
+are read from them (`ConfigWatch` in `turn.ts`). An answer does not replace an update that
+reached the driver while the answer was awaited: the update is newer. An update the agent sends
+for a session before the driver has claimed it (right after the `session/new` answer) is held
+by the process and handed over when the driver attaches to the session. So when the agent moves
+its level while it switches mode, the worker's level is selected again. When it opens or loads a session, before
+the prompt, the driver calls `TurnRequest.onSession` with the session id, the action, the
+model and the level, and the executor writes `session.configured` at once, so a turn that
+fails still leaves its level. A reused session calls it (action `reuse`) only when its level
+differs from the one last recorded for it, by a report or a turn's result: the agent changed
+it between turns, or it changes it during the turn, which is reported at once, so a turn that
+then fails still leaves the new level. A `config_option_update` on a live session also replaces
+the model (unless the worker pins it in the environment), and a level it changes is the
+agent's own, `default`, even when its name matches the level the worker asked for. When selecting the session's settings fails, the driver calls it with
+`configured` false and the model and level the agent last gave, the level never `selected`
+(the level is selected last, so the selection did not stand), then fails the session: a new
+one fails the turn, a load may be followed by a fresh session. The
+executor also records the level on the events the turn writes when it returns
+([`events.md`](events.md), decision 405), apart from the level the task asked for.
 
 Which ids an agent accepts depends on the account and changes over time, so the list belongs
 to the machine, not to this document. `ofs models <adapter>` prints it: `listAdapterModels`
@@ -214,8 +291,20 @@ starts the agent the way the driver does (same `stripEnv`, `env` and `sessionMet
 runtime signs nobody in), opens one session in an empty temporary directory, reads the
 `modelVia` config option of that session — ids, labels, groups and the current value as the
 default — and closes the session (`session/close` when the agent offers it) and the process.
-It sends no prompt and no MCP server, selects no mode, model or reasoning level, and removes
-the directory afterwards. An agent that reports no such option has no model list.
+It sends no prompt and no MCP server, selects no mode, and removes the directory afterwards. An
+agent that reports no such option has no model list. The same session's `reasoningVia` option is
+read in the same pass, so the command also prints the reasoning levels the agent offers for that
+session's model ([`cli.md`](cli.md#ofs-models-adapter---model-id---json)). With
+`ofs models <adapter> --model <id>` the model is given to the session first — in the process
+environment when the adapter has one, **and** through the model config option when the agent
+reports one — because an agent may offer its reasoning levels only for the model in use. A turn
+decides the same way, with the same function (`selectedModel`) and the same messages, so the
+command neither reports a model a turn could not get nor refuses one a turn would take. The
+environment is a request and never proof: an agent that ignores the variable, or cannot resolve
+what it holds, keeps the model it had, so its picker is asked too and has to move for the id.
+Only an agent that reports no picker is taken at its word; the command then prints the id it was
+given beside the fact that the agent reports no model, never one for the other
+([`cli.md`](cli.md#ofs-models-adapter---model-id---json)).
 
 One agent process serves all sessions of the same adapter, workspace (realpath) and
 model-environment value. Turns of the same `sessionKey` run one after another. After each
@@ -223,15 +312,67 @@ turn the record is written to the `SessionTable`. `close()` stops every process:
 closed, then SIGTERM, then SIGKILL, and finally what is left of the adapter's own process
 group (the adapter is started in its own group so its children go too).
 
+`closeTask(taskId)` stops, the same way, the processes that only this task's turns used
+(`TurnRequest.taskId`); a process another task's turns also used keeps running until that task
+is closed too. The executor calls it when a run of the task ends, so no agent process outlives
+the run that started it ([execution.md](execution.md#agent-processes-end-with-the-run)). The
+session records stay, and the task's next turn takes step 2 or 3 above.
+
 `TurnResult.sessionId` is the ACP session the turn ran in. `TurnResult.model` is the model in use: the requested id when
 the adapter takes it from the environment (Claude), else the value the agent reports for its model option.
 
+### The times of a tool call
+
+The collector (`turn.ts`) records three times on a tool call of `TurnResult.toolCalls`, as ISO
+8601 text read from the clock of the driver's process (381):
+
+| Field | When |
+| --- | --- |
+| `startedAt` | The call was first reported, whatever reported it: a `tool_call`, a `tool_call_update` or a permission request |
+| `endedAt` | The call first reached a final status, `completed` or `failed`. A later update of a finished call does not move it, and a call that never reached one has no `endedAt`: the driver does not invent an end |
+| `permissionAt` | The permission policy answered the agent's request for the call |
+
+They travel in `TurnResult`, are stored with the turn (the `tool_calls` of the `turns` table),
+and the executor writes their sum into `turn.completed` and each `permissionAt` into its
+`permission.decided` as `decidedAt` ([events.md](events.md#where-a-turns-time-went)). Every one
+is optional when read: a turn stored before the runtime recorded them, and a tool call of the
+scripted agent whose script gives none, carry no time. What the times say depends on the agent:
+they are when the agent **reported** a call and its end, and an adapter that reports a call only
+when it has finished gives that call no duration. Not verified against a real agent yet: the
+tests use the mock ACP agent (`@calls`) and the scripted agent.
+
+What a call says its command is (`rawInput.command`) wins and holds: the title stands in only
+until the call states its own, so an update that carries no raw input cannot put `Bash` in place
+of the command a reader of the running turn is watching. While no raw input has arrived, a later
+title does replace an earlier one, since the title is all there is.
+
+A turn request may carry `onToolCalls`. The collector calls it with every call of the turn so far
+when a call is first reported, when its command turns out to be another one than it first said (an
+adapter may report the tool's name first and the command it runs in an update), when the policy
+answered its permission request — the answer is on the record before the call is published, so a
+refused call is never published as one that is running — and when it reaches a final status. The
+executor uses it to record the turn while it runs, so that a report of where the task's time went
+can split a turn that has not ended ([cli.md](cli.md#a-turn-that-is-running), 394). The
+listener keeps the calls in memory and writes them to the store at most once every two seconds and
+never waits for another process's writer, so an agent's messages and the cancel watcher never wait
+on a call of their own; a write that did not happen is tried again. A listener that throws is
+ignored: the turn is the agent's work, not the recording of it.
+
 `TurnResult.text` is the agent's message text of the turn: the message segments
 (separated by tool calls) joined by a blank line, so a trailing `ofs-result` block is kept.
-`usage.inputTokens` includes cached input. `usage.costUsd` is the cost the agent reported;
+`usage.inputTokens` includes cached input; `usage.cachedReadTokens` and
+`usage.cachedWriteTokens` are the parts of it the agent reported as cached reads and cache
+writes. `usage.costUsd` is the cost the agent reported;
 the Claude adapter reports a running total for the session since its process opened or
 loaded it, so the driver reports the difference to the previous turn of the same live
 session (verified: 0.0185 then 0.0319 USD reported, 0.0133 attributed to the second turn).
+
+An agent that reports tokens but no cost (`codex`) gets `usage.estimatedCostUsd` instead, with
+the prices it used in `usage.estimatePrices`, when the turn's model has a price
+([config.md](config.md#token-prices-and-the-estimated-cost-of-a-turn)). It is a field of its own:
+a reported cost is never overwritten and never estimated over, and a turn with neither stays "not
+reported" ([events.md](events.md#what-a-turn-cost)). The model priced is the one the turn records
+— what the agent reported for its model option, else the worker's `harness.model`.
 
 ## Errors
 
@@ -368,6 +509,7 @@ whole task, and one worker can staff both a scope and a stage.
 | --- | --- | --- |
 | `stage` | what the policy allows | nothing more |
 | `stage` of a review stage (`review: true`) | read, search, run commands, under the policy | `edit`, `delete`, `move`: "a review stage's turn does not change files: it reports findings and the implementer makes the changes" |
+| `stage` of a read-only stage (`readOnly: true`, [execution.md](execution.md#turns-that-may-not-change-files)) | the same | `edit`, `delete`, `move`: "this stage is declared read-only (x-ofs.readOnly): its turn writes the stage's outputs, and a later stage makes the change" |
 | `edge` | `read` and `search` with every path inside the workspace, if the policy allows them too | everything else: "a turn that picks the next stage only reads: it does not change files, run commands or use other tools" |
 | `gate` | the same | everything else: "a turn that decides whether a gate opens only reads: …" |
 | `judge` | the same (its workspace is an empty folder) | everything else: "a judge's turn only reads: …" |
@@ -384,9 +526,20 @@ refused one by one; what such a command changed is caught after the turn by the 
 ([execution.md](execution.md#turns-that-may-not-change-files)), which also covers an agent that
 never asks (284).
 
+### Which model a name means
+
+A worker's `model` goes to the agent as written, and the agent decides what a short name means.
+The Claude adapter bundles its own Claude Code, so `opus` is whatever that bundled version maps
+it to, not what the Claude Code installed on the machine does: adapter 0.66.0 (Claude Code
+2.1.220) ran `opus` as `claude-opus-5` and refused `claude-opus-5-5` outright, and this went
+unseen for days because the log held the name that was asked for. **Write the full model id**
+(`claude-opus-5-5`) where the exact model matters. The agent may report it back under its own
+name (`opus`); the driver accepts that when the agent took the id without an error (it refuses
+an id it does not know), and the turn's record keeps the id that was asked for (390).
+
 ### What each adapter asks about
 
-**Claude (`claude-agent-acp` 0.66.0).** The preset sends, on `session/new` and `session/load`:
+**Claude (`claude-agent-acp` 0.118.1; decision 390).** The preset sends, on `session/new` and `session/load`:
 
 ```json
 { "claudeCode": { "options": {

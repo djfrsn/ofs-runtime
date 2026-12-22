@@ -76,6 +76,8 @@ const OpenGate = z.looseObject({
   gateId: z.string(),
   factory: z.string(),
   taskId: z.string(),
+  /** The ticket key of the gate's task, when it carries one (`ofs run --ticket`). */
+  ticket: z.string().optional(),
   stage: z.string(),
   gate: z.string(),
   question: z.string(),
@@ -86,7 +88,8 @@ const OpenGate = z.looseObject({
   ]),
   ageSeconds: z.number(),
   humanRunsOneOf: z.array(z.string()),
-  note: z.string(),
+  /** The standing statement that only the human answers; `note` is the gate's note (393). */
+  humanAnswersOnly: z.string(),
 });
 
 export const GateList = z.looseObject({
@@ -95,6 +98,9 @@ export const GateList = z.looseObject({
 });
 
 export const TaskDetail = z.looseObject({
+  taskId: z.string(),
+  /** The task's ticket key, when it carries one (`ofs run --ticket`). */
+  ticket: z.string().optional(),
   status: z.string(),
   meaning: z.string(),
   position: z.looseObject({ stage: z.string().optional() }),
@@ -115,6 +121,10 @@ export const TaskDetail = z.looseObject({
 });
 
 export const TaskLog = z.looseObject({
+  /** The task the `task` argument named: its id, also when a ticket key was passed. */
+  taskId: z.string(),
+  /** The task's ticket key, when it carries one. */
+  ticket: z.string().optional(),
   log: z.string(),
   totalLines: z.number(),
   shownLines: z.number(),
@@ -152,11 +162,14 @@ export async function connect(options: {
   driverFactory?: DriverFactory;
   spawnPid?: number;
   env?: NodeJS.ProcessEnv;
+  /** The clock of the stores this server reads (gate ages, the staleness of a gate's note). */
+  now?: () => number;
 }): Promise<Connected> {
   const runtimeOptions: RuntimeOptions = {
     env: homeEnv(options.home, options.env),
     pollMs: 20,
   };
+  if (options.now) runtimeOptions.now = options.now;
   if (options.cwd) runtimeOptions.cwd = options.cwd;
   if (options.driverFactory)
     runtimeOptions.driverFactory = options.driverFactory;

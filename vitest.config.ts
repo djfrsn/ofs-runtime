@@ -8,6 +8,11 @@ import { defineConfig } from "vitest/config";
  * only fight for the machine — the wall time is decided by a handful of long files — and a worker
  * the pool kills while it starts fails the whole run. A runner with fewer cores than the cap keeps
  * one worker per core, so CI runs as it did.
+ *
+ * Measured on a 30-core macOS machine, the whole suite: 10 workers 30 s, 20 workers 28 s, 28
+ * workers 28 s. The time past 10 is the longest file (`test/harness/turn-limits.test.ts`, 23 s of
+ * real timers a test waits out), and the sum of the files' own times doubles, so the cap stays.
+ * Before the shared fake `gh` (380) the same runs took 72 s, 69 s and 68 s.
  */
 const MAX_WORKERS = Math.max(2, Math.min(availableParallelism(), 10));
 
@@ -26,9 +31,11 @@ export default defineConfig({
     ],
     // No test may touch the machine's default $OFS_HOME, and no test may see the agent markers of
     // the shell that runs the suite: see the files.
+    globalSetup: ["test/helpers/global-setup.ts"],
     setupFiles: [
       "test/helpers/no-default-home.ts",
       "test/helpers/no-agent-markers.ts",
+      "test/helpers/count-spawns.ts",
     ],
     // A limit finds a test that hangs; it is not a measure of speed. The Windows job starts a
     // process several times slower than Linux, and a loaded machine does too, and tests that

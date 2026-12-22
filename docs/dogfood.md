@@ -8,14 +8,22 @@ zero.
 
 ## The setup
 
-- **Factory:** [`factory/`](../factory/factory.yaml). Three stages: `implement` (the runtime then
-  runs the install, the typecheck, the lint and the tests itself), `review` (a different model in
-  a new session), `ship` (a note for a person, and the `ship` gate).
+- **Factory:** [`factory/`](../factory/factory.yaml). The tasks of this record ran through three
+  stages: `implement` (the runtime then runs the install, the typecheck, the lint and the tests
+  itself), `review` (a different model in a new session), `ship` (a note for a person, and the
+  `ship` gate). Since 0.2.5 there is a fourth, `deliver`, between `review` and `ship`: an approved
+  change is pushed and its **pull request** opened by the runtime, `ship` means that a person
+  merges that pull request rather than a branch on one machine, and `rework` sends the task back
+  to `implement` and updates the same pull request ([`delivery.md`](delivery.md)). No task of this
+  record has run with it yet.
 - **Home:** the default `$OFS_HOME` of one machine. The tests never touch it: a test file that
   creates the default home fails (decision 72).
 - **Models:** implementer Claude Opus; reviewer chosen by the review policy, every time Codex
   `gpt-5.6-luna` (independence `different-family`); foreman Claude Sonnet; reporter Claude Haiku.
-  At most two tasks ran at once.
+  At most two tasks ran at once. Changed on 2026-12-19 and 2026-12-20, for tasks started after
+  the change: the foreman role on Codex `gpt-6.1-terra`, the reviewer candidate Codex
+  `gpt-6.2-sol`, the implementer at reasoning level `medium`, and up to six tasks at once. No
+  task has yet ended under the new roles, so nothing is known about them.
 - **Two paths out of `ship`** (decision 73). The gate has an `openIf` command: it opens when the
   task changed a file outside `src/ui/`, `src/numbers/`, `test/ui/`, `test/browser/`,
   `test/numbers/` and `docs/`. A change inside those folders completes without a gate, and the
@@ -397,6 +405,156 @@ What went wrong, none of it in the tasks' own checks:
 
 Seven tasks have run since the visit limit was raised to six, and all ended at the gate.
 
+### 0.2.5 and the tasks beside it: twelve tasks, and four hours lost to a loop
+
+Twelve tasks ran on 2026-12-19 and 2026-12-20. Five ended at the gate and were merged. One failed
+on its check. Six were cancelled by the owner, and the work of four of them was then taken by
+hand from their worktrees.
+
+| Key | Task | What | End | Reported cost | How it reached `main` |
+|---|---|---|---|---|---|
+| | `t-2t5gkf` | TypeScript 7.1 | gate | 5.96 USD | pull request, CI |
+| `0.2.5-5` | `t-yg7hu3` | pull request artifacts | gate | 61.28 USD | pull request, CI |
+| `0.2.5-2` | `t-udg7vc` | this factory delivers a pull request | gate | 65.96 USD | pull request, CI; three test changes made for load taken out |
+| `0.2.5-3` | `t-k828hh` | a review posted on the pull request | gate | 55.92 USD | pull request, CI; five conflicts resolved by hand |
+| `0.2.5-4` | `t-zvqg4g` | the review loop from people | failed on its check | 69.32 USD | integrated by hand by a subagent, which found and fixed seven defects no review had seen |
+| `X-cost-estimate` | `t-kd2pt8` | an estimated cost for turns with no reported cost | cancelled | 79.68 USD | taken by hand, pull request, CI |
+| `X-startup` | `t-d7ajbd` | CLI startup time | cancelled | 60.31 USD | taken by hand; in a pull request |
+| `X-keys` | `t-75wh5d` | ticket keys wherever a task is shown | cancelled | 87.18 USD | not yet: saved on a branch |
+| `X-check-queue` | `t-aktc55` | a queue for heavy checks | cancelled | 97.01 USD | not yet: saved on a branch |
+| `X-gate-claim` | `t-7mbh2d` | a note on a gate that it is being verified | cancelled | 30.60 USD | not yet: saved on a branch |
+| `X-effort-log` | `t-j9rhut` | the reasoning effort of every turn in the log | cancelled | 27.87 USD | not yet: saved on a branch |
+| `X-effort-per-run` | `t-hx3mwv` | an effort per run | cancelled in its first minutes | none | nothing to take |
+
+The reported cost is 641 USD and leaves out every turn that was cut off, so the real figure is
+higher. Most of it bought nothing, for one reason:
+
+**The agents ran the whole suite against each other.** The implementer's prompt said to run
+`npm run check` and make it pass. With six tasks on one machine the check failed on timing, so
+each agent ran it again: 140 whole-suite runs in about four hours, each starting some 13,600
+processes (88% of them `git`, from test setup). No agent could finish its turn, and one turn
+lasted two hours and seventeen minutes after its last real change. What made it worse:
+
+- macOS's own code-assessment service used more processor time than the tests did (measured at 4
+  to 19 cores), because every started process is assessed. The load average stayed between 70
+  and 90 on a machine with 30 cores, with a third of the processor idle.
+- The foreman read the tasks' stage times and not the turns, named the machine as the cause, and
+  missed two open gates for two hours because its wait had ended for another task.
+- `ofs cancel` did not stop the agent of a cancelled task, and `ofs start` kept its run slot, so
+  nothing queued could start until the processes were stopped by hand. Agent processes of tasks
+  that had ended hours before were still alive.
+
+What was changed because of it:
+
+- The implementer's prompt: run what covers the change while working, the whole gate once, and
+  end the turn when a failing test passes alone ([`factory/stages/implement.md`](../factory/stages/implement.md)).
+- An operating procedure for the session that starts tasks, in [`CLAUDE.md`](../CLAUDE.md): a
+  wait over every open task, a look inside each running turn every 30 minutes, and limits at
+  which it acts.
+- While the machine was loaded, the verdict on a merge was CI on a pull request, and not a run of
+  the check on that machine.
+- In work, not on `main` yet: fewer processes per suite run, a cancel that stops the work in
+  flight, and the queue for heavy checks.
+
+Other things these tasks showed:
+
+- A task that fails on its check can hold finished work. The review loop's work was whole; its
+  integration by hand then found seven defects in it, among them a wait that would have ended at
+  once on GitHub's stale "changes requested" after a fix was pushed. None of the task's own
+  reviews could have seen that: the task never reached review.
+- Two tasks built the same thing in two shapes (the pull request of a delivery as a stage
+  output), because they ran side by side from the same base.
+- A role changed in the machine config reaches only tasks started after the change.
+
+The foreman answered the two `0.2.5` gates as a declared delegate (`ofs answer --as foreman`);
+the log says `by: delegate`.
+
+## The implementer was Opus 5, not Opus 5.5, until 2026-12-21
+
+Every implementer turn recorded on this page up to that day ran on `claude-opus-5`: the home's
+configuration says `opus`, and the Claude adapter bundled until then mapped that name to the
+older model ([harness.md](harness.md#which-model-a-name-means)). The costs, turn times and
+review rounds above are that model's. The first batch of four in the table below is too.
+
+## How many tasks at once
+
+The number the foreman's procedure (`CLAUDE.md`) points to. `limits.parallelRuns` in the home's
+`config.yaml` is 6; that is a ceiling the runtime enforces, not a number that was shown to work.
+
+| Tasks at once | Shown | Where |
+| --- | --- | --- |
+| 1 to 3 | held | The tasks of 2026-12-19 above |
+| 4 | held once, on 2026-12-21 | Batch 1 below |
+| 5 | on trial, not tried | |
+| 6 to 8 | broke on 2026-12-20, when agents ran the whole suite themselves and a run took 70 to 150 s | "0.2.5 and the tasks beside it" above |
+
+Since then the suite takes about 30 s, the implementer may not run the whole gate, and the
+runtime runs it after each implementation turn and again at delivery. One task alone on
+2026-12-21 (`t-k999kv`): the install and the gate after implementing took about 60 s together.
+
+**A batch holds when** no check fails on a test the change did not touch, no check step is
+killed, the checks stay near their time with one task running, and no turn passes the limits of
+the procedure. When a batch held, the owner raises the number by one. When it did not, no more
+tasks are started, one affected turn is read from start to end, and that cause is fixed before
+the next batch; a queue for the runtime's own check steps (key `X-check-queue`) is one possible
+answer and is not built.
+
+| Batch | Date | At once | Highest load (1 min) | Checks: time and result | Held |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 2026-12-21 | 4 | 48 | After implementing: 26 runs, 5 to 72 s, mean 52 s; 23 passed, and the 3 that failed were the change's own. At delivery: 8 runs, 51 to 98 s, all passed. No step was killed. | yes |
+| 2 | 2026-12-21 | 3 (two, then a third 50 minutes later) | 41, with the foreman's own test runs and a subagent's beside the tasks | After implementing: 21 runs, 2 to 69 s, mean 46 s; 18 passed, and the 3 that failed were the change's own. At delivery: 2 runs, 54 and 109 s, both passed. No step was killed. | yes |
+| 3 | 2026-12-21 | 2 | 12 | After implementing: 6 runs, 45 to 55 s, mean 52 s; 5 passed, and the one that failed was the change's own. At delivery: 2 runs, 61 and 62 s, both passed. | yes |
+| 4 | 2026-12-21 | 2 | 14 | After implementing: 5 runs, 47 to 56 s, mean 52 s; 4 passed, and the one that failed was the change's own. At delivery: 2 runs, 61 and 62 s, both passed. | yes |
+| 5 | 2026-12-21 | 1, then 1 | 9 | After implementing: 5 runs, 4 to 56 s; 4 passed, and the one that failed was the change's own. At delivery: 3 runs, 62 s each, all passed. | yes |
+
+### Batch 1: four tasks, 2026-12-21
+
+`t-w92jtv` (`X-gate-claim`), `t-rh3mdj` (`X-times-live`), `t-hwgb62` (`X-effort-per-run`) and
+`t-d235sm` (`X-keys`), started within a minute of each other at 02:33 UTC. All four are merged.
+The implementer was Opus 5 (see above), the reviewer `gpt-6.2-sol`.
+
+**The machine held.** No check failed on a test its change did not touch, none was killed, and no
+turn passed 30 minutes. The gate takes about 45 s alone; with four tasks it took up to 72 s after
+implementing and up to 98 s at delivery, where it runs after clean installs. The agents ran the
+whole suite themselves 0 times.
+
+**The tasks were slow, for two reasons that are not the machine.**
+
+| Task | Start to merged | Implementer visits | Implementer time | Reviews | Reported cost |
+| --- | --- | --- | --- | --- | --- |
+| `t-w92jtv` | 1 h 17 min | 5 | 51 min | 5, the last approved | $80.69 |
+| `t-hwgb62` | 2 h 8 min | 6 | 77 min | 6, accepted by the owner at the visit limit | $113.49 |
+| `t-rh3mdj` | 2 h 17 min | 6 | 79 min | 6, accepted by the owner at the visit limit | $123.63 |
+| `t-d235sm` | 2 h 49 min | 6 | 106 min | 6, the last approved | $260.55 |
+
+1. **Review rounds did not converge.** Every task took five or six rounds. Each review read the
+   whole change again and raised a new set of findings, several of them rare cases rated high (the
+   width of joined emoji in a command line). A round is 8 to 15 minutes of implementer, a gate and
+   a review, and about $15 to $40: one implementer turn reads 20 to 30 million tokens from cache,
+   because the session carries its whole conversation into each of 100 to 250 tool calls. The
+   batch cost $578.36 as reported.
+2. **Merging took 50 minutes for the last task.** The four tasks started from one commit and met
+   in the same files (the task records, the read path, `docs/cli.md`, `docs/decisions.md`), and
+   `main` moved eight times from other work while they ran. Every pull request arrived
+   conflicted, so the forge ran no CI on it until a merge with `main` was pushed; each merge put
+   the others back into conflict, 32 conflicts in the last one. The time from a ship gate opening
+   to its answer was 9, 12, 21 and 41 minutes. Two things the merges changed in code: a command
+   that left `pending` was not reported as running (a review finding that was right), and one
+   task's stricter model check contradicted decision 390 and was reconciled with it.
+
+**What follows from it**
+
+- The number of tasks at once is not what limits this factory now; rounds and merging are.
+- The review stage is to be narrowed (acceptance criteria written with the request, later
+  reviews check the repair, a tighter meaning of "high"). Decided by the owner, and held back
+  until a batch on Opus 5.5 has run on the same prompts, so the two can be compared.
+- The branch is to be brought up to date before the delivery check (key `X-deliver-sync`), `main`
+  gets a merge queue, `docs/decisions.md` merges by union, and a batch is chosen by the files its
+  tasks change (`CLAUDE.md`).
+- At delivery, a reporter's wording that the runtime refused (a key function the commit does not
+  hold) cost a second clean gate of 98 s on the same commit. The wording is to be checked before
+  the gate runs, not after.
+
 ## Not run
 
 - No gate in this record was answered by a person at a terminal.
@@ -405,6 +563,11 @@ Seven tasks have run since the visit limit was raised to six, and all ended at t
   the foreman's run) and by the foreman looking at the overview, the task page, the numbers and
   the map on this home. They were not each checked by hand.
 - No task was retried or cancelled: the one failed task was merged from its branch by hand.
+  Since then (2026-12-20) seven tasks were cancelled by the owner; none was retried.
+- This repository's own factory has not delivered a pull request to this repository; the four
+  GitHub features of 0.2.5 ran once each against a scratch repository ([status.md](status.md)).
+- The new roles (Terra as foreman, `gpt-6.2-sol` as reviewer, `medium` effort) were never
+  observed in a finished task.
 - The improvement proposal was not benchmarked (no suite) and was not merged.
 - The second candidate (the review loop) got no proposal: the foreman had already changed the
   review prompt by hand.
@@ -413,3 +576,290 @@ Seven tasks have run since the visit limit was raised to six, and all ended at t
 - Usage: for about three minutes three model sessions ran at once (two tasks and the proposal on
   the copy), over the limit of two that the plan set.
 
+### Batch 2: three reference tasks on Opus 5.5, 2026-12-21
+
+`t-f98g2b` (`X-effort-log`), `t-hzj8ee` (`X-deliver-sync`) and `t-63586t` (`X-factory-ref`), with
+the implementer on `claude-opus-5-5` and everything else as in batch 1: the same prompts, the
+same reviewer (`gpt-6.2-sol`), the same machine. They were run to compare the two implementer
+models before the review stage is changed. All three are merged.
+
+| Task | Implementer visits | Implementer time | Reviews | Reported cost |
+| --- | --- | --- | --- | --- |
+| `t-f98g2b` | 6 | 55 min | 6, none approved; accepted by the owner at the visit limit | $35.21 |
+| `t-hzj8ee` | 6 | 89 min | 6, none approved; accepted by the owner at the visit limit | $48.09 |
+| `t-63586t` | 6 | 69 min | 6, none approved; taken from the worktree and merged by hand, with the owner's leave | $35.11 |
+
+**Against batch 1 (Opus 5).**
+
+| | Batch 1, Opus 5 (4 tasks) | Batch 2, Opus 5.5 (3 tasks) |
+| --- | --- | --- |
+| Reported cost of a task | $81 to $261 | $35 to $48 |
+| Implementer time for one visit | 10 to 18 min | 9 to 15 min |
+| Implementer visits | 5, 6, 6, 6 | 6, 6, 6 |
+| Approved by the reviewer | 2 of 4 | 0 of 3 |
+
+The newer model costs about a third for a task and is somewhat faster for a visit. It did not
+lower the number of rounds: every task reached the limit. In `t-hzj8ee` the reviews' high
+findings went 6, 5, 4, 6, 8 over five rounds, so repairing findings produced more findings. The
+number of rounds is set by the review, not by the implementer.
+
+**What else the batch showed**
+
+- Two pull requests that each passed CI alone broke `main` together (one removed a test helper
+  the other's tests use): `main` did not typecheck for 25 minutes. A merge queue prevents this;
+  until there is one, a pull request is brought up to date with `main` and checked again after
+  another one merged.
+- The forge does not apply `merge=union`: a pull request that adds decisions still shows as
+  conflicted there, and merges cleanly in a local checkout.
+- A test that caps how many modules each command loads was merged while the tasks ran, and each
+  of the three then went over it at merge. The caps were raised to what the features load.
+- `test/review/with-proof.test.ts` failed once on Linux CI with a missing temporary folder and
+  passed on the next run of the same code.
+
+### Batches 3 to 5: six tasks under the review against criteria, 2026-12-21
+
+The review stage was changed between batch 2 and these (decisions 418 to 423 and 437): a request
+carries acceptance criteria, the reviewer answers each one, and beyond them only a security hole,
+lost data or a regression blocks. This factory requires criteria with every task. The
+implementer stayed `claude-opus-5-5`; the reviewer was `gpt-6.3-astra`.
+
+| Task | Key | Implementer visits | Reviews | Start to the ship gate | Reported cost |
+| --- | --- | --- | --- | --- | --- |
+| `t-khhqx9` | `X-factory-ref-guard` | 2 | 2, approved | 19 min | $6.85 |
+| `t-ehdeg9` | `0.2.7-1` | 3 | 3, approved | 32 min | $16.49 |
+| `t-mq8vb8` | `0.2.7-2` | 1 | 1, approved | 14 min | $6.34 |
+| `t-7bb5pz` | `X-poll-log-keep` | 3 | 3, approved | 18 min | $5.78 |
+| `t-mchxps` | `X-triggers-oneline` | 2 | 2, approved | 7 min | $1.76 |
+| `t-rwwt78` | `X-triggers-failed` | 1, and 1 more after `rework` at the ship gate | 1, approved; 1 more, approved | 7 min, then 14 min | $4.90 |
+
+All six were approved by the reviewer and merged; together they cost $42.12. In batches 1 and
+2, with the same implementer prompts and the adversarial review, seven tasks cost $35 to $261
+each, five of them reached the limit of six visits, and two were approved. The six tasks here
+are smaller than those seven on average, so the figures are not a like-for-like rate; what
+changed in kind is that no task looped.
+
+**What the reviews did.** Two first reviews found a real security hole (a snapshot check that a
+symbolic link got around; a poll command that ran in the working tree of a factory read from a
+branch), and each was fixed in one visit. Two findings on `t-7bb5pz` blocked as regressions
+although the behaviour had been on the main branch for an hour, and one made the implementer
+write upgrade code for a format nobody had; the brief now says when a regression blocks
+(decision 437), measured on that review replayed three times: sent back 3 of 3 before, approved
+3 of 3 after.
+
+**Two tasks that met on the same files (0.2.6).** `t-rwwt78` was delivered twice.
+
+- At its first delivery the target had moved (another pull request had merged, touching
+  `docs/decisions.md` as the task did). The runtime fetched the target, made the merge itself,
+  ran the checks on the merge and pushed it.
+- `t-mchxps` then merged, and the task's pull request conflicted with the target in three files.
+  The foreman answered the ship gate with `rework` and the note that the target had moved. The
+  implementer merged the target and resolved the conflicts in its visit, the reviewer was shown
+  the resolution and approved it, and the second delivery found the branch current and pushed a
+  fast-forward. Nothing was force-pushed.
+- **Not shown by a real run:** the runtime's own conflict path, where the sync meets a conflict
+  and sends the task back with the files named. The implementer had merged before the delivery
+  could. That path has its tests with a scripted agent only.
+- The foreman twice tried to make two tasks meet by starting the second when the first reached
+  its gate; both times the second finished before the first one's CI did. A task now takes 7 to
+  30 minutes, and CI on a pull request takes about 7.
+
+**Still by hand at every merge:** numbering the decisions a task added, and merging the main
+branch into the next pull request after one merged, because the forge does not apply the union
+merge to the table of decisions.
+
+### After the 0.2.7 tag: setup steps, a first real poll, and two new models, 2026-12-21
+
+**One task, `t-tjeqd5` (`X-setup`).** Implementer `claude-opus-5-5`, reviewer `gpt-6.3-astra`:
+approved on its first review, 53 minutes from start to the ship gate, $5.30. Of those minutes 32
+were lost to the account's weekly usage limit: the agent refused every turn, the runtime tried
+again each minute at no cost, and the turn went on when the limit was lifted. One Windows job of
+its pull request failed on `factory-view.test.tsx`, a test the change did not touch, and passed
+when the job was run again.
+
+**The first real poll.** With the trigger below merged and one issue labelled, `ofs start` polled
+at 22:40:00 UTC, listed the issue and started task `t-z3g62a` with ticket `I-81` and the issue's
+four criteria. For half a minute after the label was set the forge's listing did not return the
+issue; a poll in that time would have found nothing and tried again.
+
+**The first real setup step failed, by the factory's own mistake.** This factory's step ran
+`npm ci` in the task's workspace folder, one level above the worktree, where there is no lock
+file. The task failed in 126 ms, before any stage or agent turn, with the step's name and its
+output as the reason, as the runtime documents. The step now names the worktree (`cwd`). The
+foreman's wait did not report the failure for 40 minutes: the task had failed before the wait
+started, and the wait fires on a change of state. The failed task was not retried (a person's command, and nobody was at the machine).
+
+**The same work as a new task, `t-tg9c7t` (`X-models-env-level`), 2026-12-22.** The first task
+to pass a setup step (the install took 5 s, the packages being cached), the first on
+`claude-opus-5-6` (its session record names that model on every message) and the first whose
+decision went into a file of its own (`docs/decisions/`), so nothing was numbered or merged by
+hand. One implementer visit, one review, approved with no finding; 6 minutes from start to the
+ship gate, $1.34; its pull request passed CI and closed the issue. One task says nothing yet
+about the model's rate of approval or cost.
+
+**Three more tasks on `claude-opus-5-6`, 2026-12-22**, reviewer `gpt-6.3-astra`, each past its
+setup step in 5 to 6 s and each with its decisions in a file of its own:
+
+| Key | Task | Reviews | Start to ship gate | Reported cost |
+| --- | --- | --- | --- | --- |
+| `X-triggers-refresh` | `t-43auaq` | 1, approved | 6.5 min | $2.04 |
+| `X-bench-harder` | `t-9sgv6t` | 1, approved | 11 min | $3.19 |
+| `X-unsteady-tests` | `t-dpxdub` | 2: sent back on one criterion, then approved | 10 min | $2.66 |
+
+Two tasks ran side by side, then one alone. Four tasks are too few to compare the model with
+`claude-opus-5-5`. Two of the four pull requests had a CI job fail on a test the change did not
+touch (`factory-view.test.tsx` on Windows, `with-proof.test.ts` on Linux) and pass when run
+again; `X-unsteady-tests` found a cause for each (a fit of the drawing after it was shown; a
+detached `git maintenance` writing in a repository while a test copied it) and removed it.
+
+**The harder cases do not tell the reviewers apart either.** The ten cases of `X-bench-harder`
+(six planted, four clean), twice for each of the four set-ups above: every set-up caught 12 of 12
+and approved 8 of 8, with no error. Total time and cost for the 20 reviews: `claude-sonnet-5-5`
+156 s and $0.84; `gpt-6.3-astra` 300 s and about $1.70 (estimated); `claude-sonnet-5-6` 416 s
+and $1.42 at `high`, 386 s and $1.54 at `xhigh`. The cases are harder in kind and still small,
+one purpose to a file. What the suite measures today is time and cost for the same verdicts.
+
+**Two models newer than the agent's own list.** `claude-opus-5-6` and `claude-sonnet-5-6`
+answered prompts on the day they were published, while the newest Claude Code did not list
+them and so offered no reasoning option for them; a role with a level would have failed every
+turn. The Claude adapter now also passes the level in the agent's environment (decision 440).
+The worker role of this home is `claude-opus-5-6` at `medium` since then.
+
+**Reviewers compared** (`ofs bench reviewers`; the planted suite twice, seven recorded rounds of
+this repository three times, all seven of changes that were merged):
+
+| Reviewer | Planted bugs caught | False alarms on 4 clean | Recorded rounds approved | Mean time, recorded | Mean cost, recorded |
+| --- | --- | --- | --- | --- | --- |
+| `claude-sonnet-5-5` | 10 of 10 | 0 | 18 of 18 | 17 s | $0.11 |
+| `gpt-6.3-astra` | 10 of 10 | 0 | 19 of 21 | 42 s | about $0.45, estimated from tokens |
+| `claude-sonnet-5-6`, `high` | 9 of 9 | 0 | 16 of 16 | 125 s | $0.59 |
+| `claude-sonnet-5-6`, `xhigh` | 10 of 10 | 0 | 19 of 19 | 221 s | $1.00 |
+
+Reviews that ended in an error are left out of each count: 3 of `claude-sonnet-5-5` (a result
+that was not valid JSON, which a task would ask the model to correct) and 8 of
+`claude-sonnet-5-6` (the adapter refused the reasoning option; fixed during the run, in a build
+this pass did not use). The cost of `claude-sonnet-5-5` is a quarter of what the same cases cost
+earlier that day and is probably lowered by cached prompts. The suite does not tell these
+reviewers apart: each catches every planted bug. `claude-sonnet-5-6` wrote about 12,900 output
+tokens for a recorded review at `high` and 27,400 at `xhigh`, against about 2,000 for
+`claude-sonnet-5-5`, which is the evidence that the level passed in the environment is applied.
+
+### The move to an organization, and the first merge by the queue, 2026-12-22
+
+The owner transferred the repository to `gigabrain-os/ofs-runtime` with no task running, and
+turned on a ruleset for `main`: a merge queue (squash, groups of up to 5), `test` and
+`test-windows` required, a linear history. One CI job that was running at the moment of the
+transfer was cancelled by it and passed when run again.
+
+On the machine: the remotes, the factory's own `repositories` entry and the checkout mapped to
+the new name (`ofs checkout`), then a restart of the runtime on a build of the new main. The
+issue poll ran against the new address ten minutes later and listed nothing, as expected.
+
+**The first task after it, `t-9n2uzc` (`X-stale-runner`)**: tests for a runner that returns
+after another took its task over (section 1 of
+[`design/runtime-verification.md`](design/runtime-verification.md)). One review, approved; 6
+minutes from start to the ship gate; $1.64. No schedule showed the runtime doing wrong. The
+foreman removed the commit's ownership check locally: 4 of the 6 new tests failed, and passed
+again with the check back. Its pull request was the first the factory opened at the new address
+and the first merged by the queue: 7 minutes from entering the queue to the merge, of which the
+queue's own CI run is nearly all.
+
+**Seen on the way.**
+- `gh pr merge` does not put a pull request into the queue on this repository (it asks for
+  auto-merge, which is off); the forge's `enqueuePullRequest` call does.
+- The queue names the squash commit after the pull request's title, and the runtime's title is
+  `ofs: implement (task …)`. Until the delivery writes a better one, the foreman sets the title
+  before the pull request enters the queue. This one was not set, and its commit on `main` has
+  that name.
+- **Not run:** two pull requests in the queue at once; a pull request the queue rejects, which
+  the runtime does not yet send back to its implementer; a review posted by the App under its
+  installation on the organization.
+
+### Where reviewers separate: defects planted in this repository's own changes, 2026-12-22
+
+A floor first: `claude-haiku-5-5` caught 10 of the 11 planted cases of the shipped suite with no
+false alarm, for $0.07 in all. Cases the smallest model passes cannot rank a larger one.
+
+Then cases of real size, kept outside the repository: two merged changes of this repository (30
+KB and 83 KB of diff, the second cut at the review's limit of 60 KB) with their original request
+and criteria, and defects planted in them. Where a test of the change gave a defect away, the
+test was removed, as a change with the defect would not have shipped it. Five set-ups; every miss
+below was read, not only counted.
+
+**One defect alone does not separate them.** A criterion broken on one line, a security hole
+visible only from code outside the diff, and a count that stops changing because of pruning
+elsewhere: each was caught by all five set-ups, the smallest model included (one run each).
+
+**Three defects in one change do.** Eight runs each over two variants of the case (in the second,
+the comments and unused imports that pointed at the defects were removed); `claude-sonnet-5-5`
+has seven, one review ended in a result that was not valid JSON.
+
+| Defect | `claude-haiku-5-5` | `claude-sonnet-5-5` | `gpt-6.3-astra` | `claude-sonnet-5-6` `high` | `claude-sonnet-5-6` `xhigh` |
+| --- | --- | --- | --- | --- | --- |
+| A criterion not met (a retry resumes at the failed step) | 8 of 8 | 7 of 7 | 8 of 8 | 8 of 8 | 8 of 8 |
+| Security: setup commands get the runtime's whole environment | 1 of 8 | 0 of 7 | 8 of 8 | 8 of 8 | 8 of 8 |
+| Order: a cancelled step is logged before the cancel is checked | 0 of 8 | 0 of 7 | 3 of 8 | 5 of 8 | 7 of 8 |
+| The same, in the variant without the comment that contradicts it | 0 of 4 | 0 of 4 | 0 of 4 | 1 of 4 | 3 of 4 |
+| Mean time and cost of a review | 39 s, $0.01 | 18 s, $0.09 | 38 s, about $0.34 | 60 s, $0.40 | 137 s, $0.61 |
+
+`claude-sonnet-5-5` and `claude-haiku-5-5` report the first defect and stop: each caught the
+security hole when it was the only defect and not when it stood beside another. The third defect
+ranks the other three, and most clearly once nothing in the text points at it.
+
+**A defect by omission separates on the verdict, not on the finding.** One deleted line (no
+reload when the live connection opens again), five runs each: `claude-sonnet-5-6` sent the change
+back in 5 of 5 at both levels; `gpt-6.3-astra` described the defect in 5 of 5 and approved each
+time, as a note; `claude-haiku-5-5` described it in 4 of 5 and `claude-sonnet-5-5` in 3 of 5,
+approving each time. No criterion of that task names the case, which is why a review against
+criteria lets it through as a note.
+
+**What this is not.** Three changes, two of them variants of one, four or five runs: enough to
+see the order, not to state a rate. The costs of `gpt-6.3-astra` are estimated from tokens. The
+shipped benchmark cannot score these cases: it knows one planted range per case and does not
+tell a blocking finding from a note.
+
+## Failed tasks: cause and fix
+
+Every task that ended as failed gets a row here, with the cause found by reading the task and
+not its stage times, the fix, and where the fix acts. The aim is that the share of failed tasks
+goes down, and that no cause appears twice after its fix.
+
+| Day (UTC) | Tasks started | Failed | Share |
+| --- | --- | --- | --- |
+| 2026-12-17 | 12 | 1 | 8% |
+| 2026-12-19 | 17 | 4 | 24% |
+| 2026-12-20 | 12 | 2 | 17% |
+| 2026-12-21 | 15 | 2 | 13% |
+| 2026-12-22 | 5 | 0 | 0% |
+
+The count is of `task.failed` events (one task failed again after a gate and is counted on both
+days). A task that was cancelled by a person is not in it: of the 8 cancelled, 7 were cancelled on
+2026-12-20 while their agents ran the whole suite against each other, which is the second cause
+below.
+
+| Cause | Tasks | Fix | Where it acts | Seen again after the fix |
+| --- | --- | --- | --- | --- |
+| The review had no end: with no criteria to judge against, each review found something new, and the implementer ran out of visits. | `t-ecsu23`, `t-62a9e7`, `t-7pbue5`, `t-mvqf26`, `t-xhk6kn`, `t-63586t` | A review against the task's acceptance criteria and a short list of blocking kinds (decisions 418 to 423), on for this factory since 2026-12-21. | The runtime's review brief; every task is started with `--criteria`. | No, in 11 tasks: all 11 were approved, 5 on the first review, 4 on the second and 2 on the third. |
+| The check was the whole suite, and several tasks ran it at once on one machine until it failed on tests the change did not touch. | `t-zvqg4g` (read from the record of that day, not from its turns) | Checks that take turns, a faster suite, the stage's prompt telling the agent to run the tests of what it changed, and the foreman's limits in `CLAUDE.md`. | The runtime's check queue, the implementer's prompt, the foreman. | No. |
+| This factory's first setup step ran in the workspace folder, not the worktree. | `t-z3g62a` | The step names the worktree (`cwd`). | `factory/factory.yaml`. | No, in 4 tasks. |
+
+**What the runtime records, and what it does not.** A failure is a `task.failed` event with the
+step and the reason, and `ofs improve --report` counts failures with the other signals. Nothing
+records the cause a person or an agent found, or the fix: that is this table, kept by hand.
+
+## Work that arrives by itself: issues labelled `factory`
+
+This factory has one poll trigger (`factory/automations/issues`, decisions 428 to 436). Every ten
+minutes `ofs start` lists the open issues of this repository that carry the label `factory` and
+were written by an owner, a member or a collaborator, and starts one task for each new one, once.
+
+- **Why both conditions.** The repository is public, and an issue's text becomes the request of
+  an agent on the maintainer's machine. Only someone with write access can set the label, and
+  the author check keeps a labelled issue of a stranger, or one a stranger edits after it was
+  labelled, from starting anything.
+- **What an issue needs.** A numbered list under a heading "Acceptance criteria". The request is
+  the title and the text before that heading. An issue without the list is refused by the
+  factory, and `ofs triggers issues` shows the refusal.
+- **Run for real** once, on 2026-12-21 (above).
+- **Limits.** At most one task per poll. The task's ticket key is `I-` and the issue's number.
+  The command needs `gh` signed in on the machine. To stop it, set `enabled: false` in the
+  automation's frontmatter.

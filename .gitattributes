@@ -1,0 +1,5 @@
+# A change keeps its decisions in a file of its own (docs/decisions/, see the head of
+# docs/decisions.md), so branches do not meet in the table. For a branch that still appends a
+# row to the table, union merging keeps the rows of both sides where git itself merges; the
+# forge does not apply it.
+docs/decisions.md merge=union

@@ -78,6 +78,11 @@ export const KNOWN: ReadonlyArray<
   ],
   ["visit.counted", { visit: 1, maxVisits: 5 }, ["Visit 1 of 5 to plan"]],
   [
+    "work.stopped",
+    { during: "turn", reason: "cancelled" },
+    ["Stopped during turn · the task was cancelled"],
+  ],
+  [
     "task.cancelled",
     { by: "dana", channel: "cli", interactive: true, reason: "Superseded" },
     [
@@ -159,6 +164,7 @@ export const KNOWN: ReadonlyArray<
     "check.ran",
     {
       name: "lint",
+      checkedCommit: "1234567890abcdef",
       passed: false,
       timedOut: true,
       exitCode: null,
@@ -168,7 +174,7 @@ export const KNOWN: ReadonlyArray<
       output: REPLY_REF,
     },
     [
-      "Check lint timed out · no exit code · 1m · attempt 2",
+      "Check lint timed out · no exit code · 1m · attempt 2 · commit 1234567890ab",
       "npm run lint",
       "Show output (2.0 KB)",
     ],

@@ -4,9 +4,9 @@
  * (machine config or CLI; absolute paths allowed). Sources open lazily, so nothing is read
  * or fetched until a reference needs it.
  */
-import { homedir } from "node:os";
-import { basename, isAbsolute, join, resolve } from "node:path";
+import { basename, isAbsolute, resolve } from "node:path";
 import type { LoadedFactory } from "../../model/types.js";
+import { defaultCacheDir } from "./cache-dir.js";
 import { isObject, isString, objectList } from "../../load/json.js";
 import { ResolveError } from "../errors.js";
 import type { ComponentKind } from "../refs.js";
@@ -29,15 +29,6 @@ export interface SourceOptions {
   refresh?: boolean;
   /** Never fetch; git sources work only from the cache. */
   offline?: boolean;
-}
-
-/** `$OFS_HOME/cache/components`, with `$OFS_HOME` defaulting to `~/.ofs`. */
-export function defaultCacheDir(env: NodeJS.ProcessEnv = process.env): string {
-  const home =
-    env["OFS_HOME"] && env["OFS_HOME"].trim() !== ""
-      ? env["OFS_HOME"]
-      : join(homedir(), ".ofs");
-  return join(home, "cache", "components");
 }
 
 /** A source that could not be configured; it fails when consulted (never a silent skip). */

@@ -84,6 +84,10 @@ export interface NumbersGroup {
   cost: {
     sum: Measure;
     median: Measure;
+    /** Sum of the cost the runtime estimated for turns that reported none; never part of `sum`. */
+    estimated: Measure;
+    /** Agent turns with an estimated cost. */
+    turnsEstimated: Measure;
     tasksNotReported: Measure;
     turnsNotReported: Measure;
   };
@@ -285,8 +289,12 @@ function groupOf(key: string, tasks: readonly TaskNumbers[]): NumbersGroup {
   const sum = emptyCost();
   for (const t of completedTasks) mergeCost(sum, t.cost);
   const perTaskCost = completedTasks.filter((t) => t.cost.usd !== null);
-  // No cost at all, whether its turns reported none or it had no turn to report one.
-  const noCost = completedTasks.filter((t) => t.cost.usd === null);
+  // No cost at all, whether its turns reported none or it had no turn to report one. A task whose
+  // turns were estimated has a cost, so it is not one of these (362).
+  const noCost = completedTasks.filter(
+    (t) => t.cost.usd === null && t.cost.estimatedUsd === null,
+  );
+  const estimatedTasks = completedTasks.filter((t) => t.cost.estimated > 0);
 
   const durations: number[] = [];
   const timedIds: string[] = [];
@@ -333,6 +341,15 @@ function groupOf(key: string, tasks: readonly TaskNumbers[]): NumbersGroup {
           perTaskCost.flatMap((t) => (t.cost.usd === null ? [] : [t.cost.usd])),
         ),
         perTaskCost.map((t) => t.taskId),
+      ),
+      // Kept apart from the sum: an estimate is not a reported cost (362).
+      estimated: measure(
+        sum.estimatedUsd,
+        estimatedTasks.map((t) => t.taskId),
+      ),
+      turnsEstimated: measure(
+        sum.estimated,
+        estimatedTasks.map((t) => t.taskId),
       ),
       tasksNotReported: measure(
         noCost.length,
@@ -441,13 +458,15 @@ export const NUMBER_DEFINITIONS = {
   cancelled:
     "Tasks whose last terminal event in the range set the status cancelled.",
   costSum:
-    "The sum of usage.costUsd over every agent turn of the completed tasks in the range, judge turns included; a turn whose adapter reported no cost is never counted as zero. It links to the completed tasks that reported a cost, or, when none did, to the completed tasks themselves.",
+    "The sum of usage.costUsd over every agent turn of the completed tasks in the range, judge turns included; a turn whose adapter reported no cost is never counted as zero, and a cost the runtime estimated is counted under “Estimated” instead, never here. It links to the completed tasks that reported a cost, or, when none did, to the completed tasks themselves.",
   costMedian:
     "The middle per-task cost of the completed tasks that reported one, the mean of the two middle ones when their number is even.",
+  costEstimated:
+    "The sum of usage.estimatedCostUsd over the agent turns whose adapter reported no cost and whose model has a price: what the runtime worked out from the turn's tokens, not a cost anybody reported. It is never part of the sum above, and a reported cost is never estimated over.",
   costTasksNotReported:
-    "Completed tasks in the range with no reported cost at all, a task whose agent turns reported none and a task with no agent turn alike.",
+    "Completed tasks in the range with neither a reported nor an estimated cost, a task whose agent turns have neither and a task with no agent turn alike.",
   costTurnsNotReported:
-    "Agent turns of the completed tasks in the range whose adapter reported no cost.",
+    "Agent turns of the completed tasks in the range with neither a reported cost nor a price to estimate one from. A turn with an estimate is not one of these.",
   gateAnswers:
     "gate.answered events of the tasks in the range; the mean is that count divided by the tasks in the range.",
   gateAnswersPerson:

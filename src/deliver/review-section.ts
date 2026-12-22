@@ -8,13 +8,14 @@
  * earlier review is called fixed only where the log shows it — the next review by the same stage
  * does not list it again (decision 312).
  */
-import { earlierReviews, type EarlierReview } from "../review/rounds.js";
-import { escapeAsLine } from "./escape.js";
-import { DELIVER_WHY_MAX } from "./settings.js";
+import {
+  earlierReviews,
+  reviewStagesOf,
+  type EarlierReview,
+} from "../review/rounds.js";
+import { escapeAsCutLine, escapeAsLine } from "./escape.js";
+import { DELIVER_FINDING_MAX, DELIVER_WHY_MAX } from "./settings.js";
 import type { LogEvent } from "./test-plan.js";
-
-/** Every review of a task is one of these, so a log says which of its stages are reviews. */
-const REVIEW_EVENTS = new Set(["risk.computed", "review.skipped"]);
 
 /** Most lines the findings of the earlier reviews of one stage take; the rest are counted. */
 const MAX_EARLIER_LINES = 30;
@@ -22,23 +23,30 @@ const MAX_EARLIER_LINES = 30;
 /** One finding of an earlier review, as the log carries it. */
 type Finding = EarlierReview["findings"][number];
 
-/** The stages of the task that are reviews, in the order the log first names them. */
-function reviewStages(events: readonly LogEvent[]): string[] {
-  const names = new Set<string>();
-  for (const event of events)
-    if (REVIEW_EVENTS.has(event.type) && event.stage !== undefined)
-      names.add(event.stage);
-  return [...names];
-}
-
 /** The file, line, severity and text of one finding, escaped. */
 function findingText(f: Finding): string {
-  return `${f.severity}, ${escapeAsLine(`${f.file}:${f.line}`, DELIVER_WHY_MAX)}: ${escapeAsLine(f.description, DELIVER_WHY_MAX)}`;
+  return `${f.severity}, ${escapeAsLine(`${f.file}:${f.line}`, DELIVER_WHY_MAX)}: ${escapeAsCutLine(f.description, DELIVER_FINDING_MAX)}`;
 }
 
-/** One finding on one line: the file and line it names, its severity and its text, escaped. */
+/**
+ * The findings of the last review, one line each: the file and line a finding names, its severity
+ * and its text, escaped. A review says of each finding whether it blocked
+ * (docs/review.md), and then the blocking ones and the notes are listed apart.
+ */
 function findingLines(review: EarlierReview): string[] {
-  return review.findings.map((f) => `- ${findingText(f)}`);
+  const line = (f: Finding): string => `- ${findingText(f)}`;
+  if (!review.findings.some((f) => f.blocks !== undefined))
+    return review.findings.map(line);
+  const notes = review.findings.filter((f) => f.blocks === "none");
+  const blocking = review.findings.filter((f) => f.blocks !== "none");
+  return [
+    ...(blocking.length > 0 ? [`Blocking (${blocking.length}):`] : []),
+    ...blocking.map(line),
+    ...(notes.length > 0
+      ? [`Notes, which did not block (${notes.length}):`]
+      : []),
+    ...notes.map(line),
+  ];
 }
 
 /**
@@ -98,14 +106,18 @@ function stageLines(
   const of = several ? ` of stage \`${stage}\`` : "";
   if (last === undefined)
     return [`No review${of} of this change is in the task's log.`];
-  const found = findingLines(last);
+  const found = last.findings.length === 0 ? [] : findingLines(last);
   const lines = [
     `Verdict: ${last.verdict === "approved" ? "approved" : "changes requested"}, after ${reviews.length} review(s)${of}.`,
     ...earlierLines(reviews),
   ];
   if (found.length === 0)
     return [...lines, "The last review found nothing to report."];
-  return [...lines, `What the last review found (${found.length}):`, ...found];
+  return [
+    ...lines,
+    `What the last review found (${last.findings.length}):`,
+    ...found,
+  ];
 }
 
 /**
@@ -118,7 +130,7 @@ export function reviewSection(
   asked: boolean,
 ): string[] | undefined {
   if (!asked) return undefined;
-  const stages = reviewStages(events);
+  const stages = reviewStagesOf(events);
   if (stages.length === 0)
     return ["No review of this change is in the task's log."];
   return stages.flatMap((stage) =>

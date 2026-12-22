@@ -4,6 +4,7 @@
  */
 import type { ReactNode } from "react";
 import { TextBlock } from "../../kit/text.tsx";
+import { DELIVER_BODIES } from "./bodies-deliver.tsx";
 import { FLOW_BODIES } from "./bodies-flow.tsx";
 import { LIFECYCLE_BODIES } from "./bodies-lifecycle.tsx";
 import { PERSON_BODIES } from "./bodies-person.tsx";
@@ -21,6 +22,7 @@ const BODIES = new Map<string, Body>([
   ...WORK_BODIES,
   ...FLOW_BODIES,
   ...PROOF_BODIES,
+  ...DELIVER_BODIES,
 ]);
 
 function StoredBody(props: BodyProps) {

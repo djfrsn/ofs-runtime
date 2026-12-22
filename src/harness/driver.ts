@@ -1,15 +1,15 @@
 /**
  * `AcpAgentDriver`: the `AgentDriver` the executor uses for real agents. It maps the
  * executor's `sessionKey` to an ACP session: a live session is reused; otherwise a recorded
- * session is loaded (`session/load`) when the agent can; otherwise a new session is opened
- * with the worker's system prompt and the executor's `replayContext`. One agent process
- * serves every session of the same adapter and workspace.
+ * session is loaded (`session/load`) when the agent can; otherwise — and when the loaded
+ * session is gone or cannot be configured as the turn asks — a new session is opened with the
+ * worker's system prompt and the executor's `replayContext`. One agent process serves every
+ * session of the same adapter and workspace.
  */
 import type {
   RequestPermissionRequest,
   RequestPermissionResponse,
-  SessionConfigOption,
-  SessionModeState,
+  SessionUpdate,
 } from "@agentclientprotocol/sdk";
 import {
   DEFAULT_TURN_SETTINGS,
@@ -30,7 +30,7 @@ import {
 import type { AdapterConfig } from "./adapters.js";
 import { buildAgentEnv } from "./env.js";
 import { describeError, HarnessError } from "./errors.js";
-import type { HarnessEvent, HarnessEventListener } from "./events.js";
+import type { HarnessEventListener } from "./events.js";
 import {
   canonicalPath,
   defaultPermissionPolicy,
@@ -38,16 +38,30 @@ import {
   type PermissionQuery,
 } from "./permissions.js";
 import { decideTurnPermission } from "./permissions-turn.js";
+import { resolvePrices, type PriceTable, type PricesConfig } from "./prices.js";
+import { AgentProcessPool } from "./process-pool.js";
+import { freshAnswers } from "./session-retry.js";
+import type { LiveSession, SessionForTurn } from "./session-live.js";
 import { MemorySessionTable } from "./session-table.js";
 import {
   composeFirstPrompt,
-  configureSession,
-  type ConfigureContext,
   modelEnvOf,
+  reasoningEnvOf,
   sessionMeta,
   toAcpMcpServers,
 } from "./session-setup.js";
-import { toolCommand, toolName, toolPaths, TurnCollector } from "./turn.js";
+import { turnUsage, usageEvent } from "./turn-usage.js";
+import {
+  ConfigWatch,
+  levelKey,
+  type ConfigureBase,
+  noteConfigUpdate,
+  reportOpened,
+  toolCommand,
+  toolName,
+  toolPaths,
+  TurnCollector,
+} from "./turn.js";
 
 export interface AcpAgentDriverOptions {
   /** Adapter table (see `resolveAdapters`). */
@@ -69,26 +83,11 @@ export interface AcpAgentDriverOptions {
   cancelGraceMs?: number;
   /** Transcript events: text chunks, tool calls, permission decisions, session and config changes. */
   onEvent?: HarnessEventListener;
-}
-
-interface LiveSession {
-  processKey: string;
-  process: AcpAgentProcess;
-  sessionId: string;
-  adapter: string;
-  cwd: string;
-  turns: number;
-  /** Last cost the agent reported for this session, to turn cumulative figures into per-turn ones. */
-  lastReportedCost?: number;
-  /** The model selected when the session was opened or loaded, when known. */
-  model?: string;
-}
-
-interface OpenedSession {
-  live: LiveSession;
-  resumed: boolean;
-  /** True when this turn opens a new conversation (system prompt and replay go into the prompt). */
-  fresh: boolean;
+  /**
+   * The machine config's `prices` section, over the built-in token prices: the estimate of a turn
+   * whose adapter reports tokens but no cost (`prices.ts`). Omitted: the built-in prices alone.
+   */
+  prices?: PricesConfig | undefined;
 }
 
 export class AcpAgentDriver implements AgentDriver {
@@ -100,7 +99,8 @@ export class AcpAgentDriver implements AgentDriver {
   private readonly requestTimeoutMs: number | undefined;
   private readonly cancelGraceMs: number | undefined;
   private readonly emit: HarnessEventListener | undefined;
-  private readonly processes = new Map<string, Promise<AcpAgentProcess>>();
+  private readonly prices: PriceTable;
+  private readonly processes = new AgentProcessPool();
   private readonly live = new Map<string, LiveSession>();
   private readonly queues = new Map<string, Promise<unknown>>();
   private closed = false;
@@ -114,6 +114,7 @@ export class AcpAgentDriver implements AgentDriver {
     this.requestTimeoutMs = options.requestTimeoutMs;
     this.cancelGraceMs = options.cancelGraceMs;
     this.emit = options.onEvent;
+    this.prices = resolvePrices(options.prices);
   }
 
   /** Runs turns of the same `sessionKey` one after another. */
@@ -133,17 +134,14 @@ export class AcpAgentDriver implements AgentDriver {
   async close(): Promise<void> {
     this.closed = true;
     this.live.clear();
-    const processes = [...this.processes.values()];
-    this.processes.clear();
-    await Promise.all(
-      processes.map(async (p) => {
-        try {
-          await (await p).close();
-        } catch {
-          // the process never started
-        }
-      }),
-    );
+    await this.processes.close();
+  }
+
+  /** Stops the processes only this task's turns used; its sessions stay in the session table. */
+  async closeTask(taskId: string): Promise<void> {
+    await this.processes.closeTask(taskId);
+    for (const [key, session] of this.live)
+      if (session.process.exited) this.live.delete(key);
   }
 
   private adapterFor(request: TurnRequest): [string, AdapterConfig] {
@@ -160,18 +158,13 @@ export class AcpAgentDriver implements AgentDriver {
   }
 
   private async processFor(
-    name: string,
+    request: TurnRequest,
     adapter: AdapterConfig,
     cwd: string,
     modelEnv: Record<string, string>,
   ): Promise<[string, AcpAgentProcess]> {
+    const name = request.worker.harness.type;
     const key = JSON.stringify([name, cwd, modelEnv]);
-    let pending = this.processes.get(key);
-    if (pending) {
-      const existing = await pending.catch(() => undefined);
-      if (existing && !existing.exited) return [key, existing];
-      if (this.processes.get(key) === pending) this.processes.delete(key);
-    }
     const options: AcpProcessOptions = {
       name,
       command: adapter.command,
@@ -187,14 +180,8 @@ export class AcpAgentDriver implements AgentDriver {
       options.requestTimeoutMs = this.requestTimeoutMs;
     if (this.cancelGraceMs !== undefined)
       options.cancelGraceMs = this.cancelGraceMs;
-    pending = AcpAgentProcess.start(options);
-    this.processes.set(key, pending);
-    try {
-      return [key, await pending];
-    } catch (error) {
-      if (this.processes.get(key) === pending) this.processes.delete(key);
-      throw error;
-    }
+    const start = () => AcpAgentProcess.start(options);
+    return [key, await this.processes.get(key, request.taskId, start)];
   }
 
   private async openSession(
@@ -202,14 +189,13 @@ export class AcpAgentDriver implements AgentDriver {
     name: string,
     adapter: AdapterConfig,
     cwd: string,
-  ): Promise<OpenedSession> {
+  ): Promise<SessionForTurn> {
     const modelEnv = modelEnvOf(adapter, request.worker);
-    const [processKey, proc] = await this.processFor(
-      name,
-      adapter,
-      cwd,
-      modelEnv,
-    );
+    const reasoningEnv = reasoningEnvOf(adapter, request.worker);
+    const [processKey, proc] = await this.processFor(request, adapter, cwd, {
+      ...modelEnv,
+      ...reasoningEnv,
+    });
 
     const live = this.live.get(request.sessionKey);
     if (
@@ -226,31 +212,22 @@ export class AcpAgentDriver implements AgentDriver {
         sessionId: live.sessionId,
         action: "reuse",
       });
-      return { live, resumed: true, fresh: false };
+      return { live, action: "reuse", resumed: true, fresh: false };
     }
     this.live.delete(request.sessionKey);
 
     const meta = sessionMeta(adapter, request.worker);
     const mcpServers = toAcpMcpServers(request.worker.mcpServers);
-    const configure = (
-      sessionId: string,
-      configOptions: SessionConfigOption[] | null | undefined,
-      modes: SessionModeState | null | undefined,
-    ) => {
-      const context: ConfigureContext = {
-        process: proc,
-        adapterName: name,
-        adapter,
-        worker: request.worker,
-        sessionId,
-        sessionKey: request.sessionKey,
-        configOptions: configOptions ?? [],
-        modes: modes ?? null,
-        modelInEnv: Object.keys(modelEnv).length > 0,
-      };
-      if (this.emit) context.emit = this.emit;
-      return configureSession(context);
+    // Configured through a watch that keeps the options the agent last gave (405).
+    const base: ConfigureBase = {
+      adapterName: name,
+      adapter,
+      worker: request.worker,
+      sessionKey: request.sessionKey,
+      modelInEnv: Object.keys(modelEnv).length > 0,
+      reasoningInEnv: Object.keys(reasoningEnv).length > 0,
     };
+    if (this.emit) base.emit = this.emit;
 
     const record = this.table.get(request.sessionKey);
     if (
@@ -260,11 +237,9 @@ export class AcpAgentDriver implements AgentDriver {
       adapter.capabilities.loadSession &&
       proc.canLoad
     ) {
-      // History replayed during load is not part of this turn: ignore it, refuse tools.
-      proc.attach(record.sessionId, {
-        onUpdate: () => undefined,
-        onPermission: () => ({ outcome: { outcome: "cancelled" } }),
-      });
+      // History replayed during load is not part of this turn: ignore it (not its settings), refuse tools.
+      const watch = new ConfigWatch(proc, request, base);
+      proc.attach(record.sessionId, watch.handlers);
       try {
         const loaded = await proc.loadSession({
           sessionId: record.sessionId,
@@ -272,12 +247,12 @@ export class AcpAgentDriver implements AgentDriver {
           mcpServers,
           ...(meta ? { _meta: meta } : {}),
         });
-        const { model } = await configure(
-          record.sessionId,
-          loaded.configOptions,
-          loaded.modes,
+        const settings = await watch.configure(
+          { sessionId: record.sessionId, action: "load" },
+          loaded,
         );
         const session: LiveSession = {
+          ...settings,
           processKey,
           process: proc,
           sessionId: record.sessionId,
@@ -285,7 +260,6 @@ export class AcpAgentDriver implements AgentDriver {
           cwd,
           turns: record.turns,
         };
-        if (model !== undefined) session.model = model;
         this.live.set(request.sessionKey, session);
         this.emit?.({
           type: "session",
@@ -294,11 +268,13 @@ export class AcpAgentDriver implements AgentDriver {
           sessionId: record.sessionId,
           action: "load",
         });
-        return { live: session, resumed: true, fresh: false };
+        return { live: session, action: "load", resumed: true, fresh: false };
       } catch (error) {
+        // The handlers are dropped, and the session itself is left to the process: no tidying up
+        // is attempted here, because `session/close` can take the process with it and the turn
+        // this is recovering needs a live one (400).
         proc.detach(record.sessionId);
-        if (error instanceof HarnessError && error.code !== "protocol")
-          throw error;
+        if (!freshAnswers(error, proc)) throw error;
         this.emit?.({
           type: "load-failed",
           sessionKey: request.sessionKey,
@@ -314,12 +290,14 @@ export class AcpAgentDriver implements AgentDriver {
       mcpServers,
       ...(meta ? { _meta: meta } : {}),
     });
-    const { model } = await configure(
-      created.sessionId,
-      created.configOptions,
-      created.modes,
+    const watch = new ConfigWatch(proc, request, base);
+    proc.attach(created.sessionId, watch.handlers);
+    const settings = await watch.configure(
+      { sessionId: created.sessionId, action: "new" },
+      created,
     );
     const session: LiveSession = {
+      ...settings,
       processKey,
       process: proc,
       sessionId: created.sessionId,
@@ -327,7 +305,6 @@ export class AcpAgentDriver implements AgentDriver {
       cwd,
       turns: 0,
     };
-    if (model !== undefined) session.model = model;
     this.live.set(request.sessionKey, session);
     this.emit?.({
       type: "session",
@@ -336,7 +313,7 @@ export class AcpAgentDriver implements AgentDriver {
       sessionId: created.sessionId,
       action: "new",
     });
-    return { live: session, resumed: false, fresh: true };
+    return { live: session, action: "new", resumed: false, fresh: true };
   }
 
   private answerPermission(
@@ -408,10 +385,24 @@ export class AcpAgentDriver implements AgentDriver {
     const opened = await this.openSession(request, name, adapter, cwd);
     const { live } = opened;
     const proc = live.process;
+    reportOpened(request, opened);
+    const pinned = Object.keys(modelEnvOf(adapter, request.worker)).length > 0;
+    const noteConfig = (update: SessionUpdate) =>
+      noteConfigUpdate(live, update, adapter, pinned);
 
-    const collector = new TurnCollector(request.sessionKey, this.emit);
+    const collector = new TurnCollector(
+      request.sessionKey,
+      this.emit,
+      Date.now,
+      request.onToolCalls,
+    );
     proc.attach(live.sessionId, {
-      onUpdate: (n) => collector.onUpdate(n.update),
+      onUpdate: (n) => {
+        // A level changed during the turn is told at once: the turn may yet fail (405).
+        if (noteConfig(n.update))
+          reportOpened(request, { ...opened, action: "reuse" });
+        collector.onUpdate(n.update);
+      },
       onPermission: (p) => this.answerPermission(request, cwd, collector, p),
     });
 
@@ -438,8 +429,9 @@ export class AcpAgentDriver implements AgentDriver {
       if (proc.exited) this.live.delete(request.sessionKey);
       throw error;
     } finally {
+      // Between turns only a change of the session's settings is kept (the level the next turn reports).
       proc.attach(live.sessionId, {
-        onUpdate: () => undefined,
+        onUpdate: (n) => noteConfig(n.update),
         onPermission: () => ({ outcome: { outcome: "cancelled" } }),
       });
     }
@@ -465,35 +457,23 @@ export class AcpAgentDriver implements AgentDriver {
       sessionId: live.sessionId,
     };
     if (live.model !== undefined) result.model = live.model;
-    const usage: NonNullable<TurnResult["usage"]> = {};
-    if (response.usage) {
-      usage.inputTokens =
-        response.usage.inputTokens +
-        (response.usage.cachedReadTokens ?? 0) +
-        (response.usage.cachedWriteTokens ?? 0);
-      usage.outputTokens = response.usage.outputTokens;
-    }
-    if (collected.reportedCostUsd !== undefined) {
-      const previous = live.lastReportedCost;
-      usage.costUsd =
-        previous !== undefined && collected.reportedCostUsd >= previous
-          ? collected.reportedCostUsd - previous
-          : collected.reportedCostUsd;
+    if (live.reasoning !== undefined) result.reasoning = live.reasoning;
+    live.recorded = levelKey(live); // the turn's result records it
+    const usage = turnUsage({
+      reported: response.usage,
+      costUsd: collected.reportedCostUsd,
+      previousCostUsd: live.lastReportedCost,
+      model: live.model ?? request.worker.harness.model,
+      adapter: name,
+      prices: this.prices,
+    });
+    if (collected.reportedCostUsd !== undefined)
       live.lastReportedCost = collected.reportedCostUsd;
-    }
-    if (Object.keys(usage).length > 0) {
+    if (usage !== undefined) {
       result.usage = usage;
-      const event: Extract<HarnessEvent, { type: "usage" }> = {
-        type: "usage",
-        sessionKey: request.sessionKey,
-      };
-      if (usage.inputTokens !== undefined)
-        event.inputTokens = usage.inputTokens;
-      if (usage.outputTokens !== undefined)
-        event.outputTokens = usage.outputTokens;
-      if (collected.reportedCostUsd !== undefined)
-        event.reportedCostUsd = collected.reportedCostUsd;
-      this.emit?.(event);
+      this.emit?.(
+        usageEvent(request.sessionKey, usage, collected.reportedCostUsd),
+      );
     }
     return result;
   }

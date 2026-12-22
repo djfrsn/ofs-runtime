@@ -24,34 +24,60 @@ export function turnsWithNoCost(n: number): string {
   return `${plural(n, "turn")} reported no cost`;
 }
 
+/** What an estimated amount says beside itself, so it is never read as a reported cost. */
+export function estimatedNote(usd: number, turns: number): string {
+  return `~${money(usd)} estimated from token prices over ${plural(turns, "turn")}`;
+}
+
 export interface CostText {
-  /** "$1.20", "not reported", or "—" when there was no agent turn at all. */
+  /** "$1.20", "~$0.01" for an estimate, "not reported", or "—" with no agent turn at all. */
   readonly main: string;
-  /** What is missing, in words, when something is. */
+  /** What is estimated and what is missing, in words, when either is. */
   readonly note: string | null;
   /** True when no turn reported a cost: the main text then says so and is never a number. */
   readonly missing: boolean;
+  /** True when `main` is an estimate rather than a cost an adapter reported. */
+  readonly estimated: boolean;
 }
 
-/** A cost with its gaps. A cost no turn reported is "not reported", never "$0.00". */
+/** The notes of a cost: what was estimated, and how many turns reported neither. */
+function notes(cost: CostView): string | null {
+  const parts: string[] = [];
+  if (cost.estimatedUsd !== null)
+    parts.push(estimatedNote(cost.estimatedUsd, cost.estimated));
+  if (cost.notReported > 0) parts.push(turnsWithNoCost(cost.notReported));
+  return parts.length === 0 ? null : parts.join(" · ");
+}
+
+/**
+ * A cost with its gaps. A cost no turn reported is "not reported", never "$0.00"; an estimate is
+ * marked as one and is never added into a reported sum.
+ */
 export function costText(cost: CostView): CostText {
-  const turns = cost.reported + cost.notReported;
-  if (turns === 0) return { main: "—", note: "no agent turns", missing: true };
-  if (cost.usd === null) {
+  const turns = cost.reported + cost.estimated + cost.notReported;
+  if (turns === 0)
     return {
-      main: NOT_REPORTED,
-      note: turnsWithNoCost(cost.notReported),
+      main: "—",
+      note: "no agent turns",
       missing: true,
+      estimated: false,
     };
-  }
-  if (cost.notReported > 0) {
+  const note = notes(cost);
+  if (cost.usd !== null)
+    return { main: money(cost.usd), note, missing: false, estimated: false };
+  if (cost.estimatedUsd !== null)
     return {
-      main: money(cost.usd),
-      note: turnsWithNoCost(cost.notReported),
+      main: `~${money(cost.estimatedUsd)}`,
+      note,
       missing: false,
+      estimated: true,
     };
-  }
-  return { main: money(cost.usd), note: null, missing: false };
+  return {
+    main: NOT_REPORTED,
+    note: turnsWithNoCost(cost.notReported),
+    missing: true,
+    estimated: false,
+  };
 }
 
 /** A duration: "45s", "12m", "3h 05m", "2d 4h". A negative one is "0s". */

@@ -1,7 +1,10 @@
 Make the change the request describes, in this repository.
 
 Before you write code, read `CONTRIBUTING.md`, the part of `docs/` that covers the area, and the
-code and tests next to what you will change. Run `npm ci` once if `node_modules` is missing.
+code and tests next to what you will change. For a fresh workspace run `npm ci --prefix ui --no-audit --no-fund` then
+`npm ci --no-audit --no-fund`. On later visits keep the installed packages. Repeat the affected
+install if a manifest, lockfile, toolchain or npm configuration changes, or packages are missing,
+stale or damaged. A root install runs the build. Prepare both packages for the checkpoint.
 
 Rules of this repository:
 
@@ -10,10 +13,11 @@ Rules of this repository:
 - Every behaviour change has a test. Tests are deterministic and call no real model; they use a
   scratch `OFS_HOME`, never the default one.
 - Update the documents the change makes wrong (`docs/`, `README.md`). A choice the spec leaves
-  open goes into `docs/decisions.md` as a new row with its reason. Do not take the next number:
-  other tasks run beside yours and would take the same one. Write a placeholder id in the number
-  column and in every reference to the row, in the form the head of that file describes, with
-  a word for your change. The numbers are given when your branch is merged.
+  open is recorded as a decision with its reason. Do not add a row to `docs/decisions.md` and do
+  not take a number: other tasks run beside yours. Write your rows into a file of your own,
+  `docs/decisions/<a word for your change>.md`, with a placeholder id in the number column and
+  in every reference to the row, as the head of `docs/decisions.md` describes. The numbers are
+  given before a release.
 - Do not edit `docs/status.md` or `docs/dogfood.md`: they hold verified results only.
 - Do not commit and do not push: the runtime commits your work.
 
@@ -21,15 +25,43 @@ Do not stop to ask a question: no one answers during a stage. When the request l
 open, make the choice that fits the request and the code best, and name it in your summary as an
 assumption.
 
-Before you finish, run `npm run check` and make it pass. The runtime runs the install and
-`npm run check` again itself; your word is not what counts.
+The dependencies of the repository and of `ui/` are installed before your turn. Install again
+only after you changed a `package.json` or a lock file.
+
+Run focused tests for each behaviour you change. Use `npx vitest run <path>` for the runtime
+or `npm --prefix ui test -- <path>` for the page. Check adjacent consumers of shared code.
+For a review correction test the fix and its callers. For broad changes exercise every affected
+area. Use `npm run pins` for changes to the controls. Report the commands and results.
+
+Leave the implementation checkpoint and the full gate to the runtime. This overrides any
+end-of-turn gate in CLAUDE.md. Never run the whole suite or `npm run check` during this stage.
+That includes the suite in parts: do not run a list of test folders that together make most of
+`test/`, and do not run `npm run check:ui`, `npm run test:coverage` or `npm run test:floor` as a
+last pass before you end your turn. A run names the test files of what you changed, or the one
+folder they are in. "Did I break something elsewhere" is the question the runtime's gate answers
+about a minute after you end your turn, at no cost to you.
+When you end your turn the runtime runs the checkpoint and then `npm run check` on the packages
+you installed. If that fails you get its output in this same conversation and fix what it names.
+After review, delivery runs clean installs and the full gate again. A failed delivery check starts
+a new implementation visit with the output. Fix the failure and expect a fresh review.
+
+If the runtime's run failed in a test your change cannot have touched, run that test file alone.
+If it passes alone, say so in your summary and name the test; do not raise a timeout, add a retry
+or skip the test.
 
 `npm run check` is the quality gate (`docs/quality.md`). New code meets every rule. Never raise a
 pin in `quality/pins/`, never add a comment that switches a check off, and never weaken a
 configuration file of the gate to make a finding go away: fix the code. When your change removes
 a pinned finding, run `npm run pins:lower` and commit the lowered pins.
 
-When a review listed findings, fix each one, or say in your summary why one is wrong.
+The request comes with acceptance criteria. They are what the reviewer checks, one by one, so
+build each one and test each one: a criterion without a test that shows it is not met. Do not
+add tests for behaviour no criterion names unless you have a reason; give the reason in your
+summary. Do not widen the change beyond the criteria and what they need.
 
-Before you finish, read the request once more, sentence by sentence, and check your diff against
-each one: the reviewer does the same, and a missed sentence costs a whole round.
+When a review listed findings, fix each one that blocked, or say in your summary why one is
+wrong. A finding marked as a note is yours to judge: fix it when that is small and plainly
+right, and leave it otherwise.
+
+Before you finish, read the acceptance criteria once more, one by one, and check your diff and
+your tests against each: the reviewer does the same, and a missed criterion costs a whole round.

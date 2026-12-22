@@ -11,9 +11,10 @@ import { listCommand } from "./list.js";
 import { doctorCommand } from "./doctor.js";
 import { modelsCommand } from "./models.js";
 import { runCommand } from "./run.js";
-import { startCommand } from "./start.js";
+import { startCommand, triggersCommand } from "./start.js";
 import { inboxCommand } from "./inbox.js";
 import { answerCommand } from "./answer.js";
+import { gateCommand } from "./gate.js";
 import { tasksCommand } from "./tasks.js";
 import { showCommand } from "./show.js";
 import { documentCommand } from "./document.js";
@@ -43,6 +44,7 @@ export const commands: readonly CliCommand[] = [
   startCommand,
   inboxCommand,
   answerCommand,
+  gateCommand,
   tasksCommand,
   showCommand,
   documentCommand,
@@ -61,4 +63,5 @@ export const commands: readonly CliCommand[] = [
   evidenceCommand,
   uiCommand,
   improveCommand,
+  triggersCommand,
 ];

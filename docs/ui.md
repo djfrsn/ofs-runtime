@@ -29,6 +29,11 @@ header badge says what it is about in its own text — **event feed: live** — 
 If the stream stops (the server stopped, the laptop slept), it says
 **event feed: not live since HH:MM:SS · retrying**, and the page reconnects on its own.
 
+The views that show **open gates** (the overview, the inbox and a task page) also read their gates
+again every minute. A gate carries one thing the log does not decide — whether the note on it is
+stale, which the server works out from its own clock when it reads ([`cli.md`](cli.md#ofs-gate-note-gate-id---text-text---as-delegate---json-ofs-gate-note-gate-id---clear---as-delegate---json))
+— and a gate nobody touches sends no event at all, so there would be nothing to follow.
+
 The document title carries what needs a person while that is above zero: `(3) Inbox · ofs control
 room`. It counts the same things the overview's **Needs you** does (open gates and failed tasks)
 and follows the event stream, so a window in the background still says that something is waiting.
@@ -90,9 +95,11 @@ becomes so later, `/theme.css` answers 500 with the reason and the page keeps it
 
 The header holds the product name, the views (Overview, Tasks, Inbox with the number of **open
 gates** beside it — the badge says what it counts, in its text and in its tooltip — Map, Numbers,
-Measure, Improve), a "read-only" note and the event-feed indicator. A narrow window shows the
-view icons alone; their labels stay in the markup for the keyboard, the tooltip and a screen
-reader. Every view has its own address, so links and the back button work:
+Measure, Improve), a "read-only" note and the event-feed indicator. A window narrower than 976 px
+shows the view icons alone; their labels stay in the markup for the keyboard, the tooltip and a
+screen reader. Under 560 px (a phone) the header has two rows, the view icons on the second. The
+page does not scroll sideways at any width from 320 px up. Every view has its own address, so
+links and the back button work:
 
 | Address | View |
 | --- | --- |
@@ -130,10 +137,13 @@ the cards with the reason. Each card links to that factory's **Map**. An empty h
 begin (`ofs register`, `ofs run`).
 
 **Tasks.** A list or a board (columns by stage). Filter by factory, status, stage, or free text
-(id, request, factory). Press `/` to jump to the filter. Each row shows the id, the first line of
+(id, **ticket key**, request, factory). Press `/` to jump to the filter. Each row shows the id with
+the task's ticket key under it when it carries one (`ofs run --ticket`: which slice of the plan the
+task is), the first line of
 the request, the stage, the status with what it means (the meaning wraps over as many lines as it
 needs; nothing is cut off), its age, the time in its current status, when it **finished**, the
-cost, and the rework count. Long lists load in pages as you scroll. `?ids=t-a,t-b` narrows the list
+cost, and the rework count. A card of the board names the key beside the id, and the task's own
+page shows it beside the id in its title row. Long lists load in pages as you scroll. `?ids=t-a,t-b` narrows the list
 to exactly those tasks and says so above it, with a button that drops the filter again: that is how
 each number of the **Numbers** view and each pattern of the **Improve** view link to the tasks
 behind them.
@@ -166,6 +176,18 @@ First the **open gates** of every factory, oldest first. Each one shows, for one
 - the permitted answers, or the expected free text;
 - the exact `ofs answer <gate-id> <answer>` command for each permitted answer, each with a copy
   button, and the note that **only a person answers, in their own terminal**: this page cannot;
+- when someone said they are looking at this gate, a line with who, how long ago and what they are
+  doing, marked *stale* past the machine's limit (`ofs gate note`,
+  [`cli.md`](cli.md#ofs-gate-note-gate-id---text-text---as-delegate---json-ofs-gate-note-gate-id---clear---as-delegate---json)). It is a note,
+  not a claim: whoever may answer the gate still answers it, and this page writes no note. The
+  overview's gates and the task page's open gates carry the same line (`note` in the API's gate
+  record: `by`, `delegate?`, `text`, `at`, `stale`). Whether it is stale is the **server's** answer,
+  by its own clock and the machine's limit, as it is for every other reader; the page shows what it
+  was told and decides nothing of its own. Because a gate nobody touches sends no event — while its
+  note goes stale, is withdrawn or is replaced — the three views that show gates (this one, the
+  overview and a task page) **read their gates again every minute** besides the events they follow,
+  so what is shown is at most a minute behind a fresh read, and a reload an event lost (one that
+  arrived while a request was in flight) is picked up by the next read;
 - the task's request, in full;
 - the accepted outputs of the gate's stage, as they are stored;
 - every commit of the task with its changed paths (the log keeps at most 50 per commit, and says
@@ -218,6 +240,26 @@ A **live layer** over the drawing marks each stage that has tasks in it with the
 panel **Where the tasks are** lists every unfinished task with its stage and a link to it. Its
 count says what it counts — *2 unfinished tasks of this factory* — beside the number (decision
 194). Both follow the event stream: a task that moves shows within about a second, with no reload.
+
+The panel **Triggers** lists the factory's poll triggers, as `ofs triggers --factory` prints them
+([cli.md](cli.md#ofs-triggers-automation---factory-f---limit-n---failed---json)): each automation with its
+schedule, the time and result of its last poll (`ok` or `failed` with the reason) and its counts,
+how many polls in a row failed when the last one did, a link to each task that poll started, and
+when it is next due. When no `ofs start` process runs
+it says the triggers are not being polled and gives no due time; a factory without one says so.
+
+A new poll shows in the panel within about a second, with no reload, also when it started no task
+and so wrote no event. While a page is connected, the server reads the number of the newest poll in
+each factory's poll log each time it looks for new events (every half second, one index lookup),
+and announces a new one on the event stream as `polls`, with the factory's id. The page then asks
+for the triggers again. It also asks when the stream opens, for a poll recorded while it was not
+live, and on this factory's events, as the live layer does. With none of these it asks for nothing
+and draws nothing again.
+
+The panel's data is
+`GET /api/factory/<id>/triggers`; `GET /api/factory/<id>/triggers/<automation>` (`?limit=`,
+default 20) gives one trigger's polls newest first, as `ofs triggers <automation>` does. Both read
+the poll log from the store opened read-only and never run a poll.
 
 Click a stage, or Tab to it and press Enter or Space, and its **definition** opens beside the graph:
 the scope, the worker and what it runs on, the session mode, the visit and attempt limits, every
@@ -308,10 +350,11 @@ shows under the number):
 | Failed | Tasks whose last terminal event in the range set the status failed. |
 | …resolved by hand | Failed tasks in the range a person marked as finished by hand (ofs resolve) and has not retried since. They are counted as failed as well: the factory did not finish them. |
 | Cancelled | Tasks whose last terminal event in the range set the status cancelled. |
-| Cost, sum | The sum of usage.costUsd over every agent turn of the completed tasks in the range, judge turns included; a turn whose adapter reported no cost is never counted as zero. It links to the completed tasks that reported a cost, or, when none did, to the completed tasks themselves. |
+| Cost, sum | The sum of usage.costUsd over every agent turn of the completed tasks in the range, judge turns included; a turn whose adapter reported no cost is never counted as zero, and a cost the runtime estimated is counted under “Estimated” instead, never here. It links to the completed tasks that reported a cost, or, when none did, to the completed tasks themselves. |
 | Cost, median per task | The middle per-task cost of the completed tasks that reported one, the mean of the two middle ones when their number is even. |
-| Tasks with no cost reported | Completed tasks in the range with no reported cost at all, a task whose agent turns reported none and a task with no agent turn alike. |
-| Turns with no cost reported | Agent turns of the completed tasks in the range whose adapter reported no cost. |
+| Estimated, beside the sum | The sum of usage.estimatedCostUsd over the agent turns whose adapter reported no cost and whose model has a price: what the runtime worked out from the turn's tokens, not a cost anybody reported. It is never part of the sum above, and a reported cost is never estimated over. |
+| Tasks with no cost reported | Completed tasks in the range with neither a reported nor an estimated cost, a task whose agent turns have neither and a task with no agent turn alike. |
+| Turns with no cost reported | Agent turns of the completed tasks in the range with neither a reported cost nor a price to estimate one from. A turn with an estimate is not one of these. |
 | Gate answers | gate.answered events of the tasks in the range; the mean is that count divided by the tasks in the range. |
 | …by a person | Gate answers recorded as typed by a person in an interactive terminal. |
 | …not a person | Gate answers recorded as non-interactive, or from a script, test, CI or bot channel or operator: counted apart and never as a person’s. |
@@ -453,7 +496,11 @@ tokens, cost and rework. **Duration** says what it measures beside the number an
 *wall time from the task's creation to its terminal event, waiting included* — not the time its
 agents worked. A gap in the **cost** says what was not reported in words — *1 turn reported no
 cost* — the same words the Numbers view uses for its *Turns that reported no cost*, never a bare
-*(1 not reported)*. A failed task carries the exact `ofs retry <task-id>` command here too, with
+*(1 not reported)*. A cost the runtime **estimated** (a turn whose adapter reported tokens but no
+cost, [events.md](events.md#what-a-turn-cost)) is shown as an estimate and never as a reported
+one: the amount carries a `~` and the note says *~$0.0123 estimated from token prices over 2
+turns*. An estimate is never added into a reported sum, so a mixed sum shows what was reported and
+says beside it how much was estimated. A failed task carries the exact `ofs retry <task-id>` command here too, with
 the note that only a person runs it. An open gate shows its answer commands right there. A task
 whose runtime delivered a **pull request** ([delivery.md](delivery.md)) has one more fact: its
 number as a link, the head and base branches, and *draft* when it is one. There is no view of a
@@ -477,10 +524,16 @@ turns: an edge choice, a gate decision and a judge are counted on the task, not 
 Below is the **timeline**, grouped by stage visit (a stage entered twice has two groups, and the
 second is marked *rework*). A rail on the left marks each event by kind:
 
-- Agent turns: worker, adapter, model, tokens and cost, and the first line of the reply. The full
+- Agent turns: worker, adapter, model, the reasoning effort the agent reported and who decided
+  it (*effort medium (default)*, *effort high (selected)*, or *effort not reported*; the event's
+  `reasoning`, [`events.md`](events.md)), tool calls, tokens and cost — *cost not reported* when neither the
+  adapter nor a price gave one, and *~$0.0031 estimated* when the runtime worked it out — and the
+  first line of the reply. The full
   prompt and reply unfold in place, loaded only when you open them, in pages for large ones. A
   turn that was asked but has not answered yet shows as *Agent turn asked*, from its
-  `turn.started`.
+  `turn.started`. A session the driver opened or loaded shows as *Session opened* or *Session
+  loaded*, with the adapter, model and effort it was configured with (`session.configured`), and
+  a kept session whose level the agent changed between turns as *Session kept, level changed*.
 - Checks: the command, exit code and duration; the output on demand, or **no output** when the
   command printed nothing (never a button offering 0 B).
 - Permission decisions (allowed or denied, with the command), outputs accepted or rejected (with
@@ -726,7 +779,8 @@ test), that there is no CSP violation or console error, that an appended event s
 without a reload, that a gate's answer command can be reached and copied with the keyboard only
 (on the overview and in the inbox), that the inbox's evidence frame runs no script (a script put
 into it does not execute) and makes no request outside the origin, that "not live since" shows
-when the stream stops, and that a narrow window does not scroll sideways. For what the page says
+when the stream stops, and that no view scrolls sideways in a window from 1360 px down to 320 px
+wide, under each built-in theme. For what the page says
 in words: that "Needs you" carries what it counts and the document title the same count, that a
 failed task shows its `ofs retry` command with the note that only a person runs it, that the
 overview says whether a runtime process is alive and the header badge names the event feed, that a

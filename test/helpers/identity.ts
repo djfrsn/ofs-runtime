@@ -12,12 +12,7 @@ import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
 import type { IdentitySource } from "../../src/identity/config.js";
 import type { ForgeFetch } from "../../src/identity/forge.js";
 import { readConfig, writeConfig } from "../../src/registry/config.js";
-import {
-  cloneCheckout,
-  makeRemote,
-  setupGh,
-  writeDeliverFactory,
-} from "./delivery.js";
+import { makeDeliveryRepos, setupGh, writeDeliverFactory } from "./delivery.js";
 import { createsPr, NO_OPEN_PR, type GhCall, type GhReply } from "./fake-gh.js";
 import { cli, fakeDrivers } from "../runtime/helpers.js";
 
@@ -145,6 +140,8 @@ export interface IdentitySetupOptions {
   /** The identity to declare in the machine config under that name; `app` builds one with a key. */
   declare?: IdentitySource | "app";
   replies?: readonly GhReply[];
+  /** `x-ofs.deliver.artifacts`: the documents the delivery publishes on the pull request. */
+  artifacts?: Parameters<typeof writeDeliverFactory>[1]["artifacts"];
   /**
    * Variables of the runtime's own environment that this machine passes to the commands it runs
    * (`commands.env.pass`, docs/config.md): how a test says that a token lives in a variable the
@@ -168,15 +165,19 @@ export async function setupIdentity(
     check: "node check-env.cjs",
   };
   if (options.as !== undefined) spec.as = options.as;
+  if (options.artifacts !== undefined) spec.artifacts = options.artifacts;
   const factory = writeDeliverFactory(
     join(temp("factory"), options.name),
     spec,
   );
-  const remote = makeRemote(temp("remote"), {
-    "README.md": "# demo app\n",
-    "check-env.cjs": DUMP_SCRIPT,
-  });
-  const checkout = cloneCheckout(temp("checkout"), remote);
+  const { remote, checkout } = makeDeliveryRepos(
+    temp("remote"),
+    temp("checkout"),
+    {
+      "README.md": "# demo app\n",
+      "check-env.cjs": DUMP_SCRIPT,
+    },
+  );
   const registered = await cli(
     ["register", factory, "--checkout", `example/demo-app=${checkout}`],
     { home },

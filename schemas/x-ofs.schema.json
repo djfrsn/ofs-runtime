@@ -146,6 +146,14 @@
               "$ref": "#/$defs/nonEmptyString",
               "description": "The pull request's target branch. Default: the default branch the remote reports (refs/remotes/<remote>/HEAD in the checkout). It is never pushed."
             },
+            "rework": {
+              "$ref": "#/$defs/nonEmptyString",
+              "description": "On a failed stage check, revisit this previously completed writable sibling stage with the failure output. The delivery is rejected before any push."
+            },
+            "sync": {
+              "type": "boolean",
+              "description": "Before the stage's checks run, fetch the pull request's target branch and, when the task's branch does not hold its head, merge it into the task's branch (a merge commit, never a rebase), so the checks run on what will land and the push is pinned to that merge. The merge is made without the worktree, with no hook and no merge driver of the checkout's own configuration (a filter there stops the delivery), and the branch is moved to it, never over a file git does not track; just before the push the target is looked at again, on the base the delivery asks for, and when it moved it is merged and checked again first. A conflict changes nothing and is sent back through `rework` with the conflicted files; a fetch that fails is recorded and the delivery goes on. Only beside `rework` (default false; docs/delivery.md)."
+            },
             "draft": {
               "type": "boolean",
               "description": "Open the pull request as a draft (default false). An update never changes the draft state of a pull request that exists."
@@ -154,10 +162,36 @@
               "type": "boolean",
               "description": "Close the description with the outcome of the factory's own review: the verdict, how many reviews there were and what the last one found, read from the task's log (default false)."
             },
+            "ready": {
+              "type": "boolean",
+              "description": "Mark a pull request that is open as a draft ready for review, when the task's log holds an approving review of a review stage (default false). For the second delivery of a factory that opens a draft, has it reviewed and publishes it once the review approved (docs/delivery.md)."
+            },
             "as": {
               "type": "string",
               "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
               "description": "The identity the gh commands of this delivery act as (docs/delivery.md). The factory holds the name only; the machine config says where that name's token comes from (identities in $OFS_HOME/config.yaml). Default: the reserved name `default`, this machine's own gh sign-in. `git push` keeps the machine's own git credentials whatever this says."
+            },
+            "artifacts": {
+              "description": "Which documents of the task this delivery publishes as pull request artifacts, after the pull request was opened or updated (docs/delivery.md). Off by default. `true` is every kind; a mapping is the kinds it sets to true, and each kind is off by default. Each has one fixed name per task, so publishing again replaces it, and a publish that is refused never fails the delivery.",
+              "type": [
+                "boolean",
+                "object"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "evidence": {
+                  "type": "boolean",
+                  "description": "The evidence sheet of the task, when the factory makes one (docs/proof.md): one self-contained HTML document."
+                },
+                "review": {
+                  "type": "boolean",
+                  "description": "The reviews of the task as one self-contained HTML document: every round with its verdict and its findings."
+                },
+                "documents": {
+                  "type": "boolean",
+                  "description": "Every document attached to the task (docs/execution.md): HTML as HTML, Markdown and text as Markdown."
+                }
+              }
             }
           }
         }
@@ -227,6 +261,13 @@
             "$ref": "#/$defs/finallyStep"
           },
           "description": "Steps the runtime runs once each time the task reaches an end (completed, failed or cancelled), in order. A step that fails is logged and changes nothing about the task (docs/execution.md)."
+        },
+        "setup": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/finallyStep"
+          },
+          "description": "Steps the runtime runs once per task, in order, after it prepared the task's workspace and before the first stage; declared as the steps of finally are. A step that fails ends the setup and fails the task (docs/execution.md)."
         }
       }
     },
@@ -352,8 +393,12 @@
           ],
           "description": "worker (default): one conversation per task and worker. fresh: a new conversation for each visit."
         },
+        "readOnly": {
+          "type": "boolean",
+          "description": "true: this leaf stage's turn may not change files, as a review stage's turn may not. It writes the stage's outputs and a later stage makes the change. Not combinable with run or nested stages (docs/execution.md)."
+        },
         "review": {
-          "description": "Marks a review stage (docs/review.md): true, or a mapping. Its worker must declare a role; its session is always fresh and its outputs follow the review result schema.",
+          "description": "Marks a review stage (docs/review.md): true, or a mapping. Its worker must declare a role; its session is always fresh and its outputs follow the review result schema: an answer per acceptance criterion and findings that each say what they block as; the runtime derives the verdict.",
           "oneOf": [
             {
               "type": "boolean"
@@ -369,6 +414,25 @@
                 "maxDiffBytes": {
                   "$ref": "#/$defs/positiveInteger",
                   "description": "Most bytes of diff in the review prompt (default 60000); a longer diff is cut with a note."
+                }
+              }
+            }
+          ]
+        },
+        "postReview": {
+          "description": "Post each review of this review stage on the task's pull request as a GitHub review (docs/review.md): one comment per finding on its file and line, and a finding on a line the diff does not hold in the review's body. `true` is the same as `{}`. Off by default; it needs a review stage and a delivering stage that can have run before it.",
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "as": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+                  "description": "The identity the one gh command of the posting acts as (docs/review.md). The factory holds the name only; the machine config says where that name's token comes from (identities in $OFS_HOME/config.yaml). Default: the reserved name `default`, this machine's own gh sign-in."
                 }
               }
             }
@@ -648,6 +712,21 @@
             }
           }
         },
+        "request": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "What a request must come with before a task is created from it (docs/config.md).",
+          "properties": {
+            "criteria": {
+              "type": "string",
+              "enum": [
+                "optional",
+                "required"
+              ],
+              "description": "optional (default): a task may be started with or without acceptance criteria. required: a task without acceptance criteria (ofs run --criteria, start_task's criteria) is refused before it exists."
+            }
+          }
+        },
         "tracker": {
           "type": "object",
           "additionalProperties": false,
@@ -780,6 +859,25 @@
           "type": "string",
           "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
           "description": "The worker's role (the same as x-role). The machine config maps it to an adapter and a model (docs/review.md)."
+        }
+      }
+    },
+    "poll": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "x-ofs.poll in an automation's frontmatter: a poll trigger. `ofs start` runs `run` when the automation's schedule trigger is due, and each new item it prints starts one task (docs/execution.md). An automation without it is never fired. The other keys of an automation's x-ofs are not checked.",
+      "properties": {
+        "run": {
+          "type": "string",
+          "description": "The command, run by the machine's shell in the folder the factory's files are read from, with the cleaned command environment. It prints one JSON object per line: `key` and `request` (strings), and optionally `ticket` (a string) and `criteria` (a list of strings)."
+        },
+        "timeoutSeconds": {
+          "$ref": "#/$defs/positiveInteger",
+          "description": "How long one poll may run before it is stopped and counted as failed. Default 120."
+        },
+        "maxItems": {
+          "$ref": "#/$defs/positiveInteger",
+          "description": "Most tasks one poll starts; the other new items are held for a later poll. Default 20."
         }
       }
     },

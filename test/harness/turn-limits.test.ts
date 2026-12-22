@@ -17,6 +17,12 @@ const PARENT_ENV = {
   HOME: process.env["HOME"] ?? "",
 };
 
+/**
+ * These two mock commands never answer a cancel, so the driver waits out its grace before it
+ * kills the agent: 10 s by default, which the tests here do not look at.
+ */
+const SHORT_GRACE = { cancelGraceMs: 200 };
+
 let work: ReturnType<typeof tempDir>;
 let state: ReturnType<typeof tempDir>;
 const drivers: AcpAgentDriver[] = [];
@@ -81,7 +87,7 @@ describe("AcpAgentDriver turn limits", () => {
   });
 
   it("cuts a turn whose tool call hangs, naming the tool call", async () => {
-    const driver = makeDriver({ turnLimits: { stallMs: 300 } });
+    const driver = makeDriver({ turnLimits: { stallMs: 300 }, ...SHORT_GRACE });
     const error = await rejection(
       driver.runTurn(turn(work.dir, "@tool-hang npm test")),
     );
@@ -94,7 +100,7 @@ describe("AcpAgentDriver turn limits", () => {
   });
 
   it("counts a permission request as activity", async () => {
-    const driver = makeDriver({ turnLimits: { stallMs: 300 } });
+    const driver = makeDriver({ turnLimits: { stallMs: 300 }, ...SHORT_GRACE });
     const error = await rejection(
       driver.runTurn(turn(work.dir, "@permission-hang ls")),
     );

@@ -1,8 +1,9 @@
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { runCli } from "../../src/cli/program.js";
+import { useBuiltCli } from "../helpers/built-cli.js";
 import { Fixture } from "../helpers/fixture.js";
 
 const REPO = fileURLToPath(new URL("../..", import.meta.url));
@@ -109,22 +110,10 @@ describe("ofs validate (in process)", () => {
 });
 
 describe("ofs validate (built CLI, end to end)", () => {
-  beforeAll(() => {
-    execFileSync(
-      process.execPath,
-      [
-        fileURLToPath(
-          new URL("../../node_modules/typescript/bin/tsc", import.meta.url),
-        ),
-        "-p",
-        "tsconfig.build.json",
-      ],
-      { cwd: REPO, stdio: "pipe" },
-    );
-  }, 120_000);
+  const { entry: main } = useBuiltCli("bundle");
 
   function cli(args: string[]): CliRun {
-    const r = spawnSync(process.execPath, ["dist/cli/main.js", ...args], {
+    const r = spawnSync(process.execPath, [main(), ...args], {
       cwd: REPO,
       encoding: "utf8",
     });

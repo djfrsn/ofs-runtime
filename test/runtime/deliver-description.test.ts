@@ -13,9 +13,8 @@ import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
 import { readTaskLog } from "../../src/exec/log.js";
 import { Store } from "../../src/exec/store.js";
 import {
-  cloneCheckout,
   git,
-  makeRemote,
+  makeDeliveryRepos,
   mapRoles,
   refsOf,
   setupGh,
@@ -69,12 +68,14 @@ function rules(deliver: FakeRule[]): FakeRule[] {
       stage: "review",
       reply: reply.done({
         verdict: "approved",
+        criteria: [{ id: "request", met: true, evidence: "scripted" }],
         findings: [
           {
             file: "greet.js",
             line: 1,
             severity: "low",
             description: "a name of its own would read better",
+            blocks: "none",
           },
         ],
       }),
@@ -101,8 +102,11 @@ async function setup(options: SetupOptions) {
   };
   if (options.tracker !== false) spec.tracker = TRACKER;
   const factory = writeDeliverFactory(join(temp("factory"), FACTORY), spec);
-  const remote = makeRemote(temp("remote"), { "README.md": "# demo app\n" });
-  const checkout = cloneCheckout(temp("checkout"), remote);
+  const { remote, checkout } = makeDeliveryRepos(
+    temp("remote"),
+    temp("checkout"),
+    { "README.md": "# demo app\n" },
+  );
   mapRoles(home);
   const registered = await cli(
     ["register", factory, "--checkout", `example/demo-app=${checkout}`],
@@ -186,7 +190,8 @@ describe("the description of a delivered pull request", () => {
     });
     expect(run.err).toBe("");
     const taskId = taskIdFrom(run.out);
-    expect(run.out).toContain(`task ${taskId} completed`);
+    // The confirmation names the task's ticket key beside its id (decision 403).
+    expect(run.out).toContain(`task ${taskId} (ticket OFS-13) completed`);
     const body = bodyOf(s.gh);
     expect(headings(body)).toEqual([
       "## Summary",
@@ -199,6 +204,12 @@ describe("the description of a delivered pull request", () => {
     expect(body).toContain(
       "Jira: [OFS-13](https://example.atlassian.net/browse/OFS-13)",
     );
+    // The branch pushed carries the key, so it is recognised on the forge (decision 404).
+    const pushed = refsOf(s.remote).filter((r) =>
+      r.startsWith("refs/heads/ofs/"),
+    );
+    expect(pushed).toHaveLength(1);
+    expect(pushed[0]).toContain(`refs/heads/ofs/OFS-13-${taskId} `);
     // The key function was found in the delivered commit; the remote is a local path, so the
     // entry is its place as text and no link is built from a host nobody checked.
     expect(body).toContain("- greet.js:1 — greet: returns the greeting");
