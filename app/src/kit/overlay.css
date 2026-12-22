@@ -1,0 +1,86 @@
+@import "./kit.css";
+
+.kit-popover {
+  display: grid;
+  gap: var(--ofs-space-2);
+  padding: var(--ofs-space-4);
+}
+
+.kit-overlay-title {
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-card-title);
+  overflow-wrap: anywhere;
+}
+
+.kit-backdrop {
+  position: fixed;
+  z-index: 1;
+  background: var(--ofs-backdrop);
+  inset: 0;
+  opacity: var(--ofs-backdrop-opacity);
+  transition: opacity var(--ofs-duration-panel) var(--ofs-ease);
+}
+
+/* Centred by its margins and not by a transform, so its edges lie on whole pixels. */
+.kit-dialog {
+  position: fixed;
+  z-index: 1;
+  display: grid;
+  overflow: auto;
+  width: min(var(--ofs-size-dialog), 100% - 2 * var(--ofs-space-4));
+  height: fit-content;
+  max-height: calc(100% - 2 * var(--ofs-space-4));
+  margin: auto;
+  padding: var(--ofs-pad-section);
+  border: var(--ofs-border-width) solid var(--ofs-line-node);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+  box-shadow: var(--ofs-shadow-float);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-body);
+  gap: var(--ofs-space-3);
+  inset: 0;
+  overflow-wrap: anywhere;
+  transition:
+    opacity var(--ofs-duration-panel) var(--ofs-ease),
+    translate var(--ofs-duration-panel) var(--ofs-ease);
+}
+
+.kit-backdrop[data-starting-style] {
+  opacity: 0;
+}
+
+.kit-dialog[data-starting-style] {
+  opacity: 0;
+  translate: 0 var(--ofs-space-2);
+}
+
+/* It is gone in the frame it is closed: the page under it answers the next click. */
+.kit-backdrop[data-ending-style],
+.kit-dialog[data-ending-style] {
+  transition: none;
+}
+
+.kit-dialog-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ofs-space-3);
+}
+
+/* Its first line stands level with the close button. */
+.kit-dialog-head .kit-overlay-title {
+  padding: var(--ofs-space-1) 0 0;
+}
+
+.kit-dialog-description {
+  margin: 0;
+}
+
+.kit-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--ofs-space-2);
+}

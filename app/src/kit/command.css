@@ -1,0 +1,25 @@
+@import "./kit.css";
+
+/* A long command wraps: all of it is on the page, and there is nothing to scroll. */
+.kit-command {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--ofs-space-3);
+  padding: var(--ofs-space-2);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-card);
+}
+
+.kit-command-text {
+  min-width: 0;
+  padding: var(--ofs-space-1) var(--ofs-space-2);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-code);
+  /* What is typed: two dashes are drawn as two. */
+  font-variant-ligatures: none;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

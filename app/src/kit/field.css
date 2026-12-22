@@ -1,0 +1,76 @@
+@import "./kit.css";
+
+.kit-field {
+  display: grid;
+  gap: var(--ofs-space-1);
+  min-width: 0;
+}
+
+.kit-field-label {
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-label);
+  overflow-wrap: anywhere;
+}
+
+/* One line high when it is empty, so an error that arrives moves nothing below the field. */
+.kit-field-note {
+  min-height: calc(
+    var(--ofs-text-secondary-size) *
+    var(--ofs-text-secondary-line)
+  );
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.kit-field-note[data-error="true"] {
+  color: var(--ofs-status-fail);
+}
+
+.kit-input {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--ofs-size-button);
+  margin: 0;
+  padding: 0 var(--ofs-space-3);
+  border: var(--ofs-border-width) solid var(--ofs-line-node);
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-body);
+  text-align: start;
+  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+textarea.kit-input {
+  min-height: var(--ofs-size-textarea);
+  padding: var(--ofs-space-2) var(--ofs-space-3);
+  resize: vertical;
+}
+
+.kit-input::placeholder {
+  color: var(--ofs-ink-400);
+  opacity: 1;
+}
+
+.kit-input:not(:disabled, [data-disabled]):is(:hover, [data-force="hover"] *) {
+  background: var(--ofs-surface-hover);
+}
+
+.kit-input:not(:disabled, [data-disabled]):is(
+  :active,
+  [data-force="pressed"] *
+) {
+  background: var(--ofs-surface-active);
+  transition: none;
+}
+
+.kit-input[aria-invalid="true"] {
+  border-color: var(--ofs-status-fail);
+}
+
+.kit-input:is(:disabled, [data-disabled]) {
+  border-color: var(--ofs-line-hairline);
+  background: var(--ofs-surface-muted);
+  color: var(--ofs-ink-disabled);
+}

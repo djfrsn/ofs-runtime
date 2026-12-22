@@ -1,0 +1,16 @@
+@import "./kit.css";
+
+.kit-tooltip-place {
+  display: contents;
+}
+
+.kit-popup.kit-tooltip {
+  padding: var(--ofs-pad-tooltip);
+  border: 0;
+  border-radius: var(--ofs-radius-sm);
+  background: var(--ofs-tooltip);
+  box-shadow: none;
+  color: var(--ofs-ink-inverse);
+  font: var(--ofs-text-micro);
+  font-weight: var(--ofs-text-label-weight);
+}

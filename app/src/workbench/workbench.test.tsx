@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { COLOUR_TOKENS } from "../../../src/app/server/colour-tokens.ts";
 import { asHex } from "./colours.tsx";
+import { SECTIONS } from "./sections.tsx";
 import { Workbench } from "./workbench.tsx";
 
 function open() {
@@ -51,6 +52,26 @@ test("each other group is drawn", () => {
     (region) => tokensIn(region).length,
   );
   expect(counts).toEqual([15, 6, 5, 4, 7, 6]);
+});
+
+test.each(SECTIONS)(
+  "the section of $title is drawn alone, its link marked, and React reports nothing",
+  ({ id, title }) => {
+    const reported = vi.spyOn(console, "error").mockReturnValue();
+    onTestFinished(() => reported.mockRestore());
+    render(<Workbench openStorage={() => window.localStorage} section={id} />);
+    const section = screen.getByRole("region", { name: title });
+    expect(section.querySelectorAll(".bench-state").length).toBeGreaterThan(1);
+    expect(screen.queryByRole("region", { name: "Colours" })).toBeNull();
+    const link = document.querySelector('[aria-current="page"]');
+    expect(link?.getAttribute("href")).toBe(`/workbench?section=${id}`);
+    expect(reported.mock.calls).toEqual([]);
+  },
+);
+
+test("a section that does not exist is said so", () => {
+  render(<Workbench openStorage={() => window.localStorage} section="none" />);
+  expect(screen.getByText(/There is no section “none”/)).toBeTruthy();
 });
 
 test("the mode is chosen here", () => {

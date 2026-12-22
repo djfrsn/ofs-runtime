@@ -1,0 +1,86 @@
+@import "./kit.css";
+
+.kit-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  border-bottom: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  gap: 0 var(--ofs-space-4);
+}
+
+.kit-tab {
+  min-width: var(--ofs-size-hit);
+  max-width: 100%;
+  min-height: var(--ofs-size-button);
+  margin: 0;
+  padding: 0 var(--ofs-space-1);
+  border: 0 solid transparent;
+  border-bottom-width: var(--ofs-border-tab);
+  background: transparent;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-nav);
+  overflow-wrap: anywhere;
+  transition:
+    background-color var(--ofs-duration-hover) var(--ofs-ease),
+    border-color var(--ofs-duration-hover) var(--ofs-ease),
+    color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.kit-tab[aria-selected="true"] {
+  border-color: var(--ofs-ink-900);
+  color: var(--ofs-ink-900);
+}
+
+.kit-tabs[data-look="pill"] {
+  width: fit-content;
+  max-width: 100%;
+  padding: var(--ofs-space-1);
+  border: 0;
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-muted);
+  gap: var(--ofs-space-1);
+}
+
+.kit-tabs[data-look="pill"] .kit-tab {
+  min-height: var(--ofs-size-hit);
+  padding: 0 var(--ofs-space-3);
+  border: 0;
+  border-radius: var(--ofs-radius-pill);
+}
+
+.kit-tabs[data-look="pill"] .kit-tab[aria-selected="true"] {
+  background: var(--ofs-surface-ink);
+  color: var(--ofs-ink-inverse);
+}
+
+.kit-tab:not([aria-disabled="true"], [aria-selected="true"]):is(
+  :hover,
+  [data-force="hover"] *
+) {
+  color: var(--ofs-ink-900);
+}
+
+.kit-tabs[data-look="pill"]
+  .kit-tab:not([aria-disabled="true"], [aria-selected="true"]):is(
+    :hover,
+    [data-force="hover"] *
+  ) {
+  background: var(--ofs-surface-hover);
+}
+
+.kit-tabs
+  .kit-tab:not([aria-disabled="true"], [aria-selected="true"]):is(
+    :active,
+    [data-force="pressed"] *
+  ) {
+  background: var(--ofs-surface-active);
+  color: var(--ofs-ink-900);
+  transition: none;
+}
+
+.kit-tab[aria-disabled="true"] {
+  color: var(--ofs-ink-disabled);
+}
+
+.kit-tab-panel {
+  padding: var(--ofs-space-4) 0 0;
+}

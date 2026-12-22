@@ -1,0 +1,93 @@
+@import "./kit.css";
+
+/* It grows upwards from the corner: a toast that arrives moves none that is there. */
+.kit-toasts {
+  position: fixed;
+  z-index: 2;
+  right: var(--ofs-space-4);
+  bottom: var(--ofs-space-4);
+  display: grid;
+  width: min(var(--ofs-size-toast), 100% - 2 * var(--ofs-space-4));
+  gap: var(--ofs-space-2);
+}
+
+.kit-toast {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ofs-space-3);
+  padding: var(--ofs-space-3) var(--ofs-space-3) var(--ofs-space-3)
+    var(--ofs-space-4);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+  box-shadow: var(--ofs-shadow-toast);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+  overflow-wrap: anywhere;
+  transition:
+    opacity var(--ofs-duration-panel) var(--ofs-ease),
+    translate var(--ofs-duration-panel) var(--ofs-ease);
+}
+
+.kit-toast[data-starting-style] {
+  opacity: 0;
+  translate: 0 var(--ofs-space-2);
+}
+
+.kit-toast[data-ending-style] {
+  transition: none;
+}
+
+/* One too many keeps its place until its time is over, so the others stay where they are. */
+.kit-toast[data-limited] {
+  visibility: hidden;
+}
+
+.kit-toast-mark {
+  flex: none;
+  width: var(--ofs-size-icon);
+  height: var(--ofs-size-icon);
+  margin: var(--ofs-space-1) 0 0;
+}
+
+.kit-toast-mark[data-state="ok"] {
+  background: var(--ofs-status-ok);
+}
+
+.kit-toast-mark[data-state="fail"] {
+  background: var(--ofs-status-fail);
+}
+
+.kit-toast-mark[data-state="run"] {
+  background: var(--ofs-status-run);
+}
+
+.kit-toast-mark[data-state="warn"] {
+  background: var(--ofs-status-warn);
+}
+
+.kit-toast-mark[data-state="merge"] {
+  background: var(--ofs-status-merge);
+}
+
+.kit-toast-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.kit-toast-title {
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-nav);
+}
+
+.kit-toast-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--ofs-space-2);
+}
+
+.kit-toast-word {
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-label);
+}

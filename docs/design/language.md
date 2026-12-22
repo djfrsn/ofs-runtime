@@ -51,7 +51,8 @@ Every name begins with `--ofs-`. The roles:
 | Numbers | `numeric-in-place`, for numbers that change in place: figures of one width |
 | Space | `space-1`, `-2`, `-3`, `-4`, `-6`, `-8`: steps of 4 pixels |
 | Shape | `radius-sm`, `-md`, `-lg`, `-xl`, `-pill`; `shadow-float`, `-composer`, `-toast`, `-tour`; `backdrop-opacity` |
-| Sizes | `size-topbar`, `-sidebar`, `-nav-row`, `-button`, `-icon-button`, `-node`, `-inspector` |
+| Sizes | `size-topbar`, `-sidebar`, `-nav-row`, `-button`, `-icon-button`, `-node`, `-inspector`; of the controls: `size-hit` (the least a control may measure), `-button-dense`, `-switch`, `-check`, `-dot`, `-icon`, `-pill`, `-count`, `-textarea`, `-popup`, `-toast`, `-dialog`; `pad-tooltip`, `pad-section` |
+| Edges | `border-width`, `border-selected` (a chosen card), `border-tab` (under the active tab); `focus-ring`, `focus-offset` |
 | Motion | `duration-hover`, `-popup`, `-panel`, `-view`, `-pulse`; `ease`, `ease-pulse`; `animation-pulse` |
 
 - **Which colour may sit on which surface** is the list in
@@ -59,7 +60,8 @@ Every name begins with `--ofs-`. The roles:
   in dark: 4.5:1 for text, 3:1 for lines, rings and large marks. A pair a page needs is added there
   first.
 - **No raw colour and no primitive** outside the token files, in a stylesheet or a component:
-  `npm --prefix app run lint` fails on one.
+  `npm --prefix app run lint` fails on one. A component writes no size, space, radius, shadow,
+  duration or easing either: `app/src/kit/values.test.ts` fails on one.
 - **Sizes of text follow the reader**: they are in `rem`, and the root's size is the browser's.
 
 A theme sets colours only. It cannot change layout, type or spacing, so no theme can break a
@@ -88,8 +90,52 @@ The control room feels like a factory: solid, sharp and reliable.
 The set is the one of [`contributions.md`](contributions.md). A page of the control room and a
 plugin's view are built from the same components.
 
-*To be filled in by the components task: for each component, what it is for and when not to use
-it.*
+### Controls
+
+They are in [`app/src/kit/`](../../app/src/kit), and the workbench draws each in every state.
+
+| Component | What it is for | When not to use it |
+| --- | --- | --- |
+| `Button` | Something a person does. `primary` is the one main action of a view or a dialog, `secondary` any other, `ghost` one that should stay quiet beside them. `dense` in a bar. Give `loading` (false, then true) when its work takes time: its width holds and a second click is refused | To go to another page: that is a link. Two primaries side by side |
+| `IconButton` | An action whose icon everybody knows, where a label has no room. Its `label` is its name | When the icon needs explaining: use a `Button` with the word |
+| `TextField`, `TextArea` | Text a person types: one line, or several. The hint says what to type, the error what is wrong and how to put it right | For one of a few known values: `RadioGroup` or `Select` |
+| `Select` | One of many known values, where the list is too long to show | For two to five values, which `RadioGroup` shows at once; for on and off, which is a `Switch` |
+| `Switch` | A setting that takes effect at once | In a form that is sent later: `Checkbox` |
+| `Checkbox` | Yes or no in a form, or several of a list | For something that takes effect at once: `Switch` |
+| `RadioGroup` | One of two to five values, all of them seen | For more values: `Select` |
+| `OptionCards` | One of a few choices that each need a sentence to be understood | When the labels say enough: `RadioGroup` |
+| `Tabs` | Views of one thing, one of them shown. `underline` for the parts of a page, `pill` for ways to look at the same data. The arrow keys move and show at once | For steps in an order, for going to another page, or to set a value |
+| `StatusPill` | A state (ok, fail, run, warn, merge) with its word. `live` only while something is happening now | For a word that is no state: `Badge` |
+| `Badge` | A short word about a thing, such as "Draft" | For a state, or for anything that can be clicked |
+| `CountPill` | How many, beside the name of what is counted | For a figure a view is about: that is a statistic |
+| `SourcePill` | Where a thing came from: a plugin, a forge | For the state of that source |
+| `Tooltip` | A few words more about a control, on hover and on focus | For anything a person must know: a finger cannot hover. For anything that can be clicked: `Popover` |
+| `Popover` | A little content or a few controls that belong to one button, with the page still in use | For a decision that must be made first: `Dialog` |
+| `Dialog` | A decision that has to be made before going on. It holds the focus, Escape closes it, and the focus returns to its button | For news (`Toast`), or for content a person compares with the page |
+| `Toast` | News of something that just happened, with the word of its state. It goes by itself | For anything that needs an answer or must not be missed: that is a gate, or an `ErrorNotice` in its place |
+| `Card` | One thing among others like it | Around a whole page, or inside another card |
+| `Section` | A named part of a page, with a heading and at most one control for all of it | Without a name for it: `Card`, or only space |
+| `Divider` | Two groups in one box that space alone does not part | Between cards, or between the rows of a list |
+| `Loading` | Data that is not here yet. It takes the content's own components as `sizedBy` and is exactly as large as they are | For an action that is under way: the `loading` of its button |
+| `Empty` | There is data and it holds nothing. It says why, and what fills it | For data that could not be read: `Unavailable` or `ErrorNotice` |
+| `Stale` | The last good data, still shown, under the time it was good | When there is no data from before: `Unavailable` |
+| `Unavailable` | The source of the data does not answer, and nothing is left from before | For a fault of the control room's own: `ErrorNotice` |
+| `ErrorNotice` | Something went wrong: what, and what a person can do | For one field's error: the field says it |
+| `Command` | A command to run in one's own terminal, with a button that copies it | For something the page can do itself: `Button` |
+
+What holds for all of them:
+
+- **The states of data are complete**: `Empty`, `Unavailable` and `ErrorNotice` do not compile
+  without what is so and what comes next.
+- **What appears moves, what leaves does not.** A popup, a dialog and a toast are gone in the frame
+  they are closed, so the next click is never waited for.
+- **A pressed control answers in the same frame**: its fill has no transition while it is pressed.
+- **A run's word is in ink** and its colour is on the mark beside it: the colour is too light to be
+  read as text.
+- **A place that changes its words is as wide as the longest of them**: a button that loads, the
+  copy button, the word of a switch.
+- `data-force="hover"`, `"pressed"` or `"focus"` on an element draws every control in it in that
+  state. It is for the workbench and the tests only.
 
 ## Layout
 
@@ -115,4 +161,6 @@ it.*
 
 The workbench draws every component in every state and every theme, and draws any plugin's
 views from its file. A new page or view is reviewed there, against this document. So far it draws
-the tokens: `/workbench` of `ofs ui --next`.
+the tokens (`/workbench` of `ofs ui --next`) and the controls, each at `/workbench?section=<id>`,
+with a link to each at the top. A component's section is a file beside it,
+`<component>.bench.tsx`, and one line in `app/src/workbench/sections.tsx`.

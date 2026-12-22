@@ -1,0 +1,74 @@
+@import "./field.css";
+
+.kit-select {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ofs-space-2);
+}
+
+.kit-select[data-placeholder] {
+  color: var(--ofs-ink-400);
+}
+
+.kit-select-text {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kit-select-icon,
+.kit-select-check {
+  display: inline-flex;
+  flex: none;
+}
+
+.kit-select-place {
+  display: contents;
+}
+
+/* The popup's own padding holds its rows off the corners; the ring of a row is drawn inside it. */
+.kit-select-list {
+  overflow-y: auto;
+  min-width: var(--anchor-width);
+  max-height: var(--available-height);
+  padding: var(--ofs-space-1);
+  outline: none;
+}
+
+.kit-select-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ofs-space-3);
+  min-height: var(--ofs-size-icon-button);
+  padding: 0 var(--ofs-space-2);
+  border-radius: var(--ofs-radius-md);
+  color: var(--ofs-ink-900);
+  cursor: default;
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+.kit-select-option .kit-select-text {
+  white-space: normal;
+}
+
+.kit-select-option[data-highlighted] {
+  background: var(--ofs-surface-hover);
+}
+
+.kit-select-option[data-disabled] {
+  color: var(--ofs-ink-disabled);
+}
+
+.kit-select-empty {
+  margin: 0;
+  padding: var(--ofs-space-2);
+  color: var(--ofs-ink-500);
+}
+
+/* What Base UI would put in a <style> element (CSPProvider in select.tsx turns that off). */
+.base-ui-disable-scrollbar {
+  scrollbar-width: none;
+}

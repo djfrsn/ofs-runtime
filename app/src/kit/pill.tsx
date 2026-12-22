@@ -1,0 +1,67 @@
+/** Small marks beside a name: a badge, a state with its word, a count, and where a thing is from. */
+import "./pill.css";
+
+export type State = "ok" | "fail" | "run" | "warn" | "merge";
+
+/** The word of each state when the caller has no better one. */
+export const STATE_WORDS = {
+  ok: "Passed",
+  fail: "Failed",
+  run: "Running",
+  warn: "Needs a person",
+  merge: "Merged",
+} satisfies Record<State, string>;
+
+/** A word that is no state. */
+export function Badge(props: { readonly text: string }) {
+  return (
+    <span className="kit-pill" title={props.text}>
+      <span className="kit-pill-word">{props.text}</span>
+    </span>
+  );
+}
+
+/**
+ * A state and its word. Without a word, or with an empty one, it has the state's own: a pill never
+ * tells a state by its colour. It has no transition, so a new state is there in one frame.
+ */
+export function StatusPill(props: {
+  readonly state: State;
+  readonly word?: string;
+  /** For `run`: something is happening now, and the mark beats. */
+  readonly live?: boolean;
+}) {
+  const { state, word = "", live = false } = props;
+  const shown = word.trim() === "" ? STATE_WORDS[state] : word;
+  return (
+    <span className="kit-pill" data-state={state} title={shown}>
+      {state === "run" && (
+        <span className={live ? "kit-pill-mark kit-live" : "kit-pill-mark"} />
+      )}
+      <span className="kit-pill-word">{shown}</span>
+    </span>
+  );
+}
+
+/** How many. The label says of what, for someone who does not see where it stands. */
+export function CountPill(props: {
+  readonly count: number;
+  readonly label: string;
+}) {
+  return (
+    <span className="kit-pill kit-count">
+      {props.count.toLocaleString("en-US")}
+      <span className="kit-spoken"> {props.label}</span>
+    </span>
+  );
+}
+
+/** Where a thing came from: a plugin, a forge, an agent. */
+export function SourcePill(props: { readonly source: string }) {
+  return (
+    <span className="kit-pill kit-source" title={props.source}>
+      <span className="kit-spoken">From </span>
+      <span className="kit-pill-word">{props.source}</span>
+    </span>
+  );
+}
