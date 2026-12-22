@@ -200,6 +200,8 @@ export function triggersResponse(
           refused: [],
         },
         nextDue: "2026-03-08T12:00:00.000Z",
+        failedInRow: 0,
+        failedInRowAtLeast: false,
       },
     ],
     ...over,

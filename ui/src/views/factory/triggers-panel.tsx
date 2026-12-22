@@ -2,7 +2,8 @@
  * **Triggers**: each poll trigger of the factory with its schedule, the result of its last poll
  * and when it is next due, and a link to each task that poll started (`ofs triggers`,
  * docs/cli.md). When no `ofs start` process runs, it says the triggers are not polled instead of
- * a due time. It follows this factory's events: a poll that starts a task writes one.
+ * a due time. It follows the polls the live stream announces, which come whether or not a poll
+ * started a task, and this factory's events.
  */
 import type {
   FactoryTriggersResponse,
@@ -20,8 +21,15 @@ function counts(poll: PollView): string {
   return `${plural(poll.items, "item")}, ${poll.new} new, ${poll.started.length} started, ${poll.held.length} held, ${poll.refused.length} refused`;
 }
 
-function LastPoll(props: { readonly poll: PollView | undefined }) {
-  const { poll } = props;
+/** How many polls in a row the trigger failed, in the words of `ofs triggers`. */
+function failedText(trigger: TriggerView): string {
+  const atLeast = trigger.failedInRowAtLeast ? "at least " : "";
+  return `failed ${atLeast}${plural(trigger.failedInRow, "poll")} in a row`;
+}
+
+function LastPoll(props: { readonly trigger: TriggerView }) {
+  const { trigger } = props;
+  const poll = trigger.lastPoll;
   if (poll === undefined)
     return <p className="m-0 text-sm text-muted">Never polled.</p>;
   return (
@@ -39,6 +47,11 @@ function LastPoll(props: { readonly poll: PollView | undefined }) {
       </p>
       {poll.reason === undefined ? null : (
         <p className="m-0 mt-3xs">{poll.reason}</p>
+      )}
+      {trigger.failedInRow === 0 ? null : (
+        <p data-slot="trigger-failed-in-row" className="m-0 mt-3xs">
+          {failedText(trigger)}
+        </p>
       )}
       {poll.started.length === 0 ? null : (
         <p className="m-0 mt-3xs flex flex-wrap gap-x-xs">
@@ -78,7 +91,7 @@ function Trigger(props: {
         <span className="font-mono font-semibold">{t.automation}</span>
         <code className="font-mono text-sm">{t.schedule.join(", ")}</code>
       </p>
-      <LastPoll poll={t.lastPoll} />
+      <LastPoll trigger={t} />
       <p data-slot="trigger-due" className="m-0 mt-3xs text-sm text-muted">
         {due}
       </p>

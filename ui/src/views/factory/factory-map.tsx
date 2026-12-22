@@ -56,6 +56,7 @@ export function FactoryMap(props: {
   const triggers = useResource(triggersPath(id), factoryTriggersSchema, {
     filter: { factoryId: id },
     debounceMs: LIVE_DEBOUNCE_MS,
+    pollsOf: id,
   });
   const [selected, choose] = useOpenStage(route);
   const stages = useMemo(
