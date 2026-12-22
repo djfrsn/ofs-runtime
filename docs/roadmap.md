@@ -277,7 +277,7 @@ Control-room items say whether they concern the **server** (routes, numbers; kep
   shows the chosen one from its own address, under its own policy (`sandbox` with no allowances,
   `default-src 'none'`), in a frame that cannot reach the page — the way the evidence sheet is
   ([`ui.md`](ui.md)). Left: the page cannot write, so nobody attaches a document from the control
-  room (0.2.9); earlier versions are listed by `ofs show` and read by `ofs document`, but the page
+  room (0.3-b); earlier versions are listed by `ofs show` and read by `ofs document`, but the page
   shows only the newest; a document still does not reach an owner on another device (U1). Server
   and page. Source: the owner.
 
@@ -450,9 +450,9 @@ pulled into the first patch (item F9), before anything else of the issue is buil
   pre-approved.
 - **O4. Answering from the page:** the PIN, the lock, the session. A PIN on a loopback-only page
   lets a person at the machine answer in the browser; it does not reach an owner on another
-  device (item U1 stays open). Needed before 0.2.9.
+  device (item U1 stays open). Needed before 0.3-b.
 - **O5. Pre-approved gates:** how an answer given by a run-to target is recorded, so the log and
-  the control room never show it as a person's answer to that gate. Needed before 0.2.8.
+  the control room never show it as a person's answer to that gate. Needed before 0.3-a.
 - **O15. The GitHub identities a factory acts as** (see 0.2.5). Decided for this repository:
   the owner's account opens the pull requests and a GitHub App on the owner's account posts the
   reviews. **Decided (2026-12-19):** the shape of the setting as 0.2.5 proposed it, built as
@@ -895,7 +895,12 @@ forward. One trigger has polled for real on this repository's factory, on 2026-1
 - **Size.** Medium to large for a patch: a scheduler, which can share the timer of 0.2.3.
 - **Depends on.** 0.2.3; O2 (automation or `x-ofs.triggers`).
 
-#### 0.2.8: run to a checkpoint
+#### 0.3-a: run to a checkpoint
+
+**Moved, 2026-12-22.** This patch and the next were planned as 0.2.8 and 0.2.9. The owner put both
+after the move to the rebuilt control room: answering gates would otherwise be built twice, once
+on the page the rebuild replaces. They are named 0.3-a and 0.3-b here; the tag `v0.2.8` holds other
+work ([`status.md`](status.md)).
 
 - **Changes.** The factory names checkpoints; each approval says how far the task runs (next
   stage, a checkpoint, the pull request); pre-approvable gates on the way are answered by that
@@ -909,9 +914,9 @@ forward. One trigger has polled for real on this repository's factory, on 2026-1
 - **Size.** Large for a patch: it changes what a gate answer means.
 - **Depends on.** 0.2.4; O5.
 
-#### 0.2.9: answering gates in the control room
+#### 0.3-b: answering gates in the control room
 
-- **Changes.** Approve, revise and reject (and the checkpoint answers of 0.2.8) on the inbox and
+- **Changes.** Approve, revise and reject (and the checkpoint answers of 0.3-a) on the inbox and
   the task page, behind a PIN set in the terminal and stored as a slow hash; a lock after a period
   of no activity; answers recorded with `channel: ui`. Issue part 5.
 - **This reverses the control room's read-only structure.** Its tests now assert that the server
@@ -927,7 +932,7 @@ forward. One trigger has polled for real on this repository's factory, on 2026-1
   request from an agent's shell with no session is refused; the answer in the log matches one
   typed at the terminal except for its channel. The browser tests run on the rebuilt page.
 - **Size.** Medium to large for a patch, and a security change.
-- **Depends on.** The rebuilt page; 0.2.8; O4. It does not close U1.
+- **Depends on.** The rebuilt page; 0.3-a; O4. It does not close U1.
 
 ### Overlaps with "What remains"
 
@@ -967,7 +972,7 @@ one a stuck agent reaches. Nothing of it is built.
 - A worker can ask a person only where its stage declares a gate (`needs_gate`), once per visit.
 - A completed task takes nothing more. A failed one takes `ofs retry --note` at a terminal, from
   the step that failed (item D2).
-- The page is read-only. 0.2.9 adds its first write path.
+- The page is read-only. 0.3-b adds its first write path.
 - All three adapters advertise an extension that puts a message into a running turn. This runtime
   never calls it, and what it does when no turn is running differs per adapter
   ([`design/agent-messaging.md`](design/agent-messaging.md), "How a message can reach an agent").
@@ -981,7 +986,7 @@ one a stuck agent reaches. Nothing of it is built.
     who, the channel, and whether a terminal was attached. It goes through the human channel, as a
     gate answer does (`src/runtime/human.ts`), so an agent cannot send one. At a terminal:
     `ofs say <task> [--to <worker>] "..."`. On the page: a box under the thread, inside the
-    unlocked session of 0.2.9.
+    unlocked session of 0.3-b.
   - **Delivery between turns.** The message is the next prompt of that conversation, or is put in
     front of the runtime's own next prompt when there is one (check output, review findings).
   - **Delivery during a turn.** By default the message waits for the turn to end. The runtime
@@ -998,7 +1003,7 @@ one a stuck agent reaches. Nothing of it is built.
   - **The control room.** A list of runs, in flight and ended, with the ones that wait for a
     person first; the thread on the task page. The server routes are new; the views belong to the
     rebuilt page.
-- **Pulled forward.** As 0.2.9: the part of E4 about `$OFS_HOME`, and E5.
+- **Pulled forward.** As 0.3-b: the part of E4 about `$OFS_HOME`, and E5.
 - **Eval.** Tests with the scripted agent: a message between turns is in the next prompt, word for
   word; a message during a turn causes one more turn before the stage's result is accepted; an
   interrupt cancels the turn and counts as neither a cut nor an attempt; a `blocked` result makes
@@ -1006,7 +1011,7 @@ one a stuck agent reaches. Nothing of it is built.
   crash a message that was logged and not yet delivered is delivered once. Browser tests of the
   thread and the list. One real run in which a person steers a running task.
 - **Size.** Large for a patch.
-- **Depends on.** 0.2.9 (the write path and its session); the rebuilt page; O10, O11.
+- **Depends on.** 0.3-b (the write path and its session); the rebuilt page; O10, O11.
 
 #### 0.2.11: a follow-up to a run that has ended
 
@@ -1037,7 +1042,7 @@ one a stuck agent reaches. Nothing of it is built.
   design A of the proposal.
 - **Nothing tells a person who is not looking** that a run waits for them (item U3).
 
-**Why here.** It shares the write path of 0.2.9 and needs the rebuilt page, so it follows 0.2.9
+**Why here.** It shares the write path of 0.3-b and needs the rebuilt page, so it follows 0.3-b
 directly. It comes before the policy below because the owner asked for it first.
 
 **Decisions the owner makes before code:**
@@ -1192,7 +1197,7 @@ only fields of the vendored schema (checked against `schemas/ofs-0.2.0/`). The n
 - **Changes.** Everything under "What is new", with `mode: shadow` only. The gate opens as today.
   `autonomy.assessed` records what the policy would have done. When the gate is answered, the
   answer is the label: an answer entered at a terminal by a person (`interactive: true`), or from
-  the page once 0.2.9 exists. An answer entered without a terminal, as every answer in
+  the page once 0.3-b exists. An answer entered without a terminal, as every answer in
   [`dogfood.md`](dogfood.md) was, is not a label. Once 0.2.4 exists, the outcome of the pull
   request can be a second source of labels (merged as it was, changes asked for, reverted); that
   is a command the owner runs, not a watcher. The control room's task view shows the assessment
@@ -1204,7 +1209,7 @@ only fields of the vendored schema (checked against `schemas/ofs-0.2.0/`). The n
   home gives the same result twice. One real run on this repository's factory, with the cost of
   the three judge turns recorded.
 - **Size.** Medium.
-- **Depends on.** O6, O7. Nothing of 0.2.2 to 0.2.9 except, for the second source of labels,
+- **Depends on.** O6, O7. Nothing of 0.2.2 to 0.2.7, 0.3-a or 0.3-b except, for the second source of labels,
   0.2.4. It can move earlier if the owner wants the record to start sooner; the numbers of the
   patches then shift.
 

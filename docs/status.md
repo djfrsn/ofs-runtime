@@ -19,6 +19,7 @@ never run in CI.
 | `v0.2.4` | `c89efcc` | Delivery by the runtime: it pushes a task's branch and opens or updates its pull request, writes the description, and delivers a task started on top of another one as a stacked pull request | Linux: 1682, 14 skipped, 421 of the page's own and 71 browser tests. Windows: 1684, 12 skipped, 421 of the page's own |
 | `v0.2.5` | `136fc4f` | Named GitHub identities; this repository's factory delivers a pull request and its `ship` gate decides against the base from the task's log; a factory's review posted on the pull request; the review loop from people as an example factory; pull request artifacts. Beside it: edges decided by a gate's answer, delegates, `ofs resolve <task>`, a gate at a visit limit, estimated cost, a faster CLI start, a cancel that stops the work in flight. | Deterministic tests on Linux and Windows (1,955 passed, 19 skipped on the release commit; the Windows job passed on its second run, after a temporary folder could not be removed in one test); the page's 426 tests; 71 browser tests on one machine; one real run of each of the four GitHub features against a scratch repository; the package installed from the tag and three commands run from it. |
 | `v0.2.7` | `e591a7e` | Tasks that meet on the same files (a delivery that takes in its target branch); poll triggers, with `ofs triggers` and the control room's list; a review against acceptance criteria in place of the adversarial one, and a replay of recorded reviews; a factory read from a named branch; the reasoning effort of every turn in the record. 0.2.6 has no tag of its own | CI passed on Linux and Windows at the tag; its counts were not read. On macOS, the whole gate on the same tree: 2439, 20 skipped, and 438 of the page's own |
+| `v0.2.8` | the tagged commit | Setup steps a factory declares (`x-ofs.setup`); a reasoning level passed in the agent's environment, for models newer than the agent's own list; this repository's factory polling its issues; decisions kept in a file per change; harder cases for the reviewer benchmark; the control room's triggers list kept current | read from CI at the tag |
 
 Of the skipped tests, 2 need a local clone of Warp's components and 1 is a rule fixture marked to
 skip. The others depend on the machine: on Linux, tests of a shell it does not have (Windows
@@ -361,6 +362,37 @@ moved twice.
 the delivery sync has run only with a scripted agent; a factory read from a branch has not been
 used for real tasks; the review against criteria was replayed on four recorded tasks and used
 on six, all of this repository.
+
+## v0.2.8: setup steps, models newer than the agent, and a factory fed by its issues
+
+Work of 2026-12-21 and 22, after `v0.2.7`. The record of the runs is in
+[`dogfood.md`](dogfood.md).
+
+- **Setup steps.** `blueprint.x-ofs.setup` lists commands the runtime runs once per task, after
+  the worktree is made and before the first stage; a step that fails ends the task with the
+  step's output as the reason, and `ofs retry` runs the setup again from its first step
+  (decision 441). A step runs in the task's workspace folder unless it names a `cwd`. Real runs:
+  four tasks of this repository's factory, 5 to 6 s each with the packages cached; and one
+  failure, of this factory's own first declaration.
+- **A reasoning level in the agent's environment.** The Claude adapter passes the level in
+  `CLAUDE_CODE_EFFORT_LEVEL` as well as by the agent's option, so a model the agent does not
+  list yet still gets it (decision 440); `ofs models` says when that is the only way. Real runs:
+  `claude-opus-5-6` as implementer in four tasks, `claude-sonnet-5-6` as a reviewer in the
+  benchmark. That the level is applied is read from output token counts, not from the agent.
+- **This repository's factory polls its issues.** An open issue with the label `factory`,
+  written by an owner, member or collaborator, starts one task. One real poll started one task.
+- **Decisions in a file per change**, numbered once before a release by
+  `scripts/number-decisions.mjs`. This release is the first numbered that way: six rows, 442 to
+  447.
+- **The reviewer benchmark.** Ten harder cases, each with a proof that runs without a model, and
+  cases that carry acceptance criteria. Not achieved: the cases do not tell reviewers apart;
+  every set-up tried, the smallest model included, catches nearly all of them.
+- **The control room's triggers list** shows a new poll without a reload.
+- **Two unsteady tests** fixed at their cause: the zoom's first fit after the drawing was shown
+  (a fault of the page), and `git maintenance` writing in a repository a test was copying.
+
+**Not run:** a setup step on Windows outside the tests; a poll of issues that lists more than
+one item; the delivery sync's own conflict path, as before.
 
 ## v0.2.5: the review loop, identities, and what a pull request carries
 
