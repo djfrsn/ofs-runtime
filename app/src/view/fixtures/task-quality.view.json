@@ -1,0 +1,87 @@
+{
+  "id": "example.qa/task-quality",
+  "attach": "task",
+  "title": "Quality assurance",
+  "components": 0,
+  "summary": {
+    "status": { "tone": "good", "word": "QA accepted" },
+    "statistics": [
+      { "label": "Returns", "value": 2 },
+      { "label": "Cycles", "value": 3 }
+    ]
+  },
+  "body": [
+    { "type": "status", "tone": "good", "word": "Accepted" },
+    {
+      "type": "keyvalue",
+      "pairs": [
+        {
+          "label": "Ticket",
+          "value": {
+            "type": "link",
+            "text": "ABC-123",
+            "to": { "kind": "outside", "url": "https://example.com/browse/ABC-123" }
+          }
+        },
+        { "label": "Returns", "value": { "type": "number", "value": 2 } },
+        { "label": "Cycles", "value": { "type": "number", "value": 3 } },
+        { "label": "Time to pass", "value": { "type": "text", "text": "3d 4h" } },
+        {
+          "label": "Accepted at",
+          "value": { "type": "time", "at": "2026-12-18T13:20:00Z" }
+        }
+      ]
+    },
+    {
+      "type": "timeline",
+      "label": "QA history",
+      "empty": "The ticket has not been in QA",
+      "rows": [
+        {
+          "id": "h-1",
+          "at": "2026-12-15T09:10:00Z",
+          "status": { "tone": "pending", "word": "Entered QA" },
+          "text": "Search results are ready to test"
+        },
+        {
+          "id": "h-2",
+          "at": "2026-12-16T11:42:00Z",
+          "status": { "tone": "bad", "word": "Returned" },
+          "text": "Empty search results cause an error",
+          "to": {
+            "kind": "outside",
+            "url": "https://example.com/browse/ABC-123?history=2"
+          }
+        },
+        {
+          "id": "h-3",
+          "at": "2026-12-17T08:30:00Z",
+          "status": { "tone": "pending", "word": "Entered QA" },
+          "text": "The error on empty results is fixed"
+        },
+        {
+          "id": "h-4",
+          "at": "2026-12-17T15:05:00Z",
+          "status": { "tone": "bad", "word": "Returned" },
+          "text": "Pagination drops active filters",
+          "to": {
+            "kind": "outside",
+            "url": "https://example.com/browse/ABC-123?history=4"
+          }
+        },
+        {
+          "id": "h-5",
+          "at": "2026-12-18T09:00:00Z",
+          "status": { "tone": "pending", "word": "Entered QA" },
+          "text": "Pagination keeps the filters"
+        },
+        {
+          "id": "h-6",
+          "at": "2026-12-18T13:20:00Z",
+          "status": { "tone": "good", "word": "Accepted" },
+          "text": "Both returns are covered by a test"
+        }
+      ]
+    }
+  ]
+}

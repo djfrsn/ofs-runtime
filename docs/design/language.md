@@ -212,9 +212,10 @@ Rules they share:
 
 ## How a change is checked
 
-The workbench draws every component in every state and every theme, and draws any plugin's
-views from its file. A new page or view is reviewed there, against this document. So far it draws
+The workbench draws every component in every state and every theme, and draws a plugin's
+views from their files. A new page or view is reviewed there, against this document. So far it draws
 the tokens (`/workbench` of `ofs ui --next`) and the components listed above, each at
-`/workbench?section=<id>`, with a link to each at the top; it does not yet draw a plugin's views. A
-component's section is a file beside it, `<component>.bench.tsx`, and one line in
+`/workbench?section=<id>`, with a link to each at the top. `/workbench?section=views` draws the view
+files of [`app/src/view/fixtures/`](../../app/src/view/fixtures), each whole and as its summary, in
+every state; it is built with the page, so a file put there shows after a build. A component's section is a file beside it, `<component>.bench.tsx`, and one line in
 `app/src/workbench/sections.ts`.

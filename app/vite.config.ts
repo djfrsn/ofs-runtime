@@ -31,10 +31,23 @@ function themeLink(): Plugin {
 // Content-Security-Policy: every file it needs is built here and nothing is loaded from elsewhere.
 export default defineConfig({
   plugins: [react(), themeLink()],
+  // The schema of a view (`src/app/view.ts`) is outside this package and would take the root's zod.
+  resolve: { dedupe: ["zod"] },
   server: {
     host: "127.0.0.1",
-    // This package, and the one file of the server the page imports: the list of colour tokens.
-    fs: { allow: [".", "../src/app/server/colour-tokens.ts"] },
+    // This package, and the files it shares with the server side: the list of colour tokens, and
+    // the schema of a view with what it imports.
+    fs: {
+      allow: [
+        ".",
+        "../src/app/server/colour-tokens.ts",
+        "../src/app/view.ts",
+        "../src/app/view-components.ts",
+        "../src/app/view-parts.ts",
+        "../src/app/place.ts",
+        "../src/load/json.ts",
+      ],
+    },
     proxy: { "/api": running, "/theme.css": running },
   },
   build: {

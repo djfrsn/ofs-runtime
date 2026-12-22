@@ -22,6 +22,11 @@ const GAPS = ["Gap none", "Gap small", "Gap medium", "Gap large"];
 const FORCED = ["Hover", "Focus", "Pressed"];
 const NO_DATA = ["Loading", "Empty", "Error"];
 
+const viewStates = (file: string) =>
+  ["ready", "loading", "empty", "stale", "unavailable", "error"].map(
+    (state) => `${file}.view.json, ${state}`,
+  );
+
 export const SECTIONS: DrawnSection[] = [
   {
     id: "button",
@@ -312,5 +317,22 @@ export const SECTIONS: DrawnSection[] = [
       "Long text",
     ],
     late: { part: ".ofs-chart-values", count: 4 },
+  },
+  {
+    id: "views",
+    surfaces: ["window"],
+    // By file name, as the page lists them.
+    states: [
+      ...viewStates("every-component"),
+      "over-components.view.json",
+      "over-depth.view.json",
+      "over-points.view.json",
+      "over-rows.view.json",
+      "over-size.view.json",
+      "over-text.view.json",
+      ...viewStates("productivity"),
+      ...viewStates("task-quality"),
+      ...viewStates("unknown-component"),
+    ],
   },
 ];

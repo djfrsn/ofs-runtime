@@ -1,0 +1,117 @@
+{
+  "id": "example.forge/productivity",
+  "attach": "page",
+  "title": "Productivity",
+  "components": 0,
+  "body": [
+    {
+      "type": "grid",
+      "columns": 4,
+      "children": [
+        {
+          "type": "card",
+          "children": [
+            {
+              "type": "stat",
+              "label": "Pull requests shipped",
+              "value": 84,
+              "tasks": {
+                "count": 84,
+                "to": { "kind": "inside", "path": "/tasks?outcome=merged" }
+              }
+            }
+          ]
+        },
+        {
+          "type": "card",
+          "children": [
+            { "type": "stat", "label": "Abandoned", "value": 7 }
+          ]
+        },
+        {
+          "type": "card",
+          "children": [
+            {
+              "type": "stat",
+              "label": "Median cycle time",
+              "value": 5.5,
+              "unit": "hours"
+            }
+          ]
+        },
+        {
+          "type": "card",
+          "children": [
+            { "type": "stat", "label": "Revert rate", "value": 2.4, "unit": "%" }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "filter",
+      "label": "Repository",
+      "field": "repository",
+      "by": {
+        "kind": "choice",
+        "options": [
+          { "id": "web", "label": "web" },
+          { "id": "api", "label": "api" },
+          { "id": "docs", "label": "docs" }
+        ]
+      }
+    },
+    {
+      "type": "table",
+      "label": "Pull requests by repository",
+      "columns": [
+        { "id": "repository", "label": "Repository", "type": "text" },
+        { "id": "opened", "label": "Opened", "type": "number", "size": "small" },
+        { "id": "shipped", "label": "Shipped", "type": "number", "size": "small" },
+        { "id": "trend", "label": "Shipped a week", "type": "sparkline", "size": "medium" }
+      ],
+      "rows": [
+        {
+          "id": "web",
+          "cells": {
+            "repository": { "type": "text", "text": "web" },
+            "opened": { "type": "number", "value": 45 },
+            "shipped": { "type": "number", "value": 41 },
+            "trend": { "type": "sparkline", "values": [4, 6, 5, 8, 7, 11] }
+          }
+        },
+        {
+          "id": "api",
+          "cells": {
+            "repository": { "type": "text", "text": "api" },
+            "opened": { "type": "number", "value": 36 },
+            "shipped": { "type": "number", "value": 32 },
+            "trend": { "type": "sparkline", "values": [7, 5, null, 6, 6, 8] }
+          }
+        },
+        {
+          "id": "docs",
+          "cells": {
+            "repository": { "type": "text", "text": "docs" },
+            "opened": { "type": "number", "value": 12 },
+            "shipped": { "type": "number", "value": 11 },
+            "trend": { "type": "sparkline", "values": [2, 1, 3, 2, 1, 2] }
+          }
+        }
+      ]
+    },
+    {
+      "type": "chart",
+      "title": "Outcome of pull requests",
+      "axis": "Repository",
+      "data": {
+        "kind": "stacked",
+        "categories": ["web", "api", "docs"],
+        "series": [
+          { "label": "Shipped", "values": [41, 32, 11] },
+          { "label": "Abandoned", "values": [3, 3, 1] }
+        ],
+        "fields": { "repository": ["web", "api", "docs"] }
+      }
+    }
+  ]
+}

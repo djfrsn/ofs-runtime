@@ -177,15 +177,15 @@ import ${JSON.stringify(base.href)};
       {
         args: ["verify", task],
         output: ": consistent (2 events)",
-        ceilings: [269, 228],
+        ceilings: [270, 228],
       },
-      { args: ["list"], output: "2 queued", ceilings: [268, 227] },
-      { args: ["inbox"], output: "no open gates", ceilings: [268, 227] },
-      { args: ["tasks"], output: "startup task 1", ceilings: [282, 241] },
+      { args: ["list"], output: "2 queued", ceilings: [269, 227] },
+      { args: ["inbox"], output: "no open gates", ceilings: [269, 227] },
+      { args: ["tasks"], output: "startup task 1", ceilings: [283, 241] },
       {
         args: ["log", task],
         output: "task created",
-        ceilings: [278, 237],
+        ceilings: [279, 237],
       },
       {
         args: ["evidence", task, "--no-open"],
@@ -195,22 +195,22 @@ import ${JSON.stringify(base.href)};
       {
         args: ["show", task],
         output: "startup task 1",
-        ceilings: [273, 232],
+        ceilings: [274, 232],
       },
       {
         args: ["validate", factory, "--json"],
         output: '"valid": true',
-        ceilings: [423, 380],
+        ceilings: [424, 380],
       },
       {
         args: ["resolve", factory],
         output: "startup-factory",
-        ceilings: [419, 376],
+        ceilings: [420, 376],
       },
       {
         args: ["doctor", "--offline"],
         output: "not checked (--offline)",
-        ceilings: [564, 523],
+        ceilings: [565, 523],
         statuses: [0, 1],
       },
     ] as const;

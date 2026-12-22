@@ -12,15 +12,14 @@
   list-style: none;
 }
 
+/* Three columns; where they do not fit, as in a pane, what is left goes to a next line. */
 .ofs-timeline li {
   position: absolute;
-  display: grid;
+  display: flex;
   box-sizing: border-box;
   width: 100%;
   min-height: var(--ofs-size-row);
-  grid-template-columns:
-    var(--ofs-size-column-medium) var(--ofs-size-column-medium)
-    minmax(0, 1fr);
+  flex-wrap: wrap;
   align-items: start;
   /* A row of one line is as high as a row of a table, its line included. */
   padding: calc(
@@ -34,6 +33,11 @@
     var(--ofs-space-3);
   border-bottom: var(--ofs-border-width) solid var(--ofs-line-row);
   inset-block-start: 0;
+}
+
+.ofs-timeline li > :is(.ofs-timeline-time, .ofs-state) {
+  box-sizing: border-box;
+  flex: 0 0 var(--ofs-size-column-medium);
 }
 
 .ofs-timeline-time {
@@ -52,6 +56,7 @@
 .ofs-timeline-text {
   display: flex;
   min-width: 0;
+  flex: 1 1 var(--ofs-size-column-small);
   min-height: var(--ofs-size-hit);
   flex-wrap: wrap;
   align-items: center;
