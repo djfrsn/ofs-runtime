@@ -38,6 +38,21 @@ The document title carries what needs a person while that is above zero: `(3) In
 room`. It counts the same things the overview's **Needs you** does (open gates and failed tasks)
 and follows the event stream, so a window in the background still says that something is waiting.
 
+## The new control room (`--next`)
+
+```sh
+ofs ui --next          # the new page, on the same port and with the same rules
+```
+
+A new page is being built beside this one, slice by slice ([the plan](design/ui-transition.md)).
+So far it is one page that uses each library the new control room is to be built on and shows the
+newest event live; it has no view of a factory yet. The page is [`app/`](../app), built into
+`dist/app/page`, and its server is `src/app/server/`. The server mounts the same API handlers and
+keeps every rule of the [security model](#security-model) below; besides, it serves the page's
+fonts (`.woff2`) and answers an address of the page (`/f/<factory>/…`) with the page. What the
+libraries needed to run under the policy, and what the server costs in memory, is in
+[Results of the proof](design/proof-results.md). `npm run ui-memory` measures the memory again.
+
 ## Themes
 
 The page has three built-in themes: **Default** (quiet greys, one amber accent), **Terminal**
@@ -633,7 +648,7 @@ in its section above; these are the ones the other views show.
 The control room is a read-only window for the person at this computer. What it does:
 
 - **Listens on loopback only**: `127.0.0.1`, and `[::1]` when the machine has it. There is no
-  option to listen on another address.
+  option to listen on another address: `ofs ui --next --host <address>` refuses every other one.
 - **Refuses any other Host** with 403: only `127.0.0.1:<port>`, `localhost:<port>` and
   `[::1]:<port>` are served. This blocks DNS-rebinding pages from reading it.
 - **Answers only GET.** Any other method gets 405 with `Allow: GET`. No route changes state; the
@@ -819,6 +834,10 @@ that a candidate's `ofs improve --pattern` command and an open proposal's
 proposal opens with its changes, the event links into the task timelines, the diff command and the
 bench commands, and a refused one with its reasons; that a record text holding `<script>` is shown
 as text; and that a factory with no signal says so and what to do next.
+The new page's tests are in `test/browser/next/`: each library does its work under the strict
+policy, no request leaves the page's origin, a new event shows without a reload, and axe-core finds
+no violation of any impact.
+
 axe-core runs on each view under each built-in theme, in light and dark, and must
 find no serious or critical violation; it is injected in a separate browser context that bypasses
 the CSP, so the other tests keep the strict policy.

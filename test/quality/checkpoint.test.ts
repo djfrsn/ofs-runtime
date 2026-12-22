@@ -13,6 +13,7 @@ function workspace() {
     "docs/start.md": "old",
     "src/runtime.ts": "old",
     "ui/src/app.ts": "old",
+    "app/src/app.ts": "old",
   });
   return { repo, base: git(repo, "rev-parse", "HEAD") };
 }
@@ -42,6 +43,10 @@ describe("the implementation checkpoint", () => {
     writeFileSync(join(repo, "src/runtime.ts"), "old");
     writeFileSync(join(repo, "ui/src/app.ts"), "new");
     expect(checkpointScope(repo, base)).toBe("ui");
+    writeFileSync(join(repo, "app/src/app.ts"), "new");
+    expect(checkpointScope(repo, base)).toBe("both");
+    writeFileSync(join(repo, "ui/src/app.ts"), "old");
+    expect(checkpointScope(repo, base)).toBe("app");
     mkdirSync(join(repo, "src/ui"));
     writeFileSync(join(repo, "src/ui/api.ts"), "new");
     expect(checkpointScope(repo, base)).toBe("both");

@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 
-type Scope = "docs" | "ui" | "runtime" | "both";
+/** `both` is every package: the runtime and the two pages. */
+type Scope = "docs" | "ui" | "app" | "runtime" | "both";
 
 function paths(cwd: string, args: string[]): string[] {
   return execFileSync("git", args, {
@@ -24,6 +25,7 @@ export function checkpointScope(cwd: string, base: string | undefined): Scope {
     if (files.every((file) => file.startsWith("docs/") || file === "README.md"))
       return "docs";
     if (files.every((file) => file.startsWith("ui/src/"))) return "ui";
+    if (files.every((file) => file.startsWith("app/src/"))) return "app";
     if (
       files.every(
         (file) => /^(src|test)\//.test(file) && !file.startsWith("src/ui/"),

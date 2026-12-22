@@ -10,7 +10,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import { reply } from "../../src/exec/fake-agent.js";
 import { registerFactory } from "../../src/registry/registry.js";
 import { ReadHome } from "../../src/runtime/read.js";
-import { startUiServer } from "../../src/ui/server/server.js";
 import type {
   InboxResponse,
   OverviewResponse,
@@ -25,7 +24,7 @@ import {
   taskIdFrom,
   writeFactory,
 } from "../runtime/helpers.js";
-import { json, PAGE_ROOT } from "./helpers.js";
+import { json, PAGE_ROOT, startUiServer } from "./helpers.js";
 
 const dirs: string[] = [];
 afterEach(() => {

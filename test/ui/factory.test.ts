@@ -19,7 +19,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Json, JsonObject } from "../../src/model/types.js";
 import type { RegisteredFactory } from "../../src/registry/config.js";
 import { ReadHome } from "../../src/runtime/read.js";
-import { startUiServer } from "../../src/ui/server/server.js";
 import { FIXTURE_NOW } from "../../src/ui/fixture/make-fixture-home.js";
 import type {
   FactoryLiveResponse,
@@ -31,6 +30,7 @@ import {
   json,
   makeFixture,
   serve,
+  startUiServer,
   PAGE_ROOT,
   type Fixture,
   type Running,

@@ -8,7 +8,7 @@
  */
 import { resolve } from "node:path";
 import { openFile } from "../../proof/open.js";
-import { openReadHome } from "../../runtime/read.js";
+import { openReadHome, type ReadHome } from "../../runtime/read.js";
 import {
   DEFAULT_UI_PORT,
   pageRoot,
@@ -21,7 +21,13 @@ export interface UiOptions {
   port?: string;
   open?: boolean;
   theme?: string;
+  /** Start the new control room (`src/app/server`, the page of `app/`) and not this one. */
+  next?: boolean;
+  host?: string;
 }
+
+/** The addresses the control room listens on, by each name a person may give them. */
+const LOOPBACK = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
 
 function parsePort(value: string): number {
   if (!/^\d{1,5}$/.test(value) || Number(value) > 65535)
@@ -36,6 +42,39 @@ function checkTheme(path: string): string {
   const absolute = resolve(path);
   readThemeFile(absolute, `--theme ${path}:`);
   return absolute;
+}
+
+/** Refuses the options that only one of the two control rooms has, and any address but loopback. */
+function checkNext(opts: UiOptions): void {
+  if (opts.next !== true) {
+    if (opts.host !== undefined)
+      throw new Error("--host is an option of ofs ui --next");
+    return;
+  }
+  if (opts.theme !== undefined)
+    throw new Error("--theme is not built for ofs ui --next yet");
+  if (opts.host !== undefined && !LOOPBACK.has(opts.host))
+    throw new Error(
+      `--host ${opts.host}: the control room listens only on this machine (127.0.0.1 and ::1); serving it on a network needs sign-in, which is not built`,
+    );
+}
+
+/** Starts the control room asked for; the new one is loaded only then. */
+async function startControlRoom(opts: UiOptions, home: ReadHome) {
+  checkNext(opts);
+  const port = opts.port !== undefined ? parsePort(opts.port) : DEFAULT_UI_PORT;
+  if (opts.next === true) {
+    const { startAppServer } = await import("../../app/server/server.js");
+    return startAppServer({ home, port });
+  }
+  return startUiServer({
+    home,
+    port,
+    webRoot: pageRoot(),
+    ...(opts.theme !== undefined && {
+      themeFile: checkTheme(opts.theme),
+    }),
+  });
 }
 
 /** Waits for Ctrl-C (SIGINT) or SIGTERM. */
@@ -59,19 +98,9 @@ export async function uiAction(
   const env = context.options.env ?? process.env;
   const home = openReadHome({ env });
   try {
-    const port =
-      opts.port !== undefined ? parsePort(opts.port) : DEFAULT_UI_PORT;
-    const server = await startUiServer({
-      home,
-      port,
-      webRoot: pageRoot(),
-      ...(opts.theme !== undefined && {
-        themeFile: checkTheme(opts.theme),
-      }),
-    });
-    io.stdout(
-      `ofs control room: ${server.url}\n  read-only; Ctrl-C stops it\n`,
-    );
+    const server = await startControlRoom(opts, home);
+    const name = opts.next === true ? "control room (next)" : "control room";
+    io.stdout(`ofs ${name}: ${server.url}\n  read-only; Ctrl-C stops it\n`);
     if (opts.open !== false) openFile(server.url, env);
     await stopped();
     await server.close();
@@ -81,7 +110,7 @@ export async function uiAction(
     io.stderr(
       `error: ${error instanceof Error ? error.message : String(error)}\n`,
     );
-    // 2: a usage or configuration error (a busy port, a bad --port, an unreadable --theme), as in docs/cli.md.
+    // 2: a usage or configuration error (a busy port, a bad --port or --host, an unreadable --theme), as in docs/cli.md.
     context.setExitCode(2);
   } finally {
     home.close();

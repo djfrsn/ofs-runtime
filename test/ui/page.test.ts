@@ -16,7 +16,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ReadHome } from "../../src/runtime/read.js";
-import { pageRoot, startUiServer } from "../../src/ui/server/server.js";
+import { pageRoot } from "../../src/ui/server/server.js";
 import {
   BUILT_IN_THEME_IDS,
   THEME_MAX_BYTES,
@@ -27,6 +27,7 @@ import {
   http,
   json,
   makeFixture,
+  startUiServer,
   type Fixture,
   type Reply,
   FIXTURE_HOOK_MS,

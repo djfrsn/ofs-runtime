@@ -12,10 +12,9 @@ import { Store } from "../../src/exec/store.js";
 import { registerFactory } from "../../src/registry/registry.js";
 import { ReadHome } from "../../src/runtime/read.js";
 import type { FactoryTriggersResponse } from "../../src/ui/server/api-types.js";
-import { startUiServer } from "../../src/ui/server/server.js";
 import { homeEnv } from "../mcp/helpers.js";
 import { makeRepo, useTemp, writeFactory } from "../runtime/helpers.js";
-import { http, json, PAGE_ROOT } from "./helpers.js";
+import { http, json, PAGE_ROOT, startUiServer } from "./helpers.js";
 
 const temp = useTemp();
 const NOW = Date.parse("2026-03-04T10:00:00Z");

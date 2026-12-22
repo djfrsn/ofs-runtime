@@ -1,0 +1,52 @@
+{
+  "name": "ofs-runtime-app",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json",
+    "lint": "oxlint --report-unused-disable-directives-severity=error --config .oxlintrc.json src quality/source-rules.ts quality/verify-floor.ts vite.config.ts vitest.config.ts && oxlint --type-aware --config .oxlintrc.type-aware.json src && node quality/source-rules.ts",
+    "unused": "knip --no-progress",
+    "format": "biome format --write .",
+    "format:check": "biome format .",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:floor": "node quality/verify-floor.ts",
+    "check": "npm run typecheck && npm run lint && npm run unused && npm run format:check && npm run test:coverage && npm run test:floor && npm run build"
+  },
+  "dependencies": {
+    "@base-ui/react": "1.10.0",
+    "@fontsource-variable/inter": "5.3.2",
+    "@fontsource-variable/jetbrains-mono": "5.3.1",
+    "@tanstack/react-virtual": "3.15.4",
+    "cmdk": "1.1.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-is": "19.3.1",
+    "react-markdown": "10.1.0",
+    "recharts": "3.11.3",
+    "shiki": "4.8.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.5.4",
+    "@oxlint/plugins": "1.78.0",
+    "@testing-library/react": "16.3.3",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "@vitest/coverage-v8": "5.1.2",
+    "happy-dom": "21.0.4",
+    "knip": "6.29.0",
+    "oxlint": "1.78.0",
+    "oxlint-tsgolint": "7.0.2001",
+    "typescript": "7.1.2",
+    "vite": "8.4.4",
+    "vitest": "5.1.2"
+  }
+}

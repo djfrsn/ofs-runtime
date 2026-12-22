@@ -84,10 +84,15 @@ describe("import graph of the control room", () => {
   it("reaches no human-only module and nothing that runs a task", () => {
     const entries = [
       ...files(join(SRC, "ui/server"), /\.ts$/),
+      ...files(join(SRC, "app/server"), /\.ts$/),
       join(SRC, "cli/commands/ui.ts"),
     ];
     expect(entries.length).toBeGreaterThanOrEqual(8);
     const reached = reach(entries);
+    // The command reaches the server of `--next` too, which it loads only when asked for.
+    expect(reach([join(SRC, "cli/commands/ui.ts")])).toContain(
+      "app/server/server.ts",
+    );
     // The walk follows imports for real: it reaches the read layer and the store.
     expect(reached).toContain("runtime/read.ts");
     expect(reached).toContain("exec/store.ts");
