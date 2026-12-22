@@ -56,7 +56,8 @@ a task's log are older and wider: any process that runs the task writes them, `o
 
 Validates a factory folder. See [`validation.md`](validation.md). `--source` adds a component
 source for `extends` (a registry directory, or a git address such as `owner/repo#ref`);
-`--refresh` fetches git sources again; `--offline` uses only the cache.
+`--refresh` fetches git sources again; `--offline` uses only the cache. A worker that names no
+harness is checked on the machine config's `defaultHarness`, the one a run would give it.
 
 ### `ofs resolve <dir> [--json] [--source <path-or-git> ...] [--refresh] [--offline]`
 
@@ -451,7 +452,9 @@ really runs at is in its `review.assigned` event, resolved when the visit starte
 
 **`--name <text>`** gives the task a friendly label, for people. It is shown by `ofs tasks`,
 `ofs show` and `ofs gates`, and is the field `name` of their `--json`, of the MCP records and of
-the control room's API. A task without one has no such field, and its ticket stands where a name
+the control room's API. The header of `ofs log` and the line a run ends with show it too
+(`task t-k3m9qa "Fix login" completed`), and it is the field `name` of the `outcome` that
+`ofs run --json` prints. A task without one has no such field, and its ticket stands where a name
 would. A name is one line of plain text, at most 100 characters and not empty; anything else is a
 usage error (exit 2) before the task is created. It is only a label: it is in no branch, two tasks
 may have the same one, and a command finds a task by its id or its ticket key.
@@ -1170,17 +1173,18 @@ unchanged.
 
 A task that is `waiting_retry` also shows the time the next run of its command stage is due. A
 task whose `x-ofs.finally` steps did not all succeed shows one line per step with the end it
-followed, what happened (`fail`, `timeout`, `not-started`, or `started` for a step the process
-died in) and where its output is, so a failed cleanup is not silent
+followed, what happened (`fail`, `timeout`, `not-started`, `started` for a step the process
+died in, or `not-run` for one a stopped process left and changed factory files kept from running)
+and where its output is or why it did not run, so a failed cleanup is not silent
 ([`execution.md`](execution.md#steps-that-run-when-the-task-ends-x-ofsfinally)).
 
 ### `ofs log <task> [--json]`
 
-A header naming the task, its factory, its **ticket key** when it carries one, and the poll
-trigger that started it when one did
-(`task t-k3m9qa in web-factory (ticket 0.2.5-2) (started by automation issues, item "issue-12")`),
+A header naming the task, its **name** when it has one, its factory, its **ticket key** when it
+carries one, and the poll trigger that started it when one did
+(`task t-k3m9qa "Fix login" in web-factory (ticket 0.2.5-2) (started by automation issues, item "issue-12")`),
 then the task's event log: one line per event with time and sequence number. With `--json` there
-is no header: its lines are one JSON event per line exactly as stored, and the key and the
+is no header: its lines are one JSON event per line exactly as stored, and the name, the key and the
 trigger (`trigger: { automation, key }`) are in the `task.created` event among them. See
 [`events.md`](events.md).
 

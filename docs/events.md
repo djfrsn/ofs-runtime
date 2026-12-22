@@ -424,19 +424,28 @@ They belong to the task, not to a stage, so their envelope carries no `stage`.
 | --- | --- | --- |
 | `finally.started` | `end` (`completed`, `failed` or `cancelled`), `endSeq` (seq of the event of that end), `step` (its name), `index` (position in the list), `shell`, `command`, `cwd?` | right before the step starts |
 | `finally.ended` | `end`, `endSeq`, `step`, `index`, `exitCode`, `timedOut`, `durationMs`, `result` (`success`, `fail`, `timeout` or `not-started`), `output` (TextRef, always a blob), `reason?` | the step ended, however it ended |
+| `finally.owed` | `end`, `endSeq`, `steps` (the names of the steps still to run, in order) | once per end, before the first step a process runs for it |
+| `finally.not_run` | `end`, `endSeq`, `steps` (the names of the steps not run, in order), `from` (the digest the task ran under), `to` (the digest of the factory's files now), `reason` | a process found steps of `finally.owed` that never started, and the factory's files are not the ones the task ran under; once per end |
 
 `endSeq` says **which end** a run belongs to: a task that ends, is retried and
 ends again runs the steps again, and each run names the end event it followed.
 Nothing about the task changes: a step that did not succeed is reported by
 `ofs show` and the control room's API, and the status, the result and the failure
 reason stay as the end made them, so `rebuildTaskState` and the cache tables have
-nothing to derive from these two events.
+nothing to derive from these events.
 
 `finally.started` is written before its step, for the same reason as
 `command.started`: a log that holds one with no `finally.ended` says the process
 died while that step ran, and the runtime never runs that step again. The next
 process that looks at the factory runs the steps of that end that have neither
 event.
+
+It does so only while the factory's files are the ones the task ran under. When they are not, it
+runs none and writes `finally.not_run`; the names come from `finally.owed`, because the changed
+files may not declare those steps any more. `finally.not_run` does not close the end: when the
+files are the task's again, a later process still runs the steps, and their `finally.started`
+follows it in the log. An end from before `finally.owed` existed, or whose process died before
+writing it, gets no `finally.not_run`.
 
 ### The steps of `x-ofs.setup`
 

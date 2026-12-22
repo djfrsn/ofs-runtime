@@ -8,7 +8,7 @@
  * documents attached to the task, shown in a frame that cannot reach the page and whose script
  * never runs.
  */
-import type { Page } from "playwright";
+import type { Locator, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   MARKUP_IMAGE,
@@ -40,6 +40,14 @@ afterAll(async () => {
 /** Who gave a recorded answer: the badge says "person" or "not a person". */
 const whoBadges = (page: Page, person: boolean) =>
   page.locator(`[data-slot="who-badge"][data-person="${String(person)}"]`);
+
+/** Waits until the view holds this text: the timeline is drawn a chunk at a time. */
+const drawn = (page: Page, text: string | RegExp) =>
+  page.locator("main").filter({ hasText: text }).waitFor();
+
+/** Waits until at least `count` elements are on the page, off-screen ones included. */
+const present = (elements: Locator, count: number) =>
+  elements.nth(count - 1).waitFor({ state: "attached" });
 
 /** The rows of the stage summary, one per stage visit. */
 const visits = (page: Page) =>
@@ -78,6 +86,12 @@ describe("views show the fixture", () => {
   it("kickback, a gate answer by a non-interactive operator, retry, cancel, denied permission, failed check", async () => {
     await onPage(s, async (w) => {
       await openTask(s, w, t("kickback"), "Kickback");
+      await drawn(
+        w.page,
+        "The estimate must use the warehouse zone, not the browser locale.",
+      );
+      await present(w.page.locator('[data-flag="kickback"]'), 1);
+      await present(whoBadges(w.page, false), 2);
       let text = await mainText(w);
       expect(await w.page.locator('[data-flag="kickback"]').count()).toBe(1);
       expect(text).toContain("Kickback");
@@ -94,15 +108,21 @@ describe("views show the fixture", () => {
         t("retried"),
         "The rounding helper is fixed upstream",
       );
+      await drawn(w.page, "The rounding helper is fixed upstream; try again.");
       text = await mainText(w);
       expect(text).toContain(
         "The rounding helper is fixed upstream; try again.",
       );
       await openTask(s, w, t("cancelled"), "Superseded by");
+      await drawn(w.page, "Superseded by the image pipeline work.");
       expect(await mainText(w)).toContain(
         "Superseded by the image pipeline work.",
       );
       await openTask(s, w, t("failed"), "gave up after");
+      await drawn(w.page, /denied/i);
+      await drawn(w.page, "rm -rf build && npm run build");
+      await drawn(w.page, /Check change-file failed/);
+      await present(w.page.locator('[data-flag="bad"]'), 2);
       text = await mainText(w);
       expect(text).toMatch(/denied/i);
       expect(text).toContain("rm -rf build && npm run build");

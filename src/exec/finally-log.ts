@@ -42,7 +42,7 @@ export function lastEnd(events: readonly OfsEvent[]): EndRecord | undefined {
 }
 
 /**
- * The event types `lastEnd` and `stepStates` read. A caller that only asks whether steps are
+ * The event types `lastEnd`, `stepStates` and `unrunSteps` read. A caller that only asks whether steps are
  * owed takes these from the log by type (`Store.eventsOf`) instead of the whole log: every
  * process that looks at the factory asks it for every finished task.
  */
@@ -53,6 +53,8 @@ export const FINALLY_LOG_TYPES: readonly EventType[] = [
   "task.retried",
   "finally.started",
   "finally.ended",
+  "finally.owed",
+  "finally.not_run",
 ];
 
 // --- the lines `ofs log` writes for the steps of `x-ofs.finally` and `x-ofs.setup` ------------
@@ -77,6 +79,10 @@ export function describeStepEvent(e: OfsEvent): string | undefined {
       return `finally ${e.payload.step} started (${e.payload.shell}, after ${e.payload.end}): ${quote(e.payload.command)}`;
     case "finally.ended":
       return `finally ${e.payload.step} ended: ${e.payload.result}${e.payload.result === "success" ? "" : ` (exit ${e.payload.exitCode ?? "none"})`}`;
+    case "finally.owed":
+      return `finally steps to run after ${e.payload.end}: ${e.payload.steps.join(", ")}`;
+    case "finally.not_run":
+      return `finally steps not run after ${e.payload.end}: ${e.payload.steps.join(", ")} (${e.payload.reason})`;
     case "setup.ran":
       return `setup ${e.payload.step}: ${setupResult(e.payload.result, e.payload.exitCode)}`;
     default:

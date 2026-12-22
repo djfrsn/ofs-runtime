@@ -15,12 +15,17 @@ import {
   type CommandOptions,
   type CommandResult,
 } from "./commands.js";
+import { shortDigest } from "./factory-digest.js";
 import {
+  FINALLY_LOG_TYPES,
   finallyEnv,
   lastEnd,
   stepStates,
+  unrunSteps,
+  type EndRecord,
   type FinallyContext,
   type FinallyStep,
+  type StepState,
   type TaskEnd,
 } from "./finally-steps.js";
 import {
@@ -91,6 +96,7 @@ export async function runFinallySteps(
     ran: [],
     dangling: states.filter((s) => s.dangling).map((s) => s.name),
   };
+  recordOwed(options, events, end, states);
   const context: FinallyContext = {
     taskId,
     branch: branchOf(options),
@@ -110,6 +116,62 @@ export async function runFinallySteps(
     result.ran.push(await runStep({ options, step, index, end, context, dir }));
   }
   return result;
+}
+
+/**
+ * Logs the names of the steps this end has still to run, once per end and before the first of
+ * them, so a process that stops or dies from here on leaves in the log what it did not start.
+ */
+function recordOwed(
+  { store, taskId }: FinallyRunOptions,
+  events: readonly OfsEvent[],
+  end: EndRecord,
+  states: readonly StepState[],
+): void {
+  const steps = states
+    .filter((s) => !s.ended && !s.dangling)
+    .map((s) => s.name);
+  const known = events.some(
+    (e) => e.type === "finally.owed" && e.payload.endSeq === end.seq,
+  );
+  if (known || steps.length === 0) return;
+  store.append(
+    taskId,
+    [newEvent("finally.owed", { end: end.end, endSeq: end.seq, steps })],
+    { runId: rootRunId(taskId) },
+  );
+}
+
+/** The digest a finished task ran under, and the other one the factory's files have now. */
+export interface OtherFiles {
+  from: string;
+  to: string;
+}
+
+/**
+ * Logs that the steps the task's end still owed are not run, because the factory's files are not
+ * the ones the task ran under. Runs nothing, and logs nothing when the log already says it.
+ */
+export function recordNotRun(
+  store: Store,
+  taskId: string,
+  { from, to }: OtherFiles,
+): void {
+  store.transaction(() => {
+    const unrun = unrunSteps(store.eventsOf(taskId, FINALLY_LOG_TYPES));
+    if (unrun === undefined) return;
+    const payload: PayloadMap["finally.not_run"] = {
+      end: unrun.end.end,
+      endSeq: unrun.end.seq,
+      steps: unrun.steps,
+      from,
+      to,
+      reason: `not started before the process that ran the task stopped, and the factory's files are not the ones the task ran under (digest ${shortDigest(from)}, now ${shortDigest(to)})`,
+    };
+    store.append(taskId, [newEvent("finally.not_run", payload)], {
+      runId: rootRunId(taskId),
+    });
+  });
 }
 
 /** What `runStep` needs for one step of one end. */

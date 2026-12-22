@@ -1,5 +1,5 @@
 /** The work of `ofs resume`; `src/cli/commands/resume.ts` declares the command. */
-import { FINALLY_LOG_TYPES, pendingFinally } from "../../exec/finally-steps.js";
+import { endOwes, FINALLY_LOG_TYPES } from "../../exec/finally-steps.js";
 import { getTask } from "../../runtime/api.js";
 import { taskFinallySteps } from "../../runtime/finally.js";
 import { locateTask } from "../../runtime/records.js";
@@ -30,8 +30,7 @@ async function owesFinally(runtime: Runtime, taskId: string): Promise<boolean> {
   // be read is not taken for "nothing owed": the run goes ahead and says why it cannot.
   const steps = await taskFinallySteps(runtime, entry, taskId);
   if (steps === undefined) return true;
-  if (steps.length === 0) return false;
-  return pendingFinally(store.eventsOf(taskId, FINALLY_LOG_TYPES), steps);
+  return endOwes(store.eventsOf(taskId, FINALLY_LOG_TYPES), steps);
 }
 
 export function resumeAction(

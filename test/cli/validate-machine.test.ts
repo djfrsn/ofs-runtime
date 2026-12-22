@@ -90,6 +90,22 @@ describe("ofs validate warns about a worker the permission policy cannot reach",
     expect([result.valid, result.warnings]).toEqual([true, 0]);
   });
 
+  it("prints the warning for a worker that names no harness when the machine's defaultHarness is codex", async () => {
+    const dir = factoryWith("");
+    expect(notEnforced(await validate(dir))).toEqual([]);
+    const home = temp("home");
+    writeFileSync(
+      join(home, "config.yaml"),
+      stringify({ defaultHarness: "codex" }),
+    );
+    const run = await cli(["validate", dir], { home });
+    expect(run.code, run.err).toBe(0);
+    const printed = run.out
+      .split("\n")
+      .find((l) => l.includes(NOT_ENFORCED) && l.includes("`implementer`"));
+    expect(printed).toContain("adapter `codex`");
+  });
+
   it("stops warning when this machine's config says codex asks for permission", async () => {
     const dir = factoryWith("harness:\n  type: codex\n");
     expect(notEnforced(await validate(dir))).toHaveLength(1);
