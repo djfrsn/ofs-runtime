@@ -1,7 +1,7 @@
 /**
  * The proof page (slice 0 of docs/design/ui-transition.md): each library the new control room is
- * to be built on, used once under the server's policy. It is no design and no component of the
- * page to come; slice 1 replaces it.
+ * to be built on, used once under the server's policy. Its colours and type are the design's
+ * tokens; it is no component of the page to come.
  */
 import { CSPProvider } from "@base-ui/react/csp-provider";
 import type { ReactNode } from "react";
@@ -12,6 +12,7 @@ import { LongList } from "./long-list.tsx";
 import { Markdown } from "./markdown.tsx";
 import { DialogProof, PopoverProof, ToastProof } from "./overlays.tsx";
 import { Palette } from "./palette.tsx";
+import "./styles.css";
 
 const NOTE = `The runtime ran **two checks** and both passed:
 

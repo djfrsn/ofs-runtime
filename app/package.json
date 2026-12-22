@@ -9,7 +9,7 @@
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json",
-    "lint": "oxlint --report-unused-disable-directives-severity=error --config .oxlintrc.json src quality/source-rules.ts quality/verify-floor.ts vite.config.ts vitest.config.ts && oxlint --type-aware --config .oxlintrc.type-aware.json src && node quality/source-rules.ts",
+    "lint": "oxlint --report-unused-disable-directives-severity=error --config .oxlintrc.json src quality/source-rules.ts quality/colour-rules.ts quality/verify-floor.ts vite.config.ts vitest.config.ts && oxlint --type-aware --config .oxlintrc.type-aware.json src && node quality/source-rules.ts",
     "unused": "knip --no-progress",
     "format": "biome format --write .",
     "format:check": "biome format .",

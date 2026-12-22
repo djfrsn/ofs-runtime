@@ -1,0 +1,17 @@
+/* What every page of the control room starts from: the tokens, the page's own surface and text, and
+   the focus ring. The root's font size is not set: it is the browser's, so a reader's size holds. */
+@import "./tokens/primitives.css";
+@import "./tokens/semantic.css";
+@import "./tokens/component.css";
+
+body {
+  margin: 0;
+  background: var(--ofs-surface-window);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-body);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ofs-accent);
+  outline-offset: 2px;
+}

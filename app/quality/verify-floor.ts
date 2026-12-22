@@ -54,6 +54,24 @@ const REJECTIONS: readonly Rejection[] = [
     expects: "a comment that switches a check off",
   },
   {
+    name: "a raw colour in a stylesheet",
+    command: "node",
+    args: [join("quality", "source-rules.ts"), join(FIXTURES, "colour")],
+    expects: "raw-colour.css:3: a raw colour outside the token files",
+  },
+  {
+    name: "a raw colour in a component",
+    command: "node",
+    args: [join("quality", "source-rules.ts"), join(FIXTURES, "colour")],
+    expects: "raw-colour.tsx:3: a raw colour outside the token files",
+  },
+  {
+    name: "a primitive named outside the token files",
+    command: "node",
+    args: [join("quality", "source-rules.ts"), join(FIXTURES, "colour")],
+    expects: "primitive.css:3: names the primitive --ofs-grey-0",
+  },
+  {
     name: "a file the formatter would change",
     command: "biome",
     args: ["format", UNFORMATTED],

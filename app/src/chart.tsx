@@ -22,7 +22,11 @@ const DAYS = [
   { day: "Fri", finished: 5, sentBack: 2 },
 ];
 
-const TICK = { fill: "var(--ink-quiet)" };
+const TICK = { fill: "var(--ofs-ink-500)" };
+const DOT = { fill: "var(--ofs-surface-card)", strokeDasharray: "none" };
+const LINE = "var(--ofs-line-hairline)";
+const FINISHED = "var(--ofs-chart-blue)";
+const SENT_BACK = "var(--ofs-chart-pink)";
 
 export function Chart() {
   return (
@@ -46,20 +50,20 @@ export function Chart() {
             patternUnits="userSpaceOnUse"
             patternTransform="rotate(45)"
           >
-            <rect width="6" height="6" fill="var(--series-1)" opacity="0.35" />
-            <rect width="3" height="6" fill="var(--series-1)" />
+            <rect width="6" height="6" fill={FINISHED} opacity="0.35" />
+            <rect width="3" height="6" fill={FINISHED} />
           </pattern>
         </defs>
-        <CartesianGrid vertical={false} stroke="var(--line)" />
-        <XAxis dataKey="day" tick={TICK} stroke="var(--line)" />
-        <YAxis allowDecimals={false} tick={TICK} stroke="var(--line)" />
+        <CartesianGrid vertical={false} stroke={LINE} />
+        <XAxis dataKey="day" tick={TICK} stroke={LINE} />
+        <YAxis allowDecimals={false} tick={TICK} stroke={LINE} />
         <Tooltip />
         <Legend />
         <Bar
           dataKey="finished"
           name="Finished"
           fill="url(#hatched)"
-          stroke="var(--series-1)"
+          stroke={FINISHED}
           barSize={24}
           radius={[4, 4, 0, 0]}
           isAnimationActive={false}
@@ -67,9 +71,10 @@ export function Chart() {
         <Line
           dataKey="sentBack"
           name="Sent back"
-          stroke="var(--series-2)"
+          stroke={SENT_BACK}
           strokeWidth={2}
           strokeDasharray="6 4"
+          dot={DOT}
           connectNulls={false}
           isAnimationActive={false}
         />

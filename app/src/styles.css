@@ -1,61 +1,56 @@
-/* The proof page's own look: enough to use it and to hold contrast in both schemes. The design's
-   tokens are slice 1. */
+/* The proof page's own look: enough to use it. Its colours and its type are the tokens'. */
 :root {
-  color-scheme: light dark;
-  --surface: light-dark(#ffffff, #191919);
-  --ink: light-dark(#191919, #efefef);
-  --ink-quiet: light-dark(#666666, #9c9c9c);
-  --line: light-dark(#d4d4d4, #4a4a4a);
-  --marked: light-dark(#e6f0fc, #1d3654);
-  --link: light-dark(#1757ac, #84b9f3);
-  --series-1: light-dark(#257de0, #338ced);
-  --series-2: light-dark(#f47230, #e76624);
   /* Shiki's CSS variable theme reads these. */
-  --shiki-foreground: var(--ink);
-  --shiki-background: var(--surface);
-  --shiki-token-constant: light-dark(#0f4a96, #84b9f3);
-  --shiki-token-string: light-dark(#006c10, #7fd18b);
-  --shiki-token-comment: var(--ink-quiet);
-  --shiki-token-keyword: light-dark(#a02020, #ff9d9d);
-  --shiki-token-parameter: light-dark(#7a4500, #f0b36a);
-  --shiki-token-function: light-dark(#5a3cc8, #b9adf7);
-  --shiki-token-string-expression: light-dark(#006c10, #7fd18b);
-  --shiki-token-punctuation: var(--ink);
-  --shiki-token-link: var(--link);
-  --shiki-token-inserted: light-dark(#006c10, #7fd18b);
-  --shiki-token-deleted: light-dark(#a02020, #ff9d9d);
-  --shiki-token-changed: light-dark(#7a4500, #f0b36a);
+  --shiki-foreground: var(--ofs-code-value);
+  --shiki-background: var(--ofs-surface-card);
+  --shiki-token-constant: var(--ofs-status-merge);
+  --shiki-token-string: var(--ofs-code-string);
+  --shiki-token-comment: var(--ofs-code-line-number);
+  --shiki-token-keyword: var(--ofs-code-key);
+  --shiki-token-parameter: var(--ofs-code-value);
+  --shiki-token-function: var(--ofs-code-key);
+  --shiki-token-string-expression: var(--ofs-code-string);
+  --shiki-token-punctuation: var(--ofs-code-value);
+  --shiki-token-link: var(--ofs-accent);
+  --shiki-token-inserted: var(--ofs-status-ok-ink);
+  --shiki-token-deleted: var(--ofs-status-fail);
+  --shiki-token-changed: var(--ofs-code-key);
 }
 
 body {
   max-width: 48rem;
   margin: 0 auto;
-  padding: 1.5rem;
-  background: var(--surface);
-  color: var(--ink);
-  font:
-    1rem / 1.5 "Inter Variable",
-    sans-serif;
+  padding: var(--ofs-space-6);
+}
+
+h1 {
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-page-title);
+  letter-spacing: var(--ofs-text-page-title-tracking);
+}
+
+h2 {
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-section-title);
 }
 
 code,
 pre {
-  font-family: "JetBrains Mono Variable", monospace;
-  font-size: 0.875rem;
+  font: var(--ofs-text-mono-code);
 }
 
 button,
 input {
-  padding: 0.25rem 0.75rem;
-  border: 1px solid var(--ink-quiet);
-  border-radius: 4px;
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
+  padding: var(--ofs-space-1) var(--ofs-space-3);
+  border: 1px solid var(--ofs-line-node);
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-nav);
 }
 
 a {
-  color: var(--link);
+  color: var(--ofs-accent);
 }
 
 figure,
@@ -64,45 +59,50 @@ dl {
 }
 
 dd {
-  margin: 0 0 0.5rem;
-  color: var(--ink-quiet);
+  margin: 0 0 var(--ofs-space-2);
+  color: var(--ofs-ink-500);
+  font-variant-numeric: var(--ofs-numeric-in-place);
 }
 
 pre,
 .scroller {
   overflow: auto;
-  border: 1px solid var(--line);
+  border: 1px solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-card);
 }
 
 pre {
-  padding: 0.75rem;
+  padding: var(--ofs-space-3);
 }
 
 /* Recharts colours a legend's words like its series; words stay in the text's own colour. */
 .recharts-legend-item-text {
-  color: var(--ink) !important;
+  color: var(--ofs-ink-700) !important;
 }
 
 .row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--ofs-space-2);
 }
 
 .popup,
 .recharts-default-tooltip {
-  padding: 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  background: var(--surface) !important;
-  color: var(--ink);
+  padding: var(--ofs-space-3);
+  border: 1px solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card) !important;
+  box-shadow: var(--ofs-shadow-toast);
+  color: var(--ofs-ink-700);
 }
 
 .backdrop {
   position: fixed;
   inset: 0;
-  background: rgb(0 0 0 / 0.4);
+  background: var(--ofs-backdrop);
+  opacity: var(--ofs-backdrop-opacity);
 }
 
 .dialog {
@@ -115,23 +115,23 @@ pre {
 
 .toasts {
   position: fixed;
-  right: 1rem;
-  bottom: 1rem;
+  right: var(--ofs-space-4);
+  bottom: var(--ofs-space-4);
   width: 18rem;
 }
 
 .toast {
-  margin-top: 0.5rem;
+  margin-top: var(--ofs-space-2);
 }
 
 .option,
 [cmdk-item] {
-  padding: 0.25rem 0.5rem;
+  padding: var(--ofs-space-1) var(--ofs-space-2);
 }
 
 .option[data-highlighted],
 [cmdk-item][data-selected="true"] {
-  background: var(--marked);
+  background: var(--ofs-accent-wash);
 }
 
 .scroller {
@@ -148,7 +148,7 @@ pre {
 .scroller li {
   position: absolute;
   top: 0;
-  left: 0.75rem;
+  left: var(--ofs-space-3);
 }
 
 /* What Base UI's select would put in a <style> element (see app.tsx). */

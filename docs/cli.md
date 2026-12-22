@@ -1497,10 +1497,24 @@ switcher as the default (the address and a choice the browser remembers come fir
 larger than 256 KiB is an error that names `--theme` (exit 2).
 
 `--next` serves the new control room instead, which is being built beside this one
-([`ui.md`](ui.md#the-new-control-room---next)). It takes no `--theme` yet. `--host <address>`
+([`ui.md`](ui.md#the-new-control-room---next)). `--host <address>`
 goes with `--next` only and accepts this machine's own addresses (`127.0.0.1`, `::1`,
 `localhost`), which it listens on anyway. Any other address is an error (exit 2): serving the
 control room on a network needs sign-in, which is not built.
+
+With `--next`, a `--theme` file sets colours only, and the page shows it without a switcher. It
+holds comments and rules for `:root[data-theme="custom"]`, and in them only colour tokens
+([their names](design/language.md#tokens)) with `#rgb`, `#rrggbb`, or `light-dark()` of two of
+those for light and dark. Anything else is an error that names the line (exit 2). The file is
+checked again on every request: after an edit that breaks it, `/theme.css` answers 500 with the
+line, and a page loaded then keeps its own colours.
+
+```css
+/* theme: Teal */
+:root[data-theme="custom"] {
+  --ofs-accent: light-dark(#0f766e, #2dd4bf);
+}
+```
 
 ```console
 $ ofs ui --no-open
@@ -1512,6 +1526,9 @@ error: --host 0.0.0.0: the control room listens only on this machine (127.0.0.1 
 
 $ ofs ui --theme missing.css
 error: --theme missing.css: cannot be read
+
+$ ofs ui --next --theme square.css
+error: --theme square.css: line 3: --ofs-radius-md is not a colour token; a theme sets colours only
 ```
 
 ### `ofs improve --report [--factory F] [--task <id>] [--since <time>] [--include-unvalidated] [--json]`

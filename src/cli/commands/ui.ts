@@ -25,7 +25,7 @@ export const uiCommand: CliCommand = {
       .option("--no-open", "do not open the browser")
       .option(
         "--theme <file.css>",
-        "your own theme: a CSS file served at /theme.css, read again on every reload (at most 256 KiB)",
+        "your own theme: a CSS file served at /theme.css, read again on every reload (at most 256 KiB); with --next it sets colours only",
       )
       .option(
         "--next",

@@ -1,0 +1,193 @@
+/* The workbench's own look, from the tokens it draws. */
+.bench-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ofs-space-4);
+  padding: var(--ofs-space-4) var(--ofs-space-8);
+  border-bottom: 1px solid var(--ofs-line-hairline);
+}
+
+.bench-head h1 {
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-page-title);
+  letter-spacing: var(--ofs-text-page-title-tracking);
+}
+
+.bench-modes {
+  display: flex;
+  gap: var(--ofs-space-1);
+  padding: var(--ofs-space-1);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-surface-muted);
+}
+
+.bench-modes button {
+  height: var(--ofs-size-icon-button);
+  padding: 0 var(--ofs-space-4);
+  border: 0;
+  border-radius: var(--ofs-radius-pill);
+  background: transparent;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-nav);
+  text-transform: capitalize;
+  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.bench-modes button:hover {
+  background: var(--ofs-surface-active);
+}
+
+.bench-modes button[aria-pressed="true"] {
+  background: var(--ofs-surface-ink);
+  color: var(--ofs-ink-inverse);
+}
+
+.bench-main {
+  display: grid;
+  gap: var(--ofs-space-8);
+  padding: var(--ofs-space-6) var(--ofs-space-8) var(--ofs-space-8);
+}
+
+.bench-main h2,
+.bench-main p {
+  margin: 0 0 var(--ofs-space-3);
+}
+
+.bench-main h2 {
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-section-title);
+}
+
+.bench-main h3 {
+  margin: var(--ofs-space-4) 0 var(--ofs-space-2);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-label);
+}
+
+.bench-list {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+  list-style: none;
+}
+
+.bench-list > li {
+  padding: var(--ofs-space-3) var(--ofs-space-4);
+}
+
+.bench-list > li + li {
+  border-top: 1px solid var(--ofs-line-row);
+}
+
+.bench-name {
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-id);
+}
+
+.bench-value {
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-mono-micro);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.bench-colour {
+  display: grid;
+  grid-template-columns: 40px 200px 72px 1fr;
+  align-items: center;
+  gap: var(--ofs-space-4);
+}
+
+.bench-swatch {
+  height: 40px;
+  border: 1px solid var(--ofs-line-node);
+  border-radius: var(--ofs-radius-md);
+}
+
+.bench-places {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ofs-space-3);
+}
+
+.bench-place {
+  display: grid;
+  justify-items: start;
+  gap: var(--ofs-space-1);
+}
+
+.bench-surface {
+  display: grid;
+  box-sizing: border-box;
+  width: 88px;
+  height: 40px;
+  place-items: center;
+  border: 1px solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-md);
+  font: var(--ofs-text-body);
+}
+
+.bench-mark {
+  width: 20px;
+  height: 20px;
+  background: currentcolor;
+}
+
+.bench-type {
+  display: grid;
+  grid-template-columns: 120px 220px 1fr;
+  align-items: baseline;
+  gap: var(--ofs-space-4);
+}
+
+.bench-line {
+  color: var(--ofs-ink-900);
+}
+
+.bench-scale > li {
+  display: grid;
+  grid-template-columns: 160px 280px 1fr;
+  align-items: center;
+  gap: var(--ofs-space-4);
+}
+
+.bench-bar {
+  height: 16px;
+  background: var(--ofs-accent);
+}
+
+.bench-box {
+  width: 96px;
+  height: 64px;
+  border: 1px solid var(--ofs-line-node);
+  background: var(--ofs-surface-card);
+}
+
+.bench-track {
+  position: relative;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--ofs-line-node);
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-node);
+}
+
+.bench-runner {
+  position: absolute;
+  top: 7px;
+  left: 8px;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--ofs-radius-sm);
+  background: var(--ofs-accent);
+}
+
+@keyframes bench-slide {
+  to {
+    left: calc(100% - 32px);
+  }
+}
