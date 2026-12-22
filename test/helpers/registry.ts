@@ -249,9 +249,12 @@ export function writeTestRegistry(root: string): RegistryWriter {
   return r;
 }
 
-/** Runs git with a neutral identity and no global or system configuration. */
+/**
+ * Runs git with a neutral identity and no global or system configuration, and so without the
+ * suite's `maintenance.auto=false` (no-default-home.ts), which it gives itself.
+ */
 export function git(args: string[], cwd: string): string {
-  const result = spawnSync("git", args, {
+  const result = spawnSync("git", ["-c", "maintenance.auto=false", ...args], {
     cwd,
     encoding: "utf8",
     env: {

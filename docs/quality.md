@@ -189,6 +189,10 @@ set the speed. So:
   (several commits, branches, a merge). For repeated setup with the same history, use
   `copyGitFixture` with a unique scenario name that includes every option affecting setup.
   The commits and refs are real. Each test may change its own copy.
+- A repository that is copied must be still. `git commit` and `git push` start a detached
+  `git maintenance`, which writes in `.git/objects` after the command has returned, so the tests'
+  `.gitconfig` (`test/helpers/no-default-home.ts`) turns it off. A helper that gives git another
+  global config passes `-c maintenance.auto=false` itself.
 - Benchmark suites share one history built by `examples/bench/make-repo.mjs` per run.
   Each suite copies the whole repository before checking out a commit or creating worktrees.
   A watch rerun uses a new build folder. Outside global setup the fixture script runs directly.

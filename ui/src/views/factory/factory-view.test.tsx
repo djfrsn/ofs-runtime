@@ -297,6 +297,20 @@ test("zoom shrinks, enlarges and fits the drawing, and says the scale", async ()
   expect(width()).toBe(full);
 });
 
+test("a press on zoom at the moment the drawing appears is kept", async () => {
+  // The first fit used to run after the drawing was shown, so it undid a press made before it.
+  const seen = new MutationObserver(() => {
+    const out = screen.queryByRole("button", { name: "Zoom out" });
+    if (out === null) return;
+    seen.disconnect();
+    out.click();
+  });
+  seen.observe(document.body, { childList: true, subtree: true });
+  show("#/factory/f-1");
+  await screen.findByText("Fix rounding");
+  expect(screen.getByRole("status").textContent).toBe("80%");
+});
+
 test("a factory with one stage", async () => {
   const map = mapResponse({ blueprint: single() });
   show("#/factory/f-1", answers(map));
