@@ -1,0 +1,157 @@
+/* The proof page's own look: enough to use it and to hold contrast in both schemes. The design's
+   tokens are slice 1. */
+:root {
+  color-scheme: light dark;
+  --surface: light-dark(#ffffff, #191919);
+  --ink: light-dark(#191919, #efefef);
+  --ink-quiet: light-dark(#666666, #9c9c9c);
+  --line: light-dark(#d4d4d4, #4a4a4a);
+  --marked: light-dark(#e6f0fc, #1d3654);
+  --link: light-dark(#1757ac, #84b9f3);
+  --series-1: light-dark(#257de0, #338ced);
+  --series-2: light-dark(#f47230, #e76624);
+  /* Shiki's CSS variable theme reads these. */
+  --shiki-foreground: var(--ink);
+  --shiki-background: var(--surface);
+  --shiki-token-constant: light-dark(#0f4a96, #84b9f3);
+  --shiki-token-string: light-dark(#006c10, #7fd18b);
+  --shiki-token-comment: var(--ink-quiet);
+  --shiki-token-keyword: light-dark(#a02020, #ff9d9d);
+  --shiki-token-parameter: light-dark(#7a4500, #f0b36a);
+  --shiki-token-function: light-dark(#5a3cc8, #b9adf7);
+  --shiki-token-string-expression: light-dark(#006c10, #7fd18b);
+  --shiki-token-punctuation: var(--ink);
+  --shiki-token-link: var(--link);
+  --shiki-token-inserted: light-dark(#006c10, #7fd18b);
+  --shiki-token-deleted: light-dark(#a02020, #ff9d9d);
+  --shiki-token-changed: light-dark(#7a4500, #f0b36a);
+}
+
+body {
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 1.5rem;
+  background: var(--surface);
+  color: var(--ink);
+  font:
+    1rem / 1.5 "Inter Variable",
+    sans-serif;
+}
+
+code,
+pre {
+  font-family: "JetBrains Mono Variable", monospace;
+  font-size: 0.875rem;
+}
+
+button,
+input {
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--ink-quiet);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+a {
+  color: var(--link);
+}
+
+figure,
+dl {
+  margin: 0;
+}
+
+dd {
+  margin: 0 0 0.5rem;
+  color: var(--ink-quiet);
+}
+
+pre,
+.scroller {
+  overflow: auto;
+  border: 1px solid var(--line);
+}
+
+pre {
+  padding: 0.75rem;
+}
+
+/* Recharts colours a legend's words like its series; words stay in the text's own colour. */
+.recharts-legend-item-text {
+  color: var(--ink) !important;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.popup,
+.recharts-default-tooltip {
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface) !important;
+  color: var(--ink);
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 0.4);
+}
+
+.dialog {
+  position: fixed;
+  top: 20%;
+  left: 50%;
+  width: min(24rem, 90vw);
+  transform: translateX(-50%);
+}
+
+.toasts {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  width: 18rem;
+}
+
+.toast {
+  margin-top: 0.5rem;
+}
+
+.option,
+[cmdk-item] {
+  padding: 0.25rem 0.5rem;
+}
+
+.option[data-highlighted],
+[cmdk-item][data-selected="true"] {
+  background: var(--marked);
+}
+
+.scroller {
+  height: 224px;
+}
+
+.scroller ul {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scroller li {
+  position: absolute;
+  top: 0;
+  left: 0.75rem;
+}
+
+/* What Base UI's select would put in a <style> element (see app.tsx). */
+.base-ui-disable-scrollbar {
+  scrollbar-width: none;
+}

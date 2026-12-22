@@ -27,6 +27,7 @@ import {
   type FixtureManifest,
   type FixtureOptions,
 } from "../../src/ui/fixture/make-fixture-home.js";
+import { startAppServer } from "../../src/app/server/server.js";
 import {
   startUiServer,
   type UiServer,
@@ -36,6 +37,8 @@ import {
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 /** The page (`ui/`) as built (`npm run test:browser` builds first). */
 export const APP_ROOT = join(ROOT, "dist/ui/app");
+/** The new page (`app/`) as built. */
+const NEXT_ROOT = join(ROOT, "dist/app/page");
 /** Git-ignored: one screenshot per view and colour scheme. */
 export const SHOTS = join(ROOT, "test-output/ui-screenshots");
 /** Committed screenshots, written only when OFS_UI_DOCS_SCREENSHOTS=1. */
@@ -67,9 +70,11 @@ export interface Setup {
   close(): Promise<void>;
 }
 
-/** A person's own theme file (`ofs ui --theme`). */
 export interface SetupOptions {
+  /** A person's own theme file (`ofs ui --theme`). */
   themeFile?: string;
+  /** The server and the page of `ofs ui --next`. */
+  next?: boolean;
 }
 
 /** Keep screenshot paths anonymous. Each browser file gets a private, writable copy. */
@@ -92,14 +97,15 @@ export async function setup(options: SetupOptions = {}): Promise<Setup> {
   const serverOptions: UiServerOptions = {
     home,
     port: 0,
-    webRoot: APP_ROOT,
+    webRoot: options.next === true ? NEXT_ROOT : APP_ROOT,
     now,
     offsetMinutes: () => 0,
     pollMs: 100,
   };
   if (options.themeFile !== undefined)
     serverOptions.themeFile = options.themeFile;
-  const server = await startUiServer(serverOptions);
+  const start = options.next === true ? startAppServer : startUiServer;
+  const server = await start(serverOptions);
   const channel = process.env.OFS_UI_BROWSER ?? "chrome";
   const browser = await chromium.launch(
     channel === "chromium" ? {} : { channel },

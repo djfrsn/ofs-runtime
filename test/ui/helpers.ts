@@ -12,7 +12,11 @@ import {
   type FixtureManifest,
 } from "../../src/ui/fixture/make-fixture-home.js";
 import { ReadHome } from "../../src/runtime/read.js";
-import { startUiServer, type UiServer } from "../../src/ui/server/server.js";
+import { startAppServer } from "../../src/app/server/server.js";
+import {
+  startUiServer as startClassicServer,
+  type UiServer,
+} from "../../src/ui/server/server.js";
 import type { Json, JsonObject } from "../../src/model/types.js";
 import { isJsonObject } from "../../src/ui/server/json.js";
 
@@ -22,6 +26,15 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
  * build: these tests are of the server, which serves whatever page folder it is given.
  */
 export const PAGE_ROOT = join(ROOT, "test/ui/page");
+
+/**
+ * Starts the server under test. `vitest.config.ts` runs these files twice: against the server of
+ * `ofs ui` and, in the project `next-server`, against the one of `ofs ui --next`.
+ */
+export const startUiServer =
+  process.env["OFS_TEST_UI_SERVER"] === "next"
+    ? startAppServer
+    : startClassicServer;
 
 export interface Fixture {
   dir: string;

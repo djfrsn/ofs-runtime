@@ -95,6 +95,56 @@ describe("ofs ui", () => {
   });
 });
 
+describe("ofs ui --next", () => {
+  it("serves the new control room on loopback, by any of its names", async () => {
+    for (const host of [[], ["--host", "127.0.0.1"], ["--host", "localhost"]]) {
+      const result = await ui(
+        ["--next", "--port", "0", "--no-open", ...host],
+        scratchEnv(),
+        async (url) => {
+          const port = Number(new URL(url).port);
+          expect((await http(port, "/api/overview")).status).toBe(200);
+        },
+      );
+      expect(result.code).toBe(0);
+      expect(result.out).toMatch(
+        /^ofs control room \(next\): http:\/\/127\.0\.0\.1:\d+\/\n {2}read-only; Ctrl-C stops it\n/,
+      );
+    }
+  });
+
+  it("refuses any other address: serving on a network needs sign-in", async () => {
+    for (const host of ["0.0.0.0", "::", "192.168.1.20", "example.com"]) {
+      const result = await ui(
+        ["--next", "--port", "0", "--no-open", "--host", host],
+        scratchEnv(),
+      );
+      expect(result.code, host).toBe(2);
+      expect(result.err, host).toContain(`--host ${host}`);
+      expect(result.err, host).toContain(
+        "serving it on a network needs sign-in, which is not built",
+      );
+      expect(result.out, host).toBe("");
+    }
+  });
+
+  it("refuses --host without --next, and --theme with it", async () => {
+    const host = await ui(["--port", "0", "--host", "127.0.0.1"], scratchEnv());
+    expect([host.code, host.err]).toEqual([
+      2,
+      "error: --host is an option of ofs ui --next\n",
+    ]);
+    const theme = await ui(
+      ["--next", "--port", "0", "--theme", "x.css"],
+      scratchEnv(),
+    );
+    expect([theme.code, theme.err]).toEqual([
+      2,
+      "error: --theme is not built for ofs ui --next yet\n",
+    ]);
+  });
+});
+
 describe("ofs ui --theme", () => {
   function scratchDir(): string {
     const dir = mkdtempSync(join(tmpdir(), "ofs-ui-theme-"));

@@ -20,7 +20,6 @@ import type {
 } from "../../src/ui/server/api-types.js";
 import {
   DEFAULT_UI_PORT,
-  startUiServer,
   UiPortBusyError,
 } from "../../src/ui/server/server.js";
 import { ReadHome } from "../../src/runtime/read.js";
@@ -30,6 +29,7 @@ import {
   json,
   makeFixture,
   serve,
+  startUiServer,
   PAGE_ROOT,
   type Fixture,
   type Running,

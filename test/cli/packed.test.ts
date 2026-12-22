@@ -162,6 +162,12 @@ describe("the packed package", () => {
     expect(packed).toContain("dist/cli/program.js");
     expect(packed).toContain("dist/mcp/server.js");
     expect(packed).toContain("dist/ui/server/server.js");
+    // `ofs ui --next`: its server, its page, and the licenses of the fonts it serves.
+    expect(packed).toContain("dist/app/server/server.js");
+    expect(packed).toContain("dist/app/page/index.html");
+    expect(
+      packed.filter((f) => f.startsWith("dist/app/font-licenses/")),
+    ).toHaveLength(2);
     expect(
       packed.filter((f) => f.startsWith("dist/cli/actions/")).length,
     ).toBeGreaterThan(20);
@@ -194,12 +200,14 @@ describe("the packed package", () => {
     const pkg = manifest.parse(
       JSON.parse(readFileSync(join(PKG, "package.json"), "utf8")),
     );
-    // The page (`dist/ui/app`) is built for a browser and imports nothing at run time.
+    // The pages (`dist/ui/app`, `dist/app/page`) are built for a browser and import nothing at
+    // run time.
     const modules = packed.filter(
       (f) =>
         f.startsWith("dist/") &&
         f.endsWith(".js") &&
-        !f.startsWith("dist/ui/app/"),
+        !f.startsWith("dist/ui/app/") &&
+        !f.startsWith("dist/app/page/"),
     );
     const undeclared = new Set<string>();
     const used = new Set<string>();

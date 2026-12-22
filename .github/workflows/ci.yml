@@ -23,9 +23,12 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             ui/package-lock.json
-      # Root prepare builds the page and would install ui again on a fresh checkout.
+            app/package-lock.json
+      # Root prepare builds both pages and would install ui and app again on a fresh checkout.
       - run: npm ci
         working-directory: ui
+      - run: npm ci
+        working-directory: app
       - run: npm ci
       # The whole gate, the same command a person and the factory run (docs/quality.md).
       - if: matrix.suite == 'quality'
@@ -42,7 +45,7 @@ jobs:
       # Always install system dependencies and any missing binaries, even on cache hits.
       - if: matrix.suite == 'browser'
         run: npx playwright install --with-deps --only-shell chromium
-      # Root prepare already built dist/ui/app on this checkout.
+      # Root prepare already built dist/ui/app and dist/app/page on this checkout.
       - if: matrix.suite == 'browser'
         run: npx vitest run --config vitest.browser.config.ts
         env:
@@ -79,9 +82,12 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             ui/package-lock.json
-      # Root prepare builds the page and would install ui again on a fresh checkout.
+            app/package-lock.json
+      # Root prepare builds both pages and would install ui and app again on a fresh checkout.
       - run: npm ci
         working-directory: ui
+      - run: npm ci
+        working-directory: app
       - run: npm ci
       # Shard 1 has less root test work, so it also runs the other gates once.
       - name: Type check
@@ -113,6 +119,9 @@ jobs:
       - name: The ui package's build
         if: always() && matrix.shard == 1 && steps.ui-check.outcome != 'success'
         run: npm --prefix ui run build
+      - name: The app package's check
+        if: always() && matrix.shard == 1
+        run: npm run check:app
 
   # Preserve the check name and reject a failed, skipped or cancelled matrix.
   test-windows:
