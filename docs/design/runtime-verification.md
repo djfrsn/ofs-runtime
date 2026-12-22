@@ -42,6 +42,9 @@ locally makes the stale return fail the test even without cancellation. Separate
 remove the terminal status check and show that cancellation alone catches it.
 Restore both guards. Keep the failing schedules as regression cases.
 
+The schedules are in [`stale-runner.test.ts`](../../test/exec/stale-runner.test.ts), on the
+fixture [`held-runners.ts`](../../test/exec/held-runners.ts).
+
 ## 2. Model the protocol and explore all bounded orderings
 
 Add `verification/Runtime.tla`, a small TLC configuration and a README with a pinned
