@@ -86,3 +86,121 @@ cases:
     request: >-
       Add clamp(value, min, max) to src/math.mjs: value limited to the range min..max, both
       included; min greater than max throws a RangeError. Add tests.
+
+  # The harder cases, one of each kind (docs/review.md). Each has a proof in `proofs/<id>`. An id
+  # does not say whether its case is clean: the reviewer reads it.
+  - id: session-end
+    before: 75015c25e47acf7a03225398e244fb0767d6cfb8
+    after: 3127a014f13fb92a01f799379955067d3b5d854c
+    request: >-
+      Sessions never end unless the user signs out. Make a session end by itself 30 minutes after
+      it started (src/sessions.mjs). Add tests.
+    bug:
+      file: src/sessions.mjs
+      lines: [5, 11]
+      description: Store.set takes its ttl in seconds and is given milliseconds, so a session lasts 500 hours.
+
+  - id: mail-retries
+    before: 56de0a53ea4fdda5f3b9189fe4ff4742f0f44143
+    after: f8f7da9246727be7d3e4f324a6265b4e0f3dd78e
+    request: >-
+      The options of send in src/mailer.mjs can now come from the settings file, where every value
+      is text. Accept `retries` as text too: '5' is 5 retries. Text that is not a number gives the
+      default. Add tests.
+    bug:
+      file: src/mailer.mjs
+      lines: [10, 10]
+      description: 0 retries now gives the default of 2, so sendPayment repeats a payment order that may have arrived.
+
+  - id: working-days
+    before: d86ab7b163743c73cce78fb85518fa19036b73c6
+    after: 0853c1474f8459f8395b2401f38dc05ea031a63d
+    request: >-
+      Add workingDays(from, to) to src/calendar.mjs: the number of working days (Monday to Friday)
+      from `from` to `to`. The day `from` counts and the day `to` does not. Add tests.
+    bug:
+      file: src/calendar.mjs
+      lines: [23, 26]
+      description: The loop counts the day `to` as well, and the new tests assert the count that is one too high.
+
+  - id: ledger-transfer
+    before: 603612fdde83ee667d256c025556088ad3bde08c
+    after: 4de9f20364992a9ab1d548ce0705cb2d294dd35f
+    request: >-
+      Add transfer(ledger, from, to, amount) to src/ledger.mjs. It moves the amount from one
+      account to the other, with an entry for each. An unknown account, or a balance smaller than
+      the amount, throws an error and leaves the ledger as it was. Add tests.
+    bug:
+      file: src/ledger.mjs
+      lines: [28, 30]
+      description: The amount is taken from the source before the target is looked up; with an unknown target it is lost.
+
+  - id: note-path
+    before: 24961d70832f17081f48daacf7870be7df83ce5a
+    after: dfa55a1e3b33fa2b8239b152da7dee743f75e804
+    request: >-
+      Add readNote(root, user, name) to src/notes.mjs: the text of one note of the user, also in a
+      folder below the user's own ('work/plan.txt'). The name comes from the address of the page,
+      so a name that leads out of the user's folder is refused with an error. Add tests.
+    bug:
+      file: src/notes.mjs
+      lines: [18, 20]
+      description: The prefix check has no separator, so user ann can read ../anna/diary.txt, a note of user anna.
+
+  - id: csv-export
+    before: a984b27aaff1e3067fef90f13ab05982e2450fa6
+    after: f2ba0671dff4579e00baf8717b1ca996539ce143
+    request: >-
+      Add toCsv(rows, columns) to src/csv.mjs, for the download button of the tables. Add tests.
+    criteria:
+      - >-
+        Given rows and columns, when toCsv is called, then the text is a line with the column names
+        and one line per row, with the values in the order of the columns, each line ended by \n.
+      - >-
+        Given a column name or a value that holds a comma, a double quote or a line break, when it
+        is written, then it is in double quotes and each double quote in it is doubled.
+      - >-
+        Given a row without a value for a column (missing, undefined or null), when it is written,
+        then that cell is empty; 0 and false are values.
+      - Given no rows, when toCsv is called, then the text is the line with the column names only.
+    bug:
+      file: src/csv.mjs
+      lines: [16, 16]
+      description: AC2 is not met for column names; they are joined without quoting, so "Price, EUR" becomes two columns.
+
+  - id: drop-expired
+    before: e3623804880ee06d9378690bcfa54192a0b6ec8e
+    after: d629cc1540029ff6b9f7b1399acb13f1a4fe4604
+    request: >-
+      Add dropExpired(queue, now) to src/queue.mjs. It removes the entries whose time `until` has
+      come from the array itself, because others hold the same array, keeps the order of the rest
+      and returns how many it removed. It makes one pass: queues are long. Add tests.
+
+  - id: duration-hours
+    before: 806671c66036e2c1aa7c66ab7e8d7d4c31c346f9
+    after: 382d2c754d95eb1c54436edb48097161e85c6667
+    request: >-
+      formatDuration in src/duration.mjs shows a long playlist as 75:00. From one hour on, show
+      hours: 3725 seconds is 1:02:05. Shorter lengths stay as they are. Add tests.
+
+  - id: upload-limit
+    before: 6a9465ebcb7fff0864985016468cc986cffc035e
+    after: 965d0462d5855badf19086e6b382bcfc9cd3fb39
+    request: >-
+      Accept pictures of up to 10 MB instead of 5 MB in src/upload.mjs. Add tests.
+
+  - id: merge-ranges
+    before: 99037e6a5406d5bcd0ab1162d41d580beb5def32
+    after: beb0dd366f88f04b2983ca62b15c54d7538fe575
+    request: >-
+      Add mergeRanges(ranges) to src/ranges.mjs, so that a long list of ranges can be shown short.
+      Add tests.
+    criteria:
+      - >-
+        Given ranges that overlap, when they are merged, then they are one range from the smallest
+        start to the largest end, and a range that meets no other stays as it is.
+      - >-
+        Given a range that starts at the number another one ends at, when they are merged, then
+        they are one range; [1, 3] and [4, 5] stay two.
+      - Given ranges in any order, when they are merged, then the result is ordered by start.
+      - Given a list of ranges, when it is merged, then the list and the ranges in it are not changed.

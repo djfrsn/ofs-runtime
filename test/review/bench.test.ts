@@ -63,6 +63,10 @@ describe("the benchmark cases", () => {
     expect(suite.cases.filter((c) => !c.bug).map((c) => c.id)).toEqual([
       "clean-slugify",
       "clean-clamp",
+      "drop-expired",
+      "duration-hours",
+      "upload-limit",
+      "merge-ranges",
     ]);
     expect(suite.tolerance).toBe(3);
     expect(suite.configs.map((c) => [c.name, c.adapter, c.model])).toEqual([
