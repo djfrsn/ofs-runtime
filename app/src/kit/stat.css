@@ -1,0 +1,57 @@
+/* The gap clears the focus ring of the link, which is drawn outside it, from the line above. */
+.ofs-stat {
+  display: grid;
+  min-width: 0;
+  justify-items: start;
+  gap: var(--ofs-space-2);
+}
+
+.ofs-stat-label {
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-label);
+  overflow-wrap: anywhere;
+}
+
+/* A height of its own, so a word in place of the number takes the room of the number. */
+.ofs-stat-value {
+  display: flex;
+  min-height: calc(
+    var(--ofs-text-kpi-value-size) *
+    var(--ofs-text-kpi-value-line)
+  );
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--ofs-space-1);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-kpi-value);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  letter-spacing: var(--ofs-text-kpi-value-tracking);
+}
+
+.ofs-stat-value .kit-in-place {
+  align-self: center;
+  letter-spacing: var(--ofs-text-body-tracking);
+}
+
+.ofs-stat-unit {
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-body);
+  letter-spacing: var(--ofs-text-body-tracking);
+}
+
+.ofs-stat-change {
+  display: flex;
+  min-height: calc(
+    var(--ofs-text-secondary-size) *
+    var(--ofs-text-secondary-line)
+  );
+  align-items: center;
+  gap: var(--ofs-space-1);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-secondary);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.ofs-stat-tasks {
+  min-height: var(--ofs-size-hit);
+}

@@ -1,0 +1,8 @@
+/* Figures of one width, so a number that changes in place moves nothing. */
+.ofs-figures {
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.ofs-missing {
+  color: var(--ofs-ink-500);
+}

@@ -66,7 +66,10 @@ function Choices(props: ChoiceProps & { readonly card: boolean }) {
     <fieldset className="kit-choices" data-card={card}>
       <legend className="kit-choices-legend">{legend}</legend>
       {options.map((option) => (
-        <label key={option.value} className={card ? "kit-card" : "kit-choice"}>
+        <label
+          key={option.value}
+          className={card ? "kit-ringed kit-card" : "kit-choice"}
+        >
           <input
             type="radio"
             name={name}
@@ -74,7 +77,7 @@ function Choices(props: ChoiceProps & { readonly card: boolean }) {
             checked={option.value === value}
             disabled={option.disabled ?? false}
             onChange={() => onChange(option.value)}
-            className={card ? "kit-card-input kit-radio" : "kit-radio"}
+            className="kit-radio"
           />
           <span className="kit-choice-label">
             {option.label}

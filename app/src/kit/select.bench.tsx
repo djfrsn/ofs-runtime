@@ -1,10 +1,5 @@
-import {
-  LONG_TEXT,
-  OnSurfaces,
-  State,
-  Touched,
-  useHeld,
-} from "../workbench/states.tsx";
+import { type BenchState, touched, useHeld } from "../workbench/bench.tsx";
+import { LONG } from "./samples.ts";
 import { Select } from "./select.tsx";
 
 const OPTIONS = [
@@ -30,39 +25,32 @@ function Effort(props: Drawn & { readonly from?: string | null }) {
   );
 }
 
-const states = () => (
-  <>
-    <Touched of="select" draw={() => <Effort hint="For each stage." />} />
-    <State name="nothing chosen">
-      <Effort from={null} />
-    </State>
-    <State name="disabled">
-      <Effort disabled />
-    </State>
-    <State name="error">
-      <Effort from={null} error="Choose how much effort to spend." />
-    </State>
-    <State name="long text">
-      <Effort from="long" options={[{ value: "long", label: LONG_TEXT }]} />
-    </State>
-    <State name="empty">
-      <Effort from={null} label="Effort of no stage" options={[]} />
-    </State>
-  </>
-);
-
-/** Drawn once: two lists cannot be open together, for each takes the focus. */
-const opened = () => (
-  <State name="open">
-    <div className="bench-room" data-size="large">
-      <Effort defaultOpen />
-    </div>
-  </State>
-);
-
-export const SelectBench = () => (
-  <>
-    <OnSurfaces states={opened} on={["surface-canvas"]} />
-    <OnSurfaces states={states} on={["surface-window", "surface-card"]} />
-  </>
-);
+export const SELECT_STATES: readonly BenchState[] = [
+  // Two lists cannot be open together, for each takes the focus.
+  {
+    name: "open",
+    only: "window",
+    draw: () => (
+      <div className="bench-room" data-size="large">
+        <Effort defaultOpen />
+      </div>
+    ),
+  },
+  ...touched("select", () => <Effort hint="For each stage." />),
+  { name: "nothing chosen", draw: () => <Effort from={null} /> },
+  { name: "disabled", draw: () => <Effort disabled /> },
+  {
+    name: "error",
+    draw: () => <Effort from={null} error="Choose how much effort to spend." />,
+  },
+  {
+    name: "long text",
+    draw: () => (
+      <Effort from="long" options={[{ value: "long", label: LONG }]} />
+    ),
+  },
+  {
+    name: "empty",
+    draw: () => <Effort from={null} label="Effort of no stage" options={[]} />,
+  },
+];

@@ -1,86 +1,25 @@
 /**
  * The controls of the new control room (`app/src/kit/`), in a real browser, each on its section of
- * the workbench: every state is there in light and in dark, axe finds nothing, and nothing shifts.
- * How they move and how the keyboard works them is in `controls-motion.test.ts` and
- * `controls-keyboard.test.ts`. Every test ends by checking that the server's policy was not
- * violated. Each section is also written as a picture to `test-output/ui-screenshots`, for a person
- * to look at.
+ * the workbench: how each is drawn, and that nothing shifts. That every state is there, in light and
+ * in dark, is in `sections.test.ts`; how they move and how the keyboard works them is in
+ * `controls-motion.test.ts` and `controls-keyboard.test.ts`. Every test ends by checking that the
+ * server's policy was not violated.
  */
-import { mkdirSync, readFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { join } from "node:path";
 import type { Locator } from "playwright";
 import { describe, expect, it } from "vitest";
-import { SHOTS } from "../helpers.js";
 import {
   colour,
   computed,
   inState,
-  SECTIONS,
   servedSections,
   settled,
   state,
   style,
-} from "./controls-support.js";
-
-const AXE = readFileSync(
-  createRequire(import.meta.url).resolve("axe-core/axe.min.js"),
-  "utf8",
-);
+} from "./support.js";
 
 const onSection = servedSections();
 
 const width = async (part: Locator) => (await part.boundingBox())?.width;
-
-describe("every state, in light and in dark", () => {
-  for (const colorScheme of ["light", "dark"] as const)
-    it.each(SECTIONS)(
-      `$id (${colorScheme}): each state is drawn, and axe finds nothing`,
-      async ({ id, surfaces, states }) => {
-        await onSection(
-          id,
-          async (page) => {
-            for (const name of states) {
-              const drawn = page.getByRole("group", { name, exact: true });
-              expect(await drawn.count(), name).toBe(surfaces);
-              expect(
-                (await drawn.first().boundingBox())?.height,
-                name,
-              ).toBeGreaterThan(20);
-            }
-            // What appeared with the page (a toast) has come to rest: axe reads colours as drawn.
-            await settled(page);
-            mkdirSync(SHOTS, { recursive: true });
-            await page.screenshot({
-              path: join(SHOTS, `next-${id}-${colorScheme}.png`),
-              fullPage: true,
-            });
-            await page.evaluate(AXE);
-            const found = await page.evaluate<string[]>(
-              "axe.run(document).then((r) => r.violations.map((v) => v.id + ' ' + v.nodes.map((n) => n.target.join(' ')).join(', ')))",
-            );
-            expect(found).toEqual([]);
-          },
-          { colorScheme },
-        );
-      },
-    );
-
-  it("no state is left out of the list, and no section", async () => {
-    for (const { id, states } of SECTIONS)
-      await onSection(id, async (page) => {
-        const drawn = await page.evaluate<string[]>(
-          "[...new Set([...document.querySelectorAll('.bench-state')].map((e) => e.getAttribute('aria-label')))]",
-        );
-        const extra = id === "select" ? ["open"] : [];
-        expect(drawn.toSorted(), id).toEqual([...states, ...extra].toSorted());
-        const linked = await page.evaluate<string[]>(
-          "[...document.querySelectorAll('.bench-nav a')].map((a) => new URL(a.href).searchParams.get('section')).filter((id) => id !== null)",
-        );
-        expect(linked).toEqual(SECTIONS.map((section) => section.id));
-      });
-  });
-});
 
 describe("how it is drawn", () => {
   it.each([
@@ -111,7 +50,11 @@ describe("how it is drawn", () => {
 
   it("a long tab is one line, cut, with its whole label as title, and the row scrolls", async () => {
     await onSection("tabs", async (page) => {
-      const radius = await computed(page, "borderTopLeftRadius", "radius-sm");
+      const radius = await computed(
+        page,
+        "border-top-left-radius",
+        "radius-sm",
+      );
       for (const look of ["underline", "pill"]) {
         const row = state(page, `${look}, long text`).getByRole("tablist");
         const tabs = row.getByRole("tab");
@@ -149,7 +92,7 @@ describe("how it is drawn", () => {
     });
   });
 
-  it("five toasts are all in sight, each with the dot of a pill, and only the run beats", async () => {
+  it("five toasts are all in sight, each with the mark of its state, and only the run beats", async () => {
     await onSection("toast", async (page) => {
       await settled(page);
       const five = state(
@@ -162,12 +105,14 @@ describe("how it is drawn", () => {
       for (const toast of await toasts.all()) {
         expect(await toast.isVisible()).toBe(true);
         expect((await toast.boundingBox())?.y).toBeGreaterThan(room?.y ?? 0);
-        const mark = toast.locator(".kit-toast-mark");
-        expect(await width(mark)).toBe(8);
-        expect(await style(mark, "border-top-left-radius")).toBe(
-          await computed(page, "borderTopLeftRadius", "radius-pill"),
-        );
+        expect(await width(toast.locator("> .kit-mark"))).toBe(8);
       }
+      const marks = await five
+        .locator(".kit-mark")
+        .evaluateAll((all) =>
+          all.map((mark) => mark.getAttribute("data-state")),
+        );
+      expect(marks.toSorted()).toEqual(["fail", "merge", "ok", "run", "warn"]);
       const beats = five.locator(".kit-live");
       expect(await beats.count()).toBe(1);
       expect(await beats.getAttribute("data-state")).toBe("run");

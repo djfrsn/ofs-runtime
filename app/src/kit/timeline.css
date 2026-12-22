@@ -1,0 +1,78 @@
+.ofs-timeline {
+  overflow: auto;
+  max-height: var(--ofs-size-list);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-body);
+}
+
+.ofs-timeline ol {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ofs-timeline li {
+  position: absolute;
+  display: grid;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--ofs-size-row);
+  grid-template-columns:
+    var(--ofs-size-column-medium) var(--ofs-size-column-medium)
+    minmax(0, 1fr);
+  align-items: start;
+  /* A row of one line is as high as a row of a table, its line included. */
+  padding: calc(
+      var(--ofs-size-row) /
+      2 -
+      var(--ofs-size-hit) /
+      2 -
+      var(--ofs-border-width) /
+      2
+    )
+    var(--ofs-space-3);
+  border-bottom: var(--ofs-border-width) solid var(--ofs-line-row);
+  inset-block-start: 0;
+}
+
+.ofs-timeline-time {
+  display: flex;
+  min-height: var(--ofs-size-hit);
+  align-items: center;
+  color: var(--ofs-ink-500);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.ofs-timeline .ofs-state {
+  min-height: var(--ofs-size-hit);
+  padding-inline-end: var(--ofs-space-3);
+}
+
+.ofs-timeline-text {
+  display: flex;
+  min-width: 0;
+  min-height: var(--ofs-size-hit);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ofs-space-1) var(--ofs-space-3);
+  overflow-wrap: anywhere;
+}
+
+.ofs-timeline-from {
+  padding: 0 var(--ofs-space-2);
+  border: var(--ofs-border-width) solid var(--ofs-line-node);
+  border-radius: var(--ofs-radius-sm);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-micro);
+}
+
+.ofs-timeline-none {
+  display: flex;
+  box-sizing: border-box;
+  min-height: var(--ofs-size-row);
+  max-height: var(--ofs-size-list);
+  align-items: center;
+  margin: 0;
+  padding: 0 var(--ofs-space-3);
+}

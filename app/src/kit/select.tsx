@@ -3,7 +3,7 @@ import { CSPProvider } from "@base-ui/react/csp-provider";
 import { Select as Base } from "@base-ui/react/select";
 import { useId, useRef } from "react";
 import { describedBy, FieldNote, type FieldText } from "./field.tsx";
-import { CheckIcon, ChevronIcon } from "./icons.tsx";
+import { Icon } from "./icon.tsx";
 import "./select.css";
 
 interface SelectOption {
@@ -36,7 +36,7 @@ function Options(props: { readonly options: readonly SelectOption[] }) {
         >
           <Base.ItemText className="kit-select-text">{label}</Base.ItemText>
           <Base.ItemIndicator className="kit-select-check">
-            <CheckIcon />
+            <Icon name="check" />
           </Base.ItemIndicator>
         </Base.Item>
       ))}
@@ -69,7 +69,7 @@ export function Select(props: SelectProps) {
           >
             <Base.Value className="kit-select-text" placeholder="Choose one" />
             <Base.Icon className="kit-select-icon">
-              <ChevronIcon />
+              <Icon name="open" />
             </Base.Icon>
           </Base.Trigger>
           {/* Beside the control: a list may not stand outside the page's landmarks. */}

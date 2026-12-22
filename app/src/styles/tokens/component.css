@@ -26,11 +26,48 @@
   --ofs-size-inspector: 439px;
 
   /*
-   * The controls (src/kit/). What a hand must hit is at least --ofs-size-hit high. The switch's knob
-   * is the track less its border and a gap on each side; --ofs-size-count holds three digits, so a
-   * count that grows from 9 to 100 moves nothing.
+   * From here on: the parts in src/kit/. What a hand must hit is at least --ofs-size-hit high and
+   * wide. --ofs-size-dot is the mark of a state, in each of its shapes.
    */
   --ofs-size-hit: 28px;
+  --ofs-size-icon: 16px;
+  --ofs-size-icon-line: 1.5px;
+  --ofs-size-dot: 8px;
+
+  /* The layout and the data, not in the design's data. */
+  --ofs-size-row: 36px;
+  /* The steps of a column or an item, and of a pane; the fourth step, fill, takes what is left. */
+  --ofs-size-column-small: 96px;
+  --ofs-size-column-medium: 192px;
+  --ofs-size-column-large: 288px;
+  --ofs-size-pane-small: 240px;
+  --ofs-size-pane-medium: 360px;
+  --ofs-size-pane-large: 480px;
+  /* The most a list takes before it scrolls. */
+  --ofs-size-list: 360px;
+  --ofs-size-progress: 8px;
+  --ofs-size-sparkline: 20px;
+  /* A chart under its title: its sentence, what is drawn, and its legend. */
+  --ofs-size-chart: 304px;
+  --ofs-size-chart-bar: 24px;
+  --ofs-size-chart-hatch: 6px;
+  --ofs-size-chart-dot: 3px;
+  --ofs-size-chart-line: 2px;
+  --ofs-size-chart-swatch: 32px;
+
+  /* How strong the light part of a bar's pattern is, under its lines. */
+  --ofs-chart-tile-opacity: 0.35;
+  /* The second channel of a line: a dash for each series, in the order of the series. */
+  --ofs-chart-dash-1: none;
+  --ofs-chart-dash-2: 8px 6px;
+  --ofs-chart-dash-3: 2px 6px;
+  --ofs-chart-dash-4: 14px 6px;
+  --ofs-chart-dash-5: 12px 6px 2px 6px;
+
+  /*
+   * The controls. The switch's knob is the track less its border and a gap on each side;
+   * --ofs-size-count holds three digits, so a count that grows from 9 to 100 moves nothing.
+   */
   --ofs-size-button-dense: 34px;
   --ofs-size-switch: 36px;
   --ofs-size-switch-height: 20px;
@@ -38,8 +75,6 @@
   --ofs-size-switch-gap: 2px;
   --ofs-size-check: 18px;
   --ofs-size-check-mark: 10px;
-  --ofs-size-dot: 8px;
-  --ofs-size-icon: 16px;
   --ofs-size-pill: 22px;
   --ofs-size-count: 36px;
   --ofs-size-tab: 200px;
@@ -52,10 +87,11 @@
   --ofs-pad-tooltip: 6px 10px;
   --ofs-pad-section: 20px;
 
-  /* Line widths; the two heavier ones mark a selected card and the active tab. */
+  /* Line widths; the heavier ones are a selected card, the active tab and the ring that marks a run. */
   --ofs-border-width: 1px;
   --ofs-border-selected: 1.5px;
   --ofs-border-tab: 2px;
+  --ofs-border-mark: 2px;
 
   /* The focus ring, the same on everything that takes the focus. */
   --ofs-focus-ring: 2px solid var(--ofs-accent);

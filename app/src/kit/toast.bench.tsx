@@ -1,11 +1,6 @@
-import {
-  LONG_TEXT,
-  OnSurfaces,
-  State,
-  useOnce,
-  useStage,
-} from "../workbench/states.tsx";
+import { type BenchState, useOnce, useStage } from "../workbench/bench.tsx";
 import { Button } from "./button.tsx";
+import { LONG } from "./samples.ts";
 import { ToastProvider, useToast } from "./toast.tsx";
 
 const EACH_STATE = [
@@ -18,7 +13,7 @@ const EACH_STATE = [
 
 const TEXTS = [
   { id: "short", state: "ok", word: "Saved", title: "Settings" },
-  { id: "long", state: "fail", title: LONG_TEXT, description: LONG_TEXT },
+  { id: "long", state: "fail", title: LONG, description: LONG },
 ] as const;
 
 type Message = Parameters<ReturnType<typeof useToast>>[0];
@@ -63,29 +58,29 @@ function Arrives() {
   );
 }
 
-const states = () => (
-  <>
-    <State
-      name="ok, fail, run, warn, merge (five, the most shown at once)"
-      wide
-    >
+export const TOAST_STATES: readonly BenchState[] = [
+  {
+    name: "ok, fail, run, warn, merge (five, the most shown at once)",
+    draw: () => (
       <Staged label="Toasts of each state">
         <Shown messages={EACH_STATE} />
       </Staged>
-    </State>
-    <State name="no description, long text" wide>
+    ),
+  },
+  {
+    name: "no description, long text",
+    draw: () => (
       <Staged label="Toasts with other text">
         <Shown messages={TEXTS} />
       </Staged>
-    </State>
-    <State name="arrives" wide>
+    ),
+  },
+  {
+    name: "arrives",
+    draw: () => (
       <Staged label="Toasts that arrive">
         <Arrives />
       </Staged>
-    </State>
-  </>
-);
-
-export const ToastBench = () => (
-  <OnSurfaces states={states} on={["surface-window"]} />
-);
+    ),
+  },
+];

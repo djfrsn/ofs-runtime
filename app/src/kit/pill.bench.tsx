@@ -1,6 +1,7 @@
-import { LONG_TEXT, OnSurfaces, State, useHeld } from "../workbench/states.tsx";
+import { type BenchState, useHeld } from "../workbench/bench.tsx";
 import { Button } from "./button.tsx";
 import { Badge, CountPill, SourcePill, StatusPill } from "./pill.tsx";
+import { LONG } from "./samples.ts";
 
 const STATES = ["ok", "fail", "run", "warn", "merge"] as const;
 
@@ -29,43 +30,33 @@ function Counts() {
   );
 }
 
-const states = () => (
-  <>
-    {STATES.map((state) => (
-      <State key={state} name={state}>
-        <StatusPill state={state} />
-      </State>
-    ))}
-    <State name="run, live">
-      <StatusPill state="run" live />
-    </State>
-    <State name="with its own word">
-      <StatusPill state="warn" word="Waiting for review" />
-    </State>
-    <State name="with no word">
-      <StatusPill state="fail" word="" />
-    </State>
-    <State name="turns from run to fail">
-      <Changes />
-    </State>
-    <State name="badge">
-      <Badge text="Draft" />
-    </State>
-    <State name="count">
-      <Counts />
-    </State>
-    <State name="count, large">
-      <CountPill count={1204} label="tasks" />
-    </State>
-    <State name="source">
-      <SourcePill source="GitHub" />
-    </State>
-    <State name="long text">
-      <StatusPill state="ok" word={LONG_TEXT} />
-      <Badge text={LONG_TEXT} />
-      <SourcePill source={LONG_TEXT} />
-    </State>
-  </>
-);
-
-export const PillBench = () => <OnSurfaces states={states} />;
+export const PILL_STATES: readonly BenchState[] = [
+  ...STATES.map((state) => ({
+    name: state,
+    draw: () => <StatusPill state={state} />,
+  })),
+  { name: "run, live", draw: () => <StatusPill state="run" live /> },
+  {
+    name: "with its own word",
+    draw: () => <StatusPill state="warn" word="Waiting for review" />,
+  },
+  { name: "with no word", draw: () => <StatusPill state="fail" word="" /> },
+  { name: "turns from run to fail", draw: () => <Changes /> },
+  { name: "badge", draw: () => <Badge text="Draft" /> },
+  { name: "count", draw: () => <Counts /> },
+  {
+    name: "count, large",
+    draw: () => <CountPill count={1204} label="tasks" />,
+  },
+  { name: "source", draw: () => <SourcePill source="GitHub" /> },
+  {
+    name: "long text",
+    draw: () => (
+      <>
+        <StatusPill state="ok" word={LONG} />
+        <Badge text={LONG} />
+        <SourcePill source={LONG} />
+      </>
+    ),
+  },
+];

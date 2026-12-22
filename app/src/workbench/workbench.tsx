@@ -11,11 +11,12 @@ import {
   type OpenStorage,
   rememberedMode,
 } from "../theme/mode.ts";
+import { Bench } from "./bench.tsx";
 import { Colours } from "./colours.tsx";
 import { Motion } from "./motion.tsx";
 import { Scales, TypeStyles } from "./scales.tsx";
 import { Section } from "./section.tsx";
-import { SECTIONS } from "./sections.tsx";
+import { SECTIONS } from "./sections.ts";
 import "./workbench.css";
 
 const Tokens = (props: { readonly mode: Mode }) => (
@@ -36,7 +37,11 @@ function Component(props: { readonly id: string }) {
         <p>There is no section “{props.id}”. The list above has them all.</p>
       ) : (
         <Section title={section.title}>
-          <section.Draw />
+          <Bench
+            states={section.states}
+            on={section.on}
+            narrow={section.narrow}
+          />
         </Section>
       )}
     </main>

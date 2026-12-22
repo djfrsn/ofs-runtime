@@ -1,21 +1,21 @@
-import {
-  LONG_TEXT,
-  OnSurfaces,
-  State,
-  useStage,
-} from "../workbench/states.tsx";
+import { type BenchState, useStage } from "../workbench/bench.tsx";
 import { Button } from "./button.tsx";
 import { TextField } from "./field.tsx";
 import { Dialog, DialogClose, Popover } from "./overlay.tsx";
+import { LONG } from "./samples.ts";
 
-const popovers = (surface: string) => (
-  <>
-    <State name="closed">
+export const POPOVER_STATES: readonly BenchState[] = [
+  {
+    name: "closed",
+    draw: () => (
       <Popover trigger={<Button>Filter</Button>} title="Filter the tasks">
         <TextField label="Name holds" />
       </Popover>
-    </State>
-    <State name="open" wide>
+    ),
+  },
+  {
+    name: "open",
+    draw: (surface) => (
       <div className="bench-room" data-size="large">
         <Popover
           trigger={<Button>Filter</Button>}
@@ -25,25 +25,23 @@ const popovers = (surface: string) => (
           <TextField label="Name holds" />
         </Popover>
       </div>
-    </State>
-    <State name="open, long text" wide>
+    ),
+  },
+  {
+    name: "open, long text",
+    draw: (surface) => (
       <div className="bench-room" data-size="large">
         <Popover
           trigger={<Button>Details</Button>}
           title={`Details on ${surface}`}
           open
         >
-          {LONG_TEXT}
+          {LONG}
         </Popover>
       </div>
-    </State>
-  </>
-);
-
-/** The lightest and the darkest surface: more would not fit a window with each held open. */
-export const PopoverBench = () => (
-  <OnSurfaces states={popovers} on={["surface-window", "surface-canvas"]} />
-);
+    ),
+  },
+];
 
 const ACTIONS = (
   <>
@@ -68,38 +66,40 @@ function Staged(props: Drawn) {
   );
 }
 
-const dialogs = () => (
-  <>
-    <State name="closed">
+export const DIALOG_STATES: readonly BenchState[] = [
+  {
+    name: "closed",
+    draw: () => (
       <Dialog
         trigger={<Button>Cancel the task…</Button>}
         title="Cancel this task?"
         description="Its work so far is kept, and no further stage starts."
         actions={ACTIONS}
       />
-    </State>
-    <State name="open" wide>
+    ),
+  },
+  {
+    name: "open",
+    draw: () => (
       <Staged
         title="Cancel task 12?"
         description="Its work so far is kept, and no further stage starts."
         actions={ACTIONS}
       />
-    </State>
-    <State name="open, with a field in error" wide>
+    ),
+  },
+  {
+    name: "open, with a field in error",
+    draw: () => (
       <Staged title="Name the task">
         <TextField label="Name" error="Give the task a name." />
       </Staged>
-    </State>
-    <State name="open, long text" wide>
-      <Staged
-        title={LONG_TEXT}
-        description={`${LONG_TEXT} ${LONG_TEXT}`}
-        actions={ACTIONS}
-      />
-    </State>
-  </>
-);
-
-export const DialogBench = () => (
-  <OnSurfaces states={dialogs} on={["surface-window"]} />
-);
+    ),
+  },
+  {
+    name: "open, long text",
+    draw: () => (
+      <Staged title={LONG} description={`${LONG} ${LONG}`} actions={ACTIONS} />
+    ),
+  },
+];

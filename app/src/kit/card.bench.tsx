@@ -1,45 +1,48 @@
-import { LONG_TEXT, OnSurfaces, State } from "../workbench/states.tsx";
+import type { BenchState } from "../workbench/bench.tsx";
 import { Button } from "./button.tsx";
 import { Card, Divider, Section } from "./card.tsx";
+import { LONG } from "./samples.ts";
 
-const states = (surface: string) => (
-  <>
-    <State name="card">
-      <Card>Two checks ran and both passed.</Card>
-    </State>
-    <State name="card, long text">
-      <Card>{LONG_TEXT}</Card>
-    </State>
-    <State name="card, empty">
-      <Card>{null}</Card>
-    </State>
-    <State name="section">
-      <Section title={`Checks on ${surface}`} level={3}>
+export const CARD_STATES: readonly BenchState[] = [
+  { name: "card", draw: () => <Card>Two checks ran and both passed.</Card> },
+  { name: "card, long text", draw: () => <Card>{LONG}</Card> },
+  { name: "card, empty", draw: () => <Card>{null}</Card> },
+  {
+    name: "section",
+    draw: (surface) => (
+      <Section title={`Checks on ${surface}`} level={4}>
         Two checks ran and both passed.
       </Section>
-    </State>
-    <State name="section, with a control">
+    ),
+  },
+  {
+    name: "section, with a control",
+    draw: (surface) => (
       <Section
         title={`Runners on ${surface}`}
-        level={3}
+        level={4}
         action={<Button dense>Add</Button>}
       >
         One runner is idle.
       </Section>
-    </State>
-    <State name="section, long text">
-      <Section title={`${LONG_TEXT} on ${surface}`} level={3}>
-        {LONG_TEXT}
+    ),
+  },
+  {
+    name: "section, long text",
+    draw: (surface) => (
+      <Section title={`${LONG} on ${surface}`} level={4}>
+        {LONG}
       </Section>
-    </State>
-    <State name="divider">
+    ),
+  },
+  {
+    name: "divider",
+    draw: () => (
       <Card>
         Above
         <Divider />
         Below
       </Card>
-    </State>
-  </>
-);
-
-export const CardBench = () => <OnSurfaces states={states} />;
+    ),
+  },
+];

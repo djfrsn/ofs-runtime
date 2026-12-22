@@ -3,15 +3,17 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { COLOUR_TOKENS } from "../../../src/app/server/colour-tokens.ts";
 import { asHex } from "./colours.tsx";
-import { SECTIONS } from "./sections.tsx";
+import { SECTIONS } from "./sections.ts";
 import { Workbench } from "./workbench.tsx";
 
-function open() {
+function open(section: string | null = null) {
   onTestFinished(() => {
     window.localStorage.clear();
     document.documentElement.removeAttribute("data-mode");
   });
-  render(<Workbench openStorage={() => window.localStorage} />);
+  render(
+    <Workbench openStorage={() => window.localStorage} section={section} />,
+  );
 }
 
 const tokensIn = (region: string) =>
@@ -54,24 +56,63 @@ test("each other group is drawn", () => {
   expect(counts).toEqual([15, 6, 5, 4, 7, 6]);
 });
 
+/** The addresses the navigation marks as this page. */
+const marked = () =>
+  within(screen.getByRole("navigation", { name: "Sections" }))
+    .getAllByRole("link")
+    .filter((link) => link.getAttribute("aria-current") === "page")
+    .map((link) => link.getAttribute("href"));
+
+/** The states drawn on a surface, each a labelled group. */
+const drawnOn = (surface: string) => [
+  ...document.querySelectorAll(`[data-surface="${surface}"] > .bench-state`),
+];
+
 test.each(SECTIONS)(
-  "the section of $title is drawn alone, its link marked, and React reports nothing",
-  ({ id, title }) => {
+  "$title is drawn alone in each of its states, its link marked, and React reports nothing",
+  async ({ id, title, states, on = ["window", "card"] }) => {
+    // React reports two parts of one key, and an attribute it does not know.
     const reported = vi.spyOn(console, "error").mockReturnValue();
     onTestFinished(() => reported.mockRestore());
-    render(<Workbench openStorage={() => window.localStorage} section={id} />);
-    const section = screen.getByRole("region", { name: title });
-    expect(section.querySelectorAll(".bench-state").length).toBeGreaterThan(1);
-    expect(screen.queryByRole("region", { name: "Colours" })).toBeNull();
-    const link = document.querySelector('[aria-current="page"]');
-    expect(link?.getAttribute("href")).toBe(`/workbench?section=${id}`);
+    // The test DOM lays nothing out, and a list in view of no height draws no rows.
+    for (const side of ["clientHeight", "offsetHeight"] as const) {
+      const height = vi
+        .spyOn(HTMLElement.prototype, side, "get")
+        .mockReturnValue(360);
+      onTestFinished(() => height.mockRestore());
+    }
+    open(id);
     expect(reported.mock.calls).toEqual([]);
+    expect(screen.getByRole("region", { name: title })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Colours" })).toBeNull();
+    expect(marked()).toEqual([`/workbench?section=${id}`]);
+    const names = states.map(({ name }) => name);
+    expect(new Set(names).size).toBe(names.length);
+    expect(document.querySelectorAll("[data-surface]")).toHaveLength(on.length);
+    for (const surface of on) {
+      const drawn = drawnOn(surface);
+      expect(drawn.map((one) => one.getAttribute("aria-label"))).toEqual(
+        states
+          .filter(({ only = surface }) => only === surface)
+          .map(({ name }) => name),
+      );
+    }
+    // Only a state with nothing to draw, or an icon's, may be without words. A toast comes after
+    // the page.
+    const bare = () =>
+      on
+        .flatMap(drawnOn)
+        .filter((one) => one.lastElementChild?.textContent === "")
+        .map((one) => one.getAttribute("aria-label") ?? "")
+        .filter((name) => !/empty$|^No text$|^icon/i.test(name));
+    await expect.poll(bare).toEqual([]);
   },
 );
 
 test("a section that does not exist is said so", () => {
-  render(<Workbench openStorage={() => window.localStorage} section="none" />);
+  open("none");
   expect(screen.getByText(/There is no section “none”/)).toBeTruthy();
+  expect(marked()).toEqual([]);
 });
 
 test("the mode is chosen here", () => {

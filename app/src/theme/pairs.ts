@@ -104,6 +104,13 @@ export const PAIR_RULES: readonly PairRule[] = [
     colours: ["status-ok"],
     on: ["surface-window", "surface-card"],
   },
+  // The mark of a state in a table's row that is under the pointer or pressed. `status-ok` itself is
+  // under 3:1 there in light.
+  {
+    use: "mark",
+    colours: ["status-ok-ink", "status-fail"],
+    on: ["surface-hover", "surface-active"],
+  },
   {
     use: "mark",
     colours: [

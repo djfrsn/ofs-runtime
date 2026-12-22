@@ -1,8 +1,8 @@
 /**
  * How the controls of the new control room move, in a real browser: what moves takes the motion
- * tokens and has ended within its duration, only what is live moves by itself, a change of state and
- * a press are drawn at once, and under reduced motion nothing moves and nothing is lost. How what is
- * open closes is in `controls-closing.test.ts`.
+ * tokens and has ended within its duration, a change of state and a press are drawn at once, and
+ * under reduced motion nothing moves and nothing is lost. How what is open closes is in
+ * `controls-closing.test.ts`; that nothing else moves by itself is in `sections.test.ts`.
  */
 import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
@@ -12,12 +12,11 @@ import {
   inState,
   type Move,
   movesOf,
-  SECTIONS,
   servedSections,
   settled,
   state,
   style,
-} from "./controls-support.js";
+} from "./support.js";
 
 const onSection = servedSections();
 
@@ -162,10 +161,11 @@ const EASE = "cubic-bezier(0.2, 0.7, 0.2, 1)";
 const EASE_PULSE = "cubic-bezier(0.45, 0, 0.55, 1)";
 const tokenMs = async (page: Page, token: string) =>
   Math.round(
-    Number.parseFloat(await computed(page, "transitionDuration", token)) * 1000,
+    Number.parseFloat(await computed(page, "transition-duration", token)) *
+      1000,
   );
 const tokenCurve = (page: Page, token: string) =>
-  computed(page, "transitionTimingFunction", token);
+  computed(page, "transition-timing-function", token);
 
 describe("what an act moves", () => {
   it.each(ANIMATED)(
@@ -258,24 +258,14 @@ describe("what is live", () => {
       );
     },
   );
-
-  it("nothing else moves by itself", async () => {
-    for (const { id } of SECTIONS)
-      await onSection(id, async (page) => {
-        await settled(page);
-        const others = await page.evaluate<number>(
-          "document.getAnimations().filter((a) => !a.effect.target.classList.contains('kit-live')).length",
-        );
-        expect(others, id).toBe(0);
-      });
-  });
 });
 
 describe("what is drawn at once", () => {
   it("a run that fails has its word and its colour in one frame", async () => {
     await onSection("pill", async (page) => {
       const mark = state(page, "run, live").locator(".kit-live");
-      expect(await style(mark, "background-color")).toBe(
+      // The mark of a run is a ring.
+      expect(await style(mark, "border-top-color")).toBe(
         await colour(page, "status-run"),
       );
       const change = "turns from run to fail";

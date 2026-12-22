@@ -1,34 +1,43 @@
-import { LONG_TEXT, OnSurfaces, State } from "../workbench/states.tsx";
+import type { BenchState } from "../workbench/bench.tsx";
 import { Button } from "./button.tsx";
+import { LONG } from "./samples.ts";
 import { Tooltip } from "./tooltip.tsx";
 
-const states = () => (
-  <>
-    <State name="closed">
+export const TOOLTIP_STATES: readonly BenchState[] = [
+  {
+    name: "closed",
+    draw: () => (
       <Tooltip text="Starts a new turn">
         <Button>Retry</Button>
       </Tooltip>
-    </State>
-    <State name="open" wide>
+    ),
+  },
+  {
+    name: "open",
+    draw: () => (
       <div className="bench-room">
         <Tooltip text="Starts a new turn" open>
           <Button>Retry</Button>
         </Tooltip>
       </div>
-    </State>
-    <State name="open, long text" wide>
+    ),
+  },
+  {
+    name: "open, long text",
+    draw: () => (
       <div className="bench-room">
-        <Tooltip text={LONG_TEXT} open>
+        <Tooltip text={LONG} open>
           <Button>Retry</Button>
         </Tooltip>
       </div>
-    </State>
-    <State name="no text">
+    ),
+  },
+  {
+    name: "no text",
+    draw: () => (
       <Tooltip text="" open>
         <Button>Retry</Button>
       </Tooltip>
-    </State>
-  </>
-);
-
-export const TooltipBench = () => <OnSurfaces states={states} />;
+    ),
+  },
+];

@@ -1,0 +1,33 @@
+import "./text.css";
+
+/** The type styles a heading may take. The level is its place in the page's outline, not a look. */
+export type HeadingLook = "display" | "page" | "section" | "card" | "overline";
+
+const LEVELS = { 1: "h1", 2: "h2", 3: "h3", 4: "h4" } as const;
+
+/** Without words there is no heading: an empty one is announced and says nothing. */
+export function Heading(props: {
+  readonly text: string;
+  readonly level: keyof typeof LEVELS;
+  readonly look?: HeadingLook;
+}) {
+  const { text, level, look = "section" } = props;
+  if (text.trim() === "") return null;
+  const Level = LEVELS[level];
+  return (
+    <Level className="ofs-heading" data-look={look}>
+      {text}
+    </Level>
+  );
+}
+
+/** A text as it was written, its line breaks kept: a sentence, or code in the monospace face. */
+export function Text(props: {
+  readonly text: string;
+  readonly kind?: "plain" | "code";
+}) {
+  const { text, kind = "plain" } = props;
+  if (text.trim() === "") return null;
+  if (kind === "code") return <code className="ofs-code">{text}</code>;
+  return <p className="ofs-text">{text}</p>;
+}

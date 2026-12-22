@@ -2,8 +2,9 @@
 import { Toast as Base } from "@base-ui/react/toast";
 import type { ReactNode, RefObject } from "react";
 import { IconButton } from "./button.tsx";
-import { CloseIcon } from "./icons.tsx";
-import { type State, wordOf } from "./pill.tsx";
+import { Icon } from "./icon.tsx";
+import { wordOf } from "./pill.tsx";
+import { type State, StateMark } from "./state-mark.tsx";
 import "./toast.css";
 
 /** With more than this the oldest are hidden until there is room. */
@@ -37,10 +38,6 @@ export function useToast(): (message: ToastMessage) => void {
   };
 }
 
-/** The mark of a toast is the dot of a pill, which beats while something runs. */
-const markOf = (state: State | undefined) =>
-  state === "run" ? "kit-toast-mark kit-live" : "kit-toast-mark";
-
 /** The newest is on top and the others keep their place under it. */
 function ToastList() {
   const { toasts } = Base.useToastManager<ToastData>();
@@ -52,10 +49,8 @@ function ToastList() {
         swipeDirection={[]}
         className="kit-toast"
       >
-        <span
-          className={markOf(toast.data?.state)}
-          data-state={toast.data?.state}
-        />
+        {/* It runs while it is shown: what has ended is another toast. */}
+        <StateMark state={toast.data?.state ?? "none"} live />
         <div className="kit-toast-text">
           <Base.Title className="kit-toast-title" render={<p />} />
           <div className="kit-toast-more">
@@ -65,7 +60,7 @@ function ToastList() {
         </div>
         <Base.Close
           aria-hidden={false}
-          render={<IconButton label="Close" icon={<CloseIcon />} />}
+          render={<IconButton label="Close" icon={<Icon name="close" />} />}
         />
       </Base.Root>
     );

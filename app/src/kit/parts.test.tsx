@@ -10,12 +10,15 @@ import { Command } from "./command.tsx";
 import {
   Empty,
   ErrorNotice,
+  InPlace,
   Loading,
+  READY,
   Stale,
   Unavailable,
 } from "./data-state.tsx";
 import { Dialog, DialogClose, Popover } from "./overlay.tsx";
 import { Badge, CountPill, SourcePill, StatusPill } from "./pill.tsx";
+import { StateWord } from "./state-word.tsx";
 import { ToastProvider, useToast } from "./toast.tsx";
 import { Tooltip } from "./tooltip.tsx";
 
@@ -45,6 +48,42 @@ test("only a live run beats", () => {
   expect(live()).not.toBeNull();
   page.rerender(<StatusPill state="fail" live />);
   expect(live()).toBeNull();
+});
+
+test("a tone has the mark of its state, and only one that is pending beats", () => {
+  const tones = ["neutral", "good", "warning", "bad", "pending"] as const;
+  const { container } = render(
+    tones.map((tone) => <StateWord key={tone} tone={tone} word="" live />),
+  );
+  const marks = [...container.querySelectorAll(".kit-mark")];
+  expect(marks.map((mark) => mark.getAttribute("data-state"))).toEqual([
+    "none",
+    "ok",
+    "warn",
+    "fail",
+    "run",
+  ]);
+  expect(marks.map((mark) => mark.classList.contains("kit-live"))).toEqual([
+    false,
+    false,
+    false,
+    false,
+    true,
+  ]);
+  expect(container.textContent).toBe(tones.join(""));
+});
+
+test("a part without its data says so in one line, with the mark of a run while it loads", () => {
+  const page = render(<InPlace state={{ kind: "loading" }} empty="None" />);
+  expect(page.container.textContent).toBe("Loading");
+  expect(page.container.querySelector(".kit-live")).not.toBeNull();
+  page.rerender(
+    <InPlace state={{ kind: "error", message: "No store" }} empty="None" />,
+  );
+  expect(page.container.textContent).toBe("ErrorNo store");
+  expect(page.container.querySelector(".kit-live")).toBeNull();
+  page.rerender(<InPlace state={READY} empty="None" />);
+  expect(page.container.textContent).toBe("None");
 });
 
 test("a count says of what, and a source that it is one", () => {

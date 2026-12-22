@@ -1,0 +1,50 @@
+.ofs-progress {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--ofs-space-2) var(--ofs-space-4);
+}
+
+.ofs-progress-label {
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-label);
+  overflow-wrap: anywhere;
+}
+
+.ofs-progress-said {
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.ofs-progress-track {
+  display: flex;
+  overflow: hidden;
+  height: var(--ofs-size-progress);
+  grid-column: 1 / -1;
+}
+
+.ofs-progress-track[data-look="bar"] {
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-surface-active);
+}
+
+.ofs-progress-track[data-look="segments"] {
+  gap: var(--ofs-space-1);
+}
+
+.ofs-progress-fill {
+  width: 100%;
+  background: var(--ofs-accent);
+  transition: transform var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.ofs-progress-segment {
+  flex: 1;
+  background: var(--ofs-surface-active);
+  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.ofs-progress-segment[data-done="true"] {
+  background: var(--ofs-accent);
+}

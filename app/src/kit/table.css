@@ -1,0 +1,220 @@
+/* The columns are fixed: their width follows their size and never the rows on the page. */
+.ofs-table {
+  min-width: 0;
+  color: var(--ofs-ink-700);
+}
+
+/* A container, so that a column can be a part of its width (`wholeWidth` in table.tsx). */
+.ofs-table-scroller {
+  container-type: inline-size;
+  overflow-x: auto;
+}
+
+.ofs-table table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+
+.ofs-table col[data-size="small"] {
+  width: var(--ofs-size-column-small);
+}
+
+.ofs-table col[data-size="medium"] {
+  width: var(--ofs-size-column-medium);
+}
+
+.ofs-table col[data-size="large"] {
+  width: var(--ofs-size-column-large);
+}
+
+.ofs-table th,
+.ofs-table td {
+  box-sizing: border-box;
+  height: var(--ofs-size-row);
+  padding: 0 var(--ofs-space-3);
+  border-bottom: var(--ofs-border-width) solid var(--ofs-line-row);
+  text-align: start;
+}
+
+.ofs-table th {
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-micro);
+  font-weight: var(--ofs-text-label-weight);
+}
+
+.ofs-table td {
+  font: var(--ofs-text-body);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.ofs-table [data-type="number"] {
+  text-align: end;
+}
+
+.ofs-table-words {
+  display: block;
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-table :is(.ofs-link, .ofs-unlinked) {
+  max-width: 100%;
+}
+
+.ofs-table .ofs-link-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ofs-table [data-whole="true"] td {
+  padding-block: var(--ofs-space-2);
+}
+
+.ofs-table [data-whole="true"] td :is(.ofs-table-words, .ofs-link-text) {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* The ring of a link in a cell is drawn inside the cell, which cuts what passes its edge. */
+.ofs-table .ofs-link:is(:focus-visible, [data-force="focus"] *) {
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+.ofs-table .ofs-table-held {
+  padding: 0;
+}
+
+.ofs-table .ofs-table-notice {
+  padding-block: var(--ofs-space-4);
+}
+
+/* The words of a header, which sort by it: as quiet as a header, so not a button of the kit. */
+.ofs-table-sort {
+  display: inline-flex;
+  box-sizing: border-box;
+  min-width: var(--ofs-size-hit);
+  max-width: 100%;
+  height: var(--ofs-size-hit);
+  align-items: center;
+  gap: var(--ofs-space-1);
+  margin-inline: calc(-1 * var(--ofs-space-2));
+  padding: 0 var(--ofs-space-2);
+  border: 0;
+  border-radius: var(--ofs-radius-sm);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.ofs-table-sort:is(:hover, [data-force="hover"] *) {
+  background: var(--ofs-surface-hover);
+}
+
+.ofs-table-sort:is(:active, [data-force="pressed"] *) {
+  background: var(--ofs-surface-active);
+  transition: none;
+}
+
+/* The scroller cuts what passes its edge, so the ring of a header is inside it. */
+.ofs-table-sort:is(:focus-visible, [data-force="focus"] *) {
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+/* The arrow has its place before the column is sorted by, so nothing moves when it is. */
+.ofs-table-arrow {
+  display: inline-flex;
+  flex: none;
+}
+
+.ofs-table-arrow[data-direction="none"] {
+  visibility: hidden;
+}
+
+.ofs-table-sort:is(:hover, :focus-visible, [data-force="hover"] *)
+  .ofs-table-arrow {
+  visibility: visible;
+}
+
+.ofs-table [aria-sort="ascending"],
+.ofs-table [aria-sort="descending"] {
+  color: var(--ofs-ink-900);
+}
+
+/* A row that is a link: the link of its first cell covers it, and other links stand above that. */
+.ofs-table tr[data-link="true"] {
+  position: relative;
+  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.ofs-table tr[data-link="true"]:is(:hover, [data-force="hover"] *) {
+  background: var(--ofs-surface-hover);
+}
+
+.ofs-table tr[data-link="true"]:is(:active, [data-force="pressed"] *) {
+  background: var(--ofs-surface-active);
+  transition: none;
+}
+
+/* The green that is still seen on the fill of a row (src/theme/pairs.ts). */
+.ofs-table tr[data-link="true"] .kit-mark[data-state="ok"] {
+  color: var(--ofs-status-ok-ink);
+}
+
+.ofs-table-link {
+  color: var(--ofs-ink-900);
+  text-decoration: none;
+}
+
+.ofs-table-link::after {
+  position: absolute;
+  content: "";
+  inset: 0;
+}
+
+/* Its ring is around the row that it covers, and inside it for the scroller. */
+.ofs-table-link:is(:focus-visible, [data-force="focus"] *) {
+  outline: none;
+}
+
+.ofs-table-link:is(:focus-visible, [data-force="focus"] *)::after {
+  outline: var(--ofs-focus-ring);
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+/* The accent is not read on the fill of a row, so a link there takes the ink and keeps its line. */
+.ofs-table tr[data-link="true"] .ofs-link {
+  position: relative;
+  z-index: 1;
+  color: var(--ofs-ink-900);
+}
+
+.ofs-table tr[data-link="true"] .ofs-link .ofs-link-text {
+  text-decoration-color: var(--ofs-accent);
+}
+
+.ofs-table-foot {
+  display: flex;
+  min-height: var(--ofs-size-row);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ofs-space-2);
+  padding: var(--ofs-space-1) var(--ofs-space-3);
+}
+
+.ofs-table-said {
+  flex: 1;
+  margin: 0;
+}
+
+.ofs-table-said,
+.ofs-table-page {
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}

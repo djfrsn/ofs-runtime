@@ -1,7 +1,6 @@
 /** Small marks beside a name: a badge, a state with its word, a count, and where a thing is from. */
 import "./pill.css";
-
-export type State = "ok" | "fail" | "run" | "warn" | "merge";
+import { type State, StateMark } from "./state-mark.tsx";
 
 /** The word of each state when the caller has no better one. */
 const STATE_WORDS = {
@@ -26,8 +25,9 @@ export function Badge(props: { readonly text: string }) {
 }
 
 /**
- * A state and its word. Without a word, or with an empty one, it has the state's own: a pill never
- * tells a state by its colour. It has no transition, so a new state is there in one frame.
+ * A state, with its mark and its word. Without a word, or with an empty one, it has the state's own:
+ * a pill never tells a state by its colour. It has no transition, so a new state is there in one
+ * frame.
  */
 export function StatusPill(props: {
   readonly state: State;
@@ -35,13 +35,11 @@ export function StatusPill(props: {
   /** For `run`: something is happening now, and the mark beats. */
   readonly live?: boolean;
 }) {
-  const { state, word, live = false } = props;
+  const { state, word, live } = props;
   const shown = wordOf(state, word);
   return (
     <span className="kit-pill" data-state={state} title={shown}>
-      {state === "run" && (
-        <span className={live ? "kit-pill-mark kit-live" : "kit-pill-mark"} />
-      )}
+      <StateMark state={state} live={live} />
       <span className="kit-pill-word">{shown}</span>
     </span>
   );

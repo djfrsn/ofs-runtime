@@ -4,7 +4,8 @@
  */
 import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
-import { colour, SECTIONS, servedSections, state } from "./controls-support.js";
+import { SECTIONS } from "./sections.js";
+import { colour, servedSections, state } from "./support.js";
 
 const onSection = servedSections();
 

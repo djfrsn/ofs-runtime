@@ -14,14 +14,27 @@
   visibility: hidden;
 }
 
-.kit-loading-word {
-  display: flex;
-  align-items: center;
+.kit-loading-said {
   align-self: start;
   margin: 0;
   color: var(--ofs-ink-500);
   font: var(--ofs-text-body);
+}
+
+.kit-loading-word {
+  display: inline-flex;
+  align-items: center;
   gap: var(--ofs-space-2);
+}
+
+.kit-in-place {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-body);
+  gap: var(--ofs-space-1) var(--ofs-space-3);
+  overflow-wrap: anywhere;
 }
 
 .kit-notice {

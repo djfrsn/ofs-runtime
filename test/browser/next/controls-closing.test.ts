@@ -10,7 +10,7 @@ import {
   servedSections,
   settled,
   state,
-} from "./controls-support.js";
+} from "./support.js";
 
 const onSection = servedSections();
 
@@ -146,11 +146,15 @@ describe("what closes", () => {
         await openFully(page, closing);
         const token = await computed(
           page,
-          "transitionDuration",
+          "transition-duration",
           "duration-hover",
         );
         const duration = Number.parseFloat(token) * 1000;
-        const easing = await computed(page, "transitionTimingFunction", "ease");
+        const easing = await computed(
+          page,
+          "transition-timing-function",
+          "ease",
+        );
         for (const { frames, topBefore, gone } of await fadesOf(
           page,
           closing,

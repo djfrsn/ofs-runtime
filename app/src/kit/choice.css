@@ -200,13 +200,3 @@
 .kit-card:has(:disabled) {
   background: var(--ofs-surface-muted);
 }
-
-/* The ring is the card's: the card is what is chosen. */
-.kit-card:is(:has(:focus-visible), [data-force="focus"] *) {
-  outline: var(--ofs-focus-ring);
-  outline-offset: var(--ofs-focus-offset);
-}
-
-.kit-card-input:focus-visible {
-  outline: none;
-}

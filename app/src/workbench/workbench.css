@@ -62,74 +62,13 @@
 .bench-nav a {
   display: inline-flex;
   align-items: center;
+  min-width: var(--ofs-size-hit);
   min-height: var(--ofs-size-hit);
   color: var(--ofs-accent);
 }
 
 .bench-nav a[aria-current="page"] {
   color: var(--ofs-ink-900);
-}
-
-/* A component's section. Nothing here reaches into a component: its look is its own. */
-.bench-component {
-  padding: var(--ofs-space-6) var(--ofs-space-8) var(--ofs-space-8);
-}
-
-.bench-component > section > h2 {
-  margin: 0 0 var(--ofs-space-3);
-  color: var(--ofs-ink-900);
-  font: var(--ofs-text-section-title);
-}
-
-.bench-on {
-  padding: var(--ofs-space-3) var(--ofs-space-4);
-  border: 1px solid var(--ofs-line-hairline);
-}
-
-.bench-states {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--ofs-space-6);
-}
-
-.bench-state {
-  max-width: 320px;
-  min-width: 0;
-}
-
-.bench-state[data-wide="true"] {
-  flex: 0 0 480px;
-  max-width: 100%;
-}
-
-.bench-on > .bench-value,
-.bench-state > .bench-value {
-  margin: 0 0 var(--ofs-space-2);
-}
-
-/* Room for a popup that is held open: over its control, or (large) under it. */
-.bench-room {
-  padding: 72px 0 0 120px;
-}
-
-.bench-room[data-size="large"] {
-  min-height: 240px;
-  padding: 0;
-}
-
-/* Holds what is drawn over the whole page: `contain` makes `fixed` mean this box. */
-.bench-stage {
-  width: 560px;
-  max-width: 100%;
-  height: 320px;
-  overflow: hidden;
-  contain: layout;
-}
-
-/* Room for five toasts, also where the reader's text is larger. */
-.bench-stage[data-size="large"] {
-  height: 600px;
 }
 
 .bench-main h2,

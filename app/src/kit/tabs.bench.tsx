@@ -1,10 +1,5 @@
-import {
-  LONG_TEXT,
-  OnSurfaces,
-  State,
-  Touched,
-  useHeld,
-} from "../workbench/states.tsx";
+import { type BenchState, touched, useHeld } from "../workbench/bench.tsx";
+import { LONG } from "./samples.ts";
 import { Tabs } from "./tabs.tsx";
 
 const ITEMS = [
@@ -16,8 +11,8 @@ const WITH_DISABLED = [
   ...ITEMS,
   { value: "cost", label: "Cost", content: "", disabled: true },
 ];
-const LONG = [
-  { value: "log", label: LONG_TEXT, content: LONG_TEXT },
+const WITH_LONG = [
+  { value: "log", label: LONG, content: LONG },
   ...ITEMS.slice(1),
 ];
 
@@ -37,20 +32,19 @@ function Views(props: {
   );
 }
 
-const states = () =>
-  (["underline", "pill"] as const).map((look) => (
-    <div key={look} className="bench-states">
-      <Touched
-        of={`${look}, one selected`}
-        draw={() => <Views look={look} />}
-      />
-      <State name={`${look}, disabled`}>
-        <Views look={look} items={WITH_DISABLED} />
-      </State>
-      <State name={`${look}, long text`}>
-        <Views look={look} items={LONG} />
-      </State>
-    </div>
-  ));
+const statesOf = (look: "underline" | "pill"): BenchState[] => [
+  ...touched(`${look}, one selected`, () => <Views look={look} />),
+  {
+    name: `${look}, disabled`,
+    draw: () => <Views look={look} items={WITH_DISABLED} />,
+  },
+  {
+    name: `${look}, long text`,
+    draw: () => <Views look={look} items={WITH_LONG} />,
+  },
+];
 
-export const TabsBench = () => <OnSurfaces states={states} />;
+export const TABS_STATES: readonly BenchState[] = [
+  ...statesOf("underline"),
+  ...statesOf("pill"),
+];

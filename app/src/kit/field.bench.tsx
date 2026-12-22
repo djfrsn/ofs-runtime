@@ -1,39 +1,41 @@
-import { LONG_TEXT, OnSurfaces, State, Touched } from "../workbench/states.tsx";
+import { type BenchState, touched } from "../workbench/bench.tsx";
 import { TextArea, TextField } from "./field.tsx";
-
-const FIELDS = [
-  { of: "field", Field: TextField },
-  { of: "textarea", Field: TextArea },
-];
+import { LONG } from "./samples.ts";
 
 const HINT = "Shown wherever the task is listed.";
 
-const states = () =>
-  FIELDS.map(({ of, Field }) => (
-    <div key={of} className="bench-states">
-      <Touched
-        of={of}
-        draw={() => <Field label="Name" hint={HINT} defaultValue="Fix login" />}
-      />
-      <State name={`${of}, empty`}>
-        <Field label="Name" placeholder="A few words" />
-      </State>
-      <State name={`${of}, disabled`}>
-        <Field label="Name" hint={HINT} defaultValue="Fix login" disabled />
-      </State>
-      <State name={`${of}, error`}>
-        <Field label="Name" hint={HINT} error="Give the task a name." />
-      </State>
-      <State name={`${of}, long text`}>
-        <Field
-          label={LONG_TEXT}
-          hint={LONG_TEXT}
-          defaultValue={`${LONG_TEXT} ${LONG_TEXT}`}
-        />
-      </State>
-    </div>
-  ));
+const statesOf = (
+  of: string,
+  Field: typeof TextField | typeof TextArea,
+): BenchState[] => [
+  ...touched(of, () => (
+    <Field label="Name" hint={HINT} defaultValue="Fix login" />
+  )),
+  {
+    name: `${of}, empty`,
+    draw: () => <Field label="Name" placeholder="A few words" />,
+  },
+  {
+    name: `${of}, disabled`,
+    draw: () => (
+      <Field label="Name" hint={HINT} defaultValue="Fix login" disabled />
+    ),
+  },
+  {
+    name: `${of}, error`,
+    draw: () => (
+      <Field label="Name" hint={HINT} error="Give the task a name." />
+    ),
+  },
+  {
+    name: `${of}, long text`,
+    draw: () => (
+      <Field label={LONG} hint={LONG} defaultValue={`${LONG} ${LONG}`} />
+    ),
+  },
+];
 
-export const FieldBench = () => (
-  <OnSurfaces states={states} on={["surface-window", "surface-card"]} />
-);
+export const FIELD_STATES: readonly BenchState[] = [
+  ...statesOf("field", TextField),
+  ...statesOf("textarea", TextArea),
+];

@@ -9,7 +9,7 @@ import { expect, test, vi } from "vitest";
 import { Button, IconButton } from "./button.tsx";
 import { Checkbox, OptionCards, RadioGroup, Switch } from "./choice.tsx";
 import { TextArea, TextField } from "./field.tsx";
-import { CloseIcon } from "./icons.tsx";
+import { Icon } from "./icon.tsx";
 import { Select } from "./select.tsx";
 import { Tabs } from "./tabs.tsx";
 
@@ -19,7 +19,7 @@ test("a button is a button, and does not submit unless it says so", () => {
     <>
       <Button onClick={click}>Retry</Button>
       <Button type="submit">Send</Button>
-      <IconButton label="Close" icon={<CloseIcon />} onClick={click} />
+      <IconButton label="Close" icon={<Icon name="close" />} onClick={click} />
     </>,
   );
   const retry = screen.getByRole("button", { name: "Retry" });

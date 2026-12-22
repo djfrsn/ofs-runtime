@@ -47,12 +47,9 @@
   color: var(--ofs-status-merge);
 }
 
-.kit-pill .kit-pill-mark {
-  flex: none;
-  width: var(--ofs-size-dot);
-  height: var(--ofs-size-dot);
-  border-radius: var(--ofs-radius-pill);
-  background: var(--ofs-status-run);
+/* On the state's own background its mark takes the ink of the word, which is seen there. */
+.kit-pill .kit-mark:is([data-state="ok"], [data-state="warn"]) {
+  color: inherit;
 }
 
 .kit-count {

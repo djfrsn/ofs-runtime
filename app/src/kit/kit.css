@@ -7,12 +7,32 @@
   box-sizing: border-box;
 }
 
-[data-force="focus"] :is(button, input, textarea):not(.kit-card-input) {
+/*
+ * The focus ring. `styles/base.css` draws it on what has the focus; here it is drawn on what is
+ * forced, and on a `kit-ringed` label in place of the input it holds.
+ */
+[data-force="focus"]
+  :where(
+    :is(
+      a,
+      button,
+      input,
+      textarea,
+      summary,
+      .recharts-surface,
+      .ofs-timeline
+    ):not(.kit-ringed *)
+  ),
+.kit-ringed:is(:has(:focus-visible), [data-force="focus"] *) {
   outline: var(--ofs-focus-ring);
   outline-offset: var(--ofs-focus-offset);
 }
 
-/* Read aloud, not drawn. */
+.kit-ringed :focus-visible {
+  outline: none;
+}
+
+/* Read aloud and reached by the keyboard, not drawn. */
 .kit-spoken {
   position: absolute;
   overflow: hidden;
@@ -22,22 +42,52 @@
   white-space: nowrap;
 }
 
-/* Something live: the one thing that moves by itself. Its word stands beside it. */
-.kit-live {
+/*
+ * The mark of a state (state-mark.tsx): a shape and a colour for each. No transition: a change of
+ * state is instant, the word and the mark in one frame.
+ */
+.kit-mark {
   flex: none;
   width: var(--ofs-size-dot);
   height: var(--ofs-size-dot);
-  border-radius: var(--ofs-radius-pill);
   background: currentcolor;
-  animation: var(--ofs-animation-pulse);
 }
 
-.kit-icon {
-  flex: none;
-  width: var(--ofs-size-icon);
-  height: var(--ofs-size-icon);
-  fill: none;
-  stroke: currentcolor;
+.kit-mark[data-state="none"] {
+  border: var(--ofs-border-width) solid var(--ofs-ink-300);
+  border-radius: var(--ofs-radius-pill);
+  background: transparent;
+}
+
+.kit-mark[data-state="ok"] {
+  border-radius: var(--ofs-radius-pill);
+  color: var(--ofs-status-ok);
+}
+
+.kit-mark[data-state="fail"] {
+  color: var(--ofs-status-fail);
+}
+
+.kit-mark[data-state="run"] {
+  border: var(--ofs-border-mark) solid currentcolor;
+  border-radius: var(--ofs-radius-pill);
+  background: transparent;
+  color: var(--ofs-status-run);
+}
+
+.kit-mark[data-state="warn"] {
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  color: var(--ofs-status-warn);
+}
+
+.kit-mark[data-state="merge"] {
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  color: var(--ofs-status-merge);
+}
+
+/* A run that is live: the one thing that moves by itself. */
+.kit-live {
+  animation: var(--ofs-animation-pulse);
 }
 
 /* Several words in one place, one of them shown: the place is as wide as the widest. */

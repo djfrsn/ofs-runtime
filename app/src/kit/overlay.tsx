@@ -3,7 +3,7 @@ import { Dialog as BaseDialog } from "@base-ui/react/dialog";
 import { Popover as BasePopover } from "@base-ui/react/popover";
 import type { ReactElement, ReactNode, RefObject } from "react";
 import { IconButton } from "./button.tsx";
-import { CloseIcon } from "./icons.tsx";
+import { Icon } from "./icon.tsx";
 import "./overlay.css";
 
 export function Popover(props: {
@@ -64,7 +64,7 @@ export function Dialog(props: {
               {title}
             </BaseDialog.Title>
             <BaseDialog.Close
-              render={<IconButton label="Close" icon={<CloseIcon />} />}
+              render={<IconButton label="Close" icon={<Icon name="close" />} />}
             />
           </div>
           {description !== undefined && (

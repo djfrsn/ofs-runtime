@@ -62,6 +62,22 @@
   padding: var(--ofs-space-1) var(--ofs-space-3);
 }
 
+/* One that is on: what it stands for is so until the next press. */
+.kit-button[aria-pressed="true"] {
+  --kit-fill: var(--ofs-accent-wash);
+  --kit-line: var(--ofs-accent);
+}
+
+/* On its fill the mark of a button that works takes the ink of its word. */
+.kit-button .kit-mark[data-state="run"] {
+  color: inherit;
+}
+
+/* One that is off and keeps the focus; one that works is refused too, and keeps its look. */
+.kit-button[aria-disabled="true"]:not([aria-busy="true"]) {
+  color: var(--ofs-ink-disabled);
+}
+
 /* One that holds a popover or a dialog open stays filled; a tooltip leaves its control as it is. */
 .kit-button:not(:disabled, [aria-disabled="true"]):is(
   :hover,

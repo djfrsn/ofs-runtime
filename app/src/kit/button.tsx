@@ -1,6 +1,7 @@
 /** A button with a label, and one with an icon and a name. */
 import type { ComponentPropsWithRef, ReactNode } from "react";
 import "./button.css";
+import { LoadingWord } from "./data-state.tsx";
 import { Swap } from "./swap.tsx";
 
 type NativeButton = Omit<ComponentPropsWithRef<"button">, "className">;
@@ -55,12 +56,7 @@ export function Button(props: ButtonProps) {
             { id: "rest", label: children },
             {
               id: "loading",
-              label: (
-                <>
-                  <span className="kit-live" />
-                  {loadingLabel}
-                </>
-              ),
+              label: <LoadingWord label={loadingLabel} />,
             },
           ]}
         />

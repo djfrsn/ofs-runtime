@@ -1,7 +1,27 @@
-/** What a view shows when it does not simply have its data. Every view uses these. */
+/**
+ * What is shown when there is not simply the data: over a whole view, or in one line inside a part
+ * (`InPlace`). Every view and every part uses these.
+ */
 import type { ReactNode } from "react";
 import "./data-state.css";
 import { Badge, StatusPill } from "./pill.tsx";
+import { StateMark } from "./state-mark.tsx";
+
+/** What a part that is filled with data has to show: its data, or that it has none yet. */
+export type DataState =
+  | { readonly kind: "ready" }
+  | { readonly kind: "loading" }
+  | { readonly kind: "error"; readonly message: string };
+
+export const READY: DataState = { kind: "ready" };
+
+/** That something is awaited: the mark of a run, which pulses, and the words. */
+export const LoadingWord = (props: { readonly label: string }) => (
+  <span className="kit-loading-word">
+    <StateMark state="run" live />
+    {props.label}
+  </span>
+);
 
 /** Not here yet. It is exactly as large as `sizedBy`, so what arrives moves nothing. */
 export function Loading(props: {
@@ -15,11 +35,32 @@ export function Loading(props: {
       <div className="kit-loading-size" aria-hidden="true" inert>
         {props.sizedBy}
       </div>
-      <p role="status" className="kit-loading-word">
-        <span className="kit-live" />
-        {props.label}
+      <p role="status" className="kit-loading-said">
+        <LoadingWord label={props.label} />
       </p>
     </div>
+  );
+}
+
+const errorPill = <StatusPill state="fail" word="Error" />;
+
+/** The line in place of a part's data: that it is loading, what went wrong, or why there is none. */
+export function InPlace(props: {
+  readonly state: DataState;
+  readonly empty: string;
+}) {
+  const { state, empty } = props;
+  return (
+    <span className="kit-in-place">
+      {state.kind === "ready" && empty}
+      {state.kind === "loading" && <LoadingWord label="Loading" />}
+      {state.kind === "error" && (
+        <>
+          {errorPill}
+          <span>{state.message}</span>
+        </>
+      )}
+    </span>
   );
 }
 
@@ -56,11 +97,7 @@ export const Unavailable = (props: NoticeText) => (
 
 /** Something went wrong here. */
 export const ErrorNotice = (props: NoticeText) => (
-  <Notice
-    {...props}
-    role="alert"
-    word={<StatusPill state="fail" word="Error" />}
-  />
+  <Notice {...props} role="alert" word={errorPill} />
 );
 
 const WHEN = new Intl.DateTimeFormat("en-GB", {

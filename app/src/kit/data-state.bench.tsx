@@ -1,4 +1,4 @@
-import { LONG_TEXT, OnSurfaces, State, useHeld } from "../workbench/states.tsx";
+import { type BenchState, useHeld } from "../workbench/bench.tsx";
 import { Button } from "./button.tsx";
 import { Card } from "./card.tsx";
 import {
@@ -8,6 +8,7 @@ import {
   Stale,
   Unavailable,
 } from "./data-state.tsx";
+import { LONG } from "./samples.ts";
 
 const TASKS = (
   <Card>
@@ -49,40 +50,37 @@ function Ages() {
   );
 }
 
-const states = () => (
-  <>
-    <State name="loading">
-      <Arrives />
-    </State>
-    <State name="empty">
+export const DATA_STATES: readonly BenchState[] = [
+  { name: "loading", draw: () => <Arrives /> },
+  {
+    name: "empty",
+    draw: () => (
       <Empty
         what="No task is running."
         next="One starts when it is asked for."
         action={<Button>Start a task</Button>}
       />
-    </State>
-    <State name="stale">
-      <Ages />
-    </State>
-    <State name="unavailable">
+    ),
+  },
+  { name: "stale", draw: () => <Ages /> },
+  {
+    name: "unavailable",
+    draw: () => (
       <Unavailable
         what="The plugin does not answer."
         next="Its page is drawn again when it does. Check that it is started."
       />
-    </State>
-    <State name="error">
+    ),
+  },
+  {
+    name: "error",
+    draw: () => (
       <ErrorNotice
         what="The log cannot be read."
         next="Check that the folder is on this machine, then load it again."
         action={<Button>Load again</Button>}
       />
-    </State>
-    <State name="long text">
-      <ErrorNotice what={LONG_TEXT} next={LONG_TEXT} />
-    </State>
-  </>
-);
-
-export const DataStateBench = () => (
-  <OnSurfaces states={states} on={["surface-window", "surface-card"]} />
-);
+    ),
+  },
+  { name: "long text", draw: () => <ErrorNotice what={LONG} next={LONG} /> },
+];

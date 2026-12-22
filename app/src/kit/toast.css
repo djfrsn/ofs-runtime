@@ -48,11 +48,8 @@
   visibility: hidden;
 }
 
-/* The dot of a status pill, in the middle of the title's first line. */
-.kit-toast-mark {
-  flex: none;
-  width: var(--ofs-size-dot);
-  height: var(--ofs-size-dot);
+/* In the middle of the title's first line. */
+.kit-toast > .kit-mark {
   margin: calc(
       var(--ofs-text-nav-size) *
       var(--ofs-text-nav-line) /
@@ -61,27 +58,6 @@
       2
     )
     0 0;
-  border-radius: var(--ofs-radius-pill);
-}
-
-.kit-toast-mark[data-state="ok"] {
-  background: var(--ofs-status-ok);
-}
-
-.kit-toast-mark[data-state="fail"] {
-  background: var(--ofs-status-fail);
-}
-
-.kit-toast-mark[data-state="run"] {
-  background: var(--ofs-status-run);
-}
-
-.kit-toast-mark[data-state="warn"] {
-  background: var(--ofs-status-warn);
-}
-
-.kit-toast-mark[data-state="merge"] {
-  background: var(--ofs-status-merge);
 }
 
 .kit-toast-text {

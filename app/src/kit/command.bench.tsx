@@ -1,19 +1,19 @@
-import { LONG_TEXT, OnSurfaces, State, Touched } from "../workbench/states.tsx";
+import { type BenchState, touched } from "../workbench/bench.tsx";
 import { Command } from "./command.tsx";
+import { LONG } from "./samples.ts";
 
-const states = () => (
-  <>
-    <Touched of="command" draw={() => <Command command="ofs watch t-12" />} />
-    <State name="copied">
-      <Command command="ofs watch t-12" said="copied" />
-    </State>
-    <State name="not copied">
-      <Command command="ofs watch t-12" said="refused" />
-    </State>
-    <State name="long text">
-      <Command command={`ofs run --request "${LONG_TEXT}"`} />
-    </State>
-  </>
-);
-
-export const CommandBench = () => <OnSurfaces states={states} />;
+export const COMMAND_STATES: readonly BenchState[] = [
+  ...touched("command", () => <Command command="ofs watch t-12" />),
+  {
+    name: "copied",
+    draw: () => <Command command="ofs watch t-12" said="copied" />,
+  },
+  {
+    name: "not copied",
+    draw: () => <Command command="ofs watch t-12" said="refused" />,
+  },
+  {
+    name: "long text",
+    draw: () => <Command command={`ofs run --request "${LONG}"`} />,
+  },
+];
