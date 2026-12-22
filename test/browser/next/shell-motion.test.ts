@@ -191,7 +191,7 @@ describe("the sidebar", () => {
       expect([mark.x + 4, mark.y + 4]).toEqual([icon.x + icon.width, icon.y]);
       expect(icon.x).toBe(plain?.x);
       expect(await style(marks.first(), "background-color")).toBe(
-        await colour(page, "status-warn"),
+        await colour(page, "status-warn-ink"),
       );
       await page.getByRole("button", { name: "Expand the sidebar" }).click();
       expect(await marks.count()).toBe(0);

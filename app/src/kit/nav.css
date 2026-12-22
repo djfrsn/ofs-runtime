@@ -40,7 +40,7 @@
   width: var(--ofs-size-dot);
   height: var(--ofs-size-dot);
   border-radius: var(--ofs-radius-pill);
-  background: var(--ofs-status-warn);
+  background: var(--ofs-status-warn-ink);
 }
 
 .kit-nav-words {

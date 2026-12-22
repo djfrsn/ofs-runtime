@@ -43,7 +43,7 @@ Every name begins with `--ofs-`. The roles:
 | Lines | `line-hairline`, `-node`, `-edge`, `-group`, `-row`; `line-strong` is the dark rule |
 | Accent | `accent` (what a person can act on, and the focus ring), `accent-ring` (a selected node), `accent-wash`, `accent-bubble` |
 | Tour | `tour-bg`, `-head`, `-body`, `-button` |
-| States | `status-ok`, `-fail`, `-run`, `-warn` (needs a person), `-merge`; `status-ok-bg`, `-fail-bg`, `-warn-bg`; `status-ok-ink` and `-warn-ink` for text on them |
+| States | `status-ok`, `-fail`, `-run`, `-warn` (needs a person), `-merge`; `status-ok-bg`, `-fail-bg`, `-warn-bg`; `status-ok-ink` and `-warn-ink` for text on them, and for a mark where the state's own colour is too light |
 | Stage hues | `stage-triage`, `-spec`, `-implement`, `-security`, each with a `-wash`; `stage-neutral`. Decorative, never the only carrier of meaning |
 | Charts | `chart-purple`, `-green`, `-blue`, `-orange`, `-pink`, with shape as the second channel; `heat-1` to `heat-5`, with a number in each cell |
 | Code | `code-line-number`, `-key`, `-value`, `-string`, `-highlight` |
@@ -220,7 +220,7 @@ bar, and the page area under it.
   navigation scrolls in the sidebar too. Only the width of the sidebar moves the page area: a count,
   or other words of the runner or the badge, do not.
 - **Collapsed**, the sidebar shows the icons, each at the place it had, with its words as a tooltip.
-  An item whose count is above zero has a dot in `status-warn` on the upper right of its icon. The dot
+  An item whose count is above zero has a dot in `status-warn-ink` on the upper right of its icon. The dot
   says only that something waits; how many is in the tooltip, and is read to who does not see it.
   The browser remembers the choice. In a window under 1100 pixels wide the sidebar is collapsed until
   it is opened there, which is not remembered.
