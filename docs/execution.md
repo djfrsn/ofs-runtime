@@ -677,9 +677,10 @@ What the command gets instead:
 | `OFS_STAGE` | The stage |
 | `OFS_TASK_BRANCH` | The task's branch, or empty when the task has no git worktree |
 | `OFS_OUTPUTS_FILE` | The outputs file of this run (see below) |
+| `OFS_VISIT_STARTED_AT` | When this visit of the stage started, by this machine's clock: the ISO time of its `visit.counted` event. The same for every run of one visit ([Running a command again later](#running-a-command-again-later)), so a command can tell what happened in this visit from what an earlier one left (D-merge-queue-2) |
 | `OFS_TASK_BASE` | The task's base ([below](#the-base-a-command-is-given)); absent when the log holds none for the repository the command runs in |
 
-`x-ofs.run.env` **adds** more; it cannot replace the four above, `OFS_TASK_BASE`
+`x-ofs.run.env` **adds** more; it cannot replace the five above, `OFS_TASK_BASE`
 or the agent-session marker (decision 222). Naming one of them is refused at
 `ofs validate` (`x-ofs/run-reserved-env-name`), and the runtime sets its own
 values after the stage's, so a graph that reaches the executor without that check
@@ -1501,7 +1502,7 @@ so a re-issued turn gets the same reply.
   names the machine config passes through (`commands.env.pass`), and on top of
   those what the runtime sets for the command itself (`OFS_TASK_ID`, `OFS_STAGE`,
   `OFS_TASK_BASE`, and for a command stage `OFS_TASK_BRANCH`,
-  `OFS_OUTPUTS_FILE` and its
+  `OFS_OUTPUTS_FILE`, `OFS_VISIT_STARTED_AT` and its
   `x-ofs.run.env`) and the agent-session marker when the runtime carries one,
   which win. `OFS_TASK_BASE` is set, or taken away, last of all
   ([above](#the-base-a-command-is-given)). A check and an `openIf` command also get `ExecutorOptions.env`, an
