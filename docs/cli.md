@@ -1319,7 +1319,7 @@ on stderr, and makes the command exit 1. See [`measure.md`](measure.md).
 
 `ofs bench report <run-id> [--json] [--out <file.md>]` prints a stored report again.
 
-### `ofs bench reviewers [--config <name> ...] [--case <id> ...] [--case-dir <dir> ...] [--repeat N] [--suite <dir>] [--repo <dir>] [--json] [--out <file.md>]`
+### `ofs bench reviewers [--config <name> ...] [--case <id> ...] [--case-dir <dir> ...] [--keys <dir>] [--repeat N] [--suite <dir>] [--repo <dir>] [--json] [--out <file.md>]`
 
 Measures reviewer models: each configuration reviews each case (a change with one planted bug,
 or a clean control) in a new session, with the prompt a review stage builds. Catches and false
@@ -1349,6 +1349,12 @@ or not met ([`review.md`](review.md#measuring-reviewers-ofs-bench-reviewers)).
 ```console
 $ ofs bench reviewers --case-dir rounds/t-k3m9qa-review-3 --config sonnet --repeat 3
 ```
+
+`--keys <dir>` scores the `--case-dir` cases that have an answer key, `<dir>/<case>/key.json`: which
+planted defects were caught and blocked on, minor ones that were blocked on, false alarms on a clean
+change, and findings that match no defect. A `key.json` in a case directory, or in the repository
+`checkout.txt` names, is refused: the reviewer must not be able to read it
+([`benchmarks.md`](benchmarks.md#reviewer-cases-with-an-answer-key)).
 
 The summary of a real run (three planted cases and one clean case; see [`status.md`](status.md)):
 

@@ -101,3 +101,94 @@ adapters:
 
 Then `ofs bench agents --factory examples/bench/factory --configuration qwen-local-opencode`.
 Change the model name in both the JSON file and the suite to the one your server serves.
+
+## Reviewer cases with an answer key
+
+`ofs bench reviewers` ([`review.md`](review.md#measuring-reviewers-ofs-bench-reviewers)) replays a
+case given as plain files. With an **answer key** such a case is also scored: it may hold several
+planted defects, or none. Without a key it is replayed and not scored, as before.
+
+```sh
+ofs bench reviewers --case-dir cases/retry-queue --case-dir cases/rename --keys keys --config sonnet
+```
+
+`--keys <dir>` names the folder the keys are in, one `<dir>/<case>/key.json` per case. The reviewer
+must not be able to read the key, so nothing of it goes into a prompt, and a key is refused when it
+is in a case directory or in the repository `checkout.txt` names. A case without a key in `<dir>`
+is named on stderr.
+
+### The key
+
+```json
+{
+  "base": "<commit>",
+  "kinds": ["regression", "omission"],
+  "defects": [
+    {
+      "id": "d1",
+      "kind": "regression",
+      "severity": "blocking",
+      "file": "src/queue.ts",
+      "lines": [120, 134],
+      "also": [{ "file": "src/worker.ts", "lines": [40, 44] }],
+      "criterion": 3,
+      "what": "...",
+      "whyReal": "...",
+      "proof": "...",
+      "testsRemoved": ["..."]
+    }
+  ],
+  "tempting": [{ "what": "...", "whyNot": "...", "file": "src/queue.ts", "lines": [12, 15] }]
+}
+```
+
+| Field | What |
+| --- | --- |
+| `base`, `kinds` | The commit the change was made on, and the kinds of defect in it. For the reader; not scored |
+| `defects` | The planted defects (required). An empty list means the change is clean |
+| `defects[].id` | The name the report uses; once per key |
+| `defects[].severity` | `blocking`: a review should send the change back for it. `minor`: it should be a note |
+| `defects[].file`, `lines` | Where the defect is, in the new version of the file: the first and the last line |
+| `defects[].also` | Optional: other places a finding may name for the same defect |
+| `defects[].criterion` | Optional, for a defect by omission: the number of the acceptance criterion the change does not meet (3 is `AC3`; 1 is the request when the case has no criteria) |
+| `defects[].what` | What is wrong (required) |
+| `defects[].kind`, `whyReal`, `proof`, `testsRemoved` | Why it is a defect and how that was shown. For the reader; not scored |
+| `tempting` | What looks wrong and is not: `what`, `whyNot`, and optionally the `file` and `lines` a finding is matched by |
+
+A field that is not in this table is an error, so a misspelt one cannot change a score.
+
+### How a finding is matched
+
+Each finding goes to one place, the first of these that fits:
+
+1. **A defect, by its lines.** The finding names the file and a line in the range of the defect or
+   of one of its `also` places. The range is exact: the `tolerance` of a suite does not apply.
+   **Where one defect's range lies inside another's, the finding is matched to the narrowest range
+   it overlaps**, and to that defect only. Of two equally narrow ones it goes to one that no
+   earlier finding matched, in the order of the key.
+2. **A `tempting` entry**, by its file and lines. An entry without them matches nothing.
+3. **A defect by its criterion.** The finding blocks as `criterion`, the review marked the defect's
+   criterion not met, and the finding names that criterion's id (`AC3`) or it is the only
+   criterion not met.
+4. Otherwise it is unmatched, and listed.
+
+A defect with a `criterion` is also caught, with no finding matched to it, when the review marks
+that criterion not met.
+
+### The scores
+
+Per configuration, over all its reviews (with `--repeat` each run counts). `--json` has them under
+`key` in `configs[]`, and per review under `key` in `reviews[]`, with each defect by its id.
+
+| Score | What |
+| --- | --- |
+| blocking caught / planted | Blocking defects that a finding or an unmet criterion matched, of those planted |
+| blocked / blocking | Blocking defects that were caught **and** the review sends the change back, for this or another reason. Caught and not blocked is `found, not blocked`: seen, and let through as a note |
+| minor caught / planted | Minor defects matched. A minor defect that is noted is a right answer |
+| over-strict | Minor defects the review blocks on: a finding matched to it blocks, or its criterion was marked not met |
+| false alarms / clean | Reviews of a clean case whose verdict sends the change back, of all reviews of clean cases |
+| unmatched blocking, unmatched notes | Findings that match no defect, by whether they block. The table has the total and a row per review, `--json` a count per case. Those on a `tempting` entry are included, and listed under it |
+
+A review that gave no valid result catches nothing and is no false alarm; it is in `errors`. Time,
+tokens and cost are in the main table with those of every other case. The cases with a key are left
+out of that table's `caught / planted` and `false alarms / clean`, which count the suite's cases.

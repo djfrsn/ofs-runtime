@@ -35,6 +35,10 @@ export function createBenchReviewersCommand(
           [],
         )
         .option(
+          "--keys <dir>",
+          "the answer keys of the --case-dir cases, <dir>/<case>/key.json each: a case with a key is scored per planted defect",
+        )
+        .option(
           "--repeat <n>",
           "review each case this many times per configuration (default 1)",
         )
