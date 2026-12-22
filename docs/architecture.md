@@ -5,6 +5,9 @@
 inside a stage. The runtime, which is ordinary code, decides what happens between
 stages.
 
+The [runtime verification plan](design/runtime-verification.md) proposes how to check
+the execution protocol against a bounded model and replay its traces in tests.
+
 ## Layers
 
 | Layer | Folder | Input | Output |
