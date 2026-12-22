@@ -136,6 +136,7 @@ export async function scoreAction(
           store: f.store,
           taskId,
           driver,
+          actor: f.actor,
         };
         if (opts.scorer !== undefined) scoring.scorer = opts.scorer;
         if (opts.ignoreSampling) scoring.ignoreSampling = true;

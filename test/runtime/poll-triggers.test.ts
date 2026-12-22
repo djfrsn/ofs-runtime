@@ -22,6 +22,7 @@ import {
   fakeDrivers,
   gitIn,
   makeRepo,
+  present,
   taskIdFrom,
   useTemp,
   writeFactory,
@@ -214,6 +215,20 @@ describe("poll triggers: what one poll starts", () => {
       "c",
     ]);
     expect(t.read((s) => s.listTasks())).toHaveLength(3);
+  });
+
+  it("records the poll as the actor of the task's creation", async () => {
+    const t = await setup();
+    t.items(item("a"));
+    await t.poll();
+    const [task] = t.read((s) => s.listTasks());
+    const [created] = t.read((s) =>
+      s.eventsOf(present(task, "the polled task").id, ["task.created"]),
+    );
+    expect(created?.payload).toMatchObject({
+      trigger: { automation: "inbox", key: "a" },
+      actor: { kind: "runtime", name: "runtime", via: "poll" },
+    });
   });
 
   it("refuses an item without criteria where they are required, logs it once per reason, and starts it with criteria", async () => {

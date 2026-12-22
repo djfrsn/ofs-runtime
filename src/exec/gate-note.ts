@@ -13,6 +13,7 @@
  *
  * Nothing here writes: `gate-note-write.ts` does, and only the CLI reaches that module.
  */
+import { noteActor } from "./actor.js";
 import { answererText } from "./answerer.js";
 import type { EventOf, OfsEvent } from "./events.js";
 import {
@@ -57,6 +58,7 @@ function standingNote(
       note = { by: event.payload.by, text: event.payload.text, at: event.time };
       if (event.payload.delegate !== undefined)
         note.delegate = event.payload.delegate;
+      noteActor(note, event.payload.actor);
     } else {
       // A withdrawal, or the answer that ends the note for every reader.
       note = undefined;

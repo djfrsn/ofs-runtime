@@ -6,6 +6,7 @@
  * Both ways in use this module: the person who starts the task (`ofs run --attach`, the MCP tool
  * `start_task`) and a stage that declares `x-ofs.documents` (`stage.ts`).
  */
+import { noteActor, type Actor } from "../exec/actor.js";
 import { newEvent, type NewEvent, type OfsEvent } from "../exec/events.js";
 import type { EventContext } from "../exec/events.js";
 import type { Store } from "../exec/store.js";
@@ -97,6 +98,7 @@ export function documentEvents(input: {
   by: DocumentSource;
   events: readonly OfsEvent[];
   context?: Partial<EventContext> | undefined;
+  actor?: Actor | undefined;
 }): NewEvent[] {
   const { store, candidates, by } = input;
   const versions = new Map<string, number>();
@@ -122,6 +124,7 @@ export function documentEvents(input: {
       version,
       by,
     };
+    noteActor(payload, input.actor);
     out.push(newEvent("document.attached", payload, input.context));
   }
   return out;

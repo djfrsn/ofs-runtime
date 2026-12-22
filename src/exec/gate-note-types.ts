@@ -3,10 +3,13 @@
  * looking at the gate and what they are doing (`ofs gate note`, docs/cli.md). It is **not** an
  * answer and **not** a lock: it changes nothing about who may answer the gate, or when.
  *
- * This module holds the shape only — the two events and the limits of the text. Writing them is
+ * This module holds the shape only — the two events, the limits of the text and the machine's
+ * setting for a note's age. Writing them is
  * `gate-note-write.ts` (the CLI only, as for a delegate's answer), reading them back
  * `gate-note.ts` (every reader).
  */
+import { z } from "zod";
+import type { Actor } from "./actor.js";
 import type { DelegateRulePayload } from "./event-payloads.js";
 
 /** The longest note text that is kept, in characters. A note is one line for one reader. */
@@ -14,6 +17,14 @@ export const GATE_NOTE_TEXT_MAX = 200;
 
 /** How old a note may be before every reader shows it as stale, when the machine sets no other. */
 export const DEFAULT_NOTE_STALE_MINUTES = 30;
+
+/** `gateNotes` of the machine config: how long a note stays fresh on this machine. */
+export const gateNotesSchema = z
+  .object({
+    /** A note older than this is shown as stale by every reader; computed when read, never stored. */
+    staleMinutes: z.number().int().min(1).default(DEFAULT_NOTE_STALE_MINUTES),
+  })
+  .strict();
 
 /**
  * What a note, and a task's name (`task-name.ts`), may not hold: anything that is not one line of
@@ -47,6 +58,8 @@ export interface GateNote {
   text: string;
   /** When it was written (the time of its `gate.noted` event). */
   at: string;
+  /** Who wrote it, as its event records them; absent for one written before that was recorded. */
+  actor?: Actor;
 }
 
 /** Who wrote a note, and under which rule when a delegate did. */
@@ -61,6 +74,7 @@ interface GateNoteWriter {
   rule?: DelegateRulePayload;
   channel: string;
   interactive?: boolean;
+  actor?: Actor;
 }
 
 /**

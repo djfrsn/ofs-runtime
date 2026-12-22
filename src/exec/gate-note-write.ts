@@ -7,6 +7,7 @@
  * `src/runtime/api.ts` do not import it (a test checks the import graph), so only the CLI, through
  * `src/runtime/gate-note.ts`, can write a note. Reading one back is `gate-note.ts`.
  */
+import { noteActor, type Actor } from "./actor.js";
 import { newEvent, type PayloadMap } from "./events.js";
 import { gateNoteOf, type GateNote } from "./gate-note.js";
 import {
@@ -30,6 +31,8 @@ export interface GateNoteInput {
   channel?: string;
   /** Whether the command ran in an interactive terminal; recorded when known. */
   interactive?: boolean;
+  /** Who writes it, as the event records them beside `by`. */
+  actor?: Actor | undefined;
 }
 
 /** The gate, if it is open and its task still runs; otherwise the sentence that refuses the note. */
@@ -91,6 +94,7 @@ function writerFields(
   if (input.interactive !== undefined) payload.interactive = input.interactive;
   if (input.delegate !== undefined) payload.delegate = input.delegate;
   if (input.rule !== undefined) payload.rule = input.rule;
+  noteActor(payload, input.actor);
   return payload;
 }
 

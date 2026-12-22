@@ -1,4 +1,5 @@
 import type { AgentDriver, EffectiveFactory } from "../model/types.js";
+import type { Actor } from "../exec/actor.js";
 import type { CommandEnvRule } from "../exec/command-env.js";
 import type { Store } from "../exec/store.js";
 
@@ -30,6 +31,8 @@ export interface MeasureFactory {
    * environment as the parent and `commands.env.pass` (docs/config.md).
    */
   commands?: CommandEnvRule;
+  /** Who runs the command, for the events it writes (docs/events.md). */
+  actor?: Actor;
   /** Closes the store and anything else `openFactory` opened. */
   close(): Promise<void>;
 }

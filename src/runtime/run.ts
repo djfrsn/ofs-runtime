@@ -3,6 +3,7 @@
  * factory's executor until it completes, fails or waits at a gate, and report every new event
  * as it is committed. When another process already runs the task, follow its log instead.
  */
+import type { Actor } from "../exec/actor.js";
 import { TaskBusyError, UnknownTaskError } from "../exec/errors.js";
 import type { OfsEvent } from "../exec/events.js";
 import { factoryState } from "../exec/factory-digest.js";
@@ -72,6 +73,8 @@ export interface RunHooks {
   /** Called once when another process runs the task and this one follows its log. */
   onFollow?: (message: string) => void;
   signal?: AbortSignal;
+  /** Who starts or continues the task, for the events that causes (docs/events.md). */
+  actor?: Actor;
 }
 
 export interface TaskOutcome {
@@ -242,7 +245,7 @@ export async function runTask(
         seq = emitNew(store, taskId, seq, hooks.onEvent);
     });
     try {
-      await prepared.executor.run(taskId);
+      await prepared.executor.run(taskId, { actor: hooks.actor });
     } catch (error) {
       if (!(error instanceof TaskBusyError)) {
         seq = emitNew(store, taskId, seq, hooks.onEvent);

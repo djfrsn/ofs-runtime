@@ -95,7 +95,12 @@ describe("a stop asked while a step runs", () => {
           reply: () => {
             // Another process asks while the turn runs, and the turn then ends at once.
             const asking = MachineState.open(env);
-            expect(asking.askToStop("after-steps").kind).toBe("asked");
+            const asked = asking.askToStop("after-steps", {
+              kind: "person",
+              name: "alex",
+              via: "cli",
+            });
+            expect(asked.kind).toBe("asked");
             asking.close();
             return reply.done(
               { summary: "wrote change.txt" },
@@ -123,6 +128,15 @@ describe("a stop asked while a step runs", () => {
       expect(committed.at(-1)?.payload).toMatchObject({ step: "turn" });
       expect(events.map((e) => e.type)).not.toContain("check.ran");
       expect(lines.join("\n")).toContain("ofs stop: no new step starts");
+      // The runner started this run by itself, and the person who asked for the stop ended it.
+      const payloadsOf = (type: string) =>
+        events.filter((e) => e.type === type).map((e) => e.payload);
+      expect(payloadsOf("runner.started")).toMatchObject([
+        { actor: { kind: "runtime", name: "runtime", via: "runtime" } },
+      ]);
+      expect(payloadsOf("runner.stopped")).toMatchObject([
+        { actor: { kind: "person", name: "alex", via: "cli" } },
+      ]);
     } finally {
       await runtime.close();
     }

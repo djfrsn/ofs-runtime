@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import type { AgentDriver, Json } from "../model/types.js";
+import type { Actor } from "../exec/actor.js";
 import { shortId } from "../exec/ids.js";
 import type { Store } from "../exec/store.js";
 import { describeError } from "../harness/errors.js";
@@ -26,6 +27,8 @@ interface CorrectnessContext {
   judgeDriver?: AgentDriver;
   harnessType: string;
   task: Pick<BenchTask, "slug" | "title" | "prompt" | "successCriteria">;
+  /** Who runs the benchmark. */
+  actor?: Actor | undefined;
 }
 
 const CORRECTNESS_LABELS: ScorerLabel[] = [
@@ -122,7 +125,8 @@ export async function judgeCorrectness(
   };
   const id = { scorer: "correctness (built-in)", slug: "correctness" };
   const target = { kind: "task" } as const;
-  const judged = { taskId, sessionKey, context, id, target };
+  const { actor } = ctx;
+  const judged = { taskId, sessionKey, context, id, target, actor };
   let outcome;
   try {
     outcome = await runJudge({
@@ -155,14 +159,7 @@ export async function judgeCorrectness(
   }
   out.usage = judgeUsage(outcome);
   if (!outcome.ok) {
-    recordJudgement(ctx.store, {
-      taskId,
-      sessionKey,
-      context,
-      id,
-      target: { kind: "task" },
-      outcome,
-    });
+    recordJudgement(ctx.store, { ...judged, outcome });
     out.notRun = outcome.reason;
     return out;
   }
@@ -172,11 +169,7 @@ export async function judgeCorrectness(
   out.passed = label === "pass";
   out.reason = outcome.verdict.reason;
   recordJudgement(ctx.store, {
-    taskId,
-    sessionKey,
-    context,
-    id,
-    target: { kind: "task" },
+    ...judged,
     outcome,
     recorded: {
       label,

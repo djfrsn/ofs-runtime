@@ -4,6 +4,7 @@
  * and runs them within the machine's parallel limit. One such process per `$OFS_HOME` (a lock
  * with a heartbeat in `runtime.db`).
  */
+import { RUNTIME_ACTOR } from "../exec/actor.js";
 import { TaskBusyError } from "../exec/errors.js";
 import type { RunOutcome } from "../exec/executor.js";
 import {
@@ -263,6 +264,7 @@ export async function runStartLoop(
   let wake: (() => void) | undefined;
   const watch = watchStop({
     asked: lock.held.stopAsked,
+    askedBy: lock.held.stopActor,
     signal: options.signal,
     everyMs: runtime.pollMs,
     onAsked: (how) => log(askedText(how, inFlight.size)),
@@ -299,7 +301,10 @@ export async function runStartLoop(
         const use = await runtime.use(entry, task.id);
         let outcome: RunOutcome;
         try {
-          outcome = await use.build.executor.run(task.id, watch);
+          outcome = await use.build.executor.run(task.id, {
+            ...watch,
+            actor: RUNTIME_ACTOR,
+          });
         } finally {
           await use.done();
         }

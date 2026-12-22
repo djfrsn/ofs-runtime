@@ -1,0 +1,92 @@
+/**
+ * Who acts in a command of this machine, as its events record it (`src/exec/actor.ts`). It says
+ * what the command knows and checks nothing: who **may** act is `human.ts` and `delegate.ts`.
+ */
+import { userInfo } from "node:os";
+import { actorNameProblem, type Actor } from "../exec/actor.js";
+import { AGENT_SESSION_MARKER } from "../harness/env.js";
+import { MachineConfigError } from "../registry/config.js";
+import { agentMarker } from "./agent-marker.js";
+import type { Runtime } from "./runtime.js";
+
+/** Gives the person's name in place of the machine config's and the operating system's. */
+const ACTOR_VARIABLE = "OFS_ACTOR";
+
+/** The part of the runtime a name is read from. */
+type Machine = Pick<Runtime, "env" | "config">;
+
+/** The operating system's name of this process's user. */
+function systemUserName(env: NodeJS.ProcessEnv): string {
+  try {
+    return userInfo().username;
+  } catch {
+    // A user id without an entry in the system's user table (a container).
+    return env["USER"] || "unknown";
+  }
+}
+
+/** `actor.name` of the machine config; a config that cannot be used names nobody. */
+function configuredName(machine: Machine): string | undefined {
+  try {
+    return machine.config().actor?.name;
+  } catch (error) {
+    // `ofs stop` works with an invalid config, and needs a name like every other command.
+    if (error instanceof MachineConfigError) return undefined;
+    throw error;
+  }
+}
+
+/** The person's name: `OFS_ACTOR`, else `actor.name` of the machine config, else the user's name. */
+function personName(machine: Machine): string {
+  const given = machine.env[ACTOR_VARIABLE];
+  if (given !== undefined && given !== "") {
+    const problem = actorNameProblem(given);
+    if (problem !== undefined)
+      throw new MachineConfigError(`${ACTOR_VARIABLE} ${problem}`);
+    return given.trim();
+  }
+  return configuredName(machine) ?? systemUserName(machine.env);
+}
+
+/** The way in a caller of the human channel names (`HumanActor.channel`), when it is a known one. */
+function viaOf(channel: string | undefined): Actor["via"] | undefined {
+  if (channel === undefined || channel === "cli") return "cli";
+  return channel === "ui" || channel === "control-room"
+    ? "control-room"
+    : undefined;
+}
+
+/**
+ * A person who acts through the human channel. It agrees with the `by` and `channel` recorded
+ * beside it: a caller that names the person (`by`) names the actor. Undefined for a channel that
+ * is none of the ways in the field knows.
+ */
+export function personActor(
+  machine: Machine,
+  who: { by?: string; channel?: string } = {},
+): Actor | undefined {
+  const via = viaOf(who.channel);
+  if (via === undefined) return undefined;
+  const { by = "human" } = who;
+  return {
+    kind: "person",
+    name: by === "human" ? personName(machine) : by,
+    via,
+  };
+}
+
+/** A delegate of a person, under the name the machine config declares. */
+export function delegateActor(delegate: string): Actor {
+  return { kind: "delegate", name: delegate, via: "cli" };
+}
+
+/**
+ * Who runs a command that is not a person's alone (`ofs run`, `resume`, `stop`, `score`): an agent
+ * when its environment carries an agent's marker, else a person. The markers name no role.
+ */
+export function commandActor(machine: Machine): Actor {
+  const inSession = (process.env[AGENT_SESSION_MARKER] ?? "") !== "";
+  if (inSession || agentMarker(machine.env) !== undefined)
+    return { kind: "agent", name: "agent", via: "cli" };
+  return { kind: "person", name: personName(machine), via: "cli" };
+}

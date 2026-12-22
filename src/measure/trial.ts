@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import type { AgentDriver, EffectiveFactory } from "../model/types.js";
+import { RUNTIME_ACTOR, type Actor } from "../exec/actor.js";
 import { buildCommandEnv, type CommandEnvRule } from "../exec/command-env.js";
 import { runCommand } from "../exec/commands.js";
 import { newEvent, type NewEvent, type PayloadMap } from "../exec/events.js";
@@ -53,6 +54,8 @@ export interface TrialContext {
   trial: number;
   /** Stage to stop after (stage target); the entry stage too. */
   stage?: string;
+  /** Who runs the benchmark: on the trial's task and its score. The gate script is the runtime. */
+  actor?: Actor | undefined;
 }
 
 function scriptFor(
@@ -145,10 +148,10 @@ async function runAndCheck(
   if (ctx.commands) options.commands = ctx.commands;
   if (ctx.stage !== undefined) options.stopAfterStage = ctx.stage;
   const executor = new Executor(options);
-  const created = executor.createTask(
-    ctx.task.prompt,
-    ctx.stage !== undefined ? { entryStage: ctx.stage } : {},
-  );
+  const start: NonNullable<Parameters<Executor["createTask"]>[1]> = {};
+  if (ctx.stage !== undefined) start.entryStage = ctx.stage;
+  if (ctx.actor !== undefined) start.actor = ctx.actor;
+  const created = executor.createTask(ctx.task.prompt, start);
   record.taskId = created.id;
   record.ran = true;
 
@@ -177,7 +180,7 @@ async function driveRun(
   const { store } = ctx;
   try {
     for (let guard = 0; guard < 200; guard += 1) {
-      const outcome = await executor.run(taskId);
+      const outcome = await executor.run(taskId, { actor: ctx.actor });
       if (outcome.status !== "waiting_gate") break;
       if (!answerFromScript(ctx, taskId, outcome, record)) break;
     }
@@ -195,6 +198,7 @@ async function driveRun(
         by: SCRIPTED_BY,
         channel: BENCH_CHANNEL,
         reason: `error: ${message}`,
+        actor: RUNTIME_ACTOR,
       });
     }
   }
@@ -220,10 +224,12 @@ function answerFromScript(
       by: SCRIPTED_BY,
       channel: BENCH_CHANNEL,
       reason: `needs_human: ${record.reason}`,
+      actor: RUNTIME_ACTOR,
     });
     return false;
   }
   const input = answerInput(gate, script);
+  input.actor = RUNTIME_ACTOR;
   answerGate(store, gate.id, input, SCRIPTED_BY);
   record.gateAnswers.push({
     stage: gate.stage,

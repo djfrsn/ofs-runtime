@@ -209,7 +209,12 @@ export async function makeFixtureHome(
   const home = join(root, "home");
   const clock = new Clock();
   const script = new Script();
-  const env = operatorEnv({ OFS_HOME: home, OFS_NO_OPEN: "1" });
+  // `OFS_ACTOR`: a fixture names no user of the machine it is made on.
+  const env = operatorEnv({
+    OFS_HOME: home,
+    OFS_NO_OPEN: "1",
+    OFS_ACTOR: "owner",
+  });
   const manifest = copyBase
     ? copyBase(root)
     : await populateHome(root, home, env, clock, script);

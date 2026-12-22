@@ -1,0 +1,82 @@
+/**
+ * A log written before `actor` existed (docs/events.md, "Who caused an event"): `ofs show`,
+ * `ofs log` and `ofs verify` read it, and the two that print it print what they printed then.
+ */
+import { describe, expect, it } from "vitest";
+import { useTemp } from "./helpers.js";
+import {
+  scratchHome,
+  startKeyed,
+  stateDbOf,
+  type Scratch,
+} from "./ticket-helpers.js";
+import { tamper } from "./verify-helpers.js";
+
+const temp = useTemp();
+
+/** Rewrites the log, and the one cached copy of an event, as an older version wrote them. */
+function forgetActors(s: Scratch): void {
+  tamper(stateDbOf(s), [
+    "DROP TRIGGER events_no_update",
+    "UPDATE events SET body = json_remove(body, '$.payload.actor')",
+    "UPDATE tasks SET resolved = json_remove(resolved, '$.actor') WHERE resolved IS NOT NULL",
+  ]);
+}
+
+/** The lines `pattern` matches, with every time, number and id replaced. */
+function lines(text: string, pattern: RegExp): string[] {
+  return text
+    .split("\n")
+    .filter((line) => pattern.test(line))
+    .map((line) =>
+      line
+        .replaceAll(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, "<time>")
+        .replaceAll(/#\d+/g, "#<n>")
+        .replaceAll(/\b([gt])-[a-z0-9]{4,16}\b/g, "$1-<id>"),
+    );
+}
+
+const out = async (s: Scratch, ...args: string[]): Promise<string> => {
+  const run = await s.run(args);
+  expect(run.code, run.err).toBe(0);
+  return run.out;
+};
+
+describe("a log without actors", () => {
+  it("is shown by ofs show and ofs log as before, and verifies", async () => {
+    const s = await scratchHome(temp, "old");
+    const id = await startKeyed(s, "make a change");
+    await out(s, "cancel", id, "--reason", "not needed");
+    await out(s, "resolve", id, "--note", "done by hand");
+    forgetActors(s);
+
+    const log = await out(s, "log", id);
+    expect(lines(log, /task created|cancelled|resolved/)).toEqual([
+      '<time> #<n> task created: "make a change"',
+      '<time> #<n>   task cancelled by human via cli: "not needed"',
+      '<time> #<n>   task resolved by human via cli: "done by hand"',
+    ]);
+    const shown = await out(s, "show", id);
+    // Every line but the three that hold a path or a digest of this scratch home.
+    expect(
+      lines(shown, /^(?!task |  factory digest: |  workspace: )./),
+    ).toEqual([
+      "  request: make a change",
+      "  status: cancelled (not needed)",
+      "  resolved: done by hand (by human at <time>)",
+      "  position: root: wait implement",
+      "  factory read from: the working tree (not in a git repository)",
+      "  cost: not reported (1 turn)",
+      "  reported effort: not reported on 1 turn",
+      "    #<n> stage implement, visit 1, attempt 1: claude-code/test-model, effort not reported",
+      "  outputs:",
+      '    implement (visit 1): {"summary":"wrote change.txt"}',
+    ]);
+
+    expect(await out(s, "log", id, "--json")).not.toContain('"actor"');
+    expect(await out(s, "show", id, "--json")).not.toMatch(
+      /"(actor|createdBy)"/,
+    );
+    await out(s, "verify", id);
+  });
+});

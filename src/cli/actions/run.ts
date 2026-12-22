@@ -10,6 +10,7 @@ import {
   startTask,
   type StartOptions,
 } from "../../runtime/api.js";
+import { commandActor } from "../../runtime/actor.js";
 import type { CliContext } from "../context.js";
 import { EXIT } from "../exit.js";
 import { EventPrinter } from "../continue.js";
@@ -97,6 +98,7 @@ export function runAction(
     }
     const printer = new EventPrinter(io);
     const start = startOptions(request, opts);
+    start.actor = commandActor(runtime);
     if (opts.criteria !== undefined) {
       const read = readCriteria(runtime.cwd, opts.criteria);
       if (read.criteria === undefined) {

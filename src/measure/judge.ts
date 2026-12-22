@@ -7,6 +7,7 @@ import type {
   TurnRequest,
   TurnResult,
 } from "../model/types.js";
+import { noteActor, type Actor } from "../exec/actor.js";
 import {
   newEvent,
   type EventContext,
@@ -250,8 +251,10 @@ export function recordJudgement(
     outcome: JudgeOutcome;
     recorded?: Omit<
       PayloadMap["score.recorded"],
-      "scorer" | "slug" | "target" | "attempts"
+      "scorer" | "slug" | "target" | "attempts" | "actor"
     >;
+    /** Who asked for the score (`ofs score`, `ofs bench`). */
+    actor: Actor | undefined;
   },
 ): void {
   const { outcome } = input;
@@ -303,23 +306,23 @@ export function recordJudgement(
       }
     }
     if (outcome.ok && input.recorded) {
-      events.push(
-        newEvent("score.recorded", {
-          ...input.id,
-          target: input.target,
-          attempts: outcome.turns.length,
-          ...input.recorded,
-        }),
-      );
+      const scored: PayloadMap["score.recorded"] = {
+        ...input.id,
+        target: input.target,
+        attempts: outcome.turns.length,
+        ...input.recorded,
+      };
+      noteActor(scored, input.actor);
+      events.push(newEvent("score.recorded", scored));
     } else if (!outcome.ok) {
-      events.push(
-        newEvent("score.failed", {
-          ...input.id,
-          target: input.target,
-          attempts: outcome.turns.length,
-          reason: outcome.reason,
-        }),
-      );
+      const failed: PayloadMap["score.failed"] = {
+        ...input.id,
+        target: input.target,
+        attempts: outcome.turns.length,
+        reason: outcome.reason,
+      };
+      noteActor(failed, input.actor);
+      events.push(newEvent("score.failed", failed));
     }
     store.append(input.taskId, events, input.context);
   });

@@ -3,6 +3,7 @@
  * Kept apart from `factory-digest.ts`, which the read API and the control room import: only the
  * human channel (`src/runtime/human.ts`) reaches this module.
  */
+import { noteActor } from "./actor.js";
 import { UnknownTaskError } from "./errors.js";
 import { newEvent, type PayloadMap } from "./events.js";
 import { factoryState, shortDigest } from "./factory-digest.js";
@@ -38,6 +39,7 @@ export function acceptFactory(
     };
     if (state.digest !== undefined) payload.from = state.digest;
     if (who.interactive !== undefined) payload.interactive = who.interactive;
+    noteActor(payload, who.actor);
     store.append(taskId, [newEvent("factory.accepted", payload)], {
       runId: rootRunId(taskId),
     });

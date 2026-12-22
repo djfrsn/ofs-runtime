@@ -28,6 +28,7 @@ import {
 } from "../documents/attach.js";
 import { sessionDocumentsSection, withDocuments } from "../documents/prompt.js";
 import { collectStageDocuments } from "../documents/stage.js";
+import { noteActor, type Actor } from "./actor.js";
 import { buildCommandEnv, type CommandEnvRule } from "./command-env.js";
 import {
   commandCwd,
@@ -263,6 +264,10 @@ export interface RunSignals {
   quit?: AbortSignal | undefined;
   /** Called before each step: aborts the signals above for a request nobody has read yet. */
   look?: () => void;
+  /** Who started or resumed this run, for its `runner.started`. */
+  actor?: Actor | undefined;
+  /** Who asked for the stop, for the `runner.stopped` of a run the stop ended. */
+  stoppedBy?: () => Actor | undefined;
 }
 
 export interface RunOutcome {
@@ -507,6 +512,10 @@ interface RunnerState {
   takeover?: string;
   /** Whether `runner.started` is in the log. */
   started: boolean;
+  /** Who started this run (`RunSignals.actor`). */
+  actor: Actor | undefined;
+  /** Who stopped it, when a stop was asked for (`RunSignals.stoppedBy`). */
+  stoppedBy: () => Actor | undefined;
 }
 
 /** `T` with every key whose value may be undefined made optional and its undefined removed. */
@@ -625,6 +634,8 @@ export class Executor {
       documents?: readonly DocumentCandidate[];
       /** Where the factory was read from (`src/registry/factory-source.ts`, 414). */
       factorySource?: FactorySourceRecord;
+      /** Who starts the task: on `task.created` and on the documents given with it. */
+      actor?: Actor;
     } = {},
   ): TaskRecord {
     const root = this.graph.root;
@@ -675,6 +686,7 @@ export class Executor {
       if (options.onto !== undefined) created.onto = options.onto;
       if (options.factorySource !== undefined)
         created.factorySource = options.factorySource;
+      noteActor(created, options.actor);
       this.store.append(
         taskId,
         [
@@ -684,6 +696,7 @@ export class Executor {
             candidates: documents,
             by: { kind: "person" },
             events: [],
+            actor: options.actor,
           }),
           newEvent("scope.entered", { scope: root.name }),
         ],
@@ -734,6 +747,9 @@ export class Executor {
     const runner: RunnerState = {
       owner,
       started: false,
+      actor: signals.actor,
+      stoppedBy: () =>
+        signals.stop?.aborted === true ? signals.stoppedBy?.() : undefined,
     };
     if (lease.previous !== undefined) {
       // A takeover is always logged, even if this run then finds nothing to do.
@@ -998,14 +1014,18 @@ export class Executor {
       const payload: PayloadMap["runner.started"] = { runner: runner.owner };
       if (runner.takeover !== undefined)
         payload.takeover = { previousRunner: runner.takeover };
+      noteActor(payload, runner.actor);
       this.store.append(taskId, [newEvent("runner.started", payload)], context);
     } else {
       const status = this.taskRecord(taskId).status;
-      this.store.append(
-        taskId,
-        [newEvent("runner.stopped", { runner: runner.owner, status })],
-        context,
-      );
+      const payload: PayloadMap["runner.stopped"] = {
+        runner: runner.owner,
+        status,
+      };
+      // Only a stop ends a run whose task could go on; any other end is the task's own.
+      if (status === "running" || status === "queued")
+        noteActor(payload, runner.stoppedBy());
+      this.store.append(taskId, [newEvent("runner.stopped", payload)], context);
     }
   }
 

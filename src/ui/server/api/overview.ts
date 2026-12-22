@@ -7,6 +7,7 @@ import {
   type TaskFacts,
 } from "../../../numbers/index.js";
 import type { TaskLabels } from "../../../deliver/state.js";
+import { noteActor } from "../../../exec/actor.js";
 import { gateNoteView } from "../../../exec/gate-note.js";
 import type { TaskRecord } from "../../../exec/store.js";
 import {
@@ -59,6 +60,7 @@ export function gateView(
       stale: gate.note.stale,
     };
     if (gate.note.delegate !== undefined) note.delegate = gate.note.delegate;
+    noteActor(note, gate.note.actor);
     view.note = note;
   }
   return view;

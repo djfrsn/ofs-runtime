@@ -350,6 +350,7 @@ async function startOn(
     createOptions.onto = ontoFor(runtime, prepared, options, options.onto);
   if (options.documents !== undefined)
     createOptions.documents = options.documents;
+  if (options.actor !== undefined) createOptions.actor = options.actor;
   const task = prepared.executor.createTask(options.request, createOptions);
   const summary = taskSummary(entry, task, prepared.store);
   if (options.detach) return { task: summary };

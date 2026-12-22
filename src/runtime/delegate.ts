@@ -30,6 +30,7 @@ import {
   type DelegateRule,
   type GatePlace,
 } from "../registry/delegates.js";
+import { delegateActor } from "./actor.js";
 import {
   gateSummary,
   locateGate,
@@ -183,6 +184,7 @@ export function answerGateAsDelegate(
     channel: actor.channel ?? "cli",
     delegate: actor.delegate,
     rule: ruleRecord(rule),
+    actor: delegateActor(actor.delegate),
   };
   if (actor.interactive !== undefined) input.interactive = actor.interactive;
   if (answer.choice !== undefined) input.choice = answer.choice;
