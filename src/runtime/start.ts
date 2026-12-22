@@ -24,6 +24,7 @@ import { slotRequest, type StopHow } from "./machine.js";
 import { RecentMap } from "./recent-map.js";
 import { FactoryNotRunnableError, type Runtime } from "./runtime.js";
 import { runnable } from "./run.js";
+import { SettledEnds } from "./settled-ends.js";
 import { sleep } from "./sleep.js";
 import { aborted, stepCount, watchStop } from "./stop.js";
 import { PollScheduler } from "./triggers.js";
@@ -70,18 +71,23 @@ function leased(store: Store, taskId: string): boolean {
  * Tasks a runtime process should run now, in creation order: queued, answered and interrupted
  * ones, those whose waiting command stage is due (`x-ofs.run.retry`), and finished ones whose
  * `x-ofs.finally` steps a dead process left unfinished. A task waiting for a due time that has
- * not come is not one: `runnable` says so, and the loop looks again at the next poll.
+ * not come is not one: `runnable` says so, and the loop looks again at the next poll. A finished
+ * task found to owe nothing is `settled`: nothing more is read for it until that can change.
  */
 async function runnableTasks(
   runtime: Runtime,
   entry: RegisteredFactory,
   store: Store,
+  ends: SettledEnds,
   held: (task: TaskRecord) => boolean,
 ): Promise<TaskRecord[]> {
   const out: TaskRecord[] = [];
+  const settled = ends.look(entry, store);
   for (const task of store.listTasks()) {
+    const finished = TERMINAL_STATUSES.includes(task.status);
+    if (finished && settled.has(task.id)) continue;
     if (held(task) || leased(store, task.id)) continue;
-    if (!TERMINAL_STATUSES.includes(task.status)) {
+    if (!finished) {
       if (runnable(store, task.id)) out.push(task);
       continue;
     }
@@ -93,6 +99,7 @@ async function runnableTasks(
         ? factoryState(store, task.id).digest !== undefined
         : runnable(store, task.id, steps);
     if (owes) out.push(task);
+    else if (steps !== undefined) settled.add(task.id);
   }
   return out;
 }
@@ -259,6 +266,7 @@ export async function runStartLoop(
   runtime.configFile.onNotice = log;
   const inFlight = new Map<string, Promise<void>>();
   const blockedUntil = new Map<string, number>();
+  const ends = new SettledEnds();
   const result: StartLoopResult = { runs: 0, errors: 0, quit: false };
   const retryDelayMs = options.retryDelayMs ?? 60_000;
   let wake: (() => void) | undefined;
@@ -359,7 +367,7 @@ export async function runStartLoop(
         broken.skipped(entry, sourceKeyOf(runtime, entry, task.id))
       );
     };
-    for (const task of await runnableTasks(runtime, entry, store, held)) {
+    for (const task of await runnableTasks(runtime, entry, store, ends, held)) {
       if (watch.stop.aborted) break;
       // A run may have ended, or been set aside, while the list was read.
       if (held(task)) continue;

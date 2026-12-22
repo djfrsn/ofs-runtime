@@ -128,19 +128,39 @@ describe("ofs ui --next", () => {
     }
   });
 
-  it("refuses --host without --next, and --theme with it", async () => {
+  it("refuses --host without --next", async () => {
     const host = await ui(["--port", "0", "--host", "127.0.0.1"], scratchEnv());
     expect([host.code, host.err]).toEqual([
       2,
       "error: --host is an option of ofs ui --next\n",
     ]);
-    const theme = await ui(
-      ["--next", "--port", "0", "--theme", "x.css"],
-      scratchEnv(),
-    );
-    expect([theme.code, theme.err]).toEqual([
+  });
+
+  it("takes a theme of colours, and exits 2 with the line of anything else in it", async () => {
+    const env = scratchEnv();
+    const theme = join(dirs.at(-1) ?? "", "mine.css");
+    const css = ':root[data-theme="custom"] {\n  --ofs-accent: #0f766e;\n}\n';
+    writeFileSync(theme, css);
+    const args = ["--next", "--port", "0", "--theme", theme];
+    const taken = await ui(args, env, async (url) => {
+      const served = await http(Number(new URL(url).port), "/theme.css");
+      expect(served.body).toBe(css);
+    });
+    expect([taken.code, taken.err]).toEqual([0, ""]);
+
+    writeFileSync(theme, css.replace("--ofs-accent: #0f766e", "color: red"));
+    const refused = await ui(args, env);
+    expect([refused.code, refused.out, refused.err]).toEqual([
       2,
-      "error: --theme is not built for ofs ui --next yet\n",
+      "",
+      `error: --theme ${theme}: line 2: color is not a colour token; a theme sets colours only\n`,
+    ]);
+
+    rmSync(theme);
+    const missing = await ui(args, env);
+    expect([missing.code, missing.err]).toEqual([
+      2,
+      `error: --theme ${theme}: cannot be read\n`,
     ]);
   });
 });

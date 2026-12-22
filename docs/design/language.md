@@ -28,25 +28,60 @@ colour and always its word. Everything else is neutral.
 
 Named roles only; the values are in the token files and are the one place a value is written.
 
+The files are in [`app/src/styles/tokens/`](../../app/src/styles/tokens), one for each layer:
+
+- `primitives.css`: raw colours and font stacks. Only the token files read them.
+- `semantic.css`: what a value means: colour (each a light and a dark value), type, space, motion.
+- `component.css`: the corners, shadows and sizes a part uses.
+
+Every name begins with `--ofs-`. The roles:
+
 | Group | Roles |
 | --- | --- |
-| Surfaces | page, surface, sidebar, canvas, hover, active |
-| Text | ink in a few steps; the lightest steps are for lines and disabled marks, not text |
-| Lines | two lines and one dark rule |
-| Accent | interactive: what a person can act on, and the focus ring |
-| States | ok, fail, run, warn (needs a person), merge; each with a background |
-| Stage hues | a hue per kind of stage, decorative, never the only carrier of meaning |
-| Charts | a series palette with shape as the second channel, and a heat ramp with a number in each cell |
-| Type | a sans face for sentences, a monospace face for identifiers; one scale of sizes |
-| Space and shape | a 4-pixel base with a few steps; a few radii; shadows as component tokens |
+| Surfaces | `surface-window`, `-card`, `-sidebar`, `-canvas`, `-node`, `-hover`, `-active`, `-muted`, `-ink` (the one black element of a view), `-wizard-blue`, `-wizard-yellow`, `-wizard-lavender`; `tooltip`; `backdrop` behind a dialog, drawn at `backdrop-opacity` |
+| Text | `ink-900`, `-800`, `-700`, `-500`, `-400`; `ink-inverse` on dark fills. `ink-300` and `ink-disabled` are for lines and disabled marks, not text |
+| Lines | `line-hairline`, `-node`, `-edge`, `-group`, `-row`; `line-strong` is the dark rule |
+| Accent | `accent` (what a person can act on, and the focus ring), `accent-ring` (a selected node), `accent-wash`, `accent-bubble` |
+| Tour | `tour-bg`, `-head`, `-body`, `-button` |
+| States | `status-ok`, `-fail`, `-run`, `-warn` (needs a person), `-merge`; `status-ok-bg`, `-fail-bg`, `-warn-bg`; `status-ok-ink` and `-warn-ink` for text on them |
+| Stage hues | `stage-triage`, `-spec`, `-implement`, `-security`, each with a `-wash`; `stage-neutral`. Decorative, never the only carrier of meaning |
+| Charts | `chart-purple`, `-green`, `-blue`, `-orange`, `-pink`, with shape as the second channel; `heat-1` to `heat-5`, with a number in each cell |
+| Code | `code-line-number`, `-key`, `-value`, `-string`, `-highlight` |
+| Type | `font-sans` for sentences, `font-mono` for identifiers. Styles, as `text-<style>` with its `-size`, `-line`, `-weight` and `-tracking`: `display`, `page-title`, `section-title`, `kpi-value`, `card-title`, `nav`, `body`, `secondary`, `label`, `micro`, `overline`, `mono-title`, `mono-id`, `mono-code`, `mono-micro` |
+| Numbers | `numeric-in-place`, for numbers that change in place: figures of one width |
+| Space | `space-1`, `-2`, `-3`, `-4`, `-6`, `-8`: steps of 4 pixels |
+| Shape | `radius-sm`, `-md`, `-lg`, `-xl`, `-pill`; `shadow-float`, `-composer`, `-toast`, `-tour`; `backdrop-opacity` |
+| Sizes | `size-topbar`, `-sidebar`, `-nav-row`, `-button`, `-icon-button`, `-node`, `-inspector` |
+| Motion | `duration-hover`, `-popup`, `-panel`, `-view`, `-pulse`; `ease`, `ease-pulse`; `animation-pulse` |
 
-This table follows section 7 of [`ui-transition.md`](ui-transition.md), which also says how
-themes are tested.
+- **Which colour may sit on which surface** is the list in
+  [`app/src/theme/pairs.ts`](../../app/src/theme/pairs.ts). A test computes every pair in light and
+  in dark: 4.5:1 for text, 3:1 for lines, rings and large marks. A pair a page needs is added there
+  first.
+- **No raw colour and no primitive** outside the token files, in a stylesheet or a component:
+  `npm --prefix app run lint` fails on one.
+- **Sizes of text follow the reader**: they are in `rem`, and the root's size is the browser's.
 
 A theme sets colours only. It cannot change layout, type or spacing, so no theme can break a
-page and no page can break a theme.
+page and no page can break a theme. [`cli.md`](../cli.md) says what a person's own theme file may
+hold; section 7 of [`ui-transition.md`](ui-transition.md) says how themes are tested.
 
-*To be filled in by the tokens task: the file's path and the full list of roles.*
+## Motion
+
+The control room feels like a factory: solid, sharp and reliable.
+
+- Motion marks a change of state, and each kind has one duration: 120 ms for a hover, a fill or a
+  selection (`duration-hover`), 160 ms for a popup that appears (`duration-popup`), 180 ms for a
+  panel that slides in (`duration-panel`), 240 ms for a change of view (`duration-view`).
+- Everything that moves takes one easing, `ease`. It starts at speed, slows down over the whole
+  duration and comes to rest at its end: no overshoot, no bounce, no spring.
+- Only something live repeats: `animation-pulse`, from full to 0.4 opacity and back, 1.2 seconds a
+  beat.
+- The pulse is the one exception to the easing. It does not go to a place and rest there; it dims
+  and brightens like a lamp. With `ease` each half would drop at once and then wait, which is a
+  lurch. `ease-pulse` is symmetric, so both halves are even. Nothing else uses it.
+- When the reader asks for reduced motion every duration is 0 and the pulse does not run. The
+  tokens do that, so a component that takes its motion from them needs no rule of its own.
 
 ## Components
 
@@ -75,10 +110,9 @@ it.*
 - Every view draws five states: loading, empty, stale, unavailable, error.
 - Everything a pointer can do, the keyboard can do, and focus is always visible.
 - Light and dark are both designed; neither is the other inverted.
-- Motion is short and marks a change of state. It is switched off when the reader asks for
-  reduced motion.
 
 ## How a change is checked
 
 The workbench draws every component in every state and every theme, and draws any plugin's
-views from its file. A new page or view is reviewed there, against this document.
+views from its file. A new page or view is reviewed there, against this document. So far it draws
+the tokens: `/workbench` of `ofs ui --next`.

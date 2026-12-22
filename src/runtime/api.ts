@@ -62,6 +62,8 @@ export interface RunSummary {
    * (`ofs run --ticket`, decision 403). Absent when the task carries none.
    */
   ticket?: string;
+  /** The task's friendly name (`ofs run --name`). Absent when it has none. */
+  name?: string;
   status: TaskSummary["status"];
   failureReason?: string;
   openGates: GateSummary[];
@@ -103,6 +105,7 @@ function runSummary(runtime: Runtime, out: TaskOutcome): RunSummary {
     ),
   };
   if (labels.ticket !== undefined) summary.ticket = labels.ticket;
+  if (labels.name !== undefined) summary.name = labels.name;
   if (out.failureReason !== undefined)
     summary.failureReason = out.failureReason;
   const task = store.getTask(out.taskId);

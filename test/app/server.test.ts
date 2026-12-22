@@ -57,7 +57,12 @@ function expectHeaders(reply: Reply, what: string): void {
 
 describe("the server of ofs ui --next", () => {
   it("answers an address of the page with the page, and no other unknown path", async () => {
-    for (const path of ["/", "/f/web-1a2b/runs", "/f/web-1a2b/runs/t-1/x_y"]) {
+    for (const path of [
+      "/",
+      "/workbench",
+      "/f/web-1a2b/runs",
+      "/f/web-1a2b/runs/t-1/x_y",
+    ]) {
       const reply = await http(server.port, path);
       expect([reply.status, reply.body], path).toEqual([200, INDEX]);
       expectHeaders(reply, path);

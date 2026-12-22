@@ -77,9 +77,7 @@ export function formatGate(
 ): string {
   // The task's name and ticket key stand beside its id, so a person reading the open gates can
   // tell which piece of work each one belongs to (decisions 403 and D-names-1).
-  const id =
-    gate.name === undefined ? gate.taskId : `${gate.taskId} "${gate.name}"`;
-  const task = taskName(id, gate.ticket);
+  const task = taskName(gate.taskId, gate.ticket, gate.name);
   const out = [
     `gate ${gate.id}  ${gate.factory.name} / ${task} / stage ${gate.stage} / gate ${gate.gate}  (open ${age(gate.ageSeconds)})`,
     `  question: ${gate.question.trim()}`,
@@ -129,17 +127,22 @@ export interface NamedTask {
 
 /**
  * How a reader names a task: its id, with its ticket key beside it when it carries one, so every
- * confirmation says which slice of the plan the task is (decision 403).
+ * confirmation says which slice of the plan the task is (decision 403). A caller that has the
+ * task's friendly name gives it too, and it stands between the two.
  */
-export function taskName(taskId: string, ticket: string | undefined): string {
-  return ticket === undefined
-    ? `task ${taskId}`
-    : `task ${taskId} (ticket ${ticket})`;
+export function taskName(
+  taskId: string,
+  ticket: string | undefined,
+  name?: string,
+): string {
+  const named =
+    name === undefined ? `task ${taskId}` : `task ${taskId} "${name}"`;
+  return ticket === undefined ? named : `${named} (ticket ${ticket})`;
 }
 
 /** Prints how a run ended and returns the exit code. */
 export function reportOutcome(io: CliIO, outcome: RunSummary): number {
-  const task = taskName(outcome.taskId, outcome.ticket);
+  const task = taskName(outcome.taskId, outcome.ticket, outcome.name);
   printHolds(io, task, outcome.holds);
   switch (outcome.status) {
     case "completed":

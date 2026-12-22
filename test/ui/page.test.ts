@@ -44,9 +44,20 @@ const BUILT_INDEX = `<!doctype html>
 </head><body><div id="root"></div></body></html>
 `;
 
+/** Colours only, which is all the server of `ofs ui --next` takes (`test/app/theme.test.ts`). */
 const THEME = `/* theme: Square amber */
-:root[data-theme="custom"] { --ofs-radius-md: 0; --ofs-accent: #c2410c; }
+:root[data-theme="custom"] { --ofs-accent: #c2410c; }
 `;
+
+/** The built-in themes of the server under test: the new page has one so far. */
+const BUILT_IN =
+  process.env["OFS_TEST_UI_SERVER"] === "next"
+    ? [{ id: "default", label: "Default" }]
+    : [
+        { id: "default", label: "Default" },
+        { id: "terminal", label: "Terminal" },
+        { id: "soft", label: "Soft" },
+      ];
 
 let fixture: Fixture;
 let scratch: string;
@@ -174,7 +185,7 @@ describe("a person's own theme", () => {
       // A query names no file: the route serves the one from the command line.
       const asked = await http(port, `/theme.css?path=${secret}`);
       expect(asked.body).toBe(THEME);
-      const edited = `${THEME}:root { --ofs-radius-lg: 0; }\n`;
+      const edited = THEME.replace("#c2410c", "#b91c1c");
       writeFileSync(file, edited);
       expect((await http(port, "/theme.css")).body).toBe(edited);
     });
@@ -239,30 +250,16 @@ describe("/api/themes", () => {
       const r = await http(port, "/api/themes");
       expectPolicy(r, "/api/themes");
       const body = await json<ThemesResponse>(port, "/api/themes");
-      expect(body).toEqual({
-        themes: [
-          { id: "default", label: "Default" },
-          { id: "terminal", label: "Terminal" },
-          { id: "soft", label: "Soft" },
-        ],
-        default: "default",
-      });
+      expect(body).toEqual({ themes: BUILT_IN, default: "default" });
     });
   });
 
   it("adds the person's theme, labelled by its first line, as the default", async () => {
     await withServer({ webRoot: appRoot, themeFile }, async (port) => {
       const body = await json<ThemesResponse>(port, "/api/themes");
-      expect(body.default).toBe("custom");
-      expect(body.themes.map((t) => t.id)).toEqual([
-        "default",
-        "terminal",
-        "soft",
-        "custom",
-      ]);
-      expect(body.themes.at(-1)).toEqual({
-        id: "custom",
-        label: "Square amber",
+      expect(body).toEqual({
+        themes: [...BUILT_IN, { id: "custom", label: "Square amber" }],
+        default: "custom",
       });
     });
   });

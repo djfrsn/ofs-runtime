@@ -10,11 +10,11 @@ import { homedir } from "node:os";
 import { resolve } from "node:path";
 import { TASK_ID_PATTERN } from "../../exec/ids.js";
 import { countBySeverity } from "../../load/diagnostics.js";
-import { validateFactory } from "../../load/index.js";
+import { validateFactory, type ValidateOptions } from "../../load/index.js";
 import type { Diagnostic, JsonObject } from "../../model/types.js";
 import { componentSourceOptions, readConfig } from "../../registry/config.js";
 import { renderEffective, renderEffectiveText } from "../../resolve/render.js";
-import type { SourceOptions, SourceSpec } from "../../resolve/sources/index.js";
+import type { SourceSpec } from "../../resolve/sources/index.js";
 import type { CliContext } from "../context.js";
 import { formatDiagnostic, formatSummary } from "../format.js";
 import type { ResolveTaskFlags } from "./resolve-task.js";
@@ -65,15 +65,18 @@ export interface SourceFlags {
 }
 
 /**
- * Source options for `validate` and `resolve`: the `--source` flags, then the machine
- * config's `sources`, so both commands resolve what `ofs register` and `ofs run` resolve.
+ * Options for `validate` and `resolve`: the `--source` flags, then the machine config's
+ * `sources`, and its `defaultHarness`, so both commands resolve what `ofs register` and
+ * `ofs run` resolve.
  */
 export function sourceOptions(
   flags: SourceFlags,
   env: NodeJS.ProcessEnv = process.env,
-): SourceOptions {
-  const machine = componentSourceOptions(readConfig(env), env);
-  const options: SourceOptions = {
+): ValidateOptions {
+  const config = readConfig(env);
+  const machine = componentSourceOptions(config, env);
+  const options: ValidateOptions = {
+    defaultHarnessType: config.defaultHarness,
     sources: [
       ...(flags.source ?? []).map(parseSourceArg),
       ...(machine.sources ?? []),
@@ -101,7 +104,7 @@ async function resolveFactory(
   opts: SourceFlags & { json?: boolean },
 ): Promise<void> {
   const { io, setExitCode, options: cli } = context;
-  let options: SourceOptions;
+  let options: ValidateOptions;
   try {
     options = sourceOptions(opts, cli.env ?? process.env);
   } catch (err) {

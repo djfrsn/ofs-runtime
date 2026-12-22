@@ -57,12 +57,18 @@ import {
   TARGET_MOVED,
 } from "./delivery-sync.js";
 import { retryDecision, waitingFor } from "./retry.js";
-import { runFinallySteps, runSetupSteps } from "./finally-run.js";
+import {
+  recordNotRun,
+  runFinallySteps,
+  runSetupSteps,
+  type OtherFiles,
+} from "./finally-run.js";
 import {
   finallySteps,
   FINALLY_LOG_TYPES,
   pendingFinally,
   setupSteps,
+  unrunSteps,
   type FinallyStep,
 } from "./finally-steps.js";
 import { stoppedFor, watchRun, workStopped } from "./cancel-watch.js";
@@ -713,14 +719,16 @@ export class Executor {
    * issued again).
    *
    * A task that already finished runs only the `x-ofs.finally` steps its end still owes (the
-   * crash rule): the steps of an end are part of reaching that end.
+   * crash rule): the steps of an end are part of reaching that end. When the factory's files are
+   * not the ones the task ran under, the steps left over are recorded as not run instead.
    *
    * `signals.stop` ends the run after the step that runs now; the task stays at that commit.
    */
   async run(taskId: string, signals: RunSignals = {}): Promise<RunOutcome> {
     const initial = this.taskRecord(taskId);
     const finished = TERMINAL_STATUSES.includes(initial.status);
-    if (finished && !this.finallyPending(taskId)) return this.outcome(taskId);
+    const work = await this.workLeft(taskId, finished);
+    if (work === undefined) return this.outcome(taskId);
     // The task runs under the factory it started with or one a person accepted (257). A
     // finished task is past that question: it owes steps only under that same factory.
     if (!finished)
@@ -782,7 +790,7 @@ export class Executor {
       // The steps of `x-ofs.finally`, after the event of the end and before the run slot is
       // given up (the caller releases it when this returns).
       at.during = "finally";
-      await this.runFinally(taskId, stopping);
+      await this.runFinally(taskId, stopping, work.otherFiles);
       if (runner.started) this.appendRunnerEvent(taskId, runner, "stopped");
       const outcome = this.outcome(taskId);
       if (at.cut !== undefined) outcome.cut = at.cut;
@@ -915,12 +923,18 @@ export class Executor {
    * The steps of `x-ofs.finally` the task's end still owes (docs/execution.md). Called after the
    * loop of `run`, and on a task that is already finished, which is how an end whose steps did
    * not all finish is completed by the next process that looks at the factory. So a stop may
-   * leave the steps that have not started to that process.
+   * leave the steps that have not started to that process. With `otherFiles` no step runs: the
+   * ones left over are recorded as not run.
    */
   private async runFinally(
     taskId: string,
     stopping: () => boolean,
+    otherFiles?: OtherFiles,
   ): Promise<void> {
+    if (otherFiles !== undefined) {
+      recordNotRun(this.store, taskId, otherFiles);
+      return;
+    }
     const steps = this.finally();
     if (steps.length === 0) return;
     await runFinallySteps({
@@ -946,6 +960,36 @@ export class Executor {
       this.store.eventsOf(taskId, FINALLY_LOG_TYPES),
       steps,
     );
+  }
+
+  /**
+   * What a run of the task has to do, or undefined when it is finished and its end owes nothing.
+   * `otherFiles` is there when all that is left is to record steps as not run.
+   */
+  private async workLeft(
+    taskId: string,
+    finished: boolean,
+  ): Promise<{ otherFiles?: OtherFiles } | undefined> {
+    if (!finished || this.finallyPending(taskId)) return {};
+    const otherFiles = await this.finallyUnderOtherFiles(taskId);
+    return otherFiles === undefined ? undefined : { otherFiles };
+  }
+
+  /**
+   * For a finished task with steps that never started and are not recorded as not run: the digest
+   * it ran under and the digest of the factory's files now. Undefined when there are no such
+   * steps, and when the files are the task's and only this build is older: a process with a build
+   * of those files runs the steps.
+   */
+  private async finallyUnderOtherFiles(
+    taskId: string,
+  ): Promise<OtherFiles | undefined> {
+    const from = factoryState(this.store, taskId).digest;
+    if (from === undefined || from === this.digest) return undefined;
+    const events = this.store.eventsOf(taskId, FINALLY_LOG_TYPES);
+    if (unrunSteps(events) === undefined) return undefined;
+    const to = (await this.freshDigest?.()) ?? this.digest;
+    return to === from ? undefined : { from, to };
   }
 
   /** The factory's `x-ofs.finally` steps; an empty list when it declares none. */

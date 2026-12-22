@@ -56,7 +56,8 @@ a task's log are older and wider: any process that runs the task writes them, `o
 
 Validates a factory folder. See [`validation.md`](validation.md). `--source` adds a component
 source for `extends` (a registry directory, or a git address such as `owner/repo#ref`);
-`--refresh` fetches git sources again; `--offline` uses only the cache.
+`--refresh` fetches git sources again; `--offline` uses only the cache. A worker that names no
+harness is checked on the machine config's `defaultHarness`, the one a run would give it.
 
 ### `ofs resolve <dir> [--json] [--source <path-or-git> ...] [--refresh] [--offline]`
 
@@ -451,7 +452,9 @@ really runs at is in its `review.assigned` event, resolved when the visit starte
 
 **`--name <text>`** gives the task a friendly label, for people. It is shown by `ofs tasks`,
 `ofs show` and `ofs gates`, and is the field `name` of their `--json`, of the MCP records and of
-the control room's API. A task without one has no such field, and its ticket stands where a name
+the control room's API. The header of `ofs log` and the line a run ends with show it too
+(`task t-k3m9qa "Fix login" completed`), and it is the field `name` of the `outcome` that
+`ofs run --json` prints. A task without one has no such field, and its ticket stands where a name
 would. A name is one line of plain text, at most 100 characters and not empty; anything else is a
 usage error (exit 2) before the task is created. It is only a label: it is in no branch, two tasks
 may have the same one, and a command finds a task by its id or its ticket key.
@@ -1172,17 +1175,18 @@ unchanged.
 
 A task that is `waiting_retry` also shows the time the next run of its command stage is due. A
 task whose `x-ofs.finally` steps did not all succeed shows one line per step with the end it
-followed, what happened (`fail`, `timeout`, `not-started`, or `started` for a step the process
-died in) and where its output is, so a failed cleanup is not silent
+followed, what happened (`fail`, `timeout`, `not-started`, `started` for a step the process
+died in, or `not-run` for one a stopped process left and changed factory files kept from running)
+and where its output is or why it did not run, so a failed cleanup is not silent
 ([`execution.md`](execution.md#steps-that-run-when-the-task-ends-x-ofsfinally)).
 
 ### `ofs log <task> [--json]`
 
-A header naming the task, its factory, its **ticket key** when it carries one, and the poll
-trigger that started it when one did
-(`task t-k3m9qa in web-factory (ticket 0.2.5-2) (started by automation issues, item "issue-12")`),
+A header naming the task, its **name** when it has one, its factory, its **ticket key** when it
+carries one, and the poll trigger that started it when one did
+(`task t-k3m9qa "Fix login" in web-factory (ticket 0.2.5-2) (started by automation issues, item "issue-12")`),
 then the task's event log: one line per event with time and sequence number. With `--json` there
-is no header: its lines are one JSON event per line exactly as stored, and the key and the
+is no header: its lines are one JSON event per line exactly as stored, and the name, the key and the
 trigger (`trigger: { automation, key }`) are in the `task.created` event among them. See
 [`events.md`](events.md).
 
@@ -1502,10 +1506,24 @@ switcher as the default (the address and a choice the browser remembers come fir
 larger than 256 KiB is an error that names `--theme` (exit 2).
 
 `--next` serves the new control room instead, which is being built beside this one
-([`ui.md`](ui.md#the-new-control-room---next)). It takes no `--theme` yet. `--host <address>`
+([`ui.md`](ui.md#the-new-control-room---next)). `--host <address>`
 goes with `--next` only and accepts this machine's own addresses (`127.0.0.1`, `::1`,
 `localhost`), which it listens on anyway. Any other address is an error (exit 2): serving the
 control room on a network needs sign-in, which is not built.
+
+With `--next`, a `--theme` file sets colours only, and the page shows it without a switcher. It
+holds comments and rules for `:root[data-theme="custom"]`, and in them only colour tokens
+([their names](design/language.md#tokens)) with `#rgb`, `#rrggbb`, or `light-dark()` of two of
+those for light and dark. Anything else is an error that names the line (exit 2). The file is
+checked again on every request: after an edit that breaks it, `/theme.css` answers 500 with the
+line, and a page loaded then keeps its own colours.
+
+```css
+/* theme: Teal */
+:root[data-theme="custom"] {
+  --ofs-accent: light-dark(#0f766e, #2dd4bf);
+}
+```
 
 ```console
 $ ofs ui --no-open
@@ -1517,6 +1535,9 @@ error: --host 0.0.0.0: the control room listens only on this machine (127.0.0.1 
 
 $ ofs ui --theme missing.css
 error: --theme missing.css: cannot be read
+
+$ ofs ui --next --theme square.css
+error: --theme square.css: line 3: --ofs-radius-md is not a colour token; a theme sets colours only
 ```
 
 ### `ofs improve --report [--factory F] [--task <id>] [--since <time>] [--include-unvalidated] [--json]`
