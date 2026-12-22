@@ -20,8 +20,11 @@ export interface LiveSession extends SessionSettings {
   /** The model and reasoning level it was configured for (`askedSettings`). */
   asked: string;
   turns: number;
-  /** Last cost the agent reported for this session, to turn cumulative figures into per-turn ones. */
-  lastReportedCost?: number;
+  /**
+   * Last cost the agent reported for this session, to turn cumulative figures into per-turn ones.
+   * A loaded session starts with the one the task's log holds, when it holds one.
+   */
+  lastReportedCost?: number | undefined;
   /**
    * The level last put in the record for this session (`reasoning` as JSON, `null` for none), by
    * a session report or a turn's result: a kept session whose level differs from it is reported

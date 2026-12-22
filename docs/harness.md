@@ -366,9 +366,23 @@ ignored: the turn is the agent's work, not the recording of it.
 `usage.inputTokens` includes cached input; `usage.cachedReadTokens` and
 `usage.cachedWriteTokens` are the parts of it the agent reported as cached reads and cache
 writes. `usage.costUsd` is the cost the agent reported;
-the Claude adapter reports a running total for the session since its process opened or
-loaded it, so the driver reports the difference to the previous turn of the same live
-session (verified: 0.0185 then 0.0319 USD reported, 0.0133 attributed to the second turn).
+the Claude adapter reports a running total for the session, so the driver reports the
+difference to the total before the turn (verified: 0.0185 then 0.0319 USD reported, 0.0133
+attributed to the second turn) and keeps the total itself in `usage.sessionCostUsd`. The total
+before the turn is kept with a live session. For a session that is loaded again it is read from
+the task's log, the last one the log holds for that session (`previousCostIn` in
+`src/harness/turn-usage.ts`); when the log holds none, the whole figure is the turn's. A total that fell is taken whole too: the
+agent started its count again. One that started again and passed the earlier total within one
+turn cannot be told from one that went on, and that turn then reads too low.
+
+Before that change (turns without `usage.sessionCostUsd`) the total was kept with the live
+session only, so turns after a loaded session were over-reported: the first turn after a load
+(a rework after a gate answer, a restart of the runtime, `ofs resume`) was recorded with the session's running total, and tasks reworked after a gate answer read too
+high. Past records are not rewritten. The log alone shows which turns can be affected: a
+`turn.completed` with a `usage.costUsd` and no `usage.sessionCostUsd`, which is the first of its
+`sessionKey` after a `session.configured` with the action `load`, and whose cost is not below the
+session's total before it. That total is the sum of the `costUsd` of the session's earlier turns,
+counted anew from each turn that followed a load. No command lists these turns or corrects them.
 
 An agent that reports tokens but no cost (`codex`) gets `usage.estimatedCostUsd` instead, with
 the prices it used in `usage.estimatePrices`, when the turn's model has a price

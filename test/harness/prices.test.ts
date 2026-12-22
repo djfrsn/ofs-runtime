@@ -156,6 +156,7 @@ describe("what a turn's usage records", () => {
       cachedReadTokens: 800,
       cachedWriteTokens: 100,
       costUsd: 0.5,
+      sessionCostUsd: 0.5,
     });
     expect(usage?.estimatedCostUsd).toBeUndefined();
   });

@@ -263,6 +263,7 @@ The `usage` of `turn.completed` (the same shape in the transcript and in
 | `cachedReadTokens` | Part of `inputTokens`: tokens read from the prompt cache. |
 | `cachedWriteTokens` | Part of `inputTokens`: tokens written to the prompt cache. |
 | `costUsd` | The cost the **adapter reported** for the turn, in USD. |
+| `sessionCostUsd` | The total the adapter reported at the end of the turn, in USD: cumulative for the session with some adapters. `costUsd` is this turn's share of it ([harness.md](harness.md)). Never summed. Absent in a log written before it was recorded. |
 | `estimatedCostUsd` | The cost the **runtime estimated**, in USD, when the adapter reported none. |
 | `estimatePrices` | The prices that estimate used: `model` (the id the price was matched under), `source` (`default` or `config`), and `input`, `cachedInput`, `cacheWrite`, `output` in dollars per million tokens. |
 
@@ -283,9 +284,9 @@ rates and taken out of the input tokens, and the rest at the input rate. Because
 the prices are kept with it, a later correction to the price table does not
 rewrite what an old turn was estimated at.
 
-Every field but `costUsd`, `inputTokens` and `outputTokens` is new in 0.2.5. A
-log written before it loads, replays and verifies unchanged; its turns simply
-have no cached split, and they are **not** estimated from the input total alone
+Every field but `costUsd`, `inputTokens`, `outputTokens` and the later
+`sessionCostUsd` is new in 0.2.5. A log written before it loads, replays and
+verifies unchanged; its turns simply have no cached split, and they are **not** estimated from the input total alone
 (decision `360`).
 
 ### Command stages
