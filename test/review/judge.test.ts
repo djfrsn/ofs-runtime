@@ -96,7 +96,7 @@ describe("the prompt", () => {
       "## Acceptance criteria\nGiven with the task's request:\n- `AC1` Given a name, then it is greeted.\n- `AC2` Given no name, then the world is greeted.\n\nThe request itself, as context for them:\n\n> Add greet.\n",
     );
     expect(prompt).toContain(
-      "`blocks` is one of `criterion`, `security`, `data-loss`, `regression` or `none` (a note).",
+      "`blocks` is one of `criterion`, `security`, `data-loss`, `regression`, `harm`, `false-statement` or `none` (a note).",
     );
     expect(prompt).toContain("## The change\nNo diff is available: test.\n");
     expect(prompt).not.toContain("Changed since review");
@@ -217,7 +217,13 @@ describe("the derived verdict", () => {
       corrected: false,
       blocking: 1,
     });
-    for (const kind of ["security", "data-loss", "regression"])
+    for (const kind of [
+      "security",
+      "data-loss",
+      "regression",
+      "harm",
+      "false-statement",
+    ])
       expect(
         judged({
           verdict: "changes_requested",
