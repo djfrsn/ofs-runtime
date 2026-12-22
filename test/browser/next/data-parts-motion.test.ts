@@ -303,6 +303,44 @@ describe("nothing shifts", () => {
     },
   );
 
+  it("a chart has one height, with a summary that wraps and with no legend", async () => {
+    await onPart("chart", async (page) => {
+      for (const width of [1360, 640]) {
+        await page.setViewportSize({ width, height: 800 });
+        const loading = await heightOf(page, "Loading", ".ofs-chart");
+        expect(loading).toBeGreaterThan(0);
+        for (const name of [
+          "Bars",
+          "All series",
+          "Line",
+          "Distribution",
+          "More than five series",
+          "Empty",
+          "Error",
+        ])
+          expect(
+            await heightOf(page, name, ".ofs-chart"),
+            `${name}, ${width}`,
+          ).toBe(loading);
+      }
+      // In the narrow page the summary has both its lines, and there is still room to draw.
+      const wrapped = state(page, "More than five series");
+      const line = await wrapped
+        .locator(".ofs-chart-summary")
+        .evaluate((e): number =>
+          Number.parseFloat(
+            e.ownerDocument.defaultView.getComputedStyle(e).lineHeight,
+          ),
+        );
+      expect(
+        (await wrapped.locator(".ofs-chart-summary").boundingBox())?.height,
+      ).toBeGreaterThan(line * 1.5);
+      expect(
+        (await wrapped.locator(".ofs-chart-plot").boundingBox())?.height,
+      ).toBeGreaterThan(120);
+    });
+  });
+
   it("a last page that is not full keeps the pager in its place", async () => {
     await onPart("table", async (page) => {
       const table = state(page, "Rest");

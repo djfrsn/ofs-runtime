@@ -56,6 +56,16 @@ const five = (kind: "bars" | "stacked" | "line") => () => (
   <Chart title="Tasks a day by outcome" axis="Day" data={runs(kind)} />
 );
 
+/** As with the pointer on the second day. */
+const pointedAt = (kind: "bars" | "line") => () => (
+  <Chart
+    title="Tasks a day by outcome"
+    axis="Day"
+    data={runs(kind)}
+    firstShown={1}
+  />
+);
+
 export const CHART_STATES: readonly BenchState[] = [
   { name: "Bars", draw: changing },
   { name: "All series", draw: five("bars") },
@@ -80,7 +90,38 @@ export const CHART_STATES: readonly BenchState[] = [
     ),
   },
   { name: "Focus", force: "focus", draw: five("line") },
-  { name: "Hover", force: "hover", draw: five("line") },
+  { name: "Hover", force: "hover", draw: pointedAt("line") },
+  { name: "Hover on bars", force: "hover", draw: pointedAt("bars") },
+  { name: "Pressed", force: "pressed", draw: five("line") },
+  {
+    name: "Table open",
+    draw: () => (
+      <Chart
+        title="Tasks a day by outcome"
+        axis="Day"
+        data={runs("bars")}
+        firstOpen
+      />
+    ),
+  },
+  {
+    name: "More than five series",
+    draw: () => (
+      <Chart
+        title="Tasks a day by outcome"
+        axis="Day"
+        data={{
+          kind: "line",
+          categories: DAYS,
+          series: [
+            ...SERIES,
+            { label: "Skipped", values: [0, 1, 0, 2, 1] },
+            { label: "Paused", values: [1, 1, 0, 0, 3] },
+          ],
+        }}
+      />
+    ),
+  },
   {
     name: "Loading",
     draw: () => (

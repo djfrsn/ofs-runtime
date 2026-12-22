@@ -51,7 +51,7 @@ Every name begins with `--ofs-`. The roles:
 | Numbers | `numeric-in-place`, for numbers that change in place: figures of one width |
 | Space | `space-1`, `-2`, `-3`, `-4`, `-6`, `-8`: steps of 4 pixels |
 | Shape | `radius-sm`, `-md`, `-lg`, `-xl`, `-pill`; `shadow-float`, `-composer`, `-toast`, `-tour`; `backdrop-opacity` |
-| Sizes | `size-topbar`, `-sidebar`, `-nav-row`, `-button`, `-icon-button`, `-node`, `-inspector`; of the components: `size-row`, `-hit` (the least a person can press), `-focus`, `-mark`, `-icon`, `-column-small`, `-medium`, `-large`, `-pane-small`, `-medium`, `-large`, `-list`, `-progress`, `-sparkline`, `-chart` and its parts; `chart-dash-1` to `-5` |
+| Sizes | `size-topbar`, `-sidebar`, `-nav-row`, `-button`, `-icon-button`, `-node`, `-inspector`; of the components: `size-row`, `-hit` (the least a person can press), `-focus`, `-mark`, `-icon`, `-column-small`, `-medium`, `-large`, `-pane-small`, `-medium`, `-large`, `-list`, `-progress`, `-sparkline`, `-chart` and its parts; `chart-dash-1` to `-5`; `chart-tile-opacity` |
 | Motion | `duration-hover`, `-popup`, `-panel`, `-view`, `-pulse`; `ease`, `ease-pulse`; `animation-pulse` |
 
 - **Which colour may sit on which surface** is the list in
@@ -112,8 +112,10 @@ a card, and `/workbench?part=<id>` draws each in every state it has.
 
 Rules they share:
 
-- **Loading holds the size.** `Table`, `Timeline` and `Stat` are told by `holds` what will come; a
-  chart has one height.
+- **Loading holds the size.** `Table`, `Timeline` and `Stat` are told by `holds` what will come. A
+  chart has one height under its title, whatever it says or draws: its sentence takes two lines at
+  most, and what is drawn takes the room that the sentence and the legend leave. Only opening its
+  table makes it taller.
 - **A value that is missing is not a zero.** A cell shows a dash and says "not recorded" to a screen
   reader; a chart leaves a gap.
 - **The word is always there.** A state without a word shows the name of its tone. The mark beside it

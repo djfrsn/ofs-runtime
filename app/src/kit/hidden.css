@@ -1,0 +1,9 @@
+/* What is there for a screen reader and the keyboard only. */
+.ofs-hidden {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

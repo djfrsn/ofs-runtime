@@ -65,16 +65,21 @@ export function Patterns(props: {
   );
 }
 
-/** Names each series beside its mark. The words keep the colour of text. */
+/**
+ * Names each series that is drawn beside its mark, and says how many are not drawn. The words keep
+ * the colour of text.
+ */
 export function Legend(props: {
   readonly chart: string;
+  /** Every series of the chart. */
   readonly labels: readonly string[];
   readonly line: boolean;
 }) {
   const { chart, labels, line } = props;
+  const undrawn = labels.length - MOST_SERIES;
   return (
     <ul className="ofs-chart-legend">
-      {labels.map((label, index) => (
+      {labels.slice(0, MOST_SERIES).map((label, index) => (
         <li key={label}>
           <svg className="ofs-chart-swatch" aria-hidden="true">
             {line ? (
@@ -96,9 +101,12 @@ export function Legend(props: {
               />
             )}
           </svg>
-          {label}
+          <span className="ofs-chart-label" title={label}>
+            {label}
+          </span>
         </li>
       ))}
+      {undrawn > 0 && <li>{undrawn} more, not drawn: see the table</li>}
     </ul>
   );
 }

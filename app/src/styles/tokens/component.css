@@ -43,13 +43,16 @@
   --ofs-size-list: 360px;
   --ofs-size-progress: 8px;
   --ofs-size-sparkline: 20px;
-  --ofs-size-chart: 240px;
+  /* A chart under its title: its sentence, what is drawn, and its legend. */
+  --ofs-size-chart: 304px;
   --ofs-size-chart-bar: 24px;
   --ofs-size-chart-hatch: 6px;
   --ofs-size-chart-dot: 3px;
   --ofs-size-chart-line: 2px;
   --ofs-size-chart-swatch: 32px;
 
+  /* How strong the light part of a bar's pattern is, under its lines. */
+  --ofs-chart-tile-opacity: 0.35;
   /* The second channel of a line: a dash for each series, in the order of the series. */
   --ofs-chart-dash-1: none;
   --ofs-chart-dash-2: 8px 6px;

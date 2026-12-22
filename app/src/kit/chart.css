@@ -6,30 +6,40 @@
 }
 
 .ofs-chart figcaption {
-  display: grid;
-  margin-bottom: var(--ofs-space-3);
-}
-
-.ofs-chart-title {
   color: var(--ofs-ink-900);
   font: var(--ofs-text-card-title);
   overflow-wrap: anywhere;
 }
 
-/* A line of its own before there is a summary, so the chart does not move when it comes. */
+/*
+ * One height, whatever is in it: the plot takes what the summary and the legend leave, so what is
+ * below the chart does not move when they come or wrap.
+ */
+.ofs-chart-body {
+  display: flex;
+  height: var(--ofs-size-chart);
+  flex-direction: column;
+}
+
+/* Two lines at most, so the plot keeps its room; the whole of it is the summary's title. */
 .ofs-chart-summary {
-  min-height: calc(
-    var(--ofs-text-secondary-size) *
-    var(--ofs-text-secondary-line)
-  );
+  display: -webkit-box;
+  overflow: hidden;
+  flex: none;
+  -webkit-box-orient: vertical;
   color: var(--ofs-ink-500);
   font-variant-numeric: var(--ofs-numeric-in-place);
+  -webkit-line-clamp: 2;
+  margin: 0 0 var(--ofs-space-3);
+  overflow-wrap: anywhere;
 }
 
 .ofs-chart-plot {
   display: grid;
-  height: var(--ofs-size-chart);
+  min-height: 0;
+  flex: 1;
   align-items: center;
+  grid-template-rows: minmax(0, 1fr);
   justify-items: center;
 }
 
@@ -46,7 +56,7 @@
 
 /* The light part of a pattern, under the full colour of its lines. */
 .ofs-chart-tile {
-  opacity: 0.35;
+  opacity: var(--ofs-chart-tile-opacity);
 }
 
 .ofs-chart .recharts-cartesian-grid line,
@@ -138,19 +148,26 @@
 .ofs-chart-legend {
   display: flex;
   min-height: var(--ofs-size-hit);
+  flex: none;
   flex-wrap: wrap;
   align-items: center;
   margin: 0;
-  gap: var(--ofs-space-1) var(--ofs-space-4);
+  gap: 0 var(--ofs-space-4);
   padding: 0;
   list-style: none;
 }
 
 .ofs-chart-legend li {
   display: flex;
+  max-width: 100%;
   align-items: center;
   gap: var(--ofs-space-2);
-  overflow-wrap: anywhere;
+}
+
+.ofs-chart-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ofs-chart-swatch {
@@ -165,6 +182,7 @@
 
 .ofs-chart-numbers summary {
   width: fit-content;
+  border-radius: var(--ofs-radius-sm);
   color: var(--ofs-ink-700);
   cursor: pointer;
   font: var(--ofs-text-label);
@@ -180,4 +198,9 @@
 .ofs-chart-numbers summary:is(:hover, [data-force="hover"] *) {
   color: var(--ofs-ink-900);
   text-decoration: underline;
+}
+
+.ofs-chart-numbers summary:is(:active, [data-force="pressed"] *) {
+  background: var(--ofs-surface-active);
+  color: var(--ofs-ink-900);
 }

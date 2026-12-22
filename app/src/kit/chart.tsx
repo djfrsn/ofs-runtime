@@ -81,8 +81,9 @@ function Drawing(props: {
   readonly plot: Plot;
   readonly name: string;
   readonly unit: string | undefined;
+  readonly firstShown: number | undefined;
 }) {
-  const { chart, kind, plot, name, unit } = props;
+  const { chart, kind, plot, name, unit, firstShown } = props;
   const [sizes] = useState(readSizes);
   const drawn = plot.labels.slice(0, MOST_SERIES);
   const margin = {
@@ -97,7 +98,7 @@ function Drawing(props: {
       className="ofs-chart-drawing"
       data={plot.points}
       margin={margin}
-      barCategoryGap={kind === "distribution" ? sizes.seam : "10%"}
+      {...(kind === "distribution" && { barCategoryGap: sizes.seam })}
       role="img"
       aria-label={name}
     >
@@ -107,6 +108,7 @@ function Drawing(props: {
       <Tooltip
         isAnimationActive={false}
         content={<Values plot={plot} unit={unit} />}
+        {...(firstShown !== undefined && { defaultIndex: firstShown })}
       />
       {drawn.map((label, index) =>
         kind === "line" ? (
@@ -139,8 +141,8 @@ function Drawing(props: {
 }
 
 /**
- * Numbers as a picture, and always the same numbers as a sentence and as a table. While it loads
- * it holds the height it will have.
+ * Numbers as a picture, and always the same numbers as a sentence and as a table. Its height is the
+ * same while it loads and when it is drawn; only opening the table adds to it.
  */
 export function Chart(props: {
   readonly title: string;
@@ -151,51 +153,54 @@ export function Chart(props: {
   readonly state?: DataState;
   /** Why there may be nothing to draw. */
   readonly empty?: string;
+  /** The place of the category whose values are shown before a reader points at one. */
+  readonly firstShown?: number;
+  /** The table is open from the start. */
+  readonly firstOpen?: boolean;
 }) {
   const { title, data, axis, unit, state = READY } = props;
   const chart = useId();
   const plot = plotOf(data);
   const summary = summaryOf(plot, unit);
-  const undrawn = plot.labels.length - MOST_SERIES;
   const ready = state.kind === "ready" && plot.points.length > 0;
   return (
     <figure className="ofs-chart" aria-busy={state.kind === "loading"}>
-      <figcaption>
-        <span className="ofs-chart-title">{title}</span>
-        <span className="ofs-chart-summary">
-          {ready && summary}
-          {ready &&
-            undrawn > 0 &&
-            ` The last ${undrawn} ${undrawn === 1 ? "is" : "are"} only in the table.`}
-        </span>
-      </figcaption>
+      <figcaption>{title}</figcaption>
       <Patterns
         chart={chart}
         count={Math.min(plot.labels.length, MOST_SERIES)}
       />
-      <div className="ofs-chart-plot">
-        {ready ? (
-          <Drawing
+      <div className="ofs-chart-body">
+        {ready && (
+          <p className="ofs-chart-summary" title={summary}>
+            {summary}
+          </p>
+        )}
+        <div className="ofs-chart-plot">
+          {ready ? (
+            <Drawing
+              chart={chart}
+              kind={data.kind}
+              plot={plot}
+              name={`${title}. ${summary}`}
+              unit={unit}
+              firstShown={props.firstShown}
+            />
+          ) : (
+            <Notice state={state} empty={props.empty ?? "Nothing recorded"} />
+          )}
+        </div>
+        {plot.labels.length > 1 && (
+          <Legend
             chart={chart}
-            kind={data.kind}
-            plot={plot}
-            name={`${title}. ${summary}`}
-            unit={unit}
+            labels={plot.labels}
+            line={data.kind === "line"}
           />
-        ) : (
-          <Notice state={state} empty={props.empty ?? "Nothing recorded"} />
         )}
       </div>
-      {plot.labels.length > 1 && (
-        <Legend
-          chart={chart}
-          labels={plot.labels.slice(0, MOST_SERIES)}
-          line={data.kind === "line"}
-        />
-      )}
       <div className="ofs-chart-numbers">
         {ready && (
-          <details>
+          <details open={props.firstOpen}>
             <summary>The numbers as a table</summary>
             <Table
               label={`${title}: the numbers`}

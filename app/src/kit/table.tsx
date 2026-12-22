@@ -11,6 +11,7 @@ import {
   type TableRow,
 } from "./table-order.ts";
 import { ValueView, wordsOf } from "./value.tsx";
+import "./hidden.css";
 import "./table.css";
 
 /** How many rows a table that loads holds the height of, when it is not told. */
@@ -179,6 +180,8 @@ export function Table(props: {
   readonly rows: readonly TableRow[];
   readonly pageSize?: number;
   readonly firstSort?: Sort;
+  /** Long text is shown in full from the start. */
+  readonly firstWhole?: boolean;
   readonly state?: DataState;
   /** How many rows to hold the height of while they load; a page without it. */
   readonly holds?: number;
@@ -188,7 +191,7 @@ export function Table(props: {
   const { label, columns, rows, state = READY, empty = "No rows" } = props;
   const [sort, setSort] = useState<Sort | null>(props.firstSort ?? null);
   const [wanted, setWanted] = useState(0);
-  const [whole, setWhole] = useState(false);
+  const [whole, setWhole] = useState(props.firstWhole === true);
 
   const given = state.kind === "ready" ? rows : [];
   const count = given.length;

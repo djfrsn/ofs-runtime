@@ -65,12 +65,10 @@ test("a series more than there are colours is not drawn alike, and the chart say
       data={{ kind: "line", categories: ["Mon"], series }}
     />,
   );
-  expect(container.querySelectorAll(".ofs-chart-legend li")).toHaveLength(
+  expect(container.querySelectorAll(".ofs-chart-swatch")).toHaveLength(
     MOST_SERIES,
   );
-  expect(container.querySelector("figcaption")?.textContent).toContain(
-    "The last 1 is only in the table.",
-  );
+  expect(screen.getByText("1 more, not drawn: see the table")).toBeTruthy();
   expect(screen.getByRole("columnheader", { name: "Series 6" })).toBeTruthy();
 });
 
@@ -90,6 +88,17 @@ test("each series has a pattern of its own, which the legend uses too", () => {
   expect(
     [...container.querySelectorAll("rect")].map((r) => r.getAttribute("fill")),
   ).toEqual(patterns.map((_, index) => fillOf("c", index)));
+});
+
+test("the table is closed until it is asked for, or open from the start", () => {
+  const drawn = (firstOpen: boolean) => (
+    <Chart title="Runs" axis="Day" data={DATA} firstOpen={firstOpen} />
+  );
+  const { unmount } = render(drawn(false));
+  expect(document.querySelector("details")?.open).toBe(false);
+  unmount();
+  render(drawn(true));
+  expect(document.querySelector("details")?.open).toBe(true);
 });
 
 const chart = (data: ChartData, state: DataState = READY) => (

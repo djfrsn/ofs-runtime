@@ -1,5 +1,6 @@
 import { Icon } from "./icon.tsx";
 import { addressOf, type Place } from "./place.ts";
+import "./hidden.css";
 import "./link.css";
 
 /**

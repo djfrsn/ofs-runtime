@@ -101,7 +101,7 @@ test("a range is told as it is typed; one that is none is said and not told", ()
   type("from", "12");
   expect(told).toHaveLength(1);
   expect(screen.getByRole("status").textContent).toBe(
-    "Not used: 12 is more than 9",
+    "Not used: 12 is more than 9. Still used: 1 to 9",
   );
   expect(field("from").getAttribute("aria-invalid")).toBe("true");
   // It stays to be corrected when the field is left.
@@ -111,6 +111,23 @@ test("a range is told as it is typed; one that is none is said and not told", ()
   expect(field("from").value).toBe("1");
   expect(screen.getByRole("status").textContent).toBe("");
 });
+
+test.each([
+  ["", "9", "up to 9"],
+  ["2", "", "from 2"],
+  ["", "", "no bounds"],
+])(
+  "from %o to %o still holds when what follows is no range",
+  (from, to, used) => {
+    openRange();
+    type("from", from);
+    type("to", to);
+    type("from", "x");
+    expect(screen.getByRole("status").textContent).toBe(
+      `Not used: "x" is not a number. Still used: ${used}`,
+    );
+  },
+);
 
 test("what was typed becomes the number when the field is left", () => {
   const told = openRange();

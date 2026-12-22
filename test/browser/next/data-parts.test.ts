@@ -265,7 +265,7 @@ describe("by keyboard alone", () => {
       await all.focus();
       await page.keyboard.press("ArrowRight");
       expect(await names()).toEqual(["X-login", "12", "X-search", "48"]);
-      expect(await view.locator("figcaption").textContent()).toContain(
+      expect(await view.locator(".ofs-chart-summary").textContent()).toContain(
         "Minutes: 12 to 48, last 48.",
       );
       await expectRing(
@@ -279,11 +279,68 @@ describe("by keyboard alone", () => {
       await page.keyboard.press("Tab");
       await page.keyboard.type("9");
       expect(await view.locator(".ofs-filter-problem").textContent()).toBe(
-        "Not used: 20 is more than 9",
+        "Not used: 20 is more than 9. Still used: from 20",
       );
       expect(await names()).toEqual(["X-search", "48"]);
       await page.keyboard.press("Escape");
       expect(await view.locator(".ofs-filter-problem").textContent()).toBe("");
+    });
+  });
+});
+
+describe("a state that a pointer or a press makes is drawn without one", () => {
+  it("a chart's values under the pointer, its pressed control and its open table", async () => {
+    await onPart("chart", async (page) => {
+      for (const surface of ["window", "card"]) {
+        for (const name of ["Hover", "Hover on bars"]) {
+          const values = state(page, name, surface).locator(
+            ".ofs-chart-values",
+          );
+          await values.waitFor();
+          expect(await values.textContent()).toContain("TueSucceeded: 6");
+          expect(
+            await state(page, name, surface)
+              .locator(".recharts-tooltip-cursor")
+              .count(),
+          ).toBe(1);
+        }
+        expect(
+          await cssOf(
+            state(page, "Pressed", surface).locator("summary"),
+            "background-color",
+          ),
+        ).toBe(await token(page, "background-color", "surface-active"));
+        await state(page, "Table open", surface).getByRole("table").waitFor();
+      }
+      // At rest neither is there.
+      const rest = state(page, "Line");
+      expect(await rest.locator(".ofs-chart-values").count()).toBe(0);
+      expect(await rest.getByRole("table").count()).toBe(0);
+    });
+  });
+
+  it("a table's long text in full, with its button selected", async () => {
+    await onPart("table", async (page) => {
+      for (const surface of ["window", "card"]) {
+        const heights = [];
+        for (const name of ["Long text", "Long text in full"])
+          heights.push(
+            (
+              await state(page, name, surface)
+                .locator("tbody tr")
+                .first()
+                .boundingBox()
+            )?.height ?? 0,
+          );
+        const [cut = 0, whole = 0] = heights;
+        expect(cut).toBe(36);
+        expect(whole).toBeGreaterThan(cut);
+        const button = state(page, "Long text in full", surface).getByRole(
+          "button",
+          { name: "Show long text in full" },
+        );
+        expect(await button.getAttribute("aria-pressed")).toBe("true");
+      }
     });
   });
 });

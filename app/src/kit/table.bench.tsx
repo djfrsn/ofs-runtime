@@ -118,6 +118,17 @@ export const TABLE_STATES: readonly BenchState[] = [
     ),
   },
   {
+    name: "Long text in full",
+    draw: (surface) => (
+      <Table
+        label={`Tasks, long text in full, ${surface}`}
+        columns={COLUMNS}
+        rows={EDGES}
+        firstWhole
+      />
+    ),
+  },
+  {
     name: "No text",
     draw: (surface) => (
       <Table

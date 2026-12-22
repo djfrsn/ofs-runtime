@@ -6,6 +6,7 @@ import { useId, useState } from "react";
 import { numberText } from "./format.ts";
 import { Notice, READY, type DataState } from "./notice.tsx";
 import { StateWord } from "./state-word.tsx";
+import "./hidden.css";
 import "./filter.css";
 
 /** From and to, both included; `null` where there is no bound. */
@@ -100,7 +101,18 @@ const problemOf = (typed: Typed): string | undefined => {
   return read instanceof Object ? undefined : read;
 };
 
-/** Every change that is a range is told at once; one that is not is said and changes nothing. */
+/** The range the view still uses while the fields hold none. */
+function usedText({ from, to }: Range): string {
+  if (from !== null && to !== null)
+    return `${numberText(from)} to ${numberText(to)}`;
+  if (from !== null) return `from ${numberText(from)}`;
+  return to === null ? "no bounds" : `up to ${numberText(to)}`;
+}
+
+/**
+ * Every change that is a range is told at once. One that is not changes nothing, and is said with
+ * the range that still holds, which is then not the one in the fields.
+ */
 export function RangeFilter(
   props: Common & {
     readonly unit?: string;
@@ -114,6 +126,7 @@ export function RangeFilter(
   const [draft, setDraft] = useState<Typed | null>(null);
   const typed = draft ?? writtenOf(value);
   const problem = problemOf(typed);
+  const used = draft === null ? "" : `. Still used: ${usedText(value)}`;
   const type = (next: Typed) => {
     setDraft(next);
     const read = readRange(next);
@@ -157,7 +170,7 @@ export function RangeFilter(
         )}
         <span id={id} role="status" className="ofs-filter-problem">
           {!none && problem !== undefined && (
-            <StateWord tone="bad" word={`Not used: ${problem}`} />
+            <StateWord tone="bad" word={`Not used: ${problem}${used}`} />
           )}
         </span>
       </div>

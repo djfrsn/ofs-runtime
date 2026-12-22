@@ -145,6 +145,14 @@ test("a text that is cut has its whole text, and a button shows it", () => {
   expect(screen.getByRole("table").getAttribute("data-whole")).toBe("true");
 });
 
+test("long text may be shown in full from the start, and the button says so", () => {
+  render(<Table label="Tasks" columns={COLUMNS} rows={ROWS} firstWhole />);
+  const button = screen.getByRole("button", { name: "Show long text in full" });
+  expect(button.getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(button);
+  expect(screen.getByRole("table").getAttribute("data-whole")).toBe("false");
+});
+
 test("loading holds the rows' height; an empty and a failed table say why", () => {
   const { rerender } = render(
     <Table
