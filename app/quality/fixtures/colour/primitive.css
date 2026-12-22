@@ -1,0 +1,4 @@
+/* Wrong on purpose: a stylesheet that is no token file reads a primitive. */
+.card {
+  background: var(--ofs-grey-0);
+}

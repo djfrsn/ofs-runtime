@@ -22,7 +22,6 @@ import {
 } from "../../ui/server/page-file.js";
 import { DEFAULT_UI_PORT } from "../../ui/server/port.js";
 import type { UiServer, UiServerOptions } from "../../ui/server/server.js";
-import { readThemeFile, themesResponse } from "../../ui/server/theme.js";
 import {
   type AppEnv,
   failed,
@@ -32,6 +31,7 @@ import {
   securityHeaders,
 } from "./policy.js";
 import { FactoryStores } from "./stores.js";
+import { colourThemes, readColourTheme } from "./theme.js";
 
 /** What the page is made of: as `ofs ui`, and the fonts it ships. */
 const KINDS: ServedKinds = new Map([...PAGE_KINDS, [".woff2", "font/woff2"]]);
@@ -42,8 +42,11 @@ const KINDS: ServedKinds = new Map([...PAGE_KINDS, [".woff2", "font/woff2"]]);
  */
 const ASSET = /^\/(?:[a-z0-9-]+\/){0,3}[a-z0-9-]+\.(?:js|css|svg|woff2)$/;
 
-/** An address of the page itself (`/f/<factory>/runs`): it names no file, so it holds no dot. */
-const PAGE_ADDRESS = /^\/(?:f(?:\/[\w-]+)+)?$/;
+/**
+ * An address of the page itself (`/f/<factory>/runs`, or the workbench of its design): it names no
+ * file, so it holds no dot.
+ */
+const PAGE_ADDRESS = /^\/(?:workbench|f(?:\/[\w-]+)+)?$/;
 
 /** The folder of the built page next to this module: `dist/app/page`, built from `app/`. */
 function appPageRoot(): string {
@@ -93,12 +96,12 @@ function createApp(
     stores.follow(c.env.outgoing);
     return RESPONSE_ALREADY_SENT;
   });
-  app.get("/api/themes", (c) => sendJson(c, themesResponse(themeFile)));
+  app.get("/api/themes", (c) => sendJson(c, colourThemes(themeFile)));
   app.get("/theme.css", (c) =>
     c.body(
       themeFile === undefined
         ? ""
-        : new Uint8Array(readThemeFile(themeFile, "the theme file")),
+        : new Uint8Array(readColourTheme(themeFile, "the theme file")),
       200,
       { "Content-Type": "text/css; charset=utf-8" },
     ),

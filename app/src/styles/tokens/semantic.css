@@ -1,0 +1,298 @@
+/*
+ * Layer 2: what a value means. Every colour is a `light-dark()` pair of primitives, so the mode is
+ * the root's `color-scheme` and a theme sets each colour once. Colours are opaque: the contrast of
+ * text on them is computed without a browser (src/styles/tokens.test.ts). The names of the colour
+ * tokens are also in src/app/server/colour-tokens.ts, which says what a theme file may set.
+ */
+:root {
+  color-scheme: light dark;
+
+  /* Surfaces. */
+  --ofs-surface-window: light-dark(var(--ofs-grey-10), var(--ofs-night-20));
+  --ofs-surface-card: light-dark(var(--ofs-grey-0), var(--ofs-night-30));
+  --ofs-surface-sidebar: light-dark(var(--ofs-grey-20), var(--ofs-night-10));
+  --ofs-surface-canvas: light-dark(var(--ofs-grey-70), var(--ofs-night-0));
+  --ofs-surface-node: light-dark(var(--ofs-grey-30), var(--ofs-night-40));
+  --ofs-surface-hover: light-dark(var(--ofs-grey-50), var(--ofs-night-60));
+  --ofs-surface-active: light-dark(var(--ofs-grey-110), var(--ofs-night-90));
+  --ofs-surface-muted: light-dark(var(--ofs-grey-40), var(--ofs-night-50));
+  --ofs-surface-ink: light-dark(var(--ofs-grey-1000), var(--ofs-night-950));
+  --ofs-surface-wizard-blue: light-dark(
+    var(--ofs-blue-30),
+    var(--ofs-blue-940)
+  );
+  --ofs-surface-wizard-yellow: light-dark(
+    var(--ofs-yellow-50),
+    var(--ofs-yellow-950)
+  );
+  --ofs-surface-wizard-lavender: light-dark(
+    var(--ofs-violet-60),
+    var(--ofs-violet-950)
+  );
+  --ofs-tooltip: light-dark(var(--ofs-grey-970), var(--ofs-night-950));
+
+  /* Text, strongest first: 900 to 400. 300 and disabled are for lines and disabled marks only
+     (src/theme/pairs.ts). Inverse is text on ink, on the tooltip and on the last heat steps. */
+  --ofs-ink-900: light-dark(var(--ofs-grey-1000), var(--ofs-night-1000));
+  --ofs-ink-800: light-dark(var(--ofs-grey-900), var(--ofs-night-900));
+  --ofs-ink-700: light-dark(var(--ofs-grey-800), var(--ofs-night-800));
+  --ofs-ink-500: light-dark(var(--ofs-grey-700), var(--ofs-night-700));
+  --ofs-ink-400: light-dark(var(--ofs-grey-620), var(--ofs-night-620));
+  --ofs-ink-300: light-dark(var(--ofs-grey-600), var(--ofs-night-600));
+  --ofs-ink-disabled: light-dark(var(--ofs-grey-400), var(--ofs-night-200));
+  --ofs-ink-inverse: light-dark(var(--ofs-grey-0), var(--ofs-night-0));
+
+  /* Lines. */
+  --ofs-line-hairline: light-dark(var(--ofs-grey-100), var(--ofs-night-80));
+  --ofs-line-node: light-dark(var(--ofs-grey-150), var(--ofs-night-110));
+  --ofs-line-edge: light-dark(var(--ofs-grey-120), var(--ofs-night-100));
+  --ofs-line-group: light-dark(var(--ofs-grey-200), var(--ofs-night-150));
+  --ofs-line-row: light-dark(var(--ofs-grey-60), var(--ofs-night-70));
+  --ofs-line-strong: light-dark(var(--ofs-grey-960), var(--ofs-night-930));
+
+  /* What a person can act on, the focus ring and the selection. */
+  --ofs-accent: light-dark(var(--ofs-blue-600), var(--ofs-blue-400));
+  --ofs-accent-ring: light-dark(var(--ofs-blue-650), var(--ofs-blue-350));
+  --ofs-accent-wash: light-dark(var(--ofs-blue-40), var(--ofs-blue-900));
+  --ofs-accent-bubble: light-dark(var(--ofs-blue-50), var(--ofs-blue-910));
+
+  /* The tour. */
+  --ofs-tour-bg: light-dark(var(--ofs-blue-300), var(--ofs-blue-800));
+  --ofs-tour-head: light-dark(var(--ofs-blue-990), var(--ofs-blue-10));
+  --ofs-tour-body: light-dark(var(--ofs-blue-950), var(--ofs-blue-100));
+  --ofs-tour-button: light-dark(var(--ofs-blue-370), var(--ofs-blue-550));
+
+  /* States: a mark, a background, and text on that background. Always beside the state's word. */
+  --ofs-status-ok: light-dark(var(--ofs-green-600), var(--ofs-green-400));
+  --ofs-status-ok-bg: light-dark(var(--ofs-green-50), var(--ofs-green-950));
+  --ofs-status-ok-ink: light-dark(var(--ofs-green-700), var(--ofs-green-300));
+  --ofs-status-fail: light-dark(var(--ofs-red-600), var(--ofs-red-400));
+  --ofs-status-fail-bg: light-dark(var(--ofs-red-50), var(--ofs-red-950));
+  --ofs-status-run: light-dark(var(--ofs-orange-500), var(--ofs-orange-400));
+  --ofs-status-warn: light-dark(var(--ofs-yellow-400), var(--ofs-yellow-400));
+  --ofs-status-warn-ink: light-dark(
+    var(--ofs-yellow-700),
+    var(--ofs-yellow-300)
+  );
+  --ofs-status-warn-bg: light-dark(var(--ofs-yellow-40), var(--ofs-yellow-940));
+  --ofs-status-merge: light-dark(var(--ofs-violet-600), var(--ofs-violet-400));
+
+  /* A hue per kind of stage, and the tile behind its icon. Decorative. */
+  --ofs-stage-triage: light-dark(var(--ofs-orange-550), var(--ofs-orange-420));
+  --ofs-stage-triage-wash: light-dark(
+    var(--ofs-orange-50),
+    var(--ofs-orange-950)
+  );
+  --ofs-stage-spec: light-dark(var(--ofs-pink-500), var(--ofs-pink-400));
+  --ofs-stage-spec-wash: light-dark(var(--ofs-pink-50), var(--ofs-pink-950));
+  --ofs-stage-implement: light-dark(
+    var(--ofs-violet-500),
+    var(--ofs-violet-420)
+  );
+  --ofs-stage-implement-wash: light-dark(
+    var(--ofs-violet-50),
+    var(--ofs-violet-930)
+  );
+  --ofs-stage-security: light-dark(var(--ofs-blue-500), var(--ofs-blue-400));
+  --ofs-stage-security-wash: light-dark(
+    var(--ofs-blue-40),
+    var(--ofs-blue-930)
+  );
+  --ofs-stage-neutral: light-dark(var(--ofs-grey-930), var(--ofs-night-950));
+
+  /* Chart series, also told apart by shape; the heat ramp, with a number in each cell. */
+  --ofs-chart-purple: light-dark(var(--ofs-violet-500), var(--ofs-violet-420));
+  --ofs-chart-green: light-dark(var(--ofs-green-550), var(--ofs-green-400));
+  --ofs-chart-blue: light-dark(var(--ofs-blue-500), var(--ofs-blue-400));
+  --ofs-chart-orange: light-dark(var(--ofs-orange-550), var(--ofs-orange-420));
+  --ofs-chart-pink: light-dark(var(--ofs-pink-550), var(--ofs-pink-420));
+  --ofs-heat-1: light-dark(var(--ofs-violet-20), var(--ofs-violet-970));
+  --ofs-heat-2: light-dark(var(--ofs-violet-100), var(--ofs-violet-910));
+  --ofs-heat-3: light-dark(var(--ofs-violet-410), var(--ofs-violet-800));
+  --ofs-heat-4: light-dark(var(--ofs-violet-800), var(--ofs-violet-450));
+  --ofs-heat-5: light-dark(var(--ofs-violet-900), var(--ofs-violet-200));
+
+  /* Code. */
+  --ofs-code-line-number: light-dark(var(--ofs-grey-600), var(--ofs-night-500));
+  --ofs-code-key: light-dark(var(--ofs-slate-600), var(--ofs-slate-300));
+  --ofs-code-value: light-dark(var(--ofs-slate-800), var(--ofs-slate-100));
+  --ofs-code-string: light-dark(var(--ofs-teal-700), var(--ofs-teal-300));
+  --ofs-code-highlight: light-dark(var(--ofs-blue-20), var(--ofs-blue-920));
+
+  /*
+   * Type. Each style has a size, a line height, a weight and a tracking; `--ofs-text-<style>` holds
+   * the first three and the family, for `font`. Sizes are in rem, so they follow the size a reader
+   * set in the browser; the comment is the size at the browser's default of 16px.
+   */
+  --ofs-font-sans: var(--ofs-face-inter);
+  --ofs-font-mono: var(--ofs-face-jetbrains-mono);
+
+  --ofs-text-display-size: 2rem; /* 32px */
+  --ofs-text-display-line: 1.15;
+  --ofs-text-display-weight: 700;
+  --ofs-text-display-tracking: -0.5px;
+  --ofs-text-display:
+    var(--ofs-text-display-weight) var(--ofs-text-display-size) /
+    var(--ofs-text-display-line) var(--ofs-font-sans);
+
+  --ofs-text-page-title-size: 1.5rem; /* 24px */
+  --ofs-text-page-title-line: 1.25;
+  --ofs-text-page-title-weight: 700;
+  --ofs-text-page-title-tracking: -0.24px;
+  --ofs-text-page-title:
+    var(--ofs-text-page-title-weight) var(--ofs-text-page-title-size) /
+    var(--ofs-text-page-title-line) var(--ofs-font-sans);
+
+  --ofs-text-section-title-size: 1.25rem; /* 20px */
+  --ofs-text-section-title-line: 1.3;
+  --ofs-text-section-title-weight: 650;
+  --ofs-text-section-title-tracking: normal;
+  --ofs-text-section-title:
+    var(--ofs-text-section-title-weight) var(--ofs-text-section-title-size) /
+    var(--ofs-text-section-title-line) var(--ofs-font-sans);
+
+  --ofs-text-kpi-value-size: 1.75rem; /* 28px */
+  --ofs-text-kpi-value-line: 1.2;
+  --ofs-text-kpi-value-weight: 650;
+  --ofs-text-kpi-value-tracking: -0.28px;
+  --ofs-text-kpi-value:
+    var(--ofs-text-kpi-value-weight) var(--ofs-text-kpi-value-size) /
+    var(--ofs-text-kpi-value-line) var(--ofs-font-sans);
+
+  --ofs-text-card-title-size: 0.9375rem; /* 15px */
+  --ofs-text-card-title-line: 1.4;
+  --ofs-text-card-title-weight: 600;
+  --ofs-text-card-title-tracking: normal;
+  --ofs-text-card-title:
+    var(--ofs-text-card-title-weight) var(--ofs-text-card-title-size) /
+    var(--ofs-text-card-title-line) var(--ofs-font-sans);
+
+  --ofs-text-nav-size: 0.875rem; /* 14px */
+  --ofs-text-nav-line: 1.4;
+  --ofs-text-nav-weight: 500;
+  --ofs-text-nav-tracking: normal;
+  --ofs-text-nav:
+    var(--ofs-text-nav-weight) var(--ofs-text-nav-size) /
+    var(--ofs-text-nav-line) var(--ofs-font-sans);
+
+  --ofs-text-body-size: 0.875rem; /* 14px */
+  --ofs-text-body-line: 1.5;
+  --ofs-text-body-weight: 400;
+  --ofs-text-body-tracking: normal;
+  --ofs-text-body:
+    var(--ofs-text-body-weight) var(--ofs-text-body-size) /
+    var(--ofs-text-body-line) var(--ofs-font-sans);
+
+  --ofs-text-secondary-size: 0.8125rem; /* 13px */
+  --ofs-text-secondary-line: 1.5;
+  --ofs-text-secondary-weight: 400;
+  --ofs-text-secondary-tracking: normal;
+  --ofs-text-secondary:
+    var(--ofs-text-secondary-weight) var(--ofs-text-secondary-size) /
+    var(--ofs-text-secondary-line) var(--ofs-font-sans);
+
+  --ofs-text-label-size: 0.8125rem; /* 13px */
+  --ofs-text-label-line: 1.4;
+  --ofs-text-label-weight: 500;
+  --ofs-text-label-tracking: normal;
+  --ofs-text-label:
+    var(--ofs-text-label-weight) var(--ofs-text-label-size) /
+    var(--ofs-text-label-line) var(--ofs-font-sans);
+
+  --ofs-text-micro-size: 0.75rem; /* 12px */
+  --ofs-text-micro-line: 1.4;
+  --ofs-text-micro-weight: 400;
+  --ofs-text-micro-tracking: normal;
+  --ofs-text-micro:
+    var(--ofs-text-micro-weight) var(--ofs-text-micro-size) /
+    var(--ofs-text-micro-line) var(--ofs-font-sans);
+
+  --ofs-text-overline-size: 0.6875rem; /* 11px */
+  --ofs-text-overline-line: 1.4;
+  --ofs-text-overline-weight: 600;
+  --ofs-text-overline-tracking: 0.44px;
+  --ofs-text-overline:
+    var(--ofs-text-overline-weight) var(--ofs-text-overline-size) /
+    var(--ofs-text-overline-line) var(--ofs-font-sans);
+
+  --ofs-text-mono-title-size: 0.9375rem; /* 15px */
+  --ofs-text-mono-title-line: 1.4;
+  --ofs-text-mono-title-weight: 600;
+  --ofs-text-mono-title-tracking: normal;
+  --ofs-text-mono-title:
+    var(--ofs-text-mono-title-weight) var(--ofs-text-mono-title-size) /
+    var(--ofs-text-mono-title-line) var(--ofs-font-mono);
+
+  --ofs-text-mono-id-size: 0.8125rem; /* 13px */
+  --ofs-text-mono-id-line: 1.4;
+  --ofs-text-mono-id-weight: 500;
+  --ofs-text-mono-id-tracking: normal;
+  --ofs-text-mono-id:
+    var(--ofs-text-mono-id-weight) var(--ofs-text-mono-id-size) /
+    var(--ofs-text-mono-id-line) var(--ofs-font-mono);
+
+  --ofs-text-mono-code-size: 0.8125rem; /* 13px */
+  --ofs-text-mono-code-line: 1.75;
+  --ofs-text-mono-code-weight: 400;
+  --ofs-text-mono-code-tracking: normal;
+  --ofs-text-mono-code:
+    var(--ofs-text-mono-code-weight) var(--ofs-text-mono-code-size) /
+    var(--ofs-text-mono-code-line) var(--ofs-font-mono);
+
+  --ofs-text-mono-micro-size: 0.6875rem; /* 11px */
+  --ofs-text-mono-micro-line: 1.4;
+  --ofs-text-mono-micro-weight: 400;
+  --ofs-text-mono-micro-tracking: normal;
+  --ofs-text-mono-micro:
+    var(--ofs-text-mono-micro-weight) var(--ofs-text-mono-micro-size) /
+    var(--ofs-text-mono-micro-line) var(--ofs-font-mono);
+
+  /* Numbers that change in place keep their width: the value of `font-variant-numeric`. */
+  --ofs-numeric-in-place: tabular-nums;
+
+  --ofs-space-1: 4px;
+  --ofs-space-2: 8px;
+  --ofs-space-3: 12px;
+  --ofs-space-4: 16px;
+  --ofs-space-6: 24px;
+  --ofs-space-8: 32px;
+
+  /*
+   * Motion: solid, sharp, reliable. One easing, which only decelerates and never passes its end.
+   * The pulse is for something live; nothing else repeats.
+   */
+  --ofs-duration-hover: 120ms;
+  --ofs-duration-popup: 160ms;
+  --ofs-duration-panel: 180ms;
+  --ofs-duration-view: 240ms;
+  --ofs-duration-pulse: 1200ms;
+  --ofs-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --ofs-animation-pulse: ofs-pulse var(--ofs-duration-pulse) var(--ofs-ease)
+    infinite;
+}
+
+/* The reader's choice of a mode (src/theme/mode.ts); without the attribute the system decides. */
+:root[data-mode="light"] {
+  color-scheme: light;
+}
+
+:root[data-mode="dark"] {
+  color-scheme: dark;
+}
+
+@keyframes ofs-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ofs-duration-hover: 0ms;
+    --ofs-duration-popup: 0ms;
+    --ofs-duration-panel: 0ms;
+    --ofs-duration-view: 0ms;
+    --ofs-duration-pulse: 0ms;
+    --ofs-animation-pulse: none;
+  }
+}

@@ -13,6 +13,7 @@ import {
   DEFAULT_UI_PORT,
   pageRoot,
   startUiServer,
+  type UiServerOptions,
 } from "../../ui/server/server.js";
 import { readThemeFile } from "../../ui/server/theme.js";
 import type { CliContext } from "../context.js";
@@ -37,22 +38,26 @@ function parsePort(value: string): number {
   return Number(value);
 }
 
-/** The theme file's absolute path, once it is known to be servable; a usage error otherwise. */
-function checkTheme(path: string): string {
+/**
+ * The theme file's absolute path, once `read` (what the server will read it with) accepts the
+ * file; a usage error otherwise.
+ */
+function checkTheme(
+  path: string,
+  read: (path: string, name: string) => Buffer,
+): string {
   const absolute = resolve(path);
-  readThemeFile(absolute, `--theme ${path}:`);
+  read(absolute, `--theme ${path}:`);
   return absolute;
 }
 
-/** Refuses the options that only one of the two control rooms has, and any address but loopback. */
+/** Refuses `--host` without `--next`, and with it any address but a loopback one. */
 function checkNext(opts: UiOptions): void {
   if (opts.next !== true) {
     if (opts.host !== undefined)
       throw new Error("--host is an option of ofs ui --next");
     return;
   }
-  if (opts.theme !== undefined)
-    throw new Error("--theme is not built for ofs ui --next yet");
   if (opts.host !== undefined && !LOOPBACK.has(opts.host))
     throw new Error(
       `--host ${opts.host}: the control room listens only on this machine (127.0.0.1 and ::1); serving it on a network needs sign-in, which is not built`,
@@ -65,14 +70,18 @@ async function startControlRoom(opts: UiOptions, home: ReadHome) {
   const port = opts.port !== undefined ? parsePort(opts.port) : DEFAULT_UI_PORT;
   if (opts.next === true) {
     const { startAppServer } = await import("../../app/server/server.js");
-    return startAppServer({ home, port });
+    const { readColourTheme } = await import("../../app/server/theme.js");
+    const options: UiServerOptions = { home, port };
+    if (opts.theme !== undefined)
+      options.themeFile = checkTheme(opts.theme, readColourTheme);
+    return startAppServer(options);
   }
   return startUiServer({
     home,
     port,
     webRoot: pageRoot(),
     ...(opts.theme !== undefined && {
-      themeFile: checkTheme(opts.theme),
+      themeFile: checkTheme(opts.theme, readThemeFile),
     }),
   });
 }
@@ -110,7 +119,7 @@ export async function uiAction(
     io.stderr(
       `error: ${error instanceof Error ? error.message : String(error)}\n`,
     );
-    // 2: a usage or configuration error (a busy port, a bad --port or --host, an unreadable --theme), as in docs/cli.md.
+    // 2: a usage or configuration error (a busy port, a bad --port or --host, a refused --theme), as in docs/cli.md.
     context.setExitCode(2);
   } finally {
     home.close();

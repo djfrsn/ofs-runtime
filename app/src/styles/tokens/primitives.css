@@ -1,0 +1,148 @@
+/*
+ * Layer 1: raw values with no meaning attached. Only the token files read these; a component or a
+ * stylesheet that names one fails `quality/source-rules.ts`. A step is an order within its hue
+ * (light end first; `night` is dark end first), not a measure.
+ */
+:root {
+  /* Greys of the light mode. */
+  --ofs-grey-0: #ffffff;
+  --ofs-grey-10: #fdfdfd;
+  --ofs-grey-20: #f7f5f8;
+  --ofs-grey-30: #f6f6f8;
+  --ofs-grey-40: #f2f0f1;
+  --ofs-grey-50: #efedf0;
+  --ofs-grey-60: #eeecef;
+  --ofs-grey-70: #edebee;
+  --ofs-grey-100: #e3e3e5;
+  --ofs-grey-110: #e2e1e1;
+  --ofs-grey-120: #dedee0;
+  --ofs-grey-150: #d7d5d8;
+  --ofs-grey-200: #c9c7ca;
+  --ofs-grey-400: #a1a1a3;
+  --ofs-grey-600: #6a686b;
+  --ofs-grey-620: #646265;
+  --ofs-grey-700: #575857;
+  --ofs-grey-800: #3d3b40;
+  --ofs-grey-900: #242224;
+  --ofs-grey-930: #1c1b1f;
+  --ofs-grey-960: #0c0a0d;
+  --ofs-grey-970: #0a0a0a;
+  --ofs-grey-1000: #000000;
+
+  /* Greys of the dark mode. */
+  --ofs-night-0: #0f0e10;
+  --ofs-night-10: #131214;
+  --ofs-night-20: #161517;
+  --ofs-night-30: #1c1b1e;
+  --ofs-night-40: #232225;
+  --ofs-night-50: #262528;
+  --ofs-night-60: #28272a;
+  --ofs-night-70: #29282c;
+  --ofs-night-80: #2e2d31;
+  --ofs-night-90: #302e32;
+  --ofs-night-100: #38363b;
+  --ofs-night-110: #3a383d;
+  --ofs-night-150: #4a484e;
+  --ofs-night-200: #5a585d;
+  --ofs-night-500: #8e8c92;
+  --ofs-night-600: #9c9a9f;
+  --ofs-night-620: #a4a2a7;
+  --ofs-night-700: #b4b2b7;
+  --ofs-night-800: #d2d0d5;
+  --ofs-night-900: #e8e6ea;
+  --ofs-night-930: #f0eff2;
+  --ofs-night-950: #f4f3f5;
+  --ofs-night-1000: #f7f6f8;
+
+  --ofs-blue-10: #f2f5ff;
+  --ofs-blue-20: #eef4fd;
+  --ofs-blue-30: #ebf1ff;
+  --ofs-blue-40: #e7f0fe;
+  --ofs-blue-50: #e3edfb;
+  --ofs-blue-100: #d6e0ff;
+  --ofs-blue-300: #92b4fe;
+  --ofs-blue-350: #86a5ea;
+  --ofs-blue-370: #7fa5fe;
+  --ofs-blue-400: #6ea1ff;
+  --ofs-blue-500: #3b82f6;
+  --ofs-blue-550: #4b70d4;
+  --ofs-blue-600: #1c68f7;
+  --ofs-blue-650: #4468b8;
+  --ofs-blue-800: #2a3f73;
+  --ofs-blue-900: #1a2a4a;
+  --ofs-blue-910: #1c2a44;
+  --ofs-blue-920: #1b2638;
+  --ofs-blue-930: #16243f;
+  --ofs-blue-940: #17203a;
+  --ofs-blue-950: #0d1b4d;
+  --ofs-blue-990: #04061c;
+
+  --ofs-slate-100: #d6dce6;
+  --ofs-slate-300: #a3b3d6;
+  --ofs-slate-600: #5b6b8c;
+  --ofs-slate-800: #334155;
+
+  --ofs-violet-20: #f6f3fa;
+  --ofs-violet-50: #f1eafd;
+  --ofs-violet-60: #efeafd;
+  --ofs-violet-100: #ded2f3;
+  --ofs-violet-200: #d2c4f6;
+  --ofs-violet-400: #ae8ff7;
+  --ofs-violet-410: #a98fe0;
+  --ofs-violet-420: #a685f7;
+  --ofs-violet-450: #9a7fe0;
+  --ofs-violet-500: #8b5cf6;
+  --ofs-violet-600: #7c3aed;
+  --ofs-violet-800: #5b3f96;
+  --ofs-violet-900: #341f5e;
+  --ofs-violet-910: #33294a;
+  --ofs-violet-930: #281e44;
+  --ofs-violet-950: #221c36;
+  --ofs-violet-970: #201c28;
+
+  --ofs-pink-50: #fbe9f3;
+  --ofs-pink-400: #ef78b2;
+  --ofs-pink-420: #ef6b9a;
+  --ofs-pink-500: #e0559a;
+  --ofs-pink-550: #e0447c;
+  --ofs-pink-950: #3a1a2b;
+
+  --ofs-red-50: #fdecec;
+  --ofs-red-400: #f37171;
+  --ofs-red-600: #c22f2f;
+  --ofs-red-950: #3a1919;
+
+  --ofs-orange-50: #fdf0e4;
+  --ofs-orange-400: #f79a52;
+  --ofs-orange-420: #f29a4f;
+  --ofs-orange-500: #f5822b;
+  --ofs-orange-550: #e8842c;
+  --ofs-orange-950: #3a2614;
+
+  --ofs-yellow-40: #fdf5d8;
+  --ofs-yellow-50: #fafbc9;
+  --ofs-yellow-300: #f5cf63;
+  --ofs-yellow-400: #f2c033;
+  --ofs-yellow-700: #8a5a00;
+  --ofs-yellow-940: #33290d;
+  --ofs-yellow-950: #2a2814;
+
+  --ofs-green-50: #e9f7ee;
+  --ofs-green-300: #5fd08a;
+  --ofs-green-400: #3fbf6e;
+  --ofs-green-550: #22a06b;
+  --ofs-green-600: #16a34a;
+  --ofs-green-700: #15803d;
+  --ofs-green-950: #14291c;
+
+  --ofs-teal-300: #5fd0bf;
+  --ofs-teal-700: #0f766e;
+
+  /* The faces the page ships (main.tsx), then what the machine has. */
+  --ofs-face-inter:
+    "Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    Roboto, Helvetica, Arial, sans-serif;
+  --ofs-face-jetbrains-mono:
+    "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, "SF Mono",
+    SFMono-Regular, Menlo, Consolas, monospace;
+}

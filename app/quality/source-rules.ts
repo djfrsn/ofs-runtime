@@ -8,9 +8,17 @@
  *    is untrusted: React writes it as text, and these sinks would write it as markup.
  * 3. A type assertion needs a `SAFETY:` comment (the linter checks that), and the number of those
  *    comments is stated here. Adding one means changing this number, where a reviewer sees it.
+ * 4. No raw colour and no primitive outside the token files (`colour-rules.ts`).
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import {
+  colourProblems,
+  declaredNames,
+  mustUseTokens,
+} from "./colour-rules.ts";
+
+const PRIMITIVES = join("src", "styles", "tokens", "primitives.css");
 
 const EXPECTED_SAFETY_COMMENTS = 0;
 
@@ -41,10 +49,13 @@ function sourceFiles(folder: string): string[] {
 
 function main(folder: string): number {
   const problems: string[] = [];
+  const primitives = declaredNames(readFileSync(PRIMITIVES, "utf8"));
   let safetyComments = 0;
   for (const file of sourceFiles(folder)) {
-    const lines = readFileSync(file, "utf8").split("\n");
-    lines.forEach((text, index) => {
+    const content = readFileSync(file, "utf8");
+    if (mustUseTokens(file))
+      problems.push(...colourProblems(file, content, primitives));
+    content.split("\n").forEach((text, index) => {
       for (const rule of FORBIDDEN) {
         if (rule.pattern.test(text)) {
           problems.push(`${file}:${index + 1}: ${rule.name}`);

@@ -1,0 +1,4 @@
+/* Wrong on purpose: a stylesheet that is no token file writes a colour (#ffffff here is fine). */
+.card {
+  background: #ffffff;
+}
