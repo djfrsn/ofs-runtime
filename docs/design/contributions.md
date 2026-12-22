@@ -9,7 +9,7 @@ a plugin adds to the control room. It is proposed to replace the slot lists of
 enough.
 
 It bears on Small and Extensible (few places, one set of components), Safe (no plugin code in
-the page, no action a plugin can describe), Robust (the page reads stored data and never calls a
+the page, and no action but a declared one), Robust (the page reads stored data and never calls a
 plugin), Reactive (an open view updates when a plugin's data changes) and Built for developers
 and for agents (the same data is returned by the command line and the MCP server).
 
@@ -89,8 +89,13 @@ own pages.
 
 - **Data only.** No HTML, Markdown, script, style or request from the page. The server's content
   security policy is unchanged, which is what enforces this.
-- **No actions.** A view cannot describe a control that changes anything. A command to copy is
-  text.
+- **Only declared actions, and none in version 0.** Plugins will need to act (decided by the
+  owner on 2026-12-22); the door is kept open and narrow until a real plugin needs it. When it
+  opens, a view may hold a button that names an action: one the runtime already has (start a
+  task, retry, answer a gate) or one the plugin declared in its manifest, which the host sends to
+  the plugin's process. The host draws the button and any confirmation, checks the person's role,
+  and records who did what through which plugin. No plugin code runs in the page for it. Until
+  then a view changes nothing, and a command to copy is text.
 - **Plain text.** Text from a plugin is evidence from outside and is drawn as written.
 - **Marked.** Every view, row, card and chart from a plugin shows which plugin supplied it.
 - **Bounded.** Proposed, to be measured when the renderer is built: 64 KB a view, 200

@@ -16,8 +16,8 @@ to the runtime's events as a whole. Its views are built from
 components the runtime registers, laid out freely; [`contributions.md`](contributions.md)
 proposes the contract and would replace the slots of section 7. A
 plugin that must stop a step provides a command the factory runs as a check; a hook may be added
-beside that later. The control room is no longer read-only, but no contribution can describe an
-action.
+beside that later. The control room is no longer read-only; a contribution's actions are declared ones,
+added when a real plugin needs them.
 
 Decided by the owner on 2026-12-21. This section comes before the design below, and where the two
 disagree this section holds; the design is to be brought into line with it.

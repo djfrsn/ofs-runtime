@@ -38,6 +38,7 @@ instance reads what arrived when it is back.
 | The record | The event log stays the source of truth for a task | Robust, Observable |
 | What plugins see of it | A small published set of event types, each with a versioned shape. The runtime's other events stay private and may change. First proposal for the set: a task was created, delivered, ended; a gate was answered | Small, Extensible |
 | Plugin views | Described as data, from components the runtime registers, laid out freely ([`contributions.md`](contributions.md)). A new component is a pull request to the runtime. No plugin code runs in the page | Safe, Small |
+| What a plugin's view may do | Show, in version 0. Actions are wanted and come as declared actions the host draws, checks and records, once a real plugin needs one | Safe, Extensible |
 | A plugin that must stop a step | It provides a command, and the factory's files run it as a check. No hooks. A hook may be added beside this later, and one of the two retired | Small, Robust |
 | Who may act in the control room | No PIN. On a person's own machine the page acts without a lock: the operating system guards the person's session. On a hosted instance a person signs in and a role decides | Safe |
 | Roles on a hosted instance | Three roles: admin, user, read-only. *Proposed* split: read-only sees everything. User: also starts a task, answers a gate, cancels and retries. Admin: also changes settings, enables plugins and manages the list of people | Safe |
