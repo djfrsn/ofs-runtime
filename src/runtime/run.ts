@@ -7,9 +7,9 @@ import { TaskBusyError, UnknownTaskError } from "../exec/errors.js";
 import type { OfsEvent } from "../exec/events.js";
 import { factoryState } from "../exec/factory-digest.js";
 import {
+  endOwes,
   finallySteps,
   FINALLY_LOG_TYPES,
-  pendingFinally,
   type FinallyStep,
 } from "../exec/finally-steps.js";
 import {
@@ -128,7 +128,8 @@ function outcome(
 /**
  * True when the task can make progress now: not waiting on an open gate, not waiting for a due
  * time that has not come, and either not finished or still owing the `x-ofs.finally` steps of
- * the end it reached (the crash rule, docs/execution.md).
+ * the end it reached (the crash rule, docs/execution.md): to run, or to record as not run when
+ * the factory's files changed. The log names those, so `steps` may be empty by then.
  */
 export function runnable(
   store: Store,
@@ -143,8 +144,7 @@ export function runnable(
     // A task with no factory digest in its log ended before digests: it owes no step. One with
     // a digest may owe them; the run decides, under the factory's files as they are then.
     return (
-      steps.length > 0 &&
-      pendingFinally(store.eventsOf(taskId, FINALLY_LOG_TYPES), steps) &&
+      endOwes(store.eventsOf(taskId, FINALLY_LOG_TYPES), steps) &&
       factoryState(store, taskId).digest !== undefined
     );
   }

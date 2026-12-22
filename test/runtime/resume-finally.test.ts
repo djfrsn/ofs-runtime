@@ -179,6 +179,96 @@ describe("ofs resume completes x-ofs.finally steps a crash left unfinished", () 
   });
 });
 
+/** Runs a task of the registered factory to its end and stops after `first`; returns its id. */
+async function stoppedAfterFirst(env: NodeJS.ProcessEnv): Promise<string> {
+  const entry = present(readConfig(env).factories[0], "the registered factory");
+  const work = {
+    kind: "stage" as const,
+    stage: "work",
+    reply: reply.done({ summary: "done" }),
+  };
+  const rt = openRuntime({ env, driverFactory: fakeDrivers([work]).factory });
+  try {
+    const { executor, store } = await rt.prepare(entry);
+    const { id } = executor.createTask("Do it.");
+    const stop = new AbortController();
+    const ran = await executor.run(id, {
+      stop: stop.signal,
+      look: () => {
+        if (store.eventsOf(id, ["finally.ended"]).length > 0) stop.abort();
+      },
+    });
+    expect(ran.status).toBe("completed");
+    expect(order(store.paths, id)).toEqual(["first"]);
+    return id;
+  } finally {
+    await rt.close();
+  }
+}
+
+describe("steps a stop left to the next process, under changed factory files", () => {
+  // The names of the steps come from the log: the changed files may not declare them any more.
+  it.each([
+    ["still declare the step", (y: string) => y.replace("Do the work", "Do")],
+    [
+      "declare no steps",
+      (y: string) => y.replace(/ {2}x-ofs:[\s\S]*(?= {2}stages:)/, ""),
+    ],
+  ])(
+    "are recorded once as not run, and shown, when the files %s",
+    async (_files, change) => {
+      const home = temp("home");
+      const factory = temp("factory");
+      writeFinallyFactory(factory);
+      const env = { ...process.env, OFS_HOME: home };
+      await registerFactory(factory, { env });
+      const taskId = await stoppedAfterFirst(env);
+      const file = join(factory, "factory.yaml");
+      const original = readFileSync(file, "utf8");
+      const changed = change(original);
+      expect(changed).not.toBe(original);
+      writeFileSync(file, changed);
+
+      const run = async (...args: string[]): Promise<string> => {
+        const done = await cli(args, {
+          home,
+          driverFactory: fakeDrivers().factory,
+        });
+        expect(done.code, done.out + done.err).toBe(0);
+        return done.out;
+      };
+      // The second process finds the event and adds none.
+      await run("start", "--drain");
+      await run("start", "--drain");
+
+      const entry = present(readConfig(env).factories[0], "the factory");
+      const store = Store.open({ name: entry.name, root: entry.path }, { env });
+      try {
+        expect(order(store.paths, taskId)).toEqual(["first"]);
+        const events = store.eventsOf(taskId, ["finally.not_run"]);
+        expect(events.map((e) => [e.payload.end, e.payload.steps])).toEqual([
+          ["completed", ["second"]],
+        ]);
+        const reason = present(events[0], "the event").payload.reason;
+        expect(reason).toContain(
+          "the factory's files are not the ones the task ran under",
+        );
+        expect(await run("show", taskId)).toContain(
+          `  finally second (after completed): not-run — ${reason}\n`,
+        );
+
+        // When the steps run is unchanged: with the task's own files back, a next process runs it.
+        writeFileSync(file, original);
+        await run("start", "--drain");
+        expect(order(store.paths, taskId)).toEqual(["first", "second"]);
+        expect(await run("show", taskId)).not.toContain("not-run");
+      } finally {
+        store.close();
+      }
+    },
+  );
+});
+
 describe("a step declared after a task ended", () => {
   it("is not run for that task: an end owes the steps of the factory the task ran under", async () => {
     const home = temp("home");

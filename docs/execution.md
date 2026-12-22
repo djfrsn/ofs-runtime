@@ -1011,9 +1011,12 @@ commands of the factory's files, so the rule of [the factory a task runs
 under](#the-factory-a-task-runs-under) holds for them too. A process completes the steps of an
 end only when the factory's files are the ones the task ran under (the digest in its log). When
 they are not — a step was declared or changed after the task ended, the files were edited and
-not accepted, or the task is from before digests — nothing is run for that end and nothing is
-logged on the task: a factory that gains a step does not run it for every task it ever
-finished. `ofs cancel` follows the same rule when it runs the steps itself: a task cancelled
+not accepted, or the task is from before digests — nothing is run for that end: a factory that
+gains a step does not run it for every task it ever finished, and logs nothing on those tasks.
+Steps that were owed and are left behind this way are not silent: when a process stopped before
+it started them and the files changed since, the next process that looks at the factory logs one
+`finally.not_run` with their names and the reason, and `ofs show` prints it.
+`ofs cancel` follows the same rule when it runs the steps itself: a task cancelled
 while the factory's files are changed and not accepted is cancelled, and its steps are not run
 (decision 282).
 

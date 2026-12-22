@@ -1,8 +1,7 @@
 /** The work of `ofs validate`; `src/cli/commands/validate.ts` declares the command. */
 import { countBySeverity, sortDiagnostics } from "../../load/diagnostics.js";
-import { validateFactory } from "../../load/index.js";
+import { validateFactory, type ValidateOptions } from "../../load/index.js";
 import { validateOnMachine } from "../../review/machine.js";
-import type { SourceOptions } from "../../resolve/sources/index.js";
 import type { CliContext } from "../context.js";
 import { formatDiagnostic, formatSummary } from "../format.js";
 import { sourceOptions, type SourceFlags } from "./resolve.js";
@@ -14,7 +13,7 @@ export async function validateAction(
   opts: SourceFlags & { json?: boolean },
 ): Promise<void> {
   const { io, setExitCode, options: cli } = context;
-  let options: SourceOptions;
+  let options: ValidateOptions;
   try {
     options = sourceOptions(opts, cli.env ?? process.env);
   } catch (err) {
