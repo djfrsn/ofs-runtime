@@ -416,10 +416,8 @@ export interface EstimatePrices {
 }
 
 /**
- * What an agent reported about a turn, and the cost the runtime estimated when it reported none.
- * `costUsd` is a cost an adapter reported and is never estimated over; `estimatedCostUsd` is the
- * runtime's own figure and is never a reported cost. A turn with neither is "not reported", which
- * is never read as zero. See docs/events.md.
+ * What an agent reported about a turn. Its `costUsd` is never estimated over; `estimatedCostUsd` is
+ * the runtime's own figure. A turn with neither is "not reported", never zero (docs/events.md).
  */
 export interface TurnUsage {
   /** Every input token of the turn, cached reads and cache writes included. */
@@ -431,6 +429,8 @@ export interface TurnUsage {
   cachedWriteTokens?: number;
   /** The cost the adapter reported for this turn, in USD. */
   costUsd?: number;
+  /** The total the adapter reported for the session, which `costUsd` is this turn's share of. */
+  sessionCostUsd?: number;
   /** The cost the runtime estimated from the tokens above and a price, in USD. */
   estimatedCostUsd?: number;
   /** The prices `estimatedCostUsd` was computed from. */

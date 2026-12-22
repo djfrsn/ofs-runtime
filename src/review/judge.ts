@@ -1,7 +1,7 @@
 /**
  * What every review is held to (docs/review.md): the reviewer validates each acceptance
- * criterion; beyond the criteria only a security hole, lost data or a regression sends a change
- * back; a later review checks the repair. This module holds the brief, the result shape, and the
+ * criterion; beyond the criteria only a security hole, lost data, a regression, harm in what the
+ * change adds or a false statement by the change sends it back; a later review checks the repair. This module holds the brief, the result shape, and the
  * check that reads a result and derives the verdict in code. A stage's turn and
  * `ofs bench reviewers` both use it, so a measured verdict is the verdict a task would have gone
  * on with.
@@ -22,6 +22,8 @@ const BLOCK_KINDS = [
   "security",
   "data-loss",
   "regression",
+  "harm",
+  "false-statement",
   "none",
 ] as const;
 
@@ -43,19 +45,28 @@ export const REVIEW_BRIEF = [
   "  What you find there is a note, and the criterion stays met.",
   "- A name or a detail that differs from the criterion's wording, where the behaviour it asks for is there, is a note.",
   "",
-  "**Beyond the criteria**, a finding blocks only when it is one of three kinds:",
+  "**Beyond the criteria**, a finding blocks only when it is one of five kinds:",
   "- `security`: a security hole. A control was weakened, or a credential is exposed.",
   "- `data-loss`: data is lost or corrupted.",
   "- `regression`: behaviour that worked before this change no longer does, and someone who relied on it is worse",
   "  off in a way they would report: a wrong result, a failure, lost work, a command or a record they can no longer",
   "  use. A difference they would not notice or would not mind (a line logged once more, a message worded another",
   "  way, a step that takes a little longer) is a note. So is a change to behaviour that this same change adds.",
-  "Look for these three where the change touches what existed before it: callers of a function it changed, data and",
-  "formats already stored on a person's machine, the output and exit codes of commands that existed.",
+  "- `harm`: in what this change adds, a sequence a person or an agent would reach in ordinary use after which work",
+  "  is lost, two things run together that must not, a step is skipped and nothing says so, or success is reported",
+  "  for something that did not happen. Name the sequence, step by step, in the finding. If you cannot, it is a note.",
+  "  New behaviour that is only slower, awkward or less than it could be, and says so, is a note.",
+  "- `false-statement`: a sentence this change wrote in a document or a printed message, or an event, a count or a",
+  "  result this change produces, says something the code does not do. Give the sentence and the code that",
+  "  contradicts it. Text this change did not write is a note, also where the change made it stale.",
+  "Look for the first three where the change touches what existed before it: callers of a function it changed, data",
+  "and formats already stored on a person's machine, the output and exit codes of commands that existed. Look for",
+  "the last two in what the change adds: what each new command or step does when it is stopped or run again, and",
+  "what the change's own documents and messages say it does.",
   'Everything else you notice is a note (`blocks: "none"`). List it. It never blocks.',
   "",
   "Do not hunt for rare inputs, timing windows or hypothetical misuse outside the criteria. A rare case is a note,",
-  "unless it is one of the three blocking kinds in ordinary use.",
+  "unless it is one of the five blocking kinds in ordinary use.",
   "",
   "When the request itself is the one criterion (`request`), do not split it into criteria of your own. It is not met",
   "when the change plainly does not do, in ordinary use, something the request says; a rare case is not that.",
@@ -64,7 +75,7 @@ export const REVIEW_BRIEF = [
   'repair, shown first under "The change".',
   "- Check that each earlier blocking finding is fixed, and that the repair broke nothing.",
   "- Do not review again code that an earlier review already passed. A new finding there counts only when it is one",
-  "  of the three blocking kinds; anything else there is a note.",
+  "  of the five blocking kinds; anything else there is a note.",
   "- Answer every criterion again. One that an earlier review did not find unmet stays met unless the repair broke",
   "  it: do not find it unmet for a reason that was already true when an earlier review passed it.",
   "",
@@ -117,7 +128,7 @@ export const REVIEW_RESULT_SCHEMA: JsonObject = {
 /** The lines of the prompt's "Your result" section, before the result protocol. */
 export const REVIEW_RESULT_LINES: readonly string[] = [
   '`outputs` is `{ "verdict": "approved" | "changes_requested", "criteria": [ { "id", "met": true | false, "evidence" } ], "findings": [ { "file", "line", "severity", "description", "blocks" } ] }`.',
-  "List every acceptance criterion once, by its id. `blocks` is one of `criterion`, `security`, `data-loss`, `regression` or `none` (a note).",
+  "List every acceptance criterion once, by its id. `blocks` is one of `criterion`, `security`, `data-loss`, `regression`, `harm`, `false-statement` or `none` (a note).",
   'With a criterion not met, list a finding with `blocks: "criterion"` that says what is missing.',
 ];
 

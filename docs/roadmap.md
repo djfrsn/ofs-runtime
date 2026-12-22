@@ -1375,6 +1375,18 @@ Until then the finishing line is kept short by other means: a task's branch is b
 date before the delivery check (key `X-deliver-sync`), the table of decisions merges by union,
 a batch is chosen by the files its tasks change, and finished tasks are merged one at a time.
 
+## Direction from 2026-12-22: a runtime of one's own, a hosted instance, a shared repository
+
+Decided by the owner on 2026-12-22 and written in
+[`design/direction.md`](design/direction.md): each developer runs their own runtime against a
+shared repository; one always-on hosted instance runs a validation factory that gates pull
+requests, with its control room reached remotely under three roles; one factory shared by
+everybody is not planned and stays possible. The control room has no PIN. Plugins see a published
+set of events and describe views to [`design/contributions.md`](design/contributions.md). The
+order of work is the table at the end of `direction.md`; it replaces the order this roadmap gave
+for the control room and the plugin work where the two differ, and the page slices of
+[`design/ui-transition.md`](design/ui-transition.md) keep their own order inside it.
+
 ## After the plugin host: performance that is measured, not claimed
 
 Agreed with the owner on 2026-12-21 as a direction; a design note comes before any code. It is

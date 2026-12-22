@@ -89,7 +89,14 @@ export interface AcpAgentDriverOptions {
    * whose adapter reports tokens but no cost (`prices.ts`). Omitted: the built-in prices alone.
    */
   prices?: PricesConfig | undefined;
+  /** The total a session last reported, from the task's log; asked when a session is loaded. */
+  previousCost?: PreviousCost;
 }
+
+type PreviousCost = (
+  turn: Pick<TurnRequest, "taskId" | "sessionKey">,
+  sessionId: string,
+) => number | undefined;
 
 export class AcpAgentDriver implements AgentDriver {
   private readonly adapters: Record<string, AdapterConfig>;
@@ -101,6 +108,7 @@ export class AcpAgentDriver implements AgentDriver {
   private readonly cancelGraceMs: number | undefined;
   private readonly emit: HarnessEventListener | undefined;
   private readonly prices: PriceTable;
+  private readonly previousCost: PreviousCost;
   private readonly processes = new AgentProcessPool();
   private readonly live = new Map<string, LiveSession>();
   private readonly queues = new Map<string, Promise<unknown>>();
@@ -116,6 +124,7 @@ export class AcpAgentDriver implements AgentDriver {
     this.cancelGraceMs = options.cancelGraceMs;
     this.emit = options.onEvent;
     this.prices = resolvePrices(options.prices);
+    this.previousCost = options.previousCost ?? (() => undefined);
   }
 
   /** Runs turns of the same `sessionKey` one after another. */
@@ -265,6 +274,7 @@ export class AcpAgentDriver implements AgentDriver {
           cwd,
           asked,
           turns: record.turns,
+          lastReportedCost: this.previousCost(request, record.sessionId),
         };
         this.live.set(request.sessionKey, session);
         this.emit?.({

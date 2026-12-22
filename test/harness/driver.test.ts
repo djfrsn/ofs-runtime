@@ -349,8 +349,10 @@ describe("AcpAgentDriver session settings", () => {
       inputTokens: 10,
       outputTokens: 5,
       costUsd: 0.01,
+      sessionCostUsd: 0.01,
     });
     expect(two.usage?.costUsd).toBeCloseTo(0.01);
+    expect(two.usage?.sessionCostUsd).toBeCloseTo(0.02);
   });
 
   it("estimates a turn whose model has a price, and leaves one whose model has none", async () => {

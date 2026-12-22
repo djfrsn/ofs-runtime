@@ -10,6 +10,24 @@ The shared runtime needs a one-time implementation of the extension host. All co
 
 ## Direction
 
+**Added on 2026-12-22, from [`direction.md`](direction.md), which holds where this document
+differs.** A plugin subscribes to a small published set of event types with versioned shapes, not
+to the runtime's events as a whole. Its views are built from
+components the runtime registers, laid out freely; [`contributions.md`](contributions.md),
+approved the same day, is the contract and replaces the slots of section 7. A
+plugin that must stop a step provides a command the factory runs as a check; a hook may be added
+beside that later. The control room is no longer read-only; a contribution's actions are declared ones,
+added when a real plugin needs them.
+
+**When a plugin runs (decided 2026-12-22).** A plugin is its own process, started on demand and
+gone when it has answered: for new published events, for a job that is due, and, once actions
+exist, for a declared action a person chose. Nothing of a plugin runs while there is nothing for
+it to do, and a page never waits on one: it reads what the host stored. This widens "during
+sync" in section 4 and the one-shot `ofs plugin sync` of that section, which stays as the way to
+run a plugin by hand. A plugin that stays running, for a connection it must hold open, is not
+built; it would be added as a mechanism of its own when one real plugin needs it, and nothing
+here may rule it out.
+
 Decided by the owner on 2026-12-21. This section comes before the design below, and where the two
 disagree this section holds; the design is to be brought into line with it.
 
