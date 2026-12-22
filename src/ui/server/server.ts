@@ -11,38 +11,29 @@
  *   answers a gate, cancels, retries or runs a task; `test/ui/imports.test.ts` checks that.
  * - Writes nothing to disk and offers no export.
  */
-import { readFileSync, realpathSync, statSync } from "node:fs";
-import {
-  createServer,
-  type IncomingMessage,
-  type Server,
-  type ServerResponse,
-} from "node:http";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import { dirname, extname, join, resolve, sep } from "node:path";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ReadHome } from "../../runtime/read.js";
 import { UiContext } from "./context.js";
-import { guard, HttpError, sendBytes, sendError, sendJson } from "./http.js";
+import {
+  guardHost,
+  guardMethod,
+  HttpError,
+  sendBytes,
+  sendError,
+  sendJson,
+} from "./http.js";
 import { LiveHub } from "./live.js";
+import { listenOnLoopback, UiPortBusyError } from "./loopback.js";
+import { PAGE_KINDS, readPageFile } from "./page-file.js";
 import { DEFAULT_UI_PORT } from "./port.js";
 import { matchRoute } from "./routes.js";
 import { readThemeFile, themesResponse } from "./theme.js";
 
 /** The default port of `ofs ui` (`port.ts`, so `ofs ui --help` loads no server). */
-export { DEFAULT_UI_PORT };
-
-/** The port is taken on 127.0.0.1. */
-export class UiPortBusyError extends Error {
-  readonly port: number;
-
-  constructor(port: number) {
-    super(
-      `port ${port} on 127.0.0.1 is in use; choose another with --port <n> (or --port 0 for a free one)`,
-    );
-    this.port = port;
-  }
-}
+export { DEFAULT_UI_PORT, UiPortBusyError };
 
 export interface UiServerOptions {
   home: ReadHome;
@@ -72,13 +63,6 @@ export interface UiServer {
   close(): Promise<void>;
 }
 
-const TYPES = new Map([
-  [".html", "text/html; charset=utf-8"],
-  [".js", "text/javascript; charset=utf-8"],
-  [".css", "text/css; charset=utf-8"],
-  [".svg", "image/svg+xml"],
-]);
-
 /**
  * Paths of the page's own files: lowercase names, no dots but the extension, no `..`. The
  * page's build names its files to fit (`ui/vite.config.ts`), and the build checks that it did.
@@ -102,48 +86,8 @@ function serveTheme(res: ServerResponse, themeFile: string | undefined): void {
 
 function serveAsset(res: ServerResponse, webRoot: string, path: string): void {
   const rel = path === "/" ? "index.html" : path.slice(1);
-  let file: string;
-  try {
-    const root = realpathSync(webRoot);
-    file = realpathSync(join(root, rel));
-    if (!file.startsWith(root + sep) || !statSync(file).isFile())
-      throw new Error("outside");
-  } catch {
-    throw new HttpError(404, "not found");
-  }
-  const type = TYPES.get(extname(file));
-  if (type === undefined) throw new HttpError(404, "not found");
-  sendBytes(res, type, readFileSync(file));
-}
-
-/** The address a server listens on, while it listens on one; a closed server is on none. */
-function listeningAddress(server: Server): AddressInfo[] {
-  const address = server.address();
-  // Not a string: this server listens on TCP, never on a pipe or a socket file.
-  return address instanceof Object ? [address] : [];
-}
-
-/** The address of a server that has just started listening on TCP. */
-function boundAddress(server: Server): AddressInfo {
-  const [address] = listeningAddress(server);
-  if (address === undefined) throw new Error("the server is not listening");
-  return address;
-}
-
-function listen(server: Server, port: number, host: string): Promise<void> {
-  return new Promise((resolveListen, reject) => {
-    const onError = (error: Error) => {
-      server.off("listening", onListening);
-      reject(error);
-    };
-    const onListening = () => {
-      server.off("error", onError);
-      resolveListen();
-    };
-    server.once("error", onError);
-    server.once("listening", onListening);
-    server.listen({ port, host, exclusive: true });
-  });
+  const { type, body } = readPageFile(webRoot, rel, PAGE_KINDS);
+  sendBytes(res, type, body);
 }
 
 /** Answers a request that failed: its own status for an `HttpError`, 500 for anything else. */
@@ -173,11 +117,11 @@ export async function startUiServer(
     options.offsetMinutes ?? (() => -new Date(now()).getTimezoneOffset());
   const ctx = new UiContext(options.home, now, offset);
   const hub = new LiveHub(ctx, options.pollMs ?? 500);
-  let port = 0;
 
-  const handler = (req: IncomingMessage, res: ServerResponse) => {
+  const handler = (req: IncomingMessage, res: ServerResponse, port: number) => {
     try {
-      guard(req, port);
+      guardHost(req, port);
+      guardMethod(req);
       const url = new URL(req.url ?? "/", `http://127.0.0.1:${port}`);
       const path = url.pathname;
       if (path === "/api/live") {
@@ -225,44 +169,17 @@ export async function startUiServer(
     }
   };
 
-  const v4 = createServer(handler);
-  try {
-    await listen(v4, options.port ?? DEFAULT_UI_PORT, "127.0.0.1");
-  } catch (error) {
-    if (
-      error instanceof Error &&
-      "code" in error &&
-      error.code === "EADDRINUSE"
-    )
-      throw new UiPortBusyError(options.port ?? DEFAULT_UI_PORT);
-    throw error;
-  }
-  port = boundAddress(v4).port;
-  const servers: Server[] = [v4];
-  // IPv6 loopback on the same port, when the machine has one; nothing else.
-  const v6 = createServer(handler);
-  try {
-    await listen(v6, port, "::1");
-    servers.push(v6);
-  } catch {
-    v6.close();
-  }
-
+  const listening = await listenOnLoopback(
+    handler,
+    options.port ?? DEFAULT_UI_PORT,
+  );
   return {
-    port,
-    url: `http://127.0.0.1:${port}/`,
-    addresses: () => servers.flatMap(listeningAddress),
+    port: listening.port,
+    url: `http://127.0.0.1:${listening.port}/`,
+    addresses: () => listening.addresses(),
     close: async () => {
       hub.closeAll();
-      await Promise.all(
-        servers.map(
-          (s) =>
-            new Promise<void>((done) => {
-              s.close(() => done());
-              s.closeAllConnections();
-            }),
-        ),
-      );
+      await listening.close();
     },
   };
 }

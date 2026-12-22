@@ -16,7 +16,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import { stringify } from "yaml";
 import { registerFactory } from "../../src/registry/registry.js";
 import { ReadHome } from "../../src/runtime/read.js";
-import { startUiServer } from "../../src/ui/server/server.js";
 import type {
   InboxCountResponse,
   InboxResponse,
@@ -24,7 +23,7 @@ import type {
   OverviewResponse,
   TasksResponse,
 } from "../../src/ui/server/api-types.js";
-import { json, PAGE_ROOT } from "./helpers.js";
+import { json, PAGE_ROOT, startUiServer } from "./helpers.js";
 
 const dirs: string[] = [];
 afterEach(() => {

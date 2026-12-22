@@ -1,10 +1,11 @@
 Make the change the request describes, in this repository.
 
 Before you write code, read `CONTRIBUTING.md`, the part of `docs/` that covers the area, and the
-code and tests next to what you will change. For a fresh workspace run `npm ci --prefix ui --no-audit --no-fund` then
-`npm ci --no-audit --no-fund`. On later visits keep the installed packages. Repeat the affected
-install if a manifest, lockfile, toolchain or npm configuration changes, or packages are missing,
-stale or damaged. A root install runs the build. Prepare both packages for the checkpoint.
+code and tests next to what you will change. For a fresh workspace run `npm ci --prefix ui --no-audit --no-fund`,
+`npm ci --prefix app --no-audit --no-fund` and then `npm ci --no-audit --no-fund`. On later visits
+keep the installed packages. Repeat the affected install if a manifest, lockfile, toolchain or npm
+configuration changes, or packages are missing, stale or damaged. A root install runs the build.
+Prepare all three packages for the checkpoint.
 
 Rules of this repository:
 
@@ -25,18 +26,18 @@ Do not stop to ask a question: no one answers during a stage. When the request l
 open, make the choice that fits the request and the code best, and name it in your summary as an
 assumption.
 
-The dependencies of the repository and of `ui/` are installed before your turn. Install again
+The dependencies of the repository, of `ui/` and of `app/` are installed before your turn. Install again
 only after you changed a `package.json` or a lock file.
 
 Run focused tests for each behaviour you change. Use `npx vitest run <path>` for the runtime
-or `npm --prefix ui test -- <path>` for the page. Check adjacent consumers of shared code.
+or `npm --prefix ui test -- <path>` for the page (`--prefix app` for the new one). Check adjacent consumers of shared code.
 For a review correction test the fix and its callers. For broad changes exercise every affected
 area. Use `npm run pins` for changes to the controls. Report the commands and results.
 
 Leave the implementation checkpoint and the full gate to the runtime. This overrides any
 end-of-turn gate in CLAUDE.md. Never run the whole suite or `npm run check` during this stage.
 That includes the suite in parts: do not run a list of test folders that together make most of
-`test/`, and do not run `npm run check:ui`, `npm run test:coverage` or `npm run test:floor` as a
+`test/`, and do not run `npm run check:ui`, `npm run check:app`, `npm run test:coverage` or `npm run test:floor` as a
 last pass before you end your turn. A run names the test files of what you changed, or the one
 folder they are in. "Did I break something elsewhere" is the question the runtime's gate answers
 about a minute after you end your turn, at no cost to you.

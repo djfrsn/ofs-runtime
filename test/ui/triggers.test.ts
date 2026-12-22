@@ -12,7 +12,6 @@ import type {
   FactoryTriggersResponse,
   TriggerPollsResponse,
 } from "../../src/ui/server/api-types.js";
-import { startUiServer } from "../../src/ui/server/server.js";
 import { homeEnv } from "../mcp/helpers.js";
 import {
   cli,
@@ -21,7 +20,7 @@ import {
   useTemp,
   writeFactory,
 } from "../runtime/helpers.js";
-import { http, json, PAGE_ROOT } from "./helpers.js";
+import { http, json, PAGE_ROOT, startUiServer } from "./helpers.js";
 
 const temp = useTemp();
 

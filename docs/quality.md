@@ -12,7 +12,7 @@ Linux CI runs it on pull requests, merge groups and pushes to main. During imple
 and leave `npm run checkpoint` to the factory. See [Verification](verification.md) for the policy,
 measurements and adoption guide. Once dependencies are installed, the gate needs no model,
 network or sign-in. Linux CI runs the Chromium suite in parallel on a second runner.
-Both runners install both packages and build the app from the same commit. CI launches
+Both runners install all three packages and build both pages from the same commit. CI launches
 Playwright's default headless shell. The browser job caches it and FFmpeg by platform,
 Playwright version and browser manifest. Every run installs system dependencies and
 any missing binaries. The required
@@ -28,6 +28,7 @@ any missing binaries. The required
 | Tests and coverage | `npm run test:coverage` | A failing test, or coverage of `src` under the floor: 90% of lines, statements and functions, 80% of branches |
 | The floor | `npm run test:floor` | A gate that accepts a fixture it exists to reject, or rejects it for another reason |
 | The page's package | `npm run check:ui` | Any finding at all in [`ui/`](../ui): it has its own gate and nothing pinned |
+| The new page's package | `npm run check:app` | The same, in [`app/`](../app) |
 
 The startup check is part of the tests: see [How long a command takes to start](#how-long-a-command-takes-to-start).
 
@@ -212,7 +213,7 @@ not seen, and a copy of `node` made per test (the old fake `gh`) cost the machin
 hard link: a link is the machine's own `node`, and decision 386 says what that cost). The counter's last
 column says how many seconds ago the started program was written when that is under a minute.
 
-Windows CI splits the root suite across two fresh runners. Each installs both packages.
+Windows CI splits the root suite across two fresh runners. Each installs all three packages.
 Shard 1 also runs the other Windows checks. Both shards finish even if one fails, and
 `test-windows` requires the matrix to succeed. This trades a second install for less
 elapsed time. To reproduce either partition, run `npx vitest run --shard=1/2` or
@@ -255,6 +256,14 @@ Most of them are read only by `ui/`, which the root's Knip does not scan, so the
 entry: an exported type is not reported as unused because only the page imports it. Every type
 in it is imported by the server, its tests or the page. The file's `max-lines` pin moved with it
 from `src/ui/web/api-types.ts`, unchanged.
+
+[`app/`](../app) is the page of `ofs ui --next` ([`ui.md`](ui.md#the-new-control-room---next)): a
+package of the same kind, with a copy of the same rules, its own coverage floor and nothing pinned
+(`npm run check:app`). It is built into `dist/app/page`, and its browser tests are in
+`test/browser/next/`. Its server, `src/app/server/`, is part of the root's gate. The server tests of
+`test/ui` run twice, as two projects of `vitest.config.ts`: `suite` against the server of `ofs ui`,
+and `next-server` against the new one (`OFS_TEST_UI_SERVER=next`, read in `test/ui/helpers.ts`). For
+one of them alone: `npx vitest run --project next-server test/ui/server.test.ts`.
 
 ## Changing the gate
 

@@ -16,37 +16,69 @@ import { defineConfig } from "vitest/config";
  */
 const MAX_WORKERS = Math.max(2, Math.min(availableParallelism(), 10));
 
+/** What every project of this suite runs with. */
+const shared = {
+  exclude: [
+    "test/real/**",
+    "test/browser/**",
+    "node_modules/**",
+    "dist/**",
+    ".claude/**",
+  ],
+  // No test may touch the machine's default $OFS_HOME, and no test may see the agent markers of
+  // the shell that runs the suite: see the files.
+  setupFiles: [
+    "test/helpers/no-default-home.ts",
+    "test/helpers/no-agent-markers.ts",
+    "test/helpers/count-spawns.ts",
+  ],
+  // A limit finds a test that hangs; it is not a measure of speed. The Windows job starts a
+  // process several times slower than Linux, and a loaded machine does too, and tests that
+  // run git and the built CLI went past 20 s there while passing.
+  // On Windows a test that builds a whole fixture went past 60 s once in a run of 7 minutes.
+  testTimeout: process.platform === "win32" ? 180_000 : 60_000,
+  // A hook that builds a git repository commit by commit takes over the default 10 s on a
+  // slow runner (the Windows job) and under load; it guards nothing a longer limit loses.
+  hookTimeout: process.platform === "win32" ? 180_000 : 60_000,
+  // The pool reads this from the project and not from the root.
+  maxWorkers: MAX_WORKERS,
+};
+
 // Deterministic tests only. Tests that call a real model live in test/real and
 // run with `npm run test:real` (never in CI). Browser tests live in test/browser and run
 // with `npm run test:browser` (vitest.browser.config.ts).
 export default defineConfig({
   test: {
+    // For Knip, which without it would take the tests of ui/ and app/ for this suite's. A project
+    // that extended this configuration would add it to its own list and run every test, so none
+    // does (`extends: false`; test/quality/projects.test.ts checks the lists).
     include: ["test/**/*.test.ts"],
-    exclude: [
-      "test/real/**",
-      "test/browser/**",
-      "node_modules/**",
-      "dist/**",
-      ".claude/**",
+    projects: [
+      {
+        extends: false,
+        test: { ...shared, name: "suite", include: ["test/**/*.test.ts"] },
+      },
+      {
+        extends: false,
+        // The control room's server tests once more, against the server of `ofs ui --next`
+        // (`startUiServer` in test/ui/helpers.ts). Two files are not tests of a server: one is of
+        // the command, one reads the source.
+        test: {
+          ...shared,
+          name: "next-server",
+          include: ["test/ui/**/*.test.ts"],
+          exclude: [
+            ...shared.exclude,
+            "test/ui/cli.test.ts",
+            "test/ui/imports.test.ts",
+          ],
+          env: { OFS_TEST_UI_SERVER: "next" },
+        },
+      },
     ],
-    // No test may touch the machine's default $OFS_HOME, and no test may see the agent markers of
-    // the shell that runs the suite: see the files.
+    // Once per run, for both projects.
     globalSetup: ["test/helpers/global-setup.ts"],
-    setupFiles: [
-      "test/helpers/no-default-home.ts",
-      "test/helpers/no-agent-markers.ts",
-      "test/helpers/count-spawns.ts",
-    ],
-    // A limit finds a test that hangs; it is not a measure of speed. The Windows job starts a
-    // process several times slower than Linux, and a loaded machine does too, and tests that
-    // run git and the built CLI went past 20 s there while passing.
-    // On Windows a test that builds a whole fixture went past 60 s once in a run of 7 minutes.
-    testTimeout: process.platform === "win32" ? 180_000 : 60_000,
-    // A hook that builds a git repository commit by commit takes over the default 10 s on a
-    // slow runner (the Windows job) and under load; it guards nothing a longer limit loses.
-    hookTimeout: process.platform === "win32" ? 180_000 : 60_000,
-    maxWorkers: MAX_WORKERS,
-    // The floor of `npm run test:coverage` (docs/quality.md). The page has its own floor in ui/.
+    // The floor of `npm run test:coverage` (docs/quality.md). Each page has its own, in ui/ and app/.
     coverage: {
       provider: "v8",
       include: ["src/**/*.ts"],

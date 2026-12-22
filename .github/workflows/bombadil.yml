@@ -59,6 +59,7 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             ui/package-lock.json
+            app/package-lock.json
       - run: npm ci
       - run: npm ci
         working-directory: ui
