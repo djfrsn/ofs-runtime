@@ -764,9 +764,9 @@ below.
 
 | Cause | Tasks | Fix | Where it acts | Seen again after the fix |
 | --- | --- | --- | --- | --- |
-| The review had no end: with no criteria to judge against, each review found something new, and the implementer ran out of visits. | `t-ecsu23`, `t-62a9e7`, `t-7pbue5`, `t-mvqf26`, `t-xhk6kn`, `t-63586t` | A review against the task's acceptance criteria and a short list of blocking kinds (decisions 418 to 423), on for this factory since 2026-12-21. | The runtime's review brief; every task is started with `--criteria`. | No, in 11 tasks: 9 approved on the first review, 2 on the second. |
+| The review had no end: with no criteria to judge against, each review found something new, and the implementer ran out of visits. | `t-ecsu23`, `t-62a9e7`, `t-7pbue5`, `t-mvqf26`, `t-xhk6kn`, `t-63586t` | A review against the task's acceptance criteria and a short list of blocking kinds (decisions 418 to 423), on for this factory since 2026-12-21. | The runtime's review brief; every task is started with `--criteria`. | No, in 11 tasks: all 11 were approved, 5 on the first review, 4 on the second and 2 on the third. |
 | The check was the whole suite, and several tasks ran it at once on one machine until it failed on tests the change did not touch. | `t-zvqg4g` (read from the record of that day, not from its turns) | Checks that take turns, a faster suite, the stage's prompt telling the agent to run the tests of what it changed, and the foreman's limits in `CLAUDE.md`. | The runtime's check queue, the implementer's prompt, the foreman. | No. |
-| This factory's first setup step ran in the workspace folder, not the worktree. | `t-z3g62a` | The step names the worktree (`cwd`). | `factory/factory.yaml`. | No, in 5 tasks. |
+| This factory's first setup step ran in the workspace folder, not the worktree. | `t-z3g62a` | The step names the worktree (`cwd`). | `factory/factory.yaml`. | No, in 4 tasks. |
 
 **What the runtime records, and what it does not.** A failure is a `task.failed` event with the
 step and the reason, and `ofs improve --report` counts failures with the other signals. Nothing
