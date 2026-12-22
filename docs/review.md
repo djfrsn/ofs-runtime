@@ -20,7 +20,7 @@ This is the review a factory makes of its own change, before it leaves the machi
    ```markdown
    ---
    description: Implements changes.
-   x-role: worker
+   x-role: implementer
    ---
    ```
 
@@ -40,9 +40,9 @@ This is the review a factory makes of its own change, before it leaves the machi
 
    ```yaml
    roles:
-     foreman:  { adapter: claude-code, model: sonnet }
-     worker:   { adapter: claude-code, model: opus }
-     reviewer: { adapter: claude-code, model: sonnet }
+     foreman:     { adapter: claude-code, model: sonnet }
+     implementer: { adapter: claude-code, model: opus }
+     reviewer:    { adapter: claude-code, model: sonnet }
    ```
 
    Give the foreman a role too (`x-role: foreman`). A worker without one runs on what the
@@ -61,7 +61,9 @@ This is the review a factory makes of its own change, before it leaves the machi
 
 A worker declares a role with `x-role: <name>` in its `worker.md` front matter (or
 `x-ofs: { role: <name> }`; both mean the same, and naming two different roles is an error).
-A role name is letters, digits, `-` and `_`.
+A role name is letters, digits, `-` and `_`. The role that writes code is `implementer`; `worker` is
+its older name and means the same role, in a factory and in the machine config, so a factory that
+says `x-role: worker` runs on `roles.implementer` ([`cli.md`](cli.md#older-names)).
 
 The machine config's `roles` section maps each role to an adapter and a model
 ([`config.md`](config.md)). The mapping **replaces** the worker's harness (its `model`,
@@ -71,8 +73,8 @@ exactly as before. The mapping is read again for each turn and each reviewer tha
 ([`config.md`](config.md#when-the-config-is-read)).
 
 A role is also how one task asks for another reasoning level: `ofs run --effort high` is the
-level of the role `worker` for that task only, and `--effort reviewer=high` the reviewer's
-([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---ticket-k---onto-t---attach-file---detach---json)).
+level of the role `implementer` for that task only, and `--effort reviewer=high` the reviewer's
+([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---attach-file---detach---json)).
 A worker without a role is reached by no `--effort`: the level is asked for by role.
 
 The level a **review** runs at is resolved when the visit starts and recorded in its
@@ -341,12 +343,12 @@ Model ids here are examples. They differ per account and change over time; use t
 agents offer. Each maps every role [`examples/review-factory`](../examples/review-factory)
 declares — `foreman` too, so the whole factory runs on the providers the machine lists.
 
-**Anthropic only.** Worker Opus, reviewer Sonnet, escalation Fable:
+**Anthropic only.** Implementer Opus, reviewer Sonnet, escalation Fable:
 
 ```yaml
 roles:
-  foreman:  { adapter: claude-code, model: sonnet }
-  worker:   { adapter: claude-code, model: opus }
+  foreman: { adapter: claude-code, model: sonnet }
+  implementer: { adapter: claude-code, model: opus }
   reviewer:
     adapter: claude-code
     model: sonnet
@@ -356,12 +358,12 @@ roles:
 Independence: `different-model` at medium (Sonnet reviews Opus) and at high (Fable reviews
 Opus). One family, so no `different-family`.
 
-**OpenAI only.** Worker gpt-6.1-sol, reviewer gpt-5.6-luna:
+**OpenAI only.** Implementer gpt-6.1-sol, reviewer gpt-5.6-luna:
 
 ```yaml
 roles:
-  foreman:  { adapter: codex, model: gpt-5.6-luna }
-  worker:   { adapter: codex, model: gpt-6.1-sol }
+  foreman: { adapter: codex, model: gpt-5.6-luna }
+  implementer: { adapter: codex, model: gpt-6.1-sol }
   reviewer: { adapter: codex, model: gpt-5.6-luna }
 ```
 
@@ -370,12 +372,12 @@ gpt-5.6-luna with `escalationMissing: true`. (Escalating to gpt-6.1-sol would gi
 `same-model-new-session`, because it is the author's model.) This machine needs no Claude
 sign-in: with the `foreman` role mapped too, no turn of the factory goes to `claude-code`.
 
-**Several providers.** Worker on Claude, reviewer preferably on another family:
+**Several providers.** Implementer on Claude, reviewer preferably on another family:
 
 ```yaml
 roles:
-  foreman:  { adapter: claude-code, model: sonnet }
-  worker:   { adapter: claude-code, model: opus }
+  foreman: { adapter: claude-code, model: sonnet }
+  implementer: { adapter: claude-code, model: opus }
   reviewer:
     adapter: claude-code
     model: sonnet

@@ -175,7 +175,7 @@ describe("a level the person gave wrongly", () => {
       { home, cwd: repo, driverFactory: drivers.factory },
     );
     expect(twice.code).toBe(2);
-    expect(twice.err).toContain("role `worker` is given twice");
+    expect(twice.err).toContain("role `implementer` is given twice");
     const tasks = await cli(["tasks", "--json"], { home });
     expect(parseJson(z.array(z.looseObject({})), tasks.out)).toEqual([]);
   });
@@ -189,6 +189,21 @@ describe("a level the person gave wrongly", () => {
     expect(parseEffort(["x".repeat(33)])).toMatchObject({
       problem: expect.stringContaining("is not a plain word"),
     });
+  });
+
+  it("takes `implementer` and `worker` as one role, recorded under the key it always had", () => {
+    expect(parseEffort(["implementer=high"])).toEqual({
+      effort: { worker: "high" },
+    });
+    expect(parseEffort(["implementer=high", "worker=low"])).toMatchObject({
+      problem: expect.stringContaining("given twice"),
+    });
+    for (const role of ["implementer", "worker"])
+      expect(
+        withTaskEffort(roleWorker(role), { worker: "high" }).harness
+          .reasoningLevel,
+        role,
+      ).toBe("high");
   });
 
   // `constructor` and `toString` are role names like any other: what a task did not ask for must
@@ -275,7 +290,7 @@ describe("the level holds past one run", () => {
       ).effort,
     ).toBeUndefined();
     const parentShown = await cli(["show", parentId], { home });
-    expect(parentShown.out).toContain("effort: worker=high");
+    expect(parentShown.out).toContain("effort: implementer=high");
   });
 });
 

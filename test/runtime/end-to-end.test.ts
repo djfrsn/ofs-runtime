@@ -240,7 +240,7 @@ describe("eval (a): one factory driving a repository elsewhere", () => {
       cwd: repo,
     });
     expect(queued.code).toBe(0);
-    expect(queued.out).toContain("no runtime process is running");
+    expect(queued.out).toContain("no runner is running");
     const taskId = taskIdFrom(queued.out);
     // A new commit on main after the task was queued: the task still starts from the tip at its first run.
     const run = await cli(["resume", taskId], opts);

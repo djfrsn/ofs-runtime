@@ -33,7 +33,7 @@ import {
 import {
   gateSummary,
   locateGate,
-  storedTicket,
+  storedLabels,
   type GateSummary,
 } from "./records.js";
 import type { Runtime } from "./runtime.js";
@@ -193,6 +193,6 @@ export function answerGateAsDelegate(
     entry,
     answered,
     store.now(),
-    storedTicket(store, answered.taskId),
+    storedLabels(store, answered.taskId),
   );
 }

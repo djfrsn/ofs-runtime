@@ -1,16 +1,16 @@
-/** The work of `ofs inbox`; `src/cli/commands/inbox.ts` declares the command. */
+/** The work of `ofs gates` (alias `ofs inbox`); `src/cli/commands/gates.ts` declares the command. */
 import { listOpenGates } from "../../runtime/read.js";
 import type { CliContext } from "../context.js";
 import { EXIT } from "../exit.js";
 import { formatGate, json, withRuntime } from "../shared.js";
 
-export interface InboxFlags {
+export interface GatesFlags {
   json?: boolean;
 }
 
-export function inboxAction(
+export function gatesAction(
   context: CliContext,
-  opts: InboxFlags,
+  opts: GatesFlags,
 ): Promise<void> {
   return withRuntime(context, (runtime) => {
     const gates = listOpenGates(runtime);

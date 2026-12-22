@@ -62,7 +62,7 @@ describe("ofs (built CLI, no agent turns)", () => {
       "doctor",
       "run",
       "start",
-      "inbox",
+      "gates|inbox",
       "answer",
       "tasks",
       "show",

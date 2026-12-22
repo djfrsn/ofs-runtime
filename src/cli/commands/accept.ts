@@ -11,7 +11,7 @@ export const acceptCommand: CliCommand = {
     program
       .command("accept")
       .description(
-        "Accept a change of a factory's files for a task, then continue it here (unless a runtime process runs it)",
+        "Accept a change of a factory's files for a task, then continue it here (unless a runner runs it)",
       )
       .argument(
         "[task]",

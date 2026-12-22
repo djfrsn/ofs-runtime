@@ -37,7 +37,7 @@ import {
   gateSummary,
   locateGate,
   locateTask,
-  storedTicket,
+  storedLabels,
   taskSummary,
   type GateSummary,
   type TaskSummary,
@@ -153,7 +153,7 @@ export function answerGate(
     entry,
     gate,
     store.now(),
-    storedTicket(store, gate.taskId),
+    storedLabels(store, gate.taskId),
   );
 }
 

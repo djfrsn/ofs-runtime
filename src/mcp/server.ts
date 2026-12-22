@@ -46,7 +46,7 @@ export const TOOL_DESCRIPTIONS = {
     "Hand a piece of work to a software factory: creates a task (queued) for the request and returns its id, the factory, " +
     "and what happens next. The factory is the one named by `factory`, else the one chosen by `cwd` (inside a factory folder, " +
     "or the factory that drives the git repository checked out at `cwd`); always pass your working directory as `cwd`. " +
-    "If no runtime process is running, one is started in the background unless the machine config turns that off; the result says which.",
+    "If no runner is running, one is started in the background unless the machine config turns that off; the result says which.",
   get_task:
     "Read one task: status and what it means, position (scope, phase, stage), the open gate if any (question, what was presented, " +
     "allowed answers, and the command the human runs), accepted outputs so far, the failure reason, and the cost the agents reported. Read only.",

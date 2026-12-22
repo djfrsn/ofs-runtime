@@ -54,6 +54,8 @@ export interface AgentGate {
    * (`ofs run --ticket`). Absent when the task carries none.
    */
   ticket?: string;
+  /** The friendly label of the gate's task (`ofs run --name`). Absent when it has none. */
+  name?: string;
   stage: string;
   gate: string;
   question: string;
@@ -123,6 +125,7 @@ export function agentGate(gate: GateSummary): AgentGate {
     humanAnswersOnly: HUMAN_ONLY_NOTE,
   };
   if (gate.ticket !== undefined) out.ticket = gate.ticket;
+  if (gate.name !== undefined) out.name = gate.name;
   if (note !== undefined) out.note = note;
   return out;
 }
@@ -141,6 +144,8 @@ export interface AgentTask {
    * plan it is. It names the task wherever a task id does. Absent when it carries none.
    */
   ticket?: string;
+  /** The friendly label of the task (`ofs run --name`, `start_task`'s `name`). Absent without one. */
+  name?: string;
   /** `waiting_retry`: when the next run of the waiting command stage is due. */
   retryDueAt?: string;
   /**
@@ -182,6 +187,7 @@ export function agentTask(task: TaskSummary, requestMax = 300): AgentTask {
     updatedAt: task.updatedAt,
   };
   if (task.ticket !== undefined) out.ticket = task.ticket;
+  if (task.name !== undefined) out.name = task.name;
   // A waiting task needs nothing done to it; the time says when it goes on by itself.
   if (task.retryDueAt !== undefined) out.retryDueAt = task.retryDueAt;
   if (task.resolved !== undefined) {
@@ -210,13 +216,13 @@ export function agentTask(task: TaskSummary, requestMax = 300): AgentTask {
 export function statusMeaning(status: TaskSummary["status"]): string {
   switch (status) {
     case "queued":
-      return "Waiting for a runtime process (`ofs start`) to pick it up.";
+      return "Waiting for a runner (`ofs start`) to pick it up.";
     case "running":
-      return "A runtime process is working on it.";
+      return "A runner is working on it.";
     case "waiting_gate":
       return "Stopped at a gate: it waits for the human to answer in their terminal.";
     case "waiting_retry":
-      return "A command stage asked to be run again later: it waits for the time of its next run, and no runtime process has to do anything.";
+      return "A command stage asked to be run again later: it waits for the time of its next run, and no runner has to do anything.";
     case "completed":
       return "Finished.";
     case "failed":

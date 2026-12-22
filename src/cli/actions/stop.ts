@@ -30,23 +30,23 @@ const CUT_STEPS =
 function sentence(result: StopResult): string {
   switch (result.kind) {
     case "none":
-      return "no runtime process is running on this OFS_HOME";
+      return "no runner is running on this OFS_HOME";
     case "gone":
-      return `the runtime process (pid ${result.pid}) is gone, and only its old heartbeat was left`;
+      return `the runner (pid ${result.pid}) is gone, and only its old heartbeat was left`;
     case "stalled":
-      return `process ${result.pid}, recorded as the runtime process, still runs, but its heartbeat stopped, so nothing was asked of it; when the machine was asleep try again in a minute, end the process by hand if it hangs, and if it is another program by now, ofs start takes over`;
+      return `process ${result.pid}, recorded as the runner, still runs, but its heartbeat stopped, so nothing was asked of it; when the machine was asleep try again in a minute, end the process by hand if it hangs, and if it is another program by now, ofs start takes over`;
     case "deaf":
-      return `the runtime process (pid ${result.pid}) runs a version that does not know ofs stop; stop it this once with Ctrl-C in its terminal`;
+      return `the runner (pid ${result.pid}) runs a version that does not know ofs stop; stop it this once with Ctrl-C in its terminal`;
     case "silent":
-      return `the runtime process (pid ${result.pid}) was asked to stop, but it no longer answers and has not exited; look at that process, and end it by hand if it hangs`;
+      return `the runner (pid ${result.pid}) was asked to stop, but it no longer answers and has not exited; look at that process, and end it by hand if it hangs`;
     case "quit":
       return result.overtaken
-        ? `the runtime process (pid ${result.pid}) quit at once: after ${duration(result.ms)} an ofs stop --now overtook this wait for ${stepCount(result.steps)}; ${CUT_STEPS}`
-        : `the runtime process (pid ${result.pid}) quit in ${duration(result.ms)} without waiting for ${stepCount(result.steps)}; ${CUT_STEPS}`;
+        ? `the runner (pid ${result.pid}) quit at once: after ${duration(result.ms)} an ofs stop --now overtook this wait for ${stepCount(result.steps)}; ${CUT_STEPS}`
+        : `the runner (pid ${result.pid}) quit in ${duration(result.ms)} without waiting for ${stepCount(result.steps)}; ${CUT_STEPS}`;
     case "stopped":
       return result.died
-        ? `the runtime process (pid ${result.pid}) died while ${stepCount(result.steps)} had to end (waited ${duration(result.ms)}); ${CUT_STEPS}`
-        : `the runtime process (pid ${result.pid}) stopped: waited ${duration(result.ms)} for ${stepCount(result.steps)}`;
+        ? `the runner (pid ${result.pid}) died while ${stepCount(result.steps)} had to end (waited ${duration(result.ms)}); ${CUT_STEPS}`
+        : `the runner (pid ${result.pid}) stopped: waited ${duration(result.ms)} for ${stepCount(result.steps)}`;
   }
 }
 
@@ -61,7 +61,7 @@ async function stop(
     onAsked: ({ pid, steps }) => {
       if (!now)
         io.stdout(
-          `stopping the runtime process (pid ${pid}): waiting for ${stepCount(steps)} to end\n`,
+          `stopping the runner (pid ${pid}): waiting for ${stepCount(steps)} to end\n`,
         );
     },
   });
@@ -78,7 +78,7 @@ async function stop(
 function refusedInAgent({ io, options, setExitCode }: CliContext): boolean {
   if (!(options.env ?? process.env)[AGENT_SESSION_MARKER]) return false;
   io.stderr(
-    `error: an agent of a running task cannot stop or restart the runtime that runs it (${AGENT_SESSION_MARKER} is set); say in your result that a restart is needed\n`,
+    `error: an agent of a running task cannot stop or restart the runner that runs it (${AGENT_SESSION_MARKER} is set); say in your result that a restart is needed\n`,
   );
   setExitCode(EXIT.usage);
   return true;

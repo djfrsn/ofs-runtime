@@ -49,7 +49,7 @@ describe("ofs stop with nothing to stop", () => {
       const run = await cli(args, { home: temp("home") });
       expect(run).toEqual({
         code: 0,
-        out: "no runtime process is running on this OFS_HOME\n",
+        out: "no runner is running on this OFS_HOME\n",
         err: "",
       });
     },
@@ -67,7 +67,7 @@ describe("ofs stop with nothing to stop", () => {
       const run = await cli(["stop"], { home });
       expect(run).toEqual({
         code: 0,
-        out: `the runtime process (pid ${pid}) is gone, and only its old heartbeat was left\n`,
+        out: `the runner (pid ${pid}) is gone, and only its old heartbeat was left\n`,
         err: "",
       });
     },
@@ -151,7 +151,7 @@ describe("a runtime process that cannot be asked", () => {
       const run = await cli(args, { home });
       expect(run.code, args.join(" ")).toBe(1);
       expect(run.err).toContain(
-        `process ${process.pid}, recorded as the runtime process, still runs, but its heartbeat stopped`,
+        `process ${process.pid}, recorded as the runner, still runs, but its heartbeat stopped`,
       );
       expect(run.out).toBe("");
     }
@@ -163,7 +163,7 @@ describe("ofs restart", () => {
     const run = await cli(["restart", "--drain"], { home: temp("home") });
     expect(run.code, run.err).toBe(0);
     expect(run.out).toMatch(
-      /^no runtime process is running on this OFS_HOME\nruntime started: .* \(drain\)\nruntime stopped/,
+      /^no runner is running on this OFS_HOME\nrunner started: .* \(drain\)\nrunner stopped/,
     );
   });
 
@@ -172,7 +172,7 @@ describe("ofs restart", () => {
     lockOf(home, deadPid(), 0);
     const run = await cli(["restart", "--drain"], { home });
     expect(run.code, run.err).toBe(0);
-    expect(run.out).toMatch(/ is gone, .*\nruntime started: /);
+    expect(run.out).toMatch(/ is gone, .*\nrunner started: /);
   });
 
   it("leaves the running process alone when the machine config is invalid", async () => {
@@ -205,7 +205,7 @@ describe("an agent of a running task", () => {
           env: { OFS_AGENT_SESSION: "1" },
         });
         expect(run.code).toBe(2);
-        expect(run.err).toContain("cannot stop or restart the runtime");
+        expect(run.err).toContain("cannot stop or restart the runner");
         expect(lock.held?.stopAsked()).toBeUndefined();
         lock.held?.release();
       } finally {

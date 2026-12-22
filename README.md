@@ -201,7 +201,7 @@ All of these runs were on macOS. The table says what was run, not what should wo
 | `ofs start [--drain]` | One long-running process for every registered factory, with a global parallel limit. |
 | `ofs stop [--now]`, `ofs restart` | Stop that process after its running steps, and wait for it; `restart` then takes its place, for example after an update. |
 | `ofs triggers [<automation>]` | The poll triggers `ofs start` runs: each one's schedule, last poll and next due time, or one trigger's polls. Reads only. |
-| `ofs inbox` | The open gates of every factory. |
+| `ofs gates` | The open gates of every factory (`ofs inbox` is its older name). |
 | `ofs answer <gate> [choice]` | Answers a gate. Human only. |
 | `ofs gate note <gate> --text "..."` | Says on an open gate who is looking at it and what they are doing. It answers nothing and stops nobody from answering. |
 | `ofs tasks`, `show <task>`, `log <task>` | What is running, a task's state, and its full event log. |
@@ -311,7 +311,7 @@ repository you configure; [`examples/extends-factory`](examples/extends-factory)
 it is open. Its views:
 
 - **Overview**: what needs you now (open gates and failed tasks), each factory's counts and cost,
-  and whether a runtime process is alive.
+  and whether a runner (`ofs start`) is alive.
 - **Tasks**: a list and a board, with filters.
 - **Task**: the documents attached to it, and the timeline grouped by stage visit, with turns (a
   running turn shows while it runs), checks, edges, kickbacks and every human intervention.
@@ -368,8 +368,8 @@ Try it with [`examples/proof-factory`](examples/proof-factory). Details:
 
   ```yaml
   roles:
-    foreman:  { adapter: claude-code, model: sonnet }   # the foreman too: see below
-    worker:   { adapter: claude-code, model: opus }
+    foreman: { adapter: claude-code, model: sonnet }   # the foreman too: see below
+    implementer: { adapter: claude-code, model: opus }
     reviewer:
       adapter: claude-code
       model: sonnet

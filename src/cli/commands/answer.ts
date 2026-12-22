@@ -7,9 +7,9 @@ export const answerCommand: CliCommand = {
     program
       .command("answer")
       .description(
-        "Answer an open gate, then continue its task here (unless a runtime process runs it)",
+        "Answer an open gate, then continue its task here (unless a runner runs it)",
       )
-      .argument("<gate-id>", "the gate id, as ofs inbox shows it")
+      .argument("<gate-id>", "the gate id, as ofs gates shows it")
       .argument("[choice]", "one of the gate’s allowed answers")
       .option(
         "--text <text>",

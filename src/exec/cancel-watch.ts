@@ -26,7 +26,7 @@ class TaskCancelledError extends Error {
 /** The reason a run's abort signal carries when the runtime process was told to quit at once. */
 class RuntimeQuitError extends Error {
   constructor() {
-    super("the runtime process was told to quit at once");
+    super("the runner was told to quit at once");
   }
 }
 

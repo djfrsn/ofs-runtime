@@ -25,7 +25,7 @@ export const stopCommand: CliCommand = {
     program
       .command("stop")
       .description(
-        "Stop the runtime process (ofs start) after its running steps, and wait until it has exited",
+        "Stop the runner (ofs start) after its running steps, and wait until it has exited",
       )
       .option(
         "--now",
@@ -44,7 +44,7 @@ export const restartCommand: CliCommand = {
     program
       .command("restart")
       .description(
-        "Stop the runtime process after its running steps, then take its place (ofs stop, then ofs start)",
+        "Stop the runner after its running steps, then take its place (ofs stop, then ofs start)",
       )
       .option("--drain", "exit when nothing is runnable")
       .action(async (opts: StartFlags) => {

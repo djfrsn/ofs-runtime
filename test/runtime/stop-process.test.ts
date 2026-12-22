@@ -174,7 +174,7 @@ describe("stopping a real runtime process", () => {
     expect(alive(start.pid)).toBe(false);
     expect(await start.exited, start.out).toBe(0);
     expect(stop.out).toContain(
-      `stopping the runtime process (pid ${start.pid}): waiting for 1 running step to end`,
+      `stopping the runner (pid ${start.pid}): waiting for 1 running step to end`,
     );
     expect(stop.out).toMatch(/stopped: waited \d+s for 1 running step\n$/);
 
@@ -210,7 +210,7 @@ describe("stopping a real runtime process", () => {
     expect(start.out).toContain(
       `${held.task} stopped during turn; the next start runs that step again`,
     );
-    expect(start.out).toContain("runtime stopped: 1 run, 0 with errors");
+    expect(start.out).toContain("runner stopped: 1 run, 0 with errors");
 
     writeFileSync(held.go, "");
     const next = ofs(held.home, "start", "--drain");
@@ -248,9 +248,9 @@ describe("stopping a real runtime process", () => {
 
     const restart = ofs(held.home, "restart");
     await start.said("ofs stop: no new step starts");
-    expect(restart.out).not.toContain("runtime started");
+    expect(restart.out).not.toContain("runner started");
     writeFileSync(held.go, "");
-    await restart.said("runtime started");
+    await restart.said("runner started");
     expect(alive(start.pid)).toBe(false);
     expect(await start.exited, start.out).toBe(0);
     await restart.said(`stop-factory ${held.task} waiting_gate`);

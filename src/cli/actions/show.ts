@@ -161,6 +161,12 @@ function criteriaLines(t: TaskDetail): string {
   return `  acceptance criteria:\n${each.join("")}`;
 }
 
+/** The name and the ticket a person gave the task (`ofs run --name`, `--ticket`), when they did. */
+function labelLines(t: TaskDetail): string {
+  const name = t.name === undefined ? "" : `  name: ${t.name}\n`;
+  return t.ticket === undefined ? name : `${name}  ticket: ${t.ticket}\n`;
+}
+
 /** The task as `ofs show` prints it. */
 function printTask(io: CliIO, t: TaskDetail, asJson: boolean): number {
   if (asJson) {
@@ -168,8 +174,7 @@ function printTask(io: CliIO, t: TaskDetail, asJson: boolean): number {
     return EXIT.ok;
   }
   io.stdout(`task ${t.id} in ${t.factory.name} (${t.factory.id})\n`);
-  // Which slice of the plan the task is, when a person named one (`ofs run --ticket`).
-  if (t.ticket !== undefined) io.stdout(`  ticket: ${t.ticket}\n`);
+  io.stdout(labelLines(t));
   io.stdout(triggerLine(t));
   io.stdout(`  request: ${t.request}\n`);
   io.stdout(criteriaLines(t));

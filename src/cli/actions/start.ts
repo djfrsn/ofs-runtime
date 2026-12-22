@@ -28,7 +28,7 @@ export function startAction(
       try {
         const config = runtime.config();
         io.stdout(
-          `runtime started: ${config.factories.length} factor${config.factories.length === 1 ? "y" : "ies"}, up to ${config.limits.parallelRuns} tasks at a time${opts.drain ? " (drain)" : ""}\n`,
+          `runner started: ${config.factories.length} factor${config.factories.length === 1 ? "y" : "ies"}, up to ${config.limits.parallelRuns} tasks at a time${opts.drain ? " (drain)" : ""}\n`,
         );
         const result = await runStartLoop(runtime, {
           drain: opts.drain === true,
@@ -36,7 +36,7 @@ export function startAction(
           signal: controller.signal,
         });
         io.stdout(
-          `runtime stopped: ${result.runs} run${result.runs === 1 ? "" : "s"}, ${result.errors} with errors\n`,
+          `runner stopped: ${result.runs} run${result.runs === 1 ? "" : "s"}, ${result.errors} with errors\n`,
         );
         // As a second Ctrl-C: what is left behind must not keep the process alive.
         if (result.quit) process.exit(130);

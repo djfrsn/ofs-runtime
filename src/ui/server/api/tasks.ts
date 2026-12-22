@@ -34,6 +34,7 @@ export function taskRow(
     rework: reworkCount(facts),
   };
   if (facts.ticket !== undefined) row.ticket = facts.ticket;
+  if (facts.name !== undefined) row.name = facts.name;
   if (facts.stage !== undefined) row.stage = facts.stage;
   if (facts.statusSince !== undefined) row.statusSince = facts.statusSince;
   if (task.retryDueAt !== undefined)

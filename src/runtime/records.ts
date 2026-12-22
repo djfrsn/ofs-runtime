@@ -7,9 +7,11 @@ import {
   DELIVER_LOG_TYPES,
   taskArtifacts,
   taskDelivery,
+  taskLabels,
   taskOnto,
   taskStack,
   taskTicket,
+  type TaskLabels,
 } from "../deliver/state.js";
 import type { TaskArtifact } from "../deliver/artifact-types.js";
 import type { TaskOnto, TaskStack } from "../deliver/stack-types.js";
@@ -94,6 +96,8 @@ export interface TaskSummary {
    * wherever a task id does (decision 403). Absent for a task started without one.
    */
   ticket?: string;
+  /** The task's friendly name (`ofs run --name`, `start_task`). Absent for a task without one. */
+  name?: string;
   /**
    * What keeps the task where it is until a person acts, read from its log: a gate the
    * executor opened again because its row held an answer the log does not (decision 254),
@@ -159,6 +163,8 @@ export interface GateSummary {
   taskId: string;
   /** The ticket key of the gate's task, beside its id; absent when the task carries none. */
   ticket?: string;
+  /** The friendly name of the gate's task; absent when the task carries none. */
+  name?: string;
   stage: string;
   gate: string;
   /** What the human is asked (the gate's `prompt`). */
@@ -221,12 +227,11 @@ export function taskSummary(
   if (task.retryDueAt !== undefined) out.retryDueAt = iso(task.retryDueAt);
   if (task.resolved !== undefined) out.resolved = task.resolved;
   // From the log, not from a column: there is no cache of a delivery (decision 295). One read
-  // answers all of them: the ticket key, the pull request, the task this one is on top of, its
-  // stack, and the effort it asked for — `task.created` is among the types read, and the key and
-  // the effort are written with it.
+  // answers all of them: the ticket key and the name, the pull request, the task this one is on
+  // top of, its stack, and the effort it asked for — `task.created` is among the types read, and
+  // the key, the name and the effort are written with it.
   const events = store.eventsOf(task.id, DELIVER_LOG_TYPES);
-  const ticket = taskTicket(events);
-  if (ticket !== undefined) out.ticket = ticket;
+  Object.assign(out, taskLabels(events));
   const delivery = taskDelivery(events);
   if (delivery !== undefined) out.delivery = delivery;
   const onto = taskOnto(events);
@@ -287,12 +292,17 @@ export function storedTicket(store: Store, taskId: string): string | undefined {
   return taskTicket(store.eventsOf(taskId, ["task.created"]));
 }
 
+/** The ticket key and the friendly name of a task, read from its `task.created`. */
+export function storedLabels(store: Store, taskId: string): TaskLabels {
+  return taskLabels(store.eventsOf(taskId, ["task.created"]));
+}
+
 export function gateSummary(
   entry: RegisteredFactory,
   gate: GateRecord,
   now: number,
-  /** The ticket key of the gate's task, when the caller has read it. */
-  ticket?: string,
+  /** The ticket key and the name of the gate's task, when the caller has read them. */
+  labels: TaskLabels = {},
   /** The note that stands on the gate, when the caller has read it. */
   note?: GateNoteView,
 ): GateSummary {
@@ -311,7 +321,8 @@ export function gateSummary(
     ageSeconds: Math.max(0, Math.round((now - gate.createdAt) / 1000)),
     answerCommands: answerCommands(gate),
   };
-  if (ticket !== undefined) out.ticket = ticket;
+  if (labels.ticket !== undefined) out.ticket = labels.ticket;
+  if (labels.name !== undefined) out.name = labels.name;
   if (gate.answers !== undefined) out.answers = gate.answers;
   if (gate.choice !== undefined) out.choice = gate.choice;
   if (gate.text !== undefined) out.text = gate.text;

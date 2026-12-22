@@ -37,6 +37,7 @@ import {
   locateTask,
   noteStaleMinutes,
   noTaskNamed,
+  storedLabels,
   storedTicket,
   storeOf,
   taskNamed,
@@ -140,8 +141,8 @@ export function getTask(
 }
 
 /**
- * Open gates of every registered factory, oldest first, each with its task's ticket key and the
- * note that stands on it.
+ * Open gates of every registered factory, oldest first, each with its task's ticket key and name
+ * and the note that stands on it.
  */
 export function listOpenGates(runtime: StoreSource): GateSummary[] {
   const out: GateSummary[] = [];
@@ -154,7 +155,7 @@ export function listOpenGates(runtime: StoreSource): GateSummary[] {
           entry,
           gate,
           now,
-          storedTicket(store, gate.taskId),
+          storedLabels(store, gate.taskId),
           gateNoteView(store, gate, now, stale),
         ),
       );

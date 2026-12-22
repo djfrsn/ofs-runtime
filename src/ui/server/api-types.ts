@@ -57,6 +57,8 @@ export interface GateView {
   taskId: string;
   /** The ticket key of the gate's task, beside its id; absent when it carries none. */
   ticket?: string;
+  /** The friendly name of the gate's task (`ofs run --name`); absent when it carries none. */
+  name?: string;
   /** First line of the task's request. */
   taskTitle: string;
   stage: string;
@@ -78,6 +80,8 @@ export interface FailedTaskView {
   id: string;
   /** The ticket key of the task, beside its id; absent when it carries none. */
   ticket?: string;
+  /** The friendly name of the task (`ofs run --name`); absent when it carries none. */
+  name?: string;
   title: string;
   failureReason?: string;
   /** When the task entered `failed`. */
@@ -161,6 +165,8 @@ export interface AnsweredGateView {
   taskId: string;
   /** The ticket key of the gate's task, beside its id; absent when it carries none. */
   ticket?: string;
+  /** The friendly name of the gate's task (`ofs run --name`); absent when it carries none. */
+  name?: string;
   /** First line of the task's request. */
   taskTitle: string;
   stage: string;
@@ -235,6 +241,8 @@ export interface TaskRowView {
    * page carries it too (`TaskDetailView` extends this).
    */
   ticket?: string;
+  /** The friendly name of the task (`ofs run --name`); absent when it carries none. */
+  name?: string;
   /** First line of the request. */
   title: string;
   status: TaskStatus;

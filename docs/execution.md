@@ -143,7 +143,7 @@ See [`cli.md`](cli.md#who-can-answer-a-gate).
 
 ## The factory a task runs under
 
-A runtime process builds a factory from its files and keeps the build while the
+A process that runs tasks builds a factory from its files and keeps the build while the
 factory has a task in flight (`prepare`, `use` and `release` in
 `src/runtime/runtime.ts`). Every new process — a resume after a gate, after a
 crash, after a wait of days — reads the files again. So that an edit made while a task waits does not change the

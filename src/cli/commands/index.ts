@@ -17,7 +17,7 @@ import {
   stopCommand,
   triggersCommand,
 } from "./start.js";
-import { inboxCommand } from "./inbox.js";
+import { gatesCommand } from "./gates.js";
 import { answerCommand } from "./answer.js";
 import { gateCommand } from "./gate.js";
 import { tasksCommand } from "./tasks.js";
@@ -49,7 +49,7 @@ export const commands: readonly CliCommand[] = [
   startCommand,
   stopCommand,
   restartCommand,
-  inboxCommand,
+  gatesCommand,
   answerCommand,
   gateCommand,
   tasksCommand,
