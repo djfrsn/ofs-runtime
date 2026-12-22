@@ -1416,7 +1416,7 @@ itself. A factory can already declare steps that run at every end of a task (`x-
 0.2.3), which is where a teardown goes; there is no step after the worktree is made. `ofs clean`
 removes the worktrees of ended tasks when a person runs it, and nothing times out.
 
-**Part 1, in the core: a setup command. Built, 2026-12-21** (`x-ofs.setup`, key `X-setup`, decision 441; [`execution.md`](execution.md)); this repository's factory installs its dependencies with it. No task has passed the step for real yet.
+**Part 1, in the core: a setup command. Built, 2026-12-21** (`x-ofs.setup`, key `X-setup`, decision 441; [`execution.md`](execution.md)); this repository's factory installs its dependencies with it. One task has passed the step for real ([`dogfood.md`](dogfood.md)).
 
 **What part 1 is.** A factory declares commands that the runtime runs
 once after it made the worktree, before the first agent turn. The other end exists: `x-ofs.finally`
