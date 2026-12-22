@@ -1,0 +1,282 @@
+/**
+ * How the control room's frame moves, read frame by frame in a real browser: the sidebar and the
+ * toast take the motion tokens, slow down towards their end, never pass it and are there within
+ * their duration; under reduced motion each is one frame; and the page area stays where it is,
+ * whatever arrives around it.
+ */
+import type { Page } from "playwright";
+import { describe, expect, it } from "vitest";
+import { boxOf, servedShell } from "./shell-support.js";
+import { colour, computed, settled, style } from "./support.js";
+
+const { on, factory } = servedShell();
+
+interface Frame {
+  /** Milliseconds since the transition started; null in a frame in which none runs or has run. */
+  at: number | null;
+  value: number;
+}
+
+interface Sampled {
+  frames: Frame[];
+  duration: number | null;
+  easing: string | null;
+}
+
+/**
+ * Runs `act` (a script) and reads `value` (a script, of `e`) of the element `part` in every frame
+ * from the first in which it is there, until its transition of `property` is over, or for 30 frames.
+ */
+const sampled = (
+  page: Page,
+  how: { act: string; part: string; property: string; value: string },
+) =>
+  page.evaluate<Sampled>(`new Promise((resolve) => {
+    const result = { frames: [], duration: null, easing: null };
+    let moving = null;
+    const frame = () => {
+      const e = document.querySelector('${how.part}');
+      if (e !== null) {
+        const running = e.getAnimations().find((a) => a.transitionProperty === '${how.property}');
+        if (moving === null && running !== undefined) {
+          moving = running;
+          result.duration = running.effect.getTiming().duration;
+          result.easing = running.effect.getTiming().easing;
+        }
+        const started = moving?.startTime ?? null;
+        result.frames.push({
+          at: started === null ? null : document.timeline.currentTime - started,
+          value: ${how.value},
+        });
+        const last = result.frames.at(-1).at;
+        if (last !== null && last > result.duration + 50) return resolve(result);
+        if (moving === null && result.frames.length > 30) return resolve(result);
+      }
+      requestAnimationFrame(frame);
+    };
+    ${how.act};
+    requestAnimationFrame(frame);
+  })`);
+
+/** Goes one way from `from` to `to`, fast first, is there within its duration, and never past it. */
+async function expectSettles(
+  page: Page,
+  { frames, duration, easing }: Sampled,
+  [from, to]: [from: number, to: number],
+): Promise<void> {
+  expect(duration).toBe(180);
+  expect(easing).toBe(
+    await computed(page, "transition-timing-function", "ease"),
+  );
+  const way = Math.sign(to - from);
+  const done = frames.map(({ value }) => (value - from) * way);
+  const whole = Math.abs(to - from);
+  for (const [at, part] of done.entries()) {
+    expect(part).toBeGreaterThanOrEqual(at === 0 ? 0 : (done[at - 1] ?? 0));
+    expect(part).toBeLessThanOrEqual(whole);
+  }
+  const moving = frames.filter(({ at }) => at !== null && at > 0 && at < 180);
+  expect(moving.length).toBeGreaterThan(2);
+  for (const { at, value } of frames) {
+    if (at === null) continue;
+    if (at >= 180) expect(value).toBe(to);
+    // Slowing down: at any time more of the way is done than of the time.
+    else if (at > 0)
+      expect((value - from) * way).toBeGreaterThan((whole * at) / 180);
+  }
+}
+
+const COLLAPSE = {
+  act: "[...document.querySelectorAll('.shell-sidebar button')].at(-1).click()",
+  part: ".shell-sidebar",
+  property: "width",
+  value: "e.getBoundingClientRect().width",
+};
+
+const GATE = {
+  act: "[...document.querySelectorAll('.seeded-bar button')][0].click()",
+  part: ".kit-toast",
+};
+const FADE = {
+  ...GATE,
+  property: "opacity",
+  value: "Number(getComputedStyle(e).opacity)",
+};
+const RISE = {
+  ...GATE,
+  property: "translate",
+  value:
+    "Number.parseFloat((getComputedStyle(e).translate + ' 0').split(' ')[1]) || 0",
+};
+
+const SEEDED = "/workbench/shell?state=live";
+
+/** The frame has everything the server says, and nothing moves. */
+async function arrived(page: Page): Promise<void> {
+  await page.locator(".shell-pages .kit-count").nth(1).waitFor();
+  await settled(page);
+}
+
+describe("the sidebar", () => {
+  it("collapses and expands: one way, slowing down, within its duration", async () => {
+    await on(SEEDED, async (page) => {
+      await arrived(page);
+      await expectSettles(page, await sampled(page, COLLAPSE), [272, 56]);
+      await settled(page);
+      await expectSettles(page, await sampled(page, COLLAPSE), [56, 272]);
+    });
+  });
+
+  it("is a rail in one frame under reduced motion", async () => {
+    await on(
+      SEEDED,
+      async (page) => {
+        await arrived(page);
+        const { frames, duration } = await sampled(page, COLLAPSE);
+        expect(duration).toBeNull();
+        expect(new Set(frames.map(({ value }) => value))).toEqual(
+          new Set([56]),
+        );
+      },
+      { reducedMotion: "reduce" },
+    );
+  });
+
+  it("as a rail has a tooltip with the words of every row, and no words beside the icons", async () => {
+    await on("/workbench/shell?state=rail", async (page) => {
+      await arrived(page);
+      const icons = await page
+        .locator(".shell-sidebar .kit-nav-row")
+        .evaluateAll((rows) =>
+          rows.map((row) => {
+            const words = row.querySelector(".kit-nav-words");
+            return {
+              label: row.querySelector(".kit-nav-label")?.textContent ?? "",
+              // The words begin where the row ends, and the row cuts what is past its end.
+              shown:
+                words !== null &&
+                words.getBoundingClientRect().left <
+                  row.getBoundingClientRect().right,
+            };
+          }),
+        );
+      expect(icons).toHaveLength(11);
+      expect(icons.filter(({ shown }) => shown)).toEqual([]);
+      // Past the link that skips to the page.
+      await page.keyboard.press("Tab");
+      for (const { label } of icons) {
+        await page.keyboard.press("Tab");
+        await expect
+          .poll(() => page.locator(".kit-tooltip").allInnerTexts())
+          .toEqual([expect.stringContaining(label)]);
+      }
+    });
+  });
+
+  it("a row answers the press in the frame of it", async () => {
+    await on(SEEDED, async (page) => {
+      await arrived(page);
+      const row = page.getByRole("link", { name: "Tasks" });
+      await row.hover();
+      await settled(page);
+      await page.mouse.down();
+      expect(await style(row, "background-color")).toBe(
+        await colour(page, "surface-active"),
+      );
+      await page.mouse.up();
+    });
+  });
+});
+
+describe("the toast of a gate", () => {
+  it("fades in and rises: one way, slowing down, within its duration", async () => {
+    await on(SEEDED, async (page) => {
+      await arrived(page);
+      await expectSettles(page, await sampled(page, FADE), [0, 1]);
+    });
+    await on(SEEDED, async (page) => {
+      await arrived(page);
+      const rise = await sampled(page, RISE);
+      await expectSettles(page, rise, [8, 0]);
+    });
+  });
+
+  it("is there in one frame under reduced motion", async () => {
+    await on(
+      SEEDED,
+      async (page) => {
+        await arrived(page);
+        const { frames, duration } = await sampled(page, FADE);
+        expect(duration).toBeNull();
+        expect(new Set(frames.map(({ value }) => value))).toEqual(new Set([1]));
+      },
+      { reducedMotion: "reduce" },
+    );
+  });
+});
+
+/** Keeps every place the page area has in any frame from now on. */
+const WATCH = `(() => {
+  window.__places = new Set();
+  const look = () => {
+    const main = document.querySelector('main')?.getBoundingClientRect();
+    if (main !== undefined) window.__places.add(JSON.stringify(main));
+    requestAnimationFrame(look);
+  };
+  look();
+})()`;
+
+const places = (page: Page) => page.evaluate<number>("window.__places.size");
+
+describe("the page area stays where it is", () => {
+  it("when the counts, the runner and the stream arrive after the first draw", async () => {
+    let answer: (() => void) | undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    await on(
+      `/${factory("storefront")}/inbox`,
+      async (page) => {
+        await expect
+          .poll(() => page.locator(".shell-live").innerText())
+          .toMatch(/Live/);
+        expect(await page.locator(".shell-pages .kit-count").count()).toBe(0);
+        const before = await boxOf(page, "main");
+        answer?.();
+        await page.locator(".shell-pages .kit-count").nth(1).waitFor();
+        expect(await boxOf(page, "main")).toEqual(before);
+        expect(await places(page)).toBe(1);
+      },
+      {
+        before: async (page) => {
+          await page.addInitScript(WATCH);
+          await page.route("**/api/overview", async (route) => {
+            await held;
+            await route.continue();
+          });
+        },
+      },
+    );
+  });
+
+  it("when a gate opens and when the stream breaks and returns, and the badge has one width", async () => {
+    await on(SEEDED, async (page) => {
+      await arrived(page);
+      await page.evaluate(WATCH);
+      const badge = await boxOf(page, ".shell-live");
+      const says = (words: RegExp) =>
+        expect
+          .poll(() => page.locator(".shell-live").innerText())
+          .toMatch(words);
+      await page.getByRole("button", { name: "Three gates open" }).click();
+      await page.locator(".kit-toast").waitFor();
+      await page.getByRole("button", { name: "The stream breaks" }).click();
+      await says(/Paused since 10:42 · retrying/);
+      expect(await boxOf(page, ".shell-live")).toEqual(badge);
+      await page.getByRole("button", { name: "The stream returns" }).click();
+      await says(/Live · updated just now/);
+      expect(await boxOf(page, ".shell-live")).toEqual(badge);
+      expect(await places(page)).toBe(1);
+    });
+  });
+});

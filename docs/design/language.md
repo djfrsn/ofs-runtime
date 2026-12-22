@@ -51,7 +51,7 @@ Every name begins with `--ofs-`. The roles:
 | Numbers | `numeric-in-place`, for numbers that change in place: figures of one width |
 | Space | `space-1`, `-2`, `-3`, `-4`, `-6`, `-8`: steps of 4 pixels |
 | Shape | `radius-sm`, `-md`, `-lg`, `-xl`, `-pill`; `shadow-float`, `-composer`, `-toast`, `-tour`; `backdrop-opacity` |
-| Sizes | `size-topbar`, `-sidebar`, `-nav-row`, `-button`, `-icon-button`, `-node`, `-inspector`; of every component: `size-hit` (the least a person can press), `-icon`, `-icon-line`, `-dot` (the mark of a state); of the layout and the data: `size-row`, `-column-small`, `-medium`, `-large`, `-pane-small`, `-medium`, `-large`, `-list`, `-progress`, `-sparkline`, `-chart` and its parts; `chart-dash-1` to `-5`; `chart-tile-opacity`; of the controls: `size-button-dense`, `-switch`, `-check`, `-pill`, `-count`, `-tab` (the widest a tab may be), `-textarea`, `-popup`, `-toast`, `-dialog`; `pad-tooltip`, `pad-section` |
+| Sizes | `size-topbar`, `-sidebar`, `-rail` (the sidebar when it is collapsed), `-nav-row`, `-button`, `-icon-button`, `-node`, `-inspector`; of every component: `size-hit` (the least a person can press), `-icon`, `-icon-line`, `-dot` (the mark of a state); of the layout and the data: `size-row`, `-column-small`, `-medium`, `-large`, `-pane-small`, `-medium`, `-large`, `-list`, `-progress`, `-sparkline`, `-chart` and its parts; `chart-dash-1` to `-5`; `chart-tile-opacity`; of the controls: `size-button-dense`, `-switch`, `-check`, `-pill`, `-count`, `-tab` (the widest a tab may be), `-textarea`, `-popup`, `-toast`, `-dialog`; `pad-tooltip`, `pad-section` |
 | Edges | `border-width`, `border-selected` (a chosen card), `border-tab` (under the active tab), `border-mark` (the ring that marks a run); `focus-ring`, `focus-offset` |
 | Motion | `duration-hover`, `-popup`, `-panel`, `-view`, `-pulse`; `ease`, `ease-pulse`; `animation-pulse` |
 
@@ -161,12 +161,15 @@ Rules they share:
 | `Tabs` | Views of one thing, one of them shown. `underline` for the parts of a page, `pill` for ways to look at the same data. The arrow keys move and show at once. A label is one line, cut when it is long, with the whole of it as its title; the row scrolls sideways | For steps in an order, for going to another page, or to set a value |
 | `StatusPill` | A state (ok, fail, run, warn, merge) with its word. `live` only while something is happening now | For a word that is no state: `Badge`. In a cell or a list of values, whose own type for a state draws the mark and the word without a box |
 | `Badge` | A short word about a thing, such as "Draft" | For a state, or for anything that can be clicked |
-| `CountPill` | How many, beside the name of what is counted | For a figure a view is about: that is a `Stat` |
+| `CountPill` | How many, beside the name of what is counted. With `most` a higher number is written as `99+` | For a figure a view is about: that is a `Stat` |
 | `SourcePill` | Where a thing came from: a plugin, a forge | For the state of that source |
-| `Tooltip` | A few words more about a control, on hover and on focus | For anything a person must know: a finger cannot hover. For anything that can be clicked: `Popover` |
+| `NavLink`, `NavButton` | A row of a sidebar: an icon, its words, and a count or a key at its end. The link leads to a page, the button does something. As a `rail` only the icon has room, and the words are a tooltip | Outside a sidebar: `Link` or `Button` |
+| `Menu` | One of several things to be at, behind the button that says which it is now. Choosing one is done at once | In a form, or for a value that is sent later: `Select` |
+| `CommandList` | A list over the page, to go somewhere by typing a part of its name | For a choice that is a part of the page: `Select` or `Menu` |
+| `Tooltip` | A few words more about a control, on hover and on focus: over it, or beside it (`side="right"`) for one of a column | For anything a person must know: a finger cannot hover. For anything that can be clicked: `Popover` |
 | `Popover` | A little content or a few controls that belong to one button, with the page still in use | For a decision that must be made first: `Dialog` |
 | `Dialog` | A decision that has to be made before going on. It holds the focus, Escape closes it, and the focus returns to its button | For news (`Toast`), or for content a person compares with the page |
-| `Toast` | News of something that just happened, with the word of its state. It goes by itself. Five are shown at once: with more, the oldest are hidden until there is room. One with the `id` of another replaces it whole | For anything that needs an answer or must not be missed: that is a gate, or an `ErrorNotice` in its place |
+| `Toast` | News of something that just happened, with the word of its state. It goes by itself. Five are shown at once: with more, the oldest are hidden until there is room. One with the `id` of another replaces it whole. It may have one link, to where the thing itself stays | For anything that needs an answer or must not be missed: that is a gate, or an `ErrorNotice` in its place |
 | `Card` | One thing among others like it | Around a whole page, or inside another card |
 | `Section` | A named part of a page, with a heading and at most one control for all of it | Without a name for it: `Card`, or only space |
 | `Divider` | Two groups in one box that space alone does not part | Between cards, or between the rows of a list |
@@ -205,6 +208,40 @@ Rules they share:
 
 *The design's own rules of composition are added with the owner's word, with the tokens.*
 
+## The frame
+
+Every page stands in one frame, [`app/src/shell/`](../../app/src/shell): a sidebar at the left, a top
+bar, and the page area under it.
+
+- **Sizes**: the sidebar is `size-sidebar` wide, or `size-rail` when it is collapsed; the top bar is
+  `size-topbar` high; a row of the navigation is `size-nav-row` high. The sidebar is on
+  `surface-sidebar`, the top bar on `surface-window` with a hairline under it.
+- **Only the page area scrolls**, and only the width of the sidebar moves it. A count, a word of the
+  runner or of the badge has its room before it arrives.
+- **Collapsed**, the sidebar shows the icons, each at the place it had, with its words as a tooltip.
+  The browser remembers the choice. In a window under 1100 pixels wide the sidebar is collapsed until
+  it is opened there, which is not remembered.
+- **The top bar** says the factory and the page, whether a runner is alive and how many of its slots
+  are in use, and whether the page is live: "Live · updated just now", "Paused since 10:42 ·
+  retrying", or "Never connected · retrying". The badge is about the page's own stream, not the runner.
+- **A gate that opens while the page is open** is one toast with the name of its task and a link to
+  it; several that open together are one toast with their number and a link to the Inbox.
+- **It only reads.** Where a person would act, it shows the command (`ofs start`).
+
+**The navigation is one list**, `navigation()` in
+[`navigation.ts`](../../app/src/shell/navigation.ts). The sidebar and the search are both drawn from
+it. An item has an id, a label, an icon, an address and, where something waits there, a count, which
+is `99+` over 99. The counts are those of the factory in the address. A page of the runtime is a line
+of `OWN_PAGES`, its id in `PAGES` of `address.ts`, and an icon in the kit. A plugin's view that
+attaches to `page` is an item after them, by id, from `pluginPages` of the shell's services; nothing
+fills that list until there is a plugin host.
+
+**Data** is read by one module, [`reads.ts`](../../app/src/data/reads.ts), the only one that knows the
+API's addresses. A query names in `meta.follows` the changes that make it stale, each a factory and a
+kind (`tasks`, `gates`, `proposals`, `polls`, `task:<id>`, `plugin:<id>`), and the live stream marks
+those (`live.ts`, `stale.ts`). No event tells that a runner died or a proposal was made, so the
+runner is also asked for every 30 seconds and the proposals every minute.
+
 ## Behaviour
 
 - A view updates when its data changes, without a reload.
@@ -219,5 +256,8 @@ views from their files. A new page or view is reviewed there, against this docum
 the tokens (`/workbench` of `ofs ui --next`) and the components listed above, each at
 `/workbench?section=<id>`, with a link to each at the top. `/workbench?section=views` draws the view
 files of [`app/src/view/fixtures/`](../../app/src/view/fixtures), each whole and as its summary, in
-every state; it is built with the page, so a file put there shows after a build. A component's section is a file beside it, `<component>.bench.tsx`, and one line in
-`app/src/workbench/sections.ts`.
+every state; it is built with the page, so a file put there shows after a build.
+`/workbench?section=shell` lists the states of the frame. Each is a page of its own,
+`/workbench/shell?state=<id>`, over a made-up server (`app/src/shell/seed.ts`) that the tests use too,
+with buttons that open gates and break the stream. A component's section is a file beside it,
+`<component>.bench.tsx`, and one line in `app/src/workbench/sections.ts`.

@@ -1,0 +1,82 @@
+@import "./kit.css";
+
+/*
+ * The icon stands at the same place in the sidebar and in the rail: what changes is only how much of
+ * the row there is, so collapsing cuts the words and moves nothing.
+ */
+.kit-nav-row {
+  display: flex;
+  overflow: hidden;
+  width: 100%;
+  min-height: var(--ofs-size-nav-row);
+  align-items: center;
+  margin: 0;
+  padding: var(--ofs-space-1) var(--ofs-space-3);
+  border: 0;
+  border-radius: var(--ofs-radius-md);
+  background: transparent;
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-nav);
+  gap: var(--ofs-space-3);
+  text-align: start;
+  text-decoration: none;
+  transition:
+    background-color var(--ofs-duration-hover) var(--ofs-ease),
+    color var(--ofs-duration-hover) var(--ofs-ease);
+  white-space: nowrap;
+}
+
+.kit-nav-words {
+  display: grid;
+  overflow: hidden;
+  min-width: 0;
+  flex: 1;
+}
+
+.kit-nav-label {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+/* In the rail nothing of the words is seen, so there is nothing to cut with a mark. */
+.kit-nav-row[data-rail="true"] .kit-nav-label {
+  text-overflow: clip;
+}
+
+.kit-nav-detail {
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-micro);
+}
+
+.kit-nav-end {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  color: var(--ofs-ink-500);
+}
+
+.kit-nav-row[aria-current="page"] {
+  background: var(--ofs-surface-active);
+  color: var(--ofs-ink-900);
+}
+
+.kit-nav-row:not([aria-current="page"], [aria-disabled="true"]):is(
+  :hover,
+  [aria-expanded="true"],
+  [data-force="hover"] *
+) {
+  background: var(--ofs-surface-hover);
+  color: var(--ofs-ink-900);
+}
+
+/* Pressed answers in the frame of the press. */
+.kit-nav-row:not([aria-disabled="true"]):is(:active, [data-force="pressed"] *) {
+  background: var(--ofs-surface-active);
+  color: var(--ofs-ink-900);
+  transition: none;
+}
+
+.kit-nav-row[aria-disabled="true"] {
+  color: var(--ofs-ink-disabled);
+}

@@ -1,0 +1,34 @@
+/*
+ * The frame fills what it stands in: the window. Only the page area scrolls, so the sidebar and the
+ * top bar stay, and the one thing that changes where the page area is is the width of the sidebar.
+ */
+.shell-window {
+  position: absolute;
+  display: grid;
+  background: var(--ofs-surface-window);
+  grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr);
+  inset: 0;
+}
+
+.shell-page {
+  overflow: auto;
+  padding: var(--ofs-space-6);
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+/* First in the order of the keyboard, and seen only while it has the focus. */
+.shell-skip {
+  position: absolute;
+  z-index: 2;
+  padding: var(--ofs-space-2) var(--ofs-space-3);
+  border-radius: var(--ofs-radius-md);
+  margin: var(--ofs-space-2);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-nav);
+}
+
+.shell-skip:not(:focus) {
+  clip-path: inset(50%);
+  pointer-events: none;
+}

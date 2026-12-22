@@ -1,0 +1,71 @@
+/*
+ * Its width is all that moves when it is collapsed. Each row is as wide as it, with the icon at the
+ * same place in both (kit/nav.css).
+ */
+.shell-sidebar {
+  display: flex;
+  overflow: hidden;
+  box-sizing: border-box;
+  width: var(--ofs-size-sidebar);
+  flex-direction: column;
+  padding: var(--ofs-space-3) var(--ofs-space-2);
+  background: var(--ofs-surface-sidebar);
+  gap: var(--ofs-space-1);
+  grid-row: 1 / -1;
+  transition: width var(--ofs-duration-panel) var(--ofs-ease);
+}
+
+.shell-sidebar[data-rail="true"] {
+  width: var(--ofs-size-rail);
+}
+
+/* It scrolls by itself where a window is too low for it. Its padding is room for the focus ring. */
+.shell-pages {
+  overflow: hidden auto;
+  min-height: 0;
+  flex: 1;
+  padding: var(--ofs-space-3) var(--ofs-space-1);
+  margin: 0 calc(-1 * var(--ofs-space-1));
+}
+
+.shell-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  gap: var(--ofs-space-1);
+  /* As wide as the sidebar and no wider: what is in a row does not hold the rail open. */
+  grid-template-columns: minmax(0, 1fr);
+  list-style: none;
+}
+
+.shell-key {
+  box-sizing: border-box;
+  min-width: var(--ofs-size-pill);
+  padding: 0 var(--ofs-space-1);
+  border: var(--ofs-border-width) solid var(--ofs-line-node);
+  border-radius: var(--ofs-radius-sm);
+  font: var(--ofs-text-mono-micro);
+  text-align: center;
+}
+
+/* One line high also while it is empty, and in the rail, where there is no room to read it. */
+.shell-actor {
+  overflow: hidden;
+  box-sizing: border-box;
+  min-height: var(--ofs-size-pill);
+  flex: none;
+  margin: 0;
+  padding: 0 var(--ofs-space-3);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shell-actor-name {
+  color: var(--ofs-ink-900);
+}
+
+.shell-sidebar[data-rail="true"] .shell-actor {
+  opacity: 0;
+}

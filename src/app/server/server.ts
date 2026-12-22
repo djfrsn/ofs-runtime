@@ -1,6 +1,6 @@
 /**
- * The new control room's server (`ofs ui --next`), on Hono: slice 0 of
- * docs/design/ui-transition.md. It holds what `ofs ui` holds:
+ * The new control room's server (`ofs ui --next`), on Hono (docs/design/ui-transition.md). It holds
+ * what `ofs ui` holds:
  *
  * - It listens on loopback only (`loopback.ts`); there is no option to listen anywhere else.
  * - Every rule of `policy.ts` runs before any route.
@@ -42,11 +42,29 @@ const KINDS: ServedKinds = new Map([...PAGE_KINDS, [".woff2", "font/woff2"]]);
  */
 const ASSET = /^\/(?:[a-z0-9-]+\/){0,3}[a-z0-9-]+\.(?:js|css|svg|woff2)$/;
 
+/** One name in an address of the page. An encoded slash, backslash, dot or NUL is in none. */
+const PAGE_NAME = /^(?:[\w.~-]|%(?!2[ef]|5c|00)[\da-f]{2})+$/i;
+
 /**
- * An address of the page itself (`/f/<factory>/runs`, or the workbench of its design): it names no
- * file, so it holds no dot.
+ * Whether a path is an address of the page itself (`/<factory>/<page>` and deeper, or the workbench
+ * of its design). The page reads the address and says when there is nothing at it; the path never
+ * chooses a file. A path that names one (its last name has a dot) is no address of the page, so a
+ * file that is not there is a 404. Neither is one whose first name has a dot: no factory id does.
  */
-const PAGE_ADDRESS = /^\/(?:workbench|f(?:\/[\w-]+)+)?$/;
+function isPageAddress(path: string): boolean {
+  if (path === "/") return true;
+  const names = path.replace(/\/$/, "").split("/").slice(1);
+  return (
+    names.every((name) => PAGE_NAME.test(name)) &&
+    [names.at(0), names.at(-1)].every((name) => name?.includes(".") === false)
+  );
+}
+
+/** An address that nothing answers. */
+const UNREADABLE = "/unreadable.address";
+
+/** A `.` or `..` that is a whole segment, also encoded. A URL parser reads a backslash as a slash. */
+const DOT_SEGMENT = /[\\/](?:\.|%2e){1,2}(?=[\\/]|$)/i;
 
 /** The folder of the built page next to this module: `dist/app/page`, built from `app/`. */
 function appPageRoot(): string {
@@ -56,11 +74,16 @@ function appPageRoot(): string {
 /**
  * The path and query of a request, with dot segments resolved, as a URL parser reads them. Done
  * before Hono sees the request, so both servers read every address alike. An address that is no
- * URL at all becomes one that nothing answers.
+ * URL at all becomes one that nothing answers, and so does one whose dot segments lead to an address
+ * of the page: a browser resolves them before it asks, so such a request is not the page's.
  */
-function readTarget(raw: string | undefined): string {
-  const url = URL.parse(raw ?? "/", "http://127.0.0.1");
-  return url === null ? "/unreadable" : url.pathname + url.search;
+function readTarget(raw = "/"): string {
+  const url = URL.parse(raw, "http://127.0.0.1");
+  if (url === null) return UNREADABLE;
+  const { pathname, search } = url;
+  const led = DOT_SEGMENT.test(raw.replace(/[?#].*$/s, ""));
+  if (led && pathname !== "/" && isPageAddress(pathname)) return UNREADABLE;
+  return pathname + search;
 }
 
 function sendJson(c: Context<AppEnv>, value: unknown): Response {
@@ -72,7 +95,7 @@ function sendJson(c: Context<AppEnv>, value: unknown): Response {
 function sendPageFile(c: Context<AppEnv>, webRoot: string): Response {
   const path = c.req.path;
   let name: string;
-  if (PAGE_ADDRESS.test(path)) name = "index.html";
+  if (isPageAddress(path)) name = "index.html";
   else if (path === "/favicon.ico") name = "favicon.svg";
   else if (ASSET.test(path)) name = path.slice(1);
   else throw new HttpError(404, "not found");

@@ -1,0 +1,31 @@
+/* The workbench's bar over the shell, which has what is left as its window. */
+.seeded {
+  position: absolute;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  inset: 0;
+}
+
+/* After the shell in the document: the link that skips to the page is the first of a page. */
+.seeded-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: var(--ofs-space-2) var(--ofs-space-4);
+  border-bottom: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  background: var(--ofs-surface-window);
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-space-2);
+  grid-row: 1;
+}
+
+.seeded-name {
+  margin: 0 var(--ofs-space-2) 0 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-nav);
+}
+
+.seeded-window {
+  position: relative;
+  grid-row: 2;
+}

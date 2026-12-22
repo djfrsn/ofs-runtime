@@ -1,0 +1,287 @@
+/** What the frame says and does, over its made-up server; its look and motion: `test/browser/next/`. */
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type { OpenGate } from "../data/reads.ts";
+import { gateNews } from "./gate-news.ts";
+import { type SeededServer, SEEDS, seededServer } from "./seed.ts";
+import { SeededShell } from "./seeded.tsx";
+import type { Services } from "./services.ts";
+import { Shell } from "./shell.tsx";
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  window.innerWidth = 1280;
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+const pass = (ms = 1000) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+/** The shell over the made-up server of a state, with some of its services replaced. */
+async function open(state: string, other: Partial<Services> = {}) {
+  const server = seededServer(state);
+  if (server === undefined) throw new Error(`no state ${state}`);
+  const services = { ...server.services, ...other };
+  const { unmount } = render(<Shell services={services} />);
+  await pass();
+  return { ...server, services, unmount };
+}
+
+const heading = () => screen.getByRole("heading", { level: 1 }).textContent;
+const top = () => screen.getByRole("banner").textContent;
+const item = (name: RegExp) =>
+  within(screen.getByRole("navigation", { name: "Pages" })).getByRole("link", {
+    name,
+  });
+const at = ({ services }: Pick<SeededServer, "services">) =>
+  services.addresses.current();
+/** The words of a place that holds several, of which one is seen. */
+const seen = (place: Element | null) =>
+  place?.querySelector(".kit-swap > :not([aria-hidden=true])")?.textContent;
+const rail = () =>
+  screen
+    .getByRole("complementary", { name: "Sidebar" })
+    .getAttribute("data-rail");
+const toasts = () => [...document.querySelectorAll(".kit-toast")];
+const gate = (id: string, name: string): OpenGate => ({
+  id: `g-${id}`,
+  factory: { id, name },
+  taskId: `t-${id}`,
+  taskTitle: "",
+});
+
+test.each([...SEEDS.keys()])(
+  "the state %s is drawn and React reports nothing",
+  async (state) => {
+    const reported = vi.spyOn(console, "error").mockReturnValue();
+    render(<SeededShell state={state} />);
+    await pass(3000);
+    expect(heading()).toBeTruthy();
+    expect(reported.mock.calls).toEqual([]);
+    reported.mockRestore();
+  },
+);
+
+test("a state that does not exist is said so", () => {
+  render(<SeededShell state="none" />);
+  expect(heading()).toContain("There is no state “none”");
+});
+
+test("the navigation draws each item with its label, address and count, a plugin's too", async () => {
+  await open("plugin-page");
+  const links = within(
+    screen.getByRole("navigation", { name: "Pages" }),
+  ).getAllByRole("link");
+  const shop = "/storefront-00000001";
+  expect(
+    links.map((link) => [link.textContent, link.getAttribute("href")]),
+  ).toEqual([
+    ["Dashboard", `${shop}/dashboard`],
+    ["Inbox2 open gates", `${shop}/inbox`],
+    ["Tasks", `${shop}/tasks`],
+    ["Blueprint", `${shop}/blueprint`],
+    ["Metrics", `${shop}/metrics`],
+    ["Benchmarks", `${shop}/benchmarks`],
+    ["Improvement1 proposal to answer", `${shop}/improvement`],
+    ["Settings", `${shop}/settings`],
+    ["Quality", `${shop}/views/example.qa/quality`],
+  ]);
+  expect(item(/Quality/).getAttribute("aria-current")).toBe("page");
+  expect(heading()).toBe("Quality");
+});
+
+test("a count over 99 is 99+", async () => {
+  await open("counts-over-99");
+  expect(item(/Inbox/).textContent).toBe("Inbox99+ open gates");
+});
+
+test.each([
+  ["runner-alive", "Runner alive · 2 of 4 slots"],
+  ["runner-not-alive", "Runner not alive · 2 of 4 slots"],
+  ["loading", "Runner loading"],
+  ["unavailable", "Runner unavailable"],
+])("the top bar in the state %s says %j", async (state, words) => {
+  await open(state);
+  await pass(3000);
+  expect(seen(screen.getByRole("button", { name: /^Runner/ }))).toBe(words);
+});
+
+test.each([
+  ["live", "Live · updated just now"],
+  ["paused", "Paused since 10:42 · retrying"],
+  ["never-connected", "Never connected · retrying"],
+])("the live badge in the state %s says %j", async (state, words) => {
+  await open(state);
+  expect(seen(document.querySelector(".shell-live"))).toBe(words);
+});
+
+test("where a person starts the runner is a command to copy", async () => {
+  await open("runner-not-alive");
+  fireEvent.click(screen.getByRole("button", { name: /^Runner/ }));
+  await pass();
+  expect(screen.getByText("ofs start").tagName).toBe("CODE");
+});
+
+test("the switcher lists the factories, and choosing one keeps the page", async () => {
+  const opened = await open("live");
+  fireEvent.click(screen.getByRole("button", { name: /3 factories/ }));
+  await pass();
+  const choices = screen.getAllByRole("menuitemradio");
+  expect(choices.map((choice) => choice.textContent)).toEqual([
+    "storefront2 open gates",
+    "docs-site",
+    "release-train",
+  ]);
+  fireEvent.click(screen.getByRole("menuitemradio", { name: /docs-site/ }));
+  await pass();
+  expect(at(opened)).toBe("/docs-site-00000002/inbox");
+  expect(top()).toContain("docs-site");
+  expect(item(/Inbox/).textContent).toBe("Inbox0 open gates");
+});
+
+test("a link goes inside the page, unless a key asks for another window", async () => {
+  const opened = await open("live");
+  fireEvent.click(item(/Tasks/));
+  expect(heading()).toBe("Tasks");
+  expect(document.title).toBe("Tasks · storefront · ofs control room");
+  const left = fireEvent.click(item(/Metrics/), { metaKey: true });
+  expect(left).toBe(true);
+  expect(at(opened)).toBe("/storefront-00000001/tasks");
+});
+
+test("/ opens the search, which goes to a page or a factory", async () => {
+  const opened = await open("live");
+  fireEvent.keyDown(document.body, { key: "/" });
+  await pass();
+  fireEvent.click(screen.getByRole("option", { name: "release-train" }));
+  await pass();
+  expect(at(opened)).toBe("/release-train-00000003/inbox");
+  fireEvent.click(screen.getByRole("button", { name: /^Search/ }));
+  await pass();
+  fireEvent.click(screen.getByRole("option", { name: "Blueprint" }));
+  await pass();
+  expect(heading()).toBe("Blueprint");
+});
+
+test("the choice of the rail is kept, and a narrow window has a rail without a choice", async () => {
+  const { services, unmount } = await open("live");
+  expect(rail()).toBe("false");
+  fireEvent.click(screen.getByRole("button", { name: "Collapse the sidebar" }));
+  expect(rail()).toBe("true");
+  unmount();
+  const again = render(<Shell services={services} />);
+  expect(rail()).toBe("true");
+  fireEvent.click(screen.getByRole("button", { name: "Expand the sidebar" }));
+  again.unmount();
+  window.innerWidth = 900;
+  render(<Shell services={services} />);
+  expect(rail()).toBe("true");
+  fireEvent.click(screen.getByRole("button", { name: "Expand the sidebar" }));
+  expect(rail()).toBe("false");
+  expect(services.openStorage().getItem("ofs-app-rail")).toBe("false");
+});
+
+test("a browser that keeps nothing still collapses the sidebar", async () => {
+  await open("live", {
+    openStorage: () => {
+      throw new Error("storage is blocked");
+    },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Collapse the sidebar" }));
+  expect(
+    screen.getByRole("button", { name: "Expand the sidebar" }),
+  ).toBeTruthy();
+});
+
+test("a gate that opens raises the count and is one toast that names its task; several are one with their count", async () => {
+  const { openGates } = await open("live");
+  expect(toasts()).toHaveLength(0);
+  act(() => openGates(1));
+  await pass();
+  expect(item(/Inbox/).textContent).toBe("Inbox3 open gates");
+  expect(toasts()).toHaveLength(1);
+  expect(toasts()[0]?.textContent).toContain("A gate is open: checkout-limits");
+  expect(
+    screen.getByRole("link", { name: "Open the task" }).getAttribute("href"),
+  ).toBe("/storefront-00000001/tasks/t-new2");
+  await pass(10_000);
+  expect(toasts()).toHaveLength(0);
+  act(() => openGates(3));
+  await pass();
+  expect(item(/Inbox/).textContent).toBe("Inbox6 open gates");
+  expect(toasts()).toHaveLength(1);
+  expect(toasts()[0]?.textContent).toContain("3 gates are open");
+});
+
+test("gates of several factories name them, and lead to the Inbox of the one the reader is in", () => {
+  const gates = [gate("a", "storefront"), gate("b", "docs-site")];
+  expect(gateNews(gates, "b")).toMatchObject({
+    title: "2 gates are open",
+    description: "In storefront, docs-site",
+    link: { to: { path: "/b/inbox" } },
+  });
+  expect(gateNews(gates, "c")?.link?.to).toMatchObject({ path: "/a/inbox" });
+  // A task without a name, a ticket or a title is called by its id.
+  expect(gateNews(gates.slice(1), "b")?.title).toBe("A gate is open: t-b");
+  expect(gateNews([], "b")).toBeUndefined();
+});
+
+/** The start at `hash`, over a server that knows the task `t-1` and the run `r-1` of docs-site. */
+async function startAt(hash: string) {
+  const plain = seededServer("live")?.services;
+  if (plain === undefined) throw new Error("no state live");
+  plain.addresses.replace(`/${hash}`);
+  const leave = vi.fn<(address: string) => void>();
+  const factory = { id: "docs-site-00000002", name: "docs-site" };
+  const answers = new Map([
+    ["/api/task/t-1", { task: { factory } }],
+    ["/api/measure", { runs: [{ factory, runId: "r-1" }] }],
+  ]);
+  const opened = await open("live", {
+    addresses: { ...plain.addresses, leave },
+    ask: (path) => {
+      const answer = answers.get(path);
+      return answer === undefined
+        ? plain.ask(path)
+        : Promise.resolve(new Response(JSON.stringify(answer)));
+    },
+  });
+  return { address: at(opened), leave };
+}
+
+test.each([
+  ["", "/storefront-00000001/dashboard"],
+  ["#/inbox", "/storefront-00000001/inbox"],
+  ["#/task/t-1", "/docs-site-00000002/tasks/t-1"],
+  ["#/measure?run=r-1", "/docs-site-00000002/benchmarks?run=r-1"],
+])("the start with %j goes to %s", async (hash, address) => {
+  expect((await startAt(hash)).address).toBe(address);
+});
+
+test("an old address of a task that is gone is not found, and the old kit is the workbench", async () => {
+  await startAt("#/task/t-gone");
+  expect(heading()).toBe("Not found");
+  cleanup();
+  const { leave } = await startAt("#/kit");
+  expect(leave).toHaveBeenCalledWith("/workbench");
+});
+
+test("an address of no factory is not found, and leads on to one there is", async () => {
+  const server = seededServer("live");
+  server?.services.addresses.replace("/gone-00000009/inbox");
+  render(server && <Shell services={server.services} />);
+  await pass();
+  expect(heading()).toBe("Not found");
+  expect(screen.getByRole("navigation", { name: "Pages" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("link", { name: "Open the dashboard" }));
+  expect(heading()).toBe("Dashboard");
+});

@@ -11,10 +11,28 @@ const PATHS = {
   open: "M4 6l4 4 4-4",
   close: "M4 4l8 8M12 4l-8 8",
   check: "M3 8.5l3.5 3.5L13 5",
+  switch: "M5 6l3-3 3 3M5 10l3 3 3-3",
+  search: "M3 7a4 4 0 1 0 8 0 4 4 0 1 0-8 0M10 10l3.5 3.5",
+  sidebar: "M2 3h12v10H2zM6 3v10",
+  factory: "M2 13.5V6l4 2.5V6l4 2.5v-6h4v11z",
+  dashboard:
+    "M2.5 2.5H7v5H2.5zM9 2.5h4.5v3H9zM9 8h4.5v5.5H9zM2.5 10H7v3.5H2.5z",
+  inbox: "M2 9l2-6h8l2 6v4H2zM2 9h3.5l1 2h3l1-2H14",
+  tasks:
+    "M2 4l1.2 1.2L5.5 3M2 8l1.2 1.2L5.5 7M2 12l1.2 1.2L5.5 11M8 4h6M8 8h6M8 12h6",
+  blueprint: "M2 2.5h4v4H2zM10 9.5h4v4h-4zM4 6.5v5h6",
+  metrics: "M2.5 13.5h11M4.5 11V8M8 11V3M11.5 11V6",
+  benchmarks: "M3 14V2.5h9l-2 3 2 3H3",
+  improvement: "M2 12l4-4 3 2.5 5-6M10 4.5h4v4",
+  settings:
+    "M2 5h6M12 5h2M2 11h2M8 11h6M8 5a2 2 0 1 0 4 0 2 2 0 1 0-4 0M4 11a2 2 0 1 0 4 0 2 2 0 1 0-4 0",
+  plugin: "M6 2v3M10 2v3M4 5h8v3a4 4 0 0 1-8 0zM8 12v2",
 };
 
+export type IconName = keyof typeof PATHS;
+
 /** Beside words, or in a control that has a name, so it is hidden from a screen reader. */
-export function Icon(props: { readonly name: keyof typeof PATHS }) {
+export function Icon(props: { readonly name: IconName }) {
   return (
     <svg className="kit-icon" viewBox="0 0 16 16" aria-hidden="true">
       <path d={PATHS[props.name]} />

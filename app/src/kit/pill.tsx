@@ -49,11 +49,14 @@ export function StatusPill(props: {
 export function CountPill(props: {
   readonly count: number;
   readonly label: string;
+  /** The highest number that is written out: with 99, a hundred and more is `99+`. */
+  readonly most?: number;
 }) {
+  const { count, label, most = Number.POSITIVE_INFINITY } = props;
   return (
     <span className="kit-pill kit-count">
-      {props.count.toLocaleString("en-US")}
-      <span className="kit-spoken"> {props.label}</span>
+      {count > most ? `${most}+` : count.toLocaleString("en-US")}
+      <span className="kit-spoken"> {label}</span>
     </span>
   );
 }

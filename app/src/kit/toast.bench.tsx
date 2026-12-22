@@ -1,7 +1,7 @@
 import { type BenchState, useOnce, useStage } from "../workbench/bench.tsx";
 import { Button } from "./button.tsx";
 import { LONG } from "./samples.ts";
-import { ToastProvider, useToast } from "./toast.tsx";
+import { type ToastMessage, ToastProvider, useToast } from "./toast.tsx";
 
 const EACH_STATE = [
   { id: "merge", state: "merge", title: "The pull request is merged" },
@@ -16,10 +16,20 @@ const TEXTS = [
   { id: "long", state: "fail", title: LONG, description: LONG },
 ] as const;
 
-type Message = Parameters<ReturnType<typeof useToast>>[0];
+const WITH_LINK: readonly ToastMessage[] = [
+  {
+    id: "link",
+    state: "warn",
+    title: "A gate is open: checkout-limits",
+    link: {
+      text: "Open the task",
+      to: { kind: "inside", path: "/storefront/tasks/t-1" },
+    },
+  },
+];
 
 /** Shows its toasts once and keeps them. */
-function Shown(props: { readonly messages: readonly Message[] }) {
+function Shown(props: { readonly messages: readonly ToastMessage[] }) {
   const show = useToast();
   useOnce(() => {
     for (const message of props.messages) show({ ...message, timeout: 0 });
@@ -72,6 +82,14 @@ export const TOAST_STATES: readonly BenchState[] = [
     draw: () => (
       <Staged label="Toasts with other text">
         <Shown messages={TEXTS} />
+      </Staged>
+    ),
+  },
+  {
+    name: "with a link",
+    draw: () => (
+      <Staged label="Toasts with a link">
+        <Shown messages={WITH_LINK} />
       </Staged>
     ),
   },

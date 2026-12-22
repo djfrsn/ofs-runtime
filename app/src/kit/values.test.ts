@@ -1,19 +1,21 @@
 /**
- * Every value of the kit is a token (docs/design/language.md): no length, time or curve is written in
- * a component, and every token it names exists. Colours are `quality/colour-rules.ts`'s, run here
- * over the kit too, so that one test says it for all.
+ * Every value of the kit and of the frame around the pages (`src/shell`) is a token
+ * (docs/design/language.md): no length, time or curve is written in a component, and every token it
+ * names exists. Colours are `quality/colour-rules.ts`'s, run here too, so that one test says it for
+ * all.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
 import { colourProblems, declaredNames } from "../../quality/colour-rules.ts";
 
-const KIT = join("src", "kit");
 const TOKENS = join("src", "styles", "tokens");
 
-const files = readdirSync(KIT)
-  .filter((name) => /\.(css|tsx?)$/.test(name) && !name.includes(".test."))
-  .map((name) => ({ name, text: readFileSync(join(KIT, name), "utf8") }));
+const files = [join("src", "kit"), join("src", "shell")].flatMap((folder) =>
+  readdirSync(folder)
+    .filter((name) => /\.(css|tsx?)$/.test(name) && !name.includes(".test."))
+    .map((name) => ({ name, text: readFileSync(join(folder, name), "utf8") })),
+);
 
 const tokenFile = (name: string) =>
   declaredNames(readFileSync(join(TOKENS, name), "utf8"));

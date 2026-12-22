@@ -1,6 +1,6 @@
 /**
- * The page of `ofs ui --next` in a real browser: each library of the new stack does its work under
- * the server's own policy. Every test ends by checking that the policy was not violated, that no
+ * The proof page (`/workbench/proof` of `ofs ui --next`) in a real browser: each library of the new
+ * stack does its work under the server's own policy. Every test ends by checking that the policy was not violated, that no
  * request left the server's origin and that nothing was logged as an error (`expectClean`).
  */
 import { readFileSync } from "node:fs";
@@ -31,7 +31,7 @@ async function onProof(
 ): Promise<void> {
   const w = await watchedPage(s, { colorScheme });
   try {
-    await w.page.goto(s.base);
+    await w.page.goto(`${s.base}/workbench/proof`);
     await w.page.getByText("live", { exact: true }).waitFor();
     await body(w.page, w);
     await expectClean(w);

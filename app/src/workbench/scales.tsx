@@ -26,6 +26,7 @@ const SHADOWS = ["float", "composer", "toast", "tour"].map(
 const SIZES = [
   "topbar",
   "sidebar",
+  "rail",
   "nav-row",
   "button",
   "icon-button",

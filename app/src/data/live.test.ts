@@ -1,0 +1,180 @@
+/** The live stream: what it says of itself, and which queries each of its messages makes stale. */
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { followLive, type LiveState } from "./live.ts";
+import { type LiveKey, staleMarks } from "./stale.ts";
+
+const SHOP = "storefront-00000001";
+const DOCS = "docs-site-00000002";
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => void vi.useRealTimers());
+
+class Stream extends EventTarget {
+  readyState = 0;
+  closed = false;
+  close(): void {
+    this.closed = true;
+  }
+  say(type: string, data?: string): void {
+    this.dispatchEvent(new MessageEvent(type, { data }));
+  }
+}
+
+/** Follows made-up streams; `streams` has each that was opened. */
+function followed(onStale: (keys: readonly LiveKey[]) => void = () => {}) {
+  const streams: Stream[] = [];
+  const states: LiveState[] = [];
+  const stop = followLive({
+    openStream: () => {
+      const stream = new Stream();
+      streams.push(stream);
+      return stream;
+    },
+    now: () => new Date(Date.now()),
+    onState: (state) => states.push(state),
+    onStale,
+  });
+  return { streams, states, stop, latest: () => streams.at(-1) };
+}
+
+test("live, then paused since the first failure, then live again", () => {
+  vi.setSystemTime(1000);
+  const { streams, states, latest } = followed();
+  latest()?.say("error");
+  expect(states).toEqual([]);
+  latest()?.say("hello");
+  latest()?.say("error");
+  vi.setSystemTime(9000);
+  latest()?.say("error");
+  latest()?.say("hello");
+  expect(states).toEqual([
+    { kind: "live" },
+    { kind: "paused", since: new Date(1000) },
+    { kind: "live" },
+  ]);
+  // The browser opens it again itself.
+  expect(streams).toHaveLength(1);
+});
+
+test("a stream that has given up is opened anew, until the page stops following", () => {
+  const { streams, stop, latest } = followed();
+  const giveUp = () => {
+    const stream = latest();
+    if (stream) stream.readyState = 2;
+    stream?.say("error");
+  };
+  giveUp();
+  vi.advanceTimersByTime(3000);
+  expect(streams).toHaveLength(2);
+  giveUp();
+  stop();
+  vi.advanceTimersByTime(60_000);
+  expect(streams).toHaveLength(2);
+  expect(latest()?.closed).toBe(true);
+});
+
+/** Queries that follow a key each, the stream, and which of them were read since the last look. */
+async function reading(follows: Record<string, LiveKey>) {
+  const client = new QueryClient();
+  const reads: string[] = [];
+  const stops = Object.entries(follows).map(([name, key]) =>
+    new QueryObserver(client, {
+      queryKey: [name],
+      queryFn: () => {
+        reads.push(name);
+        return name;
+      },
+      staleTime: Number.POSITIVE_INFINITY,
+      meta: { follows: [key] },
+    }).subscribe(() => {}),
+  );
+  const marks = staleMarks(client);
+  const { latest } = followed(marks.mark);
+  await vi.advanceTimersByTimeAsync(1000);
+  return {
+    client,
+    marks,
+    since: async (type: string, message?: Record<string, string>) => {
+      reads.length = 0;
+      latest()?.say(type, message && JSON.stringify(message));
+      await vi.advanceTimersByTimeAsync(1000);
+      return reads.toSorted();
+    },
+    stop: () => {
+      for (const stop of stops) stop();
+      marks.stop();
+    },
+  };
+}
+
+const KEYS = {
+  "shop tasks": { factory: SHOP, kind: "tasks" },
+  "shop gates": { factory: SHOP, kind: "gates" },
+  "shop proposals": { factory: SHOP, kind: "proposals" },
+  "shop task 1": { factory: SHOP, kind: "task:t-1" },
+  "shop task 2": { factory: SHOP, kind: "task:t-2" },
+  "shop polls": { factory: SHOP, kind: "polls" },
+  "shop plugin": { factory: SHOP, kind: "plugin:example.qa" },
+  "docs tasks": { factory: DOCS, kind: "tasks" },
+  "all gates": { factory: "*", kind: "gates" },
+} satisfies Record<string, LiveKey>;
+
+test("an event marks the queries of its keys stale, and no other", async () => {
+  const { since, marks, stop } = await reading(KEYS);
+  const event = { factoryId: SHOP, taskId: "t-1" };
+  expect(await since("append", { ...event, type: "turn.started" })).toEqual([
+    "shop task 1",
+    "shop tasks",
+  ]);
+  expect(await since("append", { ...event, type: "gate.opened" })).toEqual([
+    "all gates",
+    "shop gates",
+    "shop task 1",
+    "shop tasks",
+  ]);
+  expect(await since("append", { ...event, type: "task.completed" })).toEqual([
+    "all gates",
+    "shop gates",
+    "shop proposals",
+    "shop task 1",
+    "shop tasks",
+  ]);
+  expect(await since("polls", { factoryId: SHOP })).toEqual(["shop polls"]);
+  expect(await since("append", { wrong: "message" })).toEqual([]);
+  marks.mark([{ factory: SHOP, kind: "plugin:example.qa" }]);
+  expect(await since("nothing")).toEqual(["shop plugin"]);
+  stop();
+});
+
+test("a connection marks everything: what happened before it is told by nobody", async () => {
+  const { since, stop } = await reading(KEYS);
+  const every = Object.keys(KEYS).toSorted();
+  expect(await since("hello")).toEqual(every);
+  expect(await since("factories")).toEqual(every);
+  stop();
+});
+
+test("a change during a read is read after it, and many together are one read", async () => {
+  const client = new QueryClient();
+  let reads = 0;
+  const stop = new QueryObserver(client, {
+    queryKey: ["slow"],
+    queryFn: async () => {
+      reads += 1;
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      return reads;
+    },
+    staleTime: Number.POSITIVE_INFINITY,
+    meta: { follows: [{ factory: SHOP, kind: "tasks" }] },
+  }).subscribe(() => {});
+  const { mark, stop: stopMarks } = staleMarks(client);
+  for (let at = 0; at < 5; at += 1) mark([{ factory: SHOP, kind: "tasks" }]);
+  await vi.advanceTimersByTimeAsync(900);
+  expect(reads).toBe(1);
+  await vi.advanceTimersByTimeAsync(3000);
+  expect(reads).toBe(2);
+  expect(client.getQueryData(["slow"])).toBe(2);
+  stop();
+  stopMarks();
+});

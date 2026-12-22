@@ -1,0 +1,139 @@
+/**
+ * Everything the page reads: the one module that knows the addresses of the server's API
+ * (`src/ui/server/api-types.ts` has its answers). Every request is a GET, so none changes the
+ * runtime. A schema names only the fields that are used here.
+ */
+import { QueryClient, queryOptions } from "@tanstack/react-query";
+import { z } from "zod";
+import type { LiveKey } from "./stale.ts";
+
+/** How the page asks its server. `fetch` in the browser. */
+export type Ask = (path: string) => Promise<Response>;
+
+const Factory = z.object({ id: z.string(), name: z.string() });
+
+const Gate = z.object({
+  id: z.string(),
+  factory: Factory,
+  taskId: z.string(),
+  name: z.string().optional(),
+  ticket: z.string().optional(),
+  taskTitle: z.string(),
+});
+
+const Overview = z.object({
+  machine: z.object({
+    slotsUsed: z.number(),
+    limit: z.number(),
+    runtimeAlive: z.boolean(),
+  }),
+  gates: z.array(Gate),
+  factories: z.array(Factory.extend({ openGates: z.number() })),
+  /** Factories whose state cannot be read. */
+  problems: z.array(Factory.extend({ message: z.string() })),
+  /** Who is at this page. The API has no such field yet, so the page says that it is not known. */
+  actor: z.object({ name: z.string() }).optional(),
+});
+
+export type OverviewData = z.infer<typeof Overview>;
+export type OpenGate = z.infer<typeof Gate>;
+
+const Improvement = z.object({
+  proposals: z.array(z.object({ state: z.string() })),
+});
+
+const TaskOwner = z.object({
+  task: z.object({ factory: Factory }),
+});
+
+const Runs = z.object({
+  runs: z.array(z.object({ factory: Factory, runId: z.string() })),
+});
+
+async function read<T>(
+  ask: Ask,
+  path: string,
+  schema: z.ZodType<T>,
+): Promise<T> {
+  const found = await find(ask, path, schema);
+  if (found === null) throw new Error(`${path} is not there`);
+  return found;
+}
+
+/** Null when the server has no such thing. */
+async function find<T>(
+  ask: Ask,
+  path: string,
+  schema: z.ZodType<T>,
+): Promise<T | null> {
+  const reply = await ask(path);
+  if (reply.status === 404) return null;
+  if (!reply.ok) throw new Error(`${path} answered ${reply.status}`);
+  return schema.parse(await reply.json());
+}
+
+const everyFactory = (kind: LiveKey["kind"]): LiveKey => ({
+  factory: "*",
+  kind,
+});
+
+/** A runner that stops, and a proposal that is made or merged, write no event: asked again by time. */
+const RUNNER_MS = 30_000;
+const PROPOSALS_MS = 60_000;
+
+/** The factories, the runner and every open gate. */
+export const overviewQuery = (ask: Ask) =>
+  queryOptions({
+    queryKey: ["overview"],
+    queryFn: () => read(ask, "/api/overview", Overview),
+    meta: { follows: [everyFactory("tasks"), everyFactory("gates")] },
+    refetchInterval: RUNNER_MS,
+  });
+
+/** How many proposals of a factory await an answer. */
+export const proposalsQuery = (ask: Ask, factory: string) =>
+  queryOptions({
+    queryKey: ["proposals", factory],
+    queryFn: async () => {
+      const path = `/api/improve?factory=${encodeURIComponent(factory)}`;
+      const { proposals } = await read(ask, path, Improvement);
+      return proposals.filter(({ state }) => state === "open").length;
+    },
+    meta: { follows: [{ factory, kind: "proposals" }] },
+    refetchInterval: PROPOSALS_MS,
+  });
+
+/** A thing that an old address names without its factory. */
+export interface Named {
+  readonly kind: "task" | "run";
+  readonly id: string;
+}
+
+/** The id of the factory a task or a benchmark run is of; null when there is no such thing. */
+export const ownerQuery = (ask: Ask, { kind, id }: Named) =>
+  queryOptions({
+    queryKey: ["owner", kind, id],
+    queryFn: async () => {
+      if (kind === "run") {
+        const { runs } = await read(ask, "/api/measure", Runs);
+        return runs.find(({ runId }) => runId === id)?.factory.id ?? null;
+      }
+      const path = `/api/task/${encodeURIComponent(id)}`;
+      const found = await find(ask, path, TaskOwner);
+      return found?.task.factory.id ?? null;
+    },
+  });
+
+/** The page's one query client. */
+export const queryClient = () =>
+  new QueryClient({
+    defaultOptions: {
+      queries: {
+        // The live stream says what is stale, not the time.
+        staleTime: Number.POSITIVE_INFINITY,
+        // The server is on this machine: it answers also when the network is down.
+        networkMode: "always",
+        retry: 1,
+      },
+    },
+  });

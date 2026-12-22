@@ -824,7 +824,8 @@ page; the Host check and the policy apply to that answer like any other. Propose
 `/f/<factory>/runs`, `/f/<factory>/runs/<task>`, `/f/<factory>/runs/<task>/visits/<n>`,
 `/f/<factory>/runs/<task>/events/<event>`, `/f/<factory>/blueprint`, `/f/<factory>/metrics`, and
 so on, with filters and tabs as search parameters checked by zod. Old hash links are redirected
-by the page for one release.
+by the page for one release. Built with slice 2, without the prefix `/f` and with tasks under
+`/<factory>/tasks/<task>`: [`language.md`](language.md#the-frame).
 
 ### 11.4 Starting the runner from the page
 

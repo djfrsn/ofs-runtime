@@ -60,14 +60,34 @@ describe("the server of ofs ui --next", () => {
     for (const path of [
       "/",
       "/workbench",
-      "/f/web-1a2b/runs",
-      "/f/web-1a2b/runs/t-1/x_y",
+      "/workbench/shell?state=rail",
+      "/web-1a2b",
+      "/web-1a2b/tasks",
+      "/web-1a2b/tasks/",
+      "/web-1a2b/tasks/t-1/events/e-1/and/deeper/x_y",
+      "/web-1a2b/tasks/t%20x",
+      "/web-1a2b/views/example.qa/task-quality",
     ]) {
       const reply = await http(server.port, path);
       expect([reply.status, reply.body], path).toEqual([200, INDEX]);
       expectHeaders(reply, path);
     }
-    for (const path of ["/f", "/f/", "/runs", "/f/a/state.db", "/f/%2fa"]) {
+    for (const path of [
+      "/api/nothing",
+      "/assets/gone.js",
+      "/theme.css/",
+      "/a.b/tasks",
+      "/web-1a2b/state.db",
+      "/web-1a2b//tasks",
+      "/web-1a2b/%2ftasks",
+      "/web-1a2b/a%5cb",
+      "/web-1a2b/a%00",
+      // Dot segments that lead to what reads as an address of the page.
+      "/api/task/t-1/document/../../../../etc/passwd",
+      "/web-1a2b/%2e%2E/etc/passwd",
+      "/web-1a2b\\..\\etc\\passwd",
+      "/web-1a2b/./tasks",
+    ]) {
       const reply = await http(server.port, path);
       expect(reply.status, path).toBe(404);
       expectHeaders(reply, path);

@@ -16,15 +16,40 @@ if (root === null) {
 const openStorage = () => window.localStorage;
 const openStream = () => new EventSource("/api/live");
 
-/** The page at this address. Each is loaded alone, with its own stylesheet. */
+/**
+ * The page at this address. Each is loaded alone, with its own stylesheet. What is under
+ * `/workbench` is for the people and tests that build the control room; every other address is its.
+ */
 async function pageAt(path: string): Promise<ReactNode> {
+  const asked = new URLSearchParams(window.location.search);
   if (path === "/workbench") {
     const { Workbench } = await import("./workbench/workbench.tsx");
-    const section = new URLSearchParams(window.location.search).get("section");
-    return <Workbench openStorage={openStorage} section={section} />;
+    return (
+      <Workbench openStorage={openStorage} section={asked.get("section")} />
+    );
   }
-  const { App } = await import("./app.tsx");
-  return <App openStream={openStream} />;
+  if (path === "/workbench/shell") {
+    const { SeededShell } = await import("./shell/seeded.tsx");
+    return <SeededShell state={asked.get("state") ?? "live"} />;
+  }
+  if (path === "/workbench/proof") {
+    const { App } = await import("./app.tsx");
+    return <App openStream={openStream} />;
+  }
+  const { Shell } = await import("./shell/shell.tsx");
+  const { browserAddresses } = await import("./shell/services.ts");
+  return (
+    <Shell
+      services={{
+        ask: (address) => fetch(address, { cache: "no-store" }),
+        openStream,
+        openStorage,
+        addresses: browserAddresses(window),
+        now: () => new Date(),
+        pluginPages: [],
+      }}
+    />
+  );
 }
 
 // Before the first paint of the page, so it never shows in other colours first.
