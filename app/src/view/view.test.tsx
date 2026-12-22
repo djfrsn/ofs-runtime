@@ -257,6 +257,80 @@ test("what was chosen is kept when the data changes, and not used when its optio
   expect(rowsOf("Pull requests by repository")).toHaveLength(3);
 });
 
+test("the tab, the sort, the page and a half-typed range outlast loading and stale", () => {
+  const view = viewOf(
+    {
+      type: "tabs",
+      label: "Parts",
+      items: ["One", "Two"].map((label) => ({
+        label,
+        children: [{ type: "text", text: `Text ${label}` }],
+      })),
+    },
+    { type: "filter", label: "Size", field: "a", by: { kind: "range" } },
+    {
+      type: "table",
+      label: "Long",
+      columns: [{ id: "a", label: "A", type: "number" }],
+      rows: Array.from({ length: 11 }, (_, place) => ({
+        id: `r-${place}`,
+        cells: { a: { type: "number", value: place } },
+      })),
+    },
+  );
+  const { rerender } = render(<View view={view} state={READY} />);
+  fireEvent.click(screen.getByRole("tab", { name: "Two" }));
+  // Ascending, then descending: the lowest is alone on the second page.
+  fireEvent.click(screen.getByRole("button", { name: "A" }));
+  fireEvent.click(screen.getByRole("button", { name: "A" }));
+  fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "from" }), {
+    target: { value: "1-" },
+  });
+  const stale: ViewState = { kind: "stale", lastGood: new Date(0) };
+  const states: ViewState[] = [stale, { kind: "loading" }, READY, stale];
+  for (const state of states) {
+    rerender(<View view={view} state={state} />);
+    // While it loads the body holds its place and is not read.
+    const hidden = state.kind === "loading";
+    const tab = screen.getByRole("tab", { name: "Two", hidden });
+    expect(tab.getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByText("Text Two")).toBeTruthy();
+    expect(screen.getByText("Page 2 of 2")).toBeTruthy();
+    expect(textOf("tbody td")).toBe("0");
+    expect(textOf(".ofs-table-said")).toContain("sorted by A, descending");
+    const from = screen.getByRole("textbox", { name: "from", hidden });
+    expect(from).toHaveProperty("value", "1-");
+  }
+});
+
+test("sections and timelines with one title have landmark names of their own", () => {
+  const sections = ["Runs", "runs", "Test view"].map((title) => ({
+    type: "section",
+    title,
+    children: [{ type: "timeline", label: "Runs", rows: [] }],
+  }));
+  const view = viewOf(...sections);
+  render(<View view={view} state={READY} within="here" />);
+  expect(
+    screen
+      .getAllByRole("region")
+      .map((part) => part.getAttribute("aria-label")),
+  ).toEqual([
+    "Test view, here",
+    "Runs, here",
+    "Runs (2), here",
+    "runs (3), here",
+    "Runs (4), here",
+    "Test view (2), here",
+    "Runs (5), here",
+  ]);
+  // What is read on the page is the title as given.
+  expect(
+    screen.getAllByRole("heading").map((heading) => heading.textContent),
+  ).toEqual(["Test view", "Runs", "runs", "Test view"]);
+});
+
 test("a filter compares each type of value, and leaves a table without its column", () => {
   const cells = {
     link: { type: "link", text: "a", to: { kind: "inside", path: "/" } },

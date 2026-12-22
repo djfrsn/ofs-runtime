@@ -19,6 +19,7 @@ import { Table } from "../kit/table.tsx";
 import { Tabs } from "../kit/tabs.tsx";
 import { Heading, Text } from "../kit/text.tsx";
 import { Timeline } from "../kit/timeline.tsx";
+import type { Landmark } from "./landmarks.ts";
 import {
   ANY,
   type Chosen,
@@ -37,8 +38,8 @@ export interface Around {
   readonly plugin: string;
   /** The level of a heading here. */
   readonly level: Level;
-  /** Makes the name of a landmark one of its own on a page that draws the view more than once. */
-  readonly named: (name: string) => string;
+  /** The name of a landmark, which no other of the view has. */
+  readonly nameOf: (part: Landmark) => string;
   readonly chosen: Chosen;
   readonly choose: (chosen: Chosen) => void;
   readonly narrowings: readonly Narrowing[];
@@ -139,7 +140,7 @@ function Part({ part, around }: Drawn<ViewComponent>): ReactNode {
         <Section
           title={part.title}
           level={around.level}
-          name={around.named(part.title)}
+          name={around.nameOf(part)}
         >
           <Parts
             parts={part.children}
@@ -243,7 +244,7 @@ function Data({ part, around }: Drawn<DataPart>): ReactNode {
     case "timeline":
       return (
         <Timeline
-          label={around.named(part.label)}
+          label={around.nameOf(part)}
           rows={part.rows.map((row) => ({ ...row, from: around.plugin }))}
           {...emptyOf(0, 0, part.empty)}
         />

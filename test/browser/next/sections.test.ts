@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { SHOTS } from "../helpers.js";
 import { SECTIONS } from "./sections.js";
-import { servedSections, settled } from "./support.js";
+import { servedSections, settled, state } from "./support.js";
 
 const AXE = readFileSync(
   createRequire(import.meta.url).resolve("axe-core/axe.min.js"),
@@ -76,6 +76,42 @@ describe("every state", () => {
         "(() => { const list = document.querySelector('[aria-label=\"Suites as they ended, ready\"]'); return list.scrollHeight - list.clientHeight; })()",
       );
       expect(cut).toBe(0);
+    });
+  });
+
+  it("a view's table shows every header whole, and its cards in one row have one height", async () => {
+    await onSection("views", async (page) => {
+      const view = state(page, "productivity.view.json, ready");
+      const headers = await view
+        .getByRole("columnheader")
+        .evaluateAll((cells) =>
+          cells.map((cell) => {
+            // The words, and the edge that nothing may pass.
+            const words = cell.querySelector("button") ?? cell;
+            const inside = cell.getBoundingClientRect();
+            const drawn = words.getBoundingClientRect();
+            return {
+              text: cell.textContent,
+              whole:
+                words.scrollWidth <= words.clientWidth &&
+                drawn.left >= inside.left &&
+                drawn.right <= inside.right,
+            };
+          }),
+        );
+      expect(headers).toEqual(
+        ["Repository", "Opened", "Shipped", "Shipped a week"].map((text) => ({
+          text,
+          whole: true,
+        })),
+      );
+      const heights = await view
+        .locator(".ofs-grid .kit-box")
+        .evaluateAll((cards) =>
+          cards.map((card) => card.getBoundingClientRect().height),
+        );
+      expect(heights).toHaveLength(4);
+      expect(new Set(heights).size).toBe(1);
     });
   });
 

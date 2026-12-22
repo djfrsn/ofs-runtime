@@ -35,6 +35,13 @@
   max-width: 100%;
 }
 
+/* A card is as high as the highest part beside it, so cards in one row have one height. */
+.ofs-item:has(> .kit-box) {
+  display: grid;
+  align-self: stretch;
+  grid-template-columns: minmax(0, 1fr);
+}
+
 /* Never wider than the grid: a span of more columns than there are takes them all. */
 .ofs-grid > .ofs-item {
   grid-column: span min(var(--span), var(--columns));

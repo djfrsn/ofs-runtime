@@ -213,6 +213,14 @@ describe("the components", () => {
     ]);
   });
 
+  it("a filter whose only target is one the set lacks does not refuse the view", () => {
+    const heatmap = { type: "heatmap", field: "minutes" };
+    expect(checkView(viewOf(RANGE, heatmap, TEXT))).toMatchObject({
+      ok: true,
+      missing: [{ path: "body[1]", name: "heatmap" }],
+    });
+  });
+
   it("one the set lacks is accepted and reported, without what it held", () => {
     const checked = checkView(
       viewOf(TEXT, { type: "card", children: [{ type: "map", html: "<b>" }] }),
@@ -436,6 +444,26 @@ describe("the limits", () => {
     expect(refusals(viewOf({ ...CHART, data }))).toEqual([
       "body[0].data.bins: over the limit of 366 points in a series: 367 found",
     ]);
+  });
+
+  it("a chart's data under the name children is no component", () => {
+    const values = times(250, 1);
+    const chart = {
+      ...CHART,
+      data: {
+        kind: "bars",
+        categories: times(250, "a"),
+        series: [{ label: "Families", values }],
+        fields: { children: values, items: values, body: values },
+      },
+    };
+    expect(refusals(viewOf(chart))).toEqual([]);
+    // Nor is it a level: the chart is on the last one that is allowed.
+    const deep = nested(8, '{"type":"card","children":[', "]}").replace(
+      JSON.stringify(TEXT),
+      JSON.stringify(chart),
+    );
+    expect(refusals(JSON.parse(deep))).toEqual([]);
   });
 
   it("nothing is nested so deeply that the check fails instead of refusing", () => {

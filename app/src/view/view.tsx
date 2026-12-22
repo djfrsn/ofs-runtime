@@ -6,12 +6,11 @@
 import { type ReactNode, useState } from "react";
 import { componentsOf, isEmptyBody } from "../../../src/app/view.ts";
 import {
+  Content,
   type DataState,
   Empty,
   ErrorNotice,
   InPlace,
-  Loading,
-  Stale,
   Unavailable,
 } from "../kit/data-state.tsx";
 import { numberText } from "../kit/format.ts";
@@ -20,6 +19,7 @@ import { Badge, SourcePill } from "../kit/pill.tsx";
 import { StateWord } from "../kit/state-word.tsx";
 import { Heading, Text } from "../kit/text.tsx";
 import { ValueView } from "../kit/value.tsx";
+import { landmarkNames, titleOf } from "./landmarks.ts";
 import { narrowingOf, NOTHING_CHOSEN } from "./narrow.ts";
 import { below, type Level, Parts } from "./part.tsx";
 import type { ViewData, ViewProblem } from "./types.ts";
@@ -42,10 +42,16 @@ function inState(
   body: ReactNode,
 ): ReactNode {
   switch (state.kind) {
+    // One component for these three, so that the body keeps what the reader set in it.
     case "ready":
-      return body;
+    case "stale":
+      return <Content state={state}>{body}</Content>;
     case "loading":
-      return <Loading label={`Loading ${title}`} sizedBy={body} />;
+      return (
+        <Content state={{ kind: "loading", label: `Loading ${title}` }}>
+          {body}
+        </Content>
+      );
     case "empty":
       return (
         <Empty
@@ -53,8 +59,6 @@ function inState(
           next={`It fills when ${plugin} has something to show.`}
         />
       );
-    case "stale":
-      return <Stale lastGood={state.lastGood}>{body}</Stale>;
     case "unavailable":
       return (
         <Unavailable
@@ -86,6 +90,7 @@ function Whole({ view, state, level = 2, within }: ViewProps) {
   const plugin = pluginOf(view);
   const named = (name: string) =>
     within === undefined ? name : `${name}, ${within}`;
+  const names = landmarkNames(view);
   const narrowings = componentsOf(view.body).flatMap(([, part]) =>
     part.type === "filter" ? (narrowingOf(part, chosen) ?? []) : [],
   );
@@ -105,7 +110,7 @@ function Whole({ view, state, level = 2, within }: ViewProps) {
             around={{
               plugin,
               level: below(level),
-              named,
+              nameOf: (part) => named(names.get(part) ?? titleOf(part)),
               chosen,
               choose,
               narrowings,

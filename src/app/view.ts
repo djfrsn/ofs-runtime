@@ -91,6 +91,9 @@ const passed = (name: LimitName, found: number, path: string): ViewProblem => ({
   limit: { name, most: VIEW_LIMITS[name], found },
 });
 
+/** What a value of the view is by its place: only components count, and only some places hold them. */
+type Role = "view" | "components" | "component" | "tabs" | "tab" | "data";
+
 /** A value of the view still to be looked at. */
 interface Ahead {
   readonly value: unknown;
@@ -99,19 +102,36 @@ interface Ahead {
   readonly key: string;
   /** How many components it is in, itself among them. */
   readonly depth: number;
-  readonly component: boolean;
+  readonly role: Role;
 }
 
-/** What is in a value, first to last. A list of components is `body`, or `children` anywhere. */
-function insideOf({ value, path, key, depth }: Ahead): Ahead[] {
+/**
+ * What a field holds. Components are in the `body` of the view, in the `children` of a component and
+ * in those of its `items`; a field of that name anywhere else is data.
+ */
+function roleOf(name: string, holder: Role): Role {
+  if (holder === "view") return name === "body" ? "components" : "data";
+  if (holder !== "component" && holder !== "tab") return "data";
+  if (name === "children") return "components";
+  return holder === "component" && name === "items" ? "tabs" : "data";
+}
+
+/** What the items of a list are. */
+function itemRoleOf(list: Role): Role {
+  if (list === "components") return "component";
+  return list === "tabs" ? "tab" : "data";
+}
+
+/** What is in a value, first to last. */
+function insideOf({ value, path, depth, role }: Ahead): Ahead[] {
   if (Array.isArray(value)) {
-    const component = path === "body" || key === "children";
+    const itemRole = itemRoleOf(role);
     return value.map((item: unknown, place) => ({
       value: item,
       path: `${path}[${place}]`,
       key: "",
-      depth: component ? depth + 1 : depth,
-      component,
+      depth: itemRole === "component" ? depth + 1 : depth,
+      role: itemRole,
     }));
   }
   if (!isObject(value)) return [];
@@ -120,13 +140,13 @@ function insideOf({ value, path, key, depth }: Ahead): Ahead[] {
     path: path === "" ? name : `${path}.${name}`,
     key: name,
     depth,
-    component: false,
+    role: roleOf(name, role),
   }));
 }
 
 /** The limit one value passes by itself: a text, the rows of a table or the points of a series. */
 function passedBy(ahead: Ahead): ViewProblem | undefined {
-  const { value, path, key, component } = ahead;
+  const { value, path, key, role } = ahead;
   if (isString(value)) {
     // Characters, not UTF-16 units.
     const found = [...value].length;
@@ -134,7 +154,7 @@ function passedBy(ahead: Ahead): ViewProblem | undefined {
       ? passed("characters", found, path)
       : undefined;
   }
-  if (component && isObject(value) && value["type"] === "table") {
+  if (role === "component" && isObject(value) && value["type"] === "table") {
     const rows = value["rows"];
     return Array.isArray(rows) && rows.length > VIEW_LIMITS.rows
       ? passed("rows", rows.length, `${path}.rows`)
@@ -151,14 +171,14 @@ function passedBy(ahead: Ahead): ViewProblem | undefined {
 function passedInside(view: unknown): ViewProblem[] {
   const problems: ViewProblem[] = [];
   const ahead: Ahead[] = [
-    { value: view, path: "", key: "", depth: 0, component: false },
+    { value: view, path: "", key: "", depth: 0, role: "view" },
   ];
   let components = 0;
   let deepest = 0;
   let firstOver = "";
   let firstBelow = "";
   for (let now = ahead.pop(); now !== undefined; now = ahead.pop()) {
-    if (now.component) {
+    if (now.role === "component") {
       components += 1;
       deepest = Math.max(deepest, now.depth);
       if (components === VIEW_LIMITS.components + 1) firstOver = now.path;

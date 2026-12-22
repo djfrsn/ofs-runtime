@@ -105,6 +105,8 @@ What holds for all of them:
   `Timeline` and `Stat` are told by `holds` what will come. A chart has one height under its title,
   whatever it says or draws: its sentence takes two lines at most, and what is drawn takes the room
   that the sentence and the legend leave. Only opening its table makes it taller.
+- **Content outlasts its states.** What a reader set in it (a tab, a sort, a page, a half-typed range)
+  is still there after it was loading or stale, when one `Content` draws it in each of these states.
 - **The focus has one ring**, of `focus-ring` and `focus-offset`. Where a box cuts what passes its
   edge, as a table does, the same ring is drawn inside.
 - `data-force="hover"`, `"pressed"` or `"focus"` on an element draws every component in it in that
@@ -118,7 +120,7 @@ They take plain data, and each stands on the window or on a card.
 | --- | --- | --- |
 | `Stack` | Parts one below the other, with a gap of a step: none, small, medium, large | For the lines of one text, which are one `Text` |
 | `Row` | Short parts side by side, which go to a next line when they do not fit. An `Item` in it has a size: small, medium, large, or fill | To line things up under each other: that is a `Grid` or a `Table` |
-| `Grid` | Cards and statistics on equal columns; an `Item` spans one or more, and never more than there are | For rows of values with a heading: that is a `Table` |
+| `Grid` | Cards and statistics on equal columns; an `Item` spans one or more, and never more than there are. Cards in one row have one height | For rows of values with a heading: that is a `Table` |
 | `Split` | A list beside the detail of one of its entries. The first pane has a size, the second fills | For two parts that do not depend on each other, or inside another `Split` |
 | `Heading` | The name of what follows. The level is its place in the outline, the look its type style; without words nothing is drawn | To make words in a sentence large or bold |
 | `Text` | A sentence, or an identifier as `code`, as it was written | For Markdown an agent wrote, for a state, or for a label with its value. For a command to run: `Command`, which copies it |
@@ -126,7 +128,7 @@ They take plain data, and each stands on the window or on a card.
 | `Progress` | How much of a known amount is done: a bar, or a segment for each of up to 24 steps. Without a total it says that the total is not known | For something that only runs: that is a state with its word. For a share that is not on its way to be complete |
 | `Link` | A place in the control room, or an `http` or `https` address, which opens in a new tab. Any other address is drawn as text and not followed | For something that changes anything: that is a button |
 | `Stat` | One number a reader looks for first, with its unit, its change with the word up, down or unchanged, and the tasks behind it | For more than a handful in a view, or for a number that needs its history: a `Chart` |
-| `Table` | Many things with the same typed facts. It sorts by a column's header, pages, and a row may be a link. Long text is cut, and a button shows all of it: it wraps in its cell, and the columns get narrower before the table scrolls sideways | For one thing (`KeyValue`), or for what happened in order (`Timeline`) |
+| `Table` | Many things with the same typed facts. It sorts by a column's header, pages, and a row may be a link. A column is at least as wide as its header, which is never cut. Long text in a cell is cut, and a button shows all of it: it wraps in its cell, and the columns get narrower before the table scrolls sideways | For one thing (`KeyValue`), or for what happened in order (`Timeline`) |
 | `Timeline` | What happened, oldest first, each row with its time and its state's word; a row from a plugin names it. A long list scrolls in place, and a row that arrives is added at the end | For things that are compared or sorted: a `Table` |
 | `Chart` | How numbers relate: bars, stacked bars, a line over time, a distribution. It always has a sentence and a table with the same numbers. At most five series are drawn; the table has all of them | For one or two numbers (`Stat`), or where the exact value matters more than the course (`Table`) |
 | `ChoiceFilter`, `RangeFilter` | What a reader narrows the tables and charts of the same view by: one of a few options, or two bounds. The view holds the value | For a setting that is kept, or for something that reaches beyond the view |

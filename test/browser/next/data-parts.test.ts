@@ -284,6 +284,32 @@ describe("a state that a pointer or a press makes is drawn without one", () => {
     });
   });
 
+  it("a table's columns are as wide whatever its rows hold, and never less than their size", async () => {
+    await onSection("table", async (page) => {
+      const widthsOf = (name: string) =>
+        state(page, name)
+          .locator("th")
+          .evaluateAll((cells) =>
+            cells.map((cell) => cell.getBoundingClientRect().width),
+          );
+      for (const width of [1360, 700]) {
+        await page.setViewportSize({ width, height: 900 });
+        const rest = await widthsOf("Rest");
+        // The first fills; the others have their size.
+        expect(rest[0]).toBeGreaterThanOrEqual(192);
+        expect(rest.slice(1)).toEqual([192, 192, 192, 192, 96]);
+        for (const name of [
+          "Loading",
+          "Empty",
+          "Error",
+          "Long text",
+          "No text",
+        ])
+          expect(await widthsOf(name), `${name}, ${width}`).toEqual(rest);
+      }
+    });
+  });
+
   it("a long link in full wraps in its cell, and nothing is past the table's edge", async () => {
     await onSection("table", async (page) => {
       const table = state(page, "Long text in full");

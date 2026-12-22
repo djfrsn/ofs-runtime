@@ -385,7 +385,11 @@ function narrows(
   return values !== undefined && !(range && values.some(isString));
 }
 
-/** What is wrong with the filters of a body: a second one of a field, or one that narrows nothing. */
+/**
+ * What is wrong with the filters of a body: a second one of a field, or one that narrows nothing.
+ * A component the set lacks may be what a filter narrows, so with one in the body none is refused
+ * for narrowing nothing.
+ */
 export function filterProblems(
   body: readonly ViewComponent[],
 ): { path: Path; message: string }[] {
@@ -397,7 +401,12 @@ export function filterProblems(
     if (seen.has(part.field))
       return [{ path, message: "has a filter already" }];
     seen.add(part.field);
-    if (parts.some(([, other]) => narrows(part, other))) return [];
+    if (
+      parts.some(
+        ([, other]) => other.type === "unknown" || narrows(part, other),
+      )
+    )
+      return [];
     const message =
       "narrows nothing: no table has such a column and no chart such a field, with values of its kind";
     return [{ path, message }];

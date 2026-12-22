@@ -60,7 +60,12 @@ way.
   is a valid view, and if not, where and why.
 - **The fixtures**: every `*.view.json` in
   [`app/src/view/fixtures/`](../../app/src/view/fixtures) is drawn at `/workbench?section=views` of
-  `ofs ui --next`. `every-component.view.json` shows the fields of each component.
+  `ofs ui --next`. `every-component.view.json` uses each component once, with some of its fields. It
+  does not have: the `gap` of a row or a grid; a plain `text`; the `empty` words of a component; the
+  `to` of a row in a table or a timeline; a column or a value of the type status, link or sparkline,
+  a time in a table or a number in a `keyvalue`; a stacked, line or distribution chart; a choice
+  filter. `productivity.view.json` has a choice filter, a stacked chart and a sparkline column. The
+  schema is the full list.
 
 What the table below leaves open is settled so:
 
@@ -68,7 +73,7 @@ What the table below leaves open is settled so:
 - A filter names a `field`. It narrows each table with a column of that id, and each chart that gives,
   in its data's `fields`, one value of that name for each category. A chart is narrowed by its
   categories, not by its series, and a distribution is not narrowed. A filter that would narrow
-  nothing is refused.
+  nothing is refused, unless the view has a component the set lacks: that may be what it narrows.
 - A body whose components only hold others, and hold none, is empty.
 
 ### The components
@@ -121,9 +126,14 @@ an author a starting shape that matches the control room's own pages.
   and records who did what through which plugin. No plugin code runs in the page for it. Until
   then a view changes nothing, and a command to copy is text.
 - **Plain text.** Text from a plugin is evidence from outside and is drawn as written.
-- **Marked.** Every view and every summary shows which plugin supplied it, beside its title or at
-  the end of its line, and so does every row of a timeline. A card, a chart or a table inside a view
-  has no mark of its own. What the host lays out from records is marked one by one.
+- **Marked.** Every view, row, card and chart from a plugin shows which plugin supplied it.
+
+  *Open point for the owner.* The code does not meet this rule in full. Marked today: a view, beside
+  its title and in each of its states; a summary, at the end of its line; each row of a timeline. Not
+  marked today: a card, a chart, a section and a row of a table inside a view, which stand under the
+  view's own mark. A mark on each of them would repeat one name many times in a frame that already
+  has it. To decide: the mark of the view is enough for what is inside it, or each of them gets its
+  own.
 - **Bounded.** 64 KB a view (as JSON without white space), 200 components, 8 levels deep, 200 rows a
   table, 366 points a series, 2,000 characters a text. The rows are one page of data from the
   plugin; the control room shows them ten at a time. A view over a limit is refused whole, and the
