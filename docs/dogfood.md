@@ -667,6 +667,53 @@ write upgrade code for a format nobody had; the brief now says when a regression
 branch into the next pull request after one merged, because the forge does not apply the union
 merge to the table of decisions.
 
+### After the 0.2.7 tag: setup steps, a first real poll, and two new models, 2026-12-21
+
+**One task, `t-tjeqd5` (`X-setup`).** Implementer `claude-opus-5-5`, reviewer `gpt-6.3-astra`:
+approved on its first review, 53 minutes from start to the ship gate, $5.30. Of those minutes 32
+were lost to the account's weekly usage limit: the agent refused every turn, the runtime tried
+again each minute at no cost, and the turn went on when the limit was lifted. One Windows job of
+its pull request failed on `factory-view.test.tsx`, a test the change did not touch, and passed
+when the job was run again.
+
+**The first real poll.** With the trigger below merged and one issue labelled, `ofs start` polled
+at 22:40:00 UTC, listed the issue and started task `t-z3g62a` with ticket `I-81` and the issue's
+four criteria. For half a minute after the label was set the forge's listing did not return the
+issue; a poll in that time would have found nothing and tried again.
+
+**The first real setup step failed, by the factory's own mistake.** This factory's step ran
+`npm ci` in the task's workspace folder, one level above the worktree, where there is no lock
+file. The task failed in 126 ms, before any stage or agent turn, with the step's name and its
+output as the reason, as the runtime documents. The step now names the worktree (`cwd`). The
+foreman's wait did not report the failure for 40 minutes: the task had failed before the wait
+started, and the wait fires on a change of state. **Not run yet:** the task after a retry, so
+no task has passed its setup step, and none has run on `claude-opus-5-6`.
+
+**Two models newer than the agent's own list.** `claude-opus-5-6` and `claude-sonnet-5-6`
+answered prompts on the day they were published, while the newest Claude Code did not list
+them and so offered no reasoning option for them; a role with a level would have failed every
+turn. The Claude adapter now also passes the level in the agent's environment (decision 440).
+The worker role of this home is `claude-opus-5-6` at `medium` since then.
+
+**Reviewers compared** (`ofs bench reviewers`; the planted suite twice, seven recorded rounds of
+this repository three times, all seven of changes that were merged):
+
+| Reviewer | Planted bugs caught | False alarms on 4 clean | Recorded rounds approved | Mean time, recorded | Mean cost, recorded |
+| --- | --- | --- | --- | --- | --- |
+| `claude-sonnet-5-5` | 10 of 10 | 0 | 18 of 18 | 17 s | $0.11 |
+| `gpt-6.3-astra` | 10 of 10 | 0 | 19 of 21 | 42 s | about $0.45, estimated from tokens |
+| `claude-sonnet-5-6`, `high` | 9 of 9 | 0 | 16 of 16 | 125 s | $0.59 |
+| `claude-sonnet-5-6`, `xhigh` | 10 of 10 | 0 | 19 of 19 | 221 s | $1.00 |
+
+Reviews that ended in an error are left out of each count: 3 of `claude-sonnet-5-5` (a result
+that was not valid JSON, which a task would ask the model to correct) and 8 of
+`claude-sonnet-5-6` (the adapter refused the reasoning option; fixed during the run, in a build
+this pass did not use). The cost of `claude-sonnet-5-5` is a quarter of what the same cases cost
+earlier that day and is probably lowered by cached prompts. The suite does not tell these
+reviewers apart: each catches every planted bug. `claude-sonnet-5-6` wrote about 12,900 output
+tokens for a recorded review at `high` and 27,400 at `xhigh`, against about 2,000 for
+`claude-sonnet-5-5`, which is the evidence that the level passed in the environment is applied.
+
 ## Work that arrives by itself: issues labelled `factory`
 
 This factory has one poll trigger (`factory/automations/issues`, decisions 428 to 436). Every ten
@@ -680,6 +727,7 @@ were written by an owner, a member or a collaborator, and starts one task for ea
 - **What an issue needs.** A numbered list under a heading "Acceptance criteria". The request is
   the title and the text before that heading. An issue without the list is refused by the
   factory, and `ofs triggers issues` shows the refusal.
+- **Run for real** once, on 2026-12-21 (above).
 - **Limits.** At most one task per poll. The task's ticket key is `I-` and the issue's number.
   The command needs `gh` signed in on the machine. To stop it, set `enabled: false` in the
   automation's frontmatter.
