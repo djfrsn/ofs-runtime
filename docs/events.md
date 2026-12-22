@@ -611,6 +611,49 @@ Every human action is an event with who, where and the exact words:
 `kickback: true`).
 `task.override` is reserved for manual overrides.
 
+## Who caused an event
+
+An event that starts from a command, an MCP tool call or a poll carries the optional payload field
+`actor` ([`src/exec/actor.ts`](../src/exec/actor.ts)):
+
+```json
+{ "kind": "person", "name": "alex", "via": "cli" }
+```
+
+| Field | Values |
+| --- | --- |
+| `kind` | `person`; `delegate` (it answers or notes a gate for a person, [cli.md](cli.md#who-can-answer-a-gate)); `agent` (a coding agent that called an MCP tool or ran `ofs` in its own shell); `runtime` |
+| `name` | For a person `OFS_ACTOR`, else `actor.name` of the machine config ([config.md](config.md#fields)), else the operating system's user name. For a delegate its declared name. For an agent its role, and `agent` as long as nothing tells the runtime the role: neither an MCP call nor a coding agent's shell does today. For the runtime `runtime` |
+| `via` | `cli`, `mcp`, `control-room` (reserved: the control room is read-only and writes no event), `poll` (a poll trigger of `ofs start`), `runtime` (the runtime by itself) |
+
+The events that carry it:
+
+| Type | Whose actor |
+| --- | --- |
+| `task.created` | who started the task: `ofs run`, `start_task`, a poll trigger, `ofs bench`. An effort (`--effort`) is given only here |
+| `document.attached` | the same, on a document given with the task; a stage's document has none |
+| `runner.started` | who began this run: `ofs run`, `ofs resume` (which writes no other event of its own), the command that answered or retried and then went on, `ofs bench`, or the runtime when `ofs start` picked the task up |
+| `runner.stopped` | who asked `ofs stop`, when that request ended this run; none on any other end |
+| `task.cancelled`, `task.retried`, `task.resolved` | who ran the command; in a benchmark, the runtime that cancels at a gate its script has no answer for |
+| `task.override` | reserved, like the event |
+| `factory.accepted` | who ran `ofs accept` |
+| `gate.answered`, `gate.answer_rejected` | who answered: a person, a delegate, or the runtime for the script of a benchmark |
+| `gate.noted`, `gate.note_cleared` | who wrote or withdrew the note |
+| `proof.plan.approved` | who gave the gate answer that approved the plan |
+| `score.recorded`, `score.failed` | who ran `ofs score` or `ofs bench` |
+
+`actor` stands **beside** `by`, `channel`, `delegate` and `interactive`, which keep their meaning
+and their values. It is a record and no permission: nothing decides by it, and `OFS_ACTOR` can hold
+any name. An `OFS_ACTOR` that is empty, only spaces or not one line of plain text stops no command:
+the next name in the order above is used, and one warning line on standard error names the variable.
+An event without it says nothing about who caused it: every event written before the
+field existed, and every event that only follows from an earlier one (a step, a turn, an edge). No
+log is rewritten, and a reader shows such an event as it did before.
+
+A request of `ofs stop` belongs to no task, so it is no event: it is kept with its actor in
+`runtime.db` and shows in a log only on the `runner.stopped` of a run it ended. When a second
+request asks for more (`--now`), its actor replaces the first.
+
 ## Improve records (not events)
 
 `ofs improve` reads the log and writes nothing to it. Its proposals are JSON records in

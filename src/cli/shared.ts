@@ -7,6 +7,7 @@
  * reaches `runtime/human.ts`), and printing an error (`report-error.ts`, loaded in the `catch`
  * below only when there is an error to print). Decision 364.
  */
+import { actorSuffix } from "../exec/actor.js";
 import { answererText } from "../exec/answerer.js";
 import type { TaskHold } from "../exec/hold-types.js";
 import type { GateSummary, RunSummary } from "../runtime/api.js";
@@ -66,7 +67,7 @@ function excerpt(text: string, max = 600): string {
  * It says nothing about who may answer: a noted gate is answered exactly like any other.
  */
 function noteLine(note: NonNullable<GateSummary["note"]>): string {
-  return `  note: ${answererText(note.by, note.delegate)}, ${age(note.ageSeconds)} ago${note.stale ? " (stale)" : ""}: ${note.text}`;
+  return `  note: ${answererText(note.by, note.delegate)}, ${age(note.ageSeconds)} ago${note.stale ? " (stale)" : ""}: ${note.text}${actorSuffix(note)}`;
 }
 
 /** A gate as the human needs it: where it is, what is asked, what to answer and how. */

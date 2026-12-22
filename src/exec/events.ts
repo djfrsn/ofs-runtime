@@ -2,6 +2,7 @@ import type { Json, TurnKind } from "../model/types.js";
 import type { ArtifactPayloadMap } from "../deliver/artifact-types.js";
 import type { DeliverPayloadMap } from "../deliver/types.js";
 import type { StackPayloadMap, TaskOnto } from "../deliver/stack-types.js";
+import type { Actor } from "./actor.js";
 import type { WorkStoppedPayloadMap } from "./cancel-watch.js";
 import type { HoldPayloadMap } from "./hold-types.js";
 import type { TurnGuardPayloadMap } from "./turn-guard-types.js";
@@ -108,6 +109,8 @@ export interface PayloadMap extends ModulePayloads {
     factoryDigest?: string;
     /** Where the factory was read from (docs/execution.md, 414); absent before it was recorded. */
     factorySource?: FactorySourceRecord;
+    /** Who started the task; `actor` on any event: who caused it (`actor.ts`), absent in old logs. */
+    actor?: Actor;
   };
   "task.completed": { result: Json };
   "task.failed": { reason: string; step: string };
@@ -117,6 +120,7 @@ export interface PayloadMap extends ModulePayloads {
     by: string;
     channel: string;
     interactive?: boolean;
+    actor?: Actor;
   };
   "task.retried": {
     by: string;
@@ -125,13 +129,26 @@ export interface PayloadMap extends ModulePayloads {
     previousFailure: string;
     note?: string;
     position: Position;
+    actor?: Actor;
   };
   "task.resolved": TaskResolvedPayload;
   /** Reserved: a human changing the position or outputs by hand. Not written by this version. */
-  "task.override": { by: string; channel: string; text: string; change: Json };
+  "task.override": {
+    by: string;
+    channel: string;
+    text: string;
+    change: Json;
+    actor?: Actor;
+  };
   // --- runners (one `run` call that did work) -------------------------------
-  "runner.started": { runner: string; takeover?: { previousRunner: string } };
-  "runner.stopped": { runner: string; status: TaskStatusValue };
+  /** `actor`: who started or resumed this run of the task. */
+  "runner.started": {
+    runner: string;
+    takeover?: { previousRunner: string };
+    actor?: Actor;
+  };
+  /** `actor`: who asked for the stop (`ofs stop`), when one ended this run before its task did. */
+  "runner.stopped": { runner: string; status: TaskStatusValue; actor?: Actor };
   error: { during: string; message: string; cut?: TurnCutPayload };
   // --- graph -----------------------------------------------------------------
   "scope.entered": { scope: string };
@@ -314,6 +331,7 @@ export interface PayloadMap extends ModulePayloads {
     delegate?: string;
     /** The rule of the machine config that allowed the delegate's answer, as declared. */
     rule?: DelegateRulePayload;
+    actor?: Actor;
   };
   /** A human answer that was refused (not one of `x-ofs.answers`, gate already answered, task closed). */
   "gate.answer_rejected": {
@@ -327,6 +345,7 @@ export interface PayloadMap extends ModulePayloads {
     delegate?: string;
     /** `invalid-choice`, `empty-answer`, `already-answered` or `task-closed`. */
     reason: string;
+    actor?: Actor;
   };
   "gate.resumed": {
     gateId: string;
@@ -357,6 +376,7 @@ export interface PayloadMap extends ModulePayloads {
     rubricDigest: string;
     /** Judge turns it took (1 + re-asks). */
     attempts: number;
+    actor?: Actor;
   };
   /** The judge gave no valid label within the bound; no score. */
   "score.failed": {
@@ -365,6 +385,7 @@ export interface PayloadMap extends ModulePayloads {
     target: ScoreTarget;
     attempts: number;
     reason: string;
+    actor?: Actor;
   };
   /** A benchmark task's code check (outcome), run in the trial workspace after the run. */
   "bench.check.ran": BenchCheckPayload;

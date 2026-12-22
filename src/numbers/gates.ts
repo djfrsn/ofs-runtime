@@ -6,6 +6,7 @@
  * `gate.answered` event carries. A reader that must say whether a person answered (decision 86)
  * folds these events instead of reading the table alone.
  */
+import { actorIn, noteActor, type Actor } from "../exec/actor.js";
 import type { NumbersEvent } from "./facts.js";
 import { fieldsOf, flagOf, textOf } from "./payload.js";
 
@@ -28,6 +29,8 @@ export interface GateAnswerFact {
   interactive?: boolean;
   /** The delegate that answered, when `by` is `delegate` (docs/cli.md). */
   delegate?: string;
+  /** Who answered (docs/events.md, "Who caused an event"); absent when the log does not say. */
+  actor?: Actor;
 }
 
 /**
@@ -54,6 +57,7 @@ export function foldGateAnswer(
   }
   const interactive = flagOf(payload["interactive"]);
   if (interactive !== undefined) fact.interactive = interactive;
+  noteActor(fact, actorIn(payload["actor"]));
   answers.set(gateId, fact);
   return answers;
 }

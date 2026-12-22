@@ -1,5 +1,7 @@
 /** The work of `ofs answer`; `src/cli/commands/answer.ts` declares the command. */
+import type { Actor } from "../../exec/actor.js";
 import { answererText } from "../../exec/answerer.js";
+import { delegateActor } from "../../runtime/actor.js";
 import { runtimeProcessAlive } from "../../runtime/api.js";
 import { answerGateAsDelegate } from "../../runtime/delegate.js";
 import { answerGate } from "../../runtime/human.js";
@@ -23,7 +25,8 @@ export async function continueAfter(
   io: CliIO,
   /** The task: its id, and its ticket key when it carries one, as every line names it (403). */
   task: NamedTask,
-  how: { run: boolean; json: boolean },
+  /** `actor`: who acted, when it is not who runs this command (`ofs answer --as`). */
+  how: { run: boolean; json: boolean; actor?: Actor | undefined },
 ): Promise<number> {
   const named = taskName(task.id, task.ticket);
   if (!how.run) {
@@ -37,7 +40,7 @@ export async function continueAfter(
     if (!how.json) io.stdout(`the runner picks ${named} up\n`);
     return EXIT.ok;
   }
-  return continueHere(runtime, io, task.id, how.json);
+  return continueHere(runtime, io, task.id, how.json, how.actor);
 }
 
 /** Options of `ofs answer` that decide who the answer is recorded as. */
@@ -92,11 +95,12 @@ export function answerAction(
       io.stdout(
         `answered gate ${gate.gate} (${gate.id}) of ${taskName(gate.taskId, gate.ticket)} in ${gate.factory.name}${gate.delegate === undefined ? "" : ` as ${answererText(gate.answeredBy ?? "", gate.delegate)}`}\n`,
       );
+    const actor = opts.as === undefined ? undefined : delegateActor(opts.as);
     return continueAfter(
       runtime,
       io,
       { id: gate.taskId, ticket: gate.ticket },
-      { run: opts.run, json: opts.json === true },
+      { run: opts.run, json: opts.json === true, actor },
     );
   });
 }

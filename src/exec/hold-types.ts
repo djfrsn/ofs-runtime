@@ -2,6 +2,7 @@
  * Payloads of the events that hold a task where it is until a person acts. Kept apart from
  * `events.ts` so that file stays small; every type is documented in `docs/events.md`.
  */
+import type { Actor } from "./actor.js";
 
 /**
  * The executor found a gate's row saying answered while the log does not hold that answer, or
@@ -54,6 +55,7 @@ interface FactoryAcceptedPayload {
   by: string;
   channel: string;
   interactive?: boolean;
+  actor?: Actor;
 }
 
 /** Something that keeps a task where it is until a person acts, as `ofs show` and the API say it. */

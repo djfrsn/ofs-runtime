@@ -2,6 +2,8 @@
  * What the executor asks the proof feature at each step. Every function returns nothing (or no
  * events) for a factory without proof settings, so such a factory runs exactly as before.
  */
+import { noteActor } from "../exec/actor.js";
+import { gateAnswerActor } from "../exec/answerer.js";
 import type { CommandEnvRule } from "../exec/command-env.js";
 import { taskWorkspacePath } from "../exec/home.js";
 import {
@@ -30,7 +32,10 @@ import {
   type PlanContext,
   type PlanTextOptions,
 } from "./plan.js";
-import type { ProofPlanRecordedPayload } from "./types.js";
+import type {
+  ProofPlanApprovedPayload,
+  ProofPlanRecordedPayload,
+} from "./types.js";
 import {
   collectsEvidence,
   factoryProofSettings,
@@ -199,24 +204,21 @@ export function planApproval(
     !settings.approve.includes(gate.choice)
   )
     return [];
-  const { recorded } = planState(events());
+  const log = events();
+  const { recorded } = planState(log);
   if (!recorded || recorded.stage !== stage.name || recorded.visit !== visit)
     return [];
-  return [
-    newEvent(
-      "proof.plan.approved",
-      {
-        planDigest: recorded.planDigest,
-        planStage: stage.name,
-        planVisit: visit,
-        gateId: gate.id,
-        gate: gate.gate,
-        choice: gate.choice,
-        by: gate.answeredBy ?? "unknown",
-      },
-      context,
-    ),
-  ];
+  const payload: ProofPlanApprovedPayload = {
+    planDigest: recorded.planDigest,
+    planStage: stage.name,
+    planVisit: visit,
+    gateId: gate.id,
+    gate: gate.gate,
+    choice: gate.choice,
+    by: gate.answeredBy ?? "unknown",
+  };
+  noteActor(payload, gateAnswerActor(log, gate.id));
+  return [newEvent("proof.plan.approved", payload, context)];
 }
 
 /** Why an evidence stage may not start: no plan, or the latest plan is not approved. */

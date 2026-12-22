@@ -5,6 +5,7 @@
  * `src/runtime/api.ts` and therefore from the MCP server, and this one must not be — resolving a
  * task is a person's, like `cancelTask` and `retryTask` beside it in `interventions.ts`.
  */
+import { noteActor } from "./actor.js";
 import { UnknownTaskError } from "./errors.js";
 import { newEvent, type PayloadMap } from "./events.js";
 import { rootRunId } from "./ids.js";
@@ -67,6 +68,7 @@ export function resolveTask(
     if (resolution.commit !== undefined) payload.commit = resolution.commit;
     if (resolution.repo !== undefined) payload.repo = resolution.repo;
     if (who.interactive !== undefined) payload.interactive = who.interactive;
+    noteActor(payload, who.actor);
     store.append(taskId, [newEvent("task.resolved", payload)], {
       runId: rootRunId(taskId),
     });

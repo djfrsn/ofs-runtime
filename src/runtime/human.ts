@@ -13,6 +13,7 @@
  * about its environment. None of the functions runs the task: continue it with `continueTask`
  * or a runtime process.
  */
+import { noteActor } from "../exec/actor.js";
 import { acceptFactory } from "../exec/factory-accept.js";
 import { factoryState, shortDigest } from "../exec/factory-digest.js";
 import { answerGate as writeAnswer } from "../exec/gates.js";
@@ -26,6 +27,8 @@ import type { RegisteredFactory } from "../registry/config.js";
 import type { FinallyStep } from "../exec/finally-steps.js";
 import { AGENT_SESSION_MARKER } from "../harness/env.js";
 import type { ProposalRecord } from "../improve/records.js";
+import { personActor } from "./actor.js";
+import { agentMarker } from "./agent-marker.js";
 import { runFinallyForTask, underOwnFactory } from "./finally.js";
 import {
   dismissImprovement as writeDismiss,
@@ -44,48 +47,7 @@ import {
 } from "./records.js";
 import type { Runtime } from "./runtime.js";
 
-/**
- * Environment variables that mark a command as run by a coding agent. A name ending in `*`
- * matches every variable with that prefix.
- *
- * Seen in a Claude Code shell: `CLAUDECODE`, `CLAUDE_CODE_ENTRYPOINT`, `AI_AGENT`. Found in the
- * Codex binary as variables it sets for the commands it runs: `CODEX_THREAD_ID`, and
- * `CODEX_SANDBOX` inside its sandbox. Not verified: `OPENCODE`, `CURSOR_AGENT`, `GEMINI_CLI`.
- * `AIDER_*` are aider's configuration variables: a person who exports one in their own shell
- * profile is refused too, and the message names the variable to unset.
- */
-export const CODING_AGENT_MARKERS: readonly string[] = [
-  "CLAUDECODE",
-  "CLAUDE_CODE_ENTRYPOINT",
-  "AI_AGENT",
-  "CODEX_SANDBOX",
-  "CODEX_THREAD_ID",
-  "OPENCODE",
-  "CURSOR_AGENT",
-  "GEMINI_CLI",
-  "AIDER_*",
-];
-
-/** The first agent marker set (non-empty) in `env`: `OFS_AGENT_SESSION`, then the coding agents' markers. */
-export function agentMarker(env: NodeJS.ProcessEnv): string | undefined {
-  const isSet = (name: string) => {
-    const value = env[name];
-    return value !== undefined && value !== "";
-  };
-  if (isSet(AGENT_SESSION_MARKER)) return AGENT_SESSION_MARKER;
-  for (const marker of CODING_AGENT_MARKERS) {
-    if (marker.endsWith("*")) {
-      const prefix = marker.slice(0, -1);
-      const found = Object.keys(env).find(
-        (name) => name.startsWith(prefix) && isSet(name),
-      );
-      if (found !== undefined) return found;
-    } else if (isSet(marker)) {
-      return marker;
-    }
-  }
-  return undefined;
-}
+export { agentMarker, CODING_AGENT_MARKERS } from "./agent-marker.js";
 
 export class HumanOnlyError extends Error {
   constructor(action: string, why: string) {
@@ -129,6 +91,14 @@ export interface HumanActor {
   interactive?: boolean;
 }
 
+/** The person as their event records them: `by`, `channel` and the `actor` that agrees with both. */
+export function whoOf(runtime: Runtime, actor: HumanActor): Who {
+  const out: Who = { by: actor.by ?? "human", channel: actor.channel ?? "cli" };
+  if (actor.interactive !== undefined) out.interactive = actor.interactive;
+  noteActor(out, personActor(runtime, actor));
+  return out;
+}
+
 /** Records the human's answer to an open gate. The task continues on its next run. */
 export function answerGate(
   runtime: Runtime,
@@ -138,12 +108,10 @@ export function answerGate(
 ): GateSummary {
   assertHuman(runtime, "answer a gate");
   const { entry, store } = locateGate(runtime, gateId);
-  const input: {
-    choice?: string;
-    text?: string;
-    channel: string;
-    interactive?: boolean;
-  } = { channel: who.channel ?? "cli" };
+  const input: Parameters<typeof writeAnswer>[2] = {
+    channel: who.channel ?? "cli",
+    actor: personActor(runtime, who),
+  };
   if (who.interactive !== undefined) input.interactive = who.interactive;
   if (answer.choice !== undefined) input.choice = answer.choice;
   if (answer.text !== undefined) input.text = answer.text;
@@ -175,14 +143,9 @@ export async function cancelTask(
   // everything after this point uses the task's own id.
   const { entry, store, task } = locateTask(runtime, named);
   const taskId = task.id;
-  writeCancel(store, taskId, {
-    by: options.by ?? "human",
-    channel: options.channel ?? "cli",
-    ...(options.interactive !== undefined
-      ? { interactive: options.interactive }
-      : {}),
-    ...(options.reason !== undefined ? { reason: options.reason } : {}),
-  });
+  const who: Parameters<typeof writeCancel>[2] = whoOf(runtime, options);
+  if (options.reason !== undefined) who.reason = options.reason;
+  writeCancel(store, taskId, who);
   const lease = store.leaseOwner(taskId);
   if (
     (lease === undefined || lease.expiresAt <= store.now()) &&
@@ -209,14 +172,9 @@ export function retryTask(
   assertHuman(runtime, "retry a task");
   const { entry, store, task } = locateTask(runtime, named);
   const taskId = task.id;
-  writeRetry(store, taskId, {
-    by: options.by ?? "human",
-    channel: options.channel ?? "cli",
-    ...(options.interactive !== undefined
-      ? { interactive: options.interactive }
-      : {}),
-    ...(options.note !== undefined ? { note: options.note } : {}),
-  });
+  const who: Parameters<typeof writeRetry>[2] = whoOf(runtime, options);
+  if (options.note !== undefined) who.note = options.note;
+  writeRetry(store, taskId, who);
   return taskSummary(entry, store.getTask(taskId) ?? task, store);
 }
 
@@ -260,12 +218,6 @@ export interface AcceptedChange {
   digest: string;
 }
 
-function actorOf(actor: HumanActor): Who {
-  const out: Who = { by: actor.by ?? "human", channel: actor.channel ?? "cli" };
-  if (actor.interactive !== undefined) out.interactive = actor.interactive;
-  return out;
-}
-
 /**
  * Accepts the factory as its files are now for one task (`ofs accept <task>`, decision
  * 257): the files are read and validated, and their digest is logged as the one the task
@@ -280,7 +232,8 @@ export async function acceptFactoryChange(
   const { entry, store, task } = locateTask(runtime, named);
   // From the task's own source: the working tree as it is now, or the task's commit (415).
   const digest = await runtime.freshDigest(entry, task.id);
-  const accepted = acceptFactory(store, task.id, digest, actorOf(actor));
+  const who = whoOf(runtime, actor);
+  const accepted = acceptFactory(store, task.id, digest, who);
   const out: AcceptedChange = {
     task: taskSummary(entry, store.getTask(task.id) ?? task, store),
     digest: accepted.digest,
@@ -301,6 +254,7 @@ export async function acceptFactoryChanges(
 ): Promise<AcceptedChange[]> {
   assertHuman(runtime, "accept a factory change");
   const store = runtime.store(entry);
+  const who = whoOf(runtime, actor);
   // Each task from its own source (415), one read per source, and every source read and
   // validated before the first acceptance is written: a source that fails accepts nothing.
   const digests = new Map<string, Promise<string>>();
@@ -324,7 +278,7 @@ export async function acceptFactoryChanges(
       const now = store.getTask(task.id);
       if (!now || TERMINAL_STATUSES.includes(now.status)) continue;
       if (factoryState(store, task.id).digest !== current) continue;
-      acceptFactory(store, task.id, digest, actorOf(actor));
+      acceptFactory(store, task.id, digest, who);
       out.push({
         task: taskSummary(entry, store.getTask(task.id) ?? task, store),
         from: current,

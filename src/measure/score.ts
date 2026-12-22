@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import type { AgentDriver, EffectiveFactory } from "../model/types.js";
+import type { Actor } from "../exec/actor.js";
 import type { OfsEvent, PayloadMap, ScoreTarget } from "../exec/events.js";
 import { shortId } from "../exec/ids.js";
 import type { Store } from "../exec/store.js";
@@ -40,6 +41,8 @@ export interface ScoreTaskOptions {
   force?: boolean;
   /** Harness type that a scorer's `model` selects. Default `claude-code`. */
   defaultHarnessType?: string;
+  /** Who asked for the score, for the events that record it. */
+  actor?: Actor | undefined;
 }
 
 type ScoreStatus =
@@ -215,7 +218,8 @@ async function judgeTarget(input: {
     model: worker.harness.model,
   };
   const id = { scorer: scorer.name, slug: scorer.slug };
-  const judged = { taskId, sessionKey, context, id, target };
+  const { actor } = options;
+  const judged = { taskId, sessionKey, context, id, target, actor };
   const outcome = await runJudge({
     driver: options.driver,
     worker,
@@ -246,11 +250,7 @@ async function judgeTarget(input: {
     );
   const passed = score >= scorer.passingScore;
   recordJudgement(store, {
-    taskId,
-    sessionKey,
-    context,
-    id,
-    target,
+    ...judged,
     outcome,
     recorded: {
       label: outcome.verdict.label,

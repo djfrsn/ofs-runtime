@@ -3,8 +3,10 @@
  * its own because it reaches the run path of the runtime API (and with it the executor): a
  * command that only reads state must not load it (decision 371).
  */
+import type { Actor } from "../exec/actor.js";
 import type { OfsEvent } from "../exec/events.js";
 import { renderLogText } from "../exec/log.js";
+import { commandActor } from "../runtime/actor.js";
 import { continueTask } from "../runtime/api.js";
 import type { Runtime } from "../runtime/runtime.js";
 import type { CliIO } from "./context.js";
@@ -47,12 +49,16 @@ function lines(events: readonly OfsEvent[]): string[] {
     .filter((l) => l !== "");
 }
 
-/** Continues a task in this process, printing its new events, and returns the exit code. */
+/**
+ * Continues a task in this process, printing its new events, and returns the exit code. `actor` is
+ * who the run is recorded as started by; default: who runs this command.
+ */
 export async function continueHere(
   runtime: Runtime,
   io: CliIO,
   taskId: string,
   asJson: boolean,
+  actor: Actor = commandActor(runtime),
 ): Promise<number> {
   const printer = new EventPrinter(io);
   const say = (message: string) => io.stdout(`${message}\n`);
@@ -63,8 +69,9 @@ export async function continueHere(
     runtime,
     taskId,
     asJson
-      ? { onRetryWait: waiting }
+      ? { actor, onRetryWait: waiting }
       : {
+          actor,
           onEvent: printer.push,
           onWait: say,
           onFollow: say,

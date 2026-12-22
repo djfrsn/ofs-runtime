@@ -16,6 +16,7 @@
 import { clearGateNote, writeGateNote } from "../exec/gate-note-write.js";
 import type { GateNoteInput } from "../exec/gate-note-write.js";
 import { noteView, type GateNote } from "../exec/gate-note.js";
+import { delegateActor, personActor } from "./actor.js";
 import {
   coveringRuleOf,
   placeOf,
@@ -103,9 +104,13 @@ function noteInput(
   const input: GateNoteInput = { channel: actor.channel ?? "cli" };
   if (actor.interactive !== undefined) input.interactive = actor.interactive;
   const { delegate } = actor;
-  if (delegate === undefined) return input;
+  if (delegate === undefined) {
+    input.actor = personActor(runtime, actor);
+    return input;
+  }
   const place = placeOf(found.entry, found.gate);
   input.delegate = delegate;
+  input.actor = delegateActor(delegate);
   input.rule = ruleRecord(coveringRuleOf(runtime, place, delegate, action));
   return input;
 }

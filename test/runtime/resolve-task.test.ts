@@ -161,6 +161,7 @@ describe("ofs resolve <task>", () => {
       by: "human",
       channel: "cli",
       interactive: true,
+      actor: { kind: "person", name: expect.any(String), via: "cli" },
     });
     expect(log.filter((e) => e.type === "task.failed")).toHaveLength(1);
     expect(log.at(-1)?.type).toBe("task.resolved");

@@ -175,6 +175,7 @@ describe("ofs MCP server: a task started through MCP reaches a gate only the hum
           // Who answered, in words: a person is named by `by` alone, a delegate as
           // `<name> (delegate)` (333).
           answerer: "human",
+          actor: { kind: "person", name: expect.any(String), via: "cli" },
         },
       ]);
       expect(Object.keys(done.outputs).toSorted()).toEqual([

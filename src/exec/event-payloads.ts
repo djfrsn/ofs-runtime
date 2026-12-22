@@ -7,6 +7,7 @@
  * `docs/events.md` describes; nothing here knows about a task, a store or a step.
  */
 import type { Json, TurnUsage } from "../model/types.js";
+import type { Actor } from "./actor.js";
 
 /**
  * A piece of text kept by digest. Short texts are inline in `text`. Longer ones (and every check
@@ -179,6 +180,8 @@ export interface TaskResolvedPayload {
   channel: string;
   /** Whether the command ran in an interactive terminal (absent when not known). */
   interactive?: boolean;
+  /** Who resolved it (`actor.ts`); absent in a log written before it was recorded. */
+  actor?: Actor;
 }
 
 /**

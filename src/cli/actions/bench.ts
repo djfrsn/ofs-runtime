@@ -100,6 +100,7 @@ export async function benchRunAction(
         judgeDriver: judge,
         checkouts: f.checkouts,
         trials,
+        actor: f.actor,
         onTrial: (t) => io.stderr(trialLine(t)),
       };
       if (opts.configuration.length > 0)

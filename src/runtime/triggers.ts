@@ -8,6 +8,7 @@
  *
  * Only `ofs start` polls: `ofs run`, `ofs resume` and the MCP server never build a scheduler.
  */
+import { POLL_ACTOR } from "../exec/actor.js";
 import { buildCommandEnv } from "../exec/command-env.js";
 import { type CommandResult, runCommand } from "../exec/commands.js";
 import { listedCriteria } from "../exec/criteria.js";
@@ -327,6 +328,7 @@ export class PollScheduler {
       // A branch factory's tasks are created on the commit the poll ran on, not a newer one.
       chosen: { entry, at: poll.at },
       trigger: { automation: trigger.automation, key: item.key },
+      actor: POLL_ACTOR,
     };
     if (trigger.stage !== undefined) options.entryStage = trigger.stage;
     if (item.ticket !== undefined) options.ticket = item.ticket;
