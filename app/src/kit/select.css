@@ -24,8 +24,9 @@
   flex: none;
 }
 
+/* Out of the flow: what opens in it is no row of the field and moves nothing. */
 .kit-select-place {
-  display: contents;
+  position: absolute;
 }
 
 /* The popup's own padding holds its rows off the corners; the ring of a row is drawn inside it. */

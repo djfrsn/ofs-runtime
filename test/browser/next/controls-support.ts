@@ -253,7 +253,7 @@ export const SECTIONS = [
     id: "toast",
     surfaces: 1,
     states: [
-      "ok, fail, run, warn, merge",
+      "ok, fail, run, warn, merge (five, the most shown at once)",
       "no description, long text",
       "arrives",
     ],

@@ -65,7 +65,10 @@ function Arrives() {
 
 const states = () => (
   <>
-    <State name="ok, fail, run, warn, merge" wide>
+    <State
+      name="ok, fail, run, warn, merge (five, the most shown at once)"
+      wide
+    >
       <Staged label="Toasts of each state">
         <Shown messages={EACH_STATE} />
       </Staged>

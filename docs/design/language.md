@@ -51,7 +51,7 @@ Every name begins with `--ofs-`. The roles:
 | Numbers | `numeric-in-place`, for numbers that change in place: figures of one width |
 | Space | `space-1`, `-2`, `-3`, `-4`, `-6`, `-8`: steps of 4 pixels |
 | Shape | `radius-sm`, `-md`, `-lg`, `-xl`, `-pill`; `shadow-float`, `-composer`, `-toast`, `-tour`; `backdrop-opacity` |
-| Sizes | `size-topbar`, `-sidebar`, `-nav-row`, `-button`, `-icon-button`, `-node`, `-inspector`; of the controls: `size-hit` (the least a control may measure), `-button-dense`, `-switch`, `-check`, `-dot`, `-icon`, `-pill`, `-count`, `-textarea`, `-popup`, `-toast`, `-dialog`; `pad-tooltip`, `pad-section` |
+| Sizes | `size-topbar`, `-sidebar`, `-nav-row`, `-button`, `-icon-button`, `-node`, `-inspector`; of the controls: `size-hit` (the least a control may measure), `-button-dense`, `-switch`, `-check`, `-dot`, `-icon`, `-pill`, `-count`, `-tab` (the widest a tab may be), `-textarea`, `-popup`, `-toast`, `-dialog`; `pad-tooltip`, `pad-section` |
 | Edges | `border-width`, `border-selected` (a chosen card), `border-tab` (under the active tab); `focus-ring`, `focus-offset` |
 | Motion | `duration-hover`, `-popup`, `-panel`, `-view`, `-pulse`; `ease`, `ease-pulse`; `animation-pulse` |
 
@@ -72,8 +72,8 @@ hold; section 7 of [`ui-transition.md`](ui-transition.md) says how themes are te
 
 The control room feels like a factory: solid, sharp and reliable.
 
-- Motion marks a change of state, and each kind has one duration: 120 ms for a hover, a fill or a
-  selection (`duration-hover`), 160 ms for a popup that appears (`duration-popup`), 180 ms for a
+- Motion marks a change of state, and each kind has one duration: 120 ms for a hover, a fill, a
+  selection or what closes (`duration-hover`), 160 ms for a popup that appears (`duration-popup`), 180 ms for a
   panel that slides in (`duration-panel`), 240 ms for a change of view (`duration-view`).
 - Everything that moves takes one easing, `ease`. It starts at speed, slows down over the whole
   duration and comes to rest at its end: no overshoot, no bounce, no spring.
@@ -104,7 +104,7 @@ They are in [`app/src/kit/`](../../app/src/kit), and the workbench draws each in
 | `Checkbox` | Yes or no in a form, or several of a list | For something that takes effect at once: `Switch` |
 | `RadioGroup` | One of two to five values, all of them seen | For more values: `Select` |
 | `OptionCards` | One of a few choices that each need a sentence to be understood | When the labels say enough: `RadioGroup` |
-| `Tabs` | Views of one thing, one of them shown. `underline` for the parts of a page, `pill` for ways to look at the same data. The arrow keys move and show at once | For steps in an order, for going to another page, or to set a value |
+| `Tabs` | Views of one thing, one of them shown. `underline` for the parts of a page, `pill` for ways to look at the same data. The arrow keys move and show at once. A label is one line, cut when it is long, with the whole of it as its title; the row scrolls sideways | For steps in an order, for going to another page, or to set a value |
 | `StatusPill` | A state (ok, fail, run, warn, merge) with its word. `live` only while something is happening now | For a word that is no state: `Badge` |
 | `Badge` | A short word about a thing, such as "Draft" | For a state, or for anything that can be clicked |
 | `CountPill` | How many, beside the name of what is counted | For a figure a view is about: that is a statistic |
@@ -112,7 +112,7 @@ They are in [`app/src/kit/`](../../app/src/kit), and the workbench draws each in
 | `Tooltip` | A few words more about a control, on hover and on focus | For anything a person must know: a finger cannot hover. For anything that can be clicked: `Popover` |
 | `Popover` | A little content or a few controls that belong to one button, with the page still in use | For a decision that must be made first: `Dialog` |
 | `Dialog` | A decision that has to be made before going on. It holds the focus, Escape closes it, and the focus returns to its button | For news (`Toast`), or for content a person compares with the page |
-| `Toast` | News of something that just happened, with the word of its state. It goes by itself | For anything that needs an answer or must not be missed: that is a gate, or an `ErrorNotice` in its place |
+| `Toast` | News of something that just happened, with the word of its state. It goes by itself. Five are shown at once: with more, the oldest are hidden until there is room. One with the `id` of another replaces it whole | For anything that needs an answer or must not be missed: that is a gate, or an `ErrorNotice` in its place |
 | `Card` | One thing among others like it | Around a whole page, or inside another card |
 | `Section` | A named part of a page, with a heading and at most one control for all of it | Without a name for it: `Card`, or only space |
 | `Divider` | Two groups in one box that space alone does not part | Between cards, or between the rows of a list |
@@ -127,9 +127,12 @@ What holds for all of them:
 
 - **The states of data are complete**: `Empty`, `Unavailable` and `ErrorNotice` do not compile
   without what is so and what comes next.
-- **What appears moves, what leaves does not.** A popup, a dialog and a toast are gone in the frame
-  they are closed, so the next click is never waited for.
-- **A pressed control answers in the same frame**: its fill has no transition while it is pressed.
+- **What closes fades and does not move.** A popup, a dialog and a toast fade out over
+  `duration-hover` and take no click from the first frame, so the page under them answers the next
+  one.
+- **A pressed control answers in the same frame**: its look has no transition while it is pressed.
+- **A field answers a pointer with its edge**, `line-strong`, and keeps its fill: a grey fill means
+  disabled. A button answers with its fill.
 - **A run's word is in ink** and its colour is on the mark beside it: the colour is too light to be
   read as text.
 - **A place that changes its words is as wide as the longest of them**: a button that loads, the

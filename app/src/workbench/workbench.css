@@ -127,8 +127,9 @@
   contain: layout;
 }
 
+/* Room for five toasts, also where the reader's text is larger. */
 .bench-stage[data-size="large"] {
-  height: 440px;
+  height: 600px;
 }
 
 .bench-main h2,

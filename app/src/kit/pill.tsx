@@ -4,13 +4,17 @@ import "./pill.css";
 export type State = "ok" | "fail" | "run" | "warn" | "merge";
 
 /** The word of each state when the caller has no better one. */
-export const STATE_WORDS = {
+const STATE_WORDS = {
   ok: "Passed",
   fail: "Failed",
   run: "Running",
   warn: "Needs a person",
   merge: "Merged",
 } satisfies Record<State, string>;
+
+/** The caller's word for a state, or the state's own when that one is missing or empty. */
+export const wordOf = (state: State, word = "") =>
+  word.trim() === "" ? STATE_WORDS[state] : word;
 
 /** A word that is no state. */
 export function Badge(props: { readonly text: string }) {
@@ -31,8 +35,8 @@ export function StatusPill(props: {
   /** For `run`: something is happening now, and the mark beats. */
   readonly live?: boolean;
 }) {
-  const { state, word = "", live = false } = props;
-  const shown = word.trim() === "" ? STATE_WORDS[state] : word;
+  const { state, word, live = false } = props;
+  const shown = wordOf(state, word);
   return (
     <span className="kit-pill" data-state={state} title={shown}>
       {state === "run" && (

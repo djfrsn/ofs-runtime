@@ -61,8 +61,8 @@
   animation: none;
 }
 
-/* What floats over a page. It fades in where it stands and leaves at once: nothing waits for it, so
-   the next click is never lost. */
+/* What floats over a page. It fades in where it stands and fades out faster. While it leaves it takes
+   no click, so the page under it answers the next one. */
 .kit-popup {
   max-width: var(--ofs-size-popup);
   border: var(--ofs-border-width) solid var(--ofs-line-node);
@@ -80,7 +80,13 @@
 }
 
 .kit-popup[data-ending-style] {
-  transition: none;
+  opacity: 0;
+  transition: opacity var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.kit-place[data-closed],
+.kit-popup[data-closed] {
+  pointer-events: none;
 }
 
 /* Where a popup is placed; its padding is the gap between the popup and what it belongs to. */

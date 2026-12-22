@@ -9,6 +9,8 @@
   display: grid;
   width: min(var(--ofs-size-toast), 100% - 2 * var(--ofs-space-4));
   gap: var(--ofs-space-2);
+  /* Only its toasts take a click: between them, and where one leaves, the page has it. */
+  pointer-events: none;
 }
 
 .kit-toast {
@@ -24,6 +26,7 @@
   color: var(--ofs-ink-500);
   font: var(--ofs-text-secondary);
   overflow-wrap: anywhere;
+  pointer-events: auto;
   transition:
     opacity var(--ofs-duration-panel) var(--ofs-ease),
     translate var(--ofs-duration-panel) var(--ofs-ease);
@@ -35,7 +38,9 @@
 }
 
 .kit-toast[data-ending-style] {
-  transition: none;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--ofs-duration-hover) var(--ofs-ease);
 }
 
 /* One too many keeps its place until its time is over, so the others stay where they are. */
@@ -43,11 +48,20 @@
   visibility: hidden;
 }
 
+/* The dot of a status pill, in the middle of the title's first line. */
 .kit-toast-mark {
   flex: none;
-  width: var(--ofs-size-icon);
-  height: var(--ofs-size-icon);
-  margin: var(--ofs-space-1) 0 0;
+  width: var(--ofs-size-dot);
+  height: var(--ofs-size-dot);
+  margin: calc(
+      var(--ofs-text-nav-size) *
+      var(--ofs-text-nav-line) /
+      2 -
+      var(--ofs-size-dot) /
+      2
+    )
+    0 0;
+  border-radius: var(--ofs-radius-pill);
 }
 
 .kit-toast-mark[data-state="ok"] {

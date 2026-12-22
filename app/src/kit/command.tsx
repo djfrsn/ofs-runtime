@@ -9,6 +9,12 @@ const SAID_FOR_MS = 2000;
 
 type Said = "rest" | "copied" | "refused";
 
+/** What came of a click, and of which command: of one that came since it says nothing. */
+interface LastClick {
+  readonly command: string;
+  readonly said: Said;
+}
+
 const SAYS = [
   {
     id: "rest",
@@ -35,10 +41,10 @@ export function Command(props: {
 }) {
   const { command } = props;
   // A new object for each click, so a second one starts the time again.
-  const [last, setLast] = useState<{ readonly said: Said }>({ said: "rest" });
+  const [last, setLast] = useState<LastClick | null>(null);
   useEffect(() => {
-    if (last.said === "rest") return;
-    const timer = setTimeout(() => setLast({ said: "rest" }), SAID_FOR_MS);
+    if (last === null) return;
+    const timer = setTimeout(() => setLast(null), SAID_FOR_MS);
     return () => clearTimeout(timer);
   }, [last]);
 
@@ -46,18 +52,21 @@ export function Command(props: {
     try {
       // Refused where the browser or the reader does not allow it.
       await navigator.clipboard.writeText(command);
-      setLast({ said: "copied" });
+      setLast({ command, said: "copied" });
     } catch {
-      setLast({ said: "refused" });
+      setLast({ command, said: "refused" });
     }
   };
-  const said = props.said ?? last.said;
+  const came = last?.command === command ? last.said : "rest";
+  const said = props.said ?? came;
   return (
     <div className="kit-command">
+      <div className="kit-command-copy">
+        <Button dense onClick={() => void copy()}>
+          <Swap shown={said} choices={SAYS} />
+        </Button>
+      </div>
       <code className="kit-command-text">{command}</code>
-      <Button dense onClick={() => void copy()}>
-        <Swap shown={said} choices={SAYS} />
-      </Button>
       <span role="status" className="kit-spoken">
         {SPOKEN[said]}
       </span>

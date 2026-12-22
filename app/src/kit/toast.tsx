@@ -3,8 +3,11 @@ import { Toast as Base } from "@base-ui/react/toast";
 import type { ReactNode, RefObject } from "react";
 import { IconButton } from "./button.tsx";
 import { CloseIcon } from "./icons.tsx";
-import { type State, STATE_WORDS } from "./pill.tsx";
+import { type State, wordOf } from "./pill.tsx";
 import "./toast.css";
+
+/** With more than this the oldest are hidden until there is room. */
+const MOST_SHOWN = 5;
 
 interface ToastMessage {
   readonly state: State;
@@ -12,7 +15,7 @@ interface ToastMessage {
   readonly word?: string;
   readonly title: string;
   readonly description?: string;
-  /** A second toast with the same id takes the place of the first. */
+  /** A second toast with the same id takes the place of the first; nothing of the first is left. */
   readonly id?: string;
   /** Milliseconds until it goes; 0 keeps it. Base UI's 5 seconds without it. */
   readonly timeout?: number;
@@ -27,10 +30,16 @@ interface ToastData {
 /** Shows a toast in the `ToastProvider` around the caller. */
 export function useToast(): (message: ToastMessage) => void {
   const { add } = Base.useToastManager<ToastData>();
-  return ({ state, word = STATE_WORDS[state], ...message }) => {
-    add({ ...message, data: { state, word } });
+  return ({ state, word, id, title, description, timeout }) => {
+    // Base UI lays a second toast with the same id over the first: what is not named here would stay.
+    const data = { state, word: wordOf(state, word) };
+    add({ id, title, description, timeout, data });
   };
 }
+
+/** The mark of a toast is the dot of a pill, which beats while something runs. */
+const markOf = (state: State | undefined) =>
+  state === "run" ? "kit-toast-mark kit-live" : "kit-toast-mark";
 
 /** The newest is on top and the others keep their place under it. */
 function ToastList() {
@@ -43,7 +52,10 @@ function ToastList() {
         swipeDirection={[]}
         className="kit-toast"
       >
-        <span className="kit-toast-mark" data-state={toast.data?.state} />
+        <span
+          className={markOf(toast.data?.state)}
+          data-state={toast.data?.state}
+        />
         <div className="kit-toast-text">
           <Base.Title className="kit-toast-title" render={<p />} />
           <div className="kit-toast-more">
@@ -69,7 +81,7 @@ export function ToastProvider(props: {
 }) {
   const { children, label = "Notifications", stage } = props;
   return (
-    <Base.Provider limit={5}>
+    <Base.Provider limit={MOST_SHOWN}>
       {children}
       <Base.Portal container={stage}>
         <Base.Viewport className="kit-toasts" aria-label={label}>

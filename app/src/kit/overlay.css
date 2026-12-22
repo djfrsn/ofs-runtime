@@ -56,10 +56,16 @@
   translate: 0 var(--ofs-space-2);
 }
 
-/* It is gone in the frame it is closed: the page under it answers the next click. */
+/* Both fade out where they stand, and take no click meanwhile: the page under them has it. */
 .kit-backdrop[data-ending-style],
 .kit-dialog[data-ending-style] {
-  transition: none;
+  opacity: 0;
+  transition: opacity var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.kit-backdrop[data-closed],
+.kit-dialog[data-closed] {
+  pointer-events: none;
 }
 
 .kit-dialog-head {

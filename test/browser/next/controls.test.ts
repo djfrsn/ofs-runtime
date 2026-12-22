@@ -14,6 +14,8 @@ import { describe, expect, it } from "vitest";
 import { SHOTS } from "../helpers.js";
 import {
   colour,
+  computed,
+  inState,
   SECTIONS,
   servedSections,
   settled,
@@ -80,7 +82,156 @@ describe("every state, in light and in dark", () => {
   });
 });
 
+describe("how it is drawn", () => {
+  it.each([
+    { section: "field", of: "field", part: "input" },
+    { section: "field", of: "textarea", part: "textarea" },
+    { section: "select", of: "select", part: ".kit-select" },
+  ])(
+    "a $of answers the pointer with its edge, and only a disabled one is grey",
+    async ({ section, of, part }) => {
+      await onSection(section, async (page) => {
+        const card = await colour(page, "surface-card");
+        const strong = await colour(page, "line-strong");
+        for (const how of ["hover", "pressed"]) {
+          const control = state(page, `${of}, ${how}`).locator(part);
+          expect(await style(control, "background-color"), how).toBe(card);
+          expect(await style(control, "border-top-color"), how).toBe(strong);
+        }
+        const rest = state(page, `${of}, rest`).locator(part);
+        expect(await style(rest, "border-top-color")).not.toBe(strong);
+        const off = of === "select" ? "disabled" : `${of}, disabled`;
+        const disabled = state(page, off).locator(part);
+        expect(await style(disabled, "background-color")).toBe(
+          await colour(page, "surface-muted"),
+        );
+      });
+    },
+  );
+
+  it("a long tab is one line, cut, with its whole label as title, and the row scrolls", async () => {
+    await onSection("tabs", async (page) => {
+      const radius = await computed(page, "borderTopLeftRadius", "radius-sm");
+      for (const look of ["underline", "pill"]) {
+        const row = state(page, `${look}, long text`).getByRole("tablist");
+        const tabs = row.getByRole("tab");
+        const long = await tabs.first().boundingBox();
+        const next = await tabs.nth(1).boundingBox();
+        expect([long?.height, long?.y]).toEqual([next?.height, next?.y]);
+        expect(`${long?.width}px`).toBe(
+          await computed(page, "width", "size-tab"),
+        );
+        expect(await tabs.first().getAttribute("title")).toBe(
+          await tabs.first().textContent(),
+        );
+        const text = tabs.first().locator(".kit-tab-text");
+        expect(await style(text, "text-overflow")).toBe("ellipsis");
+        for (const cut of [text, row])
+          expect(await cut.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(
+            true,
+          );
+        // The last one comes into the row when the arrow keys reach it.
+        await tabs.first().focus();
+        for (const _ of ["Changes", "Checks"])
+          await page.keyboard.press("ArrowRight");
+        await expect
+          .poll(() => tabs.last().getAttribute("aria-selected"))
+          .toBe("true");
+        const [last, place] = [
+          await tabs.last().boundingBox(),
+          await row.boundingBox(),
+        ];
+        if (last === null || place === null) throw new Error("not drawn");
+        expect(last.x + last.width).toBeLessThanOrEqual(place.x + place.width);
+      }
+      const tab = state(page, "underline, one selected, rest").getByRole("tab");
+      expect(await style(tab.first(), "border-top-left-radius")).toBe(radius);
+    });
+  });
+
+  it("five toasts are all in sight, each with the dot of a pill, and only the run beats", async () => {
+    await onSection("toast", async (page) => {
+      await settled(page);
+      const five = state(
+        page,
+        "ok, fail, run, warn, merge (five, the most shown at once)",
+      );
+      const room = await five.locator(".bench-stage").boundingBox();
+      const toasts = five.locator(".kit-toast");
+      expect(await toasts.count()).toBe(5);
+      for (const toast of await toasts.all()) {
+        expect(await toast.isVisible()).toBe(true);
+        expect((await toast.boundingBox())?.y).toBeGreaterThan(room?.y ?? 0);
+        const mark = toast.locator(".kit-toast-mark");
+        expect(await width(mark)).toBe(8);
+        expect(await style(mark, "border-top-left-radius")).toBe(
+          await computed(page, "borderTopLeftRadius", "radius-pill"),
+        );
+      }
+      const beats = five.locator(".kit-live");
+      expect(await beats.count()).toBe(1);
+      expect(await beats.getAttribute("data-state")).toBe("run");
+    });
+  });
+
+  it("a short command is one line beside its button, and a long one has the whole width under it", async () => {
+    await onSection("command", async (page) => {
+      const short = state(page, "command, rest");
+      const text = await short.locator("code").boundingBox();
+      const copy = await short.getByRole("button").boundingBox();
+      if (text === null || copy === null) throw new Error("not drawn");
+      expect(text.x + text.width).toBeLessThan(copy.x);
+      const [textMiddle, copyMiddle] = [text, copy].map(
+        (box) => box.y + box.height / 2,
+      );
+      expect(Math.abs((textMiddle ?? 0) - (copyMiddle ?? 0))).toBeLessThan(2);
+      expect(text.height).toBeLessThan(copy.height);
+      const long = state(page, "long text");
+      const button = await long.getByRole("button").boundingBox();
+      const right = await page.evaluate<number>(`(() => {
+        const range = document.createRange();
+        range.selectNodeContents(${inState("long text", "code")});
+        return Math.max(...[...range.getClientRects()].map((line) => line.right));
+      })()`);
+      expect(right).toBeGreaterThan((button?.x ?? Infinity) + 20);
+    });
+  });
+});
+
 describe("nothing shifts", () => {
+  it("a select that opens moves neither its field nor what is in it", async () => {
+    await onSection("select", async (page) => {
+      const field = state(page, "select, rest").locator(".kit-field");
+      const parts = [
+        field,
+        field.locator(".kit-field-label"),
+        field.getByRole("combobox"),
+        field.locator(".kit-field-note"),
+      ];
+      const boxes = () => Promise.all(parts.map((part) => part.boundingBox()));
+      const before = await boxes();
+      await field.getByRole("combobox").focus();
+      await page.keyboard.press("Enter");
+      await field.getByRole("listbox").waitFor();
+      expect(await boxes()).toEqual(before);
+    });
+  });
+
+  it("a tooltip that shows moves nothing beside its control", async () => {
+    await onSection("tooltip", async (page) => {
+      const place = state(page, "closed");
+      // In a grid with a gap, one more item would make it higher.
+      await page.evaluate(
+        `Object.assign(${inState("closed", "button")}.parentElement.style, { display: 'grid', gap: '20px' })`,
+      );
+      const before = await place.boundingBox();
+      await page.keyboard.press("Tab");
+      await place.getByRole("button").focus();
+      await place.getByRole("tooltip").waitFor();
+      expect(await place.boundingBox()).toEqual(before);
+    });
+  });
+
   it("a count and a time keep their width when their digits change", async () => {
     await onSection("pill", async (page) => {
       const count = state(page, "count").locator(".kit-count");

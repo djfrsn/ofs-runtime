@@ -174,6 +174,56 @@ test("a toast has the word of its state, and is closed", async () => {
   expect(within(region).getByText("The push")).toBeTruthy();
 });
 
+function ShowsAgain() {
+  const show = useToast();
+  return (
+    <>
+      <Button
+        onClick={() =>
+          show({
+            id: "push",
+            state: "run",
+            word: " ",
+            title: "The push",
+            description: "It takes a minute.",
+            timeout: 0,
+          })
+        }
+      >
+        Push
+      </Button>
+      <Button
+        onClick={() => show({ id: "push", state: "ok", title: "Pushed" })}
+      >
+        End
+      </Button>
+    </>
+  );
+}
+
+test("a toast with the id of another replaces it whole, and an empty word is the state's", async () => {
+  vi.useFakeTimers();
+  onTestFinished(() => void vi.useRealTimers());
+  render(
+    <ToastProvider>
+      <ShowsAgain />
+    </ToastProvider>,
+  );
+  const region = screen.getByRole("region", { name: "Notifications" });
+  const toast = () => region.querySelector(".kit-toast-text")?.textContent;
+  fireEvent.click(screen.getByRole("button", { name: "Push" }));
+  await pass(10_000);
+  expect(toast()).toBe("The pushRunningIt takes a minute.");
+  expect(region.querySelector(".kit-live")).not.toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "End" }));
+  await pass(100);
+  expect(toast()).toBe("PushedPassed");
+  expect(region.querySelector(".kit-live")).toBeNull();
+  // The first was to stay; the second goes by itself.
+  await pass(10_000);
+  expect(toast()).toBeUndefined();
+});
+
 test("a section is named by its heading, at the depth it is given", () => {
   render(
     <Card>
@@ -263,6 +313,19 @@ test("a command is copied and says so for 2 seconds after the last click", async
   expect(screen.getByRole("button", { name: "Copied" })).toBe(copy);
   await pass(500);
   expect(screen.getByRole("button", { name: "Copy the command" })).toBe(copy);
+  expect(screen.getByRole("status").textContent).toBe("");
+});
+
+test("a command that changes no longer says that it was copied", async () => {
+  const write = vi
+    .spyOn(navigator.clipboard, "writeText")
+    .mockResolvedValue(undefined);
+  onTestFinished(() => write.mockRestore());
+  const page = render(<Command command="ofs watch t-12" />);
+  fireEvent.click(screen.getByRole("button"));
+  expect(await screen.findByRole("button", { name: "Copied" })).toBeTruthy();
+  page.rerender(<Command command="ofs watch t-13" />);
+  expect(screen.getByRole("button", { name: "Copy the command" })).toBeTruthy();
   expect(screen.getByRole("status").textContent).toBe("");
 });
 

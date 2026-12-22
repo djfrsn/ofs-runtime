@@ -1,7 +1,8 @@
 /**
  * How the controls of the new control room move, in a real browser: what moves takes the motion
  * tokens and has ended within its duration, only what is live moves by itself, a change of state and
- * a press are drawn at once, and under reduced motion nothing moves and nothing is lost.
+ * a press are drawn at once, and under reduced motion nothing moves and nothing is lost. How what is
+ * open closes is in `controls-closing.test.ts`.
  */
 import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
@@ -60,7 +61,14 @@ const ANIMATED: AnimatedPart[] = [
     section: "field",
     act: forced("field, rest", "hover"),
     duration: "duration-hover",
-    moves: ["kit-input background-color"],
+    moves: ["kit-input border-top-color"],
+  },
+  {
+    name: "a select under the pointer",
+    section: "select",
+    act: forced("select, rest", "hover"),
+    duration: "duration-hover",
+    moves: ["kit-select border-top-color"],
   },
   {
     name: "a switch that is turned",
@@ -99,7 +107,7 @@ const ANIMATED: AnimatedPart[] = [
     section: "tabs",
     act: `${inState("underline, one selected, rest", "[role=tab]:nth-of-type(2)")}.click()`,
     duration: "duration-hover",
-    moves: ["kit-tab border-bottom-color", "kit-tab color"],
+    moves: ["kit-tab::after background-color", "kit-tab color"],
   },
   {
     name: "a pill segment that is chosen",
@@ -164,6 +172,9 @@ describe("what an act moves", () => {
     "$name takes $duration and the one easing, and has ended by then",
     async ({ section, act, duration, moves }) => {
       await onSection(section, async (page) => {
+        // The list the workbench holds open would close, and so move, when another opens.
+        if (section === "select") await page.keyboard.press("Escape");
+        await expect.poll(() => page.getByRole("listbox").count()).toBe(0);
         await settled(page);
         const seen = await movesOf(page, act);
         expect([...new Set(seen.map((m) => `${m.part} ${m.what}`))]).toEqual(
@@ -204,6 +215,10 @@ const LIVE = [
   { section: "button", name: "primary, loading" },
   { section: "pill", name: "run, live" },
   { section: "data-state", name: "loading" },
+  {
+    section: "toast",
+    name: "ok, fail, run, warn, merge (five, the most shown at once)",
+  },
 ];
 const pulses = (page: Page, name: string) =>
   page.evaluate<Pick<Move, "what" | "duration" | "easing" | "endless">[]>(
@@ -274,7 +289,7 @@ describe("what is drawn at once", () => {
     });
   });
 
-  it("a press, and what closes", async () => {
+  it("a press, also on what opens a dialog that was closed as it came in", async () => {
     await onSection("button", async (page) => {
       await state(page, "secondary, rest").getByRole("button").hover();
       await page.mouse.down();

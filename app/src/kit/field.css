@@ -39,7 +39,7 @@
   color: var(--ofs-ink-900);
   font: var(--ofs-text-body);
   text-align: start;
-  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
+  transition: border-color var(--ofs-duration-hover) var(--ofs-ease);
 }
 
 textarea.kit-input {
@@ -53,15 +53,18 @@ textarea.kit-input {
   opacity: 1;
 }
 
-.kit-input:not(:disabled, [data-disabled]):is(:hover, [data-force="hover"] *) {
-  background: var(--ofs-surface-hover);
-}
-
-.kit-input:not(:disabled, [data-disabled]):is(
+/* Its edge answers and not its fill: a grey fill is what a disabled one has. One in error keeps the
+   edge of its error. */
+.kit-input:not(:disabled, [data-disabled], [aria-invalid="true"]):is(
+  :hover,
   :active,
+  [data-force="hover"] *,
   [data-force="pressed"] *
 ) {
-  background: var(--ofs-surface-active);
+  border-color: var(--ofs-line-strong);
+}
+
+.kit-input:is(:active, [data-force="pressed"] *) {
   transition: none;
 }
 

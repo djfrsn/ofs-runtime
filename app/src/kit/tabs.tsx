@@ -21,6 +21,7 @@ export function Tabs(props: {
   const { label, items, value, onChange, look = "underline" } = props;
   return (
     <Base.Root
+      className="kit-tabs-root"
       value={value}
       onValueChange={(next) => {
         const item = items.find((candidate) => candidate.value === next);
@@ -39,8 +40,9 @@ export function Tabs(props: {
             value={item.value}
             disabled={item.disabled ?? false}
             className="kit-tab"
+            title={item.label}
           >
-            {item.label}
+            <span className="kit-tab-text">{item.label}</span>
           </Base.Tab>
         ))}
       </Base.List>
