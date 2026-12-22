@@ -817,6 +817,55 @@ see the order, not to state a rate. The costs of `gpt-6.3-astra` are estimated f
 shipped benchmark cannot score these cases: it knows one planted range per case and does not
 tell a blocking finding from a note.
 
+### The new control room's base, and two new review kinds, 2026-12-22
+
+Eight tasks, never more than two at once, reviewer `claude-sonnet-5-6` at xhigh, implementer
+`claude-opus-5-6` at medium. From the fourth on, the review brief had two more kinds that block
+(`harm` and `false-statement`, `docs/review.md`).
+
+| Task | Implementing | Reviews | Reported cost | Sent back by |
+| --- | --- | --- | --- | --- |
+| `X-cost-resume` | 5 min | 1 | $3.41 | nobody |
+| `X-names` | 16 min | 1 | $11.06 | nobody |
+| `X-proof` | 24 min | 2 | $11.66 | the reviewer: a test project ran the whole suite |
+| `X-loose-ends` | 10 min | 2 | $6.78 | the foreman |
+| `X-actor` | 23 min | 2 | $16.28 | the foreman |
+| `X-tokens` | 21 min | 2 | $10.79 | the foreman, after looking at the page |
+| `X-controls` | 41 min | 2 | $15.60 | the foreman, after looking at the page |
+| `X-data-parts` | 58 min | 3 | $26.00 | the reviewer once, the foreman once |
+
+**What was seen.**
+- **The new kinds did not lengthen implementing.** First implementing turns took 5 to 28 minutes,
+  as before. The reviewer blocked twice in eight tasks and used the new kinds sparingly; the
+  foreman still found things by hand on three tasks (a line that contradicted itself, a malformed
+  `OFS_ACTOR` that stopped `ofs stop`, a read of every finished task on each poll). The reviewer
+  does not yet find all a careful reader finds.
+- **A page is verified by looking.** Each of the three tasks that draw something passed its
+  review and its tests and was still sent back on what a screenshot or a sampled frame showed: an
+  easing that covered 86% of a move in two frames, a pulse that lurched, a hovered field that
+  looked disabled, a tab label that wrapped to four lines, a link cut off at a table's edge. The
+  foreman drew each workbench section in light and dark with the tests' own browser and sampled
+  what moves frame by frame. None of this is a check of the runtime yet.
+- **The queue rejected a pull request for cause.** `X-actor` merged with `X-loose-ends` put one
+  function at 151 lines against a pinned limit of 150; each passed alone. The foreman repaired it
+  on the branch. The runtime does not yet send such a rejection back to the implementer.
+- **A reloaded session counted its cost twice** until `X-cost-resume`: the task recorded as
+  $20.71 (`X-stop-restart`) cost about $13.60.
+- **A browser test read the page before a row was drawn** (`test/browser/app/task.test.ts`); it
+  failed once in CI on a change of documents only, and `X-loose-ends` made it wait for the row.
+
+**Slips of the foreman, and the rule each left.**
+- The main checkout was fast-forwarded while `X-proof` was finishing after its gate, so the
+  runtime held the task for a person's acceptance. The checkout is moved only when no task is
+  open, one at a gate included.
+- `X-controls` and `X-data-parts` ran side by side and each built its own workbench mechanism,
+  icons and mark of a state; joining them cost a further round of about 25 minutes. Lists of files
+  that do not meet are not enough for two tasks that add to one new library: the request names
+  the shared pieces and which task owns each, or the tasks go one after another.
+- The landing script put one pull request into the queue before its gate was answered (a file
+  pattern matched the wrong path). CI was green and the change verified; the gate was answered
+  after, and the script repaired.
+
 ## Failed tasks: cause and fix
 
 Every task that ended as failed gets a row here, with the cause found by reading the task and
@@ -829,7 +878,7 @@ goes down, and that no cause appears twice after its fix.
 | 2026-12-19 | 17 | 4 | 24% |
 | 2026-12-20 | 12 | 2 | 17% |
 | 2026-12-21 | 15 | 2 | 13% |
-| 2026-12-22 | 5 | 0 | 0% |
+| 2026-12-22 | 15 | 0 | 0% |
 
 The count is of `task.failed` events (one task failed again after a gate and is counted on both
 days). A task that was cancelled by a person is not in it: of the 8 cancelled, 7 were cancelled on
