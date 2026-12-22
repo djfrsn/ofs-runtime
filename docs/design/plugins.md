@@ -13,8 +13,8 @@ The shared runtime needs a one-time implementation of the extension host. All co
 **Added on 2026-12-22, from [`direction.md`](direction.md), which holds where this document
 differs.** A plugin subscribes to a small published set of event types with versioned shapes, not
 to the runtime's events as a whole. Its views are built from
-components the runtime registers, laid out freely; [`contributions.md`](contributions.md)
-proposes the contract and would replace the slots of section 7. A
+components the runtime registers, laid out freely; [`contributions.md`](contributions.md),
+approved the same day, is the contract and replaces the slots of section 7. A
 plugin that must stop a step provides a command the factory runs as a check; a hook may be added
 beside that later. The control room is no longer read-only; a contribution's actions are declared ones,
 added when a real plugin needs them.

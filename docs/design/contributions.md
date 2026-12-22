@@ -1,9 +1,7 @@
 # The contribution contract
 
-Status: version 0, proposed and not built. The owner has decided three things in it on
-2026-12-22 (registered components with free layout, new components by pull request, no plugin
-code in the page) and has not yet read the rest; nothing is built to it before that. It says how
-a plugin adds to the control room. It is proposed to replace the slot lists of
+Status: version 0, approved by the owner on 2026-12-22, not built. It says how
+a plugin adds to the control room. It replaces the slot lists of
 [`plugins.md`](plugins.md) (section 7) and [`ui-transition.md`](ui-transition.md)
 (section 14). While the version is 0 it is changed whenever a real plugin shows it is not
 enough.

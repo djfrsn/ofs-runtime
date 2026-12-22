@@ -533,7 +533,7 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
 | [`docs/status.md`](docs/status.md) | Each milestone, its eval, and the real result |
 | [`docs/roadmap.md`](docs/roadmap.md) | What remains, and a proposed order for 0.2.x and 0.3 |
 | [`docs/design/direction.md`](docs/design/direction.md) | Where the project is going, decided 2026-12-22: the three shapes it runs in, who may act, the words, and the order of work. Read first |
-| [`docs/design/contributions.md`](docs/design/contributions.md) | How a plugin adds to the control room, proposed: views from registered components, and records the host draws |
+| [`docs/design/contributions.md`](docs/design/contributions.md) | How a plugin adds to the control room, approved and not built: views from registered components, and records the host draws |
 | [`docs/design/language.md`](docs/design/language.md) | The control room's design language: the rules a page or a plugin's view is built and reviewed by |
 | [`docs/design/plugins.md`](docs/design/plugins.md) | A proposal for runtime plugins, not built: an extension host fed by events, and outcomes that arrive after delivery |
 | [`docs/design/agent-messaging.md`](docs/design/agent-messaging.md) | A proposal for messages between agents, not planned; what the agent adapters do with a client's tools |

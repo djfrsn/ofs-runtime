@@ -8,7 +8,7 @@ here is built. It proposes changes to
 **Changed on 2026-12-22 by [`direction.md`](direction.md), which holds where the two differ.**
 The PIN and the work that waited on it are dropped: the page acts without a lock
 on a person's machine, and by sign-in and role on a hosted instance. The page says "task" where
-the boards say "run". [`contributions.md`](contributions.md) is proposed to replace the slots of section 14. A hosted
+the boards say "run". [`contributions.md`](contributions.md), approved the same day, replaces the slots of section 14. A hosted
 mode is added. The look and the words to build by are in [`language.md`](language.md).
 The order of the page slices stands.
 
