@@ -49,12 +49,17 @@ Whether the product's own words change too (CLI, documents, event names) is owne
 3. **Recommended path:** a new package beside the old page, on `main`, started with
    `ofs ui --next` until it covers what the old page covers; then it becomes `ofs ui` and the old
    page is deleted in one task. Not view by view inside the old page, and not a long-lived branch.
-4. **The first write path (answering a gate behind a PIN, roadmap 0.2.9) is built once, in the new
+4. **The first write path (answering a gate behind a PIN, roadmap 0.3-b) is built once, in the new
    server.** The old page stays read-only until it is deleted.
 5. **The security properties of today's server are the real cost of the new stack**, more than any
    screen: one policy with no inline script or style, loopback only, no outside request, stores
    opened read-only, and a server that cannot reach the modules that act. The first slice proves
    every chosen library under that policy before any screen is built.
+
+**Updated 2026-12-22.** The two roadmap patches this plan called 0.2.8 (run to a checkpoint) and 0.2.9
+(answering gates on the page behind a PIN) are named 0.3-a and 0.3-b: the owner put both after the
+move to the new page, so the first write path is built once, in the new server (slice 15), as
+section 9.2 already proposed. The repository's address is the organization's.
 
 ## Decided by the owner (2026-12-19)
 
@@ -70,7 +75,7 @@ After the first reading of this plan the owner decided:
   colour tokens other values, in a light and a dark form; it cannot change type, spacing,
   corners, lines or layout. `ofs ui --theme` remains. The old Terminal and Soft themes changed
   shape, so they do not carry over as they are (section 7, slices 1 and 13a).
-- **The order of 0.2.9** is as recommended: the rebuild starts now, and answering behind the PIN
+- **The order of 0.3-b** is as recommended: the rebuild starts now, and answering behind the PIN
   is built in the new server after the switch (slice 15, question 11).
 - **No foreman in the page.** The coordinating role is a session in any MCP client (a desktop
   coding agent, for example) using the runtime's MCP server; the Foreman boards are not built
@@ -254,12 +259,12 @@ sheet and document routes.
 | *RunHeld*: "Keep the old definition for this run" | no such choice in the runtime | new; question 6 |
 | *RunFailed*: attempts, why each failed, the output | events of the visit | now, with the visit endpoint |
 | "Retry from", "Send back to implement", "Cancel run" | `ofs retry` (with a note), `ofs cancel`. Sending a failed run back to an earlier stage does not exist | act; new for send back from a failure |
-| *RunWaiting*: the answer form, a note | `GateView` choices | act (0.2.9) |
+| *RunWaiting*: the answer form, a note | `GateView` choices | act (0.3-b) |
 | *SendBack*: leave a gate for any earlier stage | a gate offers the choices its factory declares, not any stage | new; question 6 |
 | The reply box under every run, "wait for the turn" or "interrupt" | none | runtime: 0.2.10 (`ofs say`); interrupting is not planned |
 | *RunBlocked*: the worker cannot go on, its reason and assumptions | none | runtime: 0.2.10 (`blocked`) |
 | *RunReopen*: a message reopens a finished run | none | runtime: 0.2.11 |
-| *GateCheckpoint*, *RunCheckpoint*: run until a checkpoint, pre-approved gates | none | runtime: 0.2.8 |
+| *GateCheckpoint*, *RunCheckpoint*: run until a checkpoint, pre-approved gates | none | runtime: 0.3-a |
 | *GateAssessed*, *RunNoPerson*: the autonomy assessment | none | runtime: 0.2.12, 0.2.13 |
 | *RunStarting*: the foreman's plan | none: a task starts at the blueprint's start | new (belongs with Foreman) |
 | *RunQueued*: position in the queue, what is ahead | `OverviewResponse.queued` is a count; no order is returned | read |
@@ -269,7 +274,7 @@ sheet and document routes.
 | *RunReview*: risk tier and why, candidates and who was skipped, findings per round | `reviewer` on the visit, `MapReviewerPlanView`; findings are in review outputs | read (findings as a list) |
 | *RunEvidence*: proofs red to green, criteria, a screenshot, "Log verified" | the evidence sheet route serves a finished HTML sheet, not its parts; `ofs verify` is a command | read: the evidence as data, and a verify endpoint |
 | *RunDocuments* | `documents`, the document route | now |
-| *PinUnlock* | none | act (0.2.9) |
+| *PinUnlock* | none | act (0.3-b) |
 | "Path through the blueprint" | position and visits against the map | now (drawn in the page) |
 
 ### Blueprint (13 boards)
@@ -289,7 +294,7 @@ Replaces the factory map. Reads `GET /api/factory/<id>` and `/live`.
 | *BpComponents* "Check for updates" | none | new |
 | *BpCode*: `factory.yaml` with line numbers | no route returns a factory file's text | read: `GET /api/factory/<id>/file?path=` (section 9.3) |
 | *BpCommands*: command and wait stages, exit codes, `finally` | the map's stage kinds | now, to be checked field by field in its slice |
-| *BpCheckpoint* | none | runtime: 0.2.8 |
+| *BpCheckpoint* | none | runtime: 0.3-a |
 | *BpTour* | none needed | now (page only) |
 | "Open in editor", "Copy path" | a path of this machine; opening an editor is an action | G5; act |
 
@@ -332,7 +337,7 @@ Replaces Improve. The boards follow the self-improvement design (draft PR 9,
 | Proposals by state (needs you, in flight, done) | today's proposal rows, in the older model | runtime: SI-3 onward |
 | "Next runs": failed runs counted per agent against 25, or 7 days | none | runtime: SI design |
 | *Proposal*: what it found, the request, the failed runs with the scorer's reason | partly, in `ImproveProposalResponse` | runtime |
-| *ProposalApply*: the diff, the checks, "merging holds 7 runs" | none | runtime; SI-8 ("the page acts") needs 0.2.9 |
+| *ProposalApply*: the diff, the checks, "merging holds 7 runs" | none | runtime; SI-8 ("the page acts") needs 0.3-b |
 | *ProposalCompare*, *ProposalApplied*: replay with and without, before and after by digest | none | runtime |
 | "Run now", "Mark done", the answer | `ofs improve`, `ofs improve dismiss`; the rest comes with the SI slices | act |
 
@@ -379,7 +384,7 @@ one task; there is no agent that lives across tasks, no memory across runs, no t
 | Settings: runner, data directory, parallel runs | machine config; partly in `MachineView` | read; act to change |
 | Settings: agents and whether each is signed in | `ofs doctor` | read (a doctor endpoint) |
 | Settings: turn limits for this machine, message mode | config | read; act to change; message mode is 0.2.10 |
-| Settings: PIN, auto-lock, lock now | none | act (0.2.9) |
+| Settings: PIN, auto-lock, lock now | none | act (0.3-b) |
 | Settings: self-improvement and autonomy, read-only | factory file | runtime |
 | Settings: "Watch CI on target branches" | none | new |
 | Settings: toast and desktop notification | page only | now (the page's own setting) |
@@ -387,10 +392,10 @@ one task; there is no agent that lives across tasks, no memory across runs, no t
 
 ### Checkpoints, Autonomy, Follow-ups, Delivery, Commands, Trust
 
-Covered above with the run and blueprint boards they change. Checkpoints is 0.2.8; Autonomy is
+Covered above with the run and blueprint boards they change. Checkpoints is 0.3-a; Autonomy is
 0.2.12 and 0.2.13; Follow-ups (interrupt, blocked, reopen) is 0.2.10 and 0.2.11; Delivery and
 Commands are drawn from events that exist; Trust (review, evidence, documents, PIN) is part read
-and part 0.2.9.
+and part 0.3-b.
 
 ### First run (Wiz1 to Wiz4)
 
@@ -681,13 +686,13 @@ not the constraint; review rounds are.
 
 | # | Slice | Depends on |
 | --- | --- | --- |
-| 15 | **The write path and the PIN (roadmap 0.2.9).** `ofs pin set`; unlock, auto-lock; the acting routes of section 10; answer a gate from the run page. The first time the page changes anything | 14; 0.2.8 only if "run until" is in the form |
+| 15 | **The write path and the PIN (roadmap 0.3-b).** `ofs pin set`; unlock, auto-lock; the acting routes of section 10; answer a gate from the run page. The first time the page changes anything | 14; 0.3-a only if "run until" is in the form |
 | 16a | **The runner from the page.** Start, drain, stop; parallel runs (11.4) | 15 |
 | 16 | **Acting on a run.** Retry, cancel, accept a held run, mark resolved, start a run (New run without templates or a plan) | 15 |
 | 17a | **Draft and publish factory files** (11.10): new scorer first, then automation and worker | 15 |
 | 17 | **Acting elsewhere.** Label walk, queue a benchmark run, answer a proposal, register a factory, fix readiness | 15; proposal answers want SI-8 |
 | 18 | **Metrics, Efficiency.** Spend by week and model, scorer spend, most expensive runs; "per merged pull request" once merges are recorded | 10; 11.6 |
-| 19 | **Checkpoints** on the gate form, the run and the blueprint | 0.2.8, 15 |
+| 19 | **Checkpoints** on the gate form, the run and the blueprint | 0.3-a, 15 |
 | 20 | **Reply, blocked, interrupt, reopen** | 0.2.10, 0.2.11, 15 |
 | 21 | **Autonomy:** the assessment on a gate, the policy and its record | 0.2.12, 0.2.13 |
 | 22 | **Automations** | 0.2.7 for polls; schedules and hooks are unplanned |
@@ -761,8 +766,8 @@ exactly that: the read routes still reach none of them, and nothing else in the 
   "in this app";
 - are refused when the session is locked, with the command to run instead;
 - never run for a delegate or an agent: the PIN is entered by a person, and the design's rule
-  ("agents on this machine can't use this session") is what 0.2.9 must make true. How the PIN is
-  stored and checked so that an agent with the same user's file access cannot unlock is 0.2.9's
+  ("agents on this machine can't use this session") is what 0.3-b must make true. How the PIN is
+  stored and checked so that an agent with the same user's file access cannot unlock is 0.3-b's
   own design question and is not settled here.
 
 `form-action 'none'` stays in the policy: the page acts by `fetch`, never by a form post.
@@ -959,11 +964,11 @@ Not made here. For the owner and the foreman:
 
 1. **0.3 slice 7** ("the control room on the rebuilt page") becomes this plan's slices 0 to 14,
    and can start now: nothing in it waits for 0.2.6 to 0.2.13.
-2. **0.2.9** (answering on the page behind a PIN) is built in the new server (slice 15) and
+2. **0.3-b** (answering on the page behind a PIN) is built in the new server (slice 15) and
    therefore comes after slice 14, not before the rebuild. Its note "depends on the rebuilt
-   page" already says so; the plan makes it concrete. If 0.2.9 must ship before slice 14, it
+   page" already says so; the plan makes it concrete. If 0.3-b must ship before slice 14, it
    ships in `--next` only.
-3. **0.2.7, 0.2.8, 0.2.10 to 0.2.13** each gain a page slice from 9.2 (22, 19, 20, 21), written
+3. **0.2.7, 0.3-a, 0.2.10 to 0.2.13** each gain a page slice from 9.2 (22, 19, 20, 21), written
    against the new page only. Until slice 14 a new runtime feature needs no screen in the old
    page beyond what the generic event row gives it.
 4. **SI-8** ("the page acts") follows slice 15.
@@ -983,7 +988,7 @@ Each with a recommendation. The first three are the ones that hold up the start.
 1. **What is "standalone"?** *Decided: as recommended.* Recommended: a package and server in this repository, started by
    `ofs ui`, reading the runtime's stores through `ReadHome`, with no database of its own until a
    feature needs state the runtime does not own (the PIN session is the first candidate, and
-   0.2.9 decides where it lives). Not a second repository: the handlers and the fixture change
+   0.3-b decides where it lives). Not a second repository: the handlers and the fixture change
    with the runtime every week.
 2. **What is in the first release of the new page?** *Decided: as recommended.* Recommended: slices 0 to 14 (parity, in the
    new design, read-only with commands to copy), then 15 and 16 (the PIN, answering and acting
@@ -1017,7 +1022,7 @@ Each with a recommendation. The first three are the ones that hold up the start.
    content; no phone layout.
 10. **May the page start and stop the runner?** *Decided: yes* (11.4). The first recommendation
     was not yet.
-11. **The order of 0.2.9.** *Decided: as recommended.* The rebuild does not wait for 0.2.9; it starts now. It is 0.2.9
+11. **The order of 0.3-b.** *Decided: as recommended.* The rebuild does not wait for 0.3-b; it starts now. It is 0.3-b
     (answering behind the PIN) that moves: it is built in the new server, so it comes after the
     switch (slice 15) and not as the next 0.2.x item. Recommended: accept that order; the old
     page stays read-only to its end. If answering on the page is wanted sooner, slice 15 can
