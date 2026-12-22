@@ -11,7 +11,9 @@
  * arithmetic from the fields in front of them (decision 361).
  */
 import type { Usage as AcpUsage } from "@agentclientprotocol/sdk";
-import type { EstimatePrices, TurnUsage } from "../model/types.js";
+import type { EventOf } from "../exec/events.js";
+import type { Store } from "../exec/store.js";
+import type { EstimatePrices, TurnRequest, TurnUsage } from "../model/types.js";
 import type { HarnessEvent } from "./events.js";
 import { priceOf, type PriceTable, type PricedModel } from "./prices.js";
 
@@ -20,7 +22,10 @@ export interface TurnUsageInput {
   reported: AcpUsage | null | undefined;
   /** The last cost the agent reported during the turn, cumulative for its session. */
   costUsd: number | undefined;
-  /** That same cumulative cost at the end of the previous turn of this session. */
+  /**
+   * That same cumulative cost at the end of the previous turn of this session: kept with a live
+   * session, read from the task's log for a loaded one.
+   */
   previousCostUsd: number | undefined;
   /** The model that answered, as the turn records it. */
   model: string | undefined;
@@ -87,6 +92,62 @@ function tokensOf(reported: AcpUsage): TurnUsage {
   return usage;
 }
 
+/** The events that say which session a turn ran in, how it was opened and what it reported. */
+const SESSION_COST_EVENTS = [
+  "session.configured",
+  "session.started",
+  "session.resumed",
+  "turn.completed",
+] as const;
+
+/**
+ * The last total of `sessionId` in the events of its conversation, or undefined when they hold no
+ * reported cost for it.
+ *
+ * A turn recorded before `sessionCostUsd` existed holds only its `costUsd`. The first such turn
+ * of a session, and the first after the session was loaded, was recorded with the whole total;
+ * every other one with its share, which is added.
+ */
+function lastTotal(
+  events: ReadonlyArray<EventOf<(typeof SESSION_COST_EVENTS)[number]>>,
+  sessionKey: string,
+  sessionId: string,
+): number | undefined {
+  let total: number | undefined;
+  let current: string | null = null;
+  let loaded = false;
+  for (const event of events) {
+    if (event.payload.sessionKey !== sessionKey) continue;
+    if (event.type !== "turn.completed") {
+      current = event.payload.sessionId;
+      if (event.type === "session.configured" && current === sessionId)
+        loaded ||= event.payload.action === "load";
+      continue;
+    }
+    const { costUsd, sessionCostUsd } = event.payload.usage ?? {};
+    if (current !== sessionId || costUsd === undefined) continue;
+    total = sessionCostUsd ?? (loaded ? costUsd : (total ?? 0) + costUsd);
+    loaded = false;
+  }
+  return total;
+}
+
+/**
+ * Reads the total a session last reported from the task's log in `store`: when a session is
+ * loaded again, the total before the turn is only there (`AcpAgentDriverOptions.previousCost`).
+ */
+export function previousCostIn(store: Pick<Store, "eventsOf">) {
+  return (
+    turn: Pick<TurnRequest, "taskId" | "sessionKey">,
+    sessionId: string,
+  ): number | undefined =>
+    lastTotal(
+      store.eventsOf(turn.taskId, SESSION_COST_EVENTS),
+      turn.sessionKey,
+      sessionId,
+    );
+}
+
 /** This turn's share of a cumulative cost: what it grew by, or the whole figure when it fell. */
 function turnCost(total: number, previous: number | undefined): number {
   return previous !== undefined && total >= previous ? total - previous : total;
@@ -100,6 +161,7 @@ export function turnUsage(input: TurnUsageInput): TurnUsage | undefined {
   const usage: TurnUsage = input.reported ? tokensOf(input.reported) : {};
   if (input.costUsd !== undefined) {
     usage.costUsd = turnCost(input.costUsd, input.previousCostUsd);
+    usage.sessionCostUsd = input.costUsd;
     return usage;
   }
   if (Object.keys(usage).length === 0) return undefined;

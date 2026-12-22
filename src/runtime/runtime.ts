@@ -441,6 +441,7 @@ export class Runtime {
         // of their own: the factory's defaults are the driver's (docs/harness.md).
         turnLimits: turnLimits(assembly.factoryDefaults(effective).turn),
         prices: config.prices,
+        previousCost: assembly.previousCostIn(store),
       };
       if (context.onEvent) driverOptions.onEvent = context.onEvent;
       return new assembly.AcpAgentDriver(driverOptions);
