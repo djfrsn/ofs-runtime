@@ -1,0 +1,8 @@
+.ofs-icon {
+  flex: none;
+  width: var(--ofs-size-icon);
+  height: var(--ofs-size-icon);
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: square;
+}

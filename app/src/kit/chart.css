@@ -1,0 +1,183 @@
+.ofs-chart {
+  min-width: 0;
+  margin: 0;
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-secondary);
+}
+
+.ofs-chart figcaption {
+  display: grid;
+  margin-bottom: var(--ofs-space-3);
+}
+
+.ofs-chart-title {
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-card-title);
+  overflow-wrap: anywhere;
+}
+
+/* A line of its own before there is a summary, so the chart does not move when it comes. */
+.ofs-chart-summary {
+  min-height: calc(
+    var(--ofs-text-secondary-size) *
+    var(--ofs-text-secondary-line)
+  );
+  color: var(--ofs-ink-500);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.ofs-chart-plot {
+  display: grid;
+  height: var(--ofs-size-chart);
+  align-items: center;
+  justify-items: center;
+}
+
+.ofs-chart-drawing {
+  width: 100%;
+  height: 100%;
+}
+
+.ofs-chart-patterns {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+/* The light part of a pattern, under the full colour of its lines. */
+.ofs-chart-tile {
+  opacity: 0.35;
+}
+
+.ofs-chart .recharts-cartesian-grid line,
+.ofs-chart .recharts-cartesian-axis-line {
+  shape-rendering: crispedges;
+  stroke: var(--ofs-line-hairline);
+}
+
+.ofs-chart .recharts-cartesian-axis-tick-value {
+  fill: var(--ofs-ink-500);
+  font: var(--ofs-text-micro);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.ofs-chart .recharts-bar-rectangle {
+  shape-rendering: crispedges;
+}
+
+.ofs-chart .recharts-tooltip-cursor {
+  fill: var(--ofs-surface-hover);
+  stroke: var(--ofs-line-group);
+}
+
+/* The series are uncovered from the first category to the last, once, when they are first drawn. */
+.ofs-chart :is(.recharts-bar, .recharts-line) {
+  animation: ofs-chart-draw var(--ofs-duration-view) var(--ofs-ease);
+}
+
+@keyframes ofs-chart-draw {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  to {
+    clip-path: inset(0);
+  }
+}
+
+.ofs-chart-line path,
+.ofs-chart-stroke {
+  stroke-linecap: round;
+  stroke-width: var(--ofs-size-chart-line);
+}
+
+.ofs-chart :is(.ofs-chart-line path, .ofs-chart-stroke)[data-series="1"] {
+  stroke-dasharray: var(--ofs-chart-dash-1);
+}
+
+.ofs-chart :is(.ofs-chart-line path, .ofs-chart-stroke)[data-series="2"] {
+  stroke-dasharray: var(--ofs-chart-dash-2);
+}
+
+.ofs-chart :is(.ofs-chart-line path, .ofs-chart-stroke)[data-series="3"] {
+  stroke-dasharray: var(--ofs-chart-dash-3);
+}
+
+.ofs-chart :is(.ofs-chart-line path, .ofs-chart-stroke)[data-series="4"] {
+  stroke-dasharray: var(--ofs-chart-dash-4);
+}
+
+.ofs-chart :is(.ofs-chart-line path, .ofs-chart-stroke)[data-series="5"] {
+  stroke-dasharray: var(--ofs-chart-dash-5);
+}
+
+.ofs-chart .recharts-line-dot {
+  fill: var(--ofs-surface-card);
+  stroke-dasharray: none;
+}
+
+.ofs-chart-values {
+  display: grid;
+  padding: var(--ofs-space-2) var(--ofs-space-3);
+  border: 1px solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-md);
+  animation: ofs-chart-values var(--ofs-duration-popup) var(--ofs-ease);
+  background: var(--ofs-surface-card);
+  box-shadow: var(--ofs-shadow-toast);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-secondary);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+@keyframes ofs-chart-values {
+  from {
+    opacity: 0;
+  }
+}
+
+.ofs-chart-legend {
+  display: flex;
+  min-height: var(--ofs-size-hit);
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0;
+  gap: var(--ofs-space-1) var(--ofs-space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.ofs-chart-legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--ofs-space-2);
+  overflow-wrap: anywhere;
+}
+
+.ofs-chart-swatch {
+  flex: none;
+  width: var(--ofs-size-chart-swatch);
+  height: var(--ofs-size-icon);
+}
+
+.ofs-chart-numbers {
+  min-height: var(--ofs-size-hit);
+}
+
+.ofs-chart-numbers summary {
+  width: fit-content;
+  color: var(--ofs-ink-700);
+  cursor: pointer;
+  font: var(--ofs-text-label);
+  line-height: var(--ofs-size-hit);
+}
+
+.ofs-chart-numbers summary:is([data-force="focus"] *),
+.ofs-chart .recharts-surface:is([data-force="focus"] *) {
+  outline: var(--ofs-size-focus) solid var(--ofs-accent);
+  outline-offset: var(--ofs-size-focus);
+}
+
+.ofs-chart-numbers summary:is(:hover, [data-force="hover"] *) {
+  color: var(--ofs-ink-900);
+  text-decoration: underline;
+}

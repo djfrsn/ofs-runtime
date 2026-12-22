@@ -20,7 +20,8 @@ const openStream = () => new EventSource("/api/live");
 async function pageAt(path: string): Promise<ReactNode> {
   if (path === "/workbench") {
     const { Workbench } = await import("./workbench/workbench.tsx");
-    return <Workbench openStorage={openStorage} />;
+    const part = new URLSearchParams(window.location.search).get("part");
+    return <Workbench openStorage={openStorage} part={part} />;
   }
   const { App } = await import("./app.tsx");
   return <App openStream={openStream} />;

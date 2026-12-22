@@ -33,6 +33,30 @@ const SIZES = [
   "inspector",
 ].map((part) => `size-${part}`);
 
+/** The sizes the parts in `src/kit` use. */
+const PART_SIZES = [
+  "row",
+  "hit",
+  "focus",
+  "mark",
+  "icon",
+  "column-small",
+  "column-medium",
+  "column-large",
+  "pane-small",
+  "pane-medium",
+  "pane-large",
+  "list",
+  "progress",
+  "sparkline",
+  "chart",
+  "chart-bar",
+  "chart-hatch",
+  "chart-dot",
+  "chart-line",
+  "chart-swatch",
+].map((part) => `size-${part}`);
+
 const typeValue = (name: string) =>
   ["size", "line", "weight", "tracking"]
     .map((part) => tokenValue(`text-${name}-${part}`))
@@ -96,6 +120,7 @@ export function Scales() {
       <Scale title="Radius" tokens={RADII} property="borderRadius" />
       <Scale title="Shadow" tokens={SHADOWS} property="boxShadow" />
       <Scale title="Size" tokens={SIZES} property="width" />
+      <Scale title="Data parts" tokens={PART_SIZES} property="width" />
     </>
   );
 }

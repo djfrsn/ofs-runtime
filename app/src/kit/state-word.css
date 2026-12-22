@@ -1,0 +1,48 @@
+/* No transition here: a change of state is instant, the word and the colour in one frame. */
+.ofs-state {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: var(--ofs-space-2);
+  color: var(--ofs-ink-700);
+}
+
+.ofs-state-word {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ofs-state-mark {
+  box-sizing: border-box;
+  flex: none;
+  width: var(--ofs-size-mark);
+  height: var(--ofs-size-mark);
+  border-radius: var(--ofs-radius-pill);
+}
+
+.ofs-state[data-tone="neutral"] .ofs-state-mark {
+  border: 1px solid var(--ofs-ink-300);
+}
+
+.ofs-state[data-tone="good"] .ofs-state-mark {
+  background: var(--ofs-status-ok);
+}
+
+.ofs-state[data-tone="warning"] .ofs-state-mark {
+  border-radius: 0;
+  background: var(--ofs-status-warn);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+.ofs-state[data-tone="bad"] .ofs-state-mark {
+  border-radius: 0;
+  background: var(--ofs-status-fail);
+}
+
+.ofs-state[data-tone="pending"] .ofs-state-mark {
+  border: var(--ofs-size-focus) solid var(--ofs-status-run);
+}
+
+.ofs-state[data-live="true"] .ofs-state-mark {
+  animation: var(--ofs-animation-pulse);
+}

@@ -1,0 +1,48 @@
+.ofs-heading {
+  margin: 0;
+  color: var(--ofs-ink-900);
+  overflow-wrap: anywhere;
+}
+
+.ofs-heading[data-look="display"] {
+  font: var(--ofs-text-display);
+  letter-spacing: var(--ofs-text-display-tracking);
+}
+
+.ofs-heading[data-look="page"] {
+  font: var(--ofs-text-page-title);
+  letter-spacing: var(--ofs-text-page-title-tracking);
+}
+
+.ofs-heading[data-look="section"] {
+  font: var(--ofs-text-section-title);
+  letter-spacing: var(--ofs-text-section-title-tracking);
+}
+
+.ofs-heading[data-look="card"] {
+  font: var(--ofs-text-card-title);
+  letter-spacing: var(--ofs-text-card-title-tracking);
+}
+
+.ofs-heading[data-look="overline"] {
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-overline);
+  letter-spacing: var(--ofs-text-overline-tracking);
+  text-transform: uppercase;
+}
+
+.ofs-text {
+  margin: 0;
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-body);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.ofs-code {
+  display: block;
+  color: var(--ofs-code-value);
+  font: var(--ofs-text-mono-code);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

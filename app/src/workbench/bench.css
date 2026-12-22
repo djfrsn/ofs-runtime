@@ -1,0 +1,74 @@
+/* The sections of the components. Nothing here sets the look of an element inside a state. */
+.bench-parts {
+  display: grid;
+  gap: var(--ofs-space-6);
+  padding: var(--ofs-space-6) var(--ofs-space-8);
+}
+
+.bench-parts > section > h2 {
+  margin: 0 0 var(--ofs-space-3);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-section-title);
+}
+
+.bench-paper {
+  display: grid;
+  margin-bottom: var(--ofs-space-6);
+  border: 1px solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+}
+
+.bench-paper[data-surface="window"] {
+  background: var(--ofs-surface-window);
+}
+
+.bench-paper[data-surface="card"] {
+  background: var(--ofs-surface-card);
+}
+
+.bench-paper > h3 {
+  margin: 0;
+  padding: var(--ofs-space-3) var(--ofs-space-4);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-label);
+}
+
+.bench-state {
+  display: grid;
+  grid-template-columns: var(--ofs-size-column-medium) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--ofs-space-4);
+  padding: var(--ofs-space-4);
+  border-top: 1px solid var(--ofs-line-row);
+}
+
+.bench-state-name {
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-mono-id);
+}
+
+.bench-tile {
+  padding: var(--ofs-space-2);
+  border: 1px solid var(--ofs-line-node);
+  border-radius: var(--ofs-radius-sm);
+  background: var(--ofs-surface-node);
+  overflow-wrap: anywhere;
+}
+
+.bench-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ofs-space-1) var(--ofs-space-4);
+  padding: var(--ofs-space-2) var(--ofs-space-8);
+  border-bottom: 1px solid var(--ofs-line-hairline);
+}
+
+.bench-nav a {
+  color: var(--ofs-accent);
+  font: var(--ofs-text-nav);
+  line-height: var(--ofs-size-hit);
+}
+
+.bench-nav a[aria-current="page"] {
+  color: var(--ofs-ink-900);
+}

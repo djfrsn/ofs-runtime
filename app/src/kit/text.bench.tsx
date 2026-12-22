@@ -1,0 +1,40 @@
+import type { BenchState } from "../workbench/bench.tsx";
+import { LONG, UNBROKEN } from "./samples.ts";
+import { Heading, type HeadingLook, Text } from "./text.tsx";
+
+const LOOKS: readonly HeadingLook[] = [
+  "display",
+  "page",
+  "section",
+  "card",
+  "overline",
+];
+
+export const HEADING_STATES: readonly BenchState[] = [
+  ...LOOKS.map((look) => ({
+    name: `Look ${look}`,
+    draw: () => <Heading level={4} look={look} text="What needs you" />,
+  })),
+  {
+    name: "Long text",
+    draw: () => <Heading level={4} text={`${LONG} ${UNBROKEN}`} />,
+  },
+  { name: "No text", draw: () => <Heading level={4} text="" /> },
+];
+
+export const TEXT_STATES: readonly BenchState[] = [
+  {
+    name: "Plain",
+    draw: () => <Text text={"Two checks ran.\nBoth passed."} />,
+  },
+  {
+    name: "Code",
+    draw: () => <Text kind="code" text="ofs answer t-4f2 --approve" />,
+  },
+  { name: "Long text", draw: () => <Text text={`${LONG} ${UNBROKEN}`} /> },
+  {
+    name: "Long code",
+    draw: () => <Text kind="code" text={`ofs run ${UNBROKEN}`} />,
+  },
+  { name: "No text", draw: () => <Text text="" /> },
+];

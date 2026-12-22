@@ -1,0 +1,28 @@
+.ofs-pairs {
+  margin: 0;
+}
+
+.ofs-pair {
+  display: grid;
+  min-height: var(--ofs-size-hit);
+  grid-template-columns: var(--ofs-size-column-medium) minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--ofs-space-4);
+}
+
+.ofs-pair dt {
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-label);
+  overflow-wrap: anywhere;
+}
+
+.ofs-pair dd {
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-body);
+  overflow-wrap: anywhere;
+}
+
+.ofs-pair .ofs-sparkline {
+  width: var(--ofs-size-column-small);
+}

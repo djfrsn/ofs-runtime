@@ -3,14 +3,17 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { COLOUR_TOKENS } from "../../../src/app/server/colour-tokens.ts";
 import { asHex } from "./colours.tsx";
+import { SECTIONS } from "./sections.ts";
 import { Workbench } from "./workbench.tsx";
 
-function open() {
+function open(part?: string) {
   onTestFinished(() => {
     window.localStorage.clear();
     document.documentElement.removeAttribute("data-mode");
   });
-  render(<Workbench openStorage={() => window.localStorage} />);
+  render(
+    <Workbench openStorage={() => window.localStorage} part={part ?? null} />,
+  );
 }
 
 const tokensIn = (region: string) =>
@@ -51,6 +54,65 @@ test("each other group is drawn", () => {
     (region) => tokensIn(region).length,
   );
   expect(counts).toEqual([15, 6, 5, 4, 7, 6]);
+});
+
+const currentSection = () =>
+  within(screen.getByRole("navigation", { name: "Sections" }))
+    .getAllByRole("link")
+    .filter((link) => link.getAttribute("aria-current") === "page")
+    .map((link) => link.textContent);
+
+test("a component is drawn alone, in its states on each surface", () => {
+  open("link");
+  expect(currentSection()).toEqual(["Link"]);
+  expect(screen.queryByRole("region", { name: "Colours" })).toBeNull();
+  for (const surface of ["window", "card"])
+    expect(
+      document.querySelectorAll(
+        `[data-surface="${surface}"] > [data-state="Rest"]`,
+      ),
+    ).toHaveLength(1);
+});
+
+test.each(SECTIONS)(
+  "$title is drawn in each of its states, and React reports nothing",
+  ({ id, states }) => {
+    // React reports two parts of one key, and an attribute it does not know.
+    const reported = vi.spyOn(console, "error").mockReturnValue();
+    onTestFinished(() => reported.mockRestore());
+    // The test DOM lays nothing out, and a list in view of no height draws no rows.
+    for (const side of ["clientHeight", "offsetHeight"] as const) {
+      const height = vi
+        .spyOn(HTMLElement.prototype, side, "get")
+        .mockReturnValue(360);
+      onTestFinished(() => height.mockRestore());
+    }
+    open(id);
+    expect(reported.mock.calls).toEqual([]);
+    const names = states.map(({ name }) => name);
+    expect(new Set(names).size).toBe(names.length);
+    for (const surface of ["window", "card"]) {
+      const drawn = [
+        ...document.querySelectorAll(
+          `[data-surface="${surface}"] > [data-state]`,
+        ),
+      ];
+      expect(drawn.map((one) => one.getAttribute("data-state"))).toEqual(names);
+      // Only a state with nothing to draw may be empty.
+      const bare = drawn
+        .filter((one) => one.lastElementChild?.textContent === "")
+        .map((one) => one.getAttribute("data-state"));
+      expect(
+        bare.filter((name) => name !== "Empty" && name !== "No text"),
+      ).toEqual([]);
+    }
+  },
+);
+
+test("an address of no component draws the tokens", () => {
+  open("nothing");
+  expect(currentSection()).toEqual(["Tokens"]);
+  expect(screen.getByRole("region", { name: "Colours" })).toBeTruthy();
 });
 
 test("the mode is chosen here", () => {

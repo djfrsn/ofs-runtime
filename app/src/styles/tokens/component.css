@@ -24,4 +24,36 @@
   --ofs-size-icon-button: 32px;
   --ofs-size-node: 34px;
   --ofs-size-inspector: 439px;
+
+  /* Not in the design's data, from here on: the sizes of the parts in src/kit. */
+  --ofs-size-row: 36px;
+  /* The least height and width of anything a person can press. */
+  --ofs-size-hit: 28px;
+  --ofs-size-focus: 2px;
+  --ofs-size-mark: 8px;
+  --ofs-size-icon: 12px;
+  /* The steps of a column or an item, and of a pane; the fourth step, fill, takes what is left. */
+  --ofs-size-column-small: 96px;
+  --ofs-size-column-medium: 192px;
+  --ofs-size-column-large: 288px;
+  --ofs-size-pane-small: 240px;
+  --ofs-size-pane-medium: 360px;
+  --ofs-size-pane-large: 480px;
+  /* The most a list takes before it scrolls. */
+  --ofs-size-list: 360px;
+  --ofs-size-progress: 8px;
+  --ofs-size-sparkline: 20px;
+  --ofs-size-chart: 240px;
+  --ofs-size-chart-bar: 24px;
+  --ofs-size-chart-hatch: 6px;
+  --ofs-size-chart-dot: 3px;
+  --ofs-size-chart-line: 2px;
+  --ofs-size-chart-swatch: 32px;
+
+  /* The second channel of a line: a dash for each series, in the order of the series. */
+  --ofs-chart-dash-1: none;
+  --ofs-chart-dash-2: 8px 6px;
+  --ofs-chart-dash-3: 2px 6px;
+  --ofs-chart-dash-4: 14px 6px;
+  --ofs-chart-dash-5: 12px 6px 2px 6px;
 }

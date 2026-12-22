@@ -1,0 +1,60 @@
+/* `data-force` on an element around a part draws a state without a pointer (the workbench). */
+.ofs-link,
+.ofs-unlinked {
+  display: inline-flex;
+  box-sizing: border-box;
+  min-width: var(--ofs-size-hit);
+  max-width: 100%;
+  min-height: var(--ofs-size-hit);
+  align-items: center;
+  gap: var(--ofs-space-1);
+  font: var(--ofs-text-body);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  overflow-wrap: anywhere;
+}
+
+.ofs-link {
+  border-radius: var(--ofs-radius-sm);
+  color: var(--ofs-accent);
+  text-decoration: none;
+}
+
+.ofs-link-text {
+  min-width: 0;
+}
+
+.ofs-link .ofs-link-text {
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: var(--ofs-space-1);
+  transition: text-decoration-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.ofs-link:is(:hover, [data-force="hover"] *) .ofs-link-text {
+  text-decoration-color: currentcolor;
+}
+
+/* Pressed is instant: it does not wait for the fill of the hover. */
+.ofs-link:is(:active, [data-force="pressed"] *) {
+  color: var(--ofs-ink-900);
+}
+
+.ofs-link:is(:active, [data-force="pressed"] *) .ofs-link-text {
+  text-decoration-color: currentcolor;
+  transition: none;
+}
+
+.ofs-link:is([data-force="focus"] *) {
+  outline: var(--ofs-size-focus) solid var(--ofs-accent);
+  outline-offset: var(--ofs-size-focus);
+}
+
+/* Words for a screen reader only. */
+.ofs-hidden {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

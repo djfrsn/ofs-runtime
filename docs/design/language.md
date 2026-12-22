@@ -51,7 +51,7 @@ Every name begins with `--ofs-`. The roles:
 | Numbers | `numeric-in-place`, for numbers that change in place: figures of one width |
 | Space | `space-1`, `-2`, `-3`, `-4`, `-6`, `-8`: steps of 4 pixels |
 | Shape | `radius-sm`, `-md`, `-lg`, `-xl`, `-pill`; `shadow-float`, `-composer`, `-toast`, `-tour`; `backdrop-opacity` |
-| Sizes | `size-topbar`, `-sidebar`, `-nav-row`, `-button`, `-icon-button`, `-node`, `-inspector` |
+| Sizes | `size-topbar`, `-sidebar`, `-nav-row`, `-button`, `-icon-button`, `-node`, `-inspector`; of the components: `size-row`, `-hit` (the least a person can press), `-focus`, `-mark`, `-icon`, `-column-small`, `-medium`, `-large`, `-pane-small`, `-medium`, `-large`, `-list`, `-progress`, `-sparkline`, `-chart` and its parts; `chart-dash-1` to `-5` |
 | Motion | `duration-hover`, `-popup`, `-panel`, `-view`, `-pulse`; `ease`, `ease-pulse`; `animation-pulse` |
 
 - **Which colour may sit on which surface** is the list in
@@ -88,8 +88,41 @@ The control room feels like a factory: solid, sharp and reliable.
 The set is the one of [`contributions.md`](contributions.md). A page of the control room and a
 plugin's view are built from the same components.
 
-*To be filled in by the components task: for each component, what it is for and when not to use
-it.*
+They are in [`app/src/kit/`](../../app/src/kit) and take plain data. Each stands on the window or on
+a card, and `/workbench?part=<id>` draws each in every state it has.
+
+### Layout and data
+
+| Component | What it is for | When not to use it |
+| --- | --- | --- |
+| `Stack` | Parts one below the other, with a gap of a step: none, small, medium, large | For the lines of one text, which are one `Text` |
+| `Row` | Short parts side by side, which go to a next line when they do not fit. An `Item` in it has a size: small, medium, large, or fill | To line things up under each other: that is a `Grid` or a `Table` |
+| `Grid` | Cards and statistics on equal columns; an `Item` spans one or more, and never more than there are | For rows of values with a heading: that is a `Table` |
+| `Split` | A list beside the detail of one of its entries. The first pane has a size, the second fills | For two parts that do not depend on each other, or inside another `Split` |
+| `Heading` | The name of what follows. The level is its place in the outline, the look its type style; without words nothing is drawn | To make words in a sentence large or bold |
+| `Text` | A sentence, or a command or an identifier as `code`, as it was written | For Markdown an agent wrote, for a state, or for a label with its value |
+| `KeyValue` | A few facts about one thing, each a label and a typed value | For the same facts of many things: a `Table`. For the one number that matters: a `Stat` |
+| `Progress` | How much of a known amount is done: a bar, or a segment for each of up to 24 steps. Without a total it says that the total is not known | For something that only runs: that is a state with its word. For a share that is not on its way to be complete |
+| `Link` | A place in the control room, or an `http` or `https` address, which opens in a new tab. Any other address is drawn as text and not followed | For something that changes anything: that is a button |
+| `Stat` | One number a reader looks for first, with its unit, its change with the word up, down or unchanged, and the tasks behind it | For more than a handful in a view, or for a number that needs its history: a `Chart` |
+| `Table` | Many things with the same typed facts. It sorts by a column's header, pages, and a row may be a link. Long text is cut, and a button shows all of it | For one thing (`KeyValue`), or for what happened in order (`Timeline`) |
+| `Timeline` | What happened, oldest first, each row with its time and its state's word; a row from a plugin names it. A long list scrolls in place, and a row that arrives is added at the end | For things that are compared or sorted: a `Table` |
+| `Chart` | How numbers relate: bars, stacked bars, a line over time, a distribution. It always has a sentence and a table with the same numbers. At most five series are drawn; the table has all of them | For one or two numbers (`Stat`), or where the exact value matters more than the course (`Table`) |
+| `ChoiceFilter`, `RangeFilter` | What a reader narrows the tables and charts of the same view by: one of a few options, or two bounds. The view holds the value | For a setting that is kept, or for something that reaches beyond the view |
+
+Rules they share:
+
+- **Loading holds the size.** `Table`, `Timeline` and `Stat` are told by `holds` what will come; a
+  chart has one height.
+- **A value that is missing is not a zero.** A cell shows a dash and says "not recorded" to a screen
+  reader; a chart leaves a gap.
+- **The word is always there.** A state without a word shows the name of its tone. The mark beside it
+  differs by shape as well as by colour, and only the mark of something live pulses.
+- **Series are told apart twice**, by colour and by a pattern (bars) or a dash (lines), in the same
+  order everywhere.
+- **What moves:** a hover, a selection and the fill of `Progress` take `duration-hover`, the values
+  of a chart under the pointer `duration-popup`, the first drawing of a chart `duration-view`. A
+  press and a change of state take no time.
 
 ## Layout
 
@@ -115,4 +148,5 @@ it.*
 
 The workbench draws every component in every state and every theme, and draws any plugin's
 views from its file. A new page or view is reviewed there, against this document. So far it draws
-the tokens: `/workbench` of `ofs ui --next`.
+the tokens (`/workbench` of `ofs ui --next`) and the components listed above
+(`/workbench?part=<id>`); it does not yet draw a plugin's views.

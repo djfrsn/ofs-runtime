@@ -1,0 +1,14 @@
+.ofs-sparkline {
+  display: block;
+  overflow: visible;
+  width: 100%;
+  height: var(--ofs-size-sparkline);
+  fill: none;
+  stroke: var(--ofs-ink-500);
+  stroke-linecap: round;
+  stroke-width: var(--ofs-size-chart-line);
+}
+
+.ofs-sparkline path {
+  vector-effect: non-scaling-stroke;
+}
