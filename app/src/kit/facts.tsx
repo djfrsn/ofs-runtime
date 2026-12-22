@@ -1,4 +1,4 @@
-/** Short facts in one line of text, with a mid dot between two of them. */
+/** Short facts side by side, with a mid dot between two of them; they wrap when they do not fit. */
 import type { ReactNode } from "react";
 import "./facts.css";
 import { type State, StateMark } from "./state-mark.tsx";

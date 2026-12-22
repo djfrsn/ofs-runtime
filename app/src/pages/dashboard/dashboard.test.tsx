@@ -250,9 +250,17 @@ test.each([
     expect(new URL(href).pathname).toMatch(
       new RegExp(`^/${name}-0000000\\d/blueprint$`),
     );
-    // The card says how many tasks there are, and no count by state.
-    expect(card(name).textContent).toContain("54 tasks");
-    expect(within(card(name)).queryByRole("list")).toBeNull();
+    // What stops a factory hides nothing of its tasks and their cost.
+    expect(counts(name)).toEqual([
+      "Waiting on you 0",
+      "Running 2",
+      "Queued 1",
+      "Held 0",
+      "Failed 0",
+      "Completed · 7 days 9",
+    ]);
+    for (const said of ["54 tasks", "Cost today $4.20", "Last 7 days $37.85"])
+      expect(card(name).textContent).toContain(said);
   },
 );
 
@@ -298,22 +306,26 @@ test.each([
   },
 );
 
+const OPEN_CONFIG = '${EDITOR:-vi} "${OFS_HOME:-$HOME/.ofs}/config.yaml"';
+const REGISTER = "ofs register path/to/factory";
+
 test.each([
-  ["How to start it", "Start the runner", "ofs start"],
-  [
-    "Change",
-    "Parallel tasks",
-    '${EDITOR:-vi} "${OFS_HOME:-$HOME/.ofs}/config.yaml"',
-  ],
-  ["Add a factory", "Add a factory", "ofs register path/to/factory"],
-])("behind %j is the command to copy", async (button, title, command) => {
-  await open("runner-not-running");
-  expect(screen.queryByText(command)).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: button }));
-  await pass();
-  const popover = screen.getByRole("dialog", { name: title });
-  expect(within(popover).getByText(command).tagName).toBe("CODE");
-});
+  ["nothing-waiting", "Change", "Parallel tasks", OPEN_CONFIG],
+  ["nothing-waiting", "Add a factory", "Add a factory", REGISTER],
+  ["runner-not-running", "Change", "Parallel tasks", OPEN_CONFIG],
+  ["runner-not-running", "How to start it", "Start the runner", "ofs start"],
+])(
+  "in the state %s, behind %j is the command to copy",
+  async (state, button, title, command) => {
+    await open(state);
+    expect(screen.queryByText(command)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: button }));
+    await pass();
+    const popover = screen.getByRole("dialog", { name: title });
+    expect(within(popover).getByText(command).tagName).toBe("CODE");
+    expect(within(popover).getByRole("button", { name: /Copy/ })).toBeTruthy();
+  },
+);
 
 test("the page says that it is paused when the top bar does", async () => {
   const { breakStream } = await open("nothing-waiting");

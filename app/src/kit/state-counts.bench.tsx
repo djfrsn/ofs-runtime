@@ -19,6 +19,10 @@ const countsOf = (counts: readonly StateCount[]) => () => (
 export const STATE_COUNTS_STATES: readonly BenchState[] = [
   { name: "Every state", draw: countsOf(EVERY) },
   {
+    name: "In two columns",
+    draw: () => <StateCounts counts={EVERY} columns />,
+  },
+  {
     name: "All zero",
     draw: countsOf(EVERY.map((one) => ({ ...one, count: 0 }))),
   },

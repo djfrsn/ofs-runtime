@@ -66,10 +66,11 @@ The first page that is built is the **Dashboard**. From top to bottom it has:
   tasks and its metrics, how many of its tasks are in each state, zeros too, what it completed in 7
   days, and its cost today and in 7 days. "≥" before a cost says that some turns reported none. Tasks
   between two tries, and those whose gate is answered and that no runner has taken yet, have a count of
-  their own when there are any. Cancelled tasks are not counted there.
-- **Factories that something stops**, two in a row: one that cannot run on this machine, or whose files
-  do not validate, says so with how many things to fix, which leads to its Blueprint, and how many tasks
-  it has.
+  their own when there are any. Cancelled tasks, and those completed longer ago, are not counted there.
+- **Factories that something stops**, two in a row: one that cannot run on this machine says how many
+  things there are to fix, and one whose files do not validate how many errors; both lead to its
+  Blueprint. The card then has how many tasks the factory has in all, and the same counts and costs as
+  a wide card, with the counts in two columns. The design's half card stops at the number of tasks.
 - **Factories that cannot be shown**: one row at the foot, which opens to say why for each.
 
 At 1332 pixels wide the content is 995 wide and starts 34 from the sidebar. The cards are 16 apart and

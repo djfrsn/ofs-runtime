@@ -107,9 +107,10 @@ interface CardProps {
   readonly card: CardData;
   readonly title: string;
   readonly hold: Hold;
+  readonly waiting: Waiting;
 }
 
-function CostLine({ card, hold }: Omit<CardProps, "title">) {
+function CostLine({ card, hold }: Pick<CardProps, "card" | "hold">) {
   const { today, week } = card.cost;
   return (
     <Row apart>
@@ -131,8 +132,24 @@ function CostLine({ card, hold }: Omit<CardProps, "title">) {
   );
 }
 
-function WideCard(props: CardProps & { readonly waiting: Waiting }) {
-  const { card, title, hold, waiting } = props;
+/** What every card says of its factory: its tasks by state, and their cost. */
+const Numbers = (
+  props: Omit<CardProps, "title"> & { readonly columns?: boolean },
+) => {
+  const { card, hold, waiting, columns = false } = props;
+  return (
+    <div>
+      <StateCounts counts={stateCounts(card, waiting)} columns={columns} />
+      {notKnown(card).map((words) => (
+        <Text key={words} look="note" text={words} />
+      ))}
+      <Divider tight />
+      <CostLine card={card} hold={hold} />
+    </div>
+  );
+};
+
+function WideCard({ card, title, hold, waiting }: CardProps) {
   return (
     <Section
       title={title}
@@ -157,17 +174,12 @@ function WideCard(props: CardProps & { readonly waiting: Waiting }) {
         </div>
       }
     >
-      <StateCounts counts={stateCounts(card, waiting)} />
-      {notKnown(card).map((words) => (
-        <Text key={words} look="note" text={words} />
-      ))}
-      <Divider tight />
-      <CostLine card={card} hold={hold} />
+      <Numbers card={card} hold={hold} waiting={waiting} />
     </Section>
   );
 }
 
-function HalfCard({ card, title, hold }: CardProps) {
+function HalfCard({ card, title, hold, waiting }: CardProps) {
   const { id, counts, thingsToFix = 0, fileErrors = 0 } = card;
   const tasks = Object.values(counts).reduce((sum, count) => sum + count, 0);
   return (
@@ -209,6 +221,7 @@ function HalfCard({ card, title, hold }: CardProps) {
           </Stack>
         </div>
         <Text look="note" text={howMany(tasks, "task", "tasks")} />
+        <Numbers card={card} hold={hold} waiting={waiting} columns />
       </Stack>
     </Section>
   );
@@ -276,7 +289,12 @@ export function FactoryCards(props: {
         <Grid columns={narrow ? 1 : 2} gap="snug">
           {stopped.map((card) => (
             <Item key={card.id}>
-              <HalfCard card={card} title={titleOf(card)} hold={hold} />
+              <HalfCard
+                card={card}
+                title={titleOf(card)}
+                hold={hold}
+                waiting={waitingOf(card.id)}
+              />
             </Item>
           ))}
         </Grid>

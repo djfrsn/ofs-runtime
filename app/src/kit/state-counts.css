@@ -26,6 +26,16 @@
   content: "";
 }
 
+.ofs-counts[data-columns="true"] {
+  display: grid;
+  gap: var(--ofs-space-1) var(--ofs-space-3);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ofs-counts[data-columns="true"] > .ofs-counts-one::after {
+  content: none;
+}
+
 .ofs-counts-count {
   color: var(--ofs-ink-900);
   font-weight: var(--ofs-text-card-title-weight);

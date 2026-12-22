@@ -1,4 +1,4 @@
-/** How many of a thing are in each state, in one line. */
+/** How many of a thing are in each state: a line that wraps where it must, or two columns. */
 import { numberText } from "./format.ts";
 import type { State } from "./state-mark.tsx";
 import "./state-counts.css";
@@ -16,8 +16,10 @@ export interface StateCount {
  */
 export const StateCounts = (props: {
   readonly counts: readonly StateCount[];
+  /** In two columns, for a place too narrow for the line: a count that grows moves no other. */
+  readonly columns?: boolean;
 }) => (
-  <ul className="ofs-counts">
+  <ul className="ofs-counts" data-columns={props.columns}>
     {props.counts.map(({ state, label, count }) => (
       <li key={label} className="ofs-counts-one">
         <span

@@ -363,7 +363,13 @@ export const SECTIONS: DrawnSection[] = [
   {
     id: "state-counts",
     surfaces: PAPER,
-    states: ["Every state", "All zero", "Not available", "Long text"],
+    states: [
+      "Every state",
+      "In two columns",
+      "All zero",
+      "Not available",
+      "Long text",
+    ],
   },
   {
     id: "facts",
