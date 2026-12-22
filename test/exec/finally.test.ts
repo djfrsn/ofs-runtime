@@ -92,6 +92,29 @@ function ended(events: readonly OfsEvent[]): string[] {
   );
 }
 
+describe("a runtime that is asked to stop while a step of x-ofs.finally runs", () => {
+  it("leaves the steps after it to the next run", async () => {
+    const effective = factory(ctx.home, [step("notify"), step("cleanup")]);
+    const store = Store.open(effective);
+    const executor = newExecutor(effective, store);
+    const task = executor.createTask("Do it.");
+    const stop = new AbortController();
+    await executor.run(task.id, {
+      stop: stop.signal,
+      // The request is there once the first step has ended.
+      look: () => {
+        if (ended(store.events(task.id)).length > 0) stop.abort();
+      },
+    });
+    expect(order(store, task.id)).toEqual(["notify:completed"]);
+    await executor.run(task.id);
+    expect(order(store, task.id)).toEqual([
+      "notify:completed",
+      "cleanup:completed",
+    ]);
+  });
+});
+
 describe("the steps of x-ofs.finally", () => {
   it("run in order after a completed task, and change nothing about it", async () => {
     const effective = factory(ctx.home, [step("notify"), step("cleanup")]);

@@ -192,6 +192,34 @@ prices:
   finds no free slot says so and waits. A slot whose process died or whose heartbeat stopped
   is taken over.
 
+### When the config is read
+
+A running `ofs start` reads this file again, so most edits need no restart:
+
+| What | When an edit applies |
+| --- | --- |
+| `roles` (adapter, model, `reasoningLevel`, `escalation`, `candidates`, `family`) | At the next turn of every task, also one that is running. A reviewer is chosen when its review stage is entered, and all turns of that visit run on it. |
+| `factories`, `limits` | At the next look for work (about every half second). A lower limit stops no task that runs. |
+| `checkouts`, `defaultHarness`, `sources` | At the next run of a task. |
+| `triggers`, `commands.env.pass` for a poll's command | At the next poll of a trigger. |
+| `adapters`, `permissions`, `acknowledgeLocalRunners`, `commands.env.pass`, `identities`, `prices` | When the process builds the factory: at the next run of one of its tasks that starts while none of its tasks runs, or after a change of the factory's files. `ofs restart` applies them for certain. |
+
+The conversation of a task goes on when its role's model changes: the agent's session is loaded and
+set to the new model, or, on another adapter, a new session is given the earlier turns
+([`harness.md`](harness.md#sessions)). `turn.started` and `turn.completed` name the model of each
+turn. A level a task asked for with `ofs run --effort` still wins.
+
+**An invalid file stops nothing that runs.** While the file cannot be parsed, breaks a rule, or
+maps a role in a way this machine cannot run (a role a factory needs is missing, or its adapter is
+not one the process knows), a process that read a valid config before goes on with that one. It
+prints one line with the file and the error, once until the error changes. A command that starts
+with an invalid file refuses it, as before.
+
+For a role this machine cannot run, that holds only while the process keeps the factory's build,
+which is while one of the factory's tasks runs. The next build is made with the roles as the file
+has them: it is refused, `ofs start` prints why and skips the factory until the file is fixed (it
+looks again every minute), and its tasks wait where they are; none of them fails.
+
 ## Where a factory is read from
 
 A registered factory's definition — `factory.yaml`, its workers, prompts, scorers and every
@@ -431,7 +459,7 @@ Not under this rule:
 ```text
 $OFS_HOME/
   config.yaml                          # this file
-  runtime.db                           # run slots and the `ofs start` lock and heartbeat
+  runtime.db                           # run slots, the `ofs start` lock and heartbeat, the request of `ofs stop`
   cache/                               # fetched components (later)
   factory-sources/<hash>/<commit>/     # a factory's folder at a commit of its source branch, read once
   factory-sources/rebuilt.log          # one line for each copy that did not match its commit and was rebuilt

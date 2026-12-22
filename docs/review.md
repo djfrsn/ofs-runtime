@@ -67,7 +67,8 @@ The machine config's `roles` section maps each role to an adapter and a model
 ([`config.md`](config.md)). The mapping **replaces** the worker's harness (its `model`,
 `harness`, or `workerDefaults`) on this machine. The worker's reasoning level is kept when the
 mapped adapter supports one; a `reasoningLevel` in the mapping wins. Workers without a role run
-exactly as before.
+exactly as before. The mapping is read again for each turn and each reviewer that is chosen
+([`config.md`](config.md#when-the-config-is-read)).
 
 A role is also how one task asks for another reasoning level: `ofs run --effort high` is the
 level of the role `worker` for that task only, and `--effort reviewer=high` the reviewer's
@@ -128,7 +129,8 @@ worker must have a role. The runtime then:
 
 - **Finds the author**: the worker of the latest stage that committed changes in this task
   (`workspace.committed`), not counting review stages. Without a commit, the worker of the
-  latest stage that ended. `x-ofs.review.author: <worker>` names it instead.
+  latest stage that ended. `x-ofs.review.author: <worker>` names it instead. The author's model is
+  the one of its last turn before that commit, also when its role was mapped to another since.
 - **Computes the risk tier** (below). At `low` there is no reviewer turn.
 - **Picks the reviewer** (below) and starts it in a **new session** on every visit, whatever
   `x-ofs.session` says.

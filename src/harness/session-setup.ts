@@ -35,6 +35,12 @@ function mergeMeta(base: JsonObject, over: JsonObject): JsonObject {
   return out;
 }
 
+/** The model and reasoning level a session is configured for, as one value to compare. */
+export function askedSettings(worker: EffectiveWorker): string {
+  const { model, reasoningLevel } = worker.harness;
+  return JSON.stringify([model, reasoningLevel ?? null]);
+}
+
 /** The environment variable that carries the worker's model, for adapters that take it that way. */
 export function modelEnvOf(
   adapter: AdapterConfig,

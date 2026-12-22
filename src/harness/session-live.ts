@@ -17,6 +17,8 @@ export interface LiveSession extends SessionSettings {
   sessionId: string;
   adapter: string;
   cwd: string;
+  /** The model and reasoning level it was configured for (`askedSettings`). */
+  asked: string;
   turns: number;
   /** Last cost the agent reported for this session, to turn cumulative figures into per-turn ones. */
   lastReportedCost?: number;

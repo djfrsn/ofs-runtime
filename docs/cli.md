@@ -555,8 +555,10 @@ waiting for a time that has not come is not. A task whose run stops with an erro
 for a minute (with `--drain`, not again in this process). Each run reads the factory's files
 again: when they changed since the build the process keeps, the task runs on a new build of them,
 and tasks still running on the older build finish on it
-([`execution.md`](execution.md#a-build-older-than-the-files)). Ctrl-C stops after the running
-steps.
+([`execution.md`](execution.md#a-build-older-than-the-files)). A changed role applies to the next
+turn, without a restart ([`config.md`](config.md#when-the-config-is-read)). Ctrl-C stops after the
+running steps, as [`ofs stop`](#ofs-stop---now) does from anywhere else; a second Ctrl-C quits at
+once.
 
 A task cancelled with `ofs cancel` while this process works on it has its work in flight stopped
 within about a poll interval, and its run slot goes to the next task
@@ -589,6 +591,59 @@ runtime stopped: 2 runs, 0 with errors
 ```
 
 What is armed and what it did: [`ofs triggers`](#ofs-triggers-automation---factory-f---limit-n---failed---json).
+
+### `ofs stop [--now]`
+
+Asks the runtime process of this `$OFS_HOME` (`ofs start`, also one the MCP server started) to
+stop, and returns when that process has exited. The process starts no new step, lets each running
+step end and commit (an agent's turn, a check, a command stage), and exits; every task goes on from
+there at the next start, and no turn is paid for twice. A turn can take long, and the command waits
+as long as it takes. Ctrl-C ends only the waiting: the process still stops.
+
+```console
+$ ofs stop
+stopping the runtime process (pid 41234): waiting for 2 running steps to end
+the runtime process (pid 41234) stopped: waited 3m 12s for 2 running steps
+```
+
+`--now` does not wait. The agents and commands that run are stopped, their steps are not
+committed, and the process exits within a few seconds (with code 130), as after a second Ctrl-C.
+It is no error of the task: its log gets one `work.stopped` event with the reason `quit`. What the
+next start does depends on the step that was cut:
+
+| Step that was cut | At the next start |
+| --- | --- |
+| an agent's turn (a stage's, an edge's, a gate's) | It is asked again, and paid for again. |
+| a check, a gate's `openIf` command, a setup step (`x-ofs.setup`) | It runs again. |
+| a command stage (`x-ofs.run`) | It does **not** run again by itself, because it may have had effects: the task fails with a reason that says so, and `ofs retry` runs the command again ([`execution.md`](execution.md#a-command-stage)). |
+| a step of `x-ofs.finally` | It is not run again, and `ofs show` says so. The steps after it run. |
+
+It also works while an `ofs stop` without it is waiting; that one then says that it was overtaken.
+
+With no runtime process, or when a dead one only left its heartbeat behind, it says so and exits 0
+at once. It exits 1, with the reason, when the process cannot be asked (it runs a version from
+before this command: stop that one with Ctrl-C), when a process with the recorded id still runs but
+its heartbeat stopped (nothing is asked of it: it hangs, the machine was asleep a moment ago, or
+the id belongs to another program by now), and when it was asked but no longer answers and does not
+exit. The request is written to `runtime.db`, where the process looks for it, and is no
+signal, so it works the same on Windows. A foreground `ofs run` or `ofs resume` is not a runtime
+process and is not stopped.
+
+An agent of a running task is refused (exit code 2, `OFS_AGENT_SESSION` is set): it would wait for
+its own turn. A command the runtime runs (a command stage, a check, a setup or `finally` step) is
+not refused: do not run `ofs stop` or `ofs restart` there, because it waits for its own step until
+that step's time limit.
+
+### `ofs restart [--drain]`
+
+`ofs stop`, and then this command becomes the runtime process, as [`ofs start`](#ofs-start---drain)
+with the same options. It is the one command to run after the runtime itself was updated: the
+running steps end on the old version and the tasks go on with the new one. Like `ofs start` it
+keeps running, so a script or an agent runs it in the background. When nothing ran it just starts.
+
+When the stop does not finish, it starts nothing, says why and exits 1. An invalid machine config
+is refused (exit code 2) before the running process is asked to stop, because no new process could
+start with it.
 
 ### `ofs triggers [<automation>] [--factory F] [--limit N] [--failed] [--json]`
 

@@ -145,6 +145,23 @@ describe("the model of a turn's session", () => {
     expect(error.message).toContain("mock-small, mock-large");
   });
 
+  // A role's model may change in the machine config while a task runs (docs/config.md).
+  it("configures a session it keeps again when the worker's model changed, with its history", async () => {
+    const driver = makeDriver(mockAdapter(state.dir));
+    const on = (model: string, prompt: string) =>
+      driver.runTurn(turn(work.dir, prompt, { worker: worker({}, { model }) }));
+    const first = await on("mock-small", "remember the word cobalt\n@echo");
+    expect(first.model).toBe("mock-small");
+    const second = await on("mock-large", "what was the word?\n@history");
+    expect(second.model).toBe("mock-large");
+    expect(second.resumed).toBe(true);
+    expect(second.sessionId).toBe(first.sessionId);
+    expect(second.text).toContain("remember the word cobalt");
+    expect(JSON.parse((await on("mock-large", "@config")).text)).toMatchObject({
+      model: "mock-large",
+    });
+  });
+
   // An agent that answers the request and keeps the model it had selected nothing, with a
   // variable behind it or without one: the turn would run on a model nobody asked for.
   it("fails when the agent answers the request without switching", async () => {

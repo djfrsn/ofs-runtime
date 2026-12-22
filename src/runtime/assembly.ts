@@ -7,3 +7,4 @@ export { factoryPermissionPolicy } from "../harness/factory-policy.js";
 export { machineIdentities } from "../identity/machine.js";
 export { GitWorktreeWorkspaces } from "../registry/worktrees.js";
 export { reviewPolicyFor } from "../review/policy.js";
+export { rolesReader } from "./live-roles.js";

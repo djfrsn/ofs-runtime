@@ -27,6 +27,7 @@
  *
  * Prompt directives (every `@write` line runs first; then the last other line starting with `@` decides):
  *   @write <path> <text>   write <text> (`\n` for a line break) to <path> in the session's cwd
+ *   @until <file>          hold the turn until <file> exists, after the `@write` lines (`mock-until.ts`)
  *   @result <json>         reply with an `ofs-result` block holding <json>
  *   @model-error           fail the turn like an agent whose model does not exist
  *   @echo            reply with the full prompt text received
@@ -72,6 +73,7 @@ import {
 } from "./mock-config.ts";
 import { changeEffort } from "./mock-effort.ts";
 import { ticks } from "./mock-ticks.ts";
+import { heldUntil } from "./mock-until.ts";
 
 /** A session as the mock agent saves it in its state folder. */
 const mockSessionSchema = z.object({
@@ -349,10 +351,9 @@ const app = agent({ name: "mock-agent" })
       mkdirSync(path.dirname(target), { recursive: true });
       writeFileSync(target, words.join(" ").replaceAll("\\n", "\n"));
     }
+    await heldUntil(lines);
     const directive =
-      lines
-        .filter((l) => l.startsWith("@") && !l.startsWith("@write "))
-        .pop() ?? "@echo";
+      lines.filter((l) => /^@(?!(write|until) )/.test(l)).pop() ?? "@echo";
     const [command = "@echo", ...rest] = directive.split(" ");
     const earlier = [...session.prompts];
     session.prompts.push(text);

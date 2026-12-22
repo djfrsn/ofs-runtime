@@ -83,6 +83,11 @@ export const KNOWN: ReadonlyArray<
     ["Stopped during turn · the task was cancelled"],
   ],
   [
+    "work.stopped",
+    { during: "turn", reason: "quit" },
+    ["Stopped during turn · the runtime was told to quit"],
+  ],
+  [
     "task.cancelled",
     { by: "dana", channel: "cli", interactive: true, reason: "Superseded" },
     [

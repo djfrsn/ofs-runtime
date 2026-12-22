@@ -38,6 +38,8 @@ export function startAction(
         io.stdout(
           `runtime stopped: ${result.runs} run${result.runs === 1 ? "" : "s"}, ${result.errors} with errors\n`,
         );
+        // As a second Ctrl-C: what is left behind must not keep the process alive.
+        if (result.quit) process.exit(130);
         return result.errors > 0 ? EXIT.failed : EXIT.ok;
       } finally {
         process.off("SIGTERM", stop);

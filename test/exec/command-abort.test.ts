@@ -1,15 +1,20 @@
 /**
  * A command the runtime runs is stopped by an abort signal exactly as by its timeout: the shell
  * and what it started are killed, and the call returns. The executor aborts it when the task is
- * cancelled while the command runs (docs/execution.md).
+ * cancelled while the command runs, or the runtime process quits at once (docs/execution.md).
  */
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { runCommand } from "../../src/exec/commands.js";
+import { Store } from "../../src/exec/store.js";
 import { alive } from "../harness/helpers.js";
 import { gone, hangingScript, pidWritten } from "../helpers/pid-file.js";
+import { commandExecutor, commandFactory } from "./command-run.js";
+import { useTempHome } from "./helpers.js";
+
+const ctx = useTempHome();
 
 const made: string[] = [];
 afterEach(() => {
@@ -52,5 +57,36 @@ describe("a command and an abort signal", () => {
     });
     expect(result.exitCode).not.toBe(0);
     expect(result.timedOut).toBe(false);
+  });
+});
+
+describe("a command stage and a runtime that quits at once", () => {
+  it("is logged as stopped, not as an error, and fails under the crash rule until ofs retry", async () => {
+    const { command, pidFile } = hanging();
+    const effective = commandFactory(ctx.home, { shell: "sh", command });
+    const store = Store.open(effective);
+    const executor = commandExecutor(effective, store);
+    const task = executor.createTask("Measure the change.");
+    const quit = new AbortController();
+    const run = executor.run(task.id, {
+      stop: quit.signal,
+      quit: quit.signal,
+    });
+    await pidWritten(pidFile);
+    quit.abort();
+    expect(await run).toMatchObject({ status: "running", cut: "command" });
+    const events = store.events(task.id);
+    const types = events.map((e) => e.type);
+    expect(types.slice(-2)).toEqual(["work.stopped", "runner.stopped"]);
+    expect(events.at(-2)?.payload).toMatchObject({
+      during: "command",
+      reason: "quit",
+    });
+    expect(types).not.toContain("error");
+    expect(types).not.toContain("command.ended");
+
+    const next = await executor.run(task.id);
+    expect(next.status).toBe("failed");
+    expect(next.failureReason).toContain("`ofs retry` runs it again");
   });
 });

@@ -44,6 +44,7 @@ import { freshAnswers } from "./session-retry.js";
 import type { LiveSession, SessionForTurn } from "./session-live.js";
 import { MemorySessionTable } from "./session-table.js";
 import {
+  askedSettings,
   composeFirstPrompt,
   modelEnvOf,
   reasoningEnvOf,
@@ -197,13 +198,17 @@ export class AcpAgentDriver implements AgentDriver {
       ...reasoningEnv,
     });
 
+    // A worker whose model or level changed since the last turn has its session loaded again and
+    // configured for them, as a new process does.
+    const asked = askedSettings(request.worker);
     const live = this.live.get(request.sessionKey);
     if (
       live &&
       live.process === proc &&
       !proc.exited &&
       live.cwd === cwd &&
-      live.adapter === name
+      live.adapter === name &&
+      live.asked === asked
     ) {
       this.emit?.({
         type: "session",
@@ -258,6 +263,7 @@ export class AcpAgentDriver implements AgentDriver {
           sessionId: record.sessionId,
           adapter: name,
           cwd,
+          asked,
           turns: record.turns,
         };
         this.live.set(request.sessionKey, session);
@@ -303,6 +309,7 @@ export class AcpAgentDriver implements AgentDriver {
       sessionId: created.sessionId,
       adapter: name,
       cwd,
+      asked,
       turns: 0,
     };
     this.live.set(request.sessionKey, session);

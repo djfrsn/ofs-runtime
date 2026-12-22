@@ -18,8 +18,8 @@ import {
   type SessionTable,
 } from "../model/types.js";
 import {
+  ConfigReader,
   componentSourceOptions,
-  readConfig,
   type MachineConfig,
   type RegisteredFactory,
 } from "../registry/config.js";
@@ -95,6 +95,8 @@ export interface RuntimeOptions {
   now?: () => number;
   /** The one request an App identity makes (docs/delivery.md). Default: the global fetch. */
   forge?: ForgeFetch;
+  /** One line about the machine config a person should see. Default: standard error. */
+  onNotice?: (line: string) => void;
 }
 
 export class Runtime {
@@ -104,6 +106,8 @@ export class Runtime {
   readonly cwd: string;
   readonly pollMs: number;
   readonly machine: MachineState;
+  /** Reads the machine config, and says when the file cannot be used. */
+  readonly configFile: ConfigReader;
   private readonly options: RuntimeOptions;
   private readonly stores = new Map<string, Store>();
   /** The builds of each factory and source of its files, by `buildKey` (414, decision 260). */
@@ -123,15 +127,19 @@ export class Runtime {
     this.cwd = options.cwd ?? process.cwd();
     this.pollMs = options.pollMs ?? 500;
     this.machine = MachineState.open(this.env, options.timing);
+    this.configFile = new ConfigReader(this.env, options.onNotice);
   }
 
   get home(): string {
     return ofsHome(this.env);
   }
 
-  /** The machine config, read fresh. */
+  /**
+   * The machine config, read fresh. While the file is invalid this is the last valid one this
+   * process read, so an edit caught half-way stops no task; without one the error is thrown.
+   */
   config(): MachineConfig {
-    return readConfig(this.env);
+    return this.configFile.read();
   }
 
   factories(): RegisteredFactory[] {
@@ -286,8 +294,13 @@ export class Runtime {
     await this.pool?.release(entry.id, true);
   }
 
-  async close(): Promise<void> {
+  /** Stops every agent process this runtime started; the stores stay open. */
+  async closeAgents(): Promise<void> {
     await this.pool?.close();
+  }
+
+  async close(): Promise<void> {
+    await this.closeAgents();
     for (const store of this.stores.values()) store.close();
     this.stores.clear();
     this.machine.close();
@@ -369,13 +382,18 @@ export class Runtime {
     // Workers with a role (`x-role`) get the adapter and model this machine maps the role to.
     const roles = applyRoles(validated, config.roles ?? {}, adapters);
     const effective = roles.effective;
-    problems.push(
-      ...roles.diagnostics,
-      ...assembly.checkCapabilities(effective, adapters, {
+    const checkUnder = (
+      mapped: EffectiveFactory,
+      mapping: NonNullable<MachineConfig["roles"]>,
+    ) =>
+      assembly.checkCapabilities(mapped, adapters, {
         acknowledgeLocalRunner: config.acknowledgeLocalRunners,
         // A review picks one of the role's candidates per task: warn about all of their adapters.
-        alsoRunsOn: workerRoleAdapters(effective, config.roles ?? {}),
-      }),
+        alsoRunsOn: workerRoleAdapters(mapped, mapping),
+      });
+    problems.push(
+      ...roles.diagnostics,
+      ...checkUnder(effective, config.roles ?? {}),
       // A command stage whose shell this machine lacks fails every visit, and there is nobody to
       // ask again: the factory is refused before a task starts (docs/execution.md).
       ...assembly.checkRunShells(effective, this.env),
@@ -439,6 +457,15 @@ export class Runtime {
       fresh: async () =>
         factoryDigest((await this.load(entry, read)).validated),
       review: assembly.reviewPolicyFor(config.roles ?? {}, validated, adapters),
+      // Read again for each turn: an edit of the roles applies to a task that runs.
+      roles: assembly.rolesReader({
+        validated,
+        adapters,
+        built: config,
+        config: () => this.config(),
+        check: checkUnder,
+        unusable: (why) => this.configFile.problem(entry.id, why),
+      }),
       // The commands the runtime runs for this factory see the fixed list and the names this
       // machine passes through, and nothing else of the runtime's environment (docs/config.md).
       commands: { parent: this.env, pass: config.commands.env.pass },

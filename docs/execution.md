@@ -270,7 +270,8 @@ never stops a task (decision 260):
   a build.
 
 What is still not covered: files edited during a run are not looked at until the
-task's next run (a run goes on through its steps on the build it started with),
+task's next run (a run goes on through its steps on the build it started with; only
+the machine's roles are read again for each turn, [config.md](config.md#when-the-config-is-read)),
 and a task created by `prepare(...).executor.createTask` in a process that kept
 an older build records that build's digest (`ofs run` and the MCP tool `start_task`
 create tasks through `startTask`, which uses `use`).
@@ -1425,6 +1426,10 @@ workspace, the runtime's own git commands (the commit after a stage, the guard
 of a turn that may not change files), collecting proof, a delivery and posting
 a review. A cancel during one of them takes effect when it returns: the step is
 dropped at its commit, as before, and no `work.stopped` is written.
+
+`ofs stop --now` stops the work in flight through the same signal. The event then has the reason
+`quit`, and the task keeps its status and position for the next start; what that start does with
+each kind of step is in [`cli.md`](cli.md#ofs-stop---now).
 
 ### Agent processes end with the run
 

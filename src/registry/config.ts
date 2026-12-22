@@ -330,6 +330,54 @@ export function readConfig(
   return parseConfig(raw);
 }
 
+/** The machine config as one process reads it over time: an invalid file changes nothing. */
+export class ConfigReader {
+  /** Where a line about an unusable config goes; `ofs start` sends it to its own log. */
+  onNotice: (line: string) => void;
+  private readonly env: NodeJS.ProcessEnv;
+  /** The last config this process read that was valid. */
+  private last: MachineConfig | undefined;
+  /** What was last said to be wrong, by who read it: said once. */
+  private readonly said = new Map<string, string>();
+
+  constructor(
+    env: NodeJS.ProcessEnv,
+    onNotice: (line: string) => void = (line) =>
+      void process.stderr.write(`${line}\n`),
+  ) {
+    this.env = env;
+    this.onNotice = onNotice;
+  }
+
+  /** The file read fresh, or the last valid config while it is invalid; without one it throws. */
+  read(): MachineConfig {
+    try {
+      this.last = readConfig(this.env);
+      this.problem("file", undefined);
+    } catch (error) {
+      if (this.last === undefined) throw error;
+      this.problem(
+        "file",
+        error instanceof Error ? error.message : String(error),
+      );
+    }
+    return this.last;
+  }
+
+  /** Says on one line why the file cannot be used, once until the reason changes. */
+  problem(reader: string, why: string | undefined): void {
+    if (why === undefined) {
+      this.said.delete(reader);
+      return;
+    }
+    if (this.said.get(reader) === why) return;
+    this.said.set(reader, why);
+    this.onNotice(
+      `${configPath(this.env)} cannot be used, the last valid config stays in use: ${why.replaceAll(/\s+/g, " ")}`,
+    );
+  }
+}
+
 /** The limits as written: an empty per-factory share is left out. */
 interface WrittenLimits {
   parallelRuns: number;
