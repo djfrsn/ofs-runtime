@@ -172,7 +172,8 @@ worker must have a role. The runtime then:
     "criteria": [ { "id": "AC1", "met": true, "evidence": "src/a.js:12" } ],
     "findings": [ { "file": "src/a.js", "line": 12, "severity": "high" | "medium" | "low",
                     "description": "...",
-                    "blocks": "criterion" | "security" | "data-loss" | "regression" | "none" } ] }
+                    "blocks": "criterion" | "security" | "data-loss" | "regression" | "harm"
+                              | "false-statement" | "none" } ] }
   ```
 
   `line` is a line of the new version of the file. The runtime then checks that the answers are
@@ -202,15 +203,26 @@ wrong with a change. The brief says, and the runtime holds every review to it:
 
 - **Each criterion is met or not met**, with the evidence: the file and line that make it true,
   or the check that shows it. A criterion not met is a blocking finding (`blocks: "criterion"`).
-- **Beyond the criteria, a finding blocks only when it is one of three kinds**: a security hole
+- **Beyond the criteria, a finding blocks only when it is one of five kinds**: a security hole
   (`security`: a control weakened, a credential exposed), lost or corrupted data (`data-loss`),
   or a regression (`regression`: behaviour that worked before the change and no longer does, where someone who
   relied on it is worse off in a way they would report: a wrong result, a failure, lost work, a
   command or a record they can no longer use). A difference they would not notice or mind, and a
-  change to behaviour the same change adds, is a note (decision 437).
+  change to behaviour the same change adds, is a note (decision 437). Two kinds are about what the
+  change itself adds. `harm`: a sequence reached in ordinary use after which work is lost, two
+  things run together that must not, a step is skipped and nothing says so, or success is reported
+  for something that did not happen; the finding names the sequence step by step, and without it
+  is a note. `false-statement`: a sentence the change wrote in a document or a printed message, or
+  an event, a count or a result it produces, says something the code does not do; text the change
+  did not write is a note. New behaviour that is only slower or awkward is a note.
+  Measured before it went in, on nine harder cases with the reviewer then in use (one run each):
+  the planted blocking defects caught stayed the same but for one reported at another line, five
+  more findings blocked as false statements, each read and found true, one of them a real defect
+  in a change the cases counted as clean; a review took about a quarter longer and cost about a
+  sixth more.
 - **Everything else is a note** (`blocks: "none"`): listed, never blocking. The reviewer does not
   hunt for rare inputs, timing windows or hypothetical misuse outside the criteria; a rare case
-  is a note unless it is one of the three kinds in ordinary use.
+  is a note unless it is one of the five kinds in ordinary use.
 - **When the request itself is the criterion** (`request`), the reviewer does not split it into
   criteria of its own. It is not met when the change plainly does not do, in ordinary use,
   something the request says.
@@ -236,7 +248,7 @@ missing, and is what the implementer and the pull request are shown); a finding 
 When earlier reviews of the change exist, the thing under review is the **repair**. The brief
 tells the reviewer to check that each earlier blocking finding is fixed and that the repair broke
 nothing, not to review again code an earlier review passed — a new finding there counts only
-when it is one of the three blocking kinds — and to answer every criterion again.
+when it is one of the five blocking kinds — and to answer every criterion again.
 
 The prompt's change section then shows "Changed since review N" first: the diff from the commit
 the previous review of this stage saw (the `headCommit` of that review's `stage.started`; an

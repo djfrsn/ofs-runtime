@@ -65,3 +65,10 @@ right, and leave it otherwise.
 
 Before you finish, read the acceptance criteria once more, one by one, and check your diff and
 your tests against each: the reviewer does the same, and a missed criterion costs a whole round.
+
+Then two checks of what you added, which the reviewer also makes and which block:
+
+- For each new command or step: what happens when it is stopped halfway, and when it runs a
+  second time? Nothing may be lost, run twice or skipped without an event that says so.
+- For each sentence you wrote in a document or a printed message about what the change does:
+  open the code and confirm it. A sentence the code contradicts sends the change back.
