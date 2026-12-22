@@ -270,7 +270,7 @@ export const SECTIONS: DrawnSection[] = [
   {
     id: "text",
     surfaces: PAPER,
-    states: ["Plain", "Code", "Long text", "Long code", "No text"],
+    states: ["Plain", "Figures", "Code", "Long text", "Long code", "No text"],
   },
   {
     id: "link",

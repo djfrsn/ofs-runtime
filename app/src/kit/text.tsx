@@ -25,9 +25,15 @@ export function Heading(props: {
 export function Text(props: {
   readonly text: string;
   readonly kind?: "plain" | "code";
+  /** Its digits are of one width, for a sentence with a number that changes in place. */
+  readonly figures?: boolean;
 }) {
-  const { text, kind = "plain" } = props;
+  const { text, kind = "plain", figures } = props;
   if (text.trim() === "") return null;
   if (kind === "code") return <code className="ofs-code">{text}</code>;
-  return <p className="ofs-text">{text}</p>;
+  return (
+    <p className="ofs-text" data-figures={figures}>
+      {text}
+    </p>
+  );
 }

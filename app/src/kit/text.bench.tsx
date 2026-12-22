@@ -28,6 +28,10 @@ export const TEXT_STATES: readonly BenchState[] = [
     draw: () => <Text text={"Two checks ran.\nBoth passed."} />,
   },
   {
+    name: "Figures",
+    draw: () => <Text figures text={"111 completed\n888 completed"} />,
+  },
+  {
     name: "Code",
     draw: () => <Text kind="code" text="ofs answer t-4f2 --approve" />,
   },

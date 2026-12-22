@@ -56,9 +56,10 @@ stops the runner, and where the number of slots is set. **Needs you** lists the 
 tasks and the held tasks of every factory, newest first, each with how long ago it began to wait. While
 the pointer or the keyboard is in the list, or at a link or a command of a card under it, rows that
 come or go wait until it leaves. Each factory has a card: the states its tasks are in, with its open
-gates, what it completed in 7 days, and its cost today and in 7 days. That it cannot run on this
-machine, or that its files do not validate, is said only when it is so, with a link to its Blueprint. A
-factory that cannot be shown has a card that says why. The other pages are not built yet: each says
+gates, what it completed in 7 days, and its cost today and in 7 days. A task whose gate is answered
+counts as "at an answered gate" until a runner takes it. That a factory cannot run on this machine, or
+that its files do not validate, is said only when it is so, with a link to its Blueprint. A factory
+that cannot be shown has a card that says why. The other pages are not built yet: each says
 where `ofs ui` has what will be there, and Settings, which `ofs ui` does not have, that a factory's
 settings are in its files.
 

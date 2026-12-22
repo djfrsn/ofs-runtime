@@ -12,7 +12,7 @@ import type {
   FactoryCardView,
   OverviewResponse,
 } from "../../../../src/ui/server/api-types.ts";
-import { madeUpCard, madeUpOverview } from "../../data/made-up.ts";
+import { madeUpCard, madeUpGate, madeUpOverview } from "../../data/made-up.ts";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { DASHBOARD_BENCH } from "./dashboard.bench.ts";
@@ -172,6 +172,31 @@ test("a factory with no task says so", () => {
   expect(card("storefront").textContent).toContain("No task yet");
 });
 
+test("a task whose gate is answered is counted until a runner takes it", () => {
+  const none = {
+    queued: 0,
+    running: 0,
+    waiting_retry: 0,
+    completed: 0,
+    failed: 0,
+    cancelled: 0,
+  };
+  const { rerender } = render(
+    drawnCard({ counts: { ...none, waiting_gate: 1 }, openGates: 0 }),
+  );
+  const line = () => card("storefront").querySelector("p")?.textContent.trim();
+  expect(line()).toBe("1 at an answered gate");
+  // Two gates of one task are open, and the gate of another task is answered.
+  const factory = madeUpCard("storefront", 0, {
+    counts: { ...none, waiting_gate: 2 },
+    openGates: 2,
+  });
+  const gates = ["g-1", "g-2"].map((id) => madeUpGate(factory, "one", { id }));
+  const data = read(madeUpOverview({ factories: [factory], gates }));
+  rerender(<FactoryCards data={data} hold={HOLD} />);
+  expect(line()).toBe("2 open gates 1 at an answered gate");
+});
+
 test.each([
   [1332, "3"],
   [1100, "3"],
@@ -301,6 +326,32 @@ test("a gate that opens waits while the keyboard goes from row to row, until it 
   expect(count()).toBe(3);
   act(() => second.blur());
   expect(count()).toBe(4);
+});
+
+test("a gate that opens is shown once the link that had the keyboard is gone", async () => {
+  const server = seededServer("dashboard/one-of-each");
+  if (server === undefined) throw new Error("no such state");
+  let thingsToFix = 2;
+  const ask = async (path: string) => {
+    const response = await server.services.ask(path);
+    if (path !== "/api/overview") return response;
+    const overview: OverviewResponse = await response.json();
+    for (const one of overview.factories) one.thingsToFix = thingsToFix;
+    return Response.json(overview);
+  };
+  render(<Shell services={{ ...server.services, ask }} />);
+  await act(() => import("./dashboard.tsx"));
+  await pass();
+  const link = within(card("storefront")).getByRole("link");
+  act(() => link.focus());
+  act(() => server.openGates(1));
+  await pass();
+  expect(rows()).toHaveLength(3);
+  thingsToFix = 0;
+  act(() => server.openGates(1));
+  await pass();
+  expect(link.isConnected).toBe(false);
+  expect(rows()).toHaveLength(5);
 });
 
 test("the first row comes also while the pointer is at the empty list", async () => {

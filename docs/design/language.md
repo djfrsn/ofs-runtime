@@ -123,7 +123,7 @@ They take plain data, and each stands on the window or on a card.
 | `Grid` | Cards and statistics on equal columns; an `Item` spans one or more, and never more than there are. Cards in one row have one height | For rows of values with a heading: that is a `Table` |
 | `Split` | A list beside the detail of one of its entries. The first pane has a size, the second fills | For two parts that do not depend on each other, or inside another `Split` |
 | `Heading` | The name of what follows. The level is its place in the outline, the look its type style; without words nothing is drawn | To make words in a sentence large or bold |
-| `Text` | A sentence, or an identifier as `code`, as it was written | For Markdown an agent wrote, for a state, or for a label with its value. For a command to run: `Command`, which copies it |
+| `Text` | A sentence, or an identifier as `code`, as it was written. With `figures` the digits of a sentence are of one width, for a number that changes in place | For Markdown an agent wrote, for a state, or for a label with its value. For a command to run: `Command`, which copies it |
 | `KeyValue` | A few facts about one thing, each a label and a typed value | For the same facts of many things: a `Table`. For the one number that matters: a `Stat` |
 | `Progress` | How much of a known amount is done: a bar, or a segment for each of up to 24 steps. Without a total it says that the total is not known | For something that only runs: that is a state with its word. For a share that is not on its way to be complete |
 | `Link` | A place in the control room, or an `http` or `https` address, which opens in a new tab. Any other address is drawn as text and not followed | For something that changes anything: that is a button |

@@ -40,10 +40,16 @@ function costLine({ today, week }: CardData["cost"]): string {
   return `Cost ${first} today, ${second} in 7 days`;
 }
 
+/** How many tasks of a factory are held, and how many have a gate that nobody answered yet. */
+interface Waiting {
+  readonly held: number;
+  readonly atOpenGate: number;
+}
+
 /** What asks for a person first, then what is under way, then what is over: the end may be cut. */
 const stateCounts = (
   { counts, openGates }: CardData,
-  held: number,
+  { held, atOpenGate }: Waiting,
 ): StateCount[] => [
   { tone: "bad", word: "failed", count: counts.failed },
   {
@@ -54,6 +60,12 @@ const stateCounts = (
   { tone: "warning", word: "held", count: held },
   { tone: "pending", word: "running", count: counts.running },
   { tone: "pending", word: "retrying", count: counts.waiting_retry },
+  // A task stays at its gate after the answer, until a runner takes it.
+  {
+    tone: "neutral",
+    word: "at an answered gate",
+    count: counts.waiting_gate - atOpenGate,
+  },
   { tone: "neutral", word: "queued", count: counts.queued },
   { tone: "good", word: "done", count: counts.completed },
   { tone: "neutral", word: "cancelled", count: counts.cancelled },
@@ -126,10 +138,10 @@ function FilesFinding({ card }: { readonly card: CardData }) {
 function FactoryCard(props: {
   readonly card: CardData;
   readonly title: string;
-  readonly held: number;
+  readonly waiting: Waiting;
   readonly hold: Hold;
 }) {
-  const { card, title, held, hold } = props;
+  const { card, title, waiting, hold } = props;
   const completed =
     card.completedWeek === undefined
       ? "Completed in 7 days: not available"
@@ -137,9 +149,9 @@ function FactoryCard(props: {
   return (
     <Section title={title} level={3} compact>
       <Stack gap="small">
-        <StateCounts counts={stateCounts(card, held)} empty="No task yet" />
-        <Text text={completed} />
-        <Text text={costLine(card.cost)} />
+        <StateCounts counts={stateCounts(card, waiting)} empty="No task yet" />
+        <Text text={completed} figures />
+        <Text text={costLine(card.cost)} figures />
         <div {...hold}>
           <MachineFinding card={card} />
           <FilesFinding card={card} />
@@ -155,7 +167,7 @@ export function FactoryCards(props: {
   readonly hold: Hold;
 }) {
   const { data, hold } = props;
-  const { factories, problems, held = [] } = data;
+  const { factories, problems, gates, held = [] } = data;
   const columns = useColumns();
   const all = [...factories, ...problems];
   /** Two checkouts of one factory have one name. */
@@ -163,6 +175,15 @@ export function FactoryCards(props: {
     all.filter((other) => other.name === name).length > 1
       ? `${name} (${id})`
       : name;
+  const waitingOf = (id: string): Waiting => ({
+    held: held.filter(({ factory }) => factory.id === id).length,
+    // Tasks and not gates: one task may have several open.
+    atOpenGate: new Set(
+      gates
+        .filter(({ factory }) => factory.id === id)
+        .map(({ taskId }) => taskId),
+    ).size,
+  });
   return (
     <Grid columns={columns}>
       {factories.map((card) => (
@@ -170,7 +191,7 @@ export function FactoryCards(props: {
           <FactoryCard
             card={card}
             title={titleOf(card)}
-            held={held.filter(({ factory }) => factory.id === card.id).length}
+            waiting={waitingOf(card.id)}
             hold={hold}
           />
         </Item>

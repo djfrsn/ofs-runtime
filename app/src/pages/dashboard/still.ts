@@ -1,5 +1,5 @@
 /** Rows that stay where they are while the reader is at them, or at what stands under them. */
-import { type FocusEvent, useState } from "react";
+import { type FocusEvent, useEffect, useState } from "react";
 import type { LinkRow } from "../../kit/link-list.tsx";
 
 /** For an element: while the reader is at it, no row comes or goes. */
@@ -30,6 +30,10 @@ export function useStill(rows: readonly LinkRow[]): Still {
   const still = (pointed || focused) && kept.length > 0;
   // During the render, so the new rows are drawn at once and not one frame later.
   if (!still && kept !== rows) setKept(rows);
+  // An element that is taken away while it has the focus reports no blur.
+  useEffect(() => {
+    if (focused && document.activeElement === document.body) setFocused(false);
+  }, [focused, rows]);
 
   const hold = {
     onPointerEnter: () => setPointed(true),

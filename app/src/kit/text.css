@@ -39,6 +39,10 @@
   white-space: pre-wrap;
 }
 
+.ofs-text[data-figures="true"] {
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
 .ofs-code {
   display: block;
   color: var(--ofs-code-value);
