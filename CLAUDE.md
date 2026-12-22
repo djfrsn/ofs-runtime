@@ -46,6 +46,9 @@ started them read only their stage times.
    to the same records or a section to the same document go one after another. Four tasks that
    met in the task records, the read path and `docs/cli.md` once took 50 minutes to merge, 32
    conflicts in the last of them alone.
+   Two tasks that each add to one new library (a kit of components) also meet where no file
+   does: name the shared pieces in both requests and which task owns each, or run them one after
+   another. Move the main checkout only when no task is open, one at a gate included.
 2. **A watch is always running.** Every task that is not ended is covered by a running wait, for
    every state it can stop in, the gate included. When a wait fires for one task, start it again
    for the others in the same step.
