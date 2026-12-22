@@ -1015,7 +1015,11 @@ not accepted, or the task is from before digests — nothing is run for that end
 gains a step does not run it for every task it ever finished, and logs nothing on those tasks.
 Steps that were owed and are left behind this way are not silent: when a process stopped before
 it started them and the files changed since, the next process that looks at the factory logs one
-`finally.not_run` with their names and the reason, and `ofs show` prints it.
+`finally.not_run` with their names and the reason, and `ofs show` prints it. In two cases none is
+logged: while the changed files do not validate, because no process can look at the task under
+them until they are fixed; and when the process that ran the task died after the end was logged
+and before `finally.owed` was, because the log then does not hold the names of the steps (nor does
+it for an end from before that event existed).
 `ofs cancel` follows the same rule when it runs the steps itself: a task cancelled
 while the factory's files are changed and not accepted is cancelled, and its steps are not run
 (decision 282).

@@ -139,8 +139,8 @@ export function runnable(
   const task = store.getTask(taskId);
   if (!task) return false;
   if (TERMINAL_STATUSES.includes(task.status)) {
-    // Asked for every finished task at every poll of `ofs start`, so it reads the few event
-    // types that decide it and not the task's whole log.
+    // Asked for every finished task by each `ofs start` (`settled-ends.ts`), so it reads the few
+    // event types that decide it and not the task's whole log.
     // A task with no factory digest in its log ended before digests: it owes no step. One with
     // a digest may owe them; the run decides, under the factory's files as they are then.
     return (

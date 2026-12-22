@@ -7,7 +7,7 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Executor } from "../../src/exec/executor.js";
 import { FakeAgent, reply, scriptTable } from "../../src/exec/fake-agent.js";
 import { taskWorkspacePath, type FactoryPaths } from "../../src/exec/home.js";
@@ -16,6 +16,7 @@ import type { EffectiveFactory } from "../../src/model/types.js";
 import { readConfig } from "../../src/registry/config.js";
 import { registerFactory } from "../../src/registry/registry.js";
 import { openRuntime } from "../../src/runtime/runtime.js";
+import { runStartLoop } from "../../src/runtime/start.js";
 import { cli, fakeDrivers, present, useTemp } from "./helpers.js";
 
 const temp = useTemp();
@@ -264,6 +265,115 @@ describe("steps a stop left to the next process, under changed factory files", (
         expect(await run("show", taskId)).not.toContain("not-run");
       } finally {
         store.close();
+      }
+    },
+  );
+});
+
+describe("finished tasks that owe no step, while ofs start polls", () => {
+  it.each([
+    ["declares steps", (y: string) => y],
+    [
+      "declares no steps",
+      (y: string) => y.replace(/ {2}x-ofs:[\s\S]*(?= {2}stages:)/, ""),
+    ],
+  ])(
+    "are not read again until their log or the steps change, in a factory that %s",
+    async (_name, edit) => {
+      const home = temp("home");
+      const factory = temp("factory");
+      writeFinallyFactory(factory);
+      const file = join(factory, "factory.yaml");
+      const yaml = edit(readFileSync(file, "utf8"));
+      writeFileSync(file, yaml);
+      const env = { ...process.env, OFS_HOME: home };
+      await registerFactory(factory, { env });
+      const entry = present(readConfig(env).factories[0], "the factory");
+      const work = {
+        kind: "stage" as const,
+        stage: "work",
+        reply: reply.done({ summary: "done" }),
+      };
+      const rt = openRuntime({
+        env,
+        pollMs: 2,
+        driverFactory: fakeDrivers([work]).factory,
+      });
+      const quit = new AbortController();
+      let loop: Promise<unknown> = Promise.resolve();
+      try {
+        const { executor, store } = await rt.prepare(entry);
+        const ids = ["One.", "Two."].map((r) => executor.createTask(r).id);
+        for (const id of ids)
+          expect((await executor.run(id)).status).toBe("completed");
+
+        // Every read of one task's events or lease; each poll lists the tasks once.
+        const reads = [
+          vi.spyOn(store, "rawTaskEvents"),
+          vi.spyOn(store, "leaseOwner"),
+        ];
+        const readsOf = (id: string) =>
+          reads.flatMap((r) => r.mock.calls).filter(([task]) => task === id)
+            .length;
+        const listed = vi.spyOn(store, "listTasks");
+        const polls = (more: number) => {
+          const until = listed.mock.calls.length + more;
+          return vi.waitFor(
+            () => expect(listed.mock.calls.length).toBeGreaterThan(until),
+            { interval: 2, timeout: 10_000 },
+          );
+        };
+        const said: string[] = [];
+        loop = runStartLoop(rt, {
+          signal: quit.signal,
+          log: (line) => said.push(line),
+        });
+        await polls(2);
+        const first = ids.map(readsOf);
+        for (const n of first) expect(n).toBeGreaterThan(0);
+        await polls(10);
+        expect(ids.map(readsOf)).toEqual(first);
+        expect(said).toEqual([]);
+
+        // An end event another process adds: that task is looked at again, the other is not.
+        const [one, two] = [present(ids[0], "one"), present(ids[1], "two")];
+        const end = present(
+          store.eventsOf(one, ["task.completed"])[0],
+          "the end",
+        );
+        store.append(
+          one,
+          [
+            {
+              type: "finally.owed",
+              payload: { end: "completed", endSeq: end.seq, steps: ["other"] },
+            },
+          ],
+          { runId: `${one}/root` },
+        );
+        const running = (id: string) =>
+          `running ${entry.name} ${id} (completed)`;
+        await vi.waitFor(() => expect(said).toContain(running(one)), {
+          timeout: 10_000,
+        });
+        await polls(2);
+        expect(said).not.toContain(running(two));
+
+        // Other steps in the registered folder: every finished task may owe one of them.
+        writeFileSync(
+          file,
+          yaml.replace(
+            "  stages:\n",
+            `${yaml.includes("finally:") ? "" : "  x-ofs:\n    finally:\n"}      - name: third\n        shell: sh\n        command: "true"\n  stages:\n`,
+          ),
+        );
+        await vi.waitFor(() => expect(said).toContain(running(two)), {
+          timeout: 10_000,
+        });
+      } finally {
+        quit.abort();
+        await loop;
+        await rt.close();
       }
     },
   );
