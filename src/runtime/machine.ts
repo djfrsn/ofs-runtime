@@ -70,8 +70,10 @@ interface HeldRuntime extends Held {
 type StopAsked =
   /** No process is recorded. */
   | { kind: "none" }
-  /** One is recorded, but it is dead or its heartbeat stopped. */
+  /** One is recorded, but no process has its id any more. */
   | { kind: "gone"; pid: number }
+  /** A process with its id runs, but its heartbeat stopped: it hangs, or the id is another's by now. */
+  | { kind: "stalled"; pid: number }
   /** It runs a version that does not look for the request. */
   | { kind: "deaf"; pid: number }
   /** The request is written; `steps` is how many steps the process ran then. */
@@ -347,7 +349,8 @@ export class MachineState {
     };
   }
 
-  private stopAsked(owner: string): StopHow | undefined {
+  /** What was asked of the process that holds or held the lock as `owner`, until the next one takes it. */
+  stopAsked(owner: string): StopHow | undefined {
     try {
       const row = stopRowSchema.parse(
         this.db
@@ -366,7 +369,8 @@ export class MachineState {
       const current = this.runtimeProcess();
       if (current === undefined) return { kind: "none" };
       const { pid } = current;
-      if (!current.alive) return { kind: "gone", pid };
+      if (!pidAlive(pid)) return { kind: "gone", pid };
+      if (!current.alive) return { kind: "stalled", pid };
       const { owner } = ownerRowSchema.parse(
         this.db
           .prepare("SELECT owner FROM processes WHERE name = 'start'")

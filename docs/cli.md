@@ -608,18 +608,31 @@ the runtime process (pid 41234) stopped: waited 3m 12s for 2 running steps
 
 `--now` does not wait. The agents and commands that run are stopped, their steps are not
 committed, and the process exits within a few seconds (with code 130), as after a second Ctrl-C.
-The next start runs those steps again, so an agent's turn that was cut is paid for again. It also
-works while an `ofs stop` without it is waiting.
+It is no error of the task: its log gets one `work.stopped` event with the reason `quit`. What the
+next start does depends on the step that was cut:
+
+| Step that was cut | At the next start |
+| --- | --- |
+| an agent's turn (a stage's, an edge's, a gate's) | It is asked again, and paid for again. |
+| a check, a gate's `openIf` command, a setup step (`x-ofs.setup`) | It runs again. |
+| a command stage (`x-ofs.run`) | It does **not** run again by itself, because it may have had effects: the task fails with a reason that says so, and `ofs retry` runs the command again ([`execution.md`](execution.md#a-command-stage)). |
+| a step of `x-ofs.finally` | It is not run again, and `ofs show` says so. The steps after it run. |
+
+It also works while an `ofs stop` without it is waiting; that one then says that it was overtaken.
 
 With no runtime process, or when a dead one only left its heartbeat behind, it says so and exits 0
 at once. It exits 1, with the reason, when the process cannot be asked (it runs a version from
-before this command: stop that one with Ctrl-C) and when it was asked but no longer answers and
-does not exit. The request is written to `runtime.db`, where the process looks for it, and is no
+before this command: stop that one with Ctrl-C), when a process with the recorded id still runs but
+its heartbeat stopped (nothing is asked of it: it hangs, the machine was asleep a moment ago, or
+the id belongs to another program by now), and when it was asked but no longer answers and does not
+exit. The request is written to `runtime.db`, where the process looks for it, and is no
 signal, so it works the same on Windows. A foreground `ofs run` or `ofs resume` is not a runtime
 process and is not stopped.
 
 An agent of a running task is refused (exit code 2, `OFS_AGENT_SESSION` is set): it would wait for
-its own turn.
+its own turn. A command the runtime runs (a command stage, a check, a setup or `finally` step) is
+not refused: do not run `ofs stop` or `ofs restart` there, because it waits for its own step until
+that step's time limit.
 
 ### `ofs restart [--drain]`
 

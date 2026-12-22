@@ -89,6 +89,7 @@ describe("people's interventions and the runtime's own events", () => {
           newEvent("runner.stopped", { runner: "r1", status: "completed" }),
           newEvent("error", { during: "turn", message: "boom" }),
           newEvent("work.stopped", { during: "turn", reason: "cancelled" }),
+          newEvent("work.stopped", { during: "turn", reason: "quit" }),
         ],
         false,
       ).map((l) => l.replace(/^\S+ #\d+ /, "")),
@@ -101,6 +102,7 @@ describe("people's interventions and the runtime's own events", () => {
       "runner stopped (completed)",
       "error during turn: boom",
       "turn stopped: the task was cancelled",
+      "turn stopped: the runtime was told to quit",
     ]);
   });
 

@@ -64,7 +64,7 @@ import {
   setupSteps,
   type FinallyStep,
 } from "./finally-steps.js";
-import { stoppedByCancel, watchRun, workStopped } from "./cancel-watch.js";
+import { stoppedFor, watchRun, workStopped } from "./cancel-watch.js";
 import { runCommand, runShellCommand, type CommandResult } from "./commands.js";
 import {
   ConfigError,
@@ -261,12 +261,16 @@ export interface RunSignals {
   stop?: AbortSignal | undefined;
   /** Aborted: the work in flight is stopped at once and its step is not committed. */
   quit?: AbortSignal | undefined;
+  /** Called before each step: aborts the signals above for a request nobody has read yet. */
+  look?: () => void;
 }
 
 export interface RunOutcome {
   taskId: string;
   status: TaskStatus;
   failureReason?: string;
+  /** The phase whose work `RunSignals.quit` stopped, when it stopped some. */
+  cut?: Phase["kind"];
   /** Open gates of the task (when `status` is `waiting_gate`). */
   openGates: GateRecord[];
 }
@@ -288,10 +292,20 @@ interface RunState {
   runner: string;
 }
 
-/** What ends the steps of a run: `signal` stops the work in flight, `stop` only what comes after it. */
+/** What ends the steps of a run. */
 interface StepSignals {
+  /** Aborted: the work in flight is stopped. */
   signal: AbortSignal;
-  stop: AbortSignal | undefined;
+  /** Asked before each step: whether no other one may start. */
+  stopping: () => boolean;
+}
+
+/** Where a run is. */
+interface RunAt {
+  /** What an error of the run is logged with. */
+  during: string;
+  /** `RunOutcome.cut`. */
+  cut?: Phase["kind"];
 }
 
 type EdgesPhase = Extract<Phase, { kind: "edges" }>;
@@ -726,7 +740,11 @@ export class Executor {
       );
     }
     let crashed = false;
-    const at = { during: "prepare workspace" };
+    const at: RunAt = { during: "prepare workspace" };
+    const stopping = () => {
+      signals.look?.();
+      return signals.stop?.aborted === true;
+    };
     try {
       // A task that only owes its `finally` steps prepares no workspace: the steps run in the
       // task folder, which exists however the task ended.
@@ -734,7 +752,7 @@ export class Executor {
         try {
           await this.stepUntilSettled(taskId, runner, at, {
             signal: watch.signal,
-            stop: signals.stop,
+            stopping,
           });
         } finally {
           // No agent process outlives the run that started it, a run that stops at a gate
@@ -745,9 +763,11 @@ export class Executor {
       // The steps of `x-ofs.finally`, after the event of the end and before the run slot is
       // given up (the caller releases it when this returns).
       at.during = "finally";
-      await this.runFinally(taskId);
+      await this.runFinally(taskId, stopping);
       if (runner.started) this.appendRunnerEvent(taskId, runner, "stopped");
-      return this.outcome(taskId);
+      const outcome = this.outcome(taskId);
+      if (at.cut !== undefined) outcome.cut = at.cut;
+      return outcome;
     } catch (error) {
       if (isSimulatedCrash(error)) {
         crashed = true;
@@ -765,16 +785,15 @@ export class Executor {
   /**
    * Steps the task until it finishes or stops waiting for something: a gate answer, or the time
    * the next run of a command stage is due. `at.during` is what an error of a step is logged
-   * with (the phase it happened in). No step starts once `stop` is aborted.
+   * with (the phase it happened in). No step starts once `stopping` says so.
    */
   private async stepUntilSettled(
     taskId: string,
     runner: RunnerState,
-    at: { during: string },
+    at: RunAt,
     signals: StepSignals,
   ): Promise<void> {
-    const { signal } = signals;
-    const stopping = () => signals.stop?.aborted === true;
+    const { signal, stopping } = signals;
     if (stopping()) return;
     const ask: WorkspaceRequest = {
       paths: this.store.paths,
@@ -805,9 +824,16 @@ export class Executor {
           pos,
         );
       } catch (error) {
-        // The task was cancelled and the work in flight stopped for it: that is no failure.
-        if (!stoppedByCancel(signal) || isSimulatedCrash(error)) throw error;
-        this.recordStopped(taskId, runner, pos, error);
+        // The work in flight was stopped for a cancel or a quit: that is no failure.
+        const reason = stoppedFor(signal);
+        if (reason === undefined || isSimulatedCrash(error)) throw error;
+        this.recordStopped(
+          taskId,
+          runner,
+          pos,
+          workStopped(at.during, reason, error),
+        );
+        if (reason === "quit") at.cut = pos.phase.kind;
         return;
       }
       if (!commit) return; // waiting for a gate answer or for the next run of a command
@@ -825,8 +851,8 @@ export class Executor {
   private async setup(
     taskId: string,
     runner: RunnerState,
-    at: { during: string },
-    { signal, stop }: StepSignals,
+    at: RunAt,
+    { signal, stopping }: StepSignals,
   ): Promise<boolean> {
     const steps = setupSteps(this.factory);
     if (steps.length === 0) return true;
@@ -837,7 +863,7 @@ export class Executor {
       steps,
       commands: this.commands,
       signal,
-      stop,
+      stopping,
       onStep: () =>
         this.store.transaction(() => {
           const lease = this.store.leaseOwner(taskId);
@@ -869,9 +895,13 @@ export class Executor {
   /**
    * The steps of `x-ofs.finally` the task's end still owes (docs/execution.md). Called after the
    * loop of `run`, and on a task that is already finished, which is how an end whose steps did
-   * not all finish is completed by the next process that looks at the factory.
+   * not all finish is completed by the next process that looks at the factory. So a stop may
+   * leave the steps that have not started to that process.
    */
-  private async runFinally(taskId: string): Promise<void> {
+  private async runFinally(
+    taskId: string,
+    stopping: () => boolean,
+  ): Promise<void> {
     const steps = this.finally();
     if (steps.length === 0) return;
     await runFinallySteps({
@@ -879,6 +909,7 @@ export class Executor {
       taskId,
       steps,
       commands: this.commands,
+      stopping,
     });
   }
 
@@ -975,23 +1006,19 @@ export class Executor {
     }
   }
 
-  /** One `work.stopped` for the step a cancel stopped; the task stays `cancelled`. */
+  /** One `work.stopped` for the step a cancel or a quit stopped; status and position stay. */
   private recordStopped(
     taskId: string,
     runner: RunnerState,
     pos: Position,
-    error: unknown,
+    stopped: NewEvent,
   ): void {
     this.store.transaction(() => {
       const lease = this.store.leaseOwner(taskId);
       if (!lease || lease.owner !== runner.owner) return;
       if (!runner.started) this.appendRunnerEvent(taskId, runner, "started");
       const stage = "stage" in pos.phase ? pos.phase.stage : undefined;
-      this.store.append(
-        taskId,
-        [workStopped(pos.phase.kind, error)],
-        this.scopeContext(pos, stage),
-      );
+      this.store.append(taskId, [stopped], this.scopeContext(pos, stage));
     });
   }
 

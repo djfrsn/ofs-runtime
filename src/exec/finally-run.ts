@@ -64,6 +64,8 @@ export interface FinallyRunOptions {
   commands: CommandEnvRule;
   /** Called before each step runs, so `ofs cancel` can print it. */
   onStep?: (step: FinallyStep) => void;
+  /** Asked before each step: true leaves it and the ones after it to the next process. */
+  stopping?: () => boolean;
 }
 
 /** The task's branch as its log records it, or the empty string when it has none. */
@@ -103,6 +105,7 @@ export async function runFinallySteps(
   for (const [index, step] of steps.entries()) {
     const state = states[index];
     if (state === undefined || state.ended || state.dangling) continue;
+    if (options.stopping?.() === true) break;
     options.onStep?.(step);
     result.ran.push(await runStep({ options, step, index, end, context, dir }));
   }
@@ -291,8 +294,8 @@ export interface SetupRunOptions {
   commands: CommandEnvRule;
   /** Aborted when the task is cancelled: the step running is killed and nothing more runs. */
   signal?: AbortSignal;
-  /** Aborted when the runtime process stops: the step running ends, and no other one starts. */
-  stop?: AbortSignal | undefined;
+  /** Asked before each step: true when the runtime process stops, and no other one starts. */
+  stopping?: () => boolean;
   /** Called before each step runs. */
   onStep?: (step: FinallyStep) => void;
 }
@@ -324,7 +327,7 @@ export async function runSetupSteps(
   };
   const dir = taskWorkspacePath(store.paths, taskId);
   for (const { step, index } of owed) {
-    if (options.stop?.aborted) return { kind: "stopped" };
+    if (options.stopping?.() === true) return { kind: "stopped" };
     options.onStep?.(step);
     const exec: StepExec = {
       store,

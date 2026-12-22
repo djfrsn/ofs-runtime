@@ -130,7 +130,7 @@ worker must have a role. The runtime then:
 - **Finds the author**: the worker of the latest stage that committed changes in this task
   (`workspace.committed`), not counting review stages. Without a commit, the worker of the
   latest stage that ended. `x-ofs.review.author: <worker>` names it instead. The author's model is
-  the one its last turn was started on, also when its role was mapped to another since.
+  the one of its last turn before that commit, also when its role was mapped to another since.
 - **Computes the risk tier** (below). At `low` there is no reviewer turn.
 - **Picks the reviewer** (below) and starts it in a **new session** on every visit, whatever
   `x-ofs.session` says.

@@ -22,22 +22,30 @@ function duration(ms: number): string {
     : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
 }
 
-/** One sentence for how the stop ended. */
+/** What the next start does about steps that were cut (docs/cli.md, `ofs stop --now`). */
+const CUT_STEPS =
+  "at the next start each task goes on from its last committed step: a turn, check or setup step that was cut runs again, a command stage that was cut fails its task until ofs retry, and a finally step that was cut is not run again";
+
+/** How the stop ended, on one line. */
 function sentence(result: StopResult): string {
   switch (result.kind) {
     case "none":
       return "no runtime process is running on this OFS_HOME";
     case "gone":
       return `the runtime process (pid ${result.pid}) is gone, and only its old heartbeat was left`;
+    case "stalled":
+      return `process ${result.pid}, recorded as the runtime process, still runs, but its heartbeat stopped, so nothing was asked of it; when the machine was asleep try again in a minute, end the process by hand if it hangs, and if it is another program by now, ofs start takes over`;
     case "deaf":
       return `the runtime process (pid ${result.pid}) runs a version that does not know ofs stop; stop it this once with Ctrl-C in its terminal`;
     case "silent":
       return `the runtime process (pid ${result.pid}) was asked to stop, but it no longer answers and has not exited; look at that process, and end it by hand if it hangs`;
     case "quit":
-      return `the runtime process (pid ${result.pid}) quit in ${duration(result.ms)} without waiting for ${stepCount(result.steps)}; the tasks go on from their last committed step at the next start`;
+      return result.overtaken
+        ? `the runtime process (pid ${result.pid}) quit at once: after ${duration(result.ms)} an ofs stop --now overtook this wait for ${stepCount(result.steps)}; ${CUT_STEPS}`
+        : `the runtime process (pid ${result.pid}) quit in ${duration(result.ms)} without waiting for ${stepCount(result.steps)}; ${CUT_STEPS}`;
     case "stopped":
       return result.died
-        ? `the runtime process (pid ${result.pid}) died while ${stepCount(result.steps)} had to end (waited ${duration(result.ms)}); the tasks go on from their last committed step at the next start`
+        ? `the runtime process (pid ${result.pid}) died while ${stepCount(result.steps)} had to end (waited ${duration(result.ms)}); ${CUT_STEPS}`
         : `the runtime process (pid ${result.pid}) stopped: waited ${duration(result.ms)} for ${stepCount(result.steps)}`;
   }
 }
@@ -57,7 +65,7 @@ async function stop(
         );
     },
   });
-  const stopped = result.kind !== "deaf" && result.kind !== "silent";
+  const stopped = !["stalled", "deaf", "silent"].includes(result.kind);
   if (stopped) io.stdout(`${sentence(result)}\n`);
   else io.stderr(`error: ${sentence(result)}\n`);
   return stopped;

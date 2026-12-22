@@ -16,6 +16,8 @@ export function stepCount(steps: number): string {
 interface StopWatch {
   stop: AbortSignal;
   quit: AbortSignal;
+  /** Reads the request now: one written before a step starts is seen before that step. */
+  look(): void;
   /** Ends the watch. */
   end(): void;
 }
@@ -29,23 +31,27 @@ interface StopWatchAsk {
   onAsked: (how: StopHow) => void;
 }
 
-/** Looks for the request on a timer of its own: it is seen while the loop waits for a step too. */
+/**
+ * Looks for the request on a timer of its own, so it is seen while the loop waits for a step too,
+ * and whenever `look` is called.
+ */
 export function watchStop(ask: StopWatchAsk): StopWatch {
   const stop = new AbortController();
   const quit = new AbortController();
   let seen: StopHow | undefined;
-  const timer = setInterval(() => {
+  const look = () => {
     const how = ask.asked();
     if (how === undefined || how === seen) return;
     seen = how;
     ask.onAsked(how);
     stop.abort();
-    if (how === "now")
-      quit.abort(new Error("the runtime process was asked to quit at once"));
-  }, ask.everyMs);
+    if (how === "now") quit.abort();
+  };
+  const timer = setInterval(look, ask.everyMs);
   return {
     stop: ask.signal ? AbortSignal.any([ask.signal, stop.signal]) : stop.signal,
     quit: quit.signal,
+    look,
     end: () => clearInterval(timer),
   };
 }
@@ -76,14 +82,16 @@ export type StopResult =
   | { kind: "none" }
   /** A process that is gone had left its lock behind. */
   | { kind: "gone"; pid: number }
+  /** A process with its id runs, but its heartbeat had stopped: nothing was asked. */
+  | { kind: "stalled"; pid: number }
   /** It runs a version that does not look for the request: nothing was asked. */
   | { kind: "deaf"; pid: number }
   /** It was asked, but its heartbeat stopped, or it gave up its lock and does not exit. */
   | { kind: "silent"; pid: number }
   /** It exited after its running steps; `died` when it was gone before it gave up its lock. */
   | (Asked & { kind: "stopped"; ms: number; died: boolean })
-  /** It quit at once. */
-  | (Asked & { kind: "quit"; ms: number });
+  /** It quit at once; `overtaken` when this call waited and another one asked for that. */
+  | (Asked & { kind: "quit"; ms: number; overtaken: boolean });
 
 /** Asks the runtime process of this home to stop, and waits until it has exited. */
 export async function stopRuntimeProcess(
@@ -99,14 +107,17 @@ export async function stopRuntimeProcess(
   // Counted in looks, not in time: after a machine slept the heartbeat is old for a moment.
   const patience = Math.ceil(machine.staleMs / pollMs);
   let quietLooks = 0;
+  let quit = options.now;
   while (quietLooks <= patience) {
     const at = machine.stopProgress(owner);
+    // Kept once seen: the next runtime process drops the request.
+    quit ||= machine.stopAsked(owner) === "now";
     // A runtime in this same process (an embedder) is gone with its lock.
     const exited = pid === process.pid || !pidAlive(pid);
     if (at === "dead" || (at === "released" && exited)) {
       const ms = Date.now() - began;
-      return options.now
-        ? { kind: "quit", pid, steps, ms }
+      return quit
+        ? { kind: "quit", pid, steps, ms, overtaken: !options.now }
         : { kind: "stopped", pid, steps, ms, died: at === "dead" };
     }
     quietLooks = at === "running" ? 0 : quietLooks + 1;

@@ -8,20 +8,39 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
+import { reply } from "../../src/exec/fake-agent.js";
+import { registerFactory } from "../../src/registry/registry.js";
 import { MachineState } from "../../src/runtime/machine.js";
-import { cli, useTemp } from "./helpers.js";
+import { openRuntime } from "../../src/runtime/runtime.js";
+import { runStartLoop } from "../../src/runtime/start.js";
+import {
+  cli,
+  fakeDrivers,
+  personEnv,
+  present,
+  sampleRules,
+  taskIdFrom,
+  useTemp,
+  writeFactory,
+} from "./helpers.js";
 
 const temp = useTemp();
 
-/** Writes the lock of a runtime process `pid` with a fresh heartbeat, as a process that cannot be asked leaves it. */
-function lockOf(home: string, pid: number): void {
+/**
+ * Writes the lock of a runtime process `pid`, as a process that cannot be asked leaves it. Its
+ * heartbeat is fresh unless the test says when the last one was.
+ */
+function lockOf(home: string, pid: number, heartbeatAt = Date.now()): void {
   MachineState.open({ OFS_HOME: home }).close();
   const db = new DatabaseSync(join(home, "runtime.db"));
   db.prepare(
     "INSERT INTO processes (name, owner, pid, started_at, heartbeat_at) VALUES ('start', 'other', ?, ?, ?)",
-  ).run(pid, Date.now(), Date.now());
+  ).run(pid, heartbeatAt, heartbeatAt);
   db.close();
 }
+
+/** The id of a process that has ended: it names nobody. */
+const deadPid = () => spawnSync(process.execPath, ["-e", ""]).pid;
 
 describe("ofs stop with nothing to stop", () => {
   it.each([["stop"], ["stop", "--now"]])(
@@ -36,17 +55,77 @@ describe("ofs stop with nothing to stop", () => {
     },
   );
 
-  it("says that the process is gone when a dead one left a fresh heartbeat", async () => {
+  it.each([
+    ["fresh", () => Date.now()],
+    ["stale", () => 0],
+  ])(
+    "says that the process is gone when a dead one left a %s heartbeat",
+    async (_, heartbeatAt) => {
+      const home = temp("home");
+      const pid = deadPid();
+      lockOf(home, pid, heartbeatAt());
+      const run = await cli(["stop"], { home });
+      expect(run).toEqual({
+        code: 0,
+        out: `the runtime process (pid ${pid}) is gone, and only its old heartbeat was left\n`,
+        err: "",
+      });
+    },
+  );
+});
+
+describe("a stop asked while a step runs", () => {
+  it("is read before the next step starts, not at the next poll", async () => {
     const home = temp("home");
-    // A process that has ended: its id names nobody.
-    const { pid } = spawnSync(process.execPath, ["-e", ""]);
-    lockOf(home, pid);
-    const run = await cli(["stop"], { home });
-    expect(run).toEqual({
-      code: 0,
-      out: `the runtime process (pid ${pid}) is gone, and only its old heartbeat was left\n`,
-      err: "",
+    const env = personEnv({ OFS_HOME: home });
+    const factory = writeFactory(temp("factory"), {
+      name: "look-factory",
+      repositories: [],
     });
+    await registerFactory(factory, { env });
+    const queued = await cli(
+      ["run", "work", "--detach", "--factory", "look-factory"],
+      { home },
+    );
+    const drivers = fakeDrivers(
+      sampleRules([
+        {
+          kind: "stage",
+          stage: "implement",
+          reply: () => {
+            // Another process asks while the turn runs, and the turn then ends at once.
+            const asking = MachineState.open(env);
+            expect(asking.askToStop("after-steps").kind).toBe("asked");
+            asking.close();
+            return reply.done(
+              { summary: "wrote change.txt" },
+              { files: { "change.txt": "ready\n" } },
+            );
+          },
+        },
+      ]),
+    );
+    // Polls once an hour: only the look before a step can see the request.
+    const runtime = openRuntime({
+      env,
+      driverFactory: drivers.factory,
+      pollMs: 3_600_000,
+    });
+    try {
+      const lines: string[] = [];
+      await runStartLoop(runtime, {
+        drain: true,
+        log: (line) => lines.push(line),
+      });
+      const entry = present(runtime.factories()[0], "the factory");
+      const events = runtime.store(entry).events(taskIdFrom(queued.out));
+      const committed = events.filter((e) => e.type === "step.committed");
+      expect(committed.at(-1)?.payload).toMatchObject({ step: "turn" });
+      expect(events.map((e) => e.type)).not.toContain("check.ran");
+      expect(lines.join("\n")).toContain("ofs stop: no new step starts");
+    } finally {
+      await runtime.close();
+    }
   });
 });
 
@@ -64,6 +143,19 @@ describe("a runtime process that cannot be asked", () => {
     const restart = await cli(["restart"], { home });
     expect(restart.err).toContain("nothing was started");
   });
+
+  it("one that still runs after its heartbeat stopped is not called gone, and ofs restart starts nothing", async () => {
+    const home = temp("home");
+    lockOf(home, process.pid, 0);
+    for (const args of [["stop"], ["stop", "--now"], ["restart", "--drain"]]) {
+      const run = await cli(args, { home });
+      expect(run.code, args.join(" ")).toBe(1);
+      expect(run.err).toContain(
+        `process ${process.pid}, recorded as the runtime process, still runs, but its heartbeat stopped`,
+      );
+      expect(run.out).toBe("");
+    }
+  });
 });
 
 describe("ofs restart", () => {
@@ -73,6 +165,14 @@ describe("ofs restart", () => {
     expect(run.out).toMatch(
       /^no runtime process is running on this OFS_HOME\nruntime started: .* \(drain\)\nruntime stopped/,
     );
+  });
+
+  it("starts when a dead process left a stale heartbeat", async () => {
+    const home = temp("home");
+    lockOf(home, deadPid(), 0);
+    const run = await cli(["restart", "--drain"], { home });
+    expect(run.code, run.err).toBe(0);
+    expect(run.out).toMatch(/ is gone, .*\nruntime started: /);
   });
 
   it("leaves the running process alone when the machine config is invalid", async () => {

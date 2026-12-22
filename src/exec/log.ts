@@ -112,6 +112,12 @@ function describe(e: OfsEvent, taskPrefix: string): string | undefined {
   return undefined;
 }
 
+/** Why work in flight was stopped (`work.stopped`). */
+const STOPPED_FOR = {
+  cancelled: "the task was cancelled",
+  quit: "the runtime was told to quit",
+};
+
 /** A task's own events, its runners and errors. */
 function describeTaskEvent(
   e: OfsEvent,
@@ -137,7 +143,7 @@ function describeTaskEvent(
     case "error":
       return `error during ${e.payload.during}: ${e.payload.message}`;
     case "work.stopped":
-      return `${e.payload.during} stopped: the task was ${e.payload.reason}`;
+      return `${e.payload.during} stopped: ${STOPPED_FOR[e.payload.reason]}`;
     default:
       return undefined;
   }

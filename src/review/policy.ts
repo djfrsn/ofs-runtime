@@ -167,17 +167,26 @@ function findAuthor(
 }
 
 /**
- * The author with the adapter and model its last turn was started on. The machine's mapping of
- * its role may have been edited since, and the reviewer has to be independent of the model that
- * wrote the change, not of the one the next turn would use.
+ * The author with the adapter and model that wrote the change: those of the last stage turn
+ * before its latest commit, in the stage that committed; without a commit, of its last stage
+ * turn. The machine's mapping of its role may have been edited since, and a later turn of the
+ * same worker may have run on another model and changed nothing.
  */
 function asItRan(
   events: readonly OfsEvent[],
   author: string,
-  worker: EffectiveWorker | undefined,
+  factory: EffectiveFactory,
 ): EffectiveWorker | undefined {
-  const ran = events.findLast(
-    (e) => e.type === "turn.started" && e.worker === author,
+  const worker = factory.workers[author];
+  const own = events.filter(
+    (e) => e.worker === author && !isReviewStage(factory, e.stage),
+  );
+  const wrote = own.findLast((e) => e.type === "workspace.committed");
+  const ran = own.findLast(
+    (e) =>
+      e.type === "turn.started" &&
+      e.payload.kind === "stage" &&
+      (wrote === undefined || (e.stage === wrote.stage && e.seq < wrote.seq)),
   );
   if (!worker || ran?.adapter === undefined || ran.model === undefined)
     return worker;
@@ -323,9 +332,7 @@ export class ReviewPolicy {
         `stage ${stage.name} is staffed by unknown worker ${stage.worker}`,
       );
     const author = findAuthor(events, factory, settings);
-    const authorModel = this.authorModel(
-      asItRan(events, author, factory.workers[author]),
-    );
+    const authorModel = this.authorModel(asItRan(events, author, factory));
     const tier: RiskTier = risk.tier;
     const choice = chooseReviewer(
       reviewerCandidates(

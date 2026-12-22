@@ -212,6 +212,10 @@ function reportFailure(
 
 /** How a run ended, for its line in the log. */
 function outcomeText(outcome: RunOutcome): string {
+  if (outcome.cut === "command")
+    return "stopped in its command, which may have had effects: the next start fails the task, and ofs retry runs the command again";
+  if (outcome.cut !== undefined)
+    return `stopped during ${outcome.cut}; the next start runs that step again`;
   const gate = outcome.openGates[0];
   // Only a stop ends a run whose task could go on.
   const status =

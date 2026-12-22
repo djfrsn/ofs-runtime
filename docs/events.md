@@ -119,7 +119,7 @@ carry `trigger` on their `task.created`.
 | `runner.started` | `runner`, `takeover?: { previousRunner }` | first step of a `run` call that does work, or at once when it took over a stale lease |
 | `runner.stopped` | `runner`, `status` | a `run` call that did work returns normally. Missing after a crash |
 | `error` | `during` (phase), `message`, `cut?` | the driver or workspace provider threw. Position unchanged |
-| `work.stopped` | `during` (the phase whose work was stopped: `turn`, `checks`, `command`, `gates`, `edges`), `reason` (`cancelled`), `message?` (what the stopped work ended with, for example the driver's error of the cancelled turn) | the task was cancelled while a runner worked on it, and the runner stopped the agent turn or the command in flight ([execution.md](execution.md#a-cancel-while-a-runner-works)). After `task.cancelled`; status and position unchanged. Not in a deterministic trace |
+| `work.stopped` | `during` (the phase whose work was stopped: `turn`, `checks`, `command`, `gates`, `edges`), `reason` (`cancelled`, `quit`), `message?` (what the stopped work ended with, for example the driver's error of the cancelled turn) | the runner stopped the agent turn or the command in flight, because the task was cancelled while it worked on it (after `task.cancelled`) or because the runtime process was told to quit at once with `ofs stop --now` ([execution.md](execution.md#a-cancel-while-a-runner-works)). Status and position unchanged. Not in a deterministic trace |
 
 `cut` is set when the error is a turn the runtime cut (docs/harness.md), so a
 reader can tell a stalled agent from one that hit a hard limit without reading

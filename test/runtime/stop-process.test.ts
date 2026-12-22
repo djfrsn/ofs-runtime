@@ -154,9 +154,7 @@ const steps = (events: readonly OfsEvent[]) =>
 const count = (events: readonly OfsEvent[], type: OfsEvent["type"]) =>
   events.filter((e) => e.type === type).length;
 
-// As the other tests of the built CLI with an agent child: on the Windows runner one start takes
-// 5 to 11 s, beyond the default for a test (cli-binary-agent.test.ts).
-describe("stopping a real runtime process", { timeout: 60_000 }, () => {
+describe("stopping a real runtime process", () => {
   it("ofs stop: the turn ends and is committed, no step follows, the process exits, then stop returns", async () => {
     const held = await heldTask();
     const start = ofs(held.home, "start");
@@ -203,6 +201,16 @@ describe("stopping a real runtime process", { timeout: 60_000 }, () => {
     const left = await eventsOf(held);
     expect(steps(left)).toEqual(before);
     expect(count(left, "turn.completed")).toBe(0);
+    // The quit was asked for: the log says so, and nothing counts as an error.
+    expect(count(left, "error")).toBe(0);
+    expect(left.find((e) => e.type === "work.stopped")?.payload).toMatchObject({
+      during: "turn",
+      reason: "quit",
+    });
+    expect(start.out).toContain(
+      `${held.task} stopped during turn; the next start runs that step again`,
+    );
+    expect(start.out).toContain("runtime stopped: 1 run, 0 with errors");
 
     writeFileSync(held.go, "");
     const next = ofs(held.home, "start", "--drain");
@@ -214,6 +222,23 @@ describe("stopping a real runtime process", { timeout: 60_000 }, () => {
     expect(count(events, "stage.started")).toBe(1);
     expect(count(events, "turn.started")).toBe(2);
     expect(count(events, "turn.completed")).toBe(1);
+  });
+
+  it("ofs stop that waits says so when an ofs stop --now overtakes it", async () => {
+    const held = await heldTask();
+    const start = ofs(held.home, "start");
+    await fileWritten(`${held.go}.asked`);
+
+    const waiting = ofs(held.home, "stop");
+    await waiting.said("waiting for 1 running step to end");
+    const now = ofs(held.home, "stop", "--now");
+    expect(await now.exited, now.out).toBe(0);
+    expect(await waiting.exited, waiting.out).toBe(0);
+    expect(await start.exited, start.out).toBe(130);
+    expect(waiting.out).toMatch(
+      /quit at once: after \d+s an ofs stop --now overtook this wait for 1 running step;/,
+    );
+    expect(waiting.out).not.toContain("stopped: waited");
   });
 
   it("ofs restart: the old process exits after its step, the new one holds the home and the task goes on", async () => {

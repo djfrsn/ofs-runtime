@@ -38,11 +38,32 @@ function rejectedAttempt(attempt: number, during: () => void): FakeRule {
   };
 }
 
-/** Queues a task and runs it to its end in one `ofs start --drain`; `rules` get the home. */
-async function runTask(rules: (home: string) => FakeRule[]) {
-  const { home, repo } = await registered(temp, ANTHROPIC_ONLY, {
+/** Puts a stage of the implementer, which changes no file, between implement and review. */
+function withExplainStage(factory: string): void {
+  const file = join(factory, "factory.yaml");
+  writeFileSync(
+    file,
+    readFileSync(file, "utf8")
+      .replace("to: review", "to: explain")
+      .replace(
+        /^( +)review:$/m,
+        "$1explain:\n$1  worker: implementer\n$1  prompt: Say what changed.\n$1  outputs: A summary.\n$1  to: review\n$1review:",
+      ),
+  );
+}
+
+/**
+ * Queues a task and runs it to its end in one `ofs start --drain`; `rules` get the home, and
+ * `change` may edit the factory's files before the task is made.
+ */
+async function runTask(
+  rules: (home: string) => FakeRule[],
+  change: (factory: string) => void = () => undefined,
+) {
+  const { home, repo, factory } = await registered(temp, ANTHROPIC_ONLY, {
     defaults: { maxAttempts: 3 },
   });
+  change(factory);
   const config = readFileSync(join(home, "config.yaml"), "utf8");
   const drivers = fakeDrivers(reviewRules({ extra: rules(home) }));
   const opts = { home, driverFactory: drivers.factory };
@@ -122,6 +143,40 @@ describe("a role edited while a task runs", () => {
       independence: "different-family",
     });
     expect(run.modelsOf("review")).toEqual(["gpt-6.1-sol"]);
+  });
+
+  it("does not make a later turn that changed nothing the author", async () => {
+    const run = await runTask(
+      (home) => [
+        {
+          kind: "stage",
+          stage: "implement",
+          reply: () => {
+            edit(home, (roles) => {
+              roles["worker"] = { adapter: "codex", model: "gpt-6.1-sol" };
+            });
+            return reply.done(
+              { summary: "done" },
+              { files: { "src/greet.js": "export const greet = 1;\n" } },
+            );
+          },
+        },
+        {
+          kind: "stage",
+          stage: "explain",
+          reply: reply.done({ summary: "a greeting" }),
+        },
+      ],
+      withExplainStage,
+    );
+    // The same worker ran again on the new model before the review, and committed nothing.
+    expect(run.modelsOf("explain")).toEqual(["gpt-6.1-sol"]);
+    const assigned = run.log.find((e) => e.type === "review.assigned");
+    expect(assigned?.payload).toMatchObject({
+      author: "implementer",
+      authorAdapter: "claude-code",
+      authorModel: "opus",
+    });
   });
 });
 

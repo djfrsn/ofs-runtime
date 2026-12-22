@@ -215,6 +215,11 @@ not one the process knows), a process that read a valid config before goes on wi
 prints one line with the file and the error, once until the error changes. A command that starts
 with an invalid file refuses it, as before.
 
+For a role this machine cannot run, that holds only while the process keeps the factory's build,
+which is while one of the factory's tasks runs. The next build is made with the roles as the file
+has them: it is refused, `ofs start` prints why and skips the factory until the file is fixed (it
+looks again every minute), and its tasks wait where they are; none of them fails.
+
 ## Where a factory is read from
 
 A registered factory's definition — `factory.yaml`, its workers, prompts, scorers and every

@@ -1427,6 +1427,10 @@ of a turn that may not change files), collecting proof, a delivery and posting
 a review. A cancel during one of them takes effect when it returns: the step is
 dropped at its commit, as before, and no `work.stopped` is written.
 
+`ofs stop --now` stops the work in flight through the same signal. The event then has the reason
+`quit`, and the task keeps its status and position for the next start; what that start does with
+each kind of step is in [`cli.md`](cli.md#ofs-stop---now).
+
 ### Agent processes end with the run
 
 When a run of a task ends — the task completed, failed, was cancelled, stopped

@@ -90,13 +90,17 @@ function ErrorBody(props: BodyProps) {
   );
 }
 
-/** Work in flight that was stopped because the task was cancelled while it ran. */
+/** Work in flight that was stopped: the task was cancelled, or the runtime told to quit. */
 function WorkStopped(props: BodyProps) {
   const p = workStopped.parse(props.event.payload);
+  const why =
+    p.reason === "quit"
+      ? "the runtime was told to quit"
+      : `the task was ${p.reason}`;
   return (
     <Title>
       Stopped during {p.during}
-      <Aside> · the task was {p.reason}</Aside>
+      <Aside> · {why}</Aside>
     </Title>
   );
 }
