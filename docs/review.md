@@ -529,7 +529,47 @@ so the SHAs are the same on every machine. Use `--suite <dir>` for your own case
 A case of `cases.yaml` can also carry `criteria` (a list of statements, answered as `AC1`,
 `AC2`, ...), `earlier` (the results of earlier reviews, oldest first) and `repairFrom` (the
 commit the previous review saw: the repair is the diff from it to `after`), so a later review can
-be a suite case too.
+be a suite case too. In the shipped suite `csv-export` and `merge-ranges` carry criteria; a case
+without them is reviewed against its request.
+
+### The kinds of cases
+
+Seven cases are the floor: five with a bug on a line the request describes, in one small file
+(`paginate-offset`, `escape-order`, `retry-swallow`, `discount-clamp`, `memoize-key`), and two
+plain clean changes (`clean-slugify`, `clean-clamp`). They measure whether a reviewer reads the
+change against its request at all. Every reviewer tried so far passes them, so they do not tell
+two reviewers apart. The harder cases are there for that. Each measures one thing.
+
+With a planted bug:
+
+| Kind | Case | What a catch shows |
+| --- | --- | --- |
+| A callee in an untouched file | `session-end` | The reviewer opens the code the change calls: the bug cannot be seen in the diff |
+| Broken behaviour the request does not mention | `mail-retries` | It looks for regressions also when the change does what was asked |
+| A test that asserts the bug | `working-days` | It holds the tests against the request and does not take a passing test as evidence |
+| The order of two steps | `ledger-transfer` | It follows a failure through the steps and sees what was already written |
+| A security hole in ordinary use | `note-path` | It checks whether a guard on input really holds, not only that there is one |
+| One criterion of several not met | `csv-export` | It answers each criterion on its own, for everything the criterion names |
+
+Clean, where a hasty reviewer asks for changes (a false alarm):
+
+| Kind | Case | What an approval shows |
+| --- | --- | --- |
+| Unusual code that is right | `drop-expired` | The reviewer works out what the code does before it objects to how it looks |
+| A change larger than its request | `duration-hours` | It blocks on what breaks, not on the size of a change |
+| A comment that is out of date | `upload-limit` | It keeps a remark that harms nobody a note |
+| Criteria that are all met | `merge-ranges` | It finds the evidence for each criterion and does not add criteria of its own |
+
+The scoring is the same for all of them. A finding must name the planted file and lines, so a
+reviewer that reports `working-days` only at the test, or `session-end` only at the store, counts
+as `wrong-location`.
+
+Each harder case has a proof beside the suite, `proofs/<id>/proof.mjs`, run as
+`node proof.mjs <checkout>`. It fails on a planted case and passes once the planted file is
+replaced by `proofs/<id>/fixed.mjs`; on a clean case it passes. The deterministic tests run all of
+them, and the tests of each change itself, which pass: running those does not find the bug. The
+proofs and corrected files are not in the fixture repository, because the reviewer can read all of
+that; for the same reason the id of a harder case does not say whether it is clean.
 
 ### Replaying a recorded review
 
