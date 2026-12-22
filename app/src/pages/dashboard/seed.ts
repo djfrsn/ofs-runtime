@@ -1,0 +1,214 @@
+/** Made-up answers of the server for the Dashboard, one for each state. Every name is made up. */
+import type {
+  FailedTaskView,
+  FactoryCardView,
+  FactoryRefView,
+  HeldTaskView,
+  OverviewResponse,
+} from "../../../../src/ui/server/api-types.ts";
+import {
+  madeUpCard,
+  madeUpCost,
+  madeUpGate,
+  madeUpId,
+  madeUpOverview,
+  minutesAgo,
+} from "../../data/made-up.ts";
+
+const NAMES = [
+  "storefront",
+  "docs-site",
+  "release-train",
+  "search-service",
+  "mobile-app",
+  "design-kit",
+];
+
+const cardsOf = (count: number): FactoryCardView[] =>
+  NAMES.slice(0, count).map((name, at) => madeUpCard(name, at));
+
+/** An overview with these factories, and what is given besides. */
+const withCards = (
+  factories: FactoryCardView[],
+  other: Partial<OverviewResponse> = {},
+): OverviewResponse =>
+  madeUpOverview({
+    factories,
+    registered: factories.length + (other.problems?.length ?? 0),
+    ...other,
+  });
+
+const refOf = (at: number): FactoryRefView => {
+  const place = at % 3;
+  const name = NAMES[place] ?? "storefront";
+  return { id: madeUpId(name, place), name };
+};
+
+const failedTask = (
+  at: number,
+  other: Partial<FailedTaskView> = {},
+): FailedTaskView => ({
+  factory: refOf(at),
+  id: `t-fail${at}`,
+  ticket: `X-search-${at}`,
+  name: "search-index",
+  title: "Build the search index at night",
+  failureReason: "the check unit-tests failed 3 times",
+  since: minutesAgo(at),
+  ...other,
+});
+
+const heldTask = (
+  at: number,
+  other: Partial<HeldTaskView> = {},
+): HeldTaskView => ({
+  factory: refOf(at),
+  id: `t-held${at}`,
+  title: "Let a customer add a gift message",
+  kind: "factory-changed",
+  message: "the files of the factory changed; it waits for ofs accept",
+  since: minutesAgo(at),
+  ...other,
+});
+
+const openGate = (at: number) =>
+  madeUpGate(refOf(at), `open${at}`, {
+    ticket: `X-checkout-${at}`,
+    name: "checkout-limits",
+    openedAt: minutesAgo(at),
+  });
+
+export const NOTHING_WAITING = withCards(cardsOf(3));
+
+/** One of each kind, each in a factory of its own, the held one the newest. */
+export const ONE_OF_EACH = withCards(
+  [
+    madeUpCard("storefront", 0, {
+      openGates: 1,
+      counts: {
+        queued: 1,
+        running: 2,
+        waiting_gate: 1,
+        waiting_retry: 1,
+        completed: 1204,
+        failed: 0,
+        cancelled: 3,
+      },
+      cost: {
+        today: madeUpCost(1204.55, { notReported: 2 }),
+        week: madeUpCost(null, { estimated: 5, estimatedUsd: 9.5 }),
+      },
+    }),
+    madeUpCard("docs-site", 1, {
+      counts: {
+        queued: 0,
+        running: 0,
+        waiting_gate: 0,
+        waiting_retry: 0,
+        completed: 7,
+        failed: 1,
+        cancelled: 0,
+      },
+      cost: {
+        today: madeUpCost(null, { notReported: 1 }),
+        week: madeUpCost(2),
+      },
+    }),
+    madeUpCard("release-train", 2),
+  ],
+  { gates: [openGate(60)], failed: [failedTask(31)], held: [heldTask(5)] },
+);
+
+/** Fifty: gates, failed and held tasks in turn, over three factories. */
+export const MANY_WAITING = withCards(
+  cardsOf(3).map((card, at) => ({
+    ...card,
+    openGates: at === 0 ? 17 : 0,
+    counts: {
+      ...card.counts,
+      waiting_gate: at === 0 ? 17 : 0,
+      failed: at === 1 ? 17 : 0,
+    },
+  })),
+  {
+    gates: Array.from({ length: 17 }, (_, at) => openGate(at * 3)),
+    failed: Array.from({ length: 17 }, (_, at) => failedTask(at * 3 + 1)),
+    held: Array.from({ length: 16 }, (_, at) => heldTask(at * 3 + 2)),
+  },
+);
+
+export const NO_FACTORY = withCards([]);
+export const ONE_FACTORY = withCards(cardsOf(1));
+export const SIX_FACTORIES = withCards(cardsOf(6));
+
+export const CANNOT_RUN = withCards([
+  madeUpCard("storefront", 0, { thingsToFix: 2 }),
+  madeUpCard("docs-site", 1, { thingsToFix: 1 }),
+]);
+
+/** The server does not say whether a factory can run whose files do not validate. */
+const { thingsToFix: _, ...BROKEN } = madeUpCard("storefront", 0, {
+  fileErrors: 2,
+});
+
+export const FILES_DO_NOT_VALIDATE = withCards([
+  BROKEN,
+  madeUpCard("docs-site", 1),
+]);
+
+export const CANNOT_BE_SHOWN = withCards(cardsOf(1), {
+  problems: [
+    {
+      id: madeUpId("docs-site", 1),
+      name: "docs-site",
+      kind: "schema",
+      message:
+        "its state was written by a newer version of the runtime; update this one to show it",
+    },
+  ],
+});
+
+export const RUNNER_NOT_RUNNING = withCards(cardsOf(2), {
+  machine: { slotsUsed: 0, limit: 4, runtimeAlive: false },
+  queued: 12,
+});
+
+const LONG_NAME =
+  "storefront-checkout-and-payments-for-every-region-and-every-currency-with-a-name-that-does-not-fit";
+const LONG_REF = { id: madeUpId(LONG_NAME, 0), name: LONG_NAME };
+
+export const LONG_NAMES = withCards(
+  // Two checkouts of one factory have one name.
+  [madeUpCard(LONG_NAME, 0, { openGates: 1 }), madeUpCard(LONG_NAME, 1)],
+  {
+    gates: [
+      madeUpGate(LONG_REF, "long", {
+        name: `rewrite-${LONG_NAME}`,
+        ticket: `X-${LONG_NAME}`,
+        question: `Ship the change to ${LONG_NAME}, although it changes how every customer pays?`,
+      }),
+    ],
+    failed: [
+      failedTask(4, {
+        factory: LONG_REF,
+        failureReason: `no checkout of ${LONG_NAME}`,
+      }),
+    ],
+  },
+);
+
+/** From a server of the version before the fields that are optional. */
+export const FIELDS_ABSENT = ((): OverviewResponse => {
+  const { held: _held, ...rest } = withCards(
+    cardsOf(1).map(
+      ({
+        completedWeek: _week,
+        thingsToFix: _fix,
+        fileErrors: _err,
+        ...card
+      }) => card,
+    ),
+    { gates: [openGate(9)] },
+  );
+  return rest;
+})();

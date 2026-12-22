@@ -1,0 +1,49 @@
+/** Rows that stay where they are while the reader is at them. */
+import { type FocusEvent, useState } from "react";
+import type { TableRow } from "../../kit/table-order.ts";
+
+interface Still {
+  readonly rows: readonly TableRow[];
+  /** How many rows came or went and are not shown so yet. */
+  readonly waiting: number;
+  /** For the element around the rows. */
+  readonly at: {
+    readonly onPointerEnter: () => void;
+    readonly onPointerLeave: () => void;
+    readonly onFocus: (event: FocusEvent) => void;
+    readonly onBlur: () => void;
+  };
+}
+
+/**
+ * While the pointer or the keyboard is at the rows, none is added and none is taken away, so
+ * nothing moves away under it; what a row says is still kept current. The rest is shown when the
+ * reader leaves. `rows` must be the same array until they change.
+ */
+export function useStill(rows: readonly TableRow[]): Still {
+  const [pointed, setPointed] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [kept, setKept] = useState(rows);
+  const still = (pointed || focused) && kept.length > 0;
+  // During the render, so the new rows are drawn at once and not one frame later.
+  if (!still && kept !== rows) setKept(rows);
+
+  const at = {
+    onPointerEnter: () => setPointed(true),
+    onPointerLeave: () => setPointed(false),
+    // A click leaves the focus where it was: the reader is there only by the keyboard.
+    onFocus: ({ target }: FocusEvent) =>
+      setFocused(target.matches(":focus-visible")),
+    onBlur: () => setFocused(false),
+  };
+  if (!still) return { rows, waiting: 0, at };
+  const now = new Map(rows.map((row) => [row.id, row]));
+  const here = new Set(kept.map(({ id }) => id));
+  const came = rows.filter(({ id }) => !here.has(id)).length;
+  const went = kept.filter(({ id }) => !now.has(id)).length;
+  return {
+    rows: kept.map((row) => now.get(row.id) ?? row),
+    waiting: came + went,
+    at,
+  };
+}

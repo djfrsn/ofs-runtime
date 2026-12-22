@@ -1,6 +1,7 @@
 /**
  * The components the workbench draws, each at `/workbench?section=<id>`. A section is a file beside
- * its component (`<component>.bench.tsx`); adding one adds its import and one line here.
+ * its component (`<component>.bench.tsx`); adding one adds its import and one line here. A page's
+ * section comes from its line in `pages/benches.ts`.
  */
 import { BUTTON_STATES } from "../kit/button.bench.tsx";
 import { CARD_STATES } from "../kit/card.bench.tsx";
@@ -32,7 +33,7 @@ import { HEADING_STATES, TEXT_STATES } from "../kit/text.bench.tsx";
 import { TIMELINE_STATES } from "../kit/timeline.bench.tsx";
 import { TOAST_STATES } from "../kit/toast.bench.tsx";
 import { TOOLTIP_STATES } from "../kit/tooltip.bench.tsx";
-import { SHELL_STATES } from "../shell/shell.bench.tsx";
+import { PAGE_SECTIONS, SHELL_STATES } from "../shell/shell.bench.tsx";
 import { VIEW_STATES } from "../view/views.bench.tsx";
 import type { BenchState, Surface } from "./bench.tsx";
 
@@ -106,4 +107,6 @@ export const SECTIONS: readonly BenchSection[] = [
   { id: "views", title: "Views", states: VIEW_STATES, on: ["window"] },
   // Not a component either: the frame around every page, each state on a page of its own.
   { id: "shell", title: "Shell", states: SHELL_STATES, on: ["window"] },
+  // Each page that is built, in the frame.
+  ...PAGE_SECTIONS,
 ];

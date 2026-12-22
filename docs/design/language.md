@@ -128,7 +128,7 @@ They take plain data, and each stands on the window or on a card.
 | `Progress` | How much of a known amount is done: a bar, or a segment for each of up to 24 steps. Without a total it says that the total is not known | For something that only runs: that is a state with its word. For a share that is not on its way to be complete |
 | `Link` | A place in the control room, or an `http` or `https` address, which opens in a new tab. Any other address is drawn as text and not followed | For something that changes anything: that is a button |
 | `Stat` | One number a reader looks for first, with its unit, its change with the word up, down or unchanged, and the tasks behind it | For more than a handful in a view, or for a number that needs its history: a `Chart` |
-| `Table` | Many things with the same typed facts. It sorts by a column's header, pages, and a row may be a link. A column is at least as wide as its header, which is never cut. Long text in a cell is cut, and a button shows all of it: it wraps in its cell, and the columns get narrower before the table scrolls sideways | For one thing (`KeyValue`), or for what happened in order (`Timeline`) |
+| `Table` | Many things with the same typed facts. It sorts by a column's header, pages, and a row may be a link. A column is at least as wide as its header, which is never cut. Long text in a cell is cut, and a button shows all of it: it wraps in its cell, and the columns get narrower before the table scrolls sideways. With `steady` it is as high as a full page whatever it holds, for rows that come and go above other content | For one thing (`KeyValue`), or for what happened in order (`Timeline`) |
 | `Timeline` | What happened, oldest first, each row with its time and its state's word; a row from a plugin names it. A long list scrolls in place, and a row that arrives is added at the end | For things that are compared or sorted: a `Table` |
 | `Chart` | How numbers relate: bars, stacked bars, a line over time, a distribution. It always has a sentence and a table with the same numbers. At most five series are drawn; the table has all of them | For one or two numbers (`Stat`), or where the exact value matters more than the course (`Table`) |
 | `ChoiceFilter`, `RangeFilter` | What a reader narrows the tables and charts of the same view by: one of a few options, or two bounds. The view holds the value | For a setting that is kept, or for something that reaches beyond the view |
@@ -239,15 +239,44 @@ of `OWN_PAGES`, its id in `PAGES` of `address.ts`, and an icon in the kit. A plu
 attaches to `page` is an item after them, by id, from `pluginPages` of the shell's services; nothing
 fills that list until there is a plugin host.
 
-**The data of the frame and the pages** is read through one module,
-[`reads.ts`](../../app/src/data/reads.ts), which knows the addresses of the API it reads. Two things
-are asked for elsewhere: the live stream, opened in `main.tsx`, and the colours of a theme, read in
+**The data of the frame** is read through one module, [`reads.ts`](../../app/src/data/reads.ts),
+which knows the addresses of the API it reads; a page has its own reads, built on the same `Ask`. Two
+things are asked for elsewhere: the live stream, opened in `main.tsx`, and the colours of a theme, read in
 `theme/theme.ts`. A query names in `meta.follows` the changes that make it stale, each a factory and a
 kind. A message of the live stream marks `tasks`, `task:<id>`, `gates`, `proposals` or `polls`
 (`live.ts`), and a new connection or a factory that became readable marks everything (`stale.ts`). A
 query may also follow `plugin:<id>`, but no message names a plugin yet, so only what marks everything
 refreshes it. No event tells that a runner died or a proposal was made, so the runner is also asked
 for every 30 seconds and the proposals every minute.
+
+### Adding a page
+
+A page is one folder, `app/src/pages/<page id>/`, and one line in each of three lists. The Dashboard
+([`dashboard/`](../../app/src/pages/dashboard)) is the example.
+
+The folder has:
+
+- **the component**, in a module that exports it as `Page`. It gets the factory of the address, and the
+  task and the event where the address names them; it takes the rest from `useServices()`. The frame
+  draws the title over it.
+- **its reads**, `reads.ts`: a schema with the fields it uses, and queries that take `Ask`, name in
+  `meta.follows` what makes them stale, and do not ask again by time. What the overview has is
+  selected from `overviewAnswer`, so the page and the frame ask once and show the same moment.
+- **its made-up answers**, for each state it can be in, and `<page id>.bench.ts`, which names the states.
+- **its tests.**
+
+The lines, each added at the end:
+
+| File | What the line does |
+| --- | --- |
+| `app/src/pages/registry.ts` | The page is drawn at its address. Its code is loaded when it is first opened. A page without a line says that it is not built yet |
+| `app/src/pages/benches.ts` | The made-up server answers for it, and the workbench lists its states |
+| `test/browser/next/sections.ts` | The browser test of the workbench expects those states, written out by name |
+
+**What a page must not touch**: the frame (`app/src/shell/`), the shared reads (`app/src/data/`),
+another page's folder, and the lines of other pages. It uses the kit and writes no size and no colour
+of its own; what the kit lacks is added to the kit, with its state on the workbench. It sends no request
+but a GET. Its id, its label and its icon are already in the navigation.
 
 ## Behaviour
 
@@ -266,5 +295,6 @@ files of [`app/src/view/fixtures/`](../../app/src/view/fixtures), each whole and
 every state; it is built with the page, so a file put there shows after a build.
 `/workbench?section=shell` lists the states of the frame. Each is a page of its own,
 `/workbench/shell?state=<id>`, over a made-up server (`app/src/shell/seed.ts`) that the tests use too,
-with buttons that open gates and break the stream. A component's section is a file beside it,
+with buttons that open gates and break the stream. A page that is built has a section of its own
+(`?section=dashboard`), and its states are at `/workbench/shell?state=<page id>/<id>`. A component's section is a file beside it,
 `<component>.bench.tsx`, and one line in `app/src/workbench/sections.ts`.

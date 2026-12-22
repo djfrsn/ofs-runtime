@@ -184,3 +184,18 @@ test("loading holds the rows' height; an empty and a failed table say why", () =
   expect(screen.getByText("No store")).toBeTruthy();
   expect(said()).toBe("No rows to show");
 });
+
+test("a steady table holds the height of a page with fewer rows and with none", () => {
+  const table = (rows: readonly TableRow[]) => (
+    <Table label="Tasks" columns={COLUMNS} rows={rows} pageSize={4} steady />
+  );
+  const { rerender } = render(table(ROWS.slice(0, 1)));
+  expect(
+    document.querySelector(".ofs-table-held")?.getAttribute("style"),
+  ).toContain("3 * var(--ofs-size-row)");
+  rerender(table([]));
+  expect(document.querySelector(".ofs-table-held")).toBeNull();
+  expect(
+    document.querySelector(".ofs-table-notice")?.getAttribute("style"),
+  ).toContain("4 * var(--ofs-size-row)");
+});

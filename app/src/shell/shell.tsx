@@ -17,6 +17,7 @@ import { queryClient } from "../data/reads.ts";
 import { staleMarks } from "../data/stale.ts";
 import { type CommandGroup, CommandList } from "../kit/command-list.tsx";
 import { ToastProvider } from "../kit/toast.tsx";
+import { BUILT_PAGES, type PageEntry } from "../pages/registry.ts";
 import {
   pageAddress,
   type Place,
@@ -133,7 +134,7 @@ function searched(
   return groups.filter(({ choices }) => choices.length > 0);
 }
 
-function Frame() {
+function Frame({ pages }: { readonly pages: readonly PageEntry[] }) {
   const { addresses, openStorage } = useServices();
   const address = useSyncExternalStore(addresses.follow, addresses.current);
   const place = readAddress(address);
@@ -184,7 +185,7 @@ function Frame() {
         live={live}
       />
       <main id="page" ref={area} tabIndex={-1} className="shell-page">
-        <PageArea shown={shown} />
+        <PageArea shown={shown} pages={pages} />
       </main>
       <CommandList
         open={searching}
@@ -202,14 +203,19 @@ function Frame() {
   );
 }
 
-export function Shell({ services }: { readonly services: Services }) {
+export function Shell(props: {
+  readonly services: Services;
+  /** The pages that are built; the registry's, unless a test gives others. */
+  readonly pages?: readonly PageEntry[];
+}) {
+  const { services, pages = BUILT_PAGES } = props;
   const [client] = useState(queryClient);
   return (
     <CSPProvider disableStyleElements>
       <QueryClientProvider client={client}>
         <ServicesProvider value={services}>
           <ToastProvider>
-            <Frame />
+            <Frame pages={pages} />
           </ToastProvider>
         </ServicesProvider>
       </QueryClientProvider>

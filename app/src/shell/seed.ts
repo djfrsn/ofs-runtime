@@ -1,10 +1,21 @@
 /**
  * A made-up server for the shell, in each state it can be in: what the workbench
  * (`/workbench/shell?state=<id>`), the unit tests and the browser tests draw. Every name in it is
- * made up. It answers as the server's API does, so the shell under it is the one people use.
+ * made up. It answers as the server's API does, so the shell under it is the one people use. The
+ * states of a page, and its answers, are in the page's folder and come here by `pages/benches.ts`;
+ * each is at `<page>/<state>`.
  */
+import type { OverviewResponse } from "../../../src/ui/server/api-types.ts";
 import type { OpenStream } from "../data/live.ts";
-import type { Ask, OverviewData } from "../data/reads.ts";
+import {
+  madeUpCard,
+  madeUpGate,
+  madeUpOverview,
+  minutesAgo,
+} from "../data/made-up.ts";
+import type { Ask } from "../data/reads.ts";
+import type { PageBench, PageState } from "../pages/bench.ts";
+import * as benches from "../pages/benches.ts";
 import type { PluginPage } from "./navigation.ts";
 import type { Addresses, Services } from "./services.ts";
 
@@ -23,6 +34,8 @@ interface Seed {
   readonly at: string;
   readonly answers: "yes" | "not yet" | "no";
   readonly pluginPages: readonly PluginPage[];
+  /** The state of a page: what the server says of it. */
+  readonly page?: PageState;
 }
 
 const PLAIN: Seed = {
@@ -42,11 +55,11 @@ const PLAIN: Seed = {
 const LONG_NAME =
   "storefront-checkout-and-payments-for-every-region-and-every-currency-with-a-name-that-does-not-fit";
 
-/** The states, by the id in the address: the name of each, and how it differs from the plain one. */
-export const SEEDS: ReadonlyMap<
-  string,
-  Partial<Seed> & { readonly name: string }
-> = new Map([
+/** A state: its name, and how it differs from the plain one. */
+type Difference = Partial<Seed> & { readonly name: string };
+
+/** The states of the frame, by the id in the address. */
+export const SEEDS: ReadonlyMap<string, Difference> = new Map([
   ["runner-alive", { name: "Runner alive" }],
   ["runner-not-alive", { name: "Runner not alive", runtimeAlive: false }],
   ["live", { name: "Live" }],
@@ -92,34 +105,49 @@ export const SEEDS: ReadonlyMap<
   ],
 ]);
 
-/** Factory ids end in eight hexadecimal digits, as the runtime makes them. */
-const idOf = (name: string, at: number) =>
-  `${name}-${(at + 1).toString(16).padStart(8, "0")}`;
+/** The id of a page's state in the address. */
+export const pageStateId = (page: string, state: string) => `${page}/${state}`;
+
+/** The state of the frame with that id, or of a page: the frame's plain one with the page's answers. */
+function differenceOf(
+  id: string,
+  pages: Readonly<Record<string, PageBench>>,
+): Difference | undefined {
+  const [at = "", state = ""] = id.split("/");
+  const page = Object.hasOwn(pages, at) ? pages[at]?.get(state) : undefined;
+  if (page === undefined) return SEEDS.get(id);
+  const answers = page.server ?? "yes";
+  const stream = answers === "no" ? "never" : "live";
+  return { name: page.name, at, page, answers, stream };
+}
 
 const TASKS = ["checkout-limits", "search-index", "gift-message"];
 
-function overviewOf(seed: Seed): OverviewData {
-  const factories = seed.factories.map((name, at) => ({
-    id: idOf(name, at),
-    name,
-    openGates: at === 0 ? seed.gates : 0,
-  }));
+/** The API has no name of who is at the page yet; the frame is ready for one (`data/reads.ts`). */
+type Overview = OverviewResponse & { readonly actor?: { name: string } };
+
+function overviewOf(seed: Seed): Overview {
+  const factories = seed.factories.map((name, at) =>
+    madeUpCard(name, at, { openGates: at === 0 ? seed.gates : 0 }),
+  );
   const [first] = factories;
-  return {
+  const overview = madeUpOverview({
     machine: { slotsUsed: 2, limit: 4, runtimeAlive: seed.runtimeAlive },
     gates:
       first === undefined
         ? []
-        : Array.from({ length: seed.gates }, (_, at) => ({
-            id: `g-open-${at}`,
-            factory: { id: first.id, name: first.name },
-            taskId: `t-open${at}`,
-            taskTitle: `Task ${at + 1}`,
-          })),
+        : Array.from({ length: seed.gates }, (_, at) =>
+            madeUpGate(first, `open${at}`, {
+              taskTitle: `Task ${at + 1}`,
+              openedAt: minutesAgo(at + 1),
+            }),
+          ),
     factories,
-    problems: [],
-    ...(seed.actor !== undefined && { actor: { name: seed.actor } }),
-  };
+    registered: factories.length,
+  });
+  return seed.actor === undefined
+    ? overview
+    : { ...overview, actor: { name: seed.actor } };
 }
 
 /** Addresses that are kept here and not in the browser's history. */
@@ -163,6 +191,8 @@ class SeededStream extends EventTarget {
 }
 
 export interface SeededServer {
+  /** Of the state. */
+  readonly name: string;
   readonly services: Services;
   /** That many gates of the first factory open, and the stream tells of each. */
   readonly openGates: (count: number) => void;
@@ -173,11 +203,15 @@ export interface SeededServer {
 /** After the page is drawn, so what comes is seen to come. */
 const OPENS_AFTER_MS = 400;
 
-export function seededServer(id: string): SeededServer | undefined {
-  const state = SEEDS.get(id);
+export function seededServer(
+  id: string,
+  /** The states of the pages that are built, unless a test gives others. */
+  pages: Readonly<Record<string, PageBench>> = benches,
+): SeededServer | undefined {
+  const state = differenceOf(id, pages);
   if (state === undefined) return undefined;
   const seed: Seed = { ...PLAIN, ...state };
-  let overview = overviewOf(seed);
+  let overview: Overview = seed.page?.overview ?? overviewOf(seed);
   let toOpen = seed.opening;
   const first = overview.factories[0];
   const streams = new Set<SeededStream>();
@@ -189,13 +223,8 @@ export function seededServer(id: string): SeededServer | undefined {
     if (first === undefined) return;
     const opened = Array.from({ length: count }, (_, at) => {
       const number = overview.gates.length + at;
-      return {
-        id: `g-new-${number}`,
-        factory: { id: first.id, name: first.name },
-        taskId: `t-new${number}`,
-        name: TASKS[at % TASKS.length],
-        taskTitle: "Made up",
-      };
+      const name = TASKS[at % TASKS.length] ?? "gift-message";
+      return madeUpGate(first, `new${number}`, { name });
     });
     overview = {
       ...overview,
@@ -216,6 +245,8 @@ export function seededServer(id: string): SeededServer | undefined {
   const ask: Ask = async (path) => {
     if (seed.answers === "not yet") return new Promise(() => {});
     if (seed.answers === "no") throw new Error("the made-up server is off");
+    const answer = seed.page?.answers?.get(path);
+    if (answer !== undefined) return new Response(JSON.stringify(answer));
     const { pathname } = new URL(path, "http://seed.invalid");
     if (pathname === "/api/overview") {
       if (toOpen > 0) setTimeout(openGates, OPENS_AFTER_MS, toOpen);
@@ -248,6 +279,7 @@ export function seededServer(id: string): SeededServer | undefined {
   };
 
   return {
+    name: state.name,
     services: {
       ask,
       openStream,

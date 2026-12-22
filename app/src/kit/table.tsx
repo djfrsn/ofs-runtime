@@ -84,14 +84,16 @@ function BodyRow(props: {
   );
 }
 
-/** Rows' height without rows: while they load, and under a last page that is not full. */
+const rowsHigh = (rows: number) => `calc(${rows} * var(--ofs-size-row))`;
+
+/** Rows' height without rows: while they load, and under a page that is not full. */
 function Held(props: { readonly rows: number; readonly columns: number }) {
   return (
     <tr aria-hidden="true">
       <td
         className="ofs-table-held"
         colSpan={props.columns}
-        style={{ height: `calc(${props.rows} * var(--ofs-size-row))` }}
+        style={{ height: rowsHigh(props.rows) }}
       />
     </tr>
   );
@@ -139,6 +141,17 @@ function Pager(props: {
   );
 }
 
+/** How many rows a page lacks to be as high as a full one, where it is to be so. */
+function unfilledRows(page: {
+  readonly pages: number;
+  readonly pageSize: number;
+  readonly steady: boolean;
+  readonly shown: number;
+}): number {
+  const { pages, pageSize, steady, shown } = page;
+  return pages > 1 || (steady && shown > 0) ? pageSize - shown : 0;
+}
+
 /** With long text in full a column is no wider than its part of the place the table has. */
 const wholeWidth = (size: "small" | "medium" | "large", columns: number) =>
   `min(var(--ofs-size-column-${size}), max(var(--ofs-size-column-small), 100cqi / ${columns}))`;
@@ -174,6 +187,8 @@ export function Table(props: {
   readonly columns: readonly Column[];
   readonly rows: readonly TableRow[];
   readonly pageSize?: number;
+  /** As high as a full page whatever it holds, so rows that come or go move nothing below it. */
+  readonly steady?: boolean;
   readonly firstSort?: Sort;
   /** Long text is shown in full from the start. */
   readonly firstWhole?: boolean;
@@ -196,9 +211,11 @@ export function Table(props: {
   const page = Math.min(wanted, pages - 1);
   const start = page * pageSize;
   const shown = sorted(given, sort).slice(start, start + pageSize);
-  const unfilled = pages > 1 ? pageSize - shown.length : 0;
-  const expected = props.holds ?? props.pageSize ?? ROWS_HELD;
-  const held = state.kind === "loading" ? Math.max(1, expected) : unfilled;
+  const steady = props.steady === true;
+  const held =
+    state.kind === "loading"
+      ? Math.max(1, props.holds ?? props.pageSize ?? ROWS_HELD)
+      : unfilledRows({ pages, pageSize, steady, shown: shown.length });
   const cuttable = columns.some(
     ({ type }) => type === "text" || type === "link",
   );
@@ -246,7 +263,11 @@ export function Table(props: {
             {held > 0 && <Held rows={held} columns={columns.length} />}
             {held === 0 && count === 0 && (
               <tr>
-                <td className="ofs-table-notice" colSpan={columns.length}>
+                <td
+                  className="ofs-table-notice"
+                  colSpan={columns.length}
+                  style={steady ? { height: rowsHigh(pageSize) } : undefined}
+                >
                   <div>
                     <InPlace state={state} empty={empty} />
                   </div>

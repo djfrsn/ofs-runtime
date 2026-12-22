@@ -47,14 +47,23 @@ ofs ui --next          # the new page, on the same port and with the same rules
 A new page is being built beside this one, slice by slice ([the plan](design/ui-transition.md)).
 So far it has the frame: the sidebar with the factory switcher, the search and the navigation, and a
 top bar that says where you are, whether a runner is alive and whether the page is live. A toast
-names the task of a gate that opens, or says how many opened together. The pages themselves are empty:
-each says where `ofs ui` has what will be there, and Settings, which `ofs ui` does not have, that a
-factory's settings are in its files. It changes nothing; to start the runner it shows the command.
+names the task of a gate that opens, or says how many opened together. It changes nothing; to start the
+runner it shows the command.
+
+The first page that is built is the **Dashboard**. It says whether a runner is alive, how many slots
+are in use and how many tasks are queued. **Needs you** lists the open gates, the failed tasks and the
+held tasks of every factory, newest first; while the pointer or the keyboard is in the list, rows that
+come or go wait until it leaves. Each factory has a card with its tasks by state, its open gates, what
+it completed in 7 days, its cost, whether it can run on this machine and whether its files validate,
+and a factory that cannot be shown has one that says why. The other pages are not built yet: each says
+where `ofs ui` has what will be there, and Settings, which `ofs ui` does not have, that a factory's
+settings are in its files.
 
 Its addresses are `/<factory>/<page>`, where `<factory>` is the factory's id, and deeper:
 `/<factory>/tasks/<task>` and `/<factory>/tasks/<task>/events/<event>`. An address of the page
 described here (`/#/task/<id>` and every other form) leads to the new one. [The
-frame](design/language.md#the-frame) says how it is laid out and how a page is added to it.
+frame](design/language.md#the-frame) says how it is laid out, and [Adding a
+page](design/language.md#adding-a-page) how a page is added to it.
 
 The page is [`app/`](../app), built into `dist/app/page`, and its server is `src/app/server/`. The
 server mounts the same API handlers and keeps every rule of the [security model](#security-model)

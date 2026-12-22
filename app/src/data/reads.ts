@@ -1,8 +1,8 @@
 /**
- * What the frame and its pages read: the module that knows the addresses of the server's API
- * (`src/ui/server/api-types.ts` has its answers). The live stream is opened in `main.tsx`, and a
- * theme's colours are read in `theme/theme.ts`. Every request is a GET, so none changes the runtime.
- * A schema names only the fields that are used here.
+ * What the frame reads of the server's API (`src/ui/server/api-types.ts` has its answers), and what
+ * the reads of a page are built on (`pages/<page>/reads.ts`). The live stream is opened in
+ * `main.tsx`, and a theme's colours are read in `theme/theme.ts`. Every request is a GET, so none
+ * changes the runtime. A schema names only the fields that are used here.
  */
 import { QueryClient, queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
@@ -82,12 +82,28 @@ const everyFactory = (kind: LiveKey["kind"]): LiveKey => ({
 const RUNNER_MS = 30_000;
 const PROPOSALS_MS = 60_000;
 
+/** Not checked yet: whoever selects from it checks the fields it uses. */
+const OverviewAnswer = z.looseObject({});
+export type OverviewAnswer = z.infer<typeof OverviewAnswer>;
+
+/**
+ * The whole answer of the overview. The frame and a page each `select` the fields they use from it,
+ * so it is asked for once for both, and both show the same moment.
+ */
+export const overviewAnswer = (ask: Ask) =>
+  queryOptions({
+    queryKey: ["overview"],
+    queryFn: () => read(ask, "/api/overview", OverviewAnswer),
+    meta: { follows: [everyFactory("tasks"), everyFactory("gates")] },
+  });
+
+const selectOverview = (answer: OverviewAnswer) => Overview.parse(answer);
+
 /** The factories, the runner and every open gate. */
 export const overviewQuery = (ask: Ask) =>
   queryOptions({
-    queryKey: ["overview"],
-    queryFn: () => read(ask, "/api/overview", Overview),
-    meta: { follows: [everyFactory("tasks"), everyFactory("gates")] },
+    ...overviewAnswer(ask),
+    select: selectOverview,
     refetchInterval: RUNNER_MS,
   });
 

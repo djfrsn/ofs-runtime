@@ -100,6 +100,21 @@ export interface FailedTaskView {
   since?: string;
 }
 
+/** An unfinished task that waits for a person, and for more than the answer to an open gate. */
+export interface HeldTaskView {
+  factory: FactoryRefView;
+  id: string;
+  ticket?: string;
+  name?: string;
+  title: string;
+  /** What holds it, as `TaskHoldView` names it. */
+  kind: string;
+  /** What happened and what a person runs. */
+  message: string;
+  /** When the event that holds it was written. */
+  since?: string;
+}
+
 export interface FactoryCardView {
   id: string;
   name: string;
@@ -107,6 +122,15 @@ export interface FactoryCardView {
   counts: Record<TaskStatus, number>;
   openGates: number;
   cost: { today: CostView; week: CostView };
+  /** Tasks that completed in the last 7 calendar days, today included, and are still completed. */
+  completedWeek?: number;
+  /**
+   * What stops this machine from running the factory: 0 when nothing does. Absent when that is not
+   * known, as while the factory's files do not validate.
+   */
+  thingsToFix?: number;
+  /** Errors in the factory's own files: 0 when they validate. Absent when they cannot be read. */
+  fileErrors?: number;
   /** Registered, but no task was ever created in it (it has no state store yet). */
   fresh?: boolean;
 }
@@ -132,6 +156,8 @@ export interface OverviewResponse {
   gates: GateView[];
   /** Failed tasks of every factory, most recent failure first. */
   failed: FailedTaskView[];
+  /** Held tasks of every factory, the latest first. A gate that is among `gates` is not repeated. */
+  held?: HeldTaskView[];
   factories: FactoryCardView[];
   /** Registered factories whose state cannot be read (none yet, a newer schema, ...). */
   problems: FactoryProblemView[];
