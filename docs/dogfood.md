@@ -743,6 +743,37 @@ reviewers apart: each catches every planted bug. `claude-sonnet-5-6` wrote about
 tokens for a recorded review at `high` and 27,400 at `xhigh`, against about 2,000 for
 `claude-sonnet-5-5`, which is the evidence that the level passed in the environment is applied.
 
+### The move to an organization, and the first merge by the queue, 2026-12-22
+
+The owner transferred the repository to `gigabrain-os/ofs-runtime` with no task running, and
+turned on a ruleset for `main`: a merge queue (squash, groups of up to 5), `test` and
+`test-windows` required, a linear history. One CI job that was running at the moment of the
+transfer was cancelled by it and passed when run again.
+
+On the machine: the remotes, the factory's own `repositories` entry and the checkout mapped to
+the new name (`ofs checkout`), then a restart of the runtime on a build of the new main. The
+issue poll ran against the new address ten minutes later and listed nothing, as expected.
+
+**The first task after it, `t-9n2uzc` (`X-stale-runner`)**: tests for a runner that returns
+after another took its task over (section 1 of
+[`design/runtime-verification.md`](design/runtime-verification.md)). One review, approved; 6
+minutes from start to the ship gate; $1.64. No schedule showed the runtime doing wrong. The
+foreman removed the commit's ownership check locally: 4 of the 6 new tests failed, and passed
+again with the check back. Its pull request was the first the factory opened at the new address
+and the first merged by the queue: 7 minutes from entering the queue to the merge, of which the
+queue's own CI run is nearly all.
+
+**Seen on the way.**
+- `gh pr merge` does not put a pull request into the queue on this repository (it asks for
+  auto-merge, which is off); the forge's `enqueuePullRequest` call does.
+- The queue names the squash commit after the pull request's title, and the runtime's title is
+  `ofs: implement (task …)`. Until the delivery writes a better one, the foreman sets the title
+  before the pull request enters the queue. This one was not set, and its commit on `main` has
+  that name.
+- **Not run:** two pull requests in the queue at once; a pull request the queue rejects, which
+  the runtime does not yet send back to its implementer; a review posted by the App under its
+  installation on the organization.
+
 ### Where reviewers separate: defects planted in this repository's own changes, 2026-12-22
 
 A floor first: `claude-haiku-5-5` caught 10 of the 11 planted cases of the shipped suite with no
@@ -798,7 +829,7 @@ goes down, and that no cause appears twice after its fix.
 | 2026-12-19 | 17 | 4 | 24% |
 | 2026-12-20 | 12 | 2 | 17% |
 | 2026-12-21 | 15 | 2 | 13% |
-| 2026-12-22 | 4 | 0 | 0% |
+| 2026-12-22 | 5 | 0 | 0% |
 
 The count is of `task.failed` events (one task failed again after a gate and is counted on both
 days). A task that was cancelled by a person is not in it: of the 8 cancelled, 7 were cancelled on
