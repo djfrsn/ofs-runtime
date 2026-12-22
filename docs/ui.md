@@ -244,9 +244,19 @@ count says what it counts — *2 unfinished tasks of this factory* — beside th
 The panel **Triggers** lists the factory's poll triggers, as `ofs triggers --factory` prints them
 ([cli.md](cli.md#ofs-triggers-automation---factory-f---limit-n---failed---json)): each automation with its
 schedule, the time and result of its last poll (`ok` or `failed` with the reason) and its counts,
-a link to each task that poll started, and when it is next due. When no `ofs start` process runs
+how many polls in a row failed when the last one did, a link to each task that poll started, and
+when it is next due. When no `ofs start` process runs
 it says the triggers are not being polled and gives no due time; a factory without one says so.
-It reloads on this factory's events, as the live layer does. Its data is
+
+A new poll shows in the panel within about a second, with no reload, also when it started no task
+and so wrote no event. While a page is connected, the server reads the number of the newest poll in
+each factory's poll log each time it looks for new events (every half second, one index lookup),
+and announces a new one on the event stream as `polls`, with the factory's id. The page then asks
+for the triggers again. It also asks when the stream opens, for a poll recorded while it was not
+live, and on this factory's events, as the live layer does. With none of these it asks for nothing
+and draws nothing again.
+
+The panel's data is
 `GET /api/factory/<id>/triggers`; `GET /api/factory/<id>/triggers/<automation>` (`?limit=`,
 default 20) gives one trigger's polls newest first, as `ofs triggers <automation>` does. Both read
 the poll log from the store opened read-only and never run a poll.

@@ -1275,6 +1275,16 @@ export class Store {
     return said;
   }
 
+  /** The number of the newest poll recorded, of any automation (0 when none): one index lookup. */
+  maxPollSeq(): number {
+    if (!this.hasPollLog()) return 0;
+    return num(
+      this.db
+        .prepare("SELECT COALESCE(MAX(seq), 0) AS seq FROM trigger_polls")
+        .get()?.["seq"],
+    );
+  }
+
   /** When the last poll of `automation` started, in clock ms; undefined when it never polled. */
   lastPollAt(automation: string): number | undefined {
     if (!this.hasPollLog()) return undefined;

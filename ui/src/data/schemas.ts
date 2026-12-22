@@ -15,6 +15,7 @@ import type {
   GateView,
   InboxCountResponse,
   LiveAppend,
+  LivePolls,
   MachineView,
   OverviewResponse,
   TaskStatus,
@@ -123,6 +124,10 @@ export const liveAppendSchema: z.ZodType<LiveAppend> = z.object({
   seq: z.number(),
   taskId: z.string(),
   type: z.string(),
+});
+
+export const livePollsSchema: z.ZodType<LivePolls> = z.object({
+  factoryId: z.string(),
 });
 
 /** The body of an error response: `{ "error": "..." }`. */
