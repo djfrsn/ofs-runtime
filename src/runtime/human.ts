@@ -15,7 +15,7 @@
  */
 import { noteActor } from "../exec/actor.js";
 import { acceptFactory } from "../exec/factory-accept.js";
-import { factoryState, shortDigest } from "../exec/factory-digest.js";
+import { factoryState } from "../exec/factory-digest.js";
 import { answerGate as writeAnswer } from "../exec/gates.js";
 import {
   cancelTask as writeCancel,
@@ -27,6 +27,11 @@ import type { RegisteredFactory } from "../registry/config.js";
 import type { FinallyStep } from "../exec/finally-steps.js";
 import { AGENT_SESSION_MARKER } from "../harness/env.js";
 import type { ProposalRecord } from "../improve/records.js";
+import {
+  acceptForTask,
+  digestToAccept,
+  type AcceptedChange,
+} from "./accept-change.js";
 import { personActor } from "./actor.js";
 import { agentMarker } from "./agent-marker.js";
 import { runFinallyForTask, underOwnFactory } from "./finally.js";
@@ -209,15 +214,6 @@ export function dismissImprovement(
   return writeDismiss(runtime, id, { ...options, by: who.by ?? "human" });
 }
 
-/** A factory change a person accepted for one task. */
-export interface AcceptedChange {
-  task: TaskSummary;
-  /** The digest the task ran under; absent for a task that had none recorded. */
-  from?: string;
-  /** The digest it runs under from now on: the factory as its files are now. */
-  digest: string;
-}
-
 /**
  * Accepts the factory as its files are now for one task (`ofs accept <task>`, decision
  * 257): the files are read and validated, and their digest is logged as the one the task
@@ -229,17 +225,11 @@ export async function acceptFactoryChange(
   actor: HumanActor = {},
 ): Promise<AcceptedChange> {
   assertHuman(runtime, "accept a factory change");
-  const { entry, store, task } = locateTask(runtime, named);
-  // From the task's own source: the working tree as it is now, or the task's commit (415).
-  const digest = await runtime.freshDigest(entry, task.id);
-  const who = whoOf(runtime, actor);
-  const accepted = acceptFactory(store, task.id, digest, who);
-  const out: AcceptedChange = {
-    task: taskSummary(entry, store.getTask(task.id) ?? task, store),
-    digest: accepted.digest,
-  };
-  if (accepted.from !== undefined) out.from = accepted.from;
-  return out;
+  return acceptForTask(
+    runtime,
+    locateTask(runtime, named),
+    whoOf(runtime, actor),
+  );
 }
 
 /**
@@ -265,7 +255,7 @@ export async function acceptFactoryChanges(
     if (current === undefined) continue;
     const read = await runtime.source(entry, task.id, { withState: false });
     const reading =
-      digests.get(read.key) ?? runtime.freshDigest(entry, task.id);
+      digests.get(read.key) ?? digestToAccept(runtime, entry, task.id);
     digests.set(read.key, reading);
     const digest = await reading;
     if (current !== digest) changed.push({ task, current, digest });
@@ -287,9 +277,4 @@ export async function acceptFactoryChanges(
     }
     return out;
   });
-}
-
-/** The change in words: `abc123def456 -> 0f1e2d3c4b5a`. */
-export function changeText(change: AcceptedChange): string {
-  return `${change.from === undefined ? "none" : shortDigest(change.from)} -> ${shortDigest(change.digest)}`;
 }

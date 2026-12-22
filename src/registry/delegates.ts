@@ -1,16 +1,24 @@
 /**
  * Delegates: the named answerers a person declares in the machine config so that an agent of
- * theirs may answer a gate for them (`ofs answer <gate> <choice> --as <delegate>`, docs/cli.md).
+ * theirs may answer a gate for them (`ofs answer <gate> <choice> --as <delegate>`, docs/cli.md),
+ * or accept a change of a factory's files (`ofs accept <task> --as <delegate>`).
  *
- * This module holds the shape only — the schema of the config's `delegates` map and the one
- * function that says whether a rule covers a gate. Whether a given answer is allowed, and the
- * refusal when it is not, is `src/runtime/delegate.ts`; nothing of the agent-facing API reaches
- * that module.
+ * This module holds the shape only — the schema of the config's `delegates` map and the
+ * functions that say whether a rule covers a gate or a factory. Whether a given answer is
+ * allowed, and the refusal when it is not, is `src/runtime/delegate.ts` (for accepting,
+ * `delegate-accept.ts` beside it); nothing of the agent-facing API reaches those modules.
  */
 import { z } from "zod";
 
 /** Delegate names: the keys of the machine config's `delegates` map. */
 const DELEGATE_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
+
+const oneFactory = z
+  .string()
+  .min(1)
+  .refine((f) => f !== "*", {
+    message: "must name one factory by id or name, not *",
+  });
 
 /**
  * One gate a delegate may answer. `factory` names one factory by id or name; `*` is refused, so a
@@ -19,23 +27,31 @@ const DELEGATE_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
  */
 const delegateRuleSchema = z
   .object({
-    factory: z
-      .string()
-      .min(1)
-      .refine((f) => f !== "*", {
-        message: "must name one factory by id or name, not *",
-      }),
+    factory: oneFactory,
     gate: z.string().min(1),
     stage: z.string().min(1).optional(),
     answers: z.array(z.string().min(1)).min(1).optional(),
   })
   .strict();
 
-const delegateSchema = z
-  .object({ gates: z.array(delegateRuleSchema) })
-  .strict();
+/** One factory whose changed files a delegate may accept for a task. */
+const acceptRuleSchema = z.object({ factory: oneFactory }).strict();
 
-/** The machine config's `delegates`: a delegate's name to the gates it may answer. */
+/**
+ * What a delegate may do. `accept` is absent in a config written before it existed: such a
+ * delegate accepts nothing. `gates` may be left out only by a delegate that has `accept`.
+ */
+const delegateSchema = z
+  .object({
+    gates: z.array(delegateRuleSchema).optional(),
+    accept: z.array(acceptRuleSchema).optional(),
+  })
+  .strict()
+  .refine((d) => d.gates !== undefined || d.accept !== undefined, {
+    message: "needs gates, accept or both",
+  });
+
+/** The machine config's `delegates`: a delegate's name to what it may do for the person. */
 export const delegatesSchema = z.record(
   z
     .string()
@@ -46,6 +62,8 @@ export const delegatesSchema = z.record(
 /** One rule as declared; it is written into `gate.answered` exactly as it stands here. */
 export type DelegateRule = z.output<typeof delegateRuleSchema>;
 export type DelegateMapping = z.output<typeof delegateSchema>;
+/** One entry of `accept`; it is written into `factory.accepted` exactly as it stands here. */
+export type AcceptRule = z.output<typeof acceptRuleSchema>;
 
 /** The gate a delegate is asked to answer: where it is, by the names the rules use. */
 export interface GatePlace {
@@ -73,7 +91,17 @@ export function coveringRule(
   mapping: DelegateMapping,
   place: GatePlace,
 ): DelegateRule | undefined {
-  return mapping.gates.find((rule) => ruleCovers(rule, place));
+  return mapping.gates?.find((rule) => ruleCovers(rule, place));
+}
+
+/** The entry of `accept` that covers the factory, by its id or name; `undefined` when none does. */
+export function acceptRuleFor(
+  mapping: DelegateMapping,
+  factory: { id: string; name: string },
+): AcceptRule | undefined {
+  return mapping.accept?.find(
+    (rule) => rule.factory === factory.id || rule.factory === factory.name,
+  );
 }
 
 /** The place in words, for a refusal: `gate ship of stage implement in web-factory`. */
