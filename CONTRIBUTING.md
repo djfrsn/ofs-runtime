@@ -70,6 +70,9 @@ task itself.
 
 - **Design against the principles.** [`docs/principles.md`](docs/principles.md) says what the
   project is (a small core others build on), how it behaves and who it is for. A change that gives one up says so in `docs/decisions.md`.
+- **Know the direction.** [`docs/design/direction.md`](docs/design/direction.md) holds the
+  decided direction and words; a page of the control room or a plugin's view follows
+  [`docs/design/language.md`](docs/design/language.md).
 - **Follow the spec.** The pinned version is in `schemas/ofs-0.2.0/SOURCE.md`. Where the spec
   leaves a choice open, take the simplest one and record it as a decision, in a file of your change under `docs/decisions/` (the head of `docs/decisions.md` says how).
 - **Enforce in code.** If the spec says a runtime must reject what it cannot enforce, reject it.

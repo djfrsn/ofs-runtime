@@ -5,6 +5,13 @@ this plan remains open. Nothing
 here is built. It proposes changes to
 `roadmap.md` (section 12) and does not make them.
 
+**Changed on 2026-12-22 by [`direction.md`](direction.md), which holds where the two differ.**
+The PIN and the work that waited on it are dropped: the page acts without a lock
+on a person's machine, and by sign-in and role on a hosted instance. The page says "task" where
+the boards say "run". [`contributions.md`](contributions.md), approved the same day, replaces the slots of section 14. A hosted
+mode is added. The look and the words to build by are in [`language.md`](language.md).
+The order of the page slices stands.
+
 The new design is a canvas of 96 boards on 22 pages ("v3"), with its own token file. It is kept
 outside this repository and is not copied here; this document describes and refers to it by board
 name (for example *RunStageDetail*). An earlier written spec and mock-up of the same design are
