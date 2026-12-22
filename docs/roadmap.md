@@ -882,7 +882,7 @@ trigger and `x-ofs.poll`. `ofs start` runs each one when its cron is due; every 
 one queued task, once ever by its key; a failed poll starts nothing. `ofs triggers` and the
 control room's factory page list them; `ofs triggers --failed` exits with 1 for a monitor; a
 poll's record is kept 30 days and at least the last 50 per automation. C1 was not pulled
-forward. **Not run:** no trigger has polled for real on this repository's factory.
+forward. One trigger has polled for real on this repository's factory, on 2026-12-21 ([`dogfood.md`](dogfood.md)).
 
 - **Changes.** `ofs start` runs each trigger on its schedule; each new item (by its key, once
   ever) starts a task; every poll and every start is in the log; a failed poll starts nothing. The
@@ -1416,7 +1416,9 @@ itself. A factory can already declare steps that run at every end of a task (`x-
 0.2.3), which is where a teardown goes; there is no step after the worktree is made. `ofs clean`
 removes the worktrees of ended tasks when a person runs it, and nothing times out.
 
-**Part 1, in the core: a setup command.** A factory declares commands that the runtime runs
+**Part 1, in the core: a setup command. Built, 2026-12-21** (`x-ofs.setup`, key `X-setup`, decision 441; [`execution.md`](execution.md)); this repository's factory installs its dependencies with it. No task has passed the step for real yet.
+
+**What part 1 is.** A factory declares commands that the runtime runs
 once after it made the worktree, before the first agent turn. The other end exists: `x-ofs.finally`
 runs at every end of a task (completed, failed, cancelled). The runtime owns the life of the
 worktree, so it owns these two moments. This pays off at once for a factory whose every check installs its
