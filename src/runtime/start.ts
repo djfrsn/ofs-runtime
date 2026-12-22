@@ -278,17 +278,12 @@ export async function runStartLoop(
     onAsked: (how) => log(askedText(how, inFlight.size)),
   });
 
-  const broken = brokenFactories(
-    log,
-    options.drain ? Number.POSITIVE_INFINITY : retryDelayMs,
-  );
+  /** How long something broken is left alone: the delay, or for good under `--drain`. */
+  const holdMs = options.drain ? Number.POSITIVE_INFINITY : retryDelayMs;
+  const broken = brokenFactories(log, holdMs);
 
   /** Holds a task back: until the next look after the delay, or for good under `--drain`. */
-  const block = (key: string) =>
-    blockedUntil.set(
-      key,
-      options.drain ? Number.POSITIVE_INFINITY : Date.now() + retryDelayMs,
-    );
+  const block = (key: string) => blockedUntil.set(key, Date.now() + holdMs);
   const failures: FailureContext = { runtime, log, broken, result, block };
   const polls = new PollScheduler(runtime, log, () => wake?.());
   const idle = (pending: number) =>
