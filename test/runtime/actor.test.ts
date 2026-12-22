@@ -114,15 +114,34 @@ describe("the actor of a command", () => {
     ]);
   });
 
-  it("refuses an OFS_ACTOR that is not one line, and creates no task", async () => {
-    const { run } = await scratch();
-    const refused = await run(["run", "make a change", "--factory", FACTORY], {
-      OFS_ACTOR: "alex\nroot",
-    });
-    expect(refused.code).not.toBe(0);
-    expect(refused.err).toContain("OFS_ACTOR must be one line of plain text");
-    expect(await ok(run(["tasks", "--json"]))).toBe("[]\n");
-  });
+  it.each([
+    ["is empty", "", "must not be empty"],
+    ["is only spaces", "  ", "must not be empty"],
+    [
+      "holds a control character",
+      "alex\nroot",
+      "must be one line of plain text, without control characters",
+    ],
+  ])(
+    "ignores an OFS_ACTOR that %s, with one warning line, and uses the next name",
+    async (_, value, problem) => {
+      const { home, run } = await scratch();
+      updateConfig(personEnv({ OFS_HOME: home }), (config) => {
+        config.actor = { name: "sam" };
+      });
+      const started = await run(
+        ["run", "make a change", "--factory", FACTORY],
+        { OFS_ACTOR: value },
+      );
+      expect(started.code).toBe(0);
+      expect(started.err).toBe(
+        `warning: OFS_ACTOR is ignored: it ${problem}\n`,
+      );
+      expect(
+        await payloads(run, taskIdFrom(started.out), "task.created"),
+      ).toMatchObject([{ actor: person("sam") }]);
+    },
+  );
 
   it("is an agent when the shell carries a coding agent's marker", async () => {
     const { run } = await scratch();

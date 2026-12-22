@@ -49,7 +49,12 @@ async function setup() {
   return {
     home,
     files,
-    opts: { home, cwd: files, driverFactory: drivers.factory },
+    opts: {
+      home,
+      cwd: files,
+      driverFactory: drivers.factory,
+      env: { OFS_ACTOR: "alex" },
+    },
   };
 }
 
@@ -76,10 +81,10 @@ describe("ofs run --attach", () => {
     const shown = await cli(["show", taskId], { home });
     expect(shown.out).toContain("documents:");
     expect(shown.out).toContain(
-      `spec.html (html, ${Buffer.byteLength(SPEC, "utf8")} bytes, version 1, by a person): The gift message spec`,
+      `spec.html (html, ${Buffer.byteLength(SPEC, "utf8")} bytes, version 1, by alex (person) via cli): The gift message spec`,
     );
     expect(shown.out).toContain("notes.md (markdown,");
-    expect(shown.out).toContain("by a person): Open questions");
+    expect(shown.out).toContain("by alex (person) via cli): Open questions");
 
     const written = await cli(["document", taskId, "spec.html"], { home });
     expect(written.code).toBe(0);
@@ -117,7 +122,7 @@ describe("ofs run --attach", () => {
     const taskId = taskIdFrom(run.out);
     const shown = await cli(["show", taskId], { home });
     expect(shown.out).toContain(
-      "empty.txt (text, 0 bytes, version 1, by a person): empty.txt",
+      "empty.txt (text, 0 bytes, version 1, by alex (person) via cli): empty.txt",
     );
     const written = await cli(["document", taskId, "empty.txt"], { home });
     expect(written.code).toBe(0);

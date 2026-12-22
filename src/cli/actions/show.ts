@@ -1,5 +1,5 @@
 /** The work of `ofs show`; `src/cli/commands/show.ts` declares the command. */
-import { actorSuffix, actorText } from "../../exec/actor.js";
+import { actorText } from "../../exec/actor.js";
 import { effortText } from "../../exec/effort.js";
 import { shortDigest } from "../../exec/factory-digest.js";
 import { factorySourceText } from "../../exec/factory-source-types.js";
@@ -38,12 +38,20 @@ function factoryLine(t: TaskDetail): string {
   return `${shortDigest(t.factoryDigest)}${change?.to === undefined ? "" : `; a change to ${shortDigest(change.to)} waits to be accepted (ofs accept ${t.id})`}`;
 }
 
+/** Who attached a document: its actor when the log names one, else what its `by` says. */
+function attachedBy(d: TaskDetail["documents"][number]): string {
+  if (d.actor !== undefined) return actorText(d.actor);
+  return d.by.kind === "person"
+    ? "a person"
+    : `stage ${d.by.stage} visit ${d.by.visit}`;
+}
+
 /** The task's documents, one per line under a title; nothing when it has none. */
 function documentLines(documents: TaskDetail["documents"]): string {
   if (documents.length === 0) return "";
   const lines = documents.map(
     (d) =>
-      `    ${d.name} (${d.kind}, ${d.size} bytes, version ${d.version}, by ${d.by.kind === "person" ? "a person" : `stage ${d.by.stage} visit ${d.by.visit}`}): ${d.title}${actorSuffix(d)}\n`,
+      `    ${d.name} (${d.kind}, ${d.size} bytes, version ${d.version}, by ${attachedBy(d)}): ${d.title}\n`,
   );
   return `  documents:\n${lines.join("")}`;
 }

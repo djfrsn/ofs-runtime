@@ -12,8 +12,8 @@ import type { Runtime } from "./runtime.js";
 /** Gives the person's name in place of the machine config's and the operating system's. */
 const ACTOR_VARIABLE = "OFS_ACTOR";
 
-/** The part of the runtime a name is read from. */
-type Machine = Pick<Runtime, "env" | "config">;
+/** The part of the runtime a name is read from, and where a warning about it goes. */
+type Machine = Pick<Runtime, "env" | "config" | "configFile">;
 
 /** The operating system's name of this process's user. */
 function systemUserName(env: NodeJS.ProcessEnv): string {
@@ -36,16 +36,32 @@ function configuredName(machine: Machine): string | undefined {
   }
 }
 
+/** The runtimes that already said their `OFS_ACTOR` is ignored: one command asks for a name often. */
+const warned = new WeakSet<Machine>();
+
+/**
+ * The name `OFS_ACTOR` gives. One that cannot be a name is ignored with one warning line: a name is
+ * a record only, and must not keep a command (`ofs stop`) from its work.
+ */
+function givenName(machine: Machine): string | undefined {
+  const given = machine.env[ACTOR_VARIABLE];
+  if (given === undefined) return undefined;
+  const problem = actorNameProblem(given);
+  if (problem === undefined) return given.trim();
+  if (!warned.has(machine)) {
+    warned.add(machine);
+    machine.configFile.onNotice(
+      `warning: ${ACTOR_VARIABLE} is ignored: it ${problem}`,
+    );
+  }
+  return undefined;
+}
+
 /** The person's name: `OFS_ACTOR`, else `actor.name` of the machine config, else the user's name. */
 function personName(machine: Machine): string {
-  const given = machine.env[ACTOR_VARIABLE];
-  if (given !== undefined && given !== "") {
-    const problem = actorNameProblem(given);
-    if (problem !== undefined)
-      throw new MachineConfigError(`${ACTOR_VARIABLE} ${problem}`);
-    return given.trim();
-  }
-  return configuredName(machine) ?? systemUserName(machine.env);
+  return (
+    givenName(machine) ?? configuredName(machine) ?? systemUserName(machine.env)
+  );
 }
 
 /** The way in a caller of the human channel names (`HumanActor.channel`), when it is a known one. */

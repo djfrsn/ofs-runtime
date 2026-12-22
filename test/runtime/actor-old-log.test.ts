@@ -2,8 +2,10 @@
  * A log written before `actor` existed (docs/events.md, "Who caused an event"): `ofs show`,
  * `ofs log` and `ofs verify` read it, and the two that print it print what they printed then.
  */
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { useTemp } from "./helpers.js";
+import { cli, fakeDrivers, taskIdFrom, useTemp } from "./helpers.js";
 import {
   scratchHome,
   startKeyed,
@@ -78,5 +80,30 @@ describe("a log without actors", () => {
       /"(actor|createdBy)"/,
     );
     await out(s, "verify", id);
+  });
+
+  it("has its documents by a person, where a log with actors names the actor alone", async () => {
+    const s = await scratchHome(temp, "attached");
+    writeFileSync(join(s.home, "spec.md"), "# Spec\n");
+    const started = await cli(
+      ["run", "work", "--factory", s.factory, "--attach", "spec.md"],
+      {
+        home: s.home,
+        cwd: s.home,
+        driverFactory: fakeDrivers().factory,
+        env: { CLAUDECODE: "1" },
+      },
+    );
+    expect(started.code, started.err).toBe(0);
+    const id = taskIdFrom(started.out);
+    const document = async () =>
+      lines(await out(s, "show", id), /^ {4}spec\.md /);
+    expect(await document()).toEqual([
+      "    spec.md (markdown, 7 bytes, version 1, by agent via cli): Spec",
+    ]);
+    forgetActors(s);
+    expect(await document()).toEqual([
+      "    spec.md (markdown, 7 bytes, version 1, by a person): Spec",
+    ]);
   });
 });

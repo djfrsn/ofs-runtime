@@ -5,9 +5,10 @@
  */
 import { spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
+import { userInfo } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { reply } from "../../src/exec/fake-agent.js";
 import { registerFactory } from "../../src/registry/registry.js";
 import { MachineState } from "../../src/runtime/machine.js";
@@ -139,6 +140,31 @@ describe("a stop asked while a step runs", () => {
       ]);
     } finally {
       await runtime.close();
+    }
+  });
+});
+
+describe("ofs stop with an OFS_ACTOR that cannot be a name", () => {
+  it("still stops the runner, and warns on one line", async () => {
+    const home = temp("home");
+    const holder = MachineState.open({ OFS_HOME: home });
+    try {
+      const held = present(holder.acquireRuntimeLock().held, "the lock");
+      const stopping = cli(["stop"], { home, env: { OFS_ACTOR: " \t" } });
+      // The runner of this test: it gives up its lock once it is asked.
+      await vi.waitFor(() => expect(held.stopAsked()).toBe("after-steps"));
+      expect(held.stopActor()).toEqual({
+        kind: "person",
+        name: userInfo().username,
+        via: "cli",
+      });
+      held.release();
+      const run = await stopping;
+      expect(run.code).toBe(0);
+      expect(run.out).toContain(`the runner (pid ${process.pid}) stopped`);
+      expect(run.err).toMatch(/^warning: OFS_ACTOR is ignored: [^\n]+\n$/);
+    } finally {
+      holder.close();
     }
   });
 });

@@ -635,7 +635,9 @@ The events that carry it:
 
 `actor` stands **beside** `by`, `channel`, `delegate` and `interactive`, which keep their meaning
 and their values. It is a record and no permission: nothing decides by it, and `OFS_ACTOR` can hold
-any name. An event without it says nothing about who caused it: every event written before the
+any name. An `OFS_ACTOR` that is empty, only spaces or not one line of plain text stops no command:
+the next name in the order above is used, and one warning line on standard error names the variable.
+An event without it says nothing about who caused it: every event written before the
 field existed, and every event that only follows from an earlier one (a step, a turn, an edge). No
 log is rewritten, and a reader shows such an event as it did before.
 
