@@ -811,17 +811,17 @@ The control room's part of `resolve` is being designed separately.
 
 #### 0.2.6: tasks that meet on the same files
 
-**State on 2026-12-21: built, except the merge queue part.** Built as `x-ofs.deliver.sync`
+**State on 2026-12-21: built; the merge queue part is not yet switched on.** Built as `x-ofs.deliver.sync`
 (key `X-deliver-sync`, decisions 409 to 413; [`delivery.md`](delivery.md#syncing-with-the-target-branch)):
 before the delivery checks the runtime fetches the target and merges it into the task's branch
 without touching the worktree; a clean merge is checked and pushed; a conflict goes back to the
 implementer with the files named and is reviewed again; nothing is force-pushed. A later review
 is shown the repair without the target's files (decision 423). O13 and O14 are decided
-(decisions 424 and 425). **Left:** the part that sends a task back when the forge's merge queue
-rejects its pull request. There is no queue to build it against until the repository is owned by
-an organization, so it moved to
-[that section](#with-the-new-control-room-and-the-plugin-work-the-repository-moves-to-an-organization).
-The real run with two tasks that met is in [`dogfood.md`](dogfood.md), batches 3 to 5: a clean
+(decisions 424 and 425). The part that sends a task back when the forge's merge queue rejects its
+pull request is built as a script a factory runs in a command stage
+([`delivery.md`](delivery.md#landing-through-a-merge-queue), D-merge-queue-1) and **not yet
+switched on**: this repository's factory does not declare the stage, a person adds it in a later
+change, and it has not run against the real queue. The real run with two tasks that met is in [`dogfood.md`](dogfood.md), batches 3 to 5: a clean
 merge by the runtime and a conflict resolved after a `rework`; the runtime's own conflict path
 has had no real run.
 

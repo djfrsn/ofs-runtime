@@ -38,6 +38,7 @@ import {
   makeOutputsFile,
   readOutputsFile,
   startedWithoutEnd,
+  visitStartedAt,
   type OutputsFile,
 } from "./command-stage.js";
 import { LiveTurnWriter } from "./live-turn.js";
@@ -1908,11 +1909,8 @@ export class Executor {
     spec: RunSpec,
     ctx: EventContext,
   ): CommandStart | { failed: string; events?: NewEvent[] } {
-    const crashed = startedWithoutEnd(
-      this.store.events(rs.task.id),
-      stage.name,
-      phase.visit,
-    );
+    const log = this.store.events(rs.task.id);
+    const crashed = startedWithoutEnd(log, stage.name, phase.visit);
     if (crashed) {
       return {
         failed: `stage ${stage.name} was running its command when the runtime stopped. The command may have had effects, so the runtime does not run it again by itself: \`ofs retry\` runs it again.`,
@@ -1929,6 +1927,7 @@ export class Executor {
       stage: stage.name,
       branch: rs.workspace.branch ?? "",
       outputsFile: file.path,
+      visitStartedAt: visitStartedAt(log, stage.name, phase.visit),
       outputs: this.store.outputs(rs.task.id),
     });
     if ("failed" in env)

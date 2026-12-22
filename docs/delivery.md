@@ -940,3 +940,113 @@ Union merging does not number the rows: each arrives with the placeholder id its
 two branches can still carry the same placeholder, and the numbers are given at merge
 (`node scripts/number-decisions.mjs`). It keeps both sides of any other edit to the same lines,
 too — a reworded row is kept twice — so only appending rows is safe there.
+
+## Landing through a merge queue
+
+A forge's merge queue checks a pull request together with what is ahead of it, and merges it only
+when that passes. A factory can put its task's pull request into that queue and send the task back
+to its implementer when the queue rejects it. This is not a setting of the runtime: it is a
+[command stage that is run again later](execution.md#running-a-command-again-later), an edge
+decided by its output, and a script, [`factory/land/queue.mjs`](../factory/land/queue.mjs)
+(D-merge-queue-1). This repository's own factory has the script and does not use it yet.
+
+**A factory that adds this stage lets the runtime put a pull request into the queue, and so merge
+it, on a person's gate answer. A task whose gate did not open must not reach it.** So the edge to
+the stage carries the accepting answer as its condition, and the edge without a condition, which is
+the one a gate that did not open falls to, goes somewhere else:
+
+```yaml
+ship:
+  worker: reporter
+  prompt: Write a note for the person who decides whether this change is merged.
+  gates:
+    ship:
+      prompt: >-
+        Answer 'ship' to have the runtime put the pull request into the merge queue, or 'rework'
+        with what to change.
+      outputs: "'ship', or 'rework' with notes."
+      x-ofs:
+        answers: [ship, rework]
+  to:
+    - stage: implement
+      when: The ship gate was answered 'rework'.
+      x-ofs:
+        when: { gate: ship, equals: rework }
+    - stage: land
+      when: The ship gate was answered 'ship'.
+      x-ofs:
+        when: { gate: ship, equals: ship }
+    # A gate that did not open: nobody accepted the change, so a person merges it.
+    - stage: end
+      when: The ship gate did not open.
+
+land:
+  worker: reporter
+  prompt: >-
+    The runtime runs a command instead of an agent turn: it adds the pull request to the merge
+    queue and asks every minute what became of it.
+  outputs: '{ "result": "merged" }, or { "result": "rejected", "reason": "..." }.'
+  x-ofs:
+    run:
+      shell: sh
+      command: node factory/land/queue.mjs
+      timeoutSeconds: 240
+      env:
+        PULL_REQUEST: "{{outputs.deliver.pullRequest}}"
+      exitCodes: { 0: success, 75: retry }
+      retry:
+        intervalSeconds: 60
+        timeoutSeconds: 14400
+  to:
+    - stage: implement
+      when: The merge queue rejected the pull request.
+      x-ofs:
+        when: { output: result, equals: rejected }
+    - stage: end
+      when: The pull request has merged.
+      x-ofs:
+        when: { output: result, equals: merged }
+```
+
+`deliver` is the factory's delivering stage. The command runs in the task's worktree, so this path
+is the script as the task's own branch holds it: the version the person accepted with the change. A
+factory whose script is not in the repository it changes names it where it is on the machine.
+
+**One run is one step.** What to do is read from the pull request on the forge each time, never
+from a file, so a second run and a run after a crash do not add it twice:
+
+| The pull request | What the run does |
+| --- | --- |
+| has merged | writes `{ "result": "merged" }`, exit 0 |
+| is in the queue | exit 75: run again later |
+| was not added in this visit | adds it (`enqueuePullRequest`), exit 75 |
+| was added in this visit and then removed without being merged | writes `{ "result": "rejected", "reason": ... }`, exit 0 |
+| was added in this visit, and the forge shows neither an entry nor a removal, or a removal as `merged` while the pull request still reads as open | exit 75: the forge has not caught up |
+| anything else: no `gh`, no sign-in, no pull request, a closed one, no queue on the target branch, a call that failed | exit 1 with a sentence that says what is wrong and what to do; the task fails, and `ofs retry` goes on from the pull request's state |
+
+"In this visit" compares the forge's times with `OFS_VISIT_STARTED_AT`
+([execution.md](execution.md#a-command-stage)), so a rejection of an earlier visit is never
+reported again after a rework. An add up to a minute before the start counts as this visit's,
+because the two times come from two clocks. A machine whose clock is ahead of the forge's by more
+than that does not recognise its own adds: it adds a rejected pull request again instead of
+reporting it, until the retry limit ends the visit.
+
+**What the implementer reads.** The `reason` is the forge's own, as it is, with the names of the
+failed checks of the commit the removal names when they can be read, as one line of at most 1000
+characters. It reaches the implementer like any earlier stage's output, in the context of its next
+turn ([execution.md](execution.md#context-of-a-stage-turn)), on a counted visit, so the
+implementer's visit limit bounds the rounds. The reworked change goes through the factory's review,
+its delivery and its gate again before it can reach the queue again.
+
+**What it needs.** `gh` signed in for the pull request's host, in the environment of a command the
+runtime runs ([What a person sets up](#what-a-person-sets-up)), with the right to add to the queue.
+An identity of the delivering stage (`x-ofs.deliver.as`) does not reach this command. The pull
+request has to be ready for the queue by the forge's own rules when the gate is answered.
+
+**What is left out.**
+
+- A person's removal of the pull request is not told apart from a failed merge group: both are
+  `rejected` with the forge's reason. The only reason seen on this repository so far is `merged`,
+  so what the forge writes for the others is not known here.
+- It has not run against a real queue. Whether the commit a removal names holds the merge group's
+  checks is not verified either; without them the reason stands alone.

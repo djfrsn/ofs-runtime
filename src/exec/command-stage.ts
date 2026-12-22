@@ -30,6 +30,8 @@ export interface CommandContext {
   branch: string;
   /** Absolute path of the outputs file. */
   outputsFile: string;
+  /** When this visit of the stage started (`visitStartedAt`); undefined: the log does not say. */
+  visitStartedAt: string | undefined;
   /** Latest outputs of each stage of this task. */
   outputs: StageOutputs;
 }
@@ -134,8 +136,11 @@ function resolveValue(
   return { text: asText(held) };
 }
 
+/** When this visit of the stage started, an ISO time: the same for every run of one visit. */
+const VISIT_STARTED_ENV = "OFS_VISIT_STARTED_AT";
+
 /**
- * Variable names `x-ofs.run.env` may not set: the four the runtime owns for every command stage,
+ * Variable names `x-ofs.run.env` may not set: the five the runtime owns for every command stage,
  * `OFS_TASK_BASE`, which it sets after the cleaned environment is built (`task-base.ts`), and the
  * agent-session marker, which is what stops a command the runtime started inside an agent session
  * from answering its own gate (decision 222). `ofs validate` refuses them by name.
@@ -145,6 +150,7 @@ export const RESERVED_ENV_NAMES: readonly string[] = [
   "OFS_STAGE",
   "OFS_TASK_BRANCH",
   "OFS_OUTPUTS_FILE",
+  VISIT_STARTED_ENV,
   TASK_BASE_ENV,
   AGENT_SESSION_MARKER,
 ];
@@ -168,6 +174,9 @@ export function commandEnv(spec: RunSpec, context: CommandContext): EnvResult {
   env.set("OFS_STAGE", context.stage);
   env.set("OFS_TASK_BRANCH", context.branch);
   env.set("OFS_OUTPUTS_FILE", context.outputsFile);
+  env.delete(VISIT_STARTED_ENV);
+  if (context.visitStartedAt !== undefined)
+    env.set(VISIT_STARTED_ENV, context.visitStartedAt);
   // `OFS_TASK_BASE` is not set here: the runtime sets it, or takes it away, after the cleaned
   // environment is built, so no name of this map can reach a command under it (`withTaskBase`).
   env.delete(TASK_BASE_ENV);
@@ -294,6 +303,23 @@ function parseJson(text: string): Json | undefined {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * When this visit of the stage started: the time of its `visit.counted` event. Every run of a
+ * command that is run again later reads the same time, also after a restart and `ofs retry`.
+ */
+export function visitStartedAt(
+  events: readonly OfsEvent[],
+  stage: string,
+  visit: number,
+): string | undefined {
+  return events.findLast(
+    (event) =>
+      event.type === "visit.counted" &&
+      event.stage === stage &&
+      event.payload.visit === visit,
+  )?.time;
 }
 
 /**
