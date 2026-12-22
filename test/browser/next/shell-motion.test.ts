@@ -173,6 +173,31 @@ describe("the sidebar", () => {
     });
   });
 
+  it("as a rail marks the icon of what waits on its upper right, in the attention colour, and moves no icon", async () => {
+    await on("/workbench/shell?state=rail", async (page) => {
+      await arrived(page);
+      const marks = page.locator(".kit-nav-mark");
+      expect(await marks.count()).toBe(2);
+      const inbox = page.getByRole("link", { name: /^Inbox/ });
+      const mark = await inbox.locator(".kit-nav-mark").boundingBox();
+      const icon = await inbox.locator(".kit-icon").boundingBox();
+      const plain = await page
+        .getByRole("link", { name: "Tasks" })
+        .locator(".kit-icon")
+        .boundingBox();
+      if (mark === null || icon === null) throw new Error("not drawn");
+      expect([mark.width, mark.height]).toEqual([8, 8]);
+      // Its middle is the corner of the icon.
+      expect([mark.x + 4, mark.y + 4]).toEqual([icon.x + icon.width, icon.y]);
+      expect(icon.x).toBe(plain?.x);
+      expect(await style(marks.first(), "background-color")).toBe(
+        await colour(page, "status-warn"),
+      );
+      await page.getByRole("button", { name: "Expand the sidebar" }).click();
+      expect(await marks.count()).toBe(0);
+    });
+  });
+
   it("a row answers the press in the frame of it", async () => {
     await on(SEEDED, async (page) => {
       await arrived(page);

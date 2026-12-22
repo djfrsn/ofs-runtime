@@ -190,6 +190,26 @@ test("the choice of the rail is kept, and a narrow window has a rail without a c
   expect(services.openStorage().getItem("ofs-app-rail")).toBe("false");
 });
 
+/** The labels of the rows with the mark that something waits there. */
+const marked = () =>
+  [...document.querySelectorAll(".kit-nav-row:has(.kit-nav-mark)")].map(
+    (row) => row.querySelector(".kit-nav-label")?.textContent,
+  );
+
+test("the rail marks the icon of an item with a count above zero, and the full sidebar none", async () => {
+  const { openGates } = await open("counts-0");
+  fireEvent.click(screen.getByRole("button", { name: "Collapse the sidebar" }));
+  expect(marked()).toEqual([]);
+  act(() => openGates(1));
+  await pass();
+  expect(marked()).toEqual(["Inbox"]);
+  fireEvent.click(screen.getByRole("button", { name: "Expand the sidebar" }));
+  expect(marked()).toEqual([]);
+  cleanup();
+  await open("rail");
+  expect(marked()).toEqual(["Inbox", "Improvement"]);
+});
+
 test("a browser that keeps nothing still collapses the sidebar", async () => {
   await open("live", {
     openStorage: () => {
@@ -263,12 +283,20 @@ test.each([
   ["#/inbox", "/storefront-00000001/inbox"],
   ["#/task/t-1", "/docs-site-00000002/tasks/t-1"],
   ["#/measure?run=r-1", "/docs-site-00000002/benchmarks?run=r-1"],
+  // The first two tasks of the list are gone; the third is there.
+  [
+    "#/tasks?ids=t-gone,,t-lost,t-1",
+    "/docs-site-00000002/tasks?ids=t-gone%2C%2Ct-lost%2Ct-1",
+  ],
 ])("the start with %j goes to %s", async (hash, address) => {
   expect((await startAt(hash)).address).toBe(address);
 });
 
 test("an old address of a task that is gone is not found, and the old kit is the workbench", async () => {
   await startAt("#/task/t-gone");
+  expect(heading()).toBe("Not found");
+  cleanup();
+  await startAt("#/tasks?ids=t-gone,t-lost");
   expect(heading()).toBe("Not found");
   cleanup();
   const { leave } = await startAt("#/kit");
@@ -304,7 +332,13 @@ test("a task id the server refuses is not found; a server that fails is asked ag
   plain.addresses.replace("/#/task/t-1");
   render(<Shell services={services} />);
   await pass(5000);
-  expect(heading()).toBe("Unavailable");
+  // Also while it is asked again, which takes a second here: twice in this time.
+  const said = new Set<string | null>();
+  for (let step = 0; step < 700; step += 1) {
+    said.add(heading());
+    await pass(100);
+  }
+  expect([...said]).toEqual(["Unavailable"]);
   status = 200;
   await pass(31_000);
   expect(plain.addresses.current()).toBe("/docs-site-00000002/tasks/t-1");

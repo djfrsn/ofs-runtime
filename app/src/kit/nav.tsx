@@ -21,10 +21,14 @@ interface NavFace {
   readonly tip?: string | undefined;
 }
 
-function Face({ icon, label, detail, end }: NavFace) {
+function Face(props: NavFace & { readonly marked?: boolean }) {
+  const { icon, label, detail, end, marked = false } = props;
   return (
     <>
-      <Icon name={icon} />
+      <span className="kit-nav-icon">
+        <Icon name={icon} />
+        {marked && <span className="kit-nav-mark" />}
+      </span>
       <span className="kit-nav-words">
         <span className="kit-nav-label">{label}</span>
         {detail !== undefined && (
@@ -48,11 +52,13 @@ interface NavLinkProps extends NavFace {
   readonly href: string | undefined;
   /** This is where the reader is. */
   readonly current?: boolean;
+  /** Something waits there. The rail marks the icon, since it has no room for the count. */
+  readonly waiting?: boolean;
 }
 
 export function NavLink(props: NavLinkProps) {
   const { icon, label, detail, end, rail = false, tip = label } = props;
-  const { href, current = false } = props;
+  const { href, current = false, waiting = false } = props;
   const face = { icon, label, detail, end, rail };
   return (
     <Tooltip text={tip} side="right" disabled={!rail}>
@@ -63,7 +69,7 @@ export function NavLink(props: NavLinkProps) {
         {...row(face)}
         aria-current={current ? "page" : undefined}
       >
-        <Face {...face} />
+        <Face {...face} marked={rail && waiting} />
       </a>
     </Tooltip>
   );

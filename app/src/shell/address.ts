@@ -133,16 +133,17 @@ const OLD_DEPTH: ReadonlyMap<string, readonly number[]> = new Map([
   ["factory", [0, 1]],
 ]);
 
-/** What an old address names that is of one factory: its task, its run, the first task of a list. */
+/** What an old address names that is of a factory: its task, its run, the tasks of its list. */
 function namedBy(
   name: string,
   id: string | undefined,
   query: URLSearchParams,
 ): Named | undefined {
-  const task = name === "task" ? id : query.get("ids")?.split(",")[0];
-  if (task) return { kind: "task", id: task };
+  const listed = name === "task" ? [id ?? ""] : query.get("ids")?.split(",");
+  const ids = (listed ?? []).filter((one) => one !== "");
+  if (ids.length > 0) return { kind: "tasks", ids };
   const run = name === "measure" ? query.get("run") : null;
-  return run ? { kind: "run", id: run } : undefined;
+  return run ? { kind: "run", ids: [run] } : undefined;
 }
 
 /** Whether an old page had an address with these names after its own. */

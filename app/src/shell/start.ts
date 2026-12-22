@@ -52,7 +52,7 @@ export function useStart(
   const { ask, addresses } = useServices();
   const asked = hash === undefined ? undefined : askedOf(hash);
   const owner = useQuery({
-    ...ownerQuery(ask, asked ?? { kind: "task", id: "" }),
+    ...ownerQuery(ask, asked ?? { kind: "tasks", ids: [] }),
     enabled: asked !== undefined,
   });
   const lead =
@@ -67,5 +67,7 @@ export function useStart(
     else addresses.replace(address);
   }, [address, outside, addresses]);
   if (lead?.kind === "nowhere") return "nowhere";
-  return asked !== undefined && owner.isError ? "unavailable" : "reading";
+  // Asked and still not known: it failed. That holds while it is asked again, when `isError` does not.
+  const failed = owner.isFetched && owner.data === undefined;
+  return asked !== undefined && failed ? "unavailable" : "reading";
 }

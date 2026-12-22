@@ -104,25 +104,37 @@ export const proposalsQuery = (ask: Ask, factory: string) =>
     refetchInterval: PROPOSALS_MS,
   });
 
-/** A thing that an old address names without its factory. */
+/** What an old address names without its factory: a benchmark run, or one task or several. */
 export interface Named {
-  readonly kind: "task" | "run";
-  readonly id: string;
+  readonly kind: "tasks" | "run";
+  readonly ids: readonly string[];
 }
 
-/** The id of the factory a task or a benchmark run is of; null when there is no such thing. */
-export const ownerQuery = (ask: Ask, { kind, id }: Named) =>
+/** The id of the factory of the first of these tasks that exists; null when none does. */
+async function ownerOfTasks(
+  ask: Ask,
+  [id, ...others]: readonly string[],
+): Promise<string | null> {
+  if (id === undefined) return null;
+  const path = `/api/task/${encodeURIComponent(id)}`;
+  const found = await find(ask, path, TaskOwner);
+  return found?.task.factory.id ?? ownerOfTasks(ask, others);
+}
+
+async function ownerOfRun(
+  ask: Ask,
+  ids: readonly string[],
+): Promise<string | null> {
+  const { runs } = await read(ask, "/api/measure", Runs);
+  return runs.find(({ runId }) => ids.includes(runId))?.factory.id ?? null;
+}
+
+/** The id of the factory of what is named; null when there is no such thing. */
+export const ownerQuery = (ask: Ask, { kind, ids }: Named) =>
   queryOptions({
-    queryKey: ["owner", kind, id],
-    queryFn: async () => {
-      if (kind === "run") {
-        const { runs } = await read(ask, "/api/measure", Runs);
-        return runs.find(({ runId }) => runId === id)?.factory.id ?? null;
-      }
-      const path = `/api/task/${encodeURIComponent(id)}`;
-      const found = await find(ask, path, TaskOwner);
-      return found?.task.factory.id ?? null;
-    },
+    queryKey: ["owner", kind, ids],
+    queryFn: () =>
+      kind === "run" ? ownerOfRun(ask, ids) : ownerOfTasks(ask, ids),
     // Asked again by time only until the server has answered.
     refetchInterval: ({ state }) =>
       state.status === "error" ? RUNNER_MS : false,

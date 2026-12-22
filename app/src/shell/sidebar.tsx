@@ -92,6 +92,7 @@ function Navigation(props: Pick<SidebarProps, "items" | "current" | "rail">) {
               current={item.id === current}
               rail={rail}
               tip={wordsOf(item)}
+              waiting={(item.count?.value ?? 0) > 0}
               end={
                 item.count?.value !== undefined && (
                   <CountPill

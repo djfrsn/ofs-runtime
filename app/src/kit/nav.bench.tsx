@@ -10,6 +10,20 @@ const count = (value: number) => (
 
 const inbox = { icon: "inbox", label: "Inbox", href: "/inbox" } as const;
 
+/** In the width a sidebar has as a rail. */
+const inRail = (value: number, current = false) => (
+  <div className="bench-rail">
+    <NavLink
+      {...inbox}
+      rail
+      current={current}
+      waiting={value > 0}
+      tip={`Inbox, ${value} open gates`}
+      end={count(value)}
+    />
+  </div>
+);
+
 export const NAV_STATES: readonly BenchState[] = [
   ...touched("row", () => <NavLink {...inbox} end={count(3)} />),
   {
@@ -27,6 +41,12 @@ export const NAV_STATES: readonly BenchState[] = [
   {
     name: "row, with nowhere to go",
     draw: () => <NavLink {...inbox} href={undefined} />,
+  },
+  { name: "rail, something waits", draw: () => inRail(3) },
+  { name: "rail, nothing waits", draw: () => inRail(0) },
+  {
+    name: "rail, something waits where the reader is",
+    draw: () => inRail(3, true),
   },
   ...touched("button", () => (
     <NavButton

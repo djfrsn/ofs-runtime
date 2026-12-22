@@ -163,7 +163,7 @@ Rules they share:
 | `Badge` | A short word about a thing, such as "Draft" | For a state, or for anything that can be clicked |
 | `CountPill` | How many, beside the name of what is counted. With `most` a higher number is written as `99+` | For a figure a view is about: that is a `Stat` |
 | `SourcePill` | Where a thing came from: a plugin, a forge | For the state of that source |
-| `NavLink`, `NavButton` | A row of a sidebar: an icon, its words, and a count or a key at its end. The link leads to a page, the button does something. As a `rail` only the icon has room, and the words are a tooltip | Outside a sidebar: `Link` or `Button` |
+| `NavLink`, `NavButton` | A row of a sidebar: an icon, its words, and a count or a key at its end. The link leads to a page, the button does something. As a `rail` only the icon has room, and the words are a tooltip; a link with `waiting` then has a dot on its icon | Outside a sidebar: `Link` or `Button` |
 | `Menu` | One of several things to be at, behind the button that says which it is now. Choosing one is done at once | In a form, or for a value that is sent later: `Select` |
 | `CommandList` | A list over the page, to go somewhere by typing a part of its name | For a choice that is a part of the page: `Select` or `Menu` |
 | `Tooltip` | A few words more about a control, on hover and on focus: over it, or beside it (`side="right"`) for one of a column | For anything a person must know: a finger cannot hover. For anything that can be clicked: `Popover` |
@@ -220,6 +220,8 @@ bar, and the page area under it.
   navigation scrolls in the sidebar too. Only the width of the sidebar moves the page area: a count,
   or other words of the runner or the badge, do not.
 - **Collapsed**, the sidebar shows the icons, each at the place it had, with its words as a tooltip.
+  An item whose count is above zero has a dot in `status-warn` on the upper right of its icon. The dot
+  says only that something waits; how many is in the tooltip, and is read to who does not see it.
   The browser remembers the choice. In a window under 1100 pixels wide the sidebar is collapsed until
   it is opened there, which is not remembered.
 - **The top bar** says the factory and the page, whether a runner is alive and how many of its slots

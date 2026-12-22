@@ -65,6 +65,13 @@
   overflow-wrap: anywhere;
 }
 
+/* As wide as a sidebar that is collapsed, with its padding. */
+.bench-rail {
+  box-sizing: border-box;
+  width: var(--ofs-size-rail);
+  padding: 0 var(--ofs-space-2);
+}
+
 /* Room for a popup that is held open: over its control, or (large) under it. */
 .bench-room {
   padding: 72px 0 0 120px;
