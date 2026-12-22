@@ -1,0 +1,68 @@
+@import "./kit.css";
+
+.ofs-facts {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-lead);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  overflow-wrap: anywhere;
+}
+
+.ofs-facts[data-look="small"] {
+  font: var(--ofs-text-secondary);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.ofs-facts[data-look="note"] {
+  color: var(--ofs-ink-400);
+  font: var(--ofs-text-note);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.ofs-facts[data-look="mono"] {
+  color: var(--ofs-ink-400);
+  font: var(--ofs-text-mono-note);
+}
+
+.ofs-facts > * + *::before {
+  margin: 0 var(--ofs-space-2);
+  content: "·";
+}
+
+.ofs-fact {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+}
+
+/* After the dot, not before it. */
+.ofs-fact > .kit-mark,
+.ofs-pips {
+  margin-inline-end: var(--ofs-space-2);
+}
+
+.ofs-fact-value {
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.ofs-pips {
+  display: inline-flex;
+  gap: var(--ofs-space-1);
+}
+
+.ofs-pip {
+  box-sizing: border-box;
+  width: var(--ofs-size-dot);
+  height: var(--ofs-size-dot);
+  border: var(--ofs-border-width) solid var(--ofs-ink-300);
+  border-radius: var(--ofs-radius-pill);
+}
+
+.ofs-pip[data-used="true"] {
+  border-color: var(--ofs-ink-900);
+  background: var(--ofs-ink-900);
+}

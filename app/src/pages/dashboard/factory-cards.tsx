@@ -1,165 +1,239 @@
-/** One card for each factory, for each that cannot be shown, and for the one that is not there yet. */
-import { Section } from "../../kit/card.tsx";
-import { Command } from "../../kit/command.tsx";
-import { amountText, moneyText, numberText } from "../../kit/format.ts";
+/**
+ * The factories: a wide card for each that can work, a half one for each that something stops, and
+ * one row for those that cannot be shown.
+ */
+import type { ReactNode } from "react";
+import { Banner } from "../../kit/banner.tsx";
+import { ButtonLink } from "../../kit/button.tsx";
+import { Divider, Section } from "../../kit/card.tsx";
+import { Disclosure } from "../../kit/disclosure.tsx";
+import { Fact, Facts } from "../../kit/facts.tsx";
+import { moneyText, numberText } from "../../kit/format.ts";
 import { Grid, Item, Row, Stack } from "../../kit/layout.tsx";
 import { Link } from "../../kit/link.tsx";
-import { StatusPill } from "../../kit/pill.tsx";
+import type { Place } from "../../kit/place.ts";
 import { type StateCount, StateCounts } from "../../kit/state-counts.tsx";
-import { type State, StateMark } from "../../kit/state-mark.tsx";
 import { Text } from "../../kit/text.tsx";
-import { pageAddress } from "../../shell/address.ts";
-import { useColumns } from "./columns.ts";
+import { type PageId, pageAddress } from "../../shell/address.ts";
+import { useNarrow } from "./narrow.ts";
 import type { CardData, CostData, DashboardData } from "./reads.ts";
 import type { Hold } from "./still.ts";
 
-/**
- * A cost, and what kind of figure it is: one that leaves out turns whose cost nobody reported says
- * so, and an estimate is never shown as a reported cost.
- */
-function costWords(cost: CostData, written: (usd: number) => string): string {
-  const { usd, estimatedUsd, reported, estimated, notReported } = cost;
-  if (reported + estimated + notReported === 0) return written(0);
-  if (usd !== null)
-    return estimated + notReported === 0
-      ? written(usd)
-      : `${written(usd)} in part`;
-  if (estimatedUsd === null) return "not recorded";
-  return notReported === 0
-    ? `${written(estimatedUsd)} estimated`
-    : `${written(estimatedUsd)} partial estimate`;
+const placeOf = (factory: string, page: PageId): Place => ({
+  kind: "inside",
+  path: pageAddress(factory, page),
+});
+
+/** Whether there is a figure and some turns are not in it, so that it is the least it can be. */
+function isLowerBound(cost: CostData): boolean {
+  const { usd, estimatedUsd, estimated, notReported } = cost;
+  if (usd !== null) return estimated + notReported > 0;
+  return estimatedUsd !== null && notReported > 0;
 }
 
-/** The currency stands once, at the first figure, so that the line fits a card. */
-function costLine({ today, week }: CardData["cost"]): string {
-  const first = costWords(today, moneyText);
-  const second = costWords(
-    week,
-    first === "not recorded" ? moneyText : amountText,
-  );
-  return `Cost ${first} today, ${second} in 7 days`;
+/** A cost that nobody reported is never zero, and an estimate is never shown as a reported cost. */
+function costWords(cost: CostData): string {
+  const { usd, estimatedUsd, reported, estimated, notReported } = cost;
+  if (reported + estimated + notReported === 0) return moneyText(0);
+  const least = isLowerBound(cost) ? "≥ " : "";
+  if (usd !== null) return least + moneyText(usd);
+  if (estimatedUsd === null) return "not recorded";
+  return `${least}${moneyText(estimatedUsd)} estimated`;
 }
 
 /** How many tasks of a factory are held, and how many have a gate that nobody answered yet. */
 interface Waiting {
-  readonly held: number;
+  /** Undefined where the server does not say. */
+  readonly held: number | undefined;
   readonly atOpenGate: number;
 }
 
-/** What asks for a person first, then what is under way, then what is over: the end may be cut. */
-const stateCounts = (
-  { counts, openGates }: CardData,
+/**
+ * The six the design has, zeros too. A task may be in a state it has no place for: at a gate that is
+ * answered, until a runner takes it, or between two tries. Those are added when there are any.
+ */
+function stateCounts(
+  { counts, openGates, completedWeek }: CardData,
   { held, atOpenGate }: Waiting,
-): StateCount[] => [
-  { tone: "bad", word: "failed", count: counts.failed },
-  {
-    tone: "warning",
-    word: openGates === 1 ? "open gate" : "open gates",
-    count: openGates,
-  },
-  { tone: "warning", word: "held", count: held },
-  { tone: "pending", word: "running", count: counts.running },
-  { tone: "pending", word: "retrying", count: counts.waiting_retry },
-  // A task stays at its gate after the answer, until a runner takes it.
-  {
-    tone: "neutral",
-    word: "at an answered gate",
-    count: counts.waiting_gate - atOpenGate,
-  },
-  { tone: "neutral", word: "queued", count: counts.queued },
-  { tone: "good", word: "done", count: counts.completed },
-  { tone: "neutral", word: "cancelled", count: counts.cancelled },
-];
+): StateCount[] {
+  const more: StateCount[] = [
+    {
+      state: "none",
+      label: "At an answered gate",
+      count: counts.waiting_gate - atOpenGate,
+    },
+    { state: "run", label: "Retrying", count: counts.waiting_retry },
+  ];
+  return [
+    { state: "warn", label: "Waiting on you", count: openGates },
+    { state: "run", label: "Running", count: counts.running },
+    { state: "none", label: "Queued", count: counts.queued },
+    { state: "held", label: "Held", count: held },
+    { state: "fail", label: "Failed", count: counts.failed },
+    { state: "ok", label: "Completed · 7 days", count: completedWeek },
+    ...more.filter(({ count = 0 }) => count > 0),
+  ];
+}
 
 const howMany = (count: number, one: string, more: string) =>
-  `${count} ${count === 1 ? one : more}`;
+  `${numberText(count)} ${count === 1 ? one : more}`;
 
-/** A line that leads to the factory's Blueprint. */
-const Finding = (props: {
-  readonly state: State | "none";
-  readonly words: string;
-  readonly factory: string;
-}) => (
-  <Row gap="small">
-    <StateMark state={props.state} />
-    <Item size="fill">
-      <Link
-        text={props.words}
-        to={{ kind: "inside", path: pageAddress(props.factory, "blueprint") }}
-      />
-    </Item>
-  </Row>
-);
-
-/** Nothing when it can run, or when its files do not validate: then the line of the files says why. */
-function MachineFinding({ card }: { readonly card: CardData }) {
-  const { id, thingsToFix, fileErrors = 0 } = card;
-  if (thingsToFix === undefined)
-    return fileErrors > 0 ? null : (
-      <Finding
-        state="none"
-        words="Whether it can run on this machine: not available"
-        factory={id}
-      />
-    );
-  if (thingsToFix === 0) return null;
-  const things = howMany(thingsToFix, "thing", "things");
-  return (
-    <Finding
-      state="warn"
-      words={`Cannot run on this machine, ${things} to fix`}
-      factory={id}
-    />
-  );
-}
-
-/** Nothing when its files validate. */
-function FilesFinding({ card }: { readonly card: CardData }) {
-  const { id, fileErrors } = card;
+/** What an older server does not say of a factory, or what cannot be known of it. */
+function notKnown({ thingsToFix, fileErrors }: CardData): string[] {
+  const words: string[] = [];
+  if (thingsToFix === undefined && !fileErrors)
+    words.push("Whether it can run on this machine: not available");
   if (fileErrors === undefined)
-    return (
-      <Finding
-        state="none"
-        words="Whether its files validate: not available"
-        factory={id}
-      />
-    );
-  if (fileErrors === 0) return null;
-  const errors = howMany(fileErrors, "error", "errors");
-  return (
-    <Finding
-      state="fail"
-      words={`Files do not validate, ${errors}`}
-      factory={id}
-    />
-  );
+    words.push("Whether its files validate: not available");
+  return words;
 }
 
-function FactoryCard(props: {
+/** `storefront` of `example-org/storefront`, and of a repository that is only a folder. */
+const folderOf = (repository: string) => repository.split("/").at(-1) ?? "";
+
+const Repositories = ({ card }: { readonly card: CardData }) => {
+  const { repositories = [] } = card;
+  if (repositories.length === 0) return null;
+  return (
+    <Facts look="mono">
+      {repositories.map((one) => (
+        <Fact key={one} label={folderOf(one)} />
+      ))}
+    </Facts>
+  );
+};
+
+interface CardProps {
   readonly card: CardData;
   readonly title: string;
-  readonly waiting: Waiting;
   readonly hold: Hold;
-}) {
-  const { card, title, waiting, hold } = props;
-  const completed =
-    card.completedWeek === undefined
-      ? "Completed in 7 days: not available"
-      : `${numberText(card.completedWeek)} completed in 7 days`;
+}
+
+function CostLine({ card, hold }: Omit<CardProps, "title">) {
+  const { today, week } = card.cost;
   return (
-    <Section title={title} level={3} compact>
-      <Stack gap="small">
-        <StateCounts counts={stateCounts(card, waiting)} empty="No task yet" />
-        <Text text={completed} figures />
-        <Text text={costLine(card.cost)} figures />
+    <Row apart>
+      <Row>
+        <Facts look="small">
+          <Fact label="Cost today" value={costWords(today)} />
+        </Facts>
+        <Facts look="small">
+          <Fact label="Last 7 days" value={costWords(week)} />
+        </Facts>
+        {(isLowerBound(today) || isLowerBound(week)) && (
+          <Text look="note" text="Lower bounds: some turns report no cost" />
+        )}
+      </Row>
+      <div {...hold}>
+        <Link small text="Metrics" to={placeOf(card.id, "metrics")} />
+      </div>
+    </Row>
+  );
+}
+
+function WideCard(props: CardProps & { readonly waiting: Waiting }) {
+  const { card, title, hold, waiting } = props;
+  return (
+    <Section
+      title={title}
+      level={3}
+      look="thing"
+      under={<Repositories card={card} />}
+      action={
         <div {...hold}>
-          <MachineFinding card={card} />
-          <FilesFinding card={card} />
+          <Row gap="small">
+            <ButtonLink
+              size="small"
+              text="Blueprint"
+              to={placeOf(card.id, "blueprint")}
+            />
+            <ButtonLink
+              size="small"
+              look="primary"
+              text="Open factory"
+              to={placeOf(card.id, "tasks")}
+            />
+          </Row>
         </div>
+      }
+    >
+      <StateCounts counts={stateCounts(card, waiting)} />
+      {notKnown(card).map((words) => (
+        <Text key={words} look="note" text={words} />
+      ))}
+      <Divider tight />
+      <CostLine card={card} hold={hold} />
+    </Section>
+  );
+}
+
+function HalfCard({ card, title, hold }: CardProps) {
+  const { id, counts, thingsToFix = 0, fileErrors = 0 } = card;
+  const tasks = Object.values(counts).reduce((sum, count) => sum + count, 0);
+  return (
+    <Section
+      title={title}
+      level={3}
+      look="thing"
+      under={<Repositories card={card} />}
+      action={
+        <div {...hold}>
+          <ButtonLink
+            size="small"
+            text="Open factory"
+            to={placeOf(id, "tasks")}
+          />
+        </div>
+      }
+    >
+      <Stack gap="small">
+        <div {...hold}>
+          <Stack gap="small">
+            {thingsToFix > 0 && (
+              <Banner
+                tone="fix"
+                text="Can't run on this machine yet"
+                detail={`${howMany(thingsToFix, "thing", "things")} to fix`}
+                to={placeOf(id, "blueprint")}
+              />
+            )}
+            {fileErrors > 0 && (
+              <Banner
+                tone="fail"
+                text="Files don't validate"
+                detail={howMany(fileErrors, "error", "errors")}
+                to={placeOf(id, "blueprint")}
+                link="View errors"
+              />
+            )}
+          </Stack>
+        </div>
+        <Text look="note" text={howMany(tasks, "task", "tasks")} />
       </Stack>
     </Section>
   );
 }
+
+function Problems(props: {
+  readonly problems: DashboardData["problems"];
+  readonly titleOf: (problem: { id: string; name: string }) => string;
+}): ReactNode {
+  const { problems, titleOf } = props;
+  const names = problems.map(titleOf);
+  return (
+    <Disclosure
+      title={`${howMany(problems.length, "factory", "factories")} can't be shown`}
+      beside={names.join(", ")}
+    >
+      {problems.map(({ id, message }, at) => (
+        <Text key={id} text={`${names[at]}: ${message}`} />
+      ))}
+    </Disclosure>
+  );
+}
+
+const isStopped = ({ thingsToFix = 0, fileErrors = 0 }: CardData) =>
+  thingsToFix > 0 || fileErrors > 0;
 
 export function FactoryCards(props: {
   readonly data: DashboardData;
@@ -167,8 +241,8 @@ export function FactoryCards(props: {
   readonly hold: Hold;
 }) {
   const { data, hold } = props;
-  const { factories, problems, gates, held = [] } = data;
-  const columns = useColumns();
+  const { factories, problems, gates, held } = data;
+  const narrow = useNarrow();
   const all = [...factories, ...problems];
   /** Two checkouts of one factory have one name. */
   const titleOf = ({ id, name }: { id: string; name: string }) =>
@@ -176,7 +250,7 @@ export function FactoryCards(props: {
       ? `${name} (${id})`
       : name;
   const waitingOf = (id: string): Waiting => ({
-    held: held.filter(({ factory }) => factory.id === id).length,
+    held: held?.filter(({ factory }) => factory.id === id).length,
     // Tasks and not gates: one task may have several open.
     atOpenGate: new Set(
       gates
@@ -184,40 +258,34 @@ export function FactoryCards(props: {
         .map(({ taskId }) => taskId),
     ).size,
   });
+  const stopped = factories.filter(isStopped);
   return (
-    <Grid columns={columns}>
-      {factories.map((card) => (
-        <Item key={card.id}>
-          <FactoryCard
+    <Stack>
+      {factories
+        .filter((card) => !isStopped(card))
+        .map((card) => (
+          <WideCard
+            key={card.id}
             card={card}
             title={titleOf(card)}
-            waiting={waitingOf(card.id)}
             hold={hold}
+            waiting={waitingOf(card.id)}
           />
-        </Item>
-      ))}
-      {problems.map((problem) => (
-        <Item key={problem.id}>
-          <Section
-            title={titleOf(problem)}
-            level={3}
-            compact
-            action={<StatusPill state="fail" word="Cannot be shown" />}
-          >
-            <Text text={problem.message} />
-          </Section>
-        </Item>
-      ))}
-      <Item>
-        <Section title="Add a factory" level={3} compact>
-          <Stack gap="small">
-            <Text text="Register its folder. It appears here by itself." />
-            <div {...hold}>
-              <Command command="ofs register path/to/factory" />
-            </div>
-          </Stack>
-        </Section>
-      </Item>
-    </Grid>
+        ))}
+      {stopped.length > 0 && (
+        <Grid columns={narrow ? 1 : 2} gap="snug">
+          {stopped.map((card) => (
+            <Item key={card.id}>
+              <HalfCard card={card} title={titleOf(card)} hold={hold} />
+            </Item>
+          ))}
+        </Grid>
+      )}
+      {problems.length > 0 && (
+        <div {...hold}>
+          <Problems problems={problems} titleOf={titleOf} />
+        </div>
+      )}
+    </Stack>
   );
 }

@@ -56,6 +56,8 @@ export const PAIR_RULES: readonly PairRule[] = [
       "status-ok-bg",
       "status-fail-bg",
       "status-warn-bg",
+      "status-held-bg",
+      "status-fix-bg",
       "stage-triage-wash",
       "stage-spec-wash",
       "stage-implement-wash",
@@ -82,6 +84,9 @@ export const PAIR_RULES: readonly PairRule[] = [
   { use: "text", colours: ["status-ok-ink"], on: ["status-ok-bg"] },
   { use: "text", colours: ["status-fail"], on: ["status-fail-bg"] },
   { use: "text", colours: ["status-warn-ink"], on: ["status-warn-bg"] },
+  { use: "text", colours: ["status-held"], on: ["status-held-bg"] },
+  { use: "mark", colours: ["status-held"], on: PAPER },
+  { use: "mark", colours: ["status-fix"], on: ["status-fix-bg"] },
   { use: "text", colours: ["tour-head", "tour-body"], on: ["tour-bg"] },
   // Not text: in dark this has 4.22:1, and no ink of the design reaches 4.5:1 on this button. Its
   // label needs another value before the tour is built.

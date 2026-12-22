@@ -25,13 +25,39 @@
   gap: var(--ofs-space-3);
 }
 
-.kit-box.kit-section[data-compact="true"] {
-  padding: var(--ofs-space-4);
+.kit-section-name {
+  min-width: 0;
+}
+
+.kit-section-line {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--ofs-space-2);
+}
+
+.kit-box[data-look="line"] {
+  padding: var(--ofs-pad-line);
+}
+
+.kit-box.kit-section[data-look] {
+  padding: var(--ofs-pad-box);
 }
 
 /* As high as a pill, with or without one. */
-.kit-section[data-compact="true"] > .kit-section-head {
+.kit-section[data-look] > .kit-section-head {
   min-height: var(--ofs-size-pill);
+}
+
+.kit-section[data-look="thing"] > .kit-section-head {
+  align-items: flex-start;
+  margin: 0 0 var(--ofs-space-3);
+}
+
+/* A long name gives way to the buttons beside it. */
+.kit-section[data-look="thing"] > .kit-section-head > .kit-section-name + * {
+  flex: none;
 }
 
 .kit-section-title {
@@ -41,9 +67,17 @@
   font: var(--ofs-text-card-title);
 }
 
+.kit-section[data-look="list"] .kit-section-title {
+  font: var(--ofs-text-box-title);
+}
+
 .kit-divider {
   width: 100%;
   margin: var(--ofs-space-4) 0;
   border: 0;
   border-top: var(--ofs-border-width) solid var(--ofs-line-hairline);
+}
+
+.kit-divider[data-tight="true"] {
+  margin: var(--ofs-space-3) 0 var(--ofs-space-2);
 }

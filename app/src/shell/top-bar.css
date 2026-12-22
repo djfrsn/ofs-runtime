@@ -5,7 +5,7 @@
   min-width: 0;
   height: var(--ofs-size-topbar);
   align-items: center;
-  padding: 0 var(--ofs-space-6);
+  padding: var(--ofs-pad-topbar);
   border-bottom: var(--ofs-border-width) solid var(--ofs-line-hairline);
   background: var(--ofs-surface-window);
   font: var(--ofs-text-nav);

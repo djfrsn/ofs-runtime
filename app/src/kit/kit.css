@@ -85,7 +85,26 @@
   color: var(--ofs-status-merge);
 }
 
-/* A run that is live: the one thing that moves by itself. */
+.kit-mark[data-state="held"] {
+  clip-path: polygon(
+    0 0,
+    35% 0,
+    35% 100%,
+    65% 100%,
+    65% 0,
+    100% 0,
+    100% 100%,
+    0 100%
+  );
+  color: var(--ofs-status-held);
+}
+
+.kit-mark[data-large="true"] {
+  width: var(--ofs-size-mark);
+  height: var(--ofs-size-mark);
+}
+
+/* A run that is live:the one thing that moves by itself. */
 .kit-live {
   animation: var(--ofs-animation-pulse);
 }

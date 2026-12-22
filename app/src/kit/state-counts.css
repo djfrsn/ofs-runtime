@@ -1,31 +1,63 @@
 @import "./kit.css";
 
 .ofs-counts {
-  overflow: hidden;
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
   margin: 0;
-  color: var(--ofs-ink-700);
+  padding: 0;
+  color: var(--ofs-ink-500);
   font: var(--ofs-text-secondary);
   font-variant-numeric: var(--ofs-numeric-in-place);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  list-style: none;
 }
 
-.ofs-counts-none {
-  color: var(--ofs-ink-500);
+.ofs-counts-one {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--ofs-space-2);
 }
 
-/* In the line and not boxes of their own, so the line is cut within a word and not before one. */
-.ofs-counts .ofs-state,
-.ofs-counts .ofs-state-word {
-  display: inline;
+.ofs-counts-one:not(:last-child)::after {
+  height: var(--ofs-space-3);
+  margin: 0 var(--ofs-space-3) 0 var(--ofs-space-1);
+  border-inline-start: var(--ofs-border-width) solid var(--ofs-line-node);
+  content: "";
 }
 
-.ofs-counts .kit-mark {
-  display: inline-block;
-  box-sizing: border-box;
-  margin-inline-end: var(--ofs-space-1);
+.ofs-counts-count {
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-card-title-weight);
 }
 
-.ofs-counts-one:not(:last-child) {
-  margin-inline-end: var(--ofs-space-2);
+.ofs-counts-mark {
+  width: var(--ofs-size-dot);
+  height: var(--ofs-size-dot);
+  flex: none;
+  background: var(--ofs-ink-300);
+}
+
+.ofs-counts-mark[data-state="ok"] {
+  background: var(--ofs-status-ok);
+}
+
+.ofs-counts-mark[data-state="fail"] {
+  background: var(--ofs-status-fail);
+}
+
+.ofs-counts-mark[data-state="run"] {
+  background: var(--ofs-status-run);
+}
+
+.ofs-counts-mark[data-state="warn"] {
+  background: var(--ofs-status-warn);
+}
+
+.ofs-counts-mark[data-state="held"] {
+  background: var(--ofs-status-held);
+}
+
+.ofs-counts-mark[data-state="merge"] {
+  background: var(--ofs-status-merge);
 }

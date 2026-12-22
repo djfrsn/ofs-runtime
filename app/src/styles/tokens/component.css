@@ -71,6 +71,8 @@
    * --ofs-size-count holds three digits, so a count that grows from 9 to 100 moves nothing.
    */
   --ofs-size-button-dense: 34px;
+  --ofs-size-button-small: 30px;
+  --ofs-size-button-large: 38px;
   --ofs-size-switch: 36px;
   --ofs-size-switch-height: 20px;
   --ofs-size-switch-knob: 14px;
@@ -88,6 +90,17 @@
   /* Paddings of the design that are no step of the space scale. */
   --ofs-pad-tooltip: 6px 10px;
   --ofs-pad-section: 20px;
+  --ofs-pad-box: 16px 18px;
+  --ofs-pad-line: 14px 18px;
+  /* The page area: 34 from the sidebar to what is in it. */
+  --ofs-pad-page: 24px 31px 24px 34px;
+  /* The top bar, whose first name stands over the page's title. */
+  --ofs-pad-topbar: 0 31px 0 34px;
+
+  /* A row of what waits, from one to the next; the mark before it; a banner in a card. */
+  --ofs-size-wait: 50px;
+  --ofs-size-mark: 16px;
+  --ofs-size-banner: 44px;
 
   /* Line widths; the heavier ones are a selected card, the active tab and the ring that marks a run. */
   --ofs-border-width: 1px;

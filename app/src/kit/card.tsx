@@ -2,9 +2,14 @@
 import { type ReactNode, useId } from "react";
 import "./card.css";
 
-/** One thing among others like it. */
-export const Card = (props: { readonly children: ReactNode }) => (
-  <div className="kit-box">{props.children}</div>
+/** One thing among others like it. As a `line` it holds a line or two and has less room over them. */
+export const Card = (props: {
+  readonly look?: "line";
+  readonly children: ReactNode;
+}) => (
+  <div className="kit-box" data-look={props.look}>
+    {props.children}
+  </div>
 );
 
 /** A named part of a page. */
@@ -16,11 +21,15 @@ export function Section(props: {
   readonly level?: 2 | 3 | 4;
   /** A control for the whole section, at the end of its heading's line. */
   readonly action?: ReactNode;
-  /** With less room around it, for one of many. */
-  readonly compact?: boolean;
-  readonly children: ReactNode;
+  /** On a page of cards: `list` over rows, `thing` for one of several things. */
+  readonly look?: "list" | "thing";
+  /** What stands right after the title: how many, or what is so. */
+  readonly beside?: ReactNode;
+  /** A quieter line under the title. */
+  readonly under?: ReactNode;
+  readonly children?: ReactNode;
 }) {
-  const { title, name, level = 2, action, compact, children } = props;
+  const { title, name, level = 2, action, look, beside, under } = props;
   const id = useId();
   const Heading = `h${level}` as const;
   return (
@@ -28,17 +37,26 @@ export function Section(props: {
       aria-label={name}
       aria-labelledby={name === undefined ? id : undefined}
       className="kit-box kit-section"
-      data-compact={compact}
+      data-look={look}
     >
       <div className="kit-section-head">
-        <Heading id={id} className="kit-section-title">
-          {title}
-        </Heading>
+        <div className="kit-section-name">
+          <div className="kit-section-line">
+            <Heading id={id} className="kit-section-title">
+              {title}
+            </Heading>
+            {beside}
+          </div>
+          {under}
+        </div>
         {action}
       </div>
-      {children}
+      {props.children}
     </section>
   );
 }
 
-export const Divider = () => <hr className="kit-divider" />;
+/** With `tight` there is less room around it, for two groups of a line each. */
+export const Divider = (props: { readonly tight?: boolean }) => (
+  <hr className="kit-divider" data-tight={props.tight} />
+);

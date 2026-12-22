@@ -1,12 +1,17 @@
 import type { BenchState } from "../workbench/bench.tsx";
 import { Button } from "./button.tsx";
 import { Card, Divider, Section } from "./card.tsx";
+import { CountPill } from "./pill.tsx";
 import { LONG } from "./samples.ts";
 
 export const CARD_STATES: readonly BenchState[] = [
   { name: "card", draw: () => <Card>Two checks ran and both passed.</Card> },
   { name: "card, long text", draw: () => <Card>{LONG}</Card> },
   { name: "card, empty", draw: () => <Card>{null}</Card> },
+  {
+    name: "card, a line",
+    draw: () => <Card look="line">The runner is running.</Card>,
+  },
   {
     name: "section",
     draw: (surface) => (
@@ -28,9 +33,28 @@ export const CARD_STATES: readonly BenchState[] = [
     ),
   },
   {
-    name: "section, compact",
+    name: "section, over rows",
     draw: (surface) => (
-      <Section title={`Counts on ${surface}`} level={4} compact>
+      <Section
+        title={`Waiting on ${surface}`}
+        level={4}
+        look="list"
+        beside={<CountPill count={2} label="waiting" />}
+      >
+        Two tasks wait.
+      </Section>
+    ),
+  },
+  {
+    name: "section, one of several things",
+    draw: (surface) => (
+      <Section
+        title={`storefront on ${surface}`}
+        level={4}
+        look="thing"
+        under="A quieter line"
+        action={<Button size="small">Open</Button>}
+      >
         Two tasks ran.
       </Section>
     ),
@@ -49,6 +73,16 @@ export const CARD_STATES: readonly BenchState[] = [
       <Card>
         Above
         <Divider />
+        Below
+      </Card>
+    ),
+  },
+  {
+    name: "divider, tight",
+    draw: () => (
+      <Card>
+        Above
+        <Divider tight />
         Below
       </Card>
     ),

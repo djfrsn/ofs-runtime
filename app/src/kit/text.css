@@ -19,6 +19,11 @@
   letter-spacing: var(--ofs-text-section-title-tracking);
 }
 
+.ofs-heading[data-look="group"] {
+  font: var(--ofs-text-group-title);
+  letter-spacing: var(--ofs-text-group-title-tracking);
+}
+
 .ofs-heading[data-look="card"] {
   font: var(--ofs-text-card-title);
   letter-spacing: var(--ofs-text-card-title-tracking);
@@ -37,6 +42,16 @@
   font: var(--ofs-text-body);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+
+.ofs-text[data-look="lead"] {
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-lead);
+}
+
+.ofs-text[data-look="note"] {
+  color: var(--ofs-ink-400);
+  font: var(--ofs-text-note);
 }
 
 .ofs-text[data-figures="true"] {

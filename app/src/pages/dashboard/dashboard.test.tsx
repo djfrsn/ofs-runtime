@@ -40,24 +40,32 @@ async function open(state: string) {
 
 const main = () => screen.getByRole("main").textContent;
 const card = (name: string) => screen.getByRole("region", { name });
+const counts = (name: string) =>
+  within(card(name))
+    .getAllByRole("listitem")
+    .map((one) => one.textContent);
 const needs = () => screen.getByRole("list", { name: "What needs you" });
 const rows = () =>
   within(needs())
     .getAllByRole("link")
     .map((row) => ({
       to: row.getAttribute("href"),
-      cells: [...row.children].map((cell) => cell.textContent),
+      name: row.querySelector(".ofs-rows-text")?.textContent,
+      facts: [...(row.querySelector(".ofs-rows-facts")?.children ?? [])].map(
+        (fact) => fact.textContent,
+      ),
+      button: row.parentElement?.querySelector("button")?.textContent,
     }));
 
 test.each([
-  ["nothing-waiting", "Nothing needs you"],
+  ["nothing-waiting", "Nothing needs you."],
   ["one-of-each", "Gate ship: Ship this change?"],
   ["many-waiting", "50 waiting"],
   ["no-factory", "No factory is registered on this machine"],
-  ["one-factory", "ofs register path/to/factory"],
+  ["one-factory", "Factories1 registered"],
   ["six-factories", "design-kit"],
-  ["cannot-run", "Cannot run on this machine, 2 things to fix"],
-  ["files-do-not-validate", "Files do not validate, 2 errors"],
+  ["cannot-run", "Can't run on this machine yet · 2 things to fix"],
+  ["files-do-not-validate", "Files don't validate · 2 errors"],
   ["cannot-be-shown", "its state was written by a newer version"],
   ["runner-not-running", "Runner not running"],
   ["long-names", "with-a-name-that-does-not-fit (storefront"],
@@ -82,66 +90,88 @@ test("Needs you has each gate, failed and held task of every factory, newest fir
   expect(rows()).toEqual([
     {
       to: "/release-train-00000003/tasks/t-held5",
-      cells: [
-        "t-held5 · Let a customer add a gift message",
+      name: "t-held5 · Let a customer add a gift message",
+      facts: [
         "Held: the factory's files changed since it started",
-        "release-train",
-        "5 min",
+        "release-train·5m",
       ],
+      button: "Review change: t-held5 · Let a customer add a gift message",
     },
     {
       to: "/docs-site-00000002/tasks/t-fail31",
-      cells: [
-        "X-search-31 · search-index",
-        "Failed: the check unit-tests failed 3 times",
-        "docs-site",
-        "31 min",
-      ],
+      name: "X-search-31 · search-index",
+      facts: ["Failed: the check unit-tests failed 3 times", "docs-site·31m"],
+      button: "Retry: X-search-31 · search-index",
     },
     {
       to: "/storefront-00000001/tasks/t-open60",
-      cells: [
-        "X-checkout-60 · checkout-limits",
-        "Gate ship: Ship this change?",
-        "storefront",
-        "1 h",
+      name: "X-checkout-60 · checkout-limits",
+      facts: [
+        "Waiting on you: Gate ship: Ship this change?",
+        "implement",
+        "storefront·1h",
       ],
+      button: "Review gate: X-checkout-60 · checkout-limits",
     },
   ]);
+  const buttons = within(needs()).getAllByRole("button");
+  for (const button of buttons)
+    expect(button.getAttribute("aria-disabled")).toBe("true");
 });
 
 test("a factory's card has its counts by state, its open gates, what it completed and its cost", async () => {
   await open("one-of-each");
-  const lines = (name: string) =>
-    [...card(name).querySelectorAll("p")].map((line) =>
-      line.textContent.trim(),
+  expect(counts("storefront")).toEqual([
+    "Waiting on you 1",
+    "Running 2",
+    "Queued 1",
+    "Held 0",
+    "Failed 0",
+    "Completed · 7 days 9",
+    "Retrying 1",
+  ]);
+  expect(counts("docs-site")).toEqual([
+    "Waiting on you 0",
+    "Running 0",
+    "Queued 0",
+    "Held 0",
+    "Failed 1",
+    "Completed · 7 days 9",
+  ]);
+  expect(counts("release-train")).toContain("Held 1");
+  const costs = (name: string) =>
+    [...card(name).querySelectorAll("[data-look=small]")].map(
+      (line) => line.textContent,
     );
-  expect(lines("storefront")).toEqual([
-    "1 open gate 2 running 1 retrying 1 queued 1,204 done 3 cancelled",
-    "9 completed in 7 days",
-    "Cost 1,204.55 USD in part today, 9.50 estimated in 7 days",
+  expect(costs("storefront")).toEqual([
+    "Cost today ≥ $1,204.55",
+    "Last 7 days $9.50 estimated",
   ]);
-  expect(lines("docs-site")).toEqual([
-    "1 failed 7 done",
-    "9 completed in 7 days",
-    "Cost not recorded today, 2.00 USD partial estimate in 7 days",
+  expect(costs("docs-site")).toEqual([
+    "Cost today not recorded",
+    "Last 7 days ≥ $2.00 estimated",
   ]);
-  expect(lines("release-train")).toEqual([
-    "1 held 2 running 1 queued 48 done 3 cancelled",
-    "9 completed in 7 days",
-    "Cost 4.20 USD today, 37.85 in 7 days",
+  expect(costs("release-train")).toEqual([
+    "Cost today $4.20",
+    "Last 7 days $37.85",
   ]);
-  const marks = [...card("storefront").querySelectorAll(".kit-mark")];
-  expect(marks.map((mark) => mark.getAttribute("data-state"))).toEqual([
-    "warn",
-    "run",
-    "run",
-    "none",
-    "ok",
-    "none",
+  const note = "Lower bounds: some turns report no cost";
+  expect(within(card("storefront")).getByText(note)).toBeTruthy();
+  expect(within(card("release-train")).queryByText(note)).toBeNull();
+});
+
+test("a card has its repositories, and leads to its factory's pages", async () => {
+  await open("one-of-each");
+  const docs = within(card("docs-site"));
+  expect(docs.getByText("docs-theme")).toBeTruthy();
+  const links = docs
+    .getAllByRole("link")
+    .map((link) => [link.textContent, link.getAttribute("href")]);
+  expect(links).toEqual([
+    ["Blueprint", "/docs-site-00000002/blueprint"],
+    ["Open factory", "/docs-site-00000002/tasks"],
+    ["Metrics", "/docs-site-00000002/metrics"],
   ]);
-  // All is well there, so nothing is said of the machine or the files.
-  expect(within(card("storefront")).queryByRole("link")).toBeNull();
 });
 
 const HOLD = {
@@ -158,20 +188,6 @@ const drawnCard = (other: Partial<FactoryCardView>) => {
   );
 };
 
-test("a factory with no task says so", () => {
-  const counts = {
-    queued: 0,
-    running: 0,
-    waiting_gate: 0,
-    waiting_retry: 0,
-    completed: 0,
-    failed: 0,
-    cancelled: 0,
-  };
-  render(drawnCard({ counts }));
-  expect(card("storefront").textContent).toContain("No task yet");
-});
-
 test("a task whose gate is answered is counted until a runner takes it", () => {
   const none = {
     queued: 0,
@@ -184,8 +200,7 @@ test("a task whose gate is answered is counted until a runner takes it", () => {
   const { rerender } = render(
     drawnCard({ counts: { ...none, waiting_gate: 1 }, openGates: 0 }),
   );
-  const line = () => card("storefront").querySelector("p")?.textContent.trim();
-  expect(line()).toBe("1 at an answered gate");
+  expect(counts("storefront")).toContain("At an answered gate 1");
   // Two gates of one task are open, and the gate of another task is answered.
   const factory = madeUpCard("storefront", 0, {
     counts: { ...none, waiting_gate: 2 },
@@ -194,18 +209,16 @@ test("a task whose gate is answered is counted until a runner takes it", () => {
   const gates = ["g-1", "g-2"].map((id) => madeUpGate(factory, "one", { id }));
   const data = read(madeUpOverview({ factories: [factory], gates }));
   rerender(<FactoryCards data={data} hold={HOLD} />);
-  expect(line()).toBe("2 open gates 1 at an answered gate");
+  expect(counts("storefront")[0]).toBe("Waiting on you 2");
+  expect(counts("storefront")).toContain("At an answered gate 1");
 });
 
 test.each([
-  [1332, "3"],
-  [1100, "3"],
-  [1099, "2"],
-  [700, "2"],
-  [699, "1"],
-])("in a window %i wide %s cards stand in a row", (width, columns) => {
+  [900, "2"],
+  [899, "1"],
+])("in a window %i wide %s half cards stand in a row", (width, columns) => {
   const was = window.innerWidth;
-  render(drawnCard({}));
+  render(drawnCard({ thingsToFix: 1 }));
   act(() => {
     window.innerWidth = width;
     window.dispatchEvent(new Event("resize"));
@@ -223,32 +236,39 @@ test("a count of things to fix that changes leaves the keyboard on its link", ()
 });
 
 test.each([
-  ["cannot-run", "storefront", "Cannot run on this machine, 2 things to fix"],
-  ["cannot-run", "docs-site", "Cannot run on this machine, 1 thing to fix"],
-  ["files-do-not-validate", "storefront", "Files do not validate, 2 errors"],
+  ["cannot-run", "storefront", /yet · 2 things to fix/, /2 things to fix/],
+  ["cannot-run", "docs-site", /yet · 1 thing to fix/, /1 thing to fix/],
+  ["files-do-not-validate", "storefront", /· 2 errors/, "View errors"],
 ])(
-  "in the state %s the card of %s says %j and leads to its Blueprint",
-  async (state, name, words) => {
+  "in the state %s the card of %s says %s and leads to its Blueprint",
+  async (state, name, words, link) => {
     await open(state);
-    const link = within(card(name)).getByRole("link", { name: words });
-    expect(link.getAttribute("href")).toMatch(
+    expect(card(name).textContent).toMatch(words);
+    const { href } = within(card(name)).getByRole<HTMLAnchorElement>("link", {
+      name: link,
+    });
+    expect(new URL(href).pathname).toMatch(
       new RegExp(`^/${name}-0000000\\d/blueprint$`),
     );
+    // The card says how many tasks there are, and no count by state.
+    expect(card(name).textContent).toContain("54 tasks");
+    expect(within(card(name)).queryByRole("list")).toBeNull();
   },
 );
 
-test("a factory that cannot be shown has a card that says why", async () => {
+test("a factory that cannot be shown is named at the foot, with why", async () => {
   await open("cannot-be-shown");
-  expect(card("docs-site").textContent).toMatch(
-    /Cannot be shown.*written by a newer version/,
-  );
+  const row = screen.getByText("1 factory can't be shown").closest("details");
+  expect(row?.querySelector("summary")?.textContent).toContain("docs-site");
+  expect(row?.textContent).toMatch(/docs-site: its state was written by/);
 });
 
 test("what an older server does not say is drawn as not available", async () => {
   await open("fields-absent");
   const shop = card("storefront").textContent;
   for (const words of [
-    "Completed in 7 days: not available",
+    "Held not available",
+    "Completed · 7 days not available",
     "Whether it can run on this machine: not available",
     "Whether its files validate: not available",
   ])
@@ -259,29 +279,49 @@ test("what an older server does not say is drawn as not available", async () => 
 test.each([
   [
     "nothing-waiting",
-    ["Runner running", "2 of 4 slots in use", "3 tasks queued"],
-    "ofs stop",
+    ["Runner running", "2 of 4 slots in use", "3 queued"],
+    false,
   ],
   [
     "runner-not-running",
-    ["Runner not running", "0 of 4 slots in use", "12 tasks queued"],
-    "ofs start",
+    ["Runner not running", "0 of 4 slots in use", "12 queued"],
+    true,
   ],
 ])(
-  "in the state %s the runner's line is %j, with the commands behind its button",
-  async (state, line, command) => {
+  "in the state %s the runner's line is %j",
+  async (state, line, startable) => {
     await open(state);
-    for (const words of line)
+    for (const words of [...line, "Live · updated just now"])
       expect(within(screen.getByRole("main")).getByText(words)).toBeTruthy();
-    expect(screen.queryByText(command)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "How" }));
-    await pass();
-    const how = screen.getByRole("dialog", { name: "The runner" });
-    expect(within(how).getByText(command).tagName).toBe("CODE");
-    expect(how.textContent).toContain("limits.parallelRuns");
-    expect(how.textContent).toContain("config.yaml");
+    const start = screen.queryByRole("button", { name: "How to start it" });
+    expect(start !== null).toBe(startable);
   },
 );
+
+test.each([
+  ["How to start it", "Start the runner", "ofs start"],
+  [
+    "Change",
+    "Parallel tasks",
+    '${EDITOR:-vi} "${OFS_HOME:-$HOME/.ofs}/config.yaml"',
+  ],
+  ["Add a factory", "Add a factory", "ofs register path/to/factory"],
+])("behind %j is the command to copy", async (button, title, command) => {
+  await open("runner-not-running");
+  expect(screen.queryByText(command)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: button }));
+  await pass();
+  const popover = screen.getByRole("dialog", { name: title });
+  expect(within(popover).getByText(command).tagName).toBe("CODE");
+});
+
+test("the page says that it is paused when the top bar does", async () => {
+  const { breakStream } = await open("nothing-waiting");
+  act(() => breakStream());
+  await pass(0);
+  const said = within(screen.getByRole("main")).getByText(/^Paused since/);
+  expect(screen.getByRole("banner").textContent).toContain(said.textContent);
+});
 
 test("a gate that opens is in the list by the live stream, and waits while the pointer is at it", async () => {
   const { openGates } = await open("one-of-each");
@@ -291,7 +331,7 @@ test("a gate that opens is in the list by the live stream, and waits while the p
   expect(rows()).toHaveLength(3);
   expect(main()).toContain("1 change is shown when you move away");
   // The card, which moves nothing when its count changes, is current.
-  expect(card("storefront").textContent).toContain("2 open gates");
+  expect(counts("storefront")[0]).toBe("Waiting on you 2");
   fireEvent.pointerLeave(needs());
   await pass();
   expect(rows()).toHaveLength(4);
@@ -300,12 +340,14 @@ test("a gate that opens is in the list by the live stream, and waits while the p
 
 test("a gate that opens waits also while the pointer is at a button under the list", async () => {
   const { openGates } = await open("one-of-each");
-  const copy = within(card("Add a factory")).getByRole("button");
-  fireEvent.pointerEnter(copy);
+  const button = within(card("docs-site")).getByRole("link", {
+    name: "Open factory",
+  });
+  fireEvent.pointerEnter(button);
   act(() => openGates(1));
   await pass();
   expect(rows()).toHaveLength(3);
-  fireEvent.pointerLeave(copy);
+  fireEvent.pointerLeave(button);
   await pass();
   expect(rows()).toHaveLength(4);
 });
@@ -342,7 +384,9 @@ test("a gate that opens is shown once the link that had the keyboard is gone", a
   render(<Shell services={{ ...server.services, ask }} />);
   await act(() => import("./dashboard.tsx"));
   await pass();
-  const link = within(card("storefront")).getByRole("link");
+  const link = within(card("storefront")).getByRole("link", {
+    name: /things to fix/,
+  });
   act(() => link.focus());
   act(() => server.openGates(1));
   await pass();
@@ -359,7 +403,7 @@ test("the first row comes also while the pointer is at the empty list", async ()
   fireEvent.pointerEnter(screen.getByText(/Nothing needs you/));
   act(() => openGates(1));
   await pass();
-  expect(rows()[0]?.cells[0]).toBe("t-new0 · checkout-limits");
+  expect(rows()[0]?.name).toBe("t-new0 · checkout-limits");
 });
 
 test("when the server stops answering, the last good data stays and says how old it is", async () => {
@@ -373,7 +417,7 @@ test("when the server stops answering, the last good data stays and says how old
   act(() => server.openGates(1));
   await pass(5000);
   expect(main()).toContain("Last good data");
-  expect(rows()[0]?.cells[0]).toMatch(/^t-held5/);
+  expect(rows()[0]?.name).toMatch(/^t-held5/);
 });
 
 /** What the Dashboard makes of an answer. */

@@ -78,6 +78,11 @@
   );
   --ofs-status-warn-bg: light-dark(var(--ofs-yellow-40), var(--ofs-yellow-940));
   --ofs-status-merge: light-dark(var(--ofs-violet-600), var(--ofs-violet-400));
+  --ofs-status-held: light-dark(var(--ofs-slate-600), var(--ofs-slate-300));
+  --ofs-status-held-bg: light-dark(var(--ofs-slate-50), var(--ofs-slate-950));
+  /* Something of the machine to put right before work can go on. */
+  --ofs-status-fix: light-dark(var(--ofs-orange-700), var(--ofs-orange-400));
+  --ofs-status-fix-bg: light-dark(var(--ofs-orange-50), var(--ofs-orange-950));
 
   /* A hue per kind of stage, and the tile behind its icon. Decorative. */
   --ofs-stage-triage: light-dark(var(--ofs-orange-550), var(--ofs-orange-420));
@@ -169,6 +174,38 @@
     var(--ofs-text-card-title-weight) var(--ofs-text-card-title-size) /
     var(--ofs-text-card-title-line) var(--ofs-font-sans);
 
+  --ofs-text-group-title-size: 1rem; /* 16px */
+  --ofs-text-group-title-line: 1.4;
+  --ofs-text-group-title-weight: 600;
+  --ofs-text-group-title-tracking: normal;
+  --ofs-text-group-title:
+    var(--ofs-text-group-title-weight) var(--ofs-text-group-title-size) /
+    var(--ofs-text-group-title-line) var(--ofs-font-sans);
+
+  --ofs-text-box-title-size: 0.90625rem; /* 14.5px */
+  --ofs-text-box-title-line: 1.4;
+  --ofs-text-box-title-weight: 600;
+  --ofs-text-box-title-tracking: normal;
+  --ofs-text-box-title:
+    var(--ofs-text-box-title-weight) var(--ofs-text-box-title-size) /
+    var(--ofs-text-box-title-line) var(--ofs-font-sans);
+
+  --ofs-text-lead-size: 0.84375rem; /* 13.5px */
+  --ofs-text-lead-line: 1.5;
+  --ofs-text-lead-weight: 400;
+  --ofs-text-lead-tracking: normal;
+  --ofs-text-lead:
+    var(--ofs-text-lead-weight) var(--ofs-text-lead-size) /
+    var(--ofs-text-lead-line) var(--ofs-font-sans);
+
+  --ofs-text-note-size: 0.78125rem; /* 12.5px */
+  --ofs-text-note-line: 1.5;
+  --ofs-text-note-weight: 400;
+  --ofs-text-note-tracking: normal;
+  --ofs-text-note:
+    var(--ofs-text-note-weight) var(--ofs-text-note-size) /
+    var(--ofs-text-note-line) var(--ofs-font-sans);
+
   --ofs-text-nav-size: 0.875rem; /* 14px */
   --ofs-text-nav-line: 1.4;
   --ofs-text-nav-weight: 500;
@@ -232,6 +269,14 @@
   --ofs-text-mono-id:
     var(--ofs-text-mono-id-weight) var(--ofs-text-mono-id-size) /
     var(--ofs-text-mono-id-line) var(--ofs-font-mono);
+
+  --ofs-text-mono-note-size: 0.75rem; /* 12px */
+  --ofs-text-mono-note-line: 1.4;
+  --ofs-text-mono-note-weight: 400;
+  --ofs-text-mono-note-tracking: normal;
+  --ofs-text-mono-note:
+    var(--ofs-text-mono-note-weight) var(--ofs-text-mono-note-size) /
+    var(--ofs-text-mono-note-line) var(--ofs-font-mono);
 
   --ofs-text-mono-code-size: 0.8125rem; /* 13px */
   --ofs-text-mono-code-line: 1.75;

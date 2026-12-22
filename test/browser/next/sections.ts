@@ -18,7 +18,9 @@ const PAPER = ["window", "card"];
 const touched = (of: string) =>
   ["rest", "hover", "focus-visible", "pressed"].map((how) => `${of}, ${how}`);
 
-const GAPS = ["Gap none", "Gap small", "Gap medium", "Gap large"];
+const GAPS = ["none", "small", "snug", "medium", "large"].map(
+  (gap) => `Gap ${gap}`,
+);
 const FORCED = ["Hover", "Focus", "Pressed"];
 const NO_DATA = ["Loading", "Empty", "Error"];
 
@@ -42,6 +44,10 @@ export const SECTIONS: DrawnSection[] = [
       "secondary, loading",
       "ghost, loading",
       "dense",
+      "small",
+      "large",
+      ...touched("a link"),
+      "not built yet",
       "on until the next press",
       "turns to loading and back",
       "long text",
@@ -50,6 +56,7 @@ export const SECTIONS: DrawnSection[] = [
       "icon, off and still focusable",
     ],
   },
+  { id: "link-button", surfaces: PAPER, states: touched("link") },
   {
     id: "field",
     surfaces: PAPER,
@@ -129,11 +136,13 @@ export const SECTIONS: DrawnSection[] = [
       "run",
       "warn",
       "merge",
+      "held",
       "run, live",
       "with its own word",
       "with no word",
       "turns from run to fail",
       "badge",
+      "badge, identifier",
       "count",
       "count, large",
       "count, over the most it writes out",
@@ -215,11 +224,14 @@ export const SECTIONS: DrawnSection[] = [
       "card",
       "card, long text",
       "card, empty",
+      "card, a line",
       "section",
       "section, with a control",
-      "section, compact",
+      "section, over rows",
+      "section, one of several things",
       "section, long text",
       "divider",
+      "divider, tight",
     ],
   },
   {
@@ -240,7 +252,7 @@ export const SECTIONS: DrawnSection[] = [
   {
     id: "row",
     surfaces: PAPER,
-    states: [...GAPS, "Sizes", "Long text", "Empty"],
+    states: [...GAPS, "Apart", "Sizes", "Long text", "Empty"],
   },
   {
     id: "grid",
@@ -260,7 +272,7 @@ export const SECTIONS: DrawnSection[] = [
     id: "heading",
     surfaces: PAPER,
     states: [
-      ...["display", "page", "section", "card", "overline"].map(
+      ...["display", "page", "section", "group", "card", "overline"].map(
         (look) => `Look ${look}`,
       ),
       "Long text",
@@ -270,12 +282,28 @@ export const SECTIONS: DrawnSection[] = [
   {
     id: "text",
     surfaces: PAPER,
-    states: ["Plain", "Figures", "Code", "Long text", "Long code", "No text"],
+    states: [
+      "Plain",
+      "Figures",
+      "Lead",
+      "Note",
+      "Code",
+      "Long text",
+      "Long code",
+      "No text",
+    ],
   },
   {
     id: "link",
     surfaces: PAPER,
-    states: ["Rest", ...FORCED, "Not followed", "Long text", "No text"],
+    states: [
+      "Rest",
+      ...FORCED,
+      "Small",
+      "Not followed",
+      "Long text",
+      "No text",
+    ],
   },
   {
     id: "key-value",
@@ -323,12 +351,41 @@ export const SECTIONS: DrawnSection[] = [
   {
     id: "link-list",
     surfaces: PAPER,
-    states: ["Rest", ...FORCED, "More than fit", "Empty", "Long text"],
+    states: [
+      "Rest",
+      ...FORCED,
+      "More than fit",
+      "Narrow",
+      "Empty",
+      "Long text",
+    ],
   },
   {
     id: "state-counts",
     surfaces: PAPER,
-    states: ["Every tone", "Zeros are left out", "All zero", "Long text"],
+    states: ["Every state", "All zero", "Not available", "Long text"],
+  },
+  {
+    id: "facts",
+    surfaces: PAPER,
+    states: [
+      "Lead",
+      "Note",
+      "Mono",
+      "Label and value",
+      "More slots than pips",
+      "Long text",
+    ],
+  },
+  {
+    id: "banner",
+    surfaces: PAPER,
+    states: [...touched("fix"), ...touched("fail"), "long text"],
+  },
+  {
+    id: "disclosure",
+    surfaces: PAPER,
+    states: [...touched("row"), "long text"],
   },
   {
     id: "timeline",

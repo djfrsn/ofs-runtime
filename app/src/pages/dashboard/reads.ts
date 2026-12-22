@@ -41,6 +41,7 @@ const Card = Factory.extend({
   openGates: z.number(),
   cost: z.object({ today: Cost, week: Cost }),
   // Absent where the server does not know, or is of a version that does not say.
+  repositories: z.array(z.string()).optional(),
   completedWeek: z.number().optional(),
   thingsToFix: z.number().optional(),
   fileErrors: z.number().optional(),
@@ -60,6 +61,7 @@ const Dashboard = z.object({
       id: z.string(),
       taskId: z.string(),
       taskTitle: z.string(),
+      stage: z.string(),
       gate: z.string(),
       question: z.string(),
       openedAt: z.string(),

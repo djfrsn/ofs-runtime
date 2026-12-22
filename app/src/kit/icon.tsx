@@ -11,6 +11,8 @@ const PATHS = {
   open: "M4 6l4 4 4-4",
   close: "M4 4l8 8M12 4l-8 8",
   check: "M3 8.5l3.5 3.5L13 5",
+  add: "M8 3v10M3 8h10",
+  warning: "M8 2.5l6 11H2zM8 6.5v3.5M8 11.8v.1",
   switch: "M5 6l3-3 3 3M5 10l3 3 3-3",
   search: "M3 7a4 4 0 1 0 8 0 4 4 0 1 0-8 0M10 10l3.5 3.5",
   sidebar: "M2 3h12v10H2zM6 3v10",

@@ -62,6 +62,39 @@
   padding: var(--ofs-space-1) var(--ofs-space-3);
 }
 
+.kit-button[data-size="small"] {
+  min-height: var(--ofs-size-button-small);
+  padding: 0 var(--ofs-space-3);
+  font: var(--ofs-text-label);
+}
+
+.kit-button[data-size="large"] {
+  min-height: var(--ofs-size-button-large);
+}
+
+/* As high as a hand needs, and for what stands around it no higher than its line. */
+.kit-button[data-look="link"] {
+  --kit-fill-pressed: transparent;
+  --kit-text: var(--ofs-accent);
+
+  min-width: var(--ofs-size-hit);
+  min-height: var(--ofs-size-hit);
+  margin: calc(-1 * var(--ofs-space-2)) 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-sm);
+  font: inherit;
+}
+
+.kit-button[data-look="link"]:is(:hover, [data-force="hover"] *) {
+  text-decoration: underline;
+  text-underline-offset: var(--ofs-space-1);
+}
+
+a.kit-button {
+  text-decoration: none;
+}
+
 /* One that is on: what it stands for is so until the next press. */
 .kit-button[aria-pressed="true"] {
   --kit-fill: var(--ofs-accent-wash);

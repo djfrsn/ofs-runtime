@@ -12,8 +12,23 @@
 
 .shell-page {
   overflow: auto;
-  padding: var(--ofs-space-6);
+  padding: var(--ofs-pad-page);
   outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+/* The title of the page with its line, and at the end what stands beside them. */
+.shell-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ofs-space-3) var(--ofs-space-4);
+}
+
+.shell-head-words {
+  display: grid;
+  min-width: 0;
+  gap: var(--ofs-space-1);
 }
 
 /* First in the order of the keyboard, and seen only while it has the focus. */

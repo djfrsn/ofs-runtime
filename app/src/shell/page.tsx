@@ -10,7 +10,7 @@ import { Stack } from "../kit/layout.tsx";
 import { Link } from "../kit/link.tsx";
 import { Heading, Text } from "../kit/text.tsx";
 import { NOT_BUILT } from "../pages/not-built.ts";
-import type { PageEntry, PageProps } from "../pages/registry.ts";
+import type { PageEntry, PageModule, PageProps } from "../pages/registry.ts";
 import { homeAddress, type PageId } from "./address.ts";
 import { OWN_PAGES, type PluginPage } from "./navigation.ts";
 
@@ -50,25 +50,52 @@ const Awaited = (props: { readonly label: string }) => (
   </div>
 );
 
+/** The title of what is shown, with what a page has beside it, over the rest. */
+const Titled = (props: {
+  readonly title: string;
+  readonly page?: PageModule | undefined;
+  readonly children: ReactNode;
+}) => {
+  const { title, page: { about = "", Action } = {}, children } = props;
+  return (
+    <Stack gap="large">
+      <div className="shell-head">
+        <div className="shell-head-words">
+          <Heading level={1} look="page" text={title} />
+          <Text look="lead" text={about} />
+        </div>
+        {Action !== undefined && <Action />}
+      </div>
+      {children}
+    </Stack>
+  );
+};
+
 /** A page that is built. Its code comes from the server when it is first opened, and is kept. */
 function BuiltPage(props: {
+  readonly title: string;
   readonly entry: PageEntry;
   readonly at: PageProps;
 }) {
-  const { entry, at } = props;
+  const { title, entry, at } = props;
   const { data, isError } = useQuery({
     queryKey: ["page", entry.id],
     queryFn: entry.load,
   });
-  if (data !== undefined)
-    return <data.Page factory={at.factory} task={at.task} event={at.event} />;
-  if (!isError) return <Awaited label="Loading the page" />;
   return (
-    <Unavailable
-      what="This page could not be loaded."
-      next="Reload it in the browser. If the server has stopped, start it again first."
-      action={<Command command="ofs ui --next" />}
-    />
+    <Titled title={title} page={data}>
+      {data !== undefined && (
+        <data.Page factory={at.factory} task={at.task} event={at.event} />
+      )}
+      {data === undefined && !isError && <Awaited label="Loading the page" />}
+      {data === undefined && isError && (
+        <Unavailable
+          what="This page could not be loaded."
+          next="Reload it in the browser. If the server has stopped, start it again first."
+          action={<Command command="ofs ui --next" />}
+        />
+      )}
+    </Titled>
   );
 }
 
@@ -89,16 +116,11 @@ function NotBuilt(props: {
   );
 }
 
-function bodyOf(shown: Shown, pages: readonly PageEntry[]): ReactNode {
+/** What is shown where no page is built. */
+function bodyOf(shown: Shown): ReactNode {
   switch (shown.kind) {
-    case "page": {
-      const entry = pages.find(({ id }) => id === shown.page);
-      return entry === undefined ? (
-        <NotBuilt page={shown.page} event={shown.event} />
-      ) : (
-        <BuiltPage key={entry.id} entry={entry} at={shown} />
-      );
-    }
+    case "page":
+      return <NotBuilt page={shown.page} event={shown.event} />;
     case "view":
       return (
         <Empty
@@ -142,12 +164,18 @@ function bodyOf(shown: Shown, pages: readonly PageEntry[]): ReactNode {
   }
 }
 
-export const PageArea = (props: {
+export function PageArea(props: {
   readonly shown: Shown;
   readonly pages: readonly PageEntry[];
-}) => (
-  <Stack gap="large">
-    <Heading level={1} look="page" text={titleOf(props.shown)} />
-    {bodyOf(props.shown, props.pages)}
-  </Stack>
-);
+}) {
+  const { shown, pages } = props;
+  const title = titleOf(shown);
+  if (shown.kind === "page") {
+    const entry = pages.find(({ id }) => id === shown.page);
+    if (entry !== undefined)
+      return (
+        <BuiltPage key={entry.id} title={title} entry={entry} at={shown} />
+      );
+  }
+  return <Titled title={title}>{bodyOf(shown)}</Titled>;
+}

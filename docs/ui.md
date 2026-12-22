@@ -50,18 +50,46 @@ top bar that says where you are, whether a runner is alive and whether the page 
 names the task of a gate that opens, or says how many opened together. It changes nothing; to start the
 runner it shows the command.
 
-The first page that is built is the **Dashboard**. One line says whether a runner is alive, how many
-slots are in use and how many tasks are queued; its button **How** shows the command that starts or
-stops the runner, and where the number of slots is set. **Needs you** lists the open gates, the failed
-tasks and the held tasks of every factory, newest first, each with how long ago it began to wait. While
-the pointer or the keyboard is in the list, or at a link or a command of a card under it, rows that
-come or go wait until it leaves. Each factory has a card: the states its tasks are in, with its open
-gates, what it completed in 7 days, and its cost today and in 7 days. A task whose gate is answered
-counts as "at an answered gate" until a runner takes it. That a factory cannot run on this machine, or
-that its files do not validate, is said only when it is so, with a link to its Blueprint. A factory
-that cannot be shown has a card that says why. The other pages are not built yet: each says
-where `ofs ui` has what will be there, and Settings, which `ofs ui` does not have, that a factory's
-settings are in its files.
+The first page that is built is the **Dashboard**. From top to bottom it has:
+
+- **Its title**, with a button **Add a factory** that shows the command to register one.
+- **The runner**: whether one is alive, a dot for each slot (none over 8), how many slots are in use
+  and how many tasks are queued. **Change** shows how to open the config file, where
+  `limits.parallelRuns` sets how many tasks run at once. A second line says whether the page is live,
+  as the top bar does, and when no runner is alive, how to start it.
+- **Needs you**: a row for each open gate, failed task and held task of every factory, newest first. A
+  row has the mark of its state, the task's key and name, its state with what it waits for as the
+  title, the stage of a gate, the factory, and how long ago it began to wait. It leads to the task. A
+  long list scrolls in place. While the pointer or the keyboard is in the list, or at a link
+  or a button of the factories under it, rows that come or go wait until it leaves.
+- **Factories**: a wide card for each that can work, with its repositories, links to its Blueprint, its
+  tasks and its metrics, how many of its tasks are in each state, zeros too, what it completed in 7
+  days, and its cost today and in 7 days. "≥" before a cost says that some turns reported none. Tasks
+  between two tries, and those whose gate is answered and that no runner has taken yet, have a count of
+  their own when there are any. Cancelled tasks are not counted there.
+- **Factories that something stops**, two in a row: one that cannot run on this machine, or whose files
+  do not validate, says so with how many things to fix, which leads to its Blueprint, and how many tasks
+  it has.
+- **Factories that cannot be shown**: one row at the foot, which opens to say why for each.
+
+At 1332 pixels wide the content is 995 wide and starts 34 from the sidebar. The cards are 16 apart and
+the half cards 12, a row of Needs you is 50 high, and a banner in a card 44. Under 900 pixels the half
+cards stand one under the other, and what stands beside a task's name goes under it.
+
+Some of what the design has there cannot work yet. It is drawn where it belongs, switched off, with the
+tooltip "Not built yet":
+
+| Control | Where | What it will do |
+| --- | --- | --- |
+| **Review gate** | A row of Needs you with an open gate | Answer the gate |
+| **Review change** | A row with a held task | Accept what the task waits for |
+| **Retry** | A row with a failed task | Try the task again |
+
+Three things of the design are not there because the overview does not say them: the stage a task failed
+at, the stage of a held task, and when a factory's last task was.
+
+The other pages are not built yet: each says where `ofs ui` has what will be there, and Settings, which
+`ofs ui` does not have, that a factory's settings are in its files.
 
 Its addresses are `/<factory>/<page>`, where `<factory>` is the factory's id, and deeper:
 `/<factory>/tasks/<task>` and `/<factory>/tasks/<task>/events/<event>`. An address of the page

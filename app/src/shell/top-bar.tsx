@@ -8,6 +8,7 @@ import { type State, StateMark } from "../kit/state-mark.tsx";
 import { Swap } from "../kit/swap.tsx";
 import { Text } from "../kit/text.tsx";
 import { pageAddress } from "./address.ts";
+import { liveWords } from "./live-words.tsx";
 import type { FactoryName } from "./sidebar.tsx";
 import "./top-bar.css";
 
@@ -78,32 +79,17 @@ function RunnerState(props: {
   );
 }
 
-const two = (part: number) => String(part).padStart(2, "0");
-
-/** `14:05`, where the reader is. */
-const clock = (at: Date) => `${two(at.getHours())}:${two(at.getMinutes())}`;
-
-/** Any time has the width of this one: the badge is as wide before it pauses as after. */
-const NO_TIME = "00:00";
-
-function LiveBadge({ live }: { readonly live: LiveState }) {
-  const since = live.kind === "paused" ? clock(live.since) : NO_TIME;
-  return (
-    <span role="status" className="shell-live">
-      <Swap
-        shown={live.kind}
-        choices={[
-          { id: "live", label: label("ok", "Live · updated just now") },
-          {
-            id: "paused",
-            label: label("warn", `Paused since ${since} · retrying`),
-          },
-          { id: "never", label: label("none", "Never connected · retrying") },
-        ]}
-      />
-    </span>
-  );
-}
+const LiveBadge = ({ live }: { readonly live: LiveState }) => (
+  <span role="status" className="shell-live">
+    <Swap
+      shown={live.kind}
+      choices={Object.entries(liveWords(live)).map(([id, said]) => ({
+        id,
+        label: label(said.state, said.words),
+      }))}
+    />
+  </span>
+);
 
 export function TopBar(props: {
   readonly factory: FactoryName | undefined;

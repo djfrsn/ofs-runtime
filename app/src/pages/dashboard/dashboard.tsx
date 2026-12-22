@@ -1,21 +1,25 @@
 /**
  * The Dashboard: whether anything runs, what needs a person in any factory, and how each factory is
- * doing. It reads and changes nothing; where a person would act it shows the command.
+ * doing. It reads and changes nothing. Where a person would act it shows the command, or a button
+ * that is off until the control room can do it.
  */
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useMemo } from "react";
 import { Button } from "../../kit/button.tsx";
+import { Card, Section } from "../../kit/card.tsx";
 import { Command } from "../../kit/command.tsx";
 import { Content, Unavailable } from "../../kit/data-state.tsx";
+import { Fact, Facts, SlotsFact } from "../../kit/facts.tsx";
+import { Icon } from "../../kit/icon.tsx";
 import { Row, Stack } from "../../kit/layout.tsx";
 import { LinkList, type LinkRow } from "../../kit/link-list.tsx";
 import { Popover } from "../../kit/overlay.tsx";
 import { CountPill } from "../../kit/pill.tsx";
-import { StateWord } from "../../kit/state-word.tsx";
 import { Heading, Text } from "../../kit/text.tsx";
-import { ValueView } from "../../kit/value.tsx";
+import { LiveFact } from "../../shell/live-words.tsx";
 import { useServices } from "../../shell/services.ts";
 import { FactoryCards } from "./factory-cards.tsx";
+import { useNarrow } from "./narrow.ts";
 import { needsOf } from "./needs.ts";
 import { type DashboardData, dashboardQuery } from "./reads.ts";
 import { type Hold, useStill } from "./still.ts";
@@ -35,10 +39,12 @@ const PLACEHOLDER: DashboardData = {
   queued: 0,
   gates: [],
   failed: [],
+  held: [],
   factories: [
     {
       id: "factory",
       name: "Factory",
+      repositories: ["repository"],
       counts: {
         queued: 0,
         running: 0,
@@ -50,6 +56,9 @@ const PLACEHOLDER: DashboardData = {
       },
       openGates: 0,
       cost: { today: NO_COST, week: NO_COST },
+      completedWeek: 0,
+      thingsToFix: 0,
+      fileErrors: 0,
     },
   ],
   problems: [],
@@ -75,50 +84,53 @@ const Awaited = (props: {
 /** No command changes the limit: it is a line of the machine's config file. */
 const OPEN_CONFIG = '${EDITOR:-vi} "${OFS_HOME:-$HOME/.ofs}/config.yaml"';
 
-/** One line, and the commands behind its button. */
+const NotRunning = () => (
+  <Facts look="note">
+    <Row gap="small">
+      No runner is alive, so queued tasks wait.
+      <Popover
+        title="Start the runner"
+        trigger={<Button look="link">How to start it</Button>}
+      >
+        <Text text="In your terminal:" />
+        <Command command="ofs start" />
+      </Popover>
+    </Row>
+  </Facts>
+);
+
 function Runner({ data }: { readonly data: DashboardData }) {
   const { machine, queued } = data;
   const { runtimeAlive: alive, slotsUsed, limit } = machine;
   return (
-    <Row>
-      <StateWord
-        tone={alive ? "good" : "warning"}
-        word={alive ? "Runner running" : "Runner not running"}
-      />
-      <ValueView
-        value={{
-          type: "number",
-          value: slotsUsed,
-          unit: `of ${limit} slots in use`,
-        }}
-      />
-      <ValueView
-        value={{
-          type: "number",
-          value: queued,
-          unit: queued === 1 ? "task queued" : "tasks queued",
-        }}
-      />
-      <Popover
-        title="The runner"
-        trigger={
-          <Button look="ghost" dense>
-            How
-          </Button>
-        }
-      >
-        <Text
-          text={
-            alive
-              ? "To stop it, in your terminal:"
-              : "To start it, in your terminal:"
-          }
-        />
-        <Command command={alive ? "ofs stop" : "ofs start"} />
-        <Text text="To change how many slots there are, set limits.parallelRuns in the machine's config file:" />
-        <Command command={OPEN_CONFIG} />
-      </Popover>
-    </Row>
+    <Card look="line">
+      <Row apart gap="none">
+        <Facts>
+          <Fact
+            state={alive ? "ok" : "warn"}
+            value={alive ? "Runner running" : "Runner not running"}
+          />
+          <SlotsFact used={slotsUsed} of={limit} />
+          <Fact label={`${queued.toLocaleString("en-US")} queued`} />
+        </Facts>
+        <Facts>
+          <Row gap="small">
+            <Fact label="Parallel tasks" value={String(limit)} />
+            <Popover
+              title="Parallel tasks"
+              trigger={<Button look="link">Change</Button>}
+            >
+              <Text text="How many tasks run at once is limits.parallelRuns in the machine's config file:" />
+              <Command command={OPEN_CONFIG} />
+            </Popover>
+          </Row>
+        </Facts>
+      </Row>
+      <Row apart gap="none">
+        <div>{!alive && <NotRunning />}</div>
+        <LiveFact />
+      </Row>
+    </Card>
   );
 }
 
@@ -136,28 +148,54 @@ function NeedsYou(props: {
   readonly hold: Hold;
 }) {
   const { loading, data, rows, waiting, hold } = props;
+  const narrow = useNarrow();
   return (
-    <Stack gap="small">
-      <Row>
-        <Heading level={2} text="Needs you" />
-        {rows.length > 0 && <CountPill count={rows.length} label="waiting" />}
-        <div role="status">
-          <Text text={loading ? "" : needsNote(data, waiting)} />
-        </div>
-      </Row>
+    <Section
+      title="Needs you"
+      look="list"
+      beside={
+        <>
+          {!loading && <CountPill count={rows.length} label="waiting" />}
+          <div role="status">
+            <Text look="note" text={loading ? "" : needsNote(data, waiting)} />
+          </div>
+        </>
+      }
+      action={<Text look="note" text="across every factory" />}
+    >
       <Awaited loading={loading} label="Loading what needs you">
         <div {...hold}>
           <LinkList
             label="What needs you"
             rows={rows}
             now={data.now}
-            empty="Nothing needs you. An open gate, a failed task or a held task of any factory appears here by itself."
+            empty="Nothing needs you."
+            narrow={narrow}
           />
         </div>
       </Awaited>
-    </Stack>
+    </Section>
   );
 }
+
+/** The line under the page's title. */
+export const about = "Every factory on this machine and the runner they share.";
+
+/** What stands beside the page's title. */
+export const Action = () => (
+  <Popover
+    title="Add a factory"
+    trigger={
+      <Button size="large">
+        <Icon name="add" />
+        Add a factory
+      </Button>
+    }
+  >
+    <Text text="Register its folder in your terminal. It appears here by itself." />
+    <Command command="ofs register path/to/factory" />
+  </Popover>
+);
 
 export function Page() {
   const { ask } = useServices();
@@ -183,12 +221,22 @@ export function Page() {
       }
     >
       <Stack gap="large">
-        <Awaited loading={loading} label="Loading the runner">
-          <Runner data={data} />
-        </Awaited>
-        <NeedsYou {...{ loading, data, rows, waiting, hold }} />
         <Stack>
-          <Heading level={2} text="Factories" />
+          <Awaited loading={loading} label="Loading the runner">
+            <Runner data={data} />
+          </Awaited>
+          <NeedsYou {...{ loading, data, rows, waiting, hold }} />
+        </Stack>
+        <Stack>
+          <Row gap="small">
+            <Heading level={2} look="group" text="Factories" />
+            {!loading && (
+              <CountPill
+                count={data.factories.length + data.problems.length}
+                label="registered"
+              />
+            )}
+          </Row>
           <Awaited loading={loading} label="Loading the factories">
             <FactoryCards data={data} hold={hold} />
           </Awaited>

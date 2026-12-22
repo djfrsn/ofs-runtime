@@ -1,72 +1,115 @@
 @import "./kit.css";
 
-/* The words of a row stand level with what is over the list; its fill reaches past them. */
+/*
+ * What is in a row stands level with what is over the list; its fill reaches past it. The last row
+ * that is seen of a longer list is cut in half, which says that there are more.
+ */
 .ofs-rows {
   overflow: hidden auto;
-  max-height: var(--ofs-size-list);
+  max-height: calc(7.5 * var(--ofs-size-wait));
   margin: 0 calc(-1 * var(--ofs-space-2));
   padding: 0;
   list-style: none;
 }
 
 .ofs-rows-none {
-  display: flex;
-  min-height: var(--ofs-size-row);
-  align-items: center;
   margin: 0;
   color: var(--ofs-ink-500);
-  font: var(--ofs-text-body);
+  font: var(--ofs-text-lead);
 }
 
-.ofs-rows-link {
-  display: grid;
+.ofs-rows-one {
+  position: relative;
+  display: flex;
   box-sizing: border-box;
-  height: var(--ofs-size-row);
+  min-height: var(--ofs-size-wait);
   align-items: center;
   padding: 0 var(--ofs-space-2);
-  border-bottom: var(--ofs-border-width) solid var(--ofs-line-row);
-  color: var(--ofs-ink-700);
-  column-gap: var(--ofs-space-4);
-  font: var(--ofs-text-body);
-  font-variant-numeric: var(--ofs-numeric-in-place);
-  grid-template-columns:
-    minmax(0, 2fr) minmax(0, 3fr) minmax(0, 1fr)
-    var(--ofs-size-column-small);
-  text-decoration: none;
+  border-radius: var(--ofs-radius-md);
+  gap: var(--ofs-space-3);
   transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
 }
 
-.ofs-rows-link > * {
+/* Its padding is room for the focus ring, and the margin takes it back. */
+.ofs-rows-link {
+  display: flex;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: var(--ofs-size-wait);
+  flex: 1;
+  align-items: center;
+  padding: 0 var(--ofs-space-2);
+  margin: 0 calc(-1 * var(--ofs-space-2));
+  border-radius: var(--ofs-radius-md);
+  color: var(--ofs-ink-400);
+  font: var(--ofs-text-note);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-space-3);
+  text-decoration: none;
+}
+
+.ofs-rows-text {
   overflow: hidden;
   min-width: 0;
+  flex: 1;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-body);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.ofs-rows-status {
+.ofs-rows-facts {
   display: flex;
+  min-width: 0;
+  max-width: 100%;
+  flex: none;
+  align-items: center;
+  gap: var(--ofs-space-2);
 }
 
-.ofs-rows-text {
-  color: var(--ofs-ink-900);
+.ofs-rows-facts > .kit-pill {
+  max-width: var(--ofs-size-column-medium);
 }
 
-.ofs-rows-since {
-  text-align: end;
+.ofs-rows-where {
+  display: inline-flex;
+  min-width: 0;
+  white-space: nowrap;
 }
 
-.ofs-rows-link:is(:hover, [data-force="hover"] *) {
+.ofs-rows-of {
+  overflow: hidden;
+  max-width: var(--ofs-size-column-medium);
+  text-overflow: ellipsis;
+}
+
+.ofs-rows-dot {
+  margin: 0 var(--ofs-space-1);
+}
+
+/* Under the name, level with it: past the mark and the gap after it. */
+.ofs-rows[data-narrow="true"] .ofs-rows-link {
+  flex-wrap: wrap;
+  padding: var(--ofs-space-2);
+  gap: var(--ofs-space-1) var(--ofs-space-3);
+}
+
+.ofs-rows[data-narrow="true"] .ofs-rows-text {
+  flex: 1 1 calc(100% - var(--ofs-size-mark) - var(--ofs-space-3));
+}
+
+.ofs-rows[data-narrow="true"] .ofs-rows-facts {
+  flex-wrap: wrap;
+  padding: 0 0 0 calc(var(--ofs-size-mark) + var(--ofs-space-3));
+}
+
+.ofs-rows-one:is(:hover, [data-force="hover"] *) {
   background: var(--ofs-surface-hover);
 }
 
-.ofs-rows-link:is(:active, [data-force="pressed"] *) {
+.ofs-rows-one:is(:has(> .ofs-rows-link:active), [data-force="pressed"] *) {
   background: var(--ofs-surface-active);
   transition: none;
-}
-
-/* The green that is still seen on the fill of a row (src/theme/pairs.ts). */
-.ofs-rows-link .kit-mark[data-state="ok"] {
-  color: var(--ofs-status-ok-ink);
 }
 
 /* The list cuts what passes its edge, so the ring is inside it. */

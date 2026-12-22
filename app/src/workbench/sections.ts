@@ -3,13 +3,16 @@
  * its component (`<component>.bench.tsx`); adding one adds its import and one line here. A page's
  * section comes from its line in `pages/benches.ts`.
  */
-import { BUTTON_STATES } from "../kit/button.bench.tsx";
+import { BANNER_STATES } from "../kit/banner.bench.tsx";
+import { BUTTON_STATES, LINK_BUTTON_STATES } from "../kit/button.bench.tsx";
 import { CARD_STATES } from "../kit/card.bench.tsx";
 import { CHART_STATES } from "../kit/chart.bench.tsx";
 import { CHOICE_STATES } from "../kit/choice.bench.tsx";
 import { COMMAND_STATES } from "../kit/command.bench.tsx";
 import { COMMAND_LIST_STATES } from "../kit/command-list.bench.tsx";
 import { DATA_STATES } from "../kit/data-state.bench.tsx";
+import { DISCLOSURE_STATES } from "../kit/disclosure.bench.tsx";
+import { FACTS_STATES } from "../kit/facts.bench.tsx";
 import { FIELD_STATES } from "../kit/field.bench.tsx";
 import { FILTER_STATES } from "../kit/filter.bench.tsx";
 import { KEY_VALUE_STATES } from "../kit/key-value.bench.tsx";
@@ -55,6 +58,11 @@ const ANYWHERE = { on: EVERY, narrow: true };
 
 export const SECTIONS: readonly BenchSection[] = [
   { id: "button", title: "Button", states: BUTTON_STATES, ...ANYWHERE },
+  {
+    id: "link-button",
+    title: "Button in a line of text",
+    states: LINK_BUTTON_STATES,
+  },
   { id: "field", title: "Field", states: FIELD_STATES, narrow: true },
   { id: "select", title: "Select", states: SELECT_STATES, narrow: true },
   {
@@ -105,6 +113,9 @@ export const SECTIONS: readonly BenchSection[] = [
   { id: "table", title: "Table", states: TABLE_STATES },
   { id: "link-list", title: "LinkList", states: LINK_LIST_STATES },
   { id: "state-counts", title: "StateCounts", states: STATE_COUNTS_STATES },
+  { id: "facts", title: "Facts", states: FACTS_STATES },
+  { id: "banner", title: "Banner", states: BANNER_STATES },
+  { id: "disclosure", title: "Disclosure", states: DISCLOSURE_STATES },
   { id: "timeline", title: "Timeline", states: TIMELINE_STATES },
   { id: "chart", title: "Chart", states: CHART_STATES },
   // Not a component: views as data, each drawn from its file.

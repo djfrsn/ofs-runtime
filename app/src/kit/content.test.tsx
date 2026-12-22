@@ -1,6 +1,7 @@
 /** The small content: headings, text, values, a list of values, progress, a link and a statistic. */
 import { render, screen } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
+import { SlotsFact } from "./facts.tsx";
 import { agoText, moneyText, numberText, timeText } from "./format.ts";
 import { KeyValue } from "./key-value.tsx";
 import { Link } from "./link.tsx";
@@ -20,19 +21,21 @@ test("a number has its thousands apart, and a time is as wide as every other", (
 });
 
 test("money has two decimals", () => {
-  expect(moneyText(4.2)).toBe("4.20 USD");
-  expect(moneyText(1204.567)).toBe("1,204.57 USD");
+  expect(moneyText(4.2)).toBe("$4.20");
+  expect(moneyText(1204.567)).toBe("$1,204.57");
 });
 
 test.each([
   ["2026-01-15T10:41:01Z", "now"],
   ["2026-01-15T10:43:00Z", "now"],
-  ["2026-01-15T10:41:00Z", "1 min"],
-  ["2026-01-15T09:42:01Z", "59 min"],
-  ["2026-01-15T09:42:00Z", "1 h"],
-  ["2026-01-14T10:42:01Z", "23 h"],
-  ["2026-01-14T10:42:00Z", "1 d"],
-  ["2025-11-15T10:42:00Z", "61 d"],
+  ["2026-01-15T10:41:00Z", "1m"],
+  ["2026-01-15T09:42:01Z", "59m"],
+  ["2026-01-15T09:42:00Z", "1h"],
+  ["2026-01-14T10:42:01Z", "23h"],
+  ["2026-01-14T10:42:00Z", "yesterday"],
+  ["2026-01-13T10:42:01Z", "yesterday"],
+  ["2026-01-13T10:42:00Z", "2d"],
+  ["2025-11-15T10:42:00Z", "61d"],
   ["soon", "soon"],
 ])("%s is %s ago", (at, words) => {
   expect(agoText(at, "2026-01-15T10:42:00Z")).toBe(words);
@@ -48,17 +51,26 @@ test("a row of a list leads to its thing, with the full words and the full time 
     id: "1",
     to: TASKS,
     text: "X-1 · name",
-    status: { tone: "bad", word: "Failed: no reason" },
+    state: "fail",
+    word: "Failed",
+    detail: "no reason",
+    place: "review",
     of: "storefront",
     at,
+    action: "Retry",
   } as const;
   const rows = [row, { ...row, id: "2", at: null }];
   const { container, rerender } = render(drawnList(rows));
   const [first, second] = screen.getAllByRole("link");
   expect(first?.getAttribute("href")).toBe(addressOf(TASKS));
   expect(first?.textContent).toBe(
-    "X-1 · name Failed: no reason storefront 12 min",
+    "X-1 · name Failed: no reason review storefront·12m",
   );
+  // Its button is beside the link and not in it, and is off.
+  const [button] = screen.getAllByRole("button");
+  expect(button?.textContent).toBe("Retry: X-1 · name");
+  expect(first?.contains(button ?? null)).toBe(false);
+  expect(button?.getAttribute("aria-disabled")).toBe("true");
   const time = first?.querySelector("time");
   expect(time?.getAttribute("datetime")).toBe(at);
   expect(time?.title).toBe(timeText(at));
@@ -70,29 +82,36 @@ test("a row of a list leads to its thing, with the full words and the full time 
   expect(container.textContent).toBe("None");
 });
 
-const drawnCounts = (failed: number) => (
-  <StateCounts
-    counts={[
-      { tone: "bad", word: "failed", count: failed },
-      { tone: "pending", word: "running", count: 0 },
-      { tone: "good", word: "done", count: failed * 1204 },
-    ]}
-    empty="No task yet"
-  />
-);
-
-test("counts are those that are not zero, each with its mark, and all of them as the title", () => {
-  const { container, rerender } = render(drawnCounts(1));
-  const line = container.querySelector("p");
-  expect(line?.textContent.trim()).toBe("1 failed 1,204 done");
-  expect(line?.title).toBe("1 failed, 1,204 done");
+test("every count is there, a zero and one that nobody can say too, each with its mark", () => {
+  const { container } = render(
+    <StateCounts
+      counts={[
+        { state: "run", label: "Running", count: 0 },
+        { state: "held", label: "Held", count: undefined },
+        { state: "ok", label: "Done", count: 1204 },
+      ]}
+    />,
+  );
+  expect(screen.getAllByRole("listitem").map((one) => one.textContent)).toEqual(
+    ["Running 0", "Held not available", "Done 1,204"],
+  );
   expect(
-    [...container.querySelectorAll(".kit-mark")].map((mark) =>
+    [...container.querySelectorAll(".ofs-counts-mark")].map((mark) =>
       mark.getAttribute("data-state"),
     ),
-  ).toEqual(["fail", "ok"]);
-  rerender(drawnCounts(0));
-  expect(container.textContent).toBe("No task yet");
+  ).toEqual(["run", "held", "ok"]);
+});
+
+test.each([
+  [8, 8],
+  [9, 0],
+])("of %i slots there are %i pips", (of, pips) => {
+  const { container } = render(<SlotsFact used={3} of={of} />);
+  expect(container.textContent).toBe(`3 of ${of} slots in use`);
+  expect(container.querySelectorAll(".ofs-pip")).toHaveLength(pips);
+  expect(container.querySelectorAll("[data-used=true]")).toHaveLength(
+    Math.min(3, pips),
+  );
 });
 
 describe("Heading and Text", () => {

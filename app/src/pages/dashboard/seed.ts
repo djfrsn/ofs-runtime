@@ -100,6 +100,7 @@ export const ONE_OF_EACH = withCards(
       },
     }),
     madeUpCard("docs-site", 1, {
+      repositories: ["example-org/docs-site", "example-org/docs-theme"],
       counts: {
         queued: 0,
         running: 0,

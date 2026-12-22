@@ -6,6 +6,7 @@ const LOOKS: readonly HeadingLook[] = [
   "display",
   "page",
   "section",
+  "group",
   "card",
   "overline",
 ];
@@ -30,6 +31,14 @@ export const TEXT_STATES: readonly BenchState[] = [
   {
     name: "Figures",
     draw: () => <Text figures text={"111 completed\n888 completed"} />,
+  },
+  {
+    name: "Lead",
+    draw: () => <Text look="lead" text="Every factory on this machine." />,
+  },
+  {
+    name: "Note",
+    draw: () => <Text look="note" text="across every factory" />,
   },
   {
     name: "Code",

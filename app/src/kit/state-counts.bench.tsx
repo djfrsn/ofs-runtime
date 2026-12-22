@@ -2,35 +2,35 @@ import type { BenchState } from "../workbench/bench.tsx";
 import { LONG } from "./samples.ts";
 import { type StateCount, StateCounts } from "./state-counts.tsx";
 
-const countsOf = (counts: readonly StateCount[]) => () => (
-  <StateCounts counts={counts} empty="No task yet" />
-);
-
 const EVERY: readonly StateCount[] = [
-  { tone: "bad", word: "failed", count: 1 },
-  { tone: "warning", word: "open gates", count: 2 },
-  { tone: "pending", word: "running", count: 3 },
-  { tone: "neutral", word: "queued", count: 4 },
-  { tone: "good", word: "done", count: 1204 },
+  { state: "warn", label: "Waiting on you", count: 2 },
+  { state: "run", label: "Running", count: 3 },
+  { state: "none", label: "Queued", count: 4 },
+  { state: "held", label: "Held", count: 1 },
+  { state: "fail", label: "Failed", count: 1 },
+  { state: "ok", label: "Completed · 7 days", count: 1204 },
+  { state: "merge", label: "Merged", count: 7 },
 ];
 
+const countsOf = (counts: readonly StateCount[]) => () => (
+  <StateCounts counts={counts} />
+);
+
 export const STATE_COUNTS_STATES: readonly BenchState[] = [
-  { name: "Every tone", draw: countsOf(EVERY) },
+  { name: "Every state", draw: countsOf(EVERY) },
   {
-    name: "Zeros are left out",
-    draw: countsOf(
-      EVERY.map((one) => ({
-        ...one,
-        count: one.tone === "good" ? one.count : 0,
-      })),
-    ),
+    name: "All zero",
+    draw: countsOf(EVERY.map((one) => ({ ...one, count: 0 }))),
   },
-  { name: "All zero", draw: countsOf([]) },
+  {
+    name: "Not available",
+    draw: countsOf(EVERY.map((one) => ({ ...one, count: undefined }))),
+  },
   {
     name: "Long text",
     draw: countsOf([
-      { tone: "warning", word: LONG, count: 2 },
-      { tone: "good", word: "done", count: 3 },
+      { state: "warn", label: LONG, count: 2 },
+      { state: "ok", label: "Done", count: 3 },
     ]),
   },
 ];

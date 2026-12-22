@@ -1,0 +1,61 @@
+@import "./kit.css";
+
+.ofs-banner {
+  display: flex;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: var(--ofs-size-banner);
+  align-items: center;
+  padding: var(--ofs-space-2) var(--ofs-space-3);
+  border-radius: var(--ofs-radius-lg);
+  background: var(--ofs-status-fix-bg);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-secondary);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-space-2);
+  text-decoration: none;
+}
+
+.ofs-banner[data-tone="fail"] {
+  background: var(--ofs-status-fail-bg);
+}
+
+.ofs-banner > .kit-icon:first-child {
+  color: var(--ofs-status-fix);
+}
+
+.ofs-banner[data-tone="fail"] > .kit-icon:first-child {
+  color: var(--ofs-status-fail);
+}
+
+.ofs-banner-words {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.ofs-banner-text {
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.ofs-banner-link {
+  display: inline-flex;
+  min-height: var(--ofs-size-hit);
+  flex: none;
+  align-items: center;
+  border-radius: var(--ofs-radius-sm);
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-label-weight);
+  text-decoration: underline;
+  text-underline-offset: var(--ofs-space-1);
+}
+
+a.ofs-banner:is(:hover, [data-force="hover"] *) .ofs-banner-text {
+  text-decoration: underline;
+  text-underline-offset: var(--ofs-space-1);
+}
+
+:is(a.ofs-banner, .ofs-banner-link):is(:active, [data-force="pressed"] *) {
+  color: var(--ofs-ink-900);
+}

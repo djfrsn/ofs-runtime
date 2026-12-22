@@ -61,6 +61,18 @@ test("a page that is given one entry is drawn at its address, with what the addr
   expect(words()).not.toContain("not built yet");
 });
 
+const Action = () => <button type="button">Add</button>;
+
+test("a page may have a line under its title and a part beside it", async () => {
+  await open(`/${SHOP}/tasks`, [
+    { id: "tasks", load: async () => ({ Page, about: "Every task", Action }) },
+  ]);
+  expect(screen.getByText("Every task")).toBeTruthy();
+  const button = screen.getByRole("button", { name: "Add" });
+  const head = button.parentElement;
+  expect(head?.contains(screen.getByRole("heading", { level: 1 }))).toBe(true);
+});
+
 test("a page's code is loaded when the page is opened, and once", async () => {
   const load = vi.fn(async () => ({ Page }));
   await open(`/${SHOP}/inbox`, [{ id: "tasks", load }]);

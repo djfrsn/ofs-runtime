@@ -1,0 +1,59 @@
+@import "./kit.css";
+
+.ofs-disclosure {
+  min-width: 0;
+  border: var(--ofs-border-width) dashed var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-lead);
+}
+
+.ofs-disclosure-row {
+  display: flex;
+  box-sizing: border-box;
+  align-items: center;
+  padding: var(--ofs-pad-line);
+  border-radius: var(--ofs-radius-xl);
+  cursor: default;
+  gap: var(--ofs-space-2);
+  list-style: none;
+  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.ofs-disclosure-row::-webkit-details-marker {
+  display: none;
+}
+
+.ofs-disclosure-row:is(:hover, [data-force="hover"] *) {
+  background: var(--ofs-surface-hover);
+}
+
+.ofs-disclosure-row:is(:active, [data-force="pressed"] *) {
+  background: var(--ofs-surface-active);
+  transition: none;
+}
+
+.ofs-disclosure[open] > .ofs-disclosure-row > .kit-icon {
+  rotate: 90deg;
+}
+
+.ofs-disclosure-title {
+  flex: none;
+  max-width: 100%;
+  color: var(--ofs-ink-900);
+}
+
+.ofs-disclosure-beside {
+  overflow: hidden;
+  min-width: 0;
+  flex: 1;
+  color: var(--ofs-ink-400);
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-disclosure-body {
+  padding: var(--ofs-pad-line);
+  padding-block-start: 0;
+}

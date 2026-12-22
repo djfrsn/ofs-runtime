@@ -3,7 +3,7 @@ import { Button } from "./button.tsx";
 import { Badge, CountPill, SourcePill, StatusPill } from "./pill.tsx";
 import { LONG } from "./samples.ts";
 
-const STATES = ["ok", "fail", "run", "warn", "merge"] as const;
+const STATES = ["ok", "fail", "run", "warn", "merge", "held"] as const;
 
 /** A run that fails when it is told to: the word and the colour change together. */
 function Changes() {
@@ -43,6 +43,7 @@ export const PILL_STATES: readonly BenchState[] = [
   { name: "with no word", draw: () => <StatusPill state="fail" word="" /> },
   { name: "turns from run to fail", draw: () => <Changes /> },
   { name: "badge", draw: () => <Badge text="Draft" /> },
+  { name: "badge, identifier", draw: () => <Badge mono text="review" /> },
   { name: "count", draw: () => <Counts /> },
   {
     name: "count, large",

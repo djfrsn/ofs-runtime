@@ -26,6 +26,7 @@ import {
 } from "./address.ts";
 import { useGateNews } from "./gate-news.ts";
 import { useKnown } from "./known.ts";
+import { LiveProvider } from "./live-words.tsx";
 import { itemOf, type NavigationItem } from "./navigation.ts";
 import { PageArea, titleOf } from "./page.tsx";
 import { useRail } from "./rail.ts";
@@ -185,7 +186,9 @@ function Frame({ pages }: { readonly pages: readonly PageEntry[] }) {
         live={live}
       />
       <main id="page" ref={area} tabIndex={-1} className="shell-page">
-        <PageArea shown={shown} pages={pages} />
+        <LiveProvider value={live}>
+          <PageArea shown={shown} pages={pages} />
+        </LiveProvider>
       </main>
       <CommandList
         open={searching}

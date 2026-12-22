@@ -77,10 +77,12 @@
   --ofs-blue-950: #0d1b4d;
   --ofs-blue-990: #04061c;
 
+  --ofs-slate-50: #eef1f6;
   --ofs-slate-100: #d6dce6;
   --ofs-slate-300: #a3b3d6;
   --ofs-slate-600: #5b6b8c;
   --ofs-slate-800: #334155;
+  --ofs-slate-950: #1e2533;
 
   --ofs-violet-20: #f6f3fa;
   --ofs-violet-50: #f1eafd;
@@ -117,6 +119,7 @@
   --ofs-orange-420: #f29a4f;
   --ofs-orange-500: #f5822b;
   --ofs-orange-550: #e8842c;
+  --ofs-orange-700: #b45309;
   --ofs-orange-950: #3a2614;
 
   --ofs-yellow-40: #fdf5d8;

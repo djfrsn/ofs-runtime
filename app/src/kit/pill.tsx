@@ -9,16 +9,20 @@ const STATE_WORDS = {
   run: "Running",
   warn: "Needs a person",
   merge: "Merged",
+  held: "Held",
 } satisfies Record<State, string>;
 
 /** The caller's word for a state, or the state's own when that one is missing or empty. */
 export const wordOf = (state: State, word = "") =>
   word.trim() === "" ? STATE_WORDS[state] : word;
 
-/** A word that is no state. */
-export function Badge(props: { readonly text: string }) {
+/** A word that is no state. With `mono` it is an identifier, such as the name of a stage. */
+export function Badge(props: {
+  readonly text: string;
+  readonly mono?: boolean;
+}) {
   return (
-    <span className="kit-pill" title={props.text}>
+    <span className="kit-pill" data-mono={props.mono} title={props.text}>
       <span className="kit-pill-word">{props.text}</span>
     </span>
   );
@@ -34,13 +38,16 @@ export function StatusPill(props: {
   readonly word?: string;
   /** For `run`: something is happening now, and the mark beats. */
   readonly live?: boolean;
+  /** More of it than the pill has room for: its title, and read after the word. */
+  readonly detail?: string;
 }) {
-  const { state, word, live } = props;
+  const { state, word, live, detail } = props;
   const shown = wordOf(state, word);
   return (
-    <span className="kit-pill" data-state={state} title={shown}>
+    <span className="kit-pill" data-state={state} title={detail ?? shown}>
       <StateMark state={state} live={live} />
       <span className="kit-pill-word">{shown}</span>
+      {detail !== undefined && <span className="kit-spoken">: {detail}</span>}
     </span>
   );
 }

@@ -30,17 +30,25 @@ const STATES: [state: string, words: RegExp][] = [
   ["one-of-each", /Gate ship: Ship this change\?/],
   ["many-waiting", /50\s+waiting/],
   ["no-factory", /No factory is registered on this machine/],
-  ["one-factory", /ofs register path\/to\/factory/],
+  ["one-factory", /Open factory/],
   ["six-factories", /design-kit/],
-  ["cannot-run", /Cannot run on this machine, 2 things to fix/],
-  ["files-do-not-validate", /Files do not validate, 2 errors/],
-  ["cannot-be-shown", /Cannot be shown/],
+  ["cannot-run", /Can't run on this machine yet · 2 things to fix/],
+  ["files-do-not-validate", /Files don't validate · 2 errors/],
+  ["cannot-be-shown", /1 factory can't be shown/],
   ["runner-not-running", /Runner not running/],
   ["long-names", /with-a-name-that-does-not-fit/],
   ["fields-absent", /Held tasks: not available/],
   ["loading", /Loading the runner/],
   ["unavailable", /The control room's server does not answer/],
 ];
+
+/** What axe finds wrong in the page as it is. */
+async function axeFinds(page: Page): Promise<string[]> {
+  await page.evaluate(AXE);
+  return page.evaluate<string[]>(
+    "axe.run(document).then((r) => r.violations.map((v) => v.id + ' ' + v.nodes.map((n) => n.target.join(' ')).join(', ')))",
+  );
+}
 
 describe("every state of the Dashboard", () => {
   for (const colorScheme of ["light", "dark"] as const)
@@ -60,11 +68,7 @@ describe("every state of the Dashboard", () => {
             await page.screenshot({
               path: join(SHOTS, `next-dashboard-${state}-${colorScheme}.png`),
             });
-            await page.evaluate(AXE);
-            const found = await page.evaluate<string[]>(
-              "axe.run(document).then((r) => r.violations.map((v) => v.id + ' ' + v.nodes.map((n) => n.target.join(' ')).join(', ')))",
-            );
-            expect(found).toEqual([]);
+            expect(await axeFinds(page)).toEqual([]);
             // The window, the page area and the list are no wider than they are seen.
             const wider = await page.evaluate<number[]>(
               "[document.documentElement, ...document.querySelectorAll('main, .ofs-rows')].map((e) => e.scrollWidth - e.clientWidth)",
@@ -77,28 +81,59 @@ describe("every state of the Dashboard", () => {
     );
 });
 
-it.each(["light", "dark"] as const)(
-  "the runner's commands open behind How (%s), and axe finds nothing",
-  async (colorScheme) => {
+/** What is behind a button of the Dashboard: a popover, by its title. */
+const POPOVERS = [
+  ["Add a factory", "Add a factory", "add"],
+  ["Change", "Parallel tasks", "change"],
+  ["How to start it", "Start the runner", "start"],
+] as const;
+
+describe.each(["light", "dark"] as const)("opened in place (%s)", (scheme) => {
+  it.each(POPOVERS)(
+    "%s opens a popover, and axe finds nothing",
+    async (button, title, file) => {
+      await on(
+        "/workbench/shell?state=dashboard/runner-not-running",
+        async (page) => {
+          await page.getByRole("button", { name: button }).click();
+          // It is there before it has begun to fade in.
+          await page.getByRole("dialog", { name: title }).waitFor();
+          await expect
+            .poll(() =>
+              page.evaluate<string>(
+                "getComputedStyle(document.querySelector('.kit-popover')).opacity",
+              ),
+            )
+            .toBe("1");
+          await page.screenshot({
+            path: join(SHOTS, `next-dashboard-popover-${file}-${scheme}.png`),
+          });
+          expect(await axeFinds(page)).toEqual([]);
+        },
+        { colorScheme: scheme },
+      );
+    },
+  );
+
+  it("the factories that cannot be shown say why, and axe finds nothing", async () => {
     await on(
-      "/workbench/shell?state=dashboard/nothing-waiting",
+      "/workbench/shell?state=dashboard/cannot-be-shown",
       async (page) => {
-        await page.getByRole("button", { name: "How" }).click();
-        await page.getByRole("dialog", { name: "The runner" }).waitFor();
+        const why = page.getByText(/written by a newer version/);
+        await page.getByText("1 factory can't be shown").waitFor();
+        expect(await why.isVisible()).toBe(false);
+        await page.getByText("1 factory can't be shown").click();
+        await why.waitFor();
         await settled(page);
         await page.screenshot({
-          path: join(SHOTS, `next-dashboard-how-${colorScheme}.png`),
+          path: join(SHOTS, `next-dashboard-why-${scheme}.png`),
         });
-        await page.evaluate(AXE);
-        const found = await page.evaluate<string[]>(
-          "axe.run(document).then((r) => r.violations.map((v) => v.id + ' ' + v.nodes.map((n) => n.target.join(' ')).join(', ')))",
-        );
-        expect(found).toEqual([]);
+        expect(await axeFinds(page)).toEqual([]);
       },
-      { colorScheme },
+      { colorScheme: scheme },
     );
-  },
-);
+  });
+});
 
 const ROWS = ".ofs-rows-link";
 
@@ -113,54 +148,105 @@ const boxesOf = (page: Page, selector: string) =>
     })`,
   );
 
-/** Every heading, row and card of the page, and every line of a card. */
+/** Every heading, card and row of the page, and the lines and the banners of a card. */
 const boxes = (page: Page) =>
-  boxesOf(page, `main h2, main section, main section p, ${ROWS}`);
+  boxesOf(
+    page,
+    `main h2, main section, main hr, .ofs-counts, .ofs-banner, .ofs-rows-one, ${ROWS}`,
+  );
 
-describe("the size of the page", () => {
-  const cards = (page: Page) => boxesOf(page, "main section");
+async function firstOf(found: Promise<Box[]>): Promise<Box> {
+  const [box] = await found;
+  if (box === undefined) throw new Error("it is not drawn");
+  return box;
+}
 
-  it("six healthy factories at 1332 by 836: Needs you and the first row of cards are in the window", async () => {
-    await on("/workbench/shell?state=dashboard/six-factories", async (page) => {
+const endOf = ({ y, height }: Box) => y + height;
+
+describe("the design's sizes, in a window 1332 by 836", () => {
+  /** The state in that window, and the boxes a selector names there. */
+  const at1332 = (
+    state: string,
+    body: (find: (selector: string) => Promise<Box[]>) => Promise<void>,
+  ) =>
+    on(`/workbench/shell?state=dashboard/${state}`, async (page) => {
       await page.setViewportSize({ width: 1332, height: 836 });
-      await page.getByRole("heading", { name: "design-kit" }).waitFor();
+      await page.getByRole("heading", { name: "Factories" }).waitFor();
       await settled(page);
       await page.screenshot({
-        path: join(SHOTS, "next-dashboard-six-factories-1332.png"),
+        path: join(SHOTS, `next-dashboard-${state}-1332.png`),
       });
-      const heading = await page
-        .getByRole("heading", { name: "Needs you" })
-        .boundingBox();
-      if (heading === null) throw new Error("the heading is not drawn");
-      const [first, second, third, fourth] = await cards(page);
-      if (!first || !second || !third || !fourth)
-        throw new Error("there are fewer than four cards");
-      expect(heading.y).toBeGreaterThanOrEqual(0);
-      expect(heading.y + heading.height).toBeLessThan(first.y);
-      expect([second.y, third.y]).toEqual([first.y, first.y]);
-      expect(fourth.y).toBeGreaterThan(first.y);
-      for (const { y, height } of [first, second, third]) {
-        expect(height).toBeLessThanOrEqual(160);
-        expect(y + height).toBeLessThanOrEqual(836);
+      await body((selector) => boxesOf(page, selector));
+    });
+
+  it("six healthy factories: the runner, Needs you and the first factory are in the window, one under the other", async () => {
+    await at1332("six-factories", async (find) => {
+      const [sidebar, runner, needs, healthy] = await Promise.all([
+        firstOf(find(".shell-sidebar")),
+        firstOf(find('main [data-look="line"]')),
+        firstOf(find('main section[data-look="list"]')),
+        firstOf(find('main section[data-look="thing"]')),
+      ]);
+      for (const { x, width } of [runner, needs, healthy]) {
+        expect(x - sidebar.width).toBe(34);
+        expect(width).toBe(995);
       }
+      expect(Math.abs(runner.height - 69)).toBeLessThanOrEqual(3);
+      expect(needs.y - endOf(runner)).toBe(16);
+      expect(healthy.y).toBeGreaterThan(endOf(needs));
+      expect(Math.abs(healthy.height - 142)).toBeLessThanOrEqual(4);
+      expect(endOf(healthy)).toBeLessThanOrEqual(836);
     });
   });
 
-  it.each([
-    [1332, 3],
-    [1099, 2],
-    [699, 1],
-  ])("in a window %i wide %i cards stand in a row", async (width, count) => {
-    await on("/workbench/shell?state=dashboard/six-factories", async (page) => {
-      await page.setViewportSize({ width, height: 836 });
-      await page.getByRole("heading", { name: "design-kit" }).waitFor();
-      await expect
-        .poll(async () => {
-          const all = await cards(page);
-          return all.filter(({ y }) => y === all[0]?.y).length;
-        })
-        .toBe(count);
+  it("the rows of Needs you are 50 apart, and their buttons 30 high at one end", async () => {
+    await at1332("one-of-each", async (find) => {
+      const [top, middle, last] = await find(".ofs-rows-one");
+      if (!top || !middle || !last) throw new Error("there are three rows");
+      expect([middle.y - top.y, last.y - middle.y]).toEqual([50, 50]);
+      const buttons = await find(".ofs-rows-one > .kit-button");
+      expect(buttons.map(({ height }) => height)).toEqual([30, 30, 30]);
+      const ends = buttons.map(({ x, width }) => Math.round(x + width));
+      expect(new Set(ends).size).toBe(1);
     });
+  });
+
+  it("factories that cannot run stand two in a row, each with its banner", async () => {
+    await at1332("cannot-run", async (find) => {
+      const [left, right] = await find('main section[data-look="thing"]');
+      if (!left || !right) throw new Error("there are two cards");
+      expect(right.y).toBe(left.y);
+      expect(right.x - left.x - left.width).toBe(12);
+      expect(Math.abs(left.width - 491)).toBeLessThanOrEqual(1);
+      for (const { height } of await find(".ofs-banner"))
+        expect(height).toBe(44);
+    });
+  });
+});
+
+it("under 900 wide the half cards stack, and what stands beside a name goes under it", async () => {
+  await on("/workbench/shell?state=dashboard/cannot-run", async (page) => {
+    const cards = () => boxesOf(page, 'main section[data-look="thing"]');
+    await page.setViewportSize({ width: 899, height: 836 });
+    // The columns follow the width once the page has heard of it.
+    await expect
+      .poll(async () => new Set((await cards()).map(({ x }) => x)).size)
+      .toBe(1);
+    const [upper, lower] = await cards();
+    if (!upper || !lower) throw new Error("there are two cards");
+    expect(lower.y).toBeGreaterThanOrEqual(upper.y + upper.height);
+  });
+  await on("/workbench/shell?state=dashboard/one-of-each", async (page) => {
+    await page.setViewportSize({ width: 899, height: 836 });
+    await page.locator('.ofs-rows[data-narrow="true"]').waitFor();
+    await settled(page);
+    await page.screenshot({
+      path: join(SHOTS, "next-dashboard-one-of-each-899.png"),
+    });
+    const names = await boxesOf(page, ".ofs-rows-text");
+    const facts = await boxesOf(page, ".ofs-rows-facts");
+    for (const [at, name] of names.entries())
+      expect(facts[at]?.y).toBeGreaterThanOrEqual(name.y + name.height);
   });
 });
 
@@ -249,7 +335,7 @@ describe("over the fixture home", () => {
           card.counts.completed += 1_000;
           card.counts.failed += 100;
           card.completedWeek = 1_000;
-          // A problem that is new adds its line to the card; one that is there changes its count.
+          // A factory with a new problem has another card; a problem that is there changes its count.
           if ((card.thingsToFix ?? 0) > 0) card.thingsToFix = 12;
         }
       },
@@ -261,7 +347,7 @@ describe("over the fixture home", () => {
         now();
         await expect
           .poll(() => page.locator("main").innerText())
-          .toMatch(/1,000 completed in 7 days/);
+          .toMatch(/Completed · 7 days\s+1,000/);
         expect(await page.locator("main").innerText()).not.toBe(text);
         expect(await boxes(page)).toEqual(was);
       },
@@ -292,6 +378,9 @@ describe("over the fixture home", () => {
       expect(were.length).toBeGreaterThan(1);
       now();
       await note.waitFor();
+      // The row's button is off, and the keyboard reaches it and why.
+      await page.keyboard.press("Tab");
+      await page.getByRole("tooltip", { name: "Not built yet" }).waitFor();
       await page.keyboard.press("Tab");
       expect(await focusedRow(page)).toMatch(/\/tasks\/t-/);
       expect(await focusedRow(page)).not.toBe(first);

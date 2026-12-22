@@ -47,6 +47,15 @@
   color: var(--ofs-status-merge);
 }
 
+.kit-pill[data-state="held"] {
+  background: var(--ofs-status-held-bg);
+  color: var(--ofs-status-held);
+}
+
+.kit-pill[data-mono="true"] {
+  font: var(--ofs-text-mono-note);
+}
+
 /* On the state's own background its mark takes the ink of the word, which is seen there. */
 .kit-pill .kit-mark:is([data-state="ok"], [data-state="warn"]) {
   color: inherit;
