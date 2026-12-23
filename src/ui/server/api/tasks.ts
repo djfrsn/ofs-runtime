@@ -16,6 +16,7 @@ import type { TaskRowView, TasksResponse } from "../api-types.js";
 import { titleOf, type UiContext } from "../context.js";
 import { HttpError } from "../http.js";
 import type { Route } from "../routes.js";
+import { startOf } from "./overview.js";
 
 export function taskRow(
   ctx: UiContext,
@@ -44,6 +45,9 @@ export function taskRow(
     row.finishedAt = facts.statusSince;
   // A person finished this task's work by hand: the status stays as it is (335).
   if (task.resolved !== undefined) row.resolved = task.resolved;
+  const startedBy = startOf(facts);
+  if (startedBy !== undefined) row.startedBy = startedBy;
+  if (task.failureReason !== undefined) row.failureReason = task.failureReason;
   const store = ctx.home.store(entry);
   const state = factoryState(store, task.id);
   const holds = taskHolds(store, task, state);

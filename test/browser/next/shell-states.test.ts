@@ -53,7 +53,7 @@ const STATES: [state: string, part: string, words: RegExp][] = [
   ["not-found", "main", /There is no page at this address/],
   ["plugin-page", ".shell-pages", /Quality/],
   ["plugin-view", ".shell-pages", /Metrics QA cycles from the plugin/],
-  ["loading", "main", /Loading the factories|not built yet/],
+  ["loading", "main", /Loading the (factories|tasks)|not built yet/],
   ["unavailable", "main", /The control room's server does not answer/],
 ];
 

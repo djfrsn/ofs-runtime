@@ -1,0 +1,235 @@
+/** Made-up answers of the server for the Tasks page, one for each state. Every name is made up. */
+import type {
+  TaskRowView,
+  TasksResponse,
+} from "../../../../src/ui/server/api-types.ts";
+import { madeUpCost, madeUpId, minutesAgo } from "../../data/made-up.ts";
+import { LONG, UNBROKEN } from "../../kit/samples.ts";
+import { tasksPath } from "./reads.ts";
+
+/** The first factory of the made-up server, whose tasks every state lists. */
+const FACTORY = { id: madeUpId("storefront", 0), name: "storefront" };
+
+const HOUR = 60;
+const DAY = 24 * HOUR;
+
+const task = (
+  id: string,
+  minutes: number,
+  other: Partial<TaskRowView> = {},
+): TaskRowView => ({
+  factory: FACTORY,
+  id: `t-${id}`,
+  title: "Made up",
+  status: "running",
+  createdAt: minutesAgo(minutes),
+  cost: madeUpCost(0.71),
+  rework: 0,
+  startedBy: { kind: "manual" },
+  ...other,
+});
+
+const byIssues = { kind: "trigger", automation: "issues", key: "412" } as const;
+
+/** Some turns reported no cost: the sum is a lower bound. */
+const atLeast = (usd: number) => madeUpCost(usd, { notReported: 2 });
+
+const HELD = {
+  kind: "factory-changed",
+  message:
+    "the factory's files changed since this task started; run `ofs accept` to go on",
+};
+
+/** One row of each kind the list can show, in the order of the design. */
+const EACH: TaskRowView[] = [
+  task("gate", 12, {
+    name: "checkout-limits",
+    ticket: "X-checkout",
+    title: "Limit the items of one checkout",
+    status: "waiting_gate",
+    stage: "scoping",
+    cost: atLeast(0.38),
+  }),
+  task("held", 34, {
+    name: "gift-message",
+    title: "Let a buyer add a gift message",
+    status: "running",
+    stage: "spec",
+    cost: atLeast(0.21),
+    holds: [HELD],
+  }),
+  task("run", 18, {
+    name: "search-index",
+    title: "Build the search index at night",
+    stage: "implement",
+    startedBy: byIssues,
+  }),
+  task("retry", 41, {
+    name: "price-rounding",
+    title: "Round prices the same way everywhere",
+    status: "waiting_retry",
+    stage: "wait-for-ci",
+    retryDueAt: minutesAgo(-3),
+    cost: madeUpCost(1.05),
+    startedBy: byIssues,
+  }),
+  task("review", 2 * HOUR, {
+    name: "address-book",
+    title: "Keep more than one address for a buyer",
+    stage: "wait-for-review",
+    cost: atLeast(6.2),
+    rework: 2,
+    startedBy: byIssues,
+  }),
+  task("again", 52, {
+    name: "order-export",
+    title: "Export orders as a spreadsheet",
+    stage: "implement",
+    cost: madeUpCost(1.48),
+    rework: 1,
+    startedBy: byIssues,
+  }),
+  task("queued", 4, {
+    name: "stock-alerts",
+    title: "Tell a buyer when an item is back",
+    status: "queued",
+    cost: madeUpCost(null),
+  }),
+  task("done", 3 * HOUR, {
+    name: "invoice-footer",
+    title: "Put the tax number in the invoice footer",
+    status: "completed",
+    stage: "deliver",
+    finishedAt: minutesAgo(HOUR),
+    cost: madeUpCost(3.4),
+  }),
+  task("failed", DAY + HOUR, {
+    name: "image-resize",
+    title: "Resize product images when they are uploaded",
+    status: "failed",
+    stage: "security-check",
+    finishedAt: minutesAgo(DAY),
+    failureReason: "the check unit-tests failed 3 times",
+    cost: madeUpCost(2.31),
+    rework: 2,
+  }),
+  task("resolved", 3 * DAY, {
+    name: "coupon-codes",
+    title: "Accept one coupon code for each order",
+    status: "failed",
+    stage: "implement",
+    finishedAt: minutesAgo(3 * DAY - HOUR),
+    failureReason: "the visit limit of implement was reached",
+    cost: madeUpCost(4.12),
+    resolved: {
+      commit: "4f1c2d9a8b7e6f5041322314051607f8a9b0c1d2",
+      repo: "example-org/storefront",
+      note: "finished the last check by hand",
+      by: "release-desk",
+      at: minutesAgo(2 * DAY),
+    },
+  }),
+  task("cancelled", 5 * DAY, {
+    name: "wishlist",
+    title: "Try a wishlist on the product page",
+    status: "cancelled",
+    stage: "spec",
+    finishedAt: minutesAgo(5 * DAY - 20),
+    cost: madeUpCost(0.42),
+  }),
+];
+
+const answerOf = (
+  tasks: TaskRowView[],
+  other: Partial<TasksResponse> = {},
+): TasksResponse => ({
+  now: minutesAgo(0),
+  tasks,
+  factories: [FACTORY],
+  stages: [
+    ...new Set(
+      tasks.flatMap(({ stage }) => (stage === undefined ? [] : stage)),
+    ),
+  ].toSorted(),
+  runtimeAlive: true,
+  definitions: {
+    rework: "Visits of each stage above one, summed over the task's stages.",
+  },
+  ...other,
+});
+
+/** What the made-up server answers to the page's one question. */
+const answers = (answer: TasksResponse) =>
+  new Map([[tasksPath(FACTORY.id), answer]]);
+
+export const ONE_OF_EACH = answers(answerOf(EACH));
+
+export const NO_TASK = answers(answerOf([]));
+
+export const NO_TASK_NO_RUNNER = answers(answerOf([], { runtimeAlive: false }));
+
+/** Tasks that were running when the runner stopped. */
+export const RUNNER_STOPPED = answers(
+  answerOf(
+    EACH.filter(({ status }) => status === "running" || status === "queued"),
+    { runtimeAlive: false },
+  ),
+);
+
+export const LONG_NAMES = answers(
+  answerOf(
+    EACH.map((one, at) => ({
+      ...one,
+      name: at % 2 === 0 ? UNBROKEN : LONG,
+      ...(one.stage !== undefined && { stage: UNBROKEN }),
+      startedBy: { kind: "trigger", automation: UNBROKEN, key: LONG },
+      cost: madeUpCost(12_345.67, { notReported: 1 }),
+      rework: one.rework * 1000,
+    })),
+  ),
+);
+
+/** A server of a version that says less, and tasks that have no name, key or stage. */
+export const FIELDS_ABSENT = answers(
+  answerOf(
+    EACH.map(({ factory, id, title, status, createdAt, rework }) => ({
+      factory,
+      id,
+      title,
+      status,
+      createdAt,
+      rework,
+      cost: madeUpCost(null, { notReported: 3 }),
+    })),
+  ),
+);
+
+const STATUSES = [
+  "completed",
+  "completed",
+  "completed",
+  "failed",
+  "cancelled",
+  "running",
+  "queued",
+] as const;
+
+/** That many tasks, a minute apart, most of them finished. */
+export const manyTasks = (count: number): TaskRowView[] =>
+  Array.from({ length: count }, (_, at) => {
+    const status = STATUSES[at % STATUSES.length] ?? "completed";
+    return task(`many${at}`, at + 1, {
+      name: `task-${count - at}`,
+      title: `Made-up task ${count - at}`,
+      status,
+      ...(status !== "queued" && { stage: "implement" }),
+      cost: madeUpCost((at % 97) / 10 + 0.1),
+      rework: at % 11 === 0 ? 1 : 0,
+      ...(at % 5 === 0 && { startedBy: byIssues }),
+    });
+  });
+
+export const FIVE_THOUSAND = answers(answerOf(manyTasks(5000)));
+
+/** The ids a link from elsewhere chose. */
+export const CHOSEN_IDS = ["t-failed", "t-resolved"];

@@ -1,0 +1,13 @@
+/** Shared by the browser tests of the Tasks page: the boxes of what a selector names. */
+import type { Page } from "playwright";
+
+export type Box = Record<"x" | "y" | "width" | "height", number>;
+
+/** The box of everything in the page that the selector names. */
+export const boxesOf = (page: Page, selector: string) =>
+  page.evaluate<Box[]>(
+    `[...document.querySelectorAll('${selector}')].map((e) => {
+      const { x, y, width, height } = e.getBoundingClientRect();
+      return { x, y, width, height };
+    })`,
+  );
