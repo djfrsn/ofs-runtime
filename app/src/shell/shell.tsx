@@ -17,6 +17,7 @@ import { staleMarks } from "../data/stale.ts";
 import { ToastProvider } from "../kit/toast.tsx";
 import { BUILT_PAGES, type PageEntry } from "../pages/registry.ts";
 import { pageAddress, readAddress } from "./address.ts";
+import { PageCrash } from "./page-crash.tsx";
 import { useGateNews } from "./gate-news.ts";
 import { useOpenGroup } from "./groups.ts";
 import { useKnown } from "./known.ts";
@@ -151,7 +152,9 @@ function Frame({ pages }: { readonly pages: readonly PageEntry[] }) {
       />
       <main id="page" ref={area} tabIndex={-1} className="shell-page">
         <LiveProvider value={live}>
-          <PageArea shown={shown} pages={pages} onCrumbs={setCrumbs} />
+          <PageCrash at={address}>
+            <PageArea shown={shown} pages={pages} onCrumbs={setCrumbs} />
+          </PageCrash>
         </LiveProvider>
       </main>
     </div>
