@@ -3,6 +3,7 @@ import { minutesAgo } from "../../data/made-up.ts";
 import { LONG } from "../../kit/samples.ts";
 import type { TaskEvidenceResponse } from "../../../../src/ui/server/api/evidence-types.ts";
 import type { PageState } from "../bench.ts";
+import { PROOF_STATES } from "./seed-evidence-proofs.ts";
 import { made, planGate, STATES, task, taskPath, visit } from "./seed.ts";
 import type { TaskDetailView, TaskResponse } from "./seed-types.ts";
 
@@ -353,4 +354,5 @@ export const EVIDENCE_STATES: readonly (readonly [string, PageState])[] = [
       "?view=evidence",
     ),
   ],
+  ...PROOF_STATES,
 ];
