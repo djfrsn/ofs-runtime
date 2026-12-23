@@ -115,8 +115,6 @@ the tooltip "Not built yet":
 | Control | Where | What it will do |
 | --- | --- | --- |
 | The pencil | After the task's name | Rename the task |
-| **Worked for …** | Over each stage | Open what the worker did in that visit (the stage's own page) |
-| **Launched 1 worker** | Under each stage | Open the stage and its attempts |
 | **Artifacts** | The first tab of the card of facts | The pull request, the documents, the screenshots, the commits and the changed files |
 | **Open full output** | A gate that waits | All of what the stage gave the gate |
 | **Send back to…** | The notice of a failed task, and the end of a gate's form | Send the task back to an earlier stage |
@@ -156,10 +154,9 @@ Owed to the design, and not built yet:
   columns stand, and where the window has no room for both the right one goes under the left one.
 - **The sizes of the form that marks a task resolved** (the board `ResolveReadOnly`): the form has
   the board's fields and order, and not yet its measures.
-- **The Documents view** (the board `RunEvidence`, its Documents tab): the tab is drawn and
-  switched off with "Not built yet". The row of tabs is the kit's `Tabs`, whose type is 14 pixels
-  with 16 between tabs where the boards have 13.5 and 22: the kit has no size for it that leaves
-  other pages as they are; the Evidence tab has no count (the board's is the number of proofs).
+- **The row of tabs** is the kit's `Tabs`, whose type is 14 pixels with 16 between tabs where the
+  boards have 13.5 and 22: the kit has no size for it that leaves other pages as they are. The
+  Evidence tab has no count (the board's is the number of proofs).
 
 ## The acceptance criteria
 
@@ -190,8 +187,76 @@ What differs from the board: the board's rows are one line of words; the page pu
 them and lets them wrap. The board's head says "From the spec" at its end; the page says the real
 source, on a second line where it does not fit (the first row then starts 20 pixels lower). "Evidence"
 at the end of a row is on the first row only, in the timeline's card, and leads to the Evidence view.
-The Proofs and Integrity sections of the board, the recorded decisions and the Documents view are
-not on the page yet.
+On the board the documents also stand under the evidence; the page has them in their own tab only.
+
+## The documents
+
+The **Documents** tab lists the documents attached to the task (`documents` of the task's answer;
+the tab's count is how many) and shows one, the first or the one the address names
+(`?view=documents&doc=<name>`). The security model is the one of `docs/ui.md`, unchanged: a
+document is never part of the page. An HTML document stands in an `iframe` whose `sandbox`
+attribute is empty, from `/api/task/<id>/document/<name>?version=n`, which the server answers
+under the document's own policy (`sandbox`, `default-src 'none'`, `script-src 'none'`); no script
+of it runs and it has no origin (`test/browser/next/task-documents.test.ts` opens the fixture's
+document that carries a script, and the browser refuses it). Markdown and plain text are read as
+text and shown preformatted. The icon at the end of the bar opens the document's own address in a
+new tab.
+
+What differs from the board: the board's line under the name is an origin of the document's own
+(`doc-….ofs.localhost`); the runtime has no such origin, so the line says the document's kind, its
+version and when it was attached. The frame is 560 pixels high and scrolls by itself, where the
+board's is as high as its document: a page cannot measure a document it may not reach. The count
+beside the heading is the kit's count pill (2 pixels higher than the board's).
+
+## What a stage did: delivery, review, waiting, conflict
+
+`GET /api/task/<id>/course` answers, for each visit, what its delivery, its review or its command
+did (`src/ui/server/api/course-types.ts`); it is read before the page is drawn. In what happened:
+
+- **A delivery** is one row marked `runtime`, its steps (update from the base with the commits and
+  what merged, push, open or update the pull request, a failed step with its reason), the pull
+  request's card and the note that the runtime pushes. A conflict shows the failed merge with its
+  files and the card "Sent back to <worker> at <stage>".
+- **A review** is the runtime's own review: adapter and model, the verdict, each finding with its
+  file and line, its severity and what it blocks, the risk tier, the criteria, whether it was posted
+  on the pull request. From the second review on a line says "Review round N". A skipped review says
+  why.
+- **A command that waits** (`waiting_retry`) is the wait card: its note as the headline ("landing:
+  in the merge queue"), when it is started again (counted down each second, in place), when it
+  times out, how often it ran, the last of its runs. Landing is on no board; it is drawn in the
+  grammar of the board `RunWaitStage`. When a landing failed and the ship gate is open again, a note
+  after the command points to the gate, and the reason is in what the gate presents.
+- The card of facts gains Target branch, Merge, Review round, "Runs again" and "Times out".
+
+Drawn switched off with "Not built yet", because the runtime does not store it: the pull request's
+title, its state after it was opened, its description, its CI checks one by one, who a change
+conflicted with, "What the reviewer sees", the checks of the last run of a wait, the table of a
+wait's ends, "Stop waiting…" and "Poll now". Not built: the strip of earlier stages and "Merge queue
+rejected" of the board `RunConflict`, the end note of `RunReviewLoop`, the side rows Base and
+Validation. The board's review shows people's comments from the forge; the page shows the runtime's
+review, with no person's initial.
+
+## A stage in depth
+
+- **Opened in place** (the board `RunStageOpen`): "Launched 1 worker" opens the visit at a glance
+  (adapter, model, visit n of the limit, a line a check, turns, tokens, cost); the denied requests
+  and the number of commits come from `GET /api/task/<id>/visit/<n>` when it is opened, into a line
+  kept for them. "Worked for …" and "Open stage" lead to the visit's own page.
+- **The visit's page** (the board `RunStageDetail`) is at `?stage=<n>`, `n` being the visit's place
+  among the task's visits: the checks attempt by attempt with their output, the requests that were
+  denied and allowed, the commits, the turns with their prompt and reply, who reviewed it and why,
+  and the activity: the events of the visit in pages of 100, by kind, with "Runtime steps" off at
+  first, or all events of the task. A row gives its address ("Copy link") and the event as stored
+  ("View JSON"). Texts are loaded when asked for and are shown as text.
+- **An event of a kind the page does not know** is a plain row with its type and what it carries,
+  as sent; it is never dropped.
+- **The address of one event**, `/<factory>/tasks/<task>/events/<event>`, opens the visit the event
+  is of with its row marked and in view; an event of no visit opens all events of the task, and an
+  event that is not there says so.
+
+Without a number or switched off, because the server does not give it: the lines a commit added and
+took away, a commit's subject, the session of a visit, why a request was denied, what a failed
+check said in a sentence, and the chips by kind over all events of the task.
 
 Three places take what a plugin gives (docs/design/contributions.md), and are empty until a plugin
 host gives something: rows of what happened (a plugin's observation is a row at its own time, marked
