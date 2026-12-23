@@ -59,9 +59,16 @@ describe("what a claim is asked with", () => {
     const item = { key: "issue-7", request: "Do it.", ticket: "I-7" };
     expect(claimBranch(item)).toBe("ofs/I-7");
     expect(
-      claimEnv({ claimant: "alex/r-k3m9qa", item, branch: "ofs/I-7" }),
+      claimEnv({
+        claimant: "alex/r-k3m9qa",
+        item,
+        branch: "ofs/I-7",
+        leaseSeconds: 600,
+      }),
     ).toEqual({
       OFS_CLAIMANT: "alex/r-k3m9qa",
+      OFS_CLAIM_ACTION: "claim",
+      OFS_CLAIM_LEASE_SECONDS: "600",
       OFS_ITEM_KEY: "issue-7",
       OFS_ITEM_TICKET: "I-7",
       OFS_ITEM_BRANCH: "ofs/I-7",

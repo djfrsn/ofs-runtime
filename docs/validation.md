@@ -321,7 +321,7 @@ expanded graph.
 | `automations/multiple-unnamed-schedules` | error | §5.4 | code | More than one inline schedule omits `name`. |
 | `automations/duplicate-schedule-name` | error | §5.4 | code | Two inline schedules of one automation share a `name`. |
 | `automations/poll-cron-unreadable` | error | §5.4 | code | An automation with `x-ofs.poll` has a schedule `cron` this runtime cannot read: not five fields of numbers, `*`, lists, ranges and steps, and not `@hourly`, `@daily` or `@weekly`; or one no date matches. |
-| `automations/poll-claim-not-command` | error | §5.4 | code | `x-ofs.poll.claim` is not a command: it is blank or not a string. |
+| `automations/poll-claim-not-command` | error | §5.4 | code | `x-ofs.poll.claim` is not a command or `{ run, leaseSeconds }`: the command is blank or missing, or `leaseSeconds` is not a whole number of at least 60. |
 | `automations/poll-without-command` | error | §5.4 | code | `x-ofs.poll` has no command: `run` is missing or blank. |
 | `automations/poll-without-schedule` | error | §5.4 | code | An automation with `x-ofs.poll` has no trigger with `provider: schedule`, so it would never be polled. |
 | `webhooks/invalid-header-name` | error | §5.6 | code | `deliveryIdHeader` is not a valid HTTP header name. |

@@ -18,26 +18,48 @@
 import { ticketKeyProblem } from "../deliver/tracker.js";
 import { claimedBranchName } from "../exec/task-branch.js";
 import type { CommandResult } from "../exec/commands.js";
-import type { PollSkipped } from "../exec/poll-types.js";
+import type { PollClaims, PollSkipped } from "../exec/poll-types.js";
 import { z } from "zod";
 import type { PollItem } from "./poll-items.js";
 
 /** Longest name of a claim's holder, in characters: it is printed on one line. */
 const MAX_HOLDER_CHARS = 200;
 
-/** The item is this runtime's, or another holds it. */
+/** Who held an item before a claim that took it over, and when that claim had run out. */
+export interface ClaimedAfter {
+  by: string;
+  expired?: string;
+}
+
+/** The item is this runtime's (taken over from another, when `after` says so), or another holds it. */
 export type ClaimAnswer =
-  | { claimed: true }
+  | { claimed: true; after?: ClaimedAfter }
   | { claimed: false; by: string; since?: string };
 
 /** What a claim command is told, as variables of its environment. */
 export interface ClaimRequest {
   /** Who claims: the person's name on this machine and this runtime's own word, `name/r-word`. */
   claimant: string;
-  item: PollItem;
+  item: Pick<PollItem, "key" | "ticket">;
   /** The branch the item's task will be on, the same for every runtime. */
   branch: string;
+  /** How long the claim stands from now, unless it is made again before. */
+  leaseSeconds: number;
 }
+
+/** The end of a claimed task, as the claim command is told it (`OFS_CLAIM_ACTION=end`). */
+export interface ClaimEnd {
+  taskId: string;
+  /** `completed`, `failed`, `cancelled`, or `resolved` for one a person finished by hand. */
+  status: string;
+  /** Why it failed or was cancelled; empty otherwise. */
+  reason: string;
+  /** The address of the pull request the task delivered; empty when it delivered none. */
+  pullRequest: string;
+}
+
+/** Longest reason an end is told with, in characters. */
+const MAX_REASON_CHARS = 1000;
 
 /** The claim could not be made or its answer not read: the item starts nothing at this poll. */
 class ClaimError extends Error {
@@ -52,14 +74,50 @@ export function sourceEnv(claimant: string): NodeJS.ProcessEnv {
   return { OFS_CLAIMANT: claimant };
 }
 
-/** The variables of one claim. */
+/**
+ * The variables of one claim. The same call makes a claim and renews one: the command extends the
+ * lease of the claimant that holds the item.
+ */
 export function claimEnv(request: ClaimRequest): NodeJS.ProcessEnv {
   return {
     ...sourceEnv(request.claimant),
+    OFS_CLAIM_ACTION: "claim",
+    OFS_CLAIM_LEASE_SECONDS: String(request.leaseSeconds),
     OFS_ITEM_KEY: request.item.key,
     OFS_ITEM_TICKET: request.item.ticket ?? "",
     OFS_ITEM_BRANCH: request.branch,
   };
+}
+
+/**
+ * The variables of the call that tells the source a claimed task ended. What the source does
+ * with its claim then is its own: release it, mark the item done, or leave the lease to run out.
+ */
+export function endEnv(
+  request: ClaimRequest,
+  end: ClaimEnd,
+): NodeJS.ProcessEnv {
+  return {
+    ...claimEnv(request),
+    OFS_CLAIM_ACTION: "end",
+    OFS_TASK_ID: end.taskId,
+    OFS_TASK_STATUS: end.status,
+    OFS_TASK_REASON: end.reason.slice(0, MAX_REASON_CHARS),
+    OFS_TASK_PULL_REQUEST: end.pullRequest,
+  };
+}
+
+/** Why a command of a source failed, or undefined when it ended with 0. */
+export function commandProblem(
+  what: string,
+  result: CommandResult,
+  timeoutMs: number,
+): string | undefined {
+  if (result.timedOut) return `${what} timed out after ${timeoutMs / 1000}s`;
+  if (result.exitCode === null) return `${what} did not run to its end`;
+  return result.exitCode === 0
+    ? undefined
+    : `${what} exited with code ${result.exitCode}`;
 }
 
 /**
@@ -90,6 +148,9 @@ const answerSchema = z.object({
   claimed: z.boolean(),
   by: z.string().optional(),
   since: z.string().optional(),
+  after: z
+    .object({ by: z.string(), expired: z.string().optional() })
+    .optional(),
 });
 
 /**
@@ -101,16 +162,8 @@ export function claimAnswer(
   result: CommandResult,
   timeoutMs: number,
 ): ClaimAnswer {
-  if (result.timedOut)
-    throw new ClaimError(
-      `the claim command timed out after ${timeoutMs / 1000}s`,
-    );
-  if (result.exitCode !== 0)
-    throw new ClaimError(
-      result.exitCode === null
-        ? "the claim command did not run to its end"
-        : `the claim command exited with code ${result.exitCode}`,
-    );
+  const problem = commandProblem("the claim command", result, timeoutMs);
+  if (problem !== undefined) throw new ClaimError(problem);
   let value: unknown;
   try {
     value = JSON.parse((result.stdout?.text ?? "").trim());
@@ -122,7 +175,15 @@ export function claimAnswer(
     throw new ClaimError(
       "the claim command's answer is not an object with `claimed` (true or false) and, when false, `by` (a string)",
     );
-  if (answer.claimed) return { claimed: true };
+  if (answer.claimed) {
+    const before = oneLine(answer.after?.by);
+    if (before === undefined) return { claimed: true };
+    const expired = oneLine(answer.after?.expired);
+    return {
+      claimed: true,
+      after: expired === undefined ? { by: before } : { by: before, expired },
+    };
+  }
   const by = oneLine(answer.by);
   if (by === undefined)
     throw new ClaimError(
@@ -148,4 +209,19 @@ export function skippedOf(
 export function skippedText(skipped: PollSkipped): string {
   const since = skipped.since === undefined ? "" : ` since ${skipped.since}`;
   return `${skipped.key} (claimed by ${skipped.by}${since})`;
+}
+
+/** What a poll did for the claims of its own tasks, in a few words; empty for nothing. */
+export function claimsText(claims: PollClaims | undefined): string[] {
+  if (claims === undefined) return [];
+  const parts: string[] = [];
+  if (claims.renewed.length > 0)
+    parts.push(`renewed the claim of ${claims.renewed.join(", ")}`);
+  for (const e of claims.ended)
+    parts.push(`told the source ${e.taskId} (${e.key}) ${e.status}`);
+  for (const l of claims.lost)
+    parts.push(`lost the claim of ${l.key} to ${l.by}: cancelled ${l.taskId}`);
+  for (const p of claims.problems)
+    parts.push(`claim of ${p.key} not looked after: ${p.reason}`);
+  return parts;
 }
