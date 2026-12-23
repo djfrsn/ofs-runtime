@@ -1060,6 +1060,35 @@ export interface AgreementView {
   computedAt?: string;
 }
 
+/** Seven days of a scorer's verdicts. */
+export interface ScorerWeekView {
+  /** When the seven days begin: a midnight of this machine. */
+  from: string;
+  verdicts: number;
+  passed: number;
+  /** `passed / verdicts`; null in a week without a verdict, which is not a rate of zero. */
+  passRate: number | null;
+}
+
+/** What a scorer's own file says about how it scores, read for `?factory=`. */
+export interface ScorerConfigView {
+  description?: string;
+  /** The share of tasks it scores by itself, in percent (0 to 100). */
+  samplingRate: number;
+  /** What it scores: each listed worker, each listed stage, or the task as a whole. */
+  target: { kind: "workers" | "stages" | "task"; names: string[] };
+  /** The model of its judge; absent when neither the scorer nor the factory's defaults name one. */
+  model?: string;
+  /** A label passes when its score is at least this. */
+  passingScore: number;
+  labels: Array<{ value: string; score: number; description?: string }>;
+  /** The digest of the rubric and labels as the file has them now. */
+  rubricDigest: string;
+  /** What an agreement record must reach for the scorer to be validated. */
+  minSamples: number;
+  minAgreement: number;
+}
+
 /** One scorer of one factory: its state, its pass rate, and its latest verdicts. */
 export interface ScorerRowView {
   factory: FactoryRefView;
@@ -1078,6 +1107,10 @@ export interface ScorerRowView {
   passRate: number | null;
   /** The most recent verdicts, newest first, at most ten. */
   last: ScoreVerdictView[];
+  /** The last twelve weeks, oldest first, the last one ending with today. */
+  weekly?: ScorerWeekView[];
+  /** From the scorer's file; only for the factory `?factory=` names, when its files can be read. */
+  config?: ScorerConfigView;
 }
 
 /** One trial of one configuration on one task, as a cell of the run's table shows it. */
@@ -1144,6 +1177,30 @@ export interface BenchRunRowView {
   trials: number;
   /** Set when the run's report file cannot be read: the run is listed, with the reason. */
   problem?: string;
+  endedAt?: string;
+  /** Summed over the configurations that reported one; null when none did. Absent with `problem`. */
+  costUsd?: number | null;
+}
+
+/** A benchmark suite as the factory's files declare it, read for `?factory=`. */
+export interface BenchSuiteView {
+  slug: string;
+  name: string;
+  description?: string;
+  /** What it measures, in the words a run's `target` uses. */
+  target: string;
+  judgeModel?: string;
+  configurations: Array<{ name: string; overrides: string }>;
+  tasks: Array<{
+    slug: string;
+    title: string;
+    /** How many checks of its own decide a trial of it. */
+    checks: number;
+    /** The commit of each repository a trial of it starts from. */
+    refs: Array<{ repository: string; commit: string }>;
+  }>;
+  /** The command that runs it. */
+  command: string;
 }
 
 /** The run the view shows: its configurations, its table and its chart. */
@@ -1185,6 +1242,8 @@ export interface MeasureResponse {
   run?: BenchRunView;
   /** Set when the run asked for is unknown or its report file cannot be read. */
   runProblem?: { runId: string; message: string };
+  /** The suites of the factory `?factory=` names, by slug. Absent when its files cannot be read. */
+  suites?: BenchSuiteView[];
 }
 
 // ---------------------------------------------------------------------------
