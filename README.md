@@ -55,6 +55,11 @@ The runtime is generic: it holds no workflow of its own. The factory files decid
 - Node.js 24 or later, npm, git.
 - A coding agent you are already signed in to. Claude Code works out of the box: its ACP adapter
   is a dependency of this package. See [Agents](#agents) for Codex and OpenCode.
+- Nothing else. A Claude Code sign-in is the only credential a factory needs with every default:
+  no other agent, no API key, no GitHub sign-in and no `gh`. A task then ends as commits on a
+  local branch. Each of the others is asked for only by a factory or a machine config that names
+  it: another agent by a worker or a role mapped to it, `gh` and its sign-in by a stage that
+  declares a delivery ([`docs/delivery.md`](docs/delivery.md)).
 - macOS or Linux; Windows is tested by CI only: the deterministic tests run on `windows-latest`,
   and no real-model run has been made there.
 
