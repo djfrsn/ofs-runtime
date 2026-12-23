@@ -7,8 +7,8 @@
 
 /*
  * Harbor is this project's own; nothing of it is another's.
- * Light, moved to hold its pairs: surface-wizard-blue #e9eff9 to #f0f4f9, surface-wizard-yellow #fdf5de to #fdf9e7, surface-wizard-lavender #f3effe to #f7f3fe, ink-500 #6a727b to #5e666f, ink-400 #757c84 to #60676f, ink-300 #7a8189 to #626971, ink-quiet #7a8189 to #626971, ink-chevron #8a9097 to #7b8188, status-ok-ink #16a34a to #007c23, status-warn-ink #f2c033 to #986600, status-warn-row #fefbf1 to #fefbf6, status-merge #8b5cf6 to #7c4de5, status-held #6a727b to #646c75, status-held-ink #6a727b to #646c75, status-fix #e8842c to #d36f00, banner-fix-ink #a7652b to #a15f25, gate-after #977e2f to #856c18, mark-blocked #e8842c to #ca6600, kind-factory #8b5cf6 to #7647df, heat-1 #f6f2fe to #f7f3fe, heat-4 #8b5cf6 to #8556ee, code-line-number #7a8189 to #656c74, code-string #388a8a to #227878.
- * Dark, moved to hold its pairs: surface-wizard-yellow #393a2b to #31342b, ink-500 #98a0a8 to #a1a9b1, ink-400 #8f979f to #a1a9b1, ink-300 #8a929b to #9098a1, ink-quiet #8a929b to #9098a1, ink-chevron #7c848d to #7f8790, tour-bg #48648d to #445f85.
+ * Light, moved to hold its pairs: surface-wizard-blue #e9eff9 to #f0f4f9, surface-wizard-yellow #fdf5de to #fdf9e7, surface-wizard-lavender #f3effe to #f7f3fe, ink-500 #6a727b to #5e666f, ink-400 #757c84 to #60676f, ink-300 #7a8189 to #626971, ink-quiet #7a8189 to #626971, ink-chevron #8a9097 to #7b8188, status-ok-ink #16a34a to #007c23, status-warn-ink #f2c033 to #986600, status-warn-row #fefbf1 to #fefbf6, status-merge #8b5cf6 to #7c4de5, status-held #6a727b to #646c75, status-held-ink #6a727b to #646c75, status-checkpoint #8b5cf6 to #794ae2, status-policy #6a727b to #676f78, status-policy-bg #f0f1f2 to #f6f7f8, status-fix #e8842c to #d36f00, banner-fix-ink #a7652b to #a15f25, banner-fix-note #bd6f2c to #a85a0d, gate-after #977e2f to #856c18, mark-blocked #e8842c to #ca6600, kind-factory #8b5cf6 to #7647df, heat-1 #f6f2fe to #f7f3fe, heat-4 #8b5cf6 to #8556ee, code-line-number #7a8189 to #656c74, code-string #388a8a to #227878.
+ * Dark, moved to hold its pairs: surface-wizard-yellow #393a2b to #31342b, ink-500 #98a0a8 to #a1a9b1, ink-400 #8f979f to #a1a9b1, ink-300 #8a929b to #9098a1, ink-quiet #8a929b to #9098a1, ink-chevron #7c848d to #7f8790, tour-bg #48648d to #445f85, status-policy-bg #232d37 to #222c36.
  */
 [data-theme="harbor"] {
   --ofs-surface-window: light-dark(#fcfdfd, #111921);
@@ -48,6 +48,7 @@
   --ofs-line-strong: light-dark(#0f1b2a, #e8eef5);
   --ofs-line-wire: light-dark(#8a939d, #77828e);
   --ofs-line-gate: light-dark(#f2c033, #f2c033);
+  --ofs-line-queued: light-dark(#b1c7e9, #39506f);
   --ofs-accent: light-dark(#1f5fbf, #79a8f0);
   --ofs-accent-ring: light-dark(#3966a7, #84a5d7);
   --ofs-accent-wash: light-dark(#e4ecf7, #223042);
@@ -75,12 +76,21 @@
   --ofs-status-held-tile: light-dark(#f0f1f2, #232d37);
   --ofs-status-held-line: light-dark(#cbced1, #444d56);
   --ofs-status-held-ink: light-dark(#646c75, #98a0a8);
+  --ofs-status-checkpoint: light-dark(#794ae2, #a685f7);
+  --ofs-status-checkpoint-bg: light-dark(#f1ebfe, #272c43);
+  --ofs-status-checkpoint-line: light-dark(#d6c6fc, #484372);
+  --ofs-status-policy: light-dark(#676f78, #98a0a8);
+  --ofs-status-policy-ink: light-dark(#464f5b, #b8bfc7);
+  --ofs-status-policy-bg: light-dark(#f6f7f8, #222c36);
+  --ofs-status-policy-line: light-dark(#cbced1, #444d56);
   --ofs-status-fix: light-dark(#d36f00, #f29a4f);
   --ofs-status-fix-bg: light-dark(#fcf0e6, #302f2e);
   --ofs-status-run-bg: light-dark(#e4ecf7, #223042);
   --ofs-status-run-ink: light-dark(#1f5fbf, #79a8f0);
   --ofs-banner-fix-bg: light-dark(#fdf3ea, #2c2c2e);
   --ofs-banner-fix-ink: light-dark(#a15f25, #efb381);
+  --ofs-banner-fix-line: light-dark(#f7d4b5, #634b37);
+  --ofs-banner-fix-note: light-dark(#a85a0d, #f0ab70);
   --ofs-banner-fail-bg: light-dark(#faeeee, #282630);
   --ofs-banner-fail-ink: light-dark(#9e2b2e, #f18a8b);
   --ofs-banner-fail-link: light-dark(#1f5fbf, #79a8f0);
@@ -135,8 +145,8 @@
 
 /*
  * Solarized by Ethan Schoonover (github.com/altercation/solarized), MIT licence.
- * Light, moved to hold its pairs: surface-ink #268bd2 to #0073ba, surface-ink-hover #097cc1 to #0073b8, surface-wizard-blue #e8ebe1 to #eeefe1, surface-wizard-yellow #f1e5bf to #f5e9c9, surface-wizard-lavender #efe9e0 to #f3ede0, surface-avatar #268bd2 to #0073ba, ink-500 #586e75 to #4f656c, ink-400 #64787e to #4f6369, ink-300 #6a7d82 to #586b70, ink-quiet #6a7d82 to #586b70, ink-chevron #7b8d8f to #6f8183, accent #268bd2 to #0073ba, status-ok #859900 to #829600, status-ok-ink #859900 to #5b6f00, status-fail #dc322f to #c4141c, status-fail-ink #dc322f to #c4141c, status-run #268bd2 to #1782c9, status-warn-ink #b58900 to #885c00, status-warn-row #f8eed3 to #f8f0d8, status-merge #6c71c4 to #5d62b5, status-held #586e75 to #556b72, status-held-ink #586e75 to #556b72, status-run-ink #268bd2 to #006ab1, banner-fail-link #268bd2 to #006ab1, tile-teal #2aa198 to #0a9289, tile-blue #268bd2 to #1c85cc, kind-factory #6c71c4 to #575caf, chart-green #859900 to #829600, heat-1 #f1ebe1 to #f2ece1, heat-4 #6c71c4 to #6368bb, code-line-number #6a7d82 to #586b70, code-key #3f7da4 to #306e95, code-string #2aa198 to #00776e.
- * Dark, moved to hold its pairs: surface-ink #268bd2 to #42a0e7, surface-wizard-blue #0a3f50 to #0a3c4c, surface-wizard-yellow #234337 to #193e3c, surface-wizard-lavender #113c4f to #0d3c4b, ink-500 #93a1a1 to #b1bfbf, ink-400 #879798 to #b1c1c2, ink-300 #819294 to #9fb0b2, ink-quiet #819294 to #9fb0b2, ink-chevron #708287 to #8b9da2, accent #268bd2 to #42a0e7, status-ok-ink #859900 to #9db132, status-fail #dc322f to #ff6f62, status-fail-mark #dc322f to #ff695c, status-fail-ink #dc322f to #ff6f62, status-run #268bd2 to #42a0e7, status-warn-ink #b58900 to #d0a436, status-warn-row #133c3d to #0d3c3d, status-merge #6c71c4 to #9fa4f7, status-held #93a1a1 to #9caaaa, status-held-ink #93a1a1 to #9caaaa, status-fix #cb4b16 to #d95727, status-run-ink #268bd2 to #4facf3, banner-fix-ink #da7e54 to #e3875d, banner-fail-ink #e35953 to #ff6e68, banner-fail-link #268bd2 to #46a3ea, notice-fail-title #e35953 to #ff6e68, stage-spec #d33682 to #db3e88, stage-implement #6c71c4 to #6f74c7, tile-sand #b27255 to #b57558, tile-plum #767dbb to #7c83c1, tile-blue #268bd2 to #2a8ed5, tile-rose #d63565 to #e2416e, mark-blocked #cb4b16 to #f96f42, mark-error #dc322f to #ff695c, kind-factory #6c71c4 to #999ef1, chart-purple #6c71c4 to #6f74c7, chart-pink #d33682 to #db3e88, heat-1 #0f3b4c to #0e3b4b, heat-4 #6c71c4 to #787dd0, code-line-number #819294 to #96a7a9, code-key #5d96ba to #6fa8cc, code-string #2aa198 to #43b3aa.
+ * Light, moved to hold its pairs: surface-ink #268bd2 to #0073ba, surface-ink-hover #097cc1 to #0073b8, surface-wizard-blue #e8ebe1 to #eeefe1, surface-wizard-yellow #f1e5bf to #f5e9c9, surface-wizard-lavender #efe9e0 to #f3ede0, surface-avatar #268bd2 to #0073ba, ink-500 #586e75 to #4f656c, ink-400 #64787e to #4f6369, ink-300 #6a7d82 to #586b70, ink-quiet #6a7d82 to #586b70, ink-chevron #7b8d8f to #6f8183, accent #268bd2 to #0073ba, status-ok #859900 to #829600, status-ok-ink #859900 to #5b6f00, status-fail #dc322f to #c4141c, status-fail-ink #dc322f to #c4141c, status-run #268bd2 to #1782c9, status-warn-ink #b58900 to #885c00, status-warn-row #f8eed3 to #f8f0d8, status-merge #6c71c4 to #5d62b5, status-held #586e75 to #556b72, status-held-ink #586e75 to #556b72, status-checkpoint #6c71c4 to #5a5fb2, status-policy #586e75 to #556b72, status-policy-bg #ede8d8 to #f2eddd, status-run-ink #268bd2 to #006ab1, banner-fail-link #268bd2 to #006ab1, tile-teal #2aa198 to #0a9289, tile-blue #268bd2 to #1c85cc, kind-factory #6c71c4 to #575caf, chart-green #859900 to #829600, heat-1 #f1ebe1 to #f2ece1, heat-4 #6c71c4 to #6368bb, code-line-number #6a7d82 to #586b70, code-key #3f7da4 to #306e95, code-string #2aa198 to #00776e.
+ * Dark, moved to hold its pairs: surface-ink #268bd2 to #42a0e7, surface-wizard-blue #0a3f50 to #0a3c4c, surface-wizard-yellow #234337 to #193e3c, surface-wizard-lavender #113c4f to #0d3c4b, ink-500 #93a1a1 to #b1bfbf, ink-400 #879798 to #b1c1c2, ink-300 #819294 to #9fb0b2, ink-quiet #819294 to #9fb0b2, ink-chevron #708287 to #8b9da2, accent #268bd2 to #42a0e7, status-ok-ink #859900 to #9db132, status-fail #dc322f to #ff6f62, status-fail-mark #dc322f to #ff695c, status-fail-ink #dc322f to #ff6f62, status-run #268bd2 to #42a0e7, status-warn-ink #b58900 to #d0a436, status-warn-row #133c3d to #0d3c3d, status-merge #6c71c4 to #9fa4f7, status-held #93a1a1 to #9caaaa, status-held-ink #93a1a1 to #9caaaa, status-checkpoint #6c71c4 to #999ef1, status-policy #93a1a1 to #99a7a7, status-policy-bg #15414c to #0f3c48, status-fix #cb4b16 to #d95727, status-run-ink #268bd2 to #4facf3, banner-fix-ink #da7e54 to #e3875d, banner-fix-note #d56d3f to #ea8254, banner-fail-ink #e35953 to #ff6e68, banner-fail-link #268bd2 to #46a3ea, notice-fail-title #e35953 to #ff6e68, stage-spec #d33682 to #db3e88, stage-implement #6c71c4 to #6f74c7, tile-sand #b27255 to #b57558, tile-plum #767dbb to #7c83c1, tile-blue #268bd2 to #2a8ed5, tile-rose #d63565 to #e2416e, mark-blocked #cb4b16 to #f96f42, mark-error #dc322f to #ff695c, kind-factory #6c71c4 to #999ef1, chart-purple #6c71c4 to #6f74c7, chart-pink #d33682 to #db3e88, heat-1 #0f3b4c to #0e3b4b, heat-4 #6c71c4 to #787dd0, code-line-number #819294 to #96a7a9, code-key #5d96ba to #6fa8cc, code-string #2aa198 to #43b3aa.
  */
 [data-theme="solarized"] {
   --ofs-surface-window: light-dark(#fdf6e3, #002b36);
@@ -176,6 +186,7 @@
   --ofs-line-strong: light-dark(#002b36, #fdf6e3);
   --ofs-line-wire: light-dark(#869691, #819592);
   --ofs-line-gate: light-dark(#b58900, #b58900);
+  --ofs-line-queued: light-dark(#b2d1dd, #125474);
   --ofs-accent: light-dark(#0073ba, #42a0e7);
   --ofs-accent-ring: light-dark(#3881b1, #4c93c1);
   --ofs-accent-wash: light-dark(#e3e9e1, #0b4053);
@@ -203,12 +214,21 @@
   --ofs-status-held-tile: light-dark(#ede8d8, #15414c);
   --ofs-status-held-line: light-dark(#c3c6bd, #385b63);
   --ofs-status-held-ink: light-dark(#556b72, #9caaaa);
+  --ofs-status-checkpoint: light-dark(#5a5fb2, #999ef1);
+  --ofs-status-checkpoint-bg: light-dark(#ece6df, #133d52);
+  --ofs-status-checkpoint-line: light-dark(#cac7d8, #2a4b70);
+  --ofs-status-policy: light-dark(#556b72, #99a7a7);
+  --ofs-status-policy-ink: light-dark(#35535c, #bdc3bb);
+  --ofs-status-policy-bg: light-dark(#f2eddd, #0f3c48);
+  --ofs-status-policy-line: light-dark(#c3c6bd, #385b63);
   --ofs-status-fix: light-dark(#cb4b16, #d95727);
   --ofs-status-fix-bg: light-dark(#f7e1ca, #1f393d);
   --ofs-status-run-bg: light-dark(#e3e9e1, #0b4053);
   --ofs-status-run-ink: light-dark(#006ab1, #4facf3);
   --ofs-banner-fix-bg: light-dark(#f8e5cf, #1b383e);
   --ofs-banner-fix-ink: light-dark(#8e4120, #e3875d);
+  --ofs-banner-fix-line: light-dark(#ecba9b, #4c3d33);
+  --ofs-banner-fix-note: light-dark(#a2451c, #ea8254);
   --ofs-banner-fail-bg: light-dark(#fae6d5, #183640);
   --ofs-banner-fail-ink: light-dark(#b03130, #ff6e68);
   --ofs-banner-fail-link: light-dark(#006ab1, #46a3ea);
@@ -263,8 +283,8 @@
 
 /*
  * Dracula and Alucard by Dracula Theme (github.com/dracula/dracula-theme), MIT licence.
- * Light, moved to hold its pairs: surface-wizard-blue #e6ede3 to #ecf0e5, surface-wizard-yellow #ebe4c9 to #efead0, surface-wizard-lavender #f0e9e8 to #f3ece8, ink-500 #6c664b to #5d573c, ink-400 #77725b to #5c5740, ink-300 #7d7862 to #65604a, ink-quiet #7d7862 to #65604a, ink-chevron #8e8b7a to #767362, status-fail #cb3a2a to #bf2e21, status-fail-ink #cb3a2a to #bf2e21, status-warn-ink #846e15 to #786200, status-warn-row #f6f1dc to #f9f4df, code-line-number #7d7862 to #716c56.
- * Dark, moved to hold its pairs: surface-wizard-blue #3d4958 to #3a4453, surface-wizard-yellow #525651 to #45484c, surface-wizard-lavender #424058 to #3f3d55, ink-500 #aeafb1 to #b7b8ba, ink-400 #9fa3ae to #b4b8c3, ink-300 #979dad to #afb5c5, ink-quiet #979dad to #afb5c5, ink-chevron #808aa9 to #8c96b5, tour-bg #7965a0 to #695b8c, status-fail #ff5555 to #ff8c8b, status-fail-mark #ff5555 to #ff5f5e, status-fail-ink #ff5555 to #ff8c8b, status-warn-row #41454b to #3c404b, status-merge #bd93f9 to #cca2ff, status-held #aeafb1 to #b1b2b4, status-held-ink #aeafb1 to #b1b2b4, banner-fail-ink #fe7674 to #ff8280, banner-fail-link #bd93f9 to #c096fc, notice-fail-title #fe7674 to #ff8b89, mark-error #ff5555 to #ff5f5e, kind-factory #bd93f9 to #cfa5ff, heat-3 #7f6aa8 to #7966a0, code-line-number #979dad to #a6acbc.
+ * Light, moved to hold its pairs: surface-wizard-blue #e6ede3 to #ecf0e5, surface-wizard-yellow #ebe4c9 to #efead0, surface-wizard-lavender #f0e9e8 to #f3ece8, ink-500 #6c664b to #5d573c, ink-400 #77725b to #5c5740, ink-300 #7d7862 to #65604a, ink-quiet #7d7862 to #65604a, ink-chevron #8e8b7a to #767362, status-fail #cb3a2a to #bf2e21, status-fail-ink #cb3a2a to #bf2e21, status-warn-ink #846e15 to #786200, status-warn-row #f6f1dc to #f9f4df, status-policy-bg #f0ecdb to #f4f0df, code-line-number #7d7862 to #716c56.
+ * Dark, moved to hold its pairs: surface-wizard-blue #3d4958 to #3a4453, surface-wizard-yellow #525651 to #45484c, surface-wizard-lavender #424058 to #3f3d55, ink-500 #aeafb1 to #b7b8ba, ink-400 #9fa3ae to #b4b8c3, ink-300 #979dad to #afb5c5, ink-quiet #979dad to #afb5c5, ink-chevron #808aa9 to #8c96b5, tour-bg #7965a0 to #695b8c, status-fail #ff5555 to #ff8c8b, status-fail-mark #ff5555 to #ff5f5e, status-fail-ink #ff5555 to #ff8c8b, status-warn-row #41454b to #3c404b, status-merge #bd93f9 to #cca2ff, status-held #aeafb1 to #b1b2b4, status-held-ink #aeafb1 to #b1b2b4, status-checkpoint #bd93f9 to #c99fff, status-policy #aeafb1 to #b1b2b4, status-policy-bg #404351 to #3b3e4c, banner-fail-ink #fe7674 to #ff8280, banner-fail-link #bd93f9 to #c096fc, notice-fail-title #fe7674 to #ff8b89, mark-error #ff5555 to #ff5f5e, kind-factory #bd93f9 to #cfa5ff, heat-3 #7f6aa8 to #7966a0, code-line-number #979dad to #a6acbc.
  */
 [data-theme="dracula"] {
   --ofs-surface-window: light-dark(#fffbeb, #282a36);
@@ -304,6 +324,7 @@
   --ofs-line-strong: light-dark(#1f1f1f, #f8f8f2);
   --ofs-line-wire: light-dark(#95938b, #95979c);
   --ofs-line-gate: light-dark(#846e15, #f1fa8c);
+  --ofs-line-queued: light-dark(#a7c8cd, #527586);
   --ofs-accent: light-dark(#644ac9, #bd93f9);
   --ofs-accent-ring: light-dark(#67549d, #b89de0);
   --ofs-accent-wash: light-dark(#ece6e7, #44425b);
@@ -331,12 +352,21 @@
   --ofs-status-held-tile: light-dark(#f0ecdb, #404351);
   --ofs-status-held-line: light-dark(#ccc7b3, #5f616b);
   --ofs-status-held-ink: light-dark(#6c664b, #b1b2b4);
+  --ofs-status-checkpoint: light-dark(#644ac9, #c99fff);
+  --ofs-status-checkpoint-bg: light-dark(#ece6e7, #44425b);
+  --ofs-status-checkpoint-line: light-dark(#c9bddf, #645785);
+  --ofs-status-policy: light-dark(#6c664b, #b1b2b4);
+  --ofs-status-policy-ink: light-dark(#4d4a39, #cccccb);
+  --ofs-status-policy-bg: light-dark(#f4f0df, #3b3e4c);
+  --ofs-status-policy-line: light-dark(#ccc7b3, #5f616b);
   --ofs-status-fix: light-dark(#a34d14, #ffb86c);
   --ofs-status-fix-bg: light-dark(#f4e6d1, #4c464b);
   --ofs-status-run-bg: light-dark(#e1eae1, #3e4c5c);
   --ofs-status-run-ink: light-dark(#036a96, #8be9fd);
   --ofs-banner-fix-bg: light-dark(#f6ead6, #48444a);
   --ofs-banner-fix-ink: light-dark(#7b3f17, #fdcb94);
+  --ofs-banner-fix-line: light-dark(#dfbea0, #7b6453);
+  --ofs-banner-fix-note: light-dark(#894416, #fec587);
   --ofs-banner-fail-bg: light-dark(#fbecdc, #443947);
   --ofs-banner-fail-ink: light-dark(#a93528, #ff8280);
   --ofs-banner-fail-link: light-dark(#644ac9, #c096fc);
@@ -391,8 +421,8 @@
 
 /*
  * Nord by Sven Greb (github.com/nordtheme/nord), MIT licence.
- * Light, moved to hold its pairs: surface-ink #5e81ac to #496c97, surface-ink-hover #50729c to #4a6c96, surface-wizard-blue #dee4ed to #dfe5ee, surface-avatar #5e81ac to #496c97, ink-400 #5d6677 to #545d6e, ink-300 #656d7e to #596172, ink-quiet #656d7e to #596172, ink-chevron #7e8592 to #727986, accent #5e81ac to #496c97, status-ok #a3be8c to #76915f, status-ok-ink #a3be8c to #526d3b, status-fail #bf616a to #a1434c, status-fail-mark #bf616a to #b95b64, status-fail-ink #bf616a to #a1434c, status-run #5e81ac to #587ba6, status-warn-ink #ebcb8b to #826222, status-warn-row #ececed to #ececee, status-merge #b48ead to #7e5877, status-fix #d08770 to #b56c55, status-run-ink #5e81ac to #40638e, banner-fix-ink #9f6e62 to #8a594d, banner-fail-ink #a25862 to #994f59, banner-fail-link #5e81ac to #436691, notice-fail-title #a25862 to #964c56, gate-after #9f8f6d to #756543, stage-implement #b48ead to #a27c9b, tile-teal #8fbcbb to #5c8988, tile-plum #9a809c to #8e7490, tile-blue #5e81ac to #5b7ea9, tile-rose #bf616a to #bc5e67, mark-blocked #d08770 to #af664f, mark-error #bf616a to #b95b64, kind-factory #b48ead to #7e5877, chart-purple #b48ead to #a27c9b, chart-green #a3be8c to #76915f, heat-4 #b48ead to #845e7d, code-line-number #656d7e to #5c6475, code-key #556c8b to #4f6685, code-string #8fbcbb to #416e6d.
- * Dark, moved to hold its pairs: tour-bg #5b7a88 to #516a78, tour-button #6d96a5 to #688e9d, status-fail #bf616a to #e98b94, status-fail-mark #bf616a to #dd7f88, status-fail-ink #bf616a to #e98b94, status-merge #b48ead to #c9a3c2, status-run-ink #81a1c1 to #90b0d0, banner-fail-ink #c87d86 to #da8f98, notice-fail-title #c87d86 to #dd929b, tile-rose #bf616a to #cb6d76, mark-blocked #d08770 to #d38a73, mark-error #bf616a to #dd7f88, kind-factory #b48ead to #cca6c5.
+ * Light, moved to hold its pairs: surface-ink #5e81ac to #496c97, surface-ink-hover #50729c to #4a6c96, surface-wizard-blue #dee4ed to #dfe5ee, surface-avatar #5e81ac to #496c97, ink-400 #5d6677 to #545d6e, ink-300 #656d7e to #596172, ink-quiet #656d7e to #596172, ink-chevron #7e8592 to #727986, accent #5e81ac to #496c97, status-ok #a3be8c to #76915f, status-ok-ink #a3be8c to #526d3b, status-fail #bf616a to #a1434c, status-fail-mark #bf616a to #b95b64, status-fail-ink #bf616a to #a1434c, status-run #5e81ac to #587ba6, status-warn-ink #ebcb8b to #826222, status-warn-row #ececed to #ececee, status-merge #b48ead to #7e5877, status-checkpoint #b48ead to #7e5877, status-policy-bg #dce0e6 to #dfe3e9, status-fix #d08770 to #b56c55, status-run-ink #5e81ac to #40638e, banner-fix-ink #9f6e62 to #8a594d, banner-fix-note #b07666 to #8f5545, banner-fail-ink #a25862 to #994f59, banner-fail-link #5e81ac to #436691, notice-fail-title #a25862 to #964c56, gate-after #9f8f6d to #756543, stage-implement #b48ead to #a27c9b, tile-teal #8fbcbb to #5c8988, tile-plum #9a809c to #8e7490, tile-blue #5e81ac to #5b7ea9, tile-rose #bf616a to #bc5e67, mark-blocked #d08770 to #af664f, mark-error #bf616a to #b95b64, kind-factory #b48ead to #7e5877, chart-purple #b48ead to #a27c9b, chart-green #a3be8c to #76915f, heat-4 #b48ead to #845e7d, code-line-number #656d7e to #5c6475, code-key #556c8b to #4f6685, code-string #8fbcbb to #416e6d.
+ * Dark, moved to hold its pairs: tour-bg #5b7a88 to #516a78, tour-button #6d96a5 to #688e9d, status-fail #bf616a to #e98b94, status-fail-mark #bf616a to #dd7f88, status-fail-ink #bf616a to #e98b94, status-merge #b48ead to #c9a3c2, status-checkpoint #b48ead to #c9a3c2, status-run-ink #81a1c1 to #90b0d0, banner-fail-ink #c87d86 to #da8f98, notice-fail-title #c87d86 to #dd929b, tile-rose #bf616a to #cb6d76, mark-blocked #d08770 to #d38a73, mark-error #bf616a to #dd7f88, kind-factory #b48ead to #cca6c5.
  */
 [data-theme="nord"] {
   --ofs-surface-window: light-dark(#eceff4, #2e3440);
@@ -432,6 +462,7 @@
   --ofs-line-strong: light-dark(#2e3440, #eceff4);
   --ofs-line-wire: light-dark(#949aa5, #8c93a1);
   --ofs-line-gate: light-dark(#ebcb8b, #ebcb8b);
+  --ofs-line-queued: light-dark(#bac9db, #4b5a6d);
   --ofs-accent: light-dark(#496c97, #88c0d0);
   --ofs-accent-ring: light-dark(#587295, #a4cbd9);
   --ofs-accent-wash: light-dark(#dbe2eb, #394551);
@@ -459,12 +490,21 @@
   --ofs-status-held-tile: light-dark(#dce0e6, #3f4551);
   --ofs-status-held-line: light-dark(#b4b9c4, #6a707b);
   --ofs-status-held-ink: light-dark(#4c566a, #d8dee9);
+  --ofs-status-checkpoint: light-dark(#7e5877, #c9a3c2);
+  --ofs-status-checkpoint-bg: light-dark(#e5e3eb, #3e3f4d);
+  --ofs-status-checkpoint-line: light-dark(#d8cddb, #5d5466);
+  --ofs-status-policy: light-dark(#4c566a, #d8dee9);
+  --ofs-status-policy-ink: light-dark(#404859, #e0e5ed);
+  --ofs-status-policy-bg: light-dark(#dfe3e9, #3f4551);
+  --ofs-status-policy-line: light-dark(#b4b9c4, #6a707b);
   --ofs-status-fix: light-dark(#b56c55, #d08770);
   --ofs-status-fix-bg: light-dark(#e9e3e4, #413e46);
   --ofs-status-run-bg: light-dark(#dbe2eb, #38414f);
   --ofs-status-run-ink: light-dark(#40638e, #90b0d0);
   --ofs-banner-fix-bg: light-dark(#e9e5e7, #3e3c45);
   --ofs-banner-fix-ink: light-dark(#8a594d, #d8a698);
+  --ofs-banner-fix-line: light-dark(#e2cbc6, #675151);
+  --ofs-banner-fix-note: light-dark(#8f5545, #d69c8a);
   --ofs-banner-fail-bg: light-dark(#e8e4e9, #3a3843);
   --ofs-banner-fail-ink: light-dark(#994f59, #da8f98);
   --ofs-banner-fail-link: light-dark(#436691, #88c0d0);
@@ -519,7 +559,7 @@
 
 /*
  * Catppuccin Latte and Mocha by Catppuccin (github.com/catppuccin/palette), MIT licence.
- * Light, moved to hold its pairs: surface-ink #1e66f5 to #1760ed, surface-wizard-blue #dae3f5 to #e2e9f5, surface-wizard-yellow #ece1d2 to #ece8e2, surface-wizard-lavender #e5dff4 to #e9e6f4, surface-avatar #1e66f5 to #1760ed, ink-700 #5c5f77 to #53566e, ink-500 #6c6f85 to #54576d, ink-400 #76798e to #52556a, ink-300 #7a7e92 to #5c6074, ink-quiet #7a7e92 to #5c6074, ink-chevron #898c9f to #6e7184, accent #1e66f5 to #1760ed, accent-bubble #d0dcf5 to #d2def5, tour-bg #87acf5 to #bed1f5, tour-button #5d90f5 to #749ff5, status-ok #40a02b to #3d9d27, status-ok-ink #40a02b to #007600, status-fail #d20f39 to #c2002d, status-fail-bg #ecd6de to #ecd8e0, status-fail-ink #d20f39 to #c2002d, status-warn-ink #df8e1d to #9d4c00, status-warn-row #eeeae6 to #eeebed, status-merge #8839ef to #8535eb, status-held #6c6f85 to #606379, status-held-ink #6c6f85 to #606379, status-fix #fe640b to #e24f00, status-run-ink #1e66f5 to #0a57e1, banner-fix-ink #c95e27 to #ae4300, banner-fail-link #1e66f5 to #0a57e1, gate-after #a4753b to #895a20, stage-spec #ea76cb to #d25eb3, tile-teal #179299 to #068c93, tile-sand #bc6942 to #b9663f, tile-rose #e25298 to #d6498f, mark-blocked #fe640b to #ce3f00, kind-factory #8839ef to #7c28df, chart-green #40a02b to #3d9d27, chart-pink #ea76cb to #d25eb3, heat-1 #e7e2f5 to #e9e5f5, heat-2 #d5c3f4 to #dbcdf4, heat-3 #b68cf2 to #d2bdf2, code-line-number #7a7e92 to #5f6377, code-key #456bbd to #3c62b4, code-string #179299 to #007178.
+ * Light, moved to hold its pairs: surface-ink #1e66f5 to #1760ed, surface-wizard-blue #dae3f5 to #e2e9f5, surface-wizard-yellow #ece1d2 to #ece8e2, surface-wizard-lavender #e5dff4 to #e9e6f4, surface-avatar #1e66f5 to #1760ed, ink-700 #5c5f77 to #53566e, ink-500 #6c6f85 to #54576d, ink-400 #76798e to #52556a, ink-300 #7a7e92 to #5c6074, ink-quiet #7a7e92 to #5c6074, ink-chevron #898c9f to #6e7184, accent #1e66f5 to #1760ed, accent-bubble #d0dcf5 to #d2def5, tour-bg #87acf5 to #bed1f5, tour-button #5d90f5 to #749ff5, status-ok #40a02b to #3d9d27, status-ok-ink #40a02b to #007600, status-fail #d20f39 to #c2002d, status-fail-bg #ecd6de to #ecd8e0, status-fail-ink #d20f39 to #c2002d, status-warn-ink #df8e1d to #9d4c00, status-warn-row #eeeae6 to #eeebed, status-merge #8839ef to #8535eb, status-held #6c6f85 to #606379, status-held-ink #6c6f85 to #606379, status-checkpoint #8839ef to #7f2de3, status-policy #6c6f85 to #63667c, status-policy-bg #e2e4ea to #e9ebef, status-fix #fe640b to #e24f00, status-run-ink #1e66f5 to #0a57e1, banner-fix-ink #c95e27 to #ae4300, banner-fix-note #da601e to #b63c00, banner-fail-link #1e66f5 to #0a57e1, gate-after #a4753b to #895a20, stage-spec #ea76cb to #d25eb3, tile-teal #179299 to #068c93, tile-sand #bc6942 to #b9663f, tile-rose #e25298 to #d6498f, mark-blocked #fe640b to #ce3f00, kind-factory #8839ef to #7c28df, chart-green #40a02b to #3d9d27, chart-pink #ea76cb to #d25eb3, heat-1 #e7e2f5 to #e9e5f5, heat-2 #d5c3f4 to #dbcdf4, heat-3 #b68cf2 to #d2bdf2, code-line-number #7a7e92 to #5f6377, code-key #456bbd to #3c62b4, code-string #179299 to #007178.
  * Dark, moved to hold its pairs: surface-wizard-yellow #413d43 to #3b393f, ink-500 #a6adc8 to #b2b9d4, ink-400 #9aa1bb to #b2b9d3, ink-chevron #8388a0 to #8f94ac, tour-bg #546994 to #455377, tour-button #6987bd to #5d77a7, heat-3 #7d699d to #62537d.
  */
 [data-theme="catppuccin"] {
@@ -560,6 +600,7 @@
   --ofs-line-strong: light-dark(#4c4f69, #cdd6f4);
   --ofs-line-wire: light-dark(#999cad, #7b8098);
   --ofs-line-gate: light-dark(#df8e1d, #f9e2af);
+  --ofs-line-queued: light-dark(#a6c0f5, #435375);
   --ofs-accent: light-dark(#1760ed, #89b4fa);
   --ofs-accent-ring: light-dark(#3969ce, #93b2e9);
   --ofs-accent-wash: light-dark(#d6e0f5, #2b3046);
@@ -587,12 +628,21 @@
   --ofs-status-held-tile: light-dark(#e2e4ea, #2c2c3d);
   --ofs-status-held-line: light-dark(#c1c4ce, #4e5064);
   --ofs-status-held-ink: light-dark(#606379, #a6adc8);
+  --ofs-status-checkpoint: light-dark(#7f2de3, #cba6f7);
+  --ofs-status-checkpoint-bg: light-dark(#e3dbf4, #332e46);
+  --ofs-status-checkpoint-line: light-dark(#cbb1f3, #5b4e74);
+  --ofs-status-policy: light-dark(#63667c, #a6adc8);
+  --ofs-status-policy-ink: light-dark(#5f627a, #b6bdda);
+  --ofs-status-policy-bg: light-dark(#e9ebef, #2c2c3d);
+  --ofs-status-policy-line: light-dark(#c1c4ce, #4e5064);
   --ofs-status-fix: light-dark(#e24f00, #fab387);
   --ofs-status-fix-bg: light-dark(#f1e0d9, #383039);
   --ofs-status-run-bg: light-dark(#d6e0f5, #2b3046);
   --ofs-status-run-ink: light-dark(#0a57e1, #89b4fa);
   --ofs-banner-fix-bg: light-dark(#f1e3de, #342d37);
   --ofs-banner-fix-ink: light-dark(#ae4300, #edbea8);
+  --ofs-banner-fix-line: light-dark(#f4c0a3, #6b524d);
+  --ofs-banner-fix-note: light-dark(#b63c00, #f1ba9d);
   --ofs-banner-fail-bg: light-dark(#eddfe6, #2f2738);
   --ofs-banner-fail-ink: light-dark(#b71c43, #eb9ab7);
   --ofs-banner-fail-link: light-dark(#0a57e1, #89b4fa);
@@ -647,8 +697,8 @@
 
 /*
  * Tokyo Night by Enkia (github.com/tokyo-night/tokyo-night-vscode-theme), MIT licence.
- * Light, moved to hold its pairs: surface-wizard-blue #d3d9e6 to #dce1e7, surface-wizard-yellow #d8d1ca to #e0dbdc, surface-wizard-lavender #d8d6e4 to #e0dee7, ink-500 #6c6e75 to #575960, ink-400 #767880 to #585a62, ink-300 #7b7d85 to #5a5c64, ink-quiet #7b7d85 to #5a5c64, ink-chevron #898c95 to #71747d, tour-bg #88a0cc to #9db0d3, tour-button #6284be to #6d8cc2, status-warn-ink #8f5e15 to #804f00, status-warn-row #e0ddde to #e0e1e7, status-held #6c6e75 to #5d5f66, status-held-ink #6c6e75 to #5d5f66, heat-1 #dbd9e5 to #e0dee7, heat-3 #998ab9 to #afa4c8, code-line-number #7b7d85 to #5d5f67, code-key #4b6490 to #455e8a.
- * Dark, moved to hold its pairs: surface-wizard-blue #272d42 to #242639, surface-wizard-yellow #3d3737 to #2c2a34, surface-wizard-lavender #2e2c42 to #262639, ink-500 #787c99 to #9fa3c0, ink-400 #717696 to #9ea3c3, ink-300 #6e7394 to #9297b8, ink-quiet #6e7394 to #9297b8, ink-chevron #646b8f to #7c83a7, tour-bg #4c6193 to #3c4b71, tour-button #5e7bbb to #546da6, status-warn-row #2c2a32 to #242632, status-held #787c99 to #8d91ae, status-held-ink #787c99 to #8d91ae, heat-1 #2b2a3e to #252638, heat-3 #74639d to #574c77, code-line-number #6e7394 to #8c91b2, code-key #798fc8 to #7c92cb.
+ * Light, moved to hold its pairs: surface-wizard-blue #d3d9e6 to #dce1e7, surface-wizard-yellow #d8d1ca to #e0dbdc, surface-wizard-lavender #d8d6e4 to #e0dee7, ink-500 #6c6e75 to #575960, ink-400 #767880 to #585a62, ink-300 #7b7d85 to #5a5c64, ink-quiet #7b7d85 to #5a5c64, ink-chevron #898c95 to #71747d, tour-bg #88a0cc to #9db0d3, tour-button #6284be to #6d8cc2, status-warn-ink #8f5e15 to #804f00, status-warn-row #e0ddde to #e0e1e7, status-held #6c6e75 to #5d5f66, status-held-ink #6c6e75 to #5d5f66, status-policy #6c6e75 to #606269, status-policy-bg #dadbe1 to #e0e1e7, heat-1 #dbd9e5 to #e0dee7, heat-3 #998ab9 to #afa4c8, code-line-number #7b7d85 to #5d5f67, code-key #4b6490 to #455e8a.
+ * Dark, moved to hold its pairs: surface-wizard-blue #272d42 to #242639, surface-wizard-yellow #3d3737 to #2c2a34, surface-wizard-lavender #2e2c42 to #262639, ink-500 #787c99 to #9fa3c0, ink-400 #717696 to #9ea3c3, ink-300 #6e7394 to #9297b8, ink-quiet #6e7394 to #9297b8, ink-chevron #646b8f to #7c83a7, tour-bg #4c6193 to #3c4b71, tour-button #5e7bbb to #546da6, status-warn-row #2c2a32 to #242632, status-held #787c99 to #8d91ae, status-held-ink #787c99 to #8d91ae, status-policy #787c99 to #8a8eab, status-policy-bg #272939 to #242634, heat-1 #2b2a3e to #252638, heat-3 #74639d to #574c77, code-line-number #6e7394 to #8c91b2, code-key #798fc8 to #7c92cb.
  */
 [data-theme="tokyo-night"] {
   --ofs-surface-window: light-dark(#e6e7ed, #1a1b26);
@@ -688,6 +738,7 @@
   --ofs-line-strong: light-dark(#343b58, #c0caf5);
   --ofs-line-wire: light-dark(#898c9b, #676b85);
   --ofs-line-gate: light-dark(#8f5e15, #e0af68);
+  --ofs-line-queued: light-dark(#a4b5d6, #3e4e74);
   --ofs-accent: light-dark(#2959aa, #7aa2f7);
   --ofs-accent-ring: light-dark(#406097, #7995d6);
   --ofs-accent-wash: light-dark(#cfd6e5, #293046);
@@ -715,12 +766,21 @@
   --ofs-status-held-tile: light-dark(#dadbe1, #272939);
   --ofs-status-held-line: light-dark(#bbbdc3, #3e4053);
   --ofs-status-held-ink: light-dark(#5d5f66, #8d91ae);
+  --ofs-status-checkpoint: light-dark(#5a3e8e, #bb9af7);
+  --ofs-status-checkpoint-bg: light-dark(#d5d3e2, #312f46);
+  --ofs-status-checkpoint-line: light-dark(#b5accc, #554b74);
+  --ofs-status-policy: light-dark(#606269, #8a8eab);
+  --ofs-status-policy-ink: light-dark(#565a69, #959bbe);
+  --ofs-status-policy-bg: light-dark(#e0e1e7, #242634);
+  --ofs-status-policy-line: light-dark(#bbbdc3, #3e4053);
   --ofs-status-fix: light-dark(#965027, #ff9e64);
   --ofs-status-fix-bg: light-dark(#dcd5d5, #392f34);
   --ofs-status-run-bg: light-dark(#cfd6e5, #293046);
   --ofs-status-run-ink: light-dark(#2959aa, #7aa2f7);
   --ofs-banner-fix-bg: light-dark(#ded8d9, #352d33);
   --ofs-banner-fix-ink: light-dark(#794a36, #ecab90);
+  --ofs-banner-fix-line: light-dark(#cab2a8, #6d4c41);
+  --ofs-banner-fix-note: light-dark(#824c31, #f2a781);
   --ofs-banner-fail-bg: light-dark(#dfdae1, #2f2736);
   --ofs-banner-fail-ink: light-dark(#7a4152, #ec87a3);
   --ofs-banner-fail-link: light-dark(#2959aa, #7aa2f7);
@@ -775,8 +835,8 @@
 
 /*
  * Gruvbox by Pavel Pertsev (github.com/morhetz/gruvbox), MIT/X11 licence.
- * Light, moved to hold its pairs: surface-wizard-blue #e1e7ce to #e5e9d0, surface-wizard-yellow #eee1b8 to #f0e4bc, surface-wizard-lavender #eee3cd to #f0e5cf, ink-500 #665c54 to #5a5048, ink-400 #73685e to #5b5046, ink-300 #7a6e62 to #685c50, ink-quiet #7a6e62 to #685c50, ink-chevron #8e8171 to #766959, status-ok-ink #79740e to #6d6800, status-warn-ink #b57614 to #915200, status-warn-row #f4ecc9 to #f4eecb, code-line-number #7a6e62 to #716559, code-string #427b58 to #39724f.
- * Dark, moved to hold its pairs: surface-wizard-blue #3a3c3a to #383735, surface-wizard-yellow #52472f to #423c2f, surface-wizard-lavender #42393a to #3d3635, ink-500 #a89984 to #c9baa5, ink-400 #9f917e to #c9bba8, ink-300 #9b8c7a to #b9aa98, ink-quiet #9b8c7a to #b9aa98, ink-chevron #8e8071 to #a69889, tour-bg #5b6b64 to #586660, status-fail #fb4934 to #ff7a61, status-fail-mark #fb4934 to #ff684f, status-fail-ink #fb4934 to #ff7a61, status-warn-row #403a2f to #3a362f, status-merge #d3869b to #e295aa, status-held #a89984 to #b4a590, status-held-ink #a89984 to #b4a590, status-run-ink #83a598 to #8fb1a4, banner-fail-ink #fb6b51 to #ff745a, banner-fail-link #83a598 to #86a89b, notice-fail-title #fb6b51 to #ff7d63, mark-error #fb4934 to #ff684f, kind-factory #d3869b to #e295aa, heat-1 #3f3738 to #3d3636, code-line-number #9b8c7a to #b0a18f, code-key #969f8e to #9ca594.
+ * Light, moved to hold its pairs: surface-wizard-blue #e1e7ce to #e5e9d0, surface-wizard-yellow #eee1b8 to #f0e4bc, surface-wizard-lavender #eee3cd to #f0e5cf, ink-500 #665c54 to #5a5048, ink-400 #73685e to #5b5046, ink-300 #7a6e62 to #685c50, ink-quiet #7a6e62 to #685c50, ink-chevron #8e8171 to #766959, status-ok-ink #79740e to #6d6800, status-warn-ink #b57614 to #915200, status-warn-row #f4ecc9 to #f4eecb, status-policy-bg #eae6ca to #ede9cd, code-line-number #7a6e62 to #716559, code-string #427b58 to #39724f.
+ * Dark, moved to hold its pairs: surface-wizard-blue #3a3c3a to #383735, surface-wizard-yellow #52472f to #423c2f, surface-wizard-lavender #42393a to #3d3635, ink-500 #a89984 to #c9baa5, ink-400 #9f917e to #c9bba8, ink-300 #9b8c7a to #b9aa98, ink-quiet #9b8c7a to #b9aa98, ink-chevron #8e8071 to #a69889, tour-bg #5b6b64 to #586660, status-fail #fb4934 to #ff7a61, status-fail-mark #fb4934 to #ff684f, status-fail-ink #fb4934 to #ff7a61, status-warn-row #403a2f to #3a362f, status-merge #d3869b to #e295aa, status-held #a89984 to #b4a590, status-held-ink #a89984 to #b4a590, status-checkpoint #d3869b to #df92a7, status-policy #a89984 to #b1a28d, status-policy-bg #3e3b38 to #383635, status-run-ink #83a598 to #8fb1a4, banner-fail-ink #fb6b51 to #ff745a, banner-fail-link #83a598 to #86a89b, notice-fail-title #fb6b51 to #ff7d63, mark-error #fb4934 to #ff684f, kind-factory #d3869b to #e295aa, heat-1 #3f3738 to #3d3636, code-line-number #9b8c7a to #b0a18f, code-key #969f8e to #9ca594.
  */
 [data-theme="gruvbox"] {
   --ofs-surface-window: light-dark(#fbf1c7, #282828);
@@ -816,6 +876,7 @@
   --ofs-line-strong: light-dark(#282828, #fbf1c7);
   --ofs-line-wire: light-dark(#908671, #948c79);
   --ofs-line-gate: light-dark(#b57614, #fabd2f);
+  --ofs-line-queued: light-dark(#a4c3b6, #4e5954);
   --ofs-accent: light-dark(#076678, #83a598);
   --ofs-accent-ring: light-dark(#28636b, #90a191);
   --ofs-accent-wash: light-dark(#dce4cc, #3c3e3c);
@@ -843,12 +904,21 @@
   --ofs-status-held-tile: light-dark(#eae6ca, #3e3b38);
   --ofs-status-held-line: light-dark(#c6bfa9, #5b554d);
   --ofs-status-held-ink: light-dark(#665c54, #b4a590);
+  --ofs-status-checkpoint: light-dark(#8f3f71, #df92a7);
+  --ofs-status-checkpoint-bg: light-dark(#ecdfcb, #453a3c);
+  --ofs-status-checkpoint-line: light-dark(#d4b5b3, #6a4e55);
+  --ofs-status-policy: light-dark(#665c54, #b1a28d);
+  --ofs-status-policy-ink: light-dark(#4d4742, #c9bc9f);
+  --ofs-status-policy-bg: light-dark(#ede9cd, #383635);
+  --ofs-status-policy-line: light-dark(#c6bfa9, #5b554d);
   --ofs-status-fix: light-dark(#af3a03, #fe8019);
   --ofs-status-fix-bg: light-dark(#f0dfbe, #4a3a2c);
   --ofs-status-run-bg: light-dark(#dce4cc, #3c3e3c);
   --ofs-status-run-ink: light-dark(#076678, #8fb1a4);
   --ofs-banner-fix-bg: light-dark(#f2e2c2, #46382d);
   --ofs-banner-fix-ink: light-dark(#87350e, #fda24d);
+  --ofs-banner-fix-line: light-dark(#dfb48d, #794c27);
+  --ofs-banner-fix-note: light-dark(#94360a, #fd973c);
   --ofs-banner-fail-bg: light-dark(#f2e1c6, #42322f);
   --ofs-banner-fail-ink: light-dark(#86080d, #ff745a);
   --ofs-banner-fail-link: light-dark(#076678, #86a89b);
@@ -903,8 +973,8 @@
 
 /*
  * One Light and One Dark by GitHub (github.com/atom/one-dark-syntax, one-light-syntax), MIT licence.
- * Light, moved to hold its pairs: surface-ink #526fff to #4663ef, surface-wizard-blue #e7edf9 to #ecf1f9, surface-wizard-yellow #f1e7d2 to #f4eddf, surface-wizard-lavender #f2e5f1 to #f4ebf4, surface-avatar #4078f2 to #3169e3, ink-500 #696c77 to #636671, ink-400 #747781 to #62656f, ink-300 #7a7c85 to #686a73, ink-quiet #7a7c85 to #686a73, ink-chevron #8a8c94 to #7e8088, accent #526fff to #4663ef, tour-bg #a6b5fd to #b3c0fd, status-ok-ink #50a14f to #297a28, status-fail #e45649 to #be382b, status-fail-mark #e45649 to #dc5043, status-fail-ink #e45649 to #be382b, status-warn-ink #c18401 to #945700, status-warn-row #f6f2e9 to #f6f4ee, status-held #696c77 to #666974, status-held-ink #696c77 to #666974, status-run-ink #4078f2 to #2860da, banner-fail-ink #c25048 to #b6443c, banner-fail-link #526fff to #415de7, notice-fail-title #c25048 to #b34139, gate-after #8a661b to #846013, mark-error #e45649 to #dc5043, heat-1 #f3e9f3 to #f4eaf4, heat-2 #e5c5e5 to #ecd7ec, heat-3 #cc85cb to #d08ecf, code-line-number #7a7c85 to #686a73, code-key #5572b5 to #4c69ac, code-string #0184bc to #0072aa.
- * Dark, moved to hold its pairs: surface-ink #528bff to #558eff, surface-wizard-blue #2e3947 to #2e323d, surface-wizard-yellow #46443f to #35363a, surface-wizard-lavender #383445 to #2f323c, ink-800 #9ea5b1 to #a4abb7, ink-700 #9197a3 to #a6acb8, ink-500 #828997 to #a3aab8, ink-400 #7a818f to #a4abb9, ink-300 #777e8b to #9ba2af, ink-quiet #777e8b to #9ba2af, ink-chevron #6b7280 to #838a98, accent #528bff to #5891ff, accent-wash #2d374c to #2d3446, accent-bubble #2e3a52 to #2e364a, tour-bg #3d5c9a to #2e3a51, tour-button #456fc2 to #3d5c9a, status-ok-bg #353e3c to #313a3a, status-fail #e06c75 to #f17b84, status-fail-bg #3e343c to #3a323a, status-fail-ink #e06c75 to #f17b84, status-warn-bg #46443f to #3a3b3a, status-warn-row #353639 to #2e3239, status-merge #c678dd to #cf81e6, status-held #828997 to #979eac, status-held-bg #31353e to #2f333c, status-held-ink #828997 to #979eac, status-fix-bg #3c393a to #38363a, banner-fail-ink #d57a84 to #de838d, banner-fail-link #528bff to #619aff, notice-fail-title #d57a84 to #de838d, notice-fail-text #cb8893 to #d18e99, stage-triage-wash #3c393a to #38363a, stage-spec-wash #3d3442 to #38323f, stage-implement-wash #3b3548 to #373244, stage-security-wash #2f3c4a to #2e3844, kind-factory #c678dd to #d587ec, heat-1 #353242 to #2f323c, heat-2 #503f5e to #41384e, heat-3 #7f5691 to #4e3e5c, code-line-number #777e8b to #989fac, code-key #729cc3 to #78a2c9, code-value #9197a3 to #979da9.
+ * Light, moved to hold its pairs: surface-ink #526fff to #4663ef, surface-wizard-blue #e7edf9 to #ecf1f9, surface-wizard-yellow #f1e7d2 to #f4eddf, surface-wizard-lavender #f2e5f1 to #f4ebf4, surface-avatar #4078f2 to #3169e3, ink-500 #696c77 to #636671, ink-400 #747781 to #62656f, ink-300 #7a7c85 to #686a73, ink-quiet #7a7c85 to #686a73, ink-chevron #8a8c94 to #7e8088, accent #526fff to #4663ef, tour-bg #a6b5fd to #b3c0fd, status-ok-ink #50a14f to #297a28, status-fail #e45649 to #be382b, status-fail-mark #e45649 to #dc5043, status-fail-ink #e45649 to #be382b, status-warn-ink #c18401 to #945700, status-warn-row #f6f2e9 to #f6f4ee, status-held #696c77 to #666974, status-held-ink #696c77 to #666974, status-policy #696c77 to #666974, status-policy-bg #ececed to #f1f1f2, status-run-ink #4078f2 to #2860da, banner-fail-ink #c25048 to #b6443c, banner-fail-link #526fff to #415de7, notice-fail-title #c25048 to #b34139, gate-after #8a661b to #846013, mark-error #e45649 to #dc5043, heat-1 #f3e9f3 to #f4eaf4, heat-2 #e5c5e5 to #ecd7ec, heat-3 #cc85cb to #d08ecf, code-line-number #7a7c85 to #686a73, code-key #5572b5 to #4c69ac, code-string #0184bc to #0072aa.
+ * Dark, moved to hold its pairs: surface-ink #528bff to #558eff, surface-wizard-blue #2e3947 to #2e323d, surface-wizard-yellow #46443f to #35363a, surface-wizard-lavender #383445 to #2f323c, ink-800 #9ea5b1 to #a4abb7, ink-700 #9197a3 to #a6acb8, ink-500 #828997 to #a3aab8, ink-400 #7a818f to #a4abb9, ink-300 #777e8b to #9ba2af, ink-quiet #777e8b to #9ba2af, ink-chevron #6b7280 to #838a98, accent #528bff to #5891ff, accent-wash #2d374c to #2d3446, accent-bubble #2e3a52 to #2e364a, tour-bg #3d5c9a to #2e3a51, tour-button #456fc2 to #3d5c9a, status-ok-bg #353e3c to #313a3a, status-fail #e06c75 to #f17b84, status-fail-bg #3e343c to #3a323a, status-fail-ink #e06c75 to #f17b84, status-warn-bg #46443f to #3a3b3a, status-warn-row #353639 to #2e3239, status-merge #c678dd to #cf81e6, status-held #828997 to #979eac, status-held-bg #31353e to #2f333c, status-held-ink #828997 to #979eac, status-checkpoint #c678dd to #d284e9, status-policy #828997 to #949ba9, status-policy-ink #9299a7 to #989fad, status-policy-bg #31353e to #2e323a, status-fix-bg #3c393a to #38363a, banner-fail-ink #d57a84 to #de838d, banner-fail-link #528bff to #619aff, notice-fail-title #d57a84 to #de838d, notice-fail-text #cb8893 to #d18e99, stage-triage-wash #3c393a to #38363a, stage-spec-wash #3d3442 to #38323f, stage-implement-wash #3b3548 to #373244, stage-security-wash #2f3c4a to #2e3844, kind-factory #c678dd to #d587ec, heat-1 #353242 to #2f323c, heat-2 #503f5e to #41384e, heat-3 #7f5691 to #4e3e5c, code-line-number #777e8b to #989fac, code-key #729cc3 to #78a2c9, code-value #9197a3 to #979da9.
  */
 [data-theme="one"] {
   --ofs-surface-window: light-dark(#fafafa, #282c34);
@@ -944,6 +1014,7 @@
   --ofs-line-strong: light-dark(#383a42, #abb2bf);
   --ofs-line-wire: light-dark(#9f9fa3, #696e79);
   --ofs-line-gate: light-dark(#c18401, #e5c07b);
+  --ofs-line-queued: light-dark(#b9cdf7, #3c5a75);
   --ofs-accent: light-dark(#4663ef, #5891ff);
   --ofs-accent-ring: light-dark(#5a6ecf, #638adb);
   --ofs-accent-wash: light-dark(#e6e9fb, #2d3446);
@@ -971,12 +1042,21 @@
   --ofs-status-held-tile: light-dark(#ececed, #31353e);
   --ofs-status-held-line: light-dark(#c7c8cc, #484d57);
   --ofs-status-held-ink: light-dark(#666974, #979eac);
+  --ofs-status-checkpoint: light-dark(#a626a4, #d284e9);
+  --ofs-status-checkpoint-bg: light-dark(#f0e1f0, #3b3548);
+  --ofs-status-checkpoint-line: light-dark(#ddb0dc, #5f476f);
+  --ofs-status-policy: light-dark(#666974, #949ba9);
+  --ofs-status-policy-ink: light-dark(#555862, #989fad);
+  --ofs-status-policy-bg: light-dark(#f1f1f2, #2e323a);
+  --ofs-status-policy-line: light-dark(#c7c8cc, #484d57);
   --ofs-status-fix: light-dark(#986801, #d19a66);
   --ofs-status-fix-bg: light-dark(#eee8dc, #38363a);
   --ofs-status-run-bg: light-dark(#e4eaf9, #2f3c4a);
   --ofs-status-run-ink: light-dark(#2860da, #61afef);
   --ofs-banner-fix-bg: light-dark(#f0ebe1, #393739);
   --ofs-banner-fix-ink: light-dark(#7b5a15, #c6a181);
+  --ofs-banner-fix-line: light-dark(#d8c7a3, #635346);
+  --ofs-banner-fix-note: light-dark(#855f0e, #c99f78);
   --ofs-banner-fail-bg: light-dark(#f8edec, #373139);
   --ofs-banner-fail-ink: light-dark(#b6443c, #de838d);
   --ofs-banner-fail-link: light-dark(#415de7, #619aff);
@@ -1031,8 +1111,8 @@
 
 /*
  * GitHub's Primer colours by GitHub (github.com/primer/primitives), MIT licence.
- * Light, moved to hold its pairs: ink-400 #616b76 to #5b6570, status-ok-ink #1a7f37 to #0f7931, status-fail #cf222e to #cb1d2b, status-fail-ink #cf222e to #cb1d2b, status-warn-ink #bf8700 to #955d00, status-run-ink #0969da to #0266d7, kind-factory #8250df to #7c4ad9.
- * Dark, moved to hold its pairs: surface-wizard-blue #1c2939 to #1b2837, surface-wizard-yellow #332f23 to #2f2c23, surface-wizard-lavender #262739 to #252637, ink-500 #9198a1 to #949ba4, ink-400 #888f98 to #949ba4, ink-300 #848b94 to #9097a0, ink-quiet #848b94 to #9097a0, status-warn-row #222423 to #212323, code-line-number #848b94 to #878e97.
+ * Light, moved to hold its pairs: ink-400 #616b76 to #5b6570, status-ok-ink #1a7f37 to #0f7931, status-fail #cf222e to #cb1d2b, status-fail-ink #cf222e to #cb1d2b, status-warn-ink #bf8700 to #955d00, status-checkpoint #8250df to #7c4ad9, status-policy-bg #eeeff1 to #f1f2f4, status-run-ink #0969da to #0266d7, kind-factory #8250df to #7c4ad9.
+ * Dark, moved to hold its pairs: surface-wizard-blue #1c2939 to #1b2837, surface-wizard-yellow #332f23 to #2f2c23, surface-wizard-lavender #262739 to #252637, ink-500 #9198a1 to #949ba4, ink-400 #888f98 to #949ba4, ink-300 #848b94 to #9097a0, ink-quiet #848b94 to #9097a0, status-warn-row #222423 to #212323, status-policy-bg #212830 to #20272f, code-line-number #848b94 to #878e97.
  */
 [data-theme="github"] {
   --ofs-surface-window: light-dark(#ffffff, #0d1117);
@@ -1072,6 +1152,7 @@
   --ofs-line-strong: light-dark(#1f2328, #f0f6fc);
   --ofs-line-wire: light-dark(#8a9096, #858b93);
   --ofs-line-gate: light-dark(#bf8700, #d29922);
+  --ofs-line-queued: light-dark(#a9cbf2, #2c4c70);
   --ofs-accent: light-dark(#0969da, #58a6ff);
   --ofs-accent-ring: light-dark(#2567b4, #6ca1de);
   --ofs-accent-wash: light-dark(#e1edfb, #1d2c3d);
@@ -1099,12 +1180,21 @@
   --ofs-status-held-tile: light-dark(#eeeff1, #212830);
   --ofs-status-held-line: light-dark(#c5c8cc, #40474f);
   --ofs-status-held-ink: light-dark(#59636e, #9198a1);
+  --ofs-status-checkpoint: light-dark(#7c4ad9, #be8fff);
+  --ofs-status-checkpoint-bg: light-dark(#f0eafb, #29293d);
+  --ofs-status-checkpoint-line: light-dark(#d3c2f4, #504470);
+  --ofs-status-policy: light-dark(#59636e, #9198a1);
+  --ofs-status-policy-ink: light-dark(#424952, #b7bec5);
+  --ofs-status-policy-bg: light-dark(#f1f2f4, #20272f);
+  --ofs-status-policy-line: light-dark(#c5c8cc, #40474f);
   --ofs-status-fix: light-dark(#bc4c00, #f0883e);
   --ofs-status-fix-bg: light-dark(#f7eae0, #2f2826);
   --ofs-status-run-bg: light-dark(#e1edfb, #1d2c3d);
   --ofs-status-run-ink: light-dark(#0266d7, #58a6ff);
   --ofs-banner-fix-bg: light-dark(#f8ede6, #2b2626);
   --ofs-banner-fix-ink: light-dark(#8d400c, #f0a977);
+  --ofs-banner-fix-line: light-dark(#e8c0a6, #62412c);
+  --ofs-banner-fix-note: light-dark(#9d4408, #f09e64);
   --ofs-banner-fail-bg: light-dark(#fbedee, #282329);
   --ofs-banner-fail-ink: light-dark(#ac222d, #fc948e);
   --ofs-banner-fail-link: light-dark(#0969da, #58a6ff);
@@ -1159,8 +1249,8 @@
 
 /*
  * Rosé Pine by the Rosé Pine project (github.com/rose-pine/palette), MIT licence.
- * Light, moved to hold its pairs: surface-ink #907aa9 to #7e6897, surface-ink-hover #816b99 to #7e6896, surface-wizard-blue #eaece8 to #f2f2ed, surface-wizard-yellow #fcebd4 to #fcf1e0, surface-wizard-lavender #f4edec to #f9f3ed, ink-700 #6b677e to #68647b, ink-500 #797593 to #676381, ink-400 #7f7b97 to #67637f, ink-300 #827e98 to #6a6680, ink-quiet #827e98 to #6a6680, ink-chevron #8c879e to #837e95, accent #907aa9 to #7b6594, accent-bubble #eee7e8 to #efe9e9, tour-bg #c8bace to #d7ccd8, status-ok-ink #56949f to #35737e, status-fail #b4637a to #9f4e65, status-fail-ink #b4637a to #9f4e65, status-warn-ink #ea9d34 to #a25500, status-warn-row #fef3e6 to #fef4ec, status-merge #907aa9 to #786291, status-held #797593 to #6a6684, status-held-ink #797593 to #6a6684, status-fix #d7827e to #c5706c, banner-fix-ink #ac6f75 to #975a60, banner-fail-ink #9e5c75 to #98566f, banner-fail-link #907aa9 to #786291, notice-fail-title #9e5c75 to #95536c, gate-after #a87946 to #90612e, stage-security-wash #e5e9e6 to #e7eae7, tile-teal #56949f to #508e99, tile-sand #ad7c87 to #a77681, mark-blocked #d7827e to #bf6a66, kind-factory #907aa9 to #755f8e, heat-1 #f6f0ed to #f9f4ed, heat-2 #e3dae1 to #ede5e6, heat-4 #907aa9 to #7e6897, code-line-number #827e98 to #6d6983, code-string #56949f to #387681.
- * Dark, moved to hold its pairs: surface-wizard-blue #212638 to #212436, surface-wizard-yellow #41373a to #342d34, surface-wizard-lavender #302b41 to #2c273c, surface-avatar #31748f to #4386a1, ink-500 #908caa to #a5a1bf, ink-400 #8985a3 to #a7a3c1, ink-300 #86829f to #9894b1, ink-quiet #86829f to #9894b1, ink-chevron #7c7894 to #85819d, tour-bg #72628b to #5a4e71, tour-button #937eb0 to #8a76a6, status-run #31748f to #4c8faa, status-warn-row #2e2833 to #2b2533, status-held #908caa to #938fad, status-held-ink #908caa to #938fad, status-run-ink #31748f to #5598b3, tile-blue #31748f to #3a7d98, heat-1 #2c283d to #2b273c, heat-3 #7a6994 to #66587d, code-line-number #86829f to #9591ae, code-key #61809d to #7695b2.
+ * Light, moved to hold its pairs: surface-ink #907aa9 to #7e6897, surface-ink-hover #816b99 to #7e6896, surface-wizard-blue #eaece8 to #f2f2ed, surface-wizard-yellow #fcebd4 to #fcf1e0, surface-wizard-lavender #f4edec to #f9f3ed, ink-700 #6b677e to #68647b, ink-500 #797593 to #676381, ink-400 #7f7b97 to #67637f, ink-300 #827e98 to #6a6680, ink-quiet #827e98 to #6a6680, ink-chevron #8c879e to #837e95, accent #907aa9 to #7b6594, accent-bubble #eee7e8 to #efe9e9, tour-bg #c8bace to #d7ccd8, status-ok-ink #56949f to #35737e, status-fail #b4637a to #9f4e65, status-fail-ink #b4637a to #9f4e65, status-warn-ink #ea9d34 to #a25500, status-warn-row #fef3e6 to #fef4ec, status-merge #907aa9 to #786291, status-held #797593 to #6a6684, status-held-ink #797593 to #6a6684, status-checkpoint #907aa9 to #755f8e, status-policy #797593 to #6d6987, status-policy-bg #f2ede9 to #f8f3ed, status-fix #d7827e to #c5706c, banner-fix-ink #ac6f75 to #975a60, banner-fix-note #ba7578 to #9c575a, banner-fail-ink #9e5c75 to #98566f, banner-fail-link #907aa9 to #786291, notice-fail-title #9e5c75 to #95536c, gate-after #a87946 to #90612e, stage-security-wash #e5e9e6 to #e7eae7, tile-teal #56949f to #508e99, tile-sand #ad7c87 to #a77681, mark-blocked #d7827e to #bf6a66, kind-factory #907aa9 to #755f8e, heat-1 #f6f0ed to #f9f4ed, heat-2 #e3dae1 to #ede5e6, heat-4 #907aa9 to #7e6897, code-line-number #827e98 to #6d6983, code-string #56949f to #387681.
+ * Dark, moved to hold its pairs: surface-wizard-blue #212638 to #212436, surface-wizard-yellow #41373a to #342d34, surface-wizard-lavender #302b41 to #2c273c, surface-avatar #31748f to #4386a1, ink-500 #908caa to #a5a1bf, ink-400 #8985a3 to #a7a3c1, ink-300 #86829f to #9894b1, ink-quiet #86829f to #9894b1, ink-chevron #7c7894 to #85819d, tour-bg #72628b to #5a4e71, tour-button #937eb0 to #8a76a6, status-run #31748f to #4c8faa, status-warn-row #2e2833 to #2b2533, status-held #908caa to #938fad, status-held-ink #908caa to #938fad, status-policy #908caa to #938fad, status-policy-bg #2a283a to #272537, status-run-ink #31748f to #5598b3, tile-blue #31748f to #3a7d98, heat-1 #2c283d to #2b273c, heat-3 #7a6994 to #66587d, code-line-number #86829f to #9591ae, code-key #61809d to #7695b2.
  */
 [data-theme="rose-pine"] {
   --ofs-surface-window: light-dark(#faf4ed, #191724);
@@ -1200,6 +1290,7 @@
   --ofs-line-strong: light-dark(#464261, #e0def4);
   --ofs-line-wire: light-dark(#a8a3ae, #7f7d90);
   --ofs-line-gate: light-dark(#ea9d34, #f6c177);
+  --ofs-line-queued: light-dark(#b4c7cc, #253b50);
   --ofs-accent: light-dark(#7b6594, #c4a7e7);
   --ofs-accent-ring: light-dark(#8878a1, #b29ed2);
   --ofs-accent-wash: light-dark(#f2ebea, #332e44);
@@ -1227,12 +1318,21 @@
   --ofs-status-held-tile: light-dark(#f2ede9, #2a283a);
   --ofs-status-held-line: light-dark(#d0cbd1, #474459);
   --ofs-status-held-ink: light-dark(#6a6684, #938fad);
+  --ofs-status-checkpoint: light-dark(#755f8e, #c4a7e7);
+  --ofs-status-checkpoint-bg: light-dark(#f2ebea, #332e44);
+  --ofs-status-checkpoint-line: light-dark(#d8cdd9, #594d6f);
+  --ofs-status-policy: light-dark(#6d6987, #938fad);
+  --ofs-status-policy-ink: light-dark(#65617f, #b0adc8);
+  --ofs-status-policy-bg: light-dark(#f8f3ed, #272537);
+  --ofs-status-policy-line: light-dark(#d0cbd1, #474459);
   --ofs-status-fix: light-dark(#c5706c, #ebbcba);
   --ofs-status-fix-bg: light-dark(#faece5, #37303f);
   --ofs-status-run-bg: light-dark(#e5e9e6, #21273a);
   --ofs-status-run-ink: light-dark(#286983, #5598b3);
   --ofs-banner-fix-bg: light-dark(#fbeee7, #332d3c);
   --ofs-banner-fix-ink: light-dark(#975a60, #e8c6cb);
+  --ofs-banner-fix-line: light-dark(#f1d0ca, #66555f);
+  --ofs-banner-fix-note: light-dark(#9c575a, #e9c3c6);
   --ofs-banner-fail-bg: light-dark(#f9eee9, #2f2436);
   --ofs-banner-fail-ink: light-dark(#98566f, #e985a6);
   --ofs-banner-fail-link: light-dark(#786291, #c4a7e7);
