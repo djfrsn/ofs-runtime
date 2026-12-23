@@ -33,7 +33,7 @@ const isSet = (value: string | undefined): boolean =>
  * task's log, which carries the gate as it was declared when it opened: a gate answered today is
  * the gate the worker presented, whatever the factory's files say now.
  */
-export function personOnly(store: Store, gate: GateRecord): boolean {
+function personOnly(store: Store, gate: GateRecord): boolean {
   return store
     .eventsOf(gate.taskId, ["gate.opened"])
     .some(

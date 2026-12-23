@@ -32,7 +32,7 @@ export class ActRefused extends HttpError {
 }
 
 /** `ofs answer` for this gate and choice; the text and the criteria are the person's to add. */
-export const answerCommand = (body: Pick<AnswerBody, "gate" | "choice">) =>
+const answerCommand = (body: Pick<AnswerBody, "gate" | "choice">) =>
   [
     "ofs",
     "answer",

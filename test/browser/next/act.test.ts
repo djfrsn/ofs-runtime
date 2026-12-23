@@ -24,7 +24,7 @@ const PAGE = join(import.meta.dirname, "../../../dist/app/page");
 
 let browser: Browser;
 beforeAll(async () => {
-  const channel = process.env.OFS_UI_BROWSER ?? "chrome";
+  const channel = process.env["OFS_UI_BROWSER"] ?? "chrome";
   browser = await chromium.launch(channel === "chromium" ? {} : { channel });
 });
 afterAll(() => browser?.close());

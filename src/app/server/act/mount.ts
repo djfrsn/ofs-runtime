@@ -13,7 +13,7 @@ import { ActRefused, recordAnswer } from "./answer.js";
 import { ownPageOnly, smallBodyOnly } from "./guard.js";
 
 /** Every address under this is an act: nothing under it is read. */
-export const ACT_ROUTES = "/api/act/*";
+const ACT_ROUTES = "/api/act/*";
 
 interface Acting {
   /** The environment the server was started in: the runtime of an act is opened over it. */
