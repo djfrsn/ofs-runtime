@@ -155,7 +155,9 @@ export const CasesDone = (props: {
     onToggle={(event) => props.onOpen?.(event.currentTarget.open)}
   >
     <summary className="kit-cases-done-row">
-      <Icon name="next" size="small" />
+      <span className="kit-cases-done-turn">
+        <Icon name="next" size="small" />
+      </span>
       <span className="kit-cases-done-title">{props.title}</span>
       {props.count !== undefined && (
         <span className="kit-cases-done-count">

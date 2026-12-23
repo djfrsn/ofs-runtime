@@ -74,7 +74,8 @@
 /* The state beside a name: as low as its line, with the room the design gives its mark. */
 .kit-case-line > .kit-pill,
 .kit-page-head .kit-fact-line > .kit-pill {
-  min-height: var(--ofs-size-line-row);
+  height: var(--ofs-size-line-row);
+  min-height: 0;
   padding: var(--ofs-pad-status);
   gap: var(--ofs-size-count-gap);
 }
@@ -138,13 +139,14 @@
   display: none;
 }
 
-.kit-cases-done-row > .kit-icon {
+.kit-cases-done-turn {
+  display: flex;
   flex: none;
   color: var(--ofs-ink-500);
   transition: rotate var(--ofs-duration-hover) var(--ofs-ease);
 }
 
-.kit-cases-done[open] > .kit-cases-done-row > .kit-icon {
+.kit-cases-done[open] > .kit-cases-done-row > .kit-cases-done-turn {
   rotate: 90deg;
 }
 
@@ -159,6 +161,7 @@
   color: var(--ofs-ink-500);
   font: var(--ofs-text-micro);
   font-variant-numeric: var(--ofs-numeric-in-place);
+  line-height: var(--ofs-line-single);
 }
 
 .kit-cases-done-beside {
@@ -167,6 +170,7 @@
   flex: 1;
   color: var(--ofs-ink-quiet);
   font: var(--ofs-text-note);
+  line-height: var(--ofs-line-single);
   text-align: end;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -181,5 +185,17 @@
 @media (prefers-reduced-motion: reduce) {
   .kit-cases-done-row > .kit-icon {
     transition: none;
+  }
+}
+
+/* What opens rises into its place; it closes in one frame, as the browser closes it. */
+.kit-cases-done[open] > :not(summary) {
+  transition:
+    opacity var(--ofs-duration-popup) var(--ofs-ease),
+    translate var(--ofs-duration-popup) var(--ofs-ease);
+
+  @starting-style {
+    opacity: 0;
+    translate: 0 var(--ofs-space-2);
   }
 }

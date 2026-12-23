@@ -219,8 +219,7 @@
 
   /* A page of cases: its head, the rows of a card, and the cards beside them. */
   --ofs-size-about: 640px;
-  --ofs-size-aside: 298px;
-  --ofs-size-aside-gap: 26px;
+  --ofs-size-aside: 300px;
   --ofs-size-aside-stacks: 900px;
   --ofs-pad-case: 14px 16px;
   --ofs-pad-case-head: 14px 16px 12px;

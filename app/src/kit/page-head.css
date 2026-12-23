@@ -15,7 +15,7 @@
   display: inline-flex;
   align-items: center;
   justify-self: start;
-  color: var(--ofs-ink-500);
+  color: var(--ofs-ink-quiet);
   font: var(--ofs-text-secondary);
   gap: var(--ofs-space-2);
   line-height: var(--ofs-size-line-row);
@@ -80,6 +80,16 @@
   font-variant-numeric: var(--ofs-numeric-in-place);
   gap: var(--ofs-space-1) var(--ofs-size-count-gap);
   line-height: var(--ofs-size-line-row);
+}
+
+/* Under a title the line is as high as its letters, so what follows stands where the design has it. */
+.kit-page-head > .kit-fact-line {
+  line-height: var(--ofs-line-single);
+}
+
+/* The lines of one thing are as high as a badge, with one in them or without. */
+.kit-page-head:not(:has(.kit-page-about)) > .kit-fact-line {
+  min-height: var(--ofs-size-pill);
 }
 
 .kit-fact-line > .kit-icon {

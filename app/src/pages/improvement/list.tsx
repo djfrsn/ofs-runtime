@@ -206,7 +206,7 @@ function Done({ loading, data }: Part) {
 }
 
 /** What repeats in the log, each pattern with how far it is towards a proposal. */
-function Next({ loading, data }: Part) {
+function Next({ loading, data, hold }: Part & { readonly hold: Hold }) {
   const meters = useMemo(
     () => data.patterns.map((pattern) => meterOf(pattern, data.settings)),
     [data],
@@ -233,11 +233,13 @@ function Next({ loading, data }: Part) {
       }
     >
       <Awaited loading={loading} label="Loading the patterns">
-        <MeterList
-          label="What repeats in this factory's log"
-          meters={shown}
-          empty="Nothing repeats in this factory's log yet"
-        />
+        <div {...hold}>
+          <MeterList
+            label="What repeats in this factory's log"
+            meters={shown}
+            empty="Nothing repeats in this factory's log yet"
+          />
+        </div>
       </Awaited>
     </Section>
   );
@@ -279,11 +281,17 @@ export function ListPage(props: {
   const loading = known === undefined;
   const all = known ?? PLACEHOLDER;
   const still = useStill(all.proposals);
+  const stillPatterns = useStill(all.patterns);
   const data = useMemo(
-    () => ({ ...all, proposals: [...still.rows] }),
-    [all, still.rows],
+    () => ({
+      ...all,
+      proposals: [...still.rows],
+      patterns: [...stillPatterns.rows],
+    }),
+    [all, still.rows, stillPatterns.rows],
   );
   const part = { loading, data };
+  const waiting = still.waiting + stillPatterns.waiting;
   const head = (
     <PageHead
       title={props.title}
@@ -333,12 +341,12 @@ export function ListPage(props: {
           label="What comes next, and what it costs"
           aside={
             <>
-              <Next {...part} />
+              <Next {...part} hold={stillPatterns.hold} />
               <Costs {...part} />
             </>
           }
         >
-          <ToReview {...part} hold={still.hold} waiting={still.waiting} />
+          <ToReview {...part} hold={still.hold} waiting={waiting} />
           <InFlight />
           <Done {...part} />
         </WithAside>

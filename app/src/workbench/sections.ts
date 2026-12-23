@@ -15,6 +15,11 @@ import { DISCLOSURE_STATES } from "../kit/disclosure.bench.tsx";
 import { FACTS_STATES } from "../kit/facts.bench.tsx";
 import { FIELD_STATES } from "../kit/field.bench.tsx";
 import { FILTER_STATES } from "../kit/filter.bench.tsx";
+import {
+  CASE_LIST_STATES,
+  PAGE_HEAD_STATES,
+  SIDE_LISTS_STATES,
+} from "../kit/case-parts.bench.tsx";
 import { IMPROVEMENT_PARTS_STATES } from "../kit/improvement-parts.bench.tsx";
 import { KEY_VALUE_STATES } from "../kit/key-value.bench.tsx";
 import {
@@ -126,6 +131,9 @@ export const SECTIONS: readonly BenchSection[] = [
     states: IMPROVEMENT_PARTS_STATES,
     on: ["window"],
   },
+  { id: "page-head", title: "Page head", states: PAGE_HEAD_STATES },
+  { id: "case-list", title: "CaseList", states: CASE_LIST_STATES },
+  { id: "side-lists", title: "Lists beside", states: SIDE_LISTS_STATES },
   { id: "timeline", title: "Timeline", states: TIMELINE_STATES },
   { id: "chart", title: "Chart", states: CHART_STATES },
   // Not a component: views as data, each drawn from its file.
