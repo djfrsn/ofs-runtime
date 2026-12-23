@@ -66,7 +66,8 @@ describe("every state of the Settings page", () => {
             await expect
               .poll(() => mainText(page), { timeout: 20_000 })
               .toMatch(words);
-            await settled(page);
+            // A state that is loading keeps its read open, by design.
+            await settled(page, { reading: state.endsWith("loading") });
             mkdirSync(SHOTS, { recursive: true });
             await page.screenshot({
               path: join(SHOTS, `next-settings-${state}-${colorScheme}.png`),

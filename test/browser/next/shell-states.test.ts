@@ -63,6 +63,12 @@ const seen = (page: Page, part: string) =>
     `(() => { const part = document.querySelector('${part}'); return part === null ? '' : part.innerText.replace(/\\s+/g, ' ').trim(); })()`,
   );
 
+/**
+ * The made-up frame has no answer for what the page inside it asks, and the page asks a second
+ * time a second later: here the frame is what is read, and that read is not waited for.
+ */
+const FRAME_ALONE = { reading: true } as const;
+
 describe("every state of the frame", () => {
   for (const colorScheme of ["light", "dark"] as const)
     it.each(STATES)(
@@ -74,7 +80,7 @@ describe("every state of the frame", () => {
             await expect
               .poll(() => seen(page, part), { timeout: 10_000 })
               .toMatch(words);
-            await settled(page);
+            await settled(page, FRAME_ALONE);
             mkdirSync(SHOTS, { recursive: true });
             await page.screenshot({
               path: join(SHOTS, `next-shell-${state}-${colorScheme}.png`),

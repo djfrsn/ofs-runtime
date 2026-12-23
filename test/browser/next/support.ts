@@ -62,15 +62,58 @@ interface Opened {
   recorded?: boolean;
 }
 
-/** Lets what is shown with the page come to rest, so only what a test does moves. */
-export const settled = (page: Page) =>
+/**
+ * What keeps the page from being at rest, read in the page; "" when nothing does. In order: a font
+ * that is still loading (text is laid out again when it comes); a read the page waits for (the
+ * root has `data-reading` while one is under way, `app/src/data/reading.ts`); an animation or a
+ * transition that ends; and a box that is not where it was a frame before.
+ */
+const unrest = (awaitsReads: boolean) => `(async () => {
+  await document.fonts.ready;
+  const held = () => {
+    if (document.fonts.status !== 'loaded') return 'a font is loading';
+    if (${awaitsReads} && document.documentElement.hasAttribute('data-reading')) return 'a read is under way';
+    const moving = document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).length;
+    return moving === 0 ? '' : moving + ' animations run';
+  };
+  const boxes = () => {
+    let all = '';
+    for (const part of document.body.querySelectorAll('*')) {
+      // What is not drawn is not laid out for this: to measure inside a closed part would give
+      // it its style early, and what opens it would then find nothing to begin from.
+      if (!part.checkVisibility()) continue;
+      const { x, y, width, height } = part.getBoundingClientRect();
+      all += x + ',' + y + ',' + width + ',' + height + ';';
+    }
+    return all;
+  };
+  const first = held();
+  if (first !== '') return first;
+  const before = boxes();
+  await new Promise((frame) => requestAnimationFrame(() => requestAnimationFrame(frame)));
+  return held() || (boxes() === before ? '' : 'a box moved between two frames');
+})()`;
+
+interface Rest {
+  /**
+   * For a state that is shown while a read is under way and never ends (a page that is loading,
+   * by design): the read is not waited for. Everything else is.
+   */
+  reading?: boolean;
+}
+
+/**
+ * Waits until the page is at rest: the state a test of sizes, of a picture or of what moves claims
+ * to read. The one way of the suite to do so; every such test goes through it before it measures.
+ * It waits as long as a locator waits for its element, and then says what was not at rest.
+ */
+export const settled = (page: Page, { reading = false }: Rest = {}) =>
   expect
-    .poll(() =>
-      page.evaluate<number>(
-        "document.getAnimations().filter((a) => a.effect.getComputedTiming().iterations !== Infinity).length",
-      ),
-    )
-    .toBe(0);
+    .poll(() => page.evaluate<string>(unrest(!reading)), {
+      message: "the page is at rest",
+      timeout: 30_000,
+    })
+    .toBe("");
 
 /** Waits for what a section mounts after the page itself: a popup held open, a chart's values. */
 async function allMounted(page: Page, id: string): Promise<void> {
