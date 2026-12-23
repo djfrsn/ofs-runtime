@@ -77,7 +77,7 @@ export const DocumentShown = (props: {
   readonly open?: string | undefined;
   readonly children: ReactNode;
 }) => (
-  <section className="ofs-documents-shown" aria-label={props.name}>
+  <div className="ofs-documents-shown" role="group" aria-label={props.name}>
     <div className="ofs-documents-bar">
       <span className="ofs-documents-name" title={props.name}>
         {props.name}
@@ -106,7 +106,7 @@ export const DocumentShown = (props: {
       </span>
     </div>
     {props.children}
-  </section>
+  </div>
 );
 
 /**

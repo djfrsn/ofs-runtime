@@ -17,7 +17,7 @@ export const WaitCard = (props: {
   readonly children: ReactNode;
 }) => (
   <li className="ofs-wait">
-    <section aria-label={`A stage that waits: ${props.name}`}>
+    <div role="group" aria-label={`A stage that waits: ${props.name}`}>
       <div className="ofs-wait-head">
         <span className="ofs-wait-head-tile">
           <RecordIcon name="clock" />
@@ -25,12 +25,12 @@ export const WaitCard = (props: {
         <code title={props.name}>{props.name}</code>
         <span className="ofs-wait-kind">{props.chip}</span>
         <span className="ofs-wait-state">
-          <span className="ofs-wait-dot kit-live" />
+          <span className="ofs-wait-dot kit-live" data-state="run" />
           Waiting <span className="ofs-wait-since">{props.since}</span>
         </span>
       </div>
       <div className="ofs-wait-body">{props.children}</div>
-    </section>
+    </div>
   </li>
 );
 

@@ -26,6 +26,7 @@ export const SECTIONS: DrawnSection[] = [
   {
     id: "wait-card",
     surfaces: PAPER,
+    live: true,
     states: [
       "waiting, with a note",
       "waiting, with no limit and no run yet",

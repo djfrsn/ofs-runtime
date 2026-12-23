@@ -1,7 +1,7 @@
 @import "./kit.css";
 @import "../styles/tokens/parts/wait-card.css";
 
-.ofs-wait > section {
+.ofs-wait > [role="group"] {
   overflow: hidden;
   margin: var(--ofs-size-count-gap) 0;
   border: var(--ofs-border-width) solid var(--ofs-line-hairline);
