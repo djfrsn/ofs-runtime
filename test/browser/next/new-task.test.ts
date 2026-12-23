@@ -347,11 +347,11 @@ describe("what a person does there", () => {
 
 /** A promise that waits until it is told to go on. */
 function held() {
-  let resolve = () => {};
+  const waiting: (() => void)[] = [];
   const promise = new Promise<void>((go) => {
-    resolve = go;
+    waiting.push(go);
   });
-  return { promise, resolve: () => resolve() };
+  return { promise, resolve: () => waiting.forEach((go) => go()) };
 }
 
 /** Everything of the page that has a place, but the chip whose words the server gives. */
