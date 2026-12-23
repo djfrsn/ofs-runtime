@@ -33,6 +33,11 @@ export interface PageModule {
    * the top bar. Where it gives any, the frame draws no title, and the page draws its own.
    */
   readonly crumbs?: (props: PageProps) => readonly Crumb[];
+  /**
+   * The page takes the whole page area, to its edges, and scrolls what is in it by itself: a
+   * drawing with a panel beside it. Its title is then read from the top bar, and is not drawn.
+   */
+  readonly fill?: boolean;
 }
 
 export interface PageEntry {
@@ -57,6 +62,7 @@ export const BUILT_PAGES: readonly PageEntry[] = [
     places: true,
     load: () => import("./improvement/improvement.tsx"),
   },
+  { id: "blueprint", load: () => import("./blueprint/blueprint.tsx") },
   {
     id: "benchmarks",
     places: true,

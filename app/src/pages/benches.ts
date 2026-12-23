@@ -8,3 +8,4 @@ export { IMPROVEMENT_BENCH as improvement } from "./improvement/improvement.benc
 export { BENCHMARKS_BENCH as benchmarks } from "./benchmarks/benchmarks.bench.ts";
 export { SCORERS_BENCH as scorers } from "./scorers/scorers.bench.ts";
 export { TASKS_BENCH as tasks } from "./tasks/tasks.bench.ts";
+export { BLUEPRINT_BENCH as blueprint } from "./blueprint/blueprint.bench.ts";

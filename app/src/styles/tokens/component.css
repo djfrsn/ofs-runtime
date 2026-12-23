@@ -111,6 +111,17 @@
   --ofs-pad-line: 14px 18px;
   /* The page area: with the hairline at its start, 34 from the sidebar to what is in it. */
   --ofs-pad-page: 24px 31px 24px 33px;
+  /* The canvas of a blueprint: its drawing begins under the controls that float over it. */
+  --ofs-pad-canvas: 72px 32px 64px;
+  /* A view's name in the pill that switches between them, at each side. */
+  --ofs-pad-view: 14px;
+  /* The panel beside the canvas: its head, its body, and a row of one of its lists. */
+  --ofs-pad-inspector-head: 16px 18px 0;
+  --ofs-pad-inspector-body: 14px 18px 22px;
+  --ofs-pad-inspector-row: 6px 4px;
+  --ofs-size-inspector-tile: 30px;
+  /* The paper on a canvas that has no drawing: as wide as a line reads well. */
+  --ofs-size-sheet: 640px;
 
   /* A row of what waits, from one to the next; the mark before it; a banner in a card. */
   --ofs-size-wait: 50px;

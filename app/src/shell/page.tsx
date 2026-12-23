@@ -132,6 +132,13 @@ function BuiltPage(props: {
       rest={at.rest}
     />
   );
+  if (data?.fill === true)
+    return (
+      <div className="shell-fill">
+        <h1 className="shell-fill-title">{title}</h1>
+        {page}
+      </div>
+    );
   if (entry.bare && data !== undefined) return page;
   if (data?.crumbs !== undefined && data.crumbs(at).length > 0) return page;
   return (

@@ -8,6 +8,7 @@ import { z } from "zod";
 import { AcpAgentDriver } from "../../src/harness/driver.js";
 import { HarnessError } from "../../src/harness/errors.js";
 import type { HarnessEvent } from "../../src/harness/events.js";
+import type { OpenedSession } from "../../src/model/types.js";
 import { mockAdapter, tempDir, turn, worker } from "./helpers.js";
 
 let work: ReturnType<typeof tempDir>;
@@ -64,17 +65,26 @@ describe("the reasoning level of an adapter that also passes it in the environme
     return driver;
   }
 
-  it("runs the turn when the agent offers no option, and records the way", async () => {
+  // What a model newer than the agent's list ran at was not recorded at all (D-level-env-1).
+  it("runs the turn when the agent offers no option, and records the level and the way", async () => {
     const events: HarnessEvent[] = [];
     const asked = worker({}, { reasoningLevel: "high" });
     const driver = envDriver({ MOCK_EFFORT: "0" }, events);
+    const opened: OpenedSession[] = [];
     const result = await driver.runTurn(
-      turn(work.dir, "@env", { worker: asked }),
+      turn(work.dir, "@env", {
+        worker: asked,
+        onSession: (session) => opened.push(session),
+      }),
     );
+    // What `session.configured` is written from, before the prompt.
+    expect(opened.map((session) => session.reasoning)).toEqual([
+      { level: "high", source: "selected" },
+    ]);
     expect(z.array(z.string()).parse(JSON.parse(result.text))).toContain(
       "MOCK_LEVEL_FROM_ENV",
     );
-    expect(result).not.toHaveProperty("reasoning");
+    expect(result.reasoning).toEqual({ level: "high", source: "selected" });
     expect(events).toContainEqual(
       expect.objectContaining({
         type: "config",
@@ -117,6 +127,7 @@ describe("the reasoning level of an adapter that also passes it in the environme
     const result = await envDriver({ MOCK_EFFORT: "0" }).runTurn(
       turn(work.dir, "@env"),
     );
+    expect(result).not.toHaveProperty("reasoning");
     expect(z.array(z.string()).parse(JSON.parse(result.text))).not.toContain(
       "MOCK_LEVEL_FROM_ENV",
     );

@@ -67,7 +67,7 @@ const KIT: Drawn[] = [
   },
 ];
 
-/** `measure-pages.test.ts` has what is drawn of the two pages. Benchmarks stands before the Dashboard. */
+/** `measure-pages.test.ts` has what is drawn of the two pages. Benchmarks stands before the Blueprint. */
 const BENCHMARKS: Drawn = {
   id: "benchmarks",
   surfaces: ["window"],
@@ -123,7 +123,7 @@ function withMeasure(sections: DrawnSection[]): DrawnSection[] {
   const all = [...sections];
   all.splice(all.findIndex(({ id }) => id === "chart") + 1, 0, ...KIT);
   all.splice(
-    all.findIndex(({ id }) => id === "dashboard"),
+    all.findIndex(({ id }) => id === "blueprint"),
     0,
     BENCHMARKS,
   );
