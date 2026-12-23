@@ -22,7 +22,7 @@ test("the pages come in the order of the design; one that is not built has no ad
     ["Blueprint", `/${FACTORY}/blueprint`],
     ["Workers", undefined],
     ["Automations", undefined],
-    ["Scorers", undefined],
+    ["Scorers", `/${FACTORY}/scorers`],
     ["Self-improvement", `/${FACTORY}/improvement`],
     ["Benchmarks", `/${FACTORY}/benchmarks`],
     ["Metrics", `/${FACTORY}/metrics`],

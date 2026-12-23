@@ -1,0 +1,5 @@
+/* Layer 3, for one part: what `kit/file-text.css` alone uses. */
+:root {
+  --ofs-pad-file: 16px;
+  --ofs-line-file: 1.65;
+}

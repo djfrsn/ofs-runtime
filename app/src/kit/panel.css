@@ -1,0 +1,197 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/panel.css";
+
+.ofs-panel {
+  min-width: 0;
+  box-sizing: border-box;
+  padding: var(--ofs-space-6);
+}
+
+.ofs-panel-head {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ofs-space-2) var(--ofs-space-4);
+}
+
+.ofs-panel-words {
+  display: grid;
+  min-width: 0;
+  gap: var(--ofs-size-fact-close);
+}
+
+.ofs-panel-title {
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-panel-title);
+  overflow-wrap: anywhere;
+}
+
+.ofs-panel-under {
+  margin: 0;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  line-height: var(--ofs-size-note-line);
+  overflow-wrap: anywhere;
+}
+
+.ofs-panel-action {
+  display: flex;
+  flex: none;
+  align-items: center;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+  gap: var(--ofs-space-2);
+}
+
+.ofs-panel-body {
+  min-width: 0;
+  margin-top: var(--ofs-space-4);
+}
+
+.ofs-panel[data-close] > .ofs-panel-body {
+  margin-top: var(--ofs-space-3);
+}
+
+/* One of two side by side: less room, and the title on a line as high as a sentence's. */
+.ofs-panel[data-look="snug"] {
+  padding: var(--ofs-space-4);
+}
+
+.ofs-panel[data-look="snug"] .ofs-panel-title {
+  line-height: var(--ofs-size-panel-snug-line);
+}
+
+.ofs-panel[data-look="snug"] > .ofs-panel-body {
+  margin-top: var(--ofs-space-3);
+}
+
+/* A table reaches the edges: the head keeps the card's room, the table has its own. */
+.ofs-panel[data-flush] {
+  overflow: hidden;
+  padding: 0;
+}
+
+.ofs-panel[data-flush] > .ofs-panel-head {
+  padding: var(--ofs-space-4) var(--ofs-space-4) 0;
+}
+
+.ofs-panel[data-flush] > .ofs-panel-body {
+  margin-top: var(--ofs-size-fact-close);
+}
+
+/* Two cards side by side, the first the wider; one under the other where the page is narrow. */
+.ofs-panels {
+  display: grid;
+  min-width: 0;
+  gap: var(--ofs-space-4);
+}
+
+.ofs-panels[data-split="lead"] {
+  grid-template-columns: minmax(0, 13fr) minmax(0, 8fr);
+}
+
+.ofs-panels[data-split="even"] {
+  grid-template-columns: minmax(0, 31fr) minmax(0, 30fr);
+}
+
+.ofs-panels[data-narrow] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ofs-panels > * {
+  min-width: 0;
+}
+
+.ofs-group {
+  min-width: 0;
+}
+
+.ofs-group-head {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  margin: 0 0 var(--ofs-space-3);
+  gap: 0 var(--ofs-space-2);
+}
+
+.ofs-group-title {
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-panel-title);
+  line-height: var(--ofs-size-line-said);
+}
+
+.ofs-group-note {
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+}
+
+.ofs-panel-foot {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  padding-top: var(--ofs-space-3);
+  border-top: var(--ofs-border-width) solid var(--ofs-line-quiet);
+  margin-top: var(--ofs-space-4);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-space-2) var(--ofs-space-6);
+  line-height: var(--ofs-size-foot-line);
+  overflow-wrap: anywhere;
+}
+
+/* A fact that is a sentence has a line of its own. */
+.ofs-panel-foot > [data-line] {
+  flex-basis: 100%;
+}
+
+/* What is named for something, and its number at the line's end: one under the other. */
+.ofs-panel-lines {
+  margin: 0;
+}
+
+.ofs-panel-lines > div {
+  display: grid;
+  align-items: center;
+  padding: var(--ofs-pad-panel-line);
+  border-top: var(--ofs-border-width) solid var(--ofs-line-quiet);
+  column-gap: var(--ofs-space-3);
+  grid-template-columns: minmax(0, 1fr) auto;
+  row-gap: var(--ofs-size-under-gap);
+}
+
+.ofs-panel-lines dt {
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+  line-height: var(--ofs-size-kpi-label-line);
+}
+
+.ofs-panel-lines dd {
+  overflow: hidden;
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-panel-line-name);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-panel-lines dd[data-at="end"] {
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-secondary);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  grid-area: 1 / 2 / span 2;
+}
+
+.ofs-panel-lines [data-off] {
+  color: var(--ofs-ink-disabled);
+}
+
+/* Facts in it stand as close as the words of one line, as the boards write them. */
+.ofs-panel .ofs-facts {
+  --ofs-size-fact-gap: var(--ofs-size-fact-close);
+}

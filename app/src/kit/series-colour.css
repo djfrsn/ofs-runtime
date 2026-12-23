@@ -1,0 +1,36 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/series-colour.css";
+
+/*
+ * The colour of one thing among several, by its place, in the order of the boards of the Scorers
+ * and the Benchmarks pages. Whatever has `data-series` draws in `--series`; past the sixth, ink.
+ */
+[data-series] {
+  --series: var(--ofs-ink-500);
+  --series-type: var(--ofs-ink-500);
+}
+
+[data-series="1"] {
+  --series: var(--ofs-chart-purple);
+  --series-type: var(--ofs-chart-purple-type);
+}
+
+[data-series="2"] {
+  --series: var(--ofs-chart-green);
+  --series-type: var(--ofs-chart-green-type);
+}
+
+[data-series="3"] {
+  --series: var(--ofs-chart-blue);
+  --series-type: var(--ofs-chart-blue-type);
+}
+
+[data-series="4"] {
+  --series: var(--ofs-chart-orange);
+  --series-type: var(--ofs-chart-orange-type);
+}
+
+[data-series="5"] {
+  --series: var(--ofs-chart-pink);
+  --series-type: var(--ofs-chart-pink-type);
+}

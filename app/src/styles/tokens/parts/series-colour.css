@@ -1,0 +1,28 @@
+/* Layer 3, for one part: what `kit/series-colour.css` alone uses. */
+:root {
+  --ofs-chart-purple-type: color-mix(
+    in srgb,
+    var(--ofs-chart-purple) 62%,
+    var(--ofs-ink-900)
+  );
+  --ofs-chart-green-type: color-mix(
+    in srgb,
+    var(--ofs-chart-green) 62%,
+    var(--ofs-ink-900)
+  );
+  --ofs-chart-blue-type: color-mix(
+    in srgb,
+    var(--ofs-chart-blue) 62%,
+    var(--ofs-ink-900)
+  );
+  --ofs-chart-orange-type: color-mix(
+    in srgb,
+    var(--ofs-chart-orange) 62%,
+    var(--ofs-ink-900)
+  );
+  --ofs-chart-pink-type: color-mix(
+    in srgb,
+    var(--ofs-chart-pink) 62%,
+    var(--ofs-ink-900)
+  );
+}

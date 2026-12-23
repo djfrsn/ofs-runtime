@@ -1,0 +1,258 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/rows.css";
+
+@import "./series-colour.css";
+
+.ofs-rows {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-secondary);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  table-layout: fixed;
+}
+
+.ofs-rows-opens {
+  width: var(--ofs-size-rows-opens);
+}
+
+.ofs-rows :is(th, td) {
+  overflow: hidden;
+  box-sizing: border-box;
+  padding: 0 var(--ofs-space-3);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.ofs-rows:not([data-look="wide"]) :is(th, td):not(.ofs-rows-toggle) {
+  padding: 0 var(--ofs-space-2);
+}
+
+.ofs-rows:not([data-look="wide"])
+  :is(th, td):first-child:not(.ofs-rows-toggle) {
+  padding-left: var(--ofs-space-3);
+}
+
+.ofs-rows:not([data-look="wide"]) :is(th, td):last-child {
+  padding-right: var(--ofs-space-3);
+}
+
+.ofs-rows[data-look="wide"] :is(th, td) {
+  padding: 0 var(--ofs-space-4);
+}
+
+.ofs-rows[data-look="wide"] td {
+  height: var(--ofs-size-row-47);
+  font: var(--ofs-text-lead);
+}
+
+.ofs-rows :is(th, td)[data-end] {
+  text-align: right;
+}
+
+.ofs-rows th {
+  height: var(--ofs-size-rows-head);
+  border-bottom: var(--ofs-border-width) solid var(--ofs-line-edge);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-nav-count);
+  white-space: nowrap;
+}
+
+.ofs-rows td {
+  height: var(--ofs-size-row-49);
+  border-bottom: var(--ofs-border-width) solid var(--ofs-line-quiet);
+}
+
+/* A card by itself: its head is lower. */
+.ofs-rows[data-look="wide"] th {
+  height: var(--ofs-size-row-34);
+}
+
+.ofs-rows tbody > tr:last-child > td {
+  border-bottom: 0;
+}
+
+/* A row with a second line in a cell is as high as the two. */
+.ofs-rows tr:has(.ofs-rows-under) > td {
+  height: var(--ofs-size-row-two);
+}
+
+.ofs-rows[data-look="wide"] tr:has(.ofs-rows-under) > td {
+  height: var(--ofs-size-row-two-wide);
+}
+
+.ofs-rows tr[data-link],
+.ofs-rows tr[data-opens] {
+  position: relative;
+  cursor: pointer;
+}
+
+.ofs-rows tr:is([data-link], [data-opens]):is(:hover, [data-force="hover"] *) {
+  background: var(--ofs-surface-row);
+}
+
+.ofs-rows-line {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--ofs-space-2);
+}
+
+.ofs-rows td[data-end] .ofs-rows-line {
+  justify-content: flex-end;
+}
+
+.ofs-rows-text {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-rows-text[data-strong] {
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-row-title);
+}
+
+.ofs-rows-text[data-mono] {
+  font: var(--ofs-text-mono-id);
+}
+
+.ofs-rows-text[data-mono]:not([data-strong]) {
+  font: var(--ofs-text-mono-code);
+}
+
+/* The whole row is the link: its name is the link, and what it covers is the row. */
+.ofs-rows-link {
+  display: flex;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.ofs-rows-link::after {
+  position: absolute;
+  content: "";
+  inset: 0;
+}
+
+.ofs-rows-link:focus-visible {
+  outline: none;
+}
+
+.ofs-rows-link:focus-visible::after {
+  border-radius: var(--ofs-radius-xs);
+  outline: var(--ofs-focus-ring);
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+.ofs-rows-dot {
+  width: var(--ofs-size-row-dot);
+  height: var(--ofs-size-row-dot);
+  flex: none;
+  border-radius: var(--ofs-radius-pill);
+  background: var(--series);
+}
+
+.ofs-rows-under {
+  display: block;
+  overflow: hidden;
+  margin-top: var(--ofs-border-width);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-rows-under > [data-mono] {
+  font: var(--ofs-text-mono-micro);
+  font-size: var(--ofs-size-row-pill-type);
+}
+
+.ofs-rows-none {
+  color: var(--ofs-ink-quiet);
+}
+
+.ofs-rows-empty {
+  color: var(--ofs-ink-500);
+}
+
+.ofs-rows-toggle {
+  padding-right: 0;
+}
+
+.ofs-rows .ofs-rows-toggle {
+  padding: 0 0 0 var(--ofs-space-2);
+  text-align: center;
+}
+
+.ofs-rows-toggle > button {
+  display: inline-flex;
+  width: var(--ofs-size-hit);
+  height: var(--ofs-size-hit);
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-sm);
+  background: none;
+  color: var(--ofs-ink-500);
+  cursor: pointer;
+}
+
+.ofs-rows-toggle > button:focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+.ofs-rows tr[data-open] > td {
+  border-bottom-color: transparent;
+}
+
+.ofs-rows-more > td {
+  height: auto;
+  padding-top: var(--ofs-space-3);
+  padding-bottom: var(--ofs-space-3);
+  background: var(--ofs-surface-row);
+  animation: ofs-rows-more var(--ofs-duration-popup) var(--ofs-ease);
+}
+
+.ofs-rows tr[data-open] {
+  background: var(--ofs-surface-row);
+}
+
+@keyframes ofs-rows-more {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--ofs-space-2)));
+  }
+}
+
+.ofs-rows-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-micro);
+  gap: var(--ofs-space-2) var(--ofs-space-6);
+}
+
+.ofs-rows-fact > strong {
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-strong-micro);
+}
+
+.ofs-rows-fact > strong[data-mono] {
+  font: var(--ofs-text-mono-note);
+  font-weight: var(--ofs-text-mono-id-weight);
+}
+
+.ofs-rows-box {
+  overflow: hidden;
+  padding: 0;
+}
+
+/* In a row a state's pill is lower, as the boards have it. */
+.ofs-rows .kit-pill {
+  min-height: var(--ofs-size-pill-small);
+}

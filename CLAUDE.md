@@ -48,10 +48,12 @@ started them read only their stage times.
    conflicts in the last of them alone.
    Two tasks that each add to one new library (a kit of components) also meet where no file
    does: name the shared pieces in both requests and which task owns each, or run them one after
-   another. Move the main checkout only when no task is open, one at a gate included.
+   another. Move the main checkout only when no task is open; one at a gate, and one that is
+   landing (in `land` or `merge`), count as open.
 2. **A watch is always running.** Every task that is not ended is covered by a running wait, for
    every state it can stop in, the gate included. When a wait fires for one task, start it again
-   for the others in the same step.
+   for the others in the same step. A task that waits in `land` is landing: read its `waiting`
+   line (`ofs show`), and do not enqueue or merge its pull request by hand.
 3. **Look inside, on a schedule.** At least every 30 minutes while a task runs, read for each
    running task: how long its current turn has lasted, how many times its agent has run the whole
    suite in that turn, and when it last changed a file. Read the machine's load with them.
@@ -61,6 +63,11 @@ started them read only their stage times.
      change: the agent is looping. Stop waiting.
    - A check that fails twice on tests the change did not touch: the machine is the cause.
    - A gate open for more than 15 minutes: verify it now, and say so to the owner.
+   - A `waiting:` line unchanged for 60 minutes, or a ship gate reopened with a failed landing:
+     read the failed checks in the note. Run them again on the forge and answer `ship`, or answer
+     `rework`.
+   - A task in `merge` (`waiting: a person must merge`): it reached the visit limit of `land`
+     and a person accepted; enqueue that pull request.
 5. **What to do when a limit is passed.** Tell the owner in one message what was measured and
    what is proposed. Cancelling and retrying are a person's commands: ask for them with the exact
    command. Take the finished work from the task's worktree into a pull request and let CI judge

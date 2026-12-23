@@ -1,3 +1,8 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/sparkline.css";
+
+@import "./series-colour.css";
+
 .ofs-sparkline {
   display: block;
   overflow: visible;
@@ -11,4 +16,25 @@
 
 .ofs-sparkline path {
   vector-effect: non-scaling-stroke;
+}
+
+/* One of several things: in its colour, with a tint under the line and a dot at its end. */
+.ofs-sparkline[data-series] {
+  height: var(--ofs-size-spark-area);
+  stroke: var(--series);
+  stroke-width: var(--ofs-size-trend-line);
+}
+
+.ofs-sparkline[data-dashed] .ofs-sparkline-line {
+  stroke-dasharray: var(--ofs-size-trend-dash);
+}
+
+.ofs-sparkline-area {
+  fill: var(--series);
+  opacity: var(--ofs-opacity-spark-area);
+  stroke: none;
+}
+
+.ofs-sparkline-end {
+  stroke-width: var(--ofs-size-spark-dot);
 }

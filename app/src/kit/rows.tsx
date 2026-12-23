@@ -1,0 +1,249 @@
+/**
+ * Rows of one kind of thing under the names of their columns, as the boards of the Scorers and the
+ * Benchmarks pages have them: a cell may have a second, quieter line, an identifier, a state or a
+ * coloured dot; a row may be a link as a whole, or open in place to say more. It sorts nothing and
+ * has no pages: for that there is `Table`.
+ */
+import { Fragment, type ReactNode, useState } from "react";
+import { Icon } from "./icon.tsx";
+import { StatusPill } from "./pill.tsx";
+import "./card.css";
+import "./rows.css";
+import type { State } from "./state-mark.tsx";
+
+export interface RowsColumn {
+  readonly id: string;
+  readonly label: string;
+  /** How much of the width it takes, in percent; the columns without one share the rest. */
+  readonly share?: number;
+  /** A number: it stands at the column's end. */
+  readonly end?: boolean;
+  /** The rows are in the order of this column, the most first: its name says so. */
+  readonly sorted?: boolean;
+}
+
+interface RowsCell {
+  /** What stands there; undefined where nothing is recorded, which is a dash. */
+  readonly text: string | undefined;
+  /** Why there is a dash, as its title. */
+  readonly why?: string;
+  /** An identifier. */
+  readonly mono?: boolean;
+  /** The name of the row: darker, and where a row is a link, the link. */
+  readonly strong?: boolean;
+  /** One of several things: a dot in its colour before the text. */
+  readonly series?: number;
+  /** In place of plain text: its state in a pill with a dot; `bare`, without the dot. */
+  readonly state?: State;
+  readonly bare?: boolean;
+  /** A quieter line under the text: `Worker:` and an identifier. */
+  readonly under?: {
+    readonly label?: string;
+    readonly text: string;
+    readonly mono?: boolean;
+  };
+}
+
+export interface RowsRow {
+  readonly id: string;
+  /** The address the whole row opens. */
+  readonly to?: string;
+  readonly cells: Readonly<Record<string, RowsCell | undefined>>;
+  /** What the row says when it is opened in place. */
+  readonly more?: ReactNode;
+}
+
+function Cell({ cell, to }: { readonly cell: RowsCell; readonly to?: string }) {
+  const { text, why, mono, strong, series, state, bare, under } = cell;
+  if (text === undefined)
+    return (
+      <span className="ofs-rows-none" title={why ?? "Not recorded"}>
+        <span aria-hidden="true">–</span>
+        <span className="kit-spoken">{why ?? "not recorded"}</span>
+      </span>
+    );
+  const words =
+    state === undefined ? (
+      <span
+        className="ofs-rows-text"
+        data-mono={mono || undefined}
+        data-strong={strong || undefined}
+        title={text}
+      >
+        {text}
+      </span>
+    ) : (
+      <StatusPill
+        state={state}
+        word={text}
+        detail={why ?? text}
+        mark="dot"
+        {...(bare === true && { bare })}
+      />
+    );
+  return (
+    <>
+      <span className="ofs-rows-line">
+        {series !== undefined && (
+          <span className="ofs-rows-dot" data-series={series} />
+        )}
+        {to === undefined ? (
+          words
+        ) : (
+          <a className="ofs-rows-link" href={to}>
+            {words}
+          </a>
+        )}
+      </span>
+      {under !== undefined && (
+        <span className="ofs-rows-under">
+          {under.label !== undefined && `${under.label} `}
+          <span data-mono={under.mono || undefined}>{under.text}</span>
+        </span>
+      )}
+    </>
+  );
+}
+
+const NONE: RowsCell = { text: undefined };
+
+export function Rows(props: {
+  /** What the rows are: the accessible name of the table. */
+  readonly label: string;
+  readonly columns: readonly RowsColumn[];
+  readonly rows: readonly RowsRow[];
+  /** `wide` is a card by itself, with more room at the sides of a cell. */
+  readonly look?: "wide";
+  /** The rows that are open from the start. */
+  readonly firstOpen?: readonly string[];
+  /** Why there may be no row. */
+  readonly empty?: string;
+}) {
+  const { label, columns, rows, look, firstOpen = [] } = props;
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set(firstOpen));
+  const opens = rows.some(({ more }) => more !== undefined);
+  const toggle = (id: string) => {
+    const next = new Set(open);
+    if (!next.delete(id)) next.add(id);
+    setOpen(next);
+  };
+  const [first] = columns;
+  const table = (
+    <table className="ofs-rows" aria-label={label} data-look={look}>
+      <colgroup>
+        {opens && <col className="ofs-rows-opens" />}
+        {columns.map(({ id, share }) => (
+          <col
+            key={id}
+            style={share === undefined ? undefined : { width: `${share}%` }}
+          />
+        ))}
+      </colgroup>
+      <thead>
+        <tr>
+          {opens && (
+            <th scope="col">
+              <span className="kit-spoken">Open</span>
+            </th>
+          )}
+          {columns.map(({ id, label: name, end, sorted = false }) => (
+            <th
+              key={id}
+              scope="col"
+              data-end={end || undefined}
+              aria-sort={sorted ? "descending" : undefined}
+            >
+              {name}
+              {sorted && <span aria-hidden="true"> ↓</span>}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.length === 0 && (
+          <tr>
+            <td className="ofs-rows-empty" colSpan={columns.length}>
+              {props.empty ?? "Nothing recorded"}
+            </td>
+          </tr>
+        )}
+        {rows.map(({ id, to, cells, more }) => {
+          const shown = open.has(id);
+          return (
+            <Fragment key={id}>
+              <tr
+                data-link={to === undefined ? undefined : true}
+                data-opens={more === undefined ? undefined : true}
+                data-open={shown || undefined}
+                onClick={more === undefined ? undefined : () => toggle(id)}
+              >
+                {opens && (
+                  <td className="ofs-rows-toggle">
+                    {more !== undefined && (
+                      <button
+                        type="button"
+                        aria-expanded={shown}
+                        aria-label={`${shown ? "Close" : "Open"} ${cells[first?.id ?? ""]?.text ?? id}`}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          toggle(id);
+                        }}
+                      >
+                        <Icon name={shown ? "open" : "next"} size="small" />
+                      </button>
+                    )}
+                  </td>
+                )}
+                {columns.map((column, index) => (
+                  <td key={column.id} data-end={column.end || undefined}>
+                    <Cell
+                      cell={cells[column.id] ?? NONE}
+                      {...(index === 0 && to !== undefined && { to })}
+                    />
+                  </td>
+                ))}
+              </tr>
+              {more !== undefined && shown && (
+                <tr className="ofs-rows-more">
+                  <td />
+                  <td colSpan={columns.length}>{more}</td>
+                </tr>
+              )}
+            </Fragment>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+  return look === "wide" ? (
+    <div className="kit-box ofs-rows-box">{table}</div>
+  ) : (
+    table
+  );
+}
+
+/** One fact of an opened row: a quiet name and what is so, an identifier where it is one. */
+export const RowFact = (props: {
+  readonly label: string;
+  readonly value: string | undefined;
+  readonly mono?: boolean;
+  /** Quiet words after the value. */
+  readonly after?: string;
+  /** Why there is a dash. */
+  readonly why?: string;
+}) => (
+  <span className="ofs-rows-fact">
+    {props.label}{" "}
+    {props.value === undefined ? (
+      <span title={props.why ?? "Not recorded"}>–</span>
+    ) : (
+      <strong data-mono={props.mono || undefined}>{props.value}</strong>
+    )}
+    {props.after !== undefined && ` ${props.after}`}
+  </span>
+);
+
+/** The facts of an opened row, side by side. */
+export const RowFacts = (props: { readonly children: ReactNode }) => (
+  <div className="ofs-rows-facts">{props.children}</div>
+);

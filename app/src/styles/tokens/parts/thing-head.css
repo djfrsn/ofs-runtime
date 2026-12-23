@@ -1,0 +1,5 @@
+/* Layer 3, for one part: what `kit/thing-head.css` alone uses. */
+:root {
+  --ofs-text-thing-title: 600 1.375rem / 1.25 var(--ofs-font-mono); /* 22px */
+  --ofs-size-over-control: 24px;
+}

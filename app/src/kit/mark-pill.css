@@ -1,0 +1,12 @@
+@import "./kit.css";
+
+.ofs-mark-pill > .kit-icon {
+  flex: none;
+  stroke-width: var(--ofs-border-mark);
+}
+
+/* Lower than a state's pill, and its word a step smaller, as the boards have it. */
+.kit-pill.ofs-mark-pill {
+  min-height: var(--ofs-size-pill-small);
+  font: var(--ofs-text-pill-small);
+}
