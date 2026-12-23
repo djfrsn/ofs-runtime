@@ -1,0 +1,28 @@
+.kit-icon-field-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--ofs-space-2);
+}
+
+.kit-icon-field-words {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+}
+
+.kit-icon-field-name {
+  overflow: hidden;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-id);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kit-icon-field-note {
+  overflow: hidden;
+  color: var(--ofs-ink-400);
+  font: var(--ofs-text-micro);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

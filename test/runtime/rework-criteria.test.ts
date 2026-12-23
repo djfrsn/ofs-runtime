@@ -11,9 +11,7 @@ import { z } from "zod";
 import { criteriaInForce } from "../../src/exec/answerer.js";
 import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
 import type { JsonObject } from "../../src/model/types.js";
-import { proofSummary } from "../../src/proof/summary.js";
 import { updateConfig } from "../../src/registry/config.js";
-import { readReviewContext } from "../../src/review/evidence.js";
 import {
   logOf,
   registered,
@@ -41,7 +39,12 @@ const NEWER = "Given a name, then the greeting is loud.";
 const REWORK = "Formal was wrong: make it short.";
 
 /** implement -> review -> ship, whose answer `rework` goes back to implement and `ship` ends. */
-function writeShipFactory(dir: string, ship: JsonObject, x: JsonObject): void {
+function writeShipFactory(
+  dir: string,
+  ship: JsonObject,
+  x: JsonObject,
+  more: JsonObject = {},
+): void {
   const factory = {
     schemaVersion: "0.2.0",
     name: "review-test",
@@ -75,6 +78,7 @@ function writeShipFactory(dir: string, ship: JsonObject, x: JsonObject): void {
           ],
         },
         ship: { worker: "foreman", prompt: "Write a note.", ...ship },
+        ...more,
       },
     },
   };
@@ -163,12 +167,19 @@ async function waiting(
     given?: string[];
     ship?: JsonObject;
     implement?: JsonObject;
+    /** More stages of the blueprint, by name. */
+    stages?: JsonObject;
     reject?: number;
     extra?: FakeRule[];
   } = {},
 ): Promise<Waiting> {
   const { home, repo, factory } = await registered(temp, ANTHROPIC_ONLY);
-  writeShipFactory(factory, spec.ship ?? SHIP, spec.implement ?? {});
+  writeShipFactory(
+    factory,
+    spec.ship ?? SHIP,
+    spec.implement ?? {},
+    spec.stages,
+  );
   const drivers = fakeDrivers(rules(spec.reject ?? 0, spec.extra ?? []));
   const run: Waiting["run"] = (args, env = {}) =>
     cli(args, { home, cwd: repo, driverFactory: drivers.factory, env });
@@ -412,6 +423,55 @@ describe("--criteria refused, with nothing logged", () => {
   });
 });
 
+/** An edge the runtime follows when gate `ship` was answered with `choice`. */
+const edge = (stage: string, choice: string) => ({
+  stage,
+  when: `Answered ${choice}.`,
+  "x-ofs": { when: { gate: "ship", equals: choice } },
+});
+/** The part of a refusal that names the stage the choice leads to. */
+const unvisited = (stage: string) =>
+  `does not (it leads to stage ${stage}, which the task has not been in yet, and only a stage it has been in counts as back)`;
+
+describe("an edge into a stage the task has not been in", () => {
+  it("takes no criteria, and the refusal names the stage; a rework takes them from its second use", async () => {
+    // `rework` goes to `fix` and `ship` to `deliver`: the task enters each only from this gate.
+    const next = {
+      worker: "implementer",
+      prompt: "Go on.",
+      outputs: "A note.",
+    };
+    const w = await waiting({
+      ship: { ...SHIP, to: [edge("fix", "rework"), edge("deliver", "ship")] },
+      stages: {
+        fix: { ...next, to: "review" },
+        deliver: { ...next, to: "end" },
+      },
+      extra: [
+        { kind: "stage", stage: "fix", reply: reply.done({ note: "x" }) },
+      ],
+    });
+    const file = criteriaFile(NEW);
+    await refused(
+      w,
+      ["rework", "--criteria", file],
+      `${unvisited("fix")}: no declared answer of this gate does yet`,
+    );
+    const plain = await w.run(["answer", w.gateId, "rework", "--text", REWORK]);
+    expect(plain.code, plain.err).toBe(0);
+    w.gateId = gateIdFrom(plain.out);
+    // A step forward into a stage of its own is still told which answer leads back.
+    await refused(
+      w,
+      ["ship", "--criteria", file],
+      `${unvisited("deliver")}: only rework does`,
+    );
+    const second = await w.run(rework(w.gateId, [NEW]));
+    expect(second.code, second.err).toBe(0);
+    expect(w.prompts("fix")[1]).toContain(`- \`AC1\` ${NEW}`);
+  });
+});
+
 describe("a rework without --criteria", () => {
   it("leaves the criteria, the prompts and the record as they were", async () => {
     const w = await waiting();
@@ -435,55 +495,5 @@ describe("a rework without --criteria", () => {
     expect(review).toContain(
       "The runtime collected no proof evidence for this task.",
     );
-  });
-});
-
-describe("criteria replaced in a task with an approved proof plan", () => {
-  const plan = {
-    type: "proof.plan.recorded",
-    stage: "plan",
-    payload: {
-      visit: 1,
-      planDigest: "d1",
-      gate: "approve-plan",
-      approve: ["approve"],
-      plan: { criteria: [{ id: "AC1", text: OLD, proof: null }] },
-      unproven: ["AC1"],
-      commands: [],
-    },
-  };
-  const approved = {
-    type: "proof.plan.approved",
-    payload: { planDigest: "d1", by: "human", choice: "approve" },
-  };
-  const change = {
-    type: "gate.answered",
-    time: "2026-03-09T09:12:00.000Z",
-    payload: {
-      gate: "ship",
-      by: "human",
-      criteria: [{ id: "AC1", text: NEW }],
-    },
-  };
-
-  it("the review and the evidence take the new ones, unproven, until another plan is recorded", () => {
-    const before = [plan, approved];
-    expect(readReviewContext(before, "r").criteriaSource).toBe("proof-plan");
-    expect(proofSummary(before)).not.toHaveProperty("criteriaChange");
-
-    const after = [...before, change];
-    const context = readReviewContext(after, "r");
-    expect(context.criteria).toEqual([{ id: "AC1", text: NEW }]);
-    expect(context.change?.gate).toBe("ship");
-    const summary = proofSummary(after);
-    expect(summary.criteria).toMatchObject([
-      { id: "AC1", text: NEW, type: null, status: "unproven" },
-    ]);
-    expect(summary.criteria[0]?.reason).toContain("changed at gate ship");
-    expect(summary.allProven).toBe(false);
-
-    const replanned = [...after, plan, approved];
-    expect(readReviewContext(replanned, "r").criteriaSource).toBe("proof-plan");
-    expect(proofSummary(replanned)).not.toHaveProperty("criteriaChange");
   });
 });

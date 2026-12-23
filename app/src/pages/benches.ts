@@ -7,3 +7,4 @@ export { METRICS_BENCH as metrics } from "./metrics/metrics.bench.ts";
 export { NEW_TASK_BENCH as "new-task" } from "./new-task/new-task.bench.ts";
 export { IMPROVEMENT_BENCH as improvement } from "./improvement/improvement.bench.ts";
 export { TASKS_BENCH as tasks } from "./tasks/tasks.bench.ts";
+export { BLUEPRINT_BENCH as blueprint } from "./blueprint/blueprint.bench.ts";
