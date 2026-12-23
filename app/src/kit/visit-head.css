@@ -1,0 +1,254 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/visit-head.css";
+
+.ofs-visit-head {
+  min-width: 0;
+}
+
+.ofs-visit-main {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--ofs-size-visit-gap);
+}
+
+.ofs-visit-back {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  align-items: center;
+  border-radius: var(--ofs-radius-xs);
+  color: var(--ofs-ink-quiet);
+  cursor: pointer;
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-size-visit-back-gap);
+  line-height: var(--ofs-line-single);
+  text-decoration: none;
+}
+
+.ofs-visit-back > span {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-visit-back:is(:hover, [data-force="hover"] *) {
+  color: var(--ofs-ink-800);
+}
+
+.ofs-visit-back > .kit-icon {
+  width: var(--ofs-size-visit-back-icon);
+  height: var(--ofs-size-visit-back-icon);
+  flex: none;
+  stroke-width: var(--ofs-size-visit-back-line);
+}
+
+:is(.ofs-visit-back, .ofs-visit-stages a):focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
+}
+
+.ofs-visit-name {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: var(--ofs-size-visit-name-rise) 0 0;
+  gap: var(--ofs-size-disclosure-gap);
+}
+
+.ofs-visit-name > h1 {
+  overflow: hidden;
+  min-width: 0;
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-title);
+  font-size: var(--ofs-text-section-title-size);
+  line-height: var(--ofs-text-section-title-line);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-visit-tile {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ofs-radius-sm);
+  background: var(--ofs-surface-muted);
+  color: var(--ofs-stage-neutral);
+}
+
+.ofs-visit-tile[data-size="name"] {
+  width: var(--ofs-size-visit-tile);
+  height: var(--ofs-size-visit-tile);
+}
+
+.ofs-visit-tile[data-size="list"] {
+  width: var(--ofs-size-visit-stage-tile);
+  height: var(--ofs-size-visit-stage-tile);
+}
+
+.ofs-visit-tile > .kit-icon {
+  width: var(--ofs-size-visit-tile-icon);
+  height: var(--ofs-size-visit-tile-icon);
+  stroke-width: var(--ofs-size-visit-back-line);
+}
+
+.ofs-visit-tile[data-hue="triage"] {
+  background: var(--ofs-stage-triage-wash);
+  color: var(--ofs-stage-triage);
+}
+
+.ofs-visit-tile[data-hue="spec"] {
+  background: var(--ofs-stage-spec-wash);
+  color: var(--ofs-stage-spec);
+}
+
+.ofs-visit-tile[data-hue="implement"] {
+  background: var(--ofs-stage-implement-wash);
+  color: var(--ofs-stage-implement);
+}
+
+.ofs-visit-tile[data-hue="security"] {
+  background: var(--ofs-stage-security-wash);
+  color: var(--ofs-stage-security);
+}
+
+.ofs-visit-of {
+  padding: var(--ofs-pad-visit-of);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-pill);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-note);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  line-height: var(--ofs-line-single);
+  white-space: nowrap;
+}
+
+.ofs-visit-summary {
+  margin: var(--ofs-space-2) 0 0;
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-body);
+  line-height: var(--ofs-line-single);
+  overflow-wrap: anywhere;
+}
+
+.ofs-visit-facts {
+  display: flex;
+  flex-wrap: wrap;
+  margin: var(--ofs-size-visit-facts-rise) 0 0;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-space-1) var(--ofs-space-2);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-visit-facts > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Between two facts, a dot with the room of the gap at each side of it. */
+.ofs-visit-facts > span + span::before {
+  margin-inline-end: var(--ofs-space-2);
+  content: "·";
+}
+
+.ofs-visit-facts code {
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-note);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-visit-stages {
+  min-width: 0;
+  padding: var(--ofs-pad-visit-stages);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+}
+
+.ofs-visit-stages-title {
+  margin: 0;
+  padding: var(--ofs-pad-visit-stages-title);
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-label);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-visit-stages > ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ofs-visit-stages a {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  padding: var(--ofs-pad-visit-stage);
+  border-radius: var(--ofs-radius-md);
+  color: var(--ofs-ink-900);
+  cursor: pointer;
+  font: var(--ofs-text-note);
+  gap: var(--ofs-size-disclosure-gap);
+  line-height: var(--ofs-line-single);
+  text-decoration: none;
+  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.ofs-visit-stages a:is(:hover, [data-force="hover"] *) {
+  background: var(--ofs-surface-hover);
+}
+
+.ofs-visit-stages a[aria-current="page"] {
+  background: var(--ofs-surface-muted);
+}
+
+.ofs-visit-stages a > code {
+  overflow: hidden;
+  min-width: 0;
+  font: var(--ofs-text-mono-note);
+  font-size: var(--ofs-text-note-size);
+  line-height: var(--ofs-line-single);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-visit-stages a[aria-current="page"] > code {
+  font-weight: var(--ofs-text-mono-title-weight);
+}
+
+.ofs-visit-again {
+  flex: none;
+  color: var(--ofs-ink-quiet);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.ofs-visit-end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin-inline-start: auto;
+  color: var(--ofs-status-ok);
+}
+
+.ofs-visit-end[data-end="fail"] {
+  color: var(--ofs-status-fail-mark);
+}
+
+.ofs-visit-end > .kit-icon {
+  width: var(--ofs-size-hint-icon);
+  height: var(--ofs-size-hint-icon);
+  stroke-width: var(--ofs-size-visit-stage-mark-line);
+}
+
+.ofs-visit-live {
+  width: var(--ofs-space-2);
+  height: var(--ofs-space-2);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-status-run);
+}

@@ -13,6 +13,7 @@ import {
   SideTabs,
 } from "../../kit/record.tsx";
 import { Text } from "../../kit/text.tsx";
+import { useCourseFacts } from "./course-facts.tsx";
 import { firstStage, isStarting, pathOf } from "./path.ts";
 import { attemptsAllowed, type BlueprintData, type TaskData } from "./reads.ts";
 import { short, StatePill } from "./state.tsx";
@@ -254,6 +255,7 @@ function factsOf(
   task: TaskData,
   blueprint: BlueprintData | null,
   now: string,
+  course: readonly FactRow[],
 ): FactRow[] {
   const who = startedByWords(task);
   return [
@@ -275,6 +277,7 @@ function factsOf(
     ...queueFacts(task),
     ...placeFacts(task, blueprint),
     ...workFacts(task, blueprint),
+    ...course,
     ...costFacts(task),
     ...gateFacts(task),
     ...timeFacts(task, now),
@@ -289,6 +292,7 @@ export function Side(props: {
 }) {
   const { task, blueprint, now } = props;
   const [shown, setShown] = useState("metadata");
+  const course = useCourseFacts(task, now);
   return (
     <>
       <SideCard>
@@ -301,7 +305,9 @@ export function Side(props: {
             {
               id: "metadata",
               label: "Metadata",
-              content: <FactRows rows={factsOf(task, blueprint, now)} />,
+              content: (
+                <FactRows rows={factsOf(task, blueprint, now, course)} />
+              ),
             },
           ]}
         />

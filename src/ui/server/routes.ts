@@ -18,6 +18,9 @@ import { routes as spendRoutes } from "./api/spend.js";
 import { routes as improveRoutes } from "./api/improve.js";
 import { routes as frameRoutes } from "./api/frame.js";
 import { routes as doctorRoutes } from "./api/doctor.js";
+import { routes as evidenceRoutes } from "./api/evidence.js";
+import { routes as courseRoutes } from "./api/course.js";
+import { routes as visitRoutes } from "./api/visit.js";
 import { routes as contributionRoutes } from "./api/contributions.js";
 import { routes as automationsRoutes } from "./api/automations.js";
 import { routes as poolRoutes } from "./api/pool.js";
@@ -61,6 +64,9 @@ const ROUTES: readonly Route[] = [
   ...improveRoutes,
   ...frameRoutes,
   ...doctorRoutes,
+  ...evidenceRoutes,
+  ...courseRoutes,
+  ...visitRoutes,
   ...contributionRoutes,
   ...automationsRoutes,
   ...poolRoutes,
