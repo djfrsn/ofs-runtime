@@ -492,4 +492,5 @@ export const SECTIONS: DrawnSection[] = withPages([
     ],
   },
   ...PAGE_SECTIONS,
-]).concat(NEW_TASK_SECTION, TASKS_SECTIONS);
+  NEW_TASK_SECTION,
+]).concat(TASKS_SECTIONS);

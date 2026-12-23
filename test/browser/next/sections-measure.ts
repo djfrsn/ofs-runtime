@@ -130,7 +130,7 @@ function withMeasure(sections: DrawnSection[]): DrawnSection[] {
 }
 
 /** The pages of the workbench, which stand after every part of the kit. */
-const PAGE_IDS = new Set(["dashboard", "improvement"]);
+const PAGE_IDS = new Set(["dashboard", "improvement", "new-task"]);
 
 /**
  * The sections with those of every page that has a file of its own. `sections.ts` is as long as a

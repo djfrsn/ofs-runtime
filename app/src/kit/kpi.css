@@ -23,10 +23,16 @@
   white-space: nowrap;
 }
 
+/* What a hand hits is as large as any control; the room it takes in its line is the icon's. */
 .ofs-kpi-info {
   display: inline-flex;
+  width: var(--ofs-size-hit);
+  height: var(--ofs-size-hit);
   flex: none;
+  align-items: center;
+  justify-content: center;
   padding: 0;
+  margin: calc(-1 * var(--ofs-size-info-reach));
   border: 0;
   border-radius: var(--ofs-radius-pill);
   background: none;

@@ -404,4 +404,6 @@
   --ofs-size-request-glyph: 18px;
   --ofs-size-request-drop: 20px;
   --ofs-size-icon-chip: 13px;
+  /* How far the place a hand hits reaches past the info icon of a number, each way. */
+  --ofs-size-info-reach: 7.5px;
 }
