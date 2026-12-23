@@ -5,9 +5,8 @@
  * nothing is shown by the task's log, which is the same with a plugin that hangs or crashes as with
  * none, and by the task having ended while such a plugin had not answered.
  */
-import { cpSync, existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { build } from "esbuild";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { PLUGIN_LIMITS } from "../../src/plugins/connection.js";
@@ -24,8 +23,8 @@ import {
   useTemp,
 } from "../runtime/helpers.js";
 import {
+  builtExample,
   deliveries,
-  EXAMPLE,
   FIELDS,
   logOf,
   newHome as homeIn,
@@ -33,7 +32,6 @@ import {
   published,
   records,
   runTask,
-  SDK,
   withPlugin,
 } from "./deliver-helpers.js";
 import { writePlugin } from "./helpers.js";
@@ -44,17 +42,7 @@ const newHome = () => homeIn(temp);
 describe("the example plugin", () => {
   it("is delivered the events it subscribed to, and its observation is kept", async () => {
     const at = await newHome();
-    const folder = temp("hello");
-    cpSync(EXAMPLE, folder, { recursive: true });
-    await build({
-      entryPoints: [join(folder, "src", "index.js")],
-      outfile: join(folder, "dist", "index.mjs"),
-      bundle: true,
-      format: "esm",
-      platform: "node",
-      target: "node24",
-      alias: { "ofs-runtime/plugin-sdk": SDK },
-    });
+    const folder = await builtExample(temp, "hello");
     const installed = await at.ofs(["plugin", "install", folder]);
     expect(installed).toContain(
       "subscribes to: task.ended@1, gate.opened@0 (experimental: may change or go in any release)",
