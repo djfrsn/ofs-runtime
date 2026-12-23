@@ -349,18 +349,18 @@ function chosenHarness(runtime: Runtime) {
   return by === undefined ? { type, source } : { type, source, by };
 }
 
-async function startOn(
+type CreateOptions = NonNullable<
+  Parameters<FactoryRuntime["executor"]["createTask"]>[1]
+>;
+
+/** What a task is created with, from what its start was asked with. */
+function createOptionsOf(
   runtime: Runtime,
   prepared: FactoryRuntime,
   options: StartOptions,
   factorySource: FactorySourceRecord,
-): Promise<StartResult> {
-  const { entry } = prepared;
-  refuseStart(prepared, options);
-  refuseWithoutTools(runtime, prepared);
-  const createOptions: NonNullable<
-    Parameters<typeof prepared.executor.createTask>[1]
-  > = { factorySource };
+): CreateOptions {
+  const createOptions: CreateOptions = { factorySource };
   createOptions.harness = chosenHarness(runtime);
   if (options.entryStage !== undefined)
     createOptions.entryStage = options.entryStage;
@@ -377,6 +377,24 @@ async function startOn(
   if (options.documents !== undefined)
     createOptions.documents = options.documents;
   if (options.actor !== undefined) createOptions.actor = options.actor;
+  return createOptions;
+}
+
+async function startOn(
+  runtime: Runtime,
+  prepared: FactoryRuntime,
+  options: StartOptions,
+  factorySource: FactorySourceRecord,
+): Promise<StartResult> {
+  const { entry } = prepared;
+  refuseStart(prepared, options);
+  refuseWithoutTools(runtime, prepared);
+  const createOptions = createOptionsOf(
+    runtime,
+    prepared,
+    options,
+    factorySource,
+  );
   const task = prepared.executor.createTask(options.request, createOptions);
   const summary = taskSummary(entry, task, prepared.store);
   if (options.detach) return { task: summary };
