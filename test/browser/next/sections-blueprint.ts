@@ -1,0 +1,77 @@
+/**
+ * What the workbench must draw of the Blueprint and of the kit parts it brought: a part of
+ * `sections.ts`, in a file of its own. Written out here and not read from the app.
+ */
+import type { DrawnSection } from "./sections.js";
+
+const touched = (of: string) =>
+  ["rest", "hover", "focus-visible", "pressed"].map((how) => `${of}, ${how}`);
+
+/** The diagram and the panel beside it, as components. */
+const BLUEPRINT_KIT = [
+  {
+    id: "diagram",
+    surfaces: ["canvas"],
+    states: [
+      ...touched("drawing"),
+      "a stage chosen",
+      "a transition chosen",
+      "a scope chosen",
+      "counts not known yet",
+      "long text",
+    ],
+  },
+  {
+    id: "inspector",
+    surfaces: ["card", "canvas"],
+    states: [
+      "panel",
+      "panel of what is inside another",
+      "panel, long text",
+      ...touched("rows"),
+      ...touched("list"),
+      "list, not built yet",
+      "tiles",
+      "tiles, in a tint a factory chose",
+      "the icon, as a field",
+      "the icon, as a field, long text",
+      "findings",
+      "written text, and its source",
+      "paper on the canvas",
+    ],
+  },
+];
+
+/** The page, its states as links. */
+export const BLUEPRINT_PAGE = {
+  id: "blueprint",
+  surfaces: ["window"],
+  states: [
+    "The design's blueprint",
+    "A stage chosen",
+    "A scope chosen",
+    "A gate chosen",
+    "A transition chosen",
+    "The end chosen",
+    "Icons and tints the factory chose",
+    "An icon the control room does not have",
+    "Three stages",
+    "Twenty stages",
+    "Long names",
+    "No task yet",
+    "A server that does not say where the tasks are",
+    "Files with warnings",
+    "Files that do not validate",
+    "A blueprint that cannot be read",
+    "A factory this machine cannot run",
+    "A stage with a long name chosen",
+    "Loading",
+    "Unavailable",
+  ],
+};
+
+/** The sections that end the list, with the Blueprint's parts after the last. */
+export const withBlueprint = (last: DrawnSection[]): DrawnSection[] => [
+  ...last,
+  ...BLUEPRINT_KIT,
+];

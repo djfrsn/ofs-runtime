@@ -95,3 +95,12 @@
 .bench-stage[data-size="large"] {
   height: 600px;
 }
+
+/* A canvas, with or without its panel, takes the height of what it stands in. */
+.bench-stage > :is(.kit-diagram, .kit-inspector) {
+  height: 100%;
+}
+
+.bench-stage > .kit-inspector {
+  margin: 0;
+}

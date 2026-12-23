@@ -214,6 +214,13 @@ export const PAIR_RULES: readonly PairRule[] = [
       "stage-implement",
       "stage-security",
       "stage-neutral",
+      // A stage's icon in a tint its factory chose, on its box and in a list of the panel.
+      "tile-teal",
+      "tile-sand",
+      "tile-plum",
+      "tile-slate",
+      "tile-blue",
+      "tile-rose",
       "chart-purple",
       "chart-green",
       "chart-blue",
