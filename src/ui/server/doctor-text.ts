@@ -66,7 +66,7 @@ const MIN_CREDENTIAL = 6;
 /** What is a credential by its form, wherever it came from. */
 const CREDENTIAL_FORMS: readonly RegExp[] = [
   /-----BEGIN[\s\S]*?(?:-----END[^-]*-----|$)/g,
-  /\b(?:sk-|gh[opsur]_|github_pat_|glpat-|xox[a-z]-|AKIA|eyJ)[\w.-]{8,}/g,
+  /\b(?:sk-|gh[opsur]_|github_pat[_]|glpat-|xox[a-z]-|AKIA|eyJ)[\w.-]{8,}/g,
   /\bBearer\s+\S+/gi,
 ];
 
