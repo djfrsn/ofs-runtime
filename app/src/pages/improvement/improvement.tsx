@@ -156,6 +156,7 @@ function Proposals(props: {
     <Section
       title="Proposals"
       look="list"
+      head="larger"
       beside={
         <>
           {!loading && <CountPill count={review.length} label="to review" />}
@@ -237,6 +238,7 @@ function Patterns(props: {
     <Section
       title="Patterns"
       look="list"
+      head="larger"
       beside={
         <>
           {!loading && <CountPill count={patterns.length} label="patterns" />}
@@ -284,6 +286,7 @@ const Cost = () => (
   <Section
     title="Cost of the loop"
     look="list"
+    head="larger"
     action={<NotBuiltYet text="Show cost" about="what the loop has spent" />}
     foot={
       <Text
@@ -310,6 +313,7 @@ function Settings(props: {
     <Section
       title="Settings"
       look="list"
+      head="larger"
       action={<NotBuiltYet text="Open in editor" about="the factory's file" />}
       foot={
         <Text
@@ -359,7 +363,7 @@ export function Action() {
   return (
     <Row>
       <Tooltip text="Not built yet">
-        <Button size="large" aria-disabled>
+        <Button size="medium" aria-disabled>
           Configure
           <span className="kit-spoken">: the thresholds of the loop</span>
         </Button>
@@ -373,7 +377,7 @@ function RunNow({ first }: { readonly first: PatternData | undefined }) {
   if (first?.proposeCommand === undefined)
     return (
       <Tooltip text="No pattern is a candidate without a proposal">
-        <Button look="primary" size="large" aria-disabled>
+        <Button look="primary" size="medium" aria-disabled>
           {runNow}
         </Button>
       </Tooltip>
@@ -382,7 +386,7 @@ function RunNow({ first }: { readonly first: PatternData | undefined }) {
     <Popover
       title="Run now"
       trigger={
-        <Button look="primary" size="large">
+        <Button look="primary" size="medium">
           {runNow}
         </Button>
       }

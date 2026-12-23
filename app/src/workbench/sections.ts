@@ -15,6 +15,7 @@ import { DISCLOSURE_STATES } from "../kit/disclosure.bench.tsx";
 import { FACTS_STATES } from "../kit/facts.bench.tsx";
 import { FIELD_STATES } from "../kit/field.bench.tsx";
 import { FILTER_STATES } from "../kit/filter.bench.tsx";
+import { IMPROVEMENT_PARTS_STATES } from "../kit/improvement-parts.bench.tsx";
 import { KEY_VALUE_STATES } from "../kit/key-value.bench.tsx";
 import {
   GRID_STATES,
@@ -119,6 +120,12 @@ export const SECTIONS: readonly BenchSection[] = [
   { id: "disclosure", title: "Disclosure", states: DISCLOSURE_STATES },
   { id: "record-list", title: "RecordList", states: RECORD_LIST_STATES },
   { id: "tab-chips", title: "Tabs as chips", states: TAB_CHIPS_STATES },
+  {
+    id: "improvement-parts",
+    title: "Medium button, larger list head",
+    states: IMPROVEMENT_PARTS_STATES,
+    on: ["window"],
+  },
   { id: "timeline", title: "Timeline", states: TIMELINE_STATES },
   { id: "chart", title: "Chart", states: CHART_STATES },
   // Not a component: views as data, each drawn from its file.

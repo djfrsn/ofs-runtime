@@ -202,7 +202,8 @@ top to bottom the page has:
 
 While the pointer or the keyboard is in a list, rows that come or go wait until it leaves, and the
 card says how many changes wait. A number that changes moves nothing. A row is 67 pixels from the
-next, its tile 30 square, and the cards are 16 apart.
+next, its tile 30 square, and the cards are 16 apart; the buttons beside the title are 34 high, the
+title of a card is 15 pixels, and a chip of the groups 20.6 high.
 
 Drawn switched off, with the tooltip "Not built yet":
 

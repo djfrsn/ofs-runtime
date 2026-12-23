@@ -32,6 +32,15 @@ const PARTS: DrawnSection[] = [
       "chips, long text",
     ],
   },
+  {
+    id: "improvement-parts",
+    surfaces: ["window"],
+    states: [
+      "Button, medium",
+      "Button, medium, off",
+      "Section, list with a larger head",
+    ],
+  },
 ];
 
 /** `improvement.test.ts` has what is drawn there. */

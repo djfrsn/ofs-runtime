@@ -146,7 +146,7 @@
   border: var(--ofs-border-width) solid var(--ofs-line-hairline);
   border-radius: var(--ofs-radius-pill);
   background: var(--ofs-surface-card);
-  line-height: calc(var(--ofs-size-pill) - 2 * var(--ofs-border-width));
+  line-height: calc(var(--ofs-size-chip-tab) - 2 * var(--ofs-border-width));
   transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
 }
 

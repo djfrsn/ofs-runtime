@@ -78,7 +78,13 @@
   padding: 0 var(--ofs-space-3);
 }
 
-.kit-button[data-size="large"] > .kit-icon {
+/* The same on a page of one factory, as low as a button of a bar. */
+.kit-button[data-size="medium"] {
+  min-height: var(--ofs-size-button-dense);
+  padding: 0 var(--ofs-pad-button-medium);
+}
+
+.kit-button:is([data-size="large"], [data-size="medium"]) > .kit-icon {
   width: var(--ofs-size-banner-icon);
   height: var(--ofs-size-banner-icon);
   stroke-width: var(--ofs-size-icon-line-fine);
