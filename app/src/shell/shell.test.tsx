@@ -295,6 +295,7 @@ test("a page with places of its own gives the steps of the top bar and draws its
   const SHOP = "storefront-00000001";
   const entry: PageEntry = {
     id: "improvement",
+    places: true,
     load: async () => ({
       Page: Places,
       crumbs: ({ factory, rest = [] }) =>
@@ -332,4 +333,20 @@ test("a page with places of its own gives the steps of the top bar and draws its
   expect(
     screen.getAllByRole("heading", { level: 1 }).map((one) => one.textContent),
   ).toEqual(["Self-improvement", "All of them"]);
+});
+
+test("further parts of an address name nothing on a page that has no places of its own", async () => {
+  const server = seededServer("live");
+  if (server === undefined) throw new Error("no such state");
+  const entry: PageEntry = {
+    id: "improvement",
+    load: async () => ({ Page: Places }),
+  };
+  server.services.addresses.replace(
+    pageAddress("storefront-00000001", "improvement", "p-1"),
+  );
+  render(<Shell services={server.services} pages={[entry]} />);
+  await pass();
+  expect(heading()).toBe("Not found");
+  expect(where().at(-1)).toBe("Not found");
 });

@@ -65,16 +65,18 @@ const LONG_ROWS = ROWS.map(
   }),
 );
 
-const cases = (rows: readonly CaseRow[]) => (surface: string) => (
-  <Section title={`To review, on the ${surface}`} look="rows">
-    <CaseList
-      label={`Cases on the ${surface}`}
-      rows={rows}
-      now={NOW}
-      empty="Nothing to review"
-    />
-  </Section>
-);
+/** Each state is a card of its own, so each has a name of its own. */
+const cases =
+  (rows: readonly CaseRow[], state: string) => (surface: string) => (
+    <Section title={`To review, ${state}, on the ${surface}`} look="rows">
+      <CaseList
+        label={`Cases, ${state}, on the ${surface}`}
+        rows={rows}
+        now={NOW}
+        empty="Nothing to review"
+      />
+    </Section>
+  );
 
 const done = (open: boolean) => (surface: string) => (
   <CasesDone
@@ -84,7 +86,7 @@ const done = (open: boolean) => (surface: string) => (
     open={open}
   >
     <CaseList
-      label={`Cases that are done, on the ${surface}`}
+      label={`Cases that are done, ${open ? "open" : "closed"}, on the ${surface}`}
       rows={ROWS.slice(1)}
       now={NOW}
       empty="Nothing is done yet"
@@ -93,12 +95,12 @@ const done = (open: boolean) => (surface: string) => (
 );
 
 export const CASE_LIST_STATES: readonly BenchState[] = [
-  { name: "Rest", draw: cases(ROWS) },
-  { name: "Hover", force: "hover", draw: cases(ROWS) },
-  { name: "Focus", force: "focus", draw: cases(ROWS) },
-  { name: "Pressed", force: "pressed", draw: cases(ROWS) },
-  { name: "Empty", draw: cases([]) },
-  { name: "Long text", draw: cases(LONG_ROWS) },
+  { name: "Rest", draw: cases(ROWS, "at rest") },
+  { name: "Hover", force: "hover", draw: cases(ROWS, "hover") },
+  { name: "Focus", force: "focus", draw: cases(ROWS, "focus") },
+  { name: "Pressed", force: "pressed", draw: cases(ROWS, "pressed") },
+  { name: "Empty", draw: cases([], "empty") },
+  { name: "Long text", draw: cases(LONG_ROWS, "long") },
   { name: "Done, closed", draw: done(false) },
   { name: "Done, open", draw: done(true) },
   {

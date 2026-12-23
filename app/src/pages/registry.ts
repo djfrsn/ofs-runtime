@@ -37,10 +37,16 @@ export interface PageModule {
 
 export interface PageEntry {
   readonly id: PageId;
+  /** It has places of its own: further parts of its address name one (`rest`). */
+  readonly places?: boolean;
   readonly load: () => Promise<PageModule>;
 }
 
 export const BUILT_PAGES: readonly PageEntry[] = [
   { id: "dashboard", load: () => import("./dashboard/dashboard.tsx") },
-  { id: "improvement", load: () => import("./improvement/improvement.tsx") },
+  {
+    id: "improvement",
+    places: true,
+    load: () => import("./improvement/improvement.tsx"),
+  },
 ];

@@ -52,10 +52,11 @@ a.kit-entry-title:is(:hover, [data-force="hover"] *) {
 }
 
 .kit-entry-end {
-  flex: none;
+  min-width: 0;
+  flex: 0 1 auto;
   color: var(--ofs-ink-quiet);
   font: var(--ofs-text-mono-note);
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .kit-entry-facts {

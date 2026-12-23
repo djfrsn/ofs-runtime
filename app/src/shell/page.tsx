@@ -49,6 +49,20 @@ export function titleOf(shown: Shown): string {
   }
 }
 
+/**
+ * Further parts of an address name a place only on a page that has places of its own: on any
+ * other page there is nothing at such an address.
+ */
+export function placed(
+  shown: Shown,
+  pages: readonly PageEntry[],
+  home: string | undefined,
+): Shown {
+  if (shown.kind !== "page" || (shown.rest ?? []).length === 0) return shown;
+  const takes = pages.some(({ id, places }) => id === shown.page && places);
+  return takes ? shown : { kind: "not-found", home };
+}
+
 const Awaited = (props: { readonly label: string }) => (
   <div role="status">
     <LoadingWord label={props.label} />
