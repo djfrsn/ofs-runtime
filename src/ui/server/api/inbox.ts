@@ -1,6 +1,8 @@
 /**
  * The inbox: `GET /api/inbox?answered=&offset=` (every open gate of every factory with what a
- * person needs to answer it, oldest first, and a page of answered gates, most recent first),
+ * person needs to answer it, oldest first, and a page of answered gates, most recent first; of one
+ * factory with `factory=`, and the answered ones narrowed by `gate=`, `by=`, `started=` and
+ * `days=`, `inbox-history.ts`),
  * `GET /api/inbox/count` (open gates only, for the navigation), and
  * `GET /api/task/<id>/sheet` (the task's evidence sheet as its own HTML document).
  *
@@ -14,7 +16,8 @@ import { taskLabels } from "../../../deliver/state.js";
 import { renderSheet } from "../../../proof/sheet.js";
 import { proofSummary } from "../../../proof/summary.js";
 import type { OfsEvent } from "../../../exec/events.js";
-import type { Store } from "../../../exec/store.js";
+import type { GateRecord, Store } from "../../../exec/store.js";
+import type { RegisteredFactory } from "../../../registry/config.js";
 import { gateNoteView } from "../../../exec/gate-note.js";
 import {
   answerableGates,
@@ -23,18 +26,24 @@ import {
   type GateSummary,
 } from "../../../runtime/records.js";
 import type {
-  AnsweredGateView,
   CommitView,
   InboxCountResponse,
   InboxGateView,
-  InboxResponse,
 } from "../api-types.js";
 import type { UiContext } from "../context.js";
 import { HttpError, intParam, sendSheet } from "../http.js";
 import { jsonNumber } from "../lenient.js";
 import type { Route } from "../routes.js";
-import { gateView } from "./overview.js";
+import { gateView, startOf } from "./overview.js";
 import { answeredView } from "./answered.js";
+import {
+  type HistoryGateView,
+  type InboxHistoryResponse,
+  historyChoices,
+  historyQuery,
+  inHistory,
+  whoAnswered,
+} from "./inbox-history.js";
 import { findTask } from "./task.js";
 
 /** Answered gates sent in one page by default, and at most. */
@@ -102,14 +111,37 @@ function openGateView(store: Store, gate: GateSummary): InboxGateView {
   };
 }
 
-function inbox(ctx: UiContext, url: URL): InboxResponse {
+/** An answered gate with who answered it, in one word, and how its task was started. */
+function historyView(
+  ctx: UiContext,
+  entry: RegisteredFactory,
+  store: Store,
+  gate: GateRecord,
+): HistoryGateView {
+  const view = answeredView(ctx, entry, store, gate);
+  const row: HistoryGateView = { ...view, who: whoAnswered(view) };
+  const startedBy = startOf(ctx.index(entry).task(gate.taskId));
+  if (startedBy !== undefined) row.startedBy = startedBy;
+  return row;
+}
+
+function inbox(ctx: UiContext, url: URL): InboxHistoryResponse {
   const limit = intParam(url, "answered", ANSWERED_PAGE, MAX_ANSWERED_PAGE);
   const offset = intParam(url, "offset", 0);
+  const query = historyQuery(url);
+  const { factory } = query;
+  // A factory registered but never run has no store yet: its lists are empty, not an error.
+  if (
+    factory !== undefined &&
+    !ctx.home.registered().some((entry) => entry.id === factory)
+  )
+    throw new HttpError(404, "no such factory");
   const now = ctx.now();
   const stale = () => noteStaleMinutes(ctx.home);
   const open: InboxGateView[] = [];
-  const answered: AnsweredGateView[] = [];
+  const all: HistoryGateView[] = [];
   for (const entry of ctx.home.factories()) {
+    if (factory !== undefined && entry.id !== factory) continue;
     const store = ctx.home.store(entry);
     for (const gate of answerableGates(store))
       open.push(
@@ -125,19 +157,21 @@ function inbox(ctx: UiContext, url: URL): InboxResponse {
         ),
       );
     for (const gate of store.listGates({ status: "answered" }))
-      answered.push(answeredView(ctx, entry, store, gate));
+      all.push(historyView(ctx, entry, store, gate));
   }
   open.sort((a, b) => a.openedAt.localeCompare(b.openedAt));
+  const answered = all.filter((gate) => inHistory(gate, query, now));
   // Most recently answered first; a gate whose answer time the log does not hold sorts last.
   answered.sort((a, b) =>
     (b.answeredAt ?? "").localeCompare(a.answeredAt ?? ""),
   );
   const page = answered.slice(offset, offset + limit);
-  const response: InboxResponse = {
+  const response: InboxHistoryResponse = {
     now: ctx.nowIso(),
     open,
     answered: page,
     answeredTotal: answered.length,
+    ...historyChoices(all),
   };
   if (offset + page.length < answered.length)
     response.answeredNext = offset + page.length;
