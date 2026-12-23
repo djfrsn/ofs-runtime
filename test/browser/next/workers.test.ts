@@ -151,6 +151,32 @@ describe("the sizes of the boards", () => {
   });
 });
 
+describe("a long worker name in the top bar", () => {
+  it("narrow: the name is cut with an ellipsis and ends before the runner's state", async () => {
+    await on(stateAt("worker-long"), async (page) => {
+      await page.setViewportSize({ width: 700, height: 900 });
+      await page.locator(".kit-worker-head-name").waitFor();
+      await settled(page);
+      const name = page.locator('.shell-crumb[aria-current="page"]');
+      const cut = await name.evaluate((crumb) => {
+        const style = crumb.ownerDocument.defaultView?.getComputedStyle(crumb);
+        return {
+          ellipsis: style?.textOverflow,
+          hidden: style?.overflowX,
+          more: crumb.scrollWidth - crumb.clientWidth,
+          end: crumb.getBoundingClientRect().right,
+        };
+      });
+      expect([cut.ellipsis, cut.hidden]).toEqual(["ellipsis", "hidden"]);
+      expect(cut.more).toBeGreaterThan(0);
+      const [runner] = await boxesOf(page, ".shell-runner");
+      expect(cut.end).toBeLessThanOrEqual(runner?.x ?? 0);
+      // The whole name is in its title, for who points at it.
+      expect(await name.getAttribute("title")).toContain("does-not-fit");
+    });
+  });
+});
+
 describe("one worker by the keyboard", () => {
   it("the arrow keys go through the tabs", async () => {
     await on(stateAt("worker"), async (page) => {
