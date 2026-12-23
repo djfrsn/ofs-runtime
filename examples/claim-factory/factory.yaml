@@ -1,0 +1,43 @@
+schemaVersion: "0.2.0"
+name: claim-factory
+description: >-
+  Shows a work source with a claim: several people, each with a runtime on their own machine, poll
+  the issues of one repository, and each issue starts one task between them. `source/list.mjs`
+  lists the open issues with a label, and `source/claim.mjs` claims one for this runtime in the
+  issue itself, where the others see it. Both use the `gh` sign-in of the machine; `README.md`
+  says what the claim can and cannot guarantee and how two accounts race on one repository.
+
+codeForges:
+  - github
+
+repositories:
+  - owner: example
+    name: demo-app
+
+workerDefaults:
+  model: sonnet
+
+blueprint:
+  worker: foreman
+  start:
+    to: implement
+  stages:
+    implement:
+      worker: implementer
+      prompt: |
+        Make the change the request describes. Keep the diff small.
+        Do not commit and do not push; the runtime commits your work.
+      outputs: A one-line summary of the change.
+      x-ofs:
+        outputSchema:
+          type: object
+          required: [summary]
+          properties:
+            summary: { type: string }
+      to: report
+
+    report:
+      worker: foreman
+      prompt: Summarise what changed, and name the item the task came from.
+      outputs: A short report.
+      to: end

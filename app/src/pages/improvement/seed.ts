@@ -181,24 +181,16 @@ function proposal(
       { eventId: "e-000067", taskId: "t-p7wd2c" },
       { eventId: "e-000102", taskId: "t-x4hn8s" },
     ],
-    bench: {
-      commands: [
-        "ofs bench core --factory storefront --out bench-current-core.md",
-        "ofs register worktree/factory",
-        "ofs bench core --factory worktree/factory --out bench-proposed-core.md",
-        "ofs unregister worktree/factory",
-      ],
-    },
+    bench: { commands: [`ofs improve compare ${of.id}`] },
     recordFolder: `factories/${FACTORY.id}/improve/${of.id}`,
     refusals: [],
     ...other,
   };
 }
 
-/** How its diff is read, for a proposal on a branch. */
+/** How its diff is read, when the record holds none. */
 const onBranch = (of: ImproveProposalRowView) => ({
-  diffCommand: `git diff 1f0a9c3e2b7d...ofs/improve-${of.id}`,
-  diffIn: "repository" as const,
+  diffCommand: `ofs improve diff ${of.id}`,
 });
 
 /** How it is turned down, for one that is open. */
@@ -231,8 +223,7 @@ const RECORDS: [string, ImproveProposalResponse][] = [
   [
     proposalPath(DISMISSED.id),
     proposal(DISMISSED, {
-      diffCommand: "cat proposal.patch",
-      diffIn: "record",
+      ...onBranch(DISMISSED),
       dismissed: {
         at: minutesAgo(4 * DAY),
         by: "release-desk",

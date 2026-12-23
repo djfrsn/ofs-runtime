@@ -1,0 +1,643 @@
+@import "./kit.css";
+
+/* A number that leads to the tasks behind it: the ink of the number, with a line under it. */
+.ofs-figure {
+  border-radius: var(--ofs-radius-xs);
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-label-weight);
+  text-decoration: underline;
+  text-decoration-color: var(--ofs-ink-disabled);
+  text-underline-offset: var(--ofs-space-1);
+  transition: color var(--ofs-duration-hover) var(--ofs-ease);
+  cursor: pointer;
+}
+
+.ofs-figure:is(:hover, [data-force="hover"] *) {
+  color: var(--ofs-accent);
+  text-decoration-color: currentcolor;
+}
+
+span.ofs-figure {
+  text-decoration: none;
+  cursor: auto;
+}
+
+span.ofs-figure:hover {
+  color: var(--ofs-ink-900);
+}
+
+/* One number a reader looks for first, on a card of its own. */
+.ofs-kpi {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  justify-items: start;
+  padding: var(--ofs-pad-metric-kpi);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+}
+
+.ofs-kpi-label {
+  display: flex;
+  max-width: 100%;
+  align-items: center;
+  gap: var(--ofs-size-hint-gap);
+  color: var(--ofs-ink-300);
+  font: var(--ofs-text-note);
+  font-weight: var(--ofs-text-label-weight);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-kpi-label > span,
+.ofs-kpi-note {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* As large as a hand needs, and for the line it stands in no larger than its icon. */
+.ofs-kpi-about {
+  display: inline-flex;
+  flex: none;
+  width: var(--ofs-size-hit);
+  height: var(--ofs-size-hit);
+  align-items: center;
+  justify-content: center;
+  margin: var(--ofs-pad-metric-about);
+  padding: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-pill);
+  background: transparent;
+  color: var(--ofs-ink-chevron);
+  cursor: pointer;
+}
+
+/* A height of its own, so a word in place of the number takes the room of the number. */
+/* Its ring is drawn around the icon, inside the room a hand has, so it covers no letter of the label. */
+.ofs-kpi-about:is(:focus-visible, [data-force="focus"] *) {
+  outline-offset: calc(-1 * var(--ofs-space-1));
+}
+
+.ofs-kpi-value {
+  display: flex;
+  min-height: calc(
+    var(--ofs-text-kpi-value-size) *
+    var(--ofs-text-kpi-value-line)
+  );
+  align-items: center;
+  margin-top: var(--ofs-space-2);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-kpi-value);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  letter-spacing: var(--ofs-text-kpi-value-tracking);
+}
+
+.ofs-kpi-value .kit-in-place {
+  font: var(--ofs-text-body);
+  letter-spacing: var(--ofs-text-body-tracking);
+}
+
+.ofs-kpi-value .ofs-figure {
+  font-weight: var(--ofs-text-label-weight);
+}
+
+.ofs-kpi-shift,
+.ofs-kpi-note {
+  max-width: 100%;
+  min-height: var(--ofs-size-mark);
+  color: var(--ofs-ink-300);
+  font: var(--ofs-text-note);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  line-height: var(--ofs-size-mark);
+}
+
+.ofs-kpi-shift {
+  margin-top: var(--ofs-space-2);
+}
+
+.ofs-kpi-note {
+  margin-top: var(--ofs-space-1);
+}
+
+.ofs-kpi-went {
+  color: var(--ofs-ink-700);
+  font-weight: var(--ofs-text-label-weight);
+}
+
+.ofs-kpi-went[data-tone="good"] {
+  color: var(--ofs-status-ok-ink);
+}
+
+.ofs-kpi-went[data-tone="bad"] {
+  color: var(--ofs-status-fail-ink);
+}
+
+/* A card of the page with its heading, a line under it, and a quiet sentence at its foot. */
+.ofs-metric-card {
+  display: flex;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 100%;
+  flex-direction: column;
+  padding: var(--ofs-pad-metric-card);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-700);
+}
+
+.ofs-metric-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: var(--ofs-space-3);
+  gap: var(--ofs-space-3);
+}
+
+/* As wide as the card leaves it, whatever its words: a line under it that changes moves nothing. */
+.ofs-metric-head > div:first-child {
+  min-width: 0;
+  flex: 1;
+}
+
+.ofs-metric-title {
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-card-title);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-metric-under {
+  margin-top: var(--ofs-space-1);
+  color: var(--ofs-ink-300);
+  font: var(--ofs-text-note);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  line-height: var(--ofs-size-mark);
+}
+
+.ofs-metric-foot {
+  margin: var(--ofs-space-3) 0 0;
+  color: var(--ofs-ink-300);
+  font: var(--ofs-text-micro);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  line-height: var(--ofs-size-mark);
+}
+
+.ofs-metric-foot .ofs-figure,
+.ofs-metric-foot [aria-disabled="true"] {
+  color: inherit;
+  font-weight: inherit;
+}
+
+.ofs-metric-off {
+  min-width: var(--ofs-size-hit);
+  min-height: var(--ofs-size-hit);
+  margin: var(--ofs-pad-metric-off);
+  padding: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: var(--ofs-space-1);
+  cursor: default;
+}
+
+.ofs-metric-note {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  gap: var(--ofs-space-2);
+  color: var(--ofs-ink-300);
+  font: var(--ofs-text-micro);
+}
+
+/* Two or three numbers side by side, each under its name. */
+.ofs-metric-figures {
+  display: flex;
+  margin: 0;
+  flex-wrap: wrap;
+  gap: var(--ofs-space-2) var(--ofs-size-metric-figures-gap);
+}
+
+.ofs-metric-figures-name {
+  color: var(--ofs-ink-300);
+  font: var(--ofs-text-note);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-metric-figures-value {
+  margin: 0;
+  min-height: calc(
+    var(--ofs-text-kpi-value-size) *
+    var(--ofs-text-kpi-value-line)
+  );
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-kpi-value);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  letter-spacing: var(--ofs-text-kpi-value-tracking);
+}
+
+/* Parts of a whole as one bar, and each part named under it with its count and its share. */
+.ofs-shares-bar {
+  display: flex;
+  margin-top: var(--ofs-space-1);
+  overflow: hidden;
+  height: var(--ofs-size-metric-bar);
+  border-radius: var(--ofs-radius-sm);
+  background: var(--ofs-surface-muted);
+  gap: var(--ofs-size-nudge);
+}
+
+.ofs-shares-bar[data-size="small"] {
+  margin-top: 0;
+  width: var(--ofs-size-metric-share);
+  max-width: 100%;
+  height: var(--ofs-size-dot-small);
+  gap: 0;
+}
+
+.ofs-shares-bar > span {
+  min-width: 0;
+}
+
+.ofs-shares-bar > [data-tone="ok"],
+.ofs-shares-mark[data-tone="ok"] {
+  background: var(--ofs-chart-green);
+}
+
+.ofs-shares-bar > [data-tone="fail"],
+.ofs-shares-mark[data-tone="fail"] {
+  background: var(--ofs-status-fail-mark);
+}
+
+.ofs-shares-bar > [data-tone="off"],
+.ofs-shares-mark[data-tone="off"] {
+  background: var(--ofs-count-line);
+}
+
+.ofs-shares-legend {
+  display: flex;
+  flex-wrap: wrap;
+  margin: var(--ofs-space-3) 0 0;
+  padding: 0;
+  gap: var(--ofs-space-2) var(--ofs-size-wide-gap);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-secondary);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  list-style: none;
+}
+
+.ofs-shares-legend > li {
+  display: flex;
+  align-items: center;
+  gap: var(--ofs-size-count-gap);
+}
+
+.ofs-shares-mark {
+  flex: none;
+  width: var(--ofs-size-dot);
+  height: var(--ofs-size-dot);
+  border-radius: var(--ofs-radius-mark);
+}
+
+.ofs-shares-share {
+  color: var(--ofs-ink-300);
+}
+
+/* Counts by name, each with a bar as long as its count is of the largest. */
+.ofs-bar-rows {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ofs-bar-rows > li {
+  display: grid;
+  min-height: var(--ofs-size-row);
+  align-items: center;
+  grid-template-columns:
+    minmax(0, var(--ofs-size-metric-name)) minmax(0, 1fr)
+    var(--ofs-size-metric-count);
+  gap: var(--ofs-space-4);
+  font: var(--ofs-text-secondary);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.ofs-bar-rows[data-names="wide"] > li {
+  grid-template-columns:
+    minmax(0, var(--ofs-size-metric-name-wide)) minmax(0, 1fr)
+    var(--ofs-size-metric-count);
+}
+
+.ofs-bar-name {
+  overflow: hidden;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-note);
+  font-family: var(--ofs-font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-bar-track {
+  overflow: hidden;
+  height: var(--ofs-size-progress);
+  border-radius: var(--ofs-radius-xs);
+  background: var(--ofs-surface-muted);
+}
+
+.ofs-bar-track > span {
+  display: block;
+  height: 100%;
+  border-radius: var(--ofs-radius-xs);
+  background: var(--ofs-chart-orange);
+}
+
+.ofs-bar-rows[data-tone="fail"] .ofs-bar-track > span {
+  background: var(--ofs-status-fail-mark);
+}
+
+.ofs-bar-count {
+  text-align: end;
+}
+
+.ofs-metric-empty {
+  color: var(--ofs-ink-300);
+  font: var(--ofs-text-secondary);
+}
+
+/* A few rows of numbers under their names: no order to choose and no pages. */
+.ofs-figure-table {
+  overflow-x: auto;
+}
+
+.ofs-figure-table > table {
+  width: 100%;
+  border-collapse: collapse;
+  font: var(--ofs-text-secondary);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.ofs-figure-table th {
+  padding: var(--ofs-pad-metric-cell);
+  height: var(--ofs-size-hit);
+  border-bottom: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  color: var(--ofs-ink-300);
+  font: var(--ofs-text-micro);
+  font-weight: var(--ofs-text-label-weight);
+  text-align: start;
+  white-space: nowrap;
+}
+
+.ofs-figure-table td {
+  height: var(--ofs-size-metric-row);
+  padding: var(--ofs-pad-metric-cell);
+  border-bottom: var(--ofs-border-width) solid var(--ofs-line-quiet);
+  color: var(--ofs-ink-900);
+}
+
+.ofs-figure-table tr:last-child > td {
+  border-bottom: 0;
+}
+
+.ofs-figure-table :is(th, td)[data-end="true"] {
+  text-align: end;
+}
+
+/* The bar of a row is as wide as a bar, and the numbers share what is left. */
+.ofs-figure-table td:has(> .ofs-shares-bar) {
+  width: var(--ofs-size-metric-share);
+}
+
+.ofs-figure-table td[data-look="quiet"] {
+  color: var(--ofs-ink-300);
+}
+
+.ofs-figure-table td[data-look="mono"] {
+  font: var(--ofs-text-note);
+  font-family: var(--ofs-font-mono);
+  overflow-wrap: anywhere;
+}
+
+/* Rows that open: a name, its count and in how many tasks, and under it the requests themselves. */
+/* One grid for the head and every row, so a long count widens its column in all of them. */
+.ofs-opening-rows {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1fr) minmax(var(--ofs-size-metric-count), max-content)
+    minmax(var(--ofs-size-metric-count), max-content);
+  column-gap: var(--ofs-space-3);
+}
+
+.ofs-opening-rows > ul,
+.ofs-opening-rows > ul > li,
+.ofs-opening-head,
+.ofs-opening-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.ofs-opening-rows > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ofs-opening-rows li > ul {
+  grid-column: 1 / -1;
+}
+
+.ofs-opening-head,
+.ofs-opening-row {
+  align-items: center;
+  padding: 0 var(--ofs-space-1);
+  font: var(--ofs-text-secondary);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.ofs-opening-head {
+  min-height: var(--ofs-size-hit);
+  padding-inline-start: calc(
+    var(--ofs-space-1) +
+    var(--ofs-size-hint-icon) +
+    var(--ofs-space-3)
+  );
+  border-bottom: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  color: var(--ofs-ink-300);
+  font: var(--ofs-text-micro);
+  font-weight: var(--ofs-text-label-weight);
+}
+
+.ofs-opening-rows > ul > li {
+  border-bottom: var(--ofs-border-width) solid var(--ofs-line-quiet);
+}
+
+.ofs-opening-rows > ul > li:last-child {
+  border-bottom: 0;
+}
+
+.ofs-opening-name {
+  display: flex;
+  min-width: 0;
+  min-height: var(--ofs-size-metric-opening-row);
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-sm);
+  background: transparent;
+  gap: var(--ofs-space-3);
+  color: var(--ofs-ink-900);
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.ofs-opening-name > .kit-icon {
+  flex: none;
+  color: var(--ofs-ink-300);
+  transition: transform var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+li[data-open="true"] > .ofs-opening-row .ofs-opening-name > .kit-icon {
+  transform: rotate(90deg);
+}
+
+.ofs-opening-end {
+  text-align: end;
+}
+
+.ofs-opening-in {
+  color: var(--ofs-ink-300);
+  text-align: end;
+  white-space: nowrap;
+}
+
+.ofs-opening-rows li > ul {
+  margin: 0;
+  padding: 0 var(--ofs-space-1) var(--ofs-space-3)
+    calc(var(--ofs-space-1) + var(--ofs-size-hint-icon) + var(--ofs-space-3));
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-mono-note);
+  line-height: var(--ofs-text-mono-code-line);
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+/* The row over the numbers: what they are narrowed by, and at its end the range. */
+.ofs-metric-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ofs-space-2);
+  color: var(--ofs-ink-300);
+}
+
+.ofs-metric-filters > .kit-icon {
+  margin: 0 var(--ofs-space-2);
+}
+
+.ofs-metric-filters-end {
+  margin-inline-start: auto;
+}
+
+.ofs-metric-filter {
+  display: inline-flex;
+  height: var(--ofs-size-icon-button);
+  align-items: center;
+  margin: 0;
+  padding: var(--ofs-pad-metric-filter);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-surface-card);
+  gap: var(--ofs-space-2);
+  color: var(--ofs-ink-300);
+  font: var(--ofs-text-secondary);
+  line-height: var(--ofs-line-single);
+  white-space: nowrap;
+  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
+  cursor: pointer;
+}
+
+.ofs-metric-filter[data-look="button"] {
+  border-radius: var(--ofs-radius-md);
+}
+
+.ofs-metric-filter:is(:hover, [data-force="hover"] *, [aria-expanded="true"]) {
+  background: var(--ofs-surface-hover);
+}
+
+.ofs-filter-dot {
+  color: var(--ofs-ink-disabled);
+}
+
+.ofs-metric-filter-value {
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-label-weight);
+}
+
+.ofs-metric-filter[aria-disabled="true"] {
+  cursor: default;
+}
+
+.ofs-metric-filter[aria-disabled="true"]:hover {
+  background: var(--ofs-surface-card);
+}
+
+.ofs-metric-filter[aria-disabled="true"] .ofs-metric-filter-value {
+  color: var(--ofs-ink-disabled);
+}
+
+/* A few ways to see one thing, side by side: the one chosen stands out as a key that is down. */
+.ofs-metric-segments {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  margin: 0;
+  padding: var(--ofs-pad-metric-segments);
+  border: 0;
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-muted);
+  gap: var(--ofs-size-nudge);
+}
+
+.ofs-metric-segments-name {
+  padding: 0 var(--ofs-size-count-gap) 0 var(--ofs-space-1);
+  color: var(--ofs-ink-300);
+  font: var(--ofs-text-note);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-metric-segments button {
+  height: var(--ofs-size-hit);
+  margin: 0;
+  padding: var(--ofs-pad-metric-segment);
+  border: 0;
+  border-radius: var(--ofs-radius-sm);
+  background: transparent;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-note);
+  font-weight: var(--ofs-text-label-weight);
+  line-height: var(--ofs-line-single);
+  transition:
+    background-color var(--ofs-duration-hover) var(--ofs-ease),
+    color var(--ofs-duration-hover) var(--ofs-ease);
+  cursor: pointer;
+}
+
+.ofs-metric-segments button:is(:hover, [data-force="hover"] *) {
+  color: var(--ofs-ink-900);
+}
+
+.ofs-metric-segments button[aria-pressed="true"] {
+  background: var(--ofs-surface-card);
+  box-shadow: var(--ofs-shadow-float);
+  color: var(--ofs-ink-900);
+}

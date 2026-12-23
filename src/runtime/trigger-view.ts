@@ -30,6 +30,8 @@ export interface TriggerView {
   schedule: string[];
   /** The command that lists the items. */
   run: string;
+  /** The command that claims an item before its task starts; absent: nothing is claimed. */
+  claim?: string;
   maxItems: number;
   timeoutSeconds: number;
   /** The stage its tasks start at; absent: the blueprint's start. */
@@ -161,6 +163,7 @@ function triggerView(
     failedInRowAtLeast: false,
   };
   if (trigger.stage !== undefined) view.stage = trigger.stage;
+  if (trigger.claim !== undefined) view.claim = trigger.claim;
   const last = store?.recentPolls(trigger.automation, 1).polls[0];
   if (last !== undefined) view.lastPoll = last;
   if (last?.result === "failed" && store !== undefined) {

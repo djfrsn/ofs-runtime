@@ -154,14 +154,8 @@ export function openProposal(
       { eventId: "e-1", taskId: "t-a" },
       { eventId: "e-2", taskId: "" },
     ],
-    diffCommand: "git diff fdf22cf...ofs/improve-p-limit-2",
-    diffIn: "repository",
-    bench: {
-      commands: [
-        "ofs bench smoke --factory docs-site --out bench-current-smoke.md",
-        "ofs bench smoke --factory worktree --out bench-proposed-smoke.md",
-      ],
-    },
+    diffCommand: "ofs improve diff p-limit-2",
+    bench: { commands: ["ofs improve compare p-limit-2"] },
     recordFolder: "factories/docs-site-00000002/improve/p-limit-2",
     dismissCommand: "ofs improve dismiss p-limit-2 --factory docs-site",
     refusals: [],
@@ -193,11 +187,6 @@ export function refusedProposal(): ImproveProposalResponse {
       },
     ],
   });
-  const {
-    diffCommand: _command,
-    diffIn: _in,
-    dismissCommand: _dismiss,
-    ...rest
-  } = base;
+  const { diffCommand: _command, dismissCommand: _dismiss, ...rest } = base;
   return rest;
 }
