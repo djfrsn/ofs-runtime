@@ -62,13 +62,17 @@ export function Stat(props: {
   readonly label: string;
   readonly value: number | null;
   readonly unit?: string;
+  /** In place of a number: the identifier of one thing among several, as of the lowest of them. */
+  readonly name?: string;
+  /** One line of words under the value: what it is counted over. */
+  readonly note?: string;
   readonly change?: Change;
   readonly tasks?: Tasks;
   readonly state?: DataState;
   readonly holds?: readonly ("change" | "tasks")[];
 }) {
   const { label, value, unit, change, tasks, state = READY } = props;
-  const { holds = [] } = props;
+  const { holds = [], name, note } = props;
   const ready = state.kind === "ready";
   const loading = state.kind === "loading";
   return (
@@ -80,17 +84,24 @@ export function Stat(props: {
     >
       <span className="ofs-stat-label">{label}</span>
       <span className="ofs-stat-value">
-        {ready && value !== null ? (
+        {ready && name !== undefined && (
+          <span className="ofs-stat-name" title={name}>
+            {name}
+          </span>
+        )}
+        {ready && name === undefined && value !== null && (
           <>
             <span>{numberText(value)}</span>
             {unit !== undefined && (
               <span className="ofs-stat-unit"> {unit}</span>
             )}
           </>
-        ) : (
+        )}
+        {!(ready && (name !== undefined || value !== null)) && (
           <InPlace state={state} empty="Not recorded" />
         )}
       </span>
+      {note !== undefined && <span className="ofs-stat-note">{note}</span>}
       <Below line="change" awaited={loading && holds.includes("change")}>
         {ready && change ? changeLine(change) : undefined}
       </Below>

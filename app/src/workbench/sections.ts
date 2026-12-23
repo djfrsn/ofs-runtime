@@ -14,6 +14,7 @@ import { DATA_STATES } from "../kit/data-state.bench.tsx";
 import { DISCLOSURE_STATES } from "../kit/disclosure.bench.tsx";
 import { FACTS_STATES } from "../kit/facts.bench.tsx";
 import { FIELD_STATES } from "../kit/field.bench.tsx";
+import { HEATMAP_STATES } from "../kit/heatmap.bench.tsx";
 import { FILTER_STATES } from "../kit/filter.bench.tsx";
 import { KEY_VALUE_STATES } from "../kit/key-value.bench.tsx";
 import {
@@ -29,8 +30,10 @@ import { NAV_STATES } from "../kit/nav.bench.tsx";
 import { DIALOG_STATES, POPOVER_STATES } from "../kit/overlay.bench.tsx";
 import { PILL_STATES } from "../kit/pill.bench.tsx";
 import { PROGRESS_STATES } from "../kit/progress.bench.tsx";
+import { SCATTER_STATES } from "../kit/scatter.bench.tsx";
 import { SELECT_STATES } from "../kit/select.bench.tsx";
 import { STAT_STATES } from "../kit/stat.bench.tsx";
+import { STAT_WORDS_STATES } from "../kit/stat-words.bench.tsx";
 import { STATE_COUNTS_STATES } from "../kit/state-counts.bench.tsx";
 import { TABLE_STATES } from "../kit/table.bench.tsx";
 import { TABS_STATES } from "../kit/tabs.bench.tsx";
@@ -118,6 +121,9 @@ export const SECTIONS: readonly BenchSection[] = [
   { id: "disclosure", title: "Disclosure", states: DISCLOSURE_STATES },
   { id: "timeline", title: "Timeline", states: TIMELINE_STATES },
   { id: "chart", title: "Chart", states: CHART_STATES },
+  { id: "scatter", title: "Scatter", states: SCATTER_STATES },
+  { id: "heatmap", title: "Heatmap", states: HEATMAP_STATES },
+  { id: "stat-words", title: "Stat with words", states: STAT_WORDS_STATES },
   // Not a component: views as data, each drawn from its file.
   { id: "views", title: "Views", states: VIEW_STATES, on: ["window"] },
   // Not a component either: the frame around every page, each state on a page of its own.

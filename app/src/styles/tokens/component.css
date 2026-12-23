@@ -62,6 +62,8 @@
   --ofs-size-chart-dot: 3px;
   --ofs-size-chart-line: 2px;
   --ofs-size-chart-swatch: 32px;
+  /* The mark of one thing in a scatter of them. */
+  --ofs-size-chart-mark: 12px;
 
   /* How strong the light part of a bar's pattern is, under its lines. */
   --ofs-chart-tile-opacity: 0.35;

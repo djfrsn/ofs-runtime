@@ -1,0 +1,87 @@
+@import "./kit.css";
+
+.ofs-heat {
+  min-width: 0;
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-secondary);
+}
+
+.ofs-heat table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: var(--ofs-space-1);
+  /* The spacing is also around the table: taken back, so its edge is the edge of its cells. */
+  margin: calc(-1 * var(--ofs-space-1));
+  table-layout: fixed;
+}
+
+.ofs-heat:has(.kit-in-place) table {
+  margin-bottom: var(--ofs-space-2);
+}
+
+.ofs-heat caption {
+  padding: 0 var(--ofs-space-1) var(--ofs-space-2);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-card-title);
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.ofs-heat th {
+  padding: 0;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-micro);
+}
+
+/* The names of the rows are identifiers, and theirs is the one column with a width of its own. */
+.ofs-heat tbody th {
+  font: var(--ofs-text-mono-micro);
+  text-align: start;
+}
+
+.ofs-heat-axis {
+  width: var(--ofs-size-column-small);
+}
+
+.ofs-heat-name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-heat-cell {
+  padding: var(--ofs-space-2) var(--ofs-space-1);
+  border-radius: var(--ofs-radius-xs);
+  background: var(--ofs-surface-muted);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-micro);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  font-weight: var(--ofs-text-label-weight);
+  text-align: center;
+}
+
+.ofs-heat-cell[data-step="1"] {
+  background: var(--ofs-heat-1);
+  color: var(--ofs-ink-500);
+}
+
+.ofs-heat-cell[data-step="2"] {
+  background: var(--ofs-heat-2);
+  color: var(--ofs-ink-700);
+}
+
+.ofs-heat-cell[data-step="3"] {
+  background: var(--ofs-heat-3);
+  color: var(--ofs-ink-900);
+}
+
+.ofs-heat-cell[data-step="4"] {
+  background: var(--ofs-heat-4);
+  color: var(--ofs-ink-inverse);
+}
+
+.ofs-heat-cell[data-step="5"] {
+  background: var(--ofs-heat-5);
+  color: var(--ofs-ink-inverse);
+}

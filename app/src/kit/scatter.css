@@ -1,0 +1,101 @@
+/* The field of a scatter, with the ends of its two axes beside and under it. */
+.ofs-scatter {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  gap: var(--ofs-space-1) var(--ofs-space-2);
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-micro);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.ofs-scatter-up {
+  grid-column: 1 / -1;
+}
+
+.ofs-scatter-ticks {
+  display: flex;
+  justify-content: space-between;
+}
+
+.ofs-scatter-ticks[data-axis="y"] {
+  flex-direction: column;
+  text-align: end;
+}
+
+.ofs-scatter-ticks[data-axis="x"] {
+  grid-column: 2;
+}
+
+/* A mark at the edge of the field is whole: half of it stands outside. */
+.ofs-scatter-field {
+  position: relative;
+  min-height: 0;
+  margin: calc(var(--ofs-size-chart-mark) / 2);
+}
+
+.ofs-scatter-drawing {
+  display: block;
+  overflow: visible;
+  width: 100%;
+  height: 100%;
+}
+
+.ofs-scatter-line {
+  shape-rendering: crispedges;
+  stroke: var(--ofs-line-hairline);
+}
+
+.ofs-scatter-point {
+  overflow: visible;
+  cursor: default;
+  outline: none;
+}
+
+/* The shapes, each around the point: a dot, a square, a diamond, a ring, a hollow square. */
+.ofs-scatter-mark circle {
+  r: calc(var(--ofs-size-chart-mark) / 2);
+}
+
+.ofs-scatter-mark rect {
+  x: calc(var(--ofs-size-chart-mark) / -2);
+  y: calc(var(--ofs-size-chart-mark) / -2);
+  width: var(--ofs-size-chart-mark);
+  height: var(--ofs-size-chart-mark);
+}
+
+.ofs-scatter-mark[data-series="3"] rect {
+  transform: rotate(45deg) scale(0.8);
+}
+
+.ofs-scatter-mark :is(circle, rect) {
+  stroke-width: var(--ofs-size-chart-line);
+  paint-order: stroke;
+}
+
+.ofs-scatter-mark:is([data-series="4"], [data-series="5"]) :is(circle, rect) {
+  fill: var(--ofs-surface-card);
+}
+
+.ofs-scatter-point:focus-visible .ofs-scatter-mark :is(circle, rect),
+[data-force="focus"] .ofs-scatter-point .ofs-scatter-mark :is(circle, rect) {
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
+}
+
+/* The values of the mark under the pointer, at a corner of the field, where they cover no axis. */
+.ofs-scatter-values {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.ofs-scatter-swatch {
+  flex: none;
+  width: var(--ofs-size-icon);
+  height: var(--ofs-size-icon);
+}

@@ -55,3 +55,25 @@
 .ofs-stat-tasks {
   min-height: var(--ofs-size-hit);
 }
+
+/* An identifier in place of the number: one line, cut when it is long, as high as the number. */
+.ofs-stat-name {
+  overflow: hidden;
+  min-width: 0;
+  font: var(--ofs-text-mono-title);
+  letter-spacing: var(--ofs-text-mono-title-tracking);
+  line-height: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-stat:has(.ofs-stat-name) {
+  justify-items: stretch;
+}
+
+.ofs-stat-note {
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  overflow-wrap: anywhere;
+}
