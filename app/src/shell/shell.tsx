@@ -88,13 +88,6 @@ function useLinks(): void {
   }, [addresses]);
 }
 
-function useWindowTitle(page: string, factory: string | undefined): void {
-  useEffect(() => {
-    const names = [page, factory, "ofs control room"];
-    document.title = names.filter((name) => name !== undefined).join(" · ");
-  }, [page, factory]);
-}
-
 function Frame({ pages }: { readonly pages: readonly PageEntry[] }) {
   const { addresses, openStorage, openSession } = useServices();
   const address = useSyncExternalStore(addresses.follow, addresses.current);
@@ -112,7 +105,6 @@ function Frame({ pages }: { readonly pages: readonly PageEntry[] }) {
   useLinks();
   useNewPage(area, address.replace(/[?#].*$/s, ""));
   useGateNews(data?.gates, factory?.id);
-  useWindowTitle(title, viewed?.name);
 
   return (
     <div className="shell-window">

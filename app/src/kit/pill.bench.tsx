@@ -41,6 +41,7 @@ export const PILL_STATES: readonly BenchState[] = [
     draw: () => <StatusPill state="warn" word="Waiting for review" />,
   },
   { name: "with no word", draw: () => <StatusPill state="fail" word="" /> },
+  { name: "with a round dot", draw: () => <StatusPill state="fail" dot /> },
   {
     name: "the word alone",
     draw: () => (

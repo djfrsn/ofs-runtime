@@ -1,12 +1,12 @@
 # OFS runtime plugins and post-delivery outcomes
 
-**Status: proposed, not built.** Version 0.1 of 2026-12-19, with the sections "Direction", "Other approaches" and "Speed" added on 2026-12-21. Nothing here is implemented, and every command, contract and screen below is a proposal. The interface is version 0: it will change while the project's own features are built on it.
+**Status: proposed; the first part is built.** Version 0.1 of 2026-12-19, with the sections "Direction", "Other approaches" and "Speed" added on 2026-12-21. Built is what [`../plugins.md`](../plugins.md) describes: install from a folder or a tarball, link, enable, disable, uninstall, doctor, the SDK, and the operations `initialize`, `register` and `shutdown`. Where the two differ, that document says what the code does. Every other command, contract and screen below is a proposal. The interface is version 0: it will change while the project's own features are built on it.
 
 **Goal.** Install a private plugin on a work machine and have its logic, metrics, task history and improvement evidence appear in the stock OFS runtime. Develop the shared runtime on a personal machine using public fixtures. Neither machine needs the other's plugins, credentials or data.
 
 **Release test.** A developer with a released OFS binary and SDK can build, install, upgrade and remove a Jira integration without editing the runtime, rebuilding the control room or importing runtime internals. A second installation of the same binary with no plugins behaves as it does today.
 
-The shared runtime needs a one-time implementation of the extension host. All commands, contracts and screens introduced below are proposed. The Jira example defines what the host must support. Jira-specific behavior belongs in a separate private repository.
+The shared runtime needs a one-time implementation of the extension host. The Jira example defines what the host must support. Jira-specific behavior belongs in a separate private repository.
 
 ## Direction
 

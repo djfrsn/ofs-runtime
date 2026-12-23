@@ -137,6 +137,7 @@ export const SECTIONS: DrawnSection[] = withImprovement([
       "run, live",
       "with its own word",
       "with no word",
+      "with a round dot",
       "the word alone",
       "turns from run to fail",
       "badge",
@@ -496,4 +497,4 @@ export const SECTIONS: DrawnSection[] = withImprovement([
       "Unavailable",
     ],
   },
-]).concat(mine.TASK_SECTION);
+]).concat(mine.AFTER);

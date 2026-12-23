@@ -298,6 +298,11 @@
   gap: var(--ofs-space-2);
 }
 
+/* As the design has them, so that the three stand in one row. */
+.ofs-hold-actions .kit-button[data-look="ghost"] {
+  padding-inline: var(--ofs-space-3);
+}
+
 /* The place of a reply, switched off. */
 .ofs-composer {
   margin: var(--ofs-space-6) 0 0;

@@ -124,6 +124,7 @@ test("a page may give the steps after the factory: a way back, and the name of w
   expect(where()).toEqual(["Task t-1"]);
   await pass();
   expect(where()).toEqual(["storefront", "Tasks", "Fix t-1"]);
+  expect(document.title).toBe("Fix t-1 · storefront · ofs control room");
   const bar = screen.getByRole("navigation", { name: "Where you are" });
   const back = within(bar).getByRole("link", { name: "Tasks" });
   expect(back.getAttribute("href")).toBe("/storefront-00000001/tasks");

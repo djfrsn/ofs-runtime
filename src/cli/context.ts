@@ -1,4 +1,5 @@
 import type { Command } from "commander";
+import type { PluginLimits } from "../plugins/connection.js";
 import type { RuntimeOptions } from "../runtime/runtime.js";
 
 export interface CliIO {
@@ -16,6 +17,8 @@ export interface CliOptions {
   runtime?: Omit<RuntimeOptions, "env" | "cwd">;
   /** Whether standard input is an interactive terminal. Default: `process.stdin.isTTY`. */
   interactive?: boolean;
+  /** The deadlines and sizes a plugin is held to. Default `PLUGIN_LIMITS`. */
+  pluginLimits?: PluginLimits;
 }
 
 /** The runtime options of one invocation: `runtime`, with `env` and `cwd` when they are set. */

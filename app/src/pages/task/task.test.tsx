@@ -141,6 +141,20 @@ test("what is not built is drawn, switched off: no link, and it says so", async 
   expect(main()).toContain("SummaryNot built yet");
 });
 
+test("a cancelled task can be tried again, and is not marked resolved from its notice", async () => {
+  await open("cancelled");
+  expect(screen.getByRole("button", { name: /^Retry from/ })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Mark resolved" })).toBeNull();
+});
+
+test("the pill of a failed task has a round dot, in the head and among the facts, and no other state's has", async () => {
+  await open("failed");
+  expect(document.querySelectorAll(".kit-pill[data-dot]")).toHaveLength(2);
+  cleanup();
+  await open("held");
+  expect(document.querySelector(".kit-pill[data-dot]")).toBeNull();
+});
+
 test("a failed task that is resolved has no way to resolve it again", async () => {
   await open("failed");
   expect(screen.getByRole("button", { name: "Mark resolved" })).toBeTruthy();

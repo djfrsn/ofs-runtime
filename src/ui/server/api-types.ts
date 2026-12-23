@@ -326,6 +326,10 @@ export interface TaskRowView {
    * (`ofs resolve`, 335). The status is unchanged; absent for a task nobody resolved.
    */
   resolved?: TaskResolvedView;
+  /** How the task was started; absent when its log does not say that it was created. */
+  startedBy?: TaskStartView;
+  /** Why a failed task failed, as its record says; absent for any other, and where none is recorded. */
+  failureReason?: string;
 }
 
 /** A task a person finished by hand, as the log records it (`ofs resolve`, 335). */

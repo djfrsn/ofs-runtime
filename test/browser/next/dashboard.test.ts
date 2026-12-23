@@ -384,9 +384,13 @@ describe("over the fixture home", () => {
       expect(were.length).toBeGreaterThan(1);
       now();
       await note.waitFor();
-      // The row's button is off, and the keyboard reaches it and why.
+      // The row's button is off, and the keyboard reaches it and why. The pointer may rest on
+      // another control that is off and show its tooltip too, so the first one is enough.
       await page.keyboard.press("Tab");
-      await page.getByRole("tooltip", { name: "Not built yet" }).waitFor();
+      await page
+        .getByRole("tooltip", { name: "Not built yet" })
+        .first()
+        .waitFor();
       await page.keyboard.press("Tab");
       expect(await focusedRow(page)).toMatch(/\/tasks\/t-/);
       expect(await focusedRow(page)).not.toBe(first);

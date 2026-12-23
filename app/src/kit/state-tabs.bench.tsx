@@ -1,0 +1,46 @@
+import { type BenchState, touched, useHeld } from "../workbench/bench.tsx";
+import { type StateTab, StateTabs } from "./state-tabs.tsx";
+
+const TABS: readonly StateTab[] = [
+  { value: "all", label: "All tasks" },
+  { value: "waiting", label: "Waiting on you", count: 1, waiting: true },
+  { value: "running", label: "Running", count: 4 },
+  { value: "queued", label: "Queued", count: 0 },
+  { value: "failed", label: "Failed", count: 1204 },
+  { value: "blocked", label: "Blocked", notBuilt: true },
+];
+
+const MANY: readonly StateTab[] = Array.from({ length: 24 }, (_, at) => ({
+  value: String(at),
+  label: `State number ${at + 1}`,
+  count: at,
+}));
+
+function States(props: {
+  readonly tabs?: readonly StateTab[];
+  readonly from?: string;
+}) {
+  const { tabs = TABS, from = "all" } = props;
+  const [value, setValue] = useHeld(from);
+  return (
+    <StateTabs
+      label="Tasks by state"
+      tabs={tabs}
+      value={value}
+      onChange={setValue}
+    />
+  );
+}
+
+export const STATE_TABS_STATES: readonly BenchState[] = [
+  ...touched("one shown", () => <States />),
+  {
+    name: "the one that waits is shown",
+    draw: () => <States from="waiting" />,
+  },
+  { name: "none shown", draw: () => <States from="no-such-state" /> },
+  {
+    name: "more than fit in a line",
+    draw: () => <States tabs={MANY} from="3" />,
+  },
+];

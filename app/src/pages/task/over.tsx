@@ -120,6 +120,15 @@ function Resolved({
   );
 }
 
+/** That the commits of a task that stopped are still on its branch. */
+const Kept = ({ branch }: { readonly branch: string | undefined }) =>
+  branch === undefined ? null : (
+    <>
+      {" "}
+      Commits stay on <code>{branch}</code>.
+    </>
+  );
+
 /** What stops the task, or how a person ended it, over both columns. */
 export function Over(props: {
   readonly task: TaskData;
@@ -131,16 +140,9 @@ export function Over(props: {
   const { status, stage, id } = task;
   if (status !== "failed" && status !== "cancelled") return null;
   if (task.resolved !== undefined) return <Resolved task={task} now={now} />;
-  const branch = task.repositories[0]?.branch;
   const at = stage === undefined ? null : <code>{stage}</code>;
   const before = stageBefore(task);
-  const kept =
-    branch === undefined ? null : (
-      <>
-        {" "}
-        Commits stay on <code>{branch}</code>.
-      </>
-    );
+  const kept = <Kept branch={task.repositories[0]?.branch} />;
   // The design's order: what ends it, what sends it back, what settles it, and what tries again.
   const actions = (
     <>
@@ -160,13 +162,15 @@ export function Over(props: {
           />
         </>
       )}
-      <Button
-        aria-expanded={resolving}
-        onClick={() => setResolving((open) => !open)}
-      >
-        <RecordIcon name="check" />
-        Mark resolved
-      </Button>
+      {status === "failed" && (
+        <Button
+          aria-expanded={resolving}
+          onClick={() => setResolving((open) => !open)}
+        >
+          <RecordIcon name="check" />
+          Mark resolved
+        </Button>
+      )}
       <CommandButton
         look="primary"
         icon={<RecordIcon name="play" />}

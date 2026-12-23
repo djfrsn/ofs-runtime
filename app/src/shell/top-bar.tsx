@@ -1,5 +1,6 @@
 /** The top bar: where the reader is, whether the runner is alive, and the runtime's version. */
 import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
 import type { LiveState } from "../data/live.ts";
 import type { OverviewData } from "../data/reads.ts";
 import { Command } from "../kit/command.tsx";
@@ -10,12 +11,23 @@ import type { PageEntry, PageModule, PageProps } from "../pages/registry.ts";
 import { pageCode } from "./page.tsx";
 import "./top-bar.css";
 
-/** The page's own steps, the last of them where the reader is. */
+/** The window's title: the name of what is shown, then its factory. */
+function useWindowTitle(page: string, factory: string | undefined): void {
+  useEffect(() => {
+    const names = [page, factory, "ofs control room"];
+    document.title = names.filter((name) => name !== undefined).join(" · ");
+  }, [page, factory]);
+}
+
+/** The page's own steps, the last of them where the reader is and the window's title. */
 function OwnCrumbs(props: {
   readonly crumbs: NonNullable<PageModule["crumbs"]>;
   readonly at: PageProps;
+  readonly page: string;
+  readonly factory: string | undefined;
 }) {
   const crumbs = props.crumbs(props.at);
+  useWindowTitle(crumbs.at(-1)?.label ?? props.page, props.factory);
   return crumbs.map(({ label, to }, place) => (
     <li
       key={`${label}/${to ?? ""}`}
@@ -32,20 +44,35 @@ function OwnCrumbs(props: {
 /** After the factory: the steps the page gives, or else the name the frame has for it. */
 function PageCrumbs(props: {
   readonly page: string;
+  readonly factory: string | undefined;
   readonly entry: PageEntry;
   readonly at: PageProps;
 }) {
+  const { page, factory } = props;
   const { data } = useQuery(pageCode(props.entry));
   if (data?.crumbs !== undefined)
-    return <OwnCrumbs crumbs={data.crumbs} at={props.at} />;
-  return <NamedCrumb page={props.page} />;
+    return (
+      <OwnCrumbs
+        crumbs={data.crumbs}
+        at={props.at}
+        page={page}
+        factory={factory}
+      />
+    );
+  return <NamedCrumb page={page} factory={factory} />;
 }
 
-const NamedCrumb = ({ page }: { readonly page: string }) => (
-  <li className="shell-crumb" aria-current="page" title={page}>
-    {page}
-  </li>
-);
+function NamedCrumb(props: {
+  readonly page: string;
+  readonly factory: string | undefined;
+}) {
+  useWindowTitle(props.page, props.factory);
+  return (
+    <li className="shell-crumb" aria-current="page" title={props.page}>
+      {props.page}
+    </li>
+  );
+}
 
 /** What the server last said of the runner. */
 type Runner = "loading" | "unavailable" | "online" | "offline";
@@ -160,11 +187,12 @@ export function TopBar(props: {
             </li>
           )}
           {built === undefined ? (
-            <NamedCrumb page={page} />
+            <NamedCrumb page={page} factory={factory} />
           ) : (
             <PageCrumbs
               key={`${built.entry.id}/${built.entry.of ?? "list"}`}
               page={page}
+              factory={factory}
               entry={built.entry}
               at={built.at}
             />

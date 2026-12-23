@@ -48,7 +48,7 @@ is off unless a factory asks for it.
 
 What one team needs and another does not is added from outside the core: a shared component, a
 stage's prompt, a check command, a setting of `x-ofs`, a plugin
-([`design/plugins.md`](design/plugins.md), proposed). A need of ours that the existing extension
+([`plugins.md`](plugins.md), its first part built). A need of ours that the existing extension
 points cannot carry is a reason to add an extension point, not to put the feature in the core.
 
 The project builds its own larger features through the same extension points other people have,

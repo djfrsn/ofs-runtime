@@ -5,6 +5,8 @@
 const PAPER = ["window", "card"];
 
 /** The states of `Command` after those of a touch; `quiet` is the look under a form that is not sent. */
+import { TASKS_SECTIONS } from "./sections-tasks.js";
+
 export const COMMAND_OTHER = [
   "copied",
   "not copied",
@@ -51,7 +53,7 @@ export const RECORD_SECTIONS = [
 ];
 
 /** The page of one task, each state on a page of its own. */
-export const TASK_SECTION = {
+const TASK_SECTION = {
   id: "task",
   surfaces: ["window"],
   states: [
@@ -72,3 +74,6 @@ export const TASK_SECTION = {
     "Unavailable",
   ],
 };
+
+/** The sections after the Self-improvement page's: the page of one task, then the list's own. */
+export const AFTER = [TASK_SECTION, ...TASKS_SECTIONS];

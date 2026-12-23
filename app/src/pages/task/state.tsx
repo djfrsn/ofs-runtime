@@ -53,6 +53,7 @@ export function StatePill({ task }: { readonly task: TaskData }) {
       state={state}
       word={word}
       bare={state === "warn"}
+      dot={state === "fail"}
       live={state === "run" && task.turnInProgress?.runtimeAlive === true}
     />
   );

@@ -1,0 +1,105 @@
+import { type BenchState, touched, useHeld } from "../workbench/bench.tsx";
+import { Button } from "./button.tsx";
+import { Icon } from "./icon.tsx";
+import {
+  FilterMenu,
+  ListBar,
+  ListPage,
+  PageActions,
+  SearchField,
+  Segments,
+} from "./list-bar.tsx";
+import { LONG, UNBROKEN } from "./samples.ts";
+import { StateTabs } from "./state-tabs.tsx";
+
+const STAGES = [
+  { value: "", label: "All" },
+  { value: "spec", label: "spec" },
+  { value: "implement", label: "implement" },
+  { value: UNBROKEN, label: UNBROKEN },
+];
+
+const VIEWS = [
+  { value: "list", label: "List", icon: "list" },
+  { value: "board", label: "Board", icon: "dashboard", notBuilt: true },
+] as const;
+
+function Bar(props: {
+  readonly stage?: string;
+  readonly text?: string;
+  readonly note?: string;
+}) {
+  const [text, setText] = useHeld(props.text ?? "");
+  const [stage, setStage] = useHeld(props.stage ?? "");
+  const [view, setView] = useHeld("list");
+  return (
+    <ListBar
+      note={props.note ?? ""}
+      end={
+        <Segments label="View" items={VIEWS} value={view} onChange={setView} />
+      }
+    >
+      <SearchField label="Search tasks" value={text} onChange={setText} />
+      <FilterMenu
+        label="Stage"
+        choices={STAGES}
+        value={stage}
+        onChoose={setStage}
+      />
+      <FilterMenu
+        label="Worker"
+        choices={STAGES}
+        value=""
+        onChoose={setStage}
+        notBuilt
+      />
+    </ListBar>
+  );
+}
+
+const Actions = () => (
+  <PageActions>
+    <Button aria-disabled>
+      <Icon name="clock" />
+      Gate history
+    </Button>
+    <Button look="primary">
+      <Icon name="add" />
+      New task
+    </Button>
+  </PageActions>
+);
+
+const Whole = () => (
+  <ListPage
+    tabs={
+      <StateTabs
+        label="Tasks by state"
+        tabs={[
+          { value: "all", label: "All tasks" },
+          { value: "running", label: "Running", count: 2 },
+        ]}
+        value="all"
+        onChange={() => {}}
+      />
+    }
+    bar={<Bar />}
+  >
+    The list.
+  </ListPage>
+);
+
+export const LIST_BAR_STATES: readonly BenchState[] = [
+  ...touched("bar", () => <Bar />),
+  { name: "bar, narrowed", draw: () => <Bar stage="spec" text="checkout" /> },
+  {
+    name: "bar, with a note",
+    draw: () => <Bar note="2 changes are shown when you move away" />,
+  },
+  {
+    name: "bar, long text",
+    draw: () => <Bar stage={UNBROKEN} text={LONG} note={LONG} />,
+  },
+  ...touched("buttons beside a title", () => <Actions />),
+  { name: "tabs, bar and list of a page", draw: () => <Whole /> },
+];
