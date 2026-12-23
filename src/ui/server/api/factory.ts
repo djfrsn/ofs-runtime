@@ -3,7 +3,8 @@
  *
  *   GET /api/factory/<id>        the blueprint, the workers, what `extends` resolved to, the
  *                                diagnostics, and whether this machine can run the factory
- *   GET /api/factory/<id>/live   where each unfinished task is, and the entries into each stage
+ *   GET /api/factory/<id>/live   where each unfinished task is, and for each stage the entries
+ *                                into it and the tasks that entered it
  *                                (`?stage=<name>` adds that stage's recent entries)
  *   GET /api/factory/<id>/triggers               its poll triggers, their last poll and next
  *                                                due time (`ofs triggers --factory`)
@@ -125,7 +126,7 @@ function factoryLive(
       tasks: index.stages.tasks[name] ?? 0,
     };
   for (const [name, count] of Object.entries(here))
-    response.stages[name] ??= { here: count, entries: 0 };
+    response.stages[name] ??= { here: count, entries: 0, tasks: 0 };
   response.positions = positions;
   if (stage !== null && stage !== "") {
     response.visits = (index.stages.recent[stage] ?? []).map(
