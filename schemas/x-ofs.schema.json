@@ -424,6 +424,10 @@
           "type": "boolean",
           "description": "true: this leaf stage's turn may not change files, as a review stage's turn may not. It writes the stage's outputs and a later stage makes the change. Not combinable with run or nested stages (docs/execution.md)."
         },
+        "decisions": {
+          "type": "boolean",
+          "description": "true: the outputs of this leaf stage carry the list decisions: what the request did not settle, each with what was unclear, what was chosen and the alternative. The runtime adds the list to the output schema, gives each entry an id and shows the open ones to the reviewer and at gates. Not combinable with run, review, deliver or nested stages (docs/execution.md)."
+        },
         "review": {
           "description": "Marks a review stage (docs/review.md): true, or a mapping. Its worker must declare a role; its session is always fresh and its outputs follow the review result schema: an answer per acceptance criterion and findings that each say what they block as; the runtime derives the verdict.",
           "oneOf": [

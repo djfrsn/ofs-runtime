@@ -26,11 +26,13 @@ import type {
 } from "./visit-limit-types.js";
 import type {
   BenchCheckPayload,
+  CheckRanPayload,
   CommandOutcome,
   DelegateRulePayload,
   EdgeChoice,
   EdgeOption,
   GateMode,
+  OutputAcceptedPayload,
   ReviewIndependence,
   RiskTier,
   ScoreTarget,
@@ -233,20 +235,8 @@ export interface PayloadMap extends ModulePayloads {
     decidedAt?: string;
   };
   "output.rejected": { visit: number; attempt: number; reason: string };
-  "output.accepted": { visit: number; attempt: number; outputs: Json };
-  "check.ran": {
-    /** Clean candidate at the start of a guarded delivery check. */
-    checkedCommit?: string;
-    visit: number;
-    attempt: number;
-    name: string;
-    command: string;
-    passed: boolean;
-    exitCode: number | null;
-    timedOut: boolean;
-    durationMs: number;
-    output: TextRef;
-  };
+  "output.accepted": OutputAcceptedPayload;
+  "check.ran": CheckRanPayload;
   // --- command stages (`x-ofs.run`, docs/execution.md) ---------------------
   /**
    * Written on its own right before the command of a command stage starts, so a log that holds

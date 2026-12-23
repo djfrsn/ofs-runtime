@@ -30,7 +30,11 @@ import type {
 } from "../model/types.js";
 import type { AdapterConfig } from "../harness/adapters.js";
 import { diffStats, renderDiff, taskDiff } from "./diff.js";
-import { readReviewContext, type LooseEvent } from "./evidence.js";
+import {
+  readReviewContext,
+  withDecisions,
+  type LooseEvent,
+} from "./evidence.js";
 import { criterionIds, judgeReview } from "./judge.js";
 import { reviewPrompt, type ReviewPromptInput } from "./prompt.js";
 import { previousReviewHead, repairDiff } from "./repair.js";
@@ -100,6 +104,8 @@ export interface ReviewPlanInput {
   protocol: string;
   /** Event context of the stage. */
   context: EventContext;
+  /** The task's open recorded decisions, one per line (`exec/decisions.ts`); absent without any. */
+  decisions?: string[] | undefined;
 }
 
 export type ReviewPlan =
@@ -397,7 +403,10 @@ export class ReviewPolicy {
     const earlier = earlierReviews(events, stage.name, visit);
     const ask: ReviewPromptInput = {
       title: `stage \`${stage.name}\``,
-      context: readReviewContext(events, input.request),
+      context: withDecisions(
+        readReviewContext(events, input.request),
+        input.decisions,
+      ),
       diff: renderDiff(diff, settings.maxDiffBytes),
       instructions: stage.prompt,
       standing: { visit, maxVisits: input.maxVisits, earlier },
