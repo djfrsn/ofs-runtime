@@ -49,7 +49,7 @@ export function retryDecision(ask: RetryAsk): RetryDecision {
       failed: `stopped waiting after ${over}: x-ofs.run.retry.maxRuns ${spec.maxRuns} is reached; the last run ended with ${codeText(exitCode)}`,
     };
   }
-  const dueAt = now + spec.intervalSeconds * 1000;
+  const dueAt = now + retryInterval(spec, runs) * 1000;
   if (
     spec.timeoutSeconds !== undefined &&
     dueAt - firstStartedAt > spec.timeoutSeconds * 1000
@@ -59,6 +59,17 @@ export function retryDecision(ask: RetryAsk): RetryDecision {
     };
   }
   return { wait: { dueAt, runs } };
+}
+
+/**
+ * Seconds from the end of run `runs` of a visit to the next one: `intervalSeconds`, grown by
+ * `backoff.factor` with every run and held at `backoff.maxSeconds` (whole seconds).
+ */
+export function retryInterval(spec: RetrySpec, runs: number): number {
+  const { backoff, intervalSeconds } = spec;
+  if (backoff === undefined) return intervalSeconds;
+  const grown = intervalSeconds * backoff.factor ** Math.max(0, runs - 1);
+  return Math.min(backoff.maxSeconds, Math.round(grown));
 }
 
 /** The due time the task waits for, when it has not come yet. */

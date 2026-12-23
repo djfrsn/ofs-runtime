@@ -133,6 +133,25 @@
         "timeoutSeconds": {
           "$ref": "#/$defs/positiveInteger",
           "description": "Counted from the first start of the command in this visit: when the next run would start after it, the stage fails instead."
+        },
+        "backoff": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "factor",
+            "maxSeconds"
+          ],
+          "description": "The interval grows with the runs of a visit: after run n the wait is intervalSeconds * factor^(n-1) seconds, at most maxSeconds. For a wait that should look often at first and seldom later, such as one that asks a remote service. Default: none, every wait is intervalSeconds.",
+          "properties": {
+            "factor": {
+              "type": "number",
+              "exclusiveMinimum": 1,
+              "maximum": 10
+            },
+            "maxSeconds": {
+              "$ref": "#/$defs/positiveInteger"
+            }
+          }
         }
       }
     },

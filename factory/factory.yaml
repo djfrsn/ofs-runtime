@@ -211,14 +211,15 @@ blueprint:
         - stage: land
           when: The ship gate did not open.
 
-    # No agent turn and no cost: the runtime runs the command every minute until the pull request
+    # No agent turn and no cost: the runtime runs the command on an interval until the pull request
     # has merged (docs/delivery.md, "Landing"). The task waits as `waiting_retry`, holds no run
     # slot, and `ofs show` says what it waits for.
     land:
       worker: reporter
       prompt: >-
         The runtime runs a command instead of an agent turn: it waits for the pull request's
-        checks, adds it to the merge queue, and asks every minute what became of it.
+        checks, adds it to the merge queue, and asks what became of it, every 30 seconds at first
+        and every five minutes after a while.
       outputs: >-
         { "result": "merged", "commit": "..." }, or { "result": "behind" | "failed" |
         "delivered", ... } with the reason.
@@ -242,9 +243,13 @@ blueprint:
             # completed once the pull request is in the queue, and nothing waits.
             LAND_COMPLETE: merged
           exitCodes: { 0: success, 75: retry }
+          # A look is one call to the forge. Looks start 30 s apart and thin out to one every
+          # five minutes, so a task that waits costs the forge about 12 calls an hour; a visit
+          # waits two hours at most.
           retry:
-            intervalSeconds: 60
-            timeoutSeconds: 14400
+            intervalSeconds: 30
+            timeoutSeconds: 7200
+            backoff: { factor: 1.5, maxSeconds: 300 }
       to:
         # A conflict with main: the delivery takes main in, runs the gate again and pushes; a
         # real conflict goes to `implement` through its `rework`.

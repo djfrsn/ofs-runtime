@@ -360,7 +360,18 @@ export interface RetrySpec {
   maxRuns?: number;
   /** Counted from the first start of the command in this visit of the stage. */
   timeoutSeconds?: number;
+  /**
+   * The interval grows: after run `n` of a visit the wait is `intervalSeconds * factor^(n-1)`
+   * seconds, at most `maxSeconds` (`x-ofs.run.retry.backoff`, D-land-7). Absent: every wait is
+   * `intervalSeconds`.
+   */
+  backoff?: { factor: number; maxSeconds: number };
 }
+
+const Backoff = z.strictObject({
+  factor: z.number().gt(1).max(10),
+  maxSeconds: z.number().int().positive(),
+});
 
 /** `x-ofs.run`: the command a leaf stage runs instead of an agent turn (docs/execution.md). */
 export interface RunSpec {
@@ -464,6 +475,14 @@ function retrySettings(value: unknown, where: string): RetrySpec | undefined {
       `${at}.timeoutSeconds`,
       1,
     );
+  if (r["backoff"] !== undefined && r["backoff"] !== null) {
+    const backoff = Backoff.safeParse(r["backoff"]);
+    if (!backoff.success || backoff.data.maxSeconds < spec.intervalSeconds)
+      throw new ConfigError(
+        `${at}.backoff needs a factor above 1 and at most 10, and a maxSeconds that is a whole number of seconds not under intervalSeconds`,
+      );
+    spec.backoff = backoff.data;
+  }
   return spec;
 }
 

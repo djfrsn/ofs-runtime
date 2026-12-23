@@ -143,6 +143,17 @@ function dropped(host, removal) {
     : reason;
 }
 
+/** The forge said this caller asks too often, or failed by itself (a 5xx answer). */
+const LIMITED = /rate limit|abuse detection|HTTP 429/i;
+const BROKEN = /HTTP 5\d\d/;
+
+/** What the task says while a call the forge did not answer is asked again. */
+function unanswered(error) {
+  if (LIMITED.test(error.message))
+    return "landing: the forge is limiting requests (rate limit), asking again later";
+  return plain(`landing: the forge did not answer, asking again (${error.message})`, 200);
+}
+
 /** Whether the task's branch here already holds `commit`: then the forge has not caught up. */
 function holds(commit) {
   if (!/^[0-9a-f]{40,64}$/.test(commit ?? "")) return false;
@@ -181,7 +192,7 @@ function step(env) {
   } catch (error) {
     if (error.fatal) throw error;
     // A forge that does not answer for a moment is waited out, within the stage's limits.
-    return { waiting: `landing: the forge did not answer, asking again (${plain(error.message, 120)})` };
+    return { waiting: unanswered(error) };
   }
   if (!pull?.id) throw new Error(unread);
   if (pull.state === "MERGED")
@@ -258,6 +269,9 @@ function step(env) {
     else ask(host, MERGE, { id: pull.id, method: env.LAND_MERGE_METHOD || "SQUASH" }, "");
   } catch (error) {
     if (error.fatal) throw error;
+    // A limit or an error of the forge's own is never a failed landing: it is asked again.
+    if (LIMITED.test(error.message) || BROKEN.test(error.message))
+      return { waiting: unanswered(error) };
     const said = plain(`the forge did not take ${url}: ${error.message}`, REASON_LIMIT);
     // With no checks reported yet (just after a push) a refusal is the forge not being ready.
     if (!rollup) return { waiting: plain(`landing: ${said}; asking again`, 200) };

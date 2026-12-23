@@ -145,6 +145,44 @@ describe("factory/land/queue.mjs", () => {
       waiting: `waiting: a person must merge ${PR_URL}`,
     });
   });
+});
+
+describe("factory/land/queue.mjs, by what it asks of the forge", () => {
+  it("asks again, and fails nothing, when the forge limits requests or answers with a 5xx", () => {
+    const limited = {
+      match: ["api"],
+      stderr: "gh: API rate limit exceeded for user ID 1.\n",
+      exitCode: 1,
+    };
+    const read = run([limited]);
+    expect(read.codes).toEqual([75]);
+    expect(read.calls).toEqual(["read"]);
+    expect(read.outputs).toEqual({
+      waiting:
+        "landing: the forge is limiting requests (rate limit), asking again later",
+    });
+    // The read went through and the add was limited: still a wait, with checks passed too.
+    const add = run([pull({ checks: "SUCCESS" }), { ...adds(), ...limited }]);
+    expect(add.codes).toEqual([75]);
+    expect(add.outputs?.waiting).toMatch(/limiting requests/);
+    const broken = run([
+      pull({ checks: "SUCCESS" }),
+      { ...adds(), stderr: "gh: HTTP 502\n", exitCode: 1 },
+    ]);
+    expect(broken.codes).toEqual([75]);
+    expect(broken.outputs?.waiting).toMatch(
+      /did not answer, asking again .*HTTP 502/,
+    );
+  });
+
+  it("makes one call to the forge for a look that only waits", () => {
+    for (const is of [
+      { checks: "PENDING" as const },
+      { queued: true },
+      { mergeable: "UNKNOWN" as const },
+    ])
+      expect(run([pull(is), adds()]).calls).toEqual(["read"]);
+  });
 
   it("merges a ready pull request itself where the target has no queue (LAND_BY=merge)", () => {
     const r = run([pull({ queue: false, checks: "SUCCESS" }), merges()], {

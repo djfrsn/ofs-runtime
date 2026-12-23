@@ -60,7 +60,7 @@ import {
   syncRoute,
   TARGET_MOVED,
 } from "./delivery-sync.js";
-import { retryDecision, waitingFor } from "./retry.js";
+import { retryDecision, retryInterval, waitingFor } from "./retry.js";
 import {
   recordNotRun,
   runFinallySteps,
@@ -2280,7 +2280,7 @@ export class Executor {
           visit: phase.visit,
           run: runs,
           exitCode,
-          intervalSeconds: retry.intervalSeconds,
+          intervalSeconds: retryInterval(retry, runs),
           dueAt: new Date(dueAt).toISOString(),
           firstStartedAt: new Date(startedAt).toISOString(),
           maxRuns: retry.maxRuns,

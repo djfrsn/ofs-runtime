@@ -1017,7 +1017,7 @@ land:
   worker: reporter
   prompt: >-
     The runtime runs a command instead of an agent turn: it waits for the pull request's checks,
-    adds it to the merge queue and asks every minute what became of it.
+    adds it to the merge queue and asks what became of it, often at first and then every five minutes.
   outputs: '{ "result": "merged", "commit": "..." }, or behind, failed or delivered with the reason.'
   x-ofs:
     maxVisits: 4
@@ -1033,8 +1033,9 @@ land:
         LAND_COMPLETE: merged
       exitCodes: { 0: success, 75: retry }
       retry:
-        intervalSeconds: 60
-        timeoutSeconds: 14400
+        intervalSeconds: 30
+        timeoutSeconds: 7200
+        backoff: { factor: 1.5, maxSeconds: 300 }
   to:
     - stage: deliver
       when: The pull request conflicts with its target.
@@ -1070,7 +1071,8 @@ to the runtime, D-land-2). In order:
 | has failed checks on its newest commit | `{ "result": "failed", "reason" }` with their names, exit 0 | |
 | has checks still running | exit 75 | `landing: checks running`, or `landing: took in main, checks running again` when its newest commit is a merge |
 | is ready | adds it (`enqueuePullRequest`) or merges it; exit 75. A forge that refuses is `failed` with what it said, or asked again while no checks are reported yet | `landing: in the merge queue`; after a drop, `landing: in the merge queue again, after it dropped the pull request once (<reason>)` |
-| cannot be read for a moment (a call that failed) | exit 75 | `landing: the forge did not answer, asking again (...)` |
+| cannot be read for a moment (a call that failed, a 5xx answer) | exit 75 | `landing: the forge did not answer, asking again (...)` |
+| the forge limits this caller (a rate limit, on the read or on the add) | exit 75; nothing is added and nothing counts as a drop | `landing: the forge is limiting requests (rate limit), asking again later` |
 | no `gh`, no sign-in, no pull request's address, no queue on the target with `LAND_BY: queue` | exit 1 with a sentence that says what is wrong and what to do; the task fails, and `ofs retry` goes on from the pull request's state | |
 
 "In this visit" is everything from the first add the forge dates at or after
@@ -1097,11 +1099,31 @@ does not tell a test the change touched from one it did not; it names the failed
 tests in them.
 
 **Every loop is bounded and in the log.** At most two adds in a visit; the stage's
-`retry.timeoutSeconds` for the waiting of one visit; `maxVisits` of the landing and of the
+`retry.timeoutSeconds` for the waiting of one visit (two hours here), after which the task fails
+with the limit named and `ofs retry` lands it again; `maxVisits` of the landing and of the
 delivery for the rounds, with `atVisitLimit` asking a person instead of failing. Every run is a
 `command.started` and a `command.ended` with its output, every wait a `command.retry_scheduled`
 with what was waited for, every round a `visit.counted`, and every merge a `deliver.synced`
 ([`events.md`](events.md)).
+
+**What a look costs, and how many tasks can wait.** One look is one process and **one call to
+the forge**: a single GraphQL query that reads the pull request's state, whether it merges, the
+checks of its newest commit, its queue entry and the queue's last events. Two looks of a landing
+make one call more, the add (or the merge); a look that follows a drop makes one more to name the
+failed checks. With the settings above the looks of a visit are 30, 45, 68, 101, 152 and 228
+seconds apart and then five minutes (`x-ofs.run.retry.backoff`,
+[execution.md](execution.md#running-a-command-again-later)): 16 looks in the first hour of a
+visit, 12 an hour after that, 28 in the two hours a visit lasts at most. A limit or a 5xx answer
+of the forge is waited out at the same pace and is never a failed landing.
+
+GitHub gives one sign-in 5,000 points of GraphQL an hour, and this query is one point as GitHub
+counts it (about 150 nodes asked for). So about **400 tasks could wait at once** on the calls
+alone (12 an hour each), and about 300 if all of them started landing in the same hour. The
+same sign-in pays for the deliveries, for a person's own `gh`, and for anything else on the
+machine, so half of that, **about 200**, is the number to plan with. The runtime does not put
+the looks of several tasks into one call: that would need the forge's API in the runtime.
+Neither figure was measured against GitHub; the cost of the query is read from its rules, and
+`gh api rate_limit` shows what a real look takes.
 
 **A restart.** A runner that stops while the task waits changes nothing: the next one reads the
 due time from the log. One that stops in the middle of a run starts the command again

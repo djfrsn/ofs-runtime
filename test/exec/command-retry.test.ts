@@ -320,6 +320,70 @@ describe("the limit that ends the waiting", () => {
   });
 });
 
+describe("a wait whose interval grows (x-ofs.run.retry.backoff)", () => {
+  it("waits longer after every run of a visit, up to the cap, and records each interval", async () => {
+    const clock = fakeClock();
+    const effective = factory(ctx.home, {
+      ...WAIT,
+      retry: {
+        intervalSeconds: 30,
+        timeoutSeconds: 7200,
+        backoff: { factor: 1.5, maxSeconds: 100 },
+      },
+      command: countingCommand(6),
+    });
+    const store = Store.open(effective, { now: () => clock.now });
+    const executor = newExecutor(effective, store);
+    const task = executor.createTask("Wait.");
+    const waits: number[] = [];
+    for (let run = 1; run < 6; run += 1) {
+      const before = clock.now;
+      expect((await executor.run(task.id)).status).toBe("waiting_retry");
+      const due = store.getTask(task.id)?.retryDueAt ?? 0;
+      waits.push((due - before) / 1000);
+      // A second before the due time nothing runs; at it, the next run does.
+      clock.now = due - 1000;
+      expect((await executor.run(task.id)).status).toBe("waiting_retry");
+      expect(store.getTask(task.id)?.retryDueAt).toBe(due);
+      clock.now = due;
+    }
+    expect(waits).toEqual([30, 45, 68, 100, 100]);
+    expect(
+      store
+        .events(task.id)
+        .flatMap((e) =>
+          e.type === "command.retry_scheduled"
+            ? [e.payload.intervalSeconds]
+            : [],
+        ),
+    ).toEqual(waits);
+    expect((await executor.run(task.id)).status).toBe("completed");
+    store.close();
+  });
+
+  it("refuses a factor that does not grow and a cap under the interval", async () => {
+    for (const backoff of [
+      { factor: 1, maxSeconds: 300 },
+      { factor: 2, maxSeconds: 10 },
+    ]) {
+      const effective = factory(ctx.home, {
+        ...WAIT,
+        retry: { intervalSeconds: 30, maxRuns: 5, backoff },
+        command: "true",
+      });
+      const store = Store.open(effective);
+      const run = async () => {
+        const executor = newExecutor(effective, store);
+        return executor.run(executor.createTask("Wait.").id);
+      };
+      const ended = await run();
+      expect(ended.status).toBe("failed");
+      expect(ended.failureReason).toMatch(/backoff needs a factor above 1/);
+      store.close();
+    }
+  });
+});
+
 describe("the crash rule of a waiting command stage", () => {
   it("does not run a command again that started and has no end, but continues a recorded wait", async () => {
     const clock = fakeClock();

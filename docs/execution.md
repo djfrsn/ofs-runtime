@@ -948,6 +948,14 @@ the command in that visit, and when the next run would start after it the stage
 fails instead of waiting. Both may be given; the first one reached ends the
 waiting.
 
+**An interval that grows.** `x-ofs.run.retry.backoff: { factor, maxSeconds }` makes the wait
+after run `n` of a visit `intervalSeconds * factor^(n-1)` seconds, rounded, and at most
+`maxSeconds`: a wait that asks a remote service looks often while an answer is likely soon and
+seldom later. `factor` is above 1 and at most 10, and `maxSeconds` is not under
+`intervalSeconds`; anything else is refused. Left out, every wait is `intervalSeconds`. The
+interval a wait was given is in its `command.retry_scheduled` (`intervalSeconds`), and a new
+visit and `ofs retry` start from the first interval again (D-land-7).
+
 **While it waits.** A run that ends with a code mapped to `retry` is logged
 (`command.ended` with `result: retry`) together with the time the next run is due
 (`command.retry_scheduled`), and the task becomes **`waiting_retry`**: not
