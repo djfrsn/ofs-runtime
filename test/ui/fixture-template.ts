@@ -41,6 +41,11 @@ import {
   type FixtureManifest,
   type FixtureOptions,
 } from "../../src/ui/fixture/make-fixture-home.js";
+import { withQuietIntervals } from "../helpers/quiet-intervals.js";
+
+/** Builds a fixture home whose times do not depend on how long the build takes. */
+const buildFixtureHome: typeof makeFixtureHome = (...args) =>
+  withQuietIntervals(() => makeFixtureHome(...args));
 
 interface Layout {
   base: string;
@@ -94,7 +99,7 @@ async function templateOf(run: string, layout: Layout): Promise<string> {
     try {
       const dir = mkdtempSync(join(layout.base, layout.prefix));
       const root = join(dir, layout.folder);
-      await makeFixtureHome(root);
+      await buildFixtureHome(root);
       settleDatabases(root);
       indexPaths(dir, root);
       const pending = join(run, "small.pending");
@@ -225,7 +230,7 @@ export async function copyFixture(
   const dir = mkdtempSync(join(layout.base, layout.prefix));
   const root = join(dir, layout.folder);
   try {
-    const manifest = await makeFixtureHome(
+    const manifest = await buildFixtureHome(
       root,
       options,
       template === undefined
