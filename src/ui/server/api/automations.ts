@@ -73,19 +73,33 @@ type AutomationFile = z.infer<typeof FILE>;
 const triggersOf = (file: AutomationFile) =>
   file.triggers.filter((trigger) => trigger !== undefined);
 
-/** A text from outside without the folders of this machine it may name. */
+/**
+ * A path from the root of a disk or from a person's home, where a text can name one: at its start
+ * or after a space, a quote, an equals sign, a colon or a bracket. A path inside the repository
+ * (`source/list.mjs`) and the path of an address (`https://host/a/b`) begin with neither.
+ */
+const ROOTED =
+  /(^|[\s'"`=:([,;])(?:\/(?!\/)|~[\\/]|[A-Za-z]:[\\/])[^\s'"`)\]<>,;]*/g;
+
+/**
+ * A text from outside (why a poll failed, what its command printed, why an item was refused)
+ * without any folder of this machine: the factory's folder and the home are named as what they
+ * are, and every other path from a root is left out, as git's errors are (`<path>`).
+ */
 function scrubber(ctx: UiContext, entry: RegisteredFactory) {
   const home = ctx.home.env["HOME"] ?? homedir();
   const folders: Array<[string, string]> = [
     [entry.path, "<factory>"],
-    [home, "~"],
+    [home, "<home>"],
   ];
   return (text: string): string =>
-    folders.reduce(
-      (out, [folder, word]) =>
-        folder.length > 1 ? out.replaceAll(folder, word) : out,
-      text,
-    );
+    folders
+      .reduce(
+        (out, [folder, word]) =>
+          folder.length > 1 ? out.replaceAll(folder, word) : out,
+        text,
+      )
+      .replace(ROOTED, (_all, before: string) => `${before}<path>`);
 }
 
 const cut = (text: string, most: number) =>

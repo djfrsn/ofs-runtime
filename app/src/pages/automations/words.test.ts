@@ -116,10 +116,21 @@ test("a poll says what it saw and did, and a failed one why", () => {
 });
 
 test("the last poll and the next one, or why there is none", () => {
-  expect(lastWords(AUTOMATION, NOW)).toEqual({ value: "Never" });
-  expect(lastWords({ ...AUTOMATION, lastPoll: POLL }, NOW).value).toBe(
-    "2m ago · 3 items · 1 new · started 1",
-  );
+  expect(lastWords(AUTOMATION, NOW)).toEqual({
+    label: "Last poll",
+    value: "Never",
+  });
+  // Where the poll started a task, the design's word and the key it was started for.
+  expect(lastWords({ ...AUTOMATION, lastPoll: POLL }, NOW)).toEqual({
+    label: "Last task",
+    value: "2m ago · 1 new · started a",
+  });
+  expect(
+    lastWords({ ...AUTOMATION, lastPoll: { ...POLL, started: [] } }, NOW),
+  ).toEqual({
+    label: "Last poll",
+    value: "2m ago · 3 items · 1 new · started 0",
+  });
   expect(
     lastWords(
       {
@@ -129,6 +140,7 @@ test("the last poll and the next one, or why there is none", () => {
       NOW,
     ),
   ).toEqual({
+    label: "Last poll",
     value: "2m ago · failed: exit 3",
     tone: "fail",
     detail: "exit 3",

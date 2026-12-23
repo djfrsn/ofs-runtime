@@ -132,13 +132,33 @@ test("the form of a new automation is drawn and all of it is off, but the way ba
   expect(within(main()).getByRole("heading", { level: 1 }).textContent).toBe(
     "New automation",
   );
-  for (const name of ["Name", "Request", "Start at stage"])
+  for (const name of ["Name", "Request"])
     expect(within(main()).getByRole("textbox", { name })).toHaveProperty(
       "disabled",
       true,
     );
-  for (const name of ["Schedule", "Git hook", "Poll", "A task"])
+  // The design's controls stand in place, each off; a field shows an example and holds no value.
+  for (const name of [
+    "Schedule",
+    "Git hook",
+    "Poll",
+    /^A task/,
+    /^A scorer pass/,
+    /^A benchmark/,
+    "Repeat Every weekday",
+    "At 09:00",
+    "Time zone This machine",
+    "Start at stage triage",
+  ])
     expect(off(within(main()).getByRole("button", { name }))).toBe(true);
+  expect(
+    within(main()).getByRole("switch", { name: "Activate on this machine" }),
+  ).toHaveProperty("checked", false);
+  expect(
+    within(main()).getByRole("region", {
+      name: "automations/<name>/automation.md",
+    }).textContent,
+  ).toContain("New file");
   expect(
     off(within(main()).getByRole("button", { name: /^Create automation\.md/ })),
   ).toBe(true);
@@ -174,9 +194,15 @@ test("one automation has its numbers, what its file says of its trigger, and its
   expect(rows[1]?.textContent).toContain("exit 0");
   expect(rows[2]?.textContent).toContain("1 task · #88");
   expect(rows[4]?.textContent).toContain("exit 1");
+  // The foot of the design stands under the polls, and is off while no older poll is kept.
   expect(
-    within(main()).queryByRole("button", { name: "Show older polls" }),
-  ).toBe(null);
+    off(within(main()).getByRole("button", { name: "Show older polls" })),
+  ).toBe(true);
+  const limits = within(main()).getByRole("region", { name: "Limits" });
+  expect(limits.textContent).toContain("maxItems 2 · timeout 1m");
+  expect(
+    within(limits).getByRole("img", { name: "Parallel tasks: not built yet" }),
+  ).toBeTruthy();
 });
 
 test("a poll that has more to say opens in place: the task it started leads to the task, and what came from outside is plain text", async () => {

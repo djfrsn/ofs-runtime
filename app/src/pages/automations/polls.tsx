@@ -5,29 +5,18 @@
  * refused, held or found claimed.
  */
 import { OutsideText } from "../../kit/automation-card.tsx";
-import { Button } from "../../kit/button.tsx";
-import { Row, Stack } from "../../kit/layout.tsx";
-import { Link } from "../../kit/link.tsx";
-import { Panel } from "../../kit/panel.tsx";
 import {
-  RowFact,
-  RowFacts,
-  Rows,
-  type RowsColumn,
-  type RowsRow,
-} from "../../kit/rows.tsx";
-import { Hint } from "../../kit/text.tsx";
+  DetailCard,
+  type PollRow,
+  PollTable,
+} from "../../kit/automation-detail.tsx";
+import { Button } from "../../kit/button.tsx";
+import { Stack } from "../../kit/layout.tsx";
+import { Link } from "../../kit/link.tsx";
+import { RowFact, RowFacts } from "../../kit/rows.tsx";
 import { taskAddress } from "../../shell/address.ts";
 import { MOST_POLLS, type OneData, type PollData } from "./reads.ts";
 import { clockWords, everyWords, pollsWords, tasksWords } from "./words.ts";
-
-const POLLS: readonly RowsColumn[] = [
-  { id: "time", label: "Time", share: 12 },
-  { id: "result", label: "Result", share: 34 },
-  { id: "items", label: "Items seen", share: 14, end: true },
-  { id: "new", label: "New", share: 9, end: true },
-  { id: "started", label: "Tasks started" },
-];
 
 /** What a poll says besides its numbers; undefined for one that says nothing more. */
 function More(props: { readonly factory: string; readonly poll: PollData }) {
@@ -111,41 +100,33 @@ function startedWords({ started }: PollData): string | undefined {
   return `${tasksWords(started.length)} · ${keys}`;
 }
 
-function pollRow(factory: string, poll: PollData, now: string): RowsRow {
+function pollRow(factory: string, poll: PollData, now: string): PollRow {
   const failed = poll.result === "failed";
   const exit = poll.exitCode === null ? "no exit" : `exit ${poll.exitCode}`;
+  const words = startedWords(poll);
+  const [first] = poll.started;
+  // A failed poll's reason stands after its exit unless it only says the exit again.
+  const reason =
+    poll.reason === undefined || poll.reason === exit ? undefined : poll.reason;
   return {
     id: poll.at,
-    cells: {
-      time: { text: clockWords(poll.at, now), mono: true },
-      result: failed
-        ? {
-            text: exit,
-            state: "fail",
-            bare: true,
-            why: poll.reason ?? "The poll failed",
-            under: {
-              text:
-                poll.reason === undefined || poll.reason === exit
-                  ? "Nothing started; it polls again at its next time"
-                  : poll.reason,
-            },
-          }
-        : {
-            text: exit,
-            state: "ok",
-            bare: true,
-            why: "The command listed its items",
-          },
-      // A failed poll's count is of the lines before the bad one: not what the source holds.
-      items: failed
-        ? { text: undefined, why: "The poll failed" }
-        : { text: String(poll.items) },
-      new: failed
-        ? { text: undefined, why: "The poll failed" }
-        : { text: String(poll.new) },
-      started: { text: startedWords(poll), why: "No task started" },
-    },
+    time: clockWords(poll.at, now),
+    exit,
+    failed,
+    ...(failed && reason !== undefined && { after: reason }),
+    ...(failed && {
+      under: "Nothing started; it polls again at its next time",
+    }),
+    // A failed poll's count is of the lines before the bad one: not what the source holds.
+    items: failed ? undefined : poll.items,
+    fresh: failed ? undefined : poll.new,
+    ...(words !== undefined &&
+      first !== undefined && {
+        started:
+          poll.started.length === 1
+            ? { text: words, to: taskAddress(factory, first.taskId) }
+            : { text: words },
+      }),
     ...(saysMore(poll) && { more: <More factory={factory} poll={poll} /> }),
   };
 }
@@ -158,38 +139,43 @@ export function History(props: {
   const { factory, data, more } = props;
   const { automation, polls, total, now } = data;
   const [first] = automation.schedule;
+  const all = polls.length >= total;
+  // The design's foot stands under every history; with no older poll it is there and off.
+  const older =
+    more === undefined || all ? (
+      <Button
+        look="ghost"
+        size="small"
+        aria-disabled
+        title={
+          all
+            ? "Every poll that is kept is shown"
+            : `The last ${MOST_POLLS} polls are shown; your terminal has the rest: ofs triggers <automation> --limit N`
+        }
+      >
+        Show older polls
+      </Button>
+    ) : (
+      <Button look="ghost" size="small" onClick={more}>
+        Show older polls
+      </Button>
+    );
   return (
-    <Panel
+    <DetailCard
       title="Poll history"
-      action={`${polls.length} of ${pollsWords(total)} kept${first === undefined ? "" : ` · ${everyWords(first)}`}`}
-      flush
+      tight
+      end={`${polls.length} of ${pollsWords(total)} kept${first === undefined ? "" : ` · ${everyWords(first)}`}`}
     >
-      <Rows
+      <PollTable
         label="Poll history"
-        columns={POLLS}
         rows={polls.map((poll) => pollRow(factory, poll, now))}
         empty={
           automation.kind === "poll"
             ? "It has not polled yet"
             : "Nothing fires it, so it has no poll"
         }
+        foot={older}
       />
-      {polls.length < total && (
-        <Row apart>
-          <span />
-          {more === undefined ? (
-            <Hint
-              text={`The last ${MOST_POLLS} polls are shown`}
-              detail="Your terminal has the rest: ofs triggers <automation> --limit N"
-            />
-          ) : (
-            <Button look="ghost" size="small" onClick={more}>
-              Show older polls
-            </Button>
-          )}
-          <span />
-        </Row>
-      )}
-    </Panel>
+    </DetailCard>
   );
 }

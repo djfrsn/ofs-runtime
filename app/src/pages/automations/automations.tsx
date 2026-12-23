@@ -32,7 +32,7 @@ import { firesWords, lastWords, nameOf, nextWords } from "./words.ts";
 
 const TITLE = "Automations";
 const ABOUT =
-  "Polls, schedules and hooks that start work for this factory. Each one is a file in the repository.";
+  "Schedules, git hooks and polls that start work for this factory. Each one is a file in the repository.";
 
 /** The two parts of the address of the form: no automation's own address has two. */
 const NEW = ["new", "automation"] as const;
@@ -74,11 +74,12 @@ const PLACEHOLDER: ListData = {
   })),
 };
 
-const LOOK = {
-  poll: { icon: "search", hue: "ok" },
-  schedule: { icon: "clock", hue: "tile-sand" },
-  hook: { icon: "branch", hue: "tile-blue" },
-  none: { icon: "file", hue: "neutral" },
+/** The design's picture by what fires it; one that nothing fires has the plain one. */
+const TILE = {
+  poll: "poll",
+  schedule: "sun",
+  hook: "hook",
+  none: "bars",
 } as const;
 
 function Card(props: {
@@ -92,15 +93,12 @@ function Card(props: {
   const next = nextWords(automation, data.polling, data.now);
   return (
     <AutomationCard
-      {...LOOK[kind]}
+      tile={TILE[kind]}
       name={nameOf(automation)}
       to={placeOf(factory, "automations", name)}
       fires={firesWords(automation)}
       about={automation.about}
-      facts={[
-        { label: "Last poll", ...last },
-        { label: "Next", ...next },
-      ]}
+      facts={[last, { label: "Next", ...next }]}
       file={automation.file}
       quiet={!polled || !data.polling}
       end={
@@ -159,6 +157,7 @@ const Head = (props: {
     <ThingHead
       title={TITLE}
       about={ABOUT}
+      actionAt="beside"
       action={<NewLink factory={props.factory} />}
     />
     {props.children}

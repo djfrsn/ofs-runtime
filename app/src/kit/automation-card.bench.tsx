@@ -22,13 +22,42 @@ const end = (on: boolean) => (
   </>
 );
 
+const TILES = [
+  ["sun", "A schedule that starts a task", "Schedule · weekdays"],
+  ["bars", "A scoring pass", "Schedule · daily"],
+  ["trophy", "A benchmark", "Schedule · weekly"],
+  ["hook", "A hook", "Hook · push"],
+  ["poll", "A poll", "Poll · every 5m"],
+] as const;
+
 const CARDS: readonly BenchState[] = [
+  {
+    name: "The five pictures, and a task the last poll started",
+    draw: () => (
+      <>
+        {TILES.map(([tile, name, fires]) => (
+          <AutomationCard
+            key={tile}
+            tile={tile}
+            name={name}
+            fires={fires}
+            about="What it starts."
+            facts={[
+              { label: "Last task", value: "3m ago · 1 new · started #88" },
+              { label: "Next", value: "In 2m" },
+            ]}
+            file={`automations/${tile}/automation.md`}
+            end={end(tile !== "trophy")}
+          />
+        ))}
+      </>
+    ),
+  },
   {
     name: "A poll that runs",
     draw: () => (
       <AutomationCard
-        icon="search"
-        hue="ok"
+        tile="poll"
         name="Issues labelled ready"
         to="/storefront/automations/issues"
         fires="Poll · every 5m"
@@ -46,8 +75,7 @@ const CARDS: readonly BenchState[] = [
     name: "One that nothing fires",
     draw: () => (
       <AutomationCard
-        icon="clock"
-        hue="tile-sand"
+        tile="sun"
         name="nightly"
         fires="Schedule · 0 23 * * *"
         about="Score a sample of the day's tasks."
@@ -65,8 +93,7 @@ const CARDS: readonly BenchState[] = [
     name: "A failed poll, long words",
     draw: () => (
       <AutomationCard
-        icon="search"
-        hue="ok"
+        tile="poll"
         name={LONG}
         fires="Poll · */7 3-9 * * 1-5 UTC"
         about={UNBROKEN}
@@ -87,8 +114,7 @@ const CARDS: readonly BenchState[] = [
     name: "No end",
     draw: () => (
       <AutomationCard
-        icon="branch"
-        hue="tile-blue"
+        tile="hook"
         name="pushed"
         fires="Hook · github push"
         about=""

@@ -5,23 +5,33 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { OffSwitch } from "../../kit/automation-card.tsx";
-import { Card } from "../../kit/card.tsx";
+import {
+  BoxedSwitch,
+  DetailActions,
+  DetailCard,
+  DetailColumns,
+  DetailNote,
+  DetailPage,
+  type FactRow,
+  FactRows,
+  type Limit,
+  Limits,
+  MonoChip,
+  type PollItem,
+  PollItems,
+  PollNumber,
+  PollNumbers,
+  RunnerNote,
+} from "../../kit/automation-detail.tsx";
 import { Command } from "../../kit/command.tsx";
 import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
-import { type Entry, EntryList } from "../../kit/entry-list.tsx";
-import { KeyValue, type Pair } from "../../kit/key-value.tsx";
-import { Grid, Item, Row, Stack } from "../../kit/layout.tsx";
+import { Stack } from "../../kit/layout.tsx";
 import { Link } from "../../kit/link.tsx";
 import { Notice } from "../../kit/notice.tsx";
 import { Off } from "../../kit/off.tsx";
-import { Panel, PanelLines, Panels } from "../../kit/panel.tsx";
-import { Badge } from "../../kit/pill.tsx";
-import { ScoreKpi } from "../../kit/score-kpi.tsx";
-import { Hint, Text } from "../../kit/text.tsx";
 import { ThingHead } from "../../kit/thing-head.tsx";
 import { taskAddress } from "../../shell/address.ts";
-import { placeOf, useNarrow } from "../../shell/places.ts";
+import { placeOf } from "../../shell/places.ts";
 import { useServices } from "../../shell/services.ts";
 import { History } from "./polls.tsx";
 import {
@@ -52,7 +62,6 @@ const UNFINISHED = new Set([
 ]);
 
 function Numbers({ data }: { readonly data: OneData }) {
-  const narrow = useNarrow();
   const { automation, polls, day, now, polling } = data;
   const { lastPoll, failedInRow, failedInRowAtLeast } = automation;
   const started = polls.flatMap((poll) => poll.started);
@@ -62,183 +71,177 @@ function Numbers({ data }: { readonly data: OneData }) {
   const next = nextWords(automation, polling, now);
   const due = polling ? automation.nextDue : undefined;
   return (
-    <Grid columns={narrow ? 2 : 4}>
-      <Item>
-        <Card>
-          <ScoreKpi
-            small
-            label="Last poll"
-            value={
-              lastPoll === undefined ? null : agoWords(lastPoll.at, now, true)
-            }
-            {...(lastPoll?.result === "ok" && { unit: "ok" })}
-            {...(lastPoll === undefined
-              ? { note: "It never polled" }
-              : lastPoll.result !== "ok" && {
-                  note: `failed: ${lastPoll.reason ?? "no reason recorded"}`,
-                })}
-          />
-        </Card>
-      </Item>
-      <Item>
-        <Card>
-          <ScoreKpi
-            small
-            label="Next poll in"
-            value={
-              due === undefined
-                ? null
-                : spanWords(Date.parse(due) - Date.parse(now), true)
-            }
-            {...(due === undefined && { note: next.value })}
-          />
-        </Card>
-      </Item>
-      <Item>
-        <Card>
-          <ScoreKpi
-            small
-            label="Tasks started"
-            value={String(started.length)}
-            unit={`· ${active} active`}
-            {...(data.total > polls.length && {
-              note: `In the ${pollsWords(polls.length)} shown`,
+    <PollNumbers>
+      <PollNumber
+        label="Last poll"
+        value={lastPoll === undefined ? null : agoWords(lastPoll.at, now, true)}
+        {...(lastPoll !== undefined && {
+          chip:
+            lastPoll.result === "ok"
+              ? { text: "ok", tone: "ok" }
+              : { text: "failed", tone: "fail" },
+        })}
+        {...(lastPoll === undefined
+          ? { note: "It never polled" }
+          : lastPoll.result !== "ok" && {
+              note: `failed: ${lastPoll.reason ?? "no reason recorded"}`,
             })}
-          />
-        </Card>
-      </Item>
-      <Item>
-        <Card>
-          <ScoreKpi
-            small
-            label="Failed polls, last 24h"
-            value={String(day.failed)}
-            unit={`of ${day.polls}`}
-            {...(failedInRow > 0 && {
-              note: `${failedInRow}${failedInRowAtLeast ? " or more" : ""} failed in a row`,
-            })}
-          />
-        </Card>
-      </Item>
-    </Grid>
+      />
+      <PollNumber
+        label="Next poll in"
+        value={
+          due === undefined
+            ? null
+            : spanWords(Date.parse(due) - Date.parse(now), true)
+        }
+        {...(due === undefined && { note: next.value })}
+      />
+      <PollNumber
+        label="Tasks started"
+        value={String(started.length)}
+        unit={`· ${active} active`}
+        {...(data.total > polls.length && {
+          note: `In the ${pollsWords(polls.length)} shown`,
+        })}
+      />
+      <PollNumber
+        label="Failed polls, last 24h"
+        value={String(day.failed)}
+        unit={`of ${day.polls}`}
+        {...(failedInRow > 0 && {
+          note: `${failedInRow}${failedInRowAtLeast ? " or more" : ""} failed in a row`,
+        })}
+      />
+    </PollNumbers>
   );
 }
 
-const text = (label: string, value: string): Pair => ({
-  label,
-  value: { type: "text", text: value },
-});
-
-function triggerPairs(data: OneData): Pair[] {
+function triggerRows(data: OneData): FactRow[] {
   const { automation, claimant } = data;
   const { kind, schedule, hooks, run, claim, leaseSeconds, stage } = automation;
-  const pairs: Pair[] = [];
+  const rows: FactRow[] = [];
   if (schedule.length > 0)
-    pairs.push(text("Every", schedule.map(everyWords).join("; ")));
-  for (const hook of hooks) pairs.push(text("On", hook));
-  if (kind !== "poll") return pairs;
-  if (run !== undefined) pairs.push(text("Command", run));
-  pairs.push(
-    text("Item key", "key · an item is new the first time its key shows up"),
-    text("Runs in", "The factory's folder"),
-    text(
-      "Starts",
-      `A task at ${stage ?? "the blueprint's start"} · the automation's text and the item become its request`,
-    ),
+    rows.push({
+      label: "Every",
+      text: schedule
+        .map(everyWords)
+        .map((every) => every.replace(/^every /, ""))
+        .join("; "),
+    });
+  for (const hook of hooks) rows.push({ label: "On", mono: hook });
+  if (kind !== "poll") return rows;
+  if (run !== undefined) rows.push({ label: "Command", code: run });
+  rows.push(
+    {
+      label: "Item key",
+      mono: "key",
+      text: "an item is new the first time its key shows up",
+    },
+    { label: "Runs in", text: "The factory's folder" },
+    {
+      label: "Starts",
+      mono: stage ?? "the first stage",
+      text: "the automation's text and the item become the task's request",
+    },
   );
   if (claim !== undefined)
-    pairs.push(
-      text(
-        "Claim",
-        `${claim} · stands ${secondsWords(leaseSeconds ?? 0)} after it was last renewed`,
-      ),
-      text("Claims as", claimant ?? "No claim was asked for yet"),
+    rows.push(
+      {
+        label: "Claim",
+        code: claim,
+        text: `stands ${secondsWords(leaseSeconds ?? 0)} after it was last renewed`,
+      },
+      claimant === undefined
+        ? { label: "Claims as", text: "No claim was asked for yet" }
+        : { label: "Claims as", mono: claimant },
     );
-  return pairs;
+  return rows;
 }
 
-function itemsOf(factory: string, poll: PollData | undefined): Entry[] {
+/** What the last poll did with each item it names. A poll records no title: the task's stands for it. */
+function itemsOf(factory: string, poll: PollData | undefined): PollItem[] {
   if (poll === undefined) return [];
   return [
     ...poll.started.map(
-      ({ key, taskId, title, status }): Entry => ({
-        id: `started ${key}`,
-        title: key,
-        mono: true,
+      ({ key, taskId, title, status }): PollItem => ({
+        id: key,
+        title: title ?? taskId,
+        under:
+          status === undefined
+            ? "Its task is not known here"
+            : `Task is ${status}`,
+        state: "Task started",
+        tone: "run",
         to: taskAddress(factory, taskId),
-        end: "Task started",
-        lines: [
-          { text: title ?? taskId },
-          { label: "Now", text: status ?? "" },
-        ],
       }),
     ),
     ...poll.refused.map(
-      ({ key, reason }): Entry => ({
-        id: `refused ${key}`,
-        title: key,
-        mono: true,
-        end: "Refused",
-        lines: [{ text: reason }],
+      ({ key, reason }): PollItem => ({
+        id: key,
+        title: "No task",
+        under: reason,
+        state: "Refused",
       }),
     ),
     ...poll.held.map(
-      (key): Entry => ({
-        id: `held ${key}`,
-        title: key,
-        mono: true,
-        end: "Held",
-        lines: [
-          { text: "Over the most one poll starts; a later poll starts it." },
-        ],
+      (key): PollItem => ({
+        id: key,
+        title: "No task yet",
+        under: "Over the most one poll starts; a later poll starts it",
+        state: "Held",
       }),
     ),
     ...poll.skipped.map(
-      ({ key, by, since }): Entry => ({
-        id: `skipped ${key}`,
-        title: key,
-        mono: true,
-        end: "Claimed elsewhere",
-        lines: [
-          { text: `By ${by}${since === undefined ? "" : ` since ${since}`}` },
-        ],
+      ({ key, by, since }): PollItem => ({
+        id: key,
+        title: "No task here",
+        under: `By ${by}${since === undefined ? "" : ` since ${since}`}`,
+        state: "Claimed elsewhere",
       }),
     ),
   ];
 }
 
-const said = (value: number | undefined, words: (n: number) => string) =>
-  value === undefined ? undefined : words(value);
+const NOT_BUILT_LIMIT = { value: undefined, note: NOT_BUILT, notBuilt: true };
 
-function limitLines(automation: AutomationData) {
+/** The limits its file sets, in the design's rows, and the design's two that the runtime lacks. */
+function limitsOf(automation: AutomationData): Limit[] {
   const { maxItems, timeoutSeconds, leaseSeconds } = automation;
-  return [
-    {
+  const set: Limit[] = [];
+  if (maxItems !== undefined)
+    set.push({
       label: "Most tasks one poll starts",
-      name: "maxItems",
-      value: said(maxItems, String),
-      why: "It is no poll",
-    },
-    {
+      value: String(maxItems),
+      note: "maxItems in its file",
+    });
+  if (timeoutSeconds !== undefined)
+    set.push({
       label: "Time one poll may take",
-      name: "timeoutSeconds",
-      value: said(timeoutSeconds, secondsWords),
-      why: "It is no poll",
-    },
-    {
+      value: secondsWords(timeoutSeconds),
+      note: "timeoutSeconds in its file",
+    });
+  if (leaseSeconds !== undefined)
+    set.push({
       label: "A claim stands",
-      name: "claim.leaseSeconds",
-      value: said(leaseSeconds, secondsWords),
-      why: "It claims nothing",
-    },
-    {
-      label: "Parallel tasks",
-      name: undefined,
-      value: undefined,
-      why: NOT_BUILT,
-    },
-    { label: "Queued", name: undefined, value: undefined, why: NOT_BUILT },
+      value: secondsWords(leaseSeconds),
+      note: "claim.leaseSeconds in its file",
+    });
+  return [
+    ...set,
+    { label: "Parallel tasks", bar: { of: 2, full: 0 }, ...NOT_BUILT_LIMIT },
+    { label: "Queued", bar: { of: 1, full: 0 }, ...NOT_BUILT_LIMIT },
   ];
+}
+
+/** The limits of its file as they are written there, for the chip in the card's head. */
+function limitChip({ maxItems, timeoutSeconds }: AutomationData) {
+  const said = [
+    maxItems === undefined ? "" : `maxItems ${maxItems}`,
+    timeoutSeconds === undefined
+      ? ""
+      : `timeout ${secondsWords(timeoutSeconds)}`,
+  ].filter((word) => word !== "");
+  return said.length === 0 ? undefined : said.join(" · ");
 }
 
 function Shown(props: {
@@ -247,20 +250,21 @@ function Shown(props: {
   readonly more: (() => void) | undefined;
 }) {
   const { factory, data } = props;
-  const narrow = useNarrow();
   const { automation } = data;
   const { lastPoll, kind, polled, name } = automation;
   const items = itemsOf(factory, lastPoll);
+  const chip = limitChip(automation);
+  const rows = triggerRows(data);
   return (
-    <Stack gap="large">
+    <DetailPage>
       <ThingHead
         back={{ text: "Automations", to: placeOf(factory, "automations") }}
         title={nameOf(automation)}
         about={`${automation.about}${automation.about === "" ? "" : " "}Defined in ${automation.file}.`}
-        actionAt="top"
+        actionAt="beside"
         action={
-          <Row gap="small">
-            <OffSwitch label="Active on this machine" checked={polled} />
+          <DetailActions>
+            <BoxedSwitch label="Active on this machine" checked={polled} />
             <Off
               text="Poll now"
               about={`polls ${name} once`}
@@ -270,10 +274,10 @@ function Shown(props: {
             <Off
               text="Open in editor"
               about="opens the automation's file"
-              icon="outside"
+              icon="code"
               size="full"
             />
-          </Row>
+          </DetailActions>
         }
       />
       {kind === "poll" ? (
@@ -281,52 +285,59 @@ function Shown(props: {
       ) : (
         <Notice text="Nothing fires this automation: the runner fires only a poll (x-ofs.poll in its file). A schedule that starts a task by itself and a hook are not built yet." />
       )}
-      <Panels split="side" narrow={narrow}>
-        <Stack gap="large">
-          <Panel
-            title="Trigger"
-            action={
-              <Badge text={firesWords(automation).split(" · ")[0] ?? ""} />
-            }
-          >
-            <KeyValue
-              pairs={triggerPairs(data)}
-              empty="Its file names no trigger"
-            />
-          </Panel>
-          <History factory={factory} data={data} more={props.more} />
-        </Stack>
-        <Stack gap="large">
-          <Panel
-            title="Items in the last poll"
-            action={lastPoll === undefined ? undefined : String(lastPoll.items)}
-          >
-            <EntryList
-              label="Items in the last poll"
-              entries={items}
-              empty={
-                lastPoll === undefined
-                  ? "It has not polled yet"
-                  : "The last poll started, refused and held nothing"
+      <DetailColumns
+        main={
+          <>
+            <DetailCard
+              title="Trigger"
+              end={
+                <MonoChip
+                  plain
+                  text={firesWords(automation).split(" · ")[0] ?? ""}
+                />
               }
+            >
+              {rows.length === 0 ? (
+                <DetailNote text="Its file names no trigger" />
+              ) : (
+                <FactRows rows={rows} />
+              )}
+            </DetailCard>
+            <History factory={factory} data={data} more={props.more} />
+          </>
+        }
+        side={
+          <>
+            <DetailCard
+              title="Items in the last poll"
+              tight
+              {...(lastPoll !== undefined && { end: String(lastPoll.items) })}
+            >
+              <PollItems
+                items={items}
+                empty={
+                  lastPoll === undefined
+                    ? "It has not polled yet"
+                    : "The last poll started, refused and held nothing"
+                }
+              />
+              <DetailNote text="An item that has been seen never starts a second task. A poll records the items it started, refused or held, not those it had seen before." />
+            </DetailCard>
+            <DetailCard
+              title="Limits"
+              {...(chip !== undefined && { end: <MonoChip text={chip} /> })}
+            >
+              <Limits limits={limitsOf(automation)} />
+            </DetailCard>
+            <RunnerNote
+              on={data.polling}
+              title="Fires only while the runner runs."
+              text="Polls missed while it is off are not made up. The first poll after it starts sees anything new."
             />
-            <Hint
-              text="An item that has been seen never starts a second task"
-              detail="A poll records how many items it saw and the keys of those it started, refused or held. The items it had seen before, and the title of an item, are not recorded with it."
-            />
-          </Panel>
-          <Panel title="Limits">
-            <PanelLines lines={limitLines(automation)} />
-          </Panel>
-          <Panel title="Fires only while the runner runs">
-            <Text
-              look="note"
-              text="Polls missed while it is off are not made up: the first poll after it starts sees anything new."
-            />
-          </Panel>
-        </Stack>
-      </Panels>
-    </Stack>
+          </>
+        }
+      />
+    </DetailPage>
   );
 }
 

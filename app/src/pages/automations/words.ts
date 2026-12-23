@@ -96,14 +96,34 @@ export interface Said {
   readonly detail?: string;
 }
 
-export function lastWords(automation: AutomationData, now: string): Said {
+/**
+ * The last poll of an automation. Where it started a task the design's word stands, "Last task",
+ * with the key of what it was started for: `3m ago · 1 new · started #88`.
+ */
+export function lastWords(
+  automation: AutomationData,
+  now: string,
+): Said & { readonly label: "Last poll" | "Last task" } {
   const { lastPoll, kind } = automation;
-  if (kind !== "poll") return { value: "Never: nothing fires it yet" };
-  if (lastPoll === undefined) return { value: "Never" };
-  const value = `${agoWords(lastPoll.at, now)} · ${pollWords(lastPoll)}`;
-  return lastPoll.result === "failed"
-    ? { value, tone: "fail", detail: lastPoll.reason ?? "The poll failed" }
-    : { value };
+  const label = "Last poll";
+  if (kind !== "poll") return { label, value: "Never: nothing fires it yet" };
+  if (lastPoll === undefined) return { label, value: "Never" };
+  const ago = agoWords(lastPoll.at, now);
+  const [first] = lastPoll.started;
+  if (lastPoll.result === "failed")
+    return {
+      label,
+      value: `${ago} · ${pollWords(lastPoll)}`,
+      tone: "fail",
+      detail: lastPoll.reason ?? "The poll failed",
+    };
+  if (first === undefined)
+    return { label, value: `${ago} · ${pollWords(lastPoll)}` };
+  const more = lastPoll.started.length - 1;
+  return {
+    label: "Last task",
+    value: `${ago} · ${lastPoll.new} new · started ${first.key}${more > 0 ? ` and ${more} more` : ""}`,
+  };
 }
 
 /** When it is polled next, or why it is not. */

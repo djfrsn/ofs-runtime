@@ -21,7 +21,7 @@ owner's boards `Automations`, `AutomationPoll` and `AutomationNew`.
   polls are kept; and how many polls of the last 24 hours there were and how many failed.
 
 Both answer a GET only, from stores opened read-only, and name no folder of this machine: the
-factory's folder in a command's output is written `<factory>` and the home folder `~`. What a
+factory's folder in a command's output is written `<factory>` and the home folder `<home>`; any other path from a root of the disk is written `<path>`. What a
 command wrote and why a poll failed are cut to a length on the server and drawn as plain text.
 
 The page follows the live stream: a poll that is recorded while it is open, and a task that
@@ -66,19 +66,21 @@ page). Every field of the board is drawn, empty and off; **Cancel** leads back.
 
 ## Differences from the boards
 
+Measured with the board and the page drawn at one width (1440 px, a main column of 1166 px). The
+boxes of the page are the boards' boxes: the line about the runner is 66 px high, a card of the
+list 120, a number card 67, the columns of one automation 782 and 300 with 20 px between, the poll
+history 538 for eight polls, the columns of the form 585 and 485. What is left:
+
 | On the board | On the page | Why |
 | --- | --- | --- |
-| "Last task" on a card | "Last poll" | A poll is what is recorded; most polls start no task. |
-| A switch that is green when on, with a small label | The kit's switch, with its "On"/"Off" word | The kit's part is not restyled for one page. |
-| A picture for each automation by what it does | A picture by kind (poll, schedule, hook) | The files do not say what an automation is for. |
-| A poll's duration, an item's title and when it was first seen, "already seen" items | Not drawn | No record holds them. |
-| A check or a cross before `exit 0` | The kit's pill | The kit's rows draw a state as a pill. |
-| The trigger's rows under hairlines | The kit's pairs, without | The kit's part. |
-| Meters for parallel tasks and the queue | Two lines that say "Not built yet" | The runtime has neither limit. |
-| The form's fields filled in, and the file drawn | Empty fields, no file | Nothing here is an automation of this factory. |
-| The actions of an automation beside its title | Beside the way back, 36 px higher | The kit's head puts them there or under the text. |
-| The line about the runner, 66 px high where its words wrap | 48 px, one line | The board's own least height; its words here are shorter. |
-| The four numbers in cards 67 px high | 84 px | The kit's number card. |
-| The trigger's card with 16 px around it, labels in a column of 108 px | 24 px around it, a column of 185 px | The kit's card and pairs. |
-| "What it starts" as three cards with a picture and a line each | The kit's segments | The kit has no such choice, and none can be chosen yet. |
-| A pill's words at 11.5 px, a switch's label at 12.5 px, icons drawn 1.7 px thick | 12 px, 14 px, 1.5 px | The kit's parts. |
+| "Last task" on every card | "Last task" where the last poll started one, else "Last poll" | A poll is what is recorded; most polls start no task. |
+| A picture for each automation by what it does | A picture by what fires it: poll, schedule (the sun), hook; the bars and the trophy are in the kit and no file asks for them | The files do not say what an automation is for. |
+| `exit 0 · 1.2s`, an item's title and when it was first seen, "Already seen" items | The exit alone; a started item has its task's title, the others say what was done with them | No record holds a poll's duration, an item's title or the items seen before. |
+| Parallel tasks and Queued as meters with numbers | The same rows with empty meters, "Not built yet" | The runtime has neither limit. The limits a file does set stand above them in the same rows. |
+| Controls of the form that work, filled in, and the file drawn | The same controls, off, with an example in grey where the board has a value; the file's card with its head and a sentence | The control room writes no file; nothing here is an automation of this factory. |
+| "Poll now", "Open in editor", "Run now", "Create" in full ink | The kit's look of a button that is off | They do nothing yet, and say "Not built yet". |
+| The line about the runner and the last card on `#fcfcfd` | `#fdfdfd`, the window's colour | No token is one step from the window; one level of 255. |
+| A card that is not polled at 86% | Only its picture is quieter | Words at 86% fall under the contrast the checks require (D-automations-10). |
+| The way back 16 px high | 19.5 px, its words 1 px lower | The kit's head; the title under it stands where the board's does. |
+| The form's line under its title on a line of 16 px | 20 px, 5 px lower; the form itself starts within 1 px of the board's | The kit's head. |
+| A text under the title with code in it, 41.5 px | 40.5 px, so all below is 1 px higher on one automation | The page's text has no code in it. |

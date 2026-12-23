@@ -10,17 +10,42 @@
 }
 
 /* Only the picture is quieter: words that fade are words that cannot be read. */
-.ofs-automation-card[data-quiet] > .kit-stage-tile {
+.ofs-automation-card[data-quiet] > .ofs-automation-tile {
   opacity: var(--ofs-fade-automation-off);
 }
 
-.ofs-automation-card > .kit-stage-tile {
+.ofs-automation-tile {
+  display: grid;
   width: var(--ofs-size-automation-tile);
   height: var(--ofs-size-automation-tile);
+  flex: none;
   border-radius: var(--ofs-radius-lg);
+  background: var(--ofs-surface-automation-bars);
+  color: var(--ofs-ink-automation-bars);
+  place-items: center;
 }
 
-.ofs-automation-card > .kit-stage-tile > .kit-icon {
+.ofs-automation-tile[data-tile="sun"] {
+  background: var(--ofs-surface-automation-sun);
+  color: var(--ofs-ink-automation-sun);
+}
+
+.ofs-automation-tile[data-tile="trophy"] {
+  background: var(--ofs-surface-automation-trophy);
+  color: var(--ofs-ink-automation-trophy);
+}
+
+.ofs-automation-tile[data-tile="hook"] {
+  background: var(--ofs-surface-automation-hook);
+  color: var(--ofs-ink-automation-hook);
+}
+
+.ofs-automation-tile[data-tile="poll"] {
+  background: var(--ofs-surface-automation-poll);
+  color: var(--ofs-ink-automation-poll);
+}
+
+.ofs-automation-tile > .kit-icon {
   width: var(--ofs-size-automation-tile-icon);
   height: var(--ofs-size-automation-tile-icon);
 }
@@ -102,7 +127,9 @@
   color: var(--ofs-status-fail-ink);
 }
 
+/* The file has a line of its own, as the design's cards have it. */
 .ofs-automation-file {
+  flex: 0 0 100%;
   font: var(--ofs-text-automation-file);
 }
 
@@ -132,7 +159,7 @@
   padding: var(--ofs-space-2) var(--ofs-space-4);
   border: var(--ofs-border-width) solid var(--ofs-line-hairline);
   border-radius: var(--ofs-radius-lg);
-  background: var(--ofs-surface-card);
+  background: var(--ofs-surface-window);
   color: var(--ofs-ink-700);
   font: var(--ofs-text-secondary);
   font-variant-numeric: var(--ofs-numeric-in-place);
@@ -192,4 +219,16 @@
 .ofs-off-switch {
   display: inline-flex;
   align-items: center;
+}
+
+/* Beside a card's switch the design writes smaller than beside a form's. */
+.ofs-off-switch .kit-choice {
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-automation-fact);
+}
+
+/* The button at a card's end is as high as the design draws it, with less room before its icon. */
+.ofs-automation-end .kit-button {
+  min-height: var(--ofs-size-icon-button);
+  padding: var(--ofs-pad-automation-run);
 }

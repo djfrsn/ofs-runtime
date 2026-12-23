@@ -236,4 +236,39 @@ describe("GET /api/factory/<id>/automations/<name>", () => {
     ]);
     expect((await http(port, base)).body).not.toContain(dir);
   });
+
+  it("names no path of this machine in what a poll's command printed, wherever the path leads", async () => {
+    const { base, port, writer } = await open();
+    writer.recordPoll(
+      poll(6, {
+        result: "failed",
+        exitCode: 1,
+        reason: "ENOENT: no such file, open '/var/lib/queue/items.jsonl'",
+        output: [
+          "at list (/opt/tools/list.mjs:12:3)",
+          "cache=~/.cache/list C:\\Users\\someone\\list.log",
+          "see https://example.test/a/b and source/list.mjs",
+          "path:/etc/list.conf",
+        ].join("\n"),
+        refused: [{ key: "a", reason: "locked by /run/lock/a.lock" }],
+      }),
+      KEEP,
+    );
+    const [last] = (await json<AutomationPollsResponse>(port, `${base}/inbox`))
+      .polls;
+    expect(last?.reason).toBe("ENOENT: no such file, open '<path>'");
+    expect(last?.output).toBe(
+      [
+        "at list (<path>)",
+        "cache=<path> <path>",
+        "see https://example.test/a/b and source/list.mjs",
+        "path:<path>",
+      ].join("\n"),
+    );
+    expect(last?.refused).toEqual([{ key: "a", reason: "locked by <path>" }]);
+    const listed = (
+      await json<AutomationsResponse>(port, base)
+    ).automations.find(({ name }) => name === "inbox");
+    expect(listed?.lastPoll?.reason).toBe(last?.reason);
+  });
 });

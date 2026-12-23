@@ -76,7 +76,7 @@
   --ofs-chart-dash-5: 12px 6px 2px 6px;
 
   /*
-   * The controls. The switch's knob is the track less its border and a gap on each side;
+   * The controls. The switch's knob is the track less a gap on each side;
    * --ofs-size-count holds three digits, so a count that grows from 9 to 100 moves nothing.
    */
   --ofs-size-button-dense: 34px;
@@ -84,8 +84,17 @@
   --ofs-size-button-large: 38px;
   --ofs-size-switch: 36px;
   --ofs-size-switch-height: 20px;
-  --ofs-size-switch-knob: 14px;
+  --ofs-size-switch-knob: 16px;
   --ofs-size-switch-gap: 2px;
+  --ofs-surface-switch-off: light-dark(
+    var(--ofs-grey-150),
+    var(--ofs-night-200)
+  );
+  --ofs-surface-switch-knob: var(--ofs-grey-0);
+  --ofs-shadow-switch-knob: 0 1px 2px rgba(0, 0, 0, 0.2);
+  --ofs-fade-switch-hover: 0.94;
+  --ofs-fade-switch-pressed: 0.88;
+  --ofs-fade-switch-off: 0.5;
   --ofs-size-check: 18px;
   --ofs-size-check-mark: 10px;
   --ofs-size-pill: 22px;

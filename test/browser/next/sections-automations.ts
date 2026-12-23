@@ -10,6 +10,7 @@ export const SECTIONS: DrawnSection[] = [
     id: "automation-card",
     surfaces: ["window"],
     states: [
+      "The five pictures, and a task the last poll started",
       "A poll that runs",
       "One that nothing fires",
       "A failed poll, long words",
@@ -24,6 +25,37 @@ export const SECTIONS: DrawnSection[] = [
       "No runner",
       "A switch that is off, on and off",
       "A text from outside",
+    ],
+  },
+  {
+    id: "automation-detail",
+    surfaces: ["window", "card"],
+    states: [
+      "A number with a chip",
+      "A number of some",
+      "No number, and why",
+      "A failed one, long words",
+      "A switch in its box, on and off",
+      "Rows of a file",
+      "Limits, two of them not built",
+      "The runner, running and not",
+    ],
+  },
+  {
+    id: "poll-table",
+    surfaces: ["card"],
+    states: ["Items of a poll", "No item", "Polls", "No poll"],
+  },
+  {
+    id: "automation-form",
+    surfaces: ["window"],
+    states: [
+      "A choice of three, off",
+      "Fields that cannot be set",
+      "What it starts, as cards",
+      "A switch at a row's end",
+      "The form beside its file",
+      "Long text",
     ],
   },
   {

@@ -5,9 +5,7 @@
  */
 import type { ReactNode } from "react";
 import { Switch } from "./choice.tsx";
-import type { Hue } from "./diagram.tsx";
-import { Icon, type IconName } from "./icon.tsx";
-import { StageTile } from "./inspector.tsx";
+import { Icon } from "./icon.tsx";
 import { PlainPill } from "./record.tsx";
 import { Tooltip } from "./tooltip.tsx";
 import "./card.css";
@@ -22,9 +20,19 @@ export interface AutomationFact {
   readonly detail?: string;
 }
 
+/** The picture of an automation, as the design draws it: by what fires it or what it is for. */
+export type AutomationTile = "sun" | "bars" | "trophy" | "hook" | "poll";
+
+const TILE_ICON = {
+  sun: "sun",
+  bars: "metrics",
+  trophy: "benchmarks",
+  hook: "branch",
+  poll: "search",
+} as const;
+
 export function AutomationCard(props: {
-  readonly icon: IconName;
-  readonly hue: Hue;
+  readonly tile: AutomationTile;
   readonly name: string;
   /** The address its name leads to. */
   readonly to?: string | undefined;
@@ -46,7 +54,9 @@ export function AutomationCard(props: {
       aria-label={name}
       data-quiet={props.quiet || undefined}
     >
-      <StageTile icon={props.icon} hue={props.hue} />
+      <span className="ofs-automation-tile" data-tile={props.tile}>
+        <Icon name={TILE_ICON[props.tile]} />
+      </span>
       <div className="ofs-automation-words">
         <div className="ofs-automation-line">
           <h2 className="ofs-automation-name" title={name}>
