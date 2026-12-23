@@ -4,18 +4,8 @@ import { LONG } from "../../kit/samples.ts";
 import type { TaskEvidenceResponse } from "../../../../src/ui/server/api/evidence-types.ts";
 import type { PageState } from "../bench.ts";
 import { PROOF_STATES } from "./seed-evidence-proofs.ts";
-import { made, planGate, STATES, task, taskPath, visit } from "./seed.ts";
-import type { TaskDetailView, TaskResponse } from "./seed-types.ts";
+import { COMPLETE, made, planGate, task, visit, WAITING } from "./seed.ts";
 
-/** The task of a state made elsewhere. */
-function viewOf(one: (typeof STATES)[keyof typeof STATES]): TaskDetailView {
-  const [id = ""] = one.at.split("/").slice(-1);
-  // SAFETY: `made` of seed.ts put the answer for the task of this state under this path.
-  return (one.answers.get(taskPath(id)) as TaskResponse).task;
-}
-
-const WAITING = viewOf(STATES.waiting);
-const COMPLETE = viewOf(STATES.complete);
 const [SHIP_GATE] = WAITING.openGates;
 
 const evidencePath = (id: string) => `/api/task/${id}/evidence`;

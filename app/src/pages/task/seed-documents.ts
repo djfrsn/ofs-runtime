@@ -2,16 +2,8 @@
 import { minutesAgo } from "../../data/made-up.ts";
 import { LONG, UNBROKEN } from "../../kit/samples.ts";
 import { type PageState, PlainText } from "../bench.ts";
-import { made, STATES, taskPath } from "./seed.ts";
-import type { TaskDetailView, TaskResponse } from "./seed-types.ts";
-
-function viewOf(one: (typeof STATES)[keyof typeof STATES]): TaskDetailView {
-  const [id = ""] = one.at.split("/").slice(-1);
-  // SAFETY: `made` of seed.ts put the answer for the task of this state under this path.
-  return (one.answers.get(taskPath(id)) as TaskResponse).task;
-}
-
-const WAITING = viewOf(STATES.waiting);
+import { made, WAITING } from "./seed.ts";
+import type { TaskDetailView } from "./seed-types.ts";
 
 type Attached = TaskDetailView["documents"][number];
 

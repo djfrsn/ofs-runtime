@@ -242,7 +242,6 @@ export const LoadedText = (props: {
   <div className="ofs-visit-text">
     {props.text !== undefined && (
       // Focusable, so the keyboard can scroll it.
-      // biome-ignore lint/a11y/noNoninteractiveTabindex: a region that scrolls must take the focus
       <pre tabIndex={0} aria-label={props.label}>
         {props.text}
       </pre>

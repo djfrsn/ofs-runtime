@@ -59,7 +59,6 @@ export const ActivityChips = (props: {
   /** The list cannot be narrowed yet: every chip is off, and its tooltip says so. */
   readonly notBuilt?: boolean;
 }) => (
-  // biome-ignore lint/a11y/useSemanticElements: a group of buttons, not a set of fields
   <div role="group" aria-label={props.label} className="ofs-activity-chips">
     {props.chips.map(({ value, label, count }) => {
       const chip = (
@@ -236,7 +235,6 @@ export const ActivityText = (props: {
 }) => (
   <div className="ofs-activity-text">
     {props.text !== undefined && (
-      // biome-ignore lint/a11y/noNoninteractiveTabindex: a region that scrolls must take the focus
       <pre tabIndex={0} aria-label={props.label}>
         {props.text}
       </pre>

@@ -10,7 +10,7 @@ import { courseRows } from "./course.tsx";
 import { deliveryWords } from "./course-delivery.tsx";
 import { reviewWords } from "./course-fold.ts";
 import { commandWords, runWords } from "./course-wait.tsx";
-import type { CourseData } from "./depth-reads.ts";
+import { readCourseAnswer } from "./depth-reads.ts";
 import { readTaskAnswer } from "./reads.ts";
 import { entriesOf, gateRows, visitRows } from "./rows.ts";
 import { taskPath } from "./seed.ts";
@@ -39,12 +39,12 @@ const main = () => screen.getByRole("main").textContent;
 /** The made-up task of a state and its course, read as the page reads the server's answers. */
 function made(id: string) {
   const state = COURSE_STATES.find(([name]) => name === id)?.[1];
-  if (state === undefined) throw new Error(`no state ${id}`);
-  const path = taskPath(state.at.slice("tasks/".length));
-  const { task, now } = readTaskAnswer(state.answers.get(path));
-  // SAFETY: the seed gives this answer as the server's own view of a course, which is what the
-  // page's schema reads; the tests that open the page read the same answer through that schema.
-  const course = state.answers.get(`${path}/course`) as CourseData;
+  const { at, answers } = state ?? {};
+  if (at === undefined || answers === undefined)
+    throw new Error(`no state ${id}`);
+  const path = taskPath(at.slice("tasks/".length));
+  const { task, now } = readTaskAnswer(answers.get(path));
+  const course = readCourseAnswer(answers.get(`${path}/course`));
   return { task, now, course };
 }
 

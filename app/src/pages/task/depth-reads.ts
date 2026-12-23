@@ -152,6 +152,8 @@ const CourseVisit = z.object({
 const Course = z.object({ visits: z.array(CourseVisit) });
 
 export type CourseData = z.infer<typeof Course>;
+/** A course as the page reads the server's answer. */
+export const readCourseAnswer = (answer: unknown) => Course.parse(answer);
 export type CourseVisitData = z.infer<typeof CourseVisit>;
 export type DeliveryData = z.infer<typeof Delivery>;
 export type SyncData = z.infer<typeof Sync>;

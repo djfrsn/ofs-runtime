@@ -11,15 +11,7 @@ import type {
 } from "../../../../src/ui/server/api/evidence-types.ts";
 import { type PageState, PlainText } from "../bench.ts";
 import { textPath, under } from "./depth-reads.ts";
-import { made, STATES, taskPath } from "./seed.ts";
-import type { TaskDetailView, TaskResponse } from "./seed-types.ts";
-
-/** The task that completed, made in `seed.ts`. */
-const COMPLETE: TaskDetailView = (() => {
-  const [id = ""] = STATES.complete.at.split("/").slice(-1);
-  // SAFETY: `made` of seed.ts put the answer for the task of this state under this path.
-  return (STATES.complete.answers.get(taskPath(id)) as TaskResponse).task;
-})();
+import { COMPLETE, made } from "./seed.ts";
 
 const BASE = "7f3e21a4c09d1b2e3f4a5b6c7d8e9f0a1b2c3d4e";
 const HEAD = "91bd0c4e2a7f6b5c4d3e2f1a0b9c8d7e6f5a4b3c";

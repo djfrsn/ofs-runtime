@@ -352,7 +352,7 @@ const RESOLVED = task("t-fixed1", {
   },
 });
 
-const COMPLETE = task("t-done1", {
+export const COMPLETE = task("t-done1", {
   status: "completed",
   statusSince: minutesAgo(4),
   finishedAt: minutesAgo(4),
