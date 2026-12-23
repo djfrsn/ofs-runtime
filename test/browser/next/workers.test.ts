@@ -158,12 +158,15 @@ describe("a long worker name in the top bar", () => {
       await page.locator(".kit-worker-head-name").waitFor();
       await settled(page);
       const name = page.locator('.shell-crumb[aria-current="page"]');
-      const cut = await name.evaluate((crumb) => ({
-        ellipsis: getComputedStyle(crumb).textOverflow,
-        hidden: getComputedStyle(crumb).overflowX,
-        more: crumb.scrollWidth - crumb.clientWidth,
-        end: crumb.getBoundingClientRect().right,
-      }));
+      const cut = await name.evaluate((crumb) => {
+        const style = crumb.ownerDocument.defaultView?.getComputedStyle(crumb);
+        return {
+          ellipsis: style?.textOverflow,
+          hidden: style?.overflowX,
+          more: crumb.scrollWidth - crumb.clientWidth,
+          end: crumb.getBoundingClientRect().right,
+        };
+      });
       expect([cut.ellipsis, cut.hidden]).toEqual(["ellipsis", "hidden"]);
       expect(cut.more).toBeGreaterThan(0);
       const [runner] = await boxesOf(page, ".shell-runner");
