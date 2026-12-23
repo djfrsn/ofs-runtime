@@ -60,6 +60,7 @@ export const OWN_PAGES: readonly OwnPage[] = [
   { id: "benchmarks", label: "Benchmarks" },
   { id: "improvement", label: "Improvement", counts: "proposals" },
   { id: "settings", label: "Settings" },
+  { id: "new-task", label: "New task" },
 ];
 
 const COUNTED = {

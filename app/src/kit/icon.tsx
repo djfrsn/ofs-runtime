@@ -30,6 +30,7 @@ const PATHS = {
   improvement: "M2 12l4-4 3 2.5 5-6M10 4.5h4v4",
   settings:
     "M2 5h6M12 5h2M2 11h2M8 11h6M8 5a2 2 0 1 0 4 0 2 2 0 1 0-4 0M4 11a2 2 0 1 0 4 0 2 2 0 1 0-4 0",
+  "new-task": "M8 3.33v9.34M3.33 8h9.34",
   plugin: "M6 2v3M10 2v3M4 5h8v3a4 4 0 0 1-8 0zM8 12v2",
 };
 

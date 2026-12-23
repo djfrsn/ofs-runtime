@@ -431,6 +431,20 @@ export const SECTIONS: DrawnSection[] = [
     late: { part: ".ofs-chart-values", count: 4 },
   },
   {
+    id: "composer",
+    surfaces: PAPER,
+    states: [
+      ...touched("box"),
+      "box, empty",
+      "box, with what is not built drawn off",
+      "box, with files",
+      "box, long text",
+      "pick, not known",
+      ...touched("suggestions"),
+      "suggestions, off",
+    ],
+  },
+  {
     id: "views",
     surfaces: ["window"],
     // By file name, as the page lists them.
@@ -492,6 +506,19 @@ export const SECTIONS: DrawnSection[] = [
       "Runner not running",
       "Long names",
       "A server that does not say everything",
+      "Loading",
+      "Unavailable",
+    ],
+  },
+  // What a person types there is `new-task.test.ts`'s.
+  {
+    id: "new-task",
+    surfaces: ["window"],
+    states: [
+      "Nothing written",
+      "Several repositories",
+      "No repository",
+      "Long names",
       "Loading",
       "Unavailable",
     ],
