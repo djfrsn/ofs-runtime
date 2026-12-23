@@ -1,70 +1,95 @@
-/** How the Metrics page writes a value of each unit, and the same value as a cell of a table. */
-import { moneyText, numberText } from "../../kit/format.ts";
-import type { Value } from "../../kit/value.tsx";
+/** How the Metrics page writes a value of each unit, and how far it is from the one before. */
+import { numberText } from "../../kit/format.ts";
+import type { Shift } from "../../kit/metric.tsx";
 
-/** What a measure counts in: things, dollars, milliseconds, or a share of 1. */
-export type Unit = "count" | "usd" | "duration" | "share";
+/** What a measure counts in: things, milliseconds, a share of 1, or so many for each task. */
+export type Unit = "count" | "duration" | "share" | "rate";
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
-/** `51 s`, `4 min 12 s`, `3 h 5 min`, `2 d 4 h`: the two largest parts, the smaller left out at 0. */
+const PARTS: readonly (readonly [number, string])[] = [
+  [DAY, "d"],
+  [HOUR, "h"],
+  [MINUTE, "m"],
+  [SECOND, "s"],
+];
+
+/** `51s`, `48m`, `3h 10m`, `2d 4h`: the two largest parts, the smaller left out at 0. */
 export function durationText(ms: number): string {
-  const parts: readonly [number, string][] = [
-    [DAY, "d"],
-    [HOUR, "h"],
-    [MINUTE, "min"],
-    [SECOND, "s"],
-  ];
-  const first = parts.findIndex(([size]) => ms >= size);
-  if (first < 0) return "under 1 s";
-  const [[size, word] = [SECOND, "s"], next] = parts.slice(first, first + 2);
+  const first = PARTS.findIndex(([size]) => ms >= size);
+  if (first < 0) return "under 1s";
+  const [[size, word] = [SECOND, "s"], next] = PARTS.slice(first, first + 2);
   const whole = Math.floor(ms / size);
   const rest =
     next === undefined ? 0 : Math.floor((ms - whole * size) / next[0]);
-  const head = `${numberText(whole)} ${word}`;
-  return rest === 0 || next === undefined ? head : `${head} ${rest} ${next[1]}`;
+  const head = `${numberText(whole)}${word}`;
+  return rest === 0 || next === undefined ? head : `${head} ${rest}${next[1]}`;
 }
 
-/** A share of 1 as a percentage with at most one decimal: `81%`, `66.7%`. */
-const percentOf = (share: number) => Math.round(share * 1000) / 10;
+/** A share of 1 as a whole percentage: `64%`. */
+const percentOf = (share: number) => Math.round(share * 100);
+
+const rateText = (rate: number) => rate.toFixed(2);
 
 /** The value in words; `null` where none was recorded. */
 export function written(unit: Unit, value: number | null): string | null {
   if (value === null) return null;
-  if (unit === "usd") return moneyText(value);
   if (unit === "duration") return durationText(value);
-  if (unit === "share") return numberText(percentOf(value), "%");
+  if (unit === "share") return `${percentOf(value)}%`;
+  if (unit === "rate") return rateText(value);
   return numberText(value);
 }
 
-/** The value as a cell, which a table sorts as a number: a time in minutes, money in dollars. */
-export function cellOf(unit: Unit, value: number | null): Value {
-  if (value === null) return { type: "number", value };
-  if (unit === "usd") return { type: "number", value, unit: "USD" };
-  if (unit === "duration")
-    return { type: "number", value: value / MINUTE, unit: "min" };
-  if (unit === "share")
-    return { type: "number", value: percentOf(value), unit: "%" };
-  return { type: "number", value };
+/** Nothing moved, or nothing can be said: one of the two was not recorded. */
+const LEVEL = "–";
+
+/**
+ * How far a value is from the one before, as the design writes it for each unit: a count by its
+ * percentage, a time by the time between, a share by its points, a rate by the difference. A count
+ * that had none before is `new`: there is no percentage of nothing.
+ */
+function distance(unit: Unit, value: number, before: number): string {
+  const by = Math.abs(value - before);
+  if (unit === "duration") return by < SECOND ? LEVEL : durationText(by);
+  if (unit === "share") {
+    const points = Math.abs(percentOf(value) - percentOf(before));
+    return points === 0 ? LEVEL : `${points} ${points === 1 ? "pt" : "pts"}`;
+  }
+  if (unit === "rate") return rateText(by) === "0.00" ? LEVEL : rateText(by);
+  if (before === 0) return "new";
+  const percent = Math.round((100 * by) / before);
+  return percent === 0 ? LEVEL : `${numberText(percent)}%`;
 }
 
-/** Which way a value went from the one before; nothing where one of them was not recorded. */
-export function wentFrom(
+/** The line under a number: how far it is from the period before, and whether that is good. */
+export function shiftOf(
+  measure: { readonly unit: Unit; readonly better?: "up" | "down" },
   value: number | null,
   before: number | null,
-): "up" | "down" | "level" | undefined {
-  if (value === null || before === null) return undefined;
-  if (value === before) return "level";
-  return value > before ? "up" : "down";
+  against: string,
+): Shift {
+  if (value === null || before === null || value === before)
+    return { text: LEVEL, against };
+  const text = distance(measure.unit, value, before);
+  if (text === LEVEL) return { text, against };
+  const went = value > before ? "up" : "down";
+  const tone =
+    measure.better === undefined
+      ? undefined
+      : went === measure.better
+        ? "good"
+        : "bad";
+  return { text, went, tone, against };
 }
+
+const two = (part: number) => String(part).padStart(2, "0");
 
 /** `2026-12-22`, where the reader is. */
 export function dayText(at: string): string {
   const time = new Date(at);
   if (Number.isNaN(time.getTime())) return at;
-  const two = (part: number) => String(part).padStart(2, "0");
   return `${time.getFullYear()}-${two(time.getMonth() + 1)}-${two(time.getDate())}`;
 }

@@ -1043,6 +1043,13 @@ export interface NumbersResponse {
   denials: DenialMeasureView[];
   /** One line per number, exactly as `src/numbers/report.ts` computes it. */
   definitions: Record<string, string>;
+  /**
+   * The workers the tasks of the scope ran on, by name, whatever the range and the filter: what
+   * `?worker=` can be. A task's worker is that of its last stage turn, as for the split.
+   */
+  workers?: string[];
+  /** The worker the numbers are narrowed to (`?worker=`); absent when they are of every worker. */
+  worker?: string;
 }
 
 // ---------------------------------------------------------------------------

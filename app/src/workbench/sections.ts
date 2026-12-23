@@ -121,7 +121,7 @@ export const SECTIONS: readonly BenchSection[] = [
   { id: "chart", title: "Chart", states: CHART_STATES },
   {
     id: "metrics-parts",
-    title: "Stat and Tabs, for Metrics",
+    title: "Metrics: cards, bars, filters",
     states: METRICS_PARTS_STATES,
   },
   // Not a component: views as data, each drawn from its file.

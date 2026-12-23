@@ -1,36 +1,41 @@
 /**
- * What the reader chose on the Metrics page: the tab, the range and the split. The address is
- * where they are kept (`?range=30d&split=model`), so a reload and a link keep them.
+ * What the reader chose on the Metrics page: the tab, the range, the worker the numbers are
+ * narrowed to, and the split. The address is where they are kept (`?range=30d&split=model`), so a
+ * reload and a link keep them.
  */
 import { useSyncExternalStore } from "react";
 import { useServices } from "../../shell/services.ts";
 
+/** `previous` is what the period before is called: `vs previous 90 days`. All time has none. */
 export const RANGES = [
-  { value: "today", label: "Today", before: "the day before" },
-  { value: "7d", label: "Last 7 days", before: "the 7 days before" },
-  { value: "30d", label: "Last 30 days", before: "the 30 days before" },
-  { value: "90d", label: "Last 90 days", before: "the 90 days before" },
-  { value: "all", label: "All time", before: "" },
+  { value: "today", label: "Today", previous: "yesterday" },
+  { value: "7d", label: "Last 7 days", previous: "previous 7 days" },
+  { value: "30d", label: "Last 30 days", previous: "previous 30 days" },
+  { value: "90d", label: "Last 90 days", previous: "previous 90 days" },
+  { value: "all", label: "All time", previous: "" },
 ] as const;
 
 export const SPLITS = [
-  { value: "none", label: "No split", by: "" },
-  { value: "worker", label: "By worker", by: "worker" },
-  { value: "model", label: "By model", by: "model" },
-  { value: "adapter", label: "By adapter", by: "adapter" },
+  { value: "none", label: "None", by: "" },
+  { value: "worker", label: "Worker", by: "worker" },
+  { value: "model", label: "Model", by: "model" },
+  { value: "adapter", label: "Adapter", by: "adapter" },
 ] as const;
 
-export type RangeId = (typeof RANGES)[number]["value"];
+type RangeId = (typeof RANGES)[number]["value"];
 export type SplitId = (typeof SPLITS)[number]["value"];
 
-/** The design opens on the last 90 days. */
-export const FIRST_RANGE: RangeId = "90d";
+/** The design opens on the last 90 days, split by adapter. */
+const FIRST_RANGE: RangeId = "90d";
+const FIRST_SPLIT: SplitId = "adapter";
 
 export interface Choices {
   /** The id of a tab; one that is not there is read as the first. */
   readonly tab: string;
   readonly range: RangeId;
   readonly split: SplitId;
+  /** The name of a worker; empty for the tasks of every worker. */
+  readonly worker: string;
 }
 
 /** Stands for the control room's own origin while an address is read. */
@@ -44,7 +49,8 @@ export function readChoices(search: string): Choices {
   return {
     tab: query.get("tab") ?? "",
     range: range?.value ?? FIRST_RANGE,
-    split: split?.value ?? "none",
+    split: split?.value ?? FIRST_SPLIT,
+    worker: query.get("worker") ?? "",
   };
 }
 
@@ -59,7 +65,8 @@ export function withChoice(address: string, change: Partial<Choices>): string {
   };
   put("tab", next.tab, "");
   put("range", next.range, FIRST_RANGE);
-  put("split", next.split, "none");
+  put("split", next.split, FIRST_SPLIT);
+  put("worker", next.worker, "");
   return query.size === 0 ? pathname : `${pathname}?${query.toString()}`;
 }
 

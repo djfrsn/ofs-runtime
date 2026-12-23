@@ -4,7 +4,7 @@ import type { GroupData, NumbersData } from "./reads.ts";
 const NONE = { value: null, tasks: [] };
 const NO_MEAN = { count: NONE, mean: null };
 
-export const NO_GROUP: GroupData = {
+const NO_GROUP: GroupData = {
   key: "",
   tasks: 0,
   completed: NONE,

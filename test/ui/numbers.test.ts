@@ -156,6 +156,30 @@ describe("GET /api/numbers", () => {
     expect(n.previous?.tasks).toBe(0);
   });
 
+  it("narrows to the tasks of one worker, the period before included, and names the workers there are", async () => {
+    const all = await numbers("?range=all&split=worker");
+    const workers = all.groups
+      .map((group) => group.key)
+      .filter((key) => key !== "not recorded");
+    // Of every task of the scope, finished or not, in the order of the names.
+    expect(all.workers).toEqual(expect.arrayContaining(workers));
+    expect(all.workers).toEqual(all.workers?.toSorted());
+    expect(all.worker).toBeUndefined();
+    const [name] = workers;
+    if (name === undefined) throw new Error("the fixture has a worker");
+    const group = all.groups.find((one) => one.key === name);
+    const one = await numbers(`?range=all&worker=${encodeURIComponent(name)}`);
+    expect(one.worker).toBe(name);
+    expect(one.tasks).toBe(group?.tasks);
+    expect(one.total.completed).toEqual(group?.completed);
+    // What can be chosen does not shrink with the choice.
+    expect(one.workers).toEqual(all.workers);
+    const week = await numbers(`?range=7d&worker=${encodeURIComponent(name)}`);
+    expect(week.previous?.tasks).toBeLessThanOrEqual(week.finishedEver);
+    // A worker no task ran on has no task, which is no error.
+    expect((await numbers("?range=all&worker=nobody")).tasks).toBe(0);
+  });
+
   it("“all” is all time, with the dates of the first and the last task that finished, never 1970", async () => {
     const all = await numbers("?range=all");
     expect(all.range.allTime).toBe(true);

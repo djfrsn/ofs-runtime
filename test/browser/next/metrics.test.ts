@@ -26,17 +26,18 @@ const { on, served, factory } = servedShell();
 
 /** Written out here and not read from the app, so a state that is lost there is missed here. */
 const STATES: [state: string, words: RegExp][] = [
-  ["ninety-days", /up from 30 in the 90 days before/],
-  ["by-model", /Tasks by model, by how they ended/],
-  ["all-time", /Every task that has finished: the first on/],
-  ["one-task", /not recorded in the 90 days before/],
+  ["ninety-days", /Tasks finished\s+48\s+↑\s+up\s+17% vs previous 90 days/],
+  ["by-model", /Tasks by model/],
+  ["one-worker", /Worker\s*·\s*reviewer/],
+  ["all-time", /Tasks finished\s+48\s+6 failed · 3 cancelled/],
+  ["one-task", /↑\s+up\s+new vs previous 90 days/],
   ["none-today", /No task finished in this range: today\./],
   ["none-in-range", /No task finished in this range: last 90 days\./],
   ["none-ever", /No task of this factory has finished yet\./],
   ["unreadable", /written by a newer version of the runtime/],
   ["long-names", /implementation-checkpoint-implementation-checkpoint-/],
-  ["fields-absent", /Tasks that finished from 2025-10-18 to 2026-01-15\.\s/],
-  ["loading", /Loading the numbers/],
+  ["fields-absent", /Tasks finished\s+48\s+6 failed · 3 cancelled/],
+  ["loading", /Tasks finished\s+Loading/],
   ["unavailable", /The control room's server does not answer/],
 ];
 
@@ -92,56 +93,67 @@ const boxesOf = (page: Page, selector: string) =>
     })`,
   );
 
-/** Every card, heading, statistic, table and row of the page. */
+/** Every card, heading, table, row and bar of the page. */
 const boxes = (page: Page) =>
-  boxesOf(page, "main .kit-box, main h2, main .ofs-stat, main table, main tr");
+  boxesOf(
+    page,
+    "main .ofs-kpi, main .ofs-metric-card, main h2, main table, main tr, main .ofs-bar-rows > li, main .ofs-opening-row",
+  );
 
-describe("the sizes, in a window 1332 by 836", () => {
-  it("the cards are as wide as the Dashboard's, three numbers to a row, 12 apart and one height", async () => {
+describe("the board's sizes, in a window 1440 wide", () => {
+  it("four numbers to a row, 16 apart and one height; the cards in the board's rows, 24 inside", async () => {
     await on(stateAt("ninety-days"), async (page) => {
-      await page.setViewportSize({ width: 1332, height: 836 });
-      await page
-        .getByRole("group", { name: "Completed", exact: true })
-        .waitFor();
+      await page.setViewportSize({ width: 1440, height: 1800 });
+      await page.getByRole("group", { name: "Tasks finished" }).waitFor();
       await settled(page);
       await page.screenshot({
-        path: join(SHOTS, "next-metrics-ninety-days-1332.png"),
+        path: join(SHOTS, "next-metrics-ninety-days-1440.png"),
       });
       const [sidebar] = await boxesOf(page, ".shell-sidebar");
-      const sections = await boxesOf(page, "main section.kit-box");
-      expect(sections.length).toBe(5);
-      for (const { x, width } of sections) {
-        expect(x - (sidebar?.width ?? 0)).toBe(34);
-        expect(width).toBe(995);
+      const kpis = await boxesOf(page, "main .ofs-kpi");
+      expect(kpis.length).toBe(4);
+      const [first, second] = kpis;
+      if (!first || !second) throw new Error("there are four numbers");
+      // The content starts 34 from the sidebar and is 1103 wide, as the Dashboard's.
+      expect(first.x - (sidebar?.width ?? 0)).toBe(34);
+      expect(new Set(kpis.map(({ height }) => height)).size).toBe(1);
+      expect(new Set(kpis.map(({ y }) => y)).size).toBe(1);
+      expect(Math.round(second.x - first.x - first.width)).toBe(16);
+      expect(Math.round(first.width)).toBe(264);
+      const cards = await boxesOf(page, "main .ofs-metric-card");
+      expect(cards.length).toBe(7);
+      // Two to a row, of one height and 16 apart, and the last over the whole width.
+      for (const at of [0, 2, 4]) {
+        const [left, right] = [cards[at], cards[at + 1]];
+        if (!left || !right) throw new Error("the cards come in pairs");
+        expect(left.y).toBe(right.y);
+        expect(left.height).toBe(right.height);
+        expect(Math.round(right.x - left.x - left.width)).toBe(16);
+        expect(left.x).toBe(first.x);
       }
-      const cards = await boxesOf(page, "main .ofs-grid .kit-box");
-      expect(cards.length).toBe(6);
-      const [first, second, , fourth] = cards;
-      if (!first || !second || !fourth) throw new Error("there are six cards");
-      expect(new Set(cards.map(({ height }) => height)).size).toBe(1);
-      expect(new Set(cards.map(({ width }) => Math.round(width))).size).toBe(1);
-      expect(Math.round(second.x - first.x - first.width)).toBe(12);
-      expect(Math.round(fourth.y - first.y - first.height)).toBe(12);
-      expect(first.x).toBe(sections[0]?.x);
+      expect(Math.round(cards[6]?.width ?? 0)).toBe(1103);
+      const [title] = await boxesOf(page, "main .ofs-metric-title");
+      expect(Math.round((title?.x ?? 0) - (cards[0]?.x ?? 0))).toBe(25);
+      // The filters and the range are 32 high, the keys of the split 28.
+      const pills = await boxesOf(page, "main .ofs-filter-pill");
+      expect(pills.map(({ height }) => height)).toEqual([32, 32, 32, 32]);
     });
   });
 });
 
 describe.each(["light", "dark"] as const)("by keyboard (%s)", (colorScheme) => {
-  it("the tab that is not built takes the focus and says so, and stays off", async () => {
+  it("a tab that is not built takes the focus and says so, and stays off", async () => {
     await on(
       stateAt("ninety-days"),
       async (page) => {
-        const tab = page.getByRole("tab", { name: "Efficiency" });
+        const tab = page.getByRole("tab", { name: "Autonomy" });
         await page.getByRole("tab", { name: "Reliability" }).focus();
-        await page.keyboard.press("ArrowRight");
+        await page.keyboard.press("ArrowLeft");
         await page.getByRole("tooltip", { name: "Not built yet" }).waitFor();
         expect(await tab.getAttribute("aria-disabled")).toBe("true");
         await page.keyboard.press("Enter");
         expect(await tab.getAttribute("aria-selected")).toBe("false");
-        await page
-          .getByRole("group", { name: "Completed", exact: true })
-          .waitFor();
+        await page.getByRole("group", { name: "Tasks finished" }).waitFor();
         await settled(page);
         await page.screenshot({
           path: join(SHOTS, `next-metrics-not-built-${colorScheme}.png`),
@@ -152,50 +164,62 @@ describe.each(["light", "dark"] as const)("by keyboard (%s)", (colorScheme) => {
     );
   });
 
-  it("the range is chosen from its menu, and the numbers are those of that range", async () => {
+  it("a filter that is not built says so; the worker and the range are chosen from their menus", async () => {
     await on(
       stateAt("ninety-days"),
       async (page) => {
-        await page.getByRole("button", { name: "Last 90 days" }).focus();
+        await page.getByRole("button", { name: /^Repo/ }).focus();
+        await page.getByRole("tooltip", { name: "Not built yet" }).waitFor();
+        await page.getByRole("button", { name: /^Worker ./ }).focus();
         await page.keyboard.press("Enter");
-        const all = page.getByRole("menuitemradio", { name: "All time" });
-        await all.waitFor();
+        const reviewer = page.getByRole("menuitemradio", { name: "reviewer" });
+        await reviewer.waitFor();
         await settled(page);
         await page.screenshot({
-          path: join(SHOTS, `next-metrics-range-menu-${colorScheme}.png`),
+          path: join(SHOTS, `next-metrics-worker-menu-${colorScheme}.png`),
         });
         expect(await axeFinds(page)).toEqual([]);
-        await all.click();
+        await reviewer.click();
+        await expect
+          .poll(() => page.locator("main").innerText())
+          .toMatch(/Tasks finished\s+17\s/);
+        await page.getByRole("button", { name: "Last 90 days" }).click();
+        await page.getByRole("menuitemradio", { name: "All time" }).click();
         await page.getByRole("button", { name: "All time" }).waitFor();
         await expect
           .poll(() => page.locator("main").innerText())
-          .toMatch(/Every task that has finished/);
+          .not.toMatch(/vs previous/);
       },
       { colorScheme },
     );
   });
 
-  it("the split is chosen from its menu and draws the groups, and a definition is said on focus", async () => {
+  it("the split is chosen beside its card, a row opens, and what a number means is said on focus", async () => {
     await on(
       stateAt("ninety-days"),
       async (page) => {
-        await page.setViewportSize({ width: 1280, height: 3400 });
-        await page.getByRole("button", { name: "No split" }).click();
-        await page.getByRole("menuitemradio", { name: "By adapter" }).click();
+        await page.setViewportSize({ width: 1280, height: 2400 });
         await page.getByRole("table", { name: "Tasks by adapter" }).waitFor();
-        await page.getByRole("tab", { name: "Reliability" }).focus();
-        const reached = () =>
-          page.evaluate<boolean>(
-            "document.activeElement?.textContent === 'What Completed means'",
-          );
-        for (let stops = 0; stops < 6 && !(await reached()); stops += 1)
-          await page.keyboard.press("Tab");
+        await page.getByRole("button", { name: "Model", exact: true }).click();
+        await page.getByRole("table", { name: "Tasks by model" }).waitFor();
+        expect(
+          await page
+            .getByRole("button", { name: "Model", exact: true })
+            .getAttribute("aria-pressed"),
+        ).toBe("true");
+        const curl = page.getByRole("button", { name: "curl", exact: true });
+        await curl.focus();
+        await page.keyboard.press("Enter");
+        await page.getByText("curl -fsS https://registry.example").waitFor();
+        await page
+          .getByRole("button", { name: "About Tasks finished" })
+          .focus();
         await page
           .getByRole("tooltip", { name: /last terminal event in the range/ })
           .waitFor();
         await settled(page);
         await page.screenshot({
-          path: join(SHOTS, `next-metrics-by-adapter-${colorScheme}.png`),
+          path: join(SHOTS, `next-metrics-by-model-open-${colorScheme}.png`),
         });
         expect(await axeFinds(page)).toEqual([]);
       },
@@ -207,12 +231,9 @@ describe.each(["light", "dark"] as const)("by keyboard (%s)", (colorScheme) => {
 describe("over the fixture home", () => {
   it("has the numbers of the factory's tasks, and a number leads to the tasks behind it", async () => {
     await on(`/${factory("storefront")}/metrics?range=all`, async (page) => {
-      const completed = page.getByRole("group", {
-        name: "Completed",
-        exact: true,
-      });
-      await completed.waitFor();
-      const link = completed.getByRole("link");
+      const finished = page.getByRole("group", { name: "Tasks finished" });
+      await finished.waitFor();
+      const link = finished.getByRole("link");
       const address = await link.getAttribute("href");
       expect(address).toMatch(
         new RegExp(`^/${factory("storefront")}/tasks\\?ids=t-`),
@@ -223,6 +244,14 @@ describe("over the fixture home", () => {
       await expect.poll(() => new URL(page.url()).search).toBe("?range=30d");
       await page.goBack();
       await page.getByRole("button", { name: "All time" }).waitFor();
+      // The workers are those the fixture's tasks ran on, and one of them narrows the numbers.
+      await page.getByRole("button", { name: /^Worker ./ }).click();
+      await page.getByRole("menuitemradio").nth(1).click();
+      await expect
+        .poll(() => new URL(page.url()).search)
+        .toMatch(/^\?range=all&worker=\w/);
+      await finished.getByRole("link").waitFor();
+      await page.goBack();
       await link.click();
       await expect
         .poll(() => new URL(page.url()).pathname)
@@ -231,44 +260,48 @@ describe("over the fixture home", () => {
     });
   });
 
-  it("numbers that change over the live stream move no card, no table and no row", async () => {
+  it("numbers that change over the live stream move no card, no heading, no table and no row", async () => {
     let changed = false;
+    let live: Promise<unknown> = Promise.resolve();
     await on(
       `/${factory("storefront")}/metrics?range=all`,
       async (page) => {
-        const completed = page.getByRole("group", {
-          name: "Completed",
-          exact: true,
-        });
-        await completed.waitFor();
-        await expect
-          .poll(() => page.locator("main").innerText())
-          .toMatch(/Live · updated/);
+        const finished = page.getByRole("group", { name: "Tasks finished" });
+        await finished.waitFor();
+        await page.getByRole("table", { name: "Tasks by adapter" }).waitFor();
+        // The page hears of changes once its stream is open.
+        await live;
         await settled(page);
         const was = await boxes(page);
-        // Six cards, the sections with their headings and tables, and their rows, at the least.
+        // Four numbers, seven cards with their headings, two tables, and their rows, at the least.
         expect(was.length).toBeGreaterThan(30);
-        const text = await completed.innerText();
+        const text = await finished.innerText();
         changed = true;
         appendError(served(), taskId(served(), "waiting"), "something new");
-        await expect.poll(() => completed.innerText()).toMatch(/1,003/);
-        expect(await completed.innerText()).not.toBe(text);
+        await expect.poll(() => finished.innerText()).toMatch(/1,00\d/);
+        expect(await finished.innerText()).not.toBe(text);
         expect(await boxes(page)).toEqual(was);
       },
       {
         before: async (page) => {
+          live = page.waitForResponse((response) =>
+            response.url().includes("/api/live"),
+          );
           await page.route("**/api/numbers?*", async (route) => {
             const response = await route.fetch();
             const numbers: NumbersResponse = await response.json();
             if (changed) {
               const { total } = numbers;
+              numbers.tasks += 1_000;
+              total.tasks += 1_000;
               for (const measure of [
                 total.completed,
                 total.failed,
-                total.interventions.gateAnswers.count,
-                total.rework.rejectedOutputs,
+                total.interventions.gateAnswersPerson.count,
                 ...total.rework.stages,
+                ...total.rework.failedChecks,
                 ...numbers.denials,
+                ...numbers.groups.map((group) => group.completed),
               ])
                 measure.value = (measure.value ?? 0) + 1_000;
               total.timeToCompletion.median.value = 86_400_000 * 12;

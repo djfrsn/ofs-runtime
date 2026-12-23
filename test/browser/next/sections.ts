@@ -2,7 +2,7 @@
  * What the workbench must draw: each section with every state of its component, by the state's label.
  * Written out here and not read from the app, so a state that is lost there is missed here.
  */
-import { METRICS_SECTIONS } from "./metrics-sections.js";
+import { withMetrics } from "./metrics-sections.js";
 interface DrawnSection {
   id: string;
   surfaces: string[];
@@ -30,7 +30,7 @@ const viewStates = (file: string) =>
     (state) => `${file}.view.json, ${state}`,
   );
 
-export const SECTIONS: DrawnSection[] = [
+export const SECTIONS: DrawnSection[] = withMetrics([
   {
     id: "button",
     surfaces: EVERY,
@@ -496,5 +496,4 @@ export const SECTIONS: DrawnSection[] = [
       "Unavailable",
     ],
   },
-  ...METRICS_SECTIONS,
-];
+]);

@@ -8,6 +8,7 @@
  *   ?range=today|7d|30d|90d|all   (default 7d)
  *   ?factory=<id>             (default: every registered factory together)
  *   ?split=none|worker|model|adapter   (default none)
+ *   ?worker=<name>            (default: the tasks of every worker)
  */
 import {
   finishedCount,
@@ -98,6 +99,13 @@ function factoryParam(ctx: UiContext, url: URL): string | null {
   return factoryId;
 }
 
+/** The workers the tasks of the scope ran on, by name, whatever the range and the filter. */
+function workersOf(tasks: readonly TaskNumbers[]): string[] {
+  const names = new Set<string>();
+  for (const { worker } of tasks) if (worker !== undefined) names.add(worker);
+  return [...names].toSorted();
+}
+
 function rangeViewOf(
   kind: RangeKind,
   range: { from: number; to: number },
@@ -120,11 +128,15 @@ function numbers(ctx: UiContext, url: URL): NumbersResponse {
   const now = ctx.now();
   const range = rangeOf(kind, now, ctx.offsetMinutes());
 
-  const tasks: TaskNumbers[] = [];
+  const scope: TaskNumbers[] = [];
   for (const entry of ctx.home.factories()) {
     if (factoryId !== null && entry.id !== factoryId) continue;
-    for (const task of ctx.numbers(entry).tasks.values()) tasks.push(task);
+    for (const task of ctx.numbers(entry).tasks.values()) scope.push(task);
   }
+  // Narrowed to one worker's tasks, everything below is of those: the period before as well.
+  const worker = url.searchParams.get("worker") ?? "";
+  const tasks =
+    worker === "" ? scope : scope.filter((task) => task.worker === worker);
   const report = numbersReport(tasks, { range, split });
 
   const response: NumbersResponse = {
@@ -139,7 +151,9 @@ function numbers(ctx: UiContext, url: URL): NumbersResponse {
     groups: report.groups,
     denials: report.denials,
     definitions: { ...NUMBER_DEFINITIONS },
+    workers: workersOf(scope),
   };
+  if (worker !== "") response.worker = worker;
   // The period before, for the comparison beside each number: one more pass over what is folded.
   const before = previousRangeOf(kind, now, ctx.offsetMinutes());
   if (before !== undefined) {

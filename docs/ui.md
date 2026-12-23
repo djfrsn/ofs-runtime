@@ -170,63 +170,84 @@ Four things of the design are not there, or not as the design has them:
 
 ### Metrics
 
-**Metrics** of a factory (`/<factory>/metrics`) has the tab **Reliability**: what today's Numbers view
-shows, for that one factory. It reads `GET /api/numbers` once, and every number on it is the server's.
+**Metrics** of a factory (`/<factory>/metrics`) has the tab **Reliability**, laid out as the design's
+board of it: how the factory's tasks ended and what they needed. It reads `GET /api/numbers` once.
 
-- **Beside the title** is the range, behind a button: Today, Last 7 days, Last 30 days, Last 90 days
-  (where the page opens), All time. The range, the split and the tab are kept in the address
-  (`?range=30d&split=model`), so a reload, a link and Back keep them.
-- **The tabs** are Reliability and Efficiency. Efficiency is drawn switched off, with the tooltip "Not
-  built yet". The design's third tab, Productivity, will be a plugin's and is not drawn.
-- **One line** says which days the numbers are of and which they are compared with ("Tasks that
-  finished from 2025-10-18 to 2026-01-15. Before: the 90 days before, from 2025-07-20 to 2025-10-17."),
-  and at its end whether the page is live.
-- **Six numbers**, each on a card, three to a row: Completed, Failed, Cancelled, Completed with no
-  extra help, and the time to completion as its median and its 90th percentile. Under each stands the
-  value of the period before as it was, with an arrow and the words "up from", "down from" or "as
-  before"; "not recorded" where that period has none, which is not a zero; and nothing for all time,
-  which has no period before it. Under that is the number of tasks behind the value, a link to the
-  factory's Tasks page narrowed to exactly those (`/<factory>/tasks?ids=…`). A small icon after the
-  label says what the number means, on hover and on focus.
-- **Tables**, one under the other, each row with its value, the value before and the link to its
-  tasks: Interventions (gate answers, those by a person and those not, kickbacks, retries, cancels, each
-  with its mean for each task, and the failed tasks resolved by hand), Rework by stage, Failed checks
-  and rejected outputs, and Permission denials, with up to three requests of each class as they were
-  asked behind a row that opens.
-- **Split**: by worker, model or adapter, from a button. It draws the groups as stacked bars by how
-  their tasks ended, and lists them in a table whose rows lead to the tasks of the group.
+- **Beside the title** are a button that says what the page is, and **Arrange**, which is not built.
+- **The tabs** are Spend, Efficiency, Scorers, Autonomy and Reliability, in the board's order. Only
+  Reliability is built; the others are drawn switched off, with the tooltip "Not built yet". They are
+  tabs under the title, where the board has chips beside it.
+- **The filters**, in one row: Repo, Automation and Worker, and at the end of the row the range
+  (Today, Last 7 days, Last 30 days, Last 90 days where the page opens, All time). Worker narrows
+  every number to the tasks whose last stage turn ran on that worker; Repo and Automation are drawn
+  switched off. The range, the worker, the split and the tab are kept in the address
+  (`?range=30d&worker=reviewer&split=model`), so a reload, a link and Back keep them.
+- **Four numbers**, each on a card: Tasks finished (with how many failed and were cancelled), Median
+  time to completion (with the 90th percentile), Done with no extra help (with "29 of 39 completed
+  tasks") and Interventions per task. Under each value is its change against the period before,
+  with an arrow: a count by its percentage ("↑ 17% vs previous 90 days"), a time by the time
+  between, a share by its points, a rate by the difference. Green is a change for the better and
+  red one for the worse, and the arrow and the words "up" and "down" say the direction without the
+  colour. A count that had none before is "new", with no percentage; a value that did not move, or
+  one that was not recorded in either period, has a dash; all time has no period before it and no
+  such line. The icon after the label says what the number means and what it was in the period
+  before. Tasks finished is a link to the factory's Tasks page narrowed to exactly those tasks
+  (`/<factory>/tasks?ids=…`), as is every underlined count below.
+- **Tasks that finished**: one bar of the completed, failed and cancelled, and each count with its
+  share. **Time to completion**: the median and the 90th percentile of the completed tasks.
+- **Human interventions**: gate answers by a person and by a script, kickbacks, retries and cancels,
+  each with its count and its mean for each finished task. **Rework by stage**: a bar for each stage
+  that was visited more than once.
+- **Failed checks by name**: a bar for each check, counted once for each task.
+  **Permission denials**: each kind of refused request with its count and its tasks, and behind a row
+  that opens up to three of the requests as they were asked; the first row is open.
+- **Tasks by adapter**: a table of the tasks by adapter, worker or model, or of all in one row
+  (None), chosen from the keys beside the heading, with a small bar of how each group's tasks ended.
 
 A range in which nothing finished shows no number: it says so, how many tasks have finished in the
 factory in all, and offers the next wider range that has one as a button. A factory in which nothing
 has finished shows the command that starts a task, and one whose state cannot be read says why.
 
-The previous period is as many whole calendar days as the range, ending where the range starts: for
-Today the day before, for the last 90 days the 90 days before those. The range ends now, so its last
-day is not over while the period before is made of whole days. `GET /api/numbers` sends it as an
-optional `previous` (`from`, `to`, `tasks`, `total`, `denials`), absent for all time; the page of a
-server that does not send it has no line and no column for it. The range `90d` is new too.
+What `GET /api/numbers` gained for the page, each optional in the answer so that the page reads an
+older server:
 
-The measures and the tabs come from a registry in the page ([`measures.ts`](../app/src/pages/metrics/measures.ts)):
-a measure has an id, a label, a unit and where its value is read, and a tab is a list of parts, so a
-second tab is one more entry. A tab without parts is drawn as not built.
+| Field | What it is |
+| --- | --- |
+| `range=90d` | The last 90 days |
+| `previous` (`from`, `to`, `tasks`, `total`, `denials`) | The same report over the period before: as many whole calendar days as the range, ending where the range starts. Absent for all time |
+| `worker=<name>` in the request, `worker` in the answer | Only the tasks whose last stage turn ran on that worker, in the range and in the period before |
+| `workers` | The names of the workers of the tasks in the range and the scope, before `worker` narrows them: what the filter offers. Without it the filter is off |
 
-Drawn and not built yet, or not as the design has them:
+Two of the numbers are put together in the page from what the server sends: Tasks finished is the
+server's count of tasks in the range, and Interventions per task is the sum of its four means (gate
+answers, kickbacks, retries, cancels). The percentages and differences of the change are computed in
+the page too, from the value and the value before.
+
+The measures, cards and tabs come from a registry in the page ([`measures.ts`](../app/src/pages/metrics/measures.ts)):
+a measure has an id, a label, a unit, where its value is read and which direction is better; a card
+has a kind and a width; a tab is its numbers and its rows of cards. A tab without cards is drawn as
+not built.
+
+Drawn and not built yet, or not as the board has them:
 
 | What | Why |
 | --- | --- |
-| **Efficiency** tab | Spend by week and by model, the cost of scorers and "per merged pull request" need series and records the runtime does not have. The tab is drawn switched off |
-| The cost of the completed tasks (sum, estimated part, median, tasks and turns with no cost reported) | The runtime has them and `ofs ui` shows them under Numbers; the design has cost on the Efficiency tab, so they are off this page until that tab is built |
-| What each table's number means | A card's number says it behind its icon; the definitions of the tables' numbers, which the server sends, are not shown: no source of the design has a place for them |
-| Productivity tab | It will come from a plugin; with none enabled the design has no such tab |
-| "↑ 12% vs previous 90 days" | The page shows the value of the period before and the direction, not a percentage: no view computes a number, and a percentage of a count of three says little |
+| **Spend**, **Efficiency**, **Scorers**, **Autonomy** tabs | Spend by week and model, tokens, the cost of scorers and what gates were answered by whom over time need series and records the numbers read does not have. Each is drawn switched off |
+| **Productivity** tab | It comes from a plugin; with none enabled the board has no such tab, and it is not drawn |
+| Tabs as chips beside the title | They are the kit's underline tabs under the title |
+| **Arrange** | The cards cannot be moved or hidden. Drawn switched off |
+| **Repo** and **Automation** filters | A task's record has no repository apart from its factory's, and there are no automations. Drawn switched off, saying "All" |
+| "Show the 19 slowest" | The numbers read names no tasks by their time. Drawn as "Show the slowest", switched off |
+| The stage after a failed check's name ("npm test · implement"), and "7 tasks at security-check" | A failed check is counted by its name only. The row has the name; the link is drawn as "Tasks by stage", switched off |
+| The change line on the cards | The Reliability board has none; the board's other tabs have it, and it was asked for here. It is drawn as on those tabs |
+| The tasks behind a time, a share or a rate | Only a count is a link; a median has no list of tasks |
 | A link from a number with a great many tasks | An address longer than 6,000 characters is not written, since a reload of it would be refused; the count then stands without a link |
-| A link from each number of a split's group | The row of a group leads to all tasks of the group, not each of its numbers to its own |
-| Numbers by day, a trend in the split's table | The numbers endpoint has no series over time |
+| Failed tasks resolved by hand, rejected outputs, the cost of the completed tasks, what each table's number means, the days a range covers, whether the page is live | The runtime has them and the board has no place for them, so they are off this page; `ofs ui` shows them under Numbers |
+| Numbers by day | The numbers read has no series over time, and the Reliability board draws none |
 | The numbers of every factory together | The design's Metrics is of one factory; `ofs ui` still has the scope of all |
 
-No board of the Metrics page was at hand, so its layout follows the design's written specification, its
-tokens and the KPI cards of its mock-up, and the Dashboard's widths: at 1332 pixels wide the content
-is 995 wide and starts 34 from the sidebar, and the cards of the numbers are 12 apart.
+At 1440 pixels wide the content is 1103 wide and starts 34 from the sidebar; the cards are 16 apart,
+the four numbers 264 wide each, and a card has 24 inside.
 
 Its addresses are `/<factory>/<page>`, where `<factory>` is the factory's id, and deeper:
 `/<factory>/tasks/<task>` and `/<factory>/tasks/<task>/events/<event>`. An address of the page

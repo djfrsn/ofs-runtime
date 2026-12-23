@@ -1,71 +1,91 @@
 /**
- * Metrics: how the tasks of one factory ended over a range, what they needed, and the same numbers
- * of the period before. Its tabs and measures come from a registry (`measures.ts`). It reads and
- * changes nothing; every number is the server's and leads to the tasks behind it.
+ * Metrics: how the tasks of one factory ended over a range and what they needed, laid out as the
+ * design's board has its Reliability tab. Its tabs, cards and measures come from a registry
+ * (`measures.ts`). It reads and changes nothing; a number leads to the tasks behind it.
  */
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Button, ButtonLink } from "../../kit/button.tsx";
+import { Button, ButtonLink, IconButton } from "../../kit/button.tsx";
 import { Command } from "../../kit/command.tsx";
 import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
 import { Icon } from "../../kit/icon.tsx";
 import { Row, Stack } from "../../kit/layout.tsx";
-import { Menu } from "../../kit/menu.tsx";
+import { MetricNote } from "../../kit/metric.tsx";
+import { FilterPill, FilterRow } from "../../kit/metric-filter.tsx";
 import { Tabs } from "../../kit/tabs.tsx";
-import { Text } from "../../kit/text.tsx";
-import { LiveFact } from "../../shell/live-words.tsx";
+import { Tooltip } from "../../kit/tooltip.tsx";
 import { useServices } from "../../shell/services.ts";
 import type { PageProps } from "../registry.ts";
 import { RANGES, useChoices, withChoice } from "./choices.ts";
-import { type Part, TABS } from "./measures.ts";
-import { PartView, type Shown } from "./parts.tsx";
-import { metricsQuery, type NumbersData } from "./reads.ts";
+import { type Tab, TABS } from "./measures.ts";
+import { Cards, Headlines, type Shown } from "./parts.tsx";
 import { PLACEHOLDER } from "./placeholder.ts";
-import { dayText } from "./words.ts";
+import { metricsQuery, type NumbersData } from "./reads.ts";
 
-/** The line under the page's title. */
-export const about =
-  "How the tasks of this factory ended and what they needed. A number leads to the tasks behind it.";
-
-/** Beside the page's title: the range the numbers are of. */
+/** Beside the page's title: what the numbers are, and the design's control that arranges the cards. */
 export function Action() {
-  const { range, set } = useChoices();
-  const now = RANGES.find(({ value }) => value === range) ?? RANGES[0];
   return (
-    <Menu
-      label="Range"
-      trigger={
-        <Button>
-          {now.label}
-          <Icon name="open" />
+    <Row gap="small">
+      <Tooltip text="How the tasks of this factory ended and what they needed. Counts come from each task's log on this machine.">
+        <IconButton label="About these metrics" icon={<Icon name="info" />} />
+      </Tooltip>
+      <Tooltip text="Not built yet">
+        <Button size="small" aria-disabled>
+          <Icon name="dashboard" />
+          Arrange
         </Button>
-      }
-      choices={RANGES.map(({ value, label }) => ({ value, label }))}
-      value={range}
-      onChoose={(next) => {
-        const chosen = RANGES.find(({ value }) => value === next);
-        if (chosen !== undefined) set({ range: chosen.value });
-      }}
-    />
+      </Tooltip>
+    </Row>
   );
 }
 
-/** `on 2026-01-15` for one day, `from 2026-01-09 to 2026-01-15` for more. */
-function spanText(from: string, to: string): string {
-  const [first, last] = [dayText(from), dayText(to)];
-  return first === last ? `on ${first}` : `from ${first} to ${last}`;
-}
+const noChoice = () => undefined;
 
-/** The days the numbers are of, and those they are compared with. */
-function daysWords(data: NumbersData, before: string): string {
-  const { range, finished, previous } = data;
-  if (range.allTime === true)
-    return finished === undefined
-      ? "Every task that has finished."
-      : `Every task that has finished: the first on ${dayText(finished.first)}, the last on ${dayText(finished.last)}.`;
-  const days = `Tasks that finished ${spanText(range.from, range.to)}.`;
-  return previous === undefined || before === ""
-    ? days
-    : `${days} Before: ${before}, ${spanText(previous.from, previous.to)}.`;
+/** What the numbers are narrowed by, and at the end of the row the range they are of. */
+function Filters(props: { readonly workers: readonly string[] | undefined }) {
+  const { range, worker, set } = useChoices();
+  const all = [{ value: "", label: "All" }];
+  const workers = [
+    ...all,
+    ...(props.workers ?? []).map((name) => ({ value: name, label: name })),
+  ];
+  return (
+    <FilterRow
+      end={
+        <FilterPill
+          label="Range"
+          icon="clock"
+          choices={RANGES.map(({ value, label }) => ({ value, label }))}
+          value={range}
+          onChoose={(next) => {
+            const chosen = RANGES.find(({ value }) => value === next);
+            if (chosen !== undefined) set({ range: chosen.value });
+          }}
+        />
+      }
+    >
+      <FilterPill
+        label="Repo"
+        choices={all}
+        value=""
+        onChoose={noChoice}
+        notBuilt
+      />
+      <FilterPill
+        label="Automation"
+        choices={all}
+        value=""
+        onChoose={noChoice}
+        notBuilt
+      />
+      <FilterPill
+        label="Worker"
+        choices={workers}
+        value={worker}
+        onChoose={(next) => set({ worker: next })}
+        notBuilt={props.workers === undefined}
+      />
+    </FilterRow>
+  );
 }
 
 /** Why there is no number to show, where there is none. */
@@ -118,37 +138,24 @@ function NoNumbers(props: {
 }
 
 function TabBody(props: {
-  readonly parts: readonly Part[];
+  readonly tab: Tab;
   readonly shown: Shown;
   readonly address: string;
 }) {
-  const { parts, shown, address } = props;
+  const { tab, shown, address } = props;
   const { data, loading } = shown;
   const none = !loading && (data.unreadable !== undefined || data.tasks === 0);
   return (
     <Stack>
-      <Row apart gap="small">
-        <Content
-          state={
-            loading
-              ? { kind: "loading", label: "Loading the numbers" }
-              : { kind: "ready" }
-          }
-        >
-          <Text look="note" figures text={daysWords(data, shown.before)} />
-        </Content>
-        <LiveFact />
-      </Row>
+      <Filters workers={loading ? [] : data.workers} />
       {none ? (
         <NoNumbers data={data} address={address} />
       ) : (
-        parts.map((part) => (
-          <PartView
-            key={part.kind === "stats" ? "stats" : part.id}
-            part={part}
-            shown={shown}
-          />
-        ))
+        <>
+          <Headlines items={tab.headlines ?? []} shown={shown} />
+          <Cards rows={tab.rows ?? []} shown={shown} />
+          <MetricNote text="Counts come from each task's log on this machine. Every number opens the tasks behind it." />
+        </>
       )}
     </Stack>
   );
@@ -156,9 +163,9 @@ function TabBody(props: {
 
 export function Page({ factory }: PageProps) {
   const { ask } = useServices();
-  const { tab, range, split, address, set } = useChoices();
+  const { tab, range, split, worker, address, set } = useChoices();
   const answer = useQuery({
-    ...metricsQuery(ask, factory, range, split),
+    ...metricsQuery(ask, factory, { range, split, worker }),
     // The numbers of the range before stay in place until those of the new one are here.
     placeholderData: keepPreviousData,
   });
@@ -171,16 +178,18 @@ export function Page({ factory }: PageProps) {
         action={<Command command="ofs ui --next" />}
       />
     );
+  const at = RANGES.find(({ value }) => value === range);
   const shown: Shown = {
     factory,
     data: known ?? PLACEHOLDER,
-    before: RANGES.find(({ value }) => value === range)?.before ?? "",
+    range: (at?.label ?? "").toLowerCase(),
+    previous: at?.previous ?? "",
     split,
     onSplit: (next) => set({ split: next }),
     loading: known === undefined || isPlaceholderData,
   };
-  const built = TABS.filter(({ parts }) => parts !== undefined);
-  const at = built.find(({ id }) => id === tab) ?? built[0];
+  const built = TABS.filter(({ rows }) => rows !== undefined);
+  const open = built.find(({ id }) => id === tab) ?? built[0];
   return (
     <Content
       state={
@@ -191,17 +200,15 @@ export function Page({ factory }: PageProps) {
     >
       <Tabs
         label="Kinds of measures"
-        value={at?.id ?? ""}
+        value={open?.id ?? ""}
         onChange={(next) => set({ tab: next === built[0]?.id ? "" : next })}
-        items={TABS.map(({ id, label, parts }) => ({
-          value: id,
-          label,
-          ...(parts === undefined
+        items={TABS.map((one) => ({
+          value: one.id,
+          label: one.label,
+          ...(one.rows === undefined
             ? { content: null, notBuilt: true }
             : {
-                content: (
-                  <TabBody parts={parts} shown={shown} address={address} />
-                ),
+                content: <TabBody tab={one} shown={shown} address={address} />,
               }),
         }))}
       />

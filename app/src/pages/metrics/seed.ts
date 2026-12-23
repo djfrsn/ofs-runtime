@@ -18,13 +18,13 @@ const FACTORY = { id: madeUpId("storefront", 0), name: "storefront" };
 const NOW = new Date(2026, 0, 15, 10, 42);
 const day = (back: number) => new Date(2026, 0, 15 - back).toISOString();
 
-const DAYS: Record<RangeKindView, number> = {
+const DAYS = {
   today: 1,
   "7d": 7,
   "30d": 30,
   "90d": 90,
   all: 0,
-};
+} satisfies Record<RangeKindView, number>;
 
 /** A number with as many made-up tasks behind it as `tasks` says. */
 const of = (value: number | null, tasks: number, from = 0): MeasureView => ({
@@ -151,7 +151,7 @@ const DEFINITIONS = {
     "The sum of usage.costUsd over every agent turn of the completed tasks in the range, judge turns included.",
 };
 
-const GROUPS: Record<SplitKindView, readonly NumbersGroupView[]> = {
+const GROUPS = {
   none: [],
   worker: [
     group("implementer", { completed: 21, failed: 4, cancelled: 1 }),
@@ -167,7 +167,10 @@ const GROUPS: Record<SplitKindView, readonly NumbersGroupView[]> = {
     group("claude", { completed: 30, failed: 3, cancelled: 2 }),
     group("codex", { completed: 9, failed: 3, cancelled: 1 }),
   ],
-};
+} satisfies Record<SplitKindView, readonly NumbersGroupView[]>;
+
+/** The workers the numbers can be narrowed to. */
+const WORKERS = ["implementer", "reviewer"];
 
 /** What the server answers for a range and a split, with `other` in place of what it names. */
 function numbers(
@@ -197,6 +200,7 @@ function numbers(
     groups: [...GROUPS[split]],
     denials: DENIALS,
     definitions: DEFINITIONS,
+    workers: WORKERS,
     ...(days > 0 && {
       previous: {
         from: day(2 * days - 1),
@@ -223,11 +227,44 @@ function answersOf(
   const all = new Map<string, object>();
   for (const { value: range } of RANGES)
     for (const { value: split } of SPLITS)
-      all.set(numbersPath(FACTORY.id, range, split), make(range, split));
+      all.set(
+        numbersPath(FACTORY.id, { range, split, worker: "" }),
+        make(range, split),
+      );
   return all;
 }
 
-export const READY = answersOf((range, split) => numbers(range, split));
+/** The numbers of one worker's tasks: its group of the split by worker, as the whole. */
+function ofWorker(range: RangeKindView, split: SplitKindView, worker: string) {
+  const one = GROUPS.worker.find(({ key }) => key === worker);
+  const total: NumbersGroupView = {
+    ...(one ?? group(worker, { completed: 0, failed: 0, cancelled: 0 })),
+    key: "",
+  };
+  return numbers(range, split, {
+    worker,
+    tasks: total.tasks,
+    total,
+    groups: split === "none" ? [] : [{ ...total, key: worker }],
+    denials: DENIALS.slice(0, 1),
+  });
+}
+
+/** Every range and split, of every worker's tasks and of each worker's alone. */
+export const READY: ReadonlyMap<string, object> = new Map([
+  ...answersOf((range, split) => numbers(range, split)),
+  ...RANGES.flatMap(({ value: range }) =>
+    SPLITS.flatMap(({ value: split }) =>
+      WORKERS.map(
+        (worker) =>
+          [
+            numbersPath(FACTORY.id, { range, split, worker }),
+            ofWorker(range, split, worker),
+          ] as const,
+      ),
+    ),
+  ),
+]);
 
 const nothing = group("", { completed: 0, failed: 0, cancelled: 0 });
 const empty = { tasks: 0, total: nothing, groups: [], denials: [] };
@@ -319,8 +356,13 @@ export const LONG_NAMES = answersOf((range, split) => {
   };
 });
 
-/** An older server: no period before, and no definition of any number. */
+/** An older server: no period before, no worker to narrow to, and no definition of any number. */
 export const FIELDS_ABSENT = answersOf((range, split) => {
-  const { previous: _, finished: __, ...rest } = numbers(range, split);
+  const {
+    previous: _,
+    finished: __,
+    workers: ___,
+    ...rest
+  } = numbers(range, split);
   return { ...rest, definitions: {} };
 });

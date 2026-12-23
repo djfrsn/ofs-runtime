@@ -17,6 +17,14 @@ export const METRICS_BENCH: PageBench = new Map([
     "by-model",
     { name: "Split by model", at: "metrics?split=model", answers: READY },
   ],
+  [
+    "one-worker",
+    {
+      name: "The tasks of one worker",
+      at: "metrics?worker=reviewer&split=none",
+      answers: READY,
+    },
+  ],
   ["all-time", { name: "All time", at: "metrics?range=all", answers: READY }],
   ["one-task", { name: "One task, none before", answers: ONE_TASK }],
   [

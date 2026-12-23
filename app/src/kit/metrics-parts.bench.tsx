@@ -1,78 +1,296 @@
 /**
- * What the Metrics page added to two parts that were there: a statistic with the value of the
- * period before, and a tab for what is not built. A section of its own, so that the lists of the
- * parts they belong to stay as they are.
+ * The parts the Metrics page added to the kit, as the design's board has them: a number on a card
+ * of its own, the parts of a whole and counts by name as bars, a table of a few numbers, rows that
+ * open, the row of filters, and a tab of the design that is not built.
  */
 import { type BenchState, useHeld } from "../workbench/bench.tsx";
-import { TASKS } from "./samples.ts";
-import { Stat } from "./stat.tsx";
+import { Grid, Stack } from "./layout.tsx";
+import {
+  Figures,
+  Kpi,
+  MetricCard,
+  MetricNote,
+  NotBuiltWords,
+} from "./metric.tsx";
+import { BarRows, Shares } from "./metric-bars.tsx";
+import { FilterPill, FilterRow, Segments } from "./metric-filter.tsx";
+import { FigureTable, OpeningRows } from "./metric-table.tsx";
+import { LONG, TASKS, UNBROKEN } from "./samples.ts";
 import { Tabs } from "./tabs.tsx";
 
-const period = "the previous 7 days";
-const tasks = { count: 12, to: TASKS };
+const AGAINST = "previous 90 days";
 
-const ITEMS = [
-  { value: "reliability", label: "Reliability", content: "How tasks ended." },
-  { value: "efficiency", label: "Efficiency", content: "", notBuilt: true },
-];
+const ENDED = [
+  { id: "completed", label: "Completed", count: 386, tone: "ok", to: TASKS },
+  { id: "failed", label: "Failed", count: 23, tone: "fail", to: TASKS },
+  { id: "cancelled", label: "Cancelled", count: 11, tone: "off", to: TASKS },
+] as const;
 
-function Views(props: { readonly look: "underline" | "pill" }) {
+function Chosen(props: { readonly look?: "underline" | "pill" }) {
   const [value, setValue] = useHeld("reliability");
   return (
     <Tabs
       label="Kinds of measures"
-      look={props.look}
-      items={ITEMS}
       value={value}
       onChange={setValue}
+      {...(props.look !== undefined && { look: props.look })}
+      items={[
+        {
+          value: "efficiency",
+          label: "Efficiency",
+          content: null,
+          notBuilt: true,
+        },
+        {
+          value: "reliability",
+          label: "Reliability",
+          content: "How tasks ended.",
+        },
+      ]}
     />
   );
 }
 
-const withBefore = (went: "up" | "down" | "level") => () => (
-  <Stat
-    label="Time to completion, median"
-    value={252_000}
-    text="4 min 12 s"
-    detail="The middle time from the start of a task to its end."
-    before={{ text: "3 min 40 s", went, in: period }}
-    tasks={tasks}
-  />
-);
+function Split() {
+  const [value, setValue] = useHeld("adapter");
+  return (
+    <Segments
+      label="Split by"
+      value={value}
+      onChoose={setValue}
+      items={["None", "Worker", "Model", "Adapter"].map((label) => ({
+        value: label.toLowerCase(),
+        label,
+      }))}
+    />
+  );
+}
+
+function Filters() {
+  const [worker, setWorker] = useHeld("");
+  const [range, setRange] = useHeld("90d");
+  const all = [{ value: "", label: "All" }];
+  return (
+    <FilterRow
+      end={
+        <FilterPill
+          label="Range"
+          icon="clock"
+          value={range}
+          onChoose={setRange}
+          choices={[
+            { value: "7d", label: "Last 7 days" },
+            { value: "90d", label: "Last 90 days" },
+          ]}
+        />
+      }
+    >
+      <FilterPill
+        label="Repo"
+        choices={all}
+        value=""
+        onChoose={setWorker}
+        notBuilt
+      />
+      <FilterPill
+        label="Worker"
+        value={worker}
+        onChoose={setWorker}
+        choices={[...all, { value: "reviewer", label: "reviewer" }]}
+      />
+    </FilterRow>
+  );
+}
 
 export const METRICS_PARTS_STATES: readonly BenchState[] = [
-  { name: "Stat, up from the value before", draw: withBefore("up") },
-  { name: "Stat, down from the value before", draw: withBefore("down") },
-  { name: "Stat, as before", draw: withBefore("level") },
   {
-    name: "Stat, nothing recorded before",
+    name: "Kpi, a change for the better and for the worse",
     draw: () => (
-      <Stat
-        label="Completed with no extra help"
-        value={0.8}
-        text="80%"
-        before={{ text: null, in: period }}
-      />
+      <Grid columns={4} gap="medium">
+        <Kpi
+          label="Tasks finished"
+          detail="Tasks whose last terminal event in the range set a final status."
+          value="420"
+          to={TASKS}
+          shift={{ text: "12%", went: "up", tone: "good", against: AGAINST }}
+          note="23 failed · 11 cancelled"
+        />
+        <Kpi
+          label="Median time to completion"
+          value="48m"
+          shift={{ text: "6m", went: "up", tone: "bad", against: AGAINST }}
+          note="90th percentile 3h 10m"
+        />
+        <Kpi
+          label="Done with no extra help"
+          value="64%"
+          shift={{ text: "–", against: AGAINST }}
+          note="247 of 386 completed tasks"
+        />
+        <Kpi
+          label="Interventions per task"
+          value="0.21"
+          shift={{ text: "new", went: "up", against: AGAINST }}
+          note="88 across 420 finished tasks"
+        />
+      </Grid>
     ),
   },
   {
-    name: "Stat, a value before and none now",
+    name: "Kpi, loading, not recorded and long",
     draw: () => (
-      <Stat
-        label="Time to completion, median"
-        value={null}
-        before={{ text: "3 min 40 s", in: period }}
-      />
+      <Grid columns={3} gap="medium">
+        <Kpi
+          label="Tasks finished"
+          value={null}
+          state={{ kind: "loading" }}
+          holds={["shift", "note"]}
+        />
+        <Kpi
+          label="Median time to completion"
+          value={null}
+          note="No task completed"
+        />
+        <Kpi label={LONG} detail={LONG} value="1,234,567" note={UNBROKEN} />
+      </Grid>
     ),
   },
   {
-    name: "Stat, what it means, focus",
+    name: "Kpi, what it means, focus",
     force: "focus",
-    draw: withBefore("up"),
+    draw: () => (
+      <Kpi
+        label="Failed"
+        detail="Tasks whose last event set failed."
+        value="6"
+      />
+    ),
   },
-  { name: "Tabs, one not built yet", draw: () => <Views look="underline" /> },
   {
-    name: "Pill tabs, one not built yet",
-    draw: () => <Views look="pill" />,
+    name: "Card with the parts of a whole",
+    draw: () => (
+      <MetricCard
+        title="Tasks that finished"
+        under="Every task that reached an end in the range, by how it ended"
+      >
+        <Shares parts={ENDED} />
+      </MetricCard>
+    ),
   },
+  {
+    name: "Card with numbers side by side and a link that is not built",
+    draw: () => (
+      <MetricCard
+        title="Time to completion"
+        under="386 completed tasks"
+        foot={
+          <>
+            Wall time from start to finish.{" "}
+            <NotBuiltWords text="Show the slowest" />
+          </>
+        }
+      >
+        <Figures
+          items={[
+            { name: "Median", value: "48m" },
+            { name: "90th percentile", value: null },
+          ]}
+        />
+      </MetricCard>
+    ),
+  },
+  {
+    name: "Counts by name as bars, and none",
+    draw: () => (
+      <Stack>
+        <BarRows
+          label="Rework by stage"
+          empty="No stage was visited twice."
+          rows={[
+            { id: "review", name: "review", count: 23, to: TASKS },
+            { id: "long", name: UNBROKEN, count: 14, to: TASKS },
+            { id: "spec", name: "spec", count: 2 },
+          ]}
+        />
+        <BarRows
+          label="Failed checks by name"
+          tone="fail"
+          names="wide"
+          empty="No check failed."
+          rows={[{ id: "test", name: "npm test", count: 12, to: TASKS }]}
+        />
+        <BarRows label="Nothing" rows={[]} empty="No check failed." />
+      </Stack>
+    ),
+  },
+  {
+    name: "Table of a few numbers",
+    draw: () => (
+      <FigureTable
+        label="Tasks by adapter"
+        empty="No task finished in this range."
+        columns={[
+          { id: "name", label: "Adapter" },
+          { id: "tasks", label: "Tasks", end: true },
+          { id: "time", label: "Median time", end: true },
+          { id: "ended", label: "", said: "How they ended" },
+        ]}
+        rows={[
+          {
+            id: "a",
+            cells: {
+              name: { kind: "mono", text: "claude-code" },
+              tasks: { kind: "figure", text: "358", to: TASKS },
+              time: { kind: "text", text: "46m" },
+              ended: { kind: "shares", label: "386 completed", parts: ENDED },
+            },
+          },
+          {
+            id: "b",
+            cells: {
+              name: { kind: "mono", text: UNBROKEN },
+              tasks: { kind: "figure", text: "0" },
+              time: { kind: "quiet", text: "–" },
+              ended: { kind: "shares", label: "none", parts: [] },
+            },
+          },
+        ]}
+      />
+    ),
+  },
+  {
+    name: "Rows that open",
+    draw: () => (
+      <OpeningRows
+        head={["Kind of request", "Denied", "In"]}
+        empty="No request of an agent was refused."
+        open={["install"]}
+        rows={[
+          {
+            id: "install",
+            name: "Install a package",
+            count: "9",
+            to: TASKS,
+            within: "6 tasks",
+            lines: ["npm install left-pad", UNBROKEN],
+          },
+          {
+            id: "push",
+            name: LONG,
+            count: "2",
+            within: "1 task",
+            lines: ["git push"],
+          },
+        ]}
+      />
+    ),
+  },
+  { name: "Filters, one not built, and the range", draw: () => <Filters /> },
+  { name: "Segments", draw: () => <Split /> },
+  {
+    name: "One line under the cards",
+    draw: () => <MetricNote text="Counts come from each task's log." />,
+  },
+  { name: "Tabs, one not built yet", draw: () => <Chosen /> },
+  { name: "Pill tabs, one not built yet", draw: () => <Chosen look="pill" /> },
 ];

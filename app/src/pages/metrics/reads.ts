@@ -84,6 +84,8 @@ const Numbers = z.object({
   denials: z.array(Named),
   /** What each number means, by its id, in the server's words. */
   definitions: z.record(z.string(), z.string()),
+  /** The workers the numbers can be narrowed to. Absent from a server that cannot narrow them. */
+  workers: z.array(z.string()).optional(),
   /** The period before the range. Absent for all time, and from a server that does not say it. */
   previous: z
     .object({
@@ -102,25 +104,29 @@ export type MeasureData = z.infer<typeof Measure>;
 export type NamedData = z.infer<typeof Named>;
 
 /** The server's answer as the page reads it; it throws on one that is of another form. */
-export const readNumbers = (answer: unknown): NumbersData =>
-  Numbers.parse(answer);
+const readNumbers = (answer: unknown): NumbersData => Numbers.parse(answer);
+
+/** What the reader chose that the server is asked for. */
+export interface Asked {
+  readonly range: string;
+  readonly split: string;
+  /** Empty for the tasks of every worker; it is then left out of the address. */
+  readonly worker: string;
+}
 
 /** Where the numbers of a factory are asked for. */
-export function numbersPath(factory: string, range: string, split: string) {
+export function numbersPath(factory: string, asked: Asked) {
+  const { range, split, worker } = asked;
   const query = new URLSearchParams({ factory, range, split });
+  if (worker !== "") query.set("worker", worker);
   return `/api/numbers?${query.toString()}`;
 }
 
-export const metricsQuery = (
-  ask: Ask,
-  factory: string,
-  range: string,
-  split: string,
-) =>
+export const metricsQuery = (ask: Ask, factory: string, asked: Asked) =>
   queryOptions({
-    queryKey: ["metrics", factory, range, split],
+    queryKey: ["metrics", factory, asked.range, asked.split, asked.worker],
     queryFn: async () => {
-      const path = numbersPath(factory, range, split);
+      const path = numbersPath(factory, asked);
       const reply = await ask(path);
       if (!reply.ok) throw new Error(`${path} answered ${reply.status}`);
       return readNumbers(await reply.json());

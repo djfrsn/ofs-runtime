@@ -1,33 +1,36 @@
-/** The parts of a tab of the Metrics page, each drawn from its entry in the registry. */
+/** The cards of a tab of the Metrics page, each drawn from its entry in the registry. */
 import type { ReactNode } from "react";
-import { Button } from "../../kit/button.tsx";
-import { Card, Section } from "../../kit/card.tsx";
-import { Chart } from "../../kit/chart.tsx";
-import { Disclosure } from "../../kit/disclosure.tsx";
-import { Icon } from "../../kit/icon.tsx";
-import { Grid, Item, Stack } from "../../kit/layout.tsx";
-import { Menu } from "../../kit/menu.tsx";
+import { InPlace } from "../../kit/data-state.tsx";
+import { Grid, Item } from "../../kit/layout.tsx";
+import { Figures, Kpi, MetricCard, NotBuiltWords } from "../../kit/metric.tsx";
+import { BarRows, type Share, Shares } from "../../kit/metric-bars.tsx";
+import { Segments } from "../../kit/metric-filter.tsx";
+import {
+  type FigureCell,
+  type FigureColumn,
+  type FigureRow,
+  FigureTable,
+  OpeningRows,
+} from "../../kit/metric-table.tsx";
 import type { Place } from "../../kit/place.ts";
-import { Stat } from "../../kit/stat.tsx";
-import { Table } from "../../kit/table.tsx";
-import type { Column, TableRow } from "../../kit/table-order.ts";
-import { Text } from "../../kit/text.tsx";
-import type { Value } from "../../kit/value.tsx";
 import { pageAddress } from "../../shell/address.ts";
 import { SPLITS, type SplitId } from "./choices.ts";
-import type { Measure, Part, Period } from "./measures.ts";
+import type { Card, Headline, Measure } from "./measures.ts";
+import { acrossFinished, CANCELLED, COMPLETED, FAILED } from "./measures.ts";
 import type { GroupData, MeasureData, NumbersData } from "./reads.ts";
-import { cellOf, wentFrom, written } from "./words.ts";
+import { shiftOf, written } from "./words.ts";
 
-/** What a part is drawn from. */
+/** What a card is drawn from. */
 export interface Shown {
   readonly factory: string;
   readonly data: NumbersData;
-  /** What the period before is called: `the 90 days before`. Empty where there is none. */
-  readonly before: string;
+  /** The range in words, in a sentence: `last 90 days`. */
+  readonly range: string;
+  /** What the period before is called: `previous 90 days`. Empty where there is none. */
+  readonly previous: string;
   readonly split: SplitId;
   readonly onSplit: (split: SplitId) => void;
-  /** Laid out and not shown: the answer is awaited. */
+  /** The answer is awaited: nothing of it is shown. */
   readonly loading: boolean;
 }
 
@@ -48,282 +51,312 @@ export function tasksPlace(
   return path.length > LONGEST_ADDRESS ? undefined : { kind: "inside", path };
 }
 
+const several = (count: number) => count.toLocaleString("en-US");
 const tasksWords = (count: number) =>
-  count === 1 ? "1 task" : `${count.toLocaleString("en-US")} tasks`;
+  count === 1 ? "1 task" : `${several(count)} tasks`;
 
-/** The tasks behind a number, as a cell: a link to them, or that there is none. */
-function tasksCell(factory: string, { tasks }: MeasureData): Value {
-  const to = tasksPlace(factory, tasks);
-  const text = tasks.length === 0 ? "No task" : tasksWords(tasks.length);
-  return to === undefined ? { type: "text", text } : { type: "link", text, to };
+/** The value before, said after what the number means, so that it stays in reach. */
+function aboutOf(measure: Measure, shown: Shown, before: string | null) {
+  const { definitions } = shown.data;
+  const means = (measure.about ?? [measure.id])
+    .map((id) => definitions[id] ?? "")
+    .filter((text) => text !== "")
+    .join(" ");
+  if (shown.previous === "" || shown.data.previous === undefined) return means;
+  const was = `${before ?? "Not recorded"} ${shown.previous === "yesterday" ? "yesterday" : `in the ${shown.previous}`}.`;
+  return means === "" ? was : `${means} ${was}`;
 }
 
-function Stats(props: {
-  readonly measures: readonly Measure[];
+/** The numbers a reader looks for first, each on a card of its own, four to a row. */
+export function Headlines(props: {
+  readonly items: readonly Headline[];
   readonly shown: Shown;
 }) {
-  const { factory, data, before, loading } = props.shown;
-  const { previous } = data;
+  const { shown } = props;
+  const { data, factory, loading } = shown;
+  const earlier = shown.previous === "" ? undefined : data.previous?.total;
   return (
-    <Grid columns={3} gap="snug">
-      {props.measures.map((measure) => {
-        const now = measure.read(data.total);
-        const was = previous && measure.read(previous.total).value;
-        const to = tasksPlace(factory, now.tasks);
+    <Grid columns={props.items.length} gap="medium">
+      {props.items.map((item) => {
+        const now = item.read(data.total);
+        const before = earlier === undefined ? null : item.read(earlier).value;
         return (
-          <Item key={measure.id}>
-            <Card>
-              <Stat
-                label={measure.label}
-                value={now.value}
-                text={written(measure.unit, now.value) ?? ""}
-                detail={data.definitions[measure.id] ?? ""}
-                {...(was !== undefined &&
-                  before !== "" && {
-                    before: {
-                      text: written(measure.unit, was),
-                      went: wentFrom(now.value, was),
-                      in: before,
-                    },
-                  })}
-                tasks={{ count: now.tasks.length, ...(to && { to }) }}
-                {...(loading && {
-                  state: { kind: "loading" },
-                  holds: ["change", "tasks"],
-                })}
-              />
-            </Card>
-          </Item>
+          <Kpi
+            key={item.id}
+            label={item.label}
+            detail={
+              loading ? "" : aboutOf(item, shown, written(item.unit, before))
+            }
+            value={written(item.unit, now.value)}
+            to={
+              item.unit === "count" ? tasksPlace(factory, now.tasks) : undefined
+            }
+            shift={
+              earlier === undefined
+                ? undefined
+                : shiftOf(item, now.value, before, shown.previous)
+            }
+            note={item.note(data.total)}
+            state={loading ? { kind: "loading" } : { kind: "ready" }}
+            holds={shown.previous === "" ? ["note"] : ["shift", "note"]}
+          />
         );
       })}
     </Grid>
   );
 }
 
-/** A column of numbers is as wide as a number needs, and the names have the rest. */
-const NUMBER = { type: "number", size: "small" } as const;
+const figure = (factory: string, measure: MeasureData): FigureCell => ({
+  kind: "figure",
+  text: measure.value === null ? "–" : several(measure.value),
+  to: tasksPlace(factory, measure.tasks),
+});
 
-/** One row of a table of measures: its value, the value before, and the tasks behind it. */
-interface Line {
-  readonly id: string;
-  readonly name: string;
-  readonly unit: Measure["unit"];
-  readonly now: MeasureData;
-  readonly mean?: number | null | undefined;
-  /** Undefined where the period before is not known. */
-  readonly was: number | null | undefined;
-}
-
-function linesOf(
-  part: Extract<Part, { kind: "table" }>,
-  now: Period,
-  before: Period | undefined,
-): readonly Line[] {
-  const measured = part.rows.map(
-    (measure): Line => ({
+/** How the tasks of a group ended, as the parts of a whole. */
+const endedOf = (factory: string, group: GroupData): Share[] =>
+  (
+    [
+      [COMPLETED, "ok"],
+      [FAILED, "fail"],
+      [CANCELLED, "off"],
+    ] as const
+  ).map(([measure, tone]) => {
+    const { value, tasks } = measure.read(group);
+    return {
       id: measure.id,
-      name: measure.label,
-      unit: measure.unit,
-      now: measure.read(now.total),
-      mean: measure.mean?.(now.total),
-      was: before && measure.read(before.total).value,
-    }),
-  );
-  const { named } = part;
-  if (named === undefined) return measured;
-  const earlier = before && named.read(before);
-  const listed = named.read(now).map(
-    (one): Line => ({
-      id: `${named.id}:${one.name}`,
-      name: one.name,
-      unit: "count",
-      now: one,
-      // A thing that is not named in the period before was counted there, and came to none.
-      was:
-        earlier && (earlier.find(({ name }) => name === one.name)?.value ?? 0),
-    }),
-  );
-  return [...measured, ...listed];
-}
+      label: measure.label,
+      count: value ?? 0,
+      tone,
+      to: tasksPlace(factory, tasks),
+    };
+  });
 
-function Measures(props: {
-  readonly part: Extract<Part, { kind: "table" }>;
-  readonly shown: Shown;
-}) {
-  const { part, shown } = props;
-  const { factory, data, loading } = shown;
-  const lines = linesOf(part, data, data.previous);
-  const counted = lines.every(({ unit }) => unit === "count");
-  const compared = data.previous !== undefined && shown.before !== "";
-  const meant = part.rows.some(({ mean }) => mean !== undefined);
-  // Money with its unit needs more room than a count.
-  const wide = counted ? NUMBER : ({ type: "number", size: "medium" } as const);
-  const columns: readonly Column[] = [
-    { id: "name", label: part.what, type: "text" },
-    { id: "value", label: counted ? "Count" : "Value", ...wide },
-    ...(meant ? [{ id: "mean", label: "For each task", ...NUMBER }] : []),
-    ...(compared ? [{ id: "before", label: "Before", ...wide }] : []),
-    { id: "tasks", label: "Tasks", type: "link", size: "small" },
-  ];
-  const rows = lines.map(
-    (line): TableRow => ({
-      id: line.id,
-      cells: {
-        name: { type: "text", text: line.name },
-        value: cellOf(line.unit, line.now.value),
-        ...(line.mean !== undefined && {
-          mean: { type: "number", value: line.mean },
-        }),
-        ...(line.was !== undefined && { before: cellOf(line.unit, line.was) }),
-        tasks: tasksCell(factory, line.now),
-      },
-    }),
-  );
-  const asked = data.denials.filter(
-    ({ examples = [] }) => part.id === "denials" && examples.length > 0,
-  );
-  return (
-    <Section title={part.title} look="list">
-      <Stack gap="small">
-        <Table
-          label={part.title}
-          columns={columns}
-          rows={rows}
-          uncut
-          {...(loading && { state: { kind: "loading" } })}
-          holds={Math.max(1, part.rows.length)}
-          {...(part.empty !== undefined && { empty: part.empty })}
-        />
-        {asked.map(({ name, examples = [] }) => (
-          <Disclosure
-            key={name}
-            title={name}
-            beside={
-              examples.length === 1
-                ? "1 request as it was asked"
-                : `${examples.length} requests as they were asked`
-            }
-          >
-            <Stack gap="small">
-              {examples.map((example) => (
-                <Text key={example} kind="code" text={example} />
-              ))}
-            </Stack>
-          </Disclosure>
-        ))}
-      </Stack>
-    </Section>
-  );
-}
+const endedWords = (parts: readonly Share[]) =>
+  parts
+    .map(({ label, count }) => `${several(count)} ${label.toLowerCase()}`)
+    .join(", ");
 
-/** Every task of a group, each once: the tasks behind its row. */
-const tasksOf = (group: GroupData): readonly string[] =>
-  [
-    ...new Set([
-      ...group.completed.tasks,
-      ...group.failed.tasks,
-      ...group.cancelled.tasks,
-    ]),
-  ].toSorted();
+type SplitCard = Extract<Card, { kind: "split" }>;
 
-function Split(props: {
-  readonly part: Extract<Part, { kind: "split" }>;
-  readonly shown: Shown;
-}) {
-  const { part, shown } = props;
-  const { factory, data, split, onSplit, loading } = shown;
+/** The groups of the split the reader chose, a row each; the tasks together without a split. */
+function SplitView(props: { readonly card: SplitCard; readonly shown: Shown }) {
+  const { card, shown } = props;
+  const { data, factory, split, loading } = shown;
   const chosen = SPLITS.find(({ value }) => value === split) ?? SPLITS[0];
-  // While another split is asked for, the groups shown are still those of the one before.
-  const groups = data.split === split ? data.groups : [];
-  const what = chosen.by.replace(/^./, (first) => first.toUpperCase());
-  const columns: readonly Column[] = [
-    { id: "name", label: what, type: "text" },
-    { id: "tasks", label: "Tasks", ...NUMBER },
-    ...part.listed.map(({ id, label }): Column => ({ id, label, ...NUMBER })),
+  const title = chosen.by === "" ? "Tasks" : `Tasks by ${chosen.by}`;
+  const what = chosen.by === "" ? "Tasks" : chosen.label;
+  const columns: FigureColumn[] = [
+    { id: "name", label: what },
+    ...card.listed.map(({ id, label }) => ({ id, label, end: true })),
+    { id: card.time.id, label: card.time.label, end: true },
+    { id: "ended", label: "", said: "How they ended" },
   ];
-  const rows = groups.map((group): TableRow => {
-    const to = tasksPlace(factory, tasksOf(group));
+  const groups = chosen.by === "" ? [data.total] : data.groups;
+  const rows: FigureRow[] = groups.map((group) => {
+    const ended = endedOf(factory, group);
     return {
       id: group.key,
       cells: {
-        name: { type: "text", text: group.key },
-        tasks: { type: "number", value: group.tasks },
+        name:
+          group.key === ""
+            ? { kind: "text", text: "All tasks" }
+            : { kind: "mono", text: group.key },
         ...Object.fromEntries(
-          part.listed.map((measure) => [
-            measure.id,
-            cellOf(measure.unit, measure.read(group).value),
-          ]),
+          card.listed.map(({ id, read }) => [id, figure(factory, read(group))]),
         ),
+        [card.time.id]: {
+          kind: "text",
+          text: written("duration", card.time.read(group).value) ?? "–",
+        },
+        ended: { kind: "shares", label: endedWords(ended), parts: ended },
       },
-      ...(to && { to }),
     };
   });
-  let body: ReactNode = (
-    <Text
-      look="note"
-      text="Choose worker, model or adapter to compare the tasks of each."
-    />
-  );
-  if (split !== "none")
-    body = (
-      <Stack>
-        <Chart
-          title={`Tasks by ${chosen.by}, by how they ended`}
-          axis={what}
-          data={{
-            kind: "stacked",
-            categories: groups.map(({ key }) => key),
-            series: part.drawn.map((measure) => ({
-              label: measure.label,
-              values: groups.map((group) => measure.read(group).value),
-            })),
-          }}
-          {...(loading && { state: { kind: "loading" } })}
-          empty="No task finished in this range."
-        />
-        <Table
-          label={`Tasks by ${chosen.by}`}
-          columns={columns}
-          rows={rows}
-          {...(loading && { state: { kind: "loading" } })}
-          holds={Math.max(1, groups.length)}
-          empty="No task finished in this range."
-        />
-      </Stack>
-    );
   return (
-    <Section
-      title="Split"
-      look="list"
+    <MetricCard
+      title={title}
+      under="Each task counted once"
       action={
-        <Menu
-          label="Split the tasks by"
-          trigger={
-            <Button size="small">
-              {chosen.label}
-              <Icon name="open" />
-            </Button>
-          }
-          choices={SPLITS.map(({ value, label }) => ({ value, label }))}
+        <Segments
+          label="Split by"
+          items={SPLITS.map(({ value, label }) => ({ value, label }))}
           value={split}
-          onChoose={(next) =>
-            onSplit(SPLITS.find(({ value }) => value === next)?.value ?? "none")
-          }
+          onChoose={(next) => {
+            const to = SPLITS.find(({ value }) => value === next);
+            if (to !== undefined) shown.onSplit(to.value);
+          }}
         />
       }
+      foot={
+        chosen.by === ""
+          ? "Choose worker, model or adapter to compare the tasks of each."
+          : `The ${chosen.by} of the task's last stage turn. A task with none recorded is counted as not recorded.`
+      }
     >
-      {body}
-    </Section>
+      {loading ? (
+        <InPlace state={{ kind: "loading" }} empty="" />
+      ) : (
+        <FigureTable
+          label={title}
+          columns={columns}
+          rows={rows}
+          empty="No task finished in this range."
+        />
+      )}
+    </MetricCard>
   );
 }
 
-export function PartView(props: {
-  readonly part: Part;
-  readonly shown: Shown;
-}) {
-  const { part, shown } = props;
-  if (part.kind === "stats")
-    return <Stats measures={part.measures} shown={shown} />;
-  if (part.kind === "table") return <Measures part={part} shown={shown} />;
-  return <Split part={part} shown={shown} />;
+/** The sentence at a card's foot, and after it the design's link that is not built. */
+const footOf = (foot: string | undefined, notBuilt: string | undefined) =>
+  foot === undefined ? undefined : (
+    <>
+      {foot}
+      {notBuilt !== undefined && (
+        <>
+          {" "}
+          <NotBuiltWords text={notBuilt} />
+        </>
+      )}
+    </>
+  );
+
+function body(card: Exclude<Card, SplitCard>, shown: Shown): ReactNode {
+  const { data, factory } = shown;
+  const { total } = data;
+  if (card.kind === "shares")
+    return (
+      <Shares
+        parts={card.parts.map(({ measure, tone }) => {
+          const { value, tasks } = measure.read(total);
+          return {
+            id: measure.id,
+            label: measure.label,
+            count: value ?? 0,
+            tone,
+            to: tasksPlace(factory, tasks),
+          };
+        })}
+      />
+    );
+  if (card.kind === "figures")
+    return (
+      <Figures
+        items={card.items.map((item) => ({
+          name: item.label,
+          value: written(item.unit, item.read(total).value),
+        }))}
+      />
+    );
+  if (card.kind === "table")
+    return (
+      <FigureTable
+        label={card.title}
+        columns={[
+          { id: "name", label: card.what },
+          { id: "count", label: "Count", end: true },
+          { id: "each", label: "Per task", end: true },
+        ]}
+        rows={card.rows.map((row) => ({
+          id: row.id,
+          cells: {
+            name: { kind: "text", text: row.label },
+            count: figure(factory, row.read(total)),
+            each: {
+              kind: "quiet",
+              text: written("rate", row.each(total)) ?? "–",
+            },
+          },
+        }))}
+        empty="No intervention."
+      />
+    );
+  if (card.kind === "bars")
+    return (
+      <BarRows
+        label={card.title}
+        rows={card.read(data).map(({ name, value, tasks }) => ({
+          id: name,
+          name,
+          count: card.count === "tasks" ? tasks.length : (value ?? 0),
+          to: tasksPlace(factory, tasks),
+        }))}
+        {...(card.tone !== undefined && { tone: card.tone })}
+        {...(card.names !== undefined && { names: card.names })}
+        empty={card.empty}
+      />
+    );
+  return (
+    <OpeningRows
+      head={["Kind of request", "Denied", "In"]}
+      rows={data.denials.map(({ name, value, tasks, examples = [] }) => ({
+        id: name,
+        name,
+        count: several(value ?? 0),
+        to: tasksPlace(factory, tasks),
+        within: tasksWords(tasks.length),
+        lines: examples,
+      }))}
+      open={data.denials.slice(0, 1).map(({ name }) => name)}
+      empty="No request of an agent was refused."
+    />
+  );
 }
+
+/** The line under a card's title. */
+function underOf(card: Exclude<Card, SplitCard>, shown: Shown) {
+  const { data } = shown;
+  if (card.kind === "figures") return card.under(data.total);
+  // The same words as the headline's: every intervention across the finished tasks.
+  if (card.kind === "table") return acrossFinished(data.total);
+  if (card.kind === "denials") {
+    const refused = data.denials.reduce(
+      (sum, { value }) => sum + (value ?? 0),
+      0,
+    );
+    const tasks = new Set(data.denials.flatMap((denial) => denial.tasks)).size;
+    return `${several(refused)} refused ${refused === 1 ? "request" : "requests"} in ${tasksWords(tasks)}`;
+  }
+  return card.under;
+}
+
+function CardView(props: { readonly card: Card; readonly shown: Shown }) {
+  const { card, shown } = props;
+  if (card.kind === "split") return <SplitView card={card} shown={shown} />;
+  const foot =
+    card.kind === "table"
+      ? `Per finished task, ${shown.range}.`
+      : card.kind === "shares"
+        ? undefined
+        : footOf(
+            card.foot,
+            card.kind === "denials" ? undefined : card.notBuilt,
+          );
+  return (
+    <MetricCard
+      title={card.title}
+      under={shown.loading ? undefined : underOf(card, shown)}
+      foot={foot}
+    >
+      {shown.loading ? (
+        <InPlace state={{ kind: "loading" }} empty="" />
+      ) : (
+        body(card, shown)
+      )}
+    </MetricCard>
+  );
+}
+
+/** The cards of a tab, row by row, each as wide as its share of the row. */
+export const Cards = (props: {
+  readonly rows: readonly (readonly Card[])[];
+  readonly shown: Shown;
+}) => (
+  <Grid columns={24} gap="medium">
+    {props.rows.flat().map((card) => (
+      <Item key={card.id} span={card.span}>
+        <CardView card={card} shown={props.shown} />
+      </Item>
+    ))}
+  </Grid>
+);
