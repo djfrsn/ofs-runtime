@@ -148,7 +148,7 @@
 
 :is(.kit-choice, .kit-card):is(:hover, [data-force="hover"] *)
   .kit-check:checked:not(:disabled) {
-  background: var(--ofs-ink-800);
+  background: var(--ofs-surface-ink-hover);
 }
 
 :is(.kit-choice, .kit-card):is(:active, [data-force="pressed"] *)
@@ -159,7 +159,7 @@
 
 :is(.kit-choice, .kit-card):is(:active, [data-force="pressed"] *)
   .kit-check:checked:not(:disabled) {
-  background: var(--ofs-ink-700);
+  background: var(--ofs-surface-ink-pressed);
   transition: none;
 }
 
