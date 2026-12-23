@@ -1317,14 +1317,15 @@ running: the check has a process group of its own, so that this script can stop 
 bound, and the runtime's kill of the command at `timeoutSeconds` does not reach it. The slot
 therefore names the check's process and when it started, and the landing that takes the slot
 over ends it with what it started, but **only a process it can show is that check**: one
-with that id that started at that time (`ps -o lstart=`) and leads its own process group. A
+with that id that started at that time (`ps -o lstart=` and its own process group; on Windows
+the time the system made it, read by PowerShell). A
 process id is given to another program after a restart or in time, and the script never ends
 one it cannot show is its own. When a process with the id is there and is not shown to be the
-check (always on Windows, where neither is read, and where the runtime's own kill reaches the
-check), it is left running and the outcome's `note` says `a check of an earlier landing may
-still be running`; its worktree is removed, so it fails by itself. The landing then removes
-the temporary worktree (at a fixed place for the repository,
-under the machine's temporary folder). A run stopped after its push finds its commit again: before the push it is
+check (a Windows without PowerShell shows nothing), it is left running and the outcome's
+`note` says `a check of an earlier landing may still be running`. Each landing's temporary
+worktree has a name of its own (the repository's, then the landing's process id, under the
+machine's temporary folder), so a folder such a process still holds never stands in the next
+landing's way; every landing removes the ones earlier landings left, when they can be removed. A run stopped after its push finds its commit again: before the push it is
 kept under `refs/ofs/landed/<the branch's head>` in the local repository, and a later run that
 finds it on the base says `merged` with it. Those references are removed after a week.
 

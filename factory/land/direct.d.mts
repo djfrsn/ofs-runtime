@@ -17,6 +17,9 @@ export const CHECK_LEFT: string;
 export function landingPaths(cwd?: string): {
   dir: string;
   slot: string;
+  /** What the path of every temporary worktree of this repository starts with. */
+  trees: string;
+  /** The temporary worktree of this process's own landing. */
   tree: string;
 };
 

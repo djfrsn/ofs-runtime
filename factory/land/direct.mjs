@@ -27,6 +27,7 @@ import { spawn, spawnSync } from "node:child_process";
 import {
   linkSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   renameSync,
@@ -36,7 +37,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const RETRY = 75;
@@ -127,7 +128,10 @@ export function landingPaths(cwd = process.cwd()) {
     dir: join(common, SLOT_DIR),
     slot: join(common, SLOT_DIR, "slot.json"),
     // Outside the repository's own folder: test runners and formatters skip what is under `.git`.
-    tree: join(tmpdir(), `ofs-land-${key}`),
+    // Named by this process as well, so a folder that a process an earlier landing left still
+    // holds (its working directory, on Windows) never stands in this landing's way.
+    trees: join(tmpdir(), `ofs-land-${key}-`),
+    tree: join(tmpdir(), `ofs-land-${key}-${process.pid}`),
   };
 }
 
@@ -207,11 +211,27 @@ export const CHECK_LEFT =
   "a check of an earlier landing may still be running: it could not be shown to be that check, so it was not stopped; its worktree is removed, so it fails by itself";
 
 /**
- * What tells one process from any later one with the same id: when it started, and that it
- * leads its own process group, as a check does. Nothing on Windows, where neither is read.
+ * What tells one process from any later one with the same id: when it started, and where
+ * there are process groups that it leads its own, as a check does. On Windows the time the
+ * system made it, read by PowerShell.
  */
 function identity(pid) {
-  if (process.platform === "win32" || !Number.isInteger(pid) || pid <= 1) return undefined;
+  if (!Number.isInteger(pid) || pid <= 1) return undefined;
+  if (process.platform === "win32") {
+    // When Windows made the process; without PowerShell nothing is shown and nothing is ended.
+    const made = spawnSync(
+      "powershell.exe",
+      [
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        `(Get-Process -Id ${pid}).StartTime.ToFileTimeUtc()`,
+      ],
+      { encoding: "utf8", timeout: 30_000, windowsHide: true },
+    );
+    const time = made.status === 0 ? made.stdout.trim() : "";
+    return /^\d+$/.test(time) ? time : undefined;
+  }
   const run = spawnSync("ps", ["-o", "lstart=", "-o", "pgid=", "-p", String(pid)], {
     encoding: "utf8",
     timeout: 10_000,
@@ -224,7 +244,7 @@ function identity(pid) {
 
 /**
  * Ends the check a slot that was taken over names, only when the process with that id is shown
- * to be that check: it started when the slot says and leads its own group. A process id is
+ * to be that check: it started when the slot says (and leads its own group). A process id is
  * given to another program in time, and this script never ends one it cannot show is its own.
  * Returns what to say when a process is there and was left alone.
  */
@@ -264,13 +284,27 @@ function releaseSlot(paths, mine) {
   }
 }
 
-/** Removes the temporary worktree and what git remembers of it. Safe when there is none. */
+/**
+ * Removes this repository's temporary worktrees, this landing's and any an earlier one left,
+ * and what git remembers of them. The caller holds the slot, so none is in use by a landing. A
+ * folder a process still holds is left for a later landing to remove.
+ */
 function removeTree(paths) {
-  git(["worktree", "remove", "--force", paths.tree]);
+  let names = [];
   try {
-    rmSync(paths.tree, { recursive: true, force: true, maxRetries: 5 });
+    names = readdirSync(dirname(paths.trees));
   } catch {
-    // Held by a process that still runs in it (Windows): making it again says so.
+    // No temporary folder to look in.
+  }
+  for (const name of names) {
+    if (!name.startsWith(basename(paths.trees))) continue;
+    const tree = join(dirname(paths.trees), name);
+    git(["worktree", "remove", "--force", tree]);
+    try {
+      rmSync(tree, { recursive: true, force: true, maxRetries: 3 });
+    } catch {
+      // Held: this landing's own worktree has another name.
+    }
   }
   git(["worktree", "prune"]);
 }
@@ -543,7 +577,7 @@ async function attempt(env, said) {
       try {
         if (!git(["worktree", "add", "--detach", paths.tree, commit.out]).ok)
           throw new Error(
-            "git could not make the temporary worktree (a check of an earlier landing may still run in it); run ofs retry",
+            "git could not make the temporary worktree; run ofs retry",
           );
         const ran = await check(command, paths.tree, bound, (pid) =>
           noteCheck(paths, slot, pid),

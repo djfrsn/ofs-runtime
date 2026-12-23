@@ -5,11 +5,9 @@
  */
 import { spawn, spawnSync } from "node:child_process";
 import {
-  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
-  rmSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
@@ -33,8 +31,7 @@ beforeEach(() => {
   at = makeLanding(dir);
 });
 afterEach(() => {
-  rmSync(at.tree, { recursive: true, force: true });
-  rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+  at.cleanUp();
 });
 
 /** The id of a process that has ended. */
@@ -94,7 +91,7 @@ describe("the landing slot", () => {
     expect(at.tip()).toBe(before);
     // The first landing's slot and worktree are untouched by the one that waited.
     expect(JSON.parse(readFileSync(at.slot, "utf8")).task).toBe("first-task");
-    expect(existsSync(at.tree)).toBe(true);
+    expect(at.trees()).toHaveLength(1);
 
     writeFileSync(release, "");
     expect((await first).outputs?.result).toBe("merged");
@@ -173,34 +170,35 @@ describe("what a killed landing leaves", () => {
     while (readFileSync(started, "utf8") === "")
       await new Promise((next) => setTimeout(next, 10));
     const check = Number(readFileSync(started, "utf8"));
+    at.mine(check);
     process.kill(script, "SIGKILL");
     expect((await killed).outputs).toBeUndefined();
     expect(at.tip()).toBe(before);
     expect(at.leftovers()).toContain("slot");
     expect(isRunning(check)).toBe(true);
-    // Windows: a start time and a group are not read there, so the check is left alone and
-    // said (`CHECK_LEFT`); what the next landing does beside it is not asserted here.
-    if (process.platform === "win32") {
-      process.kill(check, "SIGKILL");
-      return;
-    }
-
     try {
       const ran = await at.run(a, {
         LAND_CHECK: CHECK,
         CHECK_FILE: at.checkFile("pass.cjs", ""),
       });
 
+      // A held folder never stands in the next landing's way: its worktree has its own name.
       expect(ran.outputs?.result, ran.err).toBe("merged");
+      // Where the system does not show when a process started (a Windows without PowerShell)
+      // the check is left alone and the outcome says so; everywhere else it is ended.
+      if (process.platform !== "win32")
+        expect(ran.outputs?.note).toBeUndefined();
+      if (ran.outputs?.note === CHECK_LEFT) return;
       const until = Date.now() + 10_000;
       while (isRunning(check) && Date.now() < until)
         await new Promise((next) => setTimeout(next, 25));
       expect(isRunning(check)).toBe(false);
+      expect(at.leftovers().filter((left) => left === "slot")).toEqual([]);
+      if (process.platform !== "win32") expect(at.leftovers()).toEqual([]);
     } finally {
       // A failure here must not leave the check running on the machine.
       if (isRunning(check)) process.kill(check, "SIGKILL");
     }
-    expect(at.leftovers()).toEqual([]);
   });
 
   it("does not end a process the slot names that is not shown to be its check", async () => {
@@ -215,6 +213,7 @@ describe("what a killed landing leaves", () => {
       },
     );
     const pid = theirs.pid ?? 0;
+    at.mine(pid);
     try {
       holdSlot({
         pid: deadPid(),

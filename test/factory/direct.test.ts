@@ -27,8 +27,7 @@ beforeEach(() => {
   at = makeLanding(dir);
 });
 afterEach(() => {
-  rmSync(at.tree, { recursive: true, force: true });
-  rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+  at.cleanUp();
 });
 
 /** A `PATH` without `gh`, as a machine with git alone has it. */

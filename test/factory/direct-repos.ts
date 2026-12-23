@@ -8,10 +8,12 @@ import {
   chmodSync,
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { landingPaths } from "../../factory/land/direct.mjs";
@@ -65,7 +67,14 @@ export interface Landing {
   /** Whether a landing left its slot, its temporary worktree or a worktree git still lists. */
   leftovers: () => string[];
   slot: string;
+  /** Where a test puts a worktree that a killed landing left. */
   tree: string;
+  /** The temporary worktrees of this repository that are there now. */
+  trees: () => string[];
+  /** Names a process the test started, so `cleanUp` ends it. */
+  mine: (pid: number) => void;
+  /** Ends every process the test named, then removes the temporary worktrees and the folder. */
+  cleanUp: () => void;
 }
 
 interface Ran {
@@ -83,6 +92,11 @@ export function makeLanding(dir: string): Landing {
   git(work, "config", "user.name", "ofs-test");
   git(work, "config", "user.email", "ofs-test@example.invalid");
   const paths = landingPaths(work);
+  const started: number[] = [];
+  const trees = () =>
+    readdirSync(dirname(paths.trees))
+      .filter((name) => name.startsWith(basename(paths.trees)))
+      .map((name) => join(dirname(paths.trees), name));
 
   const task = (name: string, files: Record<string, string>) => {
     const tree = join(dir, name);
@@ -150,7 +164,7 @@ export function makeLanding(dir: string): Landing {
     tip: () => git(origin, "rev-parse", "main"),
     leftovers: () => [
       ...(existsSync(paths.slot) ? ["slot"] : []),
-      ...(existsSync(paths.tree) ? ["tree"] : []),
+      ...trees().map(() => "tree"),
       ...git(work, "worktree", "list", "--porcelain")
         .split("\n")
         .filter(
@@ -158,7 +172,32 @@ export function makeLanding(dir: string): Landing {
         ),
     ],
     slot: paths.slot,
-    tree: paths.tree,
+    tree: `${paths.trees}left`,
+    trees,
+    cleanUp: () => {
+      for (const pid of started) {
+        try {
+          process.kill(pid, "SIGKILL");
+        } catch {
+          // It ended by itself.
+        }
+      }
+      for (const tree of [...trees(), dir]) {
+        try {
+          rmSync(tree, {
+            recursive: true,
+            force: true,
+            maxRetries: 10,
+            retryDelay: 200,
+          });
+        } catch {
+          // A folder a process is still letting go of is the temporary folder's to lose.
+        }
+      }
+    },
+    mine: (pid) => {
+      started.push(pid);
+    },
   };
 }
 
