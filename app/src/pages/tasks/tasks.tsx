@@ -20,6 +20,7 @@ import {
   SearchField,
   Segments,
 } from "../../kit/list-bar.tsx";
+import { useTaskLines } from "../../contributions/places.tsx";
 import { LongRows } from "../../kit/long-rows.tsx";
 import { Popover } from "../../kit/overlay.tsx";
 import { type StateTab, StateTabs } from "../../kit/state-tabs.tsx";
@@ -306,7 +307,14 @@ function Listing(props: {
   const list = useMemo(() => listOf(data, factory), [data, factory]);
   const counts = useMemo(() => countsOf(list), [list]);
   const found = useMemo(() => rowsFor(list, filters), [list, filters]);
-  const { rows, waiting, held, hold } = useStill(found, search);
+  const still = useStill(found, search);
+  const { waiting, held, hold } = still;
+  // What plugins say of a task, in its row: one request for the list, none without a plugin.
+  const lines = useTaskLines(factory);
+  const rows = useMemo(
+    () => still.rows.map((row) => ({ ...row, added: lines.get(row.id) })),
+    [still.rows, lines],
+  );
   // A count that gets a digit moves the tabs after it: while the reader is at the tabs or at the
   // list, the counts wait with the rows.
   const [shown, setShown] = useState(counts);

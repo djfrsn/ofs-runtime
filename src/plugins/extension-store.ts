@@ -157,8 +157,10 @@ export const DELIVERY_RULE: DeliveryRule = {
   failures: 5,
 };
 
-const fileOf = (factoryId: string, env: NodeJS.ProcessEnv) =>
+/** The file of a factory's store. */
+export const extensionStoreFile = (factoryId: string, env: NodeJS.ProcessEnv) =>
   join(ofsHome(env), "factories", factoryId, "extension.db");
+const fileOf = extensionStoreFile;
 
 /** Fields of a row that are set, under the names of the state. */
 function stateOf(row: z.infer<typeof deliveryRow>): DeliveryState {

@@ -4,7 +4,7 @@
  * in view are in the document, so thousands of them scroll as a dozen do.
  */
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { agoText, timeText } from "./format.ts";
 import { Icon } from "./icon.tsx";
 import "./long-rows.css";
@@ -49,6 +49,8 @@ export interface LongRow {
   readonly start?:
     | { readonly text: string; readonly detail: string }
     | undefined;
+  /** What something outside the runtime says of it, in a word or two: a plugin's chips. */
+  readonly added?: ReactNode;
   /** What it cost, as it is to be read: a missing cost is no zero. */
   readonly cost: { readonly text: string; readonly detail: string };
   /** Since when; null where nobody recorded it. */
@@ -107,7 +109,7 @@ function Pill({ pill }: { readonly pill: NonNullable<LongRow["pill"]> }) {
 
 const RowLink = (props: { readonly row: LongRow; readonly now: string }) => {
   const { to, text, title, mark, state, back, pill, place, start } = props.row;
-  const { cost, at } = props.row;
+  const { cost, at, added } = props.row;
   return (
     <a className="ofs-long-link" href={addressOf(to)} data-mark={mark}>
       <Mark mark={mark} />
@@ -127,6 +129,7 @@ const RowLink = (props: { readonly row: LongRow; readonly now: string }) => {
         {start !== undefined && (
           <Chip text={start.text} detail={start.detail} />
         )}{" "}
+        {added !== undefined && <>{added} </>}
         <span className="ofs-long-cost" title={cost.detail}>
           {cost.text}
         </span>{" "}

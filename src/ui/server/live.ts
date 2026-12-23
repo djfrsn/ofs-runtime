@@ -4,9 +4,13 @@
  * and sends one `append` message per new event: `{ factoryId, seq, taskId, type }`. The page
  * then fetches what it shows. A trigger's poll that starts no task writes no event, so the number
  * of the newest poll in each poll log is read too, and a new one is sent as `polls`:
- * `{ factoryId }`. A comment line every 15 s keeps the connection open.
+ * `{ factoryId }`. What plugins handed the host is kept beside the log and written a moment after
+ * an event, so a change of that store's files is sent as `plugins`: `{ factoryId }`. A comment line
+ * every 15 s keeps the connection open.
  */
+import { statSync } from "node:fs";
 import type { ServerResponse } from "node:http";
+import { extensionStoreFile } from "../../plugins/extension-store.js";
 import type { LiveAppend, LivePolls } from "./api-types.js";
 import type { UiContext } from "./context.js";
 import { startStream } from "./http.js";
@@ -15,6 +19,8 @@ export class LiveHub {
   private readonly clients = new Set<ServerResponse>();
   private readonly seqs = new Map<string, number>();
   private readonly pollSeqs = new Map<string, number>();
+  /** For each factory: the size and the time of its extension store's files at the last check. */
+  private readonly extensions = new Map<string, string>();
   private timer: NodeJS.Timeout | undefined;
   private ping: NodeJS.Timeout | undefined;
 
@@ -53,7 +59,29 @@ export class LiveHub {
       const store = this.ctx.home.store(entry);
       this.seqs.set(entry.id, store.maxSeq());
       this.pollSeqs.set(entry.id, store.maxPollSeq());
+      this.extensions.set(entry.id, this.extensionMark(entry.id));
     }
+  }
+
+  /** What changes when a plugin's records or its deliveries do: two looks at the folder, no read. */
+  private extensionMark(factoryId: string): string {
+    const file = extensionStoreFile(factoryId, this.ctx.home.env);
+    return [file, `${file}-wal`]
+      .map((path) => {
+        const found = statSync(path, { throwIfNoEntry: false });
+        return found === undefined ? "" : `${found.size}:${found.mtimeMs}`;
+      })
+      .join(" ");
+  }
+
+  /** Tells the pages when what plugins handed the host for the factory has changed. */
+  private announcePlugins(factoryId: string): void {
+    const mark = this.extensionMark(factoryId);
+    const last = this.extensions.get(factoryId);
+    this.extensions.set(factoryId, mark);
+    if (last === undefined || mark === last) return;
+    const message: LivePolls = { factoryId };
+    this.send(`event: plugins\ndata: ${JSON.stringify(message)}\n\n`);
   }
 
   private start(): void {
@@ -88,6 +116,7 @@ export class LiveHub {
       for (const entry of this.ctx.home.factories()) {
         const store = this.ctx.home.store(entry);
         this.announcePolls(entry.id, store.maxPollSeq());
+        this.announcePlugins(entry.id);
         const max = store.maxSeq();
         const last = this.seqs.get(entry.id);
         this.seqs.set(entry.id, max);

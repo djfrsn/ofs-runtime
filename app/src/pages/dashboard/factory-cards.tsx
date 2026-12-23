@@ -111,6 +111,7 @@ interface CardProps {
   readonly title: string;
   readonly hold: Hold;
   readonly waiting: Waiting;
+  readonly under?: ((factory: string) => ReactNode) | undefined;
 }
 
 function CostLine({ card, hold }: Pick<CardProps, "card" | "hold">) {
@@ -151,7 +152,7 @@ const Numbers = (props: Omit<CardProps, "title">) => {
   );
 };
 
-function WideCard({ card, title, hold, waiting }: CardProps) {
+function WideCard({ card, title, hold, waiting, under }: CardProps) {
   return (
     <Section
       title={title}
@@ -177,7 +178,14 @@ function WideCard({ card, title, hold, waiting }: CardProps) {
         </div>
       }
     >
-      <Numbers card={card} hold={hold} waiting={waiting} />
+      {under === undefined ? (
+        <Numbers card={card} hold={hold} waiting={waiting} />
+      ) : (
+        <Stack gap="small">
+          <Numbers card={card} hold={hold} waiting={waiting} />
+          {under(card.id)}
+        </Stack>
+      )}
     </Section>
   );
 }
@@ -284,8 +292,10 @@ export function FactoryCards(props: {
   readonly data: DashboardData;
   /** For what a reader can press here: no row over it comes or goes meanwhile. */
   readonly hold: Hold;
+  /** What stands under the numbers of a factory that can work: what plugins say of it. */
+  readonly under?: (factory: string) => ReactNode;
 }) {
-  const { data, hold } = props;
+  const { data, hold, under } = props;
   const { factories, problems, gates, held, now } = data;
   const all = [...factories, ...problems];
   /** Two checkouts of one factory have one name. */
@@ -322,6 +332,7 @@ export function FactoryCards(props: {
             title={titleOf(card)}
             hold={hold}
             waiting={waitingOf(card.id)}
+            under={under}
           />
         ),
       )}

@@ -14,7 +14,7 @@
  *
  * The answer is parsed through its own strict schema (`contributions-types.ts`).
  */
-import { checkView, COMPONENT_SET } from "../../../app/view.js";
+import { checkView, COMPONENT_SET, isEmptyBody } from "../../../app/view.js";
 import { addressOf } from "../../../app/place.js";
 import {
   type DeliveryState,
@@ -180,6 +180,12 @@ function viewOf(
   return entry;
 }
 
+/** The body of a stored view that passes the check; an empty one for a view that does not. */
+function checkedBody({ view }: ViewRecord) {
+  const checked = checkView(view);
+  return checked.ok ? checked.view.body : [];
+}
+
 /** Whether what a plugin supplied may be older than what happened: its deliveries fail. */
 const failing = (plugin: ContributedPlugin | undefined) =>
   (plugin?.enabled?.delivery.failures ?? 0) > 0;
@@ -235,6 +241,8 @@ function viewsOf(
       continue;
     }
     seen.add(entry.id);
+    // Empty means absent: a view with nothing in it has no place, and neither has its summary.
+    if (entry.state !== "refused" && isEmptyBody(checkedBody(record))) continue;
     const size = body ? JSON.stringify(entry.view ?? null).length : 0;
     if (entries.length >= LIMITS.views || bytes + size > LIMITS.viewBytes) {
       answer.left.views += 1;

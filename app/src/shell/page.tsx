@@ -4,6 +4,7 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useCallback, useLayoutEffect, useState } from "react";
+import { PluginPagePlace } from "../contributions/places.tsx";
 import { Command } from "../kit/command.tsx";
 import { Empty, LoadingWord, Unavailable } from "../kit/data-state.tsx";
 import { Stack } from "../kit/layout.tsx";
@@ -22,7 +23,11 @@ import { OWN_PAGES, type PluginPage } from "./navigation.ts";
 /** What there is to show at an address. */
 export type Shown =
   | (PageProps & { readonly kind: "page"; readonly page: PageId })
-  | { readonly kind: "view"; readonly view: PluginPage }
+  | {
+      readonly kind: "view";
+      readonly view: PluginPage;
+      readonly factory: string;
+    }
   | { readonly kind: "loading" }
   /** The server has not answered since the page was opened. */
   | { readonly kind: "unavailable" }
@@ -230,12 +235,7 @@ function bodyOf(shown: Shown): ReactNode {
     case "page":
       return <NotBuilt page={shown.page} event={shown.event} />;
     case "view":
-      return (
-        <Empty
-          what="The views of plugins are not drawn here yet."
-          next={`This is the place of ${shown.view.id}.`}
-        />
-      );
+      return <PluginPagePlace factory={shown.factory} view={shown.view.id} />;
     case "loading":
       return <Awaited label="Loading the factories" />;
     case "unavailable":
