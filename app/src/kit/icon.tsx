@@ -57,6 +57,8 @@ const PATHS = {
     "M6 1.67v3M10 1.67v3M4.33 4.67h7.34v2.66a3.67 3.67 0 0 1-7.34 0zM8 11v3.33",
   pattern: "M2.5 4h4M9.5 4h4M2.5 8h4M9.5 8h4M2.5 12h4",
   play: "M5 3.5v9l7-4.5z",
+  clock: `${ring(8, 8, 5.67)}M8 4.67V8l2.33 1.33`,
+  back: "M12.67 8H3.33M7.33 4l-4 4 4 4",
 };
 
 export type IconName = keyof typeof PATHS;

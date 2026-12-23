@@ -84,6 +84,13 @@
   padding: 0 var(--ofs-pad-button-medium);
 }
 
+/* At the end of a row of a card: as high as an icon button, with the words of a label. */
+.kit-button[data-size="row"] {
+  min-height: var(--ofs-size-icon-button);
+  padding: 0 var(--ofs-pad-button-medium);
+  font: var(--ofs-text-label);
+}
+
 .kit-button:is([data-size="large"], [data-size="medium"]) > .kit-icon {
   width: var(--ofs-size-banner-icon);
   height: var(--ofs-size-banner-icon);

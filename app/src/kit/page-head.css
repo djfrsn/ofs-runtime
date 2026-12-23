@@ -1,0 +1,101 @@
+@import "./kit.css";
+
+.kit-page-head {
+  display: grid;
+  min-width: 0;
+  gap: var(--ofs-size-head-gap);
+}
+
+.kit-page-back {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-space-2);
+  line-height: var(--ofs-size-line-row);
+  text-decoration: none;
+}
+
+.kit-page-back:is(:hover, [data-force="hover"] *) {
+  color: var(--ofs-ink-900);
+}
+
+/* The title stands closer to the way back than the lines under it stand to the title. */
+.kit-page-back + .kit-page-head-top {
+  margin-top: calc(-1 * var(--ofs-space-1));
+}
+
+.kit-page-head-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ofs-space-3) var(--ofs-space-4);
+}
+
+.kit-page-head-words {
+  display: grid;
+  min-width: 0;
+  gap: var(--ofs-space-1);
+}
+
+.kit-page-title {
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-page-title);
+  letter-spacing: var(--ofs-text-page-title-tracking);
+  line-height: var(--ofs-size-line-page-title);
+  overflow-wrap: anywhere;
+}
+
+.kit-page-about {
+  max-width: var(--ofs-size-about);
+  margin: 0;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-body);
+  line-height: var(--ofs-size-line-row);
+}
+
+.kit-page-head-action {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ofs-space-2);
+}
+
+.kit-fact-line {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-note);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-space-1) var(--ofs-size-count-gap);
+  line-height: var(--ofs-size-line-row);
+}
+
+.kit-fact-line > .kit-icon {
+  flex: none;
+  color: var(--ofs-ink-400);
+}
+
+.kit-fact {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--ofs-size-count-gap);
+  overflow-wrap: anywhere;
+}
+
+.kit-fact + .kit-fact::before {
+  color: var(--ofs-ink-quiet);
+  content: "·" / "";
+}
+
+.kit-fact[aria-disabled="true"],
+.kit-fact > [aria-disabled="true"] {
+  color: var(--ofs-ink-disabled);
+}
