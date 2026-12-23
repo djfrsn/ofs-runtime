@@ -191,16 +191,18 @@ describe("the design's sizes, in a window 1332 by 836", () => {
         expect(x - sidebar.width).toBe(34);
         expect(width).toBe(995);
       }
-      expect(Math.abs(runner.height - 69)).toBeLessThanOrEqual(3);
+      expect(runner.height).toBe(69);
       expect(needs.y - endOf(runner)).toBe(16);
       expect(healthy.y).toBeGreaterThan(endOf(needs));
-      expect(Math.abs(healthy.height - 142)).toBeLessThanOrEqual(4);
+      expect(healthy.height).toBe(142);
       expect(endOf(healthy)).toBeLessThanOrEqual(836);
     });
   });
 
-  it("the rows of the Inbox are 50 apart, and their buttons 30 high at one end", async () => {
+  it("the rows of the Inbox are 50 apart in a card 203 high, and their buttons 30 high at one end", async () => {
     await at1332("one-of-each", async (find) => {
+      const inbox = await firstOf(find('main section[data-look="list"]'));
+      expect(inbox.height).toBe(203);
       const [top, middle, last] = await find(".ofs-rows-one");
       if (!top || !middle || !last) throw new Error("there are three rows");
       expect([middle.y - top.y, last.y - middle.y]).toEqual([50, 50]);
@@ -211,31 +213,35 @@ describe("the design's sizes, in a window 1332 by 836", () => {
     });
   });
 
-  it("factories that cannot run stand two in a row, each with its banner", async () => {
+  it("factories that cannot run have a card over the full width each, one under the other, with its banner", async () => {
     await at1332("cannot-run", async (find) => {
-      const [left, right] = await find('main section[data-look="thing"]');
-      if (!left || !right) throw new Error("there are two cards");
-      expect(right.y).toBe(left.y);
-      expect(right.x - left.x - left.width).toBe(12);
-      expect(Math.abs(left.width - 491)).toBeLessThanOrEqual(1);
-      for (const { height } of await find(".ofs-banner"))
-        expect(height).toBe(44);
+      const [upper, lower] = await find('main section[data-look="thing"]');
+      if (!upper || !lower) throw new Error("there are two cards");
+      expect([upper.width, lower.width]).toEqual([995, 995]);
+      expect(lower.x).toBe(upper.x);
+      expect(lower.y - endOf(upper)).toBe(12);
+      expect(upper.height).toBe(156);
+      for (const { height, width } of await find(".ofs-banner"))
+        expect([height, width]).toEqual([44, 957]);
+    });
+  });
+
+  it("the banner of files that do not validate is 32 high, in a card of 143", async () => {
+    await at1332("files-do-not-validate", async (find) => {
+      const card = await firstOf(
+        find('main section[data-look="thing"]:has(.ofs-banner)'),
+      );
+      expect(Math.round(card.height)).toBe(143);
+      const banner = await firstOf(find(".ofs-banner"));
+      expect([banner.height, banner.width]).toEqual([32, 957]);
+      // It is first in the server's order, so it stands over the factory that can work.
+      const [first] = await find('main section[data-look="thing"]');
+      expect(first).toEqual(card);
     });
   });
 });
 
-it("under 900 wide the half cards stack, and what stands beside a name goes under it", async () => {
-  await on("/workbench/shell?state=dashboard/cannot-run", async (page) => {
-    const cards = () => boxesOf(page, 'main section[data-look="thing"]');
-    await page.setViewportSize({ width: 899, height: 836 });
-    // The columns follow the width once the page has heard of it.
-    await expect
-      .poll(async () => new Set((await cards()).map(({ x }) => x)).size)
-      .toBe(1);
-    const [upper, lower] = await cards();
-    if (!upper || !lower) throw new Error("there are two cards");
-    expect(lower.y).toBeGreaterThanOrEqual(upper.y + upper.height);
-  });
+it("under 900 wide what stands beside a task's name goes under it", async () => {
   await on("/workbench/shell?state=dashboard/one-of-each", async (page) => {
     await page.setViewportSize({ width: 899, height: 836 });
     await page.locator('.ofs-rows[data-narrow="true"]').waitFor();

@@ -1,3 +1,4 @@
+import { Icon } from "./icon.tsx";
 import "./text.css";
 
 /** The type styles a heading may take. The level is its place in the page's outline, not a look. */
@@ -46,3 +47,14 @@ export function Text(props: {
     </p>
   );
 }
+
+/** A line that explains a figure, with a small icon before it. `detail` is more of it, as its title. */
+export const Hint = (props: {
+  readonly text: string;
+  readonly detail?: string;
+}) => (
+  <span className="ofs-hint" title={props.detail}>
+    <Icon name="info" />
+    {props.text}
+  </span>
+);

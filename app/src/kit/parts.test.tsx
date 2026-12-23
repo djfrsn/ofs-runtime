@@ -289,10 +289,12 @@ test("a section may have a tile before its name, which is not read, in the tint 
       before={<Tile icon="factory" tint={tint} />}
       under="one repository"
       foot="Last of all"
+      footLook="sentence"
     />,
   );
   const section = screen.getByRole("region", { name: "storefront" });
   expect(section.lastElementChild?.className).toBe("kit-section-foot");
+  expect(section.lastElementChild?.getAttribute("data-look")).toBe("sentence");
   expect(section.lastElementChild?.textContent).toBe("Last of all");
   const tile = section.querySelector(".kit-section-lead > .kit-tile");
   expect(tile?.getAttribute("aria-hidden")).toBe("true");

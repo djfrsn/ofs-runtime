@@ -4,10 +4,13 @@ import type { State } from "./state-mark.tsx";
 import "./state-counts.css";
 
 export interface StateCount {
-  readonly state: State | "none";
+  /** `none` is what waits for its turn, `blocked` what cannot go on. */
+  readonly state: State | "none" | "blocked";
   readonly label: string;
   /** Undefined where nobody can say. */
   readonly count: number | undefined;
+  /** A state that nothing counts yet: its place is kept, with a dash and why as its title. */
+  readonly notBuilt?: boolean;
 }
 
 /**
@@ -20,17 +23,30 @@ export const StateCounts = (props: {
   readonly columns?: boolean;
 }) => (
   <ul className="ofs-counts" data-columns={props.columns}>
-    {props.counts.map(({ state, label, count }) => (
-      <li key={label} className="ofs-counts-one">
+    {props.counts.map(({ state, label, count, notBuilt = false }) => (
+      <li
+        key={label}
+        className="ofs-counts-one"
+        data-off={notBuilt || undefined}
+        aria-disabled={notBuilt || undefined}
+        title={notBuilt ? "Not built yet" : undefined}
+      >
         <span
           className="ofs-counts-mark"
           data-state={state}
           aria-hidden="true"
         />
-        {label}{" "}
-        <span className="ofs-counts-count">
-          {count === undefined ? "not available" : numberText(count)}
-        </span>
+        <span>{label}</span>{" "}
+        {notBuilt ? (
+          <span className="ofs-counts-count">
+            <span aria-hidden="true">–</span>
+            <span className="kit-spoken"> not built yet</span>
+          </span>
+        ) : (
+          <span className="ofs-counts-count">
+            {count === undefined ? "not available" : numberText(count)}
+          </span>
+        )}
       </li>
     ))}
   </ul>

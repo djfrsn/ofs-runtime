@@ -21,20 +21,24 @@ export function Section(props: {
   readonly level?: 2 | 3 | 4;
   /** A control for the whole section, at the end of its heading's line. */
   readonly action?: ReactNode;
-  /** On a page of cards: `list` over rows, `thing` for one of several things. */
-  readonly look?: "list" | "thing";
+  /**
+   * On a page of cards: `list` over rows, `thing` for one of several things, and `group` for a
+   * heading over several cards, which has no box of its own.
+   */
+  readonly look?: "list" | "thing" | "group";
   /** What stands right after the title: how many, or what is so. */
   readonly beside?: ReactNode;
   /** A quieter line under the title. */
   readonly under?: ReactNode;
   /** What stands before the name and its line: the tile of a thing. */
   readonly before?: ReactNode;
-  /** One quiet line under all of it. */
+  /** One quiet line under all of it; as a `sentence` it may wrap, and stands closer. */
   readonly foot?: ReactNode;
+  readonly footLook?: "sentence";
   readonly children?: ReactNode;
 }) {
   const { title, name, level = 2, action, look, beside, under } = props;
-  const { before, foot } = props;
+  const { before, foot, footLook } = props;
   const id = useId();
   const Heading = `h${level}` as const;
   const named = (
@@ -52,7 +56,7 @@ export function Section(props: {
     <section
       aria-label={name}
       aria-labelledby={name === undefined ? id : undefined}
-      className="kit-box kit-section"
+      className={look === "group" ? "kit-section" : "kit-box kit-section"}
       data-look={look}
     >
       <div className="kit-section-head">
@@ -67,12 +71,26 @@ export function Section(props: {
         {action}
       </div>
       {props.children}
-      {foot !== undefined && <div className="kit-section-foot">{foot}</div>}
+      {foot !== undefined && (
+        <div className="kit-section-foot" data-look={footLook}>
+          {foot}
+        </div>
+      )}
     </section>
   );
 }
 
-/** With `tight` there is less room around it, for two groups of a line each. */
-export const Divider = (props: { readonly tight?: boolean }) => (
-  <hr className="kit-divider" data-tight={props.tight} />
+/**
+ * With `tight` there is less room around it, for two groups of a line each. `quiet` is the faint
+ * line over the last line of a card.
+ */
+export const Divider = (props: {
+  readonly tight?: boolean;
+  readonly quiet?: boolean;
+}) => (
+  <hr
+    className="kit-divider"
+    data-tight={props.tight}
+    data-quiet={props.quiet}
+  />
 );

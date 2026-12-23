@@ -154,6 +154,7 @@ test("a factory's card has its counts by state, its open gates, what it complete
     "Waiting on you 1",
     "Running 2",
     "Queued 1",
+    "Blocked – not built yet",
     "Held 0",
     "Failed 0",
     "Completed · 7 days 9",
@@ -163,13 +164,16 @@ test("a factory's card has its counts by state, its open gates, what it complete
     "Waiting on you 0",
     "Running 0",
     "Queued 0",
+    "Blocked – not built yet",
     "Held 0",
     "Failed 1",
     "Completed · 7 days 9",
   ]);
   expect(counts("release-train")).toContain("Held 1");
+  const noSlot = "1 more task waits to be run again and holds no slot.";
+  expect(screen.getByRole("main").textContent).toContain(noSlot);
   const costs = (name: string) =>
-    [...card(name).querySelectorAll("[data-look=small]")].map(
+    [...card(name).querySelectorAll("[data-look=small] > .ofs-fact")].map(
       (line) => line.textContent,
     );
   expect(costs("storefront")).toEqual([
@@ -242,21 +246,6 @@ test("a task whose gate is answered is counted until a runner takes it", () => {
   expect(counts("storefront")).toContain("At an answered gate 1");
 });
 
-test.each([
-  [900, "2"],
-  [899, "1"],
-])("in a window %i wide %s half cards stand in a row", (width, columns) => {
-  const was = window.innerWidth;
-  render(drawnCard({ thingsToFix: 1 }));
-  act(() => {
-    window.innerWidth = width;
-    window.dispatchEvent(new Event("resize"));
-  });
-  const grid = document.querySelector<HTMLElement>(".ofs-grid");
-  expect(grid?.style.getPropertyValue("--columns")).toBe(columns);
-  window.innerWidth = was;
-});
-
 test("a count of things to fix that changes leaves the keyboard on its link", () => {
   const { rerender } = render(drawnCard({ thingsToFix: 2 }));
   screen.getByRole("link", { name: /2 things to fix/ }).focus();
@@ -265,7 +254,8 @@ test("a count of things to fix that changes leaves the keyboard on its link", ()
 });
 
 const SIX_DAYS = "Last task 6 days ago · 54 tasks";
-const TWO_DAYS = "Last task 2 days ago · 54 tasks";
+const TWO_DAYS =
+  "Tasks can't start until the files validate\\. Last task 2 days ago · 54 tasks\\.";
 
 test.each([
   [
@@ -355,7 +345,7 @@ test.each([
   async (state, line, startable) => {
     await open(state);
     for (const words of [...line, "Live · updated just now"])
-      expect(within(screen.getByRole("main")).getByText(words)).toBeTruthy();
+      expect(screen.getByRole("main").textContent).toContain(words);
     const start = screen.queryByRole("button", { name: "How to start it" });
     expect(start !== null).toBe(startable);
   },

@@ -1,6 +1,6 @@
 import type { BenchState } from "../workbench/bench.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
-import { Heading, type HeadingLook, Text } from "./text.tsx";
+import { Heading, type HeadingLook, Hint, Text } from "./text.tsx";
 
 const LOOKS: readonly HeadingLook[] = [
   "display",
@@ -43,6 +43,10 @@ export const TEXT_STATES: readonly BenchState[] = [
   {
     name: "Code",
     draw: () => <Text kind="code" text="ofs answer t-4f2 --approve" />,
+  },
+  {
+    name: "Hint",
+    draw: () => <Hint text="Lower bounds: some turns report no cost" />,
   },
   { name: "Long text", draw: () => <Text text={`${LONG} ${UNBROKEN}`} /> },
   {

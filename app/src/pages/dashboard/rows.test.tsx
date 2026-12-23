@@ -2,13 +2,14 @@
  * What the Dashboard makes of the server's answer, without the frame: what it reads of it, a row's
  * words, and a card's tile and last line.
  */
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import type {
   FactoryCardView,
   OverviewResponse,
 } from "../../../../src/ui/server/api-types.ts";
 import { madeUpCard, madeUpOverview, minutesAgo } from "../../data/made-up.ts";
+import { noSlotWords } from "./dashboard.tsx";
 import { FactoryCards } from "./factory-cards.tsx";
 import { needsOf } from "./needs.ts";
 import { dashboardQuery } from "./reads.ts";
@@ -91,6 +92,39 @@ test.each([
   expect(card().textContent).toContain(`Last task ${words} · 54 tasks`);
 });
 
+test("the line under what stops a factory is one line, and a sentence under files that do not validate", () => {
+  const foot = () => card().querySelector(".kit-section-foot");
+  const { rerender } = render(drawnCard({ thingsToFix: 1 }));
+  expect(foot()?.getAttribute("data-look")).toBeNull();
+  expect(foot()?.querySelector(".ofs-facts[data-look=note]")).not.toBeNull();
+  rerender(drawnCard({ fileErrors: 2 }));
+  expect(foot()?.getAttribute("data-look")).toBe("sentence");
+  expect(foot()?.textContent).toBe(
+    "Tasks can't start until the files validate. 54 tasks.",
+  );
+  // The banner that leads on is a link as a whole; the other ends with one.
+  expect(screen.getByRole("link", { name: "View errors" })).toBeTruthy();
+});
+
+/** An answer whose factories have these many tasks that wait to be run again. */
+const some = (retrying: number[]) =>
+  madeUpOverview({
+    factories: retrying.map((waiting_retry, at) => {
+      const one = madeUpCard(`factory-${at}`, at);
+      return { ...one, counts: { ...one.counts, waiting_retry } };
+    }),
+  });
+
+test("the tasks that hold no slot are said only when there are some, and by their number", () => {
+  expect(noSlotWords(read(some([0, 0])))).toBe("");
+  expect(noSlotWords(read(some([1, 0])))).toMatch(
+    /^1 more task waits .* holds no slot\.$/,
+  );
+  expect(noSlotWords(read(some([1200, 34])))).toMatch(
+    /^1,234 more tasks wait .* hold no slot\.$/,
+  );
+});
+
 test("a healthy factory's card begins with its tile, in a tint that stays", () => {
   const tintOf = () =>
     card().querySelector(".kit-tile")?.getAttribute("data-tint");
@@ -123,4 +157,30 @@ test.each(["completedWeek", "thingsToFix", "fileErrors"] as const)(
 
 test("an answer without a field that is always there is refused", () => {
   expect(() => read({ now: "", gates: [] })).toThrow(/machine/);
+});
+
+/** Three factories in the server's order, the second with what stops it. */
+const three = (stopped: Partial<FactoryCardView>) => {
+  const factories = ["first", "second", "third"].map((name, at) =>
+    madeUpCard(name, at, name === "second" ? stopped : {}),
+  );
+  return (
+    <FactoryCards data={read(madeUpOverview({ factories }))} hold={HOLD} />
+  );
+};
+
+const second = () => screen.getByRole("region", { name: "second" });
+
+const namesInOrder = () =>
+  screen.getAllByRole("heading", { level: 3 }).map((one) => one.textContent);
+
+test("every factory has a card of its own row, in the server's order, and one that something stops keeps its place", () => {
+  const { rerender } = render(three({ fileErrors: 2 }));
+  expect(namesInOrder()).toEqual(["first", "second", "third"]);
+  expect(document.querySelector(".ofs-grid")).toBeNull();
+  expect(within(second()).queryAllByRole("listitem")).toEqual([]);
+  // It can work again: its card is where it was.
+  rerender(three({}));
+  expect(namesInOrder()).toEqual(["first", "second", "third"]);
+  expect(within(second()).queryAllByRole("listitem")).not.toEqual([]);
 });

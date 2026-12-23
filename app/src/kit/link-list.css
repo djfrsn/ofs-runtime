@@ -7,7 +7,7 @@
 .ofs-rows {
   overflow: hidden auto;
   max-height: calc(7.5 * var(--ofs-size-wait));
-  margin: 0 calc(-1 * var(--ofs-size-wait-reach));
+  margin: calc(-1 * var(--ofs-space-1)) calc(-1 * var(--ofs-size-wait-reach)) 0;
   padding: 0;
   list-style: none;
 }
@@ -41,7 +41,7 @@
   padding: 0 var(--ofs-space-2);
   margin: 0 calc(-1 * var(--ofs-space-2));
   border-radius: var(--ofs-radius-md);
-  color: var(--ofs-ink-400);
+  color: var(--ofs-ink-note);
   font: var(--ofs-text-note);
   font-variant-numeric: var(--ofs-numeric-in-place);
   gap: var(--ofs-space-3);
@@ -54,6 +54,7 @@
   flex: 1;
   color: var(--ofs-ink-900);
   font: var(--ofs-text-body);
+  font-variant-numeric: var(--ofs-numeric-in-place);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -79,8 +80,12 @@
 
 /* Where it stands: an identifier on a quiet fill with an edge, apart from the state before it. */
 .ofs-rows-facts > .kit-pill[data-mono="true"] {
+  min-height: var(--ofs-size-row-stage);
+  padding: var(--ofs-pad-row-stage);
   border: var(--ofs-border-width) solid var(--ofs-line-hairline);
   background: var(--ofs-surface-node);
+  font-size: var(--ofs-size-row-pill-type);
+  font-weight: var(--ofs-text-label-weight);
 }
 
 .ofs-rows-where {
@@ -116,12 +121,18 @@
 }
 
 .ofs-rows-one:is(:hover, [data-force="hover"] *) {
-  background: var(--ofs-surface-hover);
+  background: var(--ofs-surface-row);
 }
 
 .ofs-rows-one:is(:has(> .ofs-rows-link:active), [data-force="pressed"] *) {
   background: var(--ofs-surface-active);
   transition: none;
+}
+
+/* On a pressed row the lighter ink of a note would not hold. */
+.ofs-rows-one:is(:has(> .ofs-rows-link:active), [data-force="pressed"] *)
+> .ofs-rows-link {
+  color: var(--ofs-ink-400);
 }
 
 /* The list cuts what passes its edge, so the ring is inside it. */

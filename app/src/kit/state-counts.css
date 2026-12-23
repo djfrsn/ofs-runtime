@@ -1,39 +1,47 @@
 @import "./kit.css";
 
+/*
+ * One line as high as its face makes it. Each count has the same room on both sides and a quiet
+ * line before it; the first has none, and its square stands where the line begins.
+ */
 .ofs-counts {
   display: flex;
   min-width: 0;
   flex-wrap: wrap;
-  margin: 0;
+  margin: 0 0 0 calc(-1 * var(--ofs-size-fact-gap));
   padding: 0;
   color: var(--ofs-ink-500);
   font: var(--ofs-text-secondary);
   font-variant-numeric: var(--ofs-numeric-in-place);
+  line-height: var(--ofs-line-single);
   list-style: none;
+  row-gap: var(--ofs-space-2);
 }
 
 .ofs-counts-one {
   display: inline-flex;
   min-width: 0;
   align-items: center;
-  gap: var(--ofs-space-2);
+  padding: 0 var(--ofs-size-fact-gap);
+  border-inline-start: var(--ofs-border-width) solid var(--ofs-line-row);
+  gap: var(--ofs-size-count-gap);
+  white-space: nowrap;
 }
 
-.ofs-counts-one:not(:last-child)::after {
-  height: var(--ofs-space-3);
-  margin: 0 var(--ofs-space-3) 0 var(--ofs-space-1);
-  border-inline-start: var(--ofs-border-width) solid var(--ofs-line-node);
-  content: "";
+.ofs-counts-one:first-child {
+  border-inline-start-color: transparent;
 }
 
 .ofs-counts[data-columns="true"] {
   display: grid;
+  margin: 0;
   gap: var(--ofs-space-1) var(--ofs-space-3);
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.ofs-counts[data-columns="true"] > .ofs-counts-one::after {
-  content: none;
+.ofs-counts[data-columns="true"] > .ofs-counts-one {
+  padding: 0;
+  border: 0;
 }
 
 .ofs-counts-count {
@@ -41,11 +49,25 @@
   font-weight: var(--ofs-text-card-title-weight);
 }
 
+/* A state that nothing counts yet. */
+.ofs-counts-one[data-off="true"],
+.ofs-counts-one[data-off="true"] > .ofs-counts-count {
+  color: var(--ofs-ink-disabled);
+}
+
 .ofs-counts-mark {
+  box-sizing: border-box;
   width: var(--ofs-size-dot);
   height: var(--ofs-size-dot);
   flex: none;
+  border-radius: var(--ofs-radius-3xs);
   background: var(--ofs-ink-300);
+}
+
+/* What waits for its turn is the same square, empty. */
+.ofs-counts-mark[data-state="none"] {
+  border: var(--ofs-border-width) solid var(--ofs-count-line);
+  background: var(--ofs-surface-card);
 }
 
 .ofs-counts-mark[data-state="ok"] {
@@ -53,11 +75,16 @@
 }
 
 .ofs-counts-mark[data-state="fail"] {
-  background: var(--ofs-status-fail);
+  background: var(--ofs-count-fail);
 }
 
+/* Beside the other squares what runs is the accent: orange here is what cannot go on. */
 .ofs-counts-mark[data-state="run"] {
-  background: var(--ofs-status-run);
+  background: var(--ofs-accent);
+}
+
+.ofs-counts-mark[data-state="blocked"] {
+  background: var(--ofs-count-blocked);
 }
 
 .ofs-counts-mark[data-state="warn"] {
@@ -65,7 +92,7 @@
 }
 
 .ofs-counts-mark[data-state="held"] {
-  background: var(--ofs-status-held);
+  background: var(--ofs-count-held);
 }
 
 .ofs-counts-mark[data-state="merge"] {

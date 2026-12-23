@@ -27,7 +27,9 @@ export function Banner(props: {
     return (
       <a className="ofs-banner" data-tone={tone} href={addressOf(to)}>
         {words}
-        <Icon name="next" />
+        <span className="ofs-banner-next">
+          <Icon name="next" />
+        </span>
       </a>
     );
   return (

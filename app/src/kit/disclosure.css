@@ -2,20 +2,22 @@
 
 .ofs-disclosure {
   min-width: 0;
-  border: var(--ofs-border-width) dashed var(--ofs-line-hairline);
+  border: var(--ofs-border-width) dashed var(--ofs-line-node);
   border-radius: var(--ofs-radius-xl);
   color: var(--ofs-ink-700);
   font: var(--ofs-text-lead);
+  font-variant-numeric: var(--ofs-numeric-in-place);
 }
 
 .ofs-disclosure-row {
   display: flex;
   box-sizing: border-box;
   align-items: center;
-  padding: var(--ofs-pad-line);
+  padding: var(--ofs-pad-disclosure);
   border-radius: var(--ofs-radius-xl);
   cursor: default;
-  gap: var(--ofs-space-2);
+  gap: var(--ofs-size-disclosure-gap);
+  line-height: var(--ofs-line-single);
   list-style: none;
   transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
 }
@@ -33,6 +35,19 @@
   transition: none;
 }
 
+/* On a pressed row the lighter ink of a note would not hold. */
+.ofs-disclosure-row:is(:active, [data-force="pressed"] *)
+> .ofs-disclosure-beside {
+  color: var(--ofs-ink-400);
+}
+
+/* The arrow has a place as high as a hand needs. */
+.ofs-disclosure-row > .kit-icon {
+  margin: var(--ofs-size-count-gap);
+  color: var(--ofs-ink-500);
+  stroke-width: var(--ofs-size-icon-line-fine);
+}
+
 .ofs-disclosure[open] > .ofs-disclosure-row > .kit-icon {
   rotate: 90deg;
 }
@@ -40,14 +55,16 @@
 .ofs-disclosure-title {
   flex: none;
   max-width: 100%;
-  color: var(--ofs-ink-900);
 }
 
 .ofs-disclosure-beside {
   overflow: hidden;
   min-width: 0;
   flex: 1;
-  color: var(--ofs-ink-400);
+  color: var(--ofs-ink-note);
+  font: var(--ofs-text-note);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  line-height: var(--ofs-line-single);
   text-align: end;
   text-overflow: ellipsis;
   white-space: nowrap;

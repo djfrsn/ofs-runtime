@@ -151,6 +151,10 @@
   color: var(--ofs-status-fail-mark);
 }
 
+.kit-mark-row > .kit-icon {
+  stroke-width: var(--ofs-size-icon-line-bold);
+}
+
 /* A run that is live:the one thing that moves by itself. */
 .kit-live {
   animation: var(--ofs-animation-pulse);

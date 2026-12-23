@@ -5,6 +5,7 @@
  */
 :root {
   /* The two smallest are a pip and the mark at the start of a row. */
+  --ofs-radius-3xs: 2px;
   --ofs-radius-2xs: 3px;
   --ofs-radius-xs: 4px;
   --ofs-radius-sm: 6px;
@@ -37,6 +38,9 @@
   --ofs-size-hit: 28px;
   --ofs-size-icon: 16px;
   --ofs-size-icon-line: 1.5px;
+  /* The lines of the design's own icons, which are drawn on a grid of 24: 2 and 1.7 of it. */
+  --ofs-size-icon-line-bold: 1.333px;
+  --ofs-size-icon-line-fine: 1.133px;
   --ofs-size-dot: 8px;
 
   /* The layout and the data, not in the design's data. */
@@ -94,6 +98,15 @@
   --ofs-pad-tooltip: 6px 10px;
   --ofs-pad-section: 20px;
   --ofs-pad-box: 16px 18px;
+  /* A box that ends with rows, whose own room is under the last of them. */
+  --ofs-pad-box-list: 16px 18px 10px;
+  /* The row that opens what is under it: its arrow stands close to the edge. */
+  --ofs-pad-disclosure: 8px 14px 8px 8px;
+  --ofs-size-disclosure-gap: 10px;
+  /* How many, beside a heading. */
+  --ofs-pad-count: 1px 8px;
+  /* Around the heading of a group of cards, which stands on the page itself. */
+  --ofs-pad-group-head: 6px 0 10px;
   --ofs-pad-line: 14px 18px;
   /* The page area: 34 from the sidebar to what is in it. */
   --ofs-pad-page: 24px 31px 24px 34px;
@@ -103,7 +116,11 @@
   /* A row of what waits, from one to the next; the mark before it; a banner in a card. */
   --ofs-size-wait: 50px;
   --ofs-size-mark: 16px;
-  --ofs-size-banner: 44px;
+  /* The icon of a banner; a banner stands this much further from the name over it than other parts. */
+  --ofs-size-banner-icon: 15px;
+  --ofs-size-nudge: 2px;
+  /* A banner whose end is a control as high as a hand needs: less room at that end. */
+  --ofs-pad-banner-open: 8px 6px 8px 12px;
   /* The place of that mark, the square of what waits on a person, and the lock on a held one. */
   --ofs-size-mark-place: 18px;
   --ofs-size-mark-square: 14px;
@@ -122,11 +139,23 @@
   --ofs-size-tile: 32px;
   --ofs-size-chip: 20px;
   --ofs-pad-chip: 0 7px;
-  /* The state of a row in words: a little smaller than a pill elsewhere, with more room at its ends. */
+  /*
+   * The state of a row in words: a little smaller than a pill elsewhere, with more room at its ends.
+   * The stage after it has an edge, and is as much higher.
+   */
   --ofs-pad-row-pill: 0 10px;
+  --ofs-pad-row-stage: 0 9px;
+  --ofs-size-row-stage: 23px;
   --ofs-size-row-pill-type: 0.71875rem; /* 11.5px */
-  /* Between what stops a factory and the one line under it. */
-  --ofs-size-stop-gap: 10px;
+  /* The counts by state: a square, its label and its count; the live dot of a note. */
+  --ofs-size-count-gap: 6px;
+  --ofs-size-dot-small: 6px;
+  /* A hint: a small icon and a line. */
+  --ofs-size-hint-icon: 13px;
+  --ofs-size-hint-gap: 5px;
+  /* Facts with no dot between them, further apart; and the dot between two identifiers. */
+  --ofs-size-wide-gap: 20px;
+  --ofs-size-mono-gap: 1ch;
 
   /* Line widths; the heavier ones are a selected card, the active tab and the ring that marks a run. */
   --ofs-border-width: 1px;

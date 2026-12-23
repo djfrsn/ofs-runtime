@@ -83,6 +83,14 @@ export const CARD_STATES: readonly BenchState[] = [
     ),
   },
   {
+    name: "section, a group of cards",
+    draw: (surface) => (
+      <Section title={`Factories on ${surface}`} level={4} look="group">
+        <Card>One of them</Card>
+      </Section>
+    ),
+  },
+  {
     name: "section, long text",
     draw: (surface) => (
       <Section title={`${LONG} on ${surface}`} level={4}>
@@ -106,6 +114,16 @@ export const CARD_STATES: readonly BenchState[] = [
       <Card>
         Above
         <Divider tight />
+        Below
+      </Card>
+    ),
+  },
+  {
+    name: "divider, quiet",
+    draw: () => (
+      <Card>
+        Above
+        <Divider quiet />
         Below
       </Card>
     ),

@@ -1,5 +1,6 @@
 import type { BenchState } from "../workbench/bench.tsx";
 import { Fact, Facts, SlotsFact } from "./facts.tsx";
+import { Stack } from "./layout.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
 
 export const FACTS_STATES: readonly BenchState[] = [
@@ -9,7 +10,7 @@ export const FACTS_STATES: readonly BenchState[] = [
       <Facts>
         <Fact state="ok" alive value="Runner running" />
         <SlotsFact used={2} of={4} />
-        <Fact label="3 queued" />
+        <Fact value="3" unit="queued" />
       </Facts>
     ),
   },
@@ -37,6 +38,21 @@ export const FACTS_STATES: readonly BenchState[] = [
       <Facts look="small">
         <Fact label="Cost today" value="$4.20" />
       </Facts>
+    ),
+  },
+  {
+    name: "Apart, with no dot",
+    draw: () => (
+      <Stack gap="small">
+        <Facts look="small" between="gap">
+          <Fact label="Parallel tasks" value="4" />
+          <Fact label="Change" />
+        </Facts>
+        <Facts look="small" between="wide">
+          <Fact label="Cost today" value="$4.20" />
+          <Fact label="Last 7 days" value="$37.85" />
+        </Facts>
+      </Stack>
     ),
   },
   {

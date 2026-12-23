@@ -29,6 +29,8 @@
 }
 
 .kit-button[data-look="primary"] {
+  border-width: 0;
+
   --kit-fill: var(--ofs-surface-ink);
   --kit-fill-hover: var(--ofs-ink-800);
   --kit-fill-pressed: var(--ofs-ink-700);
@@ -37,6 +39,8 @@
 }
 
 .kit-button[data-look="secondary"] {
+  --kit-text: var(--ofs-ink-800);
+  --kit-text-hover: var(--ofs-ink-800);
   --kit-fill: var(--ofs-surface-card);
   --kit-fill-hover: var(--ofs-surface-hover);
   --kit-line: var(--ofs-line-node);
@@ -68,8 +72,16 @@
   font: var(--ofs-text-label);
 }
 
+/* The page's own action: less room at its ends, and a smaller icon with a finer line. */
 .kit-button[data-size="large"] {
   min-height: var(--ofs-size-button-large);
+  padding: 0 var(--ofs-space-3);
+}
+
+.kit-button[data-size="large"] > .kit-icon {
+  width: var(--ofs-size-banner-icon);
+  height: var(--ofs-size-banner-icon);
+  stroke-width: var(--ofs-size-icon-line-fine);
 }
 
 /* As high as a hand needs, and for what stands around it no higher than its line. */
@@ -84,6 +96,7 @@
   border: 0;
   border-radius: var(--ofs-radius-sm);
   font: inherit;
+  font-weight: var(--ofs-text-label-weight);
 }
 
 .kit-button[data-look="link"]:is(:hover, [data-force="hover"] *) {

@@ -1,7 +1,8 @@
 /** The small content: headings, text, values, a list of values, progress, a link and a statistic. */
 import { render, screen } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
-import { Fact, SlotsFact } from "./facts.tsx";
+import { Divider, Section } from "./card.tsx";
+import { Fact, Facts, SlotsFact } from "./facts.tsx";
 import { agoText, moneyText, numberText, timeText } from "./format.ts";
 import { KeyValue } from "./key-value.tsx";
 import { Link } from "./link.tsx";
@@ -12,7 +13,7 @@ import { TASKS } from "./samples.ts";
 import { pathOf } from "./sparkline.tsx";
 import { Stat } from "./stat.tsx";
 import { StateCounts } from "./state-counts.tsx";
-import { Heading, Text } from "./text.tsx";
+import { Heading, Hint, Text } from "./text.tsx";
 
 test("a number has its thousands apart, and a time is as wide as every other", () => {
   expect(numberText(1204.567, "USD")).toBe("1,204.57 USD");
@@ -137,17 +138,34 @@ test("every count is there, a zero and one that nobody can say too, each with it
         { state: "run", label: "Running", count: 0 },
         { state: "held", label: "Held", count: undefined },
         { state: "ok", label: "Done", count: 1204 },
+        {
+          state: "blocked",
+          label: "Blocked",
+          count: undefined,
+          notBuilt: true,
+        },
       ]}
     />,
   );
-  expect(screen.getAllByRole("listitem").map((one) => one.textContent)).toEqual(
-    ["Running 0", "Held not available", "Done 1,204"],
-  );
+  const items = screen.getAllByRole("listitem");
+  expect(items.map((one) => one.textContent)).toEqual([
+    "Running 0",
+    "Held not available",
+    "Done 1,204",
+    "Blocked – not built yet",
+  ]);
+  // A state that nothing counts yet says so, and is no figure.
+  expect(items.map((one) => one.getAttribute("title"))).toEqual([
+    null,
+    null,
+    null,
+    "Not built yet",
+  ]);
   expect(
     [...container.querySelectorAll(".ofs-counts-mark")].map((mark) =>
       mark.getAttribute("data-state"),
     ),
-  ).toEqual(["run", "held", "ok"]);
+  ).toEqual(["run", "held", "ok", "blocked"]);
 });
 
 test.each([
@@ -360,4 +378,37 @@ describe("Stat", () => {
       "ErrorNo store",
     );
   });
+});
+
+test("facts may stand apart with no dot, a value may have its unit after it, and a hint its icon", () => {
+  const { container } = render(
+    <Facts look="small" between="wide">
+      <Fact value="3" unit="queued" />
+      <Hint text="Lower bounds" detail="Some turns report no cost." />
+    </Facts>,
+  );
+  const facts = container.querySelector(".ofs-facts");
+  expect(facts?.getAttribute("data-between")).toBe("wide");
+  expect(facts?.firstElementChild?.textContent).toBe("3 queued");
+  expect(container.querySelector(".ofs-fact-value")?.textContent).toBe("3");
+  const hint = screen.getByText("Lower bounds");
+  expect(hint.getAttribute("title")).toBe("Some turns report no cost.");
+  expect(hint.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+});
+
+test("a group is a heading over several cards with no box of its own, and a quiet line parts the last line of a card", () => {
+  const { container } = render(
+    <Section title="Factories" look="group" beside={<span>3</span>}>
+      <Divider quiet />
+    </Section>,
+  );
+  const group = screen.getByRole("region", { name: "Factories" });
+  expect(group.className).toBe("kit-section");
+  expect(group.getAttribute("data-look")).toBe("group");
+  expect(screen.getByRole("heading", { level: 2 }).textContent).toBe(
+    "Factories",
+  );
+  expect(
+    container.querySelector(".kit-divider")?.getAttribute("data-quiet"),
+  ).toBe("true");
 });

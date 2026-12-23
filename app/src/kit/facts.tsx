@@ -3,12 +3,20 @@ import type { ReactNode } from "react";
 import "./facts.css";
 import { type State, StateMark } from "./state-mark.tsx";
 
-/** The line. Each child is one fact. `mono` is for identifiers, `note` for what is said in passing. */
+/**
+ * The line. Each child is one fact. `mono` is for identifiers, `note` for what is said in passing.
+ * `between` is what parts them when it is no dot: a `gap`, or a `wide` one.
+ */
 export const Facts = (props: {
   readonly look?: "lead" | "small" | "note" | "mono";
+  readonly between?: "gap" | "wide";
   readonly children: ReactNode;
 }) => (
-  <div className="ofs-facts" data-look={props.look ?? "lead"}>
+  <div
+    className="ofs-facts"
+    data-look={props.look ?? "lead"}
+    data-between={props.between}
+  >
     {props.children}
   </div>
 );
@@ -20,8 +28,10 @@ export const Fact = (props: {
   readonly alive?: boolean | undefined;
   readonly label?: string;
   readonly value?: string;
+  /** What the value is of, after it: `3` `queued`. */
+  readonly unit?: string;
 }) => {
-  const { state, alive, label, value } = props;
+  const { state, alive, label, value, unit } = props;
   return (
     <span className="ofs-fact">
       {state !== undefined && <StateMark state={state} ring={alive} />}
@@ -29,6 +39,7 @@ export const Fact = (props: {
         {label}
         {label !== undefined && value !== undefined && " "}
         {value !== undefined && <span className="ofs-fact-value">{value}</span>}
+        {unit !== undefined && ` ${unit}`}
       </span>
     </span>
   );
@@ -52,7 +63,10 @@ export const SlotsFact = (props: {
           ))}
         </span>
       )}
-      <span>{`${used} of ${of} slots in use`}</span>
+      <span>
+        <span className="ofs-fact-value">{`${used} of ${of}`}</span> slots in
+        use
+      </span>
     </span>
   );
 };

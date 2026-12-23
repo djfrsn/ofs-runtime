@@ -14,6 +14,8 @@
   --ofs-surface-canvas: light-dark(var(--ofs-grey-70), var(--ofs-night-0));
   --ofs-surface-node: light-dark(var(--ofs-grey-30), var(--ofs-night-40));
   --ofs-surface-hover: light-dark(var(--ofs-grey-50), var(--ofs-night-60));
+  /* A row of a list under the pointer: lighter than a control there. */
+  --ofs-surface-row: light-dark(var(--ofs-grey-25), var(--ofs-night-60));
   --ofs-surface-active: light-dark(var(--ofs-grey-110), var(--ofs-night-90));
   --ofs-surface-muted: light-dark(var(--ofs-grey-40), var(--ofs-night-50));
   --ofs-surface-ink: light-dark(var(--ofs-grey-1000), var(--ofs-night-950));
@@ -41,6 +43,10 @@
   --ofs-ink-500: light-dark(var(--ofs-grey-700), var(--ofs-night-700));
   --ofs-ink-400: light-dark(var(--ofs-grey-620), var(--ofs-night-620));
   --ofs-ink-300: light-dark(var(--ofs-grey-600), var(--ofs-night-600));
+  /* What is said in passing on a card or the window: lighter than 400, which also holds on a pressed row. */
+  --ofs-ink-note: light-dark(var(--ofs-grey-600), var(--ofs-night-620));
+  /* The small icon before such a line. */
+  --ofs-ink-hint: light-dark(var(--ofs-grey-500), var(--ofs-night-500));
   --ofs-ink-disabled: light-dark(var(--ofs-grey-400), var(--ofs-night-200));
   --ofs-ink-inverse: light-dark(var(--ofs-grey-0), var(--ofs-night-0));
 
@@ -50,6 +56,8 @@
   --ofs-line-edge: light-dark(var(--ofs-grey-120), var(--ofs-night-100));
   --ofs-line-group: light-dark(var(--ofs-grey-200), var(--ofs-night-150));
   --ofs-line-row: light-dark(var(--ofs-grey-60), var(--ofs-night-70));
+  /* The line over the last line of a card. */
+  --ofs-line-quiet: light-dark(var(--ofs-grey-40), var(--ofs-night-70));
   --ofs-line-strong: light-dark(var(--ofs-grey-960), var(--ofs-night-930));
 
   /* What a person can act on, the focus ring and the selection. */
@@ -74,6 +82,8 @@
   /* The cross at the start of a row, which has no background of its own. */
   --ofs-status-fail-mark: light-dark(var(--ofs-red-550), var(--ofs-red-400));
   --ofs-status-fail-bg: light-dark(var(--ofs-red-50), var(--ofs-red-950));
+  /* The word of that state on its background. */
+  --ofs-status-fail-ink: light-dark(var(--ofs-red-650), var(--ofs-red-400));
   --ofs-status-run: light-dark(var(--ofs-orange-500), var(--ofs-orange-400));
   --ofs-status-warn: light-dark(var(--ofs-yellow-400), var(--ofs-yellow-400));
   --ofs-status-warn-ink: light-dark(
@@ -94,6 +104,30 @@
   /* Something of the machine to put right before work can go on. */
   --ofs-status-fix: light-dark(var(--ofs-orange-700), var(--ofs-orange-400));
   --ofs-status-fix-bg: light-dark(var(--ofs-orange-50), var(--ofs-orange-950));
+
+  /*
+   * A banner in a card: its fill, its words and its icon. The link at the end of the one that says
+   * something is wrong is the accent a little darker, which holds 4.5:1 on that fill.
+   */
+  --ofs-banner-fix-bg: light-dark(var(--ofs-orange-40), var(--ofs-orange-950));
+  --ofs-banner-fix-ink: light-dark(
+    var(--ofs-orange-900),
+    var(--ofs-orange-400)
+  );
+  --ofs-banner-fix-mark: light-dark(
+    var(--ofs-orange-650),
+    var(--ofs-orange-400)
+  );
+  --ofs-banner-fail-bg: light-dark(var(--ofs-red-40), var(--ofs-red-950));
+  --ofs-banner-fail-ink: light-dark(var(--ofs-red-800), var(--ofs-red-400));
+  --ofs-banner-fail-mark: light-dark(var(--ofs-red-580), var(--ofs-red-400));
+  --ofs-banner-fail-link: light-dark(var(--ofs-blue-610), var(--ofs-blue-400));
+
+  /* The small squares before the counts of a thing by state, where a state's own colour is not the one. */
+  --ofs-count-line: light-dark(var(--ofs-grey-400), var(--ofs-night-200));
+  --ofs-count-blocked: light-dark(var(--ofs-orange-650), var(--ofs-orange-400));
+  --ofs-count-held: light-dark(var(--ofs-slate-400), var(--ofs-slate-600));
+  --ofs-count-fail: light-dark(var(--ofs-red-580), var(--ofs-red-400));
 
   /* A hue per kind of stage, and the tile behind its icon. Decorative. */
   --ofs-stage-triage: light-dark(var(--ofs-orange-550), var(--ofs-orange-420));
@@ -180,6 +214,13 @@
    * the first three and the family, for `font`. Sizes are in rem, so they follow the size a reader
    * set in the browser; the comment is the size at the browser's default of 16px.
    */
+  /*
+   * A line that stands alone in a row is as high as its face makes it, so the row is as high as the
+   * design's; a sentence that may wrap under a banner is a little closer than a paragraph.
+   */
+  --ofs-line-single: normal;
+  --ofs-line-sentence: 1.45;
+
   --ofs-font-sans: var(--ofs-face-inter);
   --ofs-font-mono: var(--ofs-face-jetbrains-mono);
 

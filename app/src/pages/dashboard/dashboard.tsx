@@ -15,7 +15,7 @@ import { Row, Stack } from "../../kit/layout.tsx";
 import { LinkList, type LinkRow } from "../../kit/link-list.tsx";
 import { Popover } from "../../kit/overlay.tsx";
 import { CountPill } from "../../kit/pill.tsx";
-import { Heading, Text } from "../../kit/text.tsx";
+import { Text } from "../../kit/text.tsx";
 import { LiveFact } from "../../shell/live-words.tsx";
 import { useServices } from "../../shell/services.ts";
 import { FactoryCards } from "./factory-cards.tsx";
@@ -99,23 +99,40 @@ const NotRunning = () => (
   </Facts>
 );
 
+/**
+ * A task whose command stage waits to be run again holds no slot meanwhile (docs/cli.md), so the
+ * slots in use are fewer than the tasks under way: the line says how many those are.
+ */
+export function noSlotWords({ factories }: DashboardData): string {
+  const waiting = factories.reduce(
+    (sum, { counts }) => sum + counts.waiting_retry,
+    0,
+  );
+  if (waiting === 0) return "";
+  const many = waiting.toLocaleString("en-US");
+  return waiting === 1
+    ? "1 more task waits to be run again and holds no slot."
+    : `${many} more tasks wait to be run again and hold no slot.`;
+}
+
 function Runner({ data }: { readonly data: DashboardData }) {
   const { machine, queued } = data;
   const { runtimeAlive: alive, slotsUsed, limit } = machine;
+  const noSlot = noSlotWords(data);
   return (
     <Card look="line">
-      <Row apart gap="none">
-        <Facts>
-          <Fact
-            state={alive ? "ok" : "warn"}
-            alive={alive}
-            value={alive ? "Runner running" : "Runner not running"}
-          />
-          <SlotsFact used={slotsUsed} of={limit} />
-          <Fact label={`${queued.toLocaleString("en-US")} queued`} />
-        </Facts>
-        <Facts>
-          <Row gap="small">
+      <Stack gap="small">
+        <Row apart gap="none">
+          <Facts>
+            <Fact
+              state={alive ? "ok" : "warn"}
+              alive={alive}
+              value={alive ? "Runner running" : "Runner not running"}
+            />
+            <SlotsFact used={slotsUsed} of={limit} />
+            <Fact value={queued.toLocaleString("en-US")} unit="queued" />
+          </Facts>
+          <Facts look="small" between="gap">
             <Fact label="Parallel tasks" value={String(limit)} />
             <Popover
               title="Parallel tasks"
@@ -124,13 +141,20 @@ function Runner({ data }: { readonly data: DashboardData }) {
               <Text text="How many tasks run at once is limits.parallelRuns in the machine's config file:" />
               <Command command={OPEN_CONFIG} />
             </Popover>
-          </Row>
-        </Facts>
-      </Row>
-      <Row apart gap="none">
-        <div>{!alive && <NotRunning />}</div>
-        <LiveFact />
-      </Row>
+          </Facts>
+        </Row>
+        <Row apart gap="none">
+          <div>
+            {!alive && <NotRunning />}
+            {alive && noSlot !== "" && (
+              <Facts look="note">
+                <Fact label={noSlot} />
+              </Facts>
+            )}
+          </div>
+          <LiveFact />
+        </Row>
+      </Stack>
     </Card>
   );
 }
@@ -158,11 +182,11 @@ function Inbox(props: {
         <>
           {!loading && <CountPill count={rows.length} label="waiting" />}
           <div role="status">
-            <Text look="note" text={loading ? "" : needsNote(data, waiting)} />
+            <Facts look="note">{loading ? "" : needsNote(data, waiting)}</Facts>
           </div>
         </>
       }
-      action={<Text look="note" text="across every factory" />}
+      action={<Facts look="note">across every factory</Facts>}
     >
       <Awaited loading={loading} label="Loading the Inbox">
         <div {...hold}>
@@ -221,27 +245,27 @@ export function Page() {
           : { kind: "ready" }
       }
     >
-      <Stack gap="large">
-        <Stack>
-          <Awaited loading={loading} label="Loading the runner">
-            <Runner data={data} />
-          </Awaited>
-          <Inbox {...{ loading, data, rows, waiting, hold }} />
-        </Stack>
-        <Stack>
-          <Row gap="small">
-            <Heading level={2} look="group" text="Factories" />
-            {!loading && (
+      <Stack>
+        <Awaited loading={loading} label="Loading the runner">
+          <Runner data={data} />
+        </Awaited>
+        <Inbox {...{ loading, data, rows, waiting, hold }} />
+        <Section
+          title="Factories"
+          look="group"
+          beside={
+            !loading && (
               <CountPill
                 count={data.factories.length + data.problems.length}
                 label="registered"
               />
-            )}
-          </Row>
+            )
+          }
+        >
           <Awaited loading={loading} label="Loading the factories">
             <FactoryCards data={data} hold={hold} />
           </Awaited>
-        </Stack>
+        </Section>
       </Stack>
     </Content>
   );

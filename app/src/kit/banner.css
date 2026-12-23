@@ -1,31 +1,44 @@
 @import "./kit.css";
 
+/*
+ * One line, as high as its face makes it and the room around it. The one that leads on has an arrow
+ * in a place as high as a hand needs, so it is higher than the one that ends with a link.
+ */
 .ofs-banner {
   display: flex;
   box-sizing: border-box;
   min-width: 0;
-  min-height: var(--ofs-size-banner);
   align-items: center;
+  margin: var(--ofs-size-nudge) 0 0;
   padding: var(--ofs-space-2) var(--ofs-space-3);
   border-radius: var(--ofs-radius-lg);
-  background: var(--ofs-status-fix-bg);
-  color: var(--ofs-ink-700);
-  font: var(--ofs-text-secondary);
+  background: var(--ofs-banner-fix-bg);
+  color: var(--ofs-banner-fix-ink);
+  font: var(--ofs-text-lead);
   font-variant-numeric: var(--ofs-numeric-in-place);
   gap: var(--ofs-space-2);
+  line-height: var(--ofs-line-single);
   text-decoration: none;
 }
 
+a.ofs-banner {
+  padding: var(--ofs-pad-banner-open);
+}
+
 .ofs-banner[data-tone="fail"] {
-  background: var(--ofs-status-fail-bg);
+  background: var(--ofs-banner-fail-bg);
+  color: var(--ofs-banner-fail-ink);
 }
 
 .ofs-banner > .kit-icon:first-child {
-  color: var(--ofs-status-fix);
+  width: var(--ofs-size-banner-icon);
+  height: var(--ofs-size-banner-icon);
+  color: var(--ofs-banner-fix-mark);
+  stroke-width: var(--ofs-size-icon-line-bold);
 }
 
 .ofs-banner[data-tone="fail"] > .kit-icon:first-child {
-  color: var(--ofs-status-fail);
+  color: var(--ofs-banner-fail-mark);
 }
 
 .ofs-banner-words {
@@ -35,27 +48,46 @@
 }
 
 .ofs-banner-text {
-  color: var(--ofs-ink-900);
   font-weight: var(--ofs-text-card-title-weight);
 }
 
+.ofs-banner-next {
+  display: inline-flex;
+  width: var(--ofs-size-hit);
+  height: var(--ofs-size-hit);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--ofs-ink-500);
+}
+
+.ofs-banner-next > .kit-icon {
+  stroke-width: var(--ofs-size-icon-line-fine);
+}
+
+/* As high as a hand needs, and for the banner no higher than its line. */
 .ofs-banner-link {
   display: inline-flex;
   min-height: var(--ofs-size-hit);
   flex: none;
   align-items: center;
+  margin: calc(-1 * var(--ofs-size-count-gap)) 0;
   border-radius: var(--ofs-radius-sm);
-  color: var(--ofs-ink-900);
-  font-weight: var(--ofs-text-label-weight);
+  color: var(--ofs-banner-fail-link);
+  font: var(--ofs-text-label);
+  line-height: var(--ofs-line-single);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+:is(
+  a.ofs-banner:is(:hover, [data-force="hover"] *) .ofs-banner-text,
+  .ofs-banner-link:is(:hover, [data-force="hover"] *)
+) {
   text-decoration: underline;
   text-underline-offset: var(--ofs-space-1);
 }
 
-a.ofs-banner:is(:hover, [data-force="hover"] *) .ofs-banner-text {
-  text-decoration: underline;
-  text-underline-offset: var(--ofs-space-1);
-}
-
-:is(a.ofs-banner, .ofs-banner-link):is(:active, [data-force="pressed"] *) {
-  color: var(--ofs-ink-900);
+.ofs-banner-link:is(:active, [data-force="pressed"] *) {
+  color: var(--ofs-banner-fail-ink);
 }

@@ -6,6 +6,7 @@ const EVERY: readonly StateCount[] = [
   { state: "warn", label: "Waiting on you", count: 2 },
   { state: "run", label: "Running", count: 3 },
   { state: "none", label: "Queued", count: 4 },
+  { state: "blocked", label: "Blocked", count: undefined, notBuilt: true },
   { state: "held", label: "Held", count: 1 },
   { state: "fail", label: "Failed", count: 1 },
   { state: "ok", label: "Completed · 7 days", count: 1204 },

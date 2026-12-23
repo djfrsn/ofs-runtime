@@ -53,18 +53,50 @@
   padding: var(--ofs-pad-box);
 }
 
-/* As high as a pill, with or without one. */
-.kit-section[data-look] > .kit-section-head {
-  min-height: var(--ofs-size-pill);
+/* A box that ends with rows has less room under them: a row has room of its own. */
+.kit-box.kit-section[data-look="list"] {
+  padding: var(--ofs-pad-box-list);
 }
 
-/* The tile, the name with its line, and the buttons are level at their middles. */
-.kit-section[data-look="thing"] > .kit-section-head {
+/*
+ * On a page of cards a heading's line is as high as its face makes it. The tile, the name with its
+ * line, and the buttons are level at their middles.
+ */
+.kit-section[data-look] > .kit-section-head {
+  min-height: 0;
   margin: 0 0 var(--ofs-space-3);
 }
 
+.kit-section[data-look] .kit-section-title {
+  line-height: var(--ofs-line-single);
+}
+
+.kit-section[data-look="thing"] .kit-section-line + * {
+  margin-top: var(--ofs-size-nudge);
+}
+
+/* A heading over several cards, on the page itself. */
+.kit-section[data-look="group"] > .kit-section-head {
+  justify-content: flex-start;
+  margin: var(--ofs-pad-group-head);
+}
+
+.kit-section[data-look="group"] > .kit-section-head .kit-section-title {
+  font: var(--ofs-text-group-title);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  line-height: var(--ofs-line-single);
+}
+
 .kit-section-foot {
-  margin: var(--ofs-size-stop-gap) 0 0;
+  margin: var(--ofs-space-3) 0 0;
+}
+
+.kit-section-foot[data-look="sentence"] {
+  margin: var(--ofs-space-2) 0 0;
+}
+
+.kit-section-foot[data-look="sentence"] .ofs-text {
+  line-height: var(--ofs-line-sentence);
 }
 
 /* A long name gives way to the buttons beside it. */
@@ -79,10 +111,13 @@
   margin: 0;
   color: var(--ofs-ink-900);
   font: var(--ofs-text-card-title);
+  font-variant-numeric: var(--ofs-numeric-in-place);
 }
 
 .kit-section[data-look="list"] .kit-section-title {
   font: var(--ofs-text-box-title);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  line-height: var(--ofs-line-single);
 }
 
 .kit-divider {
@@ -94,4 +129,9 @@
 
 .kit-divider[data-tight="true"] {
   margin: var(--ofs-space-3) 0 var(--ofs-space-2);
+}
+
+.kit-divider[data-quiet="true"] {
+  margin: var(--ofs-size-fact-gap) 0 var(--ofs-space-3);
+  border-top-color: var(--ofs-line-quiet);
 }
