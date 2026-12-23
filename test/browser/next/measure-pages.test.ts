@@ -116,7 +116,8 @@ describe("every state of the Benchmarks and the Scorers pages", () => {
 
 /** What is behind a button of the pages: a popover, by its title, and the command in it. */
 const POPOVERS = [
-  ["benchmarks", "runs", "Run", "Run this suite", "ofs bench <suite>"],
+  ["benchmarks", "runs", "Run", "Run this suite", "ofs bench checkout"],
+  ["benchmarks", "no-suite", "Run", "Run this suite", "ofs bench <suite>"],
   ["benchmarks", "second-suite", "Run", "Run this suite", "ofs bench smoke"],
   [
     "benchmarks",
@@ -250,7 +251,8 @@ it("Export CSV hands out a file of the trials shown, made in the page", async ()
     expect(lines).toContain(
       "b-p7wd2c,checkout,balanced,push-opt-in,1,error,false,the adapter reported an error on every turn,,,",
     );
-    expect(asked).toEqual([]);
+    // A font may still be on its way; nothing is asked of the server's API for the file.
+    expect(asked.filter((url) => url.includes("/api/"))).toEqual([]);
   });
 });
 
@@ -273,19 +275,22 @@ type Box = Record<"x" | "y" | "width" | "height", number>;
 
 /** The box of everything in the page that the selector names. */
 function boxesOf(page: Page, selector: string): Promise<Box[]> {
+  // To a tenth of a pixel: the words of a tab that counts are a sixty-fourth wider or narrower
+  // with other digits in them, which moves nothing a person can see.
   return page.evaluate<Box[]>(
     `[...document.querySelectorAll('${selector}')].map((e) => {
       const { x, y, width, height } = e.getBoundingClientRect();
-      return { x, y, width, height };
+      const tenth = (n) => Math.round(n * 10) / 10;
+      return { x: tenth(x), y: tenth(y), width: tenth(width), height: tenth(height) };
     })`,
   );
 }
 
-/** Every card, number, chart, table and row of the page. A row of tabs is as wide as its words, which count. */
+/** Every card, number, chart, table, row and row of tabs of the page. */
 const boxes = (page: Page) =>
   boxesOf(
     page,
-    "main section, main .ofs-stat, main .ofs-chart, main .ofs-chart-plot, main table, main tr",
+    "main section, main .ofs-stat, main .ofs-chart, main .ofs-chart-plot, main table, main tr, main [role=tablist]",
   );
 
 const WEEKS = 12;

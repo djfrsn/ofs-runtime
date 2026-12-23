@@ -135,7 +135,11 @@ function Trend({ scorer }: { readonly scorer: ScorerData }) {
         categories: drawn ? weekly.map(({ from }) => weekName(from)) : [],
         series: [{ label: "Pass rate", values: ratesOf(weekly) }],
       }}
-      empty="No verdict in the last 12 weeks"
+      empty={
+        scorer.weekly === undefined
+          ? "The server does not give the weeks"
+          : "No verdict in the last 12 weeks"
+      }
     />
   );
   return (

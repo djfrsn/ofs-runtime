@@ -56,7 +56,7 @@ mark of its state, its name, and at its end what needs saying: how many of its g
 "Can't run here", how many errors its files have, or "Can't be shown" for one whose state cannot be
 read. Under the head is the branch its files are read from ("Viewing main"; "Viewing its folder"
 outside git) and its pages: Tasks with the number of its tasks that wait for a person, Blueprint,
-Self-improvement with the number of proposals to answer (of the factory you are in), Benchmarks,
+Scorers, Self-improvement with the number of proposals to answer (of the factory you are in), Benchmarks,
 Metrics, the views of plugins (each with a plug at its end), and Factory settings. One group is open
 at a time: the factory you are in. A click on another head opens that group and closes the open one,
 and a click on the open head closes it. On the Dashboard, which is of no one factory, the group that
@@ -297,8 +297,8 @@ overall score (both off: the runtime works out neither) and nine facts of the ru
 **Configurations** with the share of trials the checks passed, the share the judge passed, and the
 average cost of a trial; and **By scorer**, a heatmap of task by configuration for the checks and
 one for the judge, whose verdicts are unvalidated. **Export CSV** beside the title hands out the
-trials of the run as a file made in the browser (`<run>.csv`); a cell that starts with `=`, `+`,
-`-` or `@` is written with a `'` before it. **Open trials** is off; **Re-run** shows the command.
+trials of the run as a file made in the browser (`<run>.csv`); a cell of text that starts with `=`, `+`,
+`-` or `@` and is no number is written with a `'` before it. **Open trials** is off; **Re-run** shows the command.
 
 Not there: a heatmap for each scorer (a run has the checks and one judge), the rows of
 Configurations that open, the mark for a trial that timed out and the scale under the heatmaps, and

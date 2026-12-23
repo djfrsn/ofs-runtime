@@ -94,16 +94,22 @@ const PAGES: Drawn[] = [
   },
 ];
 
-/** The sections with these among them: the kit parts after the chart, the pages at the end. */
+/**
+ * The sections with these among them: the kit parts after the chart, and the pages where the
+ * workbench has them, which lists pages by their id.
+ */
 function withMeasure(sections: DrawnSection[]): DrawnSection[] {
-  const chart = sections.findIndex(({ id }) => id === "chart") + 1;
-  return [
-    ...sections.slice(0, chart),
-    ...KIT,
-    ...sections.slice(chart),
-    ...PAGES,
-  ];
+  const all = [...sections];
+  all.splice(all.findIndex(({ id }) => id === "chart") + 1, 0, ...KIT);
+  for (const page of PAGES) {
+    const after = all.findIndex(({ id }) => PAGE_IDS.has(id) && id > page.id);
+    all.splice(after === -1 ? all.length : after, 0, page);
+  }
+  return all;
 }
+
+/** The pages of the workbench, which stand after every part of the kit. */
+const PAGE_IDS = new Set(["dashboard", "improvement"]);
 
 /**
  * The sections with those of every page that has a file of its own. `sections.ts` is as long as a

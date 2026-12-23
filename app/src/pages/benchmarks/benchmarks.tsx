@@ -60,6 +60,7 @@ const RunPopover = (props: {
     title={props.word === "Run" ? "Run this suite" : "Run the suite again"}
     trigger={
       <Button look="primary" size="large">
+        <Icon name="play" />
         {props.word}
       </Button>
     }
@@ -107,6 +108,17 @@ export function Action() {
   const search = useSearch();
   const asked = search.get("run");
   if (asked !== null) return <ResultAction factory={factory} asked={asked} />;
+  return <SuiteAction factory={factory} asked={search.get("suite")} />;
+}
+
+/** Beside the title of a suite: the command names the suite the page shows. */
+function SuiteAction(props: {
+  readonly factory: string;
+  readonly asked: string | null;
+}) {
+  const { ask } = useServices();
+  const { data } = useQuery(benchmarksQuery(ask, props.factory, null));
+  const shown = data === undefined ? undefined : chosenOf(data, props.asked);
   return (
     <Row gap="small">
       <Off
@@ -115,7 +127,7 @@ export function Action() {
         look="ghost"
         size="large"
       />
-      <RunPopover word="Run" suite={search.get("suite") ?? "<suite>"} />
+      <RunPopover word="Run" suite={shown?.slug ?? "<suite>"} />
     </Row>
   );
 }
@@ -219,6 +231,12 @@ export function suitesOf({ suites = [], runs }: BenchmarksData): Shown[] {
  */
 const slugOf = ({ suiteSlug, suite, problem }: RunRowData) =>
   suiteSlug ?? (problem === undefined && suite !== "" ? suite : undefined);
+
+/** The suite the page shows: the one the address names, else the first. */
+function chosenOf(data: BenchmarksData, asked: string | null) {
+  const suites = suitesOf(data);
+  return suites.find(({ slug }) => slug === asked) ?? suites[0];
+}
 
 const QUEUE =
   "A benchmark is run from a terminal and listed here when it has ended. A cost is what the adapters reported: read it as a lower bound.";
@@ -362,7 +380,7 @@ function Suite(props: {
   const { factory, data, asked } = props;
   const [tab, setTab] = useState("runs");
   const suites = suitesOf(data);
-  const chosen = suites.find(({ slug }) => slug === asked) ?? suites[0];
+  const chosen = chosenOf(data, asked);
   if (chosen === undefined)
     return data.runs.length === 0 ? (
       <Empty

@@ -120,7 +120,8 @@ test("a server that gives no weeks: the numbers are of all time and say so, and 
   await open("fields-absent");
   expect(stat("Tasks evaluated")).toContain("Not recorded");
   expect(card("pr-quality").textContent).toContain("338 verdicts, all time");
-  expect(words()).toContain("No scorer gave a verdict in the last 12 weeks");
+  expect(words()).toContain("The server does not give the weeks");
+  expect(words()).not.toContain("in the last 12 weeks");
 });
 
 test("one scorer: its numbers, its validation and the tasks it scored", async () => {

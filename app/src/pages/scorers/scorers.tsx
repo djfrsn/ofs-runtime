@@ -185,7 +185,11 @@ function ScorerCard(props: {
         {drawn && weekly !== undefined ? (
           <Sparkline values={ratesOf(weekly)} />
         ) : (
-          <Facts look="note">No verdict in the last 12 weeks</Facts>
+          <Facts look="note">
+            {weekly === undefined
+              ? "The server does not give the weeks"
+              : "No verdict in the last 12 weeks"}
+          </Facts>
         )}
         <Facts look="note">{scoredWords(counted)}</Facts>
       </Stack>
@@ -210,7 +214,11 @@ function List(props: { readonly factory: string; readonly data: ScorersData }) {
           axis="Week from"
           unit="%"
           data={weeklyChart(data.scorers)}
-          empty="No scorer gave a verdict in the last 12 weeks"
+          empty={
+            data.scorers.some(({ weekly }) => weekly !== undefined)
+              ? "No scorer gave a verdict in the last 12 weeks"
+              : "The server does not give the weeks"
+          }
         />
         <Text look="note" text="Weekly, over the last 12 weeks." />
       </Card>
