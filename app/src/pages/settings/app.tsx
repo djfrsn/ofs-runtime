@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 import { Choices } from "../../kit/choices.tsx";
 import { Command } from "../../kit/command.tsx";
+import { Content } from "../../kit/data-state.tsx";
 import { Off } from "../../kit/off.tsx";
 import {
   Setting,
@@ -92,7 +93,10 @@ const OWN_ONLY: ServedThemes = { custom: undefined, default: "default" };
 
 function Appearance() {
   const { ask, openStorage } = useServices();
-  const { data: served = OWN_ONLY } = useQuery(themesQuery(ask));
+  // Until the server has said which themes it has, the cards hold their place and are not drawn:
+  // which is chosen, and whether there is a file of the person's, is not known yet.
+  const { data: known } = useQuery(themesQuery(ask));
+  const served = known ?? OWN_ONLY;
   const dark = useSyncExternalStore(followSystem, systemIsDark);
   // What is chosen is in the browser's storage; drawing again after a choice reads it anew.
   useSyncExternalStore(followChoice, choiceCount);
@@ -105,23 +109,31 @@ function Appearance() {
       lead="How this app looks, for every factory. Kept in this browser."
     >
       <SettingBlock label="Colour theme">
-        <ThemeCards
-          label="Colour theme"
-          cards={cardsOf(served)}
-          value={theme}
-          onChange={(id) => {
-            const chosen = THEME_IDS.find((known) => known === id);
-            if (chosen === undefined) return;
-            chooseTheme(root, chosen, openStorage);
-            choiceMade();
-          }}
-        />
+        <Content
+          state={
+            known === undefined
+              ? { kind: "loading", label: "Loading the themes" }
+              : { kind: "ready" }
+          }
+        >
+          <ThemeCards
+            label="Colour theme"
+            cards={cardsOf(served)}
+            value={theme}
+            onChange={(id) => {
+              const chosen = THEME_IDS.find((one) => one === id);
+              if (chosen === undefined) return;
+              chooseTheme(root, chosen, openStorage);
+              choiceMade();
+            }}
+          />
+        </Content>
       </SettingBlock>
       <SettingNote>
         A theme sets colours only. Type, spacing, corners and layout stay the
         same in every theme.
       </SettingNote>
-      {served.custom === undefined && (
+      {known !== undefined && served.custom === undefined && (
         <SettingBlock label="Your own colours: start the control room with a file of them">
           <Command look="quiet" command="ofs ui --next --theme <file.css>" />
         </SettingBlock>

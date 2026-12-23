@@ -265,6 +265,31 @@ test("a part the settings do not have is said, with the way back", async () => {
   ).toMatch(/\/settings$/);
 });
 
+test("until the server has said which themes it has, the cards hold their place and none is said to be chosen", async () => {
+  const server = seededServer("settings/app-custom");
+  if (server === undefined) throw new Error("no state app-custom");
+  const held: (() => void)[] = [];
+  const said = new Promise<void>((resolve) => held.push(resolve));
+  const ask = async (path: string) => {
+    if (path === "/api/themes") await said;
+    return server.services.ask(path);
+  };
+  render(<Shell services={{ ...server.services, ask }} />);
+  await act(() => import("./settings.tsx"));
+  await pass();
+  const appearance = region("Appearance");
+  expect(appearance.textContent).toContain("Loading the themes");
+  // The cards are laid out, so that nothing moves, and are neither read nor pressed.
+  expect(within(appearance).queryAllByRole("radio")).toEqual([]);
+  expect(appearance.textContent).not.toContain("start the control room with");
+  for (const say of held) say();
+  await pass();
+  expect(appearance.textContent).not.toContain("Loading the themes");
+  expect(
+    within(appearance).getByRole("radio", { name: /^Harvest/ }),
+  ).toHaveProperty("checked", true);
+});
+
 test("the theme is chosen on the page, shown at once and kept in this browser", async () => {
   const server = await open("app-custom");
   const root = document.documentElement;
