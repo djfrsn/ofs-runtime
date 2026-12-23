@@ -181,6 +181,7 @@ describe("no answer names a folder of this machine", () => {
     for (const task of new Set(Object.values(fixture.manifest.tasks))) {
       found.push(...(await pathsIn(`/api/task/${task}`)));
       found.push(...(await pathsIn(`/api/task/${task}/events`)));
+      found.push(...(await pathsIn(`/api/task/${task}/closed-gates`)));
       const answer = await json<TaskResponse>(port, `/api/task/${task}`);
       worktrees += answer.task.repositories.filter((r) => r.present).length;
     }
