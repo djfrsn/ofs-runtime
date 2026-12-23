@@ -1,29 +1,33 @@
 /** The parts of the list of workers and of the page of one worker. */
 import type { BenchSection, BenchState } from "../workbench/bench.tsx";
 import { Button } from "./button.tsx";
+import { PageHead } from "./page-head.tsx";
+import { Tabs } from "./tabs.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
 import {
   ConfigNote,
   ConfigRows,
+  Figures,
+  RuleLine,
+  RuleLines,
+  StaffedRows,
+  WayOn,
+  WorkerColumns,
+  WorkerHead,
+  WorkerPill,
+  WorkerTasks,
+} from "./worker-card.tsx";
+import {
   Explain,
   ExplainCard,
-  Figures,
   PlainFacts,
   PlainLink,
   PlainMono,
   PlainOff,
   PlainQuiet,
   PlainTable,
-  RuleLine,
-  RuleLines,
-  StaffedRows,
   StageChips,
-  WayOn,
-  WorkerColumns,
-  WorkerHead,
   WorkerName,
-  WorkerPill,
-  WorkerTasks,
 } from "./worker-parts.tsx";
 
 const HERE = "/workbench?section=worker-parts";
@@ -260,7 +264,7 @@ const STATES: readonly BenchState[] = [
             id: "1",
             to: HERE,
             title: "Add a gift message to the order",
-            state: "warn",
+            mark: "waiting",
             word: "Waiting for you",
             stage: "implement",
             cost: "$1.84",
@@ -270,7 +274,7 @@ const STATES: readonly BenchState[] = [
             id: "2",
             to: HERE,
             title: "Round prices the same way",
-            state: "run",
+            mark: "running",
             word: "Running",
             stage: "fix",
             cost: "$0.92",
@@ -280,7 +284,7 @@ const STATES: readonly BenchState[] = [
             id: "3",
             to: HERE,
             title: LONG,
-            state: "fail",
+            mark: "failed",
             word: "Failed",
             stage: "tests",
             cost: "–",
@@ -290,7 +294,7 @@ const STATES: readonly BenchState[] = [
             id: "4",
             to: HERE,
             title: "Translate the receipt",
-            state: "ok",
+            mark: "done",
             word: "Completed",
             cost: "$0.77",
             age: "11h ago",
@@ -301,10 +305,45 @@ const STATES: readonly BenchState[] = [
   },
 ];
 
+const nothing = () => {};
+
+const views = () => (
+  <Tabs
+    look="page"
+    of="place"
+    label="Views of a worker"
+    value="overview"
+    onChange={nothing}
+    items={[
+      { value: "overview", label: "Overview", content: "What it is" },
+      { value: "definition", label: "Definition", content: null },
+      {
+        value: "tasks",
+        label: "Tasks",
+        disabled: true,
+        hint: "Not built yet",
+        content: null,
+      },
+    ]}
+  />
+);
+
 /** Alone and on the window only: a head is the first heading of its page. */
 const HEAD_STATES: readonly BenchState[] = [
+  {
+    name: "The head of a list, its sentence as a lead",
+    draw: () => (
+      <PageHead
+        title="Workers"
+        about={`Agents configured to run work. ${LONG}`}
+        lead
+        action={<Button>New worker</Button>}
+      />
+    ),
+  },
   { name: "The head of a worker", draw: head("triage", "Reads a request") },
   { name: "The head of a worker, long text", draw: head(UNBROKEN, LONG) },
+  { name: "The views of a worker, under its head", draw: views },
 ];
 
 export const SECTIONS: readonly BenchSection[] = [

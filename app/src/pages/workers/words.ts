@@ -1,7 +1,8 @@
 /** What the Workers page says of what it read: every number is the server's, and none is made here. */
 import { agoText, moneyText } from "../../kit/format.ts";
-import type { State } from "../../kit/state-mark.tsx";
-import type { StageChip, WorkerTask } from "../../kit/worker-parts.tsx";
+import type { RowMark } from "../../kit/long-rows.tsx";
+import type { WorkerTask } from "../../kit/worker-card.tsx";
+import type { StageChip } from "../../kit/worker-parts.tsx";
 import { pageAddress, taskAddress } from "../../shell/address.ts";
 import { lookOfStage } from "./looks.ts";
 import type {
@@ -53,8 +54,47 @@ export function staffedBy(worker: WorkerData, map: MapData): StageData[] {
 export const groupOf = (worker: string, numbers: NumbersData | undefined) =>
   numbers?.groups.find((group) => group.key === worker);
 
-export const costText = (usd: number | null | undefined) =>
+const costText = (usd: number | null | undefined) =>
   usd === null || usd === undefined ? undefined : moneyText(usd);
+
+const LOWER_BOUND = "A lower bound: some turns report no cost";
+
+/** The cost of a task of a worker, in words. */
+export interface CostWords {
+  /** Undefined where there is no cost to show. */
+  readonly text?: string;
+  /** What the figure is of, under it. */
+  readonly note: string;
+}
+
+/**
+ * The cost of a task of a worker, as one true thing. The numbers count every task of the worker
+ * that ended, and take the median of the completed ones that reported a cost: where none did
+ * there is no median, and the words say that of the tasks, not "median". Where some turns of
+ * those tasks reported none, the median is a lower bound and is marked as one.
+ */
+export function costOf(
+  group: NumbersData["groups"][number] | undefined,
+): CostWords {
+  if (group === undefined) return { note: "No task in 30 days" };
+  const { median, turnsNotReported } = group.cost;
+  if (median.value === null)
+    return {
+      note:
+        group.tasks === 1
+          ? "The 1 task in 30 days was not completed with a reported cost"
+          : `None of ${group.tasks} tasks in 30 days was completed with a reported cost`,
+    };
+  const behind = median.tasks.length;
+  const of =
+    behind === group.tasks ? `${behind}` : `${behind} of ${group.tasks}`;
+  const note = `Median, ${of} ${group.tasks === 1 ? "task" : "tasks"} in 30 days`;
+  // A task with no cost at all is not behind the median, and its turns do not lower it.
+  const missing = new Set(turnsNotReported.tasks);
+  return median.tasks.some((task) => missing.has(task))
+    ? { text: `≥ ${moneyText(median.value)}`, note: `${note}. ${LOWER_BOUND}` }
+    : { text: moneyText(median.value), note };
+}
 
 const counted = (count: number, one: string, many: string) =>
   `${count} ${count === 1 ? one : many}`;
@@ -98,14 +138,15 @@ export function sessionText(stages: readonly StageData[]): string {
     : "One conversation per task";
 }
 
-const STATES = new Map<string, readonly [State | "none", string]>([
-  ["queued", ["none", "Queued"]],
-  ["running", ["run", "Running"]],
-  ["waiting_gate", ["warn", "Waiting for you"]],
-  ["waiting_retry", ["held", "Waiting to run again"]],
-  ["completed", ["ok", "Completed"]],
-  ["failed", ["fail", "Failed"]],
-  ["cancelled", ["none", "Cancelled"]],
+/** The mark and the word the list of tasks has for each status. */
+const STATES = new Map<string, readonly [RowMark, string]>([
+  ["queued", ["queued", "Queued"]],
+  ["running", ["running", "Running"]],
+  ["waiting_gate", ["waiting", "Waiting for you"]],
+  ["waiting_retry", ["running", "Waiting to run again"]],
+  ["completed", ["done", "Completed"]],
+  ["failed", ["failed", "Failed"]],
+  ["cancelled", ["ended", "Cancelled"]],
 ]);
 
 const since = (task: TaskData) => task.statusSince ?? task.createdAt;
@@ -132,12 +173,12 @@ export function taskRow(
   factory: string,
   now: string,
 ): WorkerTask {
-  const [state, word] = STATES.get(task.status) ?? ["none", task.status];
+  const [mark, word] = STATES.get(task.status) ?? ["queued", task.status];
   return {
     id: task.id,
     to: taskAddress(factory, task.id),
     title: task.name ?? task.title,
-    state,
+    mark,
     word,
     stage: task.stage,
     cost: costText(task.cost.usd) ?? "–",

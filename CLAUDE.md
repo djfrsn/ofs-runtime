@@ -66,8 +66,8 @@ started them read only their stage times.
    - A check that fails twice on tests the change did not touch: the machine is the cause.
    - A gate open for more than 15 minutes: verify it now, and say so to the owner.
    - A `waiting:` line unchanged for 60 minutes, or a ship gate reopened with a failed landing:
-     read the failed checks in the note. Run them again on the forge and answer `ship`, or answer
-     `rework`.
+     the landing has had its one rerun of the failed checks. Read both failures in the note; run
+     them again on the forge and answer `ship`, or answer `rework`.
    - A task in `merge` (`waiting: a person must merge`): it reached the visit limit of `land`
      and a person accepted; enqueue that pull request.
 5. **What to do when a limit is passed.** Tell the owner in one message what was measured and
