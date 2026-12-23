@@ -10,6 +10,7 @@ import { Command } from "../../kit/command.tsx";
 import { InPlace } from "../../kit/data-state.tsx";
 import { agoText } from "../../kit/format.ts";
 import { Finding, PanelNote, PickRow, Written } from "../../kit/inspector.tsx";
+import { Step } from "../../kit/inspector-parts.tsx";
 import { Tabs } from "../../kit/tabs.tsx";
 import { Markdown } from "../../markdown.tsx";
 import { taskAddress } from "../../shell/address.ts";
@@ -51,7 +52,10 @@ const STATUS = new Map(
 
 const statusWord = (status: string) => STATUS.get(status) ?? status;
 
-/** The rows of some transitions; the one that is shown says so. */
+/**
+ * The rows of some transitions. Numbered, they are the ways out of one stage in the order they
+ * are tried in, each with its rule; the one that is shown says so.
+ */
 export function TransitionRows(props: {
   readonly edges: readonly DrawnEdge[];
   readonly viewing?: string;
@@ -60,21 +64,26 @@ export function TransitionRows(props: {
 }) {
   const { edges, viewing, numbered = false, onSelect } = props;
   if (edges.length === 0) return <PanelNote>None.</PanelNote>;
-  return edges.map((edge, at) => {
-    const order = numbered ? `${at + 1} of ${edges.length}` : "";
-    const rule = edge.when ?? (numbered ? "no condition" : "");
-    return (
+  return edges.map((edge, at) =>
+    numbered ? (
+      <Step
+        key={edge.id}
+        number={at + 1}
+        name={transitionName(edge)}
+        note={edge.when ?? "No condition."}
+        current={edge.id === viewing}
+        onPick={() => onSelect(edge.id)}
+      />
+    ) : (
       <PickRow
         key={edge.id}
         icon="transition"
         name={transitionName(edge)}
-        note={[order, rule].filter((part) => part !== "").join(" · ")}
-        tag={edge.id === viewing ? "Viewing" : undefined}
-        current={edge.id === viewing}
+        note={edge.when}
         onPick={() => onSelect(edge.id)}
       />
-    );
-  });
+    ),
+  );
 }
 
 export const Prose = (props: { readonly text: string | undefined }) =>
@@ -187,9 +196,16 @@ export function Visits(props: {
   ));
 }
 
-/** The body of the panel under its tabs. With one view there is one tab, as the design has it. */
+/** One view of the panel: its name, what it shows, and how many it holds. */
+export type View = readonly [string, ReactNode, (number | undefined)?];
+
+/**
+ * The body of the panel under its tabs. With one view there is one tab, as the design has it.
+ * `later` are views of the design that are not built: their tabs are there, and off.
+ */
 export function Views(props: {
-  readonly views: readonly (readonly [string, ReactNode])[];
+  readonly views: readonly View[];
+  readonly later?: readonly string[];
 }) {
   const [shown, setShown] = useState(props.views[0]?.[0] ?? "");
   return (
@@ -197,11 +213,21 @@ export function Views(props: {
       label="Views of what is chosen"
       value={shown}
       onChange={setShown}
-      items={props.views.map(([label, content]) => ({
-        value: label,
-        label,
-        content,
-      }))}
+      items={[
+        ...props.views.map(([label, content, count]) => ({
+          value: label,
+          label,
+          content,
+          count,
+        })),
+        ...(props.later ?? []).map((label) => ({
+          value: label,
+          label,
+          content: null,
+          disabled: true,
+          hint: "Not built yet",
+        })),
+      ]}
     />
   );
 }
@@ -281,7 +307,7 @@ export function ToFix({ map }: { readonly map: FactoryMapData }) {
 }
 
 export function opensWords(gate: GateData): string {
-  if (gate.opens === "when") return `Opens when: ${gate.when ?? ""}`;
-  if (gate.opens === "openIf") return "Opens when a command says so";
-  return "Opens each time";
+  if (gate.opens === "when") return `opens when: ${gate.when ?? ""}`;
+  if (gate.opens === "openIf") return "opens when a command says so";
+  return "opens on every task";
 }

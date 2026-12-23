@@ -1,6 +1,6 @@
 /** The panel of a stage, and of a scope: what it does, how it is set up, and the tasks at it. */
+import type { ReactNode } from "react";
 import { NotBuiltYet } from "../../kit/button.tsx";
-import { Icon } from "../../kit/icon.tsx";
 import { IconField } from "../../kit/icon-field.tsx";
 import {
   FieldCard,
@@ -11,10 +11,16 @@ import {
   PickRow,
   StageTile,
 } from "../../kit/inspector.tsx";
+import {
+  Overline,
+  RowEnd,
+  Stats,
+  WorkerCard,
+} from "../../kit/inspector-parts.tsx";
 import type { DrawnEdge, DrawnNode } from "./layout/geometry.ts";
 import { gateId, stageId } from "./layout/layout.ts";
 import { lookOfGate, lookOfStage, lookWords } from "./looks.ts";
-import { listed, plural, transitionsOf } from "./model.ts";
+import { gatesOf, listed, transitionsOf } from "./model.ts";
 import {
   opensWords,
   type PaneProps,
@@ -32,18 +38,46 @@ const SESSION = {
   fresh: "A new conversation at each visit",
 } as const;
 
-function runsOn(stage: StageData): string {
+function runsOn(stage: StageData): string[] {
   if (stage.reviewers !== undefined)
-    return "The reviewer is chosen for each task";
-  return [stage.adapter, stage.model, stage.reasoningLevel]
-    .filter(Boolean)
-    .join(" · ");
+    return ["The reviewer is chosen for each task"];
+  return [stage.adapter, stage.model, stage.reasoningLevel ?? ""].filter(
+    (word) => word !== "",
+  );
+}
+
+/** What the design has no card for, as the factory's files set it: a list that folds. */
+function Settings({ stage }: { readonly stage: StageData }) {
+  const rows: (readonly [string, string])[] = [
+    ["Session", `${SESSION[stage.conversation]} · ${stage.session}`],
+  ];
+  if (stage.review !== undefined)
+    rows.push([
+      "Review",
+      `Reviews the change, up to ${Math.round(stage.review.maxDiffBytes / 1000).toLocaleString("en-US")} kB of it`,
+    ]);
+  if (stage.proofPlan !== undefined)
+    rows.push(["Proof plan", `Approved at the gate ${stage.proofPlan.gate}`]);
+  if (stage.collectsEvidence === true)
+    rows.push(["Evidence", "Collected at this stage"]);
+  if (stage.importedFrom !== undefined)
+    rows.push(["Comes from", stage.importedFrom]);
+  return (
+    <Fold title="Settings" count={rows.length}>
+      {rows.map(([label, value]) => (
+        <FieldCard key={label} label={label}>
+          <span>{value}</span>
+        </FieldCard>
+      ))}
+    </Fold>
+  );
 }
 
 function Config(props: {
   readonly stage: StageData;
   readonly worker: string;
   readonly outgoing: readonly DrawnEdge[];
+  readonly gates: ReactNode;
   readonly onSelect: PaneProps["onSelect"];
 }) {
   const { stage, worker, outgoing } = props;
@@ -51,52 +85,28 @@ function Config(props: {
   const chosen = lookWords(stage);
   return (
     <>
-      <IconField
-        {...lookOfStage(stage)}
-        name={chosen.name}
-        note={chosen.from}
-        action={
-          <NotBuiltYet text="Change" about={`the icon of ${stage.name}`} />
-        }
-      />
-      <FieldCard label={leaf ? "Worker" : "Orchestrated by"}>
-        <Icon name="worker" />
-        {worker}
-      </FieldCard>
-      <FieldCard label="Runs on">{runsOn(stage)}</FieldCard>
-      <FieldCard label="Session">
-        {SESSION[stage.conversation]} · {stage.session}
-      </FieldCard>
-      <FieldCard label="Limits">
-        {plural(stage.maxVisits, "visit")} ·{" "}
-        {plural(stage.maxAttempts, "attempt")}
-      </FieldCard>
-      {stage.review !== undefined && (
-        <FieldCard label="Review">
-          Reviews the change, up to{" "}
-          {Math.round(stage.review.maxDiffBytes / 1000).toLocaleString("en-US")}{" "}
-          kB of it
-        </FieldCard>
-      )}
-      {stage.proofPlan !== undefined && (
-        <FieldCard label="Proof plan">
-          Approved at the gate {stage.proofPlan.gate}
-        </FieldCard>
-      )}
-      {stage.collectsEvidence === true && (
-        <FieldCard label="Evidence">Collected at this stage</FieldCard>
-      )}
-      {stage.importedFrom !== undefined && (
-        <FieldCard label="Comes from">{stage.importedFrom}</FieldCard>
-      )}
+      <Overline>{leaf ? "Worker" : "Orchestrated by"}</Overline>
+      <WorkerCard name={worker} chips={runsOn(stage)} />
       {leaf && (
         <Fold title="Prompt" open>
           <Prompt text={stage.prompt} />
         </Fold>
       )}
-      <Fold title="Transitions" count={outgoing.length} open>
+      <Fold
+        title="Transitions"
+        count={outgoing.length}
+        note="in priority order"
+        open
+      >
         <TransitionRows edges={outgoing} numbered onSelect={props.onSelect} />
       </Fold>
+      <Fold title="Inputs" open>
+        <Prose text={stage.inputs} />
+      </Fold>
+      <Fold title="Outputs" open>
+        <Prose text={stage.outputs} />
+      </Fold>
+      {props.gates}
       <Fold title="Checks" count={stage.checks.length}>
         {stage.checks.length === 0 && <PanelNote>None.</PanelNote>}
         {stage.checks.map((check) => (
@@ -108,14 +118,35 @@ function Config(props: {
           />
         ))}
       </Fold>
-      <Fold title="Inputs">
-        <Prose text={stage.inputs} />
+      <Fold title="Icon" note={chosen.name}>
+        <IconField
+          {...lookOfStage(stage)}
+          name={chosen.name}
+          note={chosen.from}
+          action={
+            <NotBuiltYet text="Change" about={`the icon of ${stage.name}`} />
+          }
+        />
       </Fold>
-      <Fold title="Outputs">
-        <Prose text={stage.outputs} />
-      </Fold>
+      <Settings stage={stage} />
+      <FoldLater title="Entry conditions" />
+      <FoldLater title="Exit conditions" />
       <FoldLater title="Permissions" />
       {stage.reviewers !== undefined && <FoldLater title="Reviewers" />}
+      <Stats
+        items={[
+          {
+            label: "Max visits",
+            value: String(stage.maxVisits),
+            note: "of a task",
+          },
+          {
+            label: "Max attempts",
+            value: String(stage.maxAttempts),
+            note: "per visit",
+          },
+        ]}
+      />
     </>
   );
 }
@@ -135,11 +166,14 @@ export function StagePane(props: PaneProps & { readonly node: DrawnNode }) {
   const entries = transitions.filter(
     (e) => e.scope === stage.name && e.source === "start",
   );
-  const nested = listed(blueprint, drawing).filter((row) =>
+  const nested = listed(blueprint, drawing, props.live).filter((row) =>
     scope?.stages.some((name) => stageId(name) === row.id),
   );
+  const waiting = gatesOf(blueprint, props.live).filter(
+    (row) => row.stage === stage.name,
+  );
   const gates = (
-    <Fold title="Human gates" count={stage.gates.length} open={leaf}>
+    <Fold title="Human gates" count={stage.gates.length} open>
       {stage.gates.length === 0 && <PanelNote>None.</PanelNote>}
       {stage.gates.map((gate) => (
         <PickRow
@@ -147,25 +181,35 @@ export function StagePane(props: PaneProps & { readonly node: DrawnNode }) {
           {...lookOfGate(gate)}
           name={gate.name}
           note={opensWords(gate)}
+          end={
+            <RowEnd
+              waiting={waiting.find((row) => row.name === gate.name)?.waiting}
+            />
+          }
           onPick={() => onSelect(gateId(stage.name, gate.name))}
         />
       ))}
     </Fold>
   );
+  const tasks = props.live?.stages[stage.name]?.tasks;
   const overview = leaf ? (
     <>
+      <Stats
+        items={[
+          {
+            label: "Tasks",
+            value:
+              props.live === undefined
+                ? undefined
+                : (tasks ?? 0).toLocaleString("en-US"),
+          },
+          { label: "Median time" },
+          { label: "Sent back" },
+        ]}
+      />
       {stage.description !== undefined && (
         <PanelNote>{stage.description}</PanelNote>
       )}
-      <Fold title="Prompt" open>
-        <Prompt text={stage.prompt} />
-      </Fold>
-      <Fold title="Transitions" count={outgoing.length}>
-        <TransitionRows edges={outgoing} numbered onSelect={onSelect} />
-      </Fold>
-      <Fold title="Outputs">
-        <Prose text={stage.outputs} />
-      </Fold>
       {gates}
       <FoldLater title="Entry conditions" />
       <FoldLater title="Exit conditions" />
@@ -183,6 +227,8 @@ export function StagePane(props: PaneProps & { readonly node: DrawnNode }) {
             {...row.look}
             name={row.name}
             leads={row.leads}
+            count={row.count}
+            mark={row.mark}
             onPick={() => onSelect(row.id)}
           />
         ))}
@@ -203,7 +249,7 @@ export function StagePane(props: PaneProps & { readonly node: DrawnNode }) {
       label={`About the stage ${stage.name}`}
       shows={node.id}
       title={stage.displayName ?? stage.name}
-      sub={`Orchestrated by ${worker}`}
+      sub={`${leaf ? "Stage" : "Scope"}${stage.scope === "root" ? "" : ` in ${stage.scope}`} · ${leaf ? "worker" : "orchestrated by"} ${worker}`}
       tile={<StageTile {...lookOfStage(stage)} />}
       onClose={props.onClose}
     >
@@ -217,6 +263,7 @@ export function StagePane(props: PaneProps & { readonly node: DrawnNode }) {
               stage={stage}
               worker={worker}
               outgoing={outgoing}
+              gates={gates}
               onSelect={onSelect}
             />,
           ],
@@ -235,6 +282,7 @@ export function StagePane(props: PaneProps & { readonly node: DrawnNode }) {
                 <Visits factory={map.factory.id} stage={stage.name} />
               </Fold>
             </>,
+            tasks,
           ],
         ]}
       />

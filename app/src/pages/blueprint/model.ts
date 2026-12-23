@@ -201,29 +201,39 @@ export interface ListedRow {
   readonly name: string;
   readonly look: Look;
   readonly depth: number;
+  /** It holds stages: choosing it leads into them. */
   readonly leads: boolean;
+  /** How many tasks entered it, once that is known; a start and an end have none. */
+  readonly count?: string | undefined;
+  readonly mark?: "run" | "warn" | undefined;
 }
 
-/** Everything that is a box, in the order a task meets it: a scope, then what it holds. */
-const terminalIn = (node: DrawnNode) =>
-  (node.kind === "start" || node.kind === "end") && node.scope !== "root";
-
+/**
+ * The stages in the order a task meets them, what a scope holds after it and set in, with the
+ * start and the end of each scope. A gate is not a stage: the gates have a list of their own.
+ */
 export function listed(
   blueprint: BlueprintData,
   drawing: Drawing,
+  live?: LiveData | undefined,
 ): ListedRow[] {
   const byId = new Map(drawing.nodes.map((n) => [n.id, n]));
   const rows: ListedRow[] = [];
   const push = (node: DrawnNode | undefined, depth: number) => {
-    // A scope's own start and end are in the drawing only: the list is of what a factory names.
-    if (node === undefined || (depth > 0 && terminalIn(node))) return;
+    if (node === undefined) return;
+    const counted = node.kind === "stage" && live !== undefined;
+    const tasks = counted ? tasksAt(live, node.stage ?? "") : undefined;
     rows.push({
       id: node.id,
-      name:
-        node.kind === "start" || node.kind === "end" ? node.kind : node.label,
+      name: node.label,
       look: lookOf(node, blueprint),
       depth,
       leads: node.kind === "scope",
+      count: tasks === undefined ? undefined : tasksText(tasks),
+      mark:
+        node.kind === "stage"
+          ? markOf(node.stage ?? "", live)?.mark
+          : undefined,
     });
   };
   const walk = (scopeName: string, depth: number) => {
@@ -234,13 +244,50 @@ export function listed(
       if (stage === undefined) continue;
       push(byId.get(stageId(name)), depth);
       if (stage.kind === "scope") walk(name, depth + 1);
-      for (const gate of stage.gates)
-        push(byId.get(`gate:${name}/${gate.name}`), depth);
     }
     push(byId.get(`end:${scopeName}`), depth);
   };
   walk("root", 0);
   return rows;
+}
+
+export interface GateRow {
+  readonly id: string;
+  readonly name: string;
+  readonly stage: string;
+  readonly scope: string;
+  readonly look: Look;
+  /** Tasks that wait on a person at its stage, where the stage has this gate alone. */
+  readonly waiting: number;
+}
+
+/** Every gate of the blueprint, in the order of the stages. */
+export function gatesOf(
+  blueprint: BlueprintData,
+  live: LiveData | undefined,
+): GateRow[] {
+  return blueprint.stages.flatMap((stage) =>
+    stage.gates.map((gate) => ({
+      id: `gate:${stage.name}/${gate.name}`,
+      name: gate.name,
+      stage: stage.name,
+      scope: stage.scope,
+      look: lookOf(
+        {
+          kind: "gate",
+          stage: stage.name,
+          gate: gate.name,
+        },
+        blueprint,
+      ),
+      waiting:
+        stage.gates.length === 1
+          ? (live?.positions.filter(
+              (p) => p.stage === stage.name && p.status === "waiting_gate",
+            ).length ?? 0)
+          : 0,
+    })),
+  );
 }
 
 export const transitionsOf = (drawing: Drawing) =>

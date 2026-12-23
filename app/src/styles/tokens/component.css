@@ -120,6 +120,7 @@
   --ofs-pad-inspector-body: 14px 18px 22px;
   --ofs-pad-inspector-row: 6px 4px;
   --ofs-size-inspector-tile: 30px;
+  --ofs-size-inspector-row: 40px;
   /* The paper on a canvas that has no drawing: as wide as a line reads well. */
   --ofs-size-sheet: 640px;
 

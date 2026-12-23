@@ -15,6 +15,7 @@ export type Hue =
   | "security"
   | "neutral"
   | "ok"
+  | "gate"
   | "tile-teal"
   | "tile-sand"
   | "tile-plum"
