@@ -60,6 +60,8 @@ const opened = async (page: Page, words: RegExp) => {
   await expect
     .poll(() => page.locator("main").innerText(), { timeout: 10_000 })
     .toMatch(words);
+  // The letters of code come with their own font: a box is measured once it is there.
+  await page.evaluate("document.fonts.ready.then(() => true)");
   await settled(page);
 };
 
@@ -149,7 +151,7 @@ describe("a command that waits", () => {
       await opened(page, /Runs again in/);
       const [head] = await boxesOf(page, ".ofs-wait-head");
       const tiles = await boxesOf(page, ".ofs-wait-tile");
-      const bars = await boxesOf(page, ".ofs-wait-strip > *");
+      const bars = await boxesOf(page, ".ofs-wait-strip > [role=img] > span");
       expect(head?.height).toBe(51);
       expect(tiles.map(({ height }) => height)).toEqual([75, 75, 75]);
       expect(

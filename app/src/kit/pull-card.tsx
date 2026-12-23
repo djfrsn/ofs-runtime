@@ -37,7 +37,11 @@ export function PullCard(props: {
             <b>#{props.number}</b>
             {props.title === undefined ? (
               <Tooltip text="Not built yet">
-                <span className="ofs-pull-untitled" tabIndex={0}>
+                <span
+                  className="ofs-pull-untitled"
+                  tabIndex={0}
+                  aria-disabled="true"
+                >
                   Pull request
                   <span className="kit-spoken">: its title is not read</span>
                 </span>
@@ -121,7 +125,9 @@ export const PullCheckOff = (props: { readonly text: string }) => (
   <li className="ofs-pull-check" data-off="true">
     <span className="ofs-pull-check-mark" />
     <Tooltip text="Not built yet">
-      <span tabIndex={0}>{props.text}</span>
+      <span tabIndex={0} aria-disabled="true">
+        {props.text}
+      </span>
     </Tooltip>
   </li>
 );

@@ -135,7 +135,12 @@ export const WaitChip = (props: {
 }) =>
   props.end === "off" ? (
     <Tooltip text="Not built yet">
-      <span className="ofs-wait-chip" data-end="off" tabIndex={0}>
+      <span
+        className="ofs-wait-chip"
+        data-end="off"
+        tabIndex={0}
+        aria-disabled="true"
+      >
         <span />
         {props.text}
       </span>
@@ -162,9 +167,13 @@ export const WaitOutcomes = (props: {
       <div key={row.when} data-off={row.off || undefined}>
         <dt>{row.when}</dt>
         {row.off ? (
-          <Tooltip text="Not built yet">
-            <dd tabIndex={0}>{row.then}</dd>
-          </Tooltip>
+          <dd>
+            <Tooltip text="Not built yet">
+              <span tabIndex={0} aria-disabled="true">
+                {row.then}
+              </span>
+            </Tooltip>
+          </dd>
         ) : (
           <dd>{row.then}</dd>
         )}
