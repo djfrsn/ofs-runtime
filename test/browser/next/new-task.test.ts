@@ -345,6 +345,15 @@ describe("what a person does there", () => {
   });
 });
 
+/** A promise that waits until it is told to go on. */
+function held() {
+  let resolve = () => {};
+  const promise = new Promise<void>((go) => {
+    resolve = go;
+  });
+  return { promise, resolve: () => resolve() };
+}
+
 /** Everything of the page that has a place, but the chip whose words the server gives. */
 const PLACED =
   "main h1, .kit-request, .kit-request-text, .kit-request-tool, .kit-request-note, .kit-request-send, .kit-suggestion, main .kit-field, main .kit-input, main .ofs-text, .kit-stage-drawing";
@@ -363,10 +372,7 @@ describe("over the fixture home", () => {
   });
 
   it("what the server says, first and later, moves nothing of the page", async () => {
-    let answer = () => {};
-    const answered = new Promise<void>((resolve) => {
-      answer = resolve;
-    });
+    const answered = held();
     let repositories: string[] | undefined;
     await on(
       `/${factory("storefront")}/new-task`,
@@ -378,7 +384,7 @@ describe("over the fixture home", () => {
         const was = await boxesOf(page, PLACED);
         // The title, the box with its parts, three suggestions, three fields and the drawing.
         expect(was.length).toBeGreaterThan(17);
-        answer();
+        answered.resolve();
         await expect.poll(() => pick.innerText()).not.toBe("loading");
         await settled(page);
         expect(await boxesOf(page, PLACED)).toEqual(was);
@@ -394,7 +400,7 @@ describe("over the fixture home", () => {
       {
         before: async (page) => {
           await page.route("**/api/overview", async (route) => {
-            await answered;
+            await answered.promise;
             const response = await route.fetch();
             const overview = await response.json();
             if (repositories !== undefined)
