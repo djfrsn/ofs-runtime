@@ -57,6 +57,8 @@ started them read only their stage times.
 3. **Look inside, on a schedule.** At least every 30 minutes while a task runs, read for each
    running task: how long its current turn has lasted, how many times its agent has run the whole
    suite in that turn, and when it last changed a file. Read the machine's load with them.
+   A load the running work does not explain is a finding, not a number: list the busiest
+   processes and who started them before anything else is started.
 4. **Limits that mean "act now", not "keep waiting".**
    - A turn longer than 45 minutes: read what the agent is doing.
    - More than two whole-suite runs in one turn, or 20 minutes with test runs and no file
