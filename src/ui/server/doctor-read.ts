@@ -126,7 +126,7 @@ function viewOf(
 ): DoctorCheckView {
   const said = clean(withoutFolder ?? detail)
     // What the command's flag leaves out, the read leaves out when it is asked for no probe.
-    .replaceAll("--offline", "no ?probe=1");
+    .replaceAll("(--offline)", "(no ?probe=1)");
   const { message, fix } = messageAndFix(status, said);
   const view: DoctorCheckView = {
     name: cut(clean(check)),

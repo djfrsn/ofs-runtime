@@ -158,7 +158,7 @@ async function checkDelivery(
   if (offline) add("ok", `${name} delivery`, `${NOT_OFFLINE}: gh auth status`);
   else {
     const result = await checkGhSignIn(env, forgeHost, host.cwd);
-    add(result.status, `${name} delivery`, result.detail);
+    add(result.status, `${name} delivery`, result.detail, result.withoutFolder);
   }
   await checkFactoryIdentities(
     host,

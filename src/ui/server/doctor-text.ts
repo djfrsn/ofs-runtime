@@ -7,20 +7,55 @@ import { homedir, tmpdir } from "node:os";
 import { isAbsolute } from "node:path";
 import { withEnvFile } from "../../exec/home.js";
 import { isObject, isString } from "../../load/json.js";
-import { scrubPaths } from "../../model/commands.js";
 import type { MachineConfig } from "../../registry/config.js";
 import type { DoctorCheckView } from "./api/doctor-types.js";
 
 /** An address. It holds slashes and is no folder. */
 const ADDRESS = /(\bhttps?:\/\/[^\s'"`(),;<>]+)/;
 
+/** How an absolute path starts: `/`, `~/`, `~name/`, `C:\` or `\\`. */
+const START = String.raw`(?:~[\w.-]*|[A-Za-z]:)?[/\\]`;
+/**
+ * The rest of a path, once it has started. A name in it may hold a space, so it goes on to the last
+ * separator of its clause and then to the end of that word. Words between two paths of one clause
+ * may go with them: too much is taken out rather than a piece of a folder left in. It stops before
+ * another path that starts after a space, at `: `, and at a character no path here holds.
+ */
+const REST = [
+  String.raw`(?:(?:[^\s"${"`"};<>:$]|:(?!\s)|\$(?!OFS_HOME)|<credential>`,
+  String.raw`|[^\S\r\n](?!~?[/\\]|[A-Za-z]:[/\\]))*[/\\])?`,
+  String.raw`(?:[^\s'"${"`"}(),;\]<>]|<credential>)*`,
+].join("");
+
+/** A path in quotes ends where they do, whatever it holds. */
+const QUOTED_PATH = new RegExp(
+  String.raw`(?<=(['"${"`"}]))${START}[^\r\n]*?(?=\1)`,
+  "gu",
+);
+/** Not a slash inside a relative path (`node_modules/bin`, `./x`) or alone (`a / b`). */
+const BARE_PATH = new RegExp(
+  String.raw`(?<![\p{L}\p{N}_.*])(?:${START}|<credential>[/\\])(?=[^\s'"${"`"}(),;\]>])${REST}`,
+  "gu",
+);
+
+/** What stands for a path; the full stop or colon after it is the sentence's. */
+const asPath = (path: string) => `<path>${/[.:]*$/.exec(path)?.[0] ?? ""}`;
+
 /** `text` with every absolute path replaced, addresses left alone. */
 export function withoutPaths(text: string): string {
   return text
     .split(ADDRESS)
-    .map((part, index) => (index % 2 === 1 ? part : scrubPaths(part)))
+    .map((part, index) =>
+      index % 2 === 1
+        ? part
+        : part.replace(QUOTED_PATH, asPath).replace(BARE_PATH, asPath),
+    )
     .join("");
 }
+
+/** A known path in a pattern, and not as the start of a longer name (`/srv/a` in `/srv/ab`). */
+const known = (path: string) =>
+  `${path.replace(/[\\^$.*+?()[\]{}|/]/g, String.raw`\$&`)}${String.raw`(?![\p{L}\p{N}_-]|\.[\p{L}\p{N}])`}`;
 
 /** A variable whose value is taken for a credential, by its name. */
 const CREDENTIAL_NAME = /TOKEN|KEY|SECRET|PASS|CREDENTIAL|AUTH|COOKIE|_PAT$/i;
@@ -71,14 +106,15 @@ function credentials(
 }
 
 /**
- * The folders this machine is known to have. `withoutPaths` finds a path by its shape and stops
- * at a space, so a known one is taken out whole first. One of a single name (`/bin`) is left to
- * it, since that is also a piece of `node_modules/bin`.
+ * The folders this machine is known to have. `withoutPaths` finds a path by its shape and cannot
+ * tell a space in its last name from the end of it, so a known one is taken out first. One of a
+ * single name (`/bin`) is left to it, since that is also a piece of `node_modules/bin`.
  */
 function folders(config: MachineConfig | undefined): string[] {
-  return [homedir(), tmpdir(), process.cwd(), ...textsIn(config)].filter(
-    (path) => isAbsolute(path) && /[\\/].+[\\/\s]/.test(path),
-  );
+  return [homedir(), tmpdir(), process.cwd(), ...textsIn(config)]
+    .filter((path) => isAbsolute(path))
+    .map((path) => path.replace(/[\\/]+$/, ""))
+    .filter((path) => /[\\/].+[\\/\s]/.test(path));
 }
 
 const longestFirst = (texts: readonly string[]) =>
@@ -91,7 +127,12 @@ export function cleaner(
   env: NodeJS.ProcessEnv,
 ): (text: string) => string {
   const secret = longestFirst(credentials(config, env));
-  const known = longestFirst(folders(config));
+  const atHome = new RegExp(known(home), "gu");
+  const paths = longestFirst(folders(config)).map((path) => ({
+    path,
+    // With all that is under it: `<path>/.ssh` would still name a folder.
+    whole: new RegExp(String.raw`${known(path)}(?:(?=[/\\])${REST})?`, "gu"),
+  }));
   return (text) => {
     let out = text;
     for (const value of secret) out = out.replaceAll(value, "<credential>");
@@ -99,8 +140,9 @@ export function cleaner(
       out = out.replace(form, "<credential>");
     out = out.replace(ADDRESS_SIGN_IN, "$1").replace(ADDRESS_QUERY, "$1");
     // By the name every document gives it: a fix may say to write a file there.
-    out = out.replaceAll(home, () => "$OFS_HOME");
-    for (const path of known) out = out.replaceAll(path, "<path>");
+    out = out.replace(atHome, () => "$OFS_HOME");
+    for (const { path, whole } of paths)
+      if (out.includes(path)) out = out.replace(whole, asPath);
     return withoutPaths(out);
   };
 }

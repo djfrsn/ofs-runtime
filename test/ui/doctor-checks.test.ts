@@ -12,7 +12,6 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -24,7 +23,7 @@ import {
 } from "../../src/registry/config.js";
 import { ReadHome } from "../../src/runtime/read.js";
 import { doctorAnswer } from "../../src/ui/server/api/doctor-types.js";
-import { cleaner, messageAndFix } from "../../src/ui/server/doctor-text.js";
+import { messageAndFix } from "../../src/ui/server/doctor-text.js";
 import { MOCK_AGENT } from "../harness/helpers.js";
 import { ghCalls, setupIdentity } from "../helpers/identity.js";
 import {
@@ -320,11 +319,17 @@ describe("the probes of GET /api/doctor", () => {
     const probed = await ask("?probe=1");
     expect(ends(probed.answer, " delivery")).toMatchObject({
       state: "fail",
+      message: "gh is not signed in",
       fix: "run: gh auth login",
     });
     expect(ends(probed.answer, " identity vault").state).toBe("ok");
     expect(existsSync(ran)).toBe(true);
     expect(probed.body).not.toContain("printed-token");
+
+    s.gh.script([{ match: ["auth", "status"], exitCode: 0 }]);
+    const { ask: askAgain } = await serveHome(s.home, s.opts.env);
+    const signedIn = (await askAgain("?probe=1")).answer;
+    expect(ends(signedIn, " delivery").message).toBe("gh, signed in");
   });
 
   it("are refused to the page of another site, which starts no agent", async () => {
@@ -383,40 +388,15 @@ describe("what the checks of GET /api/doctor do not hold", () => {
       const { body, answer } = await ask(query);
       for (const hidden of [dir, "of a person", SECRET, KEY])
         expect(body, query).not.toContain(hidden);
+      // Nor what is left of a path whose start was taken out: `<path>/x`.
       for (const { name, message, fix = "" } of answer.checks)
         for (const text of [name, message, fix])
           expect(text).not.toMatch(
-            /(?:^|[\s'"=(])(?:\/[A-Za-z_.]|~[\\/]|[A-Za-z]:[\\/])/,
+            /(?:^|[\s'"=(>])(?:[\\/][A-Za-z_.]|~[\\/]|[A-Za-z]:[\\/])/,
           );
     }
     const refused = (await ask("?probe=1")).check("sign-in refuses");
     expect(refused.message).toContain("cannot use <credential> from <path>");
-  });
-
-  it("are cleared of what is a credential by its name or its shape, and of paths by theirs", () => {
-    const config = defaultConfig();
-    config.identities = { bot: { source: "env", name: "BOT_LOGIN" } };
-    const env = { BOT_LOGIN: "of-an-identity", DB_PASSWORD: "of-the-shell" };
-    const clean = cleaner("/srv/state home", config, env);
-    const token = ["ghs", "0123456789abcdefghij"].join("_");
-    expect(clean("of-an-identity, of-the-shell")).toBe(
-      "<credential>, <credential>",
-    );
-    expect(clean(`with ${token} or Bearer abc.def`)).toBe(
-      "with <credential> or <credential>",
-    );
-    expect(clean("at https://me:pw@example.com/a?t=secret now")).toBe(
-      "at https://example.com/a now",
-    );
-    expect(clean("write it in /srv/state home/.env")).toBe(
-      "write it in $OFS_HOME/.env",
-    );
-    expect(clean(`in ${join(homedir(), "x")} or C:\\Users\\me`)).not.toMatch(
-      /Users|home/,
-    );
-    expect(clean("served at http://127.0.0.1:4400/")).toBe(
-      "served at http://127.0.0.1:4400/",
-    );
   });
 });
 

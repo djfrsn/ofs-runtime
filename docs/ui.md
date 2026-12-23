@@ -100,8 +100,8 @@ in the order the command prints them (`checks`): the `name` of each, its `state`
 
 - **`GET /api/doctor`** makes the checks that reach nothing outside this machine, as
   `ofs doctor --offline` does. It runs `git` on this machine and starts no agent, no `gh` and no
-  program that prints a token; the line of each check it left out says "not checked (no ?probe=1)",
-  with the state `ok`, as the command has it.
+  program that prints a token; the line of each check it left out says what was not done and
+  "(no ?probe=1)", with the state `ok`, as the command has it.
 - **`GET /api/doctor?probe=1`** makes those too: it opens a session with each agent that is used,
   with no prompt, asks `gh auth status`, and asks each identity a factory names for its token.
   `probed` says which of the two an answer is. The page of another site cannot ask for a probe
@@ -112,8 +112,9 @@ in the order the command prints them (`checks`): the `name` of each, its `state`
   repository's own factory an answer without a probe took 30 to 53 ms when the checks were made
   and 2 ms when they were kept.
 - **Folders and credentials are taken out** of every line: the home is `$OFS_HOME`, any other
-  folder `<path>`, and a value that a variable's name or its own form says is a credential
-  `<credential>`.
+  absolute path is `<path>` with all that is under it, and a value that a variable's name or its
+  own form says is a credential is `<credential>`. A path may hold spaces, so the words between
+  one and a later slash of the same clause may go with it.
 - **The answer is bounded**: at most 200 entries of each list and 400 characters of each text.
   Failed checks are kept before warnings, and warnings before the rest; `leftOut` counts what was
   left out.

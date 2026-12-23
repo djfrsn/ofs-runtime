@@ -20,6 +20,8 @@ const GH_STACK_EXTENSION = "the gh stack extension (github/gh-stack)";
 export interface DeliveryCheck {
   status: "ok" | "fail";
   detail: string;
+  /** `detail` without the folder a program is in, for a reader who may see none. */
+  withoutFolder?: string;
 }
 
 /** Whether the stage declares a delivery (a malformed value is `ofs validate`'s to report). */
@@ -132,10 +134,13 @@ export async function checkGhSignIn(
     timeoutMs: PROGRAM_TIMEOUT_MS,
   });
   const where = host === undefined ? "" : ` for ${host}`;
-  if (result.code === 0)
-    return { status: "ok", detail: `${gh}, signed in${where}` };
+  const isIn = result.code === 0;
+  const said = isIn
+    ? `, signed in${where}`
+    : ` is not signed in${where}; run: gh auth login${host === undefined ? "" : ` --hostname ${host}`}`;
   return {
-    status: "fail",
-    detail: `${gh} is not signed in${where}; run: gh auth login${host === undefined ? "" : ` --hostname ${host}`}`,
+    status: isIn ? "ok" : "fail",
+    detail: `${gh}${said}`,
+    withoutFolder: `gh${said}`,
   };
 }
