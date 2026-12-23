@@ -1,0 +1,34 @@
+/*
+ * Layer 3, for one part: what `kit/file-view.css` alone uses, the files of a factory as a tree
+ * beside the text of one of them.
+ */
+:root {
+  --ofs-size-file-tree: 260px;
+  --ofs-size-file-tree-most: 300px;
+  --ofs-size-file-pane: 480px;
+  --ofs-size-file-row: 28px;
+  --ofs-size-file-indent: 16px;
+  --ofs-size-file-head: 48px;
+  --ofs-size-file-head-icon: 15px;
+  --ofs-size-file-number: 44px;
+  --ofs-size-file-chip: 28px;
+  --ofs-size-file-dot: 8px;
+  --ofs-size-file-action: 32px;
+  --ofs-size-file-check: 28px;
+  --ofs-size-file-check-column: 240px;
+  --ofs-size-file-finding: 48px;
+  --ofs-size-file-finding-text: 280px;
+  --ofs-size-file-count-type: 0.71875rem; /* 11.5px */
+  --ofs-size-file-name-type: 0.78125rem; /* 12.5px */
+  --ofs-line-file-code: 1.75;
+  --ofs-pad-file-tree: 8px;
+  --ofs-pad-file-row: 0 8px;
+  --ofs-pad-file-head: 8px 16px;
+  --ofs-pad-file-code: 10px 0;
+  --ofs-pad-file-line: 16px;
+  --ofs-pad-file-number: 14px;
+  --ofs-pad-file-badge: 2px 8px;
+  --ofs-pad-file-chip: 0 12px;
+  --ofs-pad-file-finding: 8px 12px;
+  --ofs-pad-file-said: 24px 16px;
+}

@@ -12,9 +12,11 @@ export const PAGES = [
   "inbox",
   "tasks",
   "blueprint",
+  "workers",
   "metrics",
   "benchmarks",
   "improvement",
+  "definition",
   "settings",
   "new-task",
 ] as const;

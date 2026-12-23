@@ -75,8 +75,8 @@ runner is online, which opens what that means and the command that starts one; t
 version. While the page does not hear of changes it says so there ("Paused since 10:42 · retrying").
 
 **Drawn and not built yet.** These are where the design has them, greyed, with the tooltip "Not
-built yet", and lead nowhere: the search beside the Dashboard, and in every factory Workers,
-Automations, Scorers and Factory definition.
+built yet", and lead nowhere: the search beside the Dashboard, and in every factory
+Automations and Scorers.
 
 The frame reads two routes of its own besides `/api/overview`, both only after the overview has
 answered, so nothing new is asked before the frame is drawn: `GET /api/frame` (the version, the

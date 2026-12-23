@@ -20,13 +20,13 @@ test("the pages come in the order of the design; one that is not built has no ad
     ["New task", `/${FACTORY}/new-task`],
     ["Tasks", `/${FACTORY}/tasks`],
     ["Blueprint", `/${FACTORY}/blueprint`],
-    ["Workers", undefined],
+    ["Workers", `/${FACTORY}/workers`],
     ["Automations", undefined],
     ["Scorers", undefined],
     ["Self-improvement", `/${FACTORY}/improvement`],
     ["Benchmarks", `/${FACTORY}/benchmarks`],
     ["Metrics", `/${FACTORY}/metrics`],
-    ["Factory definition", undefined],
+    ["Factory definition", `/${FACTORY}/definition`],
     ["Factory settings", `/${FACTORY}/settings`],
   ]);
 });

@@ -1,0 +1,463 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/file-view.css";
+
+/* The line of chips over the files: where they are from, whether they are valid, how fresh. */
+.kit-file-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ofs-space-2);
+}
+
+.kit-file-chip {
+  display: inline-flex;
+  box-sizing: border-box;
+  height: var(--ofs-size-file-chip);
+  align-items: center;
+  padding: var(--ofs-pad-file-chip);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-note);
+  font-size: var(--ofs-size-file-name-type);
+  gap: var(--ofs-space-2);
+  white-space: nowrap;
+}
+
+.kit-file-chip .kit-icon {
+  color: var(--ofs-ink-500);
+}
+
+.kit-file-chip[data-tone] {
+  border-color: transparent;
+  border-radius: var(--ofs-radius-pill);
+  font: var(--ofs-text-note);
+  font-weight: var(--ofs-text-label-weight);
+}
+
+.kit-file-chip[data-tone="ok"] {
+  background: var(--ofs-status-ok-bg);
+  color: var(--ofs-status-ok-ink);
+}
+
+.kit-file-chip[data-tone="ok"] .kit-icon {
+  color: var(--ofs-status-ok);
+}
+
+.kit-file-chip[data-tone="warn"] {
+  background: var(--ofs-status-warn-bg);
+  color: var(--ofs-status-warn-ink);
+}
+
+.kit-file-chip[data-tone="fail"] {
+  background: var(--ofs-status-fail-bg);
+  color: var(--ofs-status-fail-ink);
+}
+
+.kit-file-chip[data-tone] .kit-icon {
+  color: inherit;
+}
+
+.kit-file-fresh {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: auto;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  gap: var(--ofs-space-2);
+}
+
+.kit-file-fresh-dot {
+  width: var(--ofs-size-file-dot);
+  height: var(--ofs-size-file-dot);
+  flex: none;
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-ink-disabled);
+}
+
+.kit-file-off {
+  color: var(--ofs-ink-quiet);
+  cursor: default;
+}
+
+/* The tree beside the text of one file. */
+.kit-files {
+  display: flex;
+  overflow: hidden;
+  flex-wrap: wrap;
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+}
+
+.kit-file-tree {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: var(--ofs-size-file-tree-most);
+  flex: 1 1 var(--ofs-size-file-tree);
+  padding: var(--ofs-pad-file-tree);
+  border-inline-end: var(--ofs-border-width) solid var(--ofs-line-quiet);
+  background: var(--ofs-surface-row);
+}
+
+.kit-file-tree ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kit-file-row {
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--ofs-size-file-row);
+  align-items: center;
+  padding: var(--ofs-pad-file-row);
+  padding-inline-start: var(--ofs-space-2);
+  border: 0;
+  border-radius: var(--ofs-radius-sm);
+  background: none;
+  color: var(--ofs-ink-800);
+  cursor: pointer;
+  font: var(--ofs-text-mono-note);
+  font-size: var(--ofs-size-file-name-type);
+  gap: var(--ofs-space-2);
+  text-align: start;
+}
+
+.kit-file-row[data-depth="1"] {
+  padding-inline-start: calc(
+    var(--ofs-space-2) +
+    1 *
+    var(--ofs-size-file-indent)
+  );
+}
+
+.kit-file-row[data-depth="2"] {
+  padding-inline-start: calc(
+    var(--ofs-space-2) +
+    2 *
+    var(--ofs-size-file-indent)
+  );
+}
+
+.kit-file-row[data-depth="3"] {
+  padding-inline-start: calc(
+    var(--ofs-space-2) +
+    3 *
+    var(--ofs-size-file-indent)
+  );
+}
+
+.kit-file-row[data-depth="4"] {
+  padding-inline-start: calc(
+    var(--ofs-space-2) +
+    4 *
+    var(--ofs-size-file-indent)
+  );
+}
+
+.kit-file-row[data-depth="5"] {
+  padding-inline-start: calc(
+    var(--ofs-space-2) +
+    5 *
+    var(--ofs-size-file-indent)
+  );
+}
+
+.kit-file-row[data-depth="6"] {
+  padding-inline-start: calc(
+    var(--ofs-space-2) +
+    6 *
+    var(--ofs-size-file-indent)
+  );
+}
+
+.kit-file-row[data-kind="file"] {
+  color: var(--ofs-ink-700);
+}
+
+.kit-file-row:hover,
+[data-force="hover"] .kit-file-row[data-kind="file"] {
+  background: var(--ofs-surface-hover);
+}
+
+.kit-file-row[aria-current="true"] {
+  background: var(--ofs-surface-active);
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.kit-file-row:focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+.kit-file-row .kit-icon {
+  flex: none;
+  color: var(--ofs-ink-quiet);
+}
+
+.kit-file-row[data-kind="folder"] .kit-icon:nth-child(2) {
+  color: var(--ofs-ink-500);
+}
+
+.kit-file-row-name {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kit-file-row-count {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  font-size: var(--ofs-size-file-count-type);
+}
+
+.kit-file-pane {
+  min-width: 0;
+  flex: 999 1 var(--ofs-size-file-pane);
+}
+
+.kit-file-head {
+  display: flex;
+  box-sizing: border-box;
+  min-height: var(--ofs-size-file-head);
+  flex-wrap: wrap;
+  align-items: center;
+  padding: var(--ofs-pad-file-head);
+  border-block-end: var(--ofs-border-width) solid var(--ofs-line-quiet);
+  gap: var(--ofs-space-2);
+}
+
+.kit-file-head > .kit-icon {
+  width: var(--ofs-size-file-head-icon);
+  height: var(--ofs-size-file-head-icon);
+  color: var(--ofs-ink-500);
+}
+
+.kit-file-head-name {
+  overflow: hidden;
+  min-width: 0;
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-note);
+  font-size: var(--ofs-size-file-name-type);
+  font-weight: var(--ofs-text-mono-id-weight);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kit-file-head-lines {
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+}
+
+.kit-file-head-end {
+  display: flex;
+  align-items: center;
+  margin-inline-start: auto;
+  gap: var(--ofs-space-2);
+}
+
+.kit-file-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--ofs-pad-file-badge);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-sm);
+  background: var(--ofs-surface-node);
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-note);
+  gap: var(--ofs-space-1);
+  white-space: nowrap;
+}
+
+.kit-file-action {
+  height: var(--ofs-size-file-action);
+  padding: var(--ofs-pad-file-chip);
+  border: 0;
+  border-radius: var(--ofs-radius-md);
+  background: none;
+  color: var(--ofs-ink-500);
+  cursor: pointer;
+  font: var(--ofs-text-label);
+  white-space: nowrap;
+}
+
+.kit-file-action:hover {
+  background: var(--ofs-surface-hover);
+}
+
+.kit-file-action[aria-disabled="true"] {
+  background: none;
+  color: var(--ofs-ink-disabled);
+  cursor: default;
+}
+
+.kit-file-action:focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
+}
+
+/* The text of a file, a number before each line. Text, never markup. */
+.kit-code {
+  overflow-x: auto;
+  margin: 0;
+  padding: var(--ofs-pad-file-code);
+  color: var(--ofs-code-value);
+  font: var(--ofs-text-mono-code);
+  line-height: var(--ofs-line-file-code);
+}
+
+.kit-code:focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+.kit-code-line {
+  display: flex;
+  width: fit-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding-inline-end: var(--ofs-pad-file-line);
+  white-space: pre;
+}
+
+.kit-code-line[data-marked="true"] {
+  background: var(--ofs-code-highlight);
+}
+
+.kit-code-number {
+  box-sizing: border-box;
+  width: var(--ofs-size-file-number);
+  flex: none;
+  padding-inline-end: var(--ofs-pad-file-number);
+  color: var(--ofs-code-line-number);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  user-select: none;
+}
+
+.kit-code [data-token="key"] {
+  color: var(--ofs-code-key);
+}
+
+.kit-code [data-token="string"] {
+  color: var(--ofs-code-string);
+}
+
+.kit-code [data-token="comment"] {
+  color: var(--ofs-ink-quiet);
+}
+
+.kit-code [data-token="heading"] {
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.kit-file-said {
+  padding: var(--ofs-pad-file-said);
+}
+
+.kit-file-note {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  gap: var(--ofs-space-2);
+}
+
+/* What the files get wrong, and what was found in them. */
+.kit-file-findings {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  gap: var(--ofs-space-2);
+  list-style: none;
+}
+
+.kit-file-finding {
+  display: flex;
+  box-sizing: border-box;
+  min-height: var(--ofs-size-file-finding);
+  flex-wrap: wrap;
+  align-items: center;
+  padding: var(--ofs-pad-file-finding);
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-status-warn-bg);
+  gap: var(--ofs-space-3);
+}
+
+.kit-file-finding > .kit-icon {
+  flex: none;
+  color: var(--ofs-status-warn-ink);
+}
+
+.kit-file-finding[data-grave="true"] {
+  background: var(--ofs-status-fail-bg);
+}
+
+.kit-file-finding[data-grave="true"] > .kit-icon {
+  color: var(--ofs-status-fail-ink);
+}
+
+.kit-file-finding-where {
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-note);
+  font-size: var(--ofs-size-file-name-type);
+  font-weight: var(--ofs-text-card-title-weight);
+  overflow-wrap: anywhere;
+}
+
+.kit-file-finding-text {
+  min-width: 0;
+  flex: 1 1 var(--ofs-size-file-finding-text);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.kit-file-finding-code {
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-mono-note);
+}
+
+.kit-file-finding .kit-file-action {
+  border: var(--ofs-border-width) solid var(--ofs-line-node);
+  background: var(--ofs-surface-card);
+}
+
+.kit-file-checks {
+  display: grid;
+  margin: var(--ofs-space-3) 0 0;
+  padding: 0;
+  gap: 0 var(--ofs-space-4);
+  grid-template-columns: repeat(
+      auto-fill,
+      minmax(var(--ofs-size-file-check-column), 1fr)
+    );
+  list-style: none;
+}
+
+.kit-file-checks:first-child {
+  margin-top: 0;
+}
+
+.kit-file-check {
+  display: flex;
+  min-height: var(--ofs-size-file-check);
+  align-items: center;
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-space-2);
+}
+
+.kit-file-check .kit-icon {
+  color: var(--ofs-status-ok);
+}
