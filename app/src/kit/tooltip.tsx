@@ -1,6 +1,12 @@
 /** A few words about a control, shown while the pointer or the focus is on it. */
 import { Tooltip as Base } from "@base-ui/react/tooltip";
-import { type ReactElement, useId, useRef, useState } from "react";
+import {
+  type ReactElement,
+  type RefObject,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import "./tooltip.css";
 
 export function Tooltip(props: {
@@ -14,6 +20,11 @@ export function Tooltip(props: {
   readonly disabled?: boolean;
   /** Keeps it shown, for the workbench. */
   readonly open?: boolean;
+  /**
+   * Where it is drawn, for a control in a list that may hold nothing else, as a tab in its row:
+   * an element outside that list. Beside the control without it.
+   */
+  readonly within?: RefObject<HTMLElement | null>;
 }) {
   const { text, children, open = false } = props;
   const { side = "top", disabled = false } = props;
@@ -28,8 +39,10 @@ export function Tooltip(props: {
         render={children}
         aria-describedby={visible ? id : undefined}
       />
-      <span ref={place} className="kit-tooltip-place" />
-      <Base.Portal container={place}>
+      {props.within === undefined && (
+        <span ref={place} className="kit-tooltip-place" />
+      )}
+      <Base.Portal container={props.within ?? place}>
         <Base.Positioner
           className="kit-place"
           positionMethod="fixed"

@@ -94,23 +94,6 @@ export const namesPath = (command: string) =>
 export const nameOf = (path: string) =>
   path.split(/[\\/]/).findLast((part) => part !== "") ?? path;
 
-/** Where a command is run, when it is the repository: said only where the server says so. */
-export const inRepository = (place: string | undefined) =>
-  place === undefined ? "" : ", in the repository's folder";
-
-/**
- * Where a command is run, when it is the folder of the proposal's record: by its path from the
- * runtime's home, which names no folder of the machine.
- */
-export const inRecord = ({
-  recordFolder,
-}: {
-  recordFolder?: string | undefined;
-}) =>
-  recordFolder === undefined || recordFolder === ""
-    ? ", in the folder of the proposal's record"
-    : `, in the folder of the proposal's record (${recordFolder} under the runtime's home)`;
-
 /** What follows from a pattern as it stands, and more of that. */
 function nextOf(pattern: PatternData): Pick<Meter, "line" | "note"> {
   const [open] = pattern.openProposals;

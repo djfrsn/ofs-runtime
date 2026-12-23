@@ -12,18 +12,6 @@ import type {
 export type TaskDetailView = Omit<ServerTask, "workspace" | "repositories"> & {
   workspace: { folder: string; present: boolean };
   repositories: (Omit<RepositoryView, "path"> & { folder: string })[];
-  /** The acceptance criteria in force, and what happened to each: the task read's two fields. */
-  criteria?: { id: string; text: string }[];
-  criteriaHistory?: {
-    id: string;
-    text: string;
-    removed: boolean;
-    steps: {
-      what: "added" | "changed" | "removed";
-      at?: string;
-      gate?: string;
-    }[];
-  }[];
 };
 
 export interface TaskResponse {

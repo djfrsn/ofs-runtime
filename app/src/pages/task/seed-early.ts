@@ -1,7 +1,6 @@
-/** Made-up answers for a task that has just begun, goes on after a gate, or has acceptance criteria. Every name is made up. */
+/** Made-up answers for a task that has just begun, or goes on after a gate. Every name is made up. */
 import { madeUpCost, minutesAgo } from "../../data/made-up.ts";
-import { COMPLETE, DONE_VISITS, made, planGate, task, visit } from "./seed.ts";
-import type { TaskDetailView } from "./seed-types.ts";
+import { DONE_VISITS, made, planGate, task, visit } from "./seed.ts";
 
 /** A runner has taken it, and no stage has begun. */
 const STARTING = task("t-start1", {
@@ -39,54 +38,7 @@ const RESUMED = task("t-on1", {
   },
 });
 
-/**
- * A task whose criteria an answer changed: the third was removed at the gate and a fourth added,
- * so the ids in force are not 1 to 3.
- */
-const WITH_CRITERIA: TaskDetailView = {
-  ...COMPLETE,
-  id: "t-crit1",
-  criteria: [
-    { id: "AC1", text: "The index is built at night, not on a save." },
-    { id: "AC2", text: "The old index answers until the new one is whole." },
-    { id: "AC4", text: "A night without changes builds nothing." },
-  ],
-  criteriaHistory: [
-    {
-      id: "AC1",
-      text: "The index is built at night, not on a save.",
-      removed: false,
-      steps: [{ what: "added", at: minutesAgo(62) }],
-    },
-    {
-      id: "AC2",
-      text: "The old index answers until the new one is whole.",
-      removed: false,
-      steps: [
-        { what: "added", at: minutesAgo(62) },
-        { what: "changed", at: minutesAgo(30), gate: "ship" },
-      ],
-    },
-    {
-      id: "AC3",
-      text: "The build takes under a minute.",
-      removed: true,
-      steps: [
-        { what: "added", at: minutesAgo(62) },
-        { what: "removed", at: minutesAgo(30), gate: "ship" },
-      ],
-    },
-    {
-      id: "AC4",
-      text: "A night without changes builds nothing.",
-      removed: false,
-      steps: [{ what: "added", at: minutesAgo(30), gate: "ship" }],
-    },
-  ],
-};
-
 export const EARLY_STATES = {
-  criteria: made(WITH_CRITERIA),
   starting: made(STARTING),
   resumed: made(RESUMED),
 } as const;

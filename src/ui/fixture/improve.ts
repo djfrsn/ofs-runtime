@@ -388,7 +388,7 @@ function openProposal(
             "A second and a third round that each add one more finding.",
         },
       ],
-      bench: benchCommands(entry.path, worktree, ["smoke"], openDir),
+      bench: benchCommands(openId, ["smoke"]),
     }),
   );
   return openId;
@@ -444,12 +444,7 @@ function dismissedProposal(
           prevents: "A dropped session losing the work of several turns.",
         },
       ],
-      bench: benchCommands(
-        entry.path,
-        join(dismissedDir, "factory"),
-        ["smoke"],
-        dismissedDir,
-      ),
+      bench: benchCommands(dismissedId, ["smoke"]),
       dismissed: {
         at: "2026-03-06T18:05:00.000Z",
         by: "human",

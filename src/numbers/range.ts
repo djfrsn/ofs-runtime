@@ -41,7 +41,7 @@ export function standardRanges(now: number, offsetMinutes = 0): StandardRanges {
 }
 
 /** The time ranges a reader may ask for, in the order they are offered. */
-export const RANGE_KINDS = ["today", "7d", "30d", "all"] as const;
+export const RANGE_KINDS = ["today", "7d", "30d", "90d", "all"] as const;
 export type RangeKind = (typeof RANGE_KINDS)[number];
 
 /** What each range is called. */
@@ -49,6 +49,7 @@ export const RANGE_LABEL = {
   today: "Today",
   "7d": "7 days",
   "30d": "30 days",
+  "90d": "90 days",
   all: "All",
 } satisfies Record<RangeKind, string>;
 
@@ -57,6 +58,7 @@ const RANGE_DAYS = {
   today: 1,
   "7d": 7,
   "30d": 30,
+  "90d": 90,
   all: undefined,
 } satisfies Record<RangeKind, number | undefined>;
 
@@ -65,8 +67,8 @@ export function isRangeKind(value: string): value is RangeKind {
 }
 
 /**
- * One of the offered ranges, ending at `now` (inclusive). `today` starts at local midnight, `7d`
- * and `30d` that many calendar days back (today counted as one of them), and `all` at the epoch,
+ * One of the offered ranges, ending at `now` (inclusive). `today` starts at local midnight, `7d`,
+ * `30d` and `90d` that many calendar days back (today counted as one of them), and `all` at the epoch,
  * which is before any event a log can hold.
  */
 export function rangeOf(
@@ -80,4 +82,19 @@ export function rangeOf(
     from: startOfDay(now, offsetMinutes) - (days - 1) * DAY,
     to: now + 1,
   };
+}
+
+/**
+ * The period a range is compared with: as many whole calendar days, ending where the range starts.
+ * For `today` that is yesterday, for `90d` the 90 days before it. `all` has nothing before it.
+ */
+export function previousRangeOf(
+  kind: RangeKind,
+  now: number,
+  offsetMinutes = 0,
+): TimeRange | undefined {
+  const days = RANGE_DAYS[kind];
+  if (days === undefined) return undefined;
+  const { from } = rangeOf(kind, now, offsetMinutes);
+  return { from: from - days * DAY, to: from };
 }

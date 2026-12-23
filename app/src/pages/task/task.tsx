@@ -6,13 +6,11 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { Section } from "../../kit/card.tsx";
 import { Command } from "../../kit/command.tsx";
 import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
 import { Composer } from "../../kit/gate-card.tsx";
-import { EntryList } from "../../kit/entry-list.tsx";
 import { Link } from "../../kit/link.tsx";
-import { Chip, CountPill } from "../../kit/pill.tsx";
+import { Chip } from "../../kit/pill.tsx";
 import {
   NothingYet,
   PlainPill,
@@ -40,6 +38,7 @@ import {
   WorkedFor,
   WorkerLine,
 } from "../../kit/stage-list.tsx";
+import { Tabs } from "../../kit/tabs.tsx";
 import { Text } from "../../kit/text.tsx";
 import { pageAddress } from "../../shell/address.ts";
 import { useServices } from "../../shell/services.ts";
@@ -53,7 +52,6 @@ import {
   blueprintQuery,
   type TaskData,
   taskQuery,
-  criteriaOf,
 } from "./reads.ts";
 import {
   type Entry,
@@ -252,35 +250,16 @@ function Reply({ task }: { readonly task: TaskData }) {
   );
 }
 
-/** The acceptance criteria in force, each with its id; nothing where the server says none. */
-function Criteria({ task }: { readonly task: TaskData }) {
-  const criteria = criteriaOf(task);
-  if (criteria.length === 0) return null;
-  return (
-    <Section
-      title="Acceptance criteria"
-      look="rows"
-      beside={<CountPill count={criteria.length} label="criteria in force" />}
-      under={
-        <Text
-          look="note"
-          text="Those in force. Whether each is proven is not shown here yet."
-        />
-      }
-    >
-      <EntryList
-        label="Acceptance criteria"
-        empty=""
-        entries={criteria.map(({ id, text }) => ({
-          id,
-          title: id,
-          mono: true,
-          lines: [{ text }],
-        }))}
-      />
-    </Section>
-  );
-}
+/** The views of a task, as the design's row of tabs has them; what is not built is a tab that is off. */
+const NOT_BUILT_VIEWS = ["Evidence", "Documents"].map((label) => ({
+  value: label,
+  label,
+  content: null,
+  disabled: true,
+  hint: "Not built yet",
+}));
+
+const stay = () => {};
 
 function Happened(props: {
   readonly task: TaskData;
@@ -397,26 +376,39 @@ function Whole(props: {
           facts={startedWords(task, now)}
         />
         <SummarySlot views={views} />
-        <RecordBody>
-          <Request task={task} />
-          {task.status === "completed" && (
-            <StageStrip
-              text={`Completed in ${durationText(task.durationMs)}`}
-              more={tookWords(task)}
-            />
-          )}
-          <Happened task={task} blueprint={blueprint} now={now} />
-          <Criteria task={task} />
-          {task.status === "completed" && (
-            <SideCard title="Summary">
-              <Text
-                look="note"
-                text="Not built yet: the last stage's own summary of the work is not shown here."
-              />
-            </SideCard>
-          )}
-          <DetailSlot views={views} />
-        </RecordBody>
+        <Tabs
+          label="Views of the task"
+          value="Timeline"
+          onChange={stay}
+          items={[
+            {
+              value: "Timeline",
+              label: "Timeline",
+              content: (
+                <RecordBody>
+                  <Request task={task} />
+                  {task.status === "completed" && (
+                    <StageStrip
+                      text={`Completed in ${durationText(task.durationMs)}`}
+                      more={tookWords(task)}
+                    />
+                  )}
+                  <Happened task={task} blueprint={blueprint} now={now} />
+                  {task.status === "completed" && (
+                    <SideCard title="Summary">
+                      <Text
+                        look="note"
+                        text="Not built yet: the last stage's own summary of the work is not shown here."
+                      />
+                    </SideCard>
+                  )}
+                  <DetailSlot views={views} />
+                </RecordBody>
+              ),
+            },
+            ...NOT_BUILT_VIEWS,
+          ]}
+        />
         <Reply task={task} />
       </Record>
     </>

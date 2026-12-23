@@ -17,7 +17,6 @@ export const TASK_BENCH: PageBench = new Map([
   ["cancelled", { name: "Cancelled", ...STATES.cancelled }],
   ["resolved", { name: "Failed, and marked resolved", ...STATES.resolved }],
   ["complete", { name: "Completed", ...STATES.complete }],
-  ["criteria", { name: "With acceptance criteria", ...EARLY_STATES.criteria }],
   ["long-names", { name: "Long names", ...STATES.longNames }],
   [
     "fields-absent",

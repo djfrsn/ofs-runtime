@@ -65,7 +65,6 @@ export const TASK_SECTION = {
     "Cancelled",
     "Failed, and marked resolved",
     "Completed",
-    "With acceptance criteria",
     "Long names",
     "A server that does not say everything",
     "No such task",

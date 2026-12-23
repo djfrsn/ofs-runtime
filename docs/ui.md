@@ -45,7 +45,7 @@ ofs ui --next          # the new page, on the same port and with the same rules
 ```
 
 A new page is being built beside this one, slice by slice ([the plan](design/ui-transition.md)).
-So far it has the frame, a sidebar and a top bar, and the first page, the Dashboard. A toast names
+So far it has the frame, a sidebar and a top bar, the Dashboard, and the Metrics of a factory. A toast names
 the task of a gate that opens, or says how many opened together. The other pages are empty: each says
 where `ofs ui` has what will be there, and Factory settings, which `ofs ui` does not have, that a
 factory's settings are in its files. It changes nothing; to start the runner it shows the command.
@@ -328,7 +328,7 @@ unit-tests after 3 of 3 attempts"), why, and on which branch its commits stay. I
 the design's order, under the words where they do not fit beside them: **Cancel task** and **Send
 back to** the stage before (both switched off), **Mark resolved**, and **Retry from** the stage. A
 cancelled task has **Retry from** alone, as its board has. The pill of a failed task has a round
-dot, as the board has, and not the kit's square. A
+dot, as the board has, and not the kit's square; so has the pill of one that runs or starts, in blue. A
 person's retrying is a command, so it shows the command to copy. A task that was marked resolved has
 one notice instead: who resolved it and when, where the work is, the note, and that its end stays in
 its log.
@@ -338,13 +338,6 @@ task's name. The window's title begins with the task's name too. A row of the Ta
 page. It is a page of its own in `registry.ts` (`of: "task"` beside the list's entry), and gives
 the steps through `crumbs`, as the page of a proposal does; the frame asks for them at every
 drawing of the page, so they may read the task's name.
-
-**Acceptance criteria.** Under what happened stands a card of the criteria in force, each with its
-id (`AC2`), and among the facts "Criteria: 3 in force". They are read from `criteria` of the answer, the list in force, and from `criteriaHistory`
-(every criterion that is not removed) where the answer has the history alone;
-a task without any has neither the card nor the fact. `GET /api/task/<id>` does not carry either
-field yet, so until it does the card is seen in the workbench only
-(`/workbench/shell?state=task/criteria`).
 
 The page reads neither the task's `workspace` nor a repository's folder, so it is the same over
 the answer that names them by whole paths and the one that names them from the runtime's home.
@@ -403,8 +396,12 @@ Owed to the design, and not built yet:
   columns stand, and where the window has no room for both the right one goes under the left one.
 - **The sizes of the form that marks a task resolved** (the board `ResolveReadOnly`): the form has
   the board's fields and order, and not yet its measures.
-- **The Evidence view** (the board `RunEvidence`): the proofs, which criterion each proves, the
-  links to the evidence and "3 of 3 proven". The page lists the criteria in force and no more.
+- **The Evidence and Documents views** (the boards `RunEvidence` and `RunReview`): under the head
+  stands the design's row of tabs, **Timeline** chosen, and **Evidence** and **Documents** switched
+  off with "Not built yet" and no counts. Evidence is where the design lists the acceptance
+  criteria (the list in force with its ids, the proofs, which criterion each proves, "3 of 3
+  proven"); the page reads no criteria until that view is built, and `GET /api/task/<id>` of the
+  new server carries neither `criteria` nor `criteriaHistory`.
 - **The history of a criterion** (when it was added, changed or removed, at which gate and by
   whom): the task's record has it (`criteriaHistory`), and no board draws it yet.
 
@@ -419,6 +416,92 @@ gives an answered gate) and `startedBy` (as in the overview). Each visit of a st
 `attempts`: for each its number, when it began and ended, how it ended (`accepted`, `check-failed`,
 `rejected`, `cut`), and what the log says of that end (the check and its exit code, the reason, the
 limit and the last activity, the summary of the accepted output).
+### Metrics
+
+**Metrics** of a factory (`/<factory>/metrics`) has the tab **Reliability**, laid out as the design's
+board of it: how the factory's tasks ended and what they needed. It reads `GET /api/numbers` once.
+
+- **Beside the title** are a button that says what the page is, and **Arrange**, which is not built.
+- **The tabs** are Spend, Efficiency, Scorers, Autonomy and Reliability, in the board's order. Only
+  Reliability is built; the others are drawn switched off, with the tooltip "Not built yet". They are
+  tabs under the title, where the board has chips beside it.
+- **The filters**, in one row: Repo, Automation and Worker, and at the end of the row the range
+  (Today, Last 7 days, Last 30 days, Last 90 days where the page opens, All time). Worker narrows
+  every number to the tasks whose last stage turn ran on that worker; Repo and Automation are drawn
+  switched off. The range, the worker, the split and the tab are kept in the address
+  (`?range=30d&worker=reviewer&split=model`), so a reload, a link and Back keep them.
+- **Four numbers**, each on a card: Tasks finished (with how many failed and were cancelled), Median
+  time to completion (with the 90th percentile), Done autonomously (with "29 of 39 completed
+  tasks") and Interventions per task. Under each value is its change against the period before,
+  with an arrow: a count by its percentage ("↑ 17% vs previous 90 days"), a time by the time
+  between, a share by its points, a rate by the difference. Green is a change for the better and
+  red one for the worse, and the arrow and the words "up" and "down" say the direction without the
+  colour. A count that had none before is "new", with no percentage; a value that did not move, or
+  one that was not recorded in either period, has a dash; all time has no period before it and no
+  such line. The icon after the label says what the number means and what it was in the period
+  before. Tasks finished is a link to the factory's Tasks page narrowed to exactly those tasks
+  (`/<factory>/tasks?ids=…`), as is every underlined count below.
+- **Finished tasks**: one bar of the completed, failed and cancelled, and each count with its
+  share. **Time to completion**: the median and the 90th percentile of the completed tasks.
+- **Human interventions**: gate answers by a person and by a script, kickbacks, retries and cancels,
+  each with its count and its mean for each finished task. **Rework by stage**: a bar for each stage
+  that was visited more than once.
+- **Failed checks by name**: a bar for each check, counted once for each task.
+  **Permission denials**: each kind of refused request with its count and its tasks, and behind a row
+  that opens up to three of the requests as they were asked; the first row is open.
+- **Tasks by adapter**: a table of the tasks by adapter, worker or model, or of all in one row
+  (None), chosen from the keys beside the heading, with a small bar of how each group's tasks ended.
+
+A range in which nothing finished shows no number: it says so, how many tasks have finished in the
+factory in all, and offers the next wider range that has one as a button. A factory in which nothing
+has finished shows the command that starts a task, and one whose state cannot be read says why.
+
+What `GET /api/numbers` gained for the page, each optional in the answer so that the page reads an
+older server:
+
+| Field | What it is |
+| --- | --- |
+| `range=90d` | The last 90 days |
+| `previous` (`from`, `to`, `tasks`, `total`, `denials`) | The same report over the period before: as many whole calendar days as the range, ending where the range starts. Absent for all time |
+| `worker=<name>` in the request, `worker` in the answer | Only the tasks whose last stage turn ran on that worker, in the range and in the period before |
+| `workers` | The names of the workers the factory's tasks ran on, whatever the range and before `worker` narrows them: what the filter offers. Without it the filter is off |
+
+Two of the numbers are put together in the page from what the server sends: Tasks finished is the
+server's count of tasks in the range, and Interventions per task is the sum of its four means (gate
+answers, kickbacks, retries, cancels). The percentages and differences of the change are computed in
+the page too, from the value and the value before.
+
+The measures, cards and tabs come from a registry in the page ([`measures.ts`](../app/src/pages/metrics/measures.ts)):
+a measure has an id, a label, a unit, where its value is read and which direction is better; a card
+has a kind and a width; a tab is its numbers and its rows of cards. A tab without cards is drawn as
+not built.
+
+Drawn and not built yet, or not as the board has them:
+
+| What | Why |
+| --- | --- |
+| **Spend**, **Efficiency**, **Scorers**, **Autonomy** tabs | Each is drawn switched off. Every card of the Efficiency board is for each merged pull request (its cost, how many for $1,000, agent hours, by week, by automation, by worker, the most expensive ones with tokens, tools and compute): the numbers read has the cost of the completed tasks, and no pull request, no week and no automation. Spend, Scorers and Autonomy need series and records it does not have either |
+| **Productivity** tab | It comes from a plugin; with none enabled the board has no such tab, and it is not drawn |
+| Tabs as chips beside the title | They are the kit's underline tabs under the title |
+| **Arrange** | The cards cannot be moved or hidden. Drawn switched off |
+| **Repo** and **Automation** filters | A task's record has no repository apart from its factory's, and there are no automations. Drawn switched off, saying "All" |
+| "Show the 19 slowest" | The numbers read names no tasks by their time. Drawn as "Show the slowest", switched off |
+| The stage after a failed check's name ("npm test · implement"), and "7 tasks at security-check" | A failed check is counted by its name only. The row has the name; the link is drawn as "Tasks by stage", switched off |
+| The change line on the cards | The Reliability board has none; the board's other tabs have it, and it was asked for here. It is drawn as on those tabs |
+| The card "Tasks that finished" | It is named "Finished tasks": the owner's departure from the board's words |
+| The number "Done with no extra help" | It is named "Done autonomously": the owner's departure from the board's words |
+| "Counted once per task, whether or not a retry passed", under Failed checks by name | It says "Counted once per task": the owner's departure from the board's words |
+| "Every number opens the tasks behind it" | Only a count does, so the line under the cards says "An underlined count opens the tasks behind it" |
+| Where the Tasks page came from ("7 tasks behind: failed checks", "Back to Reliability") | A count leads to the Tasks page narrowed by `?ids=`; that page does not yet say which number it came from or lead back |
+| The words under the split's card | The board says the adapter of the implement stage; the runtime counts a task by its last stage turn, and the card says that |
+| The tasks behind a time, a share or a rate | Only a count is a link; a median has no list of tasks |
+| A link from a number with a great many tasks | An address longer than 6,000 characters is not written, since a reload of it would be refused; the count then stands without a link |
+| Failed tasks resolved by hand, rejected outputs, the cost of the completed tasks, what each table's number means, the days a range covers, whether the page is live | The runtime has them and the board has no place for them, so they are off this page; `ofs ui` shows them under Numbers |
+| Numbers by day | The numbers read has no series over time, and the Reliability board draws none |
+| The numbers of every factory together | The design's Metrics is of one factory; `ofs ui` still has the scope of all |
+
+At 1440 pixels wide the content is 1103 wide and starts 34 from the sidebar; the cards are 16 apart,
+the four numbers 264 wide each, and a card has 24 inside.
 
 ### Self-improvement
 
@@ -460,16 +543,16 @@ Under its title are its state, its kind, who started it and how (at a terminal o
 and what it is made from. In the wide column: **What it found** (for a refused proposal, what the
 runtime refused, turn by turn), **Changes** (each file with why and what it is expected to
 prevent), **Signals** (each leads to its event in the timeline of its task), **Diff** (the text
-when the record has it, else the command that shows it) and **Compare on the benchmark** (the
-commands, which are the reader's to start). Beside them **Your answer**, which is read only: for
-an open proposal **Approve** says that the runtime merges nothing and names the branch to merge with git, **Send back** is off, and **Reject** gives the command that
+when the record has it, else one line and the command that prints it, `ofs improve diff`) and
+**Compare on the benchmark** (one line and the command `ofs improve compare`, which is the
+reader's to start). Beside them **Your answer**, which is read only: for
+an open proposal **Approve** says that the runtime merges nothing and names `ofs improve diff` and the branch to merge with git, **Send back** is off, and **Reject** gives the command that
 dismisses it; a proposal that is answered says what became of it. Under it is what the record
 says: the proposal, its pattern, the worker and model of its session, its branch and repository
 or its patch file, when it was started and what it cost. What an agent wrote is drawn as text.
 No folder of the machine the runtime is on is shown, and the server sends none: the repository
-goes by its name and the diff is read "in the repository's folder"; a patch file goes by its name,
-and it and the commands of the benchmark are run in the folder of the proposal's record, which is
-named by its path from the runtime's home (`factories/<factory>/improve/<proposal>`).
+and a patch file go by their names, and both commands name the proposal alone and work from any
+folder.
 
 While the pointer or the keyboard is in a list, rows that come or go wait until it leaves, and the
 page says how many changes wait. A number that changes moves nothing. At 1440 wide the cards
@@ -942,7 +1025,7 @@ run (a checkout that is gone, a rename) keeps its graph and says so beside it.
 Three controls sit above the numbers, and all three are in the address
 (`#/numbers?range=30d&factory=<id>&split=model`):
 
-- **Range**: today, 7 days, 30 days, all.
+- **Range**: today, 7 days, 30 days, 90 days, all.
   *A task counts in a range by the time of its last terminal event: the event that set its final status of completed, failed or cancelled.*
   A task that failed and was retried counts by whatever finished it in the end; a task still
   running counts in no range. **All** has no start of its own, so it never prints `1970-01-01`: it
@@ -1101,14 +1184,12 @@ and when it was started. Opening one (`?proposal=<id>`, so it can be linked to) 
   session ran on;
 - each **change**: the file, what changed, what it is expected to prevent, and the pattern and the
   event ids behind it — each event id a link to that task's timeline at that event;
-- the **diff**: the text when the record holds one, otherwise the command that reads it
-  (`git diff <base>...<branch>`, run in the repository's folder, or `cat proposal.patch`, run in
-  the folder of the proposal's record) with a copy button. The server never runs git for a diff;
-- the **`ofs bench`** commands that compare the current factory with the proposed one, each
-  with a copy button, as they are run in the folder of the proposal's record, which is named by
-  its path from the runtime's home (`factories/<factory>/improve/<proposal>`): the factory by its
-  registered name, the proposed one and the reports by their paths from that folder. Or the
-  record's note that the factory has no suite;
+- the **diff**: the text when the record holds one, otherwise the command that prints it
+  (`ofs improve diff <id>`, from any folder) with a copy button. The server never runs git for a
+  diff;
+- the command that compares the current factory with the proposed one on its benchmark
+  (`ofs improve compare <id>`, from any folder) with a copy button, or the record's note that the
+  factory has no suite;
 - for an open proposal, `ofs improve dismiss <id> --factory <name>`, with the note that **only a
   person runs it**;
 - for a refused one, every reason the runtime gave, turn by turn, and that nothing was kept.
@@ -1284,8 +1365,8 @@ The control room is a read-only window for the person at this computer. What it 
   diffs are never run, only shown as a command to copy. A proposal record holds paths of this
   machine (the repository, the worktree, the patch file, the commands of its benchmark); the
   answers hold none of them: the repository and the patch file go by their names, the commands
-  are made again to be run in the repository's folder or in the folder of the proposal's record,
-  and that folder is named from the runtime's home. The answer about one task
+  name the proposal alone (`ofs improve diff`, `ofs improve compare`), and the folder of the
+  record is named from the runtime's home. The answer about one task
   (`GET /api/task/<id>`) is the one that names folders of this machine, the task's workspace and
   the worktree of each of its repositories; `test/ui/no-paths.test.ts` asks every route and holds
   it to that.

@@ -39,6 +39,7 @@ import { LINK_LIST_STATES } from "../kit/link-list.bench.tsx";
 import { LIST_BAR_STATES } from "../kit/list-bar.bench.tsx";
 import { LONG_ROWS_STATES } from "../kit/long-rows.bench.tsx";
 import { MENU_STATES } from "../kit/menu.bench.tsx";
+import { METRICS_PARTS_STATES } from "../kit/metrics-parts.bench.tsx";
 import { NAV_STATES } from "../kit/nav.bench.tsx";
 import { DIALOG_STATES, POPOVER_STATES } from "../kit/overlay.bench.tsx";
 import { PILL_STATES } from "../kit/pill.bench.tsx";
@@ -136,6 +137,13 @@ export const SECTIONS: readonly BenchSection[] = [
   { id: "side-lists", title: "Lists beside", states: SIDE_LISTS_STATES },
   { id: "timeline", title: "Timeline", states: TIMELINE_STATES },
   { id: "chart", title: "Chart", states: CHART_STATES },
+  {
+    id: "metrics-parts",
+    title: "Metric parts",
+    states: METRICS_PARTS_STATES,
+    // Cards of a page: none of them stands in a card.
+    on: ["window"],
+  },
   { id: "record", title: "Record", states: RECORD_STATES },
   { id: "stage-list", title: "StageList", states: STAGE_LIST_STATES },
   { id: "gate-card", title: "GateCard", states: GATE_CARD_STATES },

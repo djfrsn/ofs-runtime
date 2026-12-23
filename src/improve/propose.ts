@@ -236,29 +236,20 @@ async function runSession(
 }
 
 /** How to compare the current factory with the proposed one; nothing after a refusal. */
-function benchOf(
-  input: ProposeInput,
-  dir: string,
-  ws: Workspace,
-  session: Session,
-): ProposalRecord["bench"] {
+function benchOf(id: string, session: Session): ProposalRecord["bench"] {
   if (!session.accepted)
     return {
       suites: session.suites,
       commands: [],
       note: "refused: no proposal to compare",
     };
-  const { finished } = session;
-  const proposedFactory =
-    finished?.git?.proposedFactory ?? finished?.patch?.copy ?? ws.factoryDir;
-  return benchCommands(input.entry.path, proposedFactory, session.suites, dir);
+  return benchCommands(id, session.suites);
 }
 
 /** The record of a proposal after its session. */
 function proposalRecord(
   input: ProposeInput,
   id: string,
-  dir: string,
   ws: Workspace,
   session: Session,
 ): ProposalRecord {
@@ -288,7 +279,7 @@ function proposalRecord(
     files: accepted?.files ?? [],
     summary: accepted?.result.summary ?? "",
     changes: accepted?.result.changes ?? [],
-    bench: benchOf(input, dir, ws, session),
+    bench: benchOf(id, session),
   };
   if (!accepted && record.git) delete record.git.commit;
   return record;
@@ -318,7 +309,7 @@ export async function propose(input: ProposeInput): Promise<ProposalRecord> {
     throw error;
   }
 
-  const record = proposalRecord(input, id, dir, ws, session);
+  const record = proposalRecord(input, id, ws, session);
   writeProposal(input.stateDir, record);
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
   return record;

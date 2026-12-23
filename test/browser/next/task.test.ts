@@ -35,7 +35,6 @@ const STATES: [state: string, words: RegExp][] = [
   ["starting", /Starting at plan, the first stage/],
   ["resumed", /Running for 1m/],
   ["complete", /Completed in 58m/],
-  ["criteria", /AC4\s*A night without changes builds nothing/],
   ["long-names", /a-task-with-a-name-that-does-not-fit/],
   ["fields-absent", /Not available: the factory's files cannot be read/],
   ["no-such-task", /There is no task t-none/],

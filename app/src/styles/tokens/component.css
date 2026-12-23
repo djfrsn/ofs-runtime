@@ -351,6 +351,27 @@
   --ofs-focus-ring: 2px solid var(--ofs-accent);
   --ofs-focus-offset: 2px;
 
+  /* The Metrics page: its cards, the bars of its counts, the rows of its tables and its filters. */
+  --ofs-pad-metric-card: 24px;
+  --ofs-pad-metric-kpi: 16px;
+  --ofs-pad-metric-cell: 0 12px;
+  --ofs-pad-metric-filter: 0 12px;
+  --ofs-pad-metric-segments: 3px;
+  --ofs-pad-metric-segment: 0 10px;
+  --ofs-size-metric-bar: 10px;
+  --ofs-size-metric-share: 120px;
+  --ofs-size-metric-row: 44px;
+  --ofs-size-metric-opening-row: 36px;
+  --ofs-size-metric-name: 164px;
+  --ofs-size-metric-name-wide: 200px;
+  --ofs-size-metric-count: 60px;
+  --ofs-size-metric-figures-gap: 24px;
+  /* A small control is as large as a hand needs and takes no more room in its line than what it shows. */
+  --ofs-pad-metric-about: calc(
+    (var(--ofs-size-hint-icon) - var(--ofs-size-hit)) /
+    2
+  );
+  --ofs-pad-metric-off: calc((var(--ofs-size-mark) - var(--ofs-size-hit)) / 2) 0;
   /* A page of cases: its head, the rows of a card, and the cards beside them. */
   --ofs-size-about: 640px;
   --ofs-size-aside: 300px;

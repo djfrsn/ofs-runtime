@@ -14,12 +14,7 @@ import {
 } from "../../kit/record.tsx";
 import { Text } from "../../kit/text.tsx";
 import { firstStage, isStarting, pathOf } from "./path.ts";
-import {
-  attemptsAllowed,
-  type BlueprintData,
-  criteriaOf,
-  type TaskData,
-} from "./reads.ts";
+import { attemptsAllowed, type BlueprintData, type TaskData } from "./reads.ts";
 import { short, StatePill } from "./state.tsx";
 import {
   ago,
@@ -279,9 +274,6 @@ function factsOf(
     ...(who === undefined ? [] : [{ label: "Started by", value: who }]),
     ...queueFacts(task),
     ...placeFacts(task, blueprint),
-    ...(criteriaOf(task).length === 0
-      ? []
-      : [{ label: "Criteria", value: `${criteriaOf(task).length} in force` }]),
     ...workFacts(task, blueprint),
     ...costFacts(task),
     ...gateFacts(task),

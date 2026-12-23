@@ -671,3 +671,8 @@
 .ofs-record-page-strip > p > b {
   font-weight: var(--ofs-text-card-title-weight);
 }
+
+/* Under the row of a record's views the body stands at the room the row's panel gives. */
+.kit-tab-panel > .ofs-record-page-body {
+  margin-top: 0;
+}
