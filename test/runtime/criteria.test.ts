@@ -9,11 +9,11 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import { criteriaInForce } from "../../src/exec/answerer.js";
 import {
   criteriaOf,
   criteriaRefusal,
   parseCriteria,
-  taskCriteria,
 } from "../../src/exec/criteria.js";
 import {
   logOf,
@@ -90,7 +90,7 @@ describe("a criteria file", () => {
 
 describe("criteria on the task", () => {
   it("a task without criteria, as every task before criteria existed, reads as none", () => {
-    expect(taskCriteria([])).toEqual([]);
+    expect(criteriaInForce([])).toEqual({ criteria: [] });
   });
 
   it("names the setting and --criteria when a factory requires them and none came", () => {
