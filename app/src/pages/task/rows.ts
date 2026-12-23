@@ -5,6 +5,7 @@
  * plugin host gives any yet; the list is built to take them.
  */
 import type { StageEnd } from "../../kit/stage-list.tsx";
+import type { CourseVisitData } from "./depth-reads.ts";
 import type {
   AnsweredGateData,
   AttemptData,
@@ -37,7 +38,13 @@ interface AttemptRow {
 
 /** One row of the list. */
 export type Entry =
-  | { readonly kind: "worked"; readonly id: string; readonly text: string }
+  | {
+      readonly kind: "worked";
+      readonly id: string;
+      readonly text: string;
+      /** The visit it is of: its place among the task's visits, from 1. */
+      readonly n: number;
+    }
   | {
       readonly kind: "stage";
       readonly id: string;
@@ -45,9 +52,18 @@ export type Entry =
       readonly words: string;
       readonly end: StageEnd;
     }
+  /** What a visit did beyond its one line: its delivery, its review, its command. */
+  | {
+      readonly kind: "course";
+      readonly id: string;
+      readonly visit: CourseVisitData;
+    }
   | {
       readonly kind: "workers";
       readonly id: string;
+      /** The visit they worked in: its place among the task's visits, from 1. */
+      readonly n: number;
+      readonly visit: VisitData;
       readonly text: string;
       readonly workers: readonly Worker[];
       readonly attempts: readonly AttemptRow[];
@@ -266,6 +282,7 @@ export const visitRows: Source = (task, now) =>
       entries.push({
         kind: "worked",
         id: `worked/${id}`,
+        n: at + 1,
         text: `Worked for ${durationText(between(visit.startedAt, ended))}`,
       });
     entries.push({
@@ -282,6 +299,8 @@ export const visitRows: Source = (task, now) =>
       entries.push({
         kind: "workers",
         id: `workers/${id}`,
+        n: at + 1,
+        visit,
         text: `Launched ${plural(Math.max(1, attempts.length), "worker")}`,
         workers: [
           {

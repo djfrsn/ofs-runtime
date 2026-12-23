@@ -115,6 +115,27 @@ const Hold = z.object({
   to: z.string().optional(),
 });
 
+/** A document attached to the task: the newest version of its name. */
+const Document = z.object({
+  name: z.string(),
+  title: z.string(),
+  kind: z.string(),
+  size: z.number(),
+  version: z.number(),
+  by: z
+    .object({
+      kind: z.string(),
+      stage: z.string().optional(),
+      visit: z.number().optional(),
+    })
+    .optional()
+    .catch(undefined),
+  at: z.string(),
+  actor: Actor.optional(),
+});
+
+export type DocumentData = z.infer<typeof Document>;
+
 const Task = z.object({
   factory: z.object({ id: z.string(), name: z.string() }),
   id: z.string(),
@@ -134,6 +155,8 @@ const Task = z.object({
   createdAt: z.string(),
   statusSince: z.string().optional(),
   retryDueAt: z.string().optional(),
+  /** Of a task that waits to run again: what its command says it waits for. */
+  waiting: z.string().optional(),
   finishedAt: z.string().optional(),
   cost: Cost,
   holds: z.array(Hold).optional(),
@@ -180,6 +203,7 @@ const Task = z.object({
   delivery: z
     .object({ url: z.string(), number: z.number(), draft: z.boolean() })
     .optional(),
+  documents: z.array(Document).optional().catch(undefined),
   runtimeAlive: z.boolean(),
 });
 

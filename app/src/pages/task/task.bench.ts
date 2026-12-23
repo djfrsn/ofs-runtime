@@ -3,6 +3,9 @@ import type { PageBench } from "../bench.ts";
 import { STATES } from "./seed.ts";
 import { ACTING_STATES } from "./seed-acting.ts";
 import { EARLY_STATES } from "./seed-early.ts";
+import { COURSE_STATES } from "./seed-course.ts";
+import { EVIDENCE_STATES } from "./seed-evidence.ts";
+import { VISIT_STATES } from "./seed-visit.ts";
 
 export const BENCH: PageBench = new Map([
   ["waiting", { name: "Waiting at a gate", ...ACTING_STATES.waiting }],
@@ -57,4 +60,7 @@ export const BENCH: PageBench = new Map([
   ["no-such-task", { name: "No such task", at: "tasks/t-none" }],
   ["loading", { name: "Loading", at: "tasks/t-wait1", server: "not yet" }],
   ["unavailable", { name: "Unavailable", at: "tasks/t-wait1", server: "no" }],
+  ...EVIDENCE_STATES,
+  ...COURSE_STATES,
+  ...VISIT_STATES,
 ]);
