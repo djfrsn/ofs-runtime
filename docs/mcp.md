@@ -109,7 +109,8 @@ flags), all of these have the ones in force, and the record has `criteriaChange`
 the gate, the answerer and the time of that answer. A list with no statement, more than 50, or one longer than 4000 characters is a
 tool error before the task is created. A factory that requires criteria
 (`x-ofs.request.criteria: required`) refuses a `start_task` without them, as a tool error in the
-words `ofs run` uses, which names the setting and this field.
+words `ofs run` uses, which names the setting and this field. One that limits them
+(`x-ofs.request.maxCriteria`) refuses a `start_task` with more in the same way.
 
 **The name** (`start_task`): `name` is a friendly label for people, one line of at most 100
 characters, the same as `ofs run --name`; anything else is a tool error before the task is created.

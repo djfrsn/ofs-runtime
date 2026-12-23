@@ -1170,9 +1170,10 @@ Without it the runtime reads "back" from the log alone: an answer sends the task
 back when its edge leads to a stage the task has been in. That cannot tell a
 repair stage of its own, entered only from this gate, from the next step, on
 its first use. With the declaration such an answer may carry new criteria the
-first time (`ofs answer --criteria`, [cli.md](cli.md)) and its edge is a
-kickback. The edge must still be one the runtime follows itself (`x-ofs.when`
-on the gate, or a single edge) and must not lead to `end`. `ofs validate`
+first time (`ofs answer --criteria`, [cli.md](cli.md)), and the edge taken
+after it is a kickback, whoever chose that edge, unless it leads to `end`. For
+new criteria the edge must also be one the runtime follows itself (`x-ofs.when`
+on the gate, or a single edge), as without the declaration. `ofs validate`
 refuses an entry that is not one of the gate's answers
 (`gate/rework-unknown-answer`). Factories that declare nothing behave as before.
 

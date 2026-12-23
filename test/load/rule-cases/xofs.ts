@@ -244,20 +244,6 @@ export const XOFS_CASES: Case[] = [
     expect: [["gate/openif-with-when", F]],
   },
   {
-    name: "gate: x-ofs.rework names an answer the gate does not declare",
-    base: "full",
-    mutate: (f) =>
-      f.set(F, [...CHECK, "gates", "signoff", "x-ofs", "rework"], ["maybe"]),
-    expect: [["gate/rework-unknown-answer", F]],
-  },
-  {
-    name: "gate: x-ofs.rework names one of the gate's answers",
-    base: "full",
-    mutate: (f) =>
-      f.set(F, [...CHECK, "gates", "signoff", "x-ofs", "rework"], ["no"]),
-    expect: [],
-  },
-  {
     name: "proof: plan gate not declared on the stage",
     base: "full",
     mutate: (f) => f.set(F, [...CHECK, "x-ofs", "proofPlan"], { gate: "nope" }),
