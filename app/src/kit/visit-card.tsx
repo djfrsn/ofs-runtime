@@ -28,6 +28,8 @@ export function VisitFold(props: {
   readonly children: ReactNode;
 }) {
   const [open, setOpen] = useState(props.open === true);
+  // Only what a hand opened rises into place; what is open from the start is there.
+  const [byHand, setByHand] = useState(false);
   const id = useId();
   return (
     <div className="ofs-visit-fold">
@@ -36,7 +38,10 @@ export function VisitFold(props: {
         className="ofs-visit-fold-row"
         aria-expanded={open}
         aria-controls={id}
-        onClick={() => setOpen(!open)}
+        onClick={() => {
+          setByHand(true);
+          setOpen(!open);
+        }}
       >
         <RecordIcon name="more" />
         <b>{props.title}</b>
@@ -51,7 +56,11 @@ export function VisitFold(props: {
       </button>
       <div id={id}>
         {open && (
-          <div className="ofs-visit-fold-body" data-close={props.close}>
+          <div
+            className="ofs-visit-fold-body"
+            data-close={props.close}
+            data-opened={byHand || undefined}
+          >
             {props.children}
           </div>
         )}

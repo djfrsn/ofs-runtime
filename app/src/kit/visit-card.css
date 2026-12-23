@@ -80,8 +80,8 @@
   line-height: var(--ofs-line-single);
 }
 
-/* What a section holds rises into place when it is opened. */
-.ofs-visit-fold-body,
+/* What a section holds rises into place when a hand opens it; what is open from the start is there. */
+.ofs-visit-fold-body[data-opened],
 .ofs-visit-mini-body {
   animation: ofs-visit-open var(--ofs-duration-popup) var(--ofs-ease);
 }
