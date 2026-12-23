@@ -13,6 +13,8 @@ import { LiveHub } from "../../ui/server/live.js";
 import { matchRoute } from "../../ui/server/routes.js";
 import type { UiServerOptions } from "../../ui/server/server.js";
 import { ofsHome } from "../../exec/home.js";
+import { TERMINAL_STATUSES } from "../../exec/store.js";
+import { locateGate } from "../../runtime/records.js";
 import { TASK_ADDRESS, taskAnswer } from "./task.js";
 
 export class FactoryStores {
@@ -42,6 +44,22 @@ export class FactoryStores {
     return TASK_ADDRESS.test(url.pathname)
       ? taskAnswer(ofsHome(this.context.home.env)).parse(answer)
       : answer;
+  }
+
+  /** The machine these stores are on: its environment and its config, for who may act. */
+  get machine() {
+    return this.context.home;
+  }
+
+  /**
+   * One gate, with its factory and that factory's store, and whether its task has ended; throws
+   * when no gate has the id.
+   */
+  gate(id: string) {
+    const at = locateGate(this.context.home, id);
+    const task = at.store.getTask(at.gate.taskId);
+    const ended = task === undefined || TERMINAL_STATUSES.includes(task.status);
+    return { ...at, ended };
   }
 
   /** Sends every new event of every factory to `res` until it closes. */

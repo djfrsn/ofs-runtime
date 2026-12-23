@@ -6,7 +6,8 @@
  * server, and it closes by itself when the runner is gone.
  *
  * Like `ui.ts` this module reaches neither `../shared.js` nor `../exit.js`: the process it runs
- * in holds nothing that runs a task or answers a gate (`test/ui/imports.test.ts`).
+ * in holds nothing that runs a task, and answers a gate through the server's acting folder alone
+ * (`test/ui/imports.test.ts`).
  */
 import type { CliContext } from "../context.js";
 import { planServe, serveControlRoom, type ServeFlags } from "./serve.js";
@@ -29,7 +30,7 @@ function released(): Promise<void> {
 
 export async function controlRoomAction(
   context: CliContext,
-  opts: Pick<ServeFlags, "port" | "host">,
+  opts: Pick<ServeFlags, "port" | "host" | "readOnly">,
 ): Promise<void> {
   const env = context.options.env ?? process.env;
   try {

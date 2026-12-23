@@ -2,9 +2,10 @@
  * Acts for the human: answer a gate, cancel a task, retry a failed task, accept a change of a
  * factory's files for a task, start or dismiss a factory proposal (`ofs improve`, which spends
  * the allowance). Marking a failed task as finished by hand (`ofs resolve`) acts for the human
- * too and lives in `resolve.ts`, which uses the guards below. Only the CLI imports
- * this module; the read/start API (`api.ts`) does not, so an agent-facing interface built on
- * that API cannot reach these functions.
+ * too and lives in `resolve.ts`, which uses the guards below. Only the CLI and the acting folder
+ * of the control room's server (`src/app/server/act/`) import this module; the read/start API
+ * (`api.ts`) does not, so an agent-facing interface built on that API cannot reach these
+ * functions.
  *
  * Each function refuses to run inside an agent session: `OFS_AGENT_SESSION` is set in every
  * agent process the harness starts, and the coding agents a person uses themselves mark the
@@ -38,7 +39,7 @@ import {
   type AcceptedChange,
 } from "./accept-change.js";
 import { personActor } from "./actor.js";
-import { agentMarker } from "./agent-marker.js";
+import { sessionMarker } from "./agent-marker.js";
 import { runFinallyForTask, underOwnFactory } from "./finally.js";
 import {
   dismissImprovement as writeDismiss,
@@ -75,11 +76,7 @@ export function assertHuman(
   runtime: Pick<Runtime, "env">,
   action: string,
 ): void {
-  const own = process.env[AGENT_SESSION_MARKER];
-  const marker =
-    own !== undefined && own !== ""
-      ? AGENT_SESSION_MARKER
-      : agentMarker(runtime.env);
+  const marker = sessionMarker(runtime.env);
   if (marker === AGENT_SESSION_MARKER)
     throw new HumanOnlyError(
       action,
@@ -97,6 +94,8 @@ export interface HumanActor {
   by?: string;
   /** Where from. Default `cli`. */
   channel?: string;
+  /** The person's name, when the caller knows who sent the act (the control room's server). */
+  name?: string;
   /** Whether the command ran in an interactive terminal; recorded in the event. */
   interactive?: boolean;
 }

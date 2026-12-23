@@ -4,9 +4,11 @@
  * alone, to refuse before anything is opened; the server runs in a process of its own
  * (`control-room.ts`), which the runner supervises (`supervise.ts`).
  *
- * The server is the one of `ofs ui --next` and opens `$OFS_HOME` read-only through `ReadHome`.
- * Nothing here reaches a module that runs a task (`test/ui/imports.test.ts`), and since the
- * server has its own process that rule is a process boundary too.
+ * The server is the one of `ofs ui --next` and reads `$OFS_HOME` through `ReadHome`, opened
+ * read-only. Nothing here reaches a module that runs a task, and the server answers a gate through
+ * its acting folder alone, which `--read-only` keeps it from loading
+ * (`test/ui/imports.test.ts`). Since the server has its own process, that it runs no task is a
+ * process boundary too.
  */
 import {
   ACCESS_DIGEST,
@@ -21,6 +23,8 @@ export interface ServeFlags {
   serve?: boolean;
   port?: string;
   host?: string;
+  /** `--read-only`: the control room changes nothing, whoever started it. */
+  readOnly?: boolean;
 }
 
 /** What to serve, checked: nothing has been opened yet. */
@@ -28,8 +32,10 @@ export interface ServePlan {
   port: number;
   /** The address or name other machines reach the server by; undefined on loopback. */
   host?: string;
-  /** Who may read; undefined for the person at this machine. */
+  /** Who may read; undefined for whoever started the server, on this machine. */
   access?: Access;
+  /** True when the acting routes are off. */
+  readOnly?: boolean;
 }
 
 /** A control room that is being served. */
@@ -59,13 +65,20 @@ export function planServe(
   env: NodeJS.ProcessEnv,
 ): ServePlan | undefined {
   if (opts.serve !== true) {
-    if (opts.port !== undefined || opts.host !== undefined)
-      throw new Error("--port and --host are options of ofs start --serve");
+    if (
+      opts.port !== undefined ||
+      opts.host !== undefined ||
+      opts.readOnly !== undefined
+    )
+      throw new Error(
+        "--port, --host and --read-only are options of ofs start --serve",
+      );
     return undefined;
   }
   const plan: ServePlan = {
     port: opts.port === undefined ? DEFAULT_UI_PORT : parsePort(opts.port),
   };
+  if (opts.readOnly === true) plan.readOnly = true;
   const access = configuredAccess(env);
   if (access !== undefined) plan.access = access;
   if (opts.host === undefined || isLoopback(opts.host)) return plan;

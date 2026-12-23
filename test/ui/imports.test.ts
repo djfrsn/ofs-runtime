@@ -1,7 +1,11 @@
 /**
- * The control room cannot act: its server and `ofs ui` command reach no human-only module and no
- * module that runs tasks. (That the page writes no log text as markup is checked in `ui/`:
- * `ui/quality/source-rules.ts` and `ui/src/page-source.test.ts`.)
+ * Where the control room can act, and where it cannot. The server of `ofs ui` and every read of
+ * the server of `ofs ui --next` reach no human-only module and no module that runs tasks. The new
+ * server acts through one folder, `src/app/server/act/`: the only place of it that may reach the
+ * human-only modules, reached by nothing but the one line of `server.ts` that loads it, and taking
+ * from those modules the two functions that answer a gate and nothing that runs a task. (That the
+ * page writes no log text as markup is checked in `ui/`: `ui/quality/source-rules.ts` and
+ * `ui/src/page-source.test.ts`.)
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -13,12 +17,16 @@ const SRC = resolve(dirname(fileURLToPath(import.meta.url)), "../../src");
 /**
  * Every relative module reached from `entries` at run time: static `from`, bare `import '…'` and
  * dynamic `import('…')`. `import type` / `export type` lines are skipped: TypeScript erases them,
- * so they load nothing (e.g. `cli/context.ts` names `RuntimeOptions` as a type only).
+ * so they load nothing (e.g. `cli/context.ts` names `RuntimeOptions` as a type only). A file that
+ * `not` names is not entered: what lies behind it is not reached through it.
  */
-function reach(entries: string[], options: { types?: boolean } = {}): string[] {
+function reach(
+  entries: string[],
+  options: { types?: boolean; not?: (file: string) => boolean } = {},
+): string[] {
   const seen = new Set<string>();
   const visit = (file: string) => {
-    if (seen.has(file)) return;
+    if (seen.has(file) || options.not?.(file) === true) return;
     seen.add(file);
     const text = readFileSync(file, "utf8");
     const specs = [
@@ -80,18 +88,22 @@ const WRITES_PROPOSALS = [
   "runtime/improve.ts",
 ];
 
+/** The acting folder of the new server, and whether a file is in it. */
+const ACT = join(SRC, "app/server/act");
+const inAct = (file: string) => file.startsWith(`${ACT}/`);
+
 describe("import graph of the control room", () => {
-  it("reaches no human-only module and nothing that runs a task", () => {
+  it("reaches no human-only module and nothing that runs a task, but through the acting folder", () => {
     const entries = [
       ...files(join(SRC, "ui/server"), /\.ts$/),
-      ...files(join(SRC, "app/server"), /\.ts$/),
+      ...files(join(SRC, "app/server"), /\.ts$/).filter((f) => !inAct(f)),
       join(SRC, "cli/commands/ui.ts"),
       // The process `ofs start --serve` runs the server in: the server, and nothing of the runner.
       join(SRC, "cli/actions/control-room.ts"),
       join(SRC, "cli/actions/serve.ts"),
     ];
     expect(entries.length).toBeGreaterThanOrEqual(8);
-    const reached = reach(entries);
+    const reached = reach(entries, { not: inAct });
     // The command reaches the server of `--next` too, which it loads only when asked for.
     expect(reach([join(SRC, "cli/commands/ui.ts")])).toContain(
       "app/server/server.ts",
@@ -105,13 +117,71 @@ describe("import graph of the control room", () => {
       expect(reached, file).not.toContain(file);
     expect(reached).not.toContain("runtime/api.ts");
     // Not even a type-only import leads to a human-only module or to a module that writes a record.
-    const withTypes = reach(entries, { types: true });
+    const withTypes = reach(entries, { types: true, not: inAct });
     for (const file of [
       ...HUMAN_ONLY,
       "improve/record-write.ts",
       "runtime/improve.ts",
     ])
       expect(withTypes, file).not.toContain(file);
+  });
+
+  it("reaches the acting folder from one line of server.ts, which a read-only server does not run", () => {
+    const naming = files(SRC, /\.ts$/)
+      .filter((file) => !inAct(file))
+      .flatMap((file) =>
+        readFileSync(file, "utf8")
+          .split("\n")
+          .filter((line) =>
+            /(?:from\s+|import\s*\(\s*|import\s+)["']\.[^"']*\/act\/[^"']*["']/.test(
+              line,
+            ),
+          )
+          .map((line) => `${file.slice(SRC.length + 1)}: ${line.trim()}`),
+      );
+    expect(naming).toEqual([
+      'app/server/server.ts: const { mountAct } = await import("./act/mount.js");',
+    ]);
+    // The line stands where a server that was started read-only does not come.
+    expect(readFileSync(join(SRC, "app/server/server.ts"), "utf8")).toMatch(
+      /if \(token === undefined\)[\s\S]{0,200}?else \{\s*const \{ mountAct \} = await import\("\.\/act\/mount\.js"\);/,
+    );
+  });
+
+  it("takes from the human-only modules what answers a gate, and nothing else", () => {
+    const acting = files(ACT, /\.ts$/);
+    expect(reach(acting)).toContain("runtime/human.ts");
+    expect(reach(acting)).toContain("runtime/delegate.ts");
+    // What the folder itself names of the runtime, the executor and the command line.
+    const taken = acting
+      .flatMap((file) => [
+        ...readFileSync(file, "utf8").matchAll(
+          /^import (?!type )\{([^}]*)\} from "(?:\.\.\/)+((?:runtime|exec|cli|harness|improve)\/[^"]+)\.js";/gm,
+        ),
+      ])
+      .flatMap(([, names = "", from = ""]) =>
+        names
+          .split(",")
+          .map((name) => name.trim())
+          .filter((name) => name !== "" && !name.startsWith("type "))
+          .map((name) => `${from}: ${name}`),
+      )
+      .toSorted();
+    expect(taken).toEqual([
+      "exec/criteria: criteriaOf",
+      "exec/gates: GateAnswerError",
+      "runtime/delegate: DelegateError",
+      "runtime/delegate: answerGateAsDelegate",
+      "runtime/human: HumanOnlyError",
+      "runtime/human: answerGate",
+      "runtime/records: LookupError",
+      "runtime/runtime: openRuntime",
+    ]);
+    // No other form of import hides a name from the list above.
+    for (const file of acting)
+      expect(readFileSync(file, "utf8"), file).not.toMatch(
+        /import\s*\(|import \* as|^import [A-Za-z_$]+ from "\./m,
+      );
   });
 
   it("the only way to runtime.ts is a type-only import", () => {

@@ -74,6 +74,7 @@ class Supervisor {
   private readonly firstMs: number;
   private readonly capMs: number;
   private readonly host: string | undefined;
+  private readonly readOnly: boolean;
   private port: number;
   private url = "";
   private run: Run | undefined;
@@ -96,6 +97,7 @@ class Supervisor {
     this.capMs = how.capMs ?? 30_000;
     this.host = plan.host;
     this.port = plan.port;
+    this.readOnly = plan.readOnly === true;
   }
 
   /** Starts the child. Never throws: one that cannot be started is a run that has ended. */
@@ -119,6 +121,7 @@ class Supervisor {
         "--port",
         String(this.port),
         ...(this.host === undefined ? [] : ["--host", this.host]),
+        ...(this.readOnly ? ["--read-only"] : []),
       ],
       { env: this.env, stdio: ["pipe", "pipe", "pipe"], windowsHide: true },
     );
