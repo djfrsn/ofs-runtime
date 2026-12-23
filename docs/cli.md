@@ -788,11 +788,37 @@ id when it has them
 `note: ...` line with who, how long ago and what they are doing, marked `(stale)` past the
 machine's limit (`ofs gate note`); it says nothing about who may answer.
 
-### `ofs answer <gate-id> [choice] [--text "..."] [--as <delegate>] [--no-run] [--json]`
+### `ofs answer <gate-id> [choice] [--text "..."] [--criteria <file>] [--as <delegate>] [--no-run] [--json]`
 
 Records the answer. A gate with `x-ofs.answers` accepts only one of them as `choice`
 (`--text` adds a note); a gate without needs a choice or `--text`. Then, unless `--no-run` or
 an `ofs start` process is alive, it continues the task here.
+
+**`--criteria <file>`** changes what the task is asked for in the same answer: the file's
+acceptance criteria replace all of the task's from this answer on. The file has the form of
+`ofs run --criteria` and is checked the same way. The new criteria are recorded on the answer's
+`gate.answered`, with who gave them; the implementer and the reviewer are given them in place of
+the old ones, with the gate, the answerer and the time, and `ofs show` lists them (`criteria`,
+with `criteriaChange` beside them in `--json`). A later answer with `--criteria` replaces them
+again. A delegate may give it wherever it may give the answer.
+
+It goes only with a choice that sends the task back to work: one after which the runtime itself
+follows an edge ([`execution.md`](execution.md)) to a stage the task has already been in. The
+answer is refused (exit 2), the gate stays open and nothing is logged:
+
+- with any other choice, or none; the message names the choices of the gate that do send it back;
+- at a gate whose stage's edges are chosen by a worker, since no choice decides the edge there;
+- at the `visit-limit` gate, and at a gate a stage asked for in the middle of its work;
+- when the runtime holds no copy of the factory the task runs under (a task last run by a version
+  that kept none), so it cannot tell where a choice leads;
+- when the file cannot be read or is not valid.
+
+```console
+$ ofs answer g-x7cw2p rework --text "the short form after all" --criteria criteria.txt
+answered gate ship (g-x7cw2p) of task t-k3m9qa in web-factory
+  gate ship resumed
+  ...
+```
 
 Without `--as` the answer is a person's and the command goes through the human channel; with
 `--as <delegate>` it is a delegate's, under a name this machine declares. Both are in

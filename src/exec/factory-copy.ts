@@ -34,26 +34,37 @@ function copyText(store: Store, digest: string): string | undefined {
 }
 
 /**
- * The factory with this digest, from its copy; undefined when the store has none (the task was
- * last run by a version that kept no copies). `current` is a build of the same factory, for what
- * a copy does not hold: the folder on this machine and the raw tree, which no closing step reads.
+ * The copy with this digest; undefined when the store has none (the task was last run by a
+ * version that kept no copies).
+ */
+export function factoryCopy(
+  store: Store,
+  digest: string,
+): DigestedFactory | undefined {
+  const text = copyText(store, digest);
+  if (text === undefined) return undefined;
+  return FactoryCopy.safeParse(JSON.parse(text)).data;
+}
+
+/**
+ * The factory with this digest, from its copy; undefined without one. `current` is a build of the
+ * same factory, for what a copy does not hold: the folder on this machine and the raw tree, which
+ * no closing step reads.
  */
 export function keptFactory(
   store: Store,
   digest: string,
   current: EffectiveFactory,
 ): EffectiveFactory | undefined {
-  const text = copyText(store, digest);
-  if (text === undefined) return undefined;
-  const copy = FactoryCopy.safeParse(JSON.parse(text));
-  if (!copy.success || copy.data.blueprint === undefined) return undefined;
+  const copy = factoryCopy(store, digest);
+  if (copy?.blueprint === undefined) return undefined;
   return {
     ...current,
-    repositories: copy.data.repositories,
-    codeForges: copy.data.codeForges,
-    foreman: copy.data.foreman,
-    workers: copy.data.workers,
-    blueprint: copy.data.blueprint,
-    ext: copy.data.ext,
+    repositories: copy.repositories,
+    codeForges: copy.codeForges,
+    foreman: copy.foreman,
+    workers: copy.workers,
+    blueprint: copy.blueprint,
+    ext: copy.ext,
   };
 }
