@@ -351,12 +351,17 @@ test.each([
   },
 );
 
+test("Add a factory leads to the first-run pages", async () => {
+  await open("nothing-waiting");
+  const link = screen.getByRole("link", { name: "Add a factory" });
+  expect(link.getAttribute("href")).toBe("/setup");
+});
+
 const OPEN_CONFIG = '${EDITOR:-vi} "${OFS_HOME:-$HOME/.ofs}/config.yaml"';
 const REGISTER = "ofs register path/to/factory";
 
 test.each([
   ["nothing-waiting", "Change", "Parallel tasks", OPEN_CONFIG],
-  ["nothing-waiting", "Add a factory", "Add a factory", REGISTER],
   ["runner-not-running", "Change", "Parallel tasks", OPEN_CONFIG],
   ["runner-not-running", "How to start it", "Start the runner", "ofs start"],
 ])(

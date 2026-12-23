@@ -36,9 +36,13 @@ async function pageAt(path: string): Promise<ReactNode> {
     const { App } = await import("./app.tsx");
     return <App openStream={openStream} />;
   }
-  const { Shell } = await import("./shell/shell.tsx");
   const { browserAddresses } = await import("./shell/services.ts");
   const { browserSend } = await import("./data/acts.ts");
+  // The first-run pages are outside the frame: no factory's id is `setup`.
+  const { Shell } =
+    path === "/setup" || path.startsWith("/setup/")
+      ? await import("./setup/shell.ts")
+      : await import("./shell/shell.tsx");
   return (
     <Shell
       services={{

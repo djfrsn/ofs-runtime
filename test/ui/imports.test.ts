@@ -156,11 +156,11 @@ describe("import graph of the control room", () => {
     const acting = files(ACT, /\.ts$/);
     expect(reach(acting)).toContain("runtime/human.ts");
     expect(reach(acting)).toContain("runtime/delegate.ts");
-    // What the folder itself names of the runtime, the executor and the command line.
+    // What the folder itself names of the runtime, the executor, the registry and the command line.
     const taken = acting
       .flatMap((file) => [
         ...readFileSync(file, "utf8").matchAll(
-          /^import (?!type )\{([^}]*)\} from "(?:\.\.\/)+((?:runtime|exec|cli|harness|improve)\/[^"]+)\.js";/gm,
+          /^import (?!type )\{([^}]*)\} from "(?:\.\.\/)+((?:runtime|exec|cli|harness|improve|registry)\/[^"]+)\.js";/gm,
         ),
       ])
       .flatMap(([, names = "", from = ""]) =>
@@ -176,7 +176,12 @@ describe("import graph of the control room", () => {
       "exec/criteria: parseCriteria",
       "exec/errors: UnknownTaskError",
       "exec/gates: GateAnswerError",
+      "exec/home: ofsHome",
+      "exec/home: withEnvFile",
       "exec/interventions: InterventionError",
+      "registry/registry: RegistryError",
+      "registry/registry: mapCheckout",
+      "registry/registry: registerFactory",
       "runtime/api: startTask",
       "runtime/delegate-accept: acceptFactoryChangeAsDelegate",
       "runtime/delegate: DelegateError",

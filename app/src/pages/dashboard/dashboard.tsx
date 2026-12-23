@@ -5,7 +5,7 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useMemo } from "react";
-import { Button } from "../../kit/button.tsx";
+import { Button, ButtonLink } from "../../kit/button.tsx";
 import { Card, Section } from "../../kit/card.tsx";
 import { Command } from "../../kit/command.tsx";
 import { Content, Unavailable } from "../../kit/data-state.tsx";
@@ -19,10 +19,13 @@ import { Text } from "../../kit/text.tsx";
 import { LiveFact } from "../../shell/live-words.tsx";
 import { useServices } from "../../shell/services.ts";
 import { FactoryCards } from "./factory-cards.tsx";
+import { Fixes } from "./fixes.tsx";
 import { useNarrow } from "./narrow.ts";
 import { needsOf } from "./needs.ts";
 import { type DashboardData, dashboardQuery } from "./reads.ts";
 import { type Hold, useStill } from "./still.ts";
+
+const fixesOf = (factory: string) => <Fixes factory={factory} />;
 
 const NO_COST = {
   usd: null,
@@ -208,18 +211,12 @@ export const about = "Every factory on this machine and the runner they share.";
 
 /** What stands beside the page's title. */
 export const Action = () => (
-  <Popover
-    title="Add a factory"
-    trigger={
-      <Button size="large">
-        <Icon name="add" />
-        Add a factory
-      </Button>
-    }
-  >
-    <Text text="Register its folder in your terminal. It appears here by itself." />
-    <Command command="ofs register path/to/factory" />
-  </Popover>
+  <ButtonLink
+    size="large"
+    icon={<Icon name="add" />}
+    text="Add a factory"
+    to={{ kind: "inside", path: "/setup" }}
+  />
 );
 
 export function Page() {
@@ -265,7 +262,7 @@ export function Page() {
           }
         >
           <Awaited loading={loading} label="Loading the factories">
-            <FactoryCards data={data} hold={hold} />
+            <FactoryCards data={data} hold={hold} fixes={fixesOf} />
           </Awaited>
         </Section>
       </Stack>

@@ -1,0 +1,81 @@
+/*
+ * Layer 3, for one part: what `kit/wizard-parts.css` alone uses, the lists of a first-run step
+ * (repositories, checks, what the words mean) and the pictures of its right half. The sizes are
+ * the design's (boards Wiz1 to Wiz4).
+ */
+:root {
+  --ofs-text-wparts-name: 600 0.84375rem / 1.2 var(--ofs-font-mono);
+  --ofs-text-wparts-mono: 400 0.75rem / 1.25 var(--ofs-font-mono);
+  --ofs-text-wparts-small: 400 0.8125rem / 1.25 var(--ofs-font-sans);
+  --ofs-text-wparts-line: 400 0.84375rem / 1.5 var(--ofs-font-sans);
+  --ofs-text-wparts-strong: 600 0.875rem / 1.25 var(--ofs-font-sans);
+  --ofs-text-wparts-note: 400 0.78125rem / 1.5 var(--ofs-font-sans);
+  --ofs-text-wparts-pill: 500 0.71875rem / 1.2 var(--ofs-font-sans);
+  --ofs-text-wparts-tiny: 400 0.6875rem / 1.2 var(--ofs-font-sans);
+  --ofs-pad-wparts-row: 12px 16px;
+  --ofs-pad-wparts-search: 0 16px 10px;
+  --ofs-size-wparts-search: 36px;
+  --ofs-pad-wparts-search-box: 0 10px;
+  --ofs-size-wparts-check: 18px;
+  --ofs-radius-wparts-check: 5px;
+  --ofs-size-wparts-check-icon: 12px;
+  --ofs-pad-wparts-fix: 0 16px 12px 46px;
+  --ofs-size-wparts-avatar: 40px;
+  --ofs-size-wparts-avatar-icon: 20px;
+  --ofs-pad-wparts-checks: 12px 16px 16px 72px;
+  --ofs-size-wparts-check-mark: 16px;
+  --ofs-pad-wparts-note: 8px 12px;
+  --ofs-size-wparts-switch: 36px;
+  --ofs-size-wparts-switch-height: 20px;
+  --ofs-size-wparts-knob: 16px;
+  --ofs-space-wparts-knob: 2px;
+  --ofs-shadow-wparts-knob: 0 1px 2px rgba(0, 0, 0, 0.2);
+  --ofs-shadow-wparts-card:
+    0 1px 2px rgba(12, 10, 13, 0.06), 0 12px 32px rgba(30, 60, 160, 0.14);
+  --ofs-size-wparts-card: 420px;
+  --ofs-size-wparts-card-side: 360px;
+  --ofs-size-wparts-card-repos: 400px;
+  --ofs-size-wparts-card-next: 340px;
+  --ofs-size-wparts-behind: 64px;
+  --ofs-size-wparts-head-tile: 28px;
+  --ofs-radius-wparts-head-tile: 7px;
+  --ofs-size-wparts-side-tile: 34px;
+  --ofs-radius-wparts-side-tile: 9px;
+  --ofs-size-wparts-dot: 7px;
+  --ofs-line-wparts-rows: 2.1;
+  --ofs-pad-wparts-tag: 2px 8px;
+  --ofs-pad-wparts-chip: 8px 12px;
+  --ofs-pad-wparts-side: 14px;
+  --ofs-pad-wparts-side-item: 6px 8px;
+  --ofs-radius-wparts-side-item: 7px;
+  --ofs-size-wparts-term: 110px;
+  --ofs-size-wparts-online: 8px;
+  --ofs-shadow-wparts-online: 0 0 0 3px rgba(22, 163, 74, 0.15);
+  --ofs-size-wparts-spot: 14px;
+  --ofs-size-wparts-spot-step: 58px;
+  --ofs-size-wparts-spot-drop: 46px;
+  --ofs-size-wparts-spot-top: 120px;
+  --ofs-size-wparts-spot-left: 18px;
+  --ofs-tracking-wparts-caption: 0.02em;
+  --ofs-size-wparts-end: 100px;
+  --ofs-size-wparts-end-height: 32px;
+  --ofs-size-wparts-stage: 200px;
+  --ofs-size-wparts-stage-height: 36px;
+  --ofs-pad-wparts-stage: 0 8px 0 12px;
+  --ofs-size-wparts-wire: 26px;
+  --ofs-size-wparts-wire-long: 42px;
+  --ofs-size-wparts-arrow: 4px;
+  --ofs-size-wparts-arrow-length: 6px;
+  --ofs-size-wparts-group: 460px;
+  --ofs-pad-wparts-group: 28px 0 28px;
+  --ofs-pad-wparts-group-name: 3px 10px;
+  --ofs-space-wparts-group-name: -13px;
+  --ofs-space-wparts-group-by: -11px;
+  --ofs-size-wparts-gate: 112px;
+  --ofs-size-wparts-gate-height: 30px;
+  --ofs-space-wparts-gate: 14px;
+  --ofs-text-wparts-stage: 500 0.78125rem / 1.2 var(--ofs-font-mono);
+  --ofs-text-wparts-end: 500 0.78125rem / 1.2 var(--ofs-font-sans);
+  /* How much of a check's line its detail may take before it is cut. */
+  --ofs-size-wparts-check-detail: 56%;
+}

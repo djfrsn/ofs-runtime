@@ -8,9 +8,17 @@ import { HttpError } from "../../../ui/server/http.js";
 
 export class ActRefused extends HttpError {
   readonly command: string;
-  constructor(status: number, message: string, command: string) {
+  /** What is wrong in a factory's files, where that is why (`register.ts`); else none. */
+  readonly problems: readonly string[];
+  constructor(
+    status: number,
+    message: string,
+    command: string,
+    problems: readonly string[] = [],
+  ) {
     super(status, message);
     this.command = command;
+    this.problems = problems;
   }
 }
 
@@ -36,7 +44,11 @@ export const pathless = (message: string, home: string) =>
 
 /** The answer of a route to an act it refused. */
 export function refusal(error: ActRefused): Response {
-  const refused: Refused = { error: error.message, command: error.command };
+  const refused: Refused & { problems?: readonly string[] } = {
+    error: error.message,
+    command: error.command,
+    ...(error.problems.length > 0 && { problems: error.problems }),
+  };
   return new Response(JSON.stringify(refused), {
     status: error.status,
     headers: { "Content-Type": "application/json; charset=utf-8" },

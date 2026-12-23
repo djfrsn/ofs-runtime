@@ -15,13 +15,21 @@ import {
   TASK_ACTS,
   TaskAct,
 } from "../../act.js";
+import {
+  CHECKOUT_PATH,
+  CheckoutBody,
+  REGISTER_PATH,
+  RegisterBody,
+} from "../../setup.js";
 import { HttpError } from "../../../ui/server/http.js";
 import type { Identity } from "../access.js";
 import type { AppEnv } from "../policy.js";
 import { actsOf, starterOf } from "../session.js";
 import { recordAnswer } from "./answer.js";
+import { mapFor } from "./checkout.js";
 import { ownPageOnly, smallBodyOnly } from "./guard.js";
 import { ActRefused, refusal } from "./refused.js";
+import { registerFor } from "./register.js";
 import { startFor } from "./start.js";
 import { actOnTask } from "./task.js";
 
@@ -89,6 +97,13 @@ export function mountAct(app: Hono<AppEnv>, { env, token }: Acting): void {
   );
   act(START_PATH, StartBody, (identity, body) =>
     startFor(env, starterOf(identity, false), body),
+  );
+  // Setting a machine up (docs/first-run.md): a person's acts alone.
+  act(REGISTER_PATH, RegisterBody, (identity, body) =>
+    registerFor(env, actsOf(identity, false), body),
+  );
+  act(CHECKOUT_PATH, CheckoutBody, (identity, body) =>
+    mapFor(env, actsOf(identity, false), body),
   );
   // The act is named by the address, so a request is to one command and its body cannot say another.
   for (const kind of TASK_ACTS)
