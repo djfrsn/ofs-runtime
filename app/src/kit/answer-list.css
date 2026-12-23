@@ -30,7 +30,21 @@
   flex: 1 1 var(--ofs-size-answers-main);
 }
 
+/* The mark of a gate, and beside it what the gate and its task are called, however long. */
 .ofs-answers-head {
+  display: grid;
+  min-width: 0;
+  align-items: start;
+  gap: var(--ofs-space-2);
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.ofs-answers-head > .kit-icon {
+  margin-block-start: var(--ofs-space-1);
+  color: var(--ofs-ink-500);
+}
+
+.ofs-answers-of {
   display: flex;
   min-width: 0;
   flex-wrap: wrap;
@@ -38,17 +52,13 @@
   gap: var(--ofs-space-2);
 }
 
-.ofs-answers-head > .kit-icon {
-  flex: none;
-  color: var(--ofs-ink-500);
-}
-
 .ofs-answers-name {
   overflow: hidden;
   min-width: 0;
   color: var(--ofs-ink-900);
   font: var(--ofs-text-nav);
-  line-height: var(--ofs-line-single);
+  /* As high as the gate's name beside it, so the line under the name is inside it. */
+  line-height: var(--ofs-size-line-row);
   text-decoration: none;
   text-overflow: ellipsis;
   white-space: nowrap;

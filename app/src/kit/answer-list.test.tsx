@@ -45,12 +45,12 @@ test("a row leads to its task, and says the gate, the answer, who gave it and ho
 
 test("who is no person has no initial, and an answer nobody recorded says so", () => {
   draw([
-    row({ who: { kind: "other", name: "release-bot", how: "delegate" } }),
+    row({ who: { kind: "other", name: "triage-bot", how: "delegate" } }),
     row({ id: "g-2", who: { kind: "none", how: "not recorded" }, at: null }),
   ]);
   const [bot, none] = screen.getAllByRole("listitem");
   expect(bot?.querySelector('[data-kind="other"] svg')).not.toBeNull();
-  expect(bot?.textContent).toContain("release-bot · delegate");
+  expect(bot?.textContent).toContain("triage-bot · delegate");
   expect(none?.querySelector('[data-kind="none"]')?.textContent).toBe("");
   expect(none?.querySelector(".ofs-answers-time")?.textContent).toBe(
     "not recorded",

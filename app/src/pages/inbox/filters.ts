@@ -6,7 +6,7 @@
 /** The gates that wait, or those that were answered. */
 export const TABS = ["open", "answered"] as const;
 
-export type Tab = (typeof TABS)[number];
+type Tab = (typeof TABS)[number];
 
 /** Who answered, as the server groups them (`by` of `/api/inbox`); empty for anyone. */
 export const BYS = ["person", "delegate", "script", "unrecorded"] as const;

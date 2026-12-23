@@ -4,6 +4,7 @@ import {
   FIELDS_ABSENT,
   LONG_TEXT,
   NO_MATCH,
+  NO_MATCH_OPEN,
   NONE_ANSWERED,
   NONE_EVER,
   NOTHING_WAITING,
@@ -46,6 +47,14 @@ export const BENCH: PageBench = new Map([
       name: "Filters that leave nothing",
       at: `${HISTORY}&gate=ship&by=delegate`,
       answers: NO_MATCH,
+    },
+  ],
+  [
+    "no-match-open",
+    {
+      name: "Filters that leave nothing waiting",
+      at: "inbox?gate=spec-review",
+      answers: NO_MATCH_OPEN,
     },
   ],
   ["long-text", { name: "Long text", at: HISTORY, answers: LONG_TEXT }],

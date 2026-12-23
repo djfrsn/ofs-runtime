@@ -34,6 +34,7 @@ const STATES: [state: string, words: RegExp][] = [
   ],
   ["none-ever", /No gate of this factory has been answered yet\./],
   ["no-match", /No answered gate matches the filters\./],
+  ["no-match-open", /No gate that waits matches the filters\./],
   ["long-text", /\*\*not bold\*\*/],
   ["long-text-open", /Waiting on you/],
   ["fields-absent", /Who answered is not available/],

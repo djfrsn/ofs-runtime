@@ -57,7 +57,7 @@ export const OPEN: InboxGateView[] = [
 
 const person = (via: "cli" | "control-room" = "cli") =>
   ({ kind: "person", name: "alex", via }) as const;
-const bot = { kind: "delegate", name: "release-bot", via: "cli" } as const;
+const bot = { kind: "delegate", name: "triage-bot", via: "cli" } as const;
 
 /** What an older log, or an older server, does not say of an answer. */
 type Unsaid = "choice" | "by" | "channel" | "interactive" | "actor" | "name";
@@ -97,63 +97,63 @@ const answered = (
 
 /** One answer of each kind the history tells apart, newest first. */
 const EACH: HistoryGateView[] = [
-  answered("outline-panel", HOUR, {
+  answered("cart-badge", HOUR, {
     stage: "scoping",
     gate: "scope",
     question: "Approve the scope before the spec is written.",
     actor: person("control-room"),
     who: person("control-room"),
   }),
-  answered("table-paste", HOUR + 20, {
-    ticket: "SHOP-87",
+  answered("coupon-codes", HOUR + 20, {
+    ticket: "SHOP-31",
     stage: "scoping",
     gate: "scope",
     question: "Approve the scope before the spec is written.",
-    text: "Approved: issue 87 carries the triage-ok label.",
+    text: "The issue has the label ready-to-build.",
     by: "delegate",
-    delegate: "release-bot",
+    delegate: "triage-bot",
     interactive: false,
     actor: bot,
     who: bot,
-    startedBy: { kind: "trigger", automation: "issues", key: "87" },
+    startedBy: { kind: "trigger", automation: "issues", key: "31" },
   }),
-  answered("hover-previews", 2 * HOUR, {
+  answered("address-form", 2 * HOUR, {
     stage: "spec",
     gate: "spec-review",
     question: "Is the spec ready to build?",
     choice: "reject",
-    text: "Say what happens on touch screens: there is no hover there.",
+    text: "Name the currency in the message a buyer sees.",
   }),
-  answered("heading-anchors", 3 * HOUR, {
+  answered("order-export", 3 * HOUR, {
     interactive: false,
     who: { kind: "script", name: "alex", via: "cli" },
   }),
-  answered("fuzzy-tags", 5 * HOUR, {
+  answered("stock-alerts", 5 * HOUR, {
     stage: "spec",
     gate: "spec-review",
     question: "Is the spec ready to build?",
-    text: "Keep the matcher in the core package, not in the app.",
+    text: "Round in the pricing module, nowhere else.",
   }),
-  answered("alt-text", DAY + 2 * HOUR, {
+  answered("price-rounding", DAY + 2 * HOUR, {
     by: "benchmark",
     interactive: false,
     actor: { kind: "runtime", name: "runtime", via: "runtime" },
     who: { kind: "runtime", name: "runtime", via: "runtime" },
   }),
-  answered("footnotes", 4 * DAY, {
+  answered("wishlist", 4 * DAY, {
     stage: "scoping",
     gate: "scope",
     actor: { kind: "agent", name: "agent", via: "mcp" },
     who: { kind: "agent", name: "agent", via: "mcp" },
   }),
   answered(
-    "remark-upgrade",
+    "returns-label",
     6 * DAY,
     { who: { kind: "unconfirmed", name: "human" } },
     ["actor", "interactive"],
   ),
   answered(
-    "sanitize-paste",
+    "search-synonyms",
     50 * DAY,
     {
       stage: "spec",
@@ -176,7 +176,7 @@ const history = (count: number): HistoryGateView[] => [
 const asked = (filters: Partial<Filters>) => ({ ...NO_FILTERS, ...filters });
 
 /** The answers to every page of a list of answered gates, as the server cuts it. */
-function pagesOf(
+export function pagesOf(
   filters: Partial<Filters>,
   gates: readonly HistoryGateView[],
   other: Partial<InboxHistoryResponse> = {},
@@ -221,6 +221,14 @@ export const NONE_EVER = new Map(pagesOf({ range: "all" }, []));
 
 export const NO_MATCH = new Map(pagesOf({ by: "delegate", gate: "ship" }, []));
 
+/** Both open gates are of other gates than the one the address names. */
+export const NO_MATCH_OPEN = new Map(
+  pagesOf(
+    { gate: "spec-review" },
+    MANY.filter(({ gate }) => gate === "spec-review"),
+  ),
+);
+
 const MARKUP =
   '<img src=x onerror="alert(1)"> **not bold** [a link](https://example.com)\n<script>alert(2)</script>';
 
@@ -233,7 +241,7 @@ export const LONG_TEXT = new Map(
         gate: `ship-${UNBROKEN}`,
         choice: `approve-${UNBROKEN}`,
         text: `${LONG} ${LONG} ${LONG} ${LONG}`,
-        who: { kind: "delegate", name: `release-bot-${UNBROKEN}` },
+        who: { kind: "delegate", name: `triage-bot-${UNBROKEN}` },
         startedBy: { kind: "trigger", automation: UNBROKEN, key: "1" },
       }),
       answered("markup", 2 * HOUR, { text: MARKUP }),

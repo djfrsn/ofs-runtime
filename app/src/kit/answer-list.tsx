@@ -64,7 +64,9 @@ export function cutNote(text: string): string | undefined {
 function Note(props: { readonly text: string; readonly about: string }) {
   const [all, setAll] = useState(false);
   const cut = cutNote(props.text);
-  const shown = all || cut === undefined ? props.text : `${cut}…`;
+  // The dots of a sentence's end are not doubled by the mark of the cut.
+  const shown =
+    all || cut === undefined ? props.text : `${cut.replace(/[\s.…]+$/, "")}…`;
   return (
     <>
       <blockquote className="ofs-answers-note">“{shown}”</blockquote>
@@ -162,18 +164,20 @@ function Row(props: { readonly row: AnswerRow; readonly now: string }) {
       <div className="ofs-answers-main">
         <div className="ofs-answers-head">
           <Icon name="gate" size="small" />
-          <span className="kit-spoken">Gate </span>
-          <Badge mono text={gate} />
-          <a
-            className="ofs-answers-name"
-            href={addressOf(row.to)}
-            title={title ?? text}
-          >
-            {text}
-          </a>
-          {start !== undefined && (
-            <Chip text={start.text} detail={start.detail} />
-          )}
+          <span className="ofs-answers-of">
+            <span className="kit-spoken">Gate </span>
+            <Badge mono text={gate} />
+            <a
+              className="ofs-answers-name"
+              href={addressOf(row.to)}
+              title={title ?? text}
+            >
+              {text}
+            </a>
+            {start !== undefined && (
+              <Chip text={start.text} detail={start.detail} />
+            )}
+          </span>
         </div>
         <p className="ofs-answers-facts">
           <span className="ofs-answers-given" title={question}>

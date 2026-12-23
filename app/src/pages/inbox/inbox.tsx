@@ -166,11 +166,11 @@ function NoAnswers(props: {
   );
 }
 
-const changesNote = (waiting: number, tab: Filters["tab"]) => {
-  if (waiting === 1) return "1 change is shown when you move away";
-  if (waiting > 1)
-    return `${waiting.toLocaleString("en-US")} changes are shown when you move away`;
-  return tab === "open" ? "The filters narrow the answered gates" : "";
+const changesNote = (waiting: number) => {
+  if (waiting === 0) return "";
+  return waiting === 1
+    ? "1 change is shown when you move away"
+    : `${waiting.toLocaleString("en-US")} changes are shown when you move away`;
 };
 
 const footOf = (shown: number, total: number, factory: string) => {
@@ -187,6 +187,8 @@ function Head(props: {
   readonly note: string;
 }) {
   const { first, filters, set, note } = props;
+  // Counted as it is listed: the open gates the filters leave.
+  const waiting = first && openRows(first.open, filters).length;
   return (
     <ListBar
       note={note}
@@ -198,7 +200,7 @@ function Head(props: {
           {
             value: "open",
             label: "Open",
-            count: first?.open.length,
+            count: waiting,
             waiting: true,
           },
           { value: "answered", label: "Answered", count: first?.answeredTotal },
@@ -238,7 +240,7 @@ function Held<Row extends { readonly id: string }>(props: {
             first={held ? shown : first}
             filters={filters}
             set={set}
-            note={changesNote(waiting, filters.tab)}
+            note={changesNote(waiting)}
           />
         </div>
       }
@@ -259,7 +261,11 @@ function Listing(props: {
 }) {
   const { pages, first, filters, set, more } = props;
   const narrow = useNarrow();
-  const open = useMemo(() => openRows(first.open), [first.open]);
+  const { gate, started } = filters;
+  const open = useMemo(
+    () => openRows(first.open, { gate, started }),
+    [first.open, gate, started],
+  );
   const answered = useMemo(() => answeredRows(pages), [pages]);
   // More of the rows is something the reader asked for, as another tab or filter is.
   const held = {
@@ -271,17 +277,29 @@ function Listing(props: {
   if (filters.tab === "open")
     return (
       <Held rows={open} {...held}>
-        {(rows) => (
-          <Card look="line">
-            <LinkList
-              label="What waits on you"
-              rows={rows}
-              now={first.now}
-              empty="Nothing waiting on you"
-              narrow={narrow}
+        {(rows) =>
+          open.length === 0 && first.open.length > 0 ? (
+            <Empty
+              what="No gate that waits matches the filters."
+              next={`${first.open.length.toLocaleString("en-US")} ${first.open.length === 1 ? "gate waits" : "gates wait"} on you in this factory.`}
+              action={
+                <Button onClick={() => set({ gate: "", started: "" })}>
+                  Clear the filters
+                </Button>
+              }
             />
-          </Card>
-        )}
+          ) : (
+            <Card look="line">
+              <LinkList
+                label="What waits on you"
+                rows={rows}
+                now={first.now}
+                empty="Nothing waiting on you"
+                narrow={narrow}
+              />
+            </Card>
+          )
+        }
       </Held>
     );
   const factory = first.answered[0]?.factory.name ?? "";
@@ -328,9 +346,7 @@ function Gates({ factory }: { readonly factory: string }) {
     return (
       <Content state={{ kind: "loading", label: "Loading the gates" }}>
         <ListPage
-          tabs={
-            <Head first={undefined} filters={filters} set={() => {}} note="" />
-          }
+          tabs={<Head first={undefined} filters={filters} set={set} note="" />}
         >
           {null}
         </ListPage>
@@ -373,7 +389,7 @@ function Gates({ factory }: { readonly factory: string }) {
 
 /** The line under the page's title. */
 export const about =
-  "Every gate a task of this factory stopped at, and how it was answered: by whom, and in what way. An answer that no person typed is marked as that.";
+  "Every gate a task of this factory stopped at, and how it was answered. An answer no person typed is marked as that.";
 
 /** What stands beside the page's title: the way to the tasks the gates are of. */
 export function Action() {

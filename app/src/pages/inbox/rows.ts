@@ -39,21 +39,41 @@ function taskOf(gate: OpenGateData) {
 
 const openedAt = ({ at }: LinkRow) => Date.parse(at ?? "") || 0;
 
-/** The gates that wait, newest first, each as the Dashboard's Inbox has it. */
-export function openRows(open: readonly OpenGateData[]): LinkRow[] {
+const openRow = (gate: OpenGateData): LinkRow => ({
+  ...taskOf(gate),
+  id: gate.id,
+  state: "warn",
+  word: "Waiting on you",
+  detail: `Gate ${gate.gate}: ${gate.question}`,
+  place: gate.stage,
+  start: startedOf(gate.startedBy),
+  of: gate.factory.name,
+  at: gate.openedAt,
+  action: "Review gate",
+});
+
+/** `manual`, or `by:<automation>`, as the server names how a task was started. */
+const startKey = (startedBy: OpenGateData["startedBy"]) => {
+  if (startedBy === undefined) return undefined;
+  return startedBy.kind === "manual" ? "manual" : `by:${startedBy.automation}`;
+};
+
+/**
+ * The gates that wait, newest first, each as the Dashboard's Inbox has it. They are narrowed here
+ * by what narrows the answered ones and applies to a gate nobody answered: its name, and how its
+ * task was started.
+ */
+export function openRows(
+  open: readonly OpenGateData[],
+  { gate, started }: { readonly gate: string; readonly started: string },
+): LinkRow[] {
   return open
-    .map((gate) => ({
-      ...taskOf(gate),
-      id: gate.id,
-      state: "warn" as const,
-      word: "Waiting on you",
-      detail: `Gate ${gate.gate}: ${gate.question}`,
-      place: gate.stage,
-      start: startedOf(gate.startedBy),
-      of: gate.factory.name,
-      at: gate.openedAt,
-      action: "Review gate",
-    }))
+    .filter(
+      (one) =>
+        (gate === "" || one.gate === gate) &&
+        (started === "" || startKey(one.startedBy) === started),
+    )
+    .map(openRow)
     .toSorted((a, b) => openedAt(b) - openedAt(a));
 }
 
@@ -79,8 +99,13 @@ export function answererOf(who: WhoData | undefined): Answerer {
   if (who === undefined)
     return { kind: "none", how: "Who answered is not available" };
   const { kind, name, via = "" } = who;
+  // An answer without a way in is one typed at a terminal; a way this page does not know is named.
   if (kind === "person")
-    return { kind: "person", name, how: VIA.get(via) ?? "in a terminal" };
+    return {
+      kind: "person",
+      name,
+      how: via === "" ? "in a terminal" : (VIA.get(via) ?? `through ${via}`),
+    };
   const how = NOT_A_PERSON.get(kind);
   if (how !== undefined) return { kind: "other", name, how };
   if (kind === "unconfirmed" && name !== undefined)

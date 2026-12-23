@@ -12,8 +12,8 @@ import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { filtersSearch, NO_FILTERS, readFilters } from "./filters.ts";
 import { inboxPath } from "./reads.ts";
-import { answererOf, waitedText } from "./rows.ts";
-import { FACTORY, MANY, OPEN, WAITING } from "./seed.ts";
+import { answererOf, openRows, waitedText } from "./rows.ts";
+import { FACTORY, MANY, OPEN, pagesOf, WAITING } from "./seed.ts";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -53,6 +53,7 @@ test.each([
   ],
   ["none-ever", "No gate of this factory has been answered yet."],
   ["no-match", "No answered gate matches the filters."],
+  ["no-match-open", "2 gates wait on you in this factory."],
   ["long-text", "not bold"],
   ["long-text-open", "Waiting on you"],
   ["fields-absent", "Who answered is not available"],
@@ -90,19 +91,18 @@ test("an answered gate says who answered and how, and only what the server calls
   expect(person?.textContent).toContain("alex · in the control room");
   expect(person?.querySelector('[data-kind="person"]')?.textContent).toBe("A");
   expect(delegate?.textContent).toContain(
-    "release-bot · a delegate, not a person",
+    "triage-bot · a delegate, not a person",
   );
   expect(delegate?.querySelector('[data-kind="person"]')).toBeNull();
   expect(delegate?.textContent).toContain(
-    "“Approved: issue 87 carries the triage-ok label.”",
+    "“The issue has the label ready-to-build.”",
   );
   // A person's name on an answer no person typed.
   expect(script?.textContent).toContain("alex · a script, not a person");
   expect(script?.querySelector('[data-kind="person"]')).toBeNull();
-  const link = within(person as HTMLElement).getByRole("link");
-  expect(link.getAttribute("href")).toBe(
-    `/${FACTORY.id}/tasks/t-outline-panel`,
-  );
+  if (person === undefined) throw new Error("no row");
+  const link = within(person).getByRole("link");
+  expect(link.getAttribute("href")).toBe(`/${FACTORY.id}/tasks/t-cart-badge`);
 });
 
 test("who answered is never guessed from a kind the page does not know", () => {
@@ -113,6 +113,76 @@ test("who answered is never guessed from a kind the page does not know", () => {
     how: "whether a person typed it was not recorded",
   });
   expect(answererOf(undefined).kind).toBe("none");
+});
+
+test("a person's answer names the way it came by, and a way the page does not know is not called a terminal", () => {
+  expect(answererOf({ kind: "person", name: "alex" }).how).toBe(
+    "in a terminal",
+  );
+  expect(answererOf({ kind: "person", name: "alex", via: "mcp" }).how).toBe(
+    "through an MCP client",
+  );
+  expect(answererOf({ kind: "person", name: "alex", via: "pager" }).how).toBe(
+    "through pager",
+  );
+});
+
+test("the gates that wait are narrowed by the gate and by how the task was started, and counted so", async () => {
+  const all = { gate: "", started: "" };
+  expect(openRows(OPEN, all)).toHaveLength(2);
+  expect(
+    openRows(OPEN, { ...all, gate: "ship" }).map(({ text }) => text),
+  ).toEqual(["gift-message"]);
+  expect(
+    openRows(OPEN, { ...all, started: "manual" }).map(({ text }) => text),
+  ).toEqual(["checkout-limits"]);
+  expect(openRows(OPEN, { gate: "ship", started: "manual" })).toEqual([]);
+  await open("no-match-open");
+  // A tab that holds nothing says no number.
+  expect(tab(/^Open/).textContent).toBe("Open");
+  fireEvent.click(screen.getByRole("button", { name: "Clear the filters" }));
+  await pass();
+  expect(tab(/^Open/).textContent).toContain("2");
+});
+
+test("with two pages shown, an answer that comes is listed first and no gate is listed twice or left out", async () => {
+  let gates = MANY;
+  const server = seededServer("inbox/answered");
+  if (server === undefined) throw new Error("no state");
+  const { ask } = server.services;
+  render(
+    <Shell
+      services={{
+        ...server.services,
+        ask: (path) => {
+          const answer = new Map(pagesOf({}, gates)).get(path);
+          return answer === undefined
+            ? ask(path)
+            : Promise.resolve(new Response(JSON.stringify(answer)));
+        },
+      }}
+    />,
+  );
+  await act(() => import("./inbox.tsx"));
+  await pass();
+  fireEvent.click(screen.getByRole("button", { name: "Show 20 more" }));
+  await pass();
+  expect(answers()).toHaveLength(40);
+  const [newest] = MANY;
+  if (newest === undefined) throw new Error("no gate");
+  gates = [
+    { ...newest, id: "g-new", taskId: "t-new", name: "new-answer" },
+    ...MANY,
+  ];
+  act(() => server.returnStream());
+  await pass(3000);
+  const links = answers().map(
+    (row) => within(row).getByRole("link").textContent,
+  );
+  expect(links).toHaveLength(40);
+  expect(new Set(links).size).toBe(40);
+  expect(links.slice(0, 2)).toEqual(["new-answer", newest.name]);
+  expect(main().textContent).toContain("Showing 40 of 45 answered gates");
 });
 
 test("how long a gate waited is said by its two largest parts", () => {
@@ -148,9 +218,9 @@ test("a tab and a filter are kept in the address, and a filter asks the server",
     <Shell
       services={{
         ...server.services,
-        ask: (path, init) => {
+        ask: (path) => {
           if (path.startsWith("/api/inbox?")) asked.push(path);
-          return ask(path, init);
+          return ask(path);
         },
       }}
     />,
@@ -180,28 +250,10 @@ test("a tab and a filter are kept in the address, and a filter asks the server",
 
 test("a gate that is answered elsewhere leaves the open ones and enters the history without a reload", async () => {
   const [path, first] = [...WAITING][0] ?? [];
-  if (path === undefined || first === undefined) throw new Error("no answer");
-  let answer: object = first;
-  const server = seededServer("inbox/waiting");
-  if (server === undefined) throw new Error("no state");
-  const { ask } = server.services;
-  render(
-    <Shell
-      services={{
-        ...server.services,
-        ask: (asked, init) =>
-          asked === path
-            ? Promise.resolve(new Response(JSON.stringify(answer)))
-            : ask(asked, init),
-      }}
-    />,
-  );
-  await act(() => import("./inbox.tsx"));
-  await pass();
-  expect(tab(/^Open/).textContent).toContain("2");
   const [gate, ...rest] = OPEN;
-  if (gate === undefined) throw new Error("no gate");
-  answer = {
+  if (path === undefined || first === undefined || gate === undefined)
+    throw new Error("no answer");
+  const after = {
     ...first,
     open: rest,
     answered: [
@@ -216,6 +268,27 @@ test("a gate that is answered elsewhere leaves the open ones and enters the hist
     ],
     answeredTotal: first.answeredTotal + 1,
   };
+  let answered = false;
+  const server = seededServer("inbox/waiting");
+  if (server === undefined) throw new Error("no state");
+  const { ask } = server.services;
+  render(
+    <Shell
+      services={{
+        ...server.services,
+        ask: (asked) =>
+          asked === path
+            ? Promise.resolve(
+                new Response(JSON.stringify(answered ? after : first)),
+              )
+            : ask(asked),
+      }}
+    />,
+  );
+  await act(() => import("./inbox.tsx"));
+  await pass();
+  expect(tab(/^Open/).textContent).toContain("2");
+  answered = true;
   act(() => server.returnStream());
   await pass(3000);
   expect(tab(/^Open/).textContent).toContain("1");

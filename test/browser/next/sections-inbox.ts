@@ -15,6 +15,7 @@ export const SECTIONS: DrawnSection[] = [
       "No gate answered in the range",
       "No gate answered yet",
       "Filters that leave nothing",
+      "Filters that leave nothing waiting",
       "Long text",
       "Long text, waiting",
       "A server that does not say everything",
