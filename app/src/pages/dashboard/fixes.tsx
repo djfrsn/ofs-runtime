@@ -13,7 +13,12 @@ import { Icon } from "../../kit/icon.tsx";
 import { Row, Stack } from "../../kit/layout.tsx";
 import { Setting } from "../../kit/settings.tsx";
 import { Hint } from "../../kit/text.tsx";
-import { readAgain, shell, useCheckout, usePerson } from "../../setup/acts.ts";
+import {
+  readAgain,
+  useFolderOf,
+  usePerson,
+  whyNoCheckout,
+} from "../../setup/acts.ts";
 import { factoryQuery } from "../../setup/reads.ts";
 import { useServices } from "../../shell/services.ts";
 
@@ -21,31 +26,57 @@ const WHY = {
   unmapped:
     "Tasks work in a checkout of each repository. Give the folder of its clone on this machine.",
   gone: "The folder of its checkout is gone. Give the folder of its clone on this machine.",
-} as const;
+};
+
+function Folder(props: {
+  readonly repository: string;
+  readonly onDone: () => void;
+}) {
+  const { repository } = props;
+  const folder = useFolderOf(repository, props.onDone);
+  return (
+    <Stack gap="small">
+      <TextField
+        label={`The folder of ${repository}`}
+        value={folder.path}
+        placeholder="~/code/my-app"
+        hint="Written whole: from / or from ~. The control room cannot look into this machine's folders."
+        error={folder.refused?.message}
+        onChange={(event) => folder.setPath(event.target.value)}
+        onKeyDown={folder.onKeyDown}
+      />
+      {folder.cannot !== undefined && (
+        <Hint text={`${folder.cannot} In your terminal:`} />
+      )}
+      {folder.command !== undefined && <Command command={folder.command} />}
+      <Row>
+        <Button
+          size="small"
+          look="primary"
+          aria-disabled={!folder.may || undefined}
+          loading={folder.sending}
+          loadingLabel="Checking"
+          onClick={folder.submit}
+        >
+          Use folder
+        </Button>
+      </Row>
+    </Stack>
+  );
+}
 
 function Checkout(props: {
   readonly repository: string;
   readonly reason: string;
 }) {
   const { repository, reason } = props;
-  const person = usePerson();
   const [open, setOpen] = useState(false);
-  const [path, setPath] = useState("");
   const id = useId();
-  const typed = path.trim();
-  const { sending, refused, send } = useCheckout(() => setOpen(false));
-  const may = person === true && typed !== "" && !sending;
-  const command = shell([
-    "ofs",
-    "checkout",
-    repository,
-    typed === "" ? "<folder>" : typed,
-  ]);
   return (
     <>
       <Setting
         label={`No checkout of ${repository}`}
-        under={WHY[reason as keyof typeof WHY] ?? reason}
+        under={whyNoCheckout(reason, WHY)}
       >
         <Button
           size="small"
@@ -59,40 +90,7 @@ function Checkout(props: {
       </Setting>
       {open && (
         <div id={id}>
-          <Stack gap="small">
-            <TextField
-              label={`The folder of ${repository}`}
-              value={path}
-              placeholder="~/code/my-app"
-              hint="Written whole: from / or from ~. The control room cannot look into this machine's folders."
-              error={refused?.message}
-              onChange={(event) => setPath(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && may)
-                  send({ repository, path: typed });
-              }}
-            />
-            {typeof person === "string" && (
-              <Hint text={`${person} In your terminal:`} />
-            )}
-            {(typeof person === "string" || refused !== undefined) && (
-              <Command command={refused?.command ?? command} />
-            )}
-            <Row>
-              <Button
-                size="small"
-                look="primary"
-                aria-disabled={!may || undefined}
-                loading={sending}
-                loadingLabel="Checking"
-                onClick={() => {
-                  if (may) send({ repository, path: typed });
-                }}
-              >
-                Use folder
-              </Button>
-            </Row>
-          </Stack>
+          <Folder repository={repository} onDone={() => setOpen(false)} />
         </div>
       )}
     </>
@@ -102,6 +100,8 @@ function Checkout(props: {
 export function Fixes(props: { readonly factory: string }) {
   const { ask } = useServices();
   const client = useQueryClient();
+  // Asked with the rows, so that a folder can be sent as soon as its field is open.
+  usePerson();
   const { data, isFetching } = useQuery(factoryQuery(ask, props.factory));
   if (data === undefined) return null;
   const { unmappedRoles, missingAdapters, missingCheckouts, renamed, other } =

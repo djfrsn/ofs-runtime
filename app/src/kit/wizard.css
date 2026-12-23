@@ -508,6 +508,9 @@
 
 .kit-wizard-textlink {
   display: inline-flex;
+  /* Tall and wide enough to press, though it reads as words in a line. */
+  min-width: var(--ofs-size-hit);
+  min-height: var(--ofs-size-hit);
   align-items: center;
   padding: 0;
   border: 0;

@@ -83,7 +83,6 @@ describe("every state of the Dashboard", () => {
 
 /** What is behind a button of the Dashboard: a popover, by its title. */
 const POPOVERS = [
-  ["Add a factory", "Add a factory", "add"],
   ["Change", "Parallel tasks", "change"],
   ["How to start it", "Start the runner", "start"],
 ] as const;

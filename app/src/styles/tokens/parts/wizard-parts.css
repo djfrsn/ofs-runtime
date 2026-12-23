@@ -81,4 +81,6 @@
   /* A check's line: its height, and the room between its mark and its words. */
   --ofs-size-wparts-check-line: 17px;
   --ofs-space-wparts-check: 11px;
+  /* The switch's button is taller than its track: this lifts it so the track stands in its place. */
+  --ofs-space-wparts-switch-top: -3px;
 }

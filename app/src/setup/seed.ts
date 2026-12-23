@@ -8,6 +8,7 @@ import type { Session } from "../../../src/app/act.ts";
 import {
   CHECKOUT_PATH,
   type CheckedOut,
+  CheckoutBody,
   REGISTER_PATH,
   type Registered,
   type SetupRefused,
@@ -317,6 +318,12 @@ export const STATES: ReadonlyMap<string, SetupState> = new Map([
   ],
 ]);
 
+/** A stream that never says anything: these pages follow none. */
+class SilentStream extends EventTarget {
+  readonly readyState = 0;
+  close(): void {}
+}
+
 function keptAddresses(first: string): Addresses {
   let address = first;
   const listeners = new Set<() => void>();
@@ -336,7 +343,7 @@ function keptAddresses(first: string): Addresses {
   };
 }
 
-const json = (body: object, status = 200) =>
+const json = <Body>(body: Body, status = 200) =>
   new Response(JSON.stringify(body), { status });
 
 export interface SeededSetup {
@@ -397,7 +404,7 @@ export function seededSetup(id: string): SeededSetup | undefined {
     if (path === CHECKOUT_PATH && factory !== undefined) {
       if (state.checkout !== undefined)
         return json(state.checkout.says, state.checkout.status);
-      const { repository } = body as { repository: string };
+      const { repository } = CheckoutBody.parse(body);
       const left = factory.readiness.missingCheckouts.filter(
         (one) => one.repository !== repository,
       );
@@ -418,7 +425,6 @@ export function seededSetup(id: string): SeededSetup | undefined {
   const storage = {
     getItem: (key: string) => kept.get(key) ?? null,
     setItem: (key: string, value: string) => void kept.set(key, value),
-    removeItem: (key: string) => void kept.delete(key),
   };
   return {
     name: state.name,
@@ -426,9 +432,9 @@ export function seededSetup(id: string): SeededSetup | undefined {
     services: {
       ask,
       send,
-      openStream: () => new EventTarget() as never,
-      openStorage: () => storage as never,
-      openSession: () => storage as never,
+      openStream: () => new SilentStream(),
+      openStorage: () => storage,
+      openSession: () => storage,
       addresses: keptAddresses(state.at),
       now: () => new Date("2026-01-15T12:00:00Z"),
       pluginPages: [],

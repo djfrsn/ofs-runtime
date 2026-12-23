@@ -5,7 +5,7 @@
  */
 export const SETUP = "/setup";
 
-export const STEPS = ["repositories", "blueprint", "ready"] as const;
+const STEPS = ["repositories", "blueprint", "ready"] as const;
 export type Step = (typeof STEPS)[number];
 
 export type SetupPlace =

@@ -257,28 +257,38 @@
   font: var(--ofs-text-wparts-note);
 }
 
+/* The button is as tall as a finger needs; the track drawn in it has the switch's own height. */
 .kit-wparts-switch {
-  position: relative;
+  display: flex;
   width: var(--ofs-size-wparts-switch);
-  height: var(--ofs-size-wparts-switch-height);
+  height: var(--ofs-size-hit);
   flex: none;
+  align-items: center;
   padding: 0;
   border: 0;
-  border-radius: var(--ofs-radius-pill);
-  margin: var(--ofs-radius-3xs) 0 0;
-  background: var(--ofs-line-group);
+  margin: var(--ofs-space-wparts-switch-top) 0 0;
+  background: none;
   cursor: default;
 }
 
 .kit-wparts-switch > i {
-  position: absolute;
-  top: var(--ofs-space-wparts-knob);
-  left: var(--ofs-space-wparts-knob);
+  display: flex;
+  width: var(--ofs-size-wparts-switch);
+  height: var(--ofs-size-wparts-switch-height);
+  box-sizing: border-box;
+  align-items: center;
+  padding: var(--ofs-space-wparts-knob);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-line-group);
+}
+
+.kit-wparts-switch > i::before {
   width: var(--ofs-size-wparts-knob);
   height: var(--ofs-size-wparts-knob);
   border-radius: var(--ofs-radius-pill);
   background: var(--ofs-surface-card);
   box-shadow: var(--ofs-shadow-wparts-knob);
+  content: "";
 }
 
 /* The pictures of the right half. */

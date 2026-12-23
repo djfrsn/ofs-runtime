@@ -85,7 +85,7 @@ export function Create(props: { readonly narrow: boolean }) {
   const { sending, refused, send } = useRegister(({ factory }) =>
     addresses.go(stepAddress(factory.id, "repositories")),
   );
-  const may = person === true;
+  const may = person?.may === true;
   const command = shell(["ofs", "register", typed === "" ? "<folder>" : typed]);
   return (
     <Wizard
@@ -155,10 +155,10 @@ export function Create(props: { readonly narrow: boolean }) {
                 />
               )}
             </div>
-            {typeof person === "string" && (
-              <WizardHint text={`${person} In your terminal:`} />
+            {person?.may === false && (
+              <WizardHint text={`${person.reason} In your terminal:`} />
             )}
-            {(typeof person === "string" || refused !== undefined) && (
+            {(person?.may === false || refused !== undefined) && (
               <Command command={refused?.command ?? command} look="quiet" />
             )}
             <WizardTextButton notBuilt>

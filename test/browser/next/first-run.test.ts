@@ -116,7 +116,7 @@ describe("from an empty home to a first task", () => {
       const folder = page.getByLabel("The factory's folder");
       await folder.fill(m.clone);
       await page.getByRole("button", { name: "Continue" }).click();
-      await page.locator(".kit-wizard-hint[data-error]").waitFor();
+      await page.locator('.kit-wizard-hint[data-error="true"]').waitFor();
       expect(await folder.getAttribute("aria-invalid")).toBe("true");
       await shot(page, "1-refused");
 

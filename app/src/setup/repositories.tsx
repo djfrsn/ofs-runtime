@@ -33,7 +33,7 @@ import {
   WizardTextButton,
 } from "../kit/wizard.tsx";
 import { useServices } from "../shell/services.ts";
-import { shell, useCheckout, usePerson } from "./acts.ts";
+import { useFolderOf, usePerson, whyNoCheckout } from "./acts.ts";
 import { SETUP, stepAddress } from "./address.ts";
 import { type Factory, repositoriesQuery } from "./reads.ts";
 
@@ -42,7 +42,57 @@ const inside = (path: string) => ({ kind: "inside", path }) as const;
 const WHY = {
   unmapped: "no checkout on this machine",
   gone: "the folder of its checkout is gone",
-} as const;
+};
+
+const HINT =
+  "A clone of the repository, written whole: from / or from ~. Tasks work in worktrees of it.";
+
+function Folder(props: {
+  readonly name: string;
+  readonly mapAs: string;
+  readonly onDone: (notes: readonly string[]) => void;
+}) {
+  const folder = useFolderOf(props.mapAs, ({ notes }) => props.onDone(notes));
+  const field = useId();
+  const { refused, cannot } = folder;
+  return (
+    <>
+      <WizardFixLine
+        field={
+          <WizardInput
+            id={field}
+            mono
+            value={folder.path}
+            placeholder="~/code/my-app"
+            aria-label={`The folder of the checkout of ${props.name}`}
+            aria-describedby={`${field}-hint`}
+            aria-invalid={refused !== undefined}
+            onChange={(event) => folder.setPath(event.target.value)}
+            onKeyDown={folder.onKeyDown}
+          />
+        }
+      >
+        <WizardLine
+          aria-disabled={!folder.may || undefined}
+          onClick={folder.submit}
+        >
+          {folder.sending ? "Checking" : "Use folder"}
+        </WizardLine>
+      </WizardFixLine>
+      {refused === undefined ? (
+        <WizardHint
+          id={`${field}-hint`}
+          text={cannot === undefined ? HINT : `${cannot} In your terminal:`}
+        />
+      ) : (
+        <WizardHint id={`${field}-hint`} error text={refused.message} />
+      )}
+      {folder.command !== undefined && (
+        <Command command={folder.command} look="quiet" />
+      )}
+    </>
+  );
+}
 
 function Repository(props: {
   readonly name: string;
@@ -50,99 +100,42 @@ function Repository(props: {
   readonly mapAs: string;
   /** Why a task could not work in it; undefined when it has a checkout. */
   readonly lacks: string | undefined;
-  readonly person: true | string | undefined;
 }) {
-  const { name, mapAs, lacks, person } = props;
+  const { name, mapAs, lacks } = props;
   const [open, setOpen] = useState(false);
-  const [path, setPath] = useState("");
   const [notes, setNotes] = useState<readonly string[]>([]);
-  const field = useId();
-  const typed = path.trim();
-  const { sending, refused, send } = useCheckout((said) => {
-    setNotes(said.notes);
-    setOpen(false);
-  });
-  const command = shell([
-    "ofs",
-    "checkout",
-    mapAs,
-    typed === "" ? "<folder>" : typed,
-  ]);
-  const mapped = lacks === undefined;
+  if (lacks === undefined)
+    return (
+      <WizardRow
+        name={name}
+        note="has a checkout on this machine"
+        on
+        end={<WizardPill text="checkout found" />}
+      >
+        {notes.length > 0 && <WizardHint text={notes.join(" ")} />}
+      </WizardRow>
+    );
   return (
     <WizardRow
       name={name}
-      note={
-        mapped
-          ? "has a checkout on this machine"
-          : (WHY[lacks as keyof typeof WHY] ?? lacks)
-      }
-      on={mapped}
+      note={whyNoCheckout(lacks, WHY)}
+      on={false}
       end={
-        mapped ? (
-          <WizardPill text="checkout found" />
-        ) : (
-          <WizardLine aria-expanded={open} onClick={() => setOpen(!open)}>
-            Choose folder…
-          </WizardLine>
-        )
+        <WizardLine aria-expanded={open} onClick={() => setOpen(!open)}>
+          Choose folder…
+        </WizardLine>
       }
     >
-      {mapped
-        ? notes.length > 0 && <WizardHint text={notes.join(" ")} />
-        : open && (
-            <>
-              <WizardFixLine
-                field={
-                  <WizardInput
-                    id={field}
-                    mono
-                    value={path}
-                    placeholder="~/code/my-app"
-                    aria-label={`The folder of the checkout of ${name}`}
-                    aria-describedby={`${field}-hint`}
-                    aria-invalid={refused !== undefined}
-                    onChange={(event) => setPath(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (
-                        event.key === "Enter" &&
-                        person === true &&
-                        typed !== ""
-                      )
-                        send({ repository: mapAs, path: typed });
-                    }}
-                  />
-                }
-              >
-                <WizardLine
-                  aria-disabled={
-                    person !== true || typed === "" || sending || undefined
-                  }
-                  onClick={() => {
-                    if (person === true && typed !== "")
-                      send({ repository: mapAs, path: typed });
-                  }}
-                >
-                  {sending ? "Checking" : "Use folder"}
-                </WizardLine>
-              </WizardFixLine>
-              {refused === undefined ? (
-                <WizardHint
-                  id={`${field}-hint`}
-                  text={
-                    typeof person === "string"
-                      ? `${person} In your terminal:`
-                      : "A clone of the repository, written whole: from / or from ~. Tasks work in worktrees of it."
-                  }
-                />
-              ) : (
-                <WizardHint id={`${field}-hint`} error text={refused.message} />
-              )}
-              {(typeof person === "string" || refused !== undefined) && (
-                <Command command={refused?.command ?? command} look="quiet" />
-              )}
-            </>
-          )}
+      {open && (
+        <Folder
+          name={name}
+          mapAs={mapAs}
+          onDone={(said) => {
+            setNotes(said);
+            setOpen(false);
+          }}
+        />
+      )}
     </WizardRow>
   );
 }
@@ -153,16 +146,17 @@ export function Repositories(props: {
 }) {
   const { factory, readiness } = props.factory;
   const { ask } = useServices();
-  const person = usePerson();
   const { data: declared } = useQuery(repositoriesQuery(ask, factory.id));
+  // Asked with the rows, so that a folder can be sent as soon as its field is open.
+  usePerson();
   const name = useId();
   const about = useId();
   const avatar = useId();
   // The overview names a repository without its forge, and what lacks a checkout with it.
-  const lackOf = (name: string) =>
+  const lackOf = (short: string) =>
     readiness.missingCheckouts.find(
       ({ repository }) =>
-        repository === name || repository.endsWith(`:${name}`),
+        repository === short || repository.endsWith(`:${short}`),
     );
   // The overview names every repository; until it has answered, those that lack a checkout are known.
   const all =
@@ -223,7 +217,6 @@ export function Repositories(props: {
                 name={one}
                 mapAs={lackOf(one)?.repository ?? one}
                 lacks={lackOf(one)?.reason}
-                person={person}
               />
             ))}
           </WizardRows>

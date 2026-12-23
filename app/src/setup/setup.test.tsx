@@ -33,7 +33,7 @@ const title = () => screen.getByRole("heading", { level: 1 }).textContent;
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const off = (element: HTMLElement) =>
   element.getAttribute("aria-disabled") === "true" ||
-  (element as HTMLButtonElement).disabled;
+  element.hasAttribute("disabled");
 const type = (label: string | RegExp, text: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value: text } });
 const command = () =>
@@ -140,13 +140,14 @@ test("a refusal is shown at the field, with what is wrong in the files and the c
   expect(command()).toBe("ofs register '~/code/storefront/factory'");
 });
 
+const rows = () =>
+  within(screen.getByRole("list", { name: "The factory's repositories" }))
+    .getAllByRole("listitem")
+    .map((row) => row.textContent);
+
 test("a repository takes its folder, and then has its checkout", async () => {
   const server = await open("no-checkout");
   expect(title()).toBe("Set up your factory");
-  const rows = () =>
-    within(screen.getByRole("list", { name: "The factory's repositories" }))
-      .getAllByRole("listitem")
-      .map((row) => row.textContent);
   expect(rows()).toEqual([
     "example/storefrontno checkout on this machineChoose folder…",
     "example/checkout-apino checkout on this machineChoose folder…",

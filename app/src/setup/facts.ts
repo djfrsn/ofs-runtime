@@ -14,7 +14,7 @@ const count = (n: number, one: string, many: string) =>
   `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 
 /** What is so of one agent on this machine, as far as can be known without opening a session. */
-export function agentWords({ program, chosen, setUp }: Agent): string {
+function agentWords({ program, chosen, setUp }: Agent): string {
   if (!program) return chosen ? "chosen, but not installed" : "not installed";
   if (chosen) return "runs the workers that name no agent";
   return setUp ? "set up" : "installed, not set up";
