@@ -63,9 +63,11 @@ repository:
   `test/quality/clock.test.ts` timed out in tasks that had not touched them; each of those
   tasks paid a whole further round of implement, review and deliver. The tasks had implemented
   side by side without trouble: it is the checks that have to take turns.
-- So `factory/factory.yaml` declares `weight: 20` on the checkpoint and on the delivery check:
-  one at a time on a 30-core machine, with ten units left for the single test files agents run
-  through `ofs exec`. On a machine of 20 cores or fewer that is the whole pool.
+- So `factory/factory.yaml` declares `weight: 15` on the checkpoint and on the delivery check
+  (D-work-pool-14): two side by side on a 30-core machine, where three was what broke. The
+  declaration is only a floor, so it is the smallest honest figure; once a check has run three
+  times the pool charges what it measured when that is more. On a machine of 15 cores or fewer
+  it is the whole pool.
 - A suite that should be as wide as its grant can read it: `vitest run
   --maxWorkers=$OFS_UNITS`. This repository does not do that yet, because its worker count is
   also what its time limits were measured with.

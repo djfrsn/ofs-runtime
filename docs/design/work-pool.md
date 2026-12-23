@@ -1,7 +1,7 @@
 # The work pool: a machine-wide queue for heavy commands
 
 Status: parts 1 to 5 below are built unless a part says otherwise. The decisions are
-`D-work-pool-1` to `D-work-pool-13` in [`../decisions/work-pool.md`](../decisions/work-pool.md).
+`D-work-pool-1` to `D-work-pool-14` in [`../decisions/work-pool.md`](../decisions/work-pool.md).
 The measurements are in [`../work-pool.md`](../work-pool.md).
 
 ## The problem
@@ -189,8 +189,8 @@ is no queue. A command's weight should be the number of processes it keeps busy:
 repository the whole suite runs with `maxWorkers: 10` (`vitest.config.ts`), but its test files
 start processes of their own (the built CLI, git, a scripted agent), and the measured case in
 step 2 puts one whole check at about 30 busy processes. So the checkpoint and the delivery check
-declare weight 20: one at a time on a 30-core machine, with a third of it left to the test files
-agents run; and a focused `npx vitest run <files>` is weight 1 to about 4, which the pool
+declare weight 15 (D-work-pool-14): two side by side on a 30-core machine, where three was what
+broke, and the measurement raises it if a check takes more; and a focused `npx vitest run <files>` is weight 1 to about 4, which the pool
 learns. The factory's own checks are the pool's first user: they are what broke, and the runtime
 puts them through with nothing for an agent to remember.
 
