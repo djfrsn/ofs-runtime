@@ -301,7 +301,7 @@ describe("what is asked for wrongly, and what cannot be read", () => {
             id: "e-1",
             type: "deploy.announced",
             seq: 9,
-            reason: "cannot read /Users/someone/secret/file",
+            reason: "cannot read /srv/elsewhere/secret/file",
             at: "2026-03-08T14:00:00.000Z",
           },
         }),
