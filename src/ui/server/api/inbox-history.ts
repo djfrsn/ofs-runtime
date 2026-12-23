@@ -16,7 +16,7 @@ import type {
 } from "./inbox-history-types.js";
 
 /** The groups `by` narrows to: a page asks for people, delegates, scripts, or what is not known. */
-export const BY_GROUPS = {
+const BY_GROUPS = {
   person: ["person"],
   delegate: ["delegate"],
   script: ["script", "runtime", "agent"],

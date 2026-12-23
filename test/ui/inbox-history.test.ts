@@ -111,10 +111,10 @@ describe("who answered a gate", () => {
   });
 });
 
-describe("what the address asks for", () => {
-  const ask = (search: string) =>
-    historyQuery(new URL(`http://control-room.invalid/api/inbox${search}`));
+const ask = (search: string) =>
+  historyQuery(new URL(`http://control-room.invalid/api/inbox${search}`));
 
+describe("what the address asks for", () => {
   it("reads each filter, and nothing where none is set or one is empty", () => {
     expect(ask("")).toEqual({});
     expect(ask("?factory=&gate=&by=&started=&days=")).toEqual({});
@@ -176,9 +176,9 @@ describe("what a query leaves of the history", () => {
     expect(
       inHistory(row({ startedBy: nightly }), { started: "by:nightly" }, now),
     ).toBe(true);
-    expect(
-      inHistory(row({ startedBy: undefined }), { started: "manual" }, now),
-    ).toBe(false);
+    // A task whose start the index does not hold is under neither.
+    const { startedBy: _, ...unknown } = row();
+    expect(inHistory(unknown, { started: "manual" }, now)).toBe(false);
     expect(inHistory(row(), { days: 8 }, now)).toBe(true);
     expect(inHistory(row(), { days: 7 }, now)).toBe(false);
   });

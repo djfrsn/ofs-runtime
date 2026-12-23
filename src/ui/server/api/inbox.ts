@@ -98,8 +98,7 @@ function openGateView(
   const events = store.events(gate.taskId);
   const plan = proofSummary(events).plan;
   const accepted = store.outputs(gate.taskId)[gate.stage];
-  return {
-    ...(startedBy === undefined ? {} : { startedBy }),
+  const view: InboxGateView = {
     // The task's ticket key and name come from the log this already read.
     ...gateView(gate, request, taskLabels(events)),
     request,
@@ -117,6 +116,8 @@ function openGateView(
               : "no evidence sheet yet: this task has a proof plan, but nobody has approved it",
         },
   };
+  if (startedBy !== undefined) view.startedBy = startedBy;
+  return view;
 }
 
 /** An answered gate with who answered it, in one word, and how its task was started. */
