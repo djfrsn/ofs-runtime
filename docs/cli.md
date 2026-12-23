@@ -188,7 +188,7 @@ waiting at a gate, tasks waiting to run a command again
 Its first line is the folder this machine's state is in and how that was chosen: the `OFS_HOME`
 variable, or the default (`~/.ofs`; see [`config.md`](config.md)). Then it checks the Node
 version, that `git` runs, that each adapter's command is installed (a missing
-adapter that no factory uses is a warning), that each registered factory is still valid and
+adapter that no factory uses is a warning: one signed-in agent is enough), that each registered factory is still valid and
 runnable here, and that each of its repositories has a checkout that is a git work tree.
 A factory that declares a delivery (`x-ofs.deliver`) gets one line more, `<factory> delivery`:
 whether `gh` is on the PATH of the commands the runtime runs and signed in for the host of the
@@ -237,7 +237,9 @@ factory's workers or this machine's role mapping would use. Each opens one sessi
 `signed in and usable (<n> models offered)` or the agent's own error, shortened to one line.
 Each adapter has the setup request timeout of the harness (120 s) and one adapter's failure
 does not stop the others; an adapter whose program was not found is left out, because the check
-above it already says so. `--no-sessions` skips the whole check, for a machine with no network.
+above it already says so. When the adapter that fails is the default harness and another agent's
+program is installed here, the line adds that one signed-in agent is enough and the line of the
+machine config that makes that agent the default (`defaultHarness`). `--no-sessions` skips the whole check, for a machine with no network.
 `--offline` skips it too, and with it every other check that leaves this machine (the table
 above).
 
