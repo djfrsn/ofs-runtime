@@ -28,6 +28,7 @@ export const REPORT_EVENT_TYPES: readonly string[] = [
   "edge.chosen",
   "check.ran",
   "output.rejected",
+  "output.accepted",
   "permission.decided",
 ];
 
@@ -76,6 +77,13 @@ export interface TaskNumbers {
     removed: number;
     changed: number;
   };
+  /**
+   * Recorded decisions (`x-ofs.decisions`): how many the task's stages recorded, and how many of
+   * them an answer at a gate named by id in its text.
+   */
+  decisions: { recorded: number; named: number };
+  /** The ids of the task's recorded decisions, and whether an answer named each. */
+  decisionIds: Record<string, boolean>;
   retries: number;
   cancels: number;
   /**
@@ -117,6 +125,8 @@ export function emptyTaskNumbers(taskId: string): TaskNumbers {
       removed: 0,
       changed: 0,
     },
+    decisions: { recorded: 0, named: 0 },
+    decisionIds: {},
     retries: 0,
     cancels: 0,
     resolved: false,
@@ -214,6 +224,23 @@ function foldGateAnswer(t: TaskNumbers, payload: PayloadFields): void {
   if (gateId !== undefined && t.gateModes[gateId] === "requested")
     t.gateAnswers.requested += 1;
   foldCriteriaChange(t, payload);
+  // A recorded decision the answer's text names by id, counted once per decision.
+  for (const [id] of (text(payload["text"]) ?? "").matchAll(/\bD[1-9]\d*\b/g)) {
+    if (t.decisionIds[id] !== false) continue;
+    t.decisionIds[id] = true;
+    t.decisions.named += 1;
+  }
+}
+
+/** `output.accepted` of a stage that declares decisions: each entry of its list is one more. */
+function foldDecisions(t: TaskNumbers, payload: PayloadFields): void {
+  if (payload["decisions"] !== true) return;
+  for (const entry of listOf(fieldsOf(payload["outputs"])["decisions"]) ?? []) {
+    const id = text(fieldsOf(entry)["id"]);
+    if (id === undefined || t.decisionIds[id] !== undefined) continue;
+    t.decisionIds[id] = false;
+    t.decisions.recorded += 1;
+  }
 }
 
 /** The length of a payload field that is a list; undefined for any other value. */
@@ -320,6 +347,7 @@ const FOLDS = new Map<string, Fold>([
         bump(t.failedChecks, text(payload["name"]) ?? "unnamed check");
     },
   ],
+  ["output.accepted", (t, _event, payload) => foldDecisions(t, payload)],
   [
     "output.rejected",
     (t) => {

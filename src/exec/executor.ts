@@ -45,7 +45,9 @@ import {
   type OutputsFile,
 } from "./command-stage.js";
 import { LiveTurnWriter } from "./live-turn.js";
+import { isObject } from "../load/json.js";
 import { storedCriteriaSection } from "./criteria.js";
+import type * as Recording from "./decisions.js";
 import { taskEffort, withTaskEffort, type TaskEffort } from "./effort.js";
 import { commandTaskBase, withTaskBase } from "./task-base.js";
 import {
@@ -605,6 +607,10 @@ export class Executor {
   private runs = 0;
   private steps = 0;
 
+  /** Whether a stage of the factory declares `x-ofs.decisions`, and `decisions.ts` when one does. */
+  private declares?: boolean;
+  private recording?: typeof Recording;
+
   constructor(options: ExecutorOptions) {
     this.options = options;
     this.factory = options.factory;
@@ -774,6 +780,7 @@ export class Executor {
    */
   async run(taskId: string, signals: RunSignals = {}): Promise<RunOutcome> {
     await this.loadProposal();
+    await this.loadRecording();
     const initial = this.taskRecord(taskId);
     const finished = TERMINAL_STATUSES.includes(initial.status);
     const work = await this.workLeft(taskId, finished);
@@ -1963,6 +1970,7 @@ export class Executor {
       workspace: rs.workspace,
       protocol: stageProtocol(stage, settings.outputSchema, stage.gates),
       context: ctx,
+      decisions: this.openDecisionLines(rs.task.id),
     });
     events.push(...plan.events);
     return plan.kind === "skip"
@@ -2011,6 +2019,7 @@ export class Executor {
           requestable,
           documents,
           criteria: storedCriteriaSection(this.store, rs.task.id),
+          decisions: this.decisionsPrompt(rs.task.id, settings),
         }) +
         proofPrompt(this.factory, stage, () => this.store.events(rs.task.id)) +
         this.proposalBrief(stage, phase.visit) +
@@ -2064,14 +2073,7 @@ export class Executor {
         );
       }
     }
-    // A review: the answers must be consistent, and the verdict the task goes on with is the
-    // one the runtime derives from them (docs/review.md).
-    const judged = acceptReviewOutputs({
-      review: settings.review !== undefined,
-      outputs: reply.outputs,
-      events: () => this.store.events(rs.task.id),
-      request: rs.task.request,
-    });
+    const judged = this.acceptOutputs(rs, settings, reply.outputs);
     if (judged.reject !== undefined) return reject(judged.reject);
     const { outputs } = judged;
     // Proof: agent-supplied evidence is logged as ignored; a plan stage's plan must be valid.
@@ -2972,7 +2974,13 @@ export class Executor {
       position: next,
       events: [
         ...events,
-        newEvent("output.accepted", { visit, attempt, outputs: ended }, ctx),
+        newEvent(
+          "output.accepted",
+          this.settings(stage).decisions
+            ? { visit, attempt, outputs: ended, decisions: true }
+            : { visit, attempt, outputs: ended },
+          ctx,
+        ),
         ...committed,
         ...evidence.events,
         ...documents.events,
@@ -3183,18 +3191,21 @@ export class Executor {
       gateId: this.store.newGateId(),
       gate: gate.name,
       mode: "completion",
-      // Proof: the plan gate shows the whole plan, every command included.
-      prompt:
+      // Proof: the plan gate shows the whole plan, every command included. A task's open
+      // decisions stand under the question of every gate a finished stage opens.
+      prompt: this.withOpenDecisions(
+        rs.task.id,
         planGatePrompt(this.factory, stage, gate, phase.visit, () =>
           this.store.events(rs.task.id),
         ) ??
-        this.proposal?.proposalGatePrompt(
-          this.store,
-          rs.task.id,
-          stage,
-          gate,
-        ) ??
-        gate.prompt,
+          this.proposal?.proposalGatePrompt(
+            this.store,
+            rs.task.id,
+            stage,
+            gate,
+          ) ??
+          gate.prompt,
+      ),
       expectedOutputs: gate.outputs,
       presented: JSON.stringify(
         frame.results[stage.name]?.outputs ?? null,
@@ -3673,8 +3684,79 @@ export class Executor {
     return factoryDefaults(this.factory);
   }
 
+  /** The task's recorded decisions, from its log; none in a factory that declares none. */
+  private decisions(taskId: string): Recording.TaskDecision[] {
+    const { recording } = this;
+    if (recording === undefined) return [];
+    return recording.taskDecisions(
+      this.store.eventsOf(taskId, recording.DECISION_EVENTS),
+    );
+  }
+
+  /** The task's open decisions as a reviewer is shown them; none in a factory that records none. */
+  private openDecisionLines(taskId: string): string[] | undefined {
+    return this.recording?.openDecisionLines(this.decisions(taskId));
+  }
+
+  /** A gate's question with the task's open decisions under it, in a factory that records them. */
+  private withOpenDecisions(taskId: string, prompt: string): string {
+    return (
+      this.recording?.withOpenDecisions(prompt, this.decisions(taskId)) ??
+      prompt
+    );
+  }
+
+  /**
+   * Loads `decisions.ts` before a run of a factory with a stage that declares
+   * `x-ofs.decisions`, as `loadProposal` does for its stage, and never for any other factory.
+   */
+  private async loadRecording(): Promise<void> {
+    this.declares ??= this.graph.allStages().some((stage) => {
+      const x = stage.ext["x-ofs"];
+      return isObject(x) && x["decisions"] === true;
+    });
+    if (this.declares) this.recording ??= await import("./decisions.js");
+  }
+
+  /** `decisions.ts` for a stage that declares decisions; `run` loaded it. */
+  private get recorder(): typeof Recording {
+    if (this.recording === undefined)
+      throw new Error("internal: decisions.ts is not loaded");
+    return this.recording;
+  }
+
+  /** The decisions section of a declaring stage's prompt; nothing for any other stage. */
+  private decisionsPrompt(taskId: string, settings: StageSettings) {
+    return (
+      settings.decisions &&
+      this.recorder.decisionsSection(this.decisions(taskId))
+    );
+  }
+
+  /**
+   * The outputs a stage's turn is accepted with, or why it is asked again. A stage that records
+   * decisions: each entry gets its id, from the task's list in the log. A review: the answers
+   * must be consistent, and the verdict the task goes on with is the one the runtime derives
+   * from them (docs/review.md). Any other stage: its outputs as they came.
+   */
+  private acceptOutputs(
+    rs: RunState,
+    settings: StageSettings,
+    outputs: JsonObject,
+  ) {
+    if (settings.decisions)
+      return this.recorder.stampDecisions(outputs, this.decisions(rs.task.id));
+    return acceptReviewOutputs({
+      review: settings.review !== undefined,
+      outputs,
+      events: () => this.store.events(rs.task.id),
+      request: rs.task.request,
+    });
+  }
+
   private settings(stage: Stage): StageSettings {
-    return stageSettings(stage, this.defaults());
+    const settings = stageSettings(stage, this.defaults());
+    return this.recording?.withDecisions(settings) ?? settings;
   }
 
   private leaf(name: string): LeafStage {

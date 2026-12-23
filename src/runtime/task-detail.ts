@@ -16,6 +16,7 @@ import {
   type CriteriaProposal,
   type CriterionHistory,
 } from "../exec/answerer.js";
+import type { TaskDecision } from "../exec/decisions.js";
 import type { TaskCriterion } from "../exec/events.js";
 import { FINALLY_LOG_TYPES, lastEnd } from "../exec/finally-log.js";
 import { taskWorkspacePath } from "../exec/home.js";
@@ -41,6 +42,7 @@ import {
 } from "../registry/task-worktrees.js";
 import {
   gateSummary,
+  locateTask,
   taskSummary,
   type GateSummary,
   type TaskSummary,
@@ -93,6 +95,12 @@ export interface TaskDetail extends TaskSummary {
    * criteria and none were proposed.
    */
   criteriaHistory?: CriterionHistory[];
+  /**
+   * Every recorded decision of the task, oldest first (`x-ofs.decisions`, `exec/decisions.ts`):
+   * one without `changedBy` is open. Absent while the task has recorded none, and from
+   * `taskDetail` itself: `withTaskDecisions` adds them, loading the reader lazily.
+   */
+  decisions?: TaskDecision[];
   /**
    * The latest list of criteria a worker proposed for the task (docs/review.md): the list, who
    * proposed it (role or worker, adapter, model), the gate that approves it and whether it still
@@ -260,4 +268,24 @@ export function taskDetail(
   if (options.transcriptCost === false) return detail;
   detail.cost = sumTurnCosts(store.turns(task.id).map((turn) => turn.usage));
   return detail;
+}
+
+/**
+ * The detail with the task's recorded decisions (`x-ofs.decisions`, `exec/decisions.ts`). That
+ * module is loaded only for a task whose log holds a recorded list: most factories record none.
+ */
+export async function withTaskDecisions(
+  runtime: Parameters<typeof locateTask>[0],
+  detail: TaskDetail,
+): Promise<TaskDetail> {
+  const { store } = locateTask(runtime, detail.id);
+  const recorded = store
+    .eventsOf(detail.id, ["output.accepted"])
+    .some((event) => event.payload.decisions === true);
+  if (!recorded) return detail;
+  const { DECISION_EVENTS, taskDecisions } = await import(
+    "../exec/decisions.js"
+  );
+  const all = taskDecisions(store.eventsOf(detail.id, DECISION_EVENTS));
+  return all.length === 0 ? detail : { ...detail, decisions: all };
 }

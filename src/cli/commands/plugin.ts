@@ -1,4 +1,5 @@
 import type { Command } from "commander";
+import type { RecordsFlags } from "../actions/plugin-records.js";
 import type { CliCommand } from "../context.js";
 
 /** The work of every one, loaded when one runs. */
@@ -79,5 +80,22 @@ export const pluginCommand: CliCommand = {
       .action(async (id: string | undefined, opts: { json?: boolean }) =>
         (await actions()).pluginDoctorAction(context, id, opts),
       );
+    forFactory(
+      plugin
+        .command("records")
+        .description(
+          "List the records plugins handed the host for one factory, newest first; no plugin is started",
+        )
+        .argument("[plugin]", "one plugin's id; default: every plugin"),
+    )
+      .option("--task <task>", "only the records about this task, by its id")
+      .option("--limit <n>", "at most this many records", "50")
+      .option("--json", "print the records as one JSON document")
+      .action(async (id: string | undefined, opts: RecordsFlags) => {
+        const { pluginRecordsAction } = await import(
+          "../actions/plugin-records.js"
+        );
+        await pluginRecordsAction(context, id, opts);
+      });
   },
 };
