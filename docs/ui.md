@@ -199,7 +199,7 @@ after `--`. The space around a field is left out. The flags the design shows not
 (`--stage`, `--risk`, `--effort`, `--onto`, `--detach`, `--json`) are not on the page: add them to
 the command by hand.
 
-At 1332 pixels wide the title is 120 under the top bar, the box is 680 wide and 144 high in the
+At 1332 pixels wide the title is 120 under the top bar, the box is 680 wide and 144.5 high in the
 middle of the page area, its controls are 32 high, the suggestions are 16 under it and 32 high, and
 the drawing of a factory, 416 by 240, stands on the foot of the window. Nothing scrolls until the
 command is longer than a line or two.

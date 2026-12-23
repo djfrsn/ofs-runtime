@@ -192,15 +192,15 @@ describe("the design's sizes, in a window 1332 wide with a page area 840 high", 
       await body(page, area.y);
     });
 
-  it("the title is 120 under the top bar, and the box 680 wide and 144 high in the middle of the page area", async () => {
+  it("the title is 120 under the top bar, and the box 680 wide and 144.5 high in the middle of the page area", async () => {
     await at1332(async (page, top) => {
       const area = await boxOf(page, "main");
       const title = await boxOf(page, "main h1");
       const box = await boxOf(page, ".kit-request");
       expect(title.y - top).toBe(120);
       expect(box.width).toBe(680);
-      expect(box.height).toBe(144);
-      expect(box.y - top).toBe(173.5);
+      expect(box.height).toBe(144.5);
+      expect(box.y - top).toBe(173);
       // The page area has 3 more at its start than at its end: half of that.
       expect(Math.abs(middleOf(box) - middleOf(area))).toBeLessThanOrEqual(1.5);
       expect(

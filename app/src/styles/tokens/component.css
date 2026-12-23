@@ -216,8 +216,8 @@
   --ofs-size-stage-line: 2;
   --ofs-size-icon-line-grid: 1.7;
   --ofs-size-request-type: 0.9375rem; /* 15px */
-  --ofs-pad-request: 4px 4px 6.5px;
-  --ofs-pad-stage-head: 0 0 7.5px;
+  --ofs-pad-request: 4px 4px 7px;
+  --ofs-pad-stage-head: 0 0 7px;
   --ofs-size-request-chip: 26px;
   --ofs-pad-request-chip: 0 4px 0 10px;
   --ofs-size-request-pick: 28px;
