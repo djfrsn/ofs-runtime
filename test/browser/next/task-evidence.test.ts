@@ -201,9 +201,10 @@ describe("the comparison of the log", () => {
 describe("over the fixture home", () => {
   it("the card of the comparison is drawn before the server answers, and the answer moves no box", async () => {
     const id = taskId(served(), "proof");
-    let answer = () => {};
+    // The server's answer is held back until the card was measured without it.
+    const release: (() => void)[] = [];
     const held = new Promise<void>((resolve) => {
-      answer = resolve;
+      release.push(resolve);
     });
     await on(
       `/${factory("docs-site")}/tasks/${id}?view=evidence`,
@@ -211,16 +212,17 @@ describe("over the fixture home", () => {
         await opened(page, /Comparing the log[\s\S]*Last check: not yet/);
         const before = await boxesOf(page, PARTS);
         expect(before.length).toBeGreaterThan(5);
-        answer();
+        for (const answer of release) answer();
         await opened(page, /Log verified[\s\S]*Last check: 0 differences/);
         expect(await boxesOf(page, PARTS)).toEqual(before);
       },
       {
-        before: (page) =>
-          page.route(`**/api/task/${id}/verify`, async (route) => {
+        before: async (page) => {
+          await page.route(`**/api/task/${id}/verify`, async (route) => {
             await held;
             await route.continue();
-          }),
+          });
+        },
       },
     );
   });
