@@ -959,7 +959,7 @@ approved under the criteria in force before any proof runs again
 `edge ship -> plan (...) [in place of implement: the criteria changed since the proof plan]`.
 
 It goes only with a choice that sends the task back to work: one after which the runtime itself
-follows an edge ([`execution.md`](execution.md)) to a stage the task has already been in, or one
+follows an edge ([`execution.md`](execution.md)) to a stage the task entered no later than the gate's own, or one
 the gate declares as a rework (`x-ofs.rework`, [`execution.md`](execution.md#gates)), wherever
 its edge leads. The
 answer is refused (exit 2), the gate stays open and nothing is logged:
@@ -972,11 +972,10 @@ approve is refused with criteria, and an approval is refused while nothing is pr
 answer gives none.
 
 - with any other choice, or none; the message names the choices of the gate that do send it back;
-- with a choice whose edge leads to a stage the task has not been in yet. That includes a
-  repair stage entered only from this gate, on its first use: the runtime cannot tell it from a
-  step forward. The message names that stage; once the task has been in it, the same choice
-  takes criteria. A factory that declares the answer in the gate's `x-ofs.rework` has it taken
-  the first time;
+- with a choice whose edge leads to a stage that comes after the gate's own in the task. That
+  includes a repair stage entered only from this gate: the runtime cannot tell it from a step
+  forward, on its first use or a later one. The message names that stage and the key: a factory
+  that declares the answer in the gate's `x-ofs.rework` has it taken;
 - at a gate whose stage's edges are chosen by a worker, since no choice decides the edge there;
 - at the `visit-limit` gate, and at a gate a stage asked for in the middle of its work;
 - in a task with a proof plan whose plan stage no edge of the gate's stage can enter (it is in

@@ -105,6 +105,8 @@ function Frame({ pages }: { readonly pages: readonly PageEntry[] }) {
   const shown = placed(known.shown, pages, all[0]?.id);
   const [rail, turnRail] = useRail(openStorage);
   const area = useRef<HTMLElement>(null);
+  // The page area says that it has the focus only to who asked for it there, by the skip link.
+  const [skipped, setSkipped] = useState(false);
   const title = titleOf(shown);
   // The steps the page that is drawn gives for where the reader is; the last names the window.
   const [crumbs, setCrumbs] = useGivenCrumbs();
@@ -125,6 +127,7 @@ function Frame({ pages }: { readonly pages: readonly PageEntry[] }) {
         onClick={(event) => {
           // The address keeps no trace of it: a hash there is an old address.
           event.preventDefault();
+          setSkipped(true);
           area.current?.focus();
         }}
       >
@@ -150,7 +153,16 @@ function Frame({ pages }: { readonly pages: readonly PageEntry[] }) {
         version={frame?.version}
         live={live}
       />
-      <main id="page" ref={area} tabIndex={-1} className="shell-page">
+      <main
+        id="page"
+        ref={area}
+        tabIndex={-1}
+        className="shell-page"
+        data-skipped={skipped ? "" : undefined}
+        onBlur={(event) => {
+          if (event.target === event.currentTarget) setSkipped(false);
+        }}
+      >
         <LiveProvider value={live}>
           <PageCrash at={address}>
             <PageArea shown={shown} pages={pages} onCrumbs={setCrumbs} />
