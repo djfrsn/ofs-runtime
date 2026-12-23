@@ -115,6 +115,47 @@ describe("GET /api/numbers", () => {
     expect(release.finished).toBeUndefined();
   });
 
+  it("sends the same numbers over the period before the range, and none before all time", async () => {
+    // Before today is yesterday, the whole of it: two tasks completed then, both run by codex.
+    const today = await numbers("?range=today&split=adapter");
+    const before = today.previous;
+    expect(before?.from).toBe("2026-03-07T00:00:00.000Z");
+    expect(before?.to).toBe("2026-03-07T23:59:59.999Z");
+    expect(before?.tasks).toBe(2);
+    expect(before?.total.completed.value).toBe(2);
+    expect(before?.total.failed.value).toBe(0);
+    expect(before?.total.clean.share.value).toBe(1);
+    expect(before?.total.timeToCompletion.median.value).toBe(51_000);
+    // It is of all its tasks together, whatever the split, and names what was refused in it.
+    expect(before).not.toHaveProperty("groups");
+    expect(before?.denials).toEqual([]);
+    // No task is counted in both: those of yesterday are among the seven of the week.
+    const week = await numbers("?range=7d");
+    expect(week.total.completed.tasks).toEqual(
+      expect.arrayContaining(before?.total.completed.tasks ?? ["none"]),
+    );
+    // Nothing finished in the seven days before the week, which is a count of none, not no answer.
+    expect(week.previous?.tasks).toBe(0);
+    expect(week.previous?.total.completed.value).toBe(0);
+    expect(week.previous?.total.timeToCompletion.median.value).toBeNull();
+    expect(week.previous?.denials).toEqual([]);
+    expect((await numbers("?range=all")).previous).toBeUndefined();
+  });
+
+  it("has a range of 90 days, compared with the 90 days before it", async () => {
+    const n = await numbers("?range=90d");
+    expect(n.range).toEqual({
+      kind: "90d",
+      label: "90 days",
+      from: "2025-12-09T00:00:00.000Z",
+      to: "2026-03-08T15:00:00.000Z",
+    });
+    expect(n.tasks).toBe(7);
+    expect(n.previous?.from).toBe("2025-09-10T00:00:00.000Z");
+    expect(n.previous?.to).toBe("2025-12-08T23:59:59.999Z");
+    expect(n.previous?.tasks).toBe(0);
+  });
+
   it("“all” is all time, with the dates of the first and the last task that finished, never 1970", async () => {
     const all = await numbers("?range=all");
     expect(all.range.allTime).toBe(true);
@@ -144,6 +185,30 @@ describe("GET /api/numbers", () => {
 });
 
 describe("GET /api/numbers", () => {
+  it("narrows to the tasks of one worker, the period before included, and names the workers there are", async () => {
+    const all = await numbers("?range=all&split=worker");
+    const workers = all.groups
+      .map((group) => group.key)
+      .filter((key) => key !== "not recorded");
+    // Of every task of the scope, finished or not, in the order of the names.
+    expect(all.workers).toEqual(expect.arrayContaining(workers));
+    expect(all.workers).toEqual(all.workers?.toSorted());
+    expect(all.worker).toBeUndefined();
+    const [name] = workers;
+    if (name === undefined) throw new Error("the fixture has a worker");
+    const group = all.groups.find((one) => one.key === name);
+    const one = await numbers(`?range=all&worker=${encodeURIComponent(name)}`);
+    expect(one.worker).toBe(name);
+    expect(one.tasks).toBe(group?.tasks);
+    expect(one.total.completed).toEqual(group?.completed);
+    // What can be chosen does not shrink with the choice.
+    expect(one.workers).toEqual(all.workers);
+    const week = await numbers(`?range=7d&worker=${encodeURIComponent(name)}`);
+    expect(week.previous?.tasks).toBeLessThanOrEqual(week.finishedEver);
+    // A worker no task ran on has no task, which is no error.
+    expect((await numbers("?range=all&worker=nobody")).tasks).toBe(0);
+  });
+
   it("narrows to one factory, and a factory registered but never run has nothing to count", async () => {
     const shop = await numbers(
       `?range=all&factory=${fixture.manifest.factories.storefront.id}`,
