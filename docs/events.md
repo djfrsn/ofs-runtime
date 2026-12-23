@@ -22,7 +22,10 @@ This log is private to the runtime; a plugin or any other outside reader gets th
   `turn.started`, appended on its own before the turn the step waits for (see
   below), and `session.configured`, appended on its own as the turn's session
   is opened, loaded or found with a changed level; the step's own events,
-  `turn.completed` among them, still come together at its end.
+  `turn.completed` among them, still come together at its end. The judge turns
+  of a gate's policy are one more: each `turn.completed` is appended with its
+  `autonomy.voted` before the next vote is asked
+  ([below](#the-policy-of-a-gate)).
 - **No secrets.** The runtime never writes environment values or credentials.
   Check output and agent text are kept as produced: a command or agent that
   prints a secret puts it in a blob, and possibly in the event's excerpt.
@@ -483,7 +486,7 @@ step runs leaves no `setup.ran` for it, so the next run runs that step again. A 
 
 | Type | Payload | When |
 | --- | --- | --- |
-| `gate.evaluated` | `gate`, `open`, `how` (`unconditional` / `openIf` / `model`), `command?`, `exitCode?`, `reason?` | a gate was checked at stage completion |
+| `gate.evaluated` | `gate`, `open`, `how` (`unconditional` / `openIf` / `model` / `autonomy`: the gate opens and has a policy, whose `autonomy.assessed` follows; `command`, `exitCode` and `reason` are still there when a command or a worker opened it), `command?`, `exitCode?`, `reason?` | a gate was checked at stage completion |
 | `gate.rejected` | `gate`, `attempt`, `reason` | the worker's gate decision was not `{ "open": boolean }` |
 | `gate.opened` | `gateId`, `gate`, `mode` (`requested` / `completion` / `limit`), `prompt`, `expectedOutputs`, `answers?`, `answeredBy?` (`person` when the gate's `x-ofs.answeredBy` refuses delegates), `presented`, `question?`, `visitLimit?` (`mode: limit`: the facts below). The `prompt` of a `completion` gate is the gate's own, with the task's open [recorded decisions](execution.md#recorded-decisions) listed under it when it has any | a gate opened; the task waits |
 | `gate.answered` | `gateId`, `gate`, `choice?`, `text?` (the answerer's exact words), `by` (`human` for a person, `delegate` for a delegate of one), `channel` (e.g. `cli`), `interactive?` (whether the command ran in an interactive terminal), `delegate?` (the delegate's name, when `by` is `delegate`), `rule?` (the `factory`, `gate`, `stage` and `answers` of the machine config's rule that allowed that delegate, as declared), `criteria?` (`ofs answer --criteria`: the acceptance criteria that replace all of the task's from this event on, a list of `{ id, text }` as on `task.created`; the criteria in force at any point of a log are those of the last `gate.answered` before it that has the field, else those of `task.created`. An answer refused because it may not carry criteria is not logged), `criteriaOps?` (beside `criteria`: how that list came from the one in force before the answer, a list of `{ op: "add", id, text }`, `{ op: "remove", id }` and `{ op: "change", id, text }`. An id names one criterion for the whole task: a kept criterion keeps its id and a new one takes the number after the highest the log has used. `criteria` is what is in force; a reader of single items (`criteriaHistory`) uses the ops when they give `criteria` from the list before, and otherwise reads the answer as a whole replacement, as it does for a log written before this field, where each replacement starts at `AC1` again) | `answerGate` (a person) or `answerGateAsDelegate` (a delegate, 331) |
@@ -534,7 +537,8 @@ and `visitLimit` holds the facts of the limit:
 
 ### Measure (scorers and benchmarks)
 
-Written after a task's run, into that task's log. They never change the task's state:
+Written after a task's run, into that task's log (only the judge turns of
+[a gate's policy](#the-policy-of-a-gate) come while it runs). They never change the task's state:
 `rebuildTaskState` ignores them. See [`measure.md`](measure.md).
 
 | Type | Payload | When |
@@ -629,6 +633,21 @@ compare: the log is the only place it is written.
 | Type | Payload | When |
 | --- | --- | --- |
 | `step.committed` | `step` (what the step did), `status`, `position` | closes every executor step |
+
+### The policy of a gate
+
+Written where a gate with `x-ofs.autonomy` opens because its stage is done
+([`autonomy.md`](autonomy.md)). They never change the task's state: `rebuildTaskState` ignores
+them, and the gate opens whatever they say.
+
+| Type | Payload | When |
+| --- | --- | --- |
+| `autonomy.voted` | `gate`, `visit`, `vote` (from 1), `sessionKey` (of the judge's conversation, one per vote), `label?` (`no-person` / `person`; absent when the turn failed, was cut or gave no valid answer), `reason` (the judge's, or what went wrong), `promptDigest` (sha256 of the judge's whole prompt) | the judge gave one vote; written in one transaction with the turn's `turn.completed`, when the turn returned. A run that stopped before the gate opened goes on after the votes given on the same prompt in the same visit |
+| `autonomy.assessed` | `gateId`, `gate`, `visit`, `mode` (`shadow`), `result` (`no-person` / `person`), `decided` (`step`: `require` / `never` / `judge`; `rule`: the fact's name, `rule <n>`, `vote <n>`, `all votes`, `diff-size`, `no-diff` or `no-judge`; `reason`), `facts` (`[{ name, holds, detail }]`), `votes` (`[{ vote, sessionKey, label?, reason }]`, empty when no model was asked), `judge` (the scorer), `model?`, `policyDigest`, `diff?` (`repos` with `repository`, `base` and `head`; `files`, `lines`, `bytes`; absent when a fact decided or no diff could be read) | the policy was assessed; written in the step that opens the gate, between its `gate.evaluated` and its `gate.opened` |
+
+The judge's turns are `turn.started` and `turn.completed` with `kind: judge`, as a scorer's are, with
+the `visit` of the gate's stage. Those of `ofs autonomy replay --judge` have no `visit` and no
+`autonomy.voted`, and their `runId` is `<task>/autonomy`.
 
 ## Human interventions
 

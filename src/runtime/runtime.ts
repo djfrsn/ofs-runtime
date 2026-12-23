@@ -474,6 +474,7 @@ export class Runtime {
       // machine passes through, and nothing else of the runtime's environment (docs/config.md).
       commands: { parent: this.env, pass: config.commands.env.pass },
       identities: assembly.machineIdentities(config, this.env, this.forge),
+      defaultHarnessType: config.defaultHarness,
       leaseTtlMs: this.options.leaseTtlMs,
       cancelPollMs: this.pollMs,
     };

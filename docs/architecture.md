@@ -18,6 +18,7 @@ the execution protocol against a bounded model and replay its traces in tests.
 | Harness | `src/harness` | adapter config | an `AgentDriver` over ACP |
 | Interfaces | `src/registry`, `src/runtime`, `src/cli`, `src/mcp` | the user, the user's agent | the machine config and registry, the assembled runtime, commands (docs/cli.md), MCP tools |
 | Measure | `src/measure` | scorers, benchmark suites | scores, comparison reports |
+| Autonomy | `src/autonomy` | a gate's policy, the task's log and diff, a scorer | what the policy would have done at the gate, recorded, and its record against people's answers (docs/autonomy.md) |
 | Documents | `src/documents` | files a person or a stage attached | `document.attached` events, the prompt section, the text of an HTML page (docs/execution.md) |
 | Deliver | `src/deliver` | a stage's commit, the task's log, `git` and `gh` | the task's branch on the remote, a pull request whose description is built from the log, and the documents of the task published on it (docs/delivery.md) |
 | Identity | `src/identity` | the machine config's `identities`, the repository a step acts on | the token of the identity a step names, as the environment of that step's one `gh` process (docs/delivery.md) |
@@ -80,6 +81,7 @@ The spec lets tools add fields with an `x-` prefix. This runtime reads only the
 | gate | `x-ofs.openIf` | `{ run }`. A mechanical condition instead of `when`: the gate opens if the command exits 0. |
 | gate | `x-ofs.rework` | The answers, among `x-ofs.answers`, that send the task back to work wherever their edge leads: such an answer may carry new criteria and its edge is a kickback even into a stage the task has not been in. Left out, back is a stage the task has been in. See [`execution.md`](execution.md#gates). |
 | gate | `x-ofs.answeredBy` | `person`: only a person may answer this gate, never a delegate the machine config declares. Left out, anyone the machine allows may. See [`cli.md`](cli.md#who-can-answer-a-gate). |
+| gate | `x-ofs.autonomy` | `{ mode?, require?, never?, judge, votes? }`: the policy that says which changes need no person here. It is recorded and changes nothing: the only `mode` is `shadow`. See [`autonomy.md`](autonomy.md). |
 | gate | `x-ofs.ui` | `{ icon?, tint? }`: the icon and the tint of the gate in the control room's Blueprint, as for a stage. |
 | edge | `x-ofs.when` | `{ output, of?, equals \| in }`: a condition on a stage's output that the runtime follows with no model call, beside the `when` sentence other tools read. See [`execution.md`](execution.md). |
 | factory | `x-ofs.sources` | Component sources for `extends` (git sources and paths relative to the factory root). |

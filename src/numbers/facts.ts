@@ -56,9 +56,10 @@ export const FACT_EVENT_TYPES: readonly string[] = [
  * `turn.started`, unless a `turn.completed` for the same session key came after it.
  *
  * Only the latest one can be running. A task's turns are asked one at a time — one runner holds
- * the task's lease, and judge turns run only on a task that has completed or failed — so a
- * `turn.started` that a later `turn.started` follows is a turn that died with its process, never
- * one still in flight. Keeping such a start (one per session key, say) would show a turn that
+ * the task's lease; a scorer's judge turns run only on a task that has completed or failed, and
+ * those of a gate's policy one after another in the step that opens the gate — so a
+ * `turn.started` that a later `turn.started` follows is a turn that died with its process or (a
+ * `gate` turn before its policy's judge) has returned, never one still in flight. Keeping such a start (one per session key, say) would show a turn that
  * answers nothing as running for the rest of the task's life, which is exactly what this is
  * meant to tell apart.
  *

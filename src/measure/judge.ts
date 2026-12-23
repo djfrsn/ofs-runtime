@@ -118,6 +118,9 @@ export interface JudgeRequest {
   /** A scratch directory is created under this folder for the judge's working directory, then removed. */
   scratchDir: string;
   meta?: TurnRequest["meta"];
+  /** Limits and abort signal of each turn; without them the driver's own defaults hold. */
+  limits?: TurnRequest["limits"] | undefined;
+  signal?: AbortSignal | undefined;
   /** Called right before each judge turn is asked (`noteJudgeTurnStarted` writes `turn.started`). */
   onTurnStarted?: (attempt: number) => void;
   /** Called as the judge's session opens (`noteJudgeSession` writes `session.configured`). */
@@ -147,6 +150,8 @@ async function judgeTurn(
     meta: { ...request.meta, attempt },
   };
   if (request.onSession) asked.onSession = request.onSession;
+  if (request.limits) asked.limits = request.limits;
+  if (request.signal) asked.signal = request.signal;
   try {
     return await request.driver.runTurn(asked);
   } catch (error) {
@@ -203,7 +208,13 @@ export async function runJudge(request: JudgeRequest): Promise<JudgeOutcome> {
  */
 export function noteJudgeTurnStarted(
   store: Store,
-  input: { taskId: string; sessionKey: string; context: EventContext },
+  input: {
+    taskId: string;
+    sessionKey: string;
+    context: EventContext;
+    /** The stage visit the turn belongs to, for a judge asked while the task runs. */
+    visit?: number | undefined;
+  },
 ): (attempt: number) => void {
   return (attempt) => {
     const started: PayloadMap["turn.started"] = {
@@ -211,6 +222,7 @@ export function noteJudgeTurnStarted(
       sessionKey: input.sessionKey,
       attempt,
     };
+    if (input.visit !== undefined) started.visit = input.visit;
     store.append(
       input.taskId,
       [newEvent("turn.started", started)],

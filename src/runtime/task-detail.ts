@@ -226,6 +226,10 @@ export function taskDetail(
     noteActor(answered, gateAnswerActor(answers, g.id));
     return answered;
   });
+  for (const { payload } of store.eventsOf(task.id, ["autonomy.assessed"])) {
+    const assessed = gates.find((g) => g.id === payload.gateId);
+    if (assessed !== undefined) assessed.assessment = payload;
+  }
   const stage = phaseStage(position.phase);
   const taskPosition: TaskPosition = {
     scopes: position.stack.map((f: Frame) => f.scope),

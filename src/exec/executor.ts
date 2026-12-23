@@ -21,6 +21,7 @@ import {
   type TurnCut,
   type TurnLimits,
 } from "../model/types.js";
+import { assessOpening } from "../autonomy/gate.js";
 import {
   documentEvents,
   documentsProblem,
@@ -278,6 +279,8 @@ export interface ExecutorOptions {
   factoryDigest?: string;
   /** Reads the factory's files again and returns their digest (decision 260). Default: none. */
   freshDigest?: () => Promise<string>;
+  /** The machine's default adapter, which the judge of a gate's policy runs on (docs/autonomy.md). */
+  defaultHarnessType?: string | undefined;
 }
 
 /** How the process that runs a task ends the run from outside (`ofs stop`, docs/cli.md). */
@@ -3137,10 +3140,10 @@ export class Executor {
         reason: parsed.value.reason,
       });
     }
-    events.push(newEvent("gate.evaluated", evaluated, ctx));
     const withTurn = (c: Commit): Commit => (turn ? { ...c, turn } : c);
 
     if (!evaluated.open) {
+      events.push(newEvent("gate.evaluated", evaluated, ctx));
       const nextPhase = this.normalizeGates(stage, {
         kind: "gates",
         stage: stage.name,
@@ -3156,13 +3159,47 @@ export class Executor {
       });
     }
 
-    const opened = this.completionGate(rs, frame, phase, gate);
+    const open = await this.openGate(rs, pos, phase, gate, evaluated);
+    return withTurn({ ...open, events: [...events, ...open.events] });
+  }
+
+  /** Opens a gate whose stage is done, with what its policy would have done when it has one. */
+  private async openGate(
+    rs: RunState,
+    pos: Position,
+    phase: GatesPhase,
+    gate: Gate,
+    evaluated: PayloadMap["gate.evaluated"],
+  ): Promise<Commit> {
+    const ctx = this.scopeContext(pos, phase.stage);
+    const opened = this.completionGate(rs, top(pos), phase, gate);
     const gateId = opened.gateId;
+    // The gate opens whatever the policy says (docs/autonomy.md).
+    const assessed = await assessOpening({
+      factory: this.factory,
+      store: this.store,
+      driver: this.driver,
+      workspace: rs.workspace,
+      task: rs.task,
+      gate,
+      gateId,
+      visit: phase.visit,
+      context: ctx,
+      harnessType: this.options.defaultHarnessType,
+      limits: turnLimits(this.defaults().turn),
+      signal: rs.signal,
+    });
+    const events = assessed
+      ? [
+          newEvent("gate.evaluated", { ...evaluated, how: "autonomy" }, ctx),
+          assessed,
+        ]
+      : [newEvent("gate.evaluated", evaluated, ctx)];
     events.push(newEvent("gate.opened", opened, ctx));
     const next = withPhase(pos, {
       kind: "wait",
       gateId,
-      stage: stage.name,
+      stage: phase.stage,
       gate: gate.name,
       visit: phase.visit,
       mode: "completion",
@@ -3171,12 +3208,12 @@ export class Executor {
       requested: [],
       skip: phase.skip,
     });
-    return withTurn({
+    return {
       step: "gate.opened",
       position: next,
       status: "waiting_gate",
       events,
-    });
+    };
   }
 
   /** The `gate.opened` payload of a gate that opens when its stage completed. */

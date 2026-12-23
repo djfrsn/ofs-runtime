@@ -181,36 +181,36 @@ import ${JSON.stringify(base.href)};
       },
       { args: ["list"], output: "2 queued", ceilings: [270, 227] },
       { args: ["inbox"], output: "no open gates", ceilings: [270, 227] },
-      { args: ["tasks"], output: "startup task 1", ceilings: [284, 241] },
+      { args: ["tasks"], output: "startup task 1", ceilings: [285, 241] },
       {
         args: ["log", task],
         output: "task created",
-        ceilings: [280, 237],
+        ceilings: [282, 237],
       },
       {
         args: ["evidence", task, "--no-open"],
         output: "no proof plan, so there is no evidence sheet",
-        ceilings: [260, 217],
+        ceilings: [261, 217],
       },
       {
         args: ["show", task],
         output: "startup task 1",
-        ceilings: [275, 232],
+        ceilings: [276, 232],
       },
       {
         args: ["validate", factory, "--json"],
         output: '"valid": true',
-        ceilings: [425, 381],
+        ceilings: [428, 382],
       },
       {
         args: ["resolve", factory],
         output: "startup-factory",
-        ceilings: [421, 377],
+        ceilings: [424, 378],
       },
       {
         args: ["doctor", "--offline"],
         output: "not checked (--offline)",
-        ceilings: [567, 524],
+        ceilings: [572, 528],
         statuses: [0, 1],
       },
     ] as const;

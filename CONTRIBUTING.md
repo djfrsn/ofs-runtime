@@ -58,6 +58,7 @@ task itself.
 | `src/registry`, `src/runtime` | The machine config, factory selection, the runtime assembly |
 | `src/cli`, `src/mcp` | The `ofs` command and the MCP server |
 | `src/measure` | Scorers and benchmarks |
+| `src/autonomy` | The policy of a gate, which changes need no person: recorded only ([`docs/autonomy.md`](docs/autonomy.md)) |
 | `src/documents` | Documents attached to a task: the rules, the events, the prompt section, HTML to text |
 | `src/plugins` | The host of runtime plugins, and the SDK a plugin imports ([`docs/plugins.md`](docs/plugins.md)) |
 | `src/published` | The published events: what a plugin may see of a task ([`docs/published-events.md`](docs/published-events.md)) |
@@ -76,8 +77,7 @@ The payload of a new event goes in the module of its area: `src/exec/events/<are
 `runner`, `graph`, `turn`, `command`, `gate`, `measure`, `review`, `proof`), or the module that
 already holds the payloads of its feature, such as `src/deliver/types.ts`. Never write one in
 `src/exec/events.ts`, which only joins the modules; a new area is a new module that exports one
-`…PayloadMap`, and its name in that join. The first change that adds or alters an event deletes
-`test/exec/event-types.test.ts`: it proves the split into areas and nothing later.
+`…PayloadMap`, and its name in that join.
 
 ### Adding a page of the new control room
 

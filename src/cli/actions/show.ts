@@ -1,4 +1,5 @@
 /** The work of `ofs show`; `src/cli/commands/show.ts` declares the command. */
+import { assessmentText, voteText } from "../../autonomy/text.js";
 import { actorText } from "../../exec/actor.js";
 import { criteriaChangeText } from "../../exec/answerer.js";
 import { effortText } from "../../exec/effort.js";
@@ -251,6 +252,32 @@ function labelLines(t: TaskDetail): string {
   return t.ticket === undefined ? name : `${name}  ticket: ${t.ticket}\n`;
 }
 
+/**
+ * What the policy of each gate would have done, open gates and answered ones, with the facts and
+ * the votes it rests on (docs/autonomy.md). Nothing for a task whose gates have no policy.
+ */
+function assessmentLines(gates: TaskDetail["gates"]): string {
+  const each = gates.flatMap((gate) => {
+    const a = gate.assessment;
+    if (a === undefined) return [];
+    const answer =
+      gate.status === "open"
+        ? "open"
+        : `answered${gate.choice === undefined ? "" : ` ${gate.choice}`}`;
+    return [
+      `    gate ${gate.id} (${gate.gate}, ${answer}): ${assessmentText(a.result, a.decided)}\n`,
+      ...a.facts.map(
+        (f) =>
+          `      ${f.name}: ${f.holds ? "holds" : "does not hold"} (${f.detail})\n`,
+      ),
+      ...a.votes.map((v) => `      ${voteText(v)}\n`),
+    ];
+  });
+  return each.length === 0
+    ? ""
+    : `  autonomy policy (shadow: what it would have done, the gates open all the same):\n${each.join("")}`;
+}
+
 /** The task as `ofs show` prints it. */
 function printTask(io: CliIO, record: Shown, asJson: boolean): number {
   const { decisionsText, ...task } = record;
@@ -295,6 +322,7 @@ function printTask(io: CliIO, record: Shown, asJson: boolean): number {
   io.stdout(documentLines(t.documents));
   for (const gate of t.openGates)
     io.stdout(formatGate(gate).replace(/^/gm, "  "));
+  io.stdout(assessmentLines(t.gates));
   const stages = Object.entries(t.outputs);
   if (stages.length > 0) io.stdout("  outputs:\n");
   for (const [stage, o] of stages)

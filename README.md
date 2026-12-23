@@ -230,6 +230,7 @@ All of these runs were on macOS. The table says what was run, not what should wo
 | `ofs evidence <task>` | Writes the task's evidence sheet: one HTML file with every criterion, its status and its proof. |
 | `ofs score <task>`, `ofs bench <suite>` | LLM-judge scorers and benchmarks that compare configurations. |
 | `ofs bench reviewers` | Plants known bugs in changes and counts how many each reviewer model catches. |
+| `ofs autonomy replay`, `autonomy record` | What a gate's policy says of past tasks, and how it compares with what people answered. |
 | `ofs view check <file>` | Checks a plugin's view for the control room against its schema and limits. |
 | `ofs mcp` | The MCP server for your own coding agent. |
 
@@ -540,6 +541,7 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
 | [`docs/harness.md`](docs/harness.md) | ACP adapters, the environment, the permission policy |
 | [`docs/mcp.md`](docs/mcp.md) | The MCP server and the Claude Code plugin |
 | [`docs/measure.md`](docs/measure.md) | Scorers and benchmarks |
+| [`docs/autonomy.md`](docs/autonomy.md) | The policy that says which changes need no person at a gate, in shadow mode |
 | [`docs/benchmarks.md`](docs/benchmarks.md) | A real run: Claude Opus and Sonnet, a local model through OpenCode, Codex |
 | [`docs/review.md`](docs/review.md) | Roles per machine, risk tiers, the most independent reviewer, `ofs bench reviewers` |
 | [`docs/proof.md`](docs/proof.md) | Proof plans, evidence the runtime collects, the evidence sheet |
