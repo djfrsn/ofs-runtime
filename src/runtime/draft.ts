@@ -1,7 +1,8 @@
 /**
  * A factory file drafted in the control room: validating the factory with it, and publishing it
  * (docs/design/ui-transition.md, section 11.10). Neither touches the person's working copy.
- * A check validates a copy of the factory's folder with the file added and removes the copy.
+ * A check validates a copy of the factory's folder, made in the home, with the file added, and
+ * removes the copy.
  * Publishing makes a branch from the repository's target branch in a worktree of the runtime's
  * own, commits the one file there, pushes the branch and opens a pull request, the way a task is
  * delivered; without a remote it leaves the branch. It never merges, never forces a push, and
@@ -15,7 +16,6 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 import { createPullRequest } from "../deliver/pr.js";
 import {
@@ -119,7 +119,17 @@ export async function checkDraft(
 ): Promise<DraftCheck> {
   assertDefined(file);
   const entry = await chooseFactory(runtime, factory);
-  const copy = mkdtempSync(join(tmpdir(), "ofs-draft-"));
+  if (!existsSync(join(entry.path, "factory.yaml")))
+    throw new DraftError(
+      "the factory has no folder with its files on this machine (it is read from a branch), so a draft cannot be validated with it here",
+    );
+  // In the home, as a publish's worktree is: nothing of a draft is left in the system's folder.
+  const drafts = join(
+    factoryPaths({ name: entry.name, root: entry.path }, runtime.env).dir,
+    "drafts",
+  );
+  mkdirSync(drafts, { recursive: true });
+  const copy = mkdtempSync(join(drafts, "check-"));
   try {
     cpSync(entry.path, copy, {
       recursive: true,
@@ -259,7 +269,7 @@ async function deliverBranch(input: {
   if (stopped(pushed))
     return {
       pushed: false,
-      note: `The branch is in the repository on this machine and was not pushed: ${said(pushed.problem.reason, folders)}`,
+      note: `The branch is in the repository on this machine and was not pushed: ${said(pushed.problem.reason, folders)}. Push it yourself, in the factory's repository: git push ${target.remote} ${target.branch}`,
     };
   const gh = programPath("gh", tools.env);
   if (gh === undefined)

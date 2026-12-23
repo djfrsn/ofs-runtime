@@ -4,7 +4,8 @@
  * whose remote is a bare repository in a temporary folder, and `gh` is the tests' fake: nothing
  * is pushed anywhere else, and no pull request is opened anywhere.
  */
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
@@ -132,6 +133,14 @@ describe("checking a draft", () => {
     for (const d of own)
       expect(d.file).toBe("scorers/change-quality/scorer.md");
     expect(sent.body).not.toContain(s.repo);
+    // Nor the copy that was validated, which is in the home and is gone.
+    expect(sent.body).not.toContain("check-");
+    expect(sent.body).not.toContain(tmpdir());
+    const left = readdirSync(join(s.home, "factories")).flatMap((id) => {
+      const drafts = join(s.home, "factories", id, "drafts");
+      return existsSync(drafts) ? readdirSync(drafts) : [];
+    });
+    expect(left).toEqual([]);
   });
 
   it("refuses a body that names a path or carries a file, a name the page keeps, and a session that is nobody", async () => {

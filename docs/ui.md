@@ -949,7 +949,7 @@ steps itself. The page asks once before it cancels, and before it marks a task r
 the fields of a new scorer; neither takes a path or the text of a file. The server builds
 `scorers/<slug>/scorer.md` from the fields with the function the page previews with
 (`scorerFile`, `src/app/act-draft.ts`). `POST /api/act/draft/check` validates a copy of the
-factory's folder with the file added, removes the copy, and answers with the diagnostics, each
+factory's folder, made under `$OFS_HOME`, with the file added, removes the copy, and answers with the diagnostics, each
 marked as the draft's or as one the factory had before, and whether a file is already at the path.
 A person or a delegate may ask it. `POST /api/act/draft/publish` is a person's alone and goes
 through `publishDraft` (`src/runtime/draft.ts`): a new branch `ofs/draft-scorer-<slug>` from the
@@ -1087,6 +1087,7 @@ task in flight.
 | `--read-only` turns every acting route off, and the server loads no acting code | the same | `test/app/act.test.ts` ("is nobody on a server started read-only…"); `test/app/act-load.test.ts`; `serve-act.test.ts` ("with --read-only…") |
 | A hosted control room does not act | the same | `test/app/act.test.ts` ("is nobody for whoever holds an access token…") |
 | No path of this machine in an answer, but for the one about a task | the same | `test/ui/no-paths.test.ts` |
+| A draft is validated on a copy and published as one commit of one file at a path the format defines, on a branch of the runtime's own, by a person alone; the working copy is not touched, nothing is merged or forced. It is the one act that runs `git` and `gh` in the server's process (**the owner decides**) | the same | `test/app/act-draft.test.ts`; `test/browser/next/scorers-new.test.ts` |
 | GET only, outside `/api/act/` | [Security model](#security-model) | `test/ui/server.test.ts` ("answers only GET…"); `serve.test.ts` ("keeps every rule…") |
 | Text of a log is never markup | the same | the page's own check (`app/quality/source-rules.ts`, `app/src/page-source.test.ts`) |
 | Every library of the page runs under the policy | [`proof-results.md`](design/proof-results.md) | `test/browser/next/proof.test.ts` (`npm run test:browser`), on the same server function; by hand once on `ofs start --serve` |

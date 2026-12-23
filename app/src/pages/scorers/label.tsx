@@ -23,7 +23,7 @@ import { Stack } from "../../kit/layout.tsx";
 import { Link } from "../../kit/link.tsx";
 import { Notice } from "../../kit/notice.tsx";
 import { ThingHead } from "../../kit/thing-head.tsx";
-import { percentWords } from "../../kit/board-words.ts";
+import { percentWords, scoreWords } from "../../kit/board-words.ts";
 import { taskAddress } from "../../shell/address.ts";
 import { placeOf } from "../../shell/places.ts";
 import { useServices } from "../../shell/services.ts";
@@ -217,7 +217,7 @@ function Asked(props: {
           ) : (
             <WalkSaid
               label={said.judge.label}
-              score={`score ${said.judge.score}`}
+              score={`score ${scoreWords(said.judge.score)}`}
               agrees={said.agrees}
               reason={said.judge.reason}
               saved={`Saved as your label: ${props.name} · in this app.`}

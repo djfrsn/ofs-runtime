@@ -23,10 +23,10 @@ import {
 } from "../../../runtime/draft.js";
 import { HumanOnlyError } from "../../../runtime/human.js";
 import { openRuntime } from "../../../runtime/runtime.js";
-import { ActRefused, pathless, shell } from "./refused.js";
+import { ActRefused, pathless } from "./refused.js";
 
 /** What says the same of a factory's files from a terminal. */
-const validateCommand = shell(["ofs", "validate", "<the factory's folder>"]);
+const validateCommand = "ofs validate <the factory's folder>";
 
 const firstLine = (text: string) => text.split("\n", 1)[0] ?? "";
 

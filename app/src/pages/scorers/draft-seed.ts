@@ -101,7 +101,7 @@ const PUBLISHED_LOCAL: DraftPublished = {
 const DRAFT_REFUSED = {
   error:
     "the branch ofs/draft-scorer-changelog-entry already exists in the factory's repository: a draft of this name was published before. Delete the branch, or give the draft another name",
-  command: "ofs validate '<the factory'\\''s folder>'",
+  command: "ofs validate <the factory's folder>",
 };
 
 const STAGES = {
