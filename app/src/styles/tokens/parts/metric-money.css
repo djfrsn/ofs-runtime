@@ -11,6 +11,11 @@
       2
     )
     0;
+  --ofs-space-parts-bar: calc(
+      (var(--ofs-size-progress) - var(--ofs-size-hit)) /
+      2
+    )
+    0;
   /* Stripes: over a bar of an estimated amount, and as the track of one that was not reported. */
   --ofs-mask-amount-hatch: repeating-linear-gradient(
     135deg,

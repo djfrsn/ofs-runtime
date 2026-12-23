@@ -34,8 +34,12 @@ const WEEKS: readonly PlotWeek[] = SEEN.map(([name, value, count], at) => ({
 
 const tick = (usd: number) => `$${usd}`;
 
-const plot = (kind: "line" | "columns", weeks: readonly PlotWeek[]) => (
-  <MetricCard title="Cost per merged PR" under="Weekly">
+const plot = (
+  kind: "line" | "columns",
+  weeks: readonly PlotWeek[],
+  title = "Cost per merged PR",
+) => (
+  <MetricCard title={title} under="Weekly">
     <WeekPlot
       title="Cost per merged PR by week"
       kind={kind}
@@ -91,14 +95,14 @@ const STATES: readonly BenchState[] = [
   },
   {
     name: "A value for each week as columns, the last still running",
-    draw: () => plot("columns", WEEKS),
+    draw: () => plot("columns", WEEKS, "Spend by week"),
   },
   {
     name: "Weeks, one alone and none",
     draw: () => (
       <Stack>
-        {plot("line", WEEKS.slice(0, 1))}
-        {plot("columns", [])}
+        {plot("line", WEEKS.slice(0, 1), "One week alone")}
+        {plot("columns", [], "No week")}
       </Stack>
     ),
   },
@@ -168,7 +172,7 @@ const STATES: readonly BenchState[] = [
   {
     name: "Amounts by name, none",
     draw: () => (
-      <MetricCard title="Spend by model" under="Stages and scorers together">
+      <MetricCard title="Spend by worker" under="No turn in the range">
         <AmountRows
           label="Spend by model"
           rows={[]}

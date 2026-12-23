@@ -127,6 +127,7 @@ export const PartsOff = (props: {
   <div className="ofs-parts-off">
     <Tooltip text="Not built yet">
       <button type="button" className="ofs-parts-bar" aria-disabled="true">
+        <span className="ofs-parts-track" />
         <span className="kit-spoken">{props.label}</span>
       </button>
     </Tooltip>

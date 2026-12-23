@@ -61,7 +61,6 @@ const PAGE = {
 
 const MONEY = {
   id: "metric-money",
-  live: true,
   surfaces: ["window"],
   states: [
     "Kpi, a lower bound and what it leaves out",

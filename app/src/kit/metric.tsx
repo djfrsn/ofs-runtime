@@ -86,8 +86,10 @@ export interface Caveat {
 const CaveatChip = ({ text, detail }: Caveat) => (
   <Tooltip text={detail}>
     <button type="button" className="ofs-kpi-caveat">
-      <Icon name="info" size="small" />
-      <span>{text}</span>
+      <span className="ofs-kpi-caveat-chip">
+        <Icon name="info" size="small" />
+        <span>{text}</span>
+      </span>
     </button>
   </Tooltip>
 );

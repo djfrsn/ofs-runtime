@@ -136,14 +136,31 @@ span.ofs-figure:hover {
   color: var(--ofs-status-fail-ink);
 }
 
-/* What the number leaves out: a chip with a dashed edge, cut where its card ends. */
+/*
+ * What the number leaves out: a chip with a dashed edge, cut where its card ends. The control is
+ * as high as a hand needs and takes the room of the chip alone.
+ */
 .ofs-kpi-caveat {
   display: inline-flex;
   box-sizing: border-box;
   max-width: 100%;
+  min-height: var(--ofs-size-hit);
+  align-items: center;
+  margin: var(--ofs-space-metric-caveat);
+  padding: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-sm);
+  background: transparent;
+  text-align: start;
+}
+
+.ofs-kpi-caveat-chip {
+  display: inline-flex;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
   min-height: var(--ofs-size-metric-caveat);
   align-items: center;
-  margin: var(--ofs-space-2) 0 0;
   padding: var(--ofs-pad-metric-caveat);
   border: var(--ofs-border-width) dashed var(--ofs-line-group);
   border-radius: var(--ofs-radius-sm);
@@ -153,14 +170,13 @@ span.ofs-figure:hover {
   font-variant-numeric: var(--ofs-numeric-in-place);
   gap: var(--ofs-size-count-gap);
   line-height: var(--ofs-size-mark);
-  text-align: start;
 }
 
-.ofs-kpi-caveat > .kit-icon {
+.ofs-kpi-caveat-chip > .kit-icon {
   flex: none;
 }
 
-.ofs-kpi-caveat > span {
+.ofs-kpi-caveat-chip > span {
   overflow: hidden;
   min-width: 0;
   text-overflow: ellipsis;
