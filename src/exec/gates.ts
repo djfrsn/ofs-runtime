@@ -4,7 +4,9 @@ import {
   type DelegateRulePayload,
   type EventContext,
   type PayloadMap,
+  type TaskCriterion,
 } from "./events.js";
+import { reworkCriteriaRefusal } from "./rework-criteria.js";
 import { TERMINAL_STATUSES, type GateRecord, type Store } from "./store.js";
 
 type GateAnswerErrorCode =
@@ -12,7 +14,8 @@ type GateAnswerErrorCode =
   | "already-answered"
   | "invalid-choice"
   | "empty-answer"
-  | "task-closed";
+  | "task-closed"
+  | "criteria-refused";
 
 export class GateAnswerError extends Error {
   readonly code: GateAnswerErrorCode;
@@ -35,6 +38,8 @@ export interface GateAnswerInput {
   delegate?: string;
   /** The rule of the machine config that allowed that delegate's answer, as declared. */
   rule?: DelegateRulePayload;
+  /** The task's criteria from this answer on; only with a choice that sends the task back to work. */
+  criteria?: TaskCriterion[];
   /** Who answers, as the event records them beside `answeredBy`. */
   actor?: Actor | undefined;
 }
@@ -54,7 +59,12 @@ export function answerGate(
     return writeAnswer(store, gateId, input, answeredBy);
   } catch (error) {
     // A refused answer is still a human intervention: log it (outside the rolled-back transaction).
-    if (error instanceof GateAnswerError && error.code !== "unknown-gate")
+    // Criteria where none may be given are a mistake in the command, like an invalid file: not logged.
+    if (
+      error instanceof GateAnswerError &&
+      error.code !== "unknown-gate" &&
+      error.code !== "criteria-refused"
+    )
       logRejection(store, gateId, input, answeredBy, error);
     throw error;
   }
@@ -130,6 +140,11 @@ function validAnswer(
     input.text !== undefined && input.text.trim() !== ""
       ? input.text
       : undefined;
+  if (input.criteria !== undefined) {
+    const refusal = reworkCriteriaRefusal(store, gate, choice);
+    if (refusal !== undefined)
+      throw new GateAnswerError("criteria-refused", refusal);
+  }
   if (gate.answers) {
     if (choice === undefined || !gate.answers.includes(choice)) {
       throw new GateAnswerError(
@@ -163,6 +178,7 @@ function writeAnswer(
     if (text !== undefined) payload.text = text;
     if (input.delegate !== undefined) payload.delegate = input.delegate;
     if (input.rule !== undefined) payload.rule = input.rule;
+    if (input.criteria !== undefined) payload.criteria = input.criteria;
     noteActor(payload, input.actor);
     store.append(
       gate.taskId,
