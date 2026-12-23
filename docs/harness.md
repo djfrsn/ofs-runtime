@@ -460,8 +460,9 @@ that look like paths (absolute, `~`, `..`). The default policy:
   (decision 249);
 - deny the other human-only commands (decision 240): `ofs cancel`, `ofs retry`, `ofs accept`
   (decision 257),
-  `ofs improve` and `ofs improve dismiss` (`dismiss` whatever follows it); `ofs improve
-  --report` and `ofs improve list` only read and stay allowed. `ofs` (or `ofs-runtime`) must be
+  `ofs improve`, `ofs improve dismiss` and `ofs improve compare` (`dismiss` and `compare`
+  whatever follows them); `ofs improve --report`, `ofs improve list` and `ofs improve diff` only
+  read and stay allowed. `ofs` (or `ofs-runtime`) must be
   a word of its own followed by the subcommand, so a path such as
   `ofs-runtime/src/cli/commands/retry.ts` or `~/.ofs/…` does not match. Covered: `ofs cancel`,
   `npx [--yes] ofs cancel`, `npx ofs-runtime[@version] cancel`, `npm exec ofs -- cancel`,

@@ -399,16 +399,16 @@ Under its title are its state, its kind, who started it and how (at a terminal o
 and what it is made from. In the wide column: **What it found** (for a refused proposal, what the
 runtime refused, turn by turn), **Changes** (each file with why and what it is expected to
 prevent), **Signals** (each leads to its event in the timeline of its task), **Diff** (the text
-when the record has it, else the command that shows it) and **Compare on the benchmark** (the
-commands, which are the reader's to start). Beside them **Your answer**, which is read only: for
-an open proposal **Approve** says that the runtime merges nothing and names the branch to merge with git, **Send back** is off, and **Reject** gives the command that
+when the record has it, else one line and the command that prints it, `ofs improve diff`) and
+**Compare on the benchmark** (one line and the command `ofs improve compare`, which is the
+reader's to start). Beside them **Your answer**, which is read only: for
+an open proposal **Approve** says that the runtime merges nothing and names `ofs improve diff` and the branch to merge with git, **Send back** is off, and **Reject** gives the command that
 dismisses it; a proposal that is answered says what became of it. Under it is what the record
 says: the proposal, its pattern, the worker and model of its session, its branch and repository
 or its patch file, when it was started and what it cost. What an agent wrote is drawn as text.
 No folder of the machine the runtime is on is shown, and the server sends none: the repository
-goes by its name and the diff is read "in the repository's folder"; a patch file goes by its name,
-and it and the commands of the benchmark are run in the folder of the proposal's record, which is
-named by its path from the runtime's home (`factories/<factory>/improve/<proposal>`).
+and a patch file go by their names, and both commands name the proposal alone and work from any
+folder.
 
 While the pointer or the keyboard is in a list, rows that come or go wait until it leaves, and the
 page says how many changes wait. A number that changes moves nothing. At 1440 wide the cards
@@ -1040,14 +1040,12 @@ and when it was started. Opening one (`?proposal=<id>`, so it can be linked to) 
   session ran on;
 - each **change**: the file, what changed, what it is expected to prevent, and the pattern and the
   event ids behind it — each event id a link to that task's timeline at that event;
-- the **diff**: the text when the record holds one, otherwise the command that reads it
-  (`git diff <base>...<branch>`, run in the repository's folder, or `cat proposal.patch`, run in
-  the folder of the proposal's record) with a copy button. The server never runs git for a diff;
-- the **`ofs bench`** commands that compare the current factory with the proposed one, each
-  with a copy button, as they are run in the folder of the proposal's record, which is named by
-  its path from the runtime's home (`factories/<factory>/improve/<proposal>`): the factory by its
-  registered name, the proposed one and the reports by their paths from that folder. Or the
-  record's note that the factory has no suite;
+- the **diff**: the text when the record holds one, otherwise the command that prints it
+  (`ofs improve diff <id>`, from any folder) with a copy button. The server never runs git for a
+  diff;
+- the command that compares the current factory with the proposed one on its benchmark
+  (`ofs improve compare <id>`, from any folder) with a copy button, or the record's note that the
+  factory has no suite;
 - for an open proposal, `ofs improve dismiss <id> --factory <name>`, with the note that **only a
   person runs it**;
 - for a refused one, every reason the runtime gave, turn by turn, and that nothing was kept.
@@ -1223,8 +1221,8 @@ The control room is a read-only window for the person at this computer. What it 
   diffs are never run, only shown as a command to copy. A proposal record holds paths of this
   machine (the repository, the worktree, the patch file, the commands of its benchmark); the
   answers hold none of them: the repository and the patch file go by their names, the commands
-  are made again to be run in the repository's folder or in the folder of the proposal's record,
-  and that folder is named from the runtime's home. The answer about one task
+  name the proposal alone (`ofs improve diff`, `ofs improve compare`), and the folder of the
+  record is named from the runtime's home. The answer about one task
   (`GET /api/task/<id>`) is the one that names folders of this machine, the task's workspace and
   the worktree of each of its repositories; `test/ui/no-paths.test.ts` asks every route and holds
   it to that.

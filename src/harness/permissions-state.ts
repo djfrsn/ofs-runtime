@@ -24,11 +24,11 @@ const END = "['\"]?(?![\\w-])";
  */
 const CANCEL_RETRY = `${PROGRAM}${GAP}(?:cancel|retry|accept)${END}`;
 /**
- * `ofs improve` and `ofs improve dismiss` start or dismiss a proposal. `ofs improve --report`
- * and `ofs improve list` only read (docs/cli.md) and stay allowed; `dismiss` is denied whatever
- * follows it.
+ * `ofs improve`, `ofs improve dismiss` and `ofs improve compare` start or dismiss a proposal or
+ * run its benchmark. `ofs improve --report`, `ofs improve list` and `ofs improve diff` only read
+ * (docs/cli.md) and stay allowed; `dismiss` and `compare` are denied whatever follows them.
  */
-const IMPROVE = `${PROGRAM}${GAP}improve${END}(?:\\s+['"]?dismiss${END}|(?!\\s+['"]?list${END})(?![^;&|\\n]*\\s['"]?--report${END}))`;
+const IMPROVE = `${PROGRAM}${GAP}improve${END}(?:\\s+['"]?(?:dismiss|compare)${END}|(?!\\s+['"]?(?:list|diff)${END})(?![^;&|\\n]*\\s['"]?--report${END}))`;
 
 /** Text that names a variable deciding where the state is or who is asking. */
 const STATE_VARIABLES = [
