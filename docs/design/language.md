@@ -132,6 +132,10 @@ What holds for all of them:
   frame puts the focus there when a new page is shown, so that the keyboard goes on from its top,
   and draws no ring around the whole of it then; it draws the ring, inside, for who came by
   **Skip to the page**.
+- **A row of tabs is one stop for the keyboard**: Tab comes to the tab that is shown, and the arrow
+  keys, Home and End go from one to the next, to one that is off too, where its tooltip says "Not
+  built yet". Tab alone never comes to a tab that is off (`roving.ts`, used by `StateTabs` and the
+  side tabs of `Record`; the `Tabs` of a page do the same).
 - `data-force="hover"`, `"pressed"` or `"focus"` on an element draws every component in it in that
   state. It is for the workbench and the tests only.
 
