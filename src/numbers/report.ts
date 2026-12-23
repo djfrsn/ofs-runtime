@@ -19,6 +19,9 @@
 import { emptyCost, mergeCost } from "./cost.js";
 import { criteriaNumbers, type CriteriaNumbers } from "./criteria.js";
 import { decisionNumbers, type DecisionNumbers } from "./decisions.js";
+
+// What each number means lives next door; importers of the report take it from here.
+export { NUMBER_DEFINITIONS } from "./definitions.js";
 import type { TerminalStatus } from "./facts.js";
 import { inRange, type TimeRange } from "./range.js";
 import { median, percentile } from "./stats.js";
