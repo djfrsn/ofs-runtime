@@ -85,6 +85,12 @@ export interface EdgeChoice {
   reason?: string;
   /** `how: output`: the condition that held, absent for the edge that carries none. */
   condition?: EdgeConditionPayload;
+  /**
+   * The stage the chosen edge names, when the runtime entered another in its place: the stage
+   * that makes the task's proof plan, after an answer changed the criteria (docs/proof.md). `to`
+   * is the stage that was entered.
+   */
+  insteadOf?: string;
 }
 
 /**

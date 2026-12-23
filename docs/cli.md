@@ -849,9 +849,13 @@ each with its steps (`what`: `added`, `changed` or `removed`; `text`, `at`, `by`
 field is absent while no answer changed the criteria. It is read from the task's log alone
 (`criteriaHistory` in `src/exec/answerer.ts`). A log written before ids were kept gives `AC1`
 again with each replacement; it is read as it is, each replacement as "all removed, these
-added". In a task with an approved proof
-plan the plan stays as approved and its proofs keep running; the stage that collects evidence is
-told that the plan is older than the criteria in force ([`proof.md`](proof.md)).
+added".
+
+In a task with a proof plan, an answer that changes the criteria sends the task through its
+plan stage first, in place of the stage the answer's edge names, so that a new plan is made and
+approved under the criteria in force before any proof runs again
+([`proof.md`](proof.md#evidence-collection)). `ofs log` shows it on the edge:
+`edge ship -> plan (...) [in place of implement: the criteria changed since the proof plan]`.
 
 It goes only with a choice that sends the task back to work: one after which the runtime itself
 follows an edge ([`execution.md`](execution.md)) to a stage the task has already been in. The
@@ -864,6 +868,8 @@ answer is refused (exit 2), the gate stays open and nothing is logged:
   takes criteria;
 - at a gate whose stage's edges are chosen by a worker, since no choice decides the edge there;
 - at the `visit-limit` gate, and at a gate a stage asked for in the middle of its work;
+- in a task with a proof plan whose plan stage no edge of the gate's stage can enter (it is in
+  another scope): no new plan could be made before the old one's proofs run again;
 - when the runtime holds no copy of the factory the task runs under (a task last run by a version
   that kept none), so it cannot tell where a choice leads;
 - when the file cannot be read or is not valid.

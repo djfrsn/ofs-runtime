@@ -53,6 +53,24 @@ function sendsBack(
   return visited(store, gate.taskId, targetOf(store, gate, graph, choice));
 }
 
+/**
+ * Why new criteria cannot be taken in a task with a proof plan: the stage that makes the plan is
+ * not one the gate's edge can enter, so the old plan's proofs would run against criteria they
+ * were not made for. Undefined for a task without a plan and when that stage can be entered:
+ * the task then goes through it first (`stageToPlanAgain` in `src/proof/hooks.ts`).
+ */
+function planOutOfReach(
+  store: Store,
+  gate: GateRecord,
+  graph: BlueprintIndex,
+  refused: string,
+): string | undefined {
+  const plan = store.eventsOf(gate.taskId, ["proof.plan.recorded"]).at(-1);
+  if (plan?.stage === undefined) return undefined;
+  if (graph.siblingsOf(gate.stage).includes(plan.stage)) return undefined;
+  return `${refused}: the task has a proof plan from stage ${plan.stage}, and no edge of stage ${gate.stage} can enter that stage (it is in another scope), so no plan could be made for the new criteria before the old plan's proofs run again. Answer without new criteria, or cancel the task and start one with them`;
+}
+
 /** Why an answer with `choice` at this open gate may not carry criteria; undefined when it may. */
 export function reworkCriteriaRefusal(
   store: Store,
@@ -69,7 +87,8 @@ export function reworkCriteriaRefusal(
     return `${refused}: the runtime holds no copy of the factory this task runs under, so it cannot tell which answer sends the task back to work`;
   const target =
     choice === undefined ? undefined : targetOf(store, gate, graph, choice);
-  if (visited(store, gate.taskId, target)) return undefined;
+  if (visited(store, gate.taskId, target))
+    return planOutOfReach(store, gate, graph, refused);
   const back = (gate.answers ?? []).filter((answer) =>
     sendsBack(store, gate, graph, answer),
   );
