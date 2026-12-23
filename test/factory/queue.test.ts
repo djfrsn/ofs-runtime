@@ -133,6 +133,31 @@ describe("factory/land/queue.mjs", () => {
     });
   });
 
+  it("ends with behind when the target has moved past what this branch took in", () => {
+    // The checkout the test runs in stands for the task's branch: it holds its own HEAD.
+    const held = spawnSync("git", ["rev-parse", "HEAD"], {
+      encoding: "utf8",
+    }).stdout.trim();
+    const moved = run([
+      pull({ mergeable: "CONFLICTING", base: held, target: "c".repeat(40) }),
+      adds(),
+    ]);
+    expect(moved.codes).toEqual([0]);
+    expect(moved.outputs).toEqual({
+      result: "behind",
+      reason: `${PR_URL} conflicts with main at ${"c".repeat(40)}`,
+    });
+    // Only a branch that holds the target as it is now waits for the forge to read it again.
+    const taken = run([
+      pull({ mergeable: "CONFLICTING", base: "c".repeat(40), target: held }),
+      adds(),
+    ]);
+    expect(taken.codes).toEqual([75]);
+    expect(taken.outputs).toEqual({
+      waiting: "landing: took in main, the forge is reading the branch again",
+    });
+  });
+
   it("waits out a forge that does not answer, and only waits when a person merges", () => {
     const down = run([
       { match: ["api"], stderr: "error connecting\n", exitCode: 1 },
