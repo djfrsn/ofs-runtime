@@ -13,8 +13,7 @@
 import { z } from "zod";
 import { isObject } from "../load/json.js";
 import type { Json, JsonObject } from "../model/types.js";
-import type { LooseEvent, ReviewContext } from "./evidence.js";
-import { readReviewContext } from "./evidence.js";
+import type { ReviewContext } from "./evidence.js";
 
 /** What a finding blocks as; `none` is a note, listed and never blocking. */
 const BLOCK_KINDS = [
@@ -257,24 +256,4 @@ export function judgeReview(
       notes: findings.length - blocking,
     },
   };
-}
-
-/**
- * What a stage's turn goes on with (`stepTurn`): for a review stage the outputs with the derived
- * verdict, or the reason to ask again; for any other stage the outputs as they came.
- */
-export function acceptReviewOutputs(input: {
-  review: boolean;
-  outputs: JsonObject;
-  events: () => readonly LooseEvent[];
-  request: string;
-}): { outputs: JsonObject; reject?: undefined } | { reject: string } {
-  if (!input.review) return { outputs: input.outputs };
-  const expected = criterionIds(
-    readReviewContext(input.events(), input.request),
-  );
-  const judged = judgeReview(input.outputs, expected);
-  return judged.ok
-    ? { outputs: judged.value.outputs }
-    : { reject: judged.error };
 }

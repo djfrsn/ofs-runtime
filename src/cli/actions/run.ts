@@ -1,8 +1,5 @@
 /** The work of `ofs run`; `src/cli/commands/run.ts` declares the command. */
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { readAttachments } from "../../documents/files.js";
-import { parseCriteria, type ParsedCriteria } from "../../exec/criteria.js";
 import { parseEffort } from "../../exec/effort.js";
 import { isTier } from "../../review/risk.js";
 import {
@@ -12,6 +9,7 @@ import {
 } from "../../runtime/api.js";
 import { commandActor } from "../../runtime/actor.js";
 import type { CliContext } from "../context.js";
+import { readCriteria } from "../criteria-file.js";
 import { EXIT } from "../exit.js";
 import { EventPrinter } from "../continue.js";
 import { json, reportOutcome, taskName, withRuntime } from "../shared.js";
@@ -45,20 +43,6 @@ function optionsProblem(opts: RunOptions): string | undefined {
   const effort = parseEffort(opts.effort ?? []);
   if ("problem" in effort) return `--effort ${effort.problem}`;
   return undefined;
-}
-
-/** The criteria of the file `--criteria` names, relative to `cwd`, or the problem that stops the command. */
-function readCriteria(cwd: string, path: string): ParsedCriteria {
-  let text: string;
-  try {
-    text = readFileSync(resolve(cwd, path), "utf8");
-  } catch {
-    return { problem: `${path}: no such file, or it cannot be read` };
-  }
-  const parsed = parseCriteria(text);
-  return parsed.criteria === undefined
-    ? { problem: `${path} ${parsed.problem}` }
-    : parsed;
 }
 
 /** The options of one `ofs run`, apart from its hooks and the documents it attaches. */

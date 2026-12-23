@@ -6,8 +6,12 @@
  */
 import { storedDocuments, type DocumentVersion } from "../documents/log.js";
 import { noteActor } from "../exec/actor.js";
-import { gateAnswerActor } from "../exec/answerer.js";
-import { taskCriteria } from "../exec/criteria.js";
+import {
+  CRITERIA_EVENTS,
+  criteriaInForce,
+  gateAnswerActor,
+  type CriteriaChange,
+} from "../exec/answerer.js";
 import type { TaskCriterion } from "../exec/events.js";
 import { FINALLY_LOG_TYPES, lastEnd } from "../exec/finally-log.js";
 import { taskWorkspacePath } from "../exec/home.js";
@@ -72,8 +76,13 @@ export interface TaskDetail extends TaskSummary {
   outputs: Record<string, { visit: number; outputs: Json }>;
   visits: Record<string, number>;
   result?: Json;
-  /** The acceptance criteria given with the request (`ofs run --criteria`); absent without any. */
+  /**
+   * The acceptance criteria in force: those given with the request (`ofs run --criteria`), or
+   * those of the last answer that replaced them (`ofs answer --criteria`). Absent without any.
+   */
   criteria?: TaskCriterion[];
+  /** The answer `criteria` come from; absent while no answer replaced them. */
+  criteriaChange?: CriteriaChange;
   /** The task's workspace folder. */
   workspace: string;
   /** The task's git worktrees: repository, branch, worktree path, base and head commits. */
@@ -220,8 +229,11 @@ export function taskDetail(
     finallyProblems: finallyProblems(store, task.id),
   };
   if (task.result !== undefined) detail.result = task.result;
-  const criteria = taskCriteria(store.eventsOf(task.id, ["task.created"]));
+  const { criteria, change } = criteriaInForce(
+    store.eventsOf(task.id, CRITERIA_EVENTS),
+  );
   if (criteria.length > 0) detail.criteria = criteria;
+  if (change !== undefined) detail.criteriaChange = change;
   if (options.reportedEffort !== false)
     detail.reportedEffort = turnEfforts(
       store.eventsOf(task.id, ["turn.completed"]),

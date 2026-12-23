@@ -151,8 +151,11 @@ import {
   stageProtocol,
   stagePrompt,
 } from "./prompts.js";
-import { acceptReviewOutputs } from "../review/judge.js";
-import { ReviewPolicy, type ReviewAssignment } from "../review/policy.js";
+import {
+  acceptReviewOutputs,
+  ReviewPolicy,
+  type ReviewAssignment,
+} from "../review/policy.js";
 import { TaskRoles, type MachineRoles } from "./task-roles.js";
 import {
   parseEdgeReply,

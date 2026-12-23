@@ -1,0 +1,154 @@
+/**
+ * What the Self-improvement page reads: the report of one factory (`/api/improve`), and one proposal
+ * in full when its row is opened (`/api/improve/proposal/<id>`). A schema names only the fields that
+ * are used here, and what a server of another version may not say is optional.
+ */
+import { queryOptions } from "@tanstack/react-query";
+import { z } from "zod";
+import type { Ask } from "../../data/reads.ts";
+
+const Factory = z.object({ id: z.string(), name: z.string() });
+
+const Pattern = z.object({
+  id: z.string(),
+  label: z.string(),
+  kind: z.string(),
+  stage: z.string().optional(),
+  worker: z.string().optional(),
+  signals: z.number(),
+  tasks: z.number(),
+  candidate: z.boolean(),
+  rollup: z
+    .object({
+      members: z.number(),
+      top: z.array(
+        z.object({ id: z.string(), label: z.string(), count: z.number() }),
+      ),
+    })
+    .optional(),
+  openProposals: z.array(z.string()),
+  proposeCommand: z.string().optional(),
+  firstAt: z.string(),
+  lastAt: z.string(),
+});
+
+/** Where a proposal's change is. A kind this page does not know is read as nothing kept. */
+const Where = z
+  .discriminatedUnion("kind", [
+    z.object({
+      kind: z.literal("branch"),
+      repository: z.string(),
+      branch: z.string(),
+      base: z.string(),
+      commit: z.string().optional(),
+    }),
+    z.object({ kind: z.literal("patch"), file: z.string() }),
+    z.object({ kind: z.literal("none") }),
+  ])
+  .catch({ kind: "none" });
+
+const Row = z.object({
+  id: z.string(),
+  /** `open`, `merged`, `dismissed` or `refused`; another word is shown as it is. */
+  state: z.string(),
+  pattern: z.object({ id: z.string(), label: z.string() }),
+  createdAt: z.string(),
+  where: Where,
+  cost: z.string(),
+  summary: z.string(),
+  evidence: z.object({ signals: z.number(), tasks: z.number() }).optional(),
+});
+
+const Improvement = z.object({
+  /** The server's clock when it answered. */
+  now: z.string(),
+  factory: Factory,
+  settings: z.object({ minSignals: z.number(), minTasks: z.number() }),
+  candidateRule: z.string(),
+  signals: z.number(),
+  excluded: z.object({
+    used: z.number(),
+    beforeSince: z.number(),
+    otherTasks: z.number(),
+  }),
+  patterns: z.array(Pattern),
+  proposals: z.array(Row),
+  problem: z.string().optional(),
+  unreadable: z.object({ message: z.string() }).optional(),
+});
+
+const Proposal = z.object({
+  factory: Factory,
+  proposal: Row,
+  summary: z.string(),
+  by: z.string(),
+  channel: z.string(),
+  interactive: z.boolean(),
+  session: z.object({
+    worker: z.string(),
+    adapter: z.string(),
+    model: z.string(),
+    maxTurns: z.number(),
+  }),
+  changes: z.array(
+    z.object({ file: z.string(), why: z.string(), prevents: z.string() }),
+  ),
+  files: z.array(z.string()),
+  events: z.array(z.object({ eventId: z.string(), taskId: z.string() })),
+  diff: z.string().optional(),
+  diffCommand: z.string().optional(),
+  diffIn: z.string().optional(),
+  bench: z.object({
+    commands: z.array(z.string()),
+    note: z.string().optional(),
+  }),
+  dismissCommand: z.string().optional(),
+  refusals: z.array(
+    z.object({ turn: z.number(), rule: z.string(), message: z.string() }),
+  ),
+  dismissed: z
+    .object({ at: z.string(), by: z.string(), reason: z.string().optional() })
+    .optional(),
+});
+
+export type ImprovementData = z.infer<typeof Improvement>;
+export type PatternData = z.infer<typeof Pattern>;
+export type RowData = z.infer<typeof Row>;
+export type ProposalData = z.infer<typeof Proposal>;
+
+async function read<T>(
+  ask: Ask,
+  path: string,
+  schema: z.ZodType<T>,
+): Promise<T> {
+  const reply = await ask(path);
+  if (!reply.ok) throw new Error(`${path} answered ${reply.status}`);
+  return schema.parse(await reply.json());
+}
+
+const of = (factory: string) => `factory=${encodeURIComponent(factory)}`;
+
+/**
+ * The report of a factory. It is read again when a task of the factory ends, not at each event: no
+ * event tells of a proposal, the report is counted from the whole log, and by then the signals of
+ * that task are all in it.
+ */
+export const improvementQuery = (ask: Ask, factory: string) =>
+  queryOptions({
+    queryKey: ["improvement", factory],
+    queryFn: () => read(ask, `/api/improve?${of(factory)}`, Improvement),
+    meta: { follows: [{ factory, kind: "proposals" }] },
+  });
+
+/** One proposal in full. Its record does not change while it is read. */
+export const proposalQuery = (ask: Ask, factory: string, id: string) =>
+  queryOptions({
+    queryKey: ["improvement", factory, "proposal", id],
+    queryFn: () =>
+      read(
+        ask,
+        `/api/improve/proposal/${encodeURIComponent(id)}?${of(factory)}`,
+        Proposal,
+      ),
+    meta: { follows: [{ factory, kind: "proposals" }] },
+  });

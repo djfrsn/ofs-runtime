@@ -3,14 +3,22 @@
  * field of the MCP tool `start_task`): a numbered list of statements the change must make true,
  * usually written as given/when/then. They are recorded on `task.created` as `{ id, text }` with
  * the ids `AC1`, `AC2`, ... and reach every stage: an implementing stage builds and tests against
- * them, and a review validates each one (docs/review.md).
+ * them, and a review validates each one (docs/review.md). An answer that sends the task back to
+ * work can replace them (`ofs answer --criteria`): its `gate.answered` carries the new ones, and
+ * every reader takes the ones in force from the log (`criteriaInForce` in `answerer.ts`).
  *
  * A factory can require them (`x-ofs.request.criteria: required`); a task without them is then
  * refused before it exists (`criteriaRefusal`).
  */
 import { isObject } from "../load/json.js";
 import type { EffectiveFactory } from "../model/types.js";
-import type { OfsEvent, TaskCriterion } from "./events.js";
+import {
+  CRITERIA_EVENTS,
+  criteriaChangeText,
+  criteriaInForce,
+  type CriteriaInForce,
+} from "./answerer.js";
+import type { TaskCriterion } from "./events.js";
 import type { Store } from "./store.js";
 
 /** Most criteria one task carries. */
@@ -89,13 +97,6 @@ export function parseCriteria(text: string): ParsedCriteria {
   return Array.isArray(texts) ? criteriaOf(texts) : texts;
 }
 
-/** The criteria the task was given, from its `task.created`. Empty for a task without any. */
-export function taskCriteria(events: readonly OfsEvent[]): TaskCriterion[] {
-  for (const event of events)
-    if (event.type === "task.created") return event.payload.criteria ?? [];
-  return [];
-}
-
 /** Whether the factory requires criteria with every request (`x-ofs.request.criteria`). */
 function criteriaRequired(factory: Pick<EffectiveFactory, "ext">): boolean {
   const x = factory.ext["x-ofs"];
@@ -120,11 +121,15 @@ export function criteriaRefusal(
  * The section of an implementing stage's prompt that lists the criteria, or "" when the task has
  * none: the implementer builds and tests against the same list the review validates.
  */
-function criteriaPromptSection(criteria: readonly TaskCriterion[]): string {
+function criteriaPromptSection({ criteria, change }: CriteriaInForce): string {
   if (criteria.length === 0) return "";
+  const origin =
+    change === undefined
+      ? "Given with the task's request."
+      : `The criteria were ${criteriaChangeText(change)}; these replace every one given before.`;
   return [
     "## Acceptance criteria",
-    "Given with the task's request. The change is done when every one of them holds; build and test against this list, and a review checks each of them by its id:",
+    `${origin} The change is done when every one of them holds; build and test against this list, and a review checks each of them by its id:`,
     "",
     ...criteria.map((c) => `- \`${c.id}\` ${c.text.split("\n").join("\n  ")}`),
   ].join("\n");
@@ -133,7 +138,7 @@ function criteriaPromptSection(criteria: readonly TaskCriterion[]): string {
 /** The criteria section of a task's implementing stages, read from its log ("" without criteria). */
 export function storedCriteriaSection(store: Store, taskId: string): string {
   return criteriaPromptSection(
-    taskCriteria(store.eventsOf(taskId, ["task.created"])),
+    criteriaInForce(store.eventsOf(taskId, CRITERIA_EVENTS)),
   );
 }
 

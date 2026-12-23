@@ -35,4 +35,6 @@ export const BUILT_PAGES: readonly PageEntry[] = [
     load: () => import("./new-task/new-task.tsx"),
     bare: true,
   },
+  { id: "tasks", load: () => import("./tasks/tasks.tsx") },
+  { id: "improvement", load: () => import("./improvement/improvement.tsx") },
 ];
