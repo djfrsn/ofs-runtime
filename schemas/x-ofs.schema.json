@@ -733,6 +733,12 @@
                 "required"
               ],
               "description": "optional (default): a task may be started with or without acceptance criteria. required: a task without acceptance criteria (ofs run --criteria, start_task's criteria) is refused before it exists."
+            },
+            "maxCriteria": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "description": "The most acceptance criteria a task may have in force. A request with more is refused before the task exists, and so is an answer at a gate that would leave more (ofs answer --criteria, --add-criterion). Left out (default): only the runtime's own limit of 50 applies."
             }
           }
         },

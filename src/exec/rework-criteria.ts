@@ -10,6 +10,7 @@ import {
   lastGateChoices,
 } from "./edge-gate.js";
 import { decidedTarget } from "./edge-output.js";
+import { overCriteriaLimit } from "./criteria.js";
 import { factoryCopy } from "./factory-copy.js";
 import { factoryState } from "./factory-digest.js";
 import { BlueprintIndex } from "./graph.js";
@@ -81,6 +82,21 @@ function planOutOfReach(
   if (plan?.stage === undefined) return undefined;
   if (graph.siblingsOf(gate.stage).includes(plan.stage)) return undefined;
   return `${refused}: the task has a proof plan from stage ${plan.stage}, and no edge of stage ${gate.stage} can enter that stage (it is in another scope), so no plan could be made for the new criteria before the old plan's proofs run again. Answer without new criteria, or cancel the task and start one with them`;
+}
+
+/**
+ * Why an answer may not leave the task with `count` criteria: the factory the task runs under
+ * allows fewer (`x-ofs.request.maxCriteria`). Undefined otherwise.
+ */
+export function criteriaLimitRefusal(
+  store: Store,
+  taskId: string,
+  count: number,
+): string | undefined {
+  const { digest } = factoryState(store, taskId);
+  const ext =
+    digest === undefined ? undefined : factoryCopy(store, digest)?.ext;
+  return ext === undefined ? undefined : overCriteriaLimit(ext, count);
 }
 
 /** Why an answer with `choice` at this open gate may not carry criteria; undefined when it may. */

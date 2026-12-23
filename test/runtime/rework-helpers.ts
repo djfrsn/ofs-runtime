@@ -41,13 +41,14 @@ function writeShipFactory(
   ship: JsonObject,
   x: JsonObject,
   more: JsonObject = {},
+  request: JsonObject = {},
 ): void {
   const factory = {
     schemaVersion: "0.2.0",
     name: "review-test",
     repositories: [{ owner: "example-test", name: "app" }],
     workerDefaults: { model: "test-model" },
-    "x-ofs": { risk: { default: "medium" } },
+    "x-ofs": { risk: { default: "medium" }, request },
     blueprint: {
       worker: "foreman",
       start: { to: "implement" },
@@ -166,6 +167,8 @@ export async function waiting(
     implement?: JsonObject;
     /** More stages of the blueprint, by name. */
     stages?: JsonObject;
+    /** The factory's `x-ofs.request`. */
+    request?: JsonObject;
     reject?: number;
     extra?: FakeRule[];
   } = {},
@@ -176,6 +179,7 @@ export async function waiting(
     spec.ship ?? SHIP,
     spec.implement ?? {},
     spec.stages,
+    spec.request,
   );
   const drivers = fakeDrivers(rules(spec.reject ?? 0, spec.extra ?? []));
   const run: Waiting["run"] = (args, env = {}) =>

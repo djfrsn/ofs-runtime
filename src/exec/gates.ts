@@ -13,7 +13,10 @@ import {
   type PayloadMap,
   type TaskCriterion,
 } from "./events.js";
-import { reworkCriteriaRefusal } from "./rework-criteria.js";
+import {
+  criteriaLimitRefusal,
+  reworkCriteriaRefusal,
+} from "./rework-criteria.js";
 import { TERMINAL_STATUSES, type GateRecord, type Store } from "./store.js";
 
 type GateAnswerErrorCode =
@@ -191,17 +194,23 @@ function criteriaOfAnswer(
   const { criteria, criteriaEdits: edits } = input;
   if (criteria === undefined && edits === undefined) return undefined;
   const events = store.eventsOf(gate.taskId, CRITERIA_EVENTS);
-  if (edits === undefined) return criteriaAfter(events, criteria ?? []);
-  const after =
-    criteria === undefined
-      ? criteriaEdited(events, edits)
-      : { problem: "a whole list and single changes were both given" };
-  if ("problem" in after)
+  const both = { problem: "a whole list and single changes were both given" };
+  const edited =
+    edits === undefined
+      ? criteriaAfter(events, criteria ?? [])
+      : criteria === undefined
+        ? criteriaEdited(events, edits)
+        : both;
+  const problem =
+    "problem" in edited
+      ? edited.problem
+      : criteriaLimitRefusal(store, gate.taskId, edited.criteria.length);
+  if ("problem" in edited || problem !== undefined)
     throw new GateAnswerError(
       "criteria-refused",
-      `the criteria cannot be changed so at gate ${gate.id} (${gate.gate}): ${after.problem}`,
+      `the criteria cannot be changed so at gate ${gate.id} (${gate.gate}): ${problem}`,
     );
-  return after;
+  return edited;
 }
 
 function writeAnswer(

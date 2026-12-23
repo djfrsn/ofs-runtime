@@ -106,13 +106,31 @@ function criteriaRequired(factory: Pick<EffectiveFactory, "ext">): boolean {
 }
 
 /**
+ * Why a task of this factory may not have `count` criteria in force: the factory sets a limit
+ * below it (`x-ofs.request.maxCriteria`, off unless set). Undefined otherwise.
+ */
+export function overCriteriaLimit(
+  ext: EffectiveFactory["ext"],
+  count: number,
+): string | undefined {
+  const x = ext["x-ofs"];
+  const request = isObject(x) ? x["request"] : undefined;
+  const max = isObject(request) ? request["maxCriteria"] : undefined;
+  if (!Number.isInteger(max) || count <= Number(max)) return undefined;
+  return `${count} acceptance criteria are more than a task of this factory may have (x-ofs.request.maxCriteria: ${Number(max)} in its factory.yaml): give at most ${Number(max)}, or split the work into more tasks`;
+}
+
+/**
  * Why a task may not be created: the factory requires acceptance criteria and the request has
- * none. Undefined otherwise. The same words for every way a task is started.
+ * none, or it has more than the factory allows. Undefined otherwise. The same words for every
+ * way a task is started.
  */
 export function criteriaRefusal(
   factory: Pick<EffectiveFactory, "ext" | "name">,
   criteria: readonly TaskCriterion[] | undefined,
 ): string | undefined {
+  const over = overCriteriaLimit(factory.ext, criteria?.length ?? 0);
+  if (over !== undefined) return `${factory.name}: ${over}`;
   if (!criteriaRequired(factory) || (criteria?.length ?? 0) > 0)
     return undefined;
   return `${factory.name} requires acceptance criteria with every request (x-ofs.request.criteria: required in its factory.yaml): give them with \`ofs run --criteria <file>\`, or with the \`criteria\` field of start_task`;

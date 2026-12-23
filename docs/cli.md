@@ -402,7 +402,12 @@ $ ofs run "Add greet to src/greet.js" --criteria criteria.txt
 A factory can **require** them: with `x-ofs.request.criteria: required` in its `factory.yaml`, a
 request without criteria is refused before the task exists (exit 2), in the same words for
 `ofs run` and for the MCP tool `start_task`, naming the setting and `--criteria`
-(decision 419).
+(decision 419). A factory can also **limit** them: `x-ofs.request.maxCriteria: <n>` (1 to 50, off
+unless set) refuses a request with more than `n` criteria in the same way, and an answer at a
+gate that would leave the task with more (`ofs answer --criteria`, `--add-criterion`), with
+nothing logged. The message names the setting and says to split the work. A long list of
+criteria is a task that is too broad, and the numbers say how long the lists are
+([`ui.md`](ui.md#the-numbers)).
 
 **`--effort <level>`** runs this task at that reasoning level, in place of the level the machine
 config gives the role (`roles.<role>.reasoningLevel`, [`config.md`](config.md)). Hard work can

@@ -40,6 +40,50 @@ const AFTER = [
   { id: "AC3", text: NEW },
 ];
 
+describe("a factory with x-ofs.request.maxCriteria", () => {
+  it("refuses a request with more, and an answer that would leave more, and takes one within it", async () => {
+    const over = await waiting({ given: [OLD] }).then((w) =>
+      w.run(["run", "More.", "--criteria", criteriaFile(OLD, STAYS, NEW)]),
+    );
+    // No limit set: three criteria are taken.
+    expect(over.code, over.err).toBe(0);
+
+    const w = await waiting({
+      given: [OLD, STAYS],
+      request: { maxCriteria: 2 },
+    });
+    const many = await w.run([
+      "run",
+      "More.",
+      "--criteria",
+      criteriaFile(OLD, STAYS, NEW),
+    ]);
+    expect(many.code).toBe(2);
+    expect(many.err).toContain(
+      "3 acceptance criteria are more than a task of this factory may have (x-ofs.request.maxCriteria: 2 in its factory.yaml)",
+    );
+    const limit =
+      "3 acceptance criteria are more than a task of this factory may have";
+    await refused(w, ["rework", "--add-criterion", NEW], limit);
+    await refused(
+      w,
+      ["rework", "--criteria", criteriaFile(OLD, STAYS, NEW)],
+      limit,
+    );
+    // One removed and one added leaves two: within the limit.
+    const swapped = await w.run([
+      "answer",
+      w.gateId,
+      "rework",
+      "--remove-criterion",
+      "AC1",
+      "--add-criterion",
+      NEW,
+    ]);
+    expect(swapped.code, swapped.err).toBe(0);
+  });
+});
+
 describe("a rework with single changes to the criteria", () => {
   it("records them, says them before it records, and tells the reviewer what changed since its review", async () => {
     const w = await waiting({ given: [OLD, STAYS] });
