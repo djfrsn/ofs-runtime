@@ -151,3 +151,8 @@ a.kit-button {
   color: var(--ofs-ink-disabled);
   transition: none;
 }
+
+/* What a hand can press says so under the pointer; one that is off does not. */
+.kit-button:not(:disabled, [aria-disabled="true"]) {
+  cursor: pointer;
+}

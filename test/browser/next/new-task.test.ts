@@ -314,6 +314,11 @@ describe("what a person does there", () => {
         "Start task (off)": "not-allowed",
         "Fix a bug (off)": "default",
       });
+      expect(
+        await page.evaluate<string>(
+          "getComputedStyle(document.querySelector('main .kit-command .kit-button')).cursor",
+        ),
+      ).toBe("pointer");
     });
   });
 
