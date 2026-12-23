@@ -1,0 +1,223 @@
+/**
+ * The work pool as a person or a page reads it (`ofs pool`, `GET /api/pool`, a task's `waiting`
+ * field): read-only, like `readMachineStatus`. No folder, table or row is made or changed, so
+ * stale rows are left out here and removed by the next process that waits.
+ */
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { ofsHome } from "../exec/home.js";
+import { waitingText } from "../exec/retry.js";
+import type { Store, TaskRecord } from "../exec/store.js";
+import { pidAlive } from "./machine.js";
+import {
+  allEntries,
+  hasWorkTables,
+  runsAfter,
+  type RunRow,
+} from "./work-db.js";
+import { learnedWidth } from "./work-history.js";
+import { unitsWanted } from "./work-pool.js";
+import {
+  defaultWorkSettings,
+  inForce,
+  type WorkSettings,
+} from "./work-settings.js";
+import { sizeReason } from "./work-size.js";
+
+/** A command in the pool. */
+export interface PoolCommand {
+  kind: string;
+  label: string;
+  taskId?: string;
+  factoryId?: string;
+  /** The units it holds, or will take. */
+  units: number;
+  pid: number;
+  /** How long it has held its units, or waited for them. */
+  forMs: number;
+}
+
+/** What one command measured over its kept runs. */
+export interface PoolKey {
+  key: string;
+  kind: string;
+  factoryId?: string;
+  runs: number;
+  /** ISO time of the newest run. */
+  lastAt: string;
+  /** Median wall time. */
+  wallMs: number;
+  /** Median processor time of the process tree; absent when none was measured. */
+  cpuMs?: number;
+  /** The units it is charged once its runs are trusted; absent until then. */
+  width?: number;
+  /** Median wait for units. */
+  waitedMs: number;
+  /** The exit code of the newest run; absent when it had none. */
+  lastExitCode?: number;
+}
+
+export interface PoolStatus {
+  /** False when nothing has used the pool on this home yet. */
+  present: boolean;
+  size: number;
+  settings: WorkSettings;
+  /** Why the size is what it is, in one sentence. */
+  reason: string;
+  /**
+   * False on Windows: no processor time of a command is measured there, so no weight is
+   * learned and every command is charged what was declared, whatever `settings.weights` says.
+   */
+  cpuMeasured: boolean;
+  inUse: number;
+  holders: PoolCommand[];
+  waiters: PoolCommand[];
+  /** The measured commands, newest first; only when asked for. */
+  history?: PoolKey[];
+}
+
+const median = (values: number[]): number => {
+  const sorted = values.toSorted((a, b) => a - b);
+  return sorted[Math.floor((sorted.length - 1) / 2)] ?? 0;
+};
+
+function keyOf(runs: RunRow[]): PoolKey | undefined {
+  const newest = runs.at(-1);
+  if (newest === undefined) return undefined;
+  const out: PoolKey = {
+    key: newest.key,
+    kind: newest.kind,
+    runs: runs.length,
+    lastAt: new Date(newest.endedAt).toISOString(),
+    wallMs: median(runs.map((r) => r.wallMs)),
+    waitedMs: median(runs.map((r) => r.grantedAt - r.enqueuedAt)),
+  };
+  if (newest.factoryId !== undefined) out.factoryId = newest.factoryId;
+  const cpu = runs.flatMap((r) => (r.cpuMs === undefined ? [] : [r.cpuMs]));
+  if (cpu.length > 0) out.cpuMs = median(cpu);
+  const width = learnedWidth(runs.toReversed());
+  if (width !== undefined) out.width = width;
+  if (newest.exitCode !== undefined) out.lastExitCode = newest.exitCode;
+  return out;
+}
+
+function history(runs: RunRow[]): PoolKey[] {
+  const byKey = new Map<string, RunRow[]>();
+  for (const run of runs)
+    byKey.set(run.key, [...(byKey.get(run.key) ?? []), run]);
+  return [...byKey.values()]
+    .flatMap((group) => keyOf(group) ?? [])
+    .toSorted((a, b) => b.lastAt.localeCompare(a.lastAt));
+}
+
+function fixedReason(settings: WorkSettings): string {
+  return `size ${settings.units}: fixed (limits.work.units, or one unit a core)`;
+}
+
+/** The pool of this home. `history`: with the measured commands. */
+export function readWorkPool(
+  env: NodeJS.ProcessEnv = process.env,
+  options: {
+    history?: boolean;
+    staleMs?: number;
+    now?: number;
+    /** The machine's platform, for a test. */
+    platform?: NodeJS.Platform;
+  } = {},
+): PoolStatus {
+  const settings = defaultWorkSettings();
+  const cpuMeasured = (options.platform ?? process.platform) !== "win32";
+  const empty: PoolStatus = {
+    present: false,
+    size: settings.units,
+    settings,
+    reason: fixedReason(settings),
+    cpuMeasured,
+    inUse: 0,
+    holders: [],
+    waiters: [],
+  };
+  const file = join(ofsHome(env), "runtime.db");
+  if (!existsSync(file)) return empty;
+  const db = new DatabaseSync(file, { readOnly: true, timeout: 2000 });
+  try {
+    if (!hasWorkTables(db)) return empty;
+    const now = options.now ?? Date.now();
+    const staleMs = options.staleMs ?? 60_000;
+    const force = inForce(db);
+    const rows = allEntries(db).filter(
+      (r) => pidAlive(r.pid) && r.heartbeatAt >= now - staleMs,
+    );
+    const command = (r: (typeof rows)[number]): PoolCommand => {
+      const out: PoolCommand = {
+        kind: r.kind,
+        label: r.label,
+        units: r.granted ?? unitsWanted(r, force.size),
+        pid: r.pid,
+        forMs: Math.max(0, now - (r.grantedAt ?? r.enqueuedAt)),
+      };
+      if (r.taskId !== undefined) out.taskId = r.taskId;
+      if (r.factoryId !== undefined) out.factoryId = r.factoryId;
+      return out;
+    };
+    const holders = rows.filter((r) => r.granted !== undefined).map(command);
+    const status: PoolStatus = {
+      present: true,
+      size: force.size,
+      settings: force.settings,
+      cpuMeasured,
+      reason:
+        force.learner === undefined
+          ? force.settings.size === "learn"
+            ? `size ${force.size}: learning, no run measured yet`
+            : fixedReason(force.settings)
+          : sizeReason(force.learner),
+      inUse: holders.reduce((sum, h) => sum + h.units, 0),
+      holders,
+      waiters: rows.filter((r) => r.granted === undefined).map(command),
+    };
+    if (options.history === true) status.history = history(runsAfter(db));
+    return status;
+  } finally {
+    db.close();
+  }
+}
+
+/**
+ * What each task that waits for the pool says in its `waiting` field, by task id:
+ * `for 10 work units to run check checkpoint (30 of 30 in use)`. Empty when none waits, and
+ * when the pool cannot be read this time.
+ */
+export function poolWaits(home: string): Map<string, string> {
+  const waits = new Map<string, string>();
+  let status: PoolStatus;
+  try {
+    status = readWorkPool({ OFS_HOME: home });
+  } catch {
+    return waits; // busy: the field is left out this time
+  }
+  for (const waiter of status.waiters) {
+    if (waiter.taskId === undefined || waits.has(waiter.taskId)) continue;
+    const units = `${waiter.units} work unit${waiter.units === 1 ? "" : "s"}`;
+    waits.set(
+      waiter.taskId,
+      `for ${units} to run ${waiter.label} (${status.inUse} of ${status.size} in use)`,
+    );
+  }
+  return waits;
+}
+
+/**
+ * What a task waits for, in words, for its `waiting` field: a command stage that waits for its
+ * next run says what its command said (`waitingText`), and a task whose check or command waits
+ * for the machine's work pool says for how many units.
+ */
+export function taskWaiting(
+  store: Store,
+  task: TaskRecord,
+): string | undefined {
+  if (task.status === "running")
+    return poolWaits(store.paths.home).get(task.id);
+  return waitingText(store, task);
+}

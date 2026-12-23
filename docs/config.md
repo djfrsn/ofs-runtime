@@ -173,6 +173,9 @@ prices:
 | `sources` | `[]` | Component sources (`{ git, ref?, path? }` or `{ path }`). Kept for the resolver; not used yet. |
 | `limits.parallelRuns` | `2` | Machine-wide limit on running tasks (see below). |
 | `limits.factories` | `{}` | Per-factory share of that limit, keyed by factory name or id. |
+| `limits.work.units` | one a core | The size of the machine's work pool: the work units that heavy commands of every factory share ([`work-pool.md`](work-pool.md)). A stage's check and a command stage's command take their declared `weight` of it (default 1), and so does any command run with `ofs exec`. A whole number, at least 1. |
+| `limits.work.weights` | `learn` | `learn`: once a command has run three times, it is charged the units it measured (processor time over wall time) when that is more than was declared; `all` and `0` are kept. `declared`: always what the factory or `--weight` says. Windows measures no processor time, so there it is always as declared. |
+| `limits.work.size` | `fixed` | `fixed`: the pool's size is `limits.work.units`. `learn`: the runtime moves the size a step at a time by what commands measure when the pool is full, between a quarter of the cores and twice the cores, and `ofs pool` says why it is what it is. |
 | `commands.env.pass` | `[]` | Names of this machine's own environment that a command the runtime runs for a factory (a check, a gate's `openIf`, a proof command, a benchmark task's check, a command stage's `x-ofs.run`, a poll trigger's `x-ofs.poll.run` and `x-ofs.poll.claim`) may see, besides the fixed list below. An exact variable name, or a prefix ending in `*` (`NPM_CONFIG_*`). A name is passed when this machine's environment has it; one it lacks is not an error. Anything that is not a list of such strings is refused with the config's other problems. On Windows names are compared without regard to case. |
 | `permissions` | none | A policy override (`default`, `mode: extend \| replace`, `rules`), the shape of `x-ofs.permissions`. |
 | `acknowledgeLocalRunners` | `false` | Without it, a worker that names a `runner` is refused (`harness/runner-local-only`). |
@@ -213,6 +216,7 @@ A running `ofs start` reads this file again, so most edits need no restart:
 | --- | --- |
 | `roles` (adapter, model, `reasoningLevel`, `escalation`, `candidates`, `family`) | At the next turn of every task, also one that is running. A reviewer is chosen when its review stage is entered, and all turns of that visit run on it. |
 | `factories`, `limits` | At the next look for work (about every half second). A lower limit stops no task that runs. |
+| `limits.work` | When the process builds the factory, as `adapters` below; the runtime then keeps it in `runtime.db` for `ofs exec`, which reads no config. |
 | `checkouts`, `defaultHarness`, `sources` | At the next run of a task. |
 | `triggers`, `commands.env.pass` for a poll's command | At the next poll of a trigger. |
 | `adapters`, `permissions`, `acknowledgeLocalRunners`, `commands.env.pass`, `identities`, `prices` | When the process builds the factory: at the next run of one of its tasks that starts while none of its tasks runs, or after a change of the factory's files. `ofs restart` applies them for certain. |

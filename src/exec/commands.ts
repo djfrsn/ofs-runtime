@@ -1,7 +1,7 @@
-import { execFile, spawn, type ChildProcessByStdio } from "node:child_process";
+import { execFile, spawn, type ChildProcess } from "node:child_process";
 import { join } from "node:path";
 import { StringDecoder } from "node:string_decoder";
-import type { Readable } from "node:stream";
+import type { Readable, Writable } from "node:stream";
 import type { ShellArgv } from "./shells.js";
 
 export interface CommandResult {
@@ -12,6 +12,12 @@ export interface CommandResult {
   output: string;
   /** Standard output alone, when `stdoutLimit` asked for it: its head, and whether it was longer. */
   stdout?: { text: string; overflow: boolean };
+  /**
+   * Processor time of the command and every descendant it waited for, user and system, when
+   * `cpu` asked for it and the machine can say (`cpu-time.ts`): not on Windows, and not for a
+   * command that was killed.
+   */
+  cpuMs?: number;
 }
 
 export interface CommandOptions {
@@ -24,10 +30,12 @@ export interface CommandOptions {
   signal?: AbortSignal;
   /** Keep standard output apart too, up to this many characters (a poll trigger reads its items from it). */
   stdoutLimit?: number;
+  /** Measure the processor time of the command's process tree (`CommandResult.cpuMs`). */
+  cpu?: boolean;
 }
 
 /** A started command: its two output streams are piped, its input is closed. */
-type Started = ChildProcessByStdio<null, Readable, Readable>;
+type Started = ChildProcess;
 
 /** True on a machine that puts a command in its own process group, so a timeout kills the tree. */
 const POSIX = process.platform !== "win32";
@@ -43,15 +51,23 @@ export function runCommand(
   command: string,
   options: CommandOptions,
 ): Promise<CommandResult> {
+  const timed = options.cpu === true ? timedShell(command) : undefined;
   return watch(
     () =>
-      spawn(command, {
-        cwd: options.cwd,
-        env: options.env ?? process.env,
-        shell: true,
-        detached: POSIX,
-        stdio: ["ignore", "pipe", "pipe"],
-      }),
+      timed === undefined
+        ? spawn(command, {
+            cwd: options.cwd,
+            env: options.env ?? process.env,
+            shell: true,
+            detached: POSIX,
+            stdio: ["ignore", "pipe", "pipe"],
+          })
+        : spawn(timed.file, timed.args, {
+            cwd: options.cwd,
+            env: options.env ?? process.env,
+            detached: true,
+            stdio: ["ignore", "pipe", "pipe", "pipe"],
+          }),
     options,
   );
 }
@@ -65,15 +81,24 @@ export function runShellCommand(
   argv: ShellArgv,
   options: CommandOptions,
 ): Promise<CommandResult> {
+  const timed =
+    options.cpu === true ? timedArgv(argv.file, argv.args) : undefined;
   return watch(
     () =>
-      spawn(argv.file, argv.args, {
-        cwd: options.cwd,
-        env: options.env ?? process.env,
-        windowsVerbatimArguments: argv.verbatim === true,
-        detached: POSIX,
-        stdio: ["ignore", "pipe", "pipe"],
-      }),
+      timed === undefined
+        ? spawn(argv.file, argv.args, {
+            cwd: options.cwd,
+            env: options.env ?? process.env,
+            windowsVerbatimArguments: argv.verbatim === true,
+            detached: POSIX,
+            stdio: ["ignore", "pipe", "pipe"],
+          })
+        : spawn(timed.file, timed.args, {
+            cwd: options.cwd,
+            env: options.env ?? process.env,
+            detached: true,
+            stdio: ["ignore", "pipe", "pipe", "pipe"],
+          }),
     options,
   );
 }
@@ -105,6 +130,7 @@ function watch(
       stdout = stdout.slice(0, limit);
     };
     const child = start();
+    const times = readTimes(child.stdio[3]);
     const finish = (exitCode: number | null): void => {
       if (settled) return;
       settled = true;
@@ -120,6 +146,8 @@ function watch(
           text: overflow ? stdout : stdout + decoder.end(),
           overflow,
         };
+      const cpuMs = timedOut ? undefined : times();
+      if (cpuMs !== undefined) result.cpuMs = cpuMs;
       resolve(result);
     };
     const timer = setTimeout(() => {
@@ -129,9 +157,9 @@ function watch(
     const onAbort = (): void => stop(child);
     if (options.signal?.aborted) onAbort();
     else options.signal?.addEventListener("abort", onAbort, { once: true });
-    child.stdout.on("data", append);
-    child.stdout.on("data", keep);
-    child.stderr.on("data", append);
+    child.stdout?.on("data", append);
+    child.stdout?.on("data", keep);
+    child.stderr?.on("data", append);
     child.on("error", (error) => {
       output += `\n${error.message}`;
       finish(null);
@@ -179,4 +207,93 @@ function stop(child: Started): void {
       if (error) killOne(child);
     },
   );
+}
+
+// ---------------------------------------------------------------------------
+// The processor time of a command's process tree
+// ---------------------------------------------------------------------------
+
+/**
+ * The processor time of a command's whole process tree (D-work-pool-9).
+ *
+ * Node reports nothing for a child: `process.resourceUsage()` covers the calling process only.
+ * On macOS and Linux the command is therefore run by a shell that prints `times` to a pipe of
+ * its own (file descriptor 3) after the command ended: the kernel's sum of user and system time
+ * over every descendant that was waited for. It costs no sampling. A process that detached
+ * itself is not in the sum, a command that ends its shell (`exec`, `exit`) or is killed prints
+ * nothing, and Windows has no such shell: there the time is not known.
+ */
+/** A program and its arguments. */
+interface Argv {
+  file: string;
+  args: string[];
+}
+
+const SH = "/bin/sh";
+/** After the command: its status kept, the times printed to descriptor 3, which the command never sees. */
+const AFTER = '__ofs_status=$?; times >&3; exit "$__ofs_status"';
+
+/**
+ * With `outlive`, the shell is not ended by a signal sent to the command's whole process group:
+ * it waits for the command, so the command's own exit code and its times are still reported. The
+ * signals are caught, not ignored, so the command itself starts with their default.
+ */
+const before = (outlive: boolean): string =>
+  outlive ? "trap : INT TERM HUP; " : "";
+
+/** How to run a shell command line so that its tree's times are printed; undefined on Windows. */
+export function timedShell(command: string, outlive = false): Argv | undefined {
+  if (process.platform === "win32") return undefined;
+  // `eval` runs the line in this shell, as `sh -c <line>` would: no process is added.
+  return {
+    file: SH,
+    args: ["-c", `${before(outlive)}eval "$1" 3>&-; ${AFTER}`, "sh", command],
+  };
+}
+
+/** How to run a program with arguments the same way; undefined on Windows. */
+export function timedArgv(
+  file: string,
+  args: readonly string[],
+  outlive = false,
+): Argv | undefined {
+  if (process.platform === "win32") return undefined;
+  return {
+    file: SH,
+    args: ["-c", `${before(outlive)}"$@" 3>&-; ${AFTER}`, "sh", file, ...args],
+  };
+}
+
+/** `0m1.230s` or `1m0,5s` as milliseconds. */
+function span(text: string): number | undefined {
+  const match = /^(\d+)m(\d+(?:[.,]\d+)?)s$/.exec(text);
+  if (!match) return undefined;
+  const seconds =
+    Number(match[1]) * 60 + Number((match[2] ?? "").replace(",", "."));
+  return Number.isFinite(seconds) ? seconds * 1000 : undefined;
+}
+
+/**
+ * What `times` printed, as the milliseconds of the shell's children (its second line: user and
+ * system). Undefined when the text is not that.
+ */
+export function parseTimes(text: string): number | undefined {
+  const lines = text.trim().split("\n");
+  const [user, system] = (lines[1] ?? "").trim().split(/\s+/);
+  const u = span(user ?? "");
+  const s = span(system ?? "");
+  return u === undefined || s === undefined ? undefined : Math.round(u + s);
+}
+
+/** Collects what the shell prints on its times pipe; the reader gives the milliseconds at the end. */
+export function readTimes(
+  pipe: Readable | Writable | null | undefined,
+): () => number | undefined {
+  if (pipe === null || pipe === undefined || !("read" in pipe))
+    return () => undefined;
+  let text = "";
+  pipe.on("data", (chunk: Buffer) => {
+    if (text.length < 4096) text += chunk.toString("utf8");
+  });
+  return () => parseTimes(text);
 }

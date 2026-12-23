@@ -63,6 +63,7 @@ import {
   type FixtureManifest,
   type FixtureOptions,
 } from "./manifest.js";
+import { makePlugins } from "./plugins.js";
 import { componentRegistry, releaseFactory } from "./release-factory.js";
 import { Clock, operatorEnv, Script } from "./script.js";
 import { docsProofs, FixtureRun, storefrontHistory, today } from "./story.js";
@@ -288,8 +289,11 @@ async function populateHome(
     },
   });
 
+  const plugins = await makePlugins(root, env, { shop, docs });
+
   return {
     home,
+    plugins,
     now: new Date(FIXTURE_NOW).toISOString(),
     factories: {
       storefront: { id: shop.id, name: shop.name },

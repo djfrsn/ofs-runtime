@@ -15,5 +15,7 @@ dist/
 plugin/evals/results/
 # browser-test screenshots (npm run test:browser)
 test-output/
+# Vitest's JSON report, read by quality/time.ts
+vitest-report*.json
 # scratch files of npm run test:floor
 quality/.floor/

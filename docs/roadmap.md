@@ -455,6 +455,7 @@ pulled into the first patch (item F9), before anything else of the issue is buil
   device (item U1 stays open). Needed before 0.3-b.
 - **O5. Pre-approved gates:** how an answer given by a run-to target is recorded, so the log and
   the control room never show it as a person's answer to that gate. Needed before 0.3-a.
+  Built as D-run-to-1.
 - **O15. The GitHub identities a factory acts as** (see 0.2.5). Decided for this repository:
   the owner's account opens the pull requests and a GitHub App on the owner's account posts the
   reviews. **Decided (2026-12-19):** the shape of the setting as 0.2.5 proposed it, built as
@@ -903,6 +904,8 @@ after the move to the rebuilt control room: answering gates would otherwise be b
 on the page the rebuild replaces. They are named 0.3-a and 0.3-b here; the tag `v0.2.8` holds other
 work ([`status.md`](status.md)).
 
+- **Built**, except the rest of E4 named below: [`execution.md`](execution.md#running-to-a-checkpoint),
+  decisions D-run-to-1 to D-run-to-8.
 - **Changes.** The factory names checkpoints; each approval says how far the task runs (next
   stage, a checkpoint, the pull request); pre-approvable gates on the way are answered by that
   approval and recorded as such; `iterate` at a checkpoint goes back to its stage with a note.
@@ -1060,7 +1063,8 @@ directly. It comes before the policy below because the owner asked for it first.
 ## Proposed 0.2.12 and 0.2.13: a policy that says when no person is needed
 
 This is not part of issue 1. The owner asked for it and agreed to the design below; where it sits
-is a proposal. Nothing of it is built, and none of its figures is measured.
+is a proposal. 0.2.12, the policy in shadow mode, is built ([`autonomy.md`](autonomy.md)) except
+for what its entry below names as left; 0.2.13 is not. None of the figures is measured.
 
 Today the risk tier decides only how hard the reviewer looks ([`review.md`](review.md), "Risk
 tiers"). Whether a person is asked is a shell command on the gate (`x-ofs.openIf`), written by
@@ -1095,6 +1099,7 @@ gates:
     outputs: "'ship', or 'rework' with notes."
     x-ofs:
       answers: [ship, rework]
+      rework: [rework]              # says which answer asks for changes: the label needs it
       autonomy:
         mode: shadow                # the default: record only. enforce: may keep the gate closed
         require:                    # step 1
@@ -1197,6 +1202,11 @@ only fields of the vendored schema (checked against `schemas/ofs-0.2.0/`). The n
 
 #### 0.2.12: the policy in shadow mode
 
+- **State.** Built: the assessment at the gate, its events, the label and the record
+  (`ofs autonomy record`), `ofs autonomy replay` and `ofs show`. Left: the real run on this
+  repository's factory with the cost of the three judge turns, the assessment in the control
+  room's task and Measure views, an answer from the page as a label, and the outcome of a pull
+  request as a second source of labels.
 - **Changes.** Everything under "What is new", with `mode: shadow` only. The gate opens as today.
   `autonomy.assessed` records what the policy would have done. When the gate is answered, the
   answer is the label: an answer entered at a terminal by a person (`interactive: true`), or from

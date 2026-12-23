@@ -1,0 +1,455 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/visit-card.css";
+
+.ofs-visit-card {
+  overflow: hidden;
+  min-width: 0;
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.ofs-visit-card > * + * {
+  border-top: var(--ofs-border-width) solid var(--ofs-line-quiet);
+}
+
+.ofs-visit-fold-row {
+  display: flex;
+  width: 100%;
+  box-sizing: border-box;
+  align-items: center;
+  margin: 0;
+  padding: var(--ofs-pad-visit-fold);
+  border: 0;
+  background: transparent;
+  color: var(--ofs-ink-900);
+  cursor: pointer;
+  font: var(--ofs-text-body);
+  gap: var(--ofs-size-disclosure-gap);
+  line-height: var(--ofs-line-single);
+  text-align: start;
+}
+
+.ofs-visit-fold-row:is(:hover, [data-force="hover"] *) {
+  background: var(--ofs-surface-row);
+}
+
+:is(
+  .ofs-visit-fold-row,
+  .ofs-visit-mini,
+  .ofs-visit-link,
+  .ofs-visit-show,
+  .ofs-visit-text > pre
+):focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: calc(var(--ofs-focus-offset) * -1);
+}
+
+.ofs-visit-fold-row > .kit-icon {
+  width: var(--ofs-size-visit-fold-icon);
+  height: var(--ofs-size-visit-fold-icon);
+  flex: none;
+  color: var(--ofs-ink-500);
+  stroke-width: var(--ofs-size-visit-fold-line);
+  transition: rotate var(--ofs-duration-popup) var(--ofs-ease);
+}
+
+:is(.ofs-visit-fold-row, .ofs-visit-mini)[aria-expanded="true"] > .kit-icon {
+  rotate: 90deg;
+}
+
+.ofs-visit-fold-row > b {
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.ofs-visit-count {
+  padding: var(--ofs-pad-visit-count);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-surface-muted);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-nav-note);
+  font-weight: var(--ofs-text-label-weight);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-visit-beside {
+  margin-inline-start: auto;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  line-height: var(--ofs-line-single);
+}
+
+/* What a section holds rises into place when a hand opens it; what is open from the start is there. */
+.ofs-visit-fold-body[data-opened],
+.ofs-visit-mini-body {
+  animation: ofs-visit-open var(--ofs-duration-popup) var(--ofs-ease);
+}
+
+@keyframes ofs-visit-open {
+  from {
+    opacity: 0;
+    translate: 0 var(--ofs-space-2);
+  }
+}
+
+.ofs-visit-fold-body {
+  display: flex;
+  flex-direction: column;
+  padding: var(--ofs-pad-visit-fold-body);
+  gap: var(--ofs-size-visit-lines-wide);
+}
+
+.ofs-visit-fold-body[data-close] {
+  gap: var(--ofs-size-visit-lines-close);
+}
+
+.ofs-visit-note {
+  margin: 0;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+  line-height: var(--ofs-line-single);
+}
+
+/* A card that holds nothing but a note: what the server does not say. */
+.ofs-visit-card > .ofs-visit-note {
+  padding: var(--ofs-space-4);
+  font: var(--ofs-text-note);
+  overflow-wrap: anywhere;
+}
+
+.ofs-visit-check-head,
+.ofs-visit-denied-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-space-2);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-visit-check-head > .kit-icon,
+.ofs-visit-denied-head > .kit-icon {
+  width: var(--ofs-size-hint-icon);
+  height: var(--ofs-size-hint-icon);
+  flex: none;
+  color: var(--ofs-status-ok);
+  stroke-width: var(--ofs-size-visit-mark-line);
+}
+
+.ofs-visit-check[data-passed="false"] > .ofs-visit-check-head > .kit-icon {
+  color: var(--ofs-status-fail-mark);
+}
+
+.ofs-visit-denied-head > .kit-icon {
+  color: var(--ofs-ink-500);
+  stroke-width: var(--ofs-size-visit-fold-line);
+}
+
+.ofs-visit-check-head > code {
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-note);
+  font-size: var(--ofs-text-note-size);
+  line-height: var(--ofs-line-single);
+  overflow-wrap: anywhere;
+}
+
+/* A long command stays beside its mark, on lines of its own under it. */
+.ofs-visit-check-head > code {
+  max-width: calc(100% - var(--ofs-size-hint-icon) - var(--ofs-space-2));
+}
+
+.ofs-visit-runs {
+  display: flex;
+  flex-direction: column;
+  margin: var(--ofs-size-count-gap) 0 0 var(--ofs-size-visit-under);
+  gap: var(--ofs-space-1);
+}
+
+.ofs-visit-run {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-note);
+  gap: var(--ofs-size-count-gap) var(--ofs-space-2);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-visit-run > code,
+.ofs-visit-denied-head > code,
+.ofs-visit-allowed > code,
+.ofs-visit-commit > code,
+.ofs-visit-turn > code {
+  font: var(--ofs-text-mono-note);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-visit-run > b {
+  color: var(--ofs-status-ok-ink);
+  font-weight: var(--ofs-text-label-weight);
+}
+
+.ofs-visit-run[data-passed="false"] > b {
+  color: var(--ofs-status-fail-ink);
+}
+
+.ofs-visit-show {
+  margin: 0;
+  /* What a hand must hit is at least the hit size; the line it stands in keeps its height. */
+  min-height: var(--ofs-size-hit);
+  margin-block: var(--ofs-size-visit-hit-lift);
+  padding: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-xs);
+  background: transparent;
+  color: var(--ofs-accent);
+  cursor: pointer;
+  font: var(--ofs-text-note);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-visit-show:is(:hover, [data-force="hover"] *),
+.ofs-visit-link:is(:hover, [data-force="hover"] *) {
+  text-decoration: underline;
+}
+
+.ofs-visit-denied {
+  padding: var(--ofs-pad-visit-denied);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-lg);
+}
+
+.ofs-visit-denied-head > b {
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.ofs-visit-denied-head > code {
+  min-width: 0;
+  color: var(--ofs-ink-900);
+  overflow-wrap: anywhere;
+}
+
+.ofs-visit-denied-at {
+  margin-inline-start: auto;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-visit-denied > p {
+  margin: var(--ofs-size-count-gap) 0 0 var(--ofs-size-visit-under);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-note);
+}
+
+.ofs-visit-mini {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  margin: 0;
+  /* What a hand must hit is at least the hit size; the line it stands in keeps its height. */
+  min-height: var(--ofs-size-hit);
+  margin-block: var(--ofs-size-visit-hit-lift);
+  padding: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-xs);
+  background: transparent;
+  color: var(--ofs-ink-500);
+  cursor: pointer;
+  font: var(--ofs-text-note);
+  font-weight: var(--ofs-text-label-weight);
+  gap: var(--ofs-size-count-gap);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-visit-mini[data-after] {
+  gap: var(--ofs-size-visit-why-gap);
+}
+
+.ofs-visit-mini:is(:hover, [data-force="hover"] *) {
+  color: var(--ofs-ink-900);
+}
+
+.ofs-visit-mini > .kit-icon,
+.ofs-visit-link > .kit-icon {
+  width: var(--ofs-size-hint-icon);
+  height: var(--ofs-size-hint-icon);
+  flex: none;
+  stroke-width: var(--ofs-size-visit-fold-line);
+  transition: rotate var(--ofs-duration-popup) var(--ofs-ease);
+}
+
+/* Nothing of it takes room while it is closed: the gap of the lines is not doubled. */
+.ofs-visit-mini-place:empty {
+  display: none;
+}
+
+.ofs-visit-mini-body {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 0 var(--ofs-size-visit-under-fold);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-note);
+  gap: var(--ofs-space-1);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-visit-allowed {
+  display: flex;
+  gap: var(--ofs-space-2);
+}
+
+.ofs-visit-allowed > span {
+  width: var(--ofs-size-visit-count-column);
+  flex: none;
+}
+
+.ofs-visit-allowed > code {
+  min-width: 0;
+  color: var(--ofs-ink-900);
+  overflow-wrap: anywhere;
+}
+
+.ofs-visit-link {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  border-radius: var(--ofs-radius-xs);
+  color: var(--ofs-accent);
+  cursor: pointer;
+  font: var(--ofs-text-note);
+  font-weight: var(--ofs-text-label-weight);
+  gap: var(--ofs-size-visit-link-gap);
+  line-height: var(--ofs-line-single);
+  text-decoration: none;
+}
+
+.ofs-visit-link[data-end] {
+  margin-inline-start: auto;
+}
+
+.ofs-visit-commit {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  font: var(--ofs-text-note);
+  gap: var(--ofs-size-disclosure-gap);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-visit-commit > code {
+  flex: none;
+  color: var(--ofs-ink-900);
+}
+
+.ofs-visit-commit > span {
+  overflow: hidden;
+  min-width: 0;
+  flex: 1;
+  color: var(--ofs-ink-800);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-visit-commit > .ofs-visit-commit-beside {
+  flex: none;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-nav-note);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-visit-turn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-note);
+  gap: var(--ofs-space-1) var(--ofs-size-disclosure-gap);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-visit-turn > code {
+  width: var(--ofs-size-visit-turn);
+  flex: none;
+  color: var(--ofs-ink-quiet);
+}
+
+.ofs-visit-turn-actions {
+  display: flex;
+  flex: 1 1 100%;
+  margin-inline-start: calc(
+    var(--ofs-size-visit-turn) +
+    var(--ofs-size-disclosure-gap)
+  );
+  gap: var(--ofs-space-3);
+}
+
+.ofs-visit-text {
+  min-width: 0;
+  flex: 1 1 100%;
+}
+
+.ofs-visit-text > pre {
+  overflow: auto;
+  max-height: var(--ofs-size-visit-text-most);
+  box-sizing: border-box;
+  margin: 0;
+  padding: var(--ofs-pad-visit-text);
+  border: var(--ofs-border-width) solid var(--ofs-line-quiet);
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-row);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-mono-note);
+  line-height: var(--ofs-size-visit-text-line);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.ofs-visit-text > p {
+  margin: var(--ofs-space-1) 0 0;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+}
+
+.ofs-visit-reviewed {
+  padding: var(--ofs-pad-visit-reviewed);
+}
+
+.ofs-visit-reviewed-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-size-count-gap) var(--ofs-size-disclosure-gap);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-visit-reviewed-line > .kit-icon {
+  width: var(--ofs-size-visit-reviewed-icon);
+  height: var(--ofs-size-visit-reviewed-icon);
+  flex: none;
+  color: var(--ofs-ink-500);
+  stroke-width: var(--ofs-size-visit-fold-line);
+}
+
+.ofs-visit-reviewed-line code {
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-note);
+  font-size: var(--ofs-text-note-size);
+  line-height: var(--ofs-line-single);
+}
+
+/* What opens under the line of the reviewer takes a line of its own, in from the icon. */
+.ofs-visit-reviewed-line > .ofs-visit-mini-place {
+  flex: 1 1 100%;
+  order: 1;
+}
+
+.ofs-visit-reviewed-line > .ofs-visit-mini-place > .ofs-visit-mini-body {
+  margin: var(--ofs-space-1) 0 0 var(--ofs-size-visit-reviewed-under);
+  gap: var(--ofs-size-count-gap);
+  line-height: inherit;
+}

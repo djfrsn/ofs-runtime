@@ -5,6 +5,7 @@ import {
   criteriaChangeLines,
   type CriterionEdit,
 } from "../../exec/criteria.js";
+import { runsToText } from "../../exec/run-to.js";
 import { delegateActor } from "../../runtime/actor.js";
 import { runtimeProcessAlive } from "../../runtime/api.js";
 import { answerGateAsDelegate } from "../../runtime/delegate.js";
@@ -59,6 +60,8 @@ export interface AnswerOptions {
   removeCriterion?: string[];
   /** `<id>=<text>`: criteria of the task's to give a new text. */
   changeCriterion?: string[];
+  /** How far the task runs from this answer on: `next`, a checkpoint or `pull-request`. */
+  to?: string;
   run: boolean;
   json?: boolean;
   /** `--as <delegate>`: answer as a delegate this machine declares, not as a person. */
@@ -156,6 +159,7 @@ export function answerAction(
     const answer: GateAnswer = {};
     if (choice !== undefined) answer.choice = choice;
     if (opts.text !== undefined) answer.text = opts.text;
+    if (opts.to !== undefined) answer.to = opts.to;
     const problem = readCriteriaFlags(runtime, io, opts, answer);
     if (problem !== undefined) {
       io.stderr(`error: ${problem}\n`);
@@ -168,7 +172,7 @@ export function answerAction(
     }
     if (!opts.json)
       io.stdout(
-        `answered gate ${gate.gate} (${gate.id}) of ${taskName(gate.taskId, gate.ticket)} in ${gate.factory.name}${gate.delegate === undefined ? "" : ` as ${answererText(gate.answeredBy ?? "", gate.delegate)}`}\n`,
+        `answered gate ${gate.gate} (${gate.id}) of ${taskName(gate.taskId, gate.ticket)} in ${gate.factory.name}${gate.delegate === undefined ? "" : ` as ${answererText(gate.answeredBy ?? "", gate.delegate)}`}${runsToText(opts.to)}\n`,
       );
     const actor = opts.as === undefined ? undefined : delegateActor(opts.as);
     return continueAfter(

@@ -1,0 +1,253 @@
+/**
+ * The work of `ofs exec`: one command run under the machine's work pool
+ * (docs/design/work-pool.md). It waits for its units, runs the command with this terminal's
+ * input and output, hands its exit code on and leaves the pool, also when it is cancelled.
+ *
+ * This module reads no machine config: every test command of every agent pays for its start.
+ */
+import { spawn, type ChildProcess } from "node:child_process";
+import { existsSync, realpathSync } from "node:fs";
+import { constants } from "node:os";
+import { join, resolve, sep } from "node:path";
+import { readTimes, timedArgv, timedShell } from "../../exec/commands.js";
+import { ofsHome } from "../../exec/home.js";
+import {
+  readWeight,
+  UNITS_ENV,
+  type WorkAsk,
+  type WorkCost,
+  type WorkHeld,
+  type WorkHolder,
+} from "../../exec/work.js";
+import { execKey } from "../../runtime/work-history.js";
+import { WorkPool } from "../../runtime/work-pool.js";
+import { holderText } from "../../runtime/work-text.js";
+import type { CliContext } from "../context.js";
+import { EXIT } from "../exit.js";
+
+export interface ExecFlags {
+  weight?: string;
+  name?: string;
+}
+
+/** The signals handed on to the command, and what a shell reports for a command they ended. */
+type Signal = "SIGINT" | "SIGTERM" | "SIGHUP";
+const SIGNALS: readonly Signal[] = ["SIGINT", "SIGTERM", "SIGHUP"];
+
+const LABEL_MAX = 60;
+
+/** A folder with its links followed; as it is written when it does not exist. */
+function real(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch {
+    return resolve(path);
+  }
+}
+
+/** The factory and task whose workspace `cwd` is in, when it is in one. */
+export function taskOfFolder(
+  cwd: string,
+  home: string,
+): { factoryId: string; taskId: string } | undefined {
+  const root = join(real(home), "factories") + sep;
+  const here = real(cwd);
+  if (!here.startsWith(root)) return undefined;
+  const [factoryId, folder, taskId] = here.slice(root.length).split(sep);
+  return factoryId !== undefined &&
+    folder === "workspaces" &&
+    taskId !== undefined &&
+    taskId !== ""
+    ? { factoryId, taskId }
+    : undefined;
+}
+
+/** `--weight` as given: a whole number from 0, or `all`. Undefined: not one. */
+function weightFlag(text: string | undefined): WorkAsk["weight"] | undefined {
+  if (text === undefined) return 1;
+  return readWeight(/^\d+$/.test(text) ? Number(text) : text);
+}
+
+function askOf(
+  words: readonly string[],
+  opts: ExecFlags,
+  weight: WorkAsk["weight"],
+  where: { cwd: string; home: string },
+): WorkAsk {
+  const line = words.join(" ");
+  const task = taskOfFolder(where.cwd, where.home);
+  const key = execKey(words, (word) => existsSync(resolve(where.cwd, word)));
+  const ask: WorkAsk = {
+    kind: "exec",
+    label:
+      opts.name ??
+      (line.length > LABEL_MAX ? `${line.slice(0, LABEL_MAX - 1)}…` : line),
+    key: `exec ${task?.factoryId ?? "-"} ${key}`,
+    weight,
+  };
+  if (task !== undefined) {
+    ask.factoryId = task.factoryId;
+    ask.taskId = task.taskId;
+  }
+  return ask;
+}
+
+/** One argument as `cmd.exe` reads it back whole. */
+const quoted = (word: string): string =>
+  /^[\w./:=@\\-]+$/.test(word) ? word : `"${word.replaceAll('"', '""')}"`;
+
+/** Starts the command: its own process group on POSIX, with the pipe its times come back on. */
+function start(
+  words: readonly string[],
+  env: NodeJS.ProcessEnv,
+  cwd: string,
+): ChildProcess {
+  const [program = "", ...rest] = words;
+  // One word with a blank in it is a shell line; several words are a program and its arguments.
+  const line = rest.length === 0 && /\s/.test(program);
+  const timed = line
+    ? timedShell(program, true)
+    : timedArgv(program, rest, true);
+  if (timed !== undefined)
+    return spawn(timed.file, timed.args, {
+      cwd,
+      env,
+      detached: true,
+      stdio: ["inherit", "inherit", "inherit", "pipe"],
+    });
+  return spawn(line ? program : words.map(quoted).join(" "), {
+    cwd,
+    env,
+    shell: true,
+    stdio: "inherit",
+  });
+}
+
+/** Sends `signal` to the command and everything it started. */
+function pass(child: ChildProcess, signal: Signal): void {
+  try {
+    if (process.platform !== "win32" && child.pid !== undefined)
+      process.kill(-child.pid, signal);
+    else child.kill(signal);
+  } catch {
+    // already gone
+  }
+}
+
+/** Runs the command to its end with the signals handed on; resolves with what a shell would report. */
+function runToEnd(
+  child: ChildProcess,
+): Promise<{ code: number; cost: Omit<WorkCost, "wallMs"> }> {
+  const times = readTimes(child.stdio[3]);
+  const handlers = SIGNALS.map((signal) => {
+    const handler = (): void => pass(child, signal);
+    process.on(signal, handler);
+    return { signal, handler };
+  });
+  return new Promise((done) => {
+    const end = (exitCode: number | null, signal: NodeJS.Signals | null) => {
+      for (const { signal: name, handler } of handlers)
+        process.off(name, handler);
+      const cost: Omit<WorkCost, "wallMs"> = { exitCode };
+      const cpuMs = times();
+      if (cpuMs !== undefined) cost.cpuMs = cpuMs;
+      const code =
+        exitCode ?? 128 + (signal === null ? 0 : constants.signals[signal]);
+      done({ code, cost });
+    };
+    child.on("error", (error) => {
+      process.stderr.write(`ofs exec: ${error.message}\n`);
+      end(127, null);
+    });
+    child.on("close", end);
+  });
+}
+
+const seconds = (ms: number): string =>
+  ms < 10_000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms / 1000)} s`;
+
+/** The units, or the signal that gave the place up while it waited. */
+type Entered = { held: WorkHeld } | { cancelledBy: Signal };
+
+/** Waits for the units; a signal meanwhile gives the place up. */
+async function enter(
+  pool: WorkPool,
+  ask: WorkAsk,
+  say: (line: string) => void,
+): Promise<Entered> {
+  const cancel = new AbortController();
+  let cancelledBy: Signal | undefined;
+  const handlers = SIGNALS.map((signal) => {
+    const handler = (): void => {
+      cancelledBy = signal;
+      cancel.abort();
+    };
+    process.on(signal, handler);
+    return { signal, handler };
+  });
+  try {
+    const held = await pool.enter(ask, {
+      signal: cancel.signal,
+      onWait: (behind: WorkHolder[], size, used) =>
+        say(
+          `ofs exec: waiting for the machine's work pool (${used} of ${size} units in use: ${behind.map(holderText).join("; ")})`,
+        ),
+    });
+    if (held.behind.length > 0)
+      say(`ofs exec: waited ${seconds(held.waitedMs)}, running now`);
+    return { held };
+  } catch (error) {
+    if (cancelledBy !== undefined) return { cancelledBy };
+    throw error;
+  } finally {
+    for (const { signal, handler } of handlers) process.off(signal, handler);
+  }
+}
+
+export async function execAction(
+  context: CliContext,
+  opts: ExecFlags,
+  run: { words: string[]; env: NodeJS.ProcessEnv },
+): Promise<void> {
+  const { io } = context;
+  const cwd = context.options.cwd ?? process.cwd();
+  const weight = weightFlag(opts.weight);
+  if (weight === undefined) {
+    io.stderr("ofs exec: --weight is a whole number, or all\n");
+    context.setExitCode(EXIT.usage);
+    return;
+  }
+  // Under a command that holds units already (a check that calls `ofs exec`), and with weight
+  // 0, the command runs at once: it would otherwise wait for its own parent (D-work-pool-7).
+  if (weight === 0 || (run.env[UNITS_ENV] ?? "") !== "") {
+    const ended = await runToEnd(start(run.words, run.env, cwd));
+    context.setExitCode(ended.code);
+    return;
+  }
+  const home = ofsHome(context.options.env ?? process.env);
+  const pool = WorkPool.open(context.options.env ?? process.env);
+  try {
+    const entered = await enter(
+      pool,
+      askOf(run.words, opts, weight, { cwd, home }),
+      (line) => io.stderr(`${line}\n`),
+    );
+    if ("cancelledBy" in entered) {
+      context.setExitCode(128 + constants.signals[entered.cancelledBy]);
+      return;
+    }
+    const { held } = entered;
+    const startedAt = Date.now();
+    let cost: WorkCost | undefined;
+    try {
+      const env = { ...run.env, [UNITS_ENV]: String(held.units) };
+      const ended = await runToEnd(start(run.words, env, cwd));
+      cost = { ...ended.cost, wallMs: Date.now() - startedAt };
+      context.setExitCode(ended.code);
+    } finally {
+      held.done(cost);
+    }
+  } finally {
+    pool.close();
+  }
+}

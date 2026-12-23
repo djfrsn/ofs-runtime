@@ -5,6 +5,8 @@
  * has at least one invalid fixture case. Add a row here before emitting a new code.
  */
 import type { Diagnostic, Severity } from "../model/types.js";
+import { AUTONOMY_CODES } from "./codes-autonomy.js";
+import { CHECKPOINT_CODES } from "./codes-checkpoints.js";
 import { COMPONENT_CODES } from "./codes-components.js";
 import { DELIVER_CODES } from "./codes-deliver.js";
 import { FACTORY_CODES } from "./codes-factory.js";
@@ -19,8 +21,10 @@ export const CODES = {
   ...DELIVER_CODES,
   ...FACTORY_CODES,
   ...LIMIT_CODES,
+  ...CHECKPOINT_CODES,
   ...POST_REVIEW_CODES,
   ...READ_ONLY_CODES,
+  ...AUTONOMY_CODES,
 } as const;
 
 export type Code = keyof typeof CODES;

@@ -141,9 +141,10 @@ const VISIT_STARTED_ENV = "OFS_VISIT_STARTED_AT";
 
 /**
  * Variable names `x-ofs.run.env` may not set: the five the runtime owns for every command stage,
- * `OFS_TASK_BASE`, which it sets after the cleaned environment is built (`task-base.ts`), and the
+ * `OFS_TASK_BASE`, which it sets after the cleaned environment is built (`task-base.ts`), the
  * agent-session marker, which is what stops a command the runtime started inside an agent session
- * from answering its own gate (decision 222). `ofs validate` refuses them by name.
+ * from answering its own gate (decision 222), and `OFS_UNITS`, the units of the work pool the
+ * command holds (D-work-pool-7). `ofs validate` refuses them by name.
  */
 export const RESERVED_ENV_NAMES: readonly string[] = [
   "OFS_TASK_ID",
@@ -153,6 +154,8 @@ export const RESERVED_ENV_NAMES: readonly string[] = [
   VISIT_STARTED_ENV,
   TASK_BASE_ENV,
   AGENT_SESSION_MARKER,
+  // `UNITS_ENV` of `work.ts`, written out so that reading a factory loads nothing of the pool.
+  "OFS_UNITS",
 ];
 
 /**

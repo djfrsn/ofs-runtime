@@ -11,6 +11,8 @@ import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
 import { readTaskLog } from "../../src/exec/log.js";
 import { Store } from "../../src/exec/store.js";
 import type { OfsEvent } from "../../src/exec/events.js";
+import { WorkPool } from "../../src/runtime/work-pool.js";
+import { readWorkPool } from "../../src/runtime/work-status.js";
 import {
   cli,
   fakeDrivers,
@@ -88,6 +90,46 @@ function store<T>(home: string, factory: string, read: (store: Store) => T): T {
 function logOf(home: string, factory: string, taskId: string): OfsEvent[] {
   return store(home, factory, (s) => readTaskLog(s, taskId));
 }
+
+describe("a command stage under the machine's work pool", () => {
+  it("leaves a measured run, and waits for nothing when it declares weight 0", async () => {
+    const pooled = await setup(2);
+    const run = await cli(["run", "Add a greeting."], pooled.opts);
+    expect(run.out).toContain("completed");
+    const history =
+      readWorkPool({ OFS_HOME: pooled.home }, { history: true }).history ?? [];
+    expect(
+      history.map((k) => [k.kind, k.key.replace(/^\S+ /, "")]),
+    ).toContainEqual(["command", "stage measure"]);
+
+    // With the whole pool held by something else, a command of weight 0 still runs.
+    const free = await setup(2);
+    const file = join(free.factory, "factory.yaml");
+    const text = readFileSync(file, "utf8");
+    expect(text).toContain("          shell: sh\n");
+    writeFileSync(
+      file,
+      text.replace(
+        "          shell: sh\n",
+        "          shell: sh\n          weight: 0\n",
+      ),
+    );
+    const pool = WorkPool.open({ OFS_HOME: free.home });
+    const whole = await pool.enter({
+      kind: "exec",
+      label: "the suite",
+      key: "suite",
+      weight: "all",
+    });
+    try {
+      const second = await cli(["run", "Add a greeting."], free.opts);
+      expect(second.out + second.err).toContain("completed");
+    } finally {
+      whole.done();
+      pool.close();
+    }
+  });
+});
 
 describe("examples/command-factory", () => {
   it("validates", async () => {

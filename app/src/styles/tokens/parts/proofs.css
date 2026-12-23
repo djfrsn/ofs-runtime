@@ -1,0 +1,27 @@
+/* Layer 3, for one part: what `kit/proofs.css` alone uses. */
+:root {
+  /*
+   * The evidence of a task: the line over each of its sections, the card of the proofs with a row
+   * for each, a run with its pill, the notice of a test that changed, a kept file, a decision, and
+   * the card that says whether the log and the tables agree.
+   */
+  --ofs-pad-proofs-section: 25px 0 8px;
+  --ofs-pad-proofs-lead: 16px 16px 11px;
+  --ofs-pad-proofs-row: 15px 16px 13px;
+  --ofs-size-proofs-icon: 15px;
+  --ofs-size-proofs-under: 10px;
+  --ofs-size-proofs-arrow: 14px;
+  --ofs-size-proofs-run-gap: 6px;
+  --ofs-pad-proofs-pill: 3px 9px;
+  --ofs-size-proofs-dot: 6px;
+  --ofs-pad-proofs-flag: 9px 12px 10px;
+  --ofs-pad-proofs-off: 0 10px;
+  --ofs-pad-proofs-text: 10px 12px;
+  --ofs-size-proofs-text-most: 240px;
+  --ofs-size-proofs-tile: 262px;
+  --ofs-size-proofs-tile-high: 157px;
+  --ofs-size-proofs-file-gap: 16px;
+  --ofs-pad-proofs-kind: 3px 9px;
+  --ofs-pad-proofs-facts: 3px 0;
+  --ofs-size-proofs-label: 96px;
+}

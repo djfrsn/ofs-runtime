@@ -11,7 +11,10 @@ import type {
   ImproveResponse,
   TaskResponse,
 } from "../../src/ui/server/api-types.js";
+import type { TaskCourseResponse } from "../../src/ui/server/api/course-types.js";
 import type { FactoryFilesResponse } from "../../src/ui/server/api/files-types.js";
+import { VISIT_KINDS } from "../../src/ui/server/api/visit-fold.js";
+import type { VisitEventsResponse } from "../../src/ui/server/api/visit-types.js";
 import {
   http,
   json,
@@ -72,6 +75,16 @@ const strings = (body: string): Found[] => Strings.parse(JSON.parse(body));
 /** A JSON pointer into a file of the factory begins with a slash and is no folder. */
 const POINTER = /\.pointer$/;
 
+/**
+ * A link of a plugin's view that stays inside the control room is an address of the page: it begins
+ * with a slash and the id of a factory, and is no folder.
+ */
+const insideLink = (at: string, text: string) =>
+  /\.(?:to|link)\.path$/.test(at) &&
+  Object.values(fixture.manifest.factories).some(({ id }) =>
+    text.startsWith(`/${id}/`),
+  );
+
 /** The strings of the answer to `path` that name a folder of this machine, each with its place. */
 async function pathsIn(path: string): Promise<string[]> {
   const reply = await http(port, path);
@@ -81,6 +94,7 @@ async function pathsIn(path: string): Promise<string[]> {
     .filter(
       ([at, text]) =>
         !POINTER.test(at) &&
+        !insideLink(at, text) &&
         (ROOTED.test(text) || here.some((folder) => text.includes(folder))),
     )
     .map(
@@ -134,6 +148,7 @@ describe("no answer names a folder of this machine", () => {
       "/api/frame",
       "/api/frame/factories",
       "/api/doctor",
+      "/api/runner",
       "/api/overview",
       "/api/inbox",
       "/api/numbers",
@@ -148,6 +163,17 @@ describe("no answer names a folder of this machine", () => {
       found.push(
         ...(await pathsIn(`/api/inbox?factory=${id}&answered=200&days=3660`)),
       );
+      // What plugins add: the list, the bodies of each kind, the lines of the tasks, one task.
+      const added = `/api/contributions?factory=${id}`;
+      for (const more of [
+        "",
+        "&bodies=factory",
+        "&bodies=page",
+        "&summaries=tasks",
+      ])
+        found.push(...(await pathsIn(`${added}${more}`)));
+      for (const task of Object.values(fixture.manifest.tasks))
+        found.push(...(await pathsIn(`${added}&task=${task}`)));
       found.push(...(await pathsIn(`/api/factory/${id}/automations`)));
     }
     expect(found).toEqual([]);
@@ -183,17 +209,34 @@ describe("no answer names a folder of this machine", () => {
   it("the list of tasks, and every task of the fixture with its events: at most, in ofs ui, a task's workspace and worktrees", async () => {
     const found: string[] = [];
     let worktrees = 0;
+    let visits = 0;
     found.push(...(await pathsIn("/api/tasks")));
     for (const { id } of factories())
       found.push(...(await pathsIn(`/api/tasks?factory=${id}`)));
     for (const task of new Set(Object.values(fixture.manifest.tasks))) {
       found.push(...(await pathsIn(`/api/task/${task}`)));
       found.push(...(await pathsIn(`/api/task/${task}/events`)));
+      found.push(...(await pathsIn(`/api/task/${task}/evidence`)));
+      found.push(...(await pathsIn(`/api/task/${task}/verify`)));
+      const course = `/api/task/${task}/course`;
+      found.push(...(await pathsIn(course)));
+      for (const { n } of (await json<TaskCourseResponse>(port, course))
+        .visits) {
+        const events = `/api/task/${task}/visit/${n}/events?limit=500&kind=${VISIT_KINDS.join(",")}`;
+        found.push(...(await pathsIn(`/api/task/${task}/visit/${n}`)));
+        found.push(...(await pathsIn(events)));
+        const first = (await json<VisitEventsResponse>(port, events)).events[0];
+        found.push(
+          ...(await pathsIn(`/api/task/${task}/visit/of/${first?.id}`)),
+        );
+        visits += 1;
+      }
       const answer = await json<TaskResponse>(port, `/api/task/${task}`);
       worktrees += answer.task.repositories.filter((r) => r.present).length;
     }
     // What this is about is in the fixture: a workspace with the worktree of a repository in it.
     expect(worktrees).toBeGreaterThan(0);
+    expect(visits).toBeGreaterThan(0);
     expect(found.filter((one) => NEXT_SERVER || !KNOWN.test(one))).toEqual([]);
   });
 });

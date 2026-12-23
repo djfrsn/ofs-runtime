@@ -50,6 +50,26 @@ const shared = {
   maxWorkers: MAX_WORKERS,
 };
 
+/**
+ * Where to write Vitest's JSON report as well, when a path is given: the report the time budget
+ * reads (quality/time.ts). `npm run check` cannot pass a flag through to the test run, so CI sets
+ * this instead. The other reporters are the ones a run has without it.
+ */
+const REPORT = process.env["OFS_TEST_REPORT"];
+const reporting =
+  REPORT === undefined || REPORT === ""
+    ? {}
+    : {
+        reporters: [
+          "default",
+          ...(process.env["GITHUB_ACTIONS"] === "true"
+            ? ["github-actions"]
+            : []),
+          "json",
+        ],
+        outputFile: { json: REPORT },
+      };
+
 // Deterministic tests only. Tests that call a real model live in test/real and
 // run with `npm run test:real` (never in CI). Browser tests live in test/browser and run
 // with `npm run test:browser` (vitest.browser.config.ts).
@@ -82,6 +102,7 @@ export default defineConfig({
         },
       },
     ],
+    ...reporting,
     // Once per run, for both projects.
     globalSetup: ["test/helpers/global-setup.ts"],
     // The floor of `npm run test:coverage` (docs/quality.md). Each page has its own, in ui/ and app/.

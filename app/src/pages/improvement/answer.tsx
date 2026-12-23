@@ -80,13 +80,16 @@ function Reject(props: {
       )}
       <div>
         <Command look="quiet" command={command} />
-        <LockedNote
-          text={
-            locked === undefined
-              ? "Or run it in a terminal: it does the same."
-              : "Run it in a terminal on the runtime's machine, as a person."
-          }
-        />
+        {/* Whether the button does the same is not said before the server said who is here. */}
+        {dismissal.ready && (
+          <LockedNote
+            text={
+              locked === undefined
+                ? "Or run it in a terminal: it does the same."
+                : "Run it in a terminal on the runtime's machine, as a person."
+            }
+          />
+        )}
       </div>
     </Stack>
   );
@@ -119,7 +122,8 @@ function OpenAnswer(props: {
         look="note"
         text={
           dismissal.locked ??
-          "Approving is your own merge with git. Rejecting dismisses the proposal, as you."
+          // "As you" is true of a person only: not said until the server said who is here.
+          `Approving is your own merge with git. Rejecting dismisses the proposal${dismissal.ready ? ", as you" : ""}.`
         }
       />
       <Tabs

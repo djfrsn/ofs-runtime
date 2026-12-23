@@ -24,6 +24,7 @@ import { overCriteriaLimit } from "./criteria.js";
 import { factoryCopy } from "./factory-copy.js";
 import { factoryState } from "./factory-digest.js";
 import { BlueprintIndex } from "./graph.js";
+import { RUN_TO_GATE } from "./run-to.js";
 import type { GateRecord, Store } from "./store.js";
 
 /** The blueprint the task runs under, from the runtime's copy; undefined without one. */
@@ -35,7 +36,7 @@ function blueprintOf(store: Store, taskId: string): BlueprintIndex | undefined {
 }
 
 /** Where the runtime itself goes with `choice` at the gate; undefined when a worker chooses. */
-function targetOf(
+export function targetOf(
   store: Store,
   gate: GateRecord,
   graph: BlueprintIndex,
@@ -114,6 +115,8 @@ function reworkCriteriaRefusal(
   const refused = `gate ${gate.id} (${gate.gate}) takes no new criteria`;
   if (gate.mode === "limit")
     return `${refused}: it is the gate at a stage's visit limit, and none of its answers is a rework`;
+  if (gate.gate === RUN_TO_GATE)
+    return `${refused}: it is the gate where the task had run as far as it was told to, and neither of its answers is a rework`;
   if (gate.mode === "requested")
     return `${refused}: stage ${gate.stage} asked for it in the middle of its work and goes on after any answer`;
   const graph = blueprintOf(store, gate.taskId);

@@ -91,9 +91,38 @@ factory it took 108 ms the first time and 17 to 21 ms after. The page asks for i
 when its stream connects or a factory becomes readable, and otherwise every five minutes.
 
 The Factory settings page reads `GET /api/doctor`: what this machine is set up as, from the machine
-config, the names of the environment's variables and the files of the home. It starts no program
-and asks nothing of the network, and its answer holds no value of a variable, no credential and no
-folder of this machine ([`ui/settings.md`](ui/settings.md#what-the-server-says)).
+config, the names of the environment's variables and the files of the home. Its answer holds no
+value of a variable, no credential and no folder of this machine
+([`ui/settings.md`](ui/settings.md#what-the-server-says)).
+
+The same read gives the checks of [`ofs doctor`](cli.md#ofs-doctor---no-sessions---offline---json),
+in the order the command prints them (`checks`): the `name` of each, its `state` (`ok`, `warn` or
+`fail`), a `message` of one line, and the `fix` where the doctor says what to do.
+
+- **`GET /api/doctor`** makes the checks that reach nothing outside this machine, as
+  `ofs doctor --offline` does. It runs `git` on this machine and starts no agent, no `gh` and no
+  program that prints a token; the line of each check it left out says what was not done and
+  "(no ?probe=1)", with the state `ok`, as the command has it.
+- **`GET /api/doctor?probe=1`** makes those too: it opens a session with each agent that is used,
+  with no prompt, asks `gh auth status`, and asks each identity a factory names for its token.
+  The line `default branch checks` asks the forge (`gh api graphql`), so its answer is given only
+  with the probe; without one it is "not checked (no ?probe=1)".
+  `probed` says which of the two an answer is. The page of another site cannot ask for a probe
+  (403, by the browser's `Sec-Fetch-Site`). No page asks for one yet.
+- **Checks are kept for 30 seconds** (`checkedAt` says when they were made), each of the two apart,
+  and requests that come while they are made share them. An edit of the machine config ends them.
+  What the machine is set up as is read on every request. With six registered copies of this
+  repository's own factory an answer without a probe took 30 to 53 ms when the checks were made
+  and 2 ms when they were kept.
+- **Folders and credentials are taken out** of every line: the home is `$OFS_HOME`, any other
+  absolute path is `<path>` with all that is under it, and a value that a variable's name or its
+  own form says is a credential is `<credential>`. A path may hold spaces, so the words between
+  one and a later slash of the same clause may go with it.
+- **The answer is bounded**: at most 200 entries of each list and 400 characters of each text.
+  Failed checks are kept before warnings, and warnings before the rest; `leftOut` counts what was
+  left out.
+- **It writes nothing**, so a factory is checked from its files as they are here: a branch is not
+  fetched, and one whose commit is not copied yet is a warning that says so.
 
 **Mode and theme** are the reader's own and are chosen on the Factory settings page: light, dark
 or the system's, and one of the built-in themes ([`ui/settings.md`](ui/settings.md#the-look-of-the-page)
@@ -460,7 +489,7 @@ shows under the number):
 | Estimated, beside the sum | The sum of usage.estimatedCostUsd over the agent turns whose adapter reported no cost and whose model has a price: what the runtime worked out from the turn's tokens, not a cost anybody reported. It is never part of the sum above, and a reported cost is never estimated over. |
 | Tasks with no cost reported | Completed tasks in the range with neither a reported nor an estimated cost, a task whose agent turns have neither and a task with no agent turn alike. |
 | Turns with no cost reported | Agent turns of the completed tasks in the range with neither a reported cost nor a price to estimate one from. A turn with an estimate is not one of these. |
-| Gate answers | gate.answered events of the tasks in the range; the mean is that count divided by the tasks in the range. |
+| Gate answers | gate.answered events of the tasks in the range, without the answers an approval at an earlier gate gave (ofs answer --to), since nobody acted at those gates; the mean is that count divided by the tasks in the range. |
 | …by a person | Gate answers recorded as typed by a person in an interactive terminal. |
 | …not a person | Gate answers recorded as non-interactive, or from a script, test, CI or bot channel or operator: counted apart and never as a person’s. |
 | Criteria given | Acceptance criteria given with the request (the criteria of task.created), summed over the tasks in the range; the mean is that sum divided by the tasks in the range, a task given none included. |
@@ -769,7 +798,7 @@ The control room is a window for the person at this computer. `ofs ui` only read
   They are opened for reading, parsed defensively and shown as text; a file it cannot read is
   reported with its run, never guessed at. Nothing outside the factory's folder is opened: a scorer
   slug or run id that could leave it is refused.
-- **Reads a factory's files only to draw its map**, with the loader and resolver a run uses, and
+- **Reads a factory's files only to draw its map and to check it**, with the loader and resolver a run uses, and
   **offline**: a git component source is read from its cache or reported, never fetched, and
   nothing is written. No absolute path of this machine is ever in a response.
 - **Sends a factory's own files as text, by the names of a listing**
@@ -850,7 +879,8 @@ What it does **not** protect against:
 ### Acting from the page (`ofs ui --next`, `ofs start --serve`)
 
 The new control room answers a gate, starts a task, gives a person's commands for one task
-(cancel, retry, resolve and accept), and dismisses a proposal of the improve loop. Those are the
+(cancel, retry, resolve and accept), dismisses a proposal of the improve loop, and starts and stops
+the runner of the machine. Those are the
 things it changes, and what follows holds them. `ofs ui` without `--next` still changes nothing.
 
 **Who the page acts as** is whoever started its server, with exactly the rights the command line
@@ -874,6 +904,12 @@ coding agent's session, or as a worker of a task, may start a task though it ans
 the task's `task.created` carries `{ kind: "agent", name: "agent", via: "control-room" }`; one a
 person started records that person. `--read-only` and an access token refuse it as they refuse an
 answer.
+
+**Setting a machine up is a person's alone.** `POST /api/act/register` registers a factory from a
+folder and `POST /api/act/checkout` maps a repository to its clone, as `ofs register` and `ofs
+checkout` do; both write `$OFS_HOME/config.yaml` and nothing else. A delegate, an agent's session
+and a worker get 403 with the command, which is stricter than the command line
+([First run](first-run.md)). A folder is typed, and no answer names one but in the typed words.
 
 **The session.** `GET /api/session` says which of these the page is (`acts`: `person` or
 `delegate` with the name, or `none` with the reason), whether it may start a task (`start`: `may`,
@@ -959,6 +995,46 @@ not open is a 409, one that is not there a 404, each with the command
 (`ofs improve dismiss <id> [--reason …] --factory <id>`), which names no folder. Nothing else of
 a proposal is acted on: the runtime merges none, so approving stays the reader's own merge.
 
+**A person's commands for the runner** are `POST /api/act/runner/start`, `.../drain` and
+`.../stop`, behind the same checks, with an empty body (`{}`). They are a person's only: a delegate
+and a session that is nobody are answered 403 with the command for a terminal (`ofs start`,
+`ofs stop`, `ofs stop --now`), and the page shows that command in the button's place.
+
+- **start** launches `ofs start` as a process of its own, as a terminal would: detached, in a
+  session of its own, with no pipe to the server, in `$OFS_HOME`, with the server's environment. What
+  it prints is appended to `$OFS_HOME/runner.log`. The server does not become the runner and runs no
+  task; the runner goes on when the request ends, when the page is closed and when the server
+  stops, and `ofs stop` in a terminal stops it. The route answers once `runtime.db` says who holds
+  the home: `started` with the new process's id, or `running` with the id of the runner that already
+  did (also when a terminal's `ofs start`, or a second click, took the lock first: the process that
+  lost it exits, as a second `ofs start` does). One start runs at a time; a second request joins it.
+  It is refused 409 while the runner is stopping, 422 in the config's own words where
+  `config.yaml` is invalid, and 500 where the process exited before it held the home or did not
+  hold it within 20 seconds.
+- **drain** is `ofs stop`: the request is written where the runner looks (`runtime.db`), and the
+  runner starts no new step, lets its running steps end, and exits. **stop** is `ofs stop --now`:
+  it quits at once, and the next runner runs the cut steps again. Either works on whatever runner
+  holds the home, wherever it was started. The route answers at once, `asked` with the runner's
+  process and how many steps it ran then, or `none` where there was no runner to ask; it never
+  waits for the runner to exit, which can take as long as an agent's turn. A runner whose heartbeat
+  stopped, or one of a version that does not look for the request, is refused 409 in the words
+  `ofs stop` uses.
+
+The page reads `GET /api/runner` meanwhile (types in `src/ui/server/api/runner-types.ts`):
+`alive`, `pid` and `startedAt` of the process that holds the home, `stopping` (`after-steps` or
+`now`) once it was asked, `running` (the slots that process holds), `limit`, and `serves`: true when
+that runner is the one that serves this control room (`ofs start --serve`: the runner's own record,
+`control-room.json`, names this server's process). It reads `runtime.db` read-only and names no
+folder. **Stopping the runner that serves the page stops the page**: the server ends when that
+runner has exited. The page says so in the question it asks before it stops such a runner, and
+again in a note that stays when the server is gone; start both again with `ofs start --serve`. A
+start is refused while such a runner is stopping.
+
+**Parallel tasks is not changed from the page.** `limits.parallelRuns` is a line of
+`$OFS_HOME/config.yaml`, a person's file; there is no `ofs config`, and the one function that
+writes that file (`updateConfig`) writes it anew without its comments. **Change** still shows how
+to open the file.
+
 **What the server does with an answer.** It opens the factory's store for writing, writes the
 answer through the function `ofs answer` calls, and closes the store again; between answers it
 holds every store read-only, as before. It does not run the task: a runner that is alive sees the
@@ -966,7 +1042,9 @@ answer and goes on, and the route says whether one is (`runnerAlive`). The code 
 one folder, `src/app/server/act/`, the only place of the server that may import the runtime's
 human-only modules, and it takes from the runtime only the names its acts call (what answers a
 gate, starts a task, gives a person's commands for a task and dismisses a proposal), which
-`test/ui/imports.test.ts` lists one by one.
+`test/ui/imports.test.ts` lists one by one. Starting the runner adds one thing to what that
+folder may do: it starts a process, `ofs start` of the same build and nothing else, with no word
+of the request in its arguments or its environment.
 
 **What this does not protect against.** The checks stop another site's page, a form, and a
 well-behaved agent. They are no boundary against a process that runs as the same user: it can
@@ -1140,6 +1218,36 @@ person's at a terminal, so a reader can tell the two apart. `fixture.json` maps 
 role to its task and gate ids. Counts, costs and texts are the same on every run; ids and commit
 SHAs differ. The fixture's clock ends on 2026-03-08; ages on the page are measured against the real
 clock unless a test passes the fixture's.
+
+The first factory also has **plugins**, five synthetic ones written to the raw protocol and run
+through the host's own delivery (`src/ui/fixture/plugins.ts`), one for each state a page must draw:
+`example.checks` works and adds to every place (a view of each task with a summary, a view of the
+factory, a page of its own, observations, one of them holding the same markup), and one event was
+skipped for it; `example.quiet` is enabled for `docs-site` alone and answers nothing;
+`example.broken` supplied a view the control room refuses; the deliveries of `example.slow` failed
+until it was paused, so one of its views is stale and its page was never supplied; and
+`example.gone` was uninstalled with its records kept. `fixture.json` names them under `plugins`.
+
+### What a plugin adds to a page's load
+
+Measured on the fixture home on 2026-12-23, against the same home with its plugins taken away
+(`ofs ui --next` on the loopback, Chrome, the median of seven loads of each page; the machine was
+busy, with a load of 36, so the times say only that the difference is within their noise):
+
+| | Without a plugin | With the fixture's plugins |
+| --- | --- | --- |
+| `GET /api/contributions?factory=…`, the list | 208 bytes, 2 to 4 ms | 4,516 bytes, 3 to 9 ms |
+| …`&task=<id>` / `&summaries=tasks` / `&bodies=factory` / `&bodies=page` | not asked | 1,464 / 2,411 / 1,803 / 3,029 bytes, 3 to 9 ms each |
+| Dashboard (three factories) | 3 requests more than before, 624 bytes; no code | the same 3 requests, 8.4 KB (4,516 bytes for the factory with plugins; the others list the machine's plugins); no code |
+| Tasks | 1 request more, 208 bytes; no code | 2 requests, 6.9 KB; no code |
+| A task's page | 1 request more, 208 bytes; no code | 2 requests, 6.0 KB, and the renderer: 522 KB of JavaScript in 7 files |
+| Factory settings, Integrations | 1 request more, 208 bytes; no code | 2 requests, 6.3 KB, and the renderer |
+| Time until the network is idle | 772 to 830 ms | 807 to 1,059 ms |
+
+Sizes are of what is sent: this server compresses nothing. Each request is made a second time when
+the live stream opens, as every read of a page is. The renderer is what `/workbench?section=views`
+loads too: the schema, the table, the chart and the timeline; it is loaded once, by the first place
+that has a view's body to draw, and a view's one line and a task's chip need none of it.
 
 ## Browser tests
 

@@ -1,0 +1,20 @@
+@import "../kit/kit.css";
+
+/*
+ * The lines of a factory's views inside a row of its card: they take the room the row has left and
+ * are cut at its end, so a card is no higher when they arrive than it was without them.
+ */
+.ofs-added-line {
+  display: flex;
+  overflow: hidden;
+  min-width: 0;
+  flex: 1 1 0;
+  flex-wrap: nowrap;
+  gap: var(--ofs-space-4);
+  white-space: nowrap;
+}
+
+.ofs-added-line > * {
+  flex: none;
+  flex-wrap: nowrap;
+}

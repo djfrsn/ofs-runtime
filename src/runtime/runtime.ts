@@ -10,7 +10,7 @@ import {
 } from "../exec/factory-digest.js";
 import { ofsHome } from "../exec/home.js";
 import { Store, type StoreOptions } from "../exec/store.js";
-import { resolveAdapters, type AdapterConfig } from "../harness/adapters.js";
+import type { AdapterConfig } from "../harness/adapters.js";
 import type { AcpAgentDriverOptions } from "../harness/driver.js";
 import type { HarnessEventListener } from "../harness/events.js";
 import type { PermissionPolicy } from "../harness/permissions.js";
@@ -37,7 +37,6 @@ import type { ForgeFetch } from "../identity/forge.js";
 import type { BuildPool } from "./build-pool.js";
 import { MachineState, type MachineTiming } from "./machine.js";
 import type { CheckedSnapshots } from "../registry/snapshot-check.js";
-import { applyRoles, workerRoleAdapters } from "../review/roles.js";
 // Types only: the class is loaded when a factory is built, as the executor is (373).
 import type {
   BuildUse,
@@ -376,37 +375,8 @@ export class Runtime {
     { config, validated, diagnostics, read }: LoadedFactory,
   ): Promise<FactoryRuntime> {
     const assembly = await import("./assembly.js");
-    const problems: Diagnostic[] = [];
-    const { adapters, diagnostics: adapterDiagnostics } = resolveAdapters(
-      config.adapters,
-    );
-    problems.push(...adapterDiagnostics);
-    // Workers with a role (`x-role`) get the adapter and model this machine maps the role to.
-    const mappings = assembly.machineRoles(config, validated);
-    const roles = applyRoles(validated, mappings, adapters);
-    const effective = roles.effective;
-    const checkUnder = (
-      mapped: EffectiveFactory,
-      mapping: NonNullable<MachineConfig["roles"]>,
-    ) =>
-      assembly.checkCapabilities(mapped, adapters, {
-        acknowledgeLocalRunner: config.acknowledgeLocalRunners,
-        // A review picks one of the role's candidates per task: warn about all of their adapters.
-        alsoRunsOn: workerRoleAdapters(mapped, mapping),
-      });
-    problems.push(
-      ...roles.diagnostics,
-      ...checkUnder(effective, mappings),
-      // A command stage whose shell this machine lacks fails every visit, and there is nobody to
-      // ask again: the factory is refused before a task starts (docs/execution.md).
-      ...assembly.checkRunShells(effective, this.env),
-    );
-    const factoryPolicy = assembly.factoryPermissionPolicy({
-      factory: effective,
-      machine: config.permissions,
-      env: this.env,
-    });
-    problems.push(...factoryPolicy.diagnostics);
+    const { adapters, mappings, effective, checkUnder, policy, problems } =
+      assembly.checkOnMachine(validated, config, this.env);
     const errors = problems.filter((d) => d.severity === "error");
     const warnings = [...diagnostics, ...problems].filter(
       (d) => d.severity === "warning",
@@ -427,7 +397,7 @@ export class Runtime {
       entry,
       sessions: store.sessions,
       adapters,
-      policy: factoryPolicy.policy,
+      policy,
       env: this.env,
     };
     if (this.options.onHarnessEvent)
@@ -473,7 +443,8 @@ export class Runtime {
       // The commands the runtime runs for this factory see the fixed list and the names this
       // machine passes through, and nothing else of the runtime's environment (docs/config.md).
       commands: { parent: this.env, pass: config.commands.env.pass },
-      identities: assembly.machineIdentities(config, this.env, this.forge),
+      ...assembly.ofMachine(config, this.env, this.forge, this.options.timing),
+      defaultHarnessType: config.defaultHarness,
       leaseTtlMs: this.options.leaseTtlMs,
       cancelPollMs: this.pollMs,
     };

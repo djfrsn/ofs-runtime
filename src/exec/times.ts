@@ -17,7 +17,8 @@
  * Each stretch of time belongs to one row: the visit of the latest `stage.started` or
  * `stage.ended` before it, so a visit's row holds the gates that opened after the stage ended
  * and the choice of the next edge. The rows and the time before the first stage add up to the
- * task. Judge turns and scores are written after a task's run and are left out.
+ * task. Scores and their judge turns are written after a task's run and are left out; the judge
+ * turns of a gate's policy (docs/autonomy.md) are asked while it runs, name the visit, and count.
  */
 import type { EventOf, OfsEvent } from "./events.js";
 import { taskSyncTimes } from "../deliver/state.js";
@@ -157,15 +158,16 @@ interface Fold {
   turnsWithoutTimes: number;
 }
 
-/** Events written after a task's run that are not its work: scores, judge turns and their sessions. */
+/**
+ * Events written after a task's run that are not its work: scores, judge turns and their sessions.
+ * A judge turn that names a visit was asked while the task ran, by the policy of a gate.
+ */
 function isTaskWork(event: OfsEvent): boolean {
   if (event.type.startsWith("score.") || event.type.startsWith("bench."))
     return false;
-  if (
-    event.type === "turn.started" ||
-    event.type === "turn.completed" ||
-    event.type === "session.configured"
-  )
+  if (event.type === "turn.started" || event.type === "turn.completed")
+    return event.payload.kind !== "judge" || event.payload.visit !== undefined;
+  if (event.type === "session.configured")
     return event.payload.kind !== "judge";
   return true;
 }
@@ -189,7 +191,8 @@ function addTurn(fold: Fold, event: EventOf<"turn.completed">, at: number) {
   const { durationMs, toolMs, sessionKey } = event.payload;
   const started =
     fold.openTurn?.sessionKey === sessionKey ? fold.openTurn.at : undefined;
-  fold.openTurn = undefined;
+  // A gate's judge turns return while the turn that decided the gate waits for its step to end.
+  if (event.payload.kind !== "judge") fold.openTurn = undefined;
   if (durationMs === undefined) fold.turnsWithoutTimes += 1;
   const duration =
     durationMs ?? (started === undefined ? 0 : Math.max(0, at - started));
@@ -275,6 +278,8 @@ function applyDurations(fold: Fold, event: OfsEvent, at: number): void {
   const row = fold.current;
   switch (event.type) {
     case "turn.started":
+      // A judge turn always carries its duration; one that never returned is the runtime's time.
+      if (event.payload.kind === "judge") break;
       closeOpenTurn(fold, at);
       fold.openTurn = {
         sessionKey: event.payload.sessionKey,

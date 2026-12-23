@@ -1,0 +1,13 @@
+/* Layer 3, for one part: what `kit/stage-open.css` alone uses. */
+:root {
+  /*
+   * A stage opened in place, under its workers: the room around its lines, the height of one line
+   * (a line that is still asked for keeps that height), and the room between the lines.
+   */
+  --ofs-pad-glance: 4px 0 10px 18px;
+  --ofs-size-glance-line: 18px;
+  --ofs-size-glance-gap: 5px;
+  --ofs-size-glance-icon-line: 2.2px;
+  --ofs-size-glance-lock-line: 1.7px;
+  --ofs-size-glance-link-gap: 3px;
+}

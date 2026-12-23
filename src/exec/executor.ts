@@ -21,6 +21,7 @@ import {
   type TurnCut,
   type TurnLimits,
 } from "../model/types.js";
+import { assessOpening } from "../autonomy/gate.js";
 import {
   documentEvents,
   documentsProblem,
@@ -80,6 +81,14 @@ import {
 import { stoppedFor, watchRun, workStopped } from "./cancel-watch.js";
 import { runCommand, runShellCommand, type CommandResult } from "./commands.js";
 import {
+  declaredWeight,
+  type PausableLimits,
+  runPooled,
+  unitsEnv,
+  type WorkAsk,
+  type WorkGate,
+} from "./work.js";
+import {
   ConfigError,
   factoryDefaults,
   gateCondition,
@@ -129,6 +138,22 @@ import {
   type PendingLimitEdge,
   type VisitLimitEdgePayload,
 } from "./visit-limit-types.js";
+import {
+  approvalAnswer,
+  checkpointsOf,
+  reachedAt,
+  runTargets,
+  runToGate,
+  withNote,
+  type Checkpoint,
+} from "./run-to-stop.js";
+import {
+  ITERATE,
+  RUN_TO_EVENTS,
+  RUN_TO_GATE,
+  standingRunTo,
+  type StandingRunTo,
+} from "./run-to.js";
 import { shellArgv } from "./shells.js";
 import { taskBranchName, taskCreatedBranch } from "./task-branch.js";
 import {
@@ -149,6 +174,7 @@ import {
   type RiskTier,
   type TaskCriterion,
   type TaskTrigger,
+  type TextRef,
   type TurnCutPayload,
 } from "./events.js";
 import { BlueprintIndex } from "./graph.js";
@@ -279,10 +305,17 @@ export interface ExecutorOptions {
    * step that can start a turn (docs/config.md). Default: `factory` and `review`, unchanged.
    */
   roles?: () => MachineRoles;
+  /**
+   * The machine's work pool (docs/design/work-pool.md): a check and a command stage's command
+   * wait there for their units. Default: none, and every command starts at once.
+   */
+  work?: WorkGate | undefined;
   /** Digest of the factory's own files (decision 256). Default: `factoryDigest(factory)`. */
   factoryDigest?: string;
   /** Reads the factory's files again and returns their digest (decision 260). Default: none. */
   freshDigest?: () => Promise<string>;
+  /** The machine's default adapter, which the judge of a gate's policy runs on (docs/autonomy.md). */
+  defaultHarnessType?: string | undefined;
 }
 
 /** How the process that runs a task ends the run from outside (`ofs stop`, docs/cli.md). */
@@ -578,6 +611,32 @@ function defined<T extends object>(value: T): Defined<T> {
   ) as Defined<T>;
 }
 
+/**
+ * The answers the factory's gates got in the latest visit of the stage `from`. The runtime's own
+ * gate where a task stops (`run-to`) is no gate of the factory's graph: no edge is judged by it.
+ */
+function answersOf(frame: Frame, from: string | undefined): GateAnswer[] {
+  if (from === undefined) return [];
+  const visit = frame.results[from]?.visit;
+  return Object.values(frame.gateAnswers).filter(
+    (a) => a.stage === from && a.visit === visit && a.gate !== RUN_TO_GATE,
+  );
+}
+
+/** A gate's answer, as the context of the scope run keeps it. */
+function answerOf(gate: GateRecord, visit: number): GateAnswer {
+  const answer: GateAnswer = {
+    stage: gate.stage,
+    visit,
+    gate: gate.gate,
+    answeredBy: gate.answeredBy ?? "unknown",
+  };
+  if (gate.delegate !== undefined) answer.delegate = gate.delegate;
+  if (gate.choice !== undefined) answer.choice = gate.choice;
+  if (gate.text !== undefined) answer.text = gate.text;
+  return answer;
+}
+
 function checkFailure(
   run: CommandResult,
   changed: boolean,
@@ -600,12 +659,16 @@ export class Executor {
   private readonly driver: AgentDriver;
   private readonly workspaces: WorkspaceProvider;
   private readonly graph: BlueprintIndex;
+  private readonly checkpoints: readonly Checkpoint[];
+  /** What an answer may name with `--to`; every gate is opened with it. */
+  private readonly targets: string[];
   private readonly leaseTtlMs: number;
   private readonly cancelPollMs: number | undefined;
   private readonly liveTurnMs: number | undefined;
   private readonly onStep: ((info: StepInfo) => void) | undefined;
   private readonly env: NodeJS.ProcessEnv | undefined;
   private readonly commands: CommandEnvRule;
+  private readonly work: WorkGate | undefined;
   private readonly identities: Identities | undefined;
   private readonly stopAfterStage: string | undefined;
   private readonly roles: TaskRoles;
@@ -629,12 +692,15 @@ export class Executor {
     this.driver = options.driver;
     this.workspaces = options.workspaces ?? new DirectoryWorkspaces();
     this.graph = BlueprintIndex.of(options.factory);
+    this.checkpoints = checkpointsOf(options.factory);
+    this.targets = runTargets(this.checkpoints, this.graph.allStages());
     this.leaseTtlMs = options.leaseTtlMs ?? DEFAULT_LEASE_TTL_MS;
     this.cancelPollMs = options.cancelPollMs;
     this.liveTurnMs = options.liveTurnMs;
     this.onStep = options.onStep;
     this.env = options.env;
     this.commands = options.commands ?? {};
+    this.work = options.work;
     this.identities = options.identities;
     this.stopAfterStage = options.stopAfterStage;
     this.roles = new TaskRoles(
@@ -1395,8 +1461,8 @@ export class Executor {
     pos: Position,
     phase: EdgesPhase,
   ): Promise<Commit> {
-    if (this.stopAfterStage !== undefined && phase.from === this.stopAfterStage)
-      return this.stopAfter(pos, phase.from);
+    const stopped = this.stopsHere(rs, pos, phase.from);
+    if (stopped) return stopped;
     const frame = top(pos);
     const scope = this.graph.scope(frame.scope);
     const from =
@@ -1566,12 +1632,8 @@ export class Executor {
     const started = this.store.eventsOf(rs.task.id, STAGE_START_EVENTS);
     if (isBehind(started, from, target)) return true;
     const stage = this.graph.stage(from);
-    const visit = top(pos).results[from]?.visit;
-    return Object.values(top(pos).gateAnswers).some(
-      (a) =>
-        a.stage === from &&
-        a.visit === visit &&
-        declaredRework(stage, a.gate, a.choice),
+    return answersOf(top(pos), from).some((a) =>
+      declaredRework(stage, a.gate, a.choice),
     );
   }
 
@@ -1587,11 +1649,7 @@ export class Executor {
     decision: EdgeDecision,
   ): EdgeRoute {
     const from = pos.phase.kind === "edges" ? pos.phase.from : undefined;
-    const frame = top(pos);
-    const visit = from === undefined ? undefined : frame.results[from]?.visit;
-    const answered = Object.values(frame.gateAnswers).some(
-      (a) => a.stage === from && a.visit === visit,
-    );
+    const answered = answersOf(top(pos), from).length > 0;
     // An edge the visit-limit gate let through keeps its stage: the extra visit is that stage's.
     if (!answered || asked === "end" || decision.atLimit !== undefined)
       return { target: asked, mark: {} };
@@ -1622,13 +1680,9 @@ export class Executor {
     if (held) return held;
     const frame = top(pos);
     const from = pos.phase.kind === "edges" ? pos.phase.from : undefined;
-    const fromVisit =
-      from !== undefined ? frame.results[from]?.visit : undefined;
-    const afterGates = Object.values(frame.gateAnswers)
-      .filter(
-        (a) => from !== undefined && a.stage === from && a.visit === fromVisit,
-      )
-      .map((a) => `${a.stage}/${a.gate}`);
+    const afterGates = answersOf(frame, from).map(
+      (a) => `${a.stage}/${a.gate}`,
+    );
     const kickback =
       afterGates.length > 0 &&
       target !== "end" &&
@@ -1743,6 +1797,7 @@ export class Executor {
       frame.worker,
       JSON.stringify(result?.outputs ?? null, null, 2),
     );
+    opened.targets = this.targets;
     const commit: Commit = {
       step: "gate.opened",
       position: withPhase(pos, {
@@ -1818,6 +1873,88 @@ export class Executor {
         maxVisits: pending.maxVisits,
       },
     });
+  }
+
+  /** How far an answer said the task runs; undefined when none did. */
+  private runTo(taskId: string): StandingRunTo | undefined {
+    return standingRunTo(this.store.eventsOf(taskId, RUN_TO_EVENTS));
+  }
+
+  /**
+   * What the task does before the edges of a stage it stops after: it completes there
+   * (`stopAfterStage`), or the runtime opens its gate where the task has run as far as an answer
+   * said (`ofs answer --to`, docs/execution.md). Undefined when the task goes on.
+   */
+  private stopsHere(
+    rs: RunState,
+    pos: Position,
+    from: string | undefined,
+  ): Commit | undefined {
+    if (from === undefined) return undefined;
+    if (from === this.stopAfterStage) return this.stopAfter(pos, from);
+    const stage = this.graph.stage(from);
+    const runTo = this.runTo(rs.task.id);
+    const at = reachedAt(runTo, stage, this.checkpoints);
+    if (runTo === undefined || at === undefined) return undefined;
+    const result = top(pos).results[from];
+    const opened = runToGate(this.store.newGateId(), stage, runTo, {
+      at,
+      presented: JSON.stringify(result?.outputs ?? null, null, 2),
+    });
+    opened.targets = this.targets;
+    return {
+      step: "gate.opened",
+      position: withPhase(pos, {
+        kind: "wait",
+        gateId: opened.gateId,
+        stage: from,
+        gate: RUN_TO_GATE,
+        visit: result?.visit ?? 1,
+        mode: "completion",
+        attempt: 1,
+        index: stage.gates.length,
+        requested: [],
+        skip: [],
+      }),
+      status: "waiting_gate",
+      events: [newEvent("gate.opened", opened, this.scopeContext(pos, from))],
+    };
+  }
+
+  /**
+   * The answer at that gate: `iterate` enters the stage again with the note, past its visit limit
+   * (the visit is still counted), and `continue` goes on to the stage's edges.
+   */
+  private afterRunToGate(
+    pos: Position,
+    phase: WaitPhase,
+    gate: GateRecord,
+  ): Commit {
+    const next = clone(pos);
+    top(next).gateAnswers[`${gate.stage}/${gate.gate}`] = answerOf(
+      gate,
+      phase.visit,
+    );
+    next.phase =
+      gate.choice === ITERATE
+        ? {
+            kind: "enter",
+            stage: phase.stage,
+            force: true,
+            note: this.store.putText(gate.text ?? ""),
+          }
+        : { kind: "edges", from: phase.stage, attempt: 1 };
+    return {
+      step: "gate.resumed",
+      position: next,
+      events: [
+        newEvent(
+          "gate.resumed",
+          { gateId: gate.id, gate: gate.gate, mode: phase.mode },
+          this.scopeContext(pos, phase.stage),
+        ),
+      ],
+    };
   }
 
   /** `stopAfterStage`: the stage is done; the task completes with its outputs. */
@@ -1937,6 +2074,7 @@ export class Executor {
     const kept = keptWords({
       spec: settings.deliver,
       repair: phase.repair,
+      note: phase.note,
       events: this.store.events(taskId),
       head: started.headCommit,
       earlier: this.store.outputs(taskId)[stage.name]?.outputs,
@@ -1951,9 +2089,26 @@ export class Executor {
     };
     next.phase =
       kept === undefined
-        ? await this.reviewOrTurn(rs, stage, turn, events, ctx)
+        ? this.noted(
+            await this.reviewOrTurn(rs, stage, turn, events, ctx),
+            phase.note,
+          )
         : { ...checksOf(turn), outputs: kept };
     return { step: "stage.started", position: next, events };
+  }
+
+  /**
+   * The first phase of a stage entered again with a person's note. A stage's prompt holds the
+   * answers of the gates before it, this one included; a prompt written here (a review's) does not.
+   */
+  private noted(phase: Phase, note: TextRef | undefined): Phase {
+    if (note === undefined || phase.kind !== "turn" || !phase.followUp)
+      return phase;
+    const prompt = withNote(
+      this.store.readText(phase.followUp),
+      this.store.readText(note),
+    );
+    return { ...phase, followUp: this.store.putText(prompt) };
   }
 
   /**
@@ -2050,7 +2205,7 @@ export class Executor {
         attempt: phase.attempt,
         gate: phase.afterGate,
       },
-      limits: turnLimits(settings.turn),
+      limits: this.pausedByPool(rs, turnLimits(settings.turn)),
       review: settings.review !== undefined,
       deliver: settings.deliver !== undefined,
       readOnly: settings.readOnly === true,
@@ -2234,6 +2389,36 @@ export class Executor {
     return turn === undefined ? done : { ...done, turn };
   }
 
+  /** A turn's limits, not charged for the time the task's commands wait for the work pool. */
+  private pausedByPool(rs: RunState, limits: TurnLimits): PausableLimits {
+    const work = this.work;
+    if (work === undefined) return limits;
+    // The first call also makes the pool ready to be read, well before a limit is.
+    work.waitedSince(rs.task.id, Date.now());
+    return {
+      ...limits,
+      paused: (since) => work.waitedSince(rs.task.id, since),
+    };
+  }
+
+  /** What a command of this task asks of the work pool; its measurements are kept per factory. */
+  private workAsk(
+    rs: RunState,
+    kind: "check" | "command",
+    label: string,
+    weight: WorkAsk["weight"],
+  ): WorkAsk {
+    const factoryId = this.store.factoryId;
+    return {
+      kind,
+      label,
+      key: `${factoryId} ${label}`,
+      weight,
+      factoryId,
+      taskId: rs.task.id,
+    };
+  }
+
   /**
    * A command stage (`x-ofs.run`): the runtime runs the command instead of asking for a turn.
    * There is nobody to ask again, so anything but a successful end fails the task — unless the
@@ -2255,24 +2440,56 @@ export class Executor {
     if (waitingFor(phase.retry, this.store.now()) !== undefined)
       return undefined;
     const ctx = this.stageContext(rs.task.id, pos, stage, phase.visit);
-    const ready = this.startCommand(rs, phase, stage, spec, ctx);
-    if ("failed" in ready)
-      return this.fail(pos, pos, ready.failed, ready.events ?? []);
-    const { file, env, run, began } = ready;
     const cwd = commandCwd(rs.workspace.cwd, spec);
-    const result = await runShellCommand(shellArgv(spec.shell, spec.command), {
-      cwd,
-      timeoutMs: spec.timeoutSeconds * 1000,
-      signal: rs.signal,
-      // The cleaned environment and the variables the runtime resolved for this command, and
-      // nothing else: `ExecutorOptions.env` is an embedder's own extra and does not reach a
-      // command stage (docs/config.md). `OFS_TASK_BASE` is the base of the repository this
-      // command runs in, from the task's log, and is the runtime's own last word on that name.
-      env: withTaskBase(
-        buildCommandEnv(this.commands, env),
-        await this.taskBase(rs, cwd),
-      ),
-    });
+    // The wait for the work pool comes before `command.started`: a runner killed while it
+    // waits leaves no start without an end (the crash rule, D-work-pool-5).
+    const pooled = await runPooled(
+      {
+        gate: this.work,
+        ask: this.workAsk(
+          rs,
+          "command",
+          `stage ${stage.name}`,
+          declaredWeight(stage.ext),
+        ),
+        visit: phase.visit,
+        context: ctx,
+        signal: rs.signal,
+      },
+      async (held) => {
+        const ready = this.startCommand(rs, phase, stage, spec, ctx);
+        if ("failed" in ready) return ready;
+        const result = await runShellCommand(
+          shellArgv(spec.shell, spec.command),
+          {
+            cwd,
+            timeoutMs: spec.timeoutSeconds * 1000,
+            signal: rs.signal,
+            cpu: held !== undefined,
+            // The cleaned environment and the variables the runtime resolved for this command,
+            // and nothing else: `ExecutorOptions.env` is an embedder's own extra and does not
+            // reach a command stage (docs/config.md). `OFS_TASK_BASE` is the base of the
+            // repository this command runs in, from the task's log, and is the runtime's own
+            // last word on that name.
+            env: withTaskBase(
+              unitsEnv(buildCommandEnv(this.commands, ready.env), held),
+              await this.taskBase(rs, cwd),
+            ),
+          },
+        );
+        return { ready, result };
+      },
+      (ran) => ("failed" in ran ? undefined : ran.result),
+    );
+    if ("failed" in pooled.result)
+      return this.fail(
+        pos,
+        pos,
+        pooled.result.failed,
+        pooled.result.events ?? [],
+      );
+    const { ready, result } = pooled.result;
+    const { file, run, began } = ready;
     if (rs.signal.aborted) throw rs.signal.reason;
     const output = this.store.putText(result.output, { blob: true });
     const end = this.commandEnd({
@@ -2283,6 +2500,7 @@ export class Executor {
       where: output.blob ?? "the event log",
     });
     const events = [
+      ...pooled.events,
       newEvent(
         "command.ended",
         defined({
@@ -2531,6 +2749,7 @@ export class Executor {
       expectedOutputs: declared.outputs,
       presented: reply.question,
       question: reply.question,
+      targets: this.targets,
     };
     if (gs.answers) opened.answers = gs.answers;
     if (gs.personOnly) opened.answeredBy = "person";
@@ -2869,13 +3088,33 @@ export class Executor {
     const ready = await this.deliveryReady(rs, pos, phase);
     if ("step" in ready) return ready;
     const { candidate } = ready;
-    const started = Date.now();
-    const run = await runCommand(check.run, {
-      cwd: rs.workspace.cwd,
-      timeoutMs: check.timeoutSeconds * 1000,
-      env: await this.commandEnv(rs, stage),
-      signal: rs.signal,
-    });
+    const checkContext = this.stageContext(rs.task.id, pos, stage, phase.visit);
+    const env = await this.commandEnv(rs, stage);
+    // The check waits for its units of the machine's work pool before its clock starts.
+    const pooled = await runPooled(
+      {
+        gate: this.work,
+        ask: this.workAsk(
+          rs,
+          "check",
+          `check ${check.name}`,
+          declaredWeight(stage.ext, phase.index),
+        ),
+        visit: phase.visit,
+        context: checkContext,
+        signal: rs.signal,
+      },
+      (held) =>
+        runCommand(check.run, {
+          cwd: rs.workspace.cwd,
+          timeoutMs: check.timeoutSeconds * 1000,
+          env: unitsEnv(env, held),
+          signal: rs.signal,
+          cpu: held !== undefined,
+        }),
+      (result) => result,
+    );
+    const { result: run, startedAt: started } = pooled;
     const changed =
       candidate !== undefined &&
       candidate !== (await this.deliveryCandidate(rs, phase));
@@ -2900,8 +3139,9 @@ export class Executor {
           { blob: true },
         ),
       }),
-      this.stageContext(rs.task.id, pos, stage, phase.visit),
+      checkContext,
     );
+    const ranEvents = [...pooled.events, ran];
     if (!passed) {
       const why = checkFailure(run, changed, check.timeoutSeconds);
       const reason = `check ${check.name} failed: \`${check.run}\` ${why}`;
@@ -2911,7 +3151,7 @@ export class Executor {
         settings,
         reason,
         details: run.output,
-        events: [ran],
+        events: ranEvents,
       };
       return target === undefined
         ? this.reject(rs, pos, rejection)
@@ -2921,7 +3161,7 @@ export class Executor {
       return {
         step: "check",
         position: withPhase(pos, { ...phase, index: phase.index + 1 }),
-        events: [ran],
+        events: ranEvents,
       };
     }
     // Written while the last check ran: the last look before the result is accepted.
@@ -2933,7 +3173,7 @@ export class Executor {
       attempt: phase.attempt,
       outputs: phase.outputs,
       requested: phase.requested,
-      events: [ran],
+      events: ranEvents,
     });
   }
 
@@ -3223,10 +3463,10 @@ export class Executor {
         reason: parsed.value.reason,
       });
     }
-    events.push(newEvent("gate.evaluated", evaluated, ctx));
     const withTurn = (c: Commit): Commit => (turn ? { ...c, turn } : c);
 
     if (!evaluated.open) {
+      events.push(newEvent("gate.evaluated", evaluated, ctx));
       const nextPhase = this.normalizeGates(stage, {
         kind: "gates",
         stage: stage.name,
@@ -3242,13 +3482,51 @@ export class Executor {
       });
     }
 
-    const opened = this.completionGate(rs, frame, phase, gate);
+    const open = await this.openGate(rs, pos, phase, gate, evaluated);
+    return withTurn({ ...open, events: [...events, ...open.events] });
+  }
+
+  /** Opens a gate whose stage is done, with what its policy would have done when it has one. */
+  private async openGate(
+    rs: RunState,
+    pos: Position,
+    phase: GatesPhase,
+    gate: Gate,
+    evaluated: PayloadMap["gate.evaluated"],
+  ): Promise<Commit> {
+    const ctx = this.scopeContext(pos, phase.stage);
+    const opened = this.completionGate(rs, top(pos), phase, gate);
     const gateId = opened.gateId;
+    // The gate opens whatever the policy says (docs/autonomy.md).
+    const assessed = await assessOpening({
+      factory: this.factory,
+      store: this.store,
+      driver: this.driver,
+      workspace: rs.workspace,
+      task: rs.task,
+      gate,
+      gateId,
+      visit: phase.visit,
+      context: ctx,
+      harnessType: this.options.defaultHarnessType,
+      limits: turnLimits(this.defaults().turn),
+      signal: rs.signal,
+    });
+    const events = assessed
+      ? [
+          newEvent("gate.evaluated", { ...evaluated, how: "autonomy" }, ctx),
+          assessed,
+        ]
+      : [newEvent("gate.evaluated", evaluated, ctx)];
     events.push(newEvent("gate.opened", opened, ctx));
+    // In the same commit, so a gate that an earlier approval answers is never seen waiting.
+    const stage = this.graph.stage(phase.stage);
+    const answer = approvalAnswer(this.runTo(rs.task.id), stage, gate, opened);
+    if (answer) events.push(newEvent("gate.answered", answer, ctx));
     const next = withPhase(pos, {
       kind: "wait",
       gateId,
-      stage: stage.name,
+      stage: phase.stage,
       gate: gate.name,
       visit: phase.visit,
       mode: "completion",
@@ -3257,12 +3535,12 @@ export class Executor {
       requested: [],
       skip: phase.skip,
     });
-    return withTurn({
+    return {
       step: "gate.opened",
       position: next,
-      status: "waiting_gate",
+      status: answer ? "running" : "waiting_gate",
       events,
-    });
+    };
   }
 
   /** The `gate.opened` payload of a gate that opens when its stage completed. */
@@ -3298,6 +3576,7 @@ export class Executor {
         null,
         2,
       ),
+      targets: this.targets,
     };
     const { answers, personOnly } = gateSettings(stage, gate);
     if (answers) opened.answers = answers;
@@ -3326,15 +3605,9 @@ export class Executor {
     // no stage's answers and no edge condition reads it (339).
     if (phase.mode === "limit")
       return await this.afterVisitLimitGate(rs, pos, phase, gate);
-    const answer: GateAnswer = {
-      stage: gate.stage,
-      visit: phase.visit,
-      gate: gate.gate,
-      answeredBy: gate.answeredBy ?? "unknown",
-    };
-    if (gate.delegate !== undefined) answer.delegate = gate.delegate;
-    if (gate.choice !== undefined) answer.choice = gate.choice;
-    if (gate.text !== undefined) answer.text = gate.text;
+    if (phase.gate === RUN_TO_GATE)
+      return this.afterRunToGate(pos, phase, gate);
+    const answer = answerOf(gate, phase.visit);
     const next = clone(pos);
     top(next).gateAnswers[`${gate.stage}/${gate.gate}`] = answer;
     const stage = this.graph.stage(phase.stage);

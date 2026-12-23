@@ -9,6 +9,8 @@ import { validateFactory } from "../../src/load/index.js";
 import { checkEffective } from "../../src/resolve/check.js";
 import type { EffectiveFactory, Stage } from "../../src/model/types.js";
 import { type Base, Fixture } from "../helpers/fixture.js";
+import { AUTONOMY_CASES } from "./rule-cases/autonomy.js";
+import { CHECKPOINT_CASES } from "./rule-cases/checkpoints.js";
 import { COMMAND_CASES } from "./rule-cases/commands.js";
 import { DELIVER_CASES } from "./rule-cases/deliver.js";
 import { EDGE_GATE_CASES } from "./rule-cases/edge-gates.js";
@@ -30,6 +32,7 @@ const cases: Case[] = [
   ...XOFS_CASES,
   ...UI_CASES,
   ...VISIT_LIMIT_CASES,
+  ...CHECKPOINT_CASES,
   ...COMMAND_CASES,
   ...EDGE_GATE_CASES,
   ...DELIVER_CASES,
@@ -38,6 +41,7 @@ const cases: Case[] = [
   ...COMPONENT_CASES,
   ...FACTORY_CASES,
   ...RESOURCE_CASES,
+  ...AUTONOMY_CASES,
 ];
 
 function key([code, file]: [string, string]): string {
