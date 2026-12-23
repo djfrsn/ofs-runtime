@@ -162,6 +162,33 @@ export interface CriterionHistory {
   steps: CriterionStep[];
 }
 
+/** What happened to one criterion over a stretch of the log, as one word. */
+export interface CriterionChange {
+  id: string;
+  what: CriterionStep["what"];
+}
+
+/**
+ * What answers at gates did to the criteria after the first `from` events: one entry per
+ * criterion that is now another than it was then. One added and removed again in that stretch
+ * was never seen at either end and is left out.
+ */
+export function criteriaChangesSince(
+  events: readonly CriteriaEvent[],
+  from: number,
+): CriterionChange[] {
+  const then = criteriaHistory(events.slice(0, from));
+  // The history only grows at its end and within its items, so the two line up by position.
+  return criteriaHistory(events).flatMap((now, at): CriterionChange[] => {
+    const was = then[at];
+    if (was === undefined)
+      return now.removed ? [] : [{ id: now.id, what: "added" }];
+    if (now.removed)
+      return was.removed ? [] : [{ id: now.id, what: "removed" }];
+    return now.text === was.text ? [] : [{ id: now.id, what: "changed" }];
+  });
+}
+
 /** Whether the answer's own `ops`, applied to the criteria `live` before it, give `criteria`. */
 function opsGive(
   live: readonly CriterionHistory[],

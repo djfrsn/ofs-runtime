@@ -1,6 +1,11 @@
 import { noteActor, type Actor } from "./actor.js";
 import { CRITERIA_EVENTS } from "./answerer.js";
-import { criteriaAfter } from "./criteria.js";
+import {
+  criteriaAfter,
+  criteriaEdited,
+  type CriteriaAfter,
+  type CriterionEdit,
+} from "./criteria.js";
 import {
   newEvent,
   type DelegateRulePayload,
@@ -42,6 +47,10 @@ export interface GateAnswerInput {
   rule?: DelegateRulePayload;
   /** The task's criteria from this answer on; only with a choice that sends the task back to work. */
   criteria?: TaskCriterion[];
+  /** Single changes to the criteria in force, in place of `criteria`; under the same rule. */
+  criteriaEdits?: CriterionEdit[];
+  /** Called with what the answer does to the criteria, once it is known to be valid and before it is recorded. */
+  onCriteria?: (after: CriteriaAfter) => void;
   /** Who answers, as the event records them beside `answeredBy`. */
   actor?: Actor | undefined;
 }
@@ -142,7 +151,7 @@ function validAnswer(
     input.text !== undefined && input.text.trim() !== ""
       ? input.text
       : undefined;
-  if (input.criteria !== undefined) {
+  if (input.criteria !== undefined || input.criteriaEdits !== undefined) {
     const refusal = reworkCriteriaRefusal(store, gate, choice);
     if (refusal !== undefined)
       throw new GateAnswerError("criteria-refused", refusal);
@@ -158,6 +167,41 @@ function validAnswer(
     throw new GateAnswerError("empty-answer", `gate ${gateId} needs an answer`);
   }
   return { gate, choice, text };
+}
+
+/** The parts of an answer that change the task's criteria, as every way to answer passes them on. */
+export type AnswerCriteria = Pick<
+  GateAnswerInput,
+  "criteria" | "criteriaEdits" | "onCriteria"
+>;
+
+/** Copies the criteria parts a caller gave onto the answer that is written. */
+export function carryCriteria(to: GateAnswerInput, from: AnswerCriteria): void {
+  if (from.criteria !== undefined) to.criteria = from.criteria;
+  if (from.criteriaEdits !== undefined) to.criteriaEdits = from.criteriaEdits;
+  if (from.onCriteria !== undefined) to.onCriteria = from.onCriteria;
+}
+
+/** What a valid answer does to the task's criteria; undefined when it does not touch them. */
+function criteriaOfAnswer(
+  store: Store,
+  gate: GateRecord,
+  input: GateAnswerInput,
+): CriteriaAfter | undefined {
+  const { criteria, criteriaEdits: edits } = input;
+  if (criteria === undefined && edits === undefined) return undefined;
+  const events = store.eventsOf(gate.taskId, CRITERIA_EVENTS);
+  if (edits === undefined) return criteriaAfter(events, criteria ?? []);
+  const after =
+    criteria === undefined
+      ? criteriaEdited(events, edits)
+      : { problem: "a whole list and single changes were both given" };
+  if ("problem" in after)
+    throw new GateAnswerError(
+      "criteria-refused",
+      `the criteria cannot be changed so at gate ${gate.id} (${gate.gate}): ${after.problem}`,
+    );
+  return after;
 }
 
 function writeAnswer(
@@ -180,13 +224,11 @@ function writeAnswer(
     if (text !== undefined) payload.text = text;
     if (input.delegate !== undefined) payload.delegate = input.delegate;
     if (input.rule !== undefined) payload.rule = input.rule;
-    if (input.criteria !== undefined) {
-      const after = criteriaAfter(
-        store.eventsOf(gate.taskId, CRITERIA_EVENTS),
-        input.criteria,
-      );
+    const after = criteriaOfAnswer(store, gate, input);
+    if (after !== undefined) {
       payload.criteria = after.criteria;
       payload.criteriaOps = after.ops;
+      input.onCriteria?.(after);
     }
     noteActor(payload, input.actor);
     store.append(

@@ -788,7 +788,7 @@ id when it has them
 `note: ...` line with who, how long ago and what they are doing, marked `(stale)` past the
 machine's limit (`ofs gate note`); it says nothing about who may answer.
 
-### `ofs answer <gate-id> [choice] [--text "..."] [--criteria <file>] [--as <delegate>] [--no-run] [--json]`
+### `ofs answer <gate-id> [choice] [--text "..."] [--criteria <file>] [--add-criterion <text>] [--remove-criterion <id>] [--change-criterion <id>=<text>] [--as <delegate>] [--no-run] [--json]`
 
 Records the answer. A gate with `x-ofs.answers` accepts only one of them as `choice`
 (`--text` adds a note); a gate without needs a choice or `--text`. Then, unless `--no-run` or
@@ -809,6 +809,38 @@ twice, not that of a criterion removed before. A criterion in force that the fil
 is removed. The answer records these changes beside the list (`criteriaOps`,
 [`events.md`](events.md)). A reworded paragraph is a removal and an addition: nothing in a file
 says that it is the same criterion.
+
+**`--add-criterion <text>`, `--remove-criterion <id>` and `--change-criterion <id>=<text>`**
+change single criteria and leave the others as they are, so neither a person nor an agent has
+to restate the list. Each may be given more than once, and they go together in one answer:
+
+```console
+$ ofs answer g-x7cw2p rework --remove-criterion AC1 \
+    --change-criterion AC2="Given no name, then the greeting asks for one." \
+    --add-criterion "Given a name, then the greeting is short."
+acceptance criteria from this answer on:
+  changed AC2: Given no name, then the greeting asks for one.
+  added AC3: Given a name, then the greeting is short.
+  removed AC1: Given a name, then the greeting is formal.
+answered gate ship (g-x7cw2p) of task t-k3m9qa in web-factory
+```
+
+A removed criterion goes, a changed one keeps its id and its place, and an added one comes last
+with the next number. They follow the rule of `--criteria` (only with a choice that sends the
+task back to work, a delegate wherever it may give the answer) and do not go with it. They are
+refused the same way, with nothing logged, for an id that is not in force, an id named twice,
+an empty text, a change that would leave the task without a criterion, and a list over the
+limits of `ofs run --criteria`.
+
+Before the answer is recorded the command prints what it does to the list, for `--criteria` as
+for the single flags: each criterion in force after it as `kept`, `changed` or `added`, then the
+`removed` ones, by id and first line. With `--json` it prints nothing of this; the answer's
+event and `ofs show --json` hold it.
+
+The reviewer's brief lists the criteria in force and says in one line what the answers since
+its last review did to single criteria ("`AC1` removed; `AC2` changed; `AC3` added";
+[`review.md`](review.md#the-review-stage)). The MCP record of a task carries `criteriaChange`
+beside `criteria` ([`mcp.md`](mcp.md)).
 
 `ofs show` prints, under the criteria in force, a line for each criterion an answer added,
 changed or removed, with the gate, the answerer and the time (`criteria changes:`). With

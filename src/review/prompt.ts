@@ -53,6 +53,23 @@ export interface ReviewPromptInput {
   repair?: RepairDiff;
 }
 
+/**
+ * Where the listed criteria come from: the request, or an answer at a gate. After such an answer
+ * the list is the whole of what is in force, and a later review is told in one line what the
+ * answers since the last review did to single criteria, by id: an id names the same criterion
+ * for the whole task, so one that is not named there is as the last review saw it.
+ */
+function criteriaOrigin(context: ReviewContext): string {
+  if (context.change === undefined) return "Given with the task's request:";
+  const changed = `The criteria were ${criteriaChangeText(context.change)}`;
+  const since = (context.sinceLastReview ?? []).map(
+    (c) => `\`${c.id}\` ${c.what}`,
+  );
+  return since.length === 0
+    ? `${changed}; these replace every one given before:`
+    : `${changed}. Since the last review: ${since.join("; ")}. A criterion not named there is as that review saw it. These are all that are in force, and they replace every one given before:`;
+}
+
 function criteriaSection(context: ReviewContext): string[] {
   const lines = ["## Acceptance criteria"];
   if (context.criteriaSource === "proof-plan") {
@@ -62,11 +79,7 @@ function criteriaSection(context: ReviewContext): string[] {
         `- ${c.id !== undefined ? `\`${c.id}\` ` : ""}${c.text.trim()}`,
       );
   } else if (context.criteriaSource === "request-criteria") {
-    lines.push(
-      context.change === undefined
-        ? "Given with the task's request:"
-        : `The criteria were ${criteriaChangeText(context.change)}; these replace every one given before, and no review made before that has answered them:`,
-    );
+    lines.push(criteriaOrigin(context));
     for (const c of context.criteria)
       lines.push(
         `- \`${c.id ?? "?"}\` ${c.text.trim().split("\n").join("\n  ")}`,

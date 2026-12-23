@@ -63,7 +63,7 @@ describe("a rework with --criteria", () => {
     const review = present(w.prompts("review")[1], "the second review");
     expect(review).toContain(`- \`AC2\` ${NEW}\n- \`AC3\` Second.`);
     expect(review).toMatch(
-      /The criteria were changed at gate ship by human at \d{4}-.*Z; these replace/,
+      /The criteria were changed at gate ship by human at \d{4}-.*Z\. Since the last review: `AC1` removed; `AC2` added; `AC3` added\./,
     );
     expect(review).not.toContain(OLD);
     expect(review).not.toContain("Given with the task's request:");
