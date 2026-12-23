@@ -15,6 +15,7 @@ import {
 } from "./words.ts";
 
 const NOW = "2026-01-15T10:42:00.000Z";
+const two = (part: number) => String(part).padStart(2, "0");
 const at = (seconds: number) =>
   new Date(Date.parse(NOW) + seconds * 1000).toISOString();
 
@@ -155,7 +156,6 @@ test("the last poll and the next one, or why there is none", () => {
 });
 
 test("a time of today is its clock, and one of another day has the day before it", () => {
-  const two = (part: number) => String(part).padStart(2, "0");
   const now = new Date(2026, 0, 15, 14, 50);
   const today = new Date(2026, 0, 15, 9, 5);
   expect(clockWords(today.toISOString(), now.toISOString())).toBe(

@@ -34,7 +34,6 @@ import {
 } from "./reads.ts";
 import {
   agoWords,
-  clockWords,
   everyWords,
   firesWords,
   nameOf,
@@ -72,13 +71,12 @@ function Numbers({ data }: { readonly data: OneData }) {
             value={
               lastPoll === undefined ? null : agoWords(lastPoll.at, now, true)
             }
-            note={
-              lastPoll === undefined
-                ? "It never polled"
-                : lastPoll.result === "ok"
-                  ? "ok"
-                  : `failed: ${lastPoll.reason ?? "no reason recorded"}`
-            }
+            {...(lastPoll?.result === "ok" && { unit: "ok" })}
+            {...(lastPoll === undefined
+              ? { note: "It never polled" }
+              : lastPoll.result !== "ok" && {
+                  note: `failed: ${lastPoll.reason ?? "no reason recorded"}`,
+                })}
           />
         </Card>
       </Item>
@@ -92,7 +90,7 @@ function Numbers({ data }: { readonly data: OneData }) {
                 ? null
                 : spanWords(Date.parse(due) - Date.parse(now), true)
             }
-            note={due === undefined ? next.value : `At ${clockWords(due, now)}`}
+            {...(due === undefined && { note: next.value })}
           />
         </Card>
       </Item>
@@ -103,7 +101,9 @@ function Numbers({ data }: { readonly data: OneData }) {
             label="Tasks started"
             value={String(started.length)}
             unit={`· ${active} active`}
-            note={`In the ${pollsWords(polls.length)} shown`}
+            {...(data.total > polls.length && {
+              note: `In the ${pollsWords(polls.length)} shown`,
+            })}
           />
         </Card>
       </Item>
@@ -114,11 +114,9 @@ function Numbers({ data }: { readonly data: OneData }) {
             label="Failed polls, last 24h"
             value={String(day.failed)}
             unit={`of ${day.polls}`}
-            note={
-              failedInRow === 0
-                ? "The last poll did not fail"
-                : `${failedInRow}${failedInRowAtLeast ? " or more" : ""} failed in a row`
-            }
+            {...(failedInRow > 0 && {
+              note: `${failedInRow}${failedInRowAtLeast ? " or more" : ""} failed in a row`,
+            })}
           />
         </Card>
       </Item>
@@ -283,7 +281,7 @@ function Shown(props: {
       ) : (
         <Notice text="Nothing fires this automation: the runner fires only a poll (x-ofs.poll in its file). A schedule that starts a task by itself and a hook are not built yet." />
       )}
-      <Panels split="lead" narrow={narrow}>
+      <Panels split="side" narrow={narrow}>
         <Stack gap="large">
           <Panel
             title="Trigger"

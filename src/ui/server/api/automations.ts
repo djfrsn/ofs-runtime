@@ -13,9 +13,10 @@
  * machine; why a factory's files could not be read is said without the folder.
  */
 import { homedir } from "node:os";
+import { z } from "zod";
 import type { PollRecord } from "../../../exec/poll-types.js";
 import type { Store } from "../../../exec/store.js";
-import type { Json, LoadedMarkdownFile } from "../../../model/types.js";
+import type { LoadedMarkdownFile } from "../../../model/types.js";
 import type { RegisteredFactory } from "../../../registry/config.js";
 import { readerName } from "../../../runtime/actor.js";
 import {
@@ -48,8 +49,29 @@ function entryOf(ctx: UiContext, id: string): RegisteredFactory {
   return found;
 }
 
-const isRecord = (value: unknown): value is Record<string, Json> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
+/** What this route reads of a trigger of an automation's file; anything else of it is left. */
+const TRIGGER = z.looseObject({
+  provider: z.string().optional().catch(undefined),
+  event: z.string().optional().catch(undefined),
+  schedule: z.looseObject({ cron: z.string() }).optional().catch(undefined),
+});
+
+/** What this route reads of an automation's file. The runtime's own loader says whether it is valid. */
+const FILE = z.looseObject({
+  displayName: z.string().optional().catch(undefined),
+  enabled: z.boolean().optional().catch(undefined),
+  triggers: z.array(TRIGGER.optional().catch(undefined)).catch([]),
+  "x-ofs": z
+    .looseObject({ poll: z.looseObject({}) })
+    .optional()
+    .catch(undefined),
+});
+
+type AutomationFile = z.infer<typeof FILE>;
+
+/** The triggers of the file that are read as one. */
+const triggersOf = (file: AutomationFile) =>
+  file.triggers.filter((trigger) => trigger !== undefined);
 
 /** A text from outside without the folders of this machine it may name. */
 function scrubber(ctx: UiContext, entry: RegisteredFactory) {
@@ -123,41 +145,52 @@ function pollView(
 }
 
 /** The triggers of the file that are no schedule, as `provider event`. */
-function hooksOf(data: Record<string, Json>): string[] {
-  const triggers = Array.isArray(data["triggers"]) ? data["triggers"] : [];
-  return triggers
-    .filter(isRecord)
-    .filter((trigger) => trigger["provider"] !== "schedule")
-    .map((trigger) =>
+const hooksOf = (file: AutomationFile): string[] =>
+  triggersOf(file)
+    .filter(({ provider }) => provider !== "schedule")
+    .map(({ provider, event }) =>
       cut(
-        [trigger["provider"], trigger["event"]]
-          .filter((word) => typeof word === "string")
-          .join(" "),
+        [provider, event].filter((word) => word !== undefined).join(" "),
         MOST_ABOUT,
       ),
     );
-}
 
-function schedulesOf(data: Record<string, Json>): string[] {
-  const triggers = Array.isArray(data["triggers"]) ? data["triggers"] : [];
-  return triggers.filter(isRecord).flatMap((trigger) => {
-    const schedule = trigger["schedule"];
-    const cron = isRecord(schedule) ? schedule["cron"] : undefined;
-    return trigger["provider"] === "schedule" && typeof cron === "string"
-      ? [cut(cron, MOST_ABOUT)]
-      : [];
-  });
-}
+const schedulesOf = (file: AutomationFile): string[] =>
+  triggersOf(file).flatMap(({ provider, schedule }) =>
+    provider === "schedule" && schedule !== undefined
+      ? [cut(schedule.cron, MOST_ABOUT)]
+      : [],
+  );
 
 function kindOf(
-  data: Record<string, Json>,
+  file: AutomationFile,
   schedule: readonly string[],
   hooks: readonly string[],
 ): AutomationKind {
-  const x = data["x-ofs"];
-  if (isRecord(x) && isRecord(x["poll"])) return "poll";
+  if (file["x-ofs"] !== undefined) return "poll";
   if (schedule.length > 0) return "schedule";
   return hooks.length > 0 ? "hook" : "none";
+}
+
+/** What only a poll trigger has: its command, its limits, its last poll and when it is next. */
+function polledView(
+  trigger: TriggerView,
+  store: Store | undefined,
+  scrub: (text: string) => string,
+): Partial<AutomationView> {
+  const view: Partial<AutomationView> = {
+    run: cut(trigger.run, MOST_REASON),
+    maxItems: trigger.maxItems,
+    timeoutSeconds: trigger.timeoutSeconds,
+  };
+  if (trigger.claim !== undefined) view.claim = cut(trigger.claim, MOST_REASON);
+  if (trigger.leaseSeconds !== undefined)
+    view.leaseSeconds = trigger.leaseSeconds;
+  if (trigger.stage !== undefined) view.stage = trigger.stage;
+  if (trigger.nextDue !== undefined) view.nextDue = trigger.nextDue;
+  if (trigger.lastPoll !== undefined)
+    view.lastPoll = pollView(trigger.lastPoll, store, scrub);
+  return view;
 }
 
 function automationView(
@@ -167,40 +200,29 @@ function automationView(
   store: Store | undefined,
   scrub: (text: string) => string,
 ): AutomationView {
-  const trigger: TriggerView | undefined = read.triggers.find(
-    (t) => t.automation === name,
-  );
-  const hooks = hooksOf(doc.data);
-  const schedule = trigger?.schedule ?? schedulesOf(doc.data);
+  const trigger = read.triggers.find((t) => t.automation === name);
+  const file = FILE.parse(doc.data);
+  const hooks = hooksOf(file);
+  const schedule = trigger?.schedule ?? schedulesOf(file);
   const view: AutomationView = {
     name,
     about: cut(doc.body.trim().split("\n")[0] ?? "", MOST_ABOUT),
     file: `automations/${name}/automation.md`,
-    kind: kindOf(doc.data, schedule, hooks),
-    enabled: doc.data["enabled"] !== false,
+    kind: kindOf(file, schedule, hooks),
+    enabled: file.enabled !== false,
     polled: trigger !== undefined,
     schedule,
     hooks,
     failedInRow: trigger?.failedInRow ?? 0,
     failedInRowAtLeast: trigger?.failedInRowAtLeast ?? false,
   };
-  const title = doc.data["displayName"];
-  if (typeof title === "string" && title.trim() !== "")
-    view.title = cut(title.trim(), MOST_ABOUT);
+  const title = file.displayName?.trim() ?? "";
+  if (title !== "") view.title = cut(title, MOST_ABOUT);
   const armedAt = read.armed[name];
   if (armedAt !== undefined) view.armedAt = armedAt;
-  if (trigger === undefined) return view;
-  view.run = cut(trigger.run, MOST_REASON);
-  view.maxItems = trigger.maxItems;
-  view.timeoutSeconds = trigger.timeoutSeconds;
-  if (trigger.claim !== undefined) view.claim = cut(trigger.claim, MOST_REASON);
-  if (trigger.leaseSeconds !== undefined)
-    view.leaseSeconds = trigger.leaseSeconds;
-  if (trigger.stage !== undefined) view.stage = trigger.stage;
-  if (trigger.nextDue !== undefined) view.nextDue = trigger.nextDue;
-  if (trigger.lastPoll !== undefined)
-    view.lastPoll = pollView(trigger.lastPoll, store, scrub);
-  return view;
+  return trigger === undefined
+    ? view
+    : { ...view, ...polledView(trigger, store, scrub) };
 }
 
 /** The store of a factory that has one; a factory never run has none, and nothing polled. */

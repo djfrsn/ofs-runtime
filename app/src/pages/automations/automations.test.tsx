@@ -159,7 +159,9 @@ test("one automation has its numbers, what its file says of its trigger, and its
   expect(stat("Last poll")).toContain("2m ago");
   expect(stat("Next poll in")).toContain("3m");
   expect(stat("Tasks started")).toContain("2· 1 active");
-  expect(stat("Tasks started")).toContain("In the 8 polls shown");
+  // Every kept poll is shown: the number needs no word about which polls it counts.
+  expect(stat("Tasks started")).not.toContain("polls shown");
+  expect(stat("Last poll")).toContain("2m agook");
   expect(stat("Failed polls, last 24h")).toContain("1of 8");
   const trigger = within(main()).getByRole("region", { name: "Trigger" });
   expect(trigger.textContent).toContain("node source/list.mjs");
@@ -211,6 +213,7 @@ test("the items of the last poll are those it started, refused or held, each by 
 test("where more polls are kept than shown, older ones are asked for and stand under those that were there", async () => {
   await open("one-more");
   expect(words()).toContain("8 of 288 polls kept");
+  expect(stat("Tasks started")).toContain("In the 8 polls shown");
   fireEvent.click(screen.getByRole("button", { name: "Show older polls" }));
   await pass();
   expect(words()).toContain("20 of 288 polls kept");

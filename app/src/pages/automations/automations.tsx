@@ -75,9 +75,9 @@ const PLACEHOLDER: ListData = {
 };
 
 const LOOK = {
-  poll: { icon: "automations", hue: "ok" },
+  poll: { icon: "search", hue: "ok" },
   schedule: { icon: "clock", hue: "tile-sand" },
-  hook: { icon: "code", hue: "tile-blue" },
+  hook: { icon: "branch", hue: "tile-blue" },
   none: { icon: "file", hue: "neutral" },
 } as const;
 
@@ -105,7 +105,12 @@ function Card(props: {
       quiet={!polled || !data.polling}
       end={
         <>
-          <Off text="Run now" about={`runs ${name} once`} look="ghost" />
+          <Off
+            text="Run now"
+            about={`runs ${name} once`}
+            look="ghost"
+            icon="play"
+          />
           <EndRule />
           <OffSwitch label="Active on this machine" checked={polled} />
         </>
@@ -141,6 +146,7 @@ const NewLink = ({ factory }: { readonly factory: string }) => (
   <ButtonLink
     to={{ kind: "inside", path: placeOf(factory, "automations", ...NEW) }}
     look="primary"
+    icon="add"
     text="New automation"
   />
 );

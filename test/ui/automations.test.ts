@@ -28,7 +28,7 @@ afterEach(async () => {
 });
 
 const SCHEDULE = `triggers:\n  - provider: schedule\n    event: cron_fired\n    schedule:\n      cron: "*/5 * * * *"\n`;
-const FILES: Record<string, string> = {
+const FILES = {
   inbox: `---\ndisplayName: Items of the inbox\n${SCHEDULE}x-ofs:\n  poll:\n    run: node list.mjs\n    maxItems: 3\n---\nWork on an item.\nA second line.\n`,
   asleep: `---\nenabled: false\n${SCHEDULE}x-ofs:\n  poll:\n    run: node list.mjs\n---\nSwitched off.\n`,
   nightly: `---\n${SCHEDULE}---\nA schedule and no poll.\n`,
@@ -140,7 +140,7 @@ describe("GET /api/factory/<id>/automations", () => {
     );
     const reply = await http(port, base);
     expect(reply.status).toBe(200);
-    const answer = JSON.parse(reply.body) as AutomationsResponse;
+    const answer = await json<AutomationsResponse>(port, base);
     expect(answer.automations).toEqual([]);
     expect(answer.problem).toMatch(/does not validate \(\d+ errors?\)/);
     expect(reply.body).not.toContain(dir);
@@ -223,7 +223,8 @@ describe("GET /api/factory/<id>/automations/<name>", () => {
     );
     const reply = await http(port, `${base}/inbox`);
     expect(reply.body).not.toContain(dir);
-    const [last] = (JSON.parse(reply.body) as AutomationPollsResponse).polls;
+    const [last] = (await json<AutomationPollsResponse>(port, `${base}/inbox`))
+      .polls;
     expect(last?.reason).toHaveLength(1000);
     expect(last?.reason).toMatch(/^cannot read <factory>\/items\.jsonl x+…$/);
     expect(last?.output).toHaveLength(4000);

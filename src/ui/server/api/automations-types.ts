@@ -12,7 +12,7 @@
 export type AutomationKind = "poll" | "schedule" | "hook" | "none";
 
 /** A task a poll started, with what the factory's state says of it now. */
-export interface AutomationStartedView {
+interface AutomationStartedView {
   /** The key of the item it was started for, as the source gave it. */
   key: string;
   taskId: string;

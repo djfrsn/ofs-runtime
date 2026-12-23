@@ -8,8 +8,13 @@
   --ofs-size-runner-dot: 8px;
   --ofs-size-runner-halo: 3px;
   --ofs-size-runner-note: 200px;
-  --ofs-text-automation-name: 600 0.90625rem / 1.4 var(--ofs-font-sans); /* 14.5px */
-  --ofs-text-automation-fact: 400 0.78125rem / 1.5 var(--ofs-font-sans); /* 12.5px */
-  --ofs-text-automation-file: 400 0.75rem / 1.5 var(--ofs-font-mono);
+  --ofs-text-automation-name:
+    600 0.90625rem / 1.4 var(--ofs-font-sans); /* 14.5px */
+  --ofs-text-automation-about:
+    400 0.8125rem / 1.3077 var(--ofs-font-sans); /* 13px on 17px */
+  --ofs-text-automation-fact:
+    400 0.78125rem / 1.28 var(--ofs-font-sans); /* 12.5px on 16px */
+  --ofs-text-automation-file:
+    400 0.75rem / 1.3334 var(--ofs-font-mono); /* 12px on 16px */
   --ofs-fade-automation-off: 0.86;
 }

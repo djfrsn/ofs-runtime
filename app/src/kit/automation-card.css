@@ -9,7 +9,8 @@
   gap: var(--ofs-space-4);
 }
 
-.ofs-automation-card[data-quiet] {
+/* Only the picture is quieter: words that fade are words that cannot be read. */
+.ofs-automation-card[data-quiet] > .kit-stage-tile {
   opacity: var(--ofs-fade-automation-off);
 }
 
@@ -65,7 +66,7 @@
   overflow: hidden;
   margin: var(--ofs-space-1) 0 0;
   color: var(--ofs-ink-500);
-  font: var(--ofs-text-secondary);
+  font: var(--ofs-text-automation-about);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -129,8 +130,9 @@
   flex-wrap: wrap;
   align-items: center;
   padding: var(--ofs-space-2) var(--ofs-space-4);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
   border-radius: var(--ofs-radius-lg);
-  background: var(--ofs-surface-row);
+  background: var(--ofs-surface-card);
   color: var(--ofs-ink-700);
   font: var(--ofs-text-secondary);
   font-variant-numeric: var(--ofs-numeric-in-place);

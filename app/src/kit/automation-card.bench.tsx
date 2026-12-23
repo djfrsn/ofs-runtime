@@ -11,7 +11,12 @@ import { LONG, UNBROKEN } from "./samples.ts";
 
 const end = (on: boolean) => (
   <>
-    <Off text="Run now" about="runs the automation once" look="ghost" />
+    <Off
+      text="Run now"
+      about="runs the automation once"
+      look="ghost"
+      icon="play"
+    />
     <EndRule />
     <OffSwitch label="Active on this machine" checked={on} />
   </>
@@ -22,7 +27,7 @@ const CARDS: readonly BenchState[] = [
     name: "A poll that runs",
     draw: () => (
       <AutomationCard
-        icon="automations"
+        icon="search"
         hue="ok"
         name="Issues labelled ready"
         to="/storefront/automations/issues"
@@ -60,7 +65,7 @@ const CARDS: readonly BenchState[] = [
     name: "A failed poll, long words",
     draw: () => (
       <AutomationCard
-        icon="automations"
+        icon="search"
         hue="ok"
         name={LONG}
         fires="Poll · */7 3-9 * * 1-5 UTC"
@@ -82,7 +87,7 @@ const CARDS: readonly BenchState[] = [
     name: "No end",
     draw: () => (
       <AutomationCard
-        icon="code"
+        icon="branch"
         hue="tile-blue"
         name="pushed"
         fires="Hook · github push"

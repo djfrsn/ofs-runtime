@@ -79,7 +79,7 @@ test("a factory's pages are drawn in the design's order, each with its count; on
     ["Tasks2 tasks wait for you", `${shop}/tasks`],
     ["Blueprint", `${shop}/blueprint`],
     ["Workers", "true"],
-    ["Automations", "true"],
+    ["Automations", `${shop}/automations`],
     ["Scorers", `${shop}/scorers`],
     ["Self-improvement1 proposal to answer", `${shop}/improvement`],
     ["Benchmarks", `${shop}/benchmarks`],

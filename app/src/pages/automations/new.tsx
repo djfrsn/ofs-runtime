@@ -8,7 +8,7 @@ import { Card } from "../../kit/card.tsx";
 import { Choices } from "../../kit/choices.tsx";
 import { Command } from "../../kit/command.tsx";
 import { TextArea, TextField } from "../../kit/field.tsx";
-import { Row, Stack } from "../../kit/layout.tsx";
+import { Grid, Item, Row, Stack } from "../../kit/layout.tsx";
 import { Off } from "../../kit/off.tsx";
 import { Panel, Panels } from "../../kit/panel.tsx";
 import { Heading, Hint, Text } from "../../kit/text.tsx";
@@ -48,6 +48,17 @@ export function NewAutomation({ factory }: { readonly factory: string }) {
               onChange={kept}
               items={all(["Schedule", "Git hook", "Poll"])}
             />
+            <Grid columns={narrow ? 1 : 3}>
+              <Item>
+                <TextField label="Repeat" {...off} />
+              </Item>
+              <Item>
+                <TextField label="At" {...off} />
+              </Item>
+              <Item>
+                <TextField label="Time zone" {...off} />
+              </Item>
+            </Grid>
             <Hint
               text="Only a poll is fired by the runner"
               detail="A schedule that starts a task by itself and a hook on an event from outside are not built yet."

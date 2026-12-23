@@ -97,6 +97,10 @@
   grid-template-columns: minmax(0, 31fr) minmax(0, 30fr);
 }
 
+.ofs-panels[data-split="side"] {
+  grid-template-columns: minmax(0, 1fr) var(--ofs-size-panel-side);
+}
+
 .ofs-panels[data-narrow] {
   grid-template-columns: minmax(0, 1fr);
 }

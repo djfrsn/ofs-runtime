@@ -2,6 +2,7 @@
 import type { ComponentPropsWithRef, ReactNode } from "react";
 import "./button.css";
 import { LoadingWord } from "./data-state.tsx";
+import { Icon } from "./icon.tsx";
 import { addressOf, type Place } from "./place.ts";
 import { Swap } from "./swap.tsx";
 import { Tooltip } from "./tooltip.tsx";
@@ -82,6 +83,8 @@ export const ButtonLink = (props: {
   readonly to: Place;
   readonly look?: "primary" | "secondary";
   readonly size?: ButtonSize;
+  /** Before the text. */
+  readonly icon?: "add";
   readonly text: string;
 }) => (
   <a
@@ -90,6 +93,7 @@ export const ButtonLink = (props: {
     data-look={props.look ?? "secondary"}
     data-size={props.size}
   >
+    {props.icon !== undefined && <Icon name={props.icon} />}
     {props.text}
   </a>
 );

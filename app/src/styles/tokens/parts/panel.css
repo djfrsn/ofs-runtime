@@ -4,4 +4,5 @@
   --ofs-size-foot-line: 18px;
   --ofs-pad-panel-line: 8px 0;
   --ofs-text-panel-line-name: 400 13px / 17px var(--ofs-font-mono);
+  --ofs-size-panel-side: 300px;
 }

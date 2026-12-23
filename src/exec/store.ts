@@ -39,6 +39,7 @@ import {
 import { shortId } from "./ids.js";
 import type {
   FailedInRow,
+  PollCounts,
   PollKeep,
   PollRecord,
   RecentPolls,
@@ -1302,10 +1303,7 @@ export class Store {
    * How many polls of `automation` the log keeps that started at `since` (clock ms) or later, and
    * how many of them failed: counted by the database, no record is read. Reads only.
    */
-  pollCounts(
-    automation: string,
-    since: number,
-  ): { polls: number; failed: number } {
+  pollCounts(automation: string, since: number): PollCounts {
     if (!this.hasPollLog()) return { polls: 0, failed: 0 };
     const row = this.db
       .prepare(

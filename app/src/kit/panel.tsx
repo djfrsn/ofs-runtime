@@ -74,9 +74,12 @@ export function Group(props: {
   );
 }
 
-/** Two cards side by side: `lead` has the first much the wider, `even` a little. */
+/**
+ * Two cards side by side: `lead` has the first much the wider, `even` a little, and `side` gives
+ * the second a column of one width and the first the rest.
+ */
 export const Panels = (props: {
-  readonly split: "lead" | "even";
+  readonly split: "lead" | "even" | "side";
   /** One under the other. */
   readonly narrow?: boolean;
   readonly children: ReactNode;

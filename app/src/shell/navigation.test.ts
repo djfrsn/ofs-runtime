@@ -21,7 +21,7 @@ test("the pages come in the order of the design; one that is not built has no ad
     ["Tasks", `/${FACTORY}/tasks`],
     ["Blueprint", `/${FACTORY}/blueprint`],
     ["Workers", undefined],
-    ["Automations", undefined],
+    ["Automations", `/${FACTORY}/automations`],
     ["Scorers", `/${FACTORY}/scorers`],
     ["Self-improvement", `/${FACTORY}/improvement`],
     ["Benchmarks", `/${FACTORY}/benchmarks`],
