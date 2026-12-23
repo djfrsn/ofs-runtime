@@ -355,4 +355,30 @@
   --ofs-size-heat-cell: 32px;
   --ofs-size-heat-head: 20px;
   --ofs-size-heat-axis: 107px;
+  /* The colours of series for small type: each darkened towards the ink until it can be read. */
+  --ofs-chart-purple-type: color-mix(
+    in srgb,
+    var(--ofs-chart-purple) 62%,
+    var(--ofs-ink-900)
+  );
+  --ofs-chart-green-type: color-mix(
+    in srgb,
+    var(--ofs-chart-green) 62%,
+    var(--ofs-ink-900)
+  );
+  --ofs-chart-blue-type: color-mix(
+    in srgb,
+    var(--ofs-chart-blue) 62%,
+    var(--ofs-ink-900)
+  );
+  --ofs-chart-orange-type: color-mix(
+    in srgb,
+    var(--ofs-chart-orange) 62%,
+    var(--ofs-ink-900)
+  );
+  --ofs-chart-pink-type: color-mix(
+    in srgb,
+    var(--ofs-chart-pink) 62%,
+    var(--ofs-ink-900)
+  );
 }

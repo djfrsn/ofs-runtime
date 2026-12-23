@@ -4,6 +4,8 @@
  * no row, a head with a long name.
  */
 import type { BenchState } from "../workbench/bench.tsx";
+
+type Surface = Parameters<BenchState["draw"]>[0];
 import { Button } from "./button.tsx";
 import { Choices, FilterSign, OffFilter } from "./choices.tsx";
 import { FileText } from "./file-text.tsx";
@@ -188,13 +190,17 @@ const run = (name: string | undefined) => () => (
   />
 );
 
-const panels = () => (
-  <Group title="By scorer" note="Mean of 3 trials">
+const panels = (surface: Surface) => (
+  <Group title={`By scorer on ${surface}`} note="Mean of 3 trials">
     <Panels split="lead">
-      <Panel title="Summary" look="snug" under="What the run found">
+      <Panel
+        title={`Summary on ${surface}`}
+        look="snug"
+        under="What the run found"
+      >
         <Notice text="A benchmark is run from a terminal." />
       </Panel>
-      <Panel title="Additional recommendations" look="snug">
+      <Panel title={`Recommendations on ${surface}`} look="snug">
         <PanelLines
           lines={[
             {
@@ -210,9 +216,9 @@ const panels = () => (
   </Group>
 );
 
-const file = (name: string, text: string) => () => (
+const file = (name: string, text: string) => (surface: Surface) => (
   <FileText
-    name={name}
+    name={`${surface}/${name}`}
     text={text}
     action={
       <Button look="secondary" size="small">

@@ -1,32 +1,21 @@
 /**
  * The Benchmarks and the Scorers pages in a real browser: each state of them over the made-up
  * server (`/workbench/shell?state=<page>/<id>`), in light and in dark, where axe finds nothing;
- * what opens in place; the file Export CSV hands out; and over the fixture home, the way from a
- * list to one of its things and back, and numbers that change over the live stream, which move
- * nothing. Every test ends by checking that the policy was not violated and that every request was
+ * what opens in place; and the file Export CSV hands out. Over the fixture home:
+ * `measure-pages-live.test.ts`. Every test ends by checking that the policy was not violated and that every request was
  * a GET (`shell-support.ts`). Each state is also written as a picture to
  * `test-output/ui-screenshots`, for a person to look at.
  */
 import { mkdirSync, readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { join } from "node:path";
 import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
-import type {
-  MeasureResponse,
-  ScorerRowView,
-} from "../../../src/ui/server/api-types.js";
-import { appendError, taskId } from "../app/support-tasks.js";
 import { SHOTS } from "../helpers.js";
+import { axeFinds, boxesOf, mainText } from "./measure-support.js";
 import { servedShell } from "./shell-support.js";
 import { settled } from "./support.js";
 
-const AXE = readFileSync(
-  createRequire(import.meta.url).resolve("axe-core/axe.min.js"),
-  "utf8",
-);
-
-const { on, served, factory } = servedShell();
+const { on } = servedShell();
 
 /** Written out here and not read from the app, so a state that is lost there is missed here. */
 const STATES: [page: string, state: string, words: RegExp][] = [
@@ -50,12 +39,16 @@ const STATES: [page: string, state: string, words: RegExp][] = [
   ["benchmarks", "second-suite", /2 of 2 suites/],
   ["benchmarks", "no-run", /This suite has not been run yet/],
   ["benchmarks", "no-suite", /declares no benchmark suite, and none has run/],
-  ["benchmarks", "many", /1 to 20 of 60 rows/],
+  ["benchmarks", "many", /Runs\s+60/],
   ["benchmarks", "long-names", /b-longnames/],
   ["benchmarks", "fields-absent", /1 of 1 suite/],
   ["benchmarks", "result", /Completed trials\s+36 \/ 36 · 8 timed out/],
   ["benchmarks", "result-gaps", /Not drawn: balanced \(no trial of it ran\)/],
-  ["benchmarks", "result-seven", /2 more, not drawn: see the table/],
+  [
+    "benchmarks",
+    "result-seven",
+    /1 more, not drawn: the configurations are all in the table/,
+  ],
   ["benchmarks", "result-long-names", /Completed trials\s+36 \/ 36/],
   ["benchmarks", "result-unreadable", /Run b-x4hn8s cannot be shown/],
   ["benchmarks", "result-elsewhere", /No benchmark run of this factory/],
@@ -64,18 +57,8 @@ const STATES: [page: string, state: string, words: RegExp][] = [
   ["benchmarks", "unavailable", /server does not answer/],
 ];
 
-/** What axe finds wrong in the page as it is. */
-async function axeFinds(page: Page): Promise<string[]> {
-  await page.evaluate(AXE);
-  return page.evaluate<string[]>(
-    "axe.run(document).then((r) => r.violations.map((v) => v.id + ' ' + v.nodes.map((n) => n.target.join(' ')).join(', ')))",
-  );
-}
-
 const stateOf = (page: string, state: string) =>
   `/workbench/shell?state=${page}/${state}`;
-
-const mainText = (page: Page) => page.locator("main").innerText();
 
 /** What a person can press in the page that is not off, and the cursor over each that is no hand. */
 const NOT_A_HAND = `[...document.querySelectorAll('main a[href], main button:not(:disabled):not([aria-disabled="true"]), main [role="tab"]:not([aria-disabled="true"]), main summary')]
@@ -131,7 +114,7 @@ const POPOVERS = [
 /** A tab of a page, and what is under it. */
 const TABS = [
   ["scorers", "one", "Config", /# Rubric/],
-  ["scorers", "one-fields-absent", "Config", /does not send the text/],
+  ["scorers", "one-fields-absent", "Config", /files could not be read/],
   ["benchmarks", "runs", "Tasks", /example-org\/storefront @ 3f2a9c1/],
   ["benchmarks", "runs", "Config", /benchmarks\/checkout\/suite\.yaml/],
   ["benchmarks", "fields-absent", "Tasks", /do not declare this suite/],
@@ -210,7 +193,7 @@ it("what is not built yet is off, reached by keyboard, and says so", async () =>
     await cost.click({ force: true });
     expect(
       await page
-        .getByRole("button", { name: "Pass rate" })
+        .getByRole("button", { name: "Pass rate", exact: true })
         .getAttribute("aria-pressed"),
     ).toBe("true");
     const stat = page.getByRole("group", { name: "All-time scorer cost" });
@@ -271,211 +254,5 @@ it("under 900 wide the numbers stand two by two and the cards one under the othe
       "document.documentElement.scrollWidth - document.documentElement.clientWidth",
     );
     expect(wider).toBe(0);
-  });
-});
-
-type Box = Record<"x" | "y" | "width" | "height", number>;
-
-/** The box of everything in the page that the selector names. */
-function boxesOf(page: Page, selector: string): Promise<Box[]> {
-  // To a tenth of a pixel: the words of a tab that counts are a sixty-fourth wider or narrower
-  // with other digits in them, which moves nothing a person can see.
-  return page.evaluate<Box[]>(
-    `[...document.querySelectorAll('${selector}')].map((e) => {
-      const { x, y, width, height } = e.getBoundingClientRect();
-      const tenth = (n) => Math.round(n * 10) / 10;
-      return { x: tenth(x), y: tenth(y), width: tenth(width), height: tenth(height) };
-    })`,
-  );
-}
-
-/** Every card, number, chart, table, row and row of tabs of the page. */
-const boxes = (page: Page) =>
-  boxesOf(
-    page,
-    "main section, main .ofs-kpi, main .ofs-trend, main .ofs-trend-plot, main .ofs-link-card, main .ofs-run-card, main .ofs-scatter, main table, main tr, main [role=tablist], main h1, main h2",
-  );
-
-const WEEKS = 12;
-
-/** A scorer of the factory with ten verdicts shown, whose numbers are `times` what they were. */
-function scorerOf(id: string, slug: string, times: number): ScorerRowView {
-  const weekly = Array.from({ length: WEEKS }, (_, week) => {
-    const verdicts = (10 + week) * times;
-    const passed = Math.round(verdicts * (times === 1 ? 0.6 : 0.9));
-    return {
-      from: new Date(Date.UTC(2026, 0, 1 + week * 7)).toISOString(),
-      verdicts,
-      passed,
-      passRate: passed / verdicts,
-    };
-  });
-  const verdicts = weekly.reduce((sum, week) => sum + week.verdicts, 0);
-  const passed = weekly.reduce((sum, week) => sum + week.passed, 0);
-  return {
-    factory: { id, name: "storefront" },
-    slug,
-    name: slug,
-    validated: false,
-    state: "no agreement record yet",
-    verdicts,
-    passed,
-    passRate: passed / verdicts,
-    last: Array.from({ length: 10 }, (_, at) => ({
-      taskId: `t-scored${at}`,
-      target: "worker implementer",
-      label: times === 1 ? "solid" : "wrong",
-      passed: times === 1,
-      reason: "As the rubric says.",
-      at: new Date(Date.UTC(2026, 2, 1, at)).toISOString(),
-    })),
-    weekly,
-  };
-}
-
-/** The page over the fixture home, whose answer about the scorers has other numbers once `now` was called. */
-async function onChanging(
-  rest: string,
-  body: (page: Page, now: () => void) => Promise<void>,
-): Promise<void> {
-  let times = 1;
-  const id = () => factory("storefront");
-  await on(
-    `/${id()}/scorers${rest}`,
-    async (page) => {
-      await page
-        .getByRole("group", { name: "Pass rate" })
-        .or(page.getByRole("group", { name: "Overall pass rate" }))
-        .first()
-        .waitFor();
-      await settled(page);
-      await body(page, () => {
-        times = 100;
-        appendError(served(), taskId(served(), "waiting"), "something new");
-      });
-    },
-    {
-      before: async (page) => {
-        await page.route("**/api/measure?*", async (route) => {
-          const json: MeasureResponse = {
-            now: new Date().toISOString(),
-            factories: [],
-            scorers: ["first", "second", "third"].map((slug) =>
-              scorerOf(id(), slug, times),
-            ),
-            runs: [],
-            suites: [],
-          };
-          await route.fulfill({ json });
-        });
-      },
-    },
-  );
-}
-
-describe("over the fixture home", () => {
-  it("numbers that change over the live stream move no card of the list of scorers", async () => {
-    await onChanging("", async (page, now) => {
-      const was = await boxes(page);
-      // Four numbers, the chart, three cards and the group they are in, at the least.
-      expect(was.length).toBeGreaterThan(9);
-      const text = await mainText(page);
-      expect(text).toMatch(/558\s+verdicts/);
-      now();
-      await expect.poll(() => mainText(page)).toMatch(/55,800\s+verdicts/);
-      expect(await boxes(page)).toEqual(was);
-    });
-  });
-
-  it("nor any part of one scorer, whose verdicts are others", async () => {
-    await onChanging("/first", async (page, now) => {
-      await page.getByRole("table", { name: "Scored tasks" }).waitFor();
-      await settled(page);
-      const was = await boxes(page);
-      expect(was.length).toBeGreaterThan(18);
-      expect(await mainText(page)).toMatch(/View all 186 \(all time\)/);
-      now();
-      await expect
-        .poll(() => mainText(page))
-        .toMatch(/View all 18,600 \(all time\)/);
-      await expect.poll(() => mainText(page)).toMatch(/wrong/);
-      expect(await boxes(page)).toEqual(was);
-    });
-  });
-
-  it("a scorer is opened from its card and what its file says is read; the way back leads to the list", async () => {
-    const docs = factory("docs-site");
-    await on(`/${docs}/scorers`, async (page) => {
-      // The whole card is the link, and the scorer has a place of its own in the address.
-      await page.getByRole("link", { name: /^docs-quality/ }).click();
-      await expect
-        .poll(() => new URL(page.url()).pathname)
-        .toBe(`/${docs}/scorers/docs-quality`);
-      await page.getByRole("table", { name: "Scored tasks" }).waitFor();
-      expect(await mainText(page)).toMatch(/Validated/);
-      // The top bar names where it is: the factory, the page, the scorer.
-      expect(await page.locator("header").first().innerText()).toMatch(
-        /Scorers[\s\S]*docs-quality/,
-      );
-      await page.getByRole("tab", { name: "Config" }).click();
-      await expect
-        .poll(() => mainText(page))
-        .toMatch(/scorers\/docs-quality\/scorer\.md/);
-      expect(await axeFinds(page)).toEqual([]);
-      await page
-        .locator("main")
-        .getByRole("link", { name: "Scorers", exact: true })
-        .click();
-      await expect
-        .poll(() => new URL(page.url()).pathname)
-        .toBe(`/${docs}/scorers`);
-      await page.getByRole("link", { name: /^clarity/ }).waitFor();
-      // The browser's own way back leads to the scorer again.
-      await page.goBack();
-      await page.getByRole("table", { name: "Scored tasks" }).waitFor();
-    });
-  });
-
-  it("a run is opened from the list by keyboard and its result is read; the way back leads to its suite", async () => {
-    const docs = factory("docs-site");
-    await on(`/${docs}/benchmarks`, async (page) => {
-      const table = page.getByRole("table", { name: "Benchmark runs" });
-      const run = table.getByRole("link").first();
-      const id = await run.innerText();
-      await run.focus();
-      await page.keyboard.press("Enter");
-      await expect
-        .poll(() => new URL(page.url()).pathname)
-        .toBe(`/${docs}/benchmarks/smoke/${id}`);
-      await page.getByRole("table", { name: "Configurations" }).waitFor();
-      const text = await mainText(page);
-      expect(text).toMatch(/Completed trials\s+5 \/ 6/);
-      // A configuration's row opens to its trials, and closes again.
-      const opens = page.getByRole("button", { name: /^Open / }).first();
-      await opens.click();
-      await expect.poll(() => mainText(page)).toMatch(/Trials\s+\d+ \/ \d+/);
-      expect(text).toMatch(/Not drawn: fast/);
-      // What a provider said is text: the fixture's markup in it is not run.
-      expect(await page.locator("main script, main img").count()).toBe(0);
-      // The button of the file was off until the run was read: its colour has come to rest.
-      await settled(page);
-      expect(await axeFinds(page)).toEqual([]);
-      await page.locator("main").getByRole("link", { name: "Smoke" }).click();
-      await table.waitFor();
-      expect(new URL(page.url()).pathname).toBe(`/${docs}/benchmarks/smoke`);
-      await page.getByRole("tab", { name: /^Tasks/ }).click();
-      await page.getByRole("table", { name: "Tasks of the suite" }).waitFor();
-    });
-  });
-
-  it("a factory with no suite says what one is", async () => {
-    const shop = factory("storefront");
-    await on(`/${shop}/benchmarks`, async (page) => {
-      await page
-        .getByText(
-          "This factory declares no benchmark suite, and none has run.",
-        )
-        .waitFor();
-    });
   });
 });

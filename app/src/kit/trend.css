@@ -167,7 +167,8 @@
   left: calc(100% + var(--ofs-space-2));
   overflow: hidden;
   max-width: calc(var(--ofs-size-trend-ends) - var(--ofs-space-2));
-  color: var(--series);
+  /* The colour of its line, darkened until small type in it can be read. */
+  color: var(--series-type);
   font: var(--ofs-text-tick-mono);
   text-overflow: ellipsis;
   transform: translateY(-50%);
