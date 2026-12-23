@@ -12,8 +12,10 @@ design's boards have them.
 
 On the left, from top to bottom:
 
-- **The way back** to the tasks, and under it **the task's name** (its name; the first line of its
-  request when it has none; all it is known by is the title of the name).
+- **The way back** to the tasks, and under it **the task's name** (its name; the key people report
+  it by when it has none; the first line of its request when it has neither; all it is known by is
+  the title of the name). The top bar's crumb and the window's title say the same. The request is
+  not in the head: it is the first thing of the timeline.
 - **Its state** as a pill (**Waiting on you**, **Running**, **Starting** while a runner has taken
   it and no stage has begun, **Held**, **Failed**, **Completed**, **Queued**, **Cancelled**,
   **Waiting to run again**), a pill **Resolved** when a person marked it so, the chip that says how
@@ -49,7 +51,8 @@ under way or the attempts of the last visit, and the visits, with their limits, 
 answered while the task runs, who resolved it and the commit they named, the worker and its model, the branch, the pull request, the digest
 of the factory's files with "changed since" when they changed, the cost, when it started and ended),
 and **the path through the blueprint**: every stage and gate in the blueprint's order, nested scopes
-indented, with a green dot for what is passed, a yellow square with a ring where the task waits or is
+indented (a gate that has the name of its stage is no row of its own, and the stage's row is the one
+that waits), with a green dot for what is passed, a yellow square with a ring where the task waits or is
 held, a blue one where it runs, a red one where it failed, and a hollow one for what is ahead. When
 the factory's files cannot be read or do not validate the path says "Not available", and the stages
 that are not started are left out.
