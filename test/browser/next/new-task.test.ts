@@ -14,6 +14,7 @@ import { describe, expect, it } from "vitest";
 import { SHOTS } from "../helpers.js";
 import { appendError, taskId } from "../app/support-tasks.js";
 import { pathOf, servedShell } from "./shell-support.js";
+import { attach, fill, HOSTILE, STATES } from "./new-task-states.js";
 import { settled } from "./support.js";
 
 const AXE = readFileSync(
@@ -24,98 +25,6 @@ const AXE = readFileSync(
 const { on, served, factory } = servedShell();
 
 const TITLE = "Start a new factory task";
-/** At rest the page has the design's parts and no more: its last words are the last suggestion's. */
-const AT_REST = /Write docs\s*$/;
-
-/** What a person does to make a state, after the page of a seeded state is drawn. */
-type Typing = (page: Page) => Promise<void>;
-
-const fill = (page: Page, label: string, text: string) =>
-  page.getByRole("main").getByLabel(label).fill(text);
-
-async function attach(page: Page, ...paths: string[]): Promise<void> {
-  await page.getByRole("button", { name: "Attach a file" }).click();
-  const path = page.getByLabel("Path of the file");
-  for (const one of paths) {
-    await path.fill(one);
-    await page.keyboard.press("Enter");
-  }
-}
-
-const HOSTILE = 'Don\'t break "quotes", $HOME or `ticks`\nand a second line';
-
-/** Written out here and not read from the app, so a state that is lost there is missed here. */
-const STATES: [name: string, state: string, typing: Typing, words: RegExp][] = [
-  ["empty", "empty", async () => {}, AT_REST],
-  [
-    "several-repositories",
-    "several-repositories",
-    async () => {},
-    /storefront \+2/,
-  ],
-  ["no-repository", "no-repository", async () => {}, /not known/],
-  [
-    "long-names",
-    "long-names",
-    async (page) => {
-      await fill(page, "Request", "Check that it still merges. ".repeat(30));
-      await fill(page, "Ticket", `X-${"long-key-".repeat(6)}`);
-      await fill(page, "Name", "A name as long as a name may be ".repeat(3));
-      await fill(page, "Criteria file", `docs/${"a-folder/".repeat(12)}c.txt`);
-      await attach(page, `docs/${"a-name-with-no-break-".repeat(8)}.md`);
-      await page.keyboard.press("Escape");
-    },
-    /ofs run 'Check that it still merges\./,
-  ],
-  ["loading", "loading", async () => {}, /loading/],
-  [
-    "unavailable",
-    "unavailable",
-    async () => {},
-    /The control room's server does not answer/,
-  ],
-  [
-    "typed",
-    "empty",
-    async (page) => {
-      await fill(page, "Request", "Add a gift message to the order form");
-      await fill(page, "Ticket", "X-gift-message");
-      await fill(page, "Name", "Gift message");
-      await fill(page, "Criteria file", "docs/gift criteria.txt");
-    },
-    /--ticket X-gift-message --name 'Gift message' --criteria 'docs\/gift criteria\.txt'/,
-  ],
-  [
-    "files",
-    "empty",
-    async (page) => {
-      await fill(page, "Request", HOSTILE);
-      await attach(page, "docs/design.html", "notes.md");
-      await page.keyboard.press("Escape");
-    },
-    /--attach docs\/design\.html --attach notes\.md/,
-  ],
-  [
-    "attaching",
-    "empty",
-    async (page) => {
-      await attach(page, "picture.png");
-      await page.getByText(/A document is an \.html/).waitFor();
-    },
-    AT_REST,
-  ],
-  [
-    "refused",
-    "empty",
-    async (page) => {
-      await fill(page, "Request", "Fix the login");
-      await fill(page, "Ticket", "t-abcd12");
-      await fill(page, "Name", "x".repeat(101));
-    },
-    /Put right what is marked above/,
-  ],
-];
-
 /** What axe finds wrong in the page as it is. */
 async function axeFinds(page: Page): Promise<string[]> {
   await page.evaluate(AXE);
@@ -137,6 +46,9 @@ describe("every state of New task", () => {
             await page.setViewportSize({ width: 1332, height: 1100 });
             if (state !== "unavailable")
               await page.getByRole("heading", { name: TITLE }).waitFor();
+            // A session that may start a task has said so before anything is typed.
+            if (state.startsWith("start"))
+              await page.waitForResponse(() => true).catch(() => {});
             await typing(page);
             await expect
               .poll(() => page.locator("main").innerText(), { timeout: 10_000 })
@@ -313,10 +225,12 @@ describe("what a person does there", () => {
       await settled(page);
       expect(await fields.count()).toBe(3);
       expect(await boxesOf(page, DESIGN)).toEqual(was);
-      // The drawing keeps its place too: the fields and a command of one line end over it.
-      expect(await boxOf(page, ".kit-stage-drawing")).toEqual(drawing);
+      // The drawing goes down by what came over it, and keeps its size: the command ends over it.
+      const lower = await boxOf(page, ".kit-stage-drawing");
+      expect(lower).toEqual({ ...drawing, y: lower.y });
+      expect(lower.y).toBeGreaterThan(drawing.y);
       const command = await boxOf(page, "main .kit-command");
-      expect(endOf(command)).toBeLessThanOrEqual(drawing.y);
+      expect(endOf(command)).toBeLessThanOrEqual(lower.y);
       // By the keyboard: the request, the design's controls, then the fields, then Copy.
       await main.getByLabel("Request").focus();
       const stops: string[] = [];
@@ -328,7 +242,7 @@ describe("what a person does there", () => {
           ),
         );
       }
-      expect(stops.slice(7, 10)).toEqual(["Ticket", "Name", "Criteria file"]);
+      expect(stops.slice(7, 10)).toEqual(["Ticket", "Name", "Criteria"]);
       expect(stops[10]).toMatch(/^Copy the command/);
       // One that holds a value keeps them when the request is emptied; with none they go.
       await fill(page, "Name", "Login");

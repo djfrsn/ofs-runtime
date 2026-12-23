@@ -5,12 +5,16 @@
  * identity (`access.ts`) and from nothing else, so a new kind of access changes no route.
  */
 import type { Hono } from "hono";
-import { AnswerBody, ANSWER_PATH, type Refused } from "../../act.js";
+import type { z } from "zod";
+import { AnswerBody, ANSWER_PATH, StartBody, START_PATH } from "../../act.js";
 import { HttpError } from "../../../ui/server/http.js";
+import type { Identity } from "../access.js";
 import type { AppEnv } from "../policy.js";
-import { actsOf } from "../session.js";
-import { ActRefused, recordAnswer } from "./answer.js";
+import { actsOf, starterOf } from "../session.js";
+import { recordAnswer } from "./answer.js";
 import { ownPageOnly, smallBodyOnly } from "./guard.js";
+import { ActRefused, refusal } from "./refused.js";
+import { startFor } from "./start.js";
 
 /** Every address under this is an act: nothing under it is read. */
 const ACT_ROUTES = "/api/act/*";
@@ -22,40 +26,47 @@ interface Acting {
   token: string;
 }
 
-/** The answer a body holds; 400 for one that is no JSON, or no answer. */
-function answerIn(text: string): AnswerBody {
-  let body: ReturnType<typeof AnswerBody.safeParse>;
+/** What a body holds, read by the act's schema; 400 for one that is no JSON, or not that act. */
+function bodyIn<Body>(schema: z.ZodType<Body>, text: string): Body {
+  let json: ReturnType<typeof schema.safeParse>;
   try {
-    body = AnswerBody.safeParse(JSON.parse(text));
+    json = schema.safeParse(JSON.parse(text));
   } catch {
     throw new HttpError(400, "bad request: the body is not JSON");
   }
-  if (body.success) return body.data;
-  const [issue] = body.error.issues;
+  if (json.success) return json.data;
+  const [issue] = json.error.issues;
   const at = issue?.path.join(".") ?? "";
   throw new HttpError(
     400,
-    `bad request: ${at === "" ? "" : `${at}: `}${issue?.message ?? "the body is not an answer"}`,
+    `bad request: ${at === "" ? "" : `${at}: `}${issue?.message ?? "the body is not this act"}`,
   );
 }
 
 /** Adds the acting routes to `app`, before the rule that every other route answers only GET. */
 export function mountAct(app: Hono<AppEnv>, { env, token }: Acting): void {
   app.use(ACT_ROUTES, ownPageOnly(token), smallBodyOnly);
-  app.post(ANSWER_PATH, async (c) => {
-    const body = answerIn(await c.req.text());
-    try {
-      const acts = actsOf(c.get("identity"), false);
-      return c.json(await recordAnswer(env, acts, body));
-    } catch (error) {
-      if (!(error instanceof ActRefused)) throw error;
-      const refused: Refused = { error: error.message, command: error.command };
-      return new Response(JSON.stringify(refused), {
-        status: error.status,
-        headers: { "Content-Type": "application/json; charset=utf-8" },
-      });
-    }
-  });
+  /** One act: its address, the schema of its body, and what does it for whoever sent it. */
+  const act = <Body>(
+    path: string,
+    schema: z.ZodType<Body>,
+    done: (identity: Identity, body: Body) => Promise<object>,
+  ) =>
+    app.post(path, async (c) => {
+      const body = bodyIn(schema, await c.req.text());
+      try {
+        return c.json(await done(c.get("identity"), body));
+      } catch (error) {
+        if (error instanceof ActRefused) return refusal(error);
+        throw error;
+      }
+    });
+  act(ANSWER_PATH, AnswerBody, (identity, body) =>
+    recordAnswer(env, actsOf(identity, false), body),
+  );
+  act(START_PATH, StartBody, (identity, body) =>
+    startFor(env, starterOf(identity, false), body),
+  );
   app.all(ACT_ROUTES, () => {
     throw new HttpError(404, "no such act");
   });

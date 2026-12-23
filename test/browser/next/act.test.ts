@@ -8,7 +8,7 @@ import { join } from "node:path";
 import type { Page } from "playwright";
 import { chromium, type Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { ANSWER_PATH } from "../../../src/app/act.js";
+import { ANSWER_PATH, START_PATH } from "../../../src/app/act.js";
 import {
   answers,
   atShipGate,
@@ -192,5 +192,63 @@ describe("a gate answered from the page", () => {
       true,
     );
     expect(await answers(g)).toEqual([]);
+  });
+});
+
+describe("a task started from the page", () => {
+  it("a click on Start task queues it as the person, with its key and criteria, and the page goes to it", async () => {
+    const g = await atShipGate("click-start");
+    const r = await room(g.home, PERSON, { webRoot: PAGE });
+    const context = await browser.newContext({
+      viewport: { width: 1332, height: 1100 },
+    });
+    try {
+      const page = await context.newPage();
+      const changing: string[] = [];
+      page.on("request", (request) => {
+        if (request.method() !== "GET")
+          changing.push(
+            `${request.method()} ${new URL(request.url()).pathname}`,
+          );
+      });
+      const factory = g.taskId;
+      await page.goto(`${r.origin}/`);
+      await page.getByRole("link", { name: "New task" }).first().click();
+      await page.getByLabel("Request").fill("Make the greeting kinder");
+      await page.getByLabel("Ticket").fill("X-kinder");
+      await page
+        .getByLabel("Criteria")
+        .fill("1. It names the reader\n2. No test is removed");
+      await shot(page, "start-typed");
+      await page.getByRole("button", { name: "Start task" }).click();
+      await page.waitForURL(/\/tasks\/t-/);
+      const started = new URL(page.url()).pathname.split("/").at(-1) ?? "";
+      expect(started).not.toBe(factory);
+      await expect
+        .poll(() => page.locator("main").innerText())
+        .toMatch(/Make the greeting kinder/);
+      await shot(page, "start-queued");
+      expect(changing).toEqual([`POST ${START_PATH}`]);
+      const log = await cli(["log", started, "--json"], { home: g.home });
+      const created = JSON.parse(log.out.split("\n")[0] ?? "{}");
+      expect(created.payload).toMatchObject({
+        request: "Make the greeting kinder",
+        ticket: "X-kinder",
+        criteria: [
+          { id: "AC1", text: "It names the reader" },
+          { id: "AC2", text: "No test is removed" },
+        ],
+        actor: { kind: "person", name: "sam", via: "control-room" },
+      });
+      // Queued and no further: the server ran nothing of it.
+      expect(
+        log.out
+          .trim()
+          .split("\n")
+          .some((l) => l.includes('"stage.')),
+      ).toBe(false);
+    } finally {
+      await context.close();
+    }
   });
 });

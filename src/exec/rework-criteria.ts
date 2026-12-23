@@ -160,6 +160,22 @@ function proposalAt(
 }
 
 /**
+ * Why an answer with `choice` at this open gate may not carry criteria; undefined when it may:
+ * it approves a proposal that waits there, or it sends the task back to work. The one rule, for
+ * the answer itself (`gates.ts`) and for whoever asks before answering.
+ */
+export function criteriaRefusalAt(
+  store: Store,
+  gate: GateRecord,
+  choice: string | undefined,
+): string | undefined {
+  const proposal = proposalAnswer(store, gate, choice, true);
+  return proposal === undefined
+    ? reworkCriteriaRefusal(store, gate, choice)
+    : proposal.refused;
+}
+
+/**
  * What an answer at a gate that approves a proposal does to the criteria. `approves` is the
  * proposal when `choice` approves it: the answer then puts the list in force, as it is or with
  * the changes the answer carries. `refused` is why the answer cannot be taken: criteria with an

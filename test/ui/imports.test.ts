@@ -148,7 +148,7 @@ describe("import graph of the control room", () => {
     );
   });
 
-  it("takes from the human-only modules what answers a gate, and nothing else", () => {
+  it("takes from the runtime what its acts call, and nothing else", () => {
     const acting = files(ACT, /\.ts$/);
     expect(reach(acting)).toContain("runtime/human.ts");
     expect(reach(acting)).toContain("runtime/delegate.ts");
@@ -167,14 +167,17 @@ describe("import graph of the control room", () => {
           .map((name) => `${from}: ${name}`),
       )
       .toSorted();
-    expect(taken).toEqual([
+    expect([...new Set(taken)]).toEqual([
       "exec/criteria: criteriaOf",
+      "exec/criteria: parseCriteria",
       "exec/gates: GateAnswerError",
+      "runtime/api: startTask",
       "runtime/delegate: DelegateError",
       "runtime/delegate: answerGateAsDelegate",
       "runtime/human: HumanOnlyError",
       "runtime/human: answerGate",
       "runtime/records: LookupError",
+      "runtime/runtime: FactoryNotRunnableError",
       "runtime/runtime: openRuntime",
     ]);
     // No other form of import hides a name from the list above.

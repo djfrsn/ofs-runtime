@@ -6,11 +6,13 @@
  * answer itself goes through (`src/runtime/delegate-rule.ts`), so there is one list of rights.
  */
 import { randomBytes } from "node:crypto";
-import type { Acts, GateRights, Session } from "../act.js";
+import type { Acts, GateRights, Right, Session } from "../act.js";
+import { CRITERIA_EVENTS, criteriaOnTable } from "../../exec/answerer.js";
+import { criteriaRefusalAt } from "../../exec/rework-criteria.js";
 import { DelegateError, delegateRuleAt } from "../../runtime/delegate-rule.js";
 import { LookupError } from "../../runtime/records.js";
 import { HttpError } from "../../ui/server/http.js";
-import type { Identity } from "./access.js";
+import type { Identity, Starter } from "./access.js";
 import type { Machine } from "./started-by.js";
 import type { FactoryStores } from "./stores.js";
 
@@ -30,11 +32,30 @@ export function actsOf(identity: Identity, readOnly: boolean): Acts {
   return identity.acts ?? { kind: "none", reason: NO_SIGN_IN };
 }
 
-/** The answer of `GET /api/session`: the token goes only to a session that can act. */
-export function sessionOf(acts: Acts, token: string | undefined): Session {
-  return acts.kind === "none" || token === undefined
-    ? { acts }
-    : { acts, token };
+/** As whom a request may start a task on this server, or why it may not. */
+export function starterOf(
+  identity: Identity,
+  readOnly: boolean,
+): Starter | { reason: string } {
+  if (readOnly) return { reason: READ_ONLY };
+  return identity.starts ?? { reason: NO_SIGN_IN };
+}
+
+/** The answer of `GET /api/session`: the token goes only to a session that can do something. */
+export function sessionOf(
+  identity: Identity,
+  readOnly: boolean,
+  token: string | undefined,
+): Session {
+  const acts = actsOf(identity, readOnly);
+  const starter = starterOf(identity, readOnly);
+  const start: Right =
+    "reason" in starter
+      ? { may: false, reason: starter.reason }
+      : { may: true };
+  return (acts.kind === "none" && !start.may) || token === undefined
+    ? { acts, start }
+    : { acts, start, token };
 }
 
 /** The answers of `allowed` the gate declares; every declared one when the rule names none. */
@@ -45,6 +66,18 @@ function choicesOf(
   if (declared === undefined)
     return allowed === undefined ? null : [...allowed];
   return declared.filter((answer) => allowed?.includes(answer) ?? true);
+}
+
+type At = ReturnType<FactoryStores["gate"]>;
+
+/** The rights of a session that may answer with `choices`, and what of the criteria it may change. */
+function answerable({ store, gate }: At, choices: string[] | null): GateRights {
+  const takes = (choice?: string) =>
+    criteriaRefusalAt(store, gate, choice) === undefined;
+  const carrying = choices?.filter(takes) ?? (takes() ? null : []);
+  if (carrying?.length === 0) return { may: true, choices };
+  const list = criteriaOnTable(store.eventsOf(gate.taskId, CRITERIA_EVENTS));
+  return { may: true, choices, criteria: { list, with: carrying } };
 }
 
 /** What a session that acts as `acts` may do at gate `gateId`; 404 for a gate that is not there. */
@@ -68,7 +101,7 @@ export function gateRights(
   if (at.ended)
     return { may: false, reason: `the task of gate ${gate.id} has ended` };
   if (acts.kind === "person")
-    return { may: true, choices: choicesOf(gate.answers, undefined) };
+    return answerable(at, choicesOf(gate.answers, undefined));
   try {
     const rule = delegateRuleAt(machine, at, acts.name);
     const choices = choicesOf(gate.answers, rule.answers);
@@ -77,7 +110,7 @@ export function gateRights(
           may: false,
           reason: `the rule of ${acts.name} for this gate allows only ${rule.answers?.join(", ")}, and the gate takes none of them`,
         }
-      : { may: true, choices };
+      : answerable(at, choices);
   } catch (error) {
     if (error instanceof DelegateError)
       return { may: false, reason: error.message };

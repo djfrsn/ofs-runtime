@@ -89,6 +89,8 @@ export interface Room {
   post(body: string, headers: Record<string, string>): Promise<Sent>;
   /** An answer as the page sends it: its origin, the session's token, JSON. */
   answer(body: unknown, token?: string): Promise<Sent>;
+  /** Any act as the page sends it, to the route at `path`. */
+  act(path: string, body: unknown, token?: string): Promise<Sent>;
   session(): Promise<Session>;
 }
 
@@ -161,18 +163,28 @@ export async function room(
     Session.parse(JSON.parse((await get(SESSION_PATH)).body));
   const post: Room["post"] = (body, headers) =>
     pathless(send(port, "POST", ANSWER_PATH, headers, body));
+  const act: Room["act"] = async (path, body, token) =>
+    pathless(
+      send(
+        port,
+        "POST",
+        path,
+        {
+          Origin: origin,
+          "Content-Type": "application/json",
+          [ACT_TOKEN_HEADER]: token ?? (await session()).token ?? "",
+        },
+        JSON.stringify(body),
+      ),
+    );
   return {
     port,
     origin,
     get,
     post,
     session,
-    answer: async (body, token) =>
-      post(JSON.stringify(body), {
-        Origin: origin,
-        "Content-Type": "application/json",
-        [ACT_TOKEN_HEADER]: token ?? (await session()).token ?? "",
-      }),
+    act,
+    answer: (body, token) => act(ANSWER_PATH, body, token),
   };
 }
 

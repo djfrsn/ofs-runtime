@@ -826,8 +826,8 @@ What it does **not** protect against:
 
 ### Acting from the page (`ofs ui --next`, `ofs start --serve`)
 
-The new control room answers a gate. That is the one thing it changes, and what follows holds it.
-`ofs ui` without `--next` still answers nothing.
+The new control room answers a gate and starts a task. Those are the things it changes, and what
+follows holds them. `ofs ui` without `--next` still changes nothing.
 
 **Who the page acts as** is whoever started its server, with exactly the rights the command line
 would give that process, and nothing the reader of the page types changes it:
@@ -844,8 +844,16 @@ Inside an agent's session `OFS_ACTOR` therefore names the delegate, where in a p
 it names the person. A name that the config does not declare as a delegate may answer nothing, so
 an agent that sets the person's name gains nothing by it.
 
+**Starting a task is not a person's command alone**, on the page as on the command line: `ofs run`
+lets an agent start one, and records it as an agent. So a control room that was started inside a
+coding agent's session, or as a worker of a task, may start a task though it answers no gate, and
+the task's `task.created` carries `{ kind: "agent", name: "agent", via: "control-room" }`; one a
+person started records that person. `--read-only` and an access token refuse it as they refuse an
+answer.
+
 **The session.** `GET /api/session` says which of these the page is (`acts`: `person` or
-`delegate` with the name, or `none` with the reason) and, for a server that may act, a `token`.
+`delegate` with the name, or `none` with the reason), whether it may start a task (`start`: `may`,
+and the reason when not) and, for a server that may do either, a `token`.
 The token is 32 random bytes made when the server starts; it is kept in memory and is never
 logged or written, and a server that is started again has another. `GET
 /api/session/gate/<gate id>` says whether this session may answer one gate and with which of its
@@ -871,12 +879,24 @@ A refusal is `{ "error": …, "command": … }`: the reason, and where there is 
 command that gives the same answer from a terminal. No answer carries a CORS header, no cookie is
 set, `form-action 'none'` stays in the policy, and no answer names a path of this machine.
 
+**Starting a task** is `POST /api/act/start`, behind the same checks. Its body is `factory` (the
+id), `request`, and any of `ticket`, `name` and `criteria`. The criteria are text, in the format of
+a criteria file ([`cli.md`](cli.md)), and never the path of one: the server opens no file a page
+names. The task is created through the function `ofs run --detach` calls, always detached: the
+server queues it and runs no step of it, and the body has no field that could ask it to. The answer
+is the task's id, its factory's id and `runnerAlive`. What the runtime refuses (a key that is not
+one, a factory that requires criteria and got none, a factory that cannot run) is answered 422 in
+its sentence, an unknown factory 404, each with the `ofs run --detach` command for the same task.
+Documents (`--attach`), `--stage`, `--risk`, `--effort` and `--onto` are not taken: a task that
+needs one is started from a terminal.
+
 **What the server does with an answer.** It opens the factory's store for writing, writes the
 answer through the function `ofs answer` calls, and closes the store again; between answers it
 holds every store read-only, as before. It does not run the task: a runner that is alive sees the
 answer and goes on, and the route says whether one is (`runnerAlive`). The code that can do this is
 one folder, `src/app/server/act/`, the only place of the server that may import the runtime's
-human-only modules, and from them only what answers a gate (`test/ui/imports.test.ts`).
+human-only modules, and it takes from the runtime only the names its acts call, which
+`test/ui/imports.test.ts` lists one by one.
 
 **What this does not protect against.** The checks stop another site's page, a form, and a
 well-behaved agent. They are no boundary against a process that runs as the same user: it can

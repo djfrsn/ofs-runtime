@@ -163,7 +163,7 @@ async function createApp(
   }
   app.use(getOnly);
   app.get(SESSION_PATH, (c) =>
-    sendJson(c, sessionOf(actsOf(c.get("identity"), readOnly), token)),
+    sendJson(c, sessionOf(c.get("identity"), readOnly, token)),
   );
   app.get(`${GATE_RIGHTS_PATH}/:gate`, (c) =>
     sendJson(

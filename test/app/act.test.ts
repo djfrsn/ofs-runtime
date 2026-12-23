@@ -118,11 +118,12 @@ describe("who a control room acts as", () => {
       const session = await r.session();
       expect(session.acts.kind).toBe("none");
       expect(JSON.stringify(session.acts)).toContain(why);
-      expect(session.token).toBeUndefined();
       expect(await rights(r, g.gateId)).toMatchObject({ may: false });
-      // Not even with a token: the server made one, and gave it to nobody.
-      const sent = await r.answer({ gate: g.gateId, choice: "approve" }, "x");
+      // Its token is for starting a task (act-start.test.ts): with it too, no gate is answered.
+      expect(session.start).toEqual({ may: true });
+      const sent = await r.answer({ gate: g.gateId, choice: "approve" });
       expect(sent.status).toBe(403);
+      expect(refusal(sent).error).toContain(why);
     }
     // The refusal of the route itself, behind the token: the person-only sentence and the command.
     await expect(
@@ -143,8 +144,10 @@ describe("who a control room acts as", () => {
     const g = await atShipGate("readonly");
     const r = await room(g.home, PERSON, { readOnly: true });
     const session = await r.session();
+    const reason = expect.stringContaining("--read-only");
     expect(session).toEqual({
-      acts: { kind: "none", reason: expect.stringContaining("--read-only") },
+      acts: { kind: "none", reason },
+      start: { may: false, reason },
     });
     expect(await rights(r, g.gateId)).toMatchObject({ may: false });
     for (const method of ["POST", "GET", "PUT"]) {
@@ -245,6 +248,19 @@ describe("an answer from the page", () => {
   it("carries the criteria changes of an answer that sends the task back to work", async () => {
     const w = await waiting({ given: [OLD, "Given no name, it says so."] });
     const r = await room(w.home);
+    // The session is told the list such an answer changes, and which answer may change it: the
+    // rule the answer itself is held to (`criteriaRefusalAt`), asked before anything is sent.
+    expect(await rights(r, w.gateId)).toEqual({
+      may: true,
+      choices: ["ship", "rework"],
+      criteria: {
+        list: [
+          { id: "AC1", text: OLD },
+          { id: "AC2", text: "Given no name, it says so." },
+        ],
+        with: ["rework"],
+      },
+    });
     const sent = await r.answer({
       gate: w.gateId,
       choice: "rework",
