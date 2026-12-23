@@ -6,12 +6,6 @@
   /* What is only spoken in a cell is placed in the box, so it is cut off with the cell. */
   position: relative;
   overflow-x: auto;
-
-  /* A wide table scrolls in its box, and makes nothing around the box wider. */
-  contain: inline-size;
-  min-width: 0;
-  max-width: 100%;
-  box-sizing: border-box;
   padding: var(--ofs-pad-worker-table);
   border: var(--ofs-border-width) solid var(--ofs-line-hairline);
   border-radius: var(--ofs-radius-xl);

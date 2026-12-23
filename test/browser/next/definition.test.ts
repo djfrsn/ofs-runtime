@@ -20,7 +20,7 @@ const AXE = readFileSync(
   "utf8",
 );
 
-const { on } = servedShell();
+const { on, factory } = servedShell();
 
 /** Written out here and not read from the app, so a state that is lost there is missed here. */
 const STATES: [state: string, words: RegExp][] = [
@@ -100,8 +100,7 @@ describe("the sizes of the board", () => {
       const rows = await boxesOf(page, ".kit-file-row");
       expect(new Set(rows.map(({ height }) => height))).toEqual(new Set([28]));
       const [head] = await boxesOf(page, ".kit-file-head");
-      // 64 of the head and the line under it.
-      expect(head?.height).toBe(65);
+      expect(head?.height).toBe(64);
       const numbers = await boxesOf(page, ".kit-code-number");
       expect(new Set(numbers.map(({ width }) => width))).toEqual(new Set([58]));
       const [tree] = await boxesOf(page, ".kit-file-tree");
@@ -142,6 +141,26 @@ describe("the tree by the keyboard", () => {
       await page
         .getByRole("region", { name: "workers/planner/worker.md" })
         .waitFor();
+    });
+  });
+});
+
+describe("over the real server and the fixture home", () => {
+  it("shows the factory file, opens a worker's file from the tree, and names it in the address", async () => {
+    await on(`/${factory("storefront")}/definition`, async (page) => {
+      const main = page.locator("main");
+      await main.locator(".kit-code-line").first().waitFor();
+      expect(await main.locator(".kit-file-head").innerText()).toMatch(
+        /^factory\.yaml\s+\d+ lines/,
+      );
+      const worker = main.locator('.kit-file-tree [title$="/worker.md"]');
+      const name = await worker.first().getAttribute("title");
+      await worker.first().click();
+      await page.getByRole("region", { name: name ?? "" }).waitFor();
+      expect(new URL(page.url()).searchParams.get("file")).toBe(name);
+      // The address alone opens the same file.
+      await page.reload();
+      await page.getByRole("region", { name: name ?? "" }).waitFor();
     });
   });
 });

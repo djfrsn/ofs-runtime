@@ -20,7 +20,7 @@ const AXE = readFileSync(
   "utf8",
 );
 
-const { on } = servedShell();
+const { on, factory } = servedShell();
 
 /** Written out here and not read from the app, so a state that is lost there is missed here. */
 const STATES: [state: string, words: RegExp][] = [
@@ -161,6 +161,30 @@ describe("one worker by the keyboard", () => {
         .waitFor();
       await page.keyboard.press("ArrowRight");
       await page.getByRole("columnheader", { name: "Attempts" }).waitFor();
+    });
+  });
+});
+
+describe("over the real server and the fixture home", () => {
+  it("lists the factory's workers, opens one, and names its tab in the address; its file is the listing's", async () => {
+    await on(`/${factory("storefront")}/workers`, async (page) => {
+      const main = page.locator("main");
+      await main.locator(".kit-plain-table tbody tr").first().waitFor();
+      expect(await main.innerText()).toMatch(/\d+ workers?/);
+      expect(await main.getByRole("alert").count()).toBe(0);
+      const first = main.locator(".kit-plain-table tbody tr a").first();
+      const name = (await first.innerText()).trim();
+      await first.click();
+      await page.getByRole("heading", { level: 1, name }).waitFor();
+      expect(new URL(page.url()).pathname).toContain("/workers/");
+      await page.getByRole("tab", { name: "Definition" }).click();
+      // A worker of the factory has its file in the listing, and its text is shown.
+      await main.locator(".kit-code-line").first().waitFor();
+      expect(new URL(page.url()).searchParams.get("tab")).toBe("definition");
+      await page.getByRole("tab", { name: "Tasks" }).click();
+      await expect
+        .poll(() => new URL(page.url()).searchParams.get("tab"))
+        .toBe("tasks");
     });
   });
 });
