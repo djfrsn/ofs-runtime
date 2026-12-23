@@ -198,7 +198,11 @@ const group = (
       value: median,
       tasks: Array.from({ length: costed }, (_, at) => `t-${key}-${at}`),
     },
-    turnsNotReported: { value: turnsNotReported, tasks: [] },
+    // The first of its tasks is the one whose turns reported none.
+    turnsNotReported: {
+      value: turnsNotReported,
+      tasks: turnsNotReported === 0 ? [] : [`t-${key}-0`],
+    },
   },
 });
 

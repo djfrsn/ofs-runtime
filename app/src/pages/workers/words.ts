@@ -88,7 +88,9 @@ export function costOf(
   const of =
     behind === group.tasks ? `${behind}` : `${behind} of ${group.tasks}`;
   const note = `Median, ${of} ${group.tasks === 1 ? "task" : "tasks"} in 30 days`;
-  return (turnsNotReported.value ?? 0) > 0
+  // A task with no cost at all is not behind the median, and its turns do not lower it.
+  const missing = new Set(turnsNotReported.tasks);
+  return median.tasks.some((task) => missing.has(task))
     ? { text: `≥ ${moneyText(median.value)}`, note: `${note}. ${LOWER_BOUND}` }
     : { text: moneyText(median.value), note };
 }

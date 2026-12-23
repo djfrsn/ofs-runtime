@@ -71,6 +71,6 @@ describe("the cost of a worker's tasks", () => {
     ]);
     expect(group?.tasks).toBe(3);
     expect(group?.cost.median).toEqual({ value: 1, tasks: ["t-1", "t-2"] });
-    expect(group?.cost.turnsNotReported.value).toBe(1);
+    expect(group?.cost.turnsNotReported).toEqual({ value: 1, tasks: ["t-1"] });
   });
 });

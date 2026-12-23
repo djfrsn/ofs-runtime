@@ -5,12 +5,14 @@
  * docs/cli.md): only one that sends the task back to work. That is read from the blueprint the
  * task runs under (the runtime's copy of it) and the task's log: with this choice the runtime
  * itself follows an edge from the gate's stage to a stage the task entered no later than that
- * one (`sent-back.ts`), or the gate declares the answer as a rework.
+ * one (`isBehind`), or the gate declares the answer as a rework.
  */
 import {
   declaredRework,
   GATE_CHOICE_EVENTS,
+  isBehind,
   lastGateChoices,
+  STAGE_START_EVENTS,
 } from "./edge-gate.js";
 import {
   CRITERIA_EVENTS,
@@ -22,7 +24,6 @@ import { overCriteriaLimit } from "./criteria.js";
 import { factoryCopy } from "./factory-copy.js";
 import { factoryState } from "./factory-digest.js";
 import { BlueprintIndex } from "./graph.js";
-import { isBehind } from "./sent-back.js";
 import type { GateRecord, Store } from "./store.js";
 
 /** The blueprint the task runs under, from the runtime's copy; undefined without one. */
@@ -63,7 +64,11 @@ function sendsBack(
   if (target === undefined || target === "end") return false;
   return (
     declaredRework(graph.stage(gate.stage), gate.gate, choice) ||
-    isBehind(store, gate.taskId, gate.stage, target)
+    isBehind(
+      store.eventsOf(gate.taskId, STAGE_START_EVENTS),
+      gate.stage,
+      target,
+    )
   );
 }
 

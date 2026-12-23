@@ -106,9 +106,10 @@ import { chooseByCondition } from "./edge-output.js";
 import {
   declaredRework,
   GATE_CHOICE_EVENTS,
+  isBehind,
   lastGateChoices,
+  STAGE_START_EVENTS,
 } from "./edge-gate.js";
-import { isBehind } from "./sent-back.js";
 import { edgeCondition } from "./edge-when.js";
 import {
   checkFactoryDigest,
@@ -1553,7 +1554,8 @@ export class Executor {
   private sentBack(rs: RunState, pos: Position, target: string): boolean {
     const from = pos.phase.kind === "edges" ? pos.phase.from : undefined;
     if (from === undefined) return false;
-    if (isBehind(this.store, rs.task.id, from, target)) return true;
+    const started = this.store.eventsOf(rs.task.id, STAGE_START_EVENTS);
+    if (isBehind(started, from, target)) return true;
     const stage = this.graph.stage(from);
     const visit = top(pos).results[from]?.visit;
     return Object.values(top(pos).gateAnswers).some(

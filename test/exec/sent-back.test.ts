@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { Executor } from "../../src/exec/executor.js";
 import { FakeAgent, reply, scriptTable } from "../../src/exec/fake-agent.js";
-import { isBehind } from "../../src/exec/sent-back.js";
+import { isBehind, STAGE_START_EVENTS } from "../../src/exec/edge-gate.js";
 import { Store } from "../../src/exec/store.js";
 import { taskNumbers } from "../../src/numbers/task-numbers.js";
 import {
@@ -137,11 +137,14 @@ describe("an answer that takes the next step once more", () => {
       .map((gate) => answerDirection(read, gate));
     expect(gates).toEqual(["back", "on", "on"]);
     // The rule itself: behind is entered first no later than the stage the edge leaves.
-    expect(isBehind(store, task.id, "ship", "implement")).toBe(true);
-    expect(isBehind(store, task.id, "ship", "ship")).toBe(true);
-    expect(isBehind(store, task.id, "ship", "land")).toBe(false);
-    expect(isBehind(store, task.id, "ship", "never-entered")).toBe(false);
-    expect(isBehind(store, task.id, "ship", "end")).toBe(false);
+    const started = store.eventsOf(task.id, STAGE_START_EVENTS);
+    expect(isBehind(started, "ship", "implement")).toBe(true);
+    expect(isBehind(started, "ship", "ship")).toBe(true);
+    expect(isBehind(started, "ship", "land")).toBe(false);
+    expect(isBehind(started, "ship", "never-entered")).toBe(false);
+    expect(isBehind(started, "ship", "end")).toBe(false);
+    // From the landing, the gate's stage is behind: an edge back to it would be a send-back.
+    expect(isBehind(started, "land", "ship")).toBe(true);
     store.close();
   });
 });

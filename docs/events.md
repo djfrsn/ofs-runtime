@@ -166,8 +166,9 @@ the message:
 (`x-ofs.rework`, [execution.md](execution.md#gates)): a human sent the work
 back to be done again. An edge to a stage first entered after `from` is the
 next step taken once more (a failed landing tried again) and is not marked.
-Logs written before 2026-12-23 mark that edge too, since back was then any
-stage the task had been in (D-real-data-faults-1); they are read as they are.
+A log written by runtime 0.2.8 or an earlier one marks that edge too, since
+back was then any stage the task had been in (D-real-data-faults-1); it is read
+as it is.
 
 `how` says who decided: `code` (the only edge), `model` (the scope worker chose
 `choice` of `options`), or `output` (a condition on a stage's output or on the
