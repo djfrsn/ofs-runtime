@@ -151,7 +151,8 @@ shows how a plugin keeps a state, though its process ends after a delivery and r
   minutes it has waited, is made by a function of the example that its tests hold against the
   [contribution contract](design/contributions.md) and that nothing else calls. Until the host shows
   views, `ofs plugin records example.notifier --factory <f>` lists the records, newest first and
-  without how long.
+  without how long. It stops at 50, done ones included, and then says which `--limit` shows them all,
+  the longest wait among them.
 
 It notifies nobody: the host has no settings for a plugin and runs no command for one. Two gaps show
 in its records: a retry is not published, so a retried task stays `wait.failed` until its next gate or

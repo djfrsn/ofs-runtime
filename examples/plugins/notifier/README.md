@@ -17,7 +17,8 @@ ofs plugin records example.notifier --factory <factory>
 ```
 
 The last command lists the records once the runner (`ofs start`) has delivered events. It lists them
-newest first, the ones that are done too:
+newest first, the ones that are done too, and stops at 50 unless `--limit` says otherwise, so a long
+wait may need a higher limit to be seen:
 
 | Kind | Status | Meaning |
 | --- | --- | --- |
