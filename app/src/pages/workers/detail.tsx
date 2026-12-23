@@ -8,7 +8,7 @@ import { Stack } from "../../kit/layout.tsx";
 import { PageHead } from "../../kit/page-head.tsx";
 import { Tabs } from "../../kit/tabs.tsx";
 import { Tooltip } from "../../kit/tooltip.tsx";
-import { WorkerHead, WorkerPill } from "../../kit/worker-parts.tsx";
+import { WorkerHead, WorkerPill } from "../../kit/worker-card.tsx";
 import { pageAddress } from "../../shell/address.ts";
 import { useServices } from "../../shell/services.ts";
 import {
@@ -172,6 +172,8 @@ function Shown(props: {
             <WorkerPill text={valid.text} tone={valid.tone} />
           </WorkerHead>
           <Tabs
+            look="page"
+            of="place"
             label={`Views of ${worker.id}`}
             value={tabIn(address)}
             onChange={go}

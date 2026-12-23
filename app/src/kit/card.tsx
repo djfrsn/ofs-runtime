@@ -27,6 +27,11 @@ export function Section(props: {
    * rows reach from edge to edge, with a line between them; what is no row stands in a `Words`.
    */
   readonly look?: "list" | "thing" | "group" | "rows";
+  /**
+   * The room around what a box holds, where a board has less than a box has: `rows` for rows that
+   * have room of their own at the sides, `even` for the same on every side.
+   */
+  readonly inset?: "rows" | "even";
   /** What stands right after the title: how many, or what is so. */
   readonly beside?: ReactNode;
   /** A quieter line under the title. */
@@ -59,6 +64,7 @@ export function Section(props: {
       aria-labelledby={name === undefined ? id : undefined}
       className={look === "group" ? "kit-section" : "kit-box kit-section"}
       data-look={look}
+      data-inset={props.inset}
     >
       <div className="kit-section-head">
         {before === undefined ? (
