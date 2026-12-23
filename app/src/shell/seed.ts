@@ -2,7 +2,7 @@
  * A made-up server for the shell, in each state it can be in: what the workbench
  * (`/workbench/shell?state=<id>`), the unit tests and the browser tests draw. Every name in it is
  * made up. It answers as the server's API does, so the shell under it is the one people use. The
- * states of a page, and its answers, are in the page's folder and come here by `pages/benches.ts`;
+ * states of a page, and its answers, are in the page's folder and come here by `pages/benches.ts`, which finds them;
  * each is at `<page>/<state>`.
  */
 import type { OverviewResponse } from "../../../src/ui/server/api-types.ts";
@@ -16,7 +16,7 @@ import {
 } from "../data/made-up.ts";
 import type { Ask } from "../data/reads.ts";
 import type { PageBench, PageState } from "../pages/bench.ts";
-import * as benches from "../pages/benches.ts";
+import { BENCHES } from "../pages/benches.ts";
 import type { PluginPage } from "./navigation.ts";
 import type { Addresses, Services } from "./services.ts";
 
@@ -336,7 +336,7 @@ const OPENS_AFTER_MS = 400;
 export function seededServer(
   id: string,
   /** The states of the pages that are built, unless a test gives others. */
-  pages: Readonly<Record<string, PageBench>> = benches,
+  pages: Readonly<Record<string, PageBench>> = BENCHES,
 ): SeededServer | undefined {
   const state = differenceOf(id, pages);
   if (state === undefined) return undefined;

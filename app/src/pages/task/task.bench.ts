@@ -3,7 +3,7 @@ import type { PageBench } from "../bench.ts";
 import { STATES } from "./seed.ts";
 import { EARLY_STATES } from "./seed-early.ts";
 
-export const TASK_BENCH: PageBench = new Map([
+export const BENCH: PageBench = new Map([
   ["waiting", { name: "Waiting at a gate", ...STATES.waiting }],
   ["running", { name: "Running", ...STATES.running }],
   ["resumed", { name: "Running on, after a gate", ...EARLY_STATES.resumed }],

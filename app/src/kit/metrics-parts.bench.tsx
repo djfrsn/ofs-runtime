@@ -3,7 +3,11 @@
  * of its own, the parts of a whole and counts by name as bars, a table of a few numbers, rows that
  * open, the row of filters, and a tab of the design that is not built.
  */
-import { type BenchState, useHeld } from "../workbench/bench.tsx";
+import {
+  type BenchSection,
+  type BenchState,
+  useHeld,
+} from "../workbench/bench.tsx";
 import { Grid, Stack } from "./layout.tsx";
 import {
   Figures,
@@ -103,7 +107,7 @@ function Filters() {
   );
 }
 
-export const METRICS_PARTS_STATES: readonly BenchState[] = [
+const METRICS_PARTS_STATES: readonly BenchState[] = [
   {
     name: "Kpi, a change for the better and for the worse",
     draw: () => (
@@ -294,4 +298,16 @@ export const METRICS_PARTS_STATES: readonly BenchState[] = [
   },
   { name: "Tabs, one not built yet", draw: () => <Chosen /> },
   { name: "Pill tabs, one not built yet", draw: () => <Chosen look="pill" /> },
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  {
+    id: "metrics-parts",
+    title: "Metric parts",
+    // After the chart, where it stood in the list.
+    order: 395,
+    states: METRICS_PARTS_STATES,
+    // Cards of a page: none of them stands in a card.
+    on: ["window"],
+  },
 ];

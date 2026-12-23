@@ -5,7 +5,7 @@ import { NUMBER_DEFINITIONS } from "../../../../src/numbers/report.ts";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { definitionsOf, TABS } from "./measures.ts";
-import { METRICS_BENCH } from "./metrics.bench.ts";
+import { BENCH } from "./metrics.bench.ts";
 import { tasksPlace } from "./parts.tsx";
 
 beforeEach(() => void vi.useFakeTimers());
@@ -73,7 +73,7 @@ test.each(STATES)(
 );
 
 test("no state of the workbench is missing from the test above", () => {
-  expect(STATES.map(([state]) => state)).toEqual([...METRICS_BENCH.keys()]);
+  expect(STATES.map(([state]) => state)).toEqual([...BENCH.keys()]);
 });
 
 test("the cards are the board's, in its order", async () => {

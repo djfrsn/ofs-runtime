@@ -1,4 +1,8 @@
-import type { BenchState } from "../workbench/bench.tsx";
+import {
+  type BenchState,
+  type BenchSection,
+  ANYWHERE,
+} from "../workbench/bench.tsx";
 import { Button } from "./button.tsx";
 import { Card, Divider, Section } from "./card.tsx";
 import { Tile } from "./icon.tsx";
@@ -6,7 +10,7 @@ import { Stack } from "./layout.tsx";
 import { CountPill } from "./pill.tsx";
 import { LONG } from "./samples.ts";
 
-export const CARD_STATES: readonly BenchState[] = [
+const CARD_STATES: readonly BenchState[] = [
   { name: "card", draw: () => <Card>Two checks ran and both passed.</Card> },
   { name: "card, long text", draw: () => <Card>{LONG}</Card> },
   { name: "card, empty", draw: () => <Card>{null}</Card> },
@@ -127,5 +131,15 @@ export const CARD_STATES: readonly BenchState[] = [
         Below
       </Card>
     ),
+  },
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  {
+    id: "card",
+    title: "Card and section",
+    order: 160,
+    states: CARD_STATES,
+    ...ANYWHERE,
   },
 ];

@@ -1,4 +1,4 @@
-import type { BenchState } from "../workbench/bench.tsx";
+import { type BenchState, type BenchSection } from "../workbench/bench.tsx";
 import { Button } from "./button.tsx";
 import { FirstUse } from "./first-use.tsx";
 import { Icon } from "./icon.tsx";
@@ -17,7 +17,7 @@ const actions = (
   </>
 );
 
-export const FIRST_USE_STATES: readonly BenchState[] = [
+const FIRST_USE_STATES: readonly BenchState[] = [
   {
     name: "With the ways on and what will do the work",
     draw: () => (
@@ -54,4 +54,8 @@ export const FIRST_USE_STATES: readonly BenchState[] = [
       />
     ),
   },
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  { id: "first-use", title: "FirstUse", order: 470, states: FIRST_USE_STATES },
 ];

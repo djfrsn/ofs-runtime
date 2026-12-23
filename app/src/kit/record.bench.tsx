@@ -1,4 +1,8 @@
-import { type BenchState, useHeld } from "../workbench/bench.tsx";
+import {
+  type BenchState,
+  useHeld,
+  type BenchSection,
+} from "../workbench/bench.tsx";
 import { Chip, StatusPill } from "./pill.tsx";
 import {
   FactCode,
@@ -51,7 +55,7 @@ function Tabs({ name }: { readonly name: string }) {
   );
 }
 
-export const RECORD_STATES: readonly BenchState[] = [
+const RECORD_STATES: readonly BenchState[] = [
   {
     name: "head",
     draw: () => (
@@ -176,4 +180,9 @@ export const RECORD_STATES: readonly BenchState[] = [
       </OverCard>
     ),
   },
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  // After the parts of Metrics, where it stood in the list.
+  { id: "record", title: "Record", order: 396, states: RECORD_STATES },
 ];

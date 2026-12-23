@@ -1,4 +1,8 @@
-import { type BenchState, useHeld } from "../workbench/bench.tsx";
+import {
+  type BenchState,
+  useHeld,
+  type BenchSection,
+} from "../workbench/bench.tsx";
 import { Button } from "./button.tsx";
 import { Stack } from "./layout.tsx";
 import { Progress } from "./progress.tsx";
@@ -22,7 +26,7 @@ function Steps(props: { readonly look: "bar" | "segments" }) {
   );
 }
 
-export const PROGRESS_STATES: readonly BenchState[] = [
+const PROGRESS_STATES: readonly BenchState[] = [
   { name: "Bar", draw: () => <Steps look="bar" /> },
   { name: "Segments", draw: () => <Steps look="segments" /> },
   {
@@ -41,4 +45,8 @@ export const PROGRESS_STATES: readonly BenchState[] = [
     name: "Long text",
     draw: () => <Progress label={LONG} done={2} total={5} />,
   },
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  { id: "progress", title: "Progress", order: 270, states: PROGRESS_STATES },
 ];

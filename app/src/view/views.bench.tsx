@@ -4,7 +4,7 @@
  */
 import { checkView } from "../../../src/app/view.ts";
 import { Stack } from "../kit/layout.tsx";
-import type { BenchState } from "../workbench/bench.tsx";
+import { type BenchState, type BenchSection } from "../workbench/bench.tsx";
 import { View, ViewRefused, type ViewState, ViewSummary } from "./view.tsx";
 
 const FILES = import.meta.glob<unknown>("./fixtures/*.view.json", {
@@ -45,6 +45,17 @@ function statesOf(file: string, given: unknown): BenchState[] {
   }));
 }
 
-export const VIEW_STATES: readonly BenchState[] = Object.entries(FILES).flatMap(
+const VIEW_STATES: readonly BenchState[] = Object.entries(FILES).flatMap(
   ([path, given]) => statesOf(path.slice(path.lastIndexOf("/") + 1), given),
 );
+
+export const SECTIONS: readonly BenchSection[] = [
+  // Not a component: views as data, each drawn from its file.
+  {
+    id: "views",
+    title: "Views",
+    order: 410,
+    states: VIEW_STATES,
+    on: ["window"],
+  },
+];

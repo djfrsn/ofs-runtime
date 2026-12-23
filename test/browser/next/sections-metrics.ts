@@ -1,12 +1,12 @@
 /**
  * What the Metrics page added to the workbench: the section of its kit parts, and the page's
- * own states. Written out here and not read from the app, so a state that is lost there is missed.
+ * own states. `sections.ts` finds this file. Written out here and not read from the app, so a state that is lost there is missed.
  */
 import type { DrawnSection } from "./sections.js";
-import { withImprovement } from "./sections-improvement.js";
 
 const PARTS = {
   id: "metrics-parts",
+  live: true,
   surfaces: ["window"],
   states: [
     "Kpi, a change for the better and for the worse",
@@ -46,12 +46,4 @@ const PAGE = {
   ],
 };
 
-/**
- * The sections with those of the pages: the parts of Metrics after the chart, as the workbench
- * lists them, and the pages by their ids in order, as the workbench lists them: Metrics after Self-improvement.
- */
-export function withPages(sections: DrawnSection[]): DrawnSection[] {
-  const at = sections.findIndex(({ id }) => id === "chart") + 1;
-  const parts = [...sections.slice(0, at), PARTS, ...sections.slice(at)];
-  return [...withImprovement(parts), PAGE];
-}
+export const SECTIONS: DrawnSection[] = [PARTS, PAGE];

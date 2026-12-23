@@ -1,6 +1,10 @@
 import { Link } from "../kit/link.tsx";
-import * as benches from "../pages/benches.ts";
-import type { BenchState, Surface } from "../workbench/bench.tsx";
+import { BENCHES } from "../pages/benches.ts";
+import {
+  type BenchState,
+  type Surface,
+  type BenchSection,
+} from "../workbench/bench.tsx";
 import { OWN_PAGES } from "./navigation.ts";
 import { pageStateId, SEEDS } from "./seed.ts";
 
@@ -18,16 +22,27 @@ const linksTo = (
     ),
   }));
 
-export const SHELL_STATES = linksTo(SEEDS);
+const SHELL_STATES = linksTo(SEEDS);
 
 const WINDOW: readonly Surface[] = ["window"];
 
+/** Every page section has this place, after the frame's: among themselves they stand by id. */
+const PAGES_ORDER = 430;
+
 /** A section for each page that is built, with the states of its folder. */
-export const PAGE_SECTIONS = Object.entries(benches).map(([page, bench]) => ({
+const PAGE_SECTIONS = Object.entries(BENCHES).map(([page, bench]) => ({
   id: page,
   title: OWN_PAGES.find(({ id }) => id === page)?.label ?? page,
+  order: PAGES_ORDER,
   states: linksTo(
     [...bench].map(([id, state]) => [pageStateId(page, id), state]),
   ),
   on: WINDOW,
 }));
+
+export const SECTIONS: readonly BenchSection[] = [
+  // Not a component: the frame around every page, each state on a page of its own.
+  { id: "shell", title: "Shell", order: 420, states: SHELL_STATES, on: WINDOW },
+  // Each page that is built, in the frame.
+  ...PAGE_SECTIONS,
+];

@@ -1,6 +1,6 @@
 /**
- * What the workbench must draw of the Blueprint and of the kit parts it brought: a part of
- * `sections.ts`, in a file of its own. Written out here and not read from the app.
+ * What the workbench must draw of the Blueprint and of the kit parts it brought: in a file
+ * of its own, which `sections.ts` finds. Written out here and not read from the app.
  */
 import type { DrawnSection } from "./sections.js";
 
@@ -48,7 +48,7 @@ const BLUEPRINT_KIT = [
 ];
 
 /** The page, its states as links. */
-export const BLUEPRINT_PAGE = {
+const BLUEPRINT_PAGE = {
   id: "blueprint",
   surfaces: ["window"],
   states: [
@@ -75,8 +75,4 @@ export const BLUEPRINT_PAGE = {
   ],
 };
 
-/** The sections that end the list, with the Blueprint's parts after the last. */
-export const withBlueprint = (last: DrawnSection[]): DrawnSection[] => [
-  ...last,
-  ...BLUEPRINT_KIT,
-];
+export const SECTIONS: DrawnSection[] = [...BLUEPRINT_KIT, BLUEPRINT_PAGE];

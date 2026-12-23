@@ -1,0 +1,28 @@
+/**
+ * What the workbench must draw of the Dashboard: its states, as links to a page of their own.
+ * `sections.ts` finds this file; `dashboard.test.ts` has what is drawn there.
+ */
+import type { DrawnSection } from "./sections.js";
+
+export const SECTIONS: DrawnSection[] = [
+  {
+    id: "dashboard",
+    surfaces: ["window"],
+    states: [
+      "Nothing waiting",
+      "One of each kind waiting",
+      "Fifty waiting",
+      "No factory",
+      "One factory",
+      "Six factories",
+      "A factory that cannot run",
+      "A factory whose files do not validate",
+      "A factory that cannot be shown",
+      "Runner not running",
+      "Long names",
+      "A server that does not say everything",
+      "Loading",
+      "Unavailable",
+    ],
+  },
+];

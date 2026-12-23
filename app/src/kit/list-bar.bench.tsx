@@ -1,4 +1,9 @@
-import { type BenchState, touched, useHeld } from "../workbench/bench.tsx";
+import {
+  type BenchState,
+  touched,
+  useHeld,
+  type BenchSection,
+} from "../workbench/bench.tsx";
 import { Button } from "./button.tsx";
 import { Icon } from "./icon.tsx";
 import {
@@ -89,7 +94,7 @@ const Whole = () => (
   </ListPage>
 );
 
-export const LIST_BAR_STATES: readonly BenchState[] = [
+const LIST_BAR_STATES: readonly BenchState[] = [
   ...touched("bar", () => <Bar />),
   { name: "bar, narrowed", draw: () => <Bar stage="spec" text="checkout" /> },
   {
@@ -102,4 +107,8 @@ export const LIST_BAR_STATES: readonly BenchState[] = [
   },
   ...touched("buttons beside a title", () => <Actions />),
   { name: "tabs, bar and list of a page", draw: () => <Whole /> },
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  { id: "list-bar", title: "ListBar", order: 450, states: LIST_BAR_STATES },
 ];

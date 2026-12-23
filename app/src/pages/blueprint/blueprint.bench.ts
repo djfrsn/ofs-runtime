@@ -2,4 +2,4 @@
 import type { PageBench } from "../bench.ts";
 import { STATES } from "./seed.ts";
 
-export const BLUEPRINT_BENCH: PageBench = new Map(STATES);
+export const BENCH: PageBench = new Map(STATES);

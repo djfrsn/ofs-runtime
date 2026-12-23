@@ -1,4 +1,4 @@
-import type { BenchState } from "../workbench/bench.tsx";
+import { type BenchState, type BenchSection } from "../workbench/bench.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
 import { PlainPill } from "./record.tsx";
 import {
@@ -16,7 +16,7 @@ import {
   WorkerLine,
 } from "./stage-list.tsx";
 
-export const STAGE_LIST_STATES: readonly BenchState[] = [
+const STAGE_LIST_STATES: readonly BenchState[] = [
   {
     name: "every row",
     draw: (surface) => (
@@ -140,5 +140,15 @@ export const STAGE_LIST_STATES: readonly BenchState[] = [
         <EventLine icon="cross" text={LONG} fail from={UNBROKEN} />
       </StageList>
     ),
+  },
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  // After the parts of Metrics, where it stood in the list.
+  {
+    id: "stage-list",
+    title: "StageList",
+    order: 397,
+    states: STAGE_LIST_STATES,
   },
 ];

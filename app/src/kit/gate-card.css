@@ -1,4 +1,5 @@
 @import "./kit.css";
+@import "../styles/tokens/parts/gate-card.css";
 
 .ofs-gate {
   overflow: hidden;

@@ -1,4 +1,4 @@
-import type { BenchState } from "../workbench/bench.tsx";
+import { type BenchState, type BenchSection } from "../workbench/bench.tsx";
 import { type LongRow, LongRows } from "./long-rows.tsx";
 import { LONG, TASKS, UNBROKEN } from "./samples.ts";
 
@@ -122,11 +122,15 @@ const many = Array.from({ length: 250 }, (_, round) =>
   })),
 ).flat();
 
-export const LONG_ROWS_STATES: readonly BenchState[] = [
+const LONG_ROWS_STATES: readonly BenchState[] = [
   { name: "Rest", draw: listOf(ROWS) },
   { name: "Hover", force: "hover", draw: listOf(ROWS.slice(0, 3)) },
   { name: "Focus", force: "focus", draw: listOf(ROWS.slice(0, 3)) },
   { name: "Pressed", force: "pressed", draw: listOf(ROWS.slice(0, 3)) },
   { name: "Long text", draw: listOf(long) },
   { name: "Two thousand rows", only: "window", draw: listOf(many) },
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  { id: "long-rows", title: "LongRows", order: 460, states: LONG_ROWS_STATES },
 ];

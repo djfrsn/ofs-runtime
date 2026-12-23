@@ -1,8 +1,12 @@
-import { type BenchState, touched } from "../workbench/bench.tsx";
+import {
+  type BenchState,
+  touched,
+  type BenchSection,
+} from "../workbench/bench.tsx";
 import { Banner } from "./banner.tsx";
 import { LONG, TASKS } from "./samples.ts";
 
-export const BANNER_STATES: readonly BenchState[] = [
+const BANNER_STATES: readonly BenchState[] = [
   ...touched("fix", () => (
     <Banner
       tone="fix"
@@ -24,4 +28,8 @@ export const BANNER_STATES: readonly BenchState[] = [
     name: "long text",
     draw: () => <Banner tone="fix" text={LONG} detail={LONG} to={TASKS} />,
   },
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  { id: "banner", title: "Banner", order: 330, states: BANNER_STATES },
 ];

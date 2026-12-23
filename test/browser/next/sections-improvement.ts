@@ -1,12 +1,11 @@
 /**
  * What the workbench must draw of the Self-improvement page and of the parts made for it, in a file
- * of its own so that the list of every section stays short: `sections.ts` puts them in their places.
+ * of its own, which `sections.ts` finds.
  */
 import type { DrawnSection } from "./sections.js";
 
 const PAPER = ["window", "card"];
 
-/** After `Disclosure`, as the workbench has them. */
 const PARTS: DrawnSection[] = [
   {
     id: "page-head",
@@ -80,8 +79,4 @@ const PAGE: DrawnSection = {
   ],
 };
 
-/** The sections with the parts after `disclosure` and the page last. */
-export function withImprovement(sections: DrawnSection[]): DrawnSection[] {
-  const at = sections.findIndex(({ id }) => id === "disclosure") + 1;
-  return [...sections.slice(0, at), ...PARTS, ...sections.slice(at), PAGE];
-}
+export const SECTIONS: DrawnSection[] = [...PARTS, PAGE];
