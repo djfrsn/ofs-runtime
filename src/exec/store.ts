@@ -39,6 +39,7 @@ import {
 import { shortId } from "./ids.js";
 import type {
   FailedInRow,
+  PollCounts,
   PollKeep,
   PollRecord,
   RecentPolls,
@@ -1289,6 +1290,31 @@ export class Store {
     });
   }
 
+  /** The word `claimantId` made, or undefined when no claim was ever asked for. Reads only. */
+  claimant(): string | undefined {
+    if (!this.hasPollTable("trigger_claimant")) return undefined;
+    const held = this.db
+      .prepare("SELECT id FROM trigger_claimant LIMIT 1")
+      .get();
+    return held === undefined ? undefined : str(held["id"]);
+  }
+
+  /**
+   * How many polls of `automation` the log keeps that started at `since` (clock ms) or later, and
+   * how many of them failed: counted by the database, no record is read. Reads only.
+   */
+  pollCounts(automation: string, since: number): PollCounts {
+    if (!this.hasPollLog()) return { polls: 0, failed: 0 };
+    const row = this.db
+      .prepare(
+        `SELECT COUNT(*) AS polls,
+                COALESCE(SUM(json_extract(body, '$.result') = 'failed'), 0) AS failed
+           FROM trigger_polls WHERE automation = ? AND at >= ?`,
+      )
+      .get(automation, since);
+    return { polls: num(row?.["polls"]), failed: num(row?.["failed"]) };
+  }
+
   /**
    * The tasks `automation`'s poll trigger started for an item it claimed, oldest first, read from
    * the event log as `triggerKeys` reads it.
@@ -1410,6 +1436,19 @@ export class Store {
         .get(automation)?.["n"],
     );
     return { polls: rows.map((r) => parse<PollRecord>(r["body"])), total };
+  }
+
+  /** The newest kept poll of `automation` that started a task, if one did. Reads only. */
+  lastStartingPoll(automation: string): PollRecord | undefined {
+    if (!this.hasPollLog()) return undefined;
+    const row = this.db
+      .prepare(
+        `SELECT body FROM trigger_polls
+          WHERE automation = ? AND json_array_length(json_extract(body, '$.started')) > 0
+          ORDER BY seq DESC LIMIT 1`,
+      )
+      .get(automation);
+    return row === undefined ? undefined : parse<PollRecord>(row["body"]);
   }
 
   /**
