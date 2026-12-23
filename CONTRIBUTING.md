@@ -57,6 +57,7 @@ task itself.
 | `src/deliver`, `src/identity` | The push and the pull request, and the GitHub identity a delivery acts as |
 | `src/registry`, `src/runtime` | The machine config, factory selection, the runtime assembly |
 | `src/cli`, `src/mcp` | The `ofs` command and the MCP server |
+| `src/doctor` | The checks of `ofs doctor`, for the command and the control room |
 | `src/measure` | Scorers and benchmarks |
 | `src/autonomy` | The policy of a gate, which changes need no person: recorded only ([`docs/autonomy.md`](docs/autonomy.md)) |
 | `src/documents` | Documents attached to a task: the rules, the events, the prompt section, HTML to text |
