@@ -698,6 +698,9 @@ stages:
   (`ofs answer <gate> rework --text "D2: retry takes the flag too"`); the next visit is given
   that text and the list. The record notes the gates whose answer named a decision (`namedIn`).
 
+The numbers report counts them per task and per group: decisions recorded, and how many an
+answer named ([`ui.md`](ui.md), "Numbers").
+
 A stage that does not declare the setting is as it was: its prompt, its outputs and its events
 are unchanged, and an output it happens to call `decisions` is no record. The setting is refused
 on a stage that holds nested stages and beside `x-ofs.run`, `x-ofs.review` and `x-ofs.deliver`
