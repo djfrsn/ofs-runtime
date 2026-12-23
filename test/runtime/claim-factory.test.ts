@@ -52,8 +52,11 @@ class Turns {
   private at = 0;
   private readonly ended = new Set<string>();
   private waiting: Array<() => void> = [];
+  private readonly order: readonly string[];
 
-  constructor(private readonly order: readonly string[]) {}
+  constructor(order: readonly string[]) {
+    this.order = order;
+  }
 
   async take(who: string): Promise<void> {
     for (;;) {
@@ -84,6 +87,7 @@ function apiOf(
   login: string,
   turns: Turns,
   stale = false,
+  association = "MEMBER",
 ): ClaimApi {
   return {
     comments: async () => {
@@ -94,7 +98,7 @@ function apiOf(
     },
     comment: async (_number, body) => {
       await turns.take(login);
-      issue.add(login, body);
+      issue.add(login, body, association);
     },
     remove: async (id) => {
       await turns.take(login);
@@ -228,6 +232,20 @@ describe("the claim on an issue", () => {
         branch: "ofs/I-7",
       }),
     ).toEqual({ claimed: true });
+  });
+
+  it("leaves no comment behind when the claimant's own account has no access", async () => {
+    const issue = new Issue();
+    const ask = { number: 7, claimant: "guest/r-guest", branch: "ofs/I-7" };
+    // Asked at every poll: each time the claim is refused with the reason, and nothing stays.
+    for (const _poll of [1, 2, 3]) {
+      await expect(
+        claim(apiOf(issue, "guest", new Turns([]), false, "NONE"), ask),
+      ).rejects.toThrow(
+        "the account guest is not an owner, member or collaborator",
+      );
+      expect(issue.comments).toEqual([]);
+    }
   });
 
   it("cannot decide when a claimant's second read does not show the other's earlier claim", async () => {

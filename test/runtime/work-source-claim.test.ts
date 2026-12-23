@@ -387,14 +387,15 @@ describe("a claim that cannot be made", () => {
   });
 });
 
-describe("the second guard: one branch per item", () => {
-  const run = (file: string, args: readonly string[], cwd: string) =>
-    new Promise<{ code: number; stdout: string; stderr: string }>((resolve) => {
-      execFile(file, [...args], { cwd }, (error, stdout, stderr) => {
-        resolve({ code: error === null ? 0 : 1, stdout, stderr });
-      });
+/** Runs git as the delivery's push does, and gives its exit and output. */
+const run = (file: string, args: readonly string[], cwd: string) =>
+  new Promise<{ code: number; stdout: string; stderr: string }>((resolve) => {
+    execFile(file, [...args], { cwd }, (error, stdout, stderr) => {
+      resolve({ code: error === null ? 0 : 1, stdout, stderr });
     });
+  });
 
+describe("the second guard: one branch per item", () => {
   /** A clone of the remote with one commit of its own on the item's branch. */
   function cloneWithWork(remote: string, who: string): string {
     const dir = join(temp(`clone-${who}`), "app");

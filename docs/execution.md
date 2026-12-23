@@ -1433,6 +1433,7 @@ asked for at every poll until the item's task exists.
 | `claimed: false` | Starts nothing. The poll's record lists the item under `skipped` with `by` and `since`, `ofs start` prints `skipped issue-3 (claimed by … since …)`, and `ofs triggers <automation>` shows it. The item is not marked seen: it is asked for again at the next poll, and starts here once the claim is gone |
 | A non-zero exit, a timeout, an answer that is not one such object | Starts nothing; the item is logged as refused with the reason (`the claim command exited with code 3`) and asked for again at the next poll |
 | The item has no `ticket`, or one that is no ticket key | Refused before the claim command runs, so nothing is written into the source |
+| `claimed: true`, and the factory then refuses the item (no `criteria` where it requires them) | Logged as refused, as without a claim. The claim stands: the item is this runtime's to start once the item is corrected |
 
 A skipped item has no task, so it is in no task's events: the poll log is where it is recorded.
 
@@ -1461,6 +1462,10 @@ the branch is not pushed when the task starts.
   issues: delete the claim comment). The item then goes through the same claim as any new one,
   and exactly one of the runtimes polling it starts it. `since` in the skipped line is what tells
   a person a claim is old.
+- If the runtime that is gone had already pushed `ofs/<ticket>`, the person deletes or renames
+  that branch on the remote too. Left there, it refuses the next holder's delivery
+  (`remote-moved`), every time: that is the second guard doing its work on a claim that was
+  released by hand.
 
 A claim taken over by a timer is not built: it would need a sign of life every runtime writes
 into the tracker, and it would start a second task for work whose owner was only waiting.

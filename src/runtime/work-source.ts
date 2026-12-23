@@ -15,11 +15,11 @@
  * the same answer to the claimant that already holds the item: a runtime that died between its
  * claim and its `task.created` then starts the task, once.
  */
+import { ticketKeyProblem } from "../deliver/tracker.js";
 import { claimedBranchName } from "../exec/task-branch.js";
 import type { CommandResult } from "../exec/commands.js";
 import type { PollSkipped } from "../exec/poll-types.js";
-import { ticketKeyProblem } from "../deliver/tracker.js";
-import { isObject, isString } from "../load/json.js";
+import { z } from "zod";
 import type { PollItem } from "./poll-items.js";
 
 /** Longest name of a claim's holder, in characters: it is printed on one line. */
@@ -40,7 +40,7 @@ export interface ClaimRequest {
 }
 
 /** The claim could not be made or its answer not read: the item starts nothing at this poll. */
-export class ClaimError extends Error {
+class ClaimError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "ClaimError";
@@ -79,12 +79,18 @@ export function claimBranch(item: PollItem): string {
   return claimedBranchName(item.ticket);
 }
 
-/** One line of plain text a person can read in a list, or undefined. */
-function oneLine(value: unknown): string | undefined {
-  if (!isString(value)) return undefined;
-  const text = value.replace(/\s+/g, " ").trim();
+/** One line of plain text a person can read in a list; undefined for none. */
+function oneLine(value: string | undefined): string | undefined {
+  const text = (value ?? "").replace(/\s+/g, " ").trim();
   return text === "" ? undefined : text.slice(0, MAX_HOLDER_CHARS);
 }
+
+/** What a claim command prints; other fields are not read. */
+const answerSchema = z.object({
+  claimed: z.boolean(),
+  by: z.string().optional(),
+  since: z.string().optional(),
+});
 
 /**
  * The answer a claim command gave. Its output is data and never an instruction: one JSON object
@@ -111,17 +117,18 @@ export function claimAnswer(
   } catch {
     throw new ClaimError("the claim command did not print one JSON object");
   }
-  if (!isObject(value) || typeof value["claimed"] !== "boolean")
+  const answer = answerSchema.safeParse(value).data;
+  if (answer === undefined)
     throw new ClaimError(
-      "the claim command's answer has no `claimed` that is true or false",
+      "the claim command's answer is not an object with `claimed` (true or false) and, when false, `by` (a string)",
     );
-  if (value["claimed"]) return { claimed: true };
-  const by = oneLine(value["by"]);
+  if (answer.claimed) return { claimed: true };
+  const by = oneLine(answer.by);
   if (by === undefined)
     throw new ClaimError(
       "the claim command's answer says the item is not claimed here and does not say `by` whom",
     );
-  const since = oneLine(value["since"]);
+  const since = oneLine(answer.since);
   return since === undefined
     ? { claimed: false, by }
     : { claimed: false, by, since };

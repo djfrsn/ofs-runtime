@@ -30,7 +30,14 @@ claimant. The claim command
    `{"claimed": true}`.
 
 Only a comment written by an owner, member or collaborator counts as a claim: on a public
-repository anybody may comment. A claim ends when someone deletes its comment.
+repository anybody may comment. A runtime whose own account is none of these has its comment
+removed again and the claim fails with that reason, so nothing piles up on the issue. A claim
+ends when someone deletes its comment.
+
+Each listed issue that another runtime holds costs one claim command, and so one read of the
+issue's comments, at every poll, for as long as the issue is open and labelled; `maxItems` does
+not bound that. The claimant written on the issue holds the name the machine's events use: set
+`OFS_ACTOR` or `actor.name` if the operating system's user name should not be on the tracker.
 
 ## What GitHub's API can and cannot guarantee
 
@@ -103,7 +110,10 @@ OFS_HOME=A/home OFS_ACTOR=first ofs register A/claim-factory \
 # Runtime B: the second account. Its home passes GH_CONFIG_DIR to the source's commands.
 OFS_HOME=B/home OFS_ACTOR=second ofs register B/claim-factory \
   --checkout gigabrain-os/ofs-scratch=B/ofs-scratch
-printf 'commands:\n  env:\n    pass: [GH_CONFIG_DIR]\n' >> B/home/config.yaml   # or edit the file
+# Edit B/home/config.yaml so that it holds (docs/config.md):
+#   commands:
+#     env:
+#       pass: [GH_CONFIG_DIR]
 
 # Two terminals. Both polls come due at the same minute, which is the race.
 OFS_HOME=A/home OFS_ACTOR=first ofs start
@@ -121,5 +131,16 @@ What to read afterwards, for every issue:
 - `ofs tasks` in both homes: the tasks of both together are one per issue, each on `ofs/I-<number>`.
 
 To see the takeover rule: stop runtime A, delete its claim comment on an issue whose task has
-not ended, and let B poll. B starts the issue; A's push of `ofs/I-<number>`, if it ever
-delivers, is refused.
+not ended, and let B poll. B starts the issue.
+
+**This run does not exercise the branch guard.** The example's blueprint ends without a
+delivery, so nothing is pushed. The guard is held by a test against a local remote
+(`test/runtime/work-source-claim.test.ts`), and can be seen by hand after the takeover above: in
+the worktree of A's task and then of B's, `git push origin ofs/I-<number>` (never with
+`--force`); the second is refused. A factory that delivers
+([`examples/deliver-factory`](../deliver-factory)) makes that push itself.
+
+**A branch a dead runtime left on the remote.** If A had pushed `ofs/I-<number>` before it
+stopped, B's delivery for the same issue is refused as well, every time: the branch holds
+commits B's does not. The person who removes A's claim also deletes or renames that branch on
+the remote, or keeps the claim and finishes A's work from it.

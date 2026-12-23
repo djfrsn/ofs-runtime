@@ -90,15 +90,10 @@ export function claimBody(claimant, branch) {
   return `Claimed by the runtime of ${claimant}. The work will be on the branch \`${branch}\`.\n\n<!-- ofs-claim ${JSON.stringify({ claimant })} -->`;
 }
 
-/**
- * The claims among an issue's comments, the one that holds the issue first: a comment with the
- * marker, written by someone with access (anybody may comment on a public repository), in the
- * order of the comments' ids.
- */
-export function claimsIn(comments) {
-  const claims = [];
+/** Every comment that carries the marker, in the order of the comments' ids. */
+function markersIn(comments) {
+  const markers = [];
   for (const comment of comments) {
-    if (!TRUSTED.has(comment.author_association)) continue;
     const found = MARKER.exec(comment.body ?? "");
     if (!found) continue;
     let marker;
@@ -107,15 +102,28 @@ export function claimsIn(comments) {
     } catch {
       continue;
     }
-    if (typeof marker?.claimant !== "string" || marker.claimant === "") continue;
-    claims.push({
+    if (typeof marker?.claimant !== "string" || marker.claimant === "")
+      continue;
+    markers.push({
       id: comment.id,
       claimant: marker.claimant,
       login: comment.login,
       since: comment.created_at,
+      trusted: TRUSTED.has(comment.author_association),
     });
   }
-  return claims.sort((a, b) => a.id - b.id);
+  return markers.sort((a, b) => a.id - b.id);
+}
+
+/**
+ * The claims among an issue's comments, the one that holds the issue first: a comment with the
+ * marker, written by someone with access (anybody may comment on a public repository), in the
+ * order of the comments' ids.
+ */
+export function claimsIn(comments) {
+  return markersIn(comments)
+    .filter((marker) => marker.trusted)
+    .map(({ trusted, ...claim }) => claim);
 }
 
 /**
@@ -124,12 +132,22 @@ export function claimsIn(comments) {
  * writes nothing and answers `claimed` again.
  */
 export async function claim(api, { number, claimant, branch }) {
-  let claims = claimsIn(await api.comments(number));
-  if (claims.length === 0) {
+  let comments = await api.comments(number);
+  if (claimsIn(comments).length === 0) {
     await api.comment(number, claimBody(claimant, branch));
-    claims = claimsIn(await api.comments(number));
+    comments = await api.comments(number);
   }
-  const [first, ...later] = claims;
+  // A claim of this runtime that does not count, because its account has no access to the
+  // repository, is taken back and said: left there, every poll would write one more.
+  const uncounted = markersIn(comments).filter(
+    (marker) => marker.claimant === claimant && !marker.trusted,
+  );
+  for (const marker of uncounted) await api.remove(marker.id);
+  if (uncounted.length > 0)
+    throw new Error(
+      `the account ${uncounted[0].login} is not an owner, member or collaborator of the repository, so its claim on issue ${number} does not count; the comment was removed`,
+    );
+  const [first, ...later] = claimsIn(comments);
   if (first === undefined)
     throw new Error(
       `the claim on issue ${number} was written and is not among its comments yet; it is asked for again at the next poll`,
