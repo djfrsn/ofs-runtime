@@ -6,7 +6,7 @@ const many = (count: number, one: string, more = `${one}s`) =>
   `${count.toLocaleString("en-US")} ${count === 1 ? one : more}`;
 
 /** `3 signals in 2 tasks`. */
-export const evidenceText = (signals: number, tasks: number) =>
+const evidenceText = (signals: number, tasks: number) =>
   `${many(signals, "signal")} in ${many(tasks, "task")}`;
 
 /** The states the runtime gives a proposal today, each with its mark, its word and what it means. */
@@ -71,7 +71,7 @@ export function proposalRow(row: RowData): RecordRow {
 }
 
 /** What a pattern is to the loop, in a word. */
-export function patternWord(pattern: PatternData): string {
+function patternWord(pattern: PatternData): string {
   if (pattern.openProposals.length > 0) return "Proposal open";
   return pattern.candidate ? "Candidate" : "Under the threshold";
 }
