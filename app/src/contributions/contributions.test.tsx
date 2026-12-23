@@ -3,7 +3,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { type Services, ServicesProvider } from "../shell/services.ts";
+import { seededServer } from "../shell/seed.ts";
+import { ServicesProvider } from "../shell/services.ts";
 import {
   FactoryPanelsPlace,
   FactorySummaryPlace,
@@ -38,11 +39,13 @@ function served(answers: readonly (readonly [string, object])[]) {
       : new Response(JSON.stringify(answer));
   });
   const client = new QueryClient();
+  // Every service of the frame's made-up server, but what it answers.
+  const made = seededServer("settings/integrations");
+  if (made === undefined) throw new Error("the bench has no such state");
+  const services = { ...made.services, ask };
   const Frame = ({ children }: { readonly children: ReactNode }) => (
     <QueryClientProvider client={client}>
-      <ServicesProvider value={{ ask } as unknown as Services}>
-        {children}
-      </ServicesProvider>
+      <ServicesProvider value={services}>{children}</ServicesProvider>
     </QueryClientProvider>
   );
   return { asked, Frame };

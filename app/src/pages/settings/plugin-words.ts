@@ -18,11 +18,13 @@ export function inText(at: string, now: string): string {
 }
 
 /** The state in a word, as the pill of the card has it. */
-export function stateOf({ delivery, asksMore }: Enabled): {
-  state: State;
-  word: string;
-  detail?: string;
-} {
+interface PillState {
+  readonly state: State;
+  readonly word: string;
+  readonly detail?: string;
+}
+
+export function stateOf({ delivery, asksMore }: Enabled): PillState {
   if (asksMore)
     return {
       state: "warn",

@@ -210,9 +210,9 @@ export function useTaskLines(factory: string): ReadonlyMap<string, ReactNode> {
     for (const line of data?.summaries ?? [])
       lines.set(line.task, [...(lines.get(line.task) ?? []), line]);
     return new Map(
-      [...lines].map(([task, of]) => [
+      [...lines].map(([task, said]) => [
         task,
-        of.map(({ id, plugin, status, statistics }) => (
+        said.map(({ id, plugin, status, statistics }) => (
           <Chip
             key={id}
             text={status.word}
