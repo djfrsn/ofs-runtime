@@ -245,7 +245,7 @@ test("where a setting is written is a file's name and a line, never a folder of 
   expect(sourceText({ file: "factory.yaml", line: 83 })).toBe(
     "factory.yaml:83",
   );
-  expect(
-    sourceText({ file: "/home/someone/factory/factory.yaml", line: 7 }),
-  ).toBe("factory.yaml:7");
+  expect(sourceText({ file: "a/folder/of/factory.yaml", line: 7 })).toBe(
+    "factory.yaml:7",
+  );
 });
