@@ -45,7 +45,6 @@ const box = (
         ))
       }
       tools={tools(off)}
-      note="Runs on this machine"
       send={<RequestSend label="Start task" off={off} />}
     />
   );

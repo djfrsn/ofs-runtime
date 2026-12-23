@@ -73,13 +73,11 @@ export function Composer(
     readonly marks?: ReactNode;
     /** The controls under the text, from the start. */
     readonly tools: ReactNode;
-    /** A few words before the last control. */
-    readonly note?: string;
     /** The last control: the one that sends. */
     readonly send: ReactNode;
   },
 ) {
-  const { label, marks, tools, note, send, ...rest } = props;
+  const { label, marks, tools, send, ...rest } = props;
   const id = useId();
   return (
     <div className="kit-request">
@@ -93,7 +91,6 @@ export function Composer(
       <div className="kit-request-bar">
         {tools}
         <span className="kit-request-spring" />
-        {note !== undefined && <span className="kit-request-note">{note}</span>}
         {send}
       </div>
     </div>
@@ -143,6 +140,8 @@ export const RequestPick = (props: {
   readonly label: string;
   /** The identifier; without one it says that it is not known. */
   readonly text: string | undefined;
+  /** The whole of it, where `text` is a short form: what the pointer is told. */
+  readonly full?: string | undefined;
   readonly off?: boolean;
 }) => (
   <Off off={props.off ?? false}>
@@ -150,7 +149,7 @@ export const RequestPick = (props: {
       type="button"
       aria-disabled={props.off || undefined}
       className="kit-request-pick"
-      title={props.text}
+      title={props.full ?? props.text}
     >
       <Icon name="folder" size="small" fine />
       <span className="kit-spoken">{props.label}: </span>

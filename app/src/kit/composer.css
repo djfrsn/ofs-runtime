@@ -95,13 +95,6 @@
   flex: 1;
 }
 
-.kit-request-note {
-  flex: none;
-  margin: 0 var(--ofs-space-2) 0 0;
-  color: var(--ofs-ink-quiet);
-  font: var(--ofs-text-micro);
-}
-
 /* What a hand presses in the box. Each names its fill at rest and under the pointer. */
 .kit-request-tool,
 .kit-request-pick,

@@ -48,12 +48,39 @@ test("the page has one title, its own, and the frame draws none over it", async 
   expect(document.title).toContain("New task");
 });
 
-test("with nothing written there is no command, and it says what is missing", async () => {
+const FIELDS = ["Ticket", "Name", "Criteria file"];
+const shown = () =>
+  FIELDS.filter((name) => within(main()).queryByLabelText(name) !== null);
+
+test("at rest the page has what the design has, and no more", async () => {
   await open("empty");
+  expect(command()).toBeUndefined();
+  expect(shown()).toEqual([]);
+  expect(main().textContent).toBe(
+    "Start a new factory taskRequestTRepository: storefrontFix a bugAdd a settingWrite docs",
+  );
+});
+
+test("the fields and the command come with the request, and go with it when they are empty", async () => {
+  await open("empty");
+  type("Request", "  ");
+  expect(shown()).toEqual([]);
+  type("Request", "Fix the login");
+  expect(shown()).toEqual(FIELDS);
+  expect(command()).toContain("ofs run");
+  type("Request", "");
+  expect(shown()).toEqual([]);
+  // One that holds a value keeps them, and the page says what is missing for the command.
+  type("Request", "Fix the login");
+  type("Name", "Login");
+  type("Request", "");
+  expect(shown()).toEqual(FIELDS);
   expect(command()).toBeUndefined();
   expect(main().textContent).toContain(
     "Write a request, and the command that starts the task stands here.",
   );
+  type("Name", "");
+  expect(shown()).toEqual([]);
 });
 
 test("the command is built from what is typed, as it is typed", async () => {
@@ -70,6 +97,7 @@ test("the command is built from what is typed, as it is typed", async () => {
   );
   type("Request", "");
   expect(command()).toBeUndefined();
+  expect(shown()).toEqual(FIELDS);
 });
 
 test("a key that would be refused is marked, and there is no command until it is put right", async () => {
@@ -125,7 +153,7 @@ test("what the control room cannot do yet is drawn off, and does nothing", async
   const off = [
     "Start task",
     "Templates",
-    "Repository: example-org/storefront",
+    "Repository: storefront",
     "Fix a bug",
     "Add a setting",
     "Write docs",
@@ -144,7 +172,7 @@ test("what the control room cannot do yet is drawn off, and does nothing", async
 });
 
 test.each([
-  ["several-repositories", "Repository: example-org/storefront +2"],
+  ["several-repositories", "Repository: storefront +2"],
   ["no-repository", "Repository: not known"],
   ["loading", "Repository: loading"],
 ])("%s: the chip says %s", async (state, name) => {
@@ -152,11 +180,20 @@ test.each([
   expect(button(name)).toBeDefined();
 });
 
+test("the chip has the short name, and the pointer is told the whole of each", async () => {
+  await open("several-repositories");
+  const title = button("Repository: storefront +2").getAttribute("title");
+  expect(title).toContain("example-org/storefront, ");
+  expect(title?.split(", ")).toHaveLength(3);
+});
+
 test("the words of the repository's chip", () => {
   expect(repositoryWords(undefined)).toBe("loading");
   expect(repositoryWords([])).toBeUndefined();
-  expect(repositoryWords(["a/b"])).toBe("a/b");
-  expect(repositoryWords(["a/b", "c/d", "e/f"])).toBe("a/b +2");
+  expect(repositoryWords(["a/b"])).toBe("b");
+  expect(repositoryWords(["plain"])).toBe("plain");
+  expect(repositoryWords(["a/"])).toBe("a/");
+  expect(repositoryWords(["a/b", "c/d", "e/f"])).toBe("b +2");
 });
 
 test("a server that names no repositories for the factory, or not the factory, is read as none", () => {

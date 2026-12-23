@@ -24,7 +24,8 @@ const AXE = readFileSync(
 const { on, served, factory } = servedShell();
 
 const TITLE = "Start a new factory task";
-const NO_COMMAND = /Write a request, and the command that starts the task/;
+/** At rest the page has the design's parts and no more: its last words are the last suggestion's. */
+const AT_REST = /Write docs\s*$/;
 
 /** What a person does to make a state, after the page of a seeded state is drawn. */
 type Typing = (page: Page) => Promise<void>;
@@ -45,12 +46,12 @@ const HOSTILE = 'Don\'t break "quotes", $HOME or `ticks`\nand a second line';
 
 /** Written out here and not read from the app, so a state that is lost there is missed here. */
 const STATES: [name: string, state: string, typing: Typing, words: RegExp][] = [
-  ["empty", "empty", async () => {}, NO_COMMAND],
+  ["empty", "empty", async () => {}, AT_REST],
   [
     "several-repositories",
     "several-repositories",
     async () => {},
-    /example-org\/storefront \+2/,
+    /storefront \+2/,
   ],
   ["no-repository", "no-repository", async () => {}, /not known/],
   [
@@ -66,7 +67,7 @@ const STATES: [name: string, state: string, typing: Typing, words: RegExp][] = [
     },
     /ofs run 'Check that it still merges\./,
   ],
-  ["loading", "loading", async () => {}, NO_COMMAND],
+  ["loading", "loading", async () => {}, /loading/],
   [
     "unavailable",
     "unavailable",
@@ -101,7 +102,7 @@ const STATES: [name: string, state: string, typing: Typing, words: RegExp][] = [
       await attach(page, "picture.png");
       await page.getByText(/A document is an \.html/).waitFor();
     },
-    NO_COMMAND,
+    AT_REST,
   ],
   [
     "refused",
@@ -212,7 +213,7 @@ describe("the design's sizes, in a window 1332 wide with a page area 840 high", 
     });
   });
 
-  it("the bar of the box: controls of 32, a chip of 28, the note and the button at its end", async () => {
+  it("the bar of the box: controls of 32, a chip of 28, and the button at its end", async () => {
     await at1332(async (page, top) => {
       const box = await boxOf(page, ".kit-request");
       const [add, templates] = await boxesOf(page, ".kit-request-tool");
@@ -229,8 +230,6 @@ describe("the design's sizes, in a window 1332 wide with a page area 840 high", 
       expect([pick.height, pick.y - top]).toEqual([28, 274.5]);
       expect(box.x + box.width - (send.x + send.width)).toBe(13);
       expect(endOf(box) - endOf(send)).toBe(13);
-      const note = await boxOf(page, ".kit-request-note");
-      expect(send.x - (note.x + note.width)).toBe(12);
     });
   });
 
@@ -274,7 +273,7 @@ describe("what a person does there", () => {
       expect(stops).toEqual([
         "Attach a file",
         "Templates",
-        "Repository: example-org/storefront",
+        "Repository: storefront",
         "Start task",
         "Fix a bug",
         "Add a setting",
@@ -294,6 +293,51 @@ describe("what a person does there", () => {
         /^color\(srgb 0\.1\d* 0\.4\d* 0\.9\d* \/ 0\.25\) 0px 0px 0px 2px$/,
       );
       expect(ring[1]).toBe("none");
+    });
+  });
+
+  it("the fields and the command come with the first word, move nothing of the design, and go with the last", async () => {
+    const DESIGN =
+      "main h1, .kit-request, .kit-request-text, .kit-request-tool, .kit-request-pick, .kit-request-send, .kit-suggestion";
+    await on(open("empty"), async (page) => {
+      await page.getByRole("heading", { name: TITLE }).waitFor();
+      await page.setViewportSize({ width: 1332, height: 951 });
+      await settled(page);
+      const main = page.getByRole("main");
+      const fields = main.locator(".kit-field");
+      expect(await fields.count()).toBe(0);
+      const was = await boxesOf(page, DESIGN);
+      const drawing = await boxOf(page, ".kit-stage-drawing");
+      await fill(page, "Request", "Fix the login");
+      await page.locator(".kit-command-text").waitFor();
+      await settled(page);
+      expect(await fields.count()).toBe(3);
+      expect(await boxesOf(page, DESIGN)).toEqual(was);
+      // The drawing keeps its place too: the fields and a command of one line end over it.
+      expect(await boxOf(page, ".kit-stage-drawing")).toEqual(drawing);
+      const command = await boxOf(page, "main .kit-command");
+      expect(endOf(command)).toBeLessThanOrEqual(drawing.y);
+      // By the keyboard: the request, the design's controls, then the fields, then Copy.
+      await main.getByLabel("Request").focus();
+      const stops: string[] = [];
+      for (let stop = 0; stop < 11; stop += 1) {
+        await page.keyboard.press("Tab");
+        stops.push(
+          await page.evaluate<string>(
+            "document.activeElement.labels?.[0]?.textContent ?? document.activeElement.textContent.trim()",
+          ),
+        );
+      }
+      expect(stops.slice(7, 10)).toEqual(["Ticket", "Name", "Criteria file"]);
+      expect(stops[10]).toMatch(/^Copy the command/);
+      // One that holds a value keeps them when the request is emptied; with none they go.
+      await fill(page, "Name", "Login");
+      await fill(page, "Request", "");
+      expect(await fields.count()).toBe(3);
+      await fill(page, "Name", "");
+      await expect.poll(() => fields.count()).toBe(0);
+      await settled(page);
+      expect(await boxesOf(page, DESIGN)).toEqual(was);
     });
   });
 
@@ -363,7 +407,7 @@ function held() {
 
 /** Everything of the page that has a place, but the chip whose words the server gives. */
 const PLACED =
-  "main h1, .kit-request, .kit-request-text, .kit-request-tool, .kit-request-note, .kit-request-send, .kit-suggestion, main .kit-field, main .kit-input, main .ofs-text, .kit-stage-drawing";
+  "main h1, .kit-request, .kit-request-text, .kit-request-tool, .kit-request-send, .kit-suggestion, .kit-stage-drawing";
 
 describe("over the fixture home", () => {
   it("the page is at /<factory>/new-task, and names the factory in its command", async () => {
@@ -389,8 +433,8 @@ describe("over the fixture home", () => {
         expect(await pick.innerText()).toBe("loading");
         await settled(page);
         const was = await boxesOf(page, PLACED);
-        // The title, the box with its parts, three suggestions, three fields and the drawing.
-        expect(was.length).toBeGreaterThan(17);
+        // The title, the box with its three parts and its button, three suggestions and the drawing.
+        expect(was).toHaveLength(10);
         answered.resolve();
         await expect.poll(() => pick.innerText()).not.toBe("loading");
         await settled(page);

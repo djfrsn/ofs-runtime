@@ -34,14 +34,18 @@ import { repositoriesQuery } from "./reads.ts";
 /** The design's examples of a template. A factory has no templates, so each is drawn off. */
 const TEMPLATES = ["Fix a bug", "Add a setting", "Write docs"];
 
-/** What the chip of the repository says: the first, and how many more there are. */
+/** A repository as the design names it: the last part of `org/name`. */
+const short = (repository: string) =>
+  repository.slice(repository.lastIndexOf("/") + 1) || repository;
+
+/** What the chip of the repository says: the first, by its short name, and how many more there are. */
 export function repositoryWords(
   repositories: readonly string[] | undefined,
 ): string | undefined {
   if (repositories === undefined) return "loading";
   const [first, ...more] = repositories;
   if (first === undefined) return undefined;
-  return more.length === 0 ? first : `${first} +${more.length}`;
+  return more.length === 0 ? short(first) : `${short(first)} +${more.length}`;
 }
 
 /** The path of a document, typed: a page cannot learn where a chosen file is on the disk. */
@@ -126,6 +130,11 @@ export function Page({ factory }: PageProps) {
   const [attach, setAttach] = useState<readonly string[]>([]);
   const entered = { factory, request, ticket, name, criteria, attach };
   const problems = problemsOf(entered);
+  // At rest the page is the design's alone. What the design has no place for comes with the first
+  // word of a request, and goes with the last when nothing was entered in it.
+  const more = [request, ticket, name, criteria].some(
+    (value) => value.trim() !== "",
+  );
   return (
     <Stage title="Start a new factory task">
       <Composer
@@ -154,11 +163,11 @@ export function Page({ factory }: PageProps) {
             <RequestPick
               label="Repository"
               text={repositoryWords(repositories)}
+              full={repositories?.join(", ")}
               off
             />
           </>
         }
-        note="Runs on this machine"
         send={<RequestSend label="Start task" off />}
       />
       <Suggestions label="Templates">
@@ -166,34 +175,38 @@ export function Page({ factory }: PageProps) {
           <Suggestion key={text} text={text} off />
         ))}
       </Suggestions>
-      <Grid columns={3}>
-        <TextField
-          label="Ticket"
-          hint="Names the task and its branch."
-          error={problems.ticket}
-          value={ticket}
-          spellCheck={false}
-          autoComplete="off"
-          onChange={(event) => setTicket(event.target.value)}
-        />
-        <TextField
-          label="Name"
-          hint="A label for people."
-          error={problems.name}
-          value={name}
-          autoComplete="off"
-          onChange={(event) => setName(event.target.value)}
-        />
-        <TextField
-          label="Criteria file"
-          hint="A path, as your terminal finds it."
-          value={criteria}
-          spellCheck={false}
-          autoComplete="off"
-          onChange={(event) => setCriteria(event.target.value)}
-        />
-      </Grid>
-      <Result entered={entered} />
+      {more && (
+        <>
+          <Grid columns={3}>
+            <TextField
+              label="Ticket"
+              hint="Names the task and its branch."
+              error={problems.ticket}
+              value={ticket}
+              spellCheck={false}
+              autoComplete="off"
+              onChange={(event) => setTicket(event.target.value)}
+            />
+            <TextField
+              label="Name"
+              hint="A label for people."
+              error={problems.name}
+              value={name}
+              autoComplete="off"
+              onChange={(event) => setName(event.target.value)}
+            />
+            <TextField
+              label="Criteria file"
+              hint="A path, as your terminal finds it."
+              value={criteria}
+              spellCheck={false}
+              autoComplete="off"
+              onChange={(event) => setCriteria(event.target.value)}
+            />
+          </Grid>
+          <Result entered={entered} />
+        </>
+      )}
     </Stage>
   );
 }
