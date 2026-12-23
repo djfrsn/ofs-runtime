@@ -12,7 +12,7 @@ import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { BLUEPRINT_BENCH } from "./blueprint.bench.ts";
 import { addressOf, chosenIn } from "./blueprint.tsx";
-import { NESTED, THREE } from "./layout/blueprints.ts";
+import { madeUpStage, NESTED } from "./layout/blueprints.ts";
 import { layoutBlueprint } from "./layout/layout.ts";
 import {
   diagramOf,
@@ -52,9 +52,10 @@ function node(name: RegExp): Element {
   const found = boxes().filter((one) =>
     name.test(one.getAttribute("aria-label") ?? ""),
   );
-  if (found.length !== 1)
+  const [one] = found;
+  if (found.length !== 1 || one === undefined)
     throw new Error(`${found.length} boxes are called ${name}`);
-  return found[0] as Element;
+  return one;
 }
 const chosen = () =>
   boxes()
@@ -88,6 +89,8 @@ test("every state of the workbench is one the page can open", () => {
     "problems",
     "invalid-files",
     "cannot-be-read",
+    "cannot-run",
+    "long-stage",
     "loading",
     "unavailable",
   ]);
@@ -248,7 +251,7 @@ test("files that do not validate: no drawing, what is wrong, and the command tha
   expect(within(main()).queryByRole("group")).toBeNull();
   const text = main().textContent ?? "";
   expect(text).toContain("The factory's files do not validate");
-  expect(text).toContain("ofs validate");
+  expect(text).toContain("ofs validate .");
   expect(text).toContain("blueprint.transition.unknown-stage");
   expect(text).toContain("factory.yaml /blueprint/stages/review/to/0");
   expect(text).toContain("Warning");
@@ -316,9 +319,9 @@ test("the words for how many", () => {
   expect(visitsText(250_000)).toBe("250k visits");
 });
 
+const stage = (name: string) => NESTED.stages.find((one) => one.name === name);
+
 test("a stage's icon follows its kind and name; a scope and an unknown name are neutral", () => {
-  const stage = (name: string) =>
-    NESTED.stages.find((one) => one.name === name);
   expect(lookOfStage(stage("triage"))).toEqual({
     icon: "triage",
     hue: "triage",
@@ -327,8 +330,10 @@ test("a stage's icon follows its kind and name; a scope and an unknown name are 
   expect(lookOfStage(stage("work"))).toEqual({ icon: "stage", hue: "neutral" });
   expect(lookOfStage(stage("research")).hue).toBe("neutral");
   expect(lookOfStage(undefined).hue).toBe("neutral");
-  const reviewing = { ...THREE.stages[0], review: { maxDiffBytes: 1 } };
-  expect(lookOfStage(reviewing as never).icon).toBe("review");
+  const reviewing = madeUpStage("check", ["end"], {
+    review: { maxDiffBytes: 1 },
+  });
+  expect(lookOfStage(reviewing).icon).toBe("review");
 });
 
 test("the drawing's parts: a count only once it is known, a mark where a task is, the scopes around what is chosen", () => {
@@ -362,4 +367,51 @@ test("the drawing's parts: a count only once it is known, a mark where a task is
     "1 review",
     "0 end",
   ]);
+});
+
+test("what this machine lacks to run the factory is a list of the panel, each with what it concerns", async () => {
+  await open("cannot-run");
+  const text = panel().textContent ?? "";
+  expect(text).toContain("To fix on this machine3");
+  expect(text).toContain(
+    "reviewA role this machine's config does not map. Used by reviewer",
+  );
+  expect(text).toContain(
+    "codexNo adapter for it on this machine. Used by task-worker",
+  );
+  expect(text).toContain("acme/storefrontNo checkout of it on this machine");
+  expect(text).toContain("ofs checkout add acme/storefront ~/code/storefront");
+});
+
+test("the keyboard meets the boxes in the order a task does, what a scope holds before the end", async () => {
+  await open("overview");
+  expect(
+    [...drawing().querySelectorAll(".kit-diagram-node [data-id]")].map((one) =>
+      one.getAttribute("data-id"),
+    ),
+  ).toEqual([
+    "start:root",
+    "stage:research",
+    "stage:triage",
+    "gate:triage/scoping",
+    "stage:spec",
+    "stage:implement",
+    "stage:security-check",
+    "stage:review",
+    "end:root",
+  ]);
+});
+
+test("Escape closes what lies over the page before it lets go of what is chosen", async () => {
+  const server = await open("stage");
+  const over = document.createElement("div");
+  over.setAttribute("role", "tooltip");
+  document.body.append(over);
+  fireEvent.keyDown(document.body, { key: "Escape" });
+  await pass();
+  expect(server.services.addresses.current()).toContain("at=stage");
+  over.remove();
+  fireEvent.keyDown(document.body, { key: "Escape" });
+  await pass();
+  expect(server.services.addresses.current()).not.toContain("at=");
 });

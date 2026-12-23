@@ -20,12 +20,12 @@ import {
 import { type PlaceEdge, type PlaceNode, placeScope } from "./place.ts";
 
 /** What the drawing needs of a blueprint: the server's map of one has all of it. */
-export interface PlanEdge {
+interface PlanEdge {
   readonly to: string;
   readonly when?: string | undefined;
 }
 
-export interface PlanStage {
+interface PlanStage {
   readonly name: string;
   readonly displayName?: string | undefined;
   readonly scope: string;
@@ -34,7 +34,7 @@ export interface PlanStage {
   readonly to: readonly PlanEdge[];
 }
 
-export interface PlanScope {
+interface PlanScope {
   readonly name: string;
   readonly start: readonly PlanEdge[];
   readonly stages: readonly string[];
@@ -59,8 +59,8 @@ interface Extent {
 
 interface Node extends PlaceNode {
   readonly kind: NodeKind;
-  readonly stage?: string;
-  readonly gate?: string;
+  readonly stage?: string | undefined;
+  readonly gate?: string | undefined;
   readonly label: string;
   /** What a scope stage holds, in its own coordinates, and where its card begins there. */
   readonly inner?: Laid & { readonly dx: number; readonly minY: number };
@@ -100,8 +100,8 @@ function moved(laid: Laid, dx: number, dy: number): Laid {
   };
 }
 
-export const startId = (scope: string) => `start:${scope}`;
-export const endId = (scope: string) => `end:${scope}`;
+const startId = (scope: string) => `start:${scope}`;
+const endId = (scope: string) => `end:${scope}`;
 export const stageId = (stage: string) => `stage:${stage}`;
 export const gateId = (stage: string, gate: string) => `gate:${stage}/${gate}`;
 /** The id of the transition that is number `index` of `source`: a stage, or `start`. */
@@ -204,7 +204,7 @@ class Builder {
           source,
           target: edge.to,
           index,
-          ...(when === undefined || when === "" ? {} : { when }),
+          when: when === "" ? undefined : when,
         });
       });
     };
@@ -223,8 +223,8 @@ class Builder {
         kind: n.kind,
         scope: name,
         depth,
-        ...(n.stage === undefined ? {} : { stage: n.stage }),
-        ...(n.gate === undefined ? {} : { gate: n.gate }),
+        stage: n.stage,
+        gate: n.gate,
         port: n.port,
         label: n.label,
         x: n.x,

@@ -2,10 +2,11 @@
  * The panel beside a canvas: what is chosen in the drawing, by its name, with its parts as lists
  * that fold. With nothing chosen it is about the whole. It is paper on the canvas, at its right.
  */
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { Stale } from "./data-state.tsx";
 import type { Hue } from "./diagram.tsx";
 import { Icon, type IconName } from "./icon.tsx";
+import { tokenPx } from "./token.ts";
 import { StatusPill } from "./pill.tsx";
 import { Tooltip } from "./tooltip.tsx";
 import "./inspector.css";
@@ -44,9 +45,21 @@ export function Inspector(props: {
   readonly shows: string;
   readonly children: ReactNode;
 }) {
-  const { title, sub, back, mono = true } = props;
+  const { title, sub, back, mono = true, onClose } = props;
+  const [leaving, setLeaving] = useState(false);
+  // It goes in the time a pointer's answer takes, and at once where nothing moves.
+  const close = () => {
+    const time = tokenPx("duration-hover");
+    if (time === 0) return onClose();
+    setLeaving(true);
+    setTimeout(onClose, time);
+  };
   return (
-    <aside className="kit-inspector" aria-label={props.label}>
+    <aside
+      className="kit-inspector"
+      aria-label={props.label}
+      data-leaving={leaving}
+    >
       <div key={props.shows} className="kit-inspector-in">
         <header className="kit-inspector-head">
           {back !== undefined && (
@@ -69,7 +82,7 @@ export function Inspector(props: {
                 type="button"
                 className="kit-inspector-close"
                 aria-label="Close the panel"
-                onClick={props.onClose}
+                onClick={close}
               >
                 <Icon name="close" />
               </button>

@@ -56,6 +56,8 @@ export const BLUEPRINT_PAGE = {
     "Files with warnings",
     "Files that do not validate",
     "A blueprint that cannot be read",
+    "A factory this machine cannot run",
+    "A stage with a long name chosen",
     "Loading",
     "Unavailable",
   ],

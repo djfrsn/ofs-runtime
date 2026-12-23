@@ -93,7 +93,7 @@ function edgeProblems(drawing: Drawing): string[] {
 }
 
 /** Every transition the blueprint declares between things that exist. */
-export function declaredTransitions(blueprint: Plan): number {
+function declaredTransitions(blueprint: Plan): number {
   const inScope = new Map(blueprint.scopes.map((s) => [s.name, s.stages]));
   const drawn = (scope: string, to: string) =>
     to === "end" || (inScope.get(scope) ?? []).includes(to);

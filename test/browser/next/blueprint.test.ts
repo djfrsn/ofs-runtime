@@ -38,6 +38,8 @@ const STATES: [state: string, words: RegExp][] = [
   ["problems", /Problems\s*1/],
   ["invalid-files", /The factory's files do not validate/],
   ["cannot-be-read", /The blueprint of this factory cannot be read\./],
+  ["cannot-run", /To fix on this machine\s*3/],
+  ["long-stage", /implementation-of-the-change/],
   ["loading", /Loading the blueprint/],
   ["unavailable", /The control room's server does not answer/],
 ];
@@ -218,6 +220,29 @@ describe("choosing", () => {
     });
   });
 
+  it("Tab goes from a stage into the scope under it, not past it to the end", async () => {
+    await on("/workbench/shell?state=blueprint/overview", async (page) => {
+      await opened(page);
+      await page.locator('[data-id="stage:research"]').focus();
+      await page.keyboard.press("Tab");
+      expect(
+        await page.evaluate<string | null>(
+          "document.activeElement.getAttribute('data-id')",
+        ),
+      ).toBe("stage:triage");
+    });
+  });
+
+  it("Escape closes a tooltip and keeps what is chosen; the next lets go of it", async () => {
+    await on("/workbench/shell?state=blueprint/stage", async (page) => {
+      await opened(page);
+      await page.getByLabel("Map: not built yet").focus();
+      await page.getByRole("tooltip", { name: "Not built yet" }).waitFor();
+      await page.keyboard.press("Escape");
+      expect(await panelName(page)).toBe("About the stage triage");
+    });
+  });
+
   it("everything that can be pressed has the pointer of a link, and what is not built has not", async () => {
     await on("/workbench/shell?state=blueprint/stage", async (page) => {
       await opened(page);
@@ -258,7 +283,42 @@ describe("choosing", () => {
   });
 });
 
+describe("long names", () => {
+  it("a long name is cut in the panel, and the button that closes it stays in it", async () => {
+    await on("/workbench/shell?state=blueprint/long-stage", async (page) => {
+      await opened(page);
+      const panel = await boxOf(page, ".kit-inspector");
+      const close = await boxOf(page, ".kit-inspector-close");
+      const name = await boxOf(page, ".kit-inspector-name");
+      expect(close.x + close.width).toBeLessThanOrEqual(
+        panel.x + panel.width - 12,
+      );
+      expect(name.x + name.width).toBeLessThanOrEqual(close.x);
+      expect(
+        await page.locator(".kit-inspector-name").getAttribute("title"),
+      ).toBe("implementation-of-the-change-across-all-affected-repositories");
+    });
+  });
+});
+
 describe("motion", () => {
+  it("the panel goes in the time of a hover, and is gone", async () => {
+    await on("/workbench/shell?state=blueprint/overview", async (page) => {
+      await opened(page);
+      const moves = await movesOf(
+        page,
+        "document.querySelector('.kit-inspector-close').click()",
+      );
+      expect(
+        moves
+          .filter((move) => move.what === "ofs-inspector-out")
+          .map(({ part, duration }) => ({ part, duration })),
+      ).toEqual([{ part: "kit-inspector", duration: 120 }]);
+      await expect.poll(() => page.locator(".kit-inspector").count()).toBe(0);
+      await page.getByRole("button", { name: "Open the panel" }).waitFor();
+    });
+  });
+
   const CHOOSE = `document.querySelector('[data-id="stage:spec"]').dispatchEvent(new MouseEvent('click', { bubbles: true }))`;
 
   it("the panel's content comes in the time of a panel, rising, and nothing else moves", async () => {

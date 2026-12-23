@@ -30,9 +30,9 @@ export interface DrawnNode extends Box {
   /** 0 in the blueprint's own scope. */
   readonly depth: number;
   /** The stage's name: of a stage, of a scope, and of the stage a gate belongs to. */
-  readonly stage?: string;
+  readonly stage?: string | undefined;
   /** The gate's name. */
-  readonly gate?: string;
+  readonly gate?: string | undefined;
   /** No box is drawn: a place on the edge of a scope's card. */
   readonly port: boolean;
   readonly label: string;
@@ -53,7 +53,7 @@ export interface DrawnEdge {
   readonly target: string;
   /** Its place among the transitions of its source: the order they are tried in. */
   readonly index: number;
-  readonly when?: string;
+  readonly when?: string | undefined;
   /** It leads back to a stage the task has passed. */
   readonly back: boolean;
   /** A line of straight parts, each along one axis; the arrow is at the last point. */

@@ -1,7 +1,8 @@
 /** What the diagram does with a press and a key; its look: `test/browser/next/blueprint.test.ts`. */
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { Diagram, fitted, pathOf } from "./diagram.tsx";
+import { Diagram } from "./diagram.tsx";
+import { fitted, pathOf } from "./diagram-marks.tsx";
 
 afterEach(cleanup);
 
@@ -68,7 +69,9 @@ test("a box, a card and a line are chosen by a press; a line that only joins is 
   onSelect.mockClear();
   // The press on a line that cannot be chosen reaches the canvas.
   fireEvent.click(part("link"));
-  fireEvent.click(container.querySelector(".kit-diagram-area") as Element);
+  const area = container.querySelector(".kit-diagram-area");
+  if (area === null) throw new Error("no canvas");
+  fireEvent.click(area);
   expect(onSelect.mock.calls).toEqual([[undefined], [undefined]]);
 });
 

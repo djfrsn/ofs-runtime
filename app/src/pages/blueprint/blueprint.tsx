@@ -14,7 +14,8 @@ import { pageAddress } from "../../shell/address.ts";
 import { useServices } from "../../shell/services.ts";
 import { layoutBlueprint } from "./layout/layout.ts";
 import { diagramOf } from "./model.ts";
-import { Pane, Problems } from "./panes.tsx";
+import { Problems, ToFix } from "./pane-parts.tsx";
+import { Pane } from "./panes.tsx";
 import { type FactoryMapData, liveQuery, mapQuery } from "./reads.ts";
 
 /** The page takes the whole page area: the canvas reaches its edges. */
@@ -42,9 +43,10 @@ function NoBlueprint({ map }: { readonly map: FactoryMapData }) {
         look="card"
         text="The factory's files do not validate"
       />
-      <Text text="So there is no blueprint to draw, and no task of this factory can start. Put right what is listed here, then check the files in your terminal. The page reads them again when it is opened." />
-      <Command command="ofs validate path/to/factory" />
+      <Text text="So there is no blueprint to draw, and no task of this factory can start. Put right what is listed here, then check the files with this command, in the factory's folder. The page reads them again when it is opened." />
+      <Command command="ofs validate ." />
       <Problems list={map.diagnostics} />
+      <ToFix map={map} />
     </CanvasPaper>
   );
 }
@@ -74,6 +76,9 @@ function Drawn(props: {
     if (selected === undefined) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
+      // Escape first closes what lies over the page: a list, a dialog, a tooltip.
+      if (document.querySelector('[role="dialog"], [role="tooltip"]') !== null)
+        return;
       addresses.go(addressOf(factory, undefined));
     };
     document.addEventListener("keydown", onKey);

@@ -10,7 +10,7 @@ import type {
 type To = string | MapEdgeView;
 
 const edges = (to: readonly To[]): MapEdgeView[] =>
-  to.map((one) => (typeof one === "string" ? { to: one } : one));
+  to.map((one) => (one instanceof Object ? one : { to: one }));
 
 export function madeUpGate(
   name: string,

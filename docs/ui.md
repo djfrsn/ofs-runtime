@@ -191,7 +191,9 @@ reads them (`GET /api/factory/<id>`) and changes nothing.
   keyboard from the lists of the panel.
 - **The panel** is 439 pixels wide, a card at the right. With nothing chosen it is about the whole
   blueprint: the lists **Stages** (in the order a task meets them, what a scope holds set in) and
-  **Transitions**, **Problems** when the files have warnings, and under **Tasks** every task of the
+  **Transitions**, **Problems** when the files have warnings, **To fix on this machine** when it
+  cannot run the factory (a role its config does not map, an adapter it lacks, a repository with no
+  checkout and the command that maps one), and under **Tasks** every task of the
   factory that is under way, each a link. For a **stage** it has three views: **Overview** (the
   prompt, as it reads and on request as it was written, the transitions in the order they are tried,
   the outputs, the human gates), **Config** (the worker, what it runs on, the session, the limits, the
@@ -200,12 +202,15 @@ reads them (`GET /api/factory/<id>`) and changes nothing.
   is, when it opens, its prompt, its outputs and the answers it takes, with the way back to its stage;
   for a **transition**, where it starts, where it ends, its rule, and its place among the transitions
   of its stage, the one shown marked "Viewing"; for **Start** and **End**, the transitions that leave
-  and arrive. The panel can be closed, and a button at the canvas's upper right opens it again.
+  and arrive. The panel can be closed, and a button at the canvas's upper right opens it again. What it shows
+  rises into place in the time of a panel (180 ms), and it goes in 120 ms; with reduced motion both
+  happen at once.
 - **The size**: 100% at first, made larger and smaller in steps from 25% to 200%; **Fit** brings the
   whole drawing into the window. A large blueprint scrolls in the canvas; the page does not.
 - **Files that do not validate**: there is no blueprint to draw, so in its place the page lists what
   is wrong (error or warning, its code, the sentence, the file and the place in it) and the command
-  that checks the files, `ofs validate`. Warnings beside a valid blueprint are the panel's **Problems**.
+  that checks the files, `ofs validate .`, to be run in the factory's folder (the page does not know
+  where that is). What the machine lacks is listed under it. Warnings beside a valid blueprint are the panel's **Problems**.
 
 A box is 264 by 34. The same blueprint is always drawn the same way: the layout
 (`app/src/pages/blueprint/layout/`) is tested on made-up blueprints of 3 and of 20 stages and on this

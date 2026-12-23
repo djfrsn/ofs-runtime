@@ -156,6 +156,69 @@ function selfRoute({ from }: PlaceEdge): Point[] {
   ];
 }
 
+// The shorter a line, the nearer it runs: fewer crossings.
+const span = ({ edge }: Far) => Math.abs(edge.to.rank - edge.from.rank);
+
+/** Where each line that goes around the rows runs: a lane of its own at its side. */
+function gutters(
+  nodes: readonly PlaceNode[],
+  fars: readonly Far[],
+): Map<PlaceEdge, number> {
+  const right = Math.max(...nodes.map((n) => n.x + n.w));
+  const left = Math.min(...nodes.map((n) => n.x));
+  const gutterX = new Map<PlaceEdge, number>();
+  for (const side of ["left", "right"] as const) {
+    fars
+      .filter((far) => far.side === side)
+      .map((far, i) => ({ far, i }))
+      .toSorted((a, b) => span(a.far) - span(b.far) || a.i - b.i)
+      .forEach(({ far }, lane) => {
+        const reach = METRICS.gutter + lane * METRICS.laneStep;
+        gutterX.set(far.edge, side === "right" ? right + reach : left - reach);
+      });
+  }
+  return gutterX;
+}
+
+/** The lines that go around the rows: from side to side, or out under one row and in over another. */
+function routeFar(
+  fars: readonly Far[],
+  at: {
+    readonly gutterX: ReadonlyMap<PlaceEdge, number>;
+    readonly ports: ReadonlyMap<PlaceEdge, readonly [number, number]>;
+    readonly laneY: (rank: number, lane: number) => number;
+    readonly outLane: ReadonlyMap<PlaceEdge, number>;
+    readonly inLane: ReadonlyMap<PlaceEdge, number>;
+  },
+): void {
+  const { gutterX, ports, laneY, outLane, inLane } = at;
+  for (const { edge, side, direct } of fars) {
+    const { from, to } = edge;
+    const x = gutterX.get(edge) ?? 0;
+    if (direct) {
+      const [y1, y2] = ports.get(edge) ?? [0, 0];
+      const edgeOf = (n: PlaceNode) => (side === "right" ? n.x + n.w : n.x);
+      edge.points = [
+        { x: edgeOf(from), y: y1 },
+        { x, y: y1 },
+        { x, y: y2 },
+        { x: edgeOf(to), y: y2 },
+      ];
+      continue;
+    }
+    const y1 = laneY(from.rank, outLane.get(edge) ?? 0);
+    const y2 = laneY(to.rank - 1, inLane.get(edge) ?? 0);
+    edge.points = [
+      { x: mid(from), y: from.y + from.h },
+      { x: mid(from), y: y1 },
+      { x, y: y1 },
+      { x, y: y2 },
+      { x: mid(to), y: y2 },
+      { x: mid(to), y: to.y },
+    ];
+  }
+}
+
 /** Places `nodes` and routes `edges`, in the scope's own coordinates. */
 export function placeScope(
   nodes: readonly PlaceNode[],
@@ -184,21 +247,7 @@ export function placeScope(
   }
   const { laneY } = placeRows(rows, bands);
 
-  const right = Math.max(...nodes.map((n) => n.x + n.w));
-  const left = Math.min(...nodes.map((n) => n.x));
-  // The shorter a line, the nearer it runs: fewer crossings.
-  const span = ({ edge }: Far) => Math.abs(edge.to.rank - edge.from.rank);
-  const gutterX = new Map<PlaceEdge, number>();
-  for (const side of ["left", "right"] as const) {
-    fars
-      .filter((far) => far.side === side)
-      .map((far, i) => ({ far, i }))
-      .toSorted((a, b) => span(a.far) - span(b.far) || a.i - b.i)
-      .forEach(({ far }, lane) => {
-        const reach = METRICS.gutter + lane * METRICS.laneStep;
-        gutterX.set(far.edge, side === "right" ? right + reach : left - reach);
-      });
-  }
+  const gutterX = gutters(nodes, fars);
   const ports = sidePorts(fars);
 
   for (const edge of loops) edge.points = selfRoute(edge);
@@ -211,29 +260,5 @@ export function placeScope(
       edge.points = a.x === b.x ? [a, b] : [a, { x: a.x, y }, { x: b.x, y }, b];
     }
   }
-  for (const { edge, side, direct } of fars) {
-    const { from, to } = edge;
-    const x = gutterX.get(edge) ?? 0;
-    if (direct) {
-      const [y1, y2] = ports.get(edge) ?? [0, 0];
-      const edgeOf = (n: PlaceNode) => (side === "right" ? n.x + n.w : n.x);
-      edge.points = [
-        { x: edgeOf(from), y: y1 },
-        { x, y: y1 },
-        { x, y: y2 },
-        { x: edgeOf(to), y: y2 },
-      ];
-      continue;
-    }
-    const y1 = laneY(from.rank, outLane.get(edge) ?? 0);
-    const y2 = laneY(to.rank - 1, inLane.get(edge) ?? 0);
-    edge.points = [
-      { x: mid(from), y: from.y + from.h },
-      { x: mid(from), y: y1 },
-      { x, y: y1 },
-      { x, y: y2 },
-      { x: mid(to), y: y2 },
-      { x: mid(to), y: to.y },
-    ];
-  }
+  routeFar(fars, { gutterX, ports, laneY, outLane, inLane });
 }

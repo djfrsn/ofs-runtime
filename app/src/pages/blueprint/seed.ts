@@ -40,11 +40,11 @@ const READY = {
   other: [],
 };
 
-export function madeUpMap(
+function madeUpMap(
   blueprint: MapBlueprintView | undefined,
   other: Partial<FactoryMapResponse> = {},
 ): FactoryMapResponse {
-  return {
+  const map: FactoryMapResponse = {
     now: minutesAgo(0),
     factory: {
       id: FACTORY,
@@ -54,7 +54,6 @@ export function madeUpMap(
       repositories: ["acme/storefront"],
     },
     factories: [{ id: FACTORY, name: CARD.name }],
-    ...(blueprint === undefined ? {} : { blueprint }),
     workers: [],
     components: [
       {
@@ -67,8 +66,9 @@ export function madeUpMap(
     permissions: { ...PERMISSIONS, rules: [] },
     diagnostics: [],
     readiness: { ...READY },
-    ...other,
   };
+  if (blueprint !== undefined) map.blueprint = blueprint;
+  return { ...map, ...other };
 }
 
 const TASKS = [
@@ -290,6 +290,32 @@ export const STATES: readonly (readonly [string, PageState])[] = [
       overview: OVERVIEW,
       answers: new Map(),
     },
+  ],
+  [
+    "cannot-run",
+    state("A factory this machine cannot run", NESTED, {
+      map: {
+        readiness: {
+          canRun: false,
+          unmappedRoles: [{ role: "review", workers: ["reviewer"] }],
+          missingAdapters: [{ adapter: "codex", workers: ["task-worker"] }],
+          missingCheckouts: [
+            {
+              repository: "acme/storefront",
+              reason: "unmapped",
+              command: "ofs checkout add acme/storefront ~/code/storefront",
+            },
+          ],
+          other: [],
+        },
+      },
+    }),
+  ],
+  [
+    "long-stage",
+    state("A stage with a long name chosen", LONG, {
+      at: "stage:implementation-of-the-change-across-all-affected-repositories",
+    }),
   ],
   ["loading", { name: "Loading", at: "blueprint", server: "not yet" }],
   ["unavailable", { name: "Unavailable", at: "blueprint", server: "no" }],

@@ -92,74 +92,87 @@ const arrow = (edge: DrawnEdge) => `${edge.source} → ${edge.target}`;
 /** What a transition is called: where it comes from and where it leads. */
 export const transitionName = arrow;
 
+export interface DiagramParts {
+  readonly cards: DiagramCard[];
+  readonly nodes: DiagramNode[];
+  readonly lines: DiagramLine[];
+}
+
+const placeOf = ({ id, x, y, w, h }: DrawnNode) => ({ id, x, y, w, h });
+
+function cardOf(
+  node: DrawnNode,
+  blueprint: BlueprintData,
+  active: boolean,
+): DiagramCard {
+  const scope = blueprint.scopes.find((s) => s.name === node.stage);
+  return {
+    ...placeOf(node),
+    name: node.label,
+    what: WHAT.scope,
+    note: `· ${plural(scope?.stages.length ?? 0, "nested stage")}`,
+    foot: scope === undefined ? "" : `Orchestrated by ${scope.worker}`,
+    active,
+  };
+}
+
+function boxOf(
+  node: DrawnNode,
+  blueprint: BlueprintData,
+  live: LiveData | undefined,
+): DiagramNode {
+  const counted = node.kind === "stage";
+  const stage = node.stage ?? "";
+  const at = counted ? markOf(stage, live) : undefined;
+  const known = counted && live !== undefined;
+  return {
+    ...placeOf(node),
+    name: node.label,
+    what: WHAT[node.kind],
+    ...lookOf(node, blueprint),
+    counted,
+    count: known ? visitsText(live.stages[stage]?.entries ?? 0) : undefined,
+    mark: at?.mark,
+    markWords: at?.words,
+  };
+}
+
+const lineOf = (edge: DrawnEdge): DiagramLine => ({
+  id: edge.id,
+  name:
+    edge.kind === "link"
+      ? `${edge.source} opens its gate ${edge.target}`
+      : arrow(edge),
+  points: edge.points,
+  fixed: edge.kind === "link",
+});
+
 export function diagramOf(
   blueprint: BlueprintData,
   drawing: Drawing,
   live: LiveData | undefined,
   selected: string | undefined,
-): {
-  readonly cards: DiagramCard[];
-  readonly nodes: DiagramNode[];
-  readonly lines: DiagramLine[];
-} {
-  const chosenNode = drawing.nodes.find((n) => n.id === selected);
-  const chosenEdge = drawing.edges.find((e) => e.id === selected);
-  const around = new Set(
-    scopesAround(chosenNode?.scope ?? chosenEdge?.scope ?? "", blueprint),
-  );
-  const cards: DiagramCard[] = [];
-  const nodes: DiagramNode[] = [];
-  for (const node of drawing.nodes) {
-    if (node.port) continue;
-    const { id, x, y, w, h } = node;
-    if (node.kind === "scope") {
-      const scope = blueprint.scopes.find((s) => s.name === node.stage);
-      cards.push({
-        id,
-        x,
-        y,
-        w,
-        h,
-        name: node.label,
-        what: WHAT.scope,
-        note: `· ${plural(scope?.stages.length ?? 0, "nested stage")}`,
-        foot: scope === undefined ? "" : `Orchestrated by ${scope.worker}`,
-        active: id === selected || around.has(node.stage ?? ""),
-      });
-      continue;
-    }
-    const counted = node.kind === "stage";
-    const stage = node.stage ?? "";
-    const entries = live?.stages[stage]?.entries;
-    const at = counted ? markOf(stage, live) : undefined;
-    nodes.push({
-      id,
-      x,
-      y,
-      w,
-      h,
-      name: node.label,
-      what: WHAT[node.kind],
-      ...lookOf(node, blueprint),
-      counted,
-      count:
-        counted && live !== undefined ? visitsText(entries ?? 0) : undefined,
-      mark: at?.mark,
-      markWords: at?.words,
-    });
-  }
-  const lines = drawing.edges.map(
-    (edge): DiagramLine => ({
-      id: edge.id,
-      name:
-        edge.kind === "link"
-          ? `${edge.source} opens its gate ${edge.target}`
-          : arrow(edge),
-      points: edge.points,
-      fixed: edge.kind === "link",
-    }),
-  );
-  return { cards, nodes, lines };
+): DiagramParts {
+  const chosen =
+    drawing.nodes.find((n) => n.id === selected) ??
+    drawing.edges.find((e) => e.id === selected);
+  const around = new Set(scopesAround(chosen?.scope ?? "", blueprint));
+  const drawn = drawing.nodes.filter((node) => !node.port);
+  const cards = drawn
+    .filter((node) => node.kind === "scope")
+    .map((node) =>
+      cardOf(
+        node,
+        blueprint,
+        node.id === selected || around.has(node.stage ?? ""),
+      ),
+    );
+  // The keyboard goes from box to box as a task does: from the top down, and in a row from the left.
+  const nodes = drawn
+    .filter((node) => node.kind !== "scope")
+    .map((node) => boxOf(node, blueprint, live))
+    .toSorted((a, b) => a.y - b.y || a.x - b.x);
+  return { cards, nodes, lines: drawing.edges.map(lineOf) };
 }
 
 export interface ListedRow {

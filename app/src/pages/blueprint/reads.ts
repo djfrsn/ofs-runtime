@@ -44,7 +44,7 @@ const Stage = z.object({
   outputs: z.string().optional(),
   review: z.object({ maxDiffBytes: z.number() }).optional(),
   /** Set for a review stage: its reviewer is chosen for each task. */
-  reviewers: z.object({}).optional(),
+  reviewers: z.unknown().optional(),
   proofPlan: z.object({ gate: z.string() }).optional(),
   collectsEvidence: z.boolean().optional(),
   importedFrom: z.string().optional(),
@@ -80,7 +80,29 @@ const FactoryMap = z.object({
     z.object({ kind: z.string(), ref: z.string(), version: z.string() }),
   ),
   diagnostics: z.array(Diagnostic),
-  readiness: z.object({ canRun: z.boolean() }),
+  // What this machine lacks to run the factory. Each list is optional: an older server says less.
+  readiness: z.object({
+    canRun: z.boolean(),
+    unmappedRoles: z
+      .array(z.object({ role: z.string(), workers: z.array(z.string()) }))
+      .default([]),
+    missingAdapters: z
+      .array(z.object({ adapter: z.string(), workers: z.array(z.string()) }))
+      .default([]),
+    missingCheckouts: z
+      .array(
+        z.object({
+          repository: z.string(),
+          reason: z.string(),
+          command: z.string(),
+        }),
+      )
+      .default([]),
+    renamed: z
+      .object({ registeredAs: z.string(), nowNamed: z.string() })
+      .optional(),
+    other: z.array(z.string()).default([]),
+  }),
 });
 
 const Status = z.string();
@@ -114,7 +136,6 @@ const Live = z.object({
 export type FactoryMapData = z.infer<typeof FactoryMap>;
 export type BlueprintData = NonNullable<FactoryMapData["blueprint"]>;
 export type StageData = z.infer<typeof Stage>;
-export type ScopeData = z.infer<typeof Scope>;
 export type GateData = z.infer<typeof Gate>;
 export type DiagnosticData = z.infer<typeof Diagnostic>;
 export type LiveData = z.infer<typeof Live>;
