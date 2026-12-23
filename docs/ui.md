@@ -1229,8 +1229,11 @@ this machine's own. Three things then hold, each in the server itself and not on
   request whose `Host` is not that address or name with the port is a 403. `0.0.0.0` and `::` are
   refused, because the server could not tell its name.
 
-The runtime is given the digest, never the token: nothing it reads, stores or logs is a
-credential, and an agent that reads its environment or its files learns nothing it can send. So
+The runtime is given the digest when it starts, never the token: nothing in its environment, its
+files or its output is a credential, and an agent that reads them learns nothing it can send. It
+does read the token from each request's header, to hash it, and keeps neither. That is where the
+rule "the runtime never reads a credential value" ([`CONTRIBUTING.md`](../CONTRIBUTING.md)) is
+bent, and it is the owner's to accept (decision D-hosted-proof-4). So
 the token must be one that cannot be guessed from its digest: make it with
 `openssl rand -hex 32`, and never choose it by hand.
 
@@ -1262,7 +1265,7 @@ task in flight.
 | GET only. Nothing is written, so there is no body to limit and no write to hold to its origin: both arrive with the first acting route | the same | `test/ui/server.test.ts` ("answers only GET…"); `serve.test.ts` ("keeps every rule…") |
 | Text of a log is never markup | the same | the page's own check (`app/quality/source-rules.ts`, `app/src/page-source.test.ts`) |
 | Every library of the page runs under the policy | [`proof-results.md`](design/proof-results.md) | `test/browser/next/proof.test.ts` (`npm run test:browser`), on the same server function; by hand once on `ofs start --serve` |
-| The runtime never reads, stores or logs a credential value | [`CONTRIBUTING.md`](../CONTRIBUTING.md) | `serve.test.ts` ("…keeps the token nowhere"); `access.test.ts` ("refuses a value that is not a digest, without repeating it") |
+| The runtime never stores or logs a credential value, and reads one only from a request, to hash it | [`CONTRIBUTING.md`](../CONTRIBUTING.md), bent as said above | `serve.test.ts` ("…keeps the token nowhere"); `access.test.ts` ("refuses a value that is not a digest, without repeating it") |
 | A hosted server refuses to start open | [`direction.md`](design/direction.md#decisions), "Serving" | `serve.test.ts` ("refuses to start open, before anything is opened"; `ofs restart` the same); `access.test.ts` ("does not start open…") |
 | A plugin runs in its own process, with a short list of variables | [`plugins.md`](plugins.md) | `test/plugins/`. The combined process starts no plugin: only `ofs plugin` does today |
 

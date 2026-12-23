@@ -8,7 +8,6 @@ import { createHash, randomBytes } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { get } from "node:http";
 import { createServer } from "node:net";
-import { networkInterfaces } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -24,7 +23,6 @@ import {
   fakeDrivers,
   parseJson,
   personEnv,
-  present,
   sampleRules,
   taskIdFrom,
   useTemp,
@@ -35,6 +33,13 @@ const temp = useTemp();
 const ACCESS_DIGEST = "OFS_ACCESS_TOKEN_SHA256";
 const token = randomBytes(32).toString("hex");
 const digest = createHash("sha256").update(token).digest("hex");
+
+const SECOND_LOOPBACK = "127.0.0.2";
+const hasSecondLoopback = await new Promise<boolean>((done) => {
+  const probe = createServer();
+  probe.once("error", () => done(false));
+  probe.listen(0, SECOND_LOOPBACK, () => probe.close(() => done(true)));
+});
 
 /** A promise and the function that settles it. */
 function latch() {
@@ -466,15 +471,12 @@ describe("ofs start --serve --host: a server other machines reach", () => {
     expect(filesUnder(home).some((text) => text.includes(token))).toBe(false);
   });
 
-  const lan = Object.values(networkInterfaces())
-    .flat()
-    .find((a) => a?.family === "IPv4" && !a.internal)?.address;
-
-  // Needs an address of this machine that is not loopback; a machine without a network has none.
-  it.skipIf(lan === undefined)(
-    "starts on an address of the network with the digest set, and answers only there, to the token",
+  // An address that is not one of this machine's own names and still needs no network: Linux and
+  // Windows have the whole of 127.0.0.0/8, macOS has 127.0.0.1 alone and skips this.
+  it.skipIf(!hasSecondLoopback)(
+    "starts on another address with the digest set, and answers only there, to the token",
     async () => {
-      const host = present(lan, "a network address");
+      const host = SECOND_LOOPBACK;
       const home = temp("home");
       const started = start(["--serve", "--port", "0", "--host", host], home, {
         env: { [ACCESS_DIGEST]: digest },

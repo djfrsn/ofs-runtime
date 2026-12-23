@@ -709,7 +709,8 @@ running steps end on the old version and the tasks go on with the new one. Like 
 keeps running, so a script or an agent runs it in the background. When nothing ran it just starts.
 
 With `--serve` the new process serves the control room too; a `--serve` that would be refused is
-refused before the running process is asked to stop.
+refused before the running process is asked to stop. A port that another program holds is found
+only after the old process has stopped: the command then ends with exit code 2 and no runner.
 
 When the stop does not finish, it starts nothing, says why and exits 1. An invalid machine config
 is refused (exit code 2) before the running process is asked to stop, because no new process could
@@ -1598,8 +1599,9 @@ larger than 256 KiB is an error that names `--theme` (exit 2).
 `--next` serves the new control room instead, which is being built beside this one
 ([`ui.md`](ui.md#the-new-control-room---next)). `--host <address>`
 goes with `--next` only and accepts this machine's own addresses (`127.0.0.1`, `::1`,
-`localhost`), which it listens on anyway. Any other address is an error (exit 2): serving the
-control room on a network needs sign-in, which is not built.
+`localhost`), which it listens on anyway. Any other address is an error (exit 2): `ofs ui` has no
+access control. [`ofs start --serve --host`](#ofs-start---drain---serve---port-n---host-address)
+serves the control room on a network, behind an access token.
 
 With `--next`, a `--theme` file sets colours only, and the page shows it without a switcher. It
 holds comments and rules for `:root[data-theme="custom"]`, and in them only colour tokens
@@ -1621,7 +1623,7 @@ ofs control room: http://127.0.0.1:7419/
   read-only; Ctrl-C stops it
 
 $ ofs ui --next --host 0.0.0.0
-error: --host 0.0.0.0: the control room listens only on this machine (127.0.0.1 and ::1); serving it on a network needs sign-in, which is not built
+error: --host 0.0.0.0: ofs ui listens only on this machine (127.0.0.1 and ::1); ofs start --serve --host serves it on a network, behind an access token
 
 $ ofs ui --theme missing.css
 error: --theme missing.css: cannot be read

@@ -2,7 +2,7 @@
  * Reports what one process for the runner and the control room holds in memory
  * (`ofs start --serve`), beside the two processes it replaces, measured the same way.
  *
- *   npm run build && npm run serve-memory -- [--runs 5] [--idle 20]
+ *   npm run build && npm run serve-memory -- [--runs 5] [--idle 20] [--at 2,5,10] [--rows 3,4]
  *
  * Each run makes a scratch home of its own: one factory whose agent is the scripted mock ACP
  * agent of the tests (`test/harness/fixtures/mock-agent.ts`; no model, no network, no sign-in),
@@ -22,7 +22,8 @@
  * never `NODE_OPTIONS`, which its children would inherit) runs a full collection and writes
  * `process.memoryUsage()` when it is signalled. The first figure is what the process holds as it
  * stands; the second is what it still holds once what it no longer uses was collected.
- * It fails nothing: the figures are the operating system's and differ between machines. macOS and
+ * `--at` reads the resident size at those seconds too, on the way to `--idle`: it moves while a
+ * process settles. It fails nothing: the figures are the operating system's and differ between machines. macOS and
  * Linux only (`ps`, `SIGUSR2`).
  */
 import { spawn, spawnSync } from "node:child_process";
@@ -53,7 +54,16 @@ function arg(name, fallback) {
 
 const runs = Number(arg("runs", "5"));
 const idleSeconds = Number(arg("idle", "20"));
+/** Seconds at which the resident size is read on the way to `--idle`, to see how it moves. */
+const earlier = (arg("at", "") || "")
+  .split(",")
+  .filter((s) => s !== "")
+  .map(Number)
+  .filter((s) => s < idleSeconds);
 const MB = 1e6;
+/** `--rows 3,4` measures only those rows of the table, counted from 1. */
+const only = (arg("rows", "") || "").split(",").filter((n) => n !== "");
+const wanted = (row) => only.length === 0 || only.includes(String(row));
 
 /** Waits until `file` exists. */
 async function written(file) {
@@ -200,7 +210,13 @@ process.on("SIGUSR2", () => {
     while (!wanted.test(out)) await sleep(20);
     const url = /http:\S+/.exec(out)?.[0];
     const done = await during?.(url);
-    await sleep(idleSeconds * 1000);
+    const began = Date.now();
+    const series = [];
+    for (const at of earlier) {
+      await sleep(began + at * 1000 - Date.now());
+      series.push(residentMb(child.pid));
+    }
+    await sleep(began + idleSeconds * 1000 - Date.now());
     const rss = residentMb(child.pid);
     child.kill("SIGUSR2");
     await written(report);
@@ -209,6 +225,7 @@ process.on("SIGUSR2", () => {
     await done?.();
     return {
       rss,
+      series,
       rssCollected: usage.rss / MB,
       heapUsed: usage.heapUsed / MB,
       heapTotal: usage.heapTotal / MB,
@@ -272,14 +289,18 @@ try {
       rmSync(go);
       rmSync(`${go}.asked`);
       const page = openPage(browser);
-      rows["ofs start"].push(await measure(dir, home, ["start"]));
-      rows["ofs ui --next, one page open"].push(
-        await measure(dir, home, ["ui", "--next", "--port", "0"], page),
-      );
-      rows["ofs start --serve"].push(await measure(dir, home, serve));
-      rows["ofs start --serve, one page open"].push(
-        await measure(dir, home, serve, page),
-      );
+      if (wanted(1))
+        rows["ofs start"].push(await measure(dir, home, ["start"]));
+      if (wanted(2))
+        rows["ofs ui --next, one page open"].push(
+          await measure(dir, home, ["ui", "--next", "--port", "0"], page),
+        );
+      if (wanted(3))
+        rows["ofs start --serve"].push(await measure(dir, home, serve));
+      if (wanted(4))
+        rows["ofs start --serve, one page open"].push(
+          await measure(dir, home, serve, page),
+        );
       ofs(
         home,
         "run",
@@ -288,14 +309,15 @@ try {
         "--factory",
         "memory-factory",
       );
-      rows["ofs start --serve, one page open, one task running"].push(
-        await measure(dir, home, serve, async (url) => {
-          const close = await page(url);
-          // The turn is open, and stays so: `go` is never written.
-          await written(`${go}.asked`);
-          return close;
-        }),
-      );
+      if (wanted(5))
+        rows["ofs start --serve, one page open, one task running"].push(
+          await measure(dir, home, serve, async (url) => {
+            const close = await page(url);
+            // The turn is open, and stays so: `go` is never written.
+            await written(`${go}.asked`);
+            return close;
+          }),
+        );
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -303,10 +325,25 @@ try {
   console.log(
     `Node ${process.version}, ${process.platform} ${process.arch}; ${runs} runs, ${idleSeconds} s idle; MB = 1,000,000 bytes; median (lowest to highest)`,
   );
-  for (const [name, samples] of Object.entries(rows))
+  for (const [name, samples] of Object.entries(rows)) {
+    if (samples.length === 0) continue;
+    console.log(name);
+    if (earlier.length > 0)
+      console.log(
+        `  resident at ${earlier
+          .map(
+            (at, i) =>
+              `${at} s ${cell(
+                samples.map((s) => ({ at: s.series[i] })),
+                "at",
+              )}`,
+          )
+          .join("  ")}`,
+      );
     console.log(
-      `${name}\n  resident ${cell(samples, "rss")}  after a collection ${cell(samples, "rssCollected")}  heap used ${cell(samples, "heapUsed")}  heap total ${cell(samples, "heapTotal")}  external ${cell(samples, "external")}`,
+      `  resident ${cell(samples, "rss")}  after a collection ${cell(samples, "rssCollected")}  heap used ${cell(samples, "heapUsed")}  heap total ${cell(samples, "heapTotal")}  external ${cell(samples, "external")}`,
     );
+  }
 } finally {
   await browser.close();
 }

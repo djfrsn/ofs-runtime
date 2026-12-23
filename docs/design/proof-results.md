@@ -58,30 +58,53 @@ section does.
 ## One process
 
 What one process for the runner and the server holds (`ofs start --serve`,
-[`ui.md`](../ui.md#one-process-and-a-hosted-one)), beside the two processes it replaces. Median of
-5 runs, lowest to highest in brackets, MB = 1,000,000 bytes:
+[`ui.md`](../ui.md#one-process-and-a-hosted-one)), beside the two processes it replaces.
 
-| Process | Resident | Heap in use | Heap reserved |
+**In short:** 30 MB of heap in use, and about 115 MB resident once it has settled, which is 15 MB
+more than the runner alone and less than the server alone. In its first two minutes without work
+it reads more, up to 175 MB, because nothing has been collected yet.
+
+The heap in use is the steady figure: the same in every run, at every time, to within 1 MB. The
+resident size is not. A process that only waits grows for a minute or two and then drops at its
+first full collection; one that works drops within ten seconds. So the figures are given twice.
+
+After 20 seconds, median of 5 runs, lowest to highest in brackets, MB = 1,000,000 bytes:
+
+| Process | Resident at 20 s | Heap in use | Heap reserved |
 | --- | --- | --- | --- |
 | `ofs start`, nothing to run | 118.0 (116.9 to 118.9) | 25.1 | 61.8 |
 | `ofs ui --next`, one page open | 133.3 (131.8 to 134.9) | 23.2 | 28.6 |
-| The two together, as today | 251.3 | | |
 | `ofs start --serve`, nothing to run, no page | 142.6 (141.4 to 146.3) | 28.9 | 66.7 |
 | `ofs start --serve`, one page open | 155.9 (155.2 to 158.4) | 30.1 | 102.3 |
 | `ofs start --serve`, one page open, one task running | 113.5 (112.2 to 113.9) | 30.8 | 34.7 |
 
-One process with a page open holds 95 MB less than the two it replaces, and 23 MB more than the
-server alone. What it keeps in use on its heap is 30 MB, 5 MB more than the runner alone: the
-server's code and its own read-only handles on the stores. The rest of the resident figure is the
-heap the process reserved while it started and Node's own share, and it moves more than the heap
-in use does: with a task running the process held less, 113.5 MB, with a third of the heap
-reserved. That was the same in every run of two sessions; read one second after the turn opened
-and not twenty, in one run, the same process held 150 MB. The likely reason, which was not
-checked, is that the engine gives reserved heap back once the process has worked and keeps it
-while the process only waits. A full collection asked for from outside changed none of the
-resident figures by more than 1 MB.
+Over time, resident MB (the first three columns from 2 runs of 60 seconds, the last three from 1
+run of 300 seconds; a dash was not measured):
 
-How it was measured, with `npm run build && npm run serve-memory` (`scripts/serve-memory.mjs`):
+| Process | 2 s | 20 s | 60 s | 120 s | 180 s | 300 s |
+| --- | --- | --- | --- | --- | --- | --- |
+| `ofs start`, nothing to run | 111 | 119 | 125 | 97 | 99 | 103 |
+| `ofs ui --next`, one page open | 134 | 134 | 135 | - | - | - |
+| `ofs start --serve`, nothing to run, no page | 137 | 143 | 154 to 157 | 170 | 115 | 117 |
+| `ofs start --serve`, one page open | 149 | 157 | 175 | - | - | - |
+| `ofs start --serve`, one page open, one task running | 151 | 114 | 117 | - | - | - |
+
+What this says and does not say:
+
+- The server adds 5 MB of heap in use to the runner (30 against 25): its code and its own
+  read-only handles on the stores. Settled, the one process holds about 115 MB where the runner
+  alone holds about 100 and the server alone 134, so it replaces about 235 MB in two processes.
+- The settled figure with a page open and nothing to run was not measured: at 60 seconds that
+  process was still growing. With a page open and a task running it was 114 to 117 MB.
+- The drop is the heap the process reserved while it started being given back (reserved 102 MB
+  before, 34 after). Why a waiting process takes two minutes to do it was not looked into, and a
+  full collection asked for from outside did not bring it about. A runner that keeps 40 to 70 MB
+  it does not use for its first minutes is a cost to look at; it is the runner's own, and
+  `ofs start` alone shows it too.
+- Nothing was measured beyond five minutes, with more than one task, with a large home, or on Linux.
+
+How it was measured, with `npm run build && npm run serve-memory` (`scripts/serve-memory.mjs`;
+`--at` and `--rows` give the second table):
 
 - Each run makes a scratch home: one factory whose agent is the scripted mock ACP agent of the
   tests, and one task run to its gate, so the stores hold a log. Each row is the built command
@@ -89,14 +112,13 @@ How it was measured, with `npm run build && npm run serve-memory` (`scripts/serv
 - A page is the new control room opened in Chrome, following the event stream, after it read
   `/api/overview` once. A running task is a second task whose turn the agent holds open; the
   agent is a child process and its memory is not counted.
-- After 20 seconds the resident set size is read with `ps -o rss=`. The heap is read from inside:
-  a preload given to that one process writes `process.memoryUsage()` after a full collection when
+- The resident set size is read with `ps -o rss=`. The heap is read from inside at the end: a
+  preload given to that one process writes `process.memoryUsage()` after a full collection when
   it is signalled. The preload and `--expose-gc` are in every row.
-- Node 24.18.1, macOS on Apple silicon, with other work on the machine (load average 12 to 21).
+- Node 24.18.1, macOS on Apple silicon, with other work on the machine (load average 12 to 31).
 
 The server alone reads 133 MB here and 113 MB in the table above: another home, a page that has
-grown since slice 0, and the preload. Rows of one table compare; the two tables do not. As above,
-the home is small and a large one was not measured, and Linux was not measured.
+grown since slice 0, and the preload. Rows of one table compare; the two tables do not.
 
 ## Size of the built page
 
