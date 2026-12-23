@@ -78,6 +78,26 @@ test("until the server has said what the session may do, each command's button i
   expect(server.sent).toEqual([["/api/act/task/accept", { task: "t-held1" }]]);
 });
 
+test("a server that does not say what the session may do leaves each command to copy", async () => {
+  const server = seededServer("task/held-person");
+  if (server === undefined) throw new Error("no state held-person");
+  const ask = async (path: string) =>
+    path.startsWith(TASK_RIGHTS_PATH)
+      ? new Response("{}", { status: 500 })
+      : server.services.ask(path);
+  render(<Shell services={{ ...server.services, ask }} />);
+  await act(() => import("./task.tsx"));
+  // The read is tried once more before the page gives it up.
+  await pass(5000);
+  expect(named(CONTINUE).getAttribute("aria-disabled")).toBeNull();
+  fireEvent.click(named(CONTINUE));
+  await pass();
+  expect(server.sent).toEqual([]);
+  const shown = screen.getByRole("dialog").textContent;
+  expect(shown).toContain("ofs accept t-held1");
+  expect(shown).toContain("The server did not say what this page may do here.");
+});
+
 test("a task that goes on with no runner alive says so, with the command that starts one", async () => {
   await open("held-no-runner");
   fireEvent.click(named(CONTINUE));

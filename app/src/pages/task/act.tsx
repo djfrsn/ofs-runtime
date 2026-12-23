@@ -28,7 +28,10 @@ type Kind = TaskAct["act"];
 type Given = TaskCommand;
 
 export interface TaskActing {
-  /** Undefined until the server has said; else true, or why this session may not give `kind`. */
+  /**
+   * Undefined while the server is asked; else true, or why this session may not give `kind`
+   * (that the server did not say, where it did not).
+   */
   readonly may: (kind: Kind) => true | string | undefined;
   /** The command that is being given, from the click until the task has been read again. */
   readonly sending: Kind | undefined;
@@ -50,6 +53,9 @@ export const CANCEL_ASK = {
   description:
     "It ends where it is and is not started again. Its commits stay on its branch, and its end stays in the log.",
 };
+
+/** In place of the server's reason, where it could not be asked what the session may do. */
+const NOT_SAID = "The server did not say what this page may do here";
 
 const rightOf = (rights: TaskRights | undefined, kind: Kind) => {
   if (rights === undefined) return undefined;
@@ -105,7 +111,11 @@ export function useTaskAct(
   });
   const failed = giving.error;
   return {
-    may: (kind) => rightOf(rights.data, kind),
+    // A server that does not say leaves the command to copy, as for a session that may not.
+    may: (kind) =>
+      rights.data === undefined && rights.isError
+        ? NOT_SAID
+        : rightOf(rights.data, kind),
     // Until the task has been read again: the mutation ends only when that read has.
     sending: giving.isPending ? giving.variables.act : undefined,
     refused:
