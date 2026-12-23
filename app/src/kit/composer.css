@@ -22,8 +22,7 @@
   fill: none;
   pointer-events: none;
   stroke: var(--ofs-line-row);
-  /* Of its own grid of 520 by 300. */
-  stroke-width: 2;
+  stroke-width: var(--ofs-size-stage-line);
   translate: -50% 0;
 }
 
@@ -97,8 +96,9 @@
 }
 
 .kit-request-note {
+  flex: none;
   margin: 0 var(--ofs-space-2) 0 0;
-  color: var(--ofs-ink-note);
+  color: var(--ofs-ink-quiet);
   font: var(--ofs-text-micro);
 }
 
@@ -110,8 +110,7 @@
   stroke: currentcolor;
   stroke-linecap: round;
   stroke-linejoin: round;
-  /* Of its grid of 24, as the design's icons have it. */
-  stroke-width: 1.7;
+  stroke-width: var(--ofs-size-icon-line-grid);
 }
 
 .kit-request-icon[data-size="pick"] {
@@ -213,7 +212,6 @@
   --kit-fill: var(--ofs-surface-window);
 
   min-width: 0;
-  max-width: 50%;
   height: var(--ofs-size-request-pick);
   flex: 0 1 auto;
   gap: var(--ofs-size-count-gap);

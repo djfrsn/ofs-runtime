@@ -59,8 +59,8 @@ const Titled = (props: {
   const { title, page: { about = "", Action } = {}, children } = props;
   return (
     <Stack gap="large">
-      <div className="shell-head">
-        <div className="shell-head-words">
+      <div className="shell-page-head">
+        <div className="shell-page-head-words">
           <Heading level={1} look="page" text={title} />
           <Text look="lead" text={about} />
         </div>

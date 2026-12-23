@@ -1,0 +1,327 @@
+/** What the sidebar says and does, over the made-up server of the frame (`shell.test.tsx`). */
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { type SeededServer, seededServer } from "./seed.ts";
+import type { Services } from "./services.ts";
+import { Shell } from "./shell.tsx";
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  window.innerWidth = 1280;
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+const pass = (ms = 1000) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+/** The shell over the made-up server of a state, with some of its services replaced. */
+async function open(state: string, other: Partial<Services> = {}) {
+  const server = seededServer(state);
+  if (server === undefined) throw new Error(`no state ${state}`);
+  const services = { ...server.services, ...other };
+  const { unmount } = render(<Shell services={services} />);
+  await pass();
+  return { ...server, services, unmount };
+}
+
+const heading = () => screen.getByRole("heading", { level: 1 }).textContent;
+const top = () => screen.getByRole("banner");
+/** The pages of a factory, as the sidebar lists them. */
+const pages = (factory = "storefront") =>
+  within(screen.getByRole("navigation", { name: factory }));
+const item = (name: RegExp, factory?: string) =>
+  pages(factory).getByRole("link", { name });
+const head = (name: RegExp) =>
+  within(screen.getByRole("complementary", { name: "Sidebar" })).getByRole(
+    "button",
+    { name },
+  );
+const branch = () => document.querySelector(".shell-branch")?.textContent;
+/** Which heads say that their group is open. */
+const expanded = () =>
+  [...document.querySelectorAll(".shell-head")].map((one) =>
+    one.getAttribute("aria-expanded"),
+  );
+const foot = () => document.querySelector(".shell-actor");
+/** The links of the rail, each with where it leads. */
+const links = () =>
+  within(screen.getByRole("navigation", { name: "Factories" }))
+    .getAllByRole("link")
+    .map((link) => [link.textContent, link.getAttribute("href")]);
+const at = ({ services }: Pick<SeededServer, "services">) =>
+  services.addresses.current();
+const rail = () =>
+  screen
+    .getByRole("complementary", { name: "Sidebar" })
+    .getAttribute("data-rail");
+
+test("a factory's pages are drawn in the design's order, each with its count; one that is not built is no link", async () => {
+  await open("plugin-page");
+  const shop = "/storefront-00000001";
+  const rows = pages()
+    .getAllByRole("listitem")
+    .map((row) => [
+      row.textContent,
+      row.querySelector("a")?.getAttribute("href") ??
+        row.querySelector("button")?.getAttribute("aria-disabled"),
+    ]);
+  expect(rows).toEqual([
+    ["New task", `${shop}/new-task`],
+    ["Tasks2 tasks wait for you", `${shop}/tasks`],
+    ["Blueprint", `${shop}/blueprint`],
+    ["Workers", "true"],
+    ["Automations", "true"],
+    ["Scorers", "true"],
+    ["Self-improvement1 proposal to answer", `${shop}/improvement`],
+    ["Benchmarks", `${shop}/benchmarks`],
+    ["Metrics", `${shop}/metrics`],
+    ["Quality from the plugin example.qa", `${shop}/views/example.qa/quality`],
+    ["Factory definition", "true"],
+    ["Factory settings", `${shop}/settings`],
+  ]);
+  expect(item(/Quality/).getAttribute("aria-current")).toBe("page");
+  expect(heading()).toBe("Quality");
+  // Another factory is a closed head until it is opened, which closes this one. It has no count
+  // of proposals: those are asked for of the factory the reader is in.
+  expect(screen.queryByRole("navigation", { name: "docs-site" })).toBeNull();
+  fireEvent.click(head(/^docs-site/));
+  expect(screen.queryByRole("navigation", { name: "storefront" })).toBeNull();
+  expect(item(/Tasks/, "docs-site").getAttribute("href")).toBe(
+    "/docs-site-00000002/tasks",
+  );
+  expect(item(/Self-improvement/, "docs-site").textContent).toBe(
+    "Self-improvement",
+  );
+});
+
+test("what is not built says so, and takes the reader nowhere", async () => {
+  const opened = await open("live");
+  const before = at(opened);
+  const off = pages().getByRole("button", { name: "Workers" });
+  fireEvent.click(off);
+  fireEvent.focus(off);
+  await pass();
+  expect(screen.getByRole("tooltip").textContent).toBe("Not built yet");
+  expect(at(opened)).toBe(before);
+  expect(
+    screen
+      .getByRole("button", { name: "Search" })
+      .getAttribute("aria-disabled"),
+  ).toBe("true");
+});
+
+test("a count over 99 is 99+", async () => {
+  await open("counts-over-99");
+  expect(item(/Tasks/).textContent).toBe("Tasks99+ tasks wait for you");
+  expect(item(/Self-improvement/).textContent).toBe(
+    "Self-improvement99+ proposals to answer",
+  );
+  expect(head(/^storefront/).textContent).toBe("storefront99+ waiting");
+});
+
+test("nothing that waits is no count at Tasks and none at the factory", async () => {
+  await open("counts-0");
+  expect(item(/Tasks/).textContent).toBe("Tasks");
+  expect(head(/^storefront/).textContent).toBe("storefrontCan run here");
+  expect(item(/Self-improvement/).textContent).toBe(
+    "Self-improvement0 proposals to answer",
+  );
+});
+
+test("each factory says what is wrong with it; the open one says where its files are read from", async () => {
+  await open("problem-states");
+  const heads = [...document.querySelectorAll(".shell-head")];
+  expect(
+    heads.map((one) => [one.textContent, one.getAttribute("aria-expanded")]),
+  ).toEqual([
+    ["storefront2 waiting", "true"],
+    ["docs-siteCan't run here", "false"],
+    ["release-train2 errors", "false"],
+    ["billing1 error", "false"],
+    ["support-deskCan't be shown", "false"],
+    ["scratchCan run here", "false"],
+  ]);
+  expect(branch()).toBe("Viewing main");
+  fireEvent.click(head(/^scratch/));
+  expect(branch()).toBe("Viewing its folder");
+  const marks = [...document.querySelectorAll(".shell-tile-dot")];
+  expect(marks.map((mark) => mark.getAttribute("data-health"))).toEqual([
+    "ok",
+    "cannot-run",
+    "errors",
+    "errors",
+    "hidden",
+    "ok",
+  ]);
+});
+
+test("one group is open at a time: the factory the reader is in, until a head is clicked", async () => {
+  const opened = await open("live");
+  expect(expanded()).toEqual(["true", "false", "false"]);
+  fireEvent.click(head(/^docs-site/));
+  expect(expanded()).toEqual(["false", "true", "false"]);
+  expect(head(/^docs-site/).getAttribute("aria-controls")).toBe(
+    screen.getByRole("navigation", { name: "docs-site" }).id,
+  );
+  // A click on the open one closes it, and then none is open.
+  fireEvent.click(head(/^docs-site/));
+  expect(expanded()).toEqual(["false", "false", "false"]);
+  // Going to a page of a factory opens that factory.
+  fireEvent.click(head(/^release-train/));
+  fireEvent.click(item(/Metrics/, "release-train"));
+  expect(at(opened)).toBe("/release-train-00000003/metrics");
+  expect(expanded()).toEqual(["false", "false", "true"]);
+  fireEvent.click(
+    within(screen.getByRole("region", { name: "Recents" })).getByRole("link", {
+      name: /search-index/,
+    }),
+  );
+  expect(expanded()).toEqual(["false", "true", "false"]);
+});
+
+test("at the Dashboard the group that was open last stays open, for the session; at first it is the factory of the address", async () => {
+  const { services, unmount } = await open("dashboard");
+  expect(expanded()).toEqual(["true", "false", "false"]);
+  fireEvent.click(head(/^docs-site/));
+  expect(expanded()).toEqual(["false", "true", "false"]);
+  unmount();
+  render(<Shell services={services} />);
+  await pass();
+  expect(expanded()).toEqual(["false", "true", "false"]);
+  // No page of a factory is where the reader is.
+  expect(document.querySelectorAll(".shell-pages [aria-current]")).toHaveLength(
+    0,
+  );
+});
+
+test("a browser that keeps nothing still opens and closes a group", async () => {
+  await open("live", {
+    openSession: () => {
+      throw new Error("storage is blocked");
+    },
+  });
+  fireEvent.click(head(/^docs-site/));
+  expect(head(/^docs-site/).getAttribute("aria-expanded")).toBe("true");
+  expect(head(/^storefront/).getAttribute("aria-expanded")).toBe("false");
+});
+
+test("the tasks that changed last are listed with their factory and age, and lead to the task", async () => {
+  await open("live");
+  const recents = within(screen.getByRole("region", { name: "Recents" }));
+  expect(
+    recents
+      .getAllByRole("link")
+      .map((link) => [link.textContent, link.getAttribute("href")]),
+  ).toEqual([
+    [
+      "checkout-limits, Waiting for you, storefront · 12m",
+      "/storefront-00000001/tasks/t-recent0",
+    ],
+    [
+      "search-index, Running, docs-site · 18m",
+      "/docs-site-00000002/tasks/t-recent1",
+    ],
+    [
+      "gift-message, Failed, release-train · 5h",
+      "/release-train-00000003/tasks/t-recent2",
+    ],
+    [
+      "tax-rounding, Completed, storefront · 2d",
+      "/storefront-00000001/tasks/t-recent3",
+    ],
+  ]);
+  cleanup();
+  await open("nothing-recent");
+  expect(screen.getByRole("region", { name: "Recents" }).textContent).toBe(
+    "RecentsNo task has been started yet.",
+  );
+});
+
+test("the foot names who is here, by a letter and the name; a server that does not say leaves it empty", async () => {
+  await open("actor");
+  expect(foot()?.textContent).toBe("Rrelease-desk");
+  expect(top().textContent).toContain("Version 0.0.0-made-up");
+  cleanup();
+  await open("no-actor");
+  expect(foot()?.textContent).toBe("");
+  expect(top().textContent).not.toContain("Version");
+  expect(screen.getByRole("region", { name: "Recents" }).textContent).toBe(
+    "Recents",
+  );
+});
+
+test("the choice of the rail is kept, and a narrow window has a rail without a choice", async () => {
+  const { services, unmount } = await open("live");
+  expect(rail()).toBe("false");
+  fireEvent.click(screen.getByRole("button", { name: "Collapse the sidebar" }));
+  expect(rail()).toBe("true");
+  unmount();
+  const again = render(<Shell services={services} />);
+  expect(rail()).toBe("true");
+  fireEvent.click(screen.getByRole("button", { name: "Expand the sidebar" }));
+  again.unmount();
+  window.innerWidth = 900;
+  render(<Shell services={services} />);
+  expect(rail()).toBe("true");
+  fireEvent.click(screen.getByRole("button", { name: "Expand the sidebar" }));
+  expect(rail()).toBe("false");
+  expect(services.openStorage().getItem("ofs-app-rail")).toBe("false");
+});
+
+/** The labels of the rows with the mark that something waits there. */
+const marked = () =>
+  [...document.querySelectorAll(".kit-nav-row:has(.kit-nav-mark)")].map(
+    (row) => row.textContent,
+  );
+
+test("the rail has the Dashboard and an icon for each factory, marked where gates are open", async () => {
+  const { openGates } = await open("counts-0");
+  fireEvent.click(screen.getByRole("button", { name: "Collapse the sidebar" }));
+  expect(links()).toEqual([
+    ["Dashboard", "/storefront-00000001/dashboard"],
+    ["storefront", "/storefront-00000001/tasks"],
+    ["docs-site", "/docs-site-00000002/tasks"],
+    ["release-train", "/release-train-00000003/tasks"],
+  ]);
+  expect(marked()).toEqual([]);
+  act(() => openGates(1));
+  await pass();
+  expect(marked()).toEqual(["storefront"]);
+  fireEvent.focus(screen.getByRole("link", { name: "storefront" }));
+  await pass();
+  expect(screen.getByRole("tooltip").textContent).toBe("storefront, 1 waiting");
+  fireEvent.click(screen.getByRole("button", { name: "Expand the sidebar" }));
+  expect(marked()).toEqual([]);
+  cleanup();
+  await open("rail");
+  expect(marked()).toEqual(["storefront"]);
+  cleanup();
+  await open("no-factory");
+  fireEvent.click(screen.getByRole("button", { name: "Collapse the sidebar" }));
+  expect(
+    screen
+      .getByRole("button", { name: "Dashboard" })
+      .getAttribute("aria-disabled"),
+  ).toBe("true");
+});
+
+test("a browser that keeps nothing still collapses the sidebar", async () => {
+  await open("live", {
+    openStorage: () => {
+      throw new Error("storage is blocked");
+    },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Collapse the sidebar" }));
+  expect(
+    screen.getByRole("button", { name: "Expand the sidebar" }),
+  ).toBeTruthy();
+});
