@@ -2,7 +2,7 @@ import { type BenchState, touched, useHeld } from "../workbench/bench.tsx";
 import { LONG } from "./samples.ts";
 import { Tabs } from "./tabs.tsx";
 
-type Look = "underline" | "pill" | "chips";
+type Look = "underline" | "pill";
 
 const ITEMS = [
   { value: "log", label: "Log", content: "What the stage did." },
@@ -56,6 +56,3 @@ export const TABS_STATES: readonly BenchState[] = [
   ...statesOf("underline"),
   ...statesOf("pill"),
 ];
-
-/** The chips have a section of their own, on the card they are made for. */
-export const TAB_CHIPS_STATES: readonly BenchState[] = statesOf("chips");

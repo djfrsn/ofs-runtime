@@ -336,22 +336,22 @@ function fieldsAbsent() {
 
 export const IMPROVEMENT_STATES = {
   "to-review": state("Proposals to review", report()),
-  "proposal-open": state("A proposal open", report(), {
-    at: `improvement?proposal=${OPEN.id}`,
+  "proposal-open": state("A proposal waiting for an answer", report(), {
+    at: `improvement/${OPEN.id}`,
   }),
   "proposal-refused": state("A refused proposal open", report(), {
-    at: `improvement?proposal=${REFUSED.id}`,
+    at: `improvement/${REFUSED.id}`,
   }),
   "proposal-dismissed": state("A dismissed proposal open", report(), {
-    at: `improvement?proposal=${DISMISSED.id}`,
+    at: `improvement/${DISMISSED.id}`,
   }),
   "proposal-missing": state(
     "A proposal whose record cannot be read",
     report({ proposals: [row("p-0a0b0c0d-1"), ...report().proposals] }),
-    { at: "improvement?proposal=p-0a0b0c0d-1" },
+    { at: "improvement/p-0a0b0c0d-1" },
   ),
-  "pattern-open": state("A pattern open", report(), {
-    at: `improvement?pattern=${ROLLUP.id}`,
+  "proposal-merged": state("A merged proposal open", report(), {
+    at: `improvement/${MERGED.id}`,
   }),
   "nothing-to-review": state(
     "Nothing to review",
