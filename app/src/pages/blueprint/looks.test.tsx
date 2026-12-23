@@ -66,7 +66,7 @@ test("each tint a factory may name is a hue of the box, of the tile and of a row
     const rules = [
       `.kit-diagram-node[data-hue="tile-${tint}"] .kit-icon {\n  color: var(--ofs-tile-${tint});`,
       `.kit-stage-tile[data-hue="tile-${tint}"] {\n  background: var(--ofs-tile-${tint}-wash);\n  color: var(--ofs-tile-${tint});`,
-      `.kit-pick-icon[data-hue="tile-${tint}"] {\n  color: var(--ofs-tile-${tint});`,
+      `.kit-diagram-node[data-hue="tile-${tint}"] .kit-diagram-tile {\n  fill: var(--ofs-tile-${tint}-wash);`,
     ];
     const found = rules.filter((rule) => sheets.join("").includes(rule));
     expect(found.length, tint).toBe(3);
@@ -99,7 +99,7 @@ test("what the file chose comes first, each key by itself; then the stage's kind
   expect(lookOfStage({ ...scope, icon: "factory" }).icon).toBe("factory");
   expect(lookOfGate(madeUpGate("approve"))).toEqual({
     icon: "gate",
-    hue: "neutral",
+    hue: "gate",
   });
   expect(lookOfGate(madeUpGate("approve", { icon: "check" })).icon).toBe(
     "check",

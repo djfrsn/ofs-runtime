@@ -3,6 +3,7 @@
  * gate, a transition, the start or the end. Everything is read from the factory's files; what the
  * design shows and the files or the API do not have is at its place, switched off.
  */
+import { agoText } from "../../kit/format.ts";
 import {
   FieldCard,
   Fold,
@@ -12,11 +13,28 @@ import {
   PickRow,
   StageTile,
 } from "../../kit/inspector.tsx";
+import {
+  Callout,
+  CalloutLink,
+  InfoNote,
+  RuleCard,
+  Stats,
+  WayArrow,
+  WayCard,
+} from "../../kit/inspector-parts.tsx";
+import { taskAddress } from "../../shell/address.ts";
 import type { DrawnEdge, DrawnNode } from "./layout/geometry.ts";
 import { stageId } from "./layout/layout.ts";
 import { lookOf, lookOfGate } from "./looks.ts";
-import { transitionName, transitionsOf } from "./model.ts";
 import {
+  gatesOf,
+  plural,
+  tasksText,
+  transitionName,
+  transitionsOf,
+} from "./model.ts";
+import {
+  opensWords,
   type PaneProps,
   Prompt,
   Prose,
@@ -24,19 +42,69 @@ import {
   Views,
 } from "./pane-parts.tsx";
 import { StagePane } from "./pane-stage.tsx";
-import { Whole } from "./pane-whole.tsx";
+import type { GateData } from "./reads.ts";
+import { GateRows, Whole } from "./pane-whole.tsx";
+
+/** That a task waits at a gate now: the one that came last, with the way to it. */
+function Waiting(props: {
+  readonly factory: string;
+  readonly stage: string;
+  readonly live: PaneProps["live"];
+}) {
+  const { live } = props;
+  const waiting =
+    live?.positions.filter(
+      (p) => p.stage === props.stage && p.status === "waiting_gate",
+    ) ?? [];
+  const [first] = waiting;
+  if (first === undefined || live === undefined) return null;
+  const since =
+    first.since === undefined
+      ? []
+      : [`waiting ${agoText(first.since, live.now)}`];
+  return (
+    <Callout
+      tone="waiting"
+      title={`Waiting here now: ${plural(waiting.length, "task")}`}
+      text={[first.title, ...since].join(" · ")}
+      end={
+        <CalloutLink href={taskAddress(props.factory, first.id)}>
+          Review
+        </CalloutLink>
+      }
+    />
+  );
+}
+
+/** When a gate opens, where its file says more than "each time". */
+const Opens = ({ gate }: { readonly gate: GateData }) => (
+  <>
+    {gate.opens === "when" && (
+      <FieldCard label="Opens when">
+        <span>{gate.when ?? ""}</span>
+      </FieldCard>
+    )}
+    {gate.openIf !== undefined && (
+      <FieldCard label="The command that decides">{gate.openIf}</FieldCard>
+    )}
+  </>
+);
 
 function GatePane(props: PaneProps & { readonly node: DrawnNode }) {
-  const { blueprint, node, onSelect } = props;
+  const { map, blueprint, live, node, onSelect } = props;
   const stage = blueprint.stages.find((s) => s.name === node.stage);
   const gate = stage?.gates.find((g) => g.name === node.gate);
   if (stage === undefined || gate === undefined) return <Whole {...props} />;
+  const all = gatesOf(blueprint, live);
+  const others = all.filter(
+    (row) => row.scope === stage.scope && row.id !== node.id,
+  );
   return (
     <Inspector
       label={`About the gate ${gate.name}`}
       shows={node.id}
       title={gate.name}
-      sub={`Human gate of ${stage.name}. A task waits here for a person.`}
+      sub={`Human gate after ${stage.name} · ${opensWords(gate)}`}
       tile={<StageTile {...lookOfGate(gate)} />}
       back={{
         label: `${stage.name} › ${gate.name}`,
@@ -45,31 +113,29 @@ function GatePane(props: PaneProps & { readonly node: DrawnNode }) {
       onClose={props.onClose}
     >
       <Views
+        later={["Tasks"]}
         views={[
           [
             "Overview",
             <>
-              <FieldCard label={gate.opens === "when" ? "Opens when" : "Opens"}>
-                <span>
-                  {gate.opens === "when"
-                    ? (gate.when ?? "")
-                    : gate.opens === "openIf"
-                      ? "When a command says so"
-                      : "Each time a task leaves the stage"}
-                </span>
-              </FieldCard>
-              {gate.openIf !== undefined && (
-                <FieldCard label="The command that decides">
-                  {gate.openIf}
-                </FieldCard>
+              <Callout
+                tone="gate"
+                icon="gate"
+                title="Human gate"
+                text="Pauses the task until a person answers"
+              />
+              {all.find((row) => row.id === node.id)?.waiting !== 0 && (
+                <Waiting
+                  factory={map.factory.id}
+                  stage={stage.name}
+                  live={live}
+                />
               )}
+              <Opens gate={gate} />
               <Fold title="Prompt" open>
                 <Prompt text={gate.prompt} />
               </Fold>
-              <Fold title="Outputs" open>
-                <Prose text={gate.outputs} />
-              </Fold>
-              <Fold title="Answers" count={gate.answers?.length}>
+              <Fold title="Answers" count={gate.answers?.length} open>
                 {gate.answers === undefined ? (
                   <PanelNote>Any answer is taken.</PanelNote>
                 ) : (
@@ -78,8 +144,37 @@ function GatePane(props: PaneProps & { readonly node: DrawnNode }) {
                   ))
                 )}
               </Fold>
+              <Fold title="Outputs" open>
+                <Prose text={gate.outputs} />
+              </Fold>
+              <Fold title="Last 30 days" open>
+                <Stats
+                  items={[
+                    { label: "Answered" },
+                    { label: "Median wait" },
+                    { label: "With changes" },
+                  ]}
+                />
+              </Fold>
+              {others.length > 0 && (
+                <Fold
+                  title={
+                    stage.scope === "root"
+                      ? "Other gates"
+                      : `Other gates in ${stage.scope}`
+                  }
+                  count={others.length}
+                  open
+                >
+                  <GateRows
+                    rows={others}
+                    blueprint={blueprint}
+                    onSelect={onSelect}
+                  />
+                  <FoldLater title="Autonomy" />
+                </Fold>
+              )}
               <FoldLater title="Who may answer" />
-              <FoldLater title="Answered so far" />
             </>,
           ],
         ]}
@@ -88,18 +183,55 @@ function GatePane(props: PaneProps & { readonly node: DrawnNode }) {
   );
 }
 
+/** One end of a transition: a stage with its tile, the start or the end of its scope. */
+function End(props: {
+  readonly label: string;
+  readonly node: DrawnNode | undefined;
+  readonly pane: PaneProps;
+}) {
+  const { node, pane } = props;
+  if (node === undefined) return null;
+  const tasks =
+    node.kind === "stage" && pane.live !== undefined
+      ? pane.live.stages[node.stage ?? ""]?.tasks
+      : undefined;
+  return (
+    <WayCard
+      label={props.label}
+      tile={<StageTile {...lookOf(node, pane.blueprint)} small />}
+      name={node.label}
+      where={node.scope === "root" ? undefined : `in ${node.scope}`}
+      count={tasks === undefined ? undefined : tasksText(tasks)}
+      onPick={() => pane.onSelect(node.id)}
+    />
+  );
+}
+
 function TransitionPane(props: PaneProps & { readonly edge: DrawnEdge }) {
-  const { drawing, edge, onSelect } = props;
+  const { blueprint, drawing, edge, onSelect } = props;
   const siblings = transitionsOf(drawing).filter(
     (e) => e.scope === edge.scope && e.source === edge.source,
   );
+  const byId = (id: string) => drawing.nodes.find((n) => n.id === id);
+  const from = byId(edge.source === "start" ? edge.from : stageId(edge.source));
+  const through = byId(edge.from);
+  const scope = blueprint.scopes.find((s) => s.name === edge.scope);
+  const sub = [
+    edge.scope === "root" ? "Transition" : `Transition in ${edge.scope}`,
+    through?.kind === "gate"
+      ? `passes through the ${through.label} gate`
+      : undefined,
+    edge.back ? "leads back" : undefined,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <Inspector
       label={`About the transition ${transitionName(edge)}`}
       shows={edge.id}
       title={transitionName(edge)}
-      sub={edge.back ? "Transition · leads back" : "Transition"}
-      tile={<StageTile icon="transition" />}
+      sub={sub}
+      tile={<StageTile icon="transition" hue="tile-blue" />}
       onClose={props.onClose}
     >
       <Views
@@ -107,15 +239,23 @@ function TransitionPane(props: PaneProps & { readonly edge: DrawnEdge }) {
           [
             "Overview",
             <>
-              <FieldCard label="Transition start">{edge.source}</FieldCard>
-              <FieldCard label="Transition end">{edge.target}</FieldCard>
-              <FieldCard label="Transition rule">
-                <span>
-                  {edge.when ??
-                    "No condition. It is taken when no rule before it holds."}
-                </span>
-              </FieldCard>
-              <Fold title="Transition priority" count={siblings.length} open>
+              <End label="Transition start" node={from} pane={props} />
+              <WayArrow />
+              <End label="Transition end" node={byId(edge.to)} pane={props} />
+              <RuleCard
+                label="Transition rule"
+                rule={
+                  edge.when ??
+                  "No condition. It is taken when no rule before it holds."
+                }
+              />
+              <Stats items={[{ label: "Taken" }, { label: "Last taken" }]} />
+              <Fold
+                title="Transition priority"
+                count={siblings.length}
+                note={`from ${edge.source}`}
+                open
+              >
                 <TransitionRows
                   edges={siblings}
                   viewing={edge.id}
@@ -123,7 +263,14 @@ function TransitionPane(props: PaneProps & { readonly edge: DrawnEdge }) {
                   onSelect={onSelect}
                 />
               </Fold>
-              <FoldLater title="Times taken" />
+              {scope !== undefined && (
+                <InfoNote icon="worker">
+                  <strong>How it is chosen:</strong> by{" "}
+                  <code>{scope.worker}</code>. When {edge.source} ends, the
+                  rules are tried from the top and the first that holds is
+                  taken.
+                </InfoNote>
+              )}
             </>,
           ],
         ]}
@@ -174,7 +321,7 @@ function TerminalPane(props: PaneProps & { readonly node: DrawnNode }) {
 /** The panel for what is chosen; for nothing, or for something that is not there, the whole. */
 export function Pane(props: PaneProps) {
   const { drawing, selected } = props;
-  const node = drawing.nodes.find((n) => n.id === selected && !n.port);
+  const node = drawing.nodes.find((n) => n.id === selected);
   const edge = transitionsOf(drawing).find((e) => e.id === selected);
   if (edge !== undefined) return <TransitionPane {...props} edge={edge} />;
   if (node === undefined) return <Whole {...props} />;

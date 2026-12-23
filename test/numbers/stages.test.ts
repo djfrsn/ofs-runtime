@@ -37,6 +37,8 @@ describe("stageFacts", () => {
       started("build", "t-a", 2, "2026-03-01T09:03:00.000Z"),
     ]);
     expect(facts.entries).toEqual({ plan: 2, build: 2 });
+    // A task that comes back to a stage is one task there: build was entered twice by t-a.
+    expect(facts.tasks).toEqual({ plan: 2, build: 1 });
     expect(facts.recent["build"]?.map((e) => [e.taskId, e.visit])).toEqual([
       ["t-a", 2],
       ["t-a", 1],
@@ -86,7 +88,7 @@ describe("stageFacts", () => {
       taskId: "t-a",
       stage: "",
     });
-    expect(facts).toEqual({ entries: {}, recent: {} });
+    expect(facts).toEqual({ entries: {}, tasks: {}, recent: {} });
   });
 
   it("reads a payload without a visit number as the first visit, and never fails on a strange payload", () => {

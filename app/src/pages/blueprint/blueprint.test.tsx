@@ -15,7 +15,7 @@ import { addressOf, chosenIn } from "./blueprint.tsx";
 import { madeUpStage, NESTED } from "./layout/blueprints.ts";
 import { layoutBlueprint } from "./layout/layout.ts";
 import { lookOfStage } from "./looks.ts";
-import { diagramOf, listed, markOf, plural, visitsText } from "./model.ts";
+import { diagramOf, listed, markOf, plural, tasksText } from "./model.ts";
 import { FACTORY, madeUpLive } from "./seed.ts";
 
 beforeEach(() => void vi.useFakeTimers());
@@ -61,7 +61,10 @@ const press = async (element: Element) => {
 };
 const tab = async (name: string) => {
   // Base UI's tab answers to the pointer going down.
-  const one = within(panel()).getByRole("tab", { name });
+  // A tab may say how many it holds after its name.
+  const one = within(panel()).getByRole("tab", {
+    name: new RegExp(`^${name}( \\d+)?$`),
+  });
   fireEvent.mouseDown(one);
   fireEvent.click(one);
   await pass();
@@ -102,21 +105,40 @@ test("the whole blueprint: the title for a reader, every box, the lists, and wha
     "storefront",
   );
   expect(panel().textContent).toContain(
-    "ofs/core@^1 · 7 stages · 11 transitions",
+    "Extends ofs/core@^1 · 7 stages · 11 transitions",
   );
   expect(
-    node(/^Stage triage, 12 visits, 1 task here, 1 waiting on a person/),
+    node(/^Stage triage, 12 tasks, 1 task here, 1 waiting on a person/),
   ).toBeTruthy();
   expect(node(/^Gate scoping$/)).toBeTruthy();
   expect(node(/^Scope work, 5 nested stages$/)).toBeTruthy();
   expect(chosen()).toEqual([]);
-  for (const name of ["Permissions", "Reviewers", "Components"])
+  for (const name of [
+    "Autonomy",
+    "Checkpoints",
+    "Permissions",
+    "Reviewers",
+    "Gate owners",
+    "Components",
+  ])
     expect(
       within(panel())
         .getByRole("button", { name: `${name}: not built yet` })
         .getAttribute("aria-disabled"),
     ).toBe("true");
-  for (const name of ["Map", "Tour", "Code"])
+  // The tour is opened from the frame, as the design has it: the canvas has no button for it.
+  expect(within(main()).queryByLabelText(/^Tour/)).toBeNull();
+  expect(main().textContent).toContain(
+    "Read-only · edit factory.yaml in your editor",
+  );
+  // The lists of the panel: every stage with its tasks, and the gates by themselves.
+  expect(panel().textContent).toContain("Stages7");
+  expect(panel().textContent).toContain("triage12 tasks");
+  expect(panel().textContent).toContain(
+    "Human gates1scopingafter triage · opens when: The scope is not clear from the request.1 waiting",
+  );
+  expect(within(panel()).getByRole("tab", { name: "Tasks 4" })).toBeTruthy();
+  for (const name of ["Map", "Code"])
     expect(
       within(main())
         .getByLabelText(`${name}: not built yet`)
@@ -133,8 +155,15 @@ test("a stage is chosen by a press, is in the address, and Escape lets go of it"
   );
   expect(chosen()).toEqual(["stage:work", "stage:triage"].slice(1));
   expect(panel().getAttribute("aria-label")).toBe("About the stage triage");
-  expect(panel().textContent).toContain("Orchestrated by task-worker");
-  expect(panel().textContent).toContain("Do the work of triage.");
+  expect(panel().textContent).toContain("Stage in work · worker task-worker");
+  // What is known is a figure; what the control room cannot say yet is there, and off.
+  expect(panel().textContent).toContain("Tasks12");
+  for (const name of ["Median time", "Sent back"])
+    expect(
+      within(panel())
+        .getByRole("group", { name: `${name}: not built yet` })
+        .getAttribute("aria-disabled"),
+    ).toBe("true");
   fireEvent.keyDown(document.body, { key: "Escape" });
   await pass();
   expect(server.services.addresses.current()).toBe(`/${FACTORY}/blueprint`);
@@ -157,6 +186,8 @@ test("a box is chosen by the keyboard, with Enter and with Space", async () => {
 
 test("a stage: its prompt as it reads and as written, its settings, and the tasks at it", async () => {
   await open("stage");
+  await tab("Config");
+  expect(panel().textContent).toContain("Do the work of triage.");
   await press(within(panel()).getByRole("button", { name: "Show its source" }));
   expect(
     within(panel()).getByRole("button", { name: "Show it rendered" }),
@@ -165,9 +196,14 @@ test("a stage: its prompt as it reads and as written, its settings, and the task
     expect(
       within(panel()).getByRole("button", { name: `${name}: not built yet` }),
     ).toBeTruthy();
-  await tab("Config");
   expect(panel().textContent).toMatch(/Worker.*task-worker/);
-  expect(panel().textContent).toMatch(/Limits/);
+  expect(panel().textContent).toContain("Transitions1in priority order");
+  expect(panel().textContent).toMatch(
+    /Max visits\d+of a taskMax attempts\d+per visit/,
+  );
+  // What no board has a card for is kept, each a list that folds.
+  for (const name of ["Checks", "Icon", "Settings"])
+    expect(panel().textContent).toContain(name);
   await tab("Tasks");
   const links = within(panel()).getAllByRole("link");
   expect(links.map((link) => link.getAttribute("href"))).toEqual([
@@ -182,6 +218,25 @@ test("a stage: its prompt as it reads and as written, its settings, and the task
 test("a gate: of which stage, when it opens, and the way back to its stage", async () => {
   const server = await open("gate");
   expect(panel().getAttribute("aria-label")).toBe("About the gate scoping");
+  expect(panel().textContent).toContain(
+    "Human gate after triage · opens when: The scope is not clear from the request.",
+  );
+  expect(panel().textContent).toContain(
+    "Human gatePauses the task until a person answers",
+  );
+  // The task that waits here, with the way to it.
+  expect(panel().textContent).toContain("Waiting here now: 1 task");
+  expect(
+    within(panel()).getByRole("link", { name: "Review" }).getAttribute("href"),
+  ).toBe(`/${FACTORY}/tasks/t-gift`);
+  expect(
+    within(panel())
+      .getByRole("tab", { name: /^Tasks/ })
+      .hasAttribute("disabled") ||
+      within(panel())
+        .getByRole("tab", { name: /^Tasks/ })
+        .getAttribute("aria-disabled") === "true",
+  ).toBe(true);
   expect(panel().textContent).toContain(
     "Opens whenThe scope is not clear from the request.",
   );
@@ -199,17 +254,21 @@ test("a gate: of which stage, when it opens, and the way back to its stage", asy
 test("a transition: where from, where to, its rule, and its place among those of its stage", async () => {
   await open("transition");
   const text = panel().textContent ?? "";
-  expect(text).toContain("Transition startreview");
-  expect(text).toContain("Transition endtriage");
+  expect(text).toContain("Transition in work · leads back");
+  expect(text).toContain("Transition startreviewin work2 tasks");
+  expect(text).toContain("Transition endtriagein work12 tasks");
   expect(text).toContain("Transition ruleThe review asked for changes.");
-  expect(text).toContain("1 of 2 · The review asked for changes.Viewing");
+  expect(text).toContain(
+    "Transition priority2from review1review → triageThe review asked for changes.Viewing",
+  );
+  expect(text).toContain("How it is chosen: by task-worker.");
   await press(within(panel()).getByRole("button", { name: /review → end/ }));
-  expect(panel().textContent).toContain("Transition endend");
+  expect(panel().textContent).toContain("Transition endEndin work");
 });
 
 test("a scope: who orchestrates it and what is in it; a row leads to the stage", async () => {
   await open("scope");
-  expect(panel().textContent).toContain("Orchestrated by task-worker");
+  expect(panel().textContent).toContain("Scope · orchestrated by task-worker");
   expect(panel().textContent).toContain("Nested stages5");
   await press(within(panel()).getByRole("button", { name: /^implement/ }));
   expect(chosen()).toEqual(["stage:implement"]);
@@ -246,7 +305,15 @@ test("files that do not validate: no drawing, what is wrong, and the command tha
   await open("invalid-files");
   expect(within(main()).queryByRole("group")).toBeNull();
   const text = main().textContent ?? "";
-  expect(text).toContain("The factory's files do not validate");
+  expect(text).toContain("This blueprint can't be drawn");
+  expect(text).toMatch(/The factory's files have \d+ errors?\./);
+  expect(text).toMatch(/Errors\d/);
+  for (const name of ["Validate again", "Open in editor"])
+    expect(
+      within(main())
+        .getByRole("button", { name: new RegExp(`^${name} ?: not built yet$`) })
+        .getAttribute("aria-disabled"),
+    ).toBe("true");
   expect(text).toContain("ofs validate .");
   expect(text).toContain("blueprint.transition.unknown-stage");
   expect(text).toContain("factory.yaml /blueprint/stages/review/to/0");
@@ -269,7 +336,7 @@ test("without where the tasks are, the boxes have no count and the panel says it
 
 test("no task yet: every stage has none, and the panel says so", async () => {
   await open("no-tasks");
-  expect(node(/^Stage triage, 0 visits$/)).toBeTruthy();
+  expect(node(/^Stage triage, 0 tasks$/)).toBeTruthy();
   await tab("Tasks");
   expect(panel().textContent).toContain(
     "No task of this factory is under way.",
@@ -309,10 +376,10 @@ test("what is chosen is read from the address and written to it", () => {
 test("the words for how many", () => {
   expect(plural(1, "stage")).toBe("1 stage");
   expect(plural(0, "stage")).toBe("0 stages");
-  expect(visitsText(1)).toBe("1 visit");
-  expect(visitsText(999)).toBe("999 visits");
-  expect(visitsText(12_340)).toBe("12.3k visits");
-  expect(visitsText(250_000)).toBe("250k visits");
+  expect(tasksText(1)).toBe("1 task");
+  expect(tasksText(999)).toBe("999 tasks");
+  expect(tasksText(12_340)).toBe("12.3k tasks");
+  expect(tasksText(250_000)).toBe("250k tasks");
 });
 
 const stage = (name: string) => NESTED.stages.find((one) => one.name === name);
@@ -323,7 +390,10 @@ test("a stage's icon follows its kind and name; a scope and an unknown name are 
     hue: "triage",
   });
   expect(lookOfStage(stage("security-check")).hue).toBe("security");
-  expect(lookOfStage(stage("work"))).toEqual({ icon: "stage", hue: "neutral" });
+  expect(lookOfStage(stage("work"))).toEqual({
+    icon: "blueprint",
+    hue: "neutral",
+  });
   expect(lookOfStage(stage("research")).hue).toBe("neutral");
   expect(lookOfStage(undefined).hue).toBe("neutral");
   const reviewing = madeUpStage("check", ["end"], {
@@ -352,16 +422,17 @@ test("the drawing's parts: a count only once it is known, a mark where a task is
   expect(
     listed(NESTED, drawn).map((row) => `${row.depth} ${row.name}`),
   ).toEqual([
-    "0 start",
+    "0 Start",
     "0 research",
     "0 work",
+    "1 Start",
     "1 triage",
-    "1 scoping",
     "1 spec",
     "1 implement",
     "1 security-check",
     "1 review",
-    "0 end",
+    "1 End",
+    "0 End",
   ]);
 });
 
@@ -388,12 +459,14 @@ test("the keyboard meets the boxes in the order a task does, what a scope holds 
   ).toEqual([
     "start:root",
     "stage:research",
+    "start:work",
     "stage:triage",
     "gate:triage/scoping",
     "stage:spec",
     "stage:implement",
     "stage:security-check",
     "stage:review",
+    "end:work",
     "end:root",
   ]);
 });
