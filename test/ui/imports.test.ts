@@ -152,7 +152,7 @@ describe("import graph of the control room", () => {
     );
   });
 
-  it("takes from the human-only modules what answers a gate, and nothing else", () => {
+  it("takes from the human-only modules what answers a gate and what dismisses a proposal, and nothing else", () => {
     const acting = files(ACT, /\.ts$/);
     expect(reach(acting)).toContain("runtime/human.ts");
     expect(reach(acting)).toContain("runtime/delegate.ts");
@@ -174,11 +174,16 @@ describe("import graph of the control room", () => {
     expect(taken).toEqual([
       "exec/criteria: criteriaOf",
       "exec/gates: GateAnswerError",
+      // Dismissing a proposal (`act/improve.ts`): the loop's error, and the one function.
+      "improve/record-write: ImproveError",
       "runtime/delegate: DelegateError",
       "runtime/delegate: answerGateAsDelegate",
       "runtime/human: HumanOnlyError",
+      "runtime/human: HumanOnlyError",
       "runtime/human: answerGate",
+      "runtime/human: dismissImprovement",
       "runtime/records: LookupError",
+      "runtime/runtime: openRuntime",
       "runtime/runtime: openRuntime",
     ]);
     // No other form of import hides a name from the list above.
