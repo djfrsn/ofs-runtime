@@ -1,0 +1,234 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/automation-card.css";
+
+.ofs-automation-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: var(--ofs-space-4);
+  gap: var(--ofs-space-4);
+}
+
+/* Only the picture is quieter: words that fade are words that cannot be read. */
+.ofs-automation-card[data-quiet] > .ofs-automation-tile {
+  opacity: var(--ofs-fade-automation-off);
+}
+
+.ofs-automation-tile {
+  display: grid;
+  width: var(--ofs-size-automation-tile);
+  height: var(--ofs-size-automation-tile);
+  flex: none;
+  border-radius: var(--ofs-radius-lg);
+  background: var(--ofs-surface-automation-bars);
+  color: var(--ofs-ink-automation-bars);
+  place-items: center;
+}
+
+.ofs-automation-tile[data-tile="sun"] {
+  background: var(--ofs-surface-automation-sun);
+  color: var(--ofs-ink-automation-sun);
+}
+
+.ofs-automation-tile[data-tile="trophy"] {
+  background: var(--ofs-surface-automation-trophy);
+  color: var(--ofs-ink-automation-trophy);
+}
+
+.ofs-automation-tile[data-tile="hook"] {
+  background: var(--ofs-surface-automation-hook);
+  color: var(--ofs-ink-automation-hook);
+}
+
+.ofs-automation-tile[data-tile="poll"] {
+  background: var(--ofs-surface-automation-poll);
+  color: var(--ofs-ink-automation-poll);
+}
+
+.ofs-automation-tile > .kit-icon {
+  width: var(--ofs-size-automation-tile-icon);
+  height: var(--ofs-size-automation-tile-icon);
+}
+
+.ofs-automation-words {
+  min-width: 0;
+  flex: 1 1 var(--ofs-size-automation-words);
+}
+
+.ofs-automation-line {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ofs-space-2);
+}
+
+.ofs-automation-name {
+  overflow: hidden;
+  min-width: 0;
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-automation-name);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-automation-name > a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.ofs-automation-name > a:hover {
+  text-decoration: underline;
+}
+
+.ofs-automation-name > a:focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
+}
+
+.ofs-automation-about {
+  overflow: hidden;
+  margin: var(--ofs-space-1) 0 0;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-automation-about);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-automation-facts {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  margin-top: var(--ofs-space-2);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-automation-fact);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-space-1) var(--ofs-space-4);
+}
+
+.ofs-automation-facts > span {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-automation-facts b {
+  color: var(--ofs-ink-800);
+  font-weight: inherit;
+}
+
+.ofs-automation-facts b[data-tone="warn"] {
+  color: var(--ofs-status-warn-ink);
+}
+
+.ofs-automation-facts b[data-tone="fail"] {
+  color: var(--ofs-status-fail-ink);
+}
+
+/* The file has a line of its own, as the design's cards have it. */
+.ofs-automation-file {
+  flex: 0 0 100%;
+  font: var(--ofs-text-automation-file);
+}
+
+.ofs-automation-end {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ofs-space-4);
+}
+
+.ofs-automation-end > hr {
+  width: var(--ofs-border-width);
+  height: var(--ofs-size-automation-rule);
+  border: 0;
+  margin: 0;
+  background: var(--ofs-line-quiet);
+}
+
+/* The runner, in one line over the list: whether it runs, and what follows from that. */
+.ofs-runner-line {
+  display: flex;
+  min-height: var(--ofs-size-runner-line);
+  box-sizing: border-box;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: var(--ofs-space-2) var(--ofs-space-4);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-lg);
+  background: var(--ofs-surface-window);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-secondary);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-space-3);
+}
+
+.ofs-runner-line > p {
+  flex: 1 1 var(--ofs-size-runner-note);
+  margin: 0;
+}
+
+.ofs-runner-line b {
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.ofs-runner-dot {
+  width: var(--ofs-size-runner-dot);
+  height: var(--ofs-size-runner-dot);
+  flex: none;
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-ink-400);
+}
+
+.ofs-runner-dot[data-on] {
+  background: var(--ofs-status-ok);
+  box-shadow: 0 0 0 var(--ofs-size-runner-halo) var(--ofs-status-ok-ring);
+}
+
+.ofs-runner-note {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-automation-fact);
+  gap: var(--ofs-space-2);
+}
+
+.ofs-runner-note > .kit-icon {
+  flex: none;
+}
+
+/* A text from outside, whole: as it was written, and never wider than what holds it. */
+.ofs-outside-text {
+  overflow: auto;
+  max-height: var(--ofs-size-runner-note);
+  padding: var(--ofs-space-2) var(--ofs-space-3);
+  border-radius: var(--ofs-radius-md);
+  margin: 0;
+  background: var(--ofs-surface-row);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-automation-file);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.ofs-off-switch {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Beside a card's switch the design writes smaller than beside a form's. */
+.ofs-off-switch .kit-choice {
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-automation-fact);
+}
+
+/* The button at a card's end is as high as the design draws it, with less room before its icon. */
+.ofs-automation-end .kit-button {
+  min-height: var(--ofs-size-icon-button);
+  padding: var(--ofs-pad-automation-run);
+}
