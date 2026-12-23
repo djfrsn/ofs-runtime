@@ -5,6 +5,7 @@
  * plugin host gives any yet; the list is built to take them.
  */
 import type { StageEnd } from "../../kit/stage-list.tsx";
+import type { ClosedGateData } from "./closed-gates.tsx";
 import type {
   AnsweredGateData,
   AttemptData,
@@ -70,6 +71,11 @@ export type Entry =
     }
   | { readonly kind: "gate"; readonly id: string; readonly gate: OpenGateData }
   | { readonly kind: "hold"; readonly id: string; readonly hold: HoldData }
+  | {
+      readonly kind: "closed";
+      readonly id: string;
+      readonly gate: ClosedGateData;
+    }
   | {
       readonly kind: "event";
       readonly id: string;

@@ -13,6 +13,7 @@ import {
   SideTabs,
 } from "../../kit/record.tsx";
 import { Text } from "../../kit/text.tsx";
+import { closedKeys, useClosedGates } from "./closed-gates.tsx";
 import { firstStage, isStarting, pathOf } from "./path.ts";
 import { attemptsAllowed, type BlueprintData, type TaskData } from "./reads.ts";
 import { short, StatePill } from "./state.tsx";
@@ -289,6 +290,7 @@ export function Side(props: {
 }) {
   const { task, blueprint, now } = props;
   const [shown, setShown] = useState("metadata");
+  const closed = useClosedGates(task);
   return (
     <>
       <SideCard>
@@ -313,7 +315,7 @@ export function Side(props: {
             text="Not available: the factory's files cannot be read, or do not validate."
           />
         ) : (
-          <PathList steps={pathOf(task, blueprint)} />
+          <PathList steps={pathOf(task, blueprint, closedKeys(closed))} />
         )}
       </SideCard>
       {task.status === "completed" && (

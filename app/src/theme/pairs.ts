@@ -158,6 +158,23 @@ export const PAIR_RULES: readonly PairRule[] = [
   { use: "text", colours: ["status-warn-ink"], on: ["status-warn-bg"] },
   { use: "text", colours: ["status-held"], on: ["status-held-bg"] },
   { use: "mark", colours: ["status-held"], on: PAPER },
+  // A checkpoint and a policy's assessment: their words on their own fill and on a page.
+  {
+    use: "text",
+    colours: ["status-checkpoint"],
+    on: ["status-checkpoint-bg", "surface-window", "surface-card"],
+  },
+  { use: "text", colours: ["ink-inverse"], on: ["status-checkpoint"] },
+  {
+    use: "text",
+    colours: ["status-policy", "status-policy-ink", "ink-900", "ink-quiet"],
+    on: ["status-policy-bg"],
+  },
+  {
+    use: "text",
+    colours: ["status-policy", "status-policy-ink"],
+    on: ["surface-window", "surface-card"],
+  },
   // The marks at the start of a row that waits: a lock on its tile, and a cross on the row.
   { use: "mark", colours: ["status-held-ink"], on: ["status-held-tile"] },
   {
@@ -266,6 +283,8 @@ export const NEVER_ALONE: readonly ColourToken[] = [
   "status-warn",
   "status-ok-ring",
   "status-held-line",
+  "status-checkpoint-line",
+  "status-policy-line",
   "notice-fail-line",
   "stage-triage",
   "chart-orange",

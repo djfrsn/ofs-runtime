@@ -9,6 +9,7 @@ import { useMemo } from "react";
 import { Command } from "../../kit/command.tsx";
 import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
 import { Composer } from "../../kit/gate-card.tsx";
+import { ClosedGateLine } from "../../kit/gate-lines.tsx";
 import { Link } from "../../kit/link.tsx";
 import { Chip } from "../../kit/pill.tsx";
 import {
@@ -43,6 +44,12 @@ import { Text } from "../../kit/text.tsx";
 import { pageAddress } from "../../shell/address.ts";
 import { useServices } from "../../shell/services.ts";
 import type { PageProps } from "../registry.ts";
+import {
+  closedGateRows,
+  closedGatesQuery,
+  closedHow,
+  useClosedGates,
+} from "./closed-gates.tsx";
 import { START_COMMAND } from "./commands.ts";
 import { Hold, OpenGate } from "./gate.tsx";
 import { Over } from "./over.tsx";
@@ -149,6 +156,14 @@ function Row(props: {
         <StageCard>
           <Hold hold={entry.hold} task={task} />
         </StageCard>
+      );
+    case "closed":
+      return (
+        <ClosedGateLine
+          name={entry.gate.gate}
+          after={entry.gate.stage}
+          how={closedHow(entry.gate)}
+        />
       );
     case "event":
       return (
@@ -270,17 +285,18 @@ function Happened(props: {
 }) {
   const { task, blueprint, now } = props;
   const starting = isStarting(task);
+  const closed = useClosedGates(task);
   const entries = useMemo(
     () =>
       entriesOf(
         task,
         now,
-        SOURCES,
+        [...SOURCES, closedGateRows(closed)],
         blueprint === null || starting || task.status === "queued"
           ? []
           : notStarted(task, blueprint),
       ),
-    [task, blueprint, now, starting],
+    [task, blueprint, now, starting, closed],
   );
   if (task.status === "queued" && entries.length === 0)
     return (
@@ -433,8 +449,13 @@ export function Page({ factory, task: id = "" }: PageProps) {
   const { ask } = useServices();
   const task = useQuery(taskQuery(ask, factory, id));
   const map = useQuery(blueprintQuery(ask, factory));
-  // Both, so that the page is drawn once and nothing of it moves when the second arrives.
-  if (task.data === undefined || map.data === undefined) {
+  const closed = useQuery(closedGatesQuery(ask, factory, id));
+  // All three, so that the page is drawn once and nothing of it moves when a later one arrives.
+  if (
+    task.data === undefined ||
+    map.data === undefined ||
+    closed.data === undefined
+  ) {
     if (task.isError)
       return (
         <Unavailable

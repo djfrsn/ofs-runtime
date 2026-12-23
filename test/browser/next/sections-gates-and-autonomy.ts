@@ -1,0 +1,21 @@
+/**
+ * What the workbench must draw of the kit parts for checkpoints, a task's thread and autonomy.
+ * `sections.ts` finds this file, and says why these are written out.
+ */
+import type { DrawnSection } from "./sections.js";
+
+const PAPER = ["window", "card"];
+
+export const SECTIONS: DrawnSection[] = [
+  {
+    id: "gate-lines",
+    surfaces: PAPER,
+    states: [
+      "A gate a command kept closed",
+      "A gate the worker kept closed",
+      "A gate answered ahead",
+      "A checkpoint that was passed",
+      "Long text",
+    ],
+  },
+];

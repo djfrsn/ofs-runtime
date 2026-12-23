@@ -104,6 +104,27 @@ const RECORD_STATES: readonly BenchState[] = [
             { id: "d", name: "review", depth: 1, state: "wait" },
             { id: "e", name: "check", depth: 1, state: "fail" },
             { id: "f", name: "hold", depth: 1, state: "held" },
+            {
+              id: "h",
+              name: "scoping",
+              depth: 1,
+              state: "closed",
+              note: "not opened",
+            },
+            {
+              id: "i",
+              name: "spec-review",
+              depth: 1,
+              state: "preapproved",
+              note: "pre-approved",
+            },
+            {
+              id: "j",
+              name: "ready-for-review",
+              depth: 1,
+              state: "stopped",
+              note: "stopped here",
+            },
             { id: "g", name: UNBROKEN, depth: 0, state: "ahead" },
           ]}
         />

@@ -316,6 +316,44 @@
   box-shadow: 0 0 0 var(--ofs-size-ring) var(--ofs-status-fail-bg);
 }
 
+/* A gate the task went past and that did not open: a ring of dashes, and its name quieter. */
+.ofs-path > li[data-state="closed"] {
+  color: var(--ofs-ink-quiet);
+}
+
+[data-state="closed"] > .ofs-path-dot {
+  border: var(--ofs-border-selected) dashed var(--ofs-line-wire);
+  background: transparent;
+}
+
+[data-state="stopped"] > .ofs-path-dot {
+  border-radius: var(--ofs-radius-2xs);
+  background: var(--ofs-status-checkpoint);
+  box-shadow: 0 0 0 var(--ofs-size-ring) var(--ofs-status-checkpoint-bg);
+}
+
+.ofs-path-note {
+  color: var(--ofs-ink-quiet);
+  font-size: var(--ofs-text-nav-note-size);
+  white-space: nowrap;
+}
+
+[data-state="preapproved"] > .ofs-path-dot {
+  border: var(--ofs-border-selected) dashed var(--ofs-line-gate);
+  background: transparent;
+}
+
+/* What a person's own answer did stands at the end of the row, in the colour of what it is. */
+:is([data-state="preapproved"], [data-state="stopped"]) > .ofs-path-note {
+  margin-inline-start: auto;
+  color: var(--ofs-status-warn-ink);
+  font-family: var(--ofs-font-sans);
+}
+
+[data-state="stopped"] > .ofs-path-note {
+  color: var(--ofs-status-checkpoint);
+}
+
 [data-state="held"] > .ofs-path-dot {
   border-radius: var(--ofs-radius-2xs);
   background: var(--ofs-status-held);

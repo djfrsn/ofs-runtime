@@ -112,6 +112,30 @@
     var(--ofs-slate-800)
   );
   --ofs-status-held-ink: light-dark(var(--ofs-slate-650), var(--ofs-slate-300));
+  /* A checkpoint: where an approval can tell a task to stop next. Its word, its fill, its edge. */
+  --ofs-status-checkpoint: light-dark(
+    var(--ofs-indigo-600),
+    var(--ofs-indigo-300)
+  );
+  --ofs-status-checkpoint-bg: light-dark(
+    var(--ofs-indigo-40),
+    var(--ofs-indigo-950)
+  );
+  --ofs-status-checkpoint-line: light-dark(
+    var(--ofs-indigo-200),
+    var(--ofs-indigo-800)
+  );
+  /* What a policy said of a gate: its marks, its words, its fill, its edge. */
+  --ofs-status-policy: light-dark(var(--ofs-slate-620), var(--ofs-slate-300));
+  --ofs-status-policy-ink: light-dark(
+    var(--ofs-slate-820),
+    var(--ofs-slate-100)
+  );
+  --ofs-status-policy-bg: light-dark(var(--ofs-slate-30), var(--ofs-slate-950));
+  --ofs-status-policy-line: light-dark(
+    var(--ofs-slate-200),
+    var(--ofs-slate-800)
+  );
   /* Something of the machine to put right before work can go on. */
   --ofs-status-fix: light-dark(var(--ofs-orange-750), var(--ofs-orange-400));
   --ofs-status-fix-bg: light-dark(var(--ofs-orange-50), var(--ofs-orange-950));

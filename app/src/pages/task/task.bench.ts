@@ -2,6 +2,7 @@
 import type { PageBench } from "../bench.ts";
 import { STATES } from "./seed.ts";
 import { ACTING_STATES } from "./seed-acting.ts";
+import { CLOSED_STATES } from "./seed-closed.ts";
 import { EARLY_STATES } from "./seed-early.ts";
 
 export const BENCH: PageBench = new Map([
@@ -49,6 +50,13 @@ export const BENCH: PageBench = new Map([
   ["cancelled", { name: "Cancelled", ...STATES.cancelled }],
   ["resolved", { name: "Failed, and marked resolved", ...STATES.resolved }],
   ["complete", { name: "Completed", ...STATES.complete }],
+  [
+    "gates-not-opened",
+    {
+      name: "Completed past gates that did not open",
+      ...CLOSED_STATES.pastGates,
+    },
+  ],
   ["long-names", { name: "Long names", ...STATES.longNames }],
   [
     "fields-absent",
