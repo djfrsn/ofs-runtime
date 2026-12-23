@@ -1,7 +1,9 @@
 /** What the tests of deliveries share: a scratch home with a factory, plugins written on the spot, and a task run by `ofs start`. */
+import { cpSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
 import { expect } from "vitest";
 import { z } from "zod";
 import { runCli } from "../../src/cli/program.js";
@@ -28,12 +30,27 @@ import { writePlugin } from "./helpers.js";
 /** `useTemp()` of the test file. */
 type Temp = (prefix: string) => string;
 
-export const EXAMPLE = fileURLToPath(
-  new URL("../../examples/plugins/hello", import.meta.url),
-);
-export const SDK = fileURLToPath(
+const SDK = fileURLToPath(
   new URL("../../src/plugins/sdk/index.ts", import.meta.url),
 );
+
+/** A copy of `examples/plugins/<name>`, built as its `build.mjs` does, with this checkout's SDK. */
+export async function builtExample(temp: Temp, name: string): Promise<string> {
+  const folder = temp(name);
+  const example = new URL(`../../examples/plugins/${name}`, import.meta.url);
+  cpSync(fileURLToPath(example), folder, { recursive: true });
+  await build({
+    entryPoints: [join(folder, "src", "index.js")],
+    outfile: join(folder, "dist", "index.mjs"),
+    bundle: true,
+    format: "esm",
+    platform: "node",
+    target: "node24",
+    alias: { "ofs-runtime/plugin-sdk": SDK },
+  });
+  return folder;
+}
+
 export const EVERY = PUBLISHED_TYPES.map(
   (type): Record<string, Json> =>
     type === "gate.opened"
@@ -85,7 +102,11 @@ export interface Home {
   ofs(args: string[], rule?: Partial<DeliveryRule>): Promise<string>;
 }
 
-export async function newHome(temp: Temp): Promise<Home> {
+/** `drivers` play the agents; without them every stage of the factory succeeds. */
+export async function newHome(
+  temp: Temp,
+  drivers: Pick<ReturnType<typeof fakeDrivers>, "factory"> = fakeDrivers(),
+): Promise<Home> {
   const home = temp("home");
   const folder = writeFactory(temp("factory"), {
     name: "deliveries",
@@ -96,7 +117,6 @@ export async function newHome(temp: Temp): Promise<Home> {
     "git@github.com:acme-test/queued.git",
   );
   const env = personEnv({ OFS_HOME: home });
-  const drivers = fakeDrivers();
   const ofs: Home["ofs"] = async (args, rule = {}) => {
     let out = "";
     let err = "";
