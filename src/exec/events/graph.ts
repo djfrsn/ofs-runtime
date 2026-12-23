@@ -49,7 +49,11 @@ export interface GraphPayloadMap {
     from: string;
     to: string;
     options: EdgeOption[];
-    /** The edge follows a human gate answer of `from` and sends work back to a stage already visited. */
+    /**
+     * The edge follows a human gate answer of `from` and sends the work back to be done again:
+     * to a stage the task entered no later than `from`, or after an answer its gate declares as
+     * a rework (`src/exec/sent-back.ts`).
+     */
     kickback: boolean;
     /** Gates of `from` answered by a human in this visit, as `<stage>/<gate>`. */
     afterGates?: string[];

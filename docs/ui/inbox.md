@@ -48,7 +48,7 @@ after the gate:
 | The answer is | When |
 | --- | --- |
 | Green, with a check | The edge the runtime took after the answer was not a send-back: the task went on |
-| Orange, with an arrow back | The runtime recorded that edge as a send-back (`kickback` on `edge.chosen`): to a stage the task had visited, or one the blueprint declares as rework |
+| Orange, with an arrow back | The runtime recorded that edge as a send-back (`kickback` on `edge.chosen`): to a stage the task entered no later than the gate's own, or after an answer the blueprint declares as rework. An answer that takes the next step once more (a failed landing tried again) sent the task on, and is green; a log written before 2026-12-23 marks it as a send-back, and is drawn as it says |
 | On a neutral ground | The log has no edge for the answer: the task was cancelled at the gate, the log is older, or another gate of the stage was still open |
 
 Who gave an answer is said in one of these ways, and only the first is drawn as a person, with the

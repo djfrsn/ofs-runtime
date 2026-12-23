@@ -108,6 +108,7 @@ import {
   GATE_CHOICE_EVENTS,
   lastGateChoices,
 } from "./edge-gate.js";
+import { isBehind } from "./sent-back.js";
 import { edgeCondition } from "./edge-when.js";
 import {
   checkFactoryDigest,
@@ -1545,13 +1546,14 @@ export class Executor {
   }
 
   /**
-   * Whether an edge after a gate's answer sends the work back: into a stage the task has been
-   * in, or after an answer the gate declares as a rework (`x-ofs.rework`), wherever it leads.
+   * Whether an edge after a gate's answer sends the work back: into a stage the task entered
+   * no later than the one it leaves (`isBehind`), or after an answer the gate declares as a
+   * rework (`x-ofs.rework`), wherever it leads.
    */
   private sentBack(rs: RunState, pos: Position, target: string): boolean {
-    if (this.store.visitCount(rs.task.id, target) > 0) return true;
     const from = pos.phase.kind === "edges" ? pos.phase.from : undefined;
     if (from === undefined) return false;
+    if (isBehind(this.store, rs.task.id, from, target)) return true;
     const stage = this.graph.stage(from);
     const visit = top(pos).results[from]?.visit;
     return Object.values(top(pos).gateAnswers).some(
