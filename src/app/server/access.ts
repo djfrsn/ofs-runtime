@@ -26,6 +26,18 @@ import type { AppEnv } from "./policy.js";
 export interface Identity {
   name: string;
   acts?: Acts;
+  /**
+   * As whom a task is started from the page; absent for an identity that may start none.
+   * Starting is no person's command alone (`ofs run`), so an agent that may answer no gate has
+   * this.
+   */
+  starts?: Starter;
+}
+
+/** Who a task started from the page is recorded as started by. */
+export interface Starter {
+  kind: "person" | "agent";
+  name: string;
 }
 
 /** Says who sent a request, from its headers alone; `undefined` when they do not say. */

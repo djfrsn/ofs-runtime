@@ -106,7 +106,7 @@ export function criteriaLimitRefusal(
 }
 
 /** Why an answer with `choice` at this open gate may not carry criteria; undefined when it may. */
-export function reworkCriteriaRefusal(
+function reworkCriteriaRefusal(
   store: Store,
   gate: GateRecord,
   choice: string | undefined,
@@ -157,6 +157,22 @@ function proposalAt(
     offer.gate === gate.gate
     ? offer
     : undefined;
+}
+
+/**
+ * Why an answer with `choice` at this open gate may not carry criteria; undefined when it may:
+ * it approves a proposal that waits there, or it sends the task back to work. The one rule, for
+ * the answer itself (`gates.ts`) and for whoever asks before answering.
+ */
+export function criteriaRefusalAt(
+  store: Store,
+  gate: GateRecord,
+  choice: string | undefined,
+): string | undefined {
+  const proposal = proposalAnswer(store, gate, choice, true);
+  return proposal === undefined
+    ? reworkCriteriaRefusal(store, gate, choice)
+    : proposal.refused;
 }
 
 /**

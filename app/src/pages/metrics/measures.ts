@@ -94,10 +94,16 @@ export type Card =
 export interface Tab {
   readonly id: string;
   readonly label: string;
-  /** Without them the tab is of the design and not built yet. */
+  /** Without them, and without a body of its own, the tab is of the design and not built yet. */
   readonly headlines?: readonly Headline[];
   readonly rows?: readonly (readonly Card[])[];
+  /** A tab whose body is its own and reads the spend of the factory (`spend-tabs.tsx`). */
+  readonly spend?: true;
 }
+
+/** Whether a tab can be opened. */
+export const isBuilt = (tab: Tab) =>
+  tab.rows !== undefined || tab.spend === true;
 
 const measure = (
   id: string,
@@ -313,11 +319,14 @@ const RELIABILITY: readonly (readonly Card[])[] = [
 
 /**
  * The tabs, in the order of the design with no plugin enabled. A plugin's tab will be one more
- * line: Productivity is the Pull request outcomes plugin's.
+ * line: Productivity is the Pull request outcomes plugin's. The page opens on `FIRST_TAB`, as the
+ * design does with no plugin, wherever that tab stands in the row.
  */
+export const FIRST_TAB = "reliability";
+
 export const TABS: readonly Tab[] = [
-  { id: "spend", label: "Spend" },
-  { id: "efficiency", label: "Efficiency" },
+  { id: "spend", label: "Spend", spend: true },
+  { id: "efficiency", label: "Efficiency", spend: true },
   { id: "scorers", label: "Scorers" },
   { id: "autonomy", label: "Autonomy" },
   {
