@@ -1,16 +1,12 @@
 /*
- * Its width is all that moves when it is collapsed. Each row is as wide as it, with the icon at the
- * same place in both (kit/nav.css).
+ * The sidebar, to the design's board. Its width is all that moves when it is collapsed: what is in
+ * it has the width it will have, and is cut until the sidebar is that wide.
  */
 .shell-sidebar {
-  display: flex;
   overflow: hidden;
   box-sizing: border-box;
   width: var(--ofs-size-sidebar);
-  flex-direction: column;
-  padding: var(--ofs-space-3) var(--ofs-space-2);
   background: var(--ofs-surface-sidebar);
-  gap: var(--ofs-space-1);
   grid-row: 1 / -1;
   transition: width var(--ofs-duration-panel) var(--ofs-ease);
 }
@@ -19,53 +15,339 @@
   width: var(--ofs-size-rail);
 }
 
-/* It scrolls by itself where a window is too low for it. Its padding is room for the focus ring. */
-.shell-pages {
+.shell-side {
+  display: flex;
+  box-sizing: border-box;
+  width: var(--ofs-size-sidebar);
+  height: 100%;
+  flex-direction: column;
+  padding: var(--ofs-space-3) var(--ofs-space-3) var(--ofs-pad-nav-row);
+  gap: var(--ofs-pad-nav-gap);
+}
+
+.shell-side[data-rail="true"] {
+  width: var(--ofs-size-rail);
+  align-items: center;
+  padding: var(--ofs-space-3) 0;
+  gap: var(--ofs-space-2);
+}
+
+.shell-side-top {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ofs-pad-nav-gap);
+}
+
+.shell-side-top > .kit-nav-row {
+  width: auto;
+  min-width: 0;
+  flex: 1;
+}
+
+.shell-side-button {
+  display: inline-flex;
+  width: var(--ofs-size-hit);
+  height: var(--ofs-size-hit);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-md);
+  background: transparent;
+  color: var(--ofs-ink-500);
+  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.shell-side-button:not([aria-disabled="true"]):hover {
+  background: var(--ofs-surface-hover);
+  color: var(--ofs-ink-900);
+}
+
+.shell-side-button:not([aria-disabled="true"]):active {
+  background: var(--ofs-surface-active);
+  transition: none;
+}
+
+.shell-side-button[aria-disabled="true"] {
+  color: var(--ofs-ink-disabled);
+  cursor: default;
+}
+
+/*
+ * The factories and the recent tasks scroll by themselves where a window is too low for them. The
+ * padding at its sides is room for the focus ring, and the margin takes it back.
+ */
+.shell-scroll {
+  display: flex;
   overflow: hidden auto;
   min-height: 0;
   flex: 1;
-  padding: var(--ofs-space-3) var(--ofs-space-1);
+  flex-direction: column;
+  gap: var(--ofs-pad-nav-gap);
   margin: 0 calc(-1 * var(--ofs-space-1));
+  padding: 0 var(--ofs-space-1) var(--ofs-space-1);
 }
 
-.shell-list {
-  display: grid;
-  margin: 0;
+/* Each a column of its own, so that the space under a label and over its list add up. */
+.shell-scroll > * {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+}
+
+.shell-label {
+  margin: var(--ofs-space-3) var(--ofs-pad-nav-row) var(--ofs-space-1);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-nav-label);
+  letter-spacing: var(--ofs-text-nav-label-tracking);
+  text-transform: uppercase;
+}
+
+.shell-label[data-after="true"] {
+  margin-top: var(--ofs-space-4);
+}
+
+.shell-none {
+  margin: var(--ofs-pad-nav-gap) var(--ofs-pad-nav-row) 0;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-nav-branch);
+}
+
+.shell-groups,
+.shell-group,
+.shell-recents,
+.shell-rail {
+  display: flex;
+  flex-direction: column;
+  margin: var(--ofs-pad-nav-gap) 0 0;
   padding: 0;
-  gap: var(--ofs-space-1);
-  /* As wide as the sidebar and no wider: what is in a row does not hold the rail open. */
-  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ofs-pad-nav-gap);
   list-style: none;
 }
 
-.shell-key {
-  box-sizing: border-box;
-  min-width: var(--ofs-size-pill);
-  padding: 0 var(--ofs-space-1);
-  border: var(--ofs-border-width) solid var(--ofs-line-node);
-  border-radius: var(--ofs-radius-sm);
-  font: var(--ofs-text-mono-micro);
-  text-align: center;
+.shell-group {
+  margin: 0;
 }
 
-/* One line high also while it is empty, and in the rail, where there is no room to read it. */
-.shell-actor {
-  overflow: hidden;
-  box-sizing: border-box;
-  min-height: var(--ofs-size-pill);
-  flex: none;
+.shell-rail {
+  align-items: center;
   margin: 0;
-  padding: 0 var(--ofs-space-3);
+  gap: var(--ofs-space-1);
+}
+
+.shell-head {
+  display: flex;
+  width: 100%;
+  height: var(--ofs-size-nav-head);
+  flex: none;
+  align-items: center;
+  margin: 0;
+  padding: 0 var(--ofs-space-2);
+  border: 0;
+  border-radius: var(--ofs-radius-md);
+  background: transparent;
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-nav-group);
+  gap: var(--ofs-space-2);
+  text-align: start;
+  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
+  white-space: nowrap;
+}
+
+.shell-head[aria-expanded="true"] {
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-nav-group-weight-open);
+}
+
+.shell-head:hover {
+  background: var(--ofs-surface-hover);
+}
+
+.shell-head:active {
+  background: var(--ofs-surface-active);
+  transition: none;
+}
+
+.shell-chevron {
+  display: inline-flex;
+  flex: none;
+  color: var(--ofs-ink-300);
+  transition: rotate var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.shell-head[aria-expanded="true"] .shell-chevron {
+  rotate: 90deg;
+}
+
+.shell-head-name {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+/* What is wrong with a factory, in words beside the mark at its icon. */
+.shell-note {
+  flex: none;
+  margin-left: auto;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-nav-note);
+  font-weight: inherit;
+}
+
+.shell-waiting {
+  flex: none;
+  margin-left: auto;
+  padding: var(--ofs-pad-nav-pill);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-status-warn-bg);
+  color: var(--ofs-status-warn-ink);
+  font: var(--ofs-text-nav-note);
+  font-weight: var(--ofs-text-nav-group-weight);
+}
+
+.shell-branch {
+  display: flex;
+  align-items: center;
+  margin: 0 var(--ofs-space-1) var(--ofs-space-1) var(--ofs-pad-nav-branch);
   color: var(--ofs-ink-500);
-  font: var(--ofs-text-secondary);
+  font: var(--ofs-text-nav-branch);
+  gap: var(--ofs-pad-nav-small);
+  white-space: nowrap;
+}
+
+.shell-branch-words {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+/* The pages of a factory, set in from its name, with a rule at their left. */
+.shell-pages {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 var(--ofs-pad-nav-small) var(--ofs-pad-nav-indent);
+  padding: 0 0 0 var(--ofs-space-2);
+  border-left: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  gap: var(--ofs-pad-nav-rows);
+  list-style: none;
+}
+
+.shell-count {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--ofs-pad-nav-pill);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-nav-count);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-pad-nav-count-gap);
+}
+
+.shell-count[data-kind="waiting"] {
+  padding: var(--ofs-pad-nav-count);
+  border: 0;
+  background: var(--ofs-status-warn-bg);
+  color: var(--ofs-status-warn-ink);
+}
+
+.shell-source {
+  display: inline-flex;
+  width: var(--ofs-size-icon-source);
+  height: var(--ofs-size-icon-source);
+  align-items: center;
+  justify-content: center;
+  margin-right: calc(-1 * var(--ofs-pad-nav-gap));
+  border-radius: var(--ofs-radius-source);
+  color: var(--ofs-ink-400);
+}
+
+.shell-recent {
+  display: flex;
+  box-sizing: border-box;
+  min-height: var(--ofs-size-nav-recent);
+  align-items: center;
+  padding: var(--ofs-pad-nav-gap) var(--ofs-pad-nav-row);
+  border-radius: var(--ofs-radius-md);
+  gap: var(--ofs-pad-nav-recent);
+  text-decoration: none;
+  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.shell-recent:hover {
+  background: var(--ofs-surface-hover);
+}
+
+.shell-recent:active {
+  background: var(--ofs-surface-active);
+  transition: none;
+}
+
+.shell-recent-words {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.shell-recent-name,
+.shell-recent-detail {
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.shell-actor-name {
-  color: var(--ofs-ink-900);
+.shell-recent-name {
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-nav-group);
+  font-weight: var(--ofs-text-nav-group-weight-plain);
 }
 
-.shell-sidebar[data-rail="true"] .shell-actor {
-  opacity: 0;
+.shell-recent-detail {
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-nav-note);
+}
+
+/* As high while it is empty as with a name in it. */
+.shell-actor {
+  display: flex;
+  box-sizing: border-box;
+  min-height: calc(
+    var(--ofs-size-avatar) +
+    var(--ofs-space-3) +
+    var(--ofs-pad-nav-gap) +
+    var(--ofs-border-width)
+  );
+  flex: none;
+  align-items: center;
+  margin: 0;
+  padding: var(--ofs-pad-nav-foot);
+  border-top: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-space-2);
+  white-space: nowrap;
+}
+
+.shell-avatar {
+  display: inline-flex;
+  width: var(--ofs-size-avatar);
+  height: var(--ofs-size-avatar);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-surface-avatar);
+  color: var(--ofs-ink-inverse);
+  font: var(--ofs-text-nav-label);
+}
+
+.shell-actor-name {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
 }

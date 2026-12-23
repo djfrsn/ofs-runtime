@@ -1,0 +1,73 @@
+.shell-tile {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  color: var(--ofs-stage-neutral);
+}
+
+.shell-tile-figure {
+  display: block;
+  width: var(--ofs-size-icon);
+  height: var(--ofs-size-icon);
+  fill: currentcolor;
+}
+
+.shell-tile-ground {
+  fill: var(--ofs-surface-muted);
+}
+
+.shell-tile[data-hue="triage"] {
+  color: var(--ofs-stage-triage);
+}
+
+.shell-tile[data-hue="triage"] .shell-tile-ground {
+  fill: var(--ofs-stage-triage-wash);
+}
+
+.shell-tile[data-hue="spec"] {
+  color: var(--ofs-stage-spec);
+}
+
+.shell-tile[data-hue="spec"] .shell-tile-ground {
+  fill: var(--ofs-stage-spec-wash);
+}
+
+.shell-tile[data-hue="implement"] {
+  color: var(--ofs-stage-implement);
+}
+
+.shell-tile[data-hue="implement"] .shell-tile-ground {
+  fill: var(--ofs-stage-implement-wash);
+}
+
+.shell-tile[data-hue="security"] {
+  color: var(--ofs-stage-security);
+}
+
+.shell-tile[data-hue="security"] .shell-tile-ground {
+  fill: var(--ofs-stage-security-wash);
+}
+
+/* At the lower right corner of the icon, with a ring of the sidebar's colour that parts it from it. */
+.shell-tile-dot {
+  position: absolute;
+  right: calc(-1 * var(--ofs-pad-nav-gap));
+  bottom: calc(-1 * var(--ofs-pad-nav-gap));
+  width: var(--ofs-size-nav-dot);
+  height: var(--ofs-size-nav-dot);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-ink-disabled);
+  box-shadow: 0 0 0 var(--ofs-size-nav-dot-ring) var(--ofs-surface-sidebar);
+}
+
+.shell-tile-dot[data-health="ok"] {
+  background: var(--ofs-status-ok);
+}
+
+.shell-tile-dot[data-health="cannot-run"] {
+  background: var(--ofs-status-run);
+}
+
+.shell-tile-dot[data-health="errors"] {
+  background: var(--ofs-status-fail);
+}

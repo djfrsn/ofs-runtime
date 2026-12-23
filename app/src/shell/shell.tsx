@@ -6,7 +6,6 @@ import { CSPProvider } from "@base-ui/react/csp-provider";
 import { QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import {
   type RefObject,
-  useCallback,
   useEffect,
   useRef,
   useState,
@@ -15,17 +14,12 @@ import {
 import { followLive, type LiveState } from "../data/live.ts";
 import { queryClient } from "../data/reads.ts";
 import { staleMarks } from "../data/stale.ts";
-import { type CommandGroup, CommandList } from "../kit/command-list.tsx";
 import { ToastProvider } from "../kit/toast.tsx";
-import {
-  pageAddress,
-  type Place,
-  readAddress,
-  viewAddress,
-} from "./address.ts";
+import { pageAddress, readAddress } from "./address.ts";
 import { useGateNews } from "./gate-news.ts";
+import { useClosedGroups } from "./groups.ts";
 import { useKnown } from "./known.ts";
-import { itemOf, type NavigationItem } from "./navigation.ts";
+import { itemOf } from "./navigation.ts";
 import { PageArea, titleOf } from "./page.tsx";
 import { useRail } from "./rail.ts";
 import {
@@ -35,15 +29,25 @@ import {
   useServices,
 } from "./services.ts";
 import "./shell.css";
-import { type FactoryName, Sidebar } from "./sidebar.tsx";
+import { Sidebar } from "./sidebar.tsx";
 import { TopBar } from "./top-bar.tsx";
 
-/** Follows the server's stream for as long as the page is open. */
-function useLive(): LiveState {
+/** How long a page that has just been opened may take to connect before it says that it has not. */
+const CONNECTS_WITHIN_MS = 3000;
+
+/**
+ * Follows the server's stream for as long as the page is open: it says what to read again. The
+ * state is undefined while a page that was just opened still connects.
+ */
+function useLive(): LiveState | undefined {
   const { openStream, now } = useServices();
   const client = useQueryClient();
-  const [live, setLive] = useState<LiveState>({ kind: "never" });
+  const [live, setLive] = useState<LiveState>();
   useEffect(() => {
+    const late = setTimeout(
+      () => setLive((known) => known ?? { kind: "never" }),
+      CONNECTS_WITHIN_MS,
+    );
     const marks = staleMarks(client);
     const stop = followLive({
       openStream,
@@ -52,28 +56,12 @@ function useLive(): LiveState {
       onStale: marks.mark,
     });
     return () => {
+      clearTimeout(late);
       stop();
       marks.stop();
     };
   }, [client, openStream, now]);
   return live;
-}
-
-const WRITTEN_IN = "input, textarea, select, [role=dialog]";
-
-/** `/` opens the search, but not where a person writes: there it is a letter. */
-function useSearchKey(open: () => void): void {
-  useEffect(() => {
-    const press = (event: KeyboardEvent) => {
-      const { key, target } = event;
-      if (key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
-      if (target instanceof Element && target.closest(WRITTEN_IN)) return;
-      event.preventDefault();
-      open();
-    };
-    document.addEventListener("keydown", press);
-    return () => document.removeEventListener("keydown", press);
-  }, [open]);
 }
 
 /** A new page starts at its top, and has the focus when what had it is gone with the old one. */
@@ -105,53 +93,24 @@ function useWindowTitle(page: string, factory: string | undefined): void {
   }, [page, factory]);
 }
 
-/** The same page of another factory. */
-function sameIn(factory: string, place: Place): string {
-  if (place.kind === "view") return viewAddress(factory, place.view);
-  return pageAddress(factory, place.kind === "page" ? place.page : "dashboard");
-}
-
-/** What the search finds: the pages of the factory, and every factory. */
-function searched(
-  items: readonly NavigationItem[],
-  factories: readonly FactoryName[],
-): CommandGroup[] {
-  const groups: CommandGroup[] = [
-    {
-      title: "Pages",
-      choices: items.filter(({ address }) => address !== undefined),
-    },
-    {
-      title: "Factories",
-      choices: factories.map(({ id, name }) => ({
-        id,
-        label: name,
-        icon: "factory",
-      })),
-    },
-  ];
-  return groups.filter(({ choices }) => choices.length > 0);
-}
-
 function Frame() {
-  const { addresses, openStorage } = useServices();
+  const { addresses, openStorage, openSession } = useServices();
   const address = useSyncExternalStore(addresses.follow, addresses.current);
   const place = readAddress(address);
-  const { data, failed, factory, all, items, shown } = useKnown(place);
-  const live = useLive();
+  const { data, failed, factory, all, groups, frame, viewed, shown } =
+    useKnown(place);
   const [rail, turnRail] = useRail(openStorage);
-  const [searching, setSearching] = useState(false);
-  const search = useCallback(() => setSearching(true), []);
+  const [closed, turnGroup] = useClosedGroups(openSession);
   const area = useRef<HTMLElement>(null);
   const title = titleOf(shown);
+  const home = factory?.id ?? all[0]?.id;
 
-  useSearchKey(search);
+  const live = useLive();
   useLinks();
   useNewPage(area, address.replace(/[?#].*$/s, ""));
   useGateNews(data?.gates, factory?.id);
-  useWindowTitle(title, factory?.name);
+  useWindowTitle(title, viewed?.name);
 
-  const toFactory = (id: string) => addresses.go(sameIn(id, place));
   return (
     <div className="shell-window">
       <a
@@ -166,38 +125,27 @@ function Frame() {
         Skip to the page
       </a>
       <Sidebar
-        factory={factory}
-        data={data}
-        failed={failed}
-        items={items}
+        groups={groups}
+        frame={frame}
+        dashboard={home && pageAddress(home, "dashboard")}
+        viewed={viewed?.id}
         current={shown.kind === "not-found" ? undefined : itemOf(place)}
+        closed={closed}
+        onGroup={turnGroup}
         rail={rail}
         onRail={turnRail}
-        onFactory={toFactory}
-        onSearch={search}
       />
       <TopBar
-        factory={factory}
+        factory={viewed?.name}
         page={title}
         data={data}
         failed={failed}
+        version={frame?.version}
         live={live}
       />
       <main id="page" ref={area} tabIndex={-1} className="shell-page">
         <PageArea shown={shown} />
       </main>
-      <CommandList
-        open={searching}
-        onOpenChange={setSearching}
-        title="Search"
-        placeholder="Go to a page or a factory"
-        groups={searched(items, all)}
-        onChoose={(id) => {
-          const to = items.find((item) => item.id === id)?.address;
-          if (to === undefined) toFactory(id);
-          else addresses.go(to);
-        }}
-      />
     </div>
   );
 }

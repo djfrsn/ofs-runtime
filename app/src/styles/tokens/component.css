@@ -89,6 +89,42 @@
   --ofs-pad-tooltip: 6px 10px;
   --ofs-pad-section: 20px;
 
+  /*
+   * The sidebar and the top bar, as the design's boards have them. A row of a factory that is not
+   * viewed is lower; a group's head is between the two. The mark at the corner of a factory's
+   * icon has a ring of the sidebar's own colour around it.
+   */
+  --ofs-size-nav-head: 34px;
+  --ofs-size-nav-row-small: 32px;
+  --ofs-size-nav-recent: 40px;
+  --ofs-size-nav-dot: 7px;
+  --ofs-size-nav-dot-ring: 1.5px;
+  --ofs-size-avatar: 26px;
+  --ofs-size-icon-small: 14px;
+  --ofs-size-icon-micro: 12px;
+  --ofs-size-icon-source: 18px;
+  /* The line of an icon in the sidebar: the design's 1.7 on a grid of 24, on the kit's grid of 16. */
+  --ofs-size-icon-line-fine: 1.13px;
+  --ofs-size-runner-pill: 32px;
+  --ofs-size-ring: 3px;
+  --ofs-opacity-ring: 0.15;
+  --ofs-radius-source: 5px;
+  --ofs-pad-nav-row: 10px;
+  --ofs-pad-nav-gap: 2px;
+  --ofs-pad-nav-rows: 1px;
+  --ofs-pad-nav-small: 6px;
+  --ofs-pad-nav-indent: 14px;
+  --ofs-pad-nav-branch: 34px;
+  --ofs-pad-nav-recent: 9px;
+  --ofs-pad-nav-pill: 1px 7px;
+  --ofs-pad-nav-count: 1px 8px 1px 6px;
+  --ofs-pad-nav-count-gap: 5px;
+  --ofs-pad-nav-foot: 12px 6px 2px;
+  --ofs-pad-topbar: 20px;
+  --ofs-pad-runner-pill: 0 12px;
+  --ofs-pad-runner-gap: 7px;
+  --ofs-pad-version: 4px 10px;
+
   /* Line widths; the heavier ones are a selected card, the active tab and the ring that marks a run. */
   --ofs-border-width: 1px;
   --ofs-border-selected: 1.5px;

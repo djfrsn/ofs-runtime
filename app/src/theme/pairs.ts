@@ -67,6 +67,10 @@ export const PAIR_RULES: readonly PairRule[] = [
     colours: ["ink-inverse"],
     on: ["surface-ink", "tooltip", "heat-4", "heat-5"],
   },
+  // The quiet words of the sidebar: a page that is not the one shown, a label, a note.
+  { use: "text", colours: ["ink-quiet"], on: ["surface-sidebar"] },
+  // The first letter of the person's name on its tile.
+  { use: "text", colours: ["ink-inverse"], on: ["surface-avatar"] },
   // A primary button under the pointer, and pressed.
   { use: "text", colours: ["ink-inverse"], on: ["ink-800", "ink-700"] },
   // The pill of something merged: that state has no background of its own.

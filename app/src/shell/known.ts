@@ -1,20 +1,26 @@
 /** What the frame knows from the server, and what follows from it for the address it is at. */
 import { useQuery } from "@tanstack/react-query";
 import {
+  type FrameData,
+  factoryStatesQuery,
+  frameQuery,
   type OverviewData,
   overviewQuery,
   proposalsQuery,
 } from "../data/reads.ts";
 import type { Place } from "./address.ts";
-import {
-  type NavigationItem,
-  navigation,
-  type PluginPage,
-} from "./navigation.ts";
+import { type FactoryGroup, groupsOf } from "./groups.ts";
+import type { PluginPage } from "./navigation.ts";
 import type { Shown } from "./page.tsx";
 import { useServices } from "./services.ts";
-import { factoriesOf, type FactoryName } from "./sidebar.tsx";
+import type { FactoryName } from "./sidebar.tsx";
 import { useStart } from "./start.ts";
+
+/** Every factory of the overview, in its order; one that cannot be read is among them. */
+const factoriesOf = ({
+  factories,
+  problems,
+}: OverviewData): readonly FactoryName[] => [...factories, ...problems];
 
 interface Known {
   /** Undefined until the server has answered. */
@@ -50,8 +56,23 @@ function shownIn(
   return view === undefined ? notFound : { kind: "view", view };
 }
 
+/**
+ * The factory the reader is in. The Dashboard and its Inbox are of the whole machine, although
+ * their address names a factory: there the reader is in none.
+ */
+function viewedIn(place: Place, factory: FactoryName | undefined) {
+  const machine =
+    place.kind === "page" &&
+    (place.page === "dashboard" || place.page === "inbox");
+  return machine ? undefined : factory;
+}
+
 export function useKnown(place: Place): Known & {
-  readonly items: readonly NavigationItem[];
+  /** A group of the sidebar for each factory; undefined until the server has answered. */
+  readonly groups: readonly FactoryGroup[] | undefined;
+  /** The version, who is here and the recent tasks; undefined until the server has said. */
+  readonly frame: FrameData | undefined;
+  readonly viewed: FactoryName | undefined;
   readonly shown: Shown;
 } {
   const { ask, pluginPages } = useServices();
@@ -65,12 +86,12 @@ export function useKnown(place: Place): Known & {
     ...proposalsQuery(ask, factory?.id ?? ""),
     enabled: factory !== undefined,
   });
-  const gates = data?.factories.find(({ id }) => id === named)?.openGates;
-  const items = navigation({
-    factory: data === undefined ? named : factory?.id,
-    counts: { gates, proposals },
-    pluginPages,
-  });
+  const { data: frame } = useQuery(frameQuery(ask));
+  const { data: states } = useQuery(factoryStatesQuery(ask));
+  const viewed = viewedIn(place, factory);
+  const groups =
+    data &&
+    groupsOf({ data, states, viewed: factory?.id, proposals, pluginPages });
   const known = { data, failed, all, factory };
   const shown = (): Shown => {
     if (data === undefined && failed) return { kind: "unavailable" };
@@ -78,5 +99,5 @@ export function useKnown(place: Place): Known & {
     if (place.kind === "start") return startShown(start, home);
     return shownIn(place, known, pluginPages);
   };
-  return { ...known, items, shown: shown() };
+  return { ...known, groups, frame, viewed, shown: shown() };
 }

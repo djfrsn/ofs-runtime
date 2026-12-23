@@ -8,3 +8,18 @@
   stroke-linejoin: round;
   stroke-width: var(--ofs-size-icon-line);
 }
+
+.kit-icon[data-size="small"] {
+  width: var(--ofs-size-icon-small);
+  height: var(--ofs-size-icon-small);
+}
+
+.kit-icon[data-size="micro"] {
+  width: var(--ofs-size-icon-micro);
+  height: var(--ofs-size-icon-micro);
+}
+
+/* The line is in the icon's own grid, so a smaller icon has a thinner one, as the design has. */
+.kit-icon[data-fine="true"] {
+  stroke-width: var(--ofs-size-icon-line-fine);
+}

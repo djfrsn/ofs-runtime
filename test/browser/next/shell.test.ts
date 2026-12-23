@@ -13,25 +13,33 @@ import { boxOf, framed, pathOf, servedShell } from "./shell-support.js";
 
 const { on, served, factory } = servedShell();
 
-const PAGES = [
-  "Dashboard",
-  "Inbox",
-  "Tasks",
-  "Blueprint",
-  "Metrics",
-  "Benchmarks",
-  "Improvement",
-  "Settings",
+/** The pages of a factory in the sidebar's order; one without an address is drawn and not built. */
+const PAGES: [label: string, page: string | undefined][] = [
+  ["New task", undefined],
+  ["Tasks", "tasks"],
+  ["Blueprint", "blueprint"],
+  ["Workers", undefined],
+  ["Automations", undefined],
+  ["Scorers", undefined],
+  ["Self-improvement", "improvement"],
+  ["Benchmarks", "benchmarks"],
+  ["Metrics", "metrics"],
+  ["Factory definition", undefined],
+  ["Factory settings", "settings"],
 ];
+
+/** The pages of a factory, as the sidebar lists them. */
+const pagesOf = (page: Page, name: string) =>
+  page.getByRole("navigation", { name, exact: true });
 
 const title = (page: Page) => page.getByRole("heading", { level: 1 });
 
 /** Tab until the element that has the focus holds the words, at most as often as there are stops. */
 async function tabTo(page: Page, words: string): Promise<void> {
-  for (let stops = 0; stops < 30; stops += 1) {
+  for (let stops = 0; stops < 60; stops += 1) {
     await page.keyboard.press("Tab");
     const text = await page.evaluate<string>(
-      "document.activeElement?.querySelector('.kit-nav-label')?.textContent ?? ''",
+      "document.activeElement?.querySelector('.kit-nav-label, .shell-head-name')?.textContent ?? document.activeElement?.getAttribute('aria-label') ?? ''",
     );
     if (text === words) return;
   }
@@ -77,7 +85,9 @@ describe("addresses", () => {
   it("back and forward go through the pages, which are not loaded again", async () => {
     await on(`/${factory("storefront")}/inbox`, async (page) => {
       await page.evaluate("window.__same = true");
-      await page.getByRole("link", { name: "Tasks" }).click();
+      await pagesOf(page, "storefront")
+        .getByRole("link", { name: /^Tasks/ })
+        .click();
       await title(page).filter({ hasText: "Tasks" }).waitFor();
       await page.goBack();
       await title(page).filter({ hasText: "Inbox" }).waitFor();
@@ -89,19 +99,38 @@ describe("addresses", () => {
 });
 
 describe("by keyboard alone", () => {
-  it("every item of the navigation is reached and opened", async () => {
-    await on(`/${factory("storefront")}/settings`, async (page) => {
-      await page.locator(".shell-pages .kit-count").first().waitFor();
-      expect(await page.locator(".shell-pages a").count()).toBe(PAGES.length);
-      for (const label of PAGES) {
+  it("a factory's group is closed and opened, and every page of it is reached; one that is built is opened", async () => {
+    const shop = factory("storefront");
+    await on(`/${shop}/settings`, async (page) => {
+      const pages = pagesOf(page, "storefront");
+      await pages.locator(".shell-count").first().waitFor();
+      const head = page.locator(`[aria-controls='pages-${shop}']`);
+      await tabTo(page, "storefront");
+      for (const open of ["false", "true"]) {
+        await page.keyboard.press("Enter");
+        expect(await head.getAttribute("aria-expanded")).toBe(open);
+      }
+      for (const [label, id] of PAGES) {
         await tabTo(page, label);
+        const before = pathOf(page);
+        if (id === undefined) {
+          // It is no link, says why, and takes the reader nowhere.
+          expect(await page.evaluate("document.activeElement?.tagName")).toBe(
+            "BUTTON",
+          );
+          await page
+            .locator(".kit-tooltip", { hasText: "Not built yet" })
+            .last()
+            .waitFor();
+          await page.keyboard.press("Enter");
+          expect(pathOf(page)).toBe(before);
+          continue;
+        }
         await page.keyboard.press("Enter");
         await title(page).filter({ hasText: label }).waitFor();
-        expect(pathOf(page)).toBe(
-          `/${factory("storefront")}/${label.toLowerCase()}`,
-        );
+        expect(pathOf(page)).toBe(`/${shop}/${id}`);
         expect(
-          await page.locator(".shell-pages [aria-current=page]").innerText(),
+          await pages.locator("[aria-current=page]").innerText(),
         ).toContain(label);
       }
     });
@@ -117,41 +146,31 @@ describe("by keyboard alone", () => {
     });
   });
 
-  it("the search opens with /, goes to what is chosen, and gives the focus back", async () => {
+  it("the search is drawn and not built: it is reached, says so, and opens nothing", async () => {
     await on(`/${factory("storefront")}/inbox`, async (page) => {
-      await page.locator(".shell-pages .kit-count").first().waitFor();
       await tabTo(page, "Search");
-      await page.keyboard.press("/");
-      const search = page.getByRole("dialog", { name: "Search" });
-      await search.locator("input:focus").waitFor();
-      await page.keyboard.type("bluepr");
-      const chosen = search.getByRole("option", { selected: true });
-      await chosen.filter({ hasText: "Blueprint" }).waitFor();
+      await page
+        .locator(".kit-tooltip", { hasText: "Not built yet" })
+        .last()
+        .waitFor();
       await page.keyboard.press("Enter");
-      await title(page).filter({ hasText: "Blueprint" }).waitFor();
-      await search.waitFor({ state: "detached" });
-      expect(await page.evaluate("document.activeElement?.innerText")).toMatch(
-        /Search/,
-      );
+      await page.keyboard.press("/");
+      expect(await page.getByRole("dialog").count()).toBe(0);
+      expect(pathOf(page)).toBe(`/${factory("storefront")}/inbox`);
     });
   });
 
-  it("the switcher changes the factory and keeps the page", async () => {
+  it("a page of another factory is opened from its group", async () => {
     await on(`/${factory("storefront")}/metrics`, async (page) => {
-      await page.locator(".shell-pages .kit-count").first().waitFor();
-      await tabTo(page, "storefront");
-      await page.keyboard.press("Enter");
-      const focused = () =>
-        page.evaluate<string>(
-          "document.activeElement?.closest('[role=menuitemradio]')?.innerText ?? ''",
-        );
-      await expect.poll(focused).toMatch(/storefront/);
-      await page.keyboard.type("docs");
-      await expect.poll(focused).toMatch(/docs-site/);
+      const pages = pagesOf(page, "docs-site");
+      await pages.getByRole("link", { name: /^Metrics/ }).focus();
       await page.keyboard.press("Enter");
       await expect
         .poll(() => pathOf(page))
         .toBe(`/${factory("docs-site")}/metrics`);
+      expect(await page.locator(".shell-where").innerText()).toMatch(
+        /docs-site\s+Metrics/,
+      );
     });
   });
 });
@@ -161,7 +180,7 @@ describe("what the server says", () => {
     const inbox = `/${factory("storefront")}/inbox`;
     await on(inbox, async (page) => {
       const runner = page.getByRole("button", { name: /^Runner/ });
-      await expect.poll(() => runner.innerText()).toMatch(/Runner not alive/);
+      await expect.poll(() => runner.innerText()).toMatch(/^Runner offline$/);
       await runner.click();
       const more = page.getByRole("dialog", { name: "Runner" });
       await more.waitFor();
@@ -170,10 +189,9 @@ describe("what the server says", () => {
     await whileRuntimeRuns(served(), () =>
       on(inbox, async (page) => {
         const runner = page.getByRole("button", { name: /^Runner/ });
-        await expect.poll(() => runner.innerText()).toMatch(/Runner alive/);
-        await expect
-          .poll(() => page.locator(".shell-live").innerText())
-          .toMatch(/Live · updated just now/);
+        await expect.poll(() => runner.innerText()).toMatch(/^Runner online$/);
+        // Live, the page says nothing of its stream.
+        expect(await page.locator(".shell-live").innerText()).toBe("");
       }),
     );
   });
@@ -203,12 +221,12 @@ describe("what the server says", () => {
     await on(
       `/${shop}/dashboard`,
       async (page) => {
-        const count = page.locator(".shell-pages .kit-count").first();
+        const count = pagesOf(page, "storefront").locator(
+          ".shell-count[data-kind=waiting]",
+        );
         await count.waitFor();
         const was = Number.parseInt(await count.innerText(), 10);
-        await expect
-          .poll(() => page.locator(".shell-live").innerText())
-          .toMatch(/Live/);
+        await page.locator(".shell-version").waitFor();
         const box = await boxOf(page, "main");
         opened = true;
         appendError(served(), taskId(served(), "waiting"), "something new");

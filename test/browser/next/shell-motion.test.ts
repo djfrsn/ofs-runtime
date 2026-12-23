@@ -87,7 +87,7 @@ async function expectSettles(
 }
 
 const COLLAPSE = {
-  act: "[...document.querySelectorAll('.shell-sidebar button')].at(-1).click()",
+  act: "[...document.querySelectorAll('.shell-sidebar button')].find((b) => /the sidebar/.test(b.getAttribute('aria-label') ?? b.textContent)).click()",
   part: ".shell-sidebar",
   property: "width",
   value: "e.getBoundingClientRect().width",
@@ -113,7 +113,7 @@ const SEEDED = "/workbench/shell?state=live";
 
 /** The frame has everything the server says, and nothing moves. */
 async function arrived(page: Page): Promise<void> {
-  await page.locator(".shell-pages .kit-count").nth(1).waitFor();
+  await page.locator(".shell-tile-dot").first().waitFor();
   await settled(page);
 }
 
@@ -148,42 +148,58 @@ describe("the sidebar", () => {
       const icons = await page
         .locator(".shell-sidebar .kit-nav-row")
         .evaluateAll((rows) =>
-          rows.map((row) => {
-            const words = row.querySelector(".kit-nav-words");
-            return {
-              label: row.querySelector(".kit-nav-label")?.textContent ?? "",
-              // The words begin where the row ends, and the row cuts what is past its end.
-              shown:
-                words !== null &&
-                words.getBoundingClientRect().left <
-                  row.getBoundingClientRect().right,
-            };
-          }),
+          rows.map((row) => ({
+            label: row.textContent ?? "",
+            width: row.getBoundingClientRect().width,
+            // Its words are for who does not see: they take no room in the row.
+            shown: row.querySelector(".kit-nav-label") !== null,
+          })),
         );
-      expect(icons).toHaveLength(11);
-      expect(icons.filter(({ shown }) => shown)).toEqual([]);
+      expect(icons.map(({ label }) => label)).toEqual([
+        "Expand the sidebar",
+        "Dashboard",
+        "storefront",
+        "docs-site",
+        "release-train",
+        "billing",
+        "support-desk",
+        "scratch",
+      ]);
+      expect(icons.filter(({ shown, width }) => shown || width !== 36)).toEqual(
+        [],
+      );
+      const said = [
+        "Expand the sidebar",
+        "Dashboard",
+        "storefront, 2 waiting",
+        "docs-site, Can't run here",
+        "release-train, 2 errors",
+        "billing, 1 error",
+        "support-desk, Can't be shown",
+        "scratch",
+      ];
       // Past the link that skips to the page.
       await page.keyboard.press("Tab");
-      for (const { label } of icons) {
+      for (const words of said) {
         await page.keyboard.press("Tab");
         await expect
           .poll(() => page.locator(".kit-tooltip").allInnerTexts())
-          .toEqual([expect.stringContaining(label)]);
+          .toEqual([words]);
       }
     });
   });
 
-  it("as a rail marks the icon of what waits on its upper right, in the attention colour, and moves no icon", async () => {
+  it("as a rail marks the icon of a factory with open gates on its upper right, in the attention colour, and moves no icon", async () => {
     await on("/workbench/shell?state=rail", async (page) => {
       await arrived(page);
       const marks = page.locator(".kit-nav-mark");
-      expect(await marks.count()).toBe(2);
-      const inbox = page.getByRole("link", { name: /^Inbox/ });
-      const mark = await inbox.locator(".kit-nav-mark").boundingBox();
-      const icon = await inbox.locator(".kit-icon").boundingBox();
+      expect(await marks.count()).toBe(1);
+      const waiting = page.getByRole("link", { name: /^storefront/ });
+      const mark = await waiting.locator(".kit-nav-mark").boundingBox();
+      const icon = await waiting.locator(".shell-tile").boundingBox();
       const plain = await page
-        .getByRole("link", { name: "Tasks" })
-        .locator(".kit-icon")
+        .getByRole("link", { name: /^docs-site/ })
+        .locator(".shell-tile")
         .boundingBox();
       if (mark === null || icon === null) throw new Error("not drawn");
       expect([mark.width, mark.height]).toEqual([8, 8]);
@@ -201,7 +217,9 @@ describe("the sidebar", () => {
   it("a row answers the press in the frame of it", async () => {
     await on(SEEDED, async (page) => {
       await arrived(page);
-      const row = page.getByRole("link", { name: "Tasks" });
+      const row = page
+        .getByRole("navigation", { name: "storefront" })
+        .getByRole("link", { name: "Blueprint" });
       await row.hover();
       await settled(page);
       await page.mouse.down();
@@ -262,13 +280,12 @@ describe("the page area stays where it is", () => {
     await on(
       `/${factory("storefront")}/inbox`,
       async (page) => {
-        await expect
-          .poll(() => page.locator(".shell-live").innerText())
-          .toMatch(/Live/);
-        expect(await page.locator(".shell-pages .kit-count").count()).toBe(0);
+        await page.locator(".shell-version").waitFor();
+        expect(await page.locator(".shell-head").count()).toBe(0);
         const before = await boxOf(page, "main");
         answer?.();
-        await page.locator(".shell-pages .kit-count").nth(1).waitFor();
+        await page.locator(".shell-pages .shell-count").first().waitFor();
+        await page.locator(".shell-tile-dot").first().waitFor();
         expect(await boxOf(page, "main")).toEqual(before);
         expect(await places(page)).toBe(1);
       },
@@ -284,23 +301,24 @@ describe("the page area stays where it is", () => {
     );
   });
 
-  it("when a gate opens and when the stream breaks and returns, and the badge has one width", async () => {
+  it("when a gate opens and when the stream breaks and returns, which the top bar says beside a runner that stays", async () => {
     await on(SEEDED, async (page) => {
       await arrived(page);
       await page.evaluate(WATCH);
-      const badge = await boxOf(page, ".shell-live");
+      const runner = await boxOf(page, ".shell-runner");
       const says = (words: RegExp) =>
         expect
           .poll(() => page.locator(".shell-live").innerText())
           .toMatch(words);
+      await says(/^$/);
       await page.getByRole("button", { name: "Three gates open" }).click();
       await page.locator(".kit-toast").waitFor();
       await page.getByRole("button", { name: "The stream breaks" }).click();
       await says(/Paused since 10:42 · retrying/);
-      expect(await boxOf(page, ".shell-live")).toEqual(badge);
+      expect(await boxOf(page, ".shell-runner")).toEqual(runner);
       await page.getByRole("button", { name: "The stream returns" }).click();
-      await says(/Live · updated just now/);
-      expect(await boxOf(page, ".shell-live")).toEqual(badge);
+      await says(/^$/);
+      expect(await boxOf(page, ".shell-runner")).toEqual(runner);
       expect(await places(page)).toBe(1);
     });
   });

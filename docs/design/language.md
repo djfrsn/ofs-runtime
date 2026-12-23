@@ -38,8 +38,8 @@ Every name begins with `--ofs-`. The roles:
 
 | Group | Roles |
 | --- | --- |
-| Surfaces | `surface-window`, `-card`, `-sidebar`, `-canvas`, `-node`, `-hover`, `-active`, `-muted`, `-ink` (the one black element of a view), `-wizard-blue`, `-wizard-yellow`, `-wizard-lavender`; `tooltip`; `backdrop` behind a dialog, drawn at `backdrop-opacity` |
-| Text | `ink-900`, `-800`, `-700`, `-500`, `-400`; `ink-inverse` on dark fills. `ink-300` and `ink-disabled` are for lines and disabled marks, not text |
+| Surfaces | `surface-window`, `-card`, `-sidebar`, `-canvas`, `-node`, `-hover`, `-active`, `-muted`, `-ink` (the one black element of a view), `-wizard-blue`, `-wizard-yellow`, `-wizard-lavender`, `-avatar` (the tile of a person); `tooltip`; `backdrop` behind a dialog, drawn at `backdrop-opacity` |
+| Text | `ink-900`, `-800`, `-700`, `-500`, `-400`; `ink-quiet` for what a sidebar says at rest; `ink-inverse` on dark fills. `ink-300` and `ink-disabled` are for lines and disabled marks, not text |
 | Lines | `line-hairline`, `-node`, `-edge`, `-group`, `-row`; `line-strong` is the dark rule |
 | Accent | `accent` (what a person can act on, and the focus ring), `accent-ring` (a selected node), `accent-wash`, `accent-bubble` |
 | Tour | `tour-bg`, `-head`, `-body`, `-button` |
@@ -47,11 +47,11 @@ Every name begins with `--ofs-`. The roles:
 | Stage hues | `stage-triage`, `-spec`, `-implement`, `-security`, each with a `-wash`; `stage-neutral`. Decorative, never the only carrier of meaning |
 | Charts | `chart-purple`, `-green`, `-blue`, `-orange`, `-pink`, with shape as the second channel; `heat-1` to `heat-5`, with a number in each cell |
 | Code | `code-line-number`, `-key`, `-value`, `-string`, `-highlight` |
-| Type | `font-sans` for sentences, `font-mono` for identifiers. Styles, as `text-<style>` with its `-size`, `-line`, `-weight` and `-tracking`: `display`, `page-title`, `section-title`, `kpi-value`, `card-title`, `nav`, `body`, `secondary`, `label`, `micro`, `overline`, `mono-title`, `mono-id`, `mono-code`, `mono-micro` |
+| Type | `font-sans` for sentences, `font-mono` for identifiers. Styles, as `text-<style>` with its `-size`, `-line`, `-weight` and `-tracking`: `display`, `page-title`, `section-title`, `kpi-value`, `card-title`, `nav`, `nav-label`, `nav-group` (with `-weight-open` and `-weight-plain`), `nav-branch`, `nav-note`, `nav-count`, `body`, `secondary`, `label`, `micro`, `overline`, `mono-title`, `mono-id`, `mono-code`, `mono-micro` |
 | Numbers | `numeric-in-place`, for numbers that change in place: figures of one width |
 | Space | `space-1`, `-2`, `-3`, `-4`, `-6`, `-8`: steps of 4 pixels |
 | Shape | `radius-sm`, `-md`, `-lg`, `-xl`, `-pill`; `shadow-float`, `-composer`, `-toast`, `-tour`; `backdrop-opacity` |
-| Sizes | `size-topbar`, `-sidebar`, `-rail` (the sidebar when it is collapsed), `-nav-row`, `-button`, `-icon-button`, `-node`, `-inspector`; of every component: `size-hit` (the least a person can press), `-icon`, `-icon-line`, `-dot` (the mark of a state); of the layout and the data: `size-row`, `-column-small`, `-medium`, `-large`, `-pane-small`, `-medium`, `-large`, `-list`, `-progress`, `-sparkline`, `-chart` and its parts; `chart-dash-1` to `-5`; `chart-tile-opacity`; of the controls: `size-button-dense`, `-switch`, `-check`, `-pill`, `-count`, `-tab` (the widest a tab may be), `-textarea`, `-popup`, `-toast`, `-dialog`; `pad-tooltip`, `pad-section` |
+| Sizes | `size-topbar`, `-sidebar`, `-rail` (the sidebar when it is collapsed), `-nav-row`, `-button`, `-icon-button`, `-node`, `-inspector`; of every component: `size-hit` (the least a person can press), `-icon`, `-icon-line`, `-dot` (the mark of a state); of the layout and the data: `size-row`, `-column-small`, `-medium`, `-large`, `-pane-small`, `-medium`, `-large`, `-list`, `-progress`, `-sparkline`, `-chart` and its parts; `chart-dash-1` to `-5`; `chart-tile-opacity`; of the controls: `size-button-dense`, `-switch`, `-check`, `-pill`, `-count`, `-tab` (the widest a tab may be), `-textarea`, `-popup`, `-toast`, `-dialog`; `pad-tooltip`, `pad-section`; of the frame: `size-nav-head`, `-nav-row-small`, `-nav-recent`, `-nav-dot`, `-nav-dot-ring`, `-avatar`, `-icon-small`, `-icon-micro`, `-icon-source`, `-icon-line-fine`, `-runner-pill`, `-ring`, `opacity-ring`, `radius-source`, and its paddings `pad-nav-row`, `-nav-gap`, `-nav-rows`, `-nav-small`, `-nav-indent`, `-nav-branch`, `-nav-recent`, `-nav-pill`, `-nav-count`, `-nav-count-gap`, `-nav-foot`, `pad-topbar`, `-runner-pill`, `-runner-gap`, `-version` |
 | Edges | `border-width`, `border-selected` (a chosen card), `border-tab` (under the active tab), `border-mark` (the ring that marks a run); `focus-ring`, `focus-offset` |
 | Motion | `duration-hover`, `-popup`, `-panel`, `-view`, `-pulse`; `ease`, `ease-pulse`; `animation-pulse` |
 
@@ -163,7 +163,7 @@ Rules they share:
 | `Badge` | A short word about a thing, such as "Draft" | For a state, or for anything that can be clicked |
 | `CountPill` | How many, beside the name of what is counted. With `most` a higher number is written as `99+` | For a figure a view is about: that is a `Stat` |
 | `SourcePill` | Where a thing came from: a plugin, a forge | For the state of that source |
-| `NavLink`, `NavButton` | A row of a sidebar: an icon, its words, and a count or a key at its end. The link leads to a page, the button does something. As a `rail` only the icon has room, and the words are a tooltip; a link with `waiting` then has a dot on its icon | Outside a sidebar: `Link` or `Button` |
+| `NavLink`, `NavButton`, `NavOff` | A row of a sidebar: an icon, its words, and at its end a count or a mark. The link leads to a page and marks where the reader is, the button does something, and `NavOff` is a row of what is not built: greyed, no link, with a tooltip that says why. `small` is the row of a list the reader is not in. As a `rail` only the icon has room, and the words are a tooltip; a link with `waiting` then has a dot on its icon. `Icon` draws the design's icons, at `size` `small` or `micro` and with the `fine` line of a sidebar | Outside a sidebar: `Link` or `Button` |
 | `Menu` | One of several things to be at, behind the button that says which it is now. Choosing one is done at once | In a form, or for a value that is sent later: `Select` |
 | `CommandList` | A list over the page, to go somewhere by typing a part of its name | For a choice that is a part of the page: `Select` or `Menu` |
 | `Tooltip` | A few words more about a control, on hover and on focus: over it, or beside it (`side="right"`) for one of a column | For anything a person must know: a finger cannot hover. For anything that can be clicked: `Popover` |
@@ -214,30 +214,52 @@ Every page stands in one frame, [`app/src/shell/`](../../app/src/shell): a sideb
 bar, and the page area under it.
 
 - **Sizes**: the sidebar is `size-sidebar` wide, or `size-rail` when it is collapsed; the top bar is
-  `size-topbar` high; a row of the navigation is `size-nav-row` high. The sidebar is on
-  `surface-sidebar`, the top bar on `surface-window` with a hairline under it.
+  `size-topbar` high; a row of the navigation is `size-nav-row` high, `size-nav-row-small` in a
+  factory the reader is not in, and the head of a factory `size-nav-head`. The sidebar is on
+  `surface-sidebar`; the top bar and the page are on `surface-window`, with a hairline at their left
+  and one under the top bar.
+- **The sidebar** is the Dashboard and the buttons beside it, then what scrolls (the factories and
+  the recent tasks), then who is here, over a hairline. A row at rest is `ink-quiet`; where the
+  reader is, it is `ink-800` on `surface-active`. Nothing in the sidebar is blue.
+- **A factory is a group**: a head that opens and closes it (`aria-expanded`), the branch its files
+  are read from, and its pages, set in from its name with a rule at their left. Its icon is a tile
+  made from its id, in one of the stage hues, which says nothing by itself; the dot at its corner is
+  the factory's state: `status-ok` when this machine can run it, `status-run` when it cannot,
+  `status-fail` when its files have errors, `ink-disabled` when its state cannot be read. The same
+  is said in words at the end of the head, unless tasks wait there: then it says how many, on
+  `status-warn-bg`.
+- **A count** at Tasks is of the tasks that wait for a person, with the mark of that state, and is
+  not drawn at zero; the count at Self-improvement is plain, in a bordered pill.
+- **What is not built yet is drawn where it will be**, as `NavOff`: it is in the order of the
+  keyboard, says "Not built yet", and leads nowhere. `docs/ui.md` lists what is drawn so.
 - **The page area scrolls by itself**, under a sidebar and a top bar that stay; in a low window the
-  navigation scrolls in the sidebar too. Only the width of the sidebar moves the page area: a count,
-  or other words of the runner or the badge, do not.
-- **Collapsed**, the sidebar shows the icons, each at the place it had, with its words as a tooltip.
-  An item whose count is above zero has a dot in `status-warn-ink` on the upper right of its icon. The dot
-  says only that something waits; how many is in the tooltip, and is read to who does not see it.
-  The browser remembers the choice. In a window under 1100 pixels wide the sidebar is collapsed until
-  it is opened there, which is not remembered.
-- **The top bar** says the factory and the page, whether a runner is alive and how many of its slots
-  are in use, and whether the page is live: "Live · updated just now", "Paused since 10:42 ·
-  retrying", or "Never connected · retrying". The badge is about the page's own stream, not the runner.
+  factories and the recent tasks scroll in the sidebar too. Only the width of the sidebar moves the
+  page area: a count, or other words in the top bar, do not.
+- **Collapsed**, the sidebar is a rail: the button that expands it, the Dashboard, and the icon of
+  every factory with its dot, each with its words as a tooltip. A factory with open gates has a dot
+  in `status-warn-ink` on the upper right of its icon. Its width goes from one to the other in
+  `duration-panel`, and what is in it is cut, never squeezed. The browser remembers the choice. In
+  a window under 1100 pixels wide the sidebar is collapsed until it is opened there, which is not
+  remembered.
+- **The top bar** says the factory and the page, or the page alone where the page is of no one
+  factory. At its right is a pill that says whether a runner is online, with a green dot in a ring
+  of the same green, or a grey dot; pressed, it says more and shows the command that starts one.
+  Then the runtime's version, in `font-mono`. While the page's own stream is not connected, words
+  before the pill say so ("Paused since 10:42 · retrying", "Never connected · retrying"); live, the
+  bar says nothing of it.
 - **A gate that opens while the page is open** is one toast with the name of its task and a link to
   it; several that open together are one toast with their number and a link to the Inbox.
 - **It only reads.** Where a person would act, it shows the command (`ofs start`).
 
-**The navigation is one list**, `navigation()` in
-[`navigation.ts`](../../app/src/shell/navigation.ts). The sidebar and the search are both drawn from
-it. An item has an id, a label, an icon, an address and, where something waits there, a count, which
-is `99+` over 99. The counts are those of the factory in the address. A page of the runtime is a line
-of `OWN_PAGES`, its id in `PAGES` of `address.ts`, and an icon in the kit. A plugin's view that
-attaches to `page` is an item after them, by id, from `pluginPages` of the shell's services; nothing
-fills that list until there is a plugin host.
+**The pages of a factory are one list**, `navigation()` in
+[`navigation.ts`](../../app/src/shell/navigation.ts), in the order of the design. An item has an id,
+a label, an icon and, where something waits there, a count, which is `99+` over 99. An item without
+an address is not built yet. A page of the runtime is a line of `OWN_PAGES`, its id in `PAGES` of
+`address.ts`, a line of the list in `navigation.ts`, and an icon in the kit. A plugin's view that
+attaches to `page` is an item before Factory definition, by id, from `pluginPages` of the shell's
+services, with a mark that says which plugin it is from; nothing fills that list until there is a
+plugin host. What the sidebar says of each factory is put together in
+[`groups.ts`](../../app/src/shell/groups.ts).
 
 **The data of the frame and the pages** is read through one module,
 [`reads.ts`](../../app/src/data/reads.ts), which knows the addresses of the API it reads. Two things
@@ -247,7 +269,9 @@ kind. A message of the live stream marks `tasks`, `task:<id>`, `gates`, `proposa
 (`live.ts`), and a new connection or a factory that became readable marks everything (`stale.ts`). A
 query may also follow `plugin:<id>`, but no message names a plugin yet, so only what marks everything
 refreshes it. No event tells that a runner died or a proposal was made, so the runner is also asked
-for every 30 seconds and the proposals every minute.
+for every 30 seconds and the proposals every minute. The frame's own reads are `/api/frame` (the
+version, who is here, the tasks that changed last) and `/api/frame/factories` (the branch and the
+state of each factory), the second once a minute, because it loads every factory's files.
 
 ## Behaviour
 

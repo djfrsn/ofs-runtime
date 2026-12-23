@@ -12,6 +12,7 @@
 
 .shell-page {
   overflow: auto;
+  border-left: var(--ofs-border-width) solid var(--ofs-line-hairline);
   padding: var(--ofs-space-6);
   outline-offset: calc(-1 * var(--ofs-focus-offset));
 }

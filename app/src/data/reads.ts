@@ -32,8 +32,6 @@ const Overview = z.object({
   factories: z.array(Factory.extend({ openGates: z.number() })),
   /** Factories whose state cannot be read. */
   problems: z.array(Factory.extend({ message: z.string() })),
-  /** Who is at this page. The API has no such field yet, so the page says that it is not known. */
-  actor: z.object({ name: z.string() }).optional(),
 });
 
 export type OverviewData = z.infer<typeof Overview>;
@@ -101,6 +99,62 @@ export const proposalsQuery = (ask: Ask, factory: string) =>
       return proposals.filter(({ state }) => state === "open").length;
     },
     meta: { follows: [{ factory, kind: "proposals" }] },
+    refetchInterval: PROPOSALS_MS,
+  });
+
+const Frame = z.object({
+  /** The server's clock, which ages are counted from. */
+  now: z.string(),
+  version: z.string(),
+  actor: z.object({ name: z.string() }),
+  recent: z.array(
+    z.object({
+      factory: Factory,
+      id: z.string(),
+      name: z.string().optional(),
+      ticket: z.string().optional(),
+      title: z.string(),
+      status: z.string(),
+      changedAt: z.string(),
+    }),
+  ),
+});
+
+export type FrameData = z.infer<typeof Frame>;
+export type RecentTask = FrameData["recent"][number];
+
+/** The runtime's version, who is at the page, and the tasks that changed last. */
+export const frameQuery = (ask: Ask) =>
+  queryOptions({
+    queryKey: ["frame"],
+    queryFn: () => read(ask, "/api/frame", Frame),
+    meta: { follows: [everyFactory("tasks"), everyFactory("gates")] },
+    // The ages it shows grow also while nothing happens.
+    refetchInterval: PROPOSALS_MS,
+  });
+
+const FactoryStates = z.object({
+  factories: z.array(
+    z.object({
+      id: z.string(),
+      branch: z.string().optional(),
+      errors: z.number(),
+      canRun: z.boolean(),
+    }),
+  ),
+});
+
+export type FactoryState = z.infer<typeof FactoryStates>["factories"][number];
+
+/**
+ * Of every registered factory: its branch, and what the factory map finds wrong with it. The
+ * server reads every factory's files for it, and no event tells that one changed: asked by time.
+ */
+export const factoryStatesQuery = (ask: Ask) =>
+  queryOptions({
+    queryKey: ["factory-states"],
+    queryFn: async () =>
+      (await read(ask, "/api/frame/factories", FactoryStates)).factories,
     refetchInterval: PROPOSALS_MS,
   });
 

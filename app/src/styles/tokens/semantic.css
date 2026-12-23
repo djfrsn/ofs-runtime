@@ -29,6 +29,8 @@
     var(--ofs-violet-60),
     var(--ofs-violet-950)
   );
+  /* The tile with the first letter of the person's name. */
+  --ofs-surface-avatar: light-dark(var(--ofs-blue-640), var(--ofs-blue-400));
   --ofs-tooltip: light-dark(var(--ofs-grey-970), var(--ofs-night-950));
   /* Not in the design's data: what dims the page behind a dialog, drawn at --ofs-backdrop-opacity. */
   --ofs-backdrop: light-dark(var(--ofs-grey-1000), var(--ofs-grey-1000));
@@ -41,6 +43,8 @@
   --ofs-ink-500: light-dark(var(--ofs-grey-700), var(--ofs-night-700));
   --ofs-ink-400: light-dark(var(--ofs-grey-620), var(--ofs-night-620));
   --ofs-ink-300: light-dark(var(--ofs-grey-600), var(--ofs-night-600));
+  /* The quiet words of the sidebar. Text on the sidebar only: it is too light on a pressed row. */
+  --ofs-ink-quiet: light-dark(var(--ofs-grey-600), var(--ofs-night-600));
   --ofs-ink-disabled: light-dark(var(--ofs-grey-400), var(--ofs-night-200));
   --ofs-ink-inverse: light-dark(var(--ofs-grey-0), var(--ofs-night-0));
 
@@ -216,6 +220,53 @@
   --ofs-text-overline:
     var(--ofs-text-overline-weight) var(--ofs-text-overline-size) /
     var(--ofs-text-overline-line) var(--ofs-font-sans);
+
+  /*
+   * The sidebar's own lines, each as high as the design's board has it: a label over a list, a
+   * factory's name and the pages of a factory that is not viewed, the branch under a name, a note
+   * at the end of a row, and a count. A name is heavier while its group is open.
+   */
+  --ofs-text-nav-label-size: 0.6875rem; /* 11px */
+  --ofs-text-nav-label-line: 1.2727;
+  --ofs-text-nav-label-weight: 600;
+  --ofs-text-nav-label-tracking: 0.44px;
+  --ofs-text-nav-label:
+    var(--ofs-text-nav-label-weight) var(--ofs-text-nav-label-size) /
+    var(--ofs-text-nav-label-line) var(--ofs-font-sans);
+
+  --ofs-text-nav-group-size: 0.84375rem; /* 13.5px */
+  --ofs-text-nav-group-line: 1.1852;
+  --ofs-text-nav-group-weight: 500;
+  --ofs-text-nav-group-weight-open: 600;
+  --ofs-text-nav-group-weight-plain: 400;
+  --ofs-text-nav-group-tracking: normal;
+  --ofs-text-nav-group:
+    var(--ofs-text-nav-group-weight) var(--ofs-text-nav-group-size) /
+    var(--ofs-text-nav-group-line) var(--ofs-font-sans);
+
+  --ofs-text-nav-branch-size: 0.78125rem; /* 12.5px */
+  --ofs-text-nav-branch-line: 1.2;
+  --ofs-text-nav-branch-weight: 400;
+  --ofs-text-nav-branch-tracking: normal;
+  --ofs-text-nav-branch:
+    var(--ofs-text-nav-branch-weight) var(--ofs-text-nav-branch-size) /
+    var(--ofs-text-nav-branch-line) var(--ofs-font-sans);
+
+  --ofs-text-nav-note-size: 0.71875rem; /* 11.5px */
+  --ofs-text-nav-note-line: 1.2174;
+  --ofs-text-nav-note-weight: 400;
+  --ofs-text-nav-note-tracking: normal;
+  --ofs-text-nav-note:
+    var(--ofs-text-nav-note-weight) var(--ofs-text-nav-note-size) /
+    var(--ofs-text-nav-note-line) var(--ofs-font-sans);
+
+  --ofs-text-nav-count-size: 0.75rem; /* 12px */
+  --ofs-text-nav-count-line: 1.25;
+  --ofs-text-nav-count-weight: 500;
+  --ofs-text-nav-count-tracking: normal;
+  --ofs-text-nav-count:
+    var(--ofs-text-nav-count-weight) var(--ofs-text-nav-count-size) /
+    var(--ofs-text-nav-count-line) var(--ofs-font-sans);
 
   --ofs-text-mono-title-size: 0.9375rem; /* 15px */
   --ofs-text-mono-title-line: 1.4;

@@ -45,11 +45,39 @@ ofs ui --next          # the new page, on the same port and with the same rules
 ```
 
 A new page is being built beside this one, slice by slice ([the plan](design/ui-transition.md)).
-So far it has the frame: the sidebar with the factory switcher, the search and the navigation, and a
-top bar that says where you are, whether a runner is alive and whether the page is live. A toast
-names the task of a gate that opens, or says how many opened together. The pages themselves are empty:
-each says where `ofs ui` has what will be there, and Settings, which `ofs ui` does not have, that a
-factory's settings are in its files. It changes nothing; to start the runner it shows the command.
+So far it has the frame: a sidebar and a top bar. A toast names the task of a gate that opens, or
+says how many opened together. The pages themselves are empty: each says where `ofs ui` has what
+will be there, and Factory settings, which `ofs ui` does not have, that a factory's settings are in
+its files. It changes nothing; to start the runner it shows the command.
+
+**The sidebar** has the Dashboard at its top, with a button that collapses it, then one group for
+every registered factory, in the registry's order. The head of a group has the factory's icon with a
+mark of its state, its name, and at its end what needs saying: how many of its gates wait, else
+"Can't run here", how many errors its files have, or "Can't be shown" for one whose state cannot be
+read. Under the head is the branch its files are read from ("Viewing main"; "Viewing its folder"
+outside git) and its pages: Tasks with the number of its tasks that wait for a person, Blueprint,
+Self-improvement with the number of proposals to answer (of the factory you are in), Benchmarks,
+Metrics, the views of plugins, and Factory settings. Every group is listed open, the factory you are
+in with larger rows; a click on a head closes or opens its group, and the browser keeps that until
+its tab is closed. Under the factories, **Recents** lists up to four tasks with their factory and
+age. No record says which tasks a person opened, so these are the tasks that changed last, in any
+factory. At the foot is the first letter and the name of who is here: the actor name the runtime
+would record for this machine (`OFS_ACTOR`, else the machine config, else the operating system's
+user). Collapsed, the sidebar is a rail with an icon for the Dashboard and one for each factory.
+
+**The top bar** says the factory and the page, or the page alone on the Dashboard; then whether a
+runner is online, which opens what that means and the command that starts one; then the runtime's
+version. While the page does not hear of changes it says so there ("Paused since 10:42 · retrying").
+
+**Drawn and not built yet.** These are where the design has them, greyed, with the tooltip "Not
+built yet", and lead nowhere: the search beside the Dashboard, and in every factory New task,
+Workers, Automations, Scorers and Factory definition.
+
+The frame reads two routes of its own besides `/api/overview`, so the overview stays as cheap as it
+is: `GET /api/frame` (the version, the actor name and the recent tasks) and
+`GET /api/frame/factories` (for each registered factory its branch, the number of errors in its
+files and whether this machine can run it), which loads every factory's files and is asked for once
+a minute.
 
 Its addresses are `/<factory>/<page>`, where `<factory>` is the factory's id, and deeper:
 `/<factory>/tasks/<task>` and `/<factory>/tasks/<task>/events/<event>`. An address of the page
