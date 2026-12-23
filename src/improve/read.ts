@@ -17,6 +17,7 @@ import {
 } from "./patterns.js";
 import {
   proposalDir,
+  readProposal,
   readProposals,
   usedEventIds,
   viewProposal,
@@ -165,6 +166,16 @@ export function proposalFolder(
   id: string,
 ): string {
   return proposalDir(stateDir(entry, env), id);
+}
+
+/** One proposal of a factory with its state, or undefined when the factory has none of that id. */
+export function proposalOf(
+  entry: RegisteredFactory,
+  env: NodeJS.ProcessEnv,
+  id: string,
+): ProposalView | undefined {
+  const record = readProposal(stateDir(entry, env), id);
+  return record === undefined ? undefined : viewProposal(record);
 }
 
 /** The proposals of one factory with their state (open, merged, dismissed, refused), oldest first. */

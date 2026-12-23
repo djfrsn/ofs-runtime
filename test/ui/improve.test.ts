@@ -198,29 +198,21 @@ describe("GET /api/improve/proposal/<id>", () => {
       expect(e.eventId).toMatch(/^e-/);
       expect(e.taskId).toMatch(/^t-/);
     }
-    // The record holds no diff, so the page gets the command; the server runs no git for it.
+    // The record holds no diff, so the page gets the command that prints it, from any folder;
+    // the server runs no git for it.
     expect(p.diff).toBeUndefined();
     const where = p.proposal.where;
     if (where.kind !== "branch")
       throw new Error(`the open proposal is on a ${where.kind}, not a branch`);
-    expect(p.diffCommand).toBe(`git diff ${where.base}...${where.branch}`);
-    // It is run in the repository's folder, which goes by its name: no folder of this machine.
-    expect(p.diffIn).toBe("repository");
+    expect(p.diffCommand).toBe(`ofs improve diff ${fx().proposals.open}`);
     expect(where.repository).toBe("docs-site");
     expect(p.recordFolder).toBe(
       `factories/${docsId()}/improve/${fx().proposals.open}`,
     );
-    // The bench commands as they are run in the folder of the record: the factory by its name,
-    // the proposed one and the reports by their paths from there. And the dismiss command.
+    // One command compares the two, from any folder: it names the proposal and no folder.
     expect(p.bench.commands).toEqual([
-      "ofs bench smoke --factory docs-site --out bench-current-smoke.md",
-      "ofs register worktree",
-      "ofs bench smoke --factory worktree --out bench-proposed-smoke.md",
-      "ofs unregister worktree",
+      `ofs improve compare ${fx().proposals.open}`,
     ]);
-    expect(p.bench.commands.some((c) => c.startsWith("ofs register "))).toBe(
-      true,
-    );
     expect(p.bench.note).toBeUndefined();
     expect(p.dismissCommand).toBe(
       `ofs improve dismiss ${fx().proposals.open} --factory docs-site`,
@@ -251,8 +243,7 @@ describe("GET /api/improve/proposal/<id>", () => {
     expect(p.proposal.state).toBe("dismissed");
     // The patch goes by its name: it is read in the folder of the proposal's record.
     expect(p.proposal.where).toEqual({ kind: "patch", file: "proposal.patch" });
-    expect(p.diffCommand).toBe("cat proposal.patch");
-    expect(p.diffIn).toBe("record");
+    expect(p.diffCommand).toBe(`ofs improve diff ${fx().proposals.dismissed}`);
     expect(p.recordFolder).toBe(
       `factories/${docsId()}/improve/${fx().proposals.dismissed}`,
     );
@@ -262,7 +253,6 @@ describe("GET /api/improve/proposal/<id>", () => {
       reason: "applied by hand",
     });
     expect(p.dismissCommand).toBeUndefined();
-    expect(p.diffCommand).toMatch(/^cat /);
   });
 
   it("refuses an id that is not a proposal id, and one no factory has", async () => {

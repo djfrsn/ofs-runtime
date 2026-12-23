@@ -314,22 +314,22 @@ prove it is not wider.
   Uncommitted changes in the person's factory folder are not in the "before" factory. The
   bench command for the current factory uses the folder as it is.
 
-## Testing a proposal with `ofs bench`
+## Testing a proposal with `ofs improve compare`
 
-The record lists the exact commands that compare the current factory with the proposed one
-on each of the factory's benchmark suites ([measure.md](measure.md#benchmarks)):
+The record names the command that compares the current factory with the proposed one on each of
+the factory's benchmark suites ([measure.md](measure.md#benchmarks)):
 
 ```sh
-ofs bench core --factory <factory folder> --out <improve dir>/bench-current-core.md
-ofs register <proposed factory folder>
-ofs bench core --factory <proposed factory folder> --out <improve dir>/bench-proposed-core.md
-ofs unregister <proposed factory folder>
+ofs improve compare <proposal-id>
 ```
 
-`ofs bench --factory` selects a registered factory, so the proposed folder (the worktree's, or
-the copy) is registered for the run and unregistered after; it has the same name as the
-current one, so both are selected by path. Each run spends model credit; the runtime never
-starts them. When the factory has no suite, the record says so instead.
+It works from any folder: the factory, the proposed factory and the folder of the record are
+read from the proposal's record ([cli.md](cli.md)). It runs `ofs bench` on both and writes each
+suite's reports beside the record, `bench-current-<suite>.md` and `bench-proposed-<suite>.md`.
+`ofs bench` selects a registered factory, so the proposed folder (the worktree's, or the copy) is
+registered for the run and unregistered after; it has the same name as the current one, so both
+are selected by id. Each run spends model credit; the runtime never starts one. When the factory
+has no suite, the record says so instead. `ofs improve diff <proposal-id>` prints the change.
 
 ## Records
 

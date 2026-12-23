@@ -1319,19 +1319,14 @@ export interface ImproveProposalResponse {
   /** The diff as text, when the record holds it. */
   diff?: string;
   /**
-   * How to read the diff when the record does not hold it (the server never runs git for it). It
-   * names no path of the server's machine: it is run in the folder `diffIn` says.
+   * The command that prints the diff when the record does not hold it (the server never runs git
+   * for it): `ofs improve diff <proposal>`, which works from any folder.
    */
   diffCommand?: string;
   /**
-   * Where to run `diffCommand`: in the folder of the factory's `repository`, or in the folder of
-   * the proposal's `record` (`recordFolder`).
-   */
-  diffIn?: "repository" | "record";
-  /**
-   * The `ofs bench` commands, or the note that the factory has no suite. They are run in the
-   * folder of the proposal's record: the factory as it is goes by its registered name, and the
-   * proposed one and the reports by their paths from that folder.
+   * The command that compares the factory as it is with the proposed one on its benchmark
+   * (`ofs improve compare <proposal>`, from any folder), or the note that there is nothing to
+   * compare them on.
    */
   bench: { commands: string[]; note?: string };
   /**

@@ -21,15 +21,7 @@ import { WithAside } from "../../kit/with-aside.tsx";
 import { pageAddress, taskAddress } from "../../shell/address.ts";
 import { useServices } from "../../shell/services.ts";
 import { type ProposalData, proposalQuery } from "./reads.ts";
-import {
-  evidenceText,
-  inRecord,
-  inRepository,
-  nameOf,
-  namesPath,
-  stateOf,
-  titleOf,
-} from "./words.ts";
+import { evidenceText, nameOf, namesPath, stateOf, titleOf } from "./words.ts";
 
 /** Who started it, as the record says: a person at a terminal, or something that is not one. */
 function startedBy({ by, channel, interactive }: ProposalData): string {
@@ -153,7 +145,7 @@ function Signals(props: {
 }
 
 function Diff({ data }: { readonly data: ProposalData }) {
-  const { diff, diffCommand, diffIn } = data;
+  const { diff, diffCommand } = data;
   if (diff !== undefined)
     return (
       <Section title="Diff" look="rows">
@@ -163,13 +155,10 @@ function Diff({ data }: { readonly data: ProposalData }) {
       </Section>
     );
   if (diffCommand === undefined || namesPath(diffCommand)) return null;
-  const place = diffIn === "record" ? inRecord(data) : inRepository(diffIn);
   return (
     <Section title="Diff" look="rows">
       <Words>
-        <Text
-          text={`The record holds no diff. Read it in your terminal${place}:`}
-        />
+        <Text text="Prints the change in your terminal, from any folder." />
         <Command command={diffCommand} />
       </Words>
     </Section>
@@ -185,9 +174,7 @@ function Bench({ data }: { readonly data: ProposalData }) {
     <Section title="Compare on the benchmark" look="rows">
       <Words>
         {commands.length > 0 && (
-          <Text
-            text={`These compare the factory as it is with the proposed one. They run agents and spend allowance, so they are yours to start${inRecord(data)}:`}
-          />
+          <Text text="Runs the benchmark on the factory as it is and as proposed. It runs agents and spends allowance." />
         )}
         {commands.map((command) => (
           <Command key={command} command={command} />
