@@ -919,7 +919,13 @@ shows under the number):
 | Gate answers | gate.answered events of the tasks in the range; the mean is that count divided by the tasks in the range. |
 | …by a person | Gate answers recorded as typed by a person in an interactive terminal. |
 | …not a person | Gate answers recorded as non-interactive, or from a script, test, CI or bot channel or operator: counted apart and never as a person’s. |
-| Kickbacks | edge.chosen events marked kickback: an edge that followed a gate answer and sent the work back to a stage the task had already passed. |
+| Criteria given | Acceptance criteria given with the request (the criteria of task.created), summed over the tasks in the range; the mean is that sum divided by the tasks in the range, a task given none included. |
+| Criteria in force | Acceptance criteria in force when the task finished: those of the last gate.answered that carries criteria, else those given with the request. |
+| Answers that changed criteria | gate.answered events that carry criteria: answers at a gate that changed what the task is asked for. |
+| …criteria added | Single criteria such answers added (criteriaOps with op add). An answer in a log written before criteriaOps existed counts every criterion it carries as added. |
+| …criteria removed | Single criteria such answers removed (criteriaOps with op remove). An answer in a log written before criteriaOps existed counts every criterion in force before it as removed. |
+| …criteria changed | Single criteria such answers gave a new text and left their id (criteriaOps with op change). |
+| Kickbacks | edge.chosen events marked kickback: an edge that followed a gate answer and sent the work back, to a stage the task had already passed or after an answer its gate declares as a rework. |
 | Retries | task.retried events: a person made a failed task runnable again. |
 | Cancels | task.cancelled events: a person stopped a task. |
 | No intervention but a required gate answer | The share of the completed tasks in the range with no kickback, no retry, no cancel and no answer to a gate the worker asked for mid-work. |

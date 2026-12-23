@@ -104,11 +104,13 @@ must be true when the work is done — the same thing `ofs run --criteria` reads
 ([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---attach-file---detach---json)).
 They are recorded with the task as `AC1`, `AC2`, ... in the order given, are on the record
 `get_task` returns (`criteria`), reach the implementing stages' prompt, and are answered one by
-one by a review. After an answer at a gate replaced them (`ofs answer --criteria`), all of these
-have the new ones. A list with no statement, more than 50, or one longer than 4000 characters is a
+one by a review. After an answer at a gate changed them (`ofs answer --criteria` or its single
+flags), all of these have the ones in force, and the record has `criteriaChange` beside them:
+the gate, the answerer and the time of that answer. A list with no statement, more than 50, or one longer than 4000 characters is a
 tool error before the task is created. A factory that requires criteria
 (`x-ofs.request.criteria: required`) refuses a `start_task` without them, as a tool error in the
-words `ofs run` uses, which names the setting and this field.
+words `ofs run` uses, which names the setting and this field. One that limits them
+(`x-ofs.request.maxCriteria`) refuses a `start_task` with more in the same way.
 
 **The name** (`start_task`): `name` is a friendly label for people, one line of at most 100
 characters, the same as `ofs run --name`; anything else is a tool error before the task is created.

@@ -259,6 +259,8 @@ interface AnsweredGate {
 interface AgentTaskState extends AgentTask {
   /** The criteria in force, when it has any: `start_task`'s `criteria`, or an answer's in their place. */
   criteria?: TaskDetail["criteria"];
+  /** The answer at a gate `criteria` come from: the gate, the answerer and the time; absent while none changed them. */
+  criteriaChange?: TaskDetail["criteriaChange"];
   meaning: string;
   position: TaskDetail["position"];
   openGate: AgentGate | null;
@@ -337,6 +339,8 @@ export function agentTaskDetail(task: TaskDetail): AgentTaskDetail {
     position: task.position,
     openGate: firstOpen ? agentGate(firstOpen) : null,
   };
+  if (task.criteriaChange !== undefined)
+    state.criteriaChange = task.criteriaChange;
   if (moreOpen.length > 0) state.moreOpenGates = moreOpen.map(agentGate);
   const progress: AgentTaskProgress = {
     ...state,

@@ -156,14 +156,17 @@ worker must have a role. The runtime then:
     `AC1`, `AC2`, ..., with the request's own text shown as context); else the request itself,
     as the one criterion `request` ("the change does what the request asks").
     **An answer that sent the task back can have replaced them** (`ofs answer --criteria`): the
-    brief then lists the new ones in full and none of the old, says in one line that they were
-    changed, at which gate, by whom and when, and marks each earlier review as made against
-    criteria replaced since. They also stand in place of a proof plan recorded before that
-    answer. The plan itself stays what a person approved: a stage that collects evidence still
-    proves it, and the runtime shows the new criteria as unproven until a new plan is
-    recorded. That stage's worker is told so in the "Proof" part of its prompt: the plan was approved before the criteria were changed (gate, answerer,
-    time), its criteria are the earlier ones, its proofs still run and still reject, and the
-    list in force is what the review judges ([`proof.md`](proof.md));
+    brief then lists the ones in force in full and none that were removed, says in one line that
+    they were changed, at which gate, by whom and when, and marks each earlier review as made
+    against criteria replaced since. From the second review on it also says what the answers
+    since the last review did to single criteria, by id ("`AC1` removed; `AC2` changed; `AC3`
+    added"): an id names one criterion for the whole task, so one that is not named there is as
+    that review saw it. In a task with a proof plan the task goes through its plan stage again
+    before the next review, so that review gets the criteria of a plan made and approved under
+    the criteria in force, with what the runtime proved for them
+    ([`proof.md`](proof.md#evidence-collection)). Only a task whose plan is still older than its
+    criteria (a log of an earlier version) is reviewed against the list in force with no proof
+    evidence;
   - the change. In the first review: the diff of the task's committed changes (`base..HEAD` of
     each repository), cut at `maxDiffBytes` (default 60000) on a whole line, with a note and the
     full list of changed files when cut. **From the second review on, the repair first**

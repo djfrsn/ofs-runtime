@@ -392,7 +392,8 @@ feedback the agent would have got next), so `retryTask` can continue from it.
   leave (for `start`, the factory default). After `maxAttempts` re-asks the task
   fails.
 - An edge is a **kickback** when a human answered a gate of the stage it leaves
-  in this visit, and its target was visited before. It is marked on the
+  in this visit, and its target was visited before or the answer is one the gate
+  declares as a rework (`x-ofs.rework`, below). It is marked on the
   `edge.chosen` event. A delegate's answer counts as a human's here
   (334): it is the same decision, made on the person's standing word.
 - An `edge` turn only picks an edge: it may read and search the workspace and
@@ -1146,6 +1147,35 @@ never a delegate of one ([cli.md](cli.md#who-can-answer-a-gate)). `person` is th
 only value `ofs validate` accepts; left out, anyone the machine allows may
 answer. It is recorded on `gate.opened`, so the gate is answered under the rule
 it opened with whatever the factory's files say later (332).
+
+`x-ofs.rework` on a gate lists the answers, among its `x-ofs.answers`, that
+**send the task back to work wherever their edge leads**:
+
+```yaml
+gates:
+  ship:
+    prompt: Ship it?
+    outputs: ship or rework
+    x-ofs:
+      answers: [ship, rework]
+      rework: [rework]
+to:
+  - stage: fix
+    when: Answered rework.
+    x-ofs: { when: { gate: ship, equals: rework } }
+  - stage: end
+```
+
+Without it the runtime reads "back" from the log alone: an answer sends the task
+back when its edge leads to a stage the task has been in. That cannot tell a
+repair stage of its own, entered only from this gate, from the next step, on
+its first use. With the declaration such an answer may carry new criteria the
+first time (`ofs answer --criteria`, [cli.md](cli.md)), and the edge taken
+after it is a kickback, whoever chose that edge, unless it leads to `end`. For
+new criteria the edge must also be one the runtime follows itself (`x-ofs.when`
+on the gate, or a single edge), as without the declaration. `ofs validate`
+refuses an entry that is not one of the gate's answers
+(`gate/rework-unknown-answer`). Factories that declare nothing behave as before.
 
 `answerGate(store, gateId, { choice?, text?, channel?, delegate?, rule? }, answeredBy)`
 checks the gate is open and its task is not closed; with `x-ofs.answers` the
