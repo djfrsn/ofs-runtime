@@ -1,0 +1,11 @@
+/* Layer 3, for one part: what `kit/rows.css` alone uses. */
+:root {
+  --ofs-text-row-title: 500 0.8125rem / 1.3 var(--ofs-font-sans); /* 13px */
+  --ofs-size-row-34: 34px;
+  --ofs-size-row-two: 61px;
+  --ofs-size-row-47: 47px;
+  --ofs-size-rows-head: 38px;
+  --ofs-size-row-49: 49px;
+  --ofs-size-rows-opens: 52px;
+  --ofs-size-row-two-wide: 65px;
+}

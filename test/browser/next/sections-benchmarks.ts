@@ -1,0 +1,96 @@
+/**
+ * What the workbench must draw of the Benchmarks page and of the kit parts made for it and for the
+ * Scorers page. `sections.ts` finds this file. Written out here and not read from the app, so a
+ * state that is lost there is missed.
+ */
+import type { DrawnSection } from "./sections.js";
+
+type Drawn = DrawnSection;
+
+const PAPER = ["window", "card"];
+const NO_DATA = ["Loading", "Empty", "Error"];
+
+/** The kit parts, after the chart in the workbench. */
+const KIT: Drawn[] = [
+  {
+    id: "scatter",
+    live: true,
+    surfaces: PAPER,
+    states: [
+      "Five",
+      "One",
+      "At the ends of both axes",
+      "More than six",
+      ...NO_DATA,
+      "Long text",
+    ],
+  },
+  {
+    id: "heatmap",
+    live: true,
+    surfaces: PAPER,
+    states: ["Three by three", "Every step", ...NO_DATA, "Long text"],
+  },
+  {
+    id: "stat-words",
+    live: true,
+    surfaces: PAPER,
+    states: [
+      "A note under the value",
+      "A name as the value",
+      "A long name",
+      "A note and nothing recorded",
+      "Not built yet",
+      "A note while loading",
+    ],
+  },
+  {
+    id: "measure-parts",
+    surfaces: PAPER,
+    states: [
+      "The head of a thing",
+      "The head of a thing, long name",
+      "Numbers",
+      "A card that is a link",
+      "A card that is a link, focus",
+      "A card with no value, long name",
+      "Filters and choices",
+      "A trend of one",
+      "A trend of several",
+      "Rows that open",
+      "Rows, long name",
+      "The card of a run",
+      "The card of a run, nothing recommended",
+      "Panels, a notice and lines",
+      "A foot card",
+      "The text of a file",
+      "The text of a file, long",
+    ],
+  },
+];
+
+/** `measure-pages.test.ts` has what is drawn of the page. */
+const BENCHMARKS: Drawn = {
+  id: "benchmarks",
+  surfaces: ["window"],
+  states: [
+    "Runs",
+    "The second suite, never run",
+    "No run",
+    "No run and no suite",
+    "Sixty runs",
+    "Long names",
+    "A server that does not say everything",
+    "The result of a run",
+    "A result with a cost not reported and a configuration that did not run",
+    "A result of seven configurations",
+    "A result with long names",
+    "A run whose report cannot be read",
+    "A run of another factory",
+    "An answer that cannot be read",
+    "Loading",
+    "Unavailable",
+  ],
+};
+
+export const SECTIONS: DrawnSection[] = [...KIT, BENCHMARKS];

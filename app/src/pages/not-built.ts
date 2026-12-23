@@ -19,6 +19,7 @@ export const NOT_BUILT = {
   blueprint: present("Map"),
   metrics: present("Numbers"),
   benchmarks: present("Measure"),
+  scorers: present("Measure"),
   improvement: present("Improve"),
   settings: {
     next: "The settings of a factory are in its files.",

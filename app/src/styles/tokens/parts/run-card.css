@@ -1,0 +1,11 @@
+/* Layer 3, for one part: what `kit/run-card.css` alone uses. */
+:root {
+  --ofs-text-overall: 700 2.5rem / 1.1 var(--ofs-font-sans); /* 40px */
+  --ofs-text-overall-tracking: -0.8px;
+  --ofs-size-overall: 184px;
+  --ofs-text-run-name: 600 1.125rem / 1.25 var(--ofs-font-mono); /* 18px */
+  --ofs-size-run-dot: 10px;
+  --ofs-size-run-value-line: 17px;
+  --ofs-size-overall-line: 48px;
+  --ofs-size-run-main: 420px;
+}
