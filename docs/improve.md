@@ -373,6 +373,13 @@ candidate with no open proposal carries the exact `ofs improve --pattern <id> --
 command with a copy button, an open proposal carries `ofs improve dismiss <id>`, and both say
 that only a person runs them, in their own terminal.
 
+The new control room (`ofs ui --next`) has a page for one proposal
+([ui/improvement.md](ui/improvement.md)): its change line by line, what the runtime checked of it,
+each signal with its task and what the log says, its history, and the answer. There a person
+dismisses a proposal with a click, through the function `ofs improve dismiss` calls
+([Acting from the page](ui.md#acting-from-the-page-ofs-ui---next-ofs-start---serve)); the record
+then names that person in `dismissed.by`. It merges nothing, as the runtime does not.
+
 ## Read functions for a view
 
 `src/improve/read.ts` has what a control-room view needs, on a `StoreSource` (the read-only
@@ -380,7 +387,10 @@ home works) and the environment that decides `$OFS_HOME`:
 
 - `improveReport(source, entry, env, { since?, task?, includeUnvalidated? })`: the report, with
   the open proposals per pattern;
-- `listProposals(entry, env)`: every proposal with its record and current state.
+- `listProposals(entry, env)`: every proposal with its record and current state;
+- `proposalDiff(proposal, { plain? })` and `parseDiff(text, maxLines?)` in `src/improve/diff.ts`:
+  the diff `ofs improve diff` prints (the patch file, or `git diff` of the base and the commit),
+  and the same as files, hunks and numbered lines.
 
 Neither writes anything; an import-graph test (`test/improve/imports.test.ts`) checks they
 reach no write path.

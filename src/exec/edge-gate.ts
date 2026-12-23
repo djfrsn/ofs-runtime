@@ -7,6 +7,10 @@
  * says which visit an answer belongs to: an answer counts only while the stage it was given in is
  * the one that is running, so a gate that did not open in this visit gives no value, exactly as
  * an output a stage did not write gives none.
+ *
+ * Here too is what "back" is for an edge that follows a gate's answer (`isBehind`,
+ * `declaredRework`): the one rule the `kickback` mark of `edge.chosen` and
+ * `ofs answer --criteria` share.
  */
 import { isObject } from "../load/json.js";
 import type { Stage } from "../model/types.js";
@@ -70,4 +74,33 @@ export function declaredRework(
   const x = stage.gates.find((g) => g.name === gate)?.ext["x-ofs"];
   const rework = isObject(x) ? x["rework"] : undefined;
   return Array.isArray(rework) && rework.includes(choice ?? null);
+}
+
+/** A stage's start, as `isBehind` reads it; `store.eventsOf(task, STAGE_START_EVENTS)` fits. */
+export const STAGE_START_EVENTS = [
+  "stage.started",
+] as const satisfies readonly EventType[];
+
+/**
+ * Whether `target` is behind `from` in the task's own history: a stage the task entered first no
+ * later than `from`, so that an edge to it sends the work back to be done again. A stage the task
+ * has been in is not behind for that alone: one first entered after `from` is the next step,
+ * taken once more (an answer that tries a failed landing again), and counting it as a send-back
+ * would call every such retry a round of rework (D-real-data-faults-1). `started` is the task's
+ * `stage.started` events in log order, which every stage writes on every entry, a command stage
+ * and a scope included.
+ */
+export function isBehind(
+  started: readonly { stage?: string }[],
+  from: string,
+  target: string,
+): boolean {
+  if (target === "end") return false;
+  if (target === from) return true;
+  for (const event of started) {
+    // `from` came first: whatever `target` is, the task had not been in it before.
+    if (event.stage === from) return false;
+    if (event.stage === target) return true;
+  }
+  return false;
 }

@@ -9,7 +9,6 @@ import {
   type ConfigRow,
   ConfigRows,
   Figures,
-  PlainOff,
   RuleLine,
   RuleLines,
   StaffedRows,
@@ -17,7 +16,8 @@ import {
   WorkerColumns,
   WorkerTasks,
   WorkerWritten,
-} from "../../kit/worker-parts.tsx";
+} from "../../kit/worker-card.tsx";
+import { PlainOff } from "../../kit/worker-parts.tsx";
 import { Markdown } from "../../markdown.tsx";
 import { pageAddress } from "../../shell/address.ts";
 import { useServices } from "../../shell/services.ts";
@@ -30,7 +30,7 @@ import {
 } from "./reads.ts";
 import {
   bodyOf,
-  costText,
+  costOf,
   drivesTask,
   groupOf,
   ruleText,
@@ -166,8 +166,7 @@ export function Overview(props: {
   const { data: numbers } = useQuery(numbersQuery(ask, factory));
   const { data: tasks } = useQuery(tasksQuery(ask, factory));
   const staffed = staffedBy(worker, map);
-  const group = groupOf(worker.id, numbers);
-  const cost = costText(group?.cost.median.value);
+  const cost = costOf(groupOf(worker.id, numbers));
   const recent = tasksAt(stagesOf(worker), tasks).slice(0, RECENT);
   return (
     <Stack gap="medium">
@@ -219,12 +218,9 @@ export function Overview(props: {
                   { label: "Quality", note: "" },
                   {
                     label: "Cost",
-                    value: cost ?? "No data",
-                    unit: cost === undefined ? undefined : "per task",
-                    note:
-                      group === undefined
-                        ? "No task in 30 days"
-                        : `Median, ${group.tasks} ${group.tasks === 1 ? "task" : "tasks"} in 30 days`,
+                    value: cost.text ?? "No data",
+                    unit: cost.text === undefined ? undefined : "per task",
+                    note: cost.note,
                   },
                   { label: "Defects", note: "" },
                 ]}
@@ -242,6 +238,7 @@ export function Overview(props: {
       <Section
         title="Recent tasks"
         look="list"
+        inset="rows"
         beside={
           <Text look="note" text="Standing at a stage this worker staffs" />
         }

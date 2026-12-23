@@ -19,6 +19,7 @@ import { routes as frameRoutes } from "./api/frame.js";
 import { routes as doctorRoutes } from "./api/doctor.js";
 import { routes as benchEstimateRoutes } from "./api/bench-estimate.js";
 import { routes as labelWalkRoutes } from "./api/label-walk.js";
+import { routes as automationsRoutes } from "./api/automations.js";
 
 interface RouteRequest {
   ctx: UiContext;
@@ -59,6 +60,7 @@ const ROUTES: readonly Route[] = [
   ...doctorRoutes,
   ...benchEstimateRoutes,
   ...labelWalkRoutes,
+  ...automationsRoutes,
 ];
 
 export function matchRoute(

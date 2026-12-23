@@ -21,6 +21,7 @@ import {
   DraftBody,
 } from "../../act-draft.js";
 import { LABEL_PATH, LabelBody } from "../../act-label.js";
+import { DismissBody, DISMISS_PATH } from "../../act-improve.js";
 import { HttpError } from "../../../ui/server/http.js";
 import type { Identity } from "../access.js";
 import type { AppEnv } from "../policy.js";
@@ -29,6 +30,7 @@ import { recordAnswer } from "./answer.js";
 import { ownPageOnly, smallBodyOnly } from "./guard.js";
 import { checkDraftFor, publishDraftFor } from "./draft.js";
 import { labelFor } from "./label.js";
+import { dismissFor } from "./improve.js";
 import { ActRefused, refusal } from "./refused.js";
 import { startFor } from "./start.js";
 import { actOnTask } from "./task.js";
@@ -106,6 +108,9 @@ export function mountAct(app: Hono<AppEnv>, { env, token }: Acting): void {
   );
   act(DRAFT_PUBLISH_PATH, DraftBody, (identity, body) =>
     publishDraftFor(env, actsOf(identity, false), body),
+  );
+  act(DISMISS_PATH, DismissBody, (identity, body) =>
+    dismissFor(env, actsOf(identity, false), body),
   );
   // The act is named by the address, so a request is to one command and its body cannot say another.
   for (const kind of TASK_ACTS)

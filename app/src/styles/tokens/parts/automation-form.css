@@ -1,0 +1,23 @@
+/* Layer 3, for one part: what `kit/automation-form.css` alone uses. */
+:root {
+  --ofs-size-form-column: 480px;
+  --ofs-size-form-column-most: 620px;
+  --ofs-size-form-aside: 380px;
+  --ofs-size-off-control: 36px;
+  --ofs-size-off-segments-pad: 3px;
+  --ofs-size-off-segment: 30px;
+  --ofs-size-start-card: 150px;
+  --ofs-text-start-card:
+    600 0.84375rem / 1.1852 var(--ofs-font-sans); /* 13.5px on 16px */
+  --ofs-text-form-label:
+    500 0.8125rem / 1.2308 var(--ofs-font-sans); /* 13px on 16px */
+  --ofs-text-start-card-line: 400 0.78125rem / 1.45 var(--ofs-font-sans);
+  --ofs-pad-activate: 12px 16px;
+  --ofs-text-activate: 500 0.84375rem / 1.2593 var(--ofs-font-sans);
+  --ofs-text-activate-under: 400 0.78125rem / 1.2 var(--ofs-font-sans);
+  --ofs-size-file-preview-head: 48px;
+  --ofs-text-file-preview-head: 500 0.78125rem / 1.28 var(--ofs-font-mono);
+  --ofs-size-fields-repeat: 200px;
+  --ofs-size-fields-at: 120px;
+  --ofs-size-form-stage: 280px;
+}

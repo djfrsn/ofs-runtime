@@ -1,4 +1,5 @@
 import type { BenchSection, BenchState } from "../workbench/bench.tsx";
+import { Choices } from "./choices.tsx";
 import { Off } from "./off.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
 import {
@@ -18,6 +19,8 @@ import {
   SettingsSection,
   SettingValue,
 } from "./settings.tsx";
+import { Tabs } from "./tabs.tsx";
+import { ThingHead } from "./thing-head.tsx";
 
 const NAV = [
   { label: "Local machine", to: "/storefront/settings/machine/local-machine" },
@@ -223,6 +226,51 @@ const STATES: readonly BenchState[] = [
         can={["Start tasks", "Read tasks, gates and logs"]}
         cannot={["Answer a gate", "Cancel or retry a task"]}
       />
+    ),
+  },
+  {
+    name: "Other parts, as a page of settings has them",
+    draw: (surface) => (
+      <>
+        <ThingHead
+          title={`Factory settings on ${surface}`}
+          about="Settings for storefront."
+          aboutLook="line"
+        />
+        <Tabs
+          label={`Groups of settings, ${surface}`}
+          look="page"
+          of="thing"
+          line="page"
+          value="machine"
+          onChange={() => {}}
+          items={[
+            { value: "machine", label: "Machine", content: null },
+            { value: "agents", label: "Agents", content: null },
+          ]}
+        />
+        <Setting label="Colour mode" under="Always light.">
+          <Choices
+            label={`Colour mode, ${surface}`}
+            look="segments"
+            size="tall"
+            value="light"
+            onChange={() => {}}
+            items={[
+              { value: "system", label: "System" },
+              { value: "light", label: "Light" },
+              { value: "dark", label: "Dark" },
+            ]}
+          />
+        </Setting>
+        <Setting label="Blueprint tour">
+          <Off
+            size="setting"
+            text="Replay blueprint tour"
+            about={`replays the tour, ${surface}`}
+          />
+        </Setting>
+      </>
     ),
   },
   {
