@@ -18,10 +18,12 @@ import { notStarted } from "./doctor.js";
 import { messageOf, plain, PluginError } from "./errors.js";
 import { ExtensionStore, type DeliveryRule } from "./extension-store.js";
 import type { PluginPackage } from "./manifest.js";
+import type { Declarations } from "./protocol.js";
 import { checkAnswer } from "./records.js";
 import { openPlugin } from "./run.js";
 import {
   bindingsOf,
+  keepDeclared,
   listPlugins,
   packageState,
   type PluginBinding,
@@ -91,6 +93,7 @@ async function deliverTo(pass: Pass): Promise<void> {
   const { env, limits, rule, signal } = options;
   let plugin: PluginPackage | undefined;
   let connection: PluginConnection | undefined;
+  let views: Declarations["views"] = [];
   const end = () => void connection?.close();
   signal.addEventListener("abort", end);
   try {
@@ -105,16 +108,20 @@ async function deliverTo(pass: Pass): Promise<void> {
       }
       // Read, and its files checked against their digest, only when there is an event for it.
       plugin ??= pass.package();
-      connection ??= (
-        await openPlugin(
+      if (connection === undefined) {
+        const session = await openPlugin(
           plugin,
           factory,
           { env, limits, endWithHost: false },
           (opened) => {
             connection = opened;
           },
-        )
-      ).connection;
+        );
+        ({ connection } = session);
+        ({ views } = session.registered);
+        // What it declares now is what a page says it adds, also where `doctor` never ran.
+        keepDeclared(id, factory.id, session.registered, env);
+      }
       const from = performance.now();
       const answer = await connection.request(
         "events.deliver",
@@ -124,7 +131,11 @@ async function deliverTo(pass: Pass): Promise<void> {
         rule.answerMs,
       );
       const ms = Math.round(performance.now() - from);
-      const records = checkAnswer(answer, plugin.manifest, batch);
+      const records = checkAnswer(answer, {
+        plugin: plugin.manifest,
+        views,
+        events: batch,
+      });
       store.commit(id, { cursor, events: batch.length, ms, skipped }, records);
     }
     if (!signal.aborted) await connection?.shutdown();
