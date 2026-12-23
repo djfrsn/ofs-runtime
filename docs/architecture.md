@@ -74,10 +74,12 @@ The spec lets tools add fields with an `x-` prefix. This runtime reads only the
 | stage | `x-ofs.review` | `true` or `{ author?, maxDiffBytes? }`: the stage is a review. Risk tier, the most independent reviewer, a fresh session, a prompt of criteria, diff and evidence only, an answer per acceptance criterion, and a verdict the runtime derives. See [`review.md`](review.md). |
 | stage | `x-ofs.proofPlan` | `{ gate, approve? }`: the stage returns an `x-proof` plan (how each acceptance criterion will be proven); a person approves it at `gate`. See [`proof.md`](proof.md). |
 | stage | `x-ofs.evidence` | `collect`: after the stage's checks and the runtime's commit, the runtime proves the approved plan in clean checkouts and records the evidence. Refuses to start without an approved plan. |
+| stage | `x-ofs.ui` | `{ icon?, tint? }`: the icon and the tint of the stage in the control room's Blueprint, each by name. It changes nothing a task does. See [Stage icons and tints](#stage-icons-and-tints). |
 | gate | `x-ofs.answers` | Allowed answers. `ofs answer` rejects anything else. |
 | gate | `x-ofs.openIf` | `{ run }`. A mechanical condition instead of `when`: the gate opens if the command exits 0. |
 | gate | `x-ofs.rework` | The answers, among `x-ofs.answers`, that send the task back to work wherever their edge leads: such an answer may carry new criteria and its edge is a kickback even into a stage the task has not been in. Left out, back is a stage the task has been in. See [`execution.md`](execution.md#gates). |
 | gate | `x-ofs.answeredBy` | `person`: only a person may answer this gate, never a delegate the machine config declares. Left out, anyone the machine allows may. See [`cli.md`](cli.md#who-can-answer-a-gate). |
+| gate | `x-ofs.ui` | `{ icon?, tint? }`: the icon and the tint of the gate in the control room's Blueprint, as for a stage. |
 | edge | `x-ofs.when` | `{ output, of?, equals \| in }`: a condition on a stage's output that the runtime follows with no model call, beside the `when` sentence other tools read. See [`execution.md`](execution.md). |
 | factory | `x-ofs.sources` | Component sources for `extends` (git sources and paths relative to the factory root). |
 | factory | `x-ofs.permissions` | The permission policy for agent tool calls: `{ default?, mode?: extend \| replace, rules? }`, each rule with an `action` (allow or deny) and its matchers. |
@@ -94,6 +96,69 @@ The spec lets tools add fields with an `x-` prefix. This runtime reads only the
 | scorer | `x-improve` | `true`: the scorer's failing scores, once it is validated, are signals for `ofs improve`. Warp's `selfImprovement` key maps to it and stays refused. See [`improve.md`](improve.md#judges). |
 | benchmark task | `x-ofs.checks` | Commands run in the trial workspace after the run; their exit codes decide the outcome. |
 | benchmark task | `x-ofs.gateAnswers` | Scripted gate answers by gate name (or `<stage>/<gate>`); an unscripted gate ends the trial as `needs_human`. |
+
+### Stage icons and tints
+
+The Open Factory Spec lets a tool add `x-` fields to a stage and to a gate, as to the factory
+itself, so the choice is written where the stage is, under this runtime's `x-ofs` key:
+
+```yaml
+stages:
+  plan:
+    x-ofs:
+      ui: { icon: map, tint: teal }
+    gates:
+      plan_approval:
+        x-ofs:
+          ui: { icon: check }
+```
+
+Both keys are optional, and each stands by itself. A stage that names no icon has the one the
+control room gives it: by its kind and its name (triage, review, spec or plan or design, implement
+or build or fix, security), else the cube; a gate has the hand. A stage that names no tint has the
+one that goes with that icon. On a stage that holds nested stages the choice is drawn in the lists
+and in the head of its panel; its card in the drawing has no icon.
+
+The names are one list, `src/app/stage-looks.ts`, which `ofs validate`, the control room's server
+and its page share. A name that is not in it is a **warning** (`x-ofs/unknown-icon`,
+`x-ofs/unknown-tint`) that names the stage, the value and the list: the stage is then drawn as if
+the key were not there, and tasks run as before. Any other key under `x-ofs.ui`, or a value that is
+not a name, is an error of the schema, as everywhere under `x-ofs`.
+
+| Icon | What it shows |
+| --- | --- |
+| `cube` | A cube: the icon of a stage with no other |
+| `sun` | A sun with rays: triage |
+| `flower` | Four petals: a specification or a plan |
+| `atom` | Two crossed orbits: implementing |
+| `shield` | A shield with a tick: security |
+| `eye` | An eye: a review |
+| `hand` | A raised hand: a gate |
+| `check` | A tick |
+| `lock` | A padlock |
+| `search` | A magnifying glass |
+| `branch` | A branch of a repository |
+| `factory` | A factory building |
+| `robot` | The head of a robot: a worker |
+| `bolt` | A lightning bolt |
+| `pin` | A pushpin |
+| `chart` | Bars of a chart |
+| `trophy` | A cup |
+| `trend` | A line that rises, with an arrow |
+| `code` | Two angle brackets |
+| `tray` | A tray for what comes in |
+| `plug` | A plug |
+| `send` | A paper plane |
+| `map` | A folded map |
+| `play` | A triangle that points right |
+
+| Tint | What it is |
+| --- | --- |
+| `teal`, `sand`, `plum`, `slate`, `blue`, `rose` | The six tints of a tile, the same as a factory's icon has in the sidebar; each has a light and a dark form |
+| `neutral` | No tint: the grey of a stage with none |
+
+A tint only tells one stage from the next. It says nothing by itself, and the control room never
+shows a state by it. `examples/sample-factory` sets both.
 
 ## Execution model
 

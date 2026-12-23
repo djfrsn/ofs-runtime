@@ -2,6 +2,7 @@
  * What the workbench must draw: each section with every state of its component, by the state's label.
  * Written out here and not read from the app, so a state that is lost there is missed here.
  */
+import { BLUEPRINT_PAGE, withBlueprint } from "./sections-blueprint.js";
 import { withImprovement } from "./sections-improvement.js";
 import { NEW_TASK_SECTION, PAGE_SECTIONS } from "./sections-pages.js";
 import { TASKS_SECTIONS } from "./sections-tasks.js";
@@ -14,7 +15,6 @@ export interface DrawnSection {
   /** What comes after the page itself, and how many of it: a test that reads the page waits for it. */
   late?: { part: string; count: number };
 }
-
 const EVERY = ["window", "card", "sidebar", "canvas"];
 const PAPER = ["window", "card"];
 
@@ -31,7 +31,6 @@ const viewStates = (file: string) =>
   ["ready", "loading", "empty", "stale", "unavailable", "error"].map(
     (state) => `${file}.view.json, ${state}`,
   );
-
 export const SECTIONS: DrawnSection[] = withImprovement([
   {
     id: "button",
@@ -491,5 +490,7 @@ export const SECTIONS: DrawnSection[] = withImprovement([
       "The server does not answer",
     ],
   },
+  // Each page that is built, its states as links too.
+  BLUEPRINT_PAGE,
   ...PAGE_SECTIONS,
-]).concat(NEW_TASK_SECTION, TASKS_SECTIONS);
+]).concat(NEW_TASK_SECTION, withBlueprint(TASKS_SECTIONS));

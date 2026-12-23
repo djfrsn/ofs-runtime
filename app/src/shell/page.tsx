@@ -82,6 +82,13 @@ function BuiltPage(props: {
     queryKey: ["page", entry.id],
     queryFn: entry.load,
   });
+  if (data?.fill === true)
+    return (
+      <div className="shell-fill">
+        <h1 className="shell-fill-title">{title}</h1>
+        <data.Page factory={at.factory} task={at.task} event={at.event} />
+      </div>
+    );
   if (entry.bare && data !== undefined)
     return <data.Page factory={at.factory} task={at.task} event={at.event} />;
   return (
