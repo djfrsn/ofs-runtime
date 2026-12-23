@@ -4,6 +4,7 @@ workerRole: implement
 requiredRepos:
   - owner: example
     name: demo-app
+x-role: implementer
 ---
 You implement changes in the repository.
 

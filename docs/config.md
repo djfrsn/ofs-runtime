@@ -51,7 +51,9 @@ adapters:
     args: [--experimental-acp]
     capabilities: { loadSession: true, permissionRequests: true, mcp: { stdio: true } }
 
-# The harness type that a worker's `model: <id>` shorthand selects.
+# The harness type that a worker's `model: <id>` shorthand selects. Optional: left out, the
+# runtime chooses it from the environment ("Which agent the runtime uses", below), and
+# `ofs register` never writes it.
 defaultHarness: claude-code
 
 # Component sources for `extends` (used once shared components are resolved).
@@ -166,7 +168,7 @@ prices:
 | `factories` | `[]` | Registered factories: `id`, `name`, absolute `path` of the folder holding `factory.yaml`, and `source` (optional): where the factory's files are read from. Left out, the working tree of `path`; `{ branch: <name> }`, the commit that branch of `path`'s repository names ([below](#where-a-factory-is-read-from)). A commit id, `HEAD`, a `refs/…` name and anything that is not a branch name are refused with the config's other problems. |
 | `checkouts` | `{}` | Repository key (`owner/name` or `forge:owner/name`) to the absolute path of its checkout. |
 | `adapters` | none | Passed to `resolveAdapters`: override any field of a preset, or add an adapter (a new one must set `command`). |
-| `defaultHarness` | `claude-code` | Harness type of the `model:` shorthand. |
+| `defaultHarness` | chosen from the environment | Harness type of the `model:` shorthand and of a role this file does not map. Wins over every variable; left out, see [Which agent the runtime uses](#which-agent-the-runtime-uses). |
 | `sources` | `[]` | Component sources (`{ git, ref?, path? }` or `{ path }`). Kept for the resolver; not used yet. |
 | `limits.parallelRuns` | `2` | Machine-wide limit on running tasks (see below). |
 | `limits.factories` | `{}` | Per-factory share of that limit, keyed by factory name or id. |
@@ -229,6 +231,115 @@ For a role this machine cannot run, that holds only while the process keeps the 
 which is while one of the factory's tasks runs. The next build is made with the roles as the file
 has them: it is refused, `ofs start` prints why and skips the factory until the file is fixed (it
 looks again every minute), and its tasks wait where they are; none of them fails.
+
+## Which agent the runtime uses
+
+A worker that names no harness, and a role this file does not map, run on one agent: the one this
+machine is set up for. A person says which by the variable that agent needs anyway, in the shell
+or in the env file, and writes nothing else (decisions D-harness-detect-1 and -2).
+
+The choice, first match wins:
+
+1. `defaultHarness` in this file.
+2. `OFS_DEFAULT_HARNESS=<adapter>` in the environment.
+3. The first agent, in the order `claude-code`, `codex`, `opencode`, that one of its variables
+   names (set and not empty).
+4. `claude-code`, as before there was a choice: the agent a person signed in to with its own
+   login needs no variable.
+
+| Agent | Named when one of these is set | Its model variable |
+| --- | --- | --- |
+| `claude-code` | `CLAUDE_CODE_OAUTH_TOKEN`, `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX`; `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` only on a machine whose `adapters.claude-code.stripEnv` keeps them | `OFS_CLAUDE_CODE_MODEL`, optional |
+| `codex` | `CODEX_API_KEY`; `OPENAI_API_KEY` only when `adapters.codex.stripEnv` keeps it | `OFS_CODEX_MODEL`, optional |
+| `opencode` | `OFS_USE_OPENCODE=1`, a variable of the runtime's own | `OFS_OPENCODE_MODEL`, **required** |
+
+- Only the names are looked at: whether a variable is set, never what it holds. A variable the
+  adapter's `stripEnv` removes before the agent starts does not count
+  ([`harness.md`](harness.md#signing-in)), and neither does a switch set to `0` or `false`.
+- No session is opened to choose. The choice is made by every command, and a session costs a
+  process and seconds; `ofs doctor` opens the sessions and says whether the chosen agent is
+  signed in. So an agent you signed in to with its own login, other than Claude Code, is named
+  with `OFS_DEFAULT_HARNESS`.
+- The first agent a variable names is the choice even when its program is not installed:
+  `ofs doctor` then fails on that program, and the work is not moved to an agent you did not
+  name. A further agent counts as set up only when its program is here (it would be given the
+  review); one that is not is named as not used on `ofs doctor`'s `config` line.
+- **OpenCode is for a model you serve yourself**, today: nobody is known to use it for anything
+  else with this runtime. It is chosen only by `OFS_USE_OPENCODE` (or by name), it has no
+  default model, so `OFS_OPENCODE_MODEL` names the one to use (`ofs models opencode` lists what
+  it offers) and `ofs doctor` fails without it, and it reviews another agent's change only when
+  it is the only other agent set up.
+- A worker that names a model and no role keeps that model on the chosen agent. An agent that
+  does not offer it fails the turn where the session is set up, before a prompt is sent, and
+  lists the models it offers (`Agent codex rejected model sonnet. It offers: ...`); the runtime
+  puts no other model in its place. Give such a worker a role (`x-role`), as the sample factory
+  does.
+- The choice and its source are recorded on `task.created` (`harness: { type, source, by }`,
+  source `configured`, `env`, `detected` or `default`; `by` is the variable's name), and the
+  runtime never writes a harness it chose into this file.
+- Every process that works on a task should see the same variables: a runner started from a
+  shell without them chooses differently. The env file is read by all of them. Changing the
+  choice changes which agent the next turn of an open task would run on, so a factory whose
+  workers name only a model is held like any changed factory ([`execution.md`](execution.md)).
+
+### The model of a role nobody mapped
+
+A role with no entry under `roles` runs on the chosen agent, and the role `reviewer` on another
+agent when one is set up. The model comes from one table in `src/harness/env.ts`, as of
+2026-12-22: the agent's flagship for the role that makes the change (`implementer`), a
+cost-efficient model for every other role. It is an opinion about the models that exist now; a
+release updates it as models appear and are retired, and an entry under `roles` wins at any time.
+
+| Agent | `implementer` | `reviewer` | every other role (foreman, reporter, judge) |
+| --- | --- | --- | --- |
+| `claude-code` | `opus` | `sonnet` | `sonnet` |
+| `codex` | `gpt-6.3-astra` | `gpt-6.3-astra` | `gpt-6.1-terra` |
+| `opencode` | `OFS_OPENCODE_MODEL` | `OFS_OPENCODE_MODEL` | `OFS_OPENCODE_MODEL` |
+
+Claude Code's are its own short names, which it moves to the current model of each tier. Codex's
+are ids of the built-in price table, because Codex reports no cost. Codex reviews on
+`gpt-6.3-astra` and not on its cost-efficient model: it is the only Codex model this repository
+has a review result for ([`dogfood.md`](dogfood.md), "Reviewers compared": every planted bug
+caught, no false alarm); `gpt-6.1-terra` has not been measured as a reviewer. Claude Code reviews
+on `sonnet`, which that comparison measured too. `OFS_CLAUDE_CODE_MODEL` or `OFS_CODEX_MODEL`,
+when set, is the model of every role on that agent.
+
+Which agent and model each role gets, by what is set up:
+
+| Set up | `implementer` | `reviewer` | other roles |
+| --- | --- | --- | --- |
+| Claude Code | `claude-code` `opus` | `claude-code` `sonnet` | `claude-code` `sonnet` |
+| Codex | `codex` `gpt-6.3-astra` | `codex` `gpt-6.3-astra` | `codex` `gpt-6.1-terra` |
+| OpenCode | `opencode`, your model | `opencode`, your model | `opencode`, your model |
+| Claude Code and Codex | `claude-code` `opus` | `codex` `gpt-6.3-astra` | `claude-code` `sonnet` |
+| Claude Code and OpenCode | `claude-code` `opus` | `opencode`, your model | `claude-code` `sonnet` |
+| Codex and OpenCode | `codex` `gpt-6.3-astra` | `opencode`, your model | `codex` `gpt-6.1-terra` |
+| All three | `claude-code` `opus` | `codex` `gpt-6.3-astra` | `claude-code` `sonnet` |
+
+With `OFS_DEFAULT_HARNESS=codex` and Claude Code set up too, the two change places: `codex`
+`gpt-6.3-astra` makes the change and `claude-code` `sonnet` reviews it. Where a person maps
+`implementer` to an agent under `roles`, the default reviewer is another agent than that one.
+
+### The env file
+
+`$OFS_HOME/.env` is optional. Its lines are `NAME=value` (an `export ` before the name, one pair
+of quotes around the value, `#` comment lines and blank lines are allowed; nothing is expanded).
+Every `ofs` command reads it before it runs and treats each name as if it had been exported in
+the shell: the agents get them with the rest of the environment, under the same `stripEnv` rule,
+and a command the runtime runs for a factory gets none it would not get from the shell
+([below](#what-a-command-the-runtime-runs-sees-and-why)). A name the real environment already
+holds is never replaced, and `OFS_HOME` is never read from the file. The runtime does not print,
+log or record a value from it. Keep the file readable by you alone (`chmod 600`): the runtime
+does not change its mode.
+
+```sh
+# ~/.ofs/.env, one of:
+CLAUDE_CODE_OAUTH_TOKEN=...     # Claude Code, from `claude setup-token`
+CODEX_API_KEY=...               # Codex
+OFS_USE_OPENCODE=1              # OpenCode, with the model you serve:
+OFS_OPENCODE_MODEL=...          #   a name from `ofs models opencode`
+OFS_DEFAULT_HARNESS=codex       # an agent signed in with its own login, or to choose among several
+```
 
 ## Where a factory is read from
 
@@ -469,6 +580,7 @@ Not under this rule:
 ```text
 $OFS_HOME/
   config.yaml                          # this file
+  .env                                 # optional: NAME=value lines read under the environment of every command (below)
   runtime.db                           # run slots, the `ofs start` lock and heartbeat, the request of `ofs stop`
   cache/                               # fetched components (later)
   factory-sources/<hash>/<commit>/     # a factory's folder at a commit of its source branch, read once

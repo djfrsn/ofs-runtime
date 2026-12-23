@@ -45,6 +45,7 @@ import { addLook } from "./map-looks.js";
 import { repoLabel } from "../../registry/remote.js";
 import {
   applyRoles,
+  machineRoles,
   workerRole,
   workerRoleAdapters,
 } from "../../review/roles.js";
@@ -426,28 +427,29 @@ export async function factoryMap(
     };
 
   const { adapters } = resolveAdapters(config.adapters);
-  const roles = applyRoles(effective, config.roles ?? {}, adapters);
+  const machine = { ...config, roles: machineRoles(config, effective) };
+  const roles = applyRoles(effective, machine.roles ?? {}, adapters);
   const mapped = roles.effective;
   const capabilities = checkCapabilities(mapped, adapters, {
-    acknowledgeLocalRunner: config.acknowledgeLocalRunners,
+    acknowledgeLocalRunner: machine.acknowledgeLocalRunners,
     // The review policy picks one of a role's candidates per task, so the permission warning
     // covers every adapter the mapping reaches (docs/harness.md).
-    alsoRunsOn: workerRoleAdapters(mapped, config.roles ?? {}),
+    alsoRunsOn: workerRoleAdapters(mapped, machine.roles ?? {}),
   });
-  const policy = permissionsView(mapped, config);
+  const policy = permissionsView(mapped, machine);
   const machineDiagnostics = [
     ...roles.diagnostics,
     ...capabilities,
     ...policy.diagnostics,
   ];
 
-  const readiness = readinessOf(mapped, config, adapters, machineDiagnostics);
+  const readiness = readinessOf(mapped, machine, adapters, machineDiagnostics);
   const renameDiagnostics = renamed(mapped, entry, readiness);
 
-  const mappedRoles = new Set(Object.keys(config.roles ?? {}));
+  const mappedRoles = new Set(Object.keys(machine.roles ?? {}));
   const { blueprint, settingDiagnostics } = readBlueprint(
     mapped,
-    config,
+    machine,
     readiness,
   );
   // Last, so that everything a run would refuse on is counted: the roles, the adapters, the

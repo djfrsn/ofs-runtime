@@ -206,6 +206,17 @@ describe("ofs (built CLI, real ACP child process)", { timeout: 60_000 }, () => {
     expect(answered.stdout).toMatch(/task t-[a-z0-9]+ completed/);
   });
 
+  it("a line of the home's env file is in the environment the agent's process starts with", () => {
+    const { home, repo } = setup(`${done({ summary: "nothing" })}\n`, false);
+    const signedIn = bin(["doctor"], home, repo);
+    expect(signedIn.stdout).toMatch(/ok\s+sign-in mock/);
+    // The mock agent refuses a session when it finds this variable: only the file holds it.
+    writeFileSync(join(home, ".env"), "MOCK_AUTH=required\n");
+    const signedOut = bin(["doctor"], home, repo);
+    expect(signedOut.stdout).toMatch(/fail\s+sign-in mock/);
+    expect(signedOut.status).toBe(1);
+  });
+
   it("a task that fails exits 1", () => {
     const { home, repo } = setup(
       `Do not write the file.\n${done({ summary: "nothing" })}\n`,

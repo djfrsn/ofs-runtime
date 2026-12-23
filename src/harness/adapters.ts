@@ -9,7 +9,7 @@ import { createRequire } from "node:module";
 import { delimiter, dirname, isAbsolute, join } from "node:path";
 import { z } from "zod";
 import type { Diagnostic, JsonObject } from "../model/types.js";
-import { DEFAULT_BILLING_KEYS } from "./env.js";
+import { DEFAULT_BILLING_KEYS, DEFAULT_HARNESS_VARIABLE } from "./env.js";
 
 interface McpTransportSupport {
   stdio: boolean;
@@ -236,15 +236,19 @@ export function locateAdapter(
 }
 
 /**
- * What a person whose only agent is another one reads when the default harness is not signed in:
- * one signed-in agent is enough (decision D-one-harness-1), and workers that name no harness run
- * on `defaultHarness`. A line for `ofs doctor`. Names the agents installed here as programs; empty when there is none.
+ * What a person whose only agent is another one reads when the chosen harness is not signed in
+ * and no variable of theirs chose it: one signed-in agent is enough (D-one-harness-1), and one line of the
+ * home's env file names it. A line for `ofs doctor`. Names the agents installed here as
+ * programs; empty when there is none.
  */
 export function otherAgentHint(
   failed: string,
   adapters: Readonly<Record<string, AdapterConfig>>,
-  at: { env: NodeJS.ProcessEnv; configFile: string },
+  at: { env: NodeJS.ProcessEnv; home: string },
+  source: string,
 ): string {
+  // A person who named the agent in the environment knows which one it is.
+  if (source !== "default" && source !== "configured") return "";
   const installed = Object.entries(adapters)
     .filter(
       ([type, adapter]) =>
@@ -257,7 +261,13 @@ export function otherAgentHint(
     .toSorted((a, b) => a.localeCompare(b));
   const first = installed[0];
   if (first === undefined) return "";
-  return `\n  one signed-in agent is enough, and ${installed.join(" and ")} ${installed.length === 1 ? "is" : "are"} installed here: to run the workers that name no harness on ${installed.length === 1 ? "it" : first}, set \`defaultHarness: ${first}\` in ${at.configFile} and give the factory a model it offers (ofs models ${first})`;
+  const line = `${DEFAULT_HARNESS_VARIABLE}=${first} in ${join(at.home, ".env")}`;
+  // A config an older `ofs register` wrote names `claude-code` itself, and the config wins.
+  const how =
+    source === "configured"
+      ? `set \`defaultHarness: ${first}\` in the machine config, or remove that line and write ${line}`
+      : `write ${line}`;
+  return `\n  one signed-in agent is enough, and ${installed.join(" and ")} ${installed.length === 1 ? "is" : "are"} installed here: to use ${installed.length === 1 ? "it" : first}, ${how} (docs/config.md)`;
 }
 
 // ---------------------------------------------------------------------------

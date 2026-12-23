@@ -1,32 +1,23 @@
 /**
- * The invariant: a person who is signed in to ONE supported agent (Claude Code, Codex or
- * OpenCode) and to nothing else can run a factory with every default. No second agent, no other
- * provider's key, no GitHub sign-in and no `gh`.
+ * The invariant: a person who has ONE supported agent set up (Claude Code, Codex or OpenCode)
+ * and nothing else can run a factory with every default, and writes nothing but the home's env
+ * file to say which (decisions D-one-harness-1, D-harness-detect-1 and -2).
  *
- * Two parts. The static part reads what ships: the runtime's defaults and every example name the
- * `claude-code` harness or none, with the one benchmark suite that compares agents listed by
- * name. The smoke test runs once per built-in harness. It takes the sample factory of the
- * README's quickstart from the request to its end, through the runner, on a machine made to look
- * like one that has that agent only: a `PATH` that holds `node`, `npm`, `git` and `sh` and
- * nothing else, an environment without the providers' keys and without a GitHub token, and a
- * `fetch` that refuses. The scripted fake agent plays every turn, and the mock ACP agent stands
- * in for the one agent where `ofs doctor` opens a session, so no model is called and nothing is
- * spent.
+ * The static part is `one-harness-defaults.test.ts`. This is the smoke test: once per built-in
+ * harness, the sample factory of the README's quickstart from the request to its end, through
+ * the runner, on a `PATH` that holds `node`, `npm`, `git` and `sh` only, without the providers'
+ * keys or a GitHub token, with a `fetch` that refuses, and a home whose `.env` holds that
+ * agent's lines. The machine config names no harness and maps no role. The scripted fake agent
+ * plays every turn and the mock ACP agent stands in where `ofs doctor` opens a session (the
+ * config's `adapters` entry is that stand-in), so no model is called.
  *
- * What it cannot show:
- * - that the real agent signs in on such a machine;
- * - that the agent takes the model the sample factory names. The sample says `model: sonnet`,
- *   which is Claude Code's name; the fake agent takes any name, so a Codex or OpenCode run passes
- *   here and would be refused by the real agent until a person changes that one line;
- * - what a process the runtime starts does on the network (only this process's `fetch` is
- *   watched).
- *
- * For Codex and OpenCode the machine config says `defaultHarness: <agent>`: nothing chooses the
- * harness from what is installed, so that line is written by hand today. The last test is that
- * machine before the line is written: `ofs doctor` calls it not ready and says which line.
+ * What it cannot show: that the real agent signs in on such a machine or takes its variable as
+ * a credential; that the real agent offers the default models; what a process the runtime
+ * starts does on the network (only this process's `fetch` is watched).
  */
 import {
   accessSync,
+  appendFileSync,
   constants,
   existsSync,
   mkdtempSync,
@@ -34,6 +25,7 @@ import {
   readFileSync,
   rmSync,
   symlinkSync,
+  writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
@@ -138,18 +130,53 @@ function mock(env: Record<string, string>) {
   };
 }
 
+/** The one line each agent's person writes in the home's env file. The values are made up. */
+const ENV_LINE = {
+  "claude-code": "CLAUDE_CODE_OAUTH_TOKEN=made-up-for-the-test",
+  codex: 'export CODEX_API_KEY="made-up-for-the-test"',
+  // OpenCode is for a model a person serves: the switch, and the model's name.
+  opencode: "OFS_USE_OPENCODE=1\nOFS_OPENCODE_MODEL=local/made-up-model",
+} satisfies Record<string, string>;
+
+/** The model of each stage of the sample on one agent: the flagship makes the change, a cost-efficient model does the rest. */
+const MODELS = {
+  "claude-code": ["sonnet", "opus", "sonnet", "sonnet"],
+  codex: ["gpt-6.1-terra", "gpt-6.3-astra", "gpt-6.3-astra", "gpt-6.1-terra"],
+  opencode: Array.from({ length: 4 }, () => "local/made-up-model"),
+} satisfies Record<string, string[]>;
+
+type Agent = keyof typeof ENV_LINE;
+const AGENTS: Agent[] = ["claude-code", "codex", "opencode"];
+
+/** The name of the variable in an agent's line. */
+function variableOf(agent: Agent): string {
+  return /([A-Z_]+)=/.exec(ENV_LINE[agent])?.[1] ?? "";
+}
+
 /**
- * A home whose machine config is the default one, but for two things. `harness` is the default
- * harness, which is what a person with that agent alone writes (for `claude-code` it is the
- * default already). And that adapter starts the mock ACP agent, so `ofs doctor`'s sign-in check
- * opens a session without the real agent.
+ * A home of a person who has `agents` set up: its `.env` holds one line per agent, and that is
+ * all they wrote (`lines` when the file names more agents than the machine has programs for).
+ * The machine config names no harness and no role; its `adapters` entries only
+ * put the mock ACP agent in the place of each agent's program, so `ofs doctor`'s sign-in check
+ * opens a session without the real one.
  */
-function homeWithOnly(harness: string): string {
+function homeWith(
+  agents: readonly Agent[],
+  lines: readonly Agent[] = agents,
+): string {
   const home = temp("home");
   const config = defaultConfig();
-  config.defaultHarness = harness;
-  config.adapters = { [harness]: mock({ MOCK_STATE_DIR: temp("state") }) };
+  config.adapters = Object.fromEntries(
+    agents.map((agent) => [agent, mock({ MOCK_STATE_DIR: temp("state") })]),
+  );
   writeConfig(config, { OFS_HOME: home });
+  expect(readFileSync(join(home, "config.yaml"), "utf8")).not.toMatch(
+    /defaultHarness|roles/,
+  );
+  writeFileSync(
+    join(home, ".env"),
+    `# what my agents need\n${lines.map((a) => ENV_LINE[a]).join("\n")}\n`,
+  );
   return home;
 }
 
@@ -213,28 +240,35 @@ const doctorSchema = z.looseObject({
   ),
 });
 
-const eventSchema = z.looseObject({ type: z.string() });
 const shownSchema = z.looseObject({ status: z.string() });
 
-/** `ofs doctor` on the machine of `opts`, whose one agent is `harness`: ready, and nothing it lacks is a failure. */
+/** `ofs doctor` on the machine of `opts`, which has `agents` set up: ready, and nothing it lacks is a failure. */
 async function expectReady(
   opts: { home: string; env: NodeJS.ProcessEnv },
-  harness: string,
+  agents: readonly Agent[],
 ): Promise<void> {
-  // `ofs doctor`, sign-in check included: ready. The one agent is the only one a session is
-  // opened for, and nothing the machine lacks is called a failure.
+  // Sign-in check included. A session is opened for the agents that are set up and used, and
+  // for no other.
   const doctor = await cli(["doctor", "--json"], opts);
   expect(doctor.code, doctor.out + doctor.err).toBe(0);
   const report = parseJson(doctorSchema, doctor.out);
   expect(report.ok).toBe(true);
   expect(report.checks.filter((c) => c.status === "fail")).toEqual([]);
-  expect(report.sessions).toEqual([
-    expect.objectContaining({ adapter: harness, ok: true, used: true }),
-  ]);
+  expect(report.sessions.map((s) => [s.adapter, s.ok, s.used])).toEqual(
+    agents.toSorted().map((agent) => [agent, true, true]),
+  );
+  // It says which agent it chose and which variable said so, by name.
+  const [first] = agents;
+  expect(report.checks.find((c) => c.check === "config")?.detail).toContain(
+    `harness: ${first} (detected: ${first ? variableOf(first) : ""} is set)`,
+  );
+  expect(doctor.out).not.toContain("made-up-for-the-test");
   // The agents that come as programs and are not installed are said to be missing without
   // failing: no factory uses them. (Claude Code's adapter is part of this package, so it is
   // always found; unused, it is not asked to sign in.)
-  for (const other of ["codex", "opencode"].filter((h) => h !== harness)) {
+  for (const other of AGENTS.filter(
+    (a) => a !== "claude-code" && !agents.includes(a),
+  )) {
     const check = report.checks.find((c) => c.check === `adapter ${other}`);
     expect(check?.status, other).toBe("warn");
     expect(check?.detail, other).toContain(
@@ -247,7 +281,90 @@ async function expectReady(
   ).toEqual([]);
 }
 
-const HARNESSES = Object.keys(builtinAdapters()).toSorted();
+const createdSchema = z.looseObject({
+  type: z.string(),
+  payload: z.looseObject({
+    harness: z
+      .object({ type: z.string(), source: z.string(), by: z.string() })
+      .optional(),
+  }),
+});
+
+/**
+ * The quickstart on the machine of `home`: register, `ofs doctor`, the request queued, the runner
+ * to the gate, the plan approved, the runner to the end. Returns every turn and the task's log.
+ */
+async function runSample(home: string, agents: readonly Agent[]) {
+  const fetched = vi.fn(() => {
+    throw new Error("the test refuses every request to the network");
+  });
+  vi.stubGlobal("fetch", fetched);
+  const env = oneAgentEnv();
+  for (const program of OTHER_PROGRAMS)
+    expect(existsSync(join(env["PATH"] ?? "", program)), program).toBe(false);
+  const repo = demoApp();
+  const drivers = fakeDrivers(SAMPLE_RULES);
+  // The environment an agent's process is started from, by the names it holds.
+  const given = new Set<string>();
+  const driverFactory: typeof drivers.factory = (ctx) => {
+    for (const name of Object.keys(ctx.env ?? {})) given.add(name);
+    return drivers.factory(ctx);
+  };
+  const opts = { home, env, driverFactory };
+  const ok = async (args: string[], cwd?: string) => {
+    const run = await cli(args, cwd === undefined ? opts : { ...opts, cwd });
+    expect(run.code, `${args.join(" ")}\n${run.out}${run.err}`).toBe(0);
+    return run.out;
+  };
+
+  await ok(["register", SAMPLE, "--checkout", `example/demo-app=${repo}`]);
+  await expectReady(opts, agents);
+  const request = "Add a function farewell(name) to greet.js, with a test.";
+  const task = taskIdFrom(await ok(["run", request, "--detach"], repo));
+  await ok(["start", "--drain"]);
+  await ok(["answer", gateIdFrom(await ok(["gates"])), "approve", "--no-run"]);
+  await ok(["start", "--drain"]);
+  expect(
+    parseJson(shownSchema, await ok(["show", task, "--json"])).status,
+  ).toBe("completed");
+
+  // The result is delivered where the sample factory delivers: commits on the task's branch of
+  // the checkout. Nothing was pushed and no pull request was asked for.
+  expect(gitIn(repo, "show", `ofs/${task}:farewell.js`)).toContain("Goodbye");
+  expect(gitIn(repo, "remote")).toBe("");
+  const events = (await ok(["log", task, "--json"]))
+    .trim()
+    .split("\n")
+    .map((line) => parseJson(createdSchema, line));
+  const types = events.map((e) => e.type);
+  expect(types).toContain("task.completed");
+  expect(types).toContain("check.ran");
+  expect(types.filter((t) => /^(?:deliver|review\.post)/.test(t))).toEqual([]);
+  // No request left this process. What a started program does is not seen here.
+  expect(fetched).not.toHaveBeenCalled();
+  // No value of the env file is in the log.
+  expect(JSON.stringify(events)).not.toContain("made-up-for-the-test");
+  // The lines of the env file are in the environment the agents start from, not only in the choice.
+  for (const agent of agents) expect(given, agent).toContain(variableOf(agent));
+  return {
+    calls: drivers.calls(),
+    created: events.find((e) => e.type === "task.created")?.payload.harness,
+  };
+}
+
+/** The harness and model each stage's turns ran on, as `[stage, harness, model]` in the order the stages first ran. */
+function ranOn(
+  calls: ReturnType<ReturnType<typeof fakeDrivers>["calls"]>,
+): Array<[string, string, string]> {
+  const seen = new Map<string, [string, string, string]>();
+  for (const call of calls) {
+    const { stage } = call.meta;
+    const { type, model } = call.worker.harness;
+    if (call.kind === "stage" && stage !== undefined)
+      seen.set(stage, [stage, type, model]);
+  }
+  return [...seen.values()];
+}
 
 describe("a machine with one agent only", () => {
   afterEach(() => {
@@ -255,101 +372,72 @@ describe("a machine with one agent only", () => {
   });
 
   it("the built-in harnesses are the three the smoke test runs on", () => {
-    expect(HARNESSES).toEqual([CLAUDE_CODE, "codex", "opencode"]);
+    expect(Object.keys(builtinAdapters()).toSorted()).toEqual(AGENTS);
   });
 
   // The folder of links is how the other programs are kept off PATH; Windows has no such links
-  // without a privilege, and the static checks above run there.
-  it.skipIf(process.platform === "win32").each(HARNESSES)(
-    "with %s alone and named as the default harness: ofs doctor calls the machine ready, and the sample factory runs from the request to its end",
-    async (harness) => {
-      const fetched = vi.fn(() => {
-        throw new Error("the test refuses every request to the network");
-      });
-      vi.stubGlobal("fetch", fetched);
-      const env = oneAgentEnv();
-      const bin = env["PATH"] ?? "";
-      for (const program of OTHER_PROGRAMS)
-        expect(existsSync(join(bin, program)), program).toBe(false);
-      const home = homeWithOnly(harness);
-      const repo = demoApp();
-      const drivers = fakeDrivers(SAMPLE_RULES);
-      const opts = { home, env, driverFactory: drivers.factory };
-
-      // The quickstart: register the sample factory and map its repository to the checkout.
-      const registered = await cli(
-        ["register", SAMPLE, "--checkout", `example/demo-app=${repo}`],
-        opts,
-      );
-      expect(registered.code, registered.out + registered.err).toBe(0);
-
-      await expectReady(opts, harness);
-
-      // The request, from inside the checkout, queued for the runner.
-      const queued = await cli(
-        [
-          "run",
-          "Add a function farewell(name) to greet.js, with a test.",
-          "--detach",
-        ],
-        { ...opts, cwd: repo },
-      );
-      expect(queued.code, queued.out + queued.err).toBe(0);
-      const task = taskIdFrom(queued.out);
-
-      // The runner takes it to the plan's gate, and a person approves the plan.
-      const first = await cli(["start", "--drain"], opts);
-      expect(first.code, first.out + first.err).toBe(0);
-      const gates = await cli(["gates"], opts);
-      expect(gates.code, gates.out + gates.err).toBe(0);
-      const answered = await cli(
-        ["answer", gateIdFrom(gates.out), "approve", "--no-run"],
-        opts,
-      );
-      expect(answered.code, answered.out + answered.err).toBe(0);
-
-      // The runner again: implement, the check, the review and the report.
-      const second = await cli(["start", "--drain"], opts);
-      expect(second.code, second.out + second.err).toBe(0);
-      const shown = await cli(["show", task, "--json"], opts);
-      expect(shown.code, shown.out + shown.err).toBe(0);
-      expect(parseJson(shownSchema, shown.out).status).toBe("completed");
-
-      // Every turn was a turn of the one agent, and every stage of the path had one.
-      const calls = drivers.calls();
+  // without a privilege, and the static checks and the doctor cases below run there.
+  it.skipIf(process.platform === "win32").each(AGENTS)(
+    "with %s alone, named by one line of the env file: ofs doctor calls the machine ready, and the sample factory runs from the request to its end",
+    async (agent) => {
+      const { calls, created } = await runSample(homeWith([agent]), [agent]);
+      // Every turn was a turn of the one agent, review included, and every stage had one.
       expect(new Set(calls.map((c) => c.worker.harness.type))).toEqual(
-        new Set([harness]),
+        new Set([agent]),
       );
-      expect(
-        calls.filter((c) => c.kind === "stage").map((c) => c.meta.stage),
-      ).toEqual(["plan", "implement", "review", "report"]);
-
-      // The result is delivered where the sample factory delivers: commits on the task's branch
-      // of the checkout. Nothing was pushed and no pull request was asked for.
-      expect(
-        gitIn(repo, "show", `ofs/${task}:farewell.js`).includes("Goodbye"),
-      ).toBe(true);
-      expect(gitIn(repo, "remote")).toBe("");
-      const log = await cli(["log", task, "--json"], opts);
-      expect(log.code, log.err).toBe(0);
-      const types = log.out
-        .trim()
-        .split("\n")
-        .map((line) => parseJson(eventSchema, line).type);
-      expect(types).toContain("task.completed");
-      expect(types).toContain("check.ran");
-      expect(types.filter((t) => /^(?:deliver|review\.post)/.test(t))).toEqual(
-        [],
-      );
-
-      // No request left this process. What a started program does is not seen here.
-      expect(fetched).not.toHaveBeenCalled();
+      const [plan = "", implement = "", review = "", report = ""] =
+        MODELS[agent];
+      expect(ranOn(calls)).toEqual([
+        ["plan", agent, plan],
+        ["implement", agent, implement],
+        ["review", agent, review],
+        ["report", agent, report],
+      ]);
+      // The task says which harness the machine chose, and which variable said so.
+      expect(created).toEqual({
+        type: agent,
+        source: "detected",
+        by: variableOf(agent),
+      });
     },
   );
 
-  it("with codex alone and no line of config, ofs doctor says not ready and names the line to write", async () => {
-    // The default machine config; the mocks only stand in for the two programs: Claude Code's
-    // adapter is there (it is part of the package) with nobody signed in, Codex is signed in.
+  it.skipIf(process.platform === "win32")(
+    "with claude-code and codex set up, the change is made on the first and reviewed on the other",
+    async () => {
+      const agents: Agent[] = ["claude-code", "codex"];
+      const { calls, created } = await runSample(homeWith(agents), agents);
+      expect(ranOn(calls)).toEqual([
+        ["plan", "claude-code", "sonnet"],
+        ["implement", "claude-code", "opus"],
+        ["review", "codex", "gpt-6.3-astra"],
+        ["report", "claude-code", "sonnet"],
+      ]);
+      expect(created?.type).toBe("claude-code");
+    },
+  );
+
+  it.skipIf(process.platform === "win32")(
+    "with a key for codex and no codex program, the key chooses nothing: claude-code reviews its own change and ofs doctor says why",
+    async () => {
+      const home = homeWith(["claude-code"], ["claude-code", "codex"]);
+      const { calls } = await runSample(home, ["claude-code"]);
+      expect(new Set(calls.map((c) => c.worker.harness.type))).toEqual(
+        new Set(["claude-code"]),
+      );
+      const doctor = await cli(["doctor", "--offline"], {
+        home,
+        env: oneAgentEnv(),
+      });
+      expect(doctor.out).toContain(
+        "not used, codex: CODEX_API_KEY is set, but codex-acp not found on PATH",
+      );
+    },
+  );
+
+  it("with codex signed in by its own login and no variable, ofs doctor says not ready and names the line of the env file", async () => {
+    // Nothing says which agent is set up, so the first of the order is tried: Claude Code,
+    // whose adapter is there (it is part of the package) with nobody signed in.
     const home = temp("home");
     const config = defaultConfig();
     config.adapters = {
@@ -369,13 +457,43 @@ describe("a machine with one agent only", () => {
     const doctor = await cli(["doctor", "--json"], opts);
     expect(doctor.code).toBe(1);
     const report = parseJson(doctorSchema, doctor.out);
-    expect(report.ok).toBe(false);
     const failed = report.checks.filter((c) => c.status === "fail");
     expect(failed.map((c) => c.check)).toEqual([`sign-in ${CLAUDE_CODE}`]);
     expect(failed[0]?.detail).toContain(
-      "one signed-in agent is enough, and codex is installed here",
+      `one signed-in agent is enough, and codex is installed here: to use it, write OFS_DEFAULT_HARNESS=codex in ${join(home, ".env")}`,
     );
-    expect(failed[0]?.detail).toContain("set `defaultHarness: codex` in ");
-    expect(failed[0]?.detail).toContain("(ofs models codex)");
+
+    // A name that is no agent of this machine is a failure that says which names are.
+    writeFileSync(join(home, ".env"), "OFS_DEFAULT_HARNESS=codx\n");
+    const typo = await cli(["doctor", "--offline"], opts);
+    expect(typo.code).toBe(1);
+    expect(typo.out).toContain(
+      "harness: codx (OFS_DEFAULT_HARNESS names it): not an adapter of this machine, which has claude-code, codex, opencode",
+    );
+
+    // A home an older version registered in names claude-code in its config: the hint says so.
+    const older = { ...opts, home: temp("home") };
+    writeConfig(config, { OFS_HOME: older.home });
+    appendFileSync(
+      join(older.home, "config.yaml"),
+      "defaultHarness: claude-code\n",
+    );
+    await cli(
+      ["register", SAMPLE, "--checkout", `example/demo-app=${repo}`],
+      older,
+    );
+    expect((await cli(["doctor"], older)).out).toContain(
+      "to use it, set `defaultHarness: codex` in the machine config, or remove that line and write OFS_DEFAULT_HARNESS=codex in ",
+    );
+
+    // That one line, and the machine is ready.
+    writeFileSync(join(home, ".env"), "OFS_DEFAULT_HARNESS=codex\n");
+    const after = await cli(["doctor", "--json"], opts);
+    expect(after.code, after.out).toBe(0);
+    const ready = parseJson(doctorSchema, after.out);
+    expect(ready.sessions.map((s) => s.adapter)).toEqual(["codex"]);
+    expect(ready.checks.find((c) => c.check === "config")?.detail).toContain(
+      "harness: codex (OFS_DEFAULT_HARNESS names it)",
+    );
   });
 });

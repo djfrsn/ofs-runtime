@@ -250,7 +250,7 @@ files as they are now" in the rule above means, for each source:
 - **Branch**: the files of the commit the task recorded. A later commit on the branch does not
   reach the task, and neither does a change of the setting (another branch, or back to the
   working tree): they affect new tasks only. The digest of a commit's files changes only when
-  something outside them does — the machine's `defaultHarness`, or a shared component a source
+  something outside them does — the harness the machine chose (`defaultHarness`, or the variables of [`config.md`](config.md#which-agent-the-runtime-uses)), or a shared component a source
   resolves to another version — and then the same rule applies: `factory.changed`, a hold,
   and `ofs accept`, which takes the digest of the task's commit read again.
 
@@ -273,8 +273,9 @@ What it does not cover:
   (`x-role` is digested, the adapter and model a machine maps it to are not), the
   permission rules of the machine, `commands.env.pass`, limits. They are the
   machine owner's. One exception: a worker that names only a `model` gets its
-  adapter type from the machine's `defaultHarness` while the factory is resolved,
-  so changing `defaultHarness` changes the digest of such a factory;
+  adapter type from the harness the machine chose while the factory is resolved,
+  so changing that choice (`defaultHarness`, `OFS_DEFAULT_HARNESS`, or setting up an agent that
+  comes earlier in the order) changes the digest of such a factory;
 - files a factory only names by path or runs: the scripts a check, an `openIf` or
   a command stage runs, hook scripts, skills (`SKILL.md`), anything in the task's
   repositories;

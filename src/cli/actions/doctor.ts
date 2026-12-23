@@ -19,10 +19,10 @@ import { checkIdentities } from "../../identity/doctor.js";
 import { machineIdentities } from "../../identity/machine.js";
 import type { IdentityScope } from "../../identity/tokens.js";
 import { identitiesUsed } from "../../identity/uses.js";
+import { harnessProblem, harnessText } from "../../harness/env.js";
 import { describeError } from "../../harness/errors.js";
 import { listAdapterModels } from "../../harness/models.js";
 import { roleAdapters } from "../../review/roles.js";
-import { configPath } from "../../registry/config.js";
 import { findCheckout } from "../../registry/registry.js";
 import { git, workTreeRoot } from "../../registry/git.js";
 import { repoLabel } from "../../registry/remote.js";
@@ -372,7 +372,7 @@ async function checkSessions(
 ): Promise<SessionCheck[]> {
   const { adapters } = resolveAdapters(config.adapters);
   const wanted = new Set([...used, ...roleAdapters(config.roles ?? {})]);
-  const at = { env: runtime.env, configFile: configPath(runtime.env) };
+  const { source } = config.harness;
   const results: SessionCheck[] = [];
   for (const type of [...wanted].toSorted((a, b) => a.localeCompare(b))) {
     const adapter = adapters[type];
@@ -385,8 +385,8 @@ async function checkSessions(
         {
           used: used.has(type),
           hint:
-            type === config.defaultHarness
-              ? otherAgentHint(type, adapters, at)
+            type === config.harness.type
+              ? otherAgentHint(type, adapters, runtime, source)
               : "",
         },
         add,
@@ -439,10 +439,11 @@ export function doctorAction(
     checkNode(add);
     await checkGit(runtime, add);
     const config = runtime.config();
+    const known = Object.keys(resolveAdapters(config.adapters).adapters);
     add(
-      "ok",
+      harnessProblem(config.harness, known) === undefined ? "ok" : "fail",
       "config",
-      `factories: ${config.factories.length}, checkouts: ${Object.keys(config.checkouts).length}, parallel runs: ${config.limits.parallelRuns}`,
+      `factories: ${config.factories.length}, checkouts: ${Object.keys(config.checkouts).length}, parallel runs: ${config.limits.parallelRuns}, harness: ${harnessText(config.harness, known)}`,
     );
     const { keepDays, keepPolls } = config.triggers;
     add(

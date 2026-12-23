@@ -7,7 +7,7 @@
  * in `human.ts`, which this module does not import, so an MCP server built on this API cannot
  * reach them.
  */
-import { deliveryEntryRefusal } from "../deliver/entry.js";
+import { deliveryEntryRefusal, deliveryToolRefusal } from "../deliver/entry.js";
 import { resolveOnto, type OntoAsk } from "../deliver/onto.js";
 import type { TaskOnto } from "../deliver/stack-types.js";
 import { ticketKeyProblem } from "../deliver/tracker.js";
@@ -329,6 +329,12 @@ function refuseStart(prepared: FactoryRuntime, options: StartOptions): void {
   if (criteria !== undefined) throw new LookupError(criteria);
 }
 
+/** The harness this machine chose and why, recorded once so a run on an agent nobody named can be explained. */
+function chosenHarness(runtime: Runtime) {
+  const { type, source, by } = runtime.config().harness;
+  return by === undefined ? { type, source } : { type, source, by };
+}
+
 async function startOn(
   runtime: Runtime,
   prepared: FactoryRuntime,
@@ -337,9 +343,15 @@ async function startOn(
 ): Promise<StartResult> {
   const { entry } = prepared;
   refuseStart(prepared, options);
+  const noTool = deliveryToolRefusal(prepared.effective, {
+    parent: runtime.env,
+    pass: runtime.config().commands.env.pass,
+  });
+  if (noTool !== undefined) throw new LookupError(noTool);
   const createOptions: NonNullable<
     Parameters<typeof prepared.executor.createTask>[1]
   > = { factorySource };
+  createOptions.harness = chosenHarness(runtime);
   if (options.entryStage !== undefined)
     createOptions.entryStage = options.entryStage;
   if (options.risk !== undefined) createOptions.risk = options.risk;

@@ -23,9 +23,11 @@ has severity `error`.
    imported graphs. The review policy's rules (`src/review/validate.ts`) run here too.
 6. **This machine** (`ofs validate` only; `src/review/machine.ts`). The checks that depend on the
    machine rather than on the files:
-   - **Roles**, when `$OFS_HOME/config.yaml` exists: every role a worker declares must be mapped
-     in the machine config. These diagnostics (`roles/unmapped`, `roles/unknown-adapter`) are
-     errors; see [review.md](review.md). `roles/partial` — roles on some workers but not on all —
+   - **Roles**, when `$OFS_HOME/config.yaml` exists: a role the machine config maps must name
+     an adapter this machine has (`roles/unknown-adapter`, an error; see
+     [review.md](review.md)). A role it does not map is no error: it runs on the agent the
+     machine chose ([config.md](config.md#which-agent-the-runtime-uses)), so `roles/unmapped`
+     is not raised for a machine any more. `roles/partial` — roles on some workers but not on all —
      comes from the files instead, so step 5 reports it with or without a machine config.
    - **Identities**, when that file exists too: every identity a delivering stage names
      (`x-ofs.deliver.as`) must be declared under `identities` in the machine config. That

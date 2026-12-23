@@ -542,7 +542,7 @@ names the cause and what to do. `deliver.failed` carries the cause as one word:
 
 | Cause | What happened |
 | --- | --- |
-| `gh-missing`, `git-missing` | The tool is not on the `PATH` of the commands the runtime runs |
+| `gh-missing`, `git-missing` | The tool is not on the `PATH` of the commands the runtime runs. A missing `gh` is found earlier when it can be: a task of a factory that declares a delivery is refused before it exists (`ofs run` says so and starts nothing), so this cause is a `gh` that went missing while the task ran (D-harness-detect-3) |
 | `not-signed-in` | `gh` is there and not signed in for the host; the message gives the `gh auth login` command |
 | `repository-unreachable` | `gh` cannot reach the repository (unknown, no access, or the checkout has no forge remote) |
 | `remote-moved` | The remote refused the push as not fast-forward |
