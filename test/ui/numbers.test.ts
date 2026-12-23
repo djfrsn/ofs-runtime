@@ -115,6 +115,47 @@ describe("GET /api/numbers", () => {
     expect(release.finished).toBeUndefined();
   });
 
+  it("sends the same numbers over the period before the range, and none before all time", async () => {
+    // Before today is yesterday, the whole of it: two tasks completed then, both run by codex.
+    const today = await numbers("?range=today&split=adapter");
+    const before = today.previous;
+    expect(before?.from).toBe("2026-03-07T00:00:00.000Z");
+    expect(before?.to).toBe("2026-03-07T23:59:59.999Z");
+    expect(before?.tasks).toBe(2);
+    expect(before?.total.completed.value).toBe(2);
+    expect(before?.total.failed.value).toBe(0);
+    expect(before?.total.clean.share.value).toBe(1);
+    expect(before?.total.timeToCompletion.median.value).toBe(51_000);
+    expect(before?.groups.map((group) => [group.key, group.tasks])).toEqual([
+      ["codex", 2],
+    ]);
+    // No task is counted in both: those of yesterday are among the seven of the week.
+    const week = await numbers("?range=7d");
+    expect(week.total.completed.tasks).toEqual(
+      expect.arrayContaining(before?.total.completed.tasks ?? ["none"]),
+    );
+    // Nothing finished in the seven days before the week, which is a count of none, not no answer.
+    expect(week.previous?.tasks).toBe(0);
+    expect(week.previous?.total.completed.value).toBe(0);
+    expect(week.previous?.total.timeToCompletion.median.value).toBeNull();
+    expect(week.previous?.groups).toEqual([]);
+    expect((await numbers("?range=all")).previous).toBeUndefined();
+  });
+
+  it("has a range of 90 days, compared with the 90 days before it", async () => {
+    const n = await numbers("?range=90d");
+    expect(n.range).toEqual({
+      kind: "90d",
+      label: "90 days",
+      from: "2025-12-09T00:00:00.000Z",
+      to: "2026-03-08T15:00:00.000Z",
+    });
+    expect(n.tasks).toBe(7);
+    expect(n.previous?.from).toBe("2025-09-10T00:00:00.000Z");
+    expect(n.previous?.to).toBe("2025-12-08T23:59:59.999Z");
+    expect(n.previous?.tasks).toBe(0);
+  });
+
   it("“all” is all time, with the dates of the first and the last task that finished, never 1970", async () => {
     const all = await numbers("?range=all");
     expect(all.range.allTime).toBe(true);

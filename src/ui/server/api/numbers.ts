@@ -5,7 +5,7 @@
  * Every number comes from `src/numbers/report.ts`; this route only chooses the range, the scope
  * and the split, and sends the definitions along so the page words none of its own.
  *
- *   ?range=today|7d|30d|all   (default 7d)
+ *   ?range=today|7d|30d|90d|all   (default 7d)
  *   ?factory=<id>             (default: every registered factory together)
  *   ?split=none|worker|model|adapter   (default none)
  */
@@ -16,6 +16,7 @@ import {
   isSplitKind,
   NUMBER_DEFINITIONS,
   numbersReport,
+  previousRangeOf,
   rangeOf,
   RANGE_KINDS,
   RANGE_LABEL,
@@ -139,6 +140,18 @@ function numbers(ctx: UiContext, url: URL): NumbersResponse {
     denials: report.denials,
     definitions: { ...NUMBER_DEFINITIONS },
   };
+  // The period before, for the comparison beside each number: one more pass over what is folded.
+  const before = previousRangeOf(kind, now, ctx.offsetMinutes());
+  if (before !== undefined) {
+    const previous = numbersReport(tasks, { range: before, split });
+    response.previous = {
+      from: new Date(before.from).toISOString(),
+      to: new Date(before.to - 1).toISOString(),
+      tasks: previous.tasks,
+      total: previous.total,
+      groups: previous.groups,
+    };
+  }
   const span = finishedSpan(tasks);
   if (span !== undefined) response.finished = span;
   if (report.tasks === 0) {

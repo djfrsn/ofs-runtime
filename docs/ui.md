@@ -464,7 +464,7 @@ run (a checkout that is gone, a rename) keeps its graph and says so beside it.
 Three controls sit above the numbers, and all three are in the address
 (`#/numbers?range=30d&factory=<id>&split=model`):
 
-- **Range**: today, 7 days, 30 days, all.
+- **Range**: today, 7 days, 30 days, 90 days, all.
   *A task counts in a range by the time of its last terminal event: the event that set its final status of completed, failed or cancelled.*
   A task that failed and was retried counts by whatever finished it in the end; a task still
   running counts in no range. **All** has no start of its own, so it never prints `1970-01-01`: it
