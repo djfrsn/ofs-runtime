@@ -179,6 +179,14 @@ describe("the runner, by clicks on the Dashboard", () => {
       await asked
         .getByText(/This control room is served by that runner/)
         .waitFor();
+      // It has faded in before it is pictured.
+      await expect
+        .poll(() =>
+          page.evaluate<string>(
+            "getComputedStyle(document.querySelector('.kit-dialog')).opacity",
+          ),
+        )
+        .toBe("1");
       await shot(page, "serves");
       expect(changing).toEqual([]);
       expect(start.running).toBe(true);

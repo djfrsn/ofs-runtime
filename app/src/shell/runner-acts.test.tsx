@@ -164,13 +164,17 @@ test("a server that only reads gives both commands to copy", async () => {
 test("the top bar's runner starts and stops it too", async () => {
   const server = await open("runner-start");
   await press(screen.getByRole("button", { name: "Runner offline" }));
-  const detail = question("Runner");
+  const detail = question("Local runner");
   await press(within(detail).getByRole("button", { name: "Start runner" }));
   expect(server.sent).toEqual([[`${RUNNER_ACT_PATH}/start`, {}]]);
   expect(screen.getByRole("button", { name: "Runner online" })).toBeTruthy();
   // The same place, still shown, then says which runner it is, and stops it.
-  expect(question("Runner").textContent).toMatch(/Process 48213, started/);
+  expect(question("Local runner").textContent).toMatch(
+    /process 48213, started/,
+  );
   expect(
-    within(question("Runner")).getByRole("button", { name: "Stop runner" }),
+    within(question("Local runner")).getByRole("button", {
+      name: "Stop runner",
+    }),
   ).toBeTruthy();
 });

@@ -369,7 +369,7 @@ function Listing(props: {
 
 /** The line under the page's title. */
 const ABOUT =
-  "The gates the tasks of this factory stopped at: those that wait on you, and those that were answered, each with its answer and who gave it. Only an answer the log says a person typed is drawn as a person's. One from a delegate, a script or an agent says which of them it was.";
+  "The gates the tasks of this factory stopped at: those that wait on you, and those that were answered, each with its answer and who gave it. Only an answer the log says a person gave is drawn as a person's. One from a delegate, a script or an agent says which of them it was.";
 
 function Gates({ factory }: { readonly factory: string }) {
   const { ask } = useServices();

@@ -198,7 +198,7 @@ export function StartRunner(props: Drawn) {
 const two = (part: number) => String(part).padStart(2, "0");
 
 /** `process 48213, started 2 March 14:05`: which runner it is, in the reader's own time. */
-function processWords(runner: RunnerData): string {
+export function processWords(runner: RunnerData): string {
   if (runner.pid === undefined) return "";
   const since =
     runner.startedAt === undefined ? undefined : new Date(runner.startedAt);
@@ -209,21 +209,6 @@ function processWords(runner: RunnerData): string {
     month: "long",
   });
   return `process ${runner.pid}, started ${day} ${two(since.getHours())}:${two(since.getMinutes())}`;
-}
-
-/** Which runner the page talks to, wherever it was started; nothing while none is alive. */
-export function RunnerProcess() {
-  const { ask } = useServices();
-  const { data } = useQuery(runnerQuery(ask));
-  if (data?.alive !== true || data.pid === undefined) return null;
-  const words = processWords(data);
-  return (
-    <Text
-      text={`${words.charAt(0).toUpperCase()}${words.slice(1)}.`}
-      look="note"
-      figures
-    />
-  );
 }
 
 const steps = (count: number) =>

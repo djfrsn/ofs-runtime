@@ -88,8 +88,10 @@ Four things of the design are not there, or not as the design has them:
 
 ## Starting and stopping the runner
 
-**Start runner** and **Stop runner** are in the runner's card, in the top bar's **Runner** (which
-also says which process the runner is and since when), in **Local runner** of the Factory settings,
+**Start runner** and **Stop runner** are in the runner's card, in the top bar's **Local runner**
+(the popover of the runner's pill: its state, which process it is and since when, the queue, the
+parallel tasks, where its data is, and **Open settings**; the last activity of a runner is not
+recorded, and its row says so), in **Local runner** of the Factory settings,
 and **Start runner** on the page of a queued task while no runner is alive. They are one part,
 `app/src/shell/runner-acts.tsx`, and send `POST /api/act/runner/start`, `.../drain` and `.../stop`
 ([Acting from the page](../ui.md#acting-from-the-page-ofs-ui---next-ofs-start---serve)).
