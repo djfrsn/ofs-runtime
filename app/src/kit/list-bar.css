@@ -266,3 +266,15 @@
   color: var(--ofs-ink-500);
   font: var(--ofs-text-lead);
 }
+
+/* Under a head of the page's own, the tabs and what they narrow each stand a card's room lower. */
+.ofs-list-page[data-head="true"] {
+  display: grid;
+  margin: 0;
+  gap: var(--ofs-space-4);
+}
+
+.ofs-list-page[data-head="true"] > .ofs-list-page-rows {
+  min-width: 0;
+  margin: 0;
+}

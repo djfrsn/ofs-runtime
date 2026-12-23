@@ -43,7 +43,7 @@ export const OPEN: InboxGateView[] = [
     taskTitle: "Limit the items of one checkout",
     stage: "scoping",
     gate: "scope",
-    question: "Approve the scope before the spec is written.",
+    question: "Is this the right scope for the change?",
   }),
   open("open1", 3 * HOUR, {
     name: "gift-message",
@@ -60,7 +60,15 @@ const person = (via: "cli" | "control-room" = "cli") =>
 const bot = { kind: "delegate", name: "triage-bot", via: "cli" } as const;
 
 /** What an older log, or an older server, does not say of an answer. */
-type Unsaid = "choice" | "by" | "channel" | "interactive" | "actor" | "name";
+type Unsaid =
+  | "choice"
+  | "by"
+  | "channel"
+  | "interactive"
+  | "actor"
+  | "name"
+  | "direction"
+  | "createdBy";
 
 const answered = (
   task: string,
@@ -89,6 +97,8 @@ const answered = (
     actor: person(),
     who: person(),
     startedBy: { kind: "manual" },
+    direction: "on",
+    createdBy: person(),
     ...other,
   };
   for (const key of unsaid) delete gate[key];
@@ -100,7 +110,7 @@ const EACH: HistoryGateView[] = [
   answered("cart-badge", HOUR, {
     stage: "scoping",
     gate: "scope",
-    question: "Approve the scope before the spec is written.",
+    question: "Is this the right scope for the change?",
     actor: person("control-room"),
     who: person("control-room"),
   }),
@@ -108,7 +118,7 @@ const EACH: HistoryGateView[] = [
     ticket: "SHOP-31",
     stage: "scoping",
     gate: "scope",
-    question: "Approve the scope before the spec is written.",
+    question: "Is this the right scope for the change?",
     text: "The issue has the label ready-to-build.",
     by: "delegate",
     delegate: "triage-bot",
@@ -122,11 +132,13 @@ const EACH: HistoryGateView[] = [
     gate: "spec-review",
     question: "Is the spec ready to build?",
     choice: "reject",
+    direction: "back",
     text: "Name the currency in the message a buyer sees.",
   }),
   answered("order-export", 3 * HOUR, {
     interactive: false,
     who: { kind: "script", name: "alex", via: "cli" },
+    createdBy: { kind: "agent", name: "agent", via: "mcp" },
   }),
   answered("stock-alerts", 5 * HOUR, {
     stage: "spec",
@@ -161,7 +173,15 @@ const EACH: HistoryGateView[] = [
       text: "Go on.",
       who: { kind: "unrecorded" },
     },
-    ["choice", "by", "channel", "interactive", "actor"],
+    [
+      "choice",
+      "by",
+      "channel",
+      "interactive",
+      "actor",
+      "direction",
+      "createdBy",
+    ],
   ),
 ];
 
@@ -268,7 +288,14 @@ export const LONG_TEXT = new Map(
 
 /** An answer with only what an older server gives of an answered gate. */
 function bare(task: string, minutes: number) {
-  const { who: _, startedBy: __, name: ___, ...gate } = answered(task, minutes);
+  const {
+    who: _,
+    startedBy: __,
+    name: ___,
+    direction: ____,
+    createdBy: _____,
+    ...gate
+  } = answered(task, minutes);
   return { ...gate, taskTitle: "Round the tax of an order" };
 }
 

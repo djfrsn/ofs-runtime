@@ -15,7 +15,7 @@ import { boxesOf } from "./tasks-support.js";
 
 const { on, served, factory } = servedShell();
 
-const OPEN = ".ofs-rows-link";
+const OPEN = ".ofs-waits-one";
 const open = (page: Page) => page.getByRole("tab", { name: /^Open/ });
 const answered = (page: Page) => page.getByRole("tab", { name: /^Answered/ });
 
@@ -23,7 +23,7 @@ const answered = (page: Page) => page.getByRole("tab", { name: /^Answered/ });
 const boxes = (page: Page) =>
   boxesOf(
     page,
-    `main h1, .ofs-state-tabs, .ofs-state-tab, .ofs-list-bar, .ofs-filter-button, .ofs-rows-one, ${OPEN}, .ofs-answers-row`,
+    `main h1, .ofs-state-tabs, .ofs-state-tab, .ofs-list-bar, .ofs-filter-button, ${OPEN}, .ofs-answers-row`,
   );
 
 /** The first open gate, as the server would say it once a person approved it in a terminal. */
@@ -201,6 +201,47 @@ describe("over the fixture home", () => {
       await page.mouse.move(0, 0);
       await expect.poll(() => row.innerText()).toMatch(/answered-elsewhere/);
       expect(await count(answered(page))).toBe(done + 1);
+    });
+  });
+});
+
+describe("the ways to and from the Inbox", () => {
+  it("a gate that waits is followed by keyboard to its task, on a card whose button is a part of the link", async () => {
+    await on(`/${factory("storefront")}/inbox`, async (page) => {
+      const card = page.locator(OPEN).first();
+      await card.waitFor();
+      expect(await card.innerText()).toMatch(/waiting .+\n?Review gate/);
+      expect(await page.locator("main .ofs-waits button").count()).toBe(0);
+      const address = await card.getAttribute("href");
+      expect(address).toMatch(/^\/[^/]+\/tasks\/t-[^/]+$/);
+      await card.focus();
+      await page.keyboard.press("Enter");
+      await expect.poll(() => pathOf(page)).toBe(address);
+    });
+  });
+
+  it("stands under Tasks: the top bar says so, the sidebar marks Tasks, and the Tasks page leads to the history", async () => {
+    await on(`/${factory("storefront")}/tasks`, async (page) => {
+      await page.getByRole("link", { name: "Gate history" }).click();
+      await page.locator(".ofs-answers-row").first().waitFor();
+      expect(pathOf(page)).toBe(`/${factory("storefront")}/inbox`);
+      expect(new URL(page.url()).search).toBe("?tab=answered");
+      expect(await page.getByRole("heading", { level: 1 }).innerText()).toBe(
+        "Inbox",
+      );
+      const crumbs = await page.locator(".shell-crumb").allInnerTexts();
+      expect(crumbs.map((crumb) => crumb.trim()).slice(-2)).toEqual([
+        "Tasks",
+        "Inbox",
+      ]);
+      expect(
+        await page.locator(".shell-pages [aria-current]").allInnerTexts(),
+      ).toEqual([expect.stringMatching(/^Tasks/)]);
+      // The way back beside the title.
+      await page.locator("main").getByRole("link", { name: "Tasks" }).click();
+      await expect
+        .poll(() => pathOf(page))
+        .toBe(`/${factory("storefront")}/tasks`);
     });
   });
 });

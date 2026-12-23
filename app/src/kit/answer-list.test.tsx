@@ -35,7 +35,7 @@ test("a row leads to its task, and says the gate, the answer, who gave it and ho
   expect(link.getAttribute("href")).toBe("/storefront/tasks/t-1");
   expect(link.getAttribute("title")).toBe("gift-message · SHOP-7 · t-1");
   expect(item.textContent).toContain("Gate ship");
-  expect(item.textContent).toContain("Answer: approve");
+  expect(item.textContent).toContain("Answer: Approve");
   expect(item.textContent).toContain("alex · in a terminal");
   const time = item.querySelector("time");
   expect(time?.textContent).toBe("1h ago, after it waited 12m");
@@ -96,4 +96,28 @@ test("how long ago is a count for a week, and then the day", () => {
   expect(sinceText("2026-03-02T16:00:00.000Z", now)).toBe("5d ago");
   expect(sinceText("2026-02-20T12:00:00.000Z", now)).toBe("Feb 20");
   expect(sinceText("2025-11-24T12:00:00.000Z", now)).toBe("Nov 24, 2025");
+});
+
+test("an answer that sent the task on or back says so, and one of which that is not known says neither", () => {
+  draw([
+    row({ sent: "on" }),
+    row({ id: "g-2", answer: "reject", sent: "back" }),
+    row({ id: "g-3" }),
+  ]);
+  const given = screen
+    .getAllByRole("listitem")
+    .map((item) => item.querySelector(".ofs-answers-given"));
+  expect(given.map((pill) => pill?.getAttribute("data-sent"))).toEqual([
+    "on",
+    "back",
+    null,
+  ]);
+  expect(given.map((pill) => pill?.textContent)).toEqual([
+    "Answer: Approve, which sent the task on",
+    "Answer: Reject, which sent the task back",
+    "Answer: Approve",
+  ]);
+  expect(given.map((pill) => pill?.querySelectorAll("svg").length)).toEqual([
+    1, 1, 0,
+  ]);
 });

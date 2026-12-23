@@ -89,8 +89,11 @@
 
 /* What was answered: the gate's own word for it, which says nothing of where it led. */
 .ofs-answers-given {
+  display: inline-flex;
   overflow: hidden;
   max-width: 100%;
+  align-items: center;
+  gap: var(--ofs-size-answers-sent-gap);
   box-sizing: border-box;
   padding: var(--ofs-pad-answers-given);
   border-radius: var(--ofs-radius-pill);
@@ -99,6 +102,48 @@
   font: var(--ofs-text-micro);
   font-weight: var(--ofs-text-label-weight);
   line-height: var(--ofs-line-single);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* An answer that sent the task on, and one that sent it back to work. */
+.ofs-answers-given[data-sent="on"] {
+  background: var(--ofs-status-ok-bg);
+  color: var(--ofs-status-ok-ink);
+}
+
+.ofs-answers-given[data-sent="back"] {
+  background: var(--ofs-answers-back-bg);
+  color: var(--ofs-answers-back-ink);
+}
+
+.ofs-answers-given > span {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+.ofs-answers-given > .kit-icon {
+  width: var(--ofs-size-answers-sent);
+  height: var(--ofs-size-answers-sent);
+  stroke-width: var(--ofs-size-answers-sent-line);
+}
+
+/* A gate's name: an identifier on a ground of its own, with a line around it. */
+.ofs-gate-name {
+  overflow: hidden;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  padding: var(--ofs-pad-gate-name);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-surface-node);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-mono-note);
+  font-size: var(--ofs-size-gate-name);
+  font-weight: var(--ofs-text-label-weight);
+  line-height: var(--ofs-size-gate-name-line);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

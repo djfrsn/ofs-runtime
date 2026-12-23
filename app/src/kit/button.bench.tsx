@@ -88,6 +88,10 @@ const BUTTON_STATES: readonly BenchState[] = [
   },
   ...touched("a link", () => <ButtonLink text="Open the task" to={TASKS} />),
   {
+    name: "a link back",
+    draw: () => <ButtonLink back text="Tasks" to={TASKS} />,
+  },
+  {
     name: "not built yet",
     draw: () => <NotBuiltYet text="Review gate" about="checkout-limits" />,
   },

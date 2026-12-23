@@ -55,7 +55,7 @@ test.each([
   ["no-match", "No answered gate matches the filters."],
   ["no-match-open", "2 gates wait on you in this factory."],
   ["long-text", "not bold"],
-  ["long-text-open", "Waiting on you"],
+  ["long-text-open", "waiting 5m"],
   ["fields-absent", "Who answered is not available"],
   ["loading", "Loading the gates"],
   ["unavailable", "The control room's server does not answer"],
@@ -313,4 +313,42 @@ test("the filters of an address are read back as they were written, and what nam
   expect(readFilters("?tab=archive&by=me&started=x&range=1")).toEqual(
     NO_FILTERS,
   );
+});
+
+test("an answer is drawn by where it sent the task, and a task an agent started says so", async () => {
+  await open("answered");
+  const rows = answers();
+  const sent = (row: HTMLElement) =>
+    row.querySelector(".ofs-answers-given")?.getAttribute("data-sent");
+  const back = rows.filter((row) => sent(row) === "back");
+  expect(back.length).toBeGreaterThan(0);
+  for (const row of back) expect(row.textContent).toContain("Answer: Reject");
+  expect(rows.some((row) => sent(row) === "on")).toBe(true);
+  const agent = rows.find((row) => row.textContent?.includes("order-export"));
+  expect(agent?.textContent).toContain("Agent session");
+  // The log has only the word `agent` for it: no name is made up.
+  expect(agent?.textContent).not.toContain("Agent session ·");
+});
+
+test("an answer of which the server says nothing more is on a neutral ground, with no chip", async () => {
+  await open("fields-absent");
+  const pills = answers().map((row) => row.querySelector(".ofs-answers-given"));
+  expect(pills.map((pill) => pill?.getAttribute("data-sent"))).toEqual(
+    pills.map(() => null),
+  );
+  expect(main().textContent).not.toContain("Agent session");
+});
+
+test("the top bar says the page stands under Tasks, the sidebar marks Tasks, and the way back leads there", async () => {
+  await open("waiting");
+  const crumbs = [...document.querySelectorAll(".shell-crumb")].map((crumb) =>
+    crumb.textContent?.trim(),
+  );
+  expect(crumbs.slice(-2)).toEqual(["Tasks", "Inbox"]);
+  const address = `/${FACTORY.id}/tasks`;
+  expect(
+    document.querySelector(".kit-nav-row[aria-current]")?.getAttribute("href"),
+  ).toBe(address);
+  const back = within(main()).getByRole("link", { name: "Tasks" });
+  expect(back.getAttribute("href")).toBe(address);
 });

@@ -22,7 +22,10 @@ const row = (id: string, more: Partial<AnswerRow>): AnswerRow => ({
 });
 
 const ROWS: readonly AnswerRow[] = [
-  row("t-1", {}),
+  row("t-1", {
+    sent: "on",
+    start: { text: "Agent session", detail: "An agent started the task" },
+  }),
   row("t-2", {
     text: "tax-rounding",
     gate: "scope",
@@ -39,6 +42,7 @@ const ROWS: readonly AnswerRow[] = [
     text: "search-index",
     gate: "spec-review",
     answer: "reject",
+    sent: "back",
     note: "Name the currency in the message a buyer sees.",
     at: hoursAgo(30),
   }),
@@ -70,6 +74,7 @@ const LONG_ROWS: readonly AnswerRow[] = [
     text: `gift-message-${UNBROKEN}`,
     gate: `ship-${UNBROKEN}`.slice(0, 60),
     answer: `approve-${UNBROKEN}`,
+    sent: "back",
     who: { kind: "other", name: `triage-bot-${UNBROKEN}`, how: LONG },
     note: `${LONG} ${LONG} ${LONG} ${LONG}`,
   }),

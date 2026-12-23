@@ -19,4 +19,20 @@
   --ofs-pad-answers-time: 2px 0 0;
   /* The button under words that were cut reaches as far as a hand needs and takes no more room. */
   --ofs-pad-answers-all: 2px 0;
+  /* The mark before an answer that sent the task on or back, and the gap after it. */
+  --ofs-size-answers-sent: 13px;
+  --ofs-size-answers-sent-line: 2.2px;
+  --ofs-size-answers-sent-gap: 5px;
+  --ofs-answers-back-bg: light-dark(
+    var(--ofs-orange-40),
+    var(--ofs-orange-950)
+  );
+  --ofs-answers-back-ink: light-dark(
+    var(--ofs-orange-700),
+    var(--ofs-orange-430)
+  );
+  /* A gate's name beside its task: 23 high with its line. */
+  --ofs-pad-gate-name: 3px 9px;
+  --ofs-size-gate-name: 0.71875rem; /* 11.5px */
+  --ofs-size-gate-name-line: 15px;
 }

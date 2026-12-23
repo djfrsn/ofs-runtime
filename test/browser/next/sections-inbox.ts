@@ -28,4 +28,9 @@ export const SECTIONS: DrawnSection[] = [
     surfaces: ["window"],
     states: ["Rest", "Hover", "Focus", "Long text"],
   },
+  {
+    id: "open-gates",
+    surfaces: ["window"],
+    states: ["Rest", "Hover", "Focus", "Pressed", "Empty", "Long text"],
+  },
 ];

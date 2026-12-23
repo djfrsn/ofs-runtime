@@ -1,6 +1,6 @@
-/** The gates as rows: one that waits as the Dashboard draws it, one that was answered with its answer. */
+/** The gates as the kit draws them: one that waits as a card, one that was answered as a row with its answer. */
 import type { AnswerRow, Answerer } from "../../kit/answer-list.tsx";
-import type { LinkRow } from "../../kit/link-list.tsx";
+import type { OpenGate } from "../../kit/open-gates.tsx";
 import { taskAddress } from "../../shell/address.ts";
 import type {
   AnsweredGateData,
@@ -10,7 +10,7 @@ import type {
 } from "./reads.ts";
 
 /** How the task was started, in a word; nothing where the server does not say. */
-function startedOf(startedBy: OpenGateData["startedBy"]): LinkRow["start"] {
+function startedOf(startedBy: OpenGateData["startedBy"]): AnswerRow["start"] {
   if (startedBy === undefined) return undefined;
   if (startedBy.kind === "manual")
     return { text: "Manual", detail: "Started by hand" };
@@ -37,19 +37,14 @@ function taskOf(gate: OpenGateData) {
   } as const;
 }
 
-const openedAt = ({ at }: LinkRow) => Date.parse(at ?? "") || 0;
+const openedAt = ({ at }: OpenGate) => Date.parse(at) || 0;
 
-const openRow = (gate: OpenGateData): LinkRow => ({
+const openRow = (gate: OpenGateData): OpenGate => ({
   ...taskOf(gate),
   id: gate.id,
-  state: "warn",
-  word: "Waiting on you",
-  detail: `Gate ${gate.gate}: ${gate.question}`,
-  place: gate.stage,
-  start: startedOf(gate.startedBy),
-  of: gate.factory.name,
+  gate: gate.gate,
+  question: gate.question,
   at: gate.openedAt,
-  action: "Review gate",
 });
 
 /** `manual`, or `by:<automation>`, as the server names how a task was started. */
@@ -59,14 +54,14 @@ const startKey = (startedBy: OpenGateData["startedBy"]) => {
 };
 
 /**
- * The gates that wait, newest first, each as the Dashboard's Inbox has it. They are narrowed here
+ * The gates that wait, newest first. They are narrowed here
  * by what narrows the answered ones and applies to a gate nobody answered: its name, and how its
  * task was started.
  */
 export function openRows(
   open: readonly OpenGateData[],
   { gate, started }: { readonly gate: string; readonly started: string },
-): LinkRow[] {
+): OpenGate[] {
   return open
     .filter(
       (one) =>
@@ -137,6 +132,23 @@ export function waitedText(
   return parts.filter((part) => !part.startsWith("0")).join(" ");
 }
 
+/**
+ * The chip beside the task: that an agent started it, with the agent's name where the log has
+ * more than the word, or the automation whose poll trigger did. A task a person started by hand has
+ * none.
+ */
+function chipOf(gate: AnsweredGateData): AnswerRow["start"] {
+  const { createdBy, startedBy } = gate;
+  if (createdBy?.kind === "agent") {
+    const named = createdBy.name !== "" && createdBy.name !== "agent";
+    return {
+      text: named ? `Agent session · ${createdBy.name}` : "Agent session",
+      detail: "An agent started the task",
+    };
+  }
+  return startedBy?.kind === "trigger" ? startedOf(startedBy) : undefined;
+}
+
 function answerRow(gate: AnsweredGateData): AnswerRow {
   const { choice, text = "", answeredAt } = gate;
   const [question = ""] = gate.question.trim().split("\n");
@@ -149,11 +161,8 @@ function answerRow(gate: AnsweredGateData): AnswerRow {
     who: answererOf(gate.who),
     // An answer that is one of the gate's own words is said once.
     note: text.trim() === (choice ?? "") ? undefined : text.trim(),
-    // Only what an automation started says so: every other task was started by hand.
-    start:
-      gate.startedBy?.kind === "trigger"
-        ? startedOf(gate.startedBy)
-        : undefined,
+    sent: gate.direction,
+    start: chipOf(gate),
     at: answeredAt ?? null,
     waited:
       answeredAt === undefined

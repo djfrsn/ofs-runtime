@@ -25,7 +25,7 @@ const { on } = servedShell();
 
 /** Written out here and not read from the app, so a state that is lost there is missed here. */
 const STATES: [state: string, words: RegExp][] = [
-  ["waiting", /Gate scope: Approve the scope before the spec is written\./],
+  ["waiting", /Is this the right scope for the change\? · waiting 12m/],
   ["nothing-waiting", /Nothing waiting on you/],
   ["answered", /Showing 20 of 44 answered gates of storefront/],
   [
@@ -36,7 +36,7 @@ const STATES: [state: string, words: RegExp][] = [
   ["no-match", /No answered gate matches the filters\./],
   ["no-match-open", /No gate that waits matches the filters\./],
   ["long-text", /\*\*not bold\*\*/],
-  ["long-text-open", /Waiting on you/],
+  ["long-text-open", /waiting 5m/],
   ["fields-absent", /Who answered is not available/],
   ["loading", /Loading the gates/],
   ["unavailable", /The control room's server does not answer/],
@@ -71,7 +71,7 @@ describe("every state of the Inbox", () => {
             expect(await axeFinds(page)).toEqual([]);
             // The window, the page area and the lists are no wider than they are seen.
             const wider = await page.evaluate<number[]>(
-              "[document.documentElement, ...document.querySelectorAll('main, .ofs-answers, .ofs-rows')].map((e) => e.scrollWidth - e.clientWidth)",
+              "[document.documentElement, ...document.querySelectorAll('main, .ofs-answers, .ofs-waits, .ofs-waits-one')].map((e) => e.scrollWidth - e.clientWidth)",
             );
             expect(wider.filter((width) => width > 0)).toEqual([]);
           },
@@ -105,14 +105,36 @@ describe("the answered gates", () => {
       expect(Math.round(card.x - sidebar.width)).toBe(34);
       expect(Math.round(card.x + card.width)).toBe(1440 - 31);
       expect(Math.round(row.x - card.x)).toBe(17);
-      // A row of two lines: 14 over and under, the gate and its task, the answer and who gave it.
-      expect(Math.round(row.height)).toBe(80);
+      // A row of two lines: 14 over and under, the gate's name with its line, 23 high, and the
+      // answer and who gave it.
+      expect(Math.round(row.height)).toBe(81);
+      expect((await one(".ofs-gate-name")).height).toBe(23);
       expect(given.height).toBe(21);
       expect([mark.width, mark.height]).toEqual([20, 20]);
       expect(filter.height).toBe(32);
       expect(tab.height).toBe(28);
       const more = await one(".ofs-answers-foot .kit-button");
       expect(more.height).toBe(32);
+      // The head: the title, the lead of three lines at its measure, the way back beside them; the
+      // tabs begin where the title does, 16 under the lead, and the card 16 under the filters.
+      const title = await one("main h1");
+      const lead = await one(".kit-page-about");
+      const back = await one(".kit-page-head-action .kit-button");
+      expect(Math.round(tab.x)).toBe(Math.round(title.x));
+      expect([lead.width, Math.round(lead.height)]).toEqual([620, 61]);
+      expect([Math.round(back.width), back.height]).toEqual([89, 36]);
+      expect(Math.round(back.x + back.width)).toBe(1440 - 31);
+      expect(Math.round(filter.y - (lead.y + lead.height))).toBe(16);
+      expect(Math.round(card.y - (filter.y + filter.height))).toBe(16);
+      // An answer that sent the task on is green, one that sent it back orange.
+      const tones = await page.evaluate<string[]>(
+        "[...document.querySelectorAll('.ofs-answers-given')].map((pill) => pill.getAttribute('data-sent') + ' ' + getComputedStyle(pill).backgroundColor)",
+      );
+      expect([...new Set(tones)].toSorted()).toEqual([
+        "back rgb(255, 241, 230)",
+        "null rgb(242, 240, 241)",
+        "on rgb(233, 247, 238)",
+      ]);
     });
   });
 
@@ -159,6 +181,27 @@ describe("the answered gates", () => {
 });
 
 describe("the gates that wait", () => {
+  it("are cards of the design's sizes in a window 1440 wide, each one link", async () => {
+    await on("/workbench/shell?state=inbox/waiting", async (page) => {
+      await page.setViewportSize({ width: 1440, height: 1220 });
+      await page.locator(".ofs-waits-one").first().waitFor();
+      await settled(page);
+      const [first, second] = await boxesOf(page, ".ofs-waits-one");
+      const [filter] = await boxesOf(page, ".ofs-filter-button");
+      const [go] = await boxesOf(page, ".ofs-waits-go");
+      const [mark] = await boxesOf(page, ".ofs-waits-mark");
+      if (!first || !second || !filter || !go || !mark)
+        throw new Error("a card is not drawn");
+      expect(first.height).toBe(75);
+      expect(Math.round(first.x + first.width)).toBe(1440 - 31);
+      expect(Math.round(first.y - (filter.y + filter.height))).toBe(16);
+      expect(Math.round(second.y - (first.y + first.height))).toBe(8);
+      expect([mark.width, mark.height]).toEqual([14, 14]);
+      expect(go.height).toBe(32);
+      expect(Math.round(first.x + first.width - (go.x + go.width))).toBe(17);
+    });
+  });
+
   it("each leads to its task, and nothing on the page answers one", async () => {
     await on("/workbench/shell?state=inbox/waiting", async (page) => {
       const list = page.getByRole("list", { name: "What waits on you" });

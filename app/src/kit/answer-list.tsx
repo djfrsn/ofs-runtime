@@ -6,8 +6,16 @@ import { type ReactNode, useState } from "react";
 import "./answer-list.css";
 import { agoText, timeText } from "./format.ts";
 import { Icon } from "./icon.tsx";
-import { Badge, Chip } from "./pill.tsx";
+import { Chip } from "./pill.tsx";
 import { addressOf, type Place } from "./place.ts";
+
+/** The name of a gate, an identifier, beside the task it is of. */
+export const GateName = ({ name }: { readonly name: string }) => (
+  <span className="ofs-gate-name" title={name}>
+    <span className="kit-spoken">Gate </span>
+    {name}
+  </span>
+);
 
 /** Who gave an answer, as the row draws it. */
 export interface Answerer {
@@ -31,6 +39,8 @@ export interface AnswerRow {
   readonly gate: string;
   /** The answer in the gate's own word; what the gate asked is its title. */
   readonly answer: string;
+  /** Where the answer sent the task, where that is known: on, or back to work. */
+  readonly sent?: "on" | "back" | undefined;
   readonly question: string;
   readonly who: Answerer;
   /** The words of the answer, as they were written. */
@@ -158,15 +168,14 @@ function Who({ who }: { readonly who: Answerer }) {
 
 function Row(props: { readonly row: AnswerRow; readonly now: string }) {
   const { row, now } = props;
-  const { text, title, gate, answer, question, who, note, start } = row;
+  const { text, title, gate, answer, sent, question, who, note, start } = row;
   return (
     <li className="ofs-answers-row">
       <div className="ofs-answers-main">
         <div className="ofs-answers-head">
           <Icon name="gate" size="small" />
           <span className="ofs-answers-of">
-            <span className="kit-spoken">Gate </span>
-            <Badge mono text={gate} />
+            <GateName name={gate} />
             <a
               className="ofs-answers-name"
               href={addressOf(row.to)}
@@ -180,9 +189,20 @@ function Row(props: { readonly row: AnswerRow; readonly now: string }) {
           </span>
         </div>
         <p className="ofs-answers-facts">
-          <span className="ofs-answers-given" title={question}>
-            <span className="kit-spoken">Answer: </span>
-            {answer}
+          <span className="ofs-answers-given" data-sent={sent} title={question}>
+            {sent === "on" && <Icon name="check" size="micro" />}
+            {sent === "back" && <Icon name="back" size="micro" />}
+            <span>
+              <span className="kit-spoken">Answer: </span>
+              {answer.charAt(0).toUpperCase() + answer.slice(1)}
+            </span>
+            {sent !== undefined && (
+              <span className="kit-spoken">
+                {sent === "on"
+                  ? ", which sent the task on"
+                  : ", which sent the task back"}
+              </span>
+            )}
           </span>
           <Who who={who} />
         </p>

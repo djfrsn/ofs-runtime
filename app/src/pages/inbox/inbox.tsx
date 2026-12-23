@@ -3,19 +3,20 @@
  * answered, with who answered each and how. It reads and changes nothing: a gate is answered on
  * the page of its task, where each row leads.
  */
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { type ReactNode, useMemo, useState, useSyncExternalStore } from "react";
 import { AnswerList } from "../../kit/answer-list.tsx";
 import { Button, ButtonLink } from "../../kit/button.tsx";
-import { Card } from "../../kit/card.tsx";
 import { Command } from "../../kit/command.tsx";
 import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
 import { FilterMenu, ListBar, ListPage } from "../../kit/list-bar.tsx";
-import { LinkList } from "../../kit/link-list.tsx";
+import { OpenGates } from "../../kit/open-gates.tsx";
+import { PageHead } from "../../kit/page-head.tsx";
 import { StateTabs } from "../../kit/state-tabs.tsx";
-import { pageAddress, readAddress } from "../../shell/address.ts";
+import { overviewQuery } from "../../data/reads.ts";
+import { pageAddress } from "../../shell/address.ts";
 import { useServices } from "../../shell/services.ts";
-import type { PageProps } from "../registry.ts";
+import type { Crumb, PageProps } from "../registry.ts";
 import {
   BYS,
   type By,
@@ -28,7 +29,6 @@ import {
   readFilters,
   TABS,
 } from "./filters.ts";
-import { useNarrow } from "./narrow.ts";
 import { type InboxData, inboxQuery, PAGE_SIZE } from "./reads.ts";
 import { answeredRows, openRows } from "./rows.ts";
 import { useStill } from "./still.ts";
@@ -196,6 +196,7 @@ function Head(props: {
     >
       <StateTabs
         label="Gates"
+        flush
         tabs={[
           {
             value: "open",
@@ -225,6 +226,7 @@ function Held<Row extends { readonly id: string }>(props: {
   readonly first: InboxData;
   readonly filters: Filters;
   readonly set: (change: Partial<Filters>) => void;
+  readonly head: ReactNode;
   readonly children: (rows: readonly Row[]) => ReactNode;
 }) {
   const { first, filters, set } = props;
@@ -234,6 +236,7 @@ function Held<Row extends { readonly id: string }>(props: {
   if (!held && shown !== first) setShown(first);
   return (
     <ListPage
+      head={props.head}
       tabs={
         <div {...hold}>
           <Head
@@ -257,10 +260,10 @@ function Listing(props: {
   /** What was asked for and has come: the address, and whether its answer is here. */
   readonly asked: string;
   readonly set: (change: Partial<Filters>) => void;
+  readonly head: ReactNode;
   readonly more: ReactNode;
 }) {
-  const { pages, first, filters, set, more } = props;
-  const narrow = useNarrow();
+  const { pages, first, filters, set, head, more } = props;
   const { gate, started } = filters;
   const open = useMemo(
     () => openRows(first.open, { gate, started }),
@@ -273,6 +276,7 @@ function Listing(props: {
     first,
     filters,
     set,
+    head,
   };
   if (filters.tab === "open")
     return (
@@ -289,15 +293,13 @@ function Listing(props: {
               }
             />
           ) : (
-            <Card look="line">
-              <LinkList
-                label="What waits on you"
-                rows={rows}
-                now={first.now}
-                empty="Nothing waiting on you"
-                narrow={narrow}
-              />
-            </Card>
+            <OpenGates
+              label="What waits on you"
+              gates={rows}
+              now={first.now}
+              action="Review gate"
+              empty="Nothing waiting on you"
+            />
           )
         }
       </Held>
@@ -322,30 +324,62 @@ function Listing(props: {
   );
 }
 
+/** The line under the page's title. */
+const ABOUT =
+  "Every gate a task of this factory stopped at, and how it was answered. An answer that a script gave is marked, so it is told from a person's, and a delegate is named as one. An agent can start a task; it never answers a gate.";
+
 function Gates({ factory }: { readonly factory: string }) {
   const { ask } = useServices();
+  const head = (
+    <PageHead
+      lead
+      title="Inbox"
+      about={ABOUT}
+      action={
+        <ButtonLink
+          back
+          to={{ kind: "inside", path: pageAddress(factory, "tasks") }}
+          text="Tasks"
+        />
+      }
+    />
+  );
   const { filters, search, set } = useFilters(factory);
   const { gate, by, started, range } = filters;
   const asked = useMemo(
     () => ({ gate, by, started, range }),
     [gate, by, started, range],
   );
-  const query = useInfiniteQuery(inboxQuery(ask, factory, asked));
+  // The frame believes an address until the server has named its factories; the gates of one it
+  // does not name are not asked for, so an address that names nothing asks the server nothing.
+  const { data: overview } = useQuery(overviewQuery(ask));
+  const registered =
+    overview !== undefined &&
+    [...overview.factories, ...overview.problems].some(
+      ({ id }) => id === factory,
+    );
+  const query = useInfiniteQuery({
+    ...inboxQuery(ask, factory, asked),
+    enabled: registered,
+  });
   const { data, isError, dataUpdatedAt, hasNextPage, isFetchingNextPage } =
     query;
   const first = data?.pages[0];
   if (data === undefined || first === undefined) {
     if (isError)
       return (
-        <Unavailable
-          what="The server's answer about the gates cannot be read."
-          next="The page and the server may be of two versions. Stop the control room and start it again."
-          action={<Command command="ofs ui --next" />}
-        />
+        <ListPage head={head} tabs={null}>
+          <Unavailable
+            what="The server's answer about the gates cannot be read."
+            next="The page and the server may be of two versions. Stop the control room and start it again."
+            action={<Command command="ofs ui --next" />}
+          />
+        </ListPage>
       );
     return (
       <Content state={{ kind: "loading", label: "Loading the gates" }}>
         <ListPage
+          head={head}
           tabs={<Head first={undefined} filters={filters} set={set} note="" />}
         >
           {null}
@@ -370,6 +404,7 @@ function Gates({ factory }: { readonly factory: string }) {
         // The list of another filter stays until its own has come, and that is shown at once.
         asked={`${search} ${query.isPlaceholderData}`}
         set={set}
+        head={head}
         more={
           hasNextPage && (
             <Button
@@ -387,22 +422,11 @@ function Gates({ factory }: { readonly factory: string }) {
   );
 }
 
-/** The line under the page's title. */
-export const about =
-  "Every gate a task of this factory stopped at, and how it was answered. An answer no person typed is marked as that.";
-
-/** What stands beside the page's title: the way to the tasks the gates are of. */
-export function Action() {
-  const { addresses } = useServices();
-  const place = readAddress(addresses.current());
-  if (place.kind !== "page") return null;
-  return (
-    <ButtonLink
-      to={{ kind: "inside", path: pageAddress(place.factory, "tasks") }}
-      text="Tasks"
-    />
-  );
-}
+/** Where the reader is: under the tasks of the factory. The page draws its own title. */
+export const crumbs = ({ factory }: PageProps): readonly Crumb[] => [
+  { label: "Tasks", to: pageAddress(factory, "tasks") },
+  { label: "Inbox" },
+];
 
 export function Page({ factory }: PageProps) {
   return <Gates factory={factory} />;

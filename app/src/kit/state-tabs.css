@@ -1,4 +1,5 @@
 @import "./kit.css";
+@import "../styles/tokens/parts/state-tabs.css";
 
 /* The fill of the first tab reaches a little past what stands under the row. */
 .ofs-state-tabs {
@@ -81,4 +82,19 @@
 .ofs-state-tab[aria-disabled="true"] {
   color: var(--ofs-ink-disabled);
   cursor: default;
+}
+
+/* Under a title of the page's own: the first tab begins where the title does. */
+.ofs-state-tabs[data-flush="true"] {
+  margin: 0;
+}
+
+.ofs-state-tabs[data-flush="true"] .ofs-state-tab {
+  padding: var(--ofs-pad-state-tab-flush);
+}
+
+/* There the count of the tab that is shown is as quiet as the others. */
+.ofs-state-tabs[data-flush="true"] .ofs-state-tab[aria-selected="true"]
+  .ofs-state-tab-count:not([data-waiting]) {
+  color: var(--ofs-ink-500);
 }

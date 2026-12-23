@@ -1,4 +1,5 @@
 @import "./kit.css";
+@import "../styles/tokens/parts/page-head.css";
 
 .kit-page-head {
   display: grid;
@@ -60,6 +61,16 @@
   color: var(--ofs-ink-500);
   font: var(--ofs-text-body);
   line-height: var(--ofs-size-line-row);
+}
+
+/* A lead: the words of a page that is a list, set as the line under a title of the frame is. */
+.kit-page-head[data-lead="true"] .kit-page-head-words {
+  gap: var(--ofs-size-page-lead-gap);
+}
+
+.kit-page-head[data-lead="true"] .kit-page-about {
+  max-width: var(--ofs-size-page-lead);
+  font: var(--ofs-text-lead);
 }
 
 .kit-page-head-action {
