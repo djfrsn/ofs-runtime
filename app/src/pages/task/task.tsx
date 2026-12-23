@@ -36,9 +36,9 @@ import {
 import { Tabs } from "../../kit/tabs.tsx";
 import { Text } from "../../kit/text.tsx";
 import { pageAddress } from "../../shell/address.ts";
+import { StartRunner } from "../../shell/runner-acts.tsx";
 import { useServices } from "../../shell/services.ts";
 import type { PageProps } from "../registry.ts";
-import { START_COMMAND } from "./commands.ts";
 import { CourseBody, courseRows } from "./course.tsx";
 import { CriteriaEntry, criteriaRows } from "./criteria.tsx";
 import { type CourseData, courseQuery, NO_COURSE } from "./depth-reads.ts";
@@ -66,7 +66,7 @@ import { DetailSlot, SummarySlot, taskViews } from "./slots.tsx";
 import { stageLook } from "./stage-look.ts";
 import { Starting } from "./starting.tsx";
 import { Worked, Workers } from "./stage-open.tsx";
-import { CommandButton, IN_TERMINAL, pillOf, StatePill } from "./state.tsx";
+import { pillOf, StatePill } from "./state.tsx";
 import { useViews } from "./views.tsx";
 import { VisitPage, useVisitCrumb } from "./visit.tsx";
 import { ago, durationText, knownAs, nameOf, startedByWords } from "./words.ts";
@@ -296,15 +296,7 @@ function Whole(props: {
           label="The runner is offline"
           title="The local runner is offline."
           text="Queued tasks start as soon as it is back."
-          action={
-            <CommandButton
-              look="primary"
-              text="Start runner"
-              title="Start a runner"
-              about={IN_TERMINAL}
-              command={START_COMMAND}
-            />
-          }
+          action={<StartRunner look="primary" />}
         />
       )}
       <Record

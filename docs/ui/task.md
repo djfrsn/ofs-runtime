@@ -44,7 +44,8 @@ On the left, from top to bottom:
   that says a reply can be written then.
 
 A queued task whose machine has no runner alive has a strip over the page that says so, with
-**Start runner**: a popover with `ofs start`.
+**Start runner**: it starts one for a session that acts as a person, and shows `ofs start` to
+any other ([Starting and stopping the runner](dashboard.md#starting-and-stopping-the-runner)).
 
 On the right: a card of **facts** (status, who started it, the stage under its scopes, the attempt
 under way or the attempts of the last visit, and the visits, with their limits, the gates that were

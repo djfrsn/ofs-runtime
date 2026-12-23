@@ -23,6 +23,7 @@ import { routes as courseRoutes } from "./api/course.js";
 import { routes as visitRoutes } from "./api/visit.js";
 import { routes as contributionRoutes } from "./api/contributions.js";
 import { routes as automationsRoutes } from "./api/automations.js";
+import { routes as runnerRoutes } from "./api/runner.js";
 
 interface RouteRequest {
   ctx: UiContext;
@@ -67,6 +68,7 @@ const ROUTES: readonly Route[] = [
   ...visitRoutes,
   ...contributionRoutes,
   ...automationsRoutes,
+  ...runnerRoutes,
 ];
 
 export function matchRoute(

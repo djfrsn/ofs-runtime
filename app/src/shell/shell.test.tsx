@@ -132,6 +132,9 @@ test("where a person starts the runner is a command to copy", async () => {
   await open("runner-not-alive");
   fireEvent.click(screen.getByRole("button", { name: /^Runner/ }));
   await pass();
+  // The made-up server gives no command for the runner: the button leads to the one to copy.
+  fireEvent.click(screen.getByRole("button", { name: "Start runner" }));
+  await pass();
   expect(screen.getByText("ofs start").tagName).toBe("CODE");
 });
 
