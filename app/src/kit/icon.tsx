@@ -55,6 +55,8 @@ const PATHS = {
   settings: `${ring(8, 8, 2.13)}M8 1.87V3.6M8 12.4v1.73M1.87 8H3.6M12.4 8h1.73M3.67 3.67l1.26 1.26M11.07 11.07l1.26 1.26M12.33 3.67l-1.26 1.26M4.93 11.07l-1.26 1.26`,
   plugin:
     "M6 1.67v3M10 1.67v3M4.33 4.67h7.34v2.66a3.67 3.67 0 0 1-7.34 0zM8 11v3.33",
+  pattern: "M2.5 4h4M9.5 4h4M2.5 8h4M9.5 8h4M2.5 12h4",
+  play: "M5 3.5v9l7-4.5z",
 };
 
 export type IconName = keyof typeof PATHS;

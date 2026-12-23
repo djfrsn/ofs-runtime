@@ -257,7 +257,9 @@ order:
 - the task id, its status, the plan's digest and who approved it at which gate;
 - the request;
 - a verdict ("All 3 criteria proven by the runtime.", or "2 of 3 ...");
-- a table of the criteria with pass / fail / unproven / needs human / not collected;
+- a table of the criteria with pass / fail / unproven / needs human / not collected; criteria an
+  answer at a gate put in place of the plan's (`ofs answer --criteria`) are listed instead of
+  them, as unproven, until a new plan is recorded;
 - per criterion: the proof type and reason, the repository with base and head commits, each run
   (label, command, exit code, commit, output digest and the output's tail), metric values,
   mutation results, and the evidence files: images inline, videos inline up to 5 MiB (otherwise

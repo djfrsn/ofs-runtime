@@ -8,14 +8,17 @@ import { Tooltip } from "./tooltip.tsx";
 
 type NativeButton = Omit<ComponentPropsWithRef<"button">, "className">;
 
-type ButtonSize = "small" | "large";
+type ButtonSize = "small" | "medium" | "large";
 
 interface ButtonProps extends NativeButton {
   /** `link` looks like a link and stands in a line of text. */
   readonly look?: "primary" | "secondary" | "ghost" | "link";
   /** The lower height, for a bar. */
   readonly dense?: boolean;
-  /** `small` in a card or a row, `large` beside the title of a page. */
+  /**
+   * `small` in a card or a row, `large` beside the title of a page, `medium` beside the title of a
+   * page of one factory, where the design has it lower.
+   */
   readonly size?: ButtonSize;
   /**
    * For a button whose work takes time: false at rest, true while it works. When it is given, the

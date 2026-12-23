@@ -8,12 +8,13 @@ import { answerGate } from "../../runtime/human.js";
 import type { GateSummary } from "../../runtime/records.js";
 import type { Runtime } from "../../runtime/runtime.js";
 import type { CliContext, CliIO } from "../context.js";
+import { readCriteria } from "../criteria-file.js";
 import { EXIT } from "../exit.js";
 import { continueHere } from "../continue.js";
 import { humanTerminal } from "../human-terminal.js";
 import { json, taskName, withRuntime, type NamedTask } from "../shared.js";
 
-/** The choice and the text of an answer, as `answerGate` takes them. */
+/** The choice, the text and the new criteria of an answer, as `answerGate` takes them. */
 type GateAnswer = Parameters<typeof answerGate>[2];
 
 /**
@@ -43,9 +44,11 @@ export async function continueAfter(
   return continueHere(runtime, io, task.id, how.json, how.actor);
 }
 
-/** Options of `ofs answer` that decide who the answer is recorded as. */
+/** Options of `ofs answer`. */
 export interface AnswerOptions {
   text?: string;
+  /** A text file with the criteria that replace the task's, with a choice that sends it back to work. */
+  criteria?: string;
   run: boolean;
   json?: boolean;
   /** `--as <delegate>`: answer as a delegate this machine declares, not as a person. */
@@ -86,6 +89,14 @@ export function answerAction(
     const answer: GateAnswer = {};
     if (choice !== undefined) answer.choice = choice;
     if (opts.text !== undefined) answer.text = opts.text;
+    if (opts.criteria !== undefined) {
+      const read = readCriteria(runtime.cwd, opts.criteria);
+      if (read.criteria === undefined) {
+        io.stderr(`error: --criteria ${read.problem}\n`);
+        return EXIT.usage;
+      }
+      answer.criteria = read.criteria;
+    }
     const gate = recordAnswer(context, runtime, gateId, answer, opts);
     if (opts.json && !opts.run) {
       json(io, { gate });
