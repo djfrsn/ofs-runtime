@@ -1,30 +1,43 @@
 /**
- * The invariant: a person needs a Claude Code sign-in and nothing else to run a factory with
- * every default. No other agent, no other provider's key, no GitHub sign-in and no `gh`.
+ * The invariant: a person who is signed in to ONE supported agent (Claude Code, Codex or
+ * OpenCode) and to nothing else can run a factory with every default. No second agent, no other
+ * provider's key, no GitHub sign-in and no `gh`.
  *
- * Two parts. The static part reads what ships: the runtime's defaults and every example name
- * only the `claude-code` harness, with the one benchmark suite that compares agents listed by
- * name. The smoke test takes the sample factory of the README's quickstart from the request to
- * its end on a machine made to look like one that has Claude Code only: a `PATH` that holds
- * `node`, `npm`, `git` and `sh` and nothing else, an environment without the other providers'
- * keys and without a GitHub token, and a `fetch` that refuses. The scripted fake agent plays
- * every turn, and the mock ACP agent stands in for the Claude adapter where `ofs doctor` opens a
- * session, so no model is called and nothing is spent.
+ * Two parts. The static part reads what ships: the runtime's defaults and every example name the
+ * `claude-code` harness or none, with the one benchmark suite that compares agents listed by
+ * name. The smoke test runs once per built-in harness. It takes the sample factory of the
+ * README's quickstart from the request to its end, through the runner, on a machine made to look
+ * like one that has that agent only: a `PATH` that holds `node`, `npm`, `git` and `sh` and
+ * nothing else, an environment without the providers' keys and without a GitHub token, and a
+ * `fetch` that refuses. The scripted fake agent plays every turn, and the mock ACP agent stands
+ * in for the one agent where `ofs doctor` opens a session, so no model is called and nothing is
+ * spent.
  *
- * What it cannot show: that the real Claude adapter signs in on such a machine, and what a
- * process the runtime starts does on the network (only this process's `fetch` is watched).
+ * What it cannot show:
+ * - that the real agent signs in on such a machine;
+ * - that the agent takes the model the sample factory names. The sample says `model: sonnet`,
+ *   which is Claude Code's name; the fake agent takes any name, so a Codex or OpenCode run passes
+ *   here and would be refused by the real agent until a person changes that one line;
+ * - what a process the runtime starts does on the network (only this process's `fetch` is
+ *   watched).
+ *
+ * For Codex and OpenCode the machine config says `defaultHarness: <agent>`: nothing chooses the
+ * harness from what is installed, so that line is written by hand today.
  */
 import {
   accessSync,
   constants,
   existsSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
+  rmSync,
   symlinkSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { isMap, isScalar, parseDocument, visit, type Document } from "yaml";
 import { z } from "zod";
 import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
@@ -111,13 +124,20 @@ function textOf(node: unknown): string | undefined {
   return text.success ? text.data : undefined;
 }
 
-/** The harness types a file names (`harness: { type }`), other than Claude Code's. */
+/** The harnesses a file names, other than Claude Code's. */
 function otherHarnesses(file: string): string[] {
   const types = new Set<string>();
   visit(yamlOf(file), {
     Pair(_, pair) {
-      if (textOf(pair.key) !== "harness" || !isMap(pair.value)) return;
-      const type = textOf(pair.value.get("type", true));
+      // A worker's or a suite's `harness: { type }`, and the `adapter` of a reviewer
+      // configuration or a role mapping.
+      const key = textOf(pair.key);
+      const type =
+        key === "harness" && isMap(pair.value)
+          ? textOf(pair.value.get("type", true))
+          : key === "adapter"
+            ? textOf(pair.value)
+            : undefined;
       if (type !== undefined && type !== CLAUDE_CODE) types.add(type);
     },
   });
@@ -136,7 +156,7 @@ function keysOf(file: string): Set<string> {
   return keys;
 }
 
-describe("the defaults name only Claude Code", () => {
+describe("the defaults name the claude-code harness or none", () => {
   it("the runtime's default harness is claude-code, and a new machine config maps no role and declares no identity", () => {
     expect(DEFAULT_HARNESS_TYPE).toBe(CLAUDE_CODE);
     const config = defaultConfig();
@@ -218,28 +238,45 @@ function onPath(name: string): string {
 }
 
 /**
- * The environment of a machine that has Claude Code only: a `PATH` of one folder that links to
- * `node`, `npm`, `git` and `sh`, and none of the other credentials' names.
+ * The environment of a machine that has one agent only: a `PATH` of one folder that links to
+ * `node`, `npm`, `git` and `sh`, and none of the credentials' names. The agent itself is the mock
+ * agent of the machine config (`homeWithOnly`), as the real one would be a program on `PATH`.
  */
-function claudeCodeOnlyEnv(): NodeJS.ProcessEnv {
-  const bin = temp("bin");
-  symlinkSync(process.execPath, join(bin, "node"));
-  for (const program of ["npm", "git", "sh"])
-    symlinkSync(onPath(program), join(bin, program));
-  const env: NodeJS.ProcessEnv = { PATH: bin };
+function oneAgentEnv(): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { PATH: toolsOnly() };
   for (const name of OTHER_CREDENTIALS) env[name] = undefined;
   return env;
 }
 
+let tools: string | undefined;
+
+/** The folder of links, made once for this file: a program started from a new path costs the machine an assessment (docs/quality.md). */
+function toolsOnly(): string {
+  if (tools !== undefined) return tools;
+  const bin = mkdtempSync(join(tmpdir(), "ofs-one-harness-bin-"));
+  symlinkSync(process.execPath, join(bin, "node"));
+  for (const program of ["npm", "git", "sh"])
+    symlinkSync(onPath(program), join(bin, program));
+  tools = bin;
+  return bin;
+}
+
+afterAll(() => {
+  if (tools !== undefined) rmSync(tools, { recursive: true, force: true });
+});
+
 /**
- * A home with the default machine config, but for one thing: the `claude-code` adapter starts the
- * mock ACP agent, so `ofs doctor`'s sign-in check opens a session without the real agent.
+ * A home whose machine config is the default one, but for two things. `harness` is the default
+ * harness, which is what a person with that agent alone writes (for `claude-code` it is the
+ * default already). And that adapter starts the mock ACP agent, so `ofs doctor`'s sign-in check
+ * opens a session without the real agent.
  */
-function homeWithMockClaude(): string {
+function homeWithOnly(harness: string): string {
   const home = temp("home");
   const config = defaultConfig();
+  config.defaultHarness = harness;
   config.adapters = {
-    [CLAUDE_CODE]: {
+    [harness]: {
       command: process.execPath,
       args: [MOCK_AGENT],
       env: { MOCK_STATE_DIR: temp("state") },
@@ -313,26 +350,33 @@ const doctorSchema = z.looseObject({
 });
 
 const eventSchema = z.looseObject({ type: z.string() });
+const shownSchema = z.looseObject({ status: z.string() });
 
-describe("a machine with Claude Code only", () => {
+const HARNESSES = Object.keys(builtinAdapters()).toSorted();
+
+describe("a machine with one agent only", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
+  it("the built-in harnesses are the three the smoke test runs on", () => {
+    expect(HARNESSES).toEqual([CLAUDE_CODE, "codex", "opencode"]);
+  });
+
   // The folder of links is how the other programs are kept off PATH; Windows has no such links
   // without a privilege, and the static checks above run there.
-  it.skipIf(process.platform === "win32")(
-    "takes the sample factory from the request to its end, and ofs doctor calls it ready",
-    async () => {
+  it.skipIf(process.platform === "win32").each(HARNESSES)(
+    "with %s alone: ofs doctor calls the machine ready, and the sample factory runs from the request to its end",
+    async (harness) => {
       const fetched = vi.fn(() => {
         throw new Error("the test refuses every request to the network");
       });
       vi.stubGlobal("fetch", fetched);
-      const env = claudeCodeOnlyEnv();
+      const env = oneAgentEnv();
       const bin = env["PATH"] ?? "";
       for (const program of OTHER_PROGRAMS)
         expect(existsSync(join(bin, program)), program).toBe(false);
-      const home = homeWithMockClaude();
+      const home = homeWithOnly(harness);
       const repo = demoApp();
       const drivers = fakeDrivers(SAMPLE_RULES);
       const opts = { home, env, driverFactory: drivers.factory };
@@ -344,17 +388,20 @@ describe("a machine with Claude Code only", () => {
       );
       expect(registered.code, registered.out + registered.err).toBe(0);
 
-      // `ofs doctor`, sign-in check included: ready, and nothing it lacks is called a failure.
+      // `ofs doctor`, sign-in check included: ready. The one agent is the only one a session is
+      // opened for, and nothing the machine lacks is called a failure.
       const doctor = await cli(["doctor", "--json"], opts);
       expect(doctor.code, doctor.out + doctor.err).toBe(0);
       const report = parseJson(doctorSchema, doctor.out);
       expect(report.ok).toBe(true);
       expect(report.checks.filter((c) => c.status === "fail")).toEqual([]);
       expect(report.sessions).toEqual([
-        expect.objectContaining({ adapter: CLAUDE_CODE, ok: true, used: true }),
+        expect.objectContaining({ adapter: harness, ok: true, used: true }),
       ]);
-      // The other agents are not installed, and that is said without failing: no factory uses them.
-      for (const other of ["codex", "opencode"]) {
+      // The agents that come as programs and are not installed are said to be missing without
+      // failing: no factory uses them. (Claude Code's adapter is part of this package, so it is
+      // always found; unused, it is not asked to sign in.)
+      for (const other of ["codex", "opencode"].filter((h) => h !== harness)) {
         const check = report.checks.find((c) => c.check === `adapter ${other}`);
         expect(check?.status, other).toBe("warn");
         expect(check?.detail, other).toContain(
@@ -366,28 +413,40 @@ describe("a machine with Claude Code only", () => {
         report.checks.filter((c) => /delivery|identity|stacks/.test(c.check)),
       ).toEqual([]);
 
-      // The request, from inside the checkout; the task stops at the plan's gate.
-      const run = await cli(
-        ["run", "Add a function farewell(name) to greet.js, with a test."],
+      // The request, from inside the checkout, queued for the runner.
+      const queued = await cli(
+        [
+          "run",
+          "Add a function farewell(name) to greet.js, with a test.",
+          "--detach",
+        ],
         { ...opts, cwd: repo },
       );
-      expect(run.code, run.out + run.err).toBe(0);
-      const task = taskIdFrom(run.out);
-      expect(run.out).toContain(`task ${task} waits at a gate`);
+      expect(queued.code, queued.out + queued.err).toBe(0);
+      const task = taskIdFrom(queued.out);
 
-      // A person approves the plan; implement, the check, the review and the report follow.
+      // The runner takes it to the plan's gate, and a person approves the plan.
+      const first = await cli(["start", "--drain"], opts);
+      expect(first.code, first.out + first.err).toBe(0);
+      const gates = await cli(["gates"], opts);
+      expect(gates.code, gates.out + gates.err).toBe(0);
       const answered = await cli(
-        ["answer", gateIdFrom(run.out), "approve"],
+        ["answer", gateIdFrom(gates.out), "approve", "--no-run"],
         opts,
       );
       expect(answered.code, answered.out + answered.err).toBe(0);
-      expect(answered.out).toContain("check tests: passed");
-      expect(answered.out).toContain(`task ${task} completed`);
 
-      // Every turn was a Claude Code turn, and every stage of the path had one.
+      // The runner again: implement, the check, the review and the report.
+      const second = await cli(["start", "--drain"], opts);
+      expect(second.code, second.out + second.err).toBe(0);
+      const shown = await cli(["show", task, "--json"], opts);
+      expect(shown.code, shown.out + shown.err).toBe(0);
+      expect(parseJson(shownSchema, shown.out).status).toBe("completed");
+
+      // Every turn was a turn of the one agent, and every stage of the path had one.
       const calls = drivers.calls();
       expect(new Set(calls.map((c) => c.worker.harness.type))).toEqual(
-        new Set([CLAUDE_CODE]),
+        new Set([harness]),
       );
       expect(
         calls.filter((c) => c.kind === "stage").map((c) => c.meta.stage),
@@ -406,6 +465,7 @@ describe("a machine with Claude Code only", () => {
         .split("\n")
         .map((line) => parseJson(eventSchema, line).type);
       expect(types).toContain("task.completed");
+      expect(types).toContain("check.ran");
       expect(types.filter((t) => /^(?:deliver|review\.post)/.test(t))).toEqual(
         [],
       );

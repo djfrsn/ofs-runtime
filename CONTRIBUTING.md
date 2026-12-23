@@ -74,13 +74,14 @@ task itself.
 
 - **Design against the principles.** [`docs/principles.md`](docs/principles.md) says what the
   project is (a small core others build on), how it behaves and who it is for. A change that gives one up says so in `docs/decisions.md`.
-- **A Claude Code sign-in is enough.** With every default, a person who is signed in to Claude
-  Code and to nothing else can register a factory, start the runner and take a task from the
-  request to its end, review included. Another agent, another provider's key, `gh`, a GitHub
-  sign-in or App and anything fetched from a network may be used when a factory or the machine
-  config names it, and is never needed by a default or called a failure by `ofs doctor` when it
-  is absent. `test/runtime/claude-code-only.test.ts` runs the sample factory on such a machine;
-  a file under `examples/` that names another harness is listed there.
+- **One signed-in agent is enough.** With every default, a person who is signed in to one
+  supported agent (Claude Code, Codex or OpenCode) and to nothing else can register a factory,
+  start the runner and take a task from the request to its end, review included. A second agent,
+  another provider's key, `gh`, a GitHub sign-in or App and anything fetched from a network may
+  be used when a factory or the machine config names it; none is needed by a default, and
+  `ofs doctor` calls none a failure when it is absent and unused.
+  `test/runtime/one-harness.test.ts` runs the sample factory on such a machine once per built-in
+  harness; a file under `examples/` that names a harness other than the default is listed there.
 - **Know the direction.** [`docs/design/direction.md`](docs/design/direction.md) holds the
   decided direction and words; a page of the control room or a plugin's view follows
   [`docs/design/language.md`](docs/design/language.md).
