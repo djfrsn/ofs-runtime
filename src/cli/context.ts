@@ -1,6 +1,7 @@
 import type { Command } from "commander";
 import type { PluginLimits } from "../plugins/connection.js";
 import type { Supervision } from "./actions/supervise.js";
+import type { DeliveryRule } from "../plugins/extension-store.js";
 import type { RuntimeOptions } from "../runtime/runtime.js";
 
 export interface CliIO {
@@ -22,6 +23,8 @@ export interface CliOptions {
   serve?: Supervision;
   /** The deadlines and sizes a plugin is held to. Default `PLUGIN_LIMITS`. */
   pluginLimits?: PluginLimits;
+  /** How deliveries to plugins are bounded and retried. Default `DELIVERY_RULE`. */
+  deliveryRule?: DeliveryRule;
 }
 
 /** The runtime options of one invocation: `runtime`, with `env` and `cwd` when they are set. */

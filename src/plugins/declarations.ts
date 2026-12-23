@@ -64,7 +64,7 @@ function viewProblems(
  */
 export function checkDeclarations(
   given: unknown,
-  plugin: Pick<PluginManifest, "id" | "permissions">,
+  plugin: Pick<PluginManifest, "id" | "permissions" | "events">,
 ): Declarations {
   const read = declarationsSchema.safeParse(given);
   if (!read.success)
@@ -87,7 +87,13 @@ export function checkDeclarations(
     );
   const jobIds = declared.jobs.map((job) => job.id);
   const viewIds = declared.views.map((view) => view.id);
+  const named = plugin.events.map((event) => event.type);
+  const unnamed = declared.events.filter((type) => !named.includes(type));
   const problems = [
+    ...unnamed.map(
+      (type) =>
+        `events: declares ${type}, which the manifest's "events" do not name`,
+    ),
     ...repeated("events", declared.events),
     ...repeated("jobs", jobIds),
     ...repeated("views", viewIds),

@@ -178,6 +178,7 @@ const KEYS = {
   ],
   "task.ended": [...EVERY, "outcome", "resolved"],
   "gate.answered": [...EVERY, "answeredBy", "choice", "gate", "stage"],
+  "gate.opened": [...EVERY, "gate", "stage"],
 };
 
 const Line = z.strictObject({ cursor: z.string(), event: z.unknown() });
@@ -283,6 +284,15 @@ describe("one task, created, delivered twice, its gate answered by a delegate, e
     expect(home.read({ types })).toEqual(
       home.read().filter((e) => types.includes(e.event.type)),
     );
+    // An experimental type is for a reader who names it.
+    expect(home.read().map((e) => e.event.type)).not.toContain("gate.opened");
+    const gates = home.read({ types: ["gate.opened", "gate.answered"] });
+    expect(gates.map((e) => [e.event.type, e.event.version])).toEqual([
+      ["gate.opened", 0],
+      ["gate.answered", 1],
+      ["gate.opened", 0],
+      ["gate.answered", 1],
+    ]);
     expect(home.read({ types: ["plugin.unknown"] })).toEqual([]);
     expect(home.read({ types: [] })).toEqual([]);
   });
@@ -332,7 +342,12 @@ describe("the fixture home", () => {
         const { env, manifest } = fixture;
         const factories = readConfig(env).factories;
         const read = factories.map((factory) =>
-          readPublished(factory, { limit: 10_000, env }),
+          // Every type, the experimental ones too: a read that names none gets the stable ones.
+          readPublished(factory, {
+            limit: 10_000,
+            env,
+            types: PUBLISHED_TYPES,
+          }),
         );
         const events = read.flat().map((e) => e.event);
         for (const event of events)

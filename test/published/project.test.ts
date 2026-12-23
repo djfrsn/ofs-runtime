@@ -12,6 +12,7 @@ import type { EventType, OfsEvent, PayloadMap } from "../../src/exec/events.js";
 import type { Position } from "../../src/exec/position.js";
 import {
   PUBLISHED_SCHEMAS,
+  PUBLISHED,
   PUBLISHED_TYPES,
 } from "../../src/published/events.js";
 import { projectTask } from "../../src/published/project.js";
@@ -160,21 +161,36 @@ describe("the projection", () => {
 
   it("publishes a choice only when the gate declares it", () => {
     const choiceOf = (gate: OfsEvent) => {
-      const [, last] = publishedOf(
+      const all = publishedOf(
         created(),
         gate,
         answer({ choice: "approve", text: "private words" }),
       );
-      expect(JSON.stringify(last)).not.toContain("private");
+      const last = all.at(-1);
+      expect(JSON.stringify(all)).not.toContain("private");
+      // Experimental: the gate that opened, without its prompt and what was presented.
+      expect(all[1]).toEqual({
+        type: "gate.opened",
+        task: TASK,
+        gate: "ship",
+        stage: "implement",
+      });
       return last?.type === "gate.answered" ? last.choice : "no event";
     };
     expect(choiceOf(opened(["approve", "reject"]))).toBe("approve");
     expect(choiceOf(opened())).toBeUndefined();
   });
 
+  it("publishes nothing for an opening without a stage, and still reads its answers", () => {
+    const { stage: _stage, ...bare } = opened(["approve"]);
+    const all = publishedOf(created(), bare, answer({ choice: "approve" }));
+    expect(all.map((e) => e.type)).toEqual(["task.created", "gate.answered"]);
+    expect(all.at(-1)).toMatchObject({ choice: "approve" });
+  });
+
   it("names who answered from an old log too, and invents no name", () => {
     const by = (payload: Partial<PayloadMap["gate.answered"]>) => {
-      const [, last] = publishedOf(created(), opened(), answer(payload));
+      const last = publishedOf(created(), opened(), answer(payload)).at(-1);
       return last?.type === "gate.answered" ? last.answeredBy : undefined;
     };
     expect(by({})).toEqual({ kind: "person" });
@@ -245,11 +261,15 @@ describe("docs/published-events.md", () => {
     expect(schemas).toHaveLength(PUBLISHED_TYPES.length);
     for (const [i, type] of PUBLISHED_TYPES.entries()) {
       const schema = present(schemas[i], `the schema of ${type}`);
+      const { version, stability } = PUBLISHED[type];
       expect(schema.properties).toMatchObject({
         type: { const: type },
-        version: { const: 1 },
+        version: { const: version },
       });
-      const own = documented(`\`${type}\`, version 1\n`);
+      // An experimental type says so in its heading, and is version 0; a stable one is neither.
+      expect(stability === "experimental").toBe(version === 0);
+      const marked = stability === "experimental" ? " (experimental)" : "";
+      const own = documented(`\`${type}\`, version ${version}${marked}\n`);
       expect(
         Object.fromEntries([...common, ...own]),
         `the fields of ${type}`,
@@ -257,6 +277,7 @@ describe("docs/published-events.md", () => {
     }
     const headings = [...doc.matchAll(/^## `([\w.]+)`, version/gm)];
     expect(headings.map((m) => m[1])).toEqual(PUBLISHED_TYPES);
+    expect(Object.keys(PUBLISHED)).toEqual(PUBLISHED_TYPES);
     expect(doc).toContain("## Compatibility");
   });
 });

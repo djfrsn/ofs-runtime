@@ -3,21 +3,23 @@ import { createInterface } from "node:readline";
 import type { Readable, Writable } from "node:stream";
 import { isObject, isString, stringList } from "../../load/json.js";
 import type { Json, JsonObject } from "../../model/types.js";
+import type { PublishedEvent } from "../../published/events.js";
 import {
   API_VERSION,
   type Declarations,
+  type DeliveryAnswer,
   type EventType,
   type FactoryIdentity,
   type JobDeclaration,
+  type PluginRecord,
   type ViewDeclaration,
 } from "../protocol.js";
 
-/** An event as a handler will get it; its other fields are typed here once events are delivered. */
-interface PluginEvent {
-  readonly type: EventType;
-}
+/** What a handler may give back: nothing, or records for the host to keep. */
+type Handled = void | PluginRecord | readonly PluginRecord[];
 
-type EventHandler = (event: PluginEvent) => void | Promise<void>;
+/** Called once for each delivered event of its type, in the order of the factory's log. */
+type EventHandler = (event: PublishedEvent) => Handled | Promise<Handled>;
 
 interface PluginJob extends JobDeclaration {
   /** Not called yet: the host does not run jobs. */
@@ -31,7 +33,10 @@ export interface PluginContext {
   /** The permissions granted. */
   readonly permissions: readonly string[];
   readonly events: {
-    /** The handler is not called yet: the host does not deliver events. */
+    /**
+     * The type has to be one the manifest's `events` name. An event may be delivered again
+     * (docs/plugins.md, "Deliveries"), so a handler does the same when it sees one twice.
+     */
     subscribe(type: EventType, handler: EventHandler): void;
   };
   readonly jobs: { register(job: PluginJob): void };
@@ -52,6 +57,10 @@ interface Wires {
 }
 
 const REGISTER_ID = "register";
+
+/** The host sends published events, each checked against its schema; this looks at the type only. */
+const isPublished = (event: Json): event is Json & PublishedEvent =>
+  isObject(event) && isString(event["type"]);
 
 /** Everything `activate` declared, with the functions that will handle it. */
 class Activation implements PluginContext {
@@ -84,6 +93,17 @@ class Activation implements PluginContext {
     this.permissions = stringList(params["permissions"]);
   }
 
+  /** Runs the handlers of a delivery's events, one after the other, and gathers their records. */
+  async deliver(events: readonly Json[]): Promise<PluginRecord[]> {
+    const records: PluginRecord[] = [];
+    for (const event of events) {
+      if (!isPublished(event)) continue;
+      const handled = await this.handlers.get(event.type)?.(event);
+      if (handled !== undefined) records.push(...[handled].flat());
+    }
+    return records;
+  }
+
   /** The parameters of `register`: the declarations, without their functions. */
   declarations(): Declarations {
     return {
@@ -96,7 +116,7 @@ class Activation implements PluginContext {
 
 /** A message to the host, without the field every one has. */
 type Message =
-  | { id: Json; result: Json }
+  | { id: Json; result: Json | DeliveryAnswer }
   | { id: Json; error: { code: number; message: string } }
   | { id: string; method: string; params: Declarations };
 
@@ -111,6 +131,8 @@ export function serve(definition: PluginDefinition, wires: Wires): void {
     wires.errors.write(`${text}\n`, () => wires.exit(1));
   };
 
+  let activation: Activation | undefined;
+
   const initialize = async (id: Json, given: Json | undefined) => {
     const params = isObject(given) ? given : {};
     if (params["apiVersion"] !== API_VERSION) {
@@ -119,10 +141,24 @@ export function serve(definition: PluginDefinition, wires: Wires): void {
       return;
     }
     send({ id, result: { apiVersion: API_VERSION } });
-    const activation = new Activation(params);
-    await definition.activate(activation);
-    const declared = activation.declarations();
-    send({ id: REGISTER_ID, method: "register", params: declared });
+    const starting = new Activation(params);
+    await definition.activate(starting);
+    activation = starting;
+    send({
+      id: REGISTER_ID,
+      method: "register",
+      params: starting.declarations(),
+    });
+  };
+
+  const deliver = async (id: Json, given: Json | undefined) => {
+    const events = isObject(given) ? given["events"] : undefined;
+    if (activation === undefined || !Array.isArray(events)) {
+      const message = "events.deliver needs events, after initialize";
+      send({ id, error: { code: -32602, message } });
+      return;
+    }
+    send({ id, result: { records: await activation.deliver(events) } });
   };
 
   const take = async (line: string) => {
@@ -130,6 +166,7 @@ export function serve(definition: PluginDefinition, wires: Wires): void {
     if (!isObject(message)) return;
     const { id = null, method, error } = message;
     if (method === "initialize") await initialize(id, message["params"]);
+    else if (method === "events.deliver") await deliver(id, message["params"]);
     else if (method === "shutdown")
       send({ id, result: null }, () => wires.exit(0));
     else if (isString(method))
