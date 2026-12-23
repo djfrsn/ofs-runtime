@@ -8,7 +8,7 @@ import { join } from "node:path";
 import type { Page } from "playwright";
 import { chromium, type Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { ANSWER_PATH } from "../../../src/app/act.js";
+import { ANSWER_PATH, START_PATH } from "../../../src/app/act.js";
 import {
   answers,
   atShipGate,
@@ -17,7 +17,7 @@ import {
   room,
 } from "../../app/act-helpers.js";
 import { cli, fakeDrivers } from "../../runtime/helpers.js";
-import { REWORK, waiting } from "../../runtime/rework-helpers.js";
+import { NEW, OLD, REWORK, waiting } from "../../runtime/rework-helpers.js";
 import { SHOTS } from "../helpers.js";
 
 /** The page as built (`npm run test:browser` builds first). */
@@ -192,5 +192,117 @@ describe("a gate answered from the page", () => {
       true,
     );
     expect(await answers(g)).toEqual([]);
+  });
+});
+
+describe("the criteria at a gate", () => {
+  it("the criteria are changed one by one in the form, and go with the answer that sends the task back", async () => {
+    const second = "Given no name, it says so.";
+    const w = await waiting({ given: [OLD, second] });
+    const g = { ...w, factory: "review-test" };
+    await atGate(g, async ({ page, changing }) => {
+      const criteria = gate(page).getByRole("group", {
+        name: "Acceptance criteria",
+      });
+      // Under `ship`, which goes on, the task's criteria are not the answer's to change.
+      expect(await criteria.count()).toBe(0);
+      await gate(page).getByRole("radio", { name: "rework" }).check({
+        force: true,
+      });
+      await expect.poll(() => criteria.innerText()).toContain(OLD);
+      await criteria.getByRole("button", { name: "Remove AC1" }).click();
+      await criteria.getByRole("button", { name: "Change AC2" }).click();
+      await criteria
+        .getByLabel("The words of AC2")
+        .fill("Given no name, it asks.");
+      await criteria.getByRole("button", { name: "Done" }).click();
+      await criteria.getByLabel("Add a criterion").fill(NEW);
+      await criteria.getByRole("button", { name: "Add" }).click();
+      await expect
+        .poll(() => criteria.innerText())
+        .toContain("3 changes go with the answer.");
+      await shot(page, "criteria");
+      await answer(page).click();
+      await gate(page).waitFor({ state: "detached" });
+      expect(changing).toEqual([`POST ${ANSWER_PATH}`]);
+    });
+    expect(await answers(g)).toEqual([
+      expect.objectContaining({
+        choice: "rework",
+        criteria: [
+          { id: "AC2", text: "Given no name, it asks." },
+          { id: "AC3", text: NEW },
+        ],
+        criteriaOps: [
+          { op: "remove", id: "AC1" },
+          { op: "change", id: "AC2", text: "Given no name, it asks." },
+          { op: "add", id: "AC3", text: NEW },
+        ],
+        actor: { kind: "person", name: "sam", via: "control-room" },
+      }),
+    ]);
+    // The stage the task goes back to is given the list as it now is.
+    const on = await w.run(["resume", w.taskId], PERSON);
+    expect(on.code, on.err).toBe(0);
+    expect(w.prompts("implement")[1]).toContain(NEW);
+    expect(w.prompts("implement")[1]).not.toContain(OLD);
+  });
+});
+
+describe("a task started from the page", () => {
+  it("a click on Start task queues it as the person, with its key and criteria, and the page goes to it", async () => {
+    const g = await atShipGate("click-start");
+    const r = await room(g.home, PERSON, { webRoot: PAGE });
+    const context = await browser.newContext({
+      viewport: { width: 1332, height: 1100 },
+    });
+    try {
+      const page = await context.newPage();
+      const changing: string[] = [];
+      page.on("request", (request) => {
+        if (request.method() !== "GET")
+          changing.push(
+            `${request.method()} ${new URL(request.url()).pathname}`,
+          );
+      });
+      const factory = g.taskId;
+      await page.goto(`${r.origin}/`);
+      await page.getByRole("link", { name: "New task" }).first().click();
+      await page.getByLabel("Request").fill("Make the greeting kinder");
+      await page.getByLabel("Ticket").fill("X-kinder");
+      await page
+        .getByLabel("Criteria")
+        .fill("1. It names the reader\n2. No test is removed");
+      await shot(page, "start-typed");
+      await page.getByRole("button", { name: "Start task" }).click();
+      await page.waitForURL(/\/tasks\/t-/);
+      const started = new URL(page.url()).pathname.split("/").at(-1) ?? "";
+      expect(started).not.toBe(factory);
+      await expect
+        .poll(() => page.locator("main").innerText())
+        .toMatch(/Make the greeting kinder/);
+      await shot(page, "start-queued");
+      expect(changing).toEqual([`POST ${START_PATH}`]);
+      const log = await cli(["log", started, "--json"], { home: g.home });
+      const created = JSON.parse(log.out.split("\n")[0] ?? "{}");
+      expect(created.payload).toMatchObject({
+        request: "Make the greeting kinder",
+        ticket: "X-kinder",
+        criteria: [
+          { id: "AC1", text: "It names the reader" },
+          { id: "AC2", text: "No test is removed" },
+        ],
+        actor: { kind: "person", name: "sam", via: "control-room" },
+      });
+      // Queued and no further: the server ran nothing of it.
+      expect(
+        log.out
+          .trim()
+          .split("\n")
+          .some((l) => l.includes('"stage.')),
+      ).toBe(false);
+    } finally {
+      await context.close();
+    }
   });
 });

@@ -49,7 +49,7 @@ test("the page has one title, its own, and the frame draws none over it", async 
   expect(document.title).toContain("New task");
 });
 
-const FIELDS = ["Ticket", "Name", "Criteria file"];
+const FIELDS = ["Ticket", "Name", "Criteria"];
 const shown = () =>
   FIELDS.filter((name) => within(main()).queryByLabelText(name) !== null);
 
@@ -92,10 +92,12 @@ test("the command is built from what is typed, as it is typed", async () => {
   );
   type("Ticket", "X-gift");
   type("Name", "Gift message");
-  type("Criteria file", "docs/gift criteria.txt");
+  // The page holds criteria as text and the command reads a file: the command says where it goes.
+  type("Criteria", "1. The message is printed on the slip");
   expect(command()).toBe(
-    "ofs run 'Add a gift message' --factory storefront-00000001 --ticket X-gift --name 'Gift message' --criteria 'docs/gift criteria.txt'",
+    "ofs run 'Add a gift message' --factory storefront-00000001 --ticket X-gift --name 'Gift message' --criteria '<a file with the criteria>'",
   );
+  expect(main().textContent).toContain("save them to one");
   type("Request", "");
   expect(command()).toBeUndefined();
   expect(shown()).toEqual(FIELDS);
@@ -148,7 +150,7 @@ test("a file is attached by its path, shown in the box, and taken away again", a
   );
 });
 
-test("what the control room cannot do yet is drawn off, and does nothing", async () => {
+test("what the control room cannot do is drawn off, and does nothing; a server without acting routes starts no task", async () => {
   await open("empty");
   type("Request", "Fix the login");
   const off = [
@@ -168,8 +170,104 @@ test("what the control room cannot do yet is drawn off, and does nothing", async
   for (const name of off) fireEvent.click(button(name));
   expect(main().textContent).toBe(before);
   expect(screen.queryByRole("dialog")).toBeNull();
-  // The button that will start the task is off however much is written.
+  // On a server that cannot act the button is off however much is written, and nothing is sent.
   expect(button("Start task").getAttribute("aria-disabled")).toBe("true");
+  expect(main().textContent).toContain(
+    "This control room's server cannot start a task. Run this in your terminal:",
+  );
+});
+
+test("Start task sends what was typed, once, and the page goes to the task", async () => {
+  const server = await open("starts");
+  expect(button("Start task").getAttribute("aria-disabled")).toBe("true");
+  type("Request", "  Add a gift message ");
+  expect(button("Start task").getAttribute("aria-disabled")).toBeNull();
+  expect(main().textContent).toContain("Start task queues it for the runner");
+  type("Ticket", " X-gift ");
+  type("Criteria", "1. Printed on the slip\n2. At most 200 characters");
+  fireEvent.click(button("Start task"));
+  fireEvent.click(button("Start task"));
+  await pass();
+  expect(server.sent).toEqual([
+    [
+      "/api/act/start",
+      {
+        factory: "storefront-00000001",
+        request: "Add a gift message",
+        ticket: "X-gift",
+        criteria: "1. Printed on the slip\n2. At most 200 characters",
+      },
+    ],
+  ]);
+  expect(server.services.addresses.current()).toBe(
+    "/storefront-00000001/tasks/t-made01",
+  );
+});
+
+test("a task that is queued with no runner alive says so as the page goes to it", async () => {
+  const server = await open("starts-no-runner");
+  type("Request", "Add a gift message");
+  fireEvent.click(button("Start task"));
+  await pass();
+  expect(document.body.textContent).toContain("No runner is alive");
+  expect(document.body.textContent).toContain("ofs start");
+  expect(server.services.addresses.current()).toContain("/tasks/t-made01");
+});
+
+test("while the server has not answered, the button is busy and sends nothing more", async () => {
+  const server = await open("starting");
+  type("Request", "Add a gift message");
+  fireEvent.click(button("Start task"));
+  await pass();
+  expect(button("Start task").getAttribute("aria-busy")).toBe("true");
+  fireEvent.click(button("Start task"));
+  await pass();
+  expect(server.sent).toHaveLength(1);
+  expect(server.services.addresses.current()).toContain("/new-task");
+});
+
+test("a start the server refuses is said under the fields in its words, and can be sent again", async () => {
+  const server = await open("start-refused");
+  type("Request", "Add a gift message");
+  fireEvent.click(button("Start task"));
+  await pass();
+  const refused = within(main()).getByRole("alert");
+  expect(refused.textContent).toContain("The task was not started");
+  expect(refused.textContent).toContain("requires acceptance criteria");
+  expect(server.services.addresses.current()).toContain("/new-task");
+  expect(button("Start task").getAttribute("aria-busy")).toBeNull();
+  fireEvent.click(button("Start task"));
+  await pass();
+  expect(server.sent).toHaveLength(2);
+});
+
+test("a problem in a field, an attached file and a read-only server each turn the button off and say why", async () => {
+  const server = await open("starts");
+  type("Request", "Fix the login");
+  type("Ticket", "t-k3m9qa");
+  expect(button("Start task").getAttribute("aria-disabled")).toBe("true");
+  type("Ticket", "");
+  fireEvent.click(button("Attach a file"));
+  await pass();
+  const dialog = screen.getByRole("dialog", { name: "Attach a file" });
+  fireEvent.change(within(dialog).getByLabelText("Path of the file"), {
+    target: { value: "notes.md" },
+  });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Attach" }));
+  expect(button("Start task").getAttribute("aria-disabled")).toBe("true");
+  expect(main().textContent).toContain(
+    "a task with attached files starts from your terminal",
+  );
+  fireEvent.click(button("Start task"));
+  await pass();
+  expect(server.sent).toEqual([]);
+  cleanup();
+
+  await open("read-only");
+  type("Request", "Fix the login");
+  expect(button("Start task").getAttribute("aria-disabled")).toBe("true");
+  expect(main().textContent).toContain("--read-only");
+  expect(command()).toContain("ofs run 'Fix the login'");
 });
 
 test.each([

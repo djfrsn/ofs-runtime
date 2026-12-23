@@ -1,6 +1,6 @@
 /**
- * How the page acts: who it acts as (`/api/session`), what that session may do at a gate, and the
- * one act there is, answering a gate. What is sent and what comes back are read by the schema the
+ * How the page acts: who it acts as (`/api/session`), what that session may do at a gate, and
+ * its acts: answering a gate, starting a task. What is sent and what comes back are read by the schema the
  * server reads them by (`src/app/act.ts`). An act is a POST with the session's token; every other
  * request of the page is a GET (`reads.ts`).
  */
@@ -15,10 +15,18 @@ import {
   Refused,
   Session,
   SESSION_PATH,
+  START_PATH,
+  type StartBody,
+  Started,
+  TASK_ACT_PATH,
+  TASK_RIGHTS_PATH,
+  type TaskAct,
+  TaskRights,
+  Acted,
 } from "../../../src/app/act.ts";
 import type { Ask } from "./reads.ts";
 
-export type { AnswerBody, GateRights };
+export type { AnswerBody, GateRights, StartBody, TaskAct, TaskRights };
 
 /** How the page sends an act to its server: the path, the session's token, and the body as JSON. */
 export type Send = (
@@ -74,6 +82,23 @@ export const gateRightsQuery = (
     meta: { follows: [{ factory, kind: `task:${task}` }] },
   });
 
+/** What the session may do with one task. Every event of the task makes it stale. */
+export const taskRightsQuery = (ask: Ask, factory: string, task: string) =>
+  queryOptions({
+    queryKey: ["task-rights", task],
+    queryFn: async (): Promise<TaskRights> => {
+      const reply = await ask(
+        `${TASK_RIGHTS_PATH}/${encodeURIComponent(task)}`,
+      );
+      const no = { may: false, reason: NO_ACTS } as const;
+      if (reply.status === 404) return { person: no, accept: no };
+      if (!reply.ok)
+        throw new Error(`the task's rights answered ${reply.status}`);
+      return TaskRights.parse(await reply.json());
+    },
+    meta: { follows: [{ factory, kind: `task:${task}` }] },
+  });
+
 /** An act the server refused, or could not be asked: its reason, and the command that does the same. */
 export class ActRefused extends Error {
   readonly command: string | undefined;
@@ -102,17 +127,23 @@ interface Acting {
 }
 
 /**
- * Sends an answer to a gate. A server that was started again has another token, so an answer it
- * refuses is sent once more when the session, asked again, gives another one. Throws `ActRefused`
- * with the server's reason.
+ * Sends one act and returns the server's answer as JSON. A server that was started again has
+ * another token, so an act it refuses is sent once more when the session, asked again, gives
+ * another one. Throws `ActRefused` with the server's reason.
  */
-export async function sendAnswer(
+export async function sendAct<Said>(
   { ask, send, client }: Acting,
-  body: AnswerBody,
-): Promise<Answered> {
+  act: {
+    readonly path: string;
+    readonly body: unknown;
+    /** Reads the server's answer by the schema the server writes it by. */
+    readonly said: { parse(json: unknown): Said };
+  },
+): Promise<Said> {
+  const { path, body } = act;
   const post = async (token: string) => {
     try {
-      return await send(ANSWER_PATH, token, body);
+      return await send(path, token, body);
     } catch {
       throw new ActRefused("The control room's server does not answer.");
     }
@@ -128,5 +159,30 @@ export async function sendAnswer(
       reply = await post(again.token);
   }
   if (!reply.ok) throw await refusalOf(reply);
-  return Answered.parse(await reply.json());
+  return act.said.parse(await reply.json());
+}
+
+/** Sends an answer to a gate. */
+export const sendAnswer = (acting: Acting, body: AnswerBody) =>
+  sendAct(acting, { path: ANSWER_PATH, body, said: Answered });
+
+/** Sends a task to start: the server queues it, and says which task it is. */
+export const sendStart = (acting: Acting, body: StartBody) =>
+  sendAct(acting, { path: START_PATH, body, said: Started });
+
+/** One of a person's commands, without the task it is for. */
+export type TaskCommand = TaskAct extends infer One
+  ? One extends TaskAct
+    ? Omit<One, "task">
+    : never
+  : never;
+
+/** Gives one of a person's commands for a task: the address names the command, the body the rest. */
+export function sendTaskAct(acting: Acting, task: string, given: TaskCommand) {
+  const { act, ...rest } = given;
+  return sendAct(acting, {
+    path: `${TASK_ACT_PATH}/${act}`,
+    body: { ...rest, task },
+    said: Acted,
+  });
 }

@@ -18,33 +18,18 @@ import {
 import { answerGate, HumanOnlyError } from "../../../runtime/human.js";
 import { LookupError } from "../../../runtime/records.js";
 import { openRuntime } from "../../../runtime/runtime.js";
-import { HttpError } from "../../../ui/server/http.js";
+import { ActRefused, shell } from "./refused.js";
 
 type GateAnswer = Parameters<typeof answerGate>[2];
 
-/** An act that was refused, with the command that does the same from a terminal. */
-export class ActRefused extends HttpError {
-  readonly command: string;
-  constructor(status: number, message: string, command: string) {
-    super(status, message);
-    this.command = command;
-  }
-}
-
 /** `ofs answer` for this gate and choice; the text and the criteria are the person's to add. */
 const answerCommand = (body: Pick<AnswerBody, "gate" | "choice">) =>
-  [
+  shell([
     "ofs",
     "answer",
     body.gate,
     ...(body.choice === undefined ? [] : [body.choice]),
-  ]
-    .map((word) =>
-      /^[A-Za-z0-9_./:@=+-]+$/.test(word)
-        ? word
-        : `'${word.replaceAll("'", "'\\''")}'`,
-    )
-    .join(" ");
+  ]);
 
 /** The single changes of a body, in the order `ofs answer` applies its flags. */
 function editsOf(body: AnswerBody): CriterionEdit[] {

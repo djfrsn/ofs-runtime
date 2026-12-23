@@ -83,9 +83,11 @@ interface ViewProps {
   readonly level?: Level;
   /** For a page that draws one view more than once: tells the names of its landmarks apart. */
   readonly within?: string;
+  /** False on a page of the view's own, whose title the frame draws: the mark stands alone. */
+  readonly titled?: boolean;
 }
 
-function Whole({ view, state, level = 2, within }: ViewProps) {
+function Whole({ view, state, level = 2, within, titled = true }: ViewProps) {
   const [chosen, choose] = useState(NOTHING_CHOSEN);
   const plugin = pluginOf(view);
   const named = (name: string) =>
@@ -98,7 +100,7 @@ function Whole({ view, state, level = 2, within }: ViewProps) {
     <section aria-label={named(view.title)}>
       <Stack>
         <Row>
-          <Heading text={view.title} level={level} />
+          {titled && <Heading text={view.title} level={level} />}
           <SourcePill source={plugin} />
         </Row>
         {inState(
@@ -109,7 +111,8 @@ function Whole({ view, state, level = 2, within }: ViewProps) {
             parts={view.body}
             around={{
               plugin,
-              level: below(level),
+              // Without its own heading the parts stand right under the page's title.
+              level: titled ? below(level) : level,
               nameOf: (part) => named(names.get(part) ?? titleOf(part)),
               chosen,
               choose,

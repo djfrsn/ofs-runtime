@@ -172,20 +172,30 @@ interface Look {
   drawn: boolean;
 }
 
+/** A colour that is painted: not the nothing of a page whose stylesheet is not read yet. */
+const PAINTED = /^rgb\(/;
+
 /**
  * Holds the page's own script until the look of the page was read: what is so then was so
- * without it, in the first frame a reader can see.
+ * without it, in the first frame a reader can see. The script is asked for from the head, before
+ * there is a body and before the stylesheet is read, so the look is the one read in which the
+ * body had its colour, and no later one.
  */
 async function beforeItsScript(page: Page): Promise<() => Look | undefined> {
   let look: Look | undefined;
   await page.route("**/assets/*.js", async (route) => {
     if (look === undefined) {
+      let read: Look | undefined;
       await expect
-        .poll(async () => (await page.evaluate<Look>(LOOK)).paper, {
-          message: "the stylesheet is read",
-        })
-        .not.toBe("rgba(0, 0, 0, 0)");
-      look = await page.evaluate<Look>(LOOK);
+        .poll(
+          async () => {
+            read = await page.evaluate<Look>(LOOK);
+            return read.paper;
+          },
+          { message: "the stylesheet is read" },
+        )
+        .toMatch(PAINTED);
+      look ??= read;
     }
     await route.continue();
   });

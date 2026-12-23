@@ -1,12 +1,12 @@
 # The contribution contract
 
 Status: version 0, approved by the owner on 2026-12-22. Built so far: the schema of a view, its
-limits and what draws it ([The schema](#the-schema)), and a plugin host that checks and keeps which
-views a plugin declares, without their bodies, and that takes and stores observations
+limits and what draws it ([The schema](#the-schema)); a plugin host that checks and keeps the views
+a plugin declares, and takes and stores observations and the bodies of views
 ([`../plugins.md`](../plugins.md#what-a-plugin-may-answer); there an observation also has an `id`,
-which the table below lacks, so that a repeated delivery replaces a row and adds none). Not built:
-the storage of views, measures and signals, and any page that shows a plugin's view or record other
-than the workbench. It says how
+which the table below lacks, so that a repeated delivery replaces a row and adds none); and the
+places of the control room's pages that show them ([What is built](#what-is-built)). Not built:
+measures and signals, so no plugin adds a tab to Metrics yet. It says how
 a plugin adds to the control room. It replaces the slot lists of
 [`plugins.md`](plugins.md) (section 7) and [`ui-transition.md`](ui-transition.md)
 (section 14). While the version is 0 it is changed whenever a real plugin shows it is not
@@ -145,6 +145,60 @@ an author a starting shape that matches the control room's own pages.
   entries; the choice is kept on the machine.
 - **Empty means absent.** A plugin with nothing to show leaves no heading and no navigation
   item.
+
+## What is built
+
+`GET /api/contributions?factory=<id>` ([`contributions-types.ts`](../../src/ui/server/api/contributions-types.ts)
+has its answer, version 0) is the one read of what plugins add to a factory's pages. It is read from
+the files the host keeps (`$OFS_HOME/plugins` and the factory's `extension.db`): it starts no
+plugin and waits for none, so a plugin that is slow, failing or gone never holds a page. It names
+no folder of the machine and never passes on the text of a plugin's error. Each place asks for its
+own part:
+
+| Asked with | Answers | Asked by |
+| --- | --- | --- |
+| nothing more | every plugin of the machine with how its deliveries stand for the factory, the views of the factory and its pages without their bodies (a view keeps its summary), and the records kept of plugins that are gone | the frame, once for a factory: its navigation, the Dashboard's card, Settings |
+| `&bodies=factory` or `&bodies=page` | those views with their bodies | Factory settings; a plugin's own page |
+| `&task=<id>` | the views of one task with their bodies, and what plugins observed of it, oldest first | the task's page |
+| `&summaries=tasks` | one line for each task's views, the newest 200 tasks | the Tasks list |
+
+One answer holds at most 24 views and 512 KiB of bodies, 200 summaries and 200 observations; what
+is over is counted in `left`. A view is checked with `checkView` when the host takes it, again when
+it is read, and a third time by the page before it is drawn.
+
+| Place of the contract | Where it is drawn | From |
+| --- | --- | --- |
+| A task: summary | one line under the task's state, and a chip in the task's row of the Tasks list | a view's `summary` |
+| A task: panel | under what happened on the task's page, the plugins by id | a view's body |
+| A task: observation | "Observed by plugins" on the task's page, each row marked with the plugin it is from | observations |
+| A factory: summary | one line in the factory's card on the Dashboard | a view's `summary` |
+| A factory: panel | Factory settings, Integrations, under the plugins' cards | a view's body |
+| A page | an item of the factory's navigation, with a plug at its end, and the page it opens | a view's body |
+
+What a place draws for each state of a view:
+
+| State | When | Drawn |
+| --- | --- | --- |
+| fresh | the plugin's deliveries work | the view, under its title and the plugin's mark |
+| stale | its deliveries fail, and it supplied the view before | the view, with "Stale" and the time its data was right |
+| unavailable | its deliveries fail, and it declared the view and never supplied it | "\<plugin\> does not answer", with `ofs plugin doctor` |
+| refused | the view does not pass the check | "This view could not be drawn", the plugin's name and the first problem |
+| absent | the body is empty, the plugin is not enabled, or nothing was supplied | nothing, and no gap |
+
+A component the set lacks is one line that names it, and the rest of that view is drawn; a view
+that does not pass the check is refused whole. Neither touches the rest of the page. The pages are
+told of new records by the live stream (`event: plugins`, sent when a factory's `extension.db`
+changes), so an open page shows a plugin's answer without a reload.
+
+**What it costs.** A factory with no plugin enabled, and no records kept, pays one request (the
+list, under 1 KiB) and loads none of the renderer's code. The figures measured on the fixture home
+are in [`../ui.md`](../ui.md#what-a-plugin-adds-to-a-pages-load).
+
+**What a plugin cannot do yet**, and why: add a tab to Metrics or anything computed over time
+(that needs `measure` records and the host's aggregation; a plugin is started for one delivery and
+keeps nothing between two); act (no action in version 0); draw with anything but the registered
+components, or bring a style (the page runs no code of a plugin); supply a view without an event
+being delivered to it (it runs no job); write to a task, or see an event that is not published.
 
 ## Not in this contract
 

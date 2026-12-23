@@ -51,6 +51,8 @@ export const SECTIONS: DrawnSection[] = [
       "Gates and autonomy",
       "Gates and autonomy, no delegate",
       "Integrations",
+      "Integrations, plugins in every state",
+      "Integrations, plugins of the machine and none enabled here",
       "App",
       "App, a theme of the person's",
       "One section: Appearance",

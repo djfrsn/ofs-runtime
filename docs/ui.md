@@ -48,8 +48,9 @@ A new page is being built beside this one, slice by slice ([the plan](design/ui-
 So far it has the frame, a sidebar and a top bar, the Dashboard, and the Metrics of a factory. A toast names
 the task of a gate that opens, or says how many opened together. The other pages are empty: each says
 where `ofs ui` has what will be there. [Factory settings](ui/settings.md) says what this machine is
-set up as and holds the one setting that is the page's own, its look. The page changes one thing: it
-answers a gate, as whoever started it
+set up as and holds the one setting that is the page's own, its look. The page changes four things, as whoever
+started it: it answers a gate, starts a task, gives a person's commands for a task, and dismisses a
+proposal of the improve loop
 ([Acting from the page](#acting-from-the-page-ofs-ui---next-ofs-start---serve)); `--read-only` turns
 that off. For everything else it shows the command, as it does to start the runner.
 
@@ -877,8 +878,9 @@ What it does **not** protect against:
 
 ### Acting from the page (`ofs ui --next`, `ofs start --serve`)
 
-The new control room answers a gate and dismisses a proposal of the improve loop. Those are the
-things it changes, and what follows holds both. `ofs ui` without `--next` still answers nothing.
+The new control room answers a gate, starts a task, gives a person's commands for one task
+(cancel, retry, resolve and accept), and dismisses a proposal of the improve loop. Those are the
+things it changes, and what follows holds them. `ofs ui` without `--next` still changes nothing.
 
 **Who the page acts as** is whoever started its server, with exactly the rights the command line
 would give that process, and nothing the reader of the page types changes it:
@@ -895,12 +897,31 @@ Inside an agent's session `OFS_ACTOR` therefore names the delegate, where in a p
 it names the person. A name that the config does not declare as a delegate may answer nothing, so
 an agent that sets the person's name gains nothing by it.
 
+**Starting a task is not a person's command alone**, on the page as on the command line: `ofs run`
+lets an agent start one, and records it as an agent. So a control room that was started inside a
+coding agent's session, or as a worker of a task, may start a task though it answers no gate, and
+the task's `task.created` carries `{ kind: "agent", name: "agent", via: "control-room" }`; one a
+person started records that person. `--read-only` and an access token refuse it as they refuse an
+answer.
+
 **The session.** `GET /api/session` says which of these the page is (`acts`: `person` or
-`delegate` with the name, or `none` with the reason) and, for a server that may act, a `token`.
+`delegate` with the name, or `none` with the reason), whether it may start a task (`start`: `may`,
+and the reason when not) and, for a server that may do either, a `token`.
 The token is 32 random bytes made when the server starts; it is kept in memory and is never
 logged or written, and a server that is started again has another. `GET
 /api/session/gate/<gate id>` says whether this session may answer one gate and with which of its
-answers, or why not, in the words the command line uses. Both only read.
+answers, or why not, in the words the command line uses. Where one of those answers may change the
+task's criteria it also gives `criteria`: the list such an answer changes (criteria the factory
+proposed that wait at this gate, else those in force) and the answers that may carry a change. That
+is asked of the rule the answer itself is held to (`criteriaRefusalAt` in
+`src/exec/rework-criteria.ts`), so the form and the route cannot disagree. `GET
+/api/session/task/<task id>` says what this session may do with one task: `person`, whether it may
+give the commands that are a person's alone (cancel, retry, resolve), and `accept`, whether it may
+accept a change of the factory's files for the task, each with the reason when not. A delegate may
+accept where `delegates.<name>.accept` in the machine config names the task's factory (the check of
+`ofs accept --as`, made by the same function, `acceptEntryOf`), and gives no other command. Whether
+the task is in a state that takes the command is not said here: the runtime says it when the
+command is given. All three only read.
 
 **The acting route** is `POST /api/act/answer`. Its body is JSON, read by a schema the page
 shares (`src/app/act.ts`): `gate`, and any of `choice`, `text`, and the changes of the criteria
@@ -922,6 +943,39 @@ A refusal is `{ "error": …, "command": … }`: the reason, and where there is 
 command that gives the same answer from a terminal. No answer carries a CORS header, no cookie is
 set, `form-action 'none'` stays in the policy, and no answer names a path of this machine.
 
+**Starting a task** is `POST /api/act/start`, behind the same checks. Its body is `factory` (the
+id), `request`, and any of `ticket`, `name` and `criteria`. The criteria are text, in the format of
+a criteria file ([`cli.md`](cli.md)), and never the path of one: the server opens no file a page
+names. The task is created through the function `ofs run --detach` calls, always detached: the
+server queues it and runs no step of it, and the body has no field that could ask it to. The answer
+is the task's id, its factory's id and `runnerAlive`. What the runtime refuses (a key that is not
+one, a factory that requires criteria and got none, a factory that cannot run) is answered 422 in
+its sentence, an unknown factory 404, each with the `ofs run --detach` command for the same task.
+Documents (`--attach`), `--stage`, `--risk`, `--effort` and `--onto` are not taken: a task that
+needs one is started from a terminal.
+
+**A person's commands for a task** are `POST /api/act/task/cancel`, `.../retry`, `.../resolve` and
+`.../accept`, behind the same checks. The address names the command, and a body that names one is
+refused. The body is `task` (its id or its ticket key) and what the command takes: `reason` for a
+cancel, `note` for a retry, `note` (required) and `commit` (4 to 40 hexadecimal digits) for a
+resolve. Each goes through the function its command calls (`cancelTask`, `retryTask`,
+`resolveTask`, `acceptFactoryChange`, and `acceptFactoryChangeAsDelegate` for a delegate), so the
+log holds what `ofs cancel`, `ofs retry`, `ofs resolve` and `ofs accept` write, with `channel:
+"control-room"` and the actor's `via: "control-room"`. The answer is the task's id, its factory's
+id, its status and `runnerAlive`. A session that is nobody, and a delegate that gives a person's
+command or has no `accept` entry for the factory, is answered 403; a task that is not there 404; a
+task that is not in a state for the command (one that ended, one that did not fail, one with no
+change to accept) 409, in the runtime's sentence; factory files that do not validate 422. Every
+refusal carries the command for a terminal, and none names a folder of this machine.
+
+The server continues no task after a retry or an accept: a runner does, and without one the task
+waits for `ofs start`, which the page says. **One thing does run in the server's process.** A
+cancel of a task that no live runner holds runs the factory's `x-ofs.finally` steps before the
+route answers, exactly as `ofs cancel` does ([`cli.md`](cli.md)): they are commands the factory's
+files declare, run with the environment the machine config lets commands have, and the request
+takes as long as they do. A task a runner is working on is stopped by that runner, which runs the
+steps itself. The page asks once before it cancels, and before it marks a task resolved.
+
 **Dismissing a proposal** is `POST /api/act/improve/dismiss`, behind the same checks of the
 request (method, `Origin`, token, JSON, size, schema: `src/app/act-improve.ts`). Its body is
 `factory` (the registered factory's id; a name or a path is not read), `proposal` and, when the
@@ -939,8 +993,9 @@ answer through the function `ofs answer` calls, and closes the store again; betw
 holds every store read-only, as before. It does not run the task: a runner that is alive sees the
 answer and goes on, and the route says whether one is (`runnerAlive`). The code that can do this is
 one folder, `src/app/server/act/`, the only place of the server that may import the runtime's
-human-only modules, and from them only what answers a gate and what dismisses a proposal
-(`test/ui/imports.test.ts`).
+human-only modules, and it takes from the runtime only the names its acts call (what answers a
+gate, starts a task, gives a person's commands for a task and dismisses a proposal), which
+`test/ui/imports.test.ts` lists one by one.
 
 **What this does not protect against.** The checks stop another site's page, a form, and a
 well-behaved agent. They are no boundary against a process that runs as the same user: it can
@@ -1035,7 +1090,7 @@ task in flight.
 | Two narrower policies for framed content | the same | `test/ui/documents.test.ts`, `test/ui/inbox.test.ts` |
 | Serves only its own built files, by name | the same | `test/ui/server.test.ts` ("serves the page and its files…"); `test/app/server.test.ts` |
 | Every read opens its store read-only, and reads write nothing, the session and a gate's rights included | the same | `test/ui/readonly.test.ts`; `test/app/act.test.ts` ("is the person who started it… writing nothing") |
-| Runs no task, and answers a gate only through `src/app/server/act/`, which takes from the human-only modules what answers a gate and nothing else | [Acting from the page](#acting-from-the-page-ofs-ui---next-ofs-start---serve) | `test/ui/imports.test.ts`, which also starts from `src/cli/actions/serve.ts` and `control-room.ts`, all that the server's process runs. Under `ofs start --serve` it is a process boundary too: the server's process holds no runner (`test/runtime/serve-supervised.test.ts`) |
+| Runs no step of a task (a cancel runs the factory's `x-ofs.finally` steps where no runner holds the task, as the command does), and changes anything only through `src/app/server/act/`, which takes from the runtime the functions of its acts and nothing else | [Acting from the page](#acting-from-the-page-ofs-ui---next-ofs-start---serve) | `test/app/act-task.test.ts` ("cancel runs the factory's finally steps…", "retry makes a failed task runnable again…"); `test/ui/imports.test.ts`, which also starts from `src/cli/actions/serve.ts` and `control-room.ts`, all that the server's process runs. Under `ofs start --serve` it is a process boundary too: the server's process holds no runner (`test/runtime/serve-supervised.test.ts`) |
 | The page acts as whoever started the server, with the rights of the command line: a person, a declared delegate, or nobody | the same | `test/app/act.test.ts` ("who a control room acts as", "an answer from the page"); `test/app/act-refused.test.ts` ("refuses a delegate what its rule does not allow…"); `test/runtime/serve-act.test.ts` |
 | An act is a `POST` of JSON under a size limit, from the server's own origin, with the session's token; each refusal has its own answer | the same | `test/app/act-refused.test.ts` ("has its own answer for each rule it breaks…") |
 | `--read-only` turns every acting route off, and the server loads no acting code | the same | `test/app/act.test.ts` ("is nobody on a server started read-only…"); `test/app/act-load.test.ts`; `serve-act.test.ts` ("with --read-only…") |
@@ -1114,6 +1169,36 @@ person's at a terminal, so a reader can tell the two apart. `fixture.json` maps 
 role to its task and gate ids. Counts, costs and texts are the same on every run; ids and commit
 SHAs differ. The fixture's clock ends on 2026-03-08; ages on the page are measured against the real
 clock unless a test passes the fixture's.
+
+The first factory also has **plugins**, five synthetic ones written to the raw protocol and run
+through the host's own delivery (`src/ui/fixture/plugins.ts`), one for each state a page must draw:
+`example.checks` works and adds to every place (a view of each task with a summary, a view of the
+factory, a page of its own, observations, one of them holding the same markup), and one event was
+skipped for it; `example.quiet` is enabled for `docs-site` alone and answers nothing;
+`example.broken` supplied a view the control room refuses; the deliveries of `example.slow` failed
+until it was paused, so one of its views is stale and its page was never supplied; and
+`example.gone` was uninstalled with its records kept. `fixture.json` names them under `plugins`.
+
+### What a plugin adds to a page's load
+
+Measured on the fixture home on 2026-12-23, against the same home with its plugins taken away
+(`ofs ui --next` on the loopback, Chrome, the median of seven loads of each page; the machine was
+busy, with a load of 36, so the times say only that the difference is within their noise):
+
+| | Without a plugin | With the fixture's plugins |
+| --- | --- | --- |
+| `GET /api/contributions?factory=…`, the list | 208 bytes, 2 to 4 ms | 4,516 bytes, 3 to 9 ms |
+| …`&task=<id>` / `&summaries=tasks` / `&bodies=factory` / `&bodies=page` | not asked | 1,464 / 2,411 / 1,803 / 3,029 bytes, 3 to 9 ms each |
+| Dashboard (three factories) | 3 requests more than before, 624 bytes; no code | the same 3 requests, 8.4 KB (4,516 bytes for the factory with plugins; the others list the machine's plugins); no code |
+| Tasks | 1 request more, 208 bytes; no code | 2 requests, 6.9 KB; no code |
+| A task's page | 1 request more, 208 bytes; no code | 2 requests, 6.0 KB, and the renderer: 522 KB of JavaScript in 7 files |
+| Factory settings, Integrations | 1 request more, 208 bytes; no code | 2 requests, 6.3 KB, and the renderer |
+| Time until the network is idle | 772 to 830 ms | 807 to 1,059 ms |
+
+Sizes are of what is sent: this server compresses nothing. Each request is made a second time when
+the live stream opens, as every read of a page is. The renderer is what `/workbench?section=views`
+loads too: the schema, the table, the chart and the timeline; it is loaded once, by the first place
+that has a view's body to draw, and a view's one line and a task's chip need none of it.
 
 ## Browser tests
 

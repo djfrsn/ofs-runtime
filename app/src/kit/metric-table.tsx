@@ -3,7 +3,8 @@ import { useId, useState } from "react";
 import { Icon } from "./icon.tsx";
 import { Figure, MetricEmpty } from "./metric.tsx";
 import { type Share, ShareBar } from "./metric-bars.tsx";
-import type { Place } from "./place.ts";
+import { PartsOff } from "./metric-money.tsx";
+import { addressOf, type Place } from "./place.ts";
 import "./metric.css";
 
 /** What stands in a cell: words, a number that may lead somewhere, or the parts of a whole. */
@@ -20,6 +21,25 @@ export type FigureCell =
       readonly kind: "shares";
       readonly label: string;
       readonly parts: readonly Share[];
+    }
+  /** Words on one line, cut where the cell ends; a link with a place, after a quiet lead. */
+  | {
+      readonly kind: "line";
+      readonly lead?: string | undefined;
+      readonly text: string;
+      readonly to?: Place | undefined;
+      /** Quiet words after it: `merged`. */
+      readonly aside?: string | undefined;
+      /** A name as it is written in a file or a log: in the fixed-width face. */
+      readonly mono?: boolean;
+    }
+  /** An amount, set strong at the end of its row. */
+  | { readonly kind: "amount"; readonly text: string }
+  /** The parts of a cost that are not recorded, and what is in their place. */
+  | {
+      readonly kind: "partsOff";
+      readonly label: string;
+      readonly recorded?: string | undefined;
     };
 
 export interface FigureColumn {
@@ -29,6 +49,8 @@ export interface FigureColumn {
   readonly said?: string;
   /** At the end of its column, as numbers stand. */
   readonly end?: boolean;
+  /** Its share of the table's width, in percent; the columns then keep their widths. */
+  readonly share?: number;
 }
 
 export interface FigureRow {
@@ -36,10 +58,43 @@ export interface FigureRow {
   readonly cells: Readonly<Record<string, FigureCell>>;
 }
 
+type LineCell = Extract<FigureCell, { kind: "line" }>;
+
+function LineView({ lead, text, to, aside, mono }: LineCell) {
+  const address = to === undefined ? undefined : addressOf(to);
+  return (
+    <span className="ofs-figure-line" data-mono={mono}>
+      {lead !== undefined && <span className="ofs-figure-lead">{lead}</span>}
+      {address === undefined ? (
+        <span title={text}>{text}</span>
+      ) : (
+        <a
+          href={address}
+          title={text}
+          // A place outside opens in a tab that cannot reach back to this page.
+          {...(to?.kind === "outside" && {
+            target: "_blank",
+            rel: "noopener noreferrer",
+          })}
+        >
+          {text}
+          {to?.kind === "outside" && (
+            <span className="kit-spoken"> (opens in a new tab)</span>
+          )}
+        </a>
+      )}
+      {aside !== undefined && <span className="ofs-figure-lead">{aside}</span>}
+    </span>
+  );
+}
+
 function CellView({ cell }: { readonly cell: FigureCell }) {
   if (cell.kind === "figure") return <Figure text={cell.text} to={cell.to} />;
   if (cell.kind === "shares")
     return <ShareBar label={cell.label} parts={cell.parts} size="small" />;
+  if (cell.kind === "line") return <LineView {...cell} />;
+  if (cell.kind === "partsOff")
+    return <PartsOff label={cell.label} recorded={cell.recorded} />;
   return cell.text;
 }
 
@@ -56,11 +111,23 @@ export function FigureTable(props: {
   if (rows.length === 0) return <MetricEmpty text={props.empty} />;
   return (
     <div className="ofs-figure-table">
-      <table aria-label={label}>
+      <table
+        aria-label={label}
+        data-fixed={columns.some(({ share }) => share !== undefined)}
+      >
         <thead>
           <tr>
             {columns.map((column) => (
-              <th key={column.id} scope="col" data-end={column.end}>
+              <th
+                key={column.id}
+                scope="col"
+                data-end={column.end}
+                style={
+                  column.share === undefined
+                    ? undefined
+                    : { width: `${column.share}%` }
+                }
+              >
                 {column.label}
                 {column.said !== undefined && (
                   <span className="kit-spoken">{column.said}</span>

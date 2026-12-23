@@ -221,7 +221,7 @@ export const WAITING = task("t-wait1", {
   openGates: [shipGate("t-wait1")],
 });
 
-const RUNNING = task("t-run1", {
+export const RUNNING = task("t-run1", {
   status: "running",
   stage: "implement",
   position: { scopes: ["build"], phase: "stage", stage: "implement" },
@@ -261,7 +261,7 @@ const QUEUED = task("t-queue1", {
   durationMs: 0,
 });
 
-const HELD = task("t-held1", {
+export const HELD = task("t-held1", {
   status: "running",
   stage: "unit-tests",
   position: { scopes: ["build"], phase: "stage", stage: "unit-tests" },
@@ -281,7 +281,7 @@ const HELD = task("t-held1", {
 
 const TESTS = { name: "unit-tests", command: "npm test -- test/index" };
 
-const FAILED = task("t-fail1", {
+export const FAILED = task("t-fail1", {
   status: "failed",
   stage: "unit-tests",
   statusSince: minutesAgo(9),

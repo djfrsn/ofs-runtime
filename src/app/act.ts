@@ -12,6 +12,14 @@ export const SESSION_PATH = "/api/session";
 export const GATE_RIGHTS_PATH = "/api/session/gate";
 /** Where an answer to a gate is sent. */
 export const ANSWER_PATH = "/api/act/answer";
+/** Where a new task is sent. */
+export const START_PATH = "/api/act/start";
+/** Where the page asks what its session may do with one task: this, a slash and the task's id. */
+export const TASK_RIGHTS_PATH = "/api/session/task";
+/** Where a person's commands for a task are sent: this, a slash and one of `TASK_ACTS`. */
+export const TASK_ACT_PATH = "/api/act/task";
+/** What `ofs cancel`, `ofs retry`, `ofs resolve` and `ofs accept` do. */
+export const TASK_ACTS = ["cancel", "retry", "resolve", "accept"] as const;
 /** The header that carries the session's token with every act. */
 export const ACT_TOKEN_HEADER = "x-ofs-act-token";
 /** The most bytes the body of an act may have. */
@@ -27,16 +35,47 @@ export const Acts = z.discriminatedUnion("kind", [
 ]);
 export type Acts = z.infer<typeof Acts>;
 
-/** The answer of `SESSION_PATH`. The token is there when the session can act, and only then. */
-export const Session = z.object({ acts: Acts, token: z.string().optional() });
+/** Whether the session may do one thing; when it may not, `reason` says why. */
+export const Right = z.discriminatedUnion("may", [
+  z.object({ may: z.literal(true) }),
+  z.object({ may: z.literal(false), reason: z.string() }),
+]);
+export type Right = z.infer<typeof Right>;
+
+/**
+ * The answer of `SESSION_PATH`. `acts` is as whom a person's commands are given (answering a
+ * gate, cancelling, retrying, resolving, accepting). `start` is whether a task may be started,
+ * which is no person's command alone: an agent may, as `ofs run` lets it. The token is there
+ * when the session can do any of it, and only then.
+ */
+export const Session = z.object({
+  acts: Acts,
+  start: Right.optional(),
+  token: z.string().optional(),
+});
 export type Session = z.infer<typeof Session>;
 
 /**
  * What the session may do at one gate. `choices` are the answers it may give, of those the gate
  * declares; null for a gate that takes any words. When it may not, `reason` says why.
+ * Which answer may carry criteria is the runtime's rule, asked here and not worked out by the page.
  */
 export const GateRights = z.discriminatedUnion("may", [
-  z.object({ may: z.literal(true), choices: z.array(z.string()).nullable() }),
+  z.object({
+    may: z.literal(true),
+    choices: z.array(z.string()).nullable(),
+    /**
+     * There when an answer the session may give can change the task's criteria: the list such an
+     * answer changes (a proposal that waits at this gate, else the list in force), and `with`,
+     * the answers that may carry a change; null for a gate that takes any words.
+     */
+    criteria: z
+      .object({
+        list: z.array(z.object({ id: z.string(), text: z.string() })),
+        with: z.array(z.string()).nullable(),
+      })
+      .optional(),
+  }),
   z.object({ may: z.literal(false), reason: z.string() }),
 ]);
 export type GateRights = z.infer<typeof GateRights>;
@@ -78,6 +117,73 @@ export const Answered = z.object({
   runnerAlive: z.boolean(),
 });
 export type Answered = z.infer<typeof Answered>;
+
+/**
+ * A task to start, as `ofs run --detach` takes one. `criteria` is the text of a criteria file (a
+ * numbered list, or paragraphs separated by a blank line), never the path of one.
+ */
+export const StartBody = z.strictObject({
+  factory: line(200),
+  request: z.string().trim().min(1).max(100_000),
+  ticket: line(200).optional(),
+  name: line(1000).optional(),
+  criteria: z.string().max(400_000).optional(),
+});
+export type StartBody = z.infer<typeof StartBody>;
+
+/** What the server says of a task it queued. */
+export const Started = z.object({
+  task: z.object({ id: z.string(), factory: z.string() }),
+  /** Whether a runner is alive to run it; without one it waits for `ofs start`. */
+  runnerAlive: z.boolean(),
+});
+export type Started = z.infer<typeof Started>;
+
+/**
+ * What the session may do with one task. `person` is whether it may give the commands that are a
+ * person's alone (cancel, retry, resolve); `accept` whether it may accept a change of the factory's
+ * files for the task, which a delegate the machine config names for that factory may do too.
+ * Whether the task is in a state that takes the command is the runtime's to say when it is given.
+ */
+export const TaskRights = z.object({ person: Right, accept: Right });
+export type TaskRights = z.infer<typeof TaskRights>;
+
+const task = line(64);
+
+/** One of a person's commands for a task, with what the command takes. */
+export const TaskAct = z.discriminatedUnion("act", [
+  z.strictObject({
+    act: z.literal("cancel"),
+    task,
+    reason: z.string().trim().min(1).max(2000).optional(),
+  }),
+  z.strictObject({
+    act: z.literal("retry"),
+    task,
+    note: z.string().trim().min(1).max(100_000).optional(),
+  }),
+  z.strictObject({
+    act: z.literal("resolve"),
+    task,
+    note: z.string().trim().min(1).max(100_000),
+    /** A full or abbreviated commit id of the work. */
+    commit: z
+      .string()
+      .trim()
+      .regex(/^[0-9a-fA-F]{4,40}$/)
+      .optional(),
+  }),
+  z.strictObject({ act: z.literal("accept"), task }),
+]);
+export type TaskAct = z.infer<typeof TaskAct>;
+
+/** What the server says of a command it gave: the task as it now is. */
+export const Acted = z.object({
+  task: z.object({ id: z.string(), factory: z.string(), status: z.string() }),
+  /** Whether a runner is alive to take the task on; without one it waits for `ofs start`. */
+  runnerAlive: z.boolean(),
+});
+export type Acted = z.infer<typeof Acted>;
 
 /** What the server says of an act it refused: the reason, and the command that does the same. */
 export const Refused = z.object({

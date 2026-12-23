@@ -35,7 +35,11 @@ import {
   type PluginPackage,
 } from "./manifest.js";
 import { copyPackage, packageDigest } from "./package-files.js";
-import { PERMISSIONS, type FactoryIdentity } from "./protocol.js";
+import {
+  PERMISSIONS,
+  type Declarations,
+  type FactoryIdentity,
+} from "./protocol.js";
 import { subscribedKey } from "./subscription.js";
 import { unpackTarball } from "./tarball.js";
 
@@ -408,4 +412,25 @@ export function writeLastRun(
 ): void {
   if (!existsSync(factoryFile(placeOf(env, "enabled", id), factory))) return;
   writeWhole(factoryFile(placeOf(env, "runs", id), factory), run);
+}
+
+/**
+ * Keeps what a plugin declared in a start for a delivery, beside what `doctor` kept of its last
+ * start; nothing is written when it declares what it did before.
+ */
+export function keepDeclared(
+  id: string,
+  factory: string,
+  declared: Declarations,
+  env: NodeJS.ProcessEnv,
+): void {
+  const before = readLastRun(id, factory, env);
+  const registered = {
+    events: [...declared.events],
+    jobs: [...declared.jobs],
+    views: [...declared.views],
+  };
+  if (JSON.stringify(before?.registered) === JSON.stringify(registered)) return;
+  const at = before?.at ?? new Date().toISOString();
+  writeLastRun(id, factory, { ...before, at, registered }, env);
 }

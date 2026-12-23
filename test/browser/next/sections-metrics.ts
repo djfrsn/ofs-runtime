@@ -43,7 +43,34 @@ const PAGE = {
     "A server that does not say everything",
     "Loading",
     "Unavailable",
+    "Spend",
+    "Spend: all time",
+    "Spend: every turn reported",
+    "Spend: no turn",
+    "Spend: long names",
+    "Spend: loading",
+    "Efficiency",
+    "Efficiency: the tasks of one worker",
+    "Efficiency: no merge recorded",
+    "Efficiency: no task",
+    "Efficiency: long names",
+    "Efficiency: a factory that cannot be read",
+    "Efficiency: unavailable",
   ],
 };
 
-export const SECTIONS: DrawnSection[] = [PARTS, PAGE];
+const MONEY = {
+  id: "metric-money",
+  surfaces: ["window"],
+  states: [
+    "Kpi, a lower bound and what it leaves out",
+    "A value for each week as a line, one week without",
+    "A value for each week as columns, the last still running",
+    "Weeks, one alone and none",
+    "Amounts by name as bars: estimated, not reported, and a line under them",
+    "Amounts by name, none",
+    "Table of costs, the parts of a cost not built",
+  ],
+};
+
+export const SECTIONS: DrawnSection[] = [PARTS, MONEY, PAGE];

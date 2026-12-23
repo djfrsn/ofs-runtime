@@ -14,7 +14,7 @@ import { matchRoute } from "../../ui/server/routes.js";
 import type { UiServerOptions } from "../../ui/server/server.js";
 import { ofsHome } from "../../exec/home.js";
 import { TERMINAL_STATUSES } from "../../exec/store.js";
-import { locateGate } from "../../runtime/records.js";
+import { locateGate, locateTask } from "../../runtime/records.js";
 import { TASK_ADDRESS, taskAnswer } from "./task.js";
 
 export class FactoryStores {
@@ -60,6 +60,11 @@ export class FactoryStores {
     const task = at.store.getTask(at.gate.taskId);
     const ended = task === undefined || TERMINAL_STATUSES.includes(task.status);
     return { ...at, ended };
+  }
+
+  /** One task, with its factory; throws when no task has the id. */
+  task(id: string) {
+    return locateTask(this.context.home, id);
   }
 
   /** Sends every new event of every factory to `res` until it closes. */

@@ -1541,7 +1541,9 @@ starts the next queued task. The task stays `cancelled`: the stopped work is not
 
 When the factory declares `x-ofs.finally` steps, its files are the ones the task ran under, and
 no process is running the task, **this
-command runs them**, so it can take as long as the steps do. Each one is printed as it runs:
+command runs them**, so it can take as long as the steps do. A cancel given from the control room
+([`ui.md`](ui.md#acting-from-the-page-ofs-ui---next-ofs-start---serve)) is the same act: there the
+control room's server runs them. Each one is printed as it runs:
 
 ```console
 $ ofs cancel t-k3m9qa --reason "superseded"
@@ -1846,7 +1848,9 @@ it was uninstalled without `--purge`, still has records in this factory. `--task
 task; with both, a record has to match both.
 
 Each record is one line: its time, the plugin's id, the task's id, the kind, the status, the text
-and, when it has one, the link. In a terminal the text is cut to what the width leaves it, but never
+and, when it has one, the link. A [view](plugins.md#what-a-plugin-may-answer) a plugin supplied is a
+line too: its time, the plugin's id, the task's id or `-`, then `view <id> on a <attach>` and its
+title. In a terminal the text is cut to what the width leaves it, but never
 to less than 20 cells (a wide character takes two); the link is not cut. When the output is not a terminal nothing is cut.
 Text, kind and link are the plugin's words: white space in the text becomes single spaces, and every
 other control or format character is shown as `�`, so none reaches the terminal.
