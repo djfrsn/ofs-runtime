@@ -81,11 +81,22 @@ export const namesPath = (command: string) =>
 export const nameOf = (path: string) =>
   path.split(/[\\/]/).findLast((part) => part !== "") ?? path;
 
-/** Prints the factory's proposal records, which hold what the page leaves out. */
-export const recordsCommand = (factory: string) =>
-  /^[\w.@:+-]+$/.test(factory)
-    ? `ofs improve list --factory ${factory} --json`
-    : "ofs improve list --json";
+/** Where a command is run, when it is the repository: said only where the server says so. */
+export const inRepository = (place: string | undefined) =>
+  place === undefined ? "" : ", in the repository's folder";
+
+/**
+ * Where a command is run, when it is the folder of the proposal's record: by its path from the
+ * runtime's home, which names no folder of the machine.
+ */
+export const inRecord = ({
+  recordFolder,
+}: {
+  recordFolder?: string | undefined;
+}) =>
+  recordFolder === undefined || recordFolder === ""
+    ? ", in the folder of the proposal's record"
+    : `, in the folder of the proposal's record (${recordFolder} under the runtime's home)`;
 
 /** What a pattern is to the loop, in a word. */
 function patternWord(pattern: PatternData): string {

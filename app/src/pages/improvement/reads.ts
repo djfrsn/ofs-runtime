@@ -98,6 +98,7 @@ const Proposal = z.object({
   diff: z.string().optional(),
   diffCommand: z.string().optional(),
   diffIn: z.string().optional(),
+  recordFolder: z.string().optional(),
   bench: z.object({
     commands: z.array(z.string()),
     note: z.string().optional(),

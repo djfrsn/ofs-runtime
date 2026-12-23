@@ -1,8 +1,10 @@
 # The contribution contract
 
 Status: version 0, approved by the owner on 2026-12-22. Built so far: the schema of a view, its
-limits and what draws it ([The schema](#the-schema)). Not built: the plugin host, the storage, the
-records, and any page that shows a plugin's view other than the workbench. It says how
+limits and what draws it ([The schema](#the-schema)), and a plugin host that checks and keeps which
+views a plugin declares, without their bodies ([`../plugins.md`](../plugins.md)). Not built: the
+storage of views and records, the records, and any page that shows a plugin's view other than the
+workbench. It says how
 a plugin adds to the control room. It replaces the slot lists of
 [`plugins.md`](plugins.md) (section 7) and [`ui-transition.md`](ui-transition.md)
 (section 14). While the version is 0 it is changed whenever a real plugin shows it is not
@@ -52,7 +54,7 @@ way.
 
 - **The module**: [`src/app/view.ts`](../../src/app/view.ts) holds the view, the limits and the
   check (`checkView`); the schema of each component is beside it, in `view-components.ts`. The page and
-  the command line import the same module, and a plugin host will. Every object is strict: a
+  the command line import the same module, and so does the plugin host. Every object is strict: a
   field it does not name is refused with its path.
 - **What draws it**: [`app/src/view/`](../../app/src/view), with the kit's components and no
   stylesheet of its own.

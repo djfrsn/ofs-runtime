@@ -294,8 +294,8 @@ a label, an icon and, where something waits there, a count, which is `99+` over 
 an address is not built yet. A page of the runtime is a line of `OWN_PAGES`, its id in `PAGES` of
 `address.ts`, a line of the list in `navigation.ts`, and an icon in the kit. A plugin's view that
 attaches to `page` is an item before Factory definition, by id, from `pluginPages` of the shell's
-services, with a mark that says which plugin it is from; nothing fills that list until there is a
-plugin host. What the sidebar says of each factory is put together in
+services, with a mark that says which plugin it is from; nothing fills that list until the
+plugin host serves views. What the sidebar says of each factory is put together in
 [`groups.ts`](../../app/src/shell/groups.ts).
 
 **The data of the frame** is read through one module, [`reads.ts`](../../app/src/data/reads.ts),

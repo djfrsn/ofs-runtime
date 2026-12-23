@@ -1,0 +1,8 @@
+{
+  "id": "example.hello",
+  "name": "Hello",
+  "version": "0.1.0",
+  "apiVersion": 0,
+  "entrypoint": "./dist/index.mjs",
+  "permissions": ["tasks:delivery", "jobs:sync", "ui:contribute"]
+}
