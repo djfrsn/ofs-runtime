@@ -12,6 +12,7 @@ import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { runCli } from "../../src/cli/program.js";
+import { displayWidth } from "../../src/cli/text-width.js";
 import {
   ExtensionStore,
   readDelivery,
@@ -44,6 +45,7 @@ async function ofs(at: Home, args: string[], columns = 10_000) {
 
 const documentSchema = z.strictObject({
   factory: z.strictObject({ id: z.string(), name: z.string() }),
+  total: z.number(),
   records: z.array(
     z.strictObject({
       plugin: z.string(),
@@ -57,7 +59,7 @@ const storeFile = (at: Home) =>
   join(at.home, "factories", at.factory.id, "extension.db");
 
 /** Commits `count` records straight into the factory's store, each a second after the one before. */
-function fill(at: Home, count: number): void {
+function fill(at: Home, count: number, text = "number"): void {
   const records = Array.from(
     { length: count },
     (_, n): PluginRecord => ({
@@ -67,7 +69,7 @@ function fill(at: Home, count: number): void {
       time: new Date(Date.UTC(2026, 0, 1, 0, 0, n)).toISOString(),
       kind: "many",
       status: "neutral",
-      text: `number ${n}`,
+      text: `${text} ${n}`,
     }),
   );
   // The factory has run no task, so it has no folder yet.
@@ -187,7 +189,7 @@ describe("the records of two plugins about two tasks", () => {
     const cut = (await ofs(at, only, whole.length - 1)).lines;
     expect(cut).toEqual([hostile(two, "�[31mred� �2J next�li…")]);
     expect(cut[0]).toHaveLength(whole.length - 1);
-    // However narrow the terminal is, 20 characters of it are left.
+    // However narrow the terminal is, 20 cells of it are left.
     expect((await ofs(at, only, 10)).lines).toEqual([
       hostile(two, "�[31mred� �2J next�…"),
     ]);
@@ -246,7 +248,42 @@ describe("a factory", () => {
     expect(existsSync(storeFile(at))).toBe(false);
   });
 
-  it("AC5: with many records has 50 listed, or --limit of them, and the rest counted", async () => {
+  it("AC7: has the records of an uninstalled plugin listed by its id until they are purged", async () => {
+    const at = await newHome(temp);
+    await withPlugin(at, "example.many", plugin("return {};"));
+    fill(at, 2);
+    const uninstall = ["plugin", "uninstall", "example.many"];
+    await at.ofs(uninstall);
+    const args = [...RECORDS, "example.many"];
+    const kept = await ofs(at, args);
+    expect({ code: kept.code, err: kept.err }).toEqual({ code: 0, err: "" });
+    expect(kept.lines).toEqual([
+      "2026-01-01T00:00:01.000Z  example.many  t-many  many  neutral  number 1",
+      "2026-01-01T00:00:00.000Z  example.many  t-many  many  neutral  number 0",
+    ]);
+    // Its id is known here, so a task without records of it is no mistake.
+    expect(await ofs(at, [...args, "--task", "t-none"])).toMatchObject({
+      code: 0,
+      out: `no records from example.many about task t-none in deliveries (${at.factory.id})\n`,
+    });
+
+    await at.ofs([...uninstall, "--purge"]);
+    const purged = await ofs(at, args);
+    expect(purged).toMatchObject({ code: 2, out: "" });
+    expect(purged.err).toContain("no plugin with the id example.many");
+  });
+
+  it("has a text of wide characters cut by the cells it takes", async () => {
+    const at = await newHome(temp);
+    fill(at, 1, "記録".repeat(40));
+    const [line = ""] = (await ofs(at, RECORDS, 100)).lines;
+    expect(line).toMatch(/ {2}neutral {2}(?:記録)+記?…$/);
+    // A character of two cells may leave the last one empty.
+    expect(displayWidth(line)).toBeGreaterThanOrEqual(99);
+    expect(displayWidth(line)).toBeLessThanOrEqual(100);
+  });
+
+  it("AC5, AC10: with many records has 50 listed, or --limit of them, and all counted", async () => {
     const at = await newHome(temp);
     fill(at, 53);
     const { lines } = await ofs(at, RECORDS);
@@ -259,7 +296,8 @@ describe("a factory", () => {
     const all = await ofs(at, [...RECORDS, "--limit", "53"]);
     expect(all.lines).toHaveLength(53);
     const asJson = await ofs(at, [...RECORDS, "--limit", "2", "--json"]);
-    const { records } = parseJson(documentSchema, asJson.out);
+    const { total, records } = parseJson(documentSchema, asJson.out);
+    expect(total).toBe(53);
     expect(records.map((r) => r.record.id)).toEqual(["r52", "r51"]);
   });
 });

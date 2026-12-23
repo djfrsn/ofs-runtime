@@ -149,6 +149,7 @@ ofs plugin doctor example.hello
 | `ofs plugin install <path>` | Copies the package into `$OFS_HOME/plugins` and records its manifest and a digest of its files. No script of the package is run. From a folder, `.git` and `node_modules` are left out; a link in it is refused. At most 10,000 files and 100 MiB. Nothing is fetched from a registry |
 | `ofs plugin link <folder>` | Uses the folder itself, for development: every start reads it as it then is. It is shown as a link and has no digest |
 | `ofs plugin list [--json]` | Every plugin: version, digest or linked folder, permissions, the events it subscribes to, the factories it is enabled for, and for each how its deliveries stand |
+| `ofs plugin records --factory <f> [<id>] [--task <task>] [--limit <n>] [--json]` | The records plugins answered with for one factory, newest first ([The extension store](#the-extension-store)) |
 | `ofs plugin enable <id> --factory <f>` | Lets the plugin run for one registered factory, on this machine, with the permissions and the subscription its manifest asks for now. Running it again grants what the manifest then asks for, and lets a paused plugin be delivered events again |
 | `ofs plugin disable <id> --factory <f>` | Takes that back. The plugin stays installed |
 | `ofs plugin uninstall <id> [--purge]` | Disables the plugin everywhere and removes the copy, or the link and not its folder. The records it stored are kept, and so is how far it was delivered events, so installing it again goes on where it stopped. With `--purge` both are removed from every factory, for good; that also works for a plugin that was uninstalled before |
@@ -277,8 +278,8 @@ them yet.
 
 `ofs plugin records --factory <factory> [<plugin>] [--task <task>] [--limit <n>] [--json]` lists them,
 newest first, 50 unless `--limit` says otherwise ([`cli.md`](cli.md)). It starts no plugin and
-changes nothing, so a person or an agent may run it at any time. The records an uninstalled plugin
-left are listed too, but only without `<plugin>`, which has to be installed.
+changes nothing, so a person or an agent may run it at any time. The records of a
+plugin that was uninstalled without `--purge` are listed too, also by its id.
 
 ### What it costs
 

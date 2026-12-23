@@ -13,6 +13,7 @@ import { findFactory } from "../../registry/registry.js";
 import type { CliContext } from "../context.js";
 import { EXIT } from "../exit.js";
 import { json } from "../shared.js";
+import { cutToWidth, displayWidth } from "../text-width.js";
 import { run } from "./plugin.js";
 
 export interface RecordsFlags {
@@ -28,7 +29,7 @@ interface Chosen {
   task?: string;
 }
 
-/** A text is cut to no less than this, however narrow the terminal is or long the link. */
+/** A text is cut to no fewer cells than this, however narrow the terminal is or long the link. */
 const MIN_TEXT = 20;
 
 function limitOf(text: string): number {
@@ -51,14 +52,6 @@ function newestFirst(a: StoredRecord, b: StoredRecord): number {
   );
 }
 
-/** Cut to `room` code points, so no surrogate pair is split. */
-function cut(text: string, room: number): string {
-  const characters = [...text];
-  return characters.length > room
-    ? `${characters.slice(0, room - 1).join("")}…`
-    : text;
-}
-
 /** One record on one line. Its text gives way to the width; its link is whole, so it can be used. */
 function recordLine(
   { plugin, record }: StoredRecord,
@@ -72,8 +65,8 @@ function recordLine(
   const room =
     columns === undefined
       ? Infinity
-      : Math.max(MIN_TEXT, columns - before.length - 2 - after.length);
-  return `${before}  ${cut(text, room)}${after}\n`;
+      : Math.max(MIN_TEXT, columns - displayWidth(`${before}  ${after}`));
+  return `${before}  ${cutToWidth(text, room)}${after}\n`;
 }
 
 export function pluginRecordsAction(
@@ -85,15 +78,16 @@ export function pluginRecordsAction(
   return run(context, (env) => {
     const limit = limitOf(opts.limit);
     const { id, name } = findFactory(readConfig(env).factories, opts.factory);
-    // Refuses an id that is not installed.
-    if (plugin !== undefined) readPlugin(plugin, env);
+    // An uninstalled plugin's records are kept; an id without any here has to be installed.
+    if (plugin !== undefined && readRecords(id, { plugin }, env).length === 0)
+      readPlugin(plugin, env);
     const filter: Chosen = {};
     if (plugin !== undefined) filter.plugin = plugin;
     if (opts.task !== undefined) filter.task = opts.task;
     const all = readRecords(id, filter, env).toSorted(newestFirst);
     const records = all.slice(0, limit);
     if (opts.json) {
-      json(io, { factory: { id, name }, records });
+      json(io, { factory: { id, name }, total: all.length, records });
       return EXIT.ok;
     }
     if (all.length === 0) {

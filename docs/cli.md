@@ -1790,24 +1790,25 @@ refused: over-rows.view.json
 
 Lists the [records](plugins.md#what-a-plugin-may-answer) plugins handed the host for a factory,
 newest first by the record's own time, and among equal times the last stored first. It reads only,
-starts no plugin, and an agent may run it. `<plugin>` is the id of an installed plugin, and `--task`
-the id of a task; with both, a record has to match both.
+starts no plugin, and an agent may run it. `<plugin>` is the id of a plugin that is installed or, when
+it was uninstalled without `--purge`, still has records in this factory. `--task` is the id of a
+task; with both, a record has to match both.
 
 Each record is one line: its time, the plugin's id, the task's id, the kind, the status, the text
 and, when it has one, the link. In a terminal the text is cut to what the width leaves it, but never
-to less than 20 characters; the link is not cut. When the output is not a terminal nothing is cut.
+to less than 20 cells (a wide character takes two); the link is not cut. When the output is not a terminal nothing is cut.
 Text, kind and link are the plugin's words: white space in the text becomes single spaces, and every
 other control or format character is shown as `�`, so none reaches the terminal.
 
 At most 50 records are listed, or `--limit` of them; when there are more, the last line says how
 many. With `--json` it prints one document,
-`{"factory": {"id", "name"}, "records": [{"plugin", "storedAt", "record"}]}`, with every field of
-each record as it was kept. The limit holds there too and the document does not say when there are
-more: ask for a higher `--limit` when as many records come back as you asked for.
+`{"factory": {"id", "name"}, "total", "records": [{"plugin", "storedAt", "record"}]}`, with every
+field of each record as it was kept. The limit holds there too: `total` is how many records matched
+in all, so when it is more than `records` holds, ask for a `--limit` that high.
 
 Exit 0 when the records were read, also when there are none, which it says in one line; 2 for an
-unknown factory, a plugin that is not installed or a `--limit` that is not a whole number of at
-least 1.
+unknown factory, a plugin that is neither installed nor has records in this factory, or a `--limit`
+that is not a whole number of at least 1.
 
 ```console
 $ ofs plugin records --factory work --limit 1
