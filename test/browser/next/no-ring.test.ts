@@ -127,8 +127,8 @@ describe("a page that was just loaded", () => {
       const tabs = await page.evaluate<number>(
         "document.querySelectorAll('[role=tab][aria-disabled=true]').length",
       );
-      // Two views and one side tab of the page are not built.
-      expect(tabs).toBeGreaterThanOrEqual(3);
+      // The views of the page are built; of its side tabs one is not.
+      expect(tabs).toBe(1);
       const stops: string[] = [];
       for (let stop = 0; stop < 80; stop += 1) {
         await page.keyboard.press("Tab");
@@ -154,6 +154,25 @@ describe("a page that was just loaded", () => {
           .and(page.locator(":focus"))
           .count(),
       ).toBe(1);
+      // The task's page has one tab that is off. The workbench draws the kit's rows of tabs in
+      // every look and on every surface, each with a tab that is off: Tab stops at none of them.
+      await page.goto(`${base}/workbench?section=tabs`);
+      await page.locator("[role=tab]").first().waitFor();
+      const offInKit = await page.evaluate<number>(
+        "document.querySelectorAll('.bench-component [role=tab][aria-disabled=true]').length",
+      );
+      expect(offInKit).toBeGreaterThanOrEqual(3);
+      const kitStops: boolean[] = [];
+      for (let stop = 0; stop < 120; stop += 1) {
+        await page.keyboard.press("Tab");
+        const at = await page.evaluate<string>(
+          "(() => { const at = document.activeElement; return at.closest('.bench-component') && at.getAttribute('role') === 'tab' ? String(at.getAttribute('aria-disabled') === 'true') : ''; })()",
+        );
+        if (at !== "") kitStops.push(at === "true");
+      }
+      // It came to the rows of tabs, and in none of them to a tab that is off.
+      expect(kitStops.length).toBeGreaterThanOrEqual(3);
+      expect(kitStops.filter(Boolean)).toEqual([]);
     });
   });
 });
