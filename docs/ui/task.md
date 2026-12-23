@@ -156,16 +156,42 @@ Owed to the design, and not built yet:
   columns stand, and where the window has no room for both the right one goes under the left one.
 - **The sizes of the form that marks a task resolved** (the board `ResolveReadOnly`): the form has
   the board's fields and order, and not yet its measures.
-- **The Evidence and Documents views** (the boards `RunEvidence` and `RunReview`): under the head
-  stands the design's row of tabs, **Timeline** chosen, and **Evidence** and **Documents** switched
-  off with "Not built yet" and no counts. The row is the kit's `Tabs`, whose type is 14 pixels with 16
-  between tabs where the boards have 13.5 and 22: the kit has no size for it that leaves other
-  pages as they are. Evidence is where the design lists the acceptance
-  criteria (the list in force with its ids, the proofs, which criterion each proves, "3 of 3
-  proven"); the page reads no criteria until that view is built, and `GET /api/task/<id>` of the
-  new server carries neither `criteria` nor `criteriaHistory`.
-- **The history of a criterion** (when it was added, changed or removed, at which gate and by
-  whom): the task's record has it (`criteriaHistory`), and no board draws it yet.
+- **The Documents view** (the board `RunEvidence`, its Documents tab): the tab is drawn and
+  switched off with "Not built yet". The row of tabs is the kit's `Tabs`, whose type is 14 pixels
+  with 16 between tabs where the boards have 13.5 and 22: the kit has no size for it that leaves
+  other pages as they are; the Evidence tab has no count (the board's is the number of proofs).
+
+## The acceptance criteria
+
+The criteria of a task are read at every moment of its life, from `GET /api/task/<id>/evidence`
+(asked for before the page is drawn, with the task and the map, so that nothing moves; a server
+without the route leaves the Evidence tab off and the timeline as it was). They are the words of
+`ofs show`: the list in force with its ids, who proposed it, at which gate it was approved and by
+whom, and what answers at gates did to single criteria.
+
+- **In what happened**, a line stands where the criteria came or changed, and opens to the card in
+  place: "Started with 3 acceptance criteria" where the task began with them, "Proposed 3 acceptance
+  criteria" under the stage that proposed them, "Approved 3 acceptance criteria at gate criteria"
+  after that gate's row, and "Criteria changed at gate ship: added 1, changed 1, removed 1" after a
+  gate whose answer changed them. The lines are found by what the log says (the proposal's time, the
+  gate and time of each answer), not by the name of a stage. Opening one moves nothing over it; the
+  card rises in 160 ms and leaves in 120.
+- **The card** (the board's "Acceptance criteria" card, and the first part of the **Evidence**
+  view): each criterion with its id and a mark. While a proposal waits at its gate the card lists
+  the proposed criteria and says "3 proposed, not in force until gate criteria is answered"; a
+  worker that could propose none says why. In force, the head says where the list is from. After a
+  review each criterion is met or not met with the review's evidence, and the head counts them ("2
+  of 3 met"); under a proof plan (docs/proof.md) it counts what is proven and says by which kind of
+  proof, with "flagged proof" where a test file changed after the proof. A criterion an answer
+  changed or added says at which gate, by whom and when; one that was removed stays in the list,
+  struck through. A list that changed after the last review says "not reviewed since they changed".
+
+What differs from the board: the board's rows are one line of words; the page puts the id before
+them and lets them wrap. The board's head says "From the spec" at its end; the page says the real
+source, on a second line where it does not fit (the first row then starts 20 pixels lower). "Evidence"
+at the end of a row is on the first row only, in the timeline's card, and leads to the Evidence view.
+The Proofs and Integrity sections of the board, the recorded decisions and the Documents view are
+not on the page yet.
 
 Three places take what a plugin gives (docs/design/contributions.md), and are empty until a plugin
 host gives something: rows of what happened (a plugin's observation is a row at its own time, marked

@@ -11,9 +11,11 @@ import type { FakeRule } from "../../src/exec/fake-agent.js";
 import { agentTaskDetail } from "../../src/mcp/records.js";
 import type { Json, JsonObject } from "../../src/model/types.js";
 import { updateConfig } from "../../src/registry/config.js";
-import { getTask } from "../../src/runtime/read.js";
+import { getTask, ReadHome } from "../../src/runtime/read.js";
 import { openRuntime } from "../../src/runtime/runtime.js";
+import type { TaskEvidenceResponse } from "../../src/ui/server/api/evidence-types.js";
 import { logOf } from "../review/helpers.js";
+import { json, PAGE_ROOT, startUiServer } from "../ui/helpers.js";
 import { gateIdFrom, parseJson, personEnv, present } from "./helpers.js";
 import { criteriaFile, OLD, refused, waiting } from "./rework-helpers.js";
 
@@ -259,6 +261,81 @@ describe("a task started without criteria in a factory that has them proposed", 
     );
     expect((await detail(w)).status).toBe("failed");
     expect(w.prompts("implement")).toHaveLength(0);
+  });
+});
+
+describe("the control room's read of a task's criteria", () => {
+  /** What `GET /api/task/<id>/evidence` answers over the home as it is. */
+  async function evidenceOf(w: { home: string; taskId: string }) {
+    const reader = new ReadHome({ env: personEnv({ OFS_HOME: w.home }) });
+    const server = await startUiServer({
+      home: reader,
+      port: 0,
+      webRoot: PAGE_ROOT,
+    });
+    try {
+      return await json<TaskEvidenceResponse>(
+        server.port,
+        `/api/task/${w.taskId}/evidence`,
+      );
+    } finally {
+      await server.close();
+      reader.close();
+    }
+  }
+
+  it("says the proposal while it waits, and after the answer the list in force with what happened to each", async () => {
+    const w = await start();
+    const before = await evidenceOf(w);
+    expect(before.criteria).toEqual([]);
+    expect(before.criteriaFrom).toBe("none");
+    expect(before.proposal).toMatchObject({
+      by: BY,
+      stage: "criteria",
+      gate: "criteria",
+      waiting: true,
+      criteria: [
+        { id: "AC1", text: FIRST },
+        { id: "AC2", text: SECOND },
+      ],
+    });
+    expect(before.proposal?.at).toEqual(expect.any(String));
+    const answer = await w.run([
+      "answer",
+      w.gateId,
+      "approve",
+      "--remove-criterion",
+      "AC2",
+      "--add-criterion",
+      THIRD,
+    ]);
+    expect(answer.code, answer.err).toBe(0);
+    const after = await evidenceOf(w);
+    expect(after.criteria.map(({ id, text }) => ({ id, text }))).toEqual([
+      { id: "AC1", text: FIRST },
+      { id: "AC3", text: THIRD },
+    ]);
+    expect(after.criteriaFrom).toBe("answer");
+    expect(after.change).toMatchObject({
+      gate: "criteria",
+      by: "human",
+      proposedBy: BY,
+    });
+    expect(after.proposal).toMatchObject({ waiting: false });
+    expect(
+      after.history.map((one) => [
+        one.id,
+        one.removed,
+        ...one.steps.map(({ what, gate }) => `${what}@${gate ?? "-"}`),
+      ]),
+    ).toEqual([
+      ["AC1", false, "proposed@-", "approved@criteria"],
+      ["AC2", true, "proposed@-", "removed@criteria"],
+      ["AC3", false, "added@criteria"],
+    ]);
+    // Every step of an answer has the time the page puts its line at.
+    for (const { steps } of after.history)
+      for (const step of steps) expect(step.at).toEqual(expect.any(String));
   });
 });
 

@@ -82,6 +82,15 @@ const TASK_SECTION: DrawnSection = {
     "No such task",
     "Loading",
     "Unavailable",
+    "Criteria: proposed, waiting at their gate",
+    "Criteria: approved at their gate, in force",
+    "Criteria: changed at a gate, and reviewed",
+    "Criteria: given with the request, all met",
+    "Evidence: the criteria of a reviewed task",
+    "Evidence: criteria that wait at their gate",
+    "Evidence: a task without criteria",
+    "Evidence: no criteria could be proposed",
+    "Evidence: long text",
   ],
 };
 

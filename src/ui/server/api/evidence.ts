@@ -25,13 +25,20 @@ import {
   type LooseEvent,
   type ProofSummary,
 } from "../../../proof/summary.js";
-import { getTask, withTaskDecisions } from "../../../runtime/read.js";
+import {
+  getTask,
+  type TaskDetail,
+  withTaskDecisions,
+} from "../../../runtime/read.js";
 import type { UiContext } from "../context.js";
 import { readEventBody } from "../event-body.js";
 import type { Route } from "../routes.js";
 import { criterionAnswers, reviewVerdict } from "./course.js";
 import type { CourseReviewView } from "./course-types.js";
 import type {
+  CriteriaChangeView,
+  CriteriaProposalView,
+  CriterionHistoryView,
   CriterionProofView,
   CriterionReviewView,
   EvidenceCriterionView,
@@ -255,6 +262,9 @@ export interface EvidenceRecord {
   /** Whether an answer at a gate, or a proposal, put them in force. */
   changed: boolean;
   decisions?: readonly EvidenceDecisionView[];
+  change?: CriteriaChangeView;
+  proposal?: CriteriaProposalView;
+  history?: readonly CriterionHistoryView[];
 }
 
 /** The criteria the answer lists, and where they are from: the record's, else the plan's. */
@@ -314,7 +324,10 @@ export function evidenceOf(
     // The condition of the sheet route (`inbox.ts`): a proof plan a person approved.
     sheet: summary.plan?.approved === true,
     decisions: [...(record.decisions ?? [])],
+    history: [...(record.history ?? [])],
   };
+  setIf(answer, "change", record.change);
+  setIf(answer, "proposal", record.proposal);
   setIf(answer, "review", review?.view);
   return answer;
 }
@@ -342,6 +355,44 @@ function decisionView(decision: EvidenceDecisionView): EvidenceDecisionView {
   return view;
 }
 
+/** The criteria's own story of the task's record, field by field. */
+export function criteriaStory(
+  detail: Pick<
+    TaskDetail,
+    "criteriaChange" | "criteriaProposal" | "criteriaHistory"
+  >,
+  record: EvidenceRecord,
+): void {
+  const { criteriaChange: change, criteriaProposal: offer } = detail;
+  if (change !== undefined) {
+    const view: CriteriaChangeView = { by: change.by };
+    for (const key of ["gate", "at", "proposedBy"] as const)
+      setIf(view, key, change[key]);
+    record.change = view;
+  }
+  if (offer !== undefined) {
+    const view: CriteriaProposalView = {
+      criteria: offer.criteria.map(({ id, text }) => ({ id, text })),
+      by: offer.by,
+      waiting: offer.waiting,
+    };
+    for (const key of ["stage", "at", "gate", "problem"] as const)
+      setIf(view, key, offer[key]);
+    record.proposal = view;
+  }
+  record.history = (detail.criteriaHistory ?? []).map((one) => ({
+    id: one.id,
+    text: one.text,
+    removed: one.removed,
+    steps: one.steps.map((step) => {
+      const view: CriterionHistoryView["steps"][number] = { what: step.what };
+      for (const key of ["text", "at", "by", "gate"] as const)
+        setIf(view, key, step[key]);
+      return view;
+    }),
+  }));
+}
+
 async function taskEvidence(
   ctx: UiContext,
   taskId: string,
@@ -366,6 +417,7 @@ async function taskEvidence(
     record.criteria = detail.criteria.map(({ id, text }) => ({ id, text }));
   if (detail.decisions !== undefined)
     record.decisions = detail.decisions.map(decisionView);
+  criteriaStory(detail, record);
   return evidenceOf(record, events);
 }
 

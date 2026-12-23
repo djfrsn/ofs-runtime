@@ -1,0 +1,172 @@
+/**
+ * The acceptance criteria of a task: a card with a row for each, saying whether it is met and by
+ * what, and a line of what happened that opens to the same card in place.
+ */
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import "./criteria.css";
+import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
+
+/**
+ * What is so of one criterion: a review found it `met` or `unmet`, nothing has judged it yet
+ * (`open`), it is `proposed` and not in force, or an answer `removed` it.
+ */
+export type CriterionMark = "met" | "unmet" | "open" | "proposed" | "removed";
+
+const MARK_ICON: Record<CriterionMark, RecordIconName | undefined> = {
+  met: "done",
+  unmet: "cross",
+  open: undefined,
+  proposed: "clock",
+  removed: "cross",
+};
+
+const MARK_WORD: Record<CriterionMark, string> = {
+  met: "met",
+  unmet: "not met",
+  open: "not judged yet",
+  proposed: "proposed, not in force",
+  removed: "removed",
+};
+
+/** One criterion: its mark, its id and words, and under them what is known of it. */
+export function CriterionRow(props: {
+  readonly id: string;
+  readonly text: string;
+  readonly mark: CriterionMark;
+  /** What shows it, or what happened to it: one quiet line, which may wrap. */
+  readonly under?: ReactNode;
+  /** A word that something about its proof needs a look. */
+  readonly flag?: string | undefined;
+  /** A link at the end of its first line. */
+  readonly end?: ReactNode;
+}) {
+  const { mark, under, flag } = props;
+  const icon = MARK_ICON[mark];
+  return (
+    <li className="ofs-criteria-row" data-mark={mark}>
+      {icon === undefined ? (
+        <span className="ofs-criteria-open-mark" />
+      ) : (
+        <RecordIcon name={icon} />
+      )}
+      <p className="ofs-criteria-text">
+        <code>{props.id}</code>
+        {props.text}
+        <span className="kit-spoken">: {MARK_WORD[mark]}</span>
+      </p>
+      <span className="ofs-criteria-end">{props.end}</span>
+      {(under !== undefined || flag !== undefined) && (
+        <p className="ofs-criteria-under">
+          {under}
+          {flag !== undefined && (
+            <span className="ofs-criteria-flag">{flag}</span>
+          )}
+        </p>
+      )}
+    </li>
+  );
+}
+
+/** The criteria of a task as one card. With no row it says `none` in their place. */
+export function CriteriaCard(props: {
+  readonly title?: string;
+  /** How many are met, right after the title, in the colour of what that means. */
+  readonly tally?: string | undefined;
+  readonly tone?: "ok" | "fail" | "wait" | undefined;
+  /** Where the list is from, at the end of the head; cut when it is long. */
+  readonly source?: string | undefined;
+  /** What stands in place of the rows of a task that has none. */
+  readonly none?: string | undefined;
+  /** The depth of its heading in the page. */
+  readonly level?: 2 | 3 | 4 | undefined;
+  readonly children?: ReactNode;
+}) {
+  const { title = "Acceptance criteria", tally, source, none } = props;
+  const Heading = `h${props.level ?? 3}` as const;
+  return (
+    <div className="ofs-criteria">
+      <div className="ofs-criteria-head">
+        <Heading className="ofs-criteria-title">{title}</Heading>
+        {tally !== undefined && (
+          <span className="ofs-criteria-tally" data-tone={props.tone}>
+            {tally}
+          </span>
+        )}
+        {source !== undefined && (
+          <span className="ofs-criteria-source" title={source}>
+            {source}
+          </span>
+        )}
+      </div>
+      {none === undefined ? (
+        <ul className="ofs-criteria-rows">{props.children}</ul>
+      ) : (
+        <p className="ofs-criteria-none">{none}</p>
+      )}
+    </div>
+  );
+}
+
+/** What is under an opened line, while it closes: it leaves, and is then gone. */
+function Leaving(props: {
+  readonly open: boolean;
+  readonly children: ReactNode;
+}) {
+  const [leaving, setLeaving] = useState(false);
+  const [was, setWas] = useState(props.open);
+  const body = useRef<HTMLDivElement>(null);
+  if (was !== props.open) {
+    setWas(props.open);
+    setLeaving(!props.open);
+  }
+  // Where nothing moves (reduced motion, no stylesheet) there is no end of a movement to wait for.
+  useEffect(() => {
+    if (!leaving || body.current === null) return;
+    const { animationName, animationDuration } = getComputedStyle(body.current);
+    if (animationName === "none" || Number.parseFloat(animationDuration) === 0)
+      setLeaving(false);
+  }, [leaving]);
+  if (!props.open && !leaving) return null;
+  return (
+    <div
+      ref={body}
+      className="ofs-criteria-opened"
+      data-leaving={leaving || undefined}
+      onAnimationEnd={() => setLeaving(false)}
+    >
+      {props.children}
+    </div>
+  );
+}
+
+/**
+ * A line of what happened that opens to the criteria in place: under the stage that proposed them,
+ * under the gate that approved or changed them, or where the task began with them.
+ */
+export function CriteriaOpener(props: {
+  readonly text: string;
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly children: ReactNode;
+}) {
+  const id = useId();
+  const { open } = props;
+  return (
+    <li className="ofs-criteria-opener">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => props.onOpenChange(!open)}
+      >
+        <RecordIcon name="check" />
+        {props.text}
+        <RecordIcon name="unfold" />
+        <span className="kit-spoken">: the criteria</span>
+      </button>
+      <div id={id}>
+        <Leaving open={open}>{props.children}</Leaving>
+      </div>
+    </li>
+  );
+}

@@ -52,6 +52,8 @@ export type Entry =
       readonly words: string;
       readonly end: StageEnd;
     }
+  /** A line that opens to the task's acceptance criteria, where they came or changed. */
+  | { readonly kind: "criteria"; readonly id: string; readonly text: string }
   /** What a visit did beyond its one line: its delivery, its review, its command. */
   | {
       readonly kind: "course";

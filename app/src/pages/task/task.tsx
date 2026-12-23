@@ -39,7 +39,14 @@ import { useServices } from "../../shell/services.ts";
 import type { PageProps } from "../registry.ts";
 import { START_COMMAND } from "./commands.ts";
 import { CourseBody, courseRows } from "./course.tsx";
-import { type CourseData, courseQuery, NO_COURSE } from "./depth-reads.ts";
+import { CriteriaEntry, criteriaRows } from "./criteria.tsx";
+import {
+  type CourseData,
+  courseQuery,
+  type EvidenceData,
+  evidenceQuery,
+  NO_COURSE,
+} from "./depth-reads.ts";
 import { Hold, OpenGate } from "./gate.tsx";
 import { Over } from "./over.tsx";
 import { isStarting, notStarted } from "./path.ts";
@@ -88,6 +95,8 @@ function Row(props: {
       );
     case "workers":
       return <Workers entry={entry} task={task} />;
+    case "criteria":
+      return <CriteriaEntry entry={entry} task={task} now={now} />;
     case "course":
       return <CourseBody visit={entry.visit} task={task} now={now} />;
     case "resolved":
@@ -159,9 +168,13 @@ function contextOf(task: TaskData): string {
  * The sources of what happened: the task's own log, what its visits did beyond their one line
  * (each right after its visit, as it has the visit's time), then each plugin's observations.
  */
-const sourcesOf = (course: CourseData): readonly Source[] => [
+const sourcesOf = (
+  course: CourseData,
+  evidence: EvidenceData | null,
+): readonly Source[] => [
   visitRows,
   courseRows(course),
+  criteriaRows(evidence),
   gateRows,
   observationRows([]),
 ];
@@ -215,21 +228,22 @@ function Happened(props: {
   readonly task: TaskData;
   readonly blueprint: BlueprintData | null;
   readonly course: CourseData;
+  readonly evidence: EvidenceData | null;
   readonly now: string;
 }) {
-  const { task, blueprint, course, now } = props;
+  const { task, blueprint, course, evidence, now } = props;
   const starting = isStarting(task);
   const entries = useMemo(
     () =>
       entriesOf(
         task,
         now,
-        sourcesOf(course),
+        sourcesOf(course, evidence),
         blueprint === null || starting || task.status === "queued"
           ? []
           : notStarted(task, blueprint),
       ),
-    [task, blueprint, course, now, starting],
+    [task, blueprint, course, evidence, now, starting],
   );
   if (task.status === "queued" && entries.length === 0)
     return (
@@ -271,11 +285,12 @@ function Whole(props: {
   readonly task: TaskData;
   readonly blueprint: BlueprintData | null;
   readonly course: CourseData;
+  readonly evidence: EvidenceData | null;
   readonly now: string;
 }) {
-  const { task, blueprint, course, now } = props;
+  const { task, blueprint, course, evidence, now } = props;
   const views = taskViews();
-  const shown = useViews(task, now);
+  const shown = useViews(task, evidence, now);
   const queued = task.status === "queued";
   const ended = task.status === "failed" || task.status === "cancelled";
   return (
@@ -350,6 +365,7 @@ function Whole(props: {
                     task={task}
                     blueprint={blueprint}
                     course={course}
+                    evidence={evidence}
                     now={now}
                   />
                   {task.status === "completed" && (
@@ -397,12 +413,15 @@ export function Page(props: PageProps) {
   const task = useQuery(taskQuery(ask, factory, id));
   const map = useQuery(blueprintQuery(ask, factory));
   const course = useQuery(courseQuery(ask, factory, id));
+  const evidence = useQuery(evidenceQuery(ask, factory, id));
   // All three, so that the page is drawn once and nothing of it moves when the last arrives. The
   // course of a task that is there is always answered: a server without it is read as saying none.
   const waiting =
     task.data === undefined ||
     map.data === undefined ||
-    (task.data !== null && course.data === undefined && !course.isError);
+    (task.data !== null &&
+      ((course.data === undefined && !course.isError) ||
+        (evidence.data === undefined && !evidence.isError)));
   if (waiting) {
     if (task.isError)
       return (
@@ -449,6 +468,7 @@ export function Page(props: PageProps) {
           task={task.data.task}
           blueprint={map.data ?? null}
           course={course.data ?? NO_COURSE}
+          evidence={evidence.data ?? null}
           now={task.data.now}
         />
       </VisitPage>

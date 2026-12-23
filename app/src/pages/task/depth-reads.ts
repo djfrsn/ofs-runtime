@@ -80,9 +80,45 @@ const Decision = z.object({
   namedIn: z.array(z.string()).optional().catch(undefined),
 });
 
+/** One thing that happened to a criterion: proposed, approved, added, changed or removed. */
+const Step = z.object({
+  what: z.string(),
+  text,
+  at: text,
+  by: text,
+  gate: text,
+});
+
 const Evidence = z.object({
   criteria: z.array(Criterion),
   criteriaFrom: z.enum(["request", "answer", "plan", "none"]).catch("none"),
+  // The three a server of an older version does not say: the list is then drawn without its story.
+  change: z
+    .object({ gate: text, by: z.string(), at: text, proposedBy: text })
+    .optional()
+    .catch(undefined),
+  proposal: z
+    .object({
+      criteria: z.array(z.object({ id: z.string(), text: z.string() })),
+      by: z.string(),
+      stage: text,
+      at: text,
+      gate: text,
+      waiting: z.boolean(),
+      problem: text,
+    })
+    .optional()
+    .catch(undefined),
+  history: z
+    .array(
+      z.object({
+        id: z.string(),
+        text: z.string(),
+        removed: z.boolean(),
+        steps: z.array(Step),
+      }),
+    )
+    .catch([]),
   review: z
     .object({
       stage: z.string(),
