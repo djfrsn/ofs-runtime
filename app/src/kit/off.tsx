@@ -12,17 +12,17 @@ export const Off = (props: {
   /** What it is about, read to who does not see where it stands. */
   readonly about: string;
   readonly look?: "primary" | "secondary" | "ghost" | "link";
-  /** `full` is a button of a page's head. */
-  readonly size?: "small" | "full";
+  /** `full` is a button of a page's head, `setting` one at the end of a setting's row. */
+  readonly size?: "small" | "full" | "setting";
   /** Before the text. */
-  readonly icon?: "add" | "outside" | "clock" | "pencil";
+  readonly icon?: "add" | "outside" | "clock" | "pencil" | "play" | "code";
   /** After the text: it would open a list. */
   readonly after?: "open";
 }) => (
   <Tooltip text="Not built yet">
     <Button
       look={props.look ?? "secondary"}
-      {...(props.size !== "full" && { size: "small" })}
+      {...(props.size !== "full" && { size: props.size ?? "small" })}
       aria-disabled
     >
       {props.icon !== undefined && <Icon name={props.icon} />}

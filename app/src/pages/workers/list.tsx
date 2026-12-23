@@ -136,7 +136,7 @@ const Facts = ({ workers }: { readonly workers: readonly WorkerData[] }) => {
 };
 
 const StageOrWorker = () => (
-  <Section title="Stage or worker?" look="list">
+  <Section title="Stage or worker?" look="list" inset="even">
     <Explain>
       <ExplainCard
         icon="blueprint"
@@ -187,7 +187,7 @@ export function ListPage(props: {
   // The numbers are beside the point of the page: without them the columns say "No data".
   const { data: numbers } = useQuery(numbersQuery(ask, factory));
   const head = (
-    <PageHead title={props.title} about={ABOUT} action={<NewWorker />} />
+    <PageHead title={props.title} about={ABOUT} lead action={<NewWorker />} />
   );
   if (known === undefined && isError)
     return (
@@ -207,7 +207,7 @@ export function ListPage(props: {
       ? ({ kind: "stale", lastGood: new Date(dataUpdatedAt) } as const)
       : ({ kind: "ready" } as const);
   return (
-    <Stack gap="snug">
+    <Stack gap="medium">
       {head}
       <Content state={state}>
         <Stack gap="large">

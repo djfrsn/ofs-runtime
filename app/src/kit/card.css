@@ -58,6 +58,14 @@
   padding: var(--ofs-pad-box-list);
 }
 
+.kit-box.kit-section[data-inset="rows"] {
+  padding: var(--ofs-pad-box-rows);
+}
+
+.kit-box.kit-section[data-inset="even"] {
+  padding: var(--ofs-pad-box-even);
+}
+
 /*
  * On a page of cards a heading's line is as high as its face makes it. The tile, the name with its
  * line, and the buttons are level at their middles.

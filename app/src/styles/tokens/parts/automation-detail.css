@@ -1,0 +1,76 @@
+/* Layer 3, for one part: what `kit/automation-detail.css` alone uses. */
+:root {
+  /* The design's columns: 12, 44, 14, 10 and 20 of a hundred, each with its cell's room added. */
+  --ofs-size-poll-col-time: 13.08%;
+  --ofs-size-poll-col-result: 40.76%;
+  --ofs-size-poll-col-items: 14.81%;
+  --ofs-size-poll-col-new: 11.35%;
+  --ofs-size-poll-col-started: 20%;
+  --ofs-size-poll-number: 180px;
+  --ofs-size-detail-main: 560px;
+  --ofs-size-detail-side: 300px;
+  --ofs-size-detail-side-most: 400px;
+  --ofs-pad-detail-card: 16px 18px;
+  --ofs-text-detail-card-title:
+    600 0.90625rem / 1.1725 var(--ofs-font-sans); /* 14.5px on 17px */
+  --ofs-size-boxed-switch: 36px;
+  --ofs-size-boxed-switch-gap: 10px;
+  --ofs-pad-poll-number: 12px 16px;
+  --ofs-text-poll-number-label:
+    400 0.75rem / 1.25 var(--ofs-font-sans); /* 12px on 15px */
+  --ofs-text-poll-number:
+    600 1.125rem / 1.2223 var(--ofs-font-sans); /* 18px on 22px */
+  --ofs-text-poll-number-unit:
+    500 0.8125rem / 1.2308 var(--ofs-font-sans); /* 13px on 16px */
+  --ofs-text-poll-chip:
+    400 0.75rem / 1.3334 var(--ofs-font-mono); /* 12px on 16px */
+  --ofs-pad-poll-chip: 2px 8px;
+  --ofs-text-plain-chip:
+    400 0.78125rem / 1.2 var(--ofs-font-sans); /* 12.5px on 15px */
+  --ofs-size-fact-row: 40px;
+  --ofs-size-file-fact-label: 96px;
+  --ofs-text-fact-row:
+    400 0.8125rem / 1.3077 var(--ofs-font-sans); /* 13px on 17px */
+  --ofs-text-fact-code:
+    400 0.78125rem / 1.28 var(--ofs-font-mono); /* 12.5px on 16px */
+  --ofs-pad-fact-code: 2px 6px;
+  --ofs-radius-fact-code: 5px;
+  --ofs-size-poll-item: 52px;
+  --ofs-pad-poll-item: 8px 10px;
+  --ofs-size-poll-item-out: -10px;
+  --ofs-size-poll-item-key: 36px;
+  --ofs-text-poll-item-key: 600 0.78125rem / 1.28 var(--ofs-font-mono);
+  --ofs-text-poll-item-title:
+    400 0.84375rem / 1.2593 var(--ofs-font-sans); /* 13.5px on 17px */
+  --ofs-text-poll-item-under: 400 0.75rem / 1.25 var(--ofs-font-sans);
+  --ofs-text-poll-item-chip: 400 0.78125rem / 1.28 var(--ofs-font-sans);
+  --ofs-pad-limit: 10px 0;
+  --ofs-size-limit-bar: 120px;
+  --ofs-size-limit-step: 8px;
+  --ofs-size-limit-note-gap: 6px;
+  --ofs-text-limit-note: 400 0.75rem / 1.5 var(--ofs-font-sans);
+  --ofs-text-limit:
+    400 0.8125rem / 1.2308 var(--ofs-font-sans); /* 13px on 16px */
+  --ofs-size-poll-line-gap: 2px;
+  --ofs-pad-poll-cell: 12px;
+  --ofs-size-poll-row: 48px;
+  --ofs-size-poll-table-out: -12px;
+  --ofs-size-poll-under-in: 22px;
+  --ofs-text-poll-head: 500 0.75rem / 1.25 var(--ofs-font-sans);
+  --ofs-text-poll-cell: 400 0.84375rem / 1.2593 var(--ofs-font-sans);
+  --ofs-text-poll-mono:
+    400 0.78125rem / 1.36 var(--ofs-font-mono); /* 12.5px on 17px */
+  --ofs-text-poll-after: 400 0.78125rem / 1.28 var(--ofs-font-sans);
+  --ofs-surface-poll-failed: color-mix(
+    in srgb,
+    var(--ofs-status-fail-bg) 26%,
+    var(--ofs-surface-card)
+  );
+  --ofs-size-poll-foot: 32px;
+  /* Half of what a thing to hit (28px) is higher than the line of a time (17px). */
+  --ofs-size-poll-time-out: -5.5px;
+  --ofs-size-runner-note-dot-top: 6px;
+  --ofs-size-runner-note-gap: 10px;
+  --ofs-size-runner-note-dot: 8px;
+  --ofs-shadow-runner-note-dot: 0 0 0 3px var(--ofs-status-ok-ring);
+}

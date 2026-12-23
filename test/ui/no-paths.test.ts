@@ -163,6 +163,7 @@ describe("no answer names a folder of this machine", () => {
         found.push(...(await pathsIn(`${added}${more}`)));
       for (const task of Object.values(fixture.manifest.tasks))
         found.push(...(await pathsIn(`${added}&task=${task}`)));
+      found.push(...(await pathsIn(`/api/factory/${id}/automations`)));
     }
     expect(found).toEqual([]);
   });

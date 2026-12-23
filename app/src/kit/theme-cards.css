@@ -15,13 +15,15 @@
 .ofs-theme {
   display: flex;
   min-width: 0;
+  min-height: var(--ofs-size-theme-card-height);
+  box-sizing: border-box;
   flex: 1 1 var(--ofs-size-theme-card);
   flex-direction: column;
   padding: var(--ofs-pad-theme-card);
   border: var(--ofs-border-width) solid var(--ofs-line-hairline);
   border-radius: var(--ofs-radius-lg);
   background: var(--ofs-surface-card);
-  gap: var(--ofs-space-2);
+  gap: var(--ofs-size-theme-words-over);
 }
 
 .ofs-theme:not([data-off="true"]) {

@@ -23,6 +23,7 @@ export const SECTIONS: DrawnSection[] = [
       "Facts, about",
       "A block, a list, a note",
       "Can and cannot",
+      "Other parts, as a page of settings has them",
       "Long text",
     ],
   },
