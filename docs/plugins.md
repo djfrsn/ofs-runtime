@@ -17,7 +17,7 @@ change.
 - `install`, `link`, `enable`, `disable` and `uninstall` are a person's commands. They are refused
   inside a coding agent's session, and without an interactive terminal unless
   `OFS_HUMAN_NON_INTERACTIVE=1` is set, exactly as `ofs cancel` is
-  ([`cli.md`](cli.md#who-can-answer-a-gate)). `list` and `doctor` run anywhere.
+  ([`cli.md`](cli.md#who-can-answer-a-gate)). `list`, `doctor` and `records` run anywhere.
 - **A plugin is not sandboxed.** It runs as you, and can read and write what you can. Its permissions
   decide what it may declare to the host; they do not hold back the operating system. Enable only
   what you would run yourself.
@@ -272,8 +272,13 @@ with `ofs plugin uninstall <id> --purge`.
 `readRecords(factoryId, { task, plugin })` in
 [`src/plugins/extension-store.ts`](../src/plugins/extension-store.ts) returns the records of a
 factory, of one task or of one plugin, by their own time. It starts no plugin, which is what a page
-needs: it shows what was stored also when the plugin is slow or gone. No command, route or page
-shows them yet.
+needs: it shows what was stored also when the plugin is slow or gone. No route or page shows
+them yet.
+
+`ofs plugin records --factory <factory> [<plugin>] [--task <task>] [--limit <n>] [--json]` lists them,
+newest first, 50 unless `--limit` says otherwise ([`cli.md`](cli.md)). It starts no plugin and
+changes nothing, so a person or an agent may run it at any time. The records an uninstalled plugin
+left are listed too, but only without `<plugin>`, which has to be installed.
 
 ### What it costs
 
@@ -360,7 +365,7 @@ its rows of every `extension.db`.
 ## What is not built yet
 
 - Measures and signals: the other two kinds of record of the contribution contract.
-- A command or a page that shows the records; `readRecords` is what they will read.
+- A page that shows the records; `readRecords` is what it will read.
 - A plugin that stays running between deliveries.
 - Running jobs.
 - Showing views in the control room.

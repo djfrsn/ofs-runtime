@@ -38,7 +38,7 @@ import { json } from "../shared.js";
 const envOf = ({ options }: CliContext) => options.env ?? process.env;
 
 /** Runs the work of a command and sets the exit code it returns, or that of its error. */
-async function run(
+export async function run(
   context: CliContext,
   work: (env: NodeJS.ProcessEnv) => number | Promise<number>,
 ): Promise<void> {
