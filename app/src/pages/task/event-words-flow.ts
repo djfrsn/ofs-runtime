@@ -1,0 +1,254 @@
+/** The words of the events of a task's course: the task, its factory and runner, stages, edges and gates. */
+import {
+  type Say,
+  failed,
+  good,
+  list,
+  num,
+  obj,
+  plain,
+  plural,
+  quiet,
+  shortCommit,
+  stageOf,
+  str,
+  textRef,
+  who,
+} from "./event-parts.ts";
+import { stageLook } from "./stage-look.ts";
+
+const HOW = new Map([
+  ["code", "by a rule"],
+  ["output", "by an output"],
+  ["limit", "by a limit"],
+]);
+
+export const SAYS_FLOW: Readonly<Record<string, Say>> = {
+  "task.created": (p) => ({
+    ...plain(
+      "play",
+      "Task created",
+      ...(str(p["entryStage"]) === undefined
+        ? []
+        : [" at stage ", { code: str(p["entryStage"]) ?? "" }]),
+      ...quiet(str(p["risk"]) && `declared risk ${str(p["risk"])}`),
+    ),
+    quote: textRef(p["request"]).preview,
+  }),
+  "task.completed": () => good("done", "Task completed"),
+  "task.failed": (p) =>
+    failed(
+      "cross",
+      { fail: "Task failed" },
+      str(p["step"]) && ` in ${str(p["step"])}`,
+      ...quiet(str(p["reason"])),
+    ),
+  "task.cancelled": (p) =>
+    plain("cross", "Task cancelled", ...quiet(who(p), str(p["reason"]))),
+  "task.retried": (p) =>
+    plain("play", "Task retried", ...quiet(who(p), str(p["note"]))),
+  "task.resolved": (p) =>
+    plain("check", "Task marked resolved", ...quiet(who(p), str(p["note"]))),
+  "task.override": (p) =>
+    plain("edit", "Task overridden by hand", ...quiet(who(p), str(p["text"]))),
+  "factory.changed": (p) =>
+    failed(
+      "warning",
+      "The factory's files changed; the task is held",
+      ...quiet(str(p["reason"])),
+    ),
+  "factory.continued": () =>
+    plain("info", "The factory's files changed; the task went on as it began"),
+  "factory.accepted": (p) =>
+    plain("check", "The changed factory was accepted", ...quiet(who(p))),
+  "factory.digest_recorded": () => plain("info", "Factory digest recorded"),
+  "runner.started": (p) =>
+    plain(
+      "power",
+      "Runner started",
+      ...quiet(p["takeover"] === undefined ? undefined : "took over a lease"),
+    ),
+  "runner.stopped": (p) =>
+    plain("power", "Runner stopped", ...quiet(str(p["status"]))),
+  error: (p) =>
+    failed(
+      "warning",
+      { fail: "Error" },
+      str(p["during"]) && ` during ${str(p["during"])}`,
+      ...quiet(str(p["message"])),
+    ),
+  "work.stopped": (p) =>
+    plain(
+      "cross",
+      `Stopped during ${str(p["during"]) ?? "work"}`,
+      ...quiet(
+        str(p["reason"]) === "cancelled"
+          ? "the task was cancelled"
+          : str(p["reason"]) === "quit"
+            ? "the runtime was told to quit"
+            : str(p["reason"]),
+      ),
+    ),
+  "scope.entered": (p) =>
+    plain("stage", "Scope ", { code: str(p["scope"]) ?? "" }, " entered"),
+  "scope.left": (p) =>
+    plain(
+      "stage",
+      "Scope ",
+      { code: str(p["scope"]) ?? "" },
+      " reached its end",
+    ),
+  "visit.counted": (p, event) =>
+    plain(
+      "info",
+      `Visit ${num(p["visit"]) ?? 1}${num(p["maxVisits"]) === undefined ? "" : ` of ${num(p["maxVisits"])}`} to `,
+      stageOf(event),
+    ),
+  "visit.limit": (p, event) =>
+    failed(
+      "warning",
+      { fail: "Visit limit" },
+      ": ",
+      stageOf(event),
+      ` would be visit ${num(p["visit"]) ?? "?"} of ${num(p["maxVisits"]) ?? "?"}`,
+    ),
+  "stage.started": (p, event) => {
+    const look = stageLook(event.stage ?? "");
+    const base = str(p["baseCommit"]);
+    return {
+      icon: look.icon,
+      tone: "stage",
+      hue: look.hue,
+      words: [
+        "Stage ",
+        stageOf(event),
+        ` entered · visit ${num(p["visit"]) ?? 1}`,
+        ...(base === undefined
+          ? []
+          : [" · base ", { code: shortCommit(base) }]),
+      ],
+    };
+  },
+  "stage.ended": (p, event) => {
+    const head = str(p["headCommit"]);
+    return plain(
+      "stage",
+      "Stage ",
+      stageOf(event),
+      ` ended · visit ${num(p["visit"]) ?? 1}`,
+      ...(head === undefined ? [] : [" · head ", { code: shortCommit(head) }]),
+    );
+  },
+  "workspace.prepared": (p) =>
+    plain(
+      "file",
+      list(p["repos"]).length === 0
+        ? "Workspace prepared as a plain folder"
+        : "Workspace prepared",
+      ...quiet(
+        list(p["repos"])
+          .map((repo) => str(obj(repo)["repository"]))
+          .filter(Boolean)
+          .join(", "),
+      ),
+    ),
+  "workspace.committed": (p) => {
+    const count = num(p["pathCount"]) ?? list(p["paths"]).length;
+    return plain(
+      "trigger",
+      `Committed ${plural(count, "file")} in `,
+      { code: str(p["repository"]) ?? "the workspace" },
+      " as ",
+      { code: shortCommit(str(p["commit"]) ?? "") },
+    );
+  },
+  "edge.chosen": (p, event) =>
+    plain(
+      "more",
+      { code: str(p["from"]) ?? "start" },
+      " → ",
+      { code: str(p["to"]) ?? "end" },
+      ...quiet(
+        `chosen ${
+          str(p["how"]) === "model"
+            ? `by ${event.worker ?? "the worker"}`
+            : (HOW.get(str(p["how"]) ?? "") ?? "")
+        }`.trim() + (str(p["reason"]) ? `: ${str(p["reason"])}` : ""),
+        p["kickback"] === true ? "sent back" : undefined,
+      ),
+    ),
+  "edge.rejected": (p) =>
+    failed(
+      "cross",
+      { fail: "Edge answer rejected" },
+      ...quiet(`attempt ${num(p["attempt"]) ?? 1}`, str(p["reason"])),
+    ),
+  "gate.evaluated": (p) =>
+    plain(
+      "hand",
+      "Gate ",
+      { code: str(p["gate"]) ?? "" },
+      p["open"] === true ? " opens" : " stays closed",
+      ...quiet(str(p["reason"])),
+    ),
+  "gate.rejected": (p) =>
+    failed(
+      "cross",
+      { fail: "Gate decision rejected" },
+      ...quiet(
+        str(p["gate"]),
+        `attempt ${num(p["attempt"]) ?? 1}`,
+        str(p["reason"]),
+      ),
+    ),
+  "gate.opened": (p) => ({
+    ...plain(
+      "hand",
+      "Gate ",
+      { code: str(p["gate"]) ?? "" },
+      " opened",
+      ...quiet(
+        str(p["mode"]) === "requested" ? "asked for by the stage" : undefined,
+      ),
+    ),
+    quote: str(p["question"]) ?? textRef(p["prompt"]).preview,
+  }),
+  "gate.answered": (p) =>
+    plain(
+      "hand",
+      "Gate answered: ",
+      { strong: str(p["choice"]) ?? "in words" },
+      ...quiet(who(p), str(p["text"])),
+    ),
+  "gate.reopened": (p) =>
+    failed(
+      "hand",
+      "Gate ",
+      { code: str(p["gate"]) ?? "" },
+      " is open again",
+      ...quiet(str(p["reason"])),
+    ),
+  "gate.resumed": (p) =>
+    plain(
+      "hand",
+      "Gate ",
+      { code: str(p["gate"]) ?? "" },
+      " answered; the task continues",
+    ),
+  "gate.noted": (p) =>
+    plain(
+      "hand",
+      "Note on gate ",
+      { code: str(p["gate"]) ?? "" },
+      ...quiet(who(p), str(p["text"])),
+    ),
+  "gate.note_cleared": (p) =>
+    plain("hand", "Note withdrawn from gate ", { code: str(p["gate"]) ?? "" }),
+  "step.committed": (p) =>
+    plain(
+      "info",
+      "Step committed: ",
+      { code: str(p["step"]) ?? "" },
+      ` → ${str(p["status"]) ?? ""}`,
+    ),
+};
