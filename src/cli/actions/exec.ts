@@ -97,7 +97,11 @@ function askOf(
 const quoted = (word: string): string =>
   /^[\w./:=@\\-]+$/.test(word) ? word : `"${word.replaceAll('"', '""')}"`;
 
-/** Starts the command: its own process group on POSIX, with the pipe its times come back on. */
+/**
+ * Starts the command: its own process group on POSIX, with the pipe its times come back on and
+ * the pipe whose closing tells the group that this process is gone (`commands.ts`), so no
+ * command outlives its `ofs exec`.
+ */
 function start(
   words: readonly string[],
   env: NodeJS.ProcessEnv,
@@ -114,7 +118,7 @@ function start(
       cwd,
       env,
       detached: true,
-      stdio: ["inherit", "inherit", "inherit", "pipe"],
+      stdio: ["inherit", "inherit", "inherit", "pipe", "pipe"],
     });
   return spawn(line ? program : words.map(quoted).join(" "), {
     cwd,

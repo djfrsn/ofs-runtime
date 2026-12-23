@@ -2248,6 +2248,11 @@ ofs exec -- "npm run build && npm test"     # one word with a blank in it is a s
 - The command gets this terminal's input and output and `OFS_UNITS`, the units it was granted,
   so a tool can be told how wide to run (`make -j$OFS_UNITS`). The exit code is the command's;
   a command ended by a signal reports 128 plus the signal's number, as a shell does.
+- An interrupt, a termination or a hangup sent to `ofs exec` is handed on to the command and
+  everything it started. No command outlives its `ofs exec`: when `ofs exec` is killed where it
+  cannot hand a signal on (`kill -9`, or a kill of the group it runs in), the command's group is
+  asked to end, and killed two seconds later. A program that leaves that group (a daemon)
+  goes on. On Windows a killed `ofs exec` leaves its command running.
 - When it has to wait it prints one line to standard error
   (`ofs exec: waiting for the machine's work pool (30 of 30 units in use: check checkpoint of t-k3m9qa, 10; …)`)
   and one when the wait is over (`ofs exec: waited 42 s, running now`). Nothing is printed for a

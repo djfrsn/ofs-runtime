@@ -5,7 +5,7 @@
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { taskOfFolder } from "../../src/cli/actions/exec.js";
 import { useBuiltCli } from "../helpers/built-cli.js";
@@ -14,6 +14,46 @@ import { parseJson, personEnv, present, useTemp } from "./helpers.js";
 const { entry: main } = useBuiltCli("modules");
 const temp = useTemp();
 const POSIX = process.platform !== "win32";
+
+/** Every `ofs` a test started, and every file a command of one waits for. */
+const started: Ofs[] = [];
+const awaited: string[] = [];
+
+/** Whether a process is still there. */
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Resolves with whether `pid` was gone within `ms`. */
+async function goneWithin(pid: number, ms: number): Promise<boolean> {
+  for (let waited = 0; waited < ms && alive(pid); waited += 20)
+    await new Promise((r) => setTimeout(r, 20));
+  return !alive(pid);
+}
+
+// Whatever a test did or failed to do, nothing it started is left: the files its commands wait
+// for are written, and an `ofs` that still runs is told to end (it hands that on to its
+// command) and then killed (its command's group ends itself when its `ofs exec` is gone).
+afterEach(async () => {
+  for (const file of awaited.splice(0)) {
+    try {
+      writeFileSync(file, "");
+    } catch {
+      // its folder is gone already
+    }
+  }
+  for (const ofs of started.splice(0)) {
+    if (!ofs.running) continue;
+    ofs.signal("SIGTERM");
+    if (!(await goneWithin(ofs.pid, 3000))) ofs.signal("SIGKILL");
+    await ofs.gone;
+  }
+});
 
 /** A running `ofs` process: what it printed on each stream, and its exit. */
 class Ofs {
@@ -31,6 +71,7 @@ class Ofs {
       stdio: ["ignore", "pipe", "pipe"],
     });
     this.pid = present(this.child.pid, "the pid");
+    started.push(this);
     this.child.stdout.on(
       "data",
       (text: Buffer) => (this.out += text.toString()),
@@ -67,12 +108,19 @@ class Ofs {
 }
 
 /** A program that prints `started` and ends once `file` exists. */
-const untilFile = (file: string): string[] => [
-  "node",
-  "-e",
-  "console.log('started');const fs=require('fs');const t=setInterval(()=>{if(fs.existsSync(process.argv[1]))clearInterval(t)},10)",
-  file,
-];
+function untilFile(file: string): string[] {
+  awaited.push(file);
+  return [
+    "node",
+    "-e",
+    "console.log('started');const fs=require('fs');const t=setInterval(()=>{if(fs.existsSync(process.argv[1]))clearInterval(t)},10)",
+    file,
+  ];
+}
+
+/** The pid a command printed after `pid `. */
+const pidIn = (text: string): number =>
+  Number(present(/pid (\d+)/.exec(text)?.[1], "the command's pid"));
 
 const poolSchema = z.object({
   inUse: z.number(),
@@ -190,10 +238,26 @@ describe("ofs exec when its holder or it is stopped", () => {
     await first.gone;
     expect(await second.exited).toBe(0);
     expect(second.out).toBe("second ran\n");
-    // The killed holder's command was orphaned, not killed: it ends now.
+    // On Windows nothing ends the killed holder's command for it: it ends on this file.
     writeFileSync(release, "");
     expect((await pool(home)).holders).toEqual([]);
   });
+
+  it.skipIf(!POSIX)(
+    "ends its command when it is killed where it cannot hand the signal on",
+    async () => {
+      const home = temp("exec");
+      const forever =
+        "console.log('pid '+process.pid);setInterval(()=>{},1000)";
+      const run = new Ofs(["exec", "--", "node", "-e", forever], home);
+      await run.said("pid ");
+      const command = pidIn(run.out);
+      expect(alive(command)).toBe(true);
+      run.signal("SIGKILL");
+      await run.gone;
+      expect(await goneWithin(command, 5000)).toBe(true);
+    },
+  );
 
   it("runs at once under a command that holds units already", async () => {
     const home = temp("exec");

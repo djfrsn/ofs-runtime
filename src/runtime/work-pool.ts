@@ -56,6 +56,9 @@ export interface WorkTiming {
   now?: () => number;
 }
 
+/** How long a write waits for another process's. */
+const BUSY_MS = 5000;
+
 /** How many holders a waiter is told about. */
 const BEHIND = 5;
 
@@ -93,6 +96,27 @@ export interface EnterOptions {
   onWait?: (behind: WorkHolder[], size: number, used: number) => void;
 }
 
+/**
+ * Sets the journal mode and makes the tables. Two processes that open a new home at the same
+ * moment both try to set its journal mode, and there SQLite reports "locked" at once instead of
+ * waiting as it does for a write: the one that lost tries again, for as long as a write waits.
+ */
+function prepare(db: DatabaseSync): void {
+  const until = Date.now() + BUSY_MS;
+  const pause = new Int32Array(new SharedArrayBuffer(4));
+  for (;;) {
+    try {
+      db.exec(`PRAGMA journal_mode = WAL; ${WORK_TABLES}`);
+      return;
+    } catch (error) {
+      const locked =
+        error instanceof Error && /locked|busy/i.test(error.message);
+      if (!locked || Date.now() >= until) throw error;
+      Atomics.wait(pause, 0, 0, 20);
+    }
+  }
+}
+
 export class WorkPool {
   private readonly staleMs: number;
   private readonly pollMs: number;
@@ -119,8 +143,10 @@ export class WorkPool {
   ): WorkPool {
     const home = ofsHome(env);
     mkdirSync(home, { recursive: true });
-    const db = new DatabaseSync(join(home, "runtime.db"), { timeout: 5000 });
-    db.exec(`PRAGMA journal_mode = WAL; ${WORK_TABLES}`);
+    const db = new DatabaseSync(join(home, "runtime.db"), {
+      timeout: BUSY_MS,
+    });
+    prepare(db);
     const pool = new WorkPool(db, options.timing ?? {});
     const { settings } = options;
     if (settings !== undefined) pool.tx(() => keepSettings(db, settings));
