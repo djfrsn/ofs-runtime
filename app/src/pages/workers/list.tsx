@@ -30,7 +30,7 @@ import {
 } from "./reads.ts";
 import {
   chipsOf,
-  costText,
+  costOf,
   countsOf,
   drivesTask,
   groupOf,
@@ -82,7 +82,7 @@ function rowOf(
 ): PlainRow {
   const chips = chipsOf(worker, map);
   const group = groupOf(worker.id, numbers);
-  const cost = costText(group?.cost.median.value);
+  const cost = costOf(group);
   return {
     id: worker.id,
     cells: [
@@ -108,11 +108,13 @@ function rowOf(
         group.tasks
       ),
       <PlainOff key="quality" about={`Quality of ${worker.id}`} />,
-      cost === undefined ? (
-        <PlainQuiet key="cost" text="No data" />
+      cost.text === undefined ? (
+        <span key="cost" title={cost.note}>
+          <PlainQuiet text="No data" />
+        </span>
       ) : (
-        <span key="cost" title="The median cost of a task, as reported">
-          {cost}
+        <span key="cost" title={cost.note}>
+          {cost.text}
         </span>
       ),
     ],

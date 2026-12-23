@@ -185,17 +185,31 @@ function map(other: Partial<FactoryMapResponse> = {}): FactoryMapResponse {
 }
 
 /** The numbers split by worker, as far as the page reads them. */
-const group = (key: string, tasks: number, median: number | null) => ({
+const group = (
+  key: string,
+  tasks: number,
+  median: number | null,
+  { costed = median === null ? 0 : tasks, turnsNotReported = 0 } = {},
+) => ({
   key,
   tasks,
-  cost: { median: { value: median, tasks: [] } },
+  cost: {
+    median: {
+      value: median,
+      tasks: Array.from({ length: costed }, (_, at) => `t-${key}-${at}`),
+    },
+    turnsNotReported: { value: turnsNotReported, tasks: [] },
+  },
 });
 
 const NUMBERS = {
   groups: [
     group("implementer", 128, 1.1),
-    group("reviewer", 96, 0.42),
-    group("planner", 41, 0.37),
+    // Some turns of its tasks reported no cost: the median is a lower bound.
+    group("reviewer", 96, 0.42, { turnsNotReported: 7 }),
+    // Three of its tasks failed: the median is of the others.
+    group("planner", 41, 0.37, { costed: 38 }),
+    // Tasks, and none completed with a cost: there is no median to show.
     group("triage", 12, null),
   ],
 };
@@ -366,6 +380,11 @@ export const WORKERS_STATES = {
       ],
     }),
     { at: "workers/reviewer" },
+  ),
+  "worker-no-cost": state(
+    "A worker none of whose tasks was completed with a cost",
+    map(),
+    { at: "workers/triage" },
   ),
   "worker-shared": state("A shared worker, which has no file here", map(), {
     at: "workers/example/core/docs-writer",
