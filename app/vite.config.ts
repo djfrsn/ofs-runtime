@@ -35,8 +35,8 @@ export default defineConfig({
   resolve: { dedupe: ["zod"] },
   server: {
     host: "127.0.0.1",
-    // This package, and the files it shares with the server side: the list of colour tokens, and
-    // the schema of a view with what it imports.
+    // This package, and the files it shares with the server side: the list of colour tokens, the
+    // schema of a view with what it imports, and what the page and the server say about acting.
     fs: {
       allow: [
         ".",
@@ -45,6 +45,7 @@ export default defineConfig({
         "../src/app/view-components.ts",
         "../src/app/view-parts.ts",
         "../src/app/place.ts",
+        "../src/app/act.ts",
         "../src/load/json.ts",
       ],
     },

@@ -1,0 +1,135 @@
+/**
+ * The form that answers a gate. A session that may answer sends it from here; one that may not has
+ * the same form switched off, with the server's reason and the command that does the same from a
+ * terminal.
+ */
+import { useState } from "react";
+import { Button } from "../../kit/button.tsx";
+import { Command } from "../../kit/command.tsx";
+import { TextArea } from "../../kit/field.tsx";
+import {
+  AnswerCards,
+  AnswerRefused,
+  GateActions,
+  LockedNote,
+  NotBuiltButton,
+  OffButton,
+} from "../../kit/gate-card.tsx";
+import { QuietMark } from "../../kit/record.tsx";
+import { RecordIcon } from "../../kit/record-icon.tsx";
+import { type GateAnswer, useGateAnswer } from "./answer.ts";
+import { answerCommand } from "./commands.ts";
+import type { OpenGateData, TaskData } from "./reads.ts";
+
+/** Over the button of a form this session may not send; the reason itself stands under the form. */
+const CANNOT_ANSWER = "This control room cannot answer this gate";
+
+/** At the end of the line of "Your answer": that the form only reads, or whom it answers as. */
+function Beside({ rights, delegate }: GateAnswer) {
+  if (rights?.may === false) return <QuietMark icon="eye" text="Read only" />;
+  if (delegate === undefined) return undefined;
+  return <QuietMark icon="worker" text={`As ${delegate}, a delegate`} />;
+}
+
+/** The button that sends the answer; off, with why, for a session that may not. */
+function AnswerButton(props: {
+  readonly acting: GateAnswer;
+  readonly onSend: () => void;
+}) {
+  const { rights, sending } = props.acting;
+  if (rights?.may === true)
+    return (
+      <Button
+        look="primary"
+        loading={sending}
+        loadingLabel="Answering"
+        onClick={props.onSend}
+      >
+        Answer
+      </Button>
+    );
+  // Until the server has said what the session may do, it is off and says nothing.
+  return (
+    <OffButton
+      look="primary"
+      text="Answer"
+      why={rights === undefined ? "" : CANNOT_ANSWER}
+    />
+  );
+}
+
+/** The answers this session may give; all of them where it may give none, for the command. */
+function openOf({ rights }: GateAnswer, answers: readonly string[]) {
+  return rights?.may === true ? (rights.choices ?? answers) : answers;
+}
+
+export function AnswerForm(props: {
+  readonly gate: OpenGateData;
+  readonly task: TaskData;
+  /** The worker of the gate's stage, whom a note is for. */
+  readonly worker: string | undefined;
+}) {
+  const { gate, task, worker = "the worker" } = props;
+  const { answers = [], answerCommands } = gate;
+  const acting = useGateAnswer(gate, task);
+  const { rights, refused } = acting;
+  const open = openOf(acting, answers);
+  const [picked, setPicked] = useState("");
+  const [note, setNote] = useState("");
+  const chosen = open.includes(picked)
+    ? picked
+    : (answers.find((answer) => open.includes(answer)) ?? "");
+  // One command for each answer, in their order; one alone for a gate that takes any words.
+  const command =
+    answerCommands[Math.max(0, answers.indexOf(chosen))] ??
+    `ofs answer ${gate.id}`;
+  const cannot = rights?.may === false;
+  const send = () =>
+    acting.send({
+      ...(answers.length > 0 && { choice: chosen }),
+      ...(note.trim() !== "" && { text: note }),
+    });
+  return (
+    <>
+      <AnswerCards
+        label="Your answer"
+        beside={<Beside {...acting} />}
+        choices={answers.map((value) => ({
+          value,
+          label: value,
+          off: !open.includes(value),
+          hint: open.includes(value)
+            ? undefined
+            : `${acting.delegate ?? "This session"} may not give this answer.`,
+        }))}
+        value={chosen}
+        onChange={setPicked}
+      />
+      <TextArea
+        label={`Note to ${worker}`}
+        rows={2}
+        value={note}
+        onChange={(event) => setNote(event.target.value)}
+        placeholder="For example: ship it behind a flag."
+        hint={cannot ? "It goes with the answer, as its text." : undefined}
+      />
+      <GateActions>
+        <NotBuiltButton
+          icon={<RecordIcon name="back" />}
+          text="Send back to…"
+          about="send the task back to an earlier stage"
+        />
+        <AnswerButton acting={acting} onSend={send} />
+      </GateActions>
+      {refused !== undefined && (
+        <AnswerRefused reason={refused.message} command={refused.command} />
+      )}
+      {cannot && (
+        <>
+          <Command look="quiet" command={answerCommand(command, note)} />
+          <LockedNote text={rights.reason} />
+        </>
+      )}
+    </>
+  );
+}

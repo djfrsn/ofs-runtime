@@ -142,7 +142,7 @@ export const task = (
   ...other,
 });
 
-const answer = (view: TaskDetailView): TaskResponse => ({
+export const answer = (view: TaskDetailView): TaskResponse => ({
   now: minutesAgo(0),
   task: view,
 });
@@ -206,7 +206,7 @@ export const DONE_VISITS = [
   visit("unit-tests", 31, 27, { turns: 1, cost: madeUpCost(0.08) }),
 ];
 
-const WAITING = task("t-wait1", {
+export const WAITING = task("t-wait1", {
   status: "waiting_gate",
   stage: "review",
   position: { scopes: [], phase: "gate", stage: "review" },
@@ -460,7 +460,7 @@ function fieldsAbsent(): TaskDetailView {
   };
 }
 
-interface Made {
+export interface Made {
   readonly at: string;
   readonly answers: ReadonlyMap<string, object>;
 }

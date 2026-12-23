@@ -6,6 +6,7 @@
  * each is at `<page>/<state>`.
  */
 import type { OverviewResponse } from "../../../src/ui/server/api-types.ts";
+import type { Send } from "../data/acts.ts";
 import type { OpenStream } from "../data/live.ts";
 import {
   madeUpCard,
@@ -324,6 +325,8 @@ export interface SeededServer {
   /** Of the state. */
   readonly name: string;
   readonly services: Services;
+  /** The acts that were sent to it, oldest first: the path and the body of each. */
+  readonly sent: readonly (readonly [path: string, body: unknown])[];
   /** That many gates of the first factory open, and the stream tells of each. */
   readonly openGates: (count: number) => void;
   readonly breakStream: () => void;
@@ -372,10 +375,26 @@ export function seededServer(
       );
   }
 
+  const sent: [path: string, body: unknown][] = [];
+  /** What an act it took changed: the answers it gives since. */
+  let since: ReadonlyMap<string, object> = new Map();
+  const send: Send = async (path, _token, body) => {
+    sent.push([path, body]);
+    const act = seed.page?.act;
+    if (act === undefined) return new Response("{}", { status: 404 });
+    if (act.status === "never") return new Promise(() => {});
+    if (act.after !== undefined && first !== undefined) {
+      since = act.after.answers;
+      const event = { factoryId: first.id, taskId: act.after.task };
+      sayAll("append", JSON.stringify({ ...event, type: "gate.answered" }));
+    }
+    return new Response(JSON.stringify(act.says ?? {}), { status: act.status });
+  };
+
   const ask: Ask = async (path) => {
     if (seed.answers === "not yet") return new Promise(() => {});
     if (seed.answers === "no") throw new Error("the made-up server is off");
-    const answer = seed.page?.answers?.get(path);
+    const answer = since.get(path) ?? seed.page?.answers?.get(path);
     if (answer !== undefined) return new Response(JSON.stringify(answer));
     const { pathname } = new URL(path, "http://seed.invalid");
     if (pathname === "/api/overview") {
@@ -411,8 +430,10 @@ export function seededServer(
 
   return {
     name: state.name,
+    sent,
     services: {
       ask,
+      send,
       openStream,
       openStorage: () => storage,
       openSession: () => session,

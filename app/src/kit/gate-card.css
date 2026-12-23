@@ -477,6 +477,16 @@
   opacity: 0;
 }
 
+/* An answer that cannot be chosen here: it is read, and nothing of it answers the pointer. */
+.ofs-answer[data-off="true"],
+.ofs-answer[data-off="true"] > input {
+  cursor: default;
+}
+
+.ofs-answer[data-off="true"] .ofs-answer-words > b {
+  color: var(--ofs-ink-quiet);
+}
+
 .ofs-answer-radio {
   box-sizing: border-box;
   width: var(--ofs-size-answer-radio);
@@ -521,6 +531,14 @@
   justify-content: flex-end;
   padding: var(--ofs-pad-gate-actions);
   border-top: var(--ofs-border-width) solid var(--ofs-line-row);
+  gap: var(--ofs-space-2);
+}
+
+/* An answer the server did not take: why, and the command under it. */
+.ofs-answer-refused {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
   gap: var(--ofs-space-2);
 }
 
