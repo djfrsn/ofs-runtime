@@ -11,7 +11,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { rememberedMode } from "../../theme/mode.ts";
-import { rememberedTheme } from "../../theme/theme.ts";
+import { rememberedTheme, THEME_IDS } from "../../theme/theme.ts";
 import { BENCH } from "./settings.bench.ts";
 import { GROUPS } from "./settings.tsx";
 
@@ -285,10 +285,16 @@ test("the theme is chosen on the page, shown at once and kept in this browser", 
   fireEvent.click(card(/^Harvest/));
   expect(root.getAttribute("data-theme")).toBe("custom");
   expect(rememberedTheme(openStorage)).toBe("custom");
-  // The theme the design names and the tokens do not have is drawn, and cannot be chosen.
+  // A built-in theme is chosen as the default is, and each is offered.
   fireEvent.click(card(/^Harbor/));
-  expect(root.getAttribute("data-theme")).toBe("custom");
-  expect(card(/^Harbor/).getAttribute("aria-disabled")).toBe("true");
+  expect(root.getAttribute("data-theme")).toBe("harbor");
+  expect(rememberedTheme(openStorage)).toBe("harbor");
+  expect(card(/^Harbor/)).toHaveProperty("checked", true);
+  expect(
+    within(appearance)
+      .getAllByRole("radio")
+      .map((radio) => radio.getAttribute("value")),
+  ).toEqual(THEME_IDS);
 });
 
 test("without a file of the person's, Custom is off and the command that gives one is shown", async () => {

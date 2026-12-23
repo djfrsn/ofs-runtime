@@ -15,6 +15,8 @@ export const COLOUR_TOKENS = [
   "surface-active",
   "surface-muted",
   "surface-ink",
+  "surface-ink-hover",
+  "surface-ink-pressed",
   "surface-wizard-blue",
   "surface-wizard-yellow",
   "surface-wizard-lavender",

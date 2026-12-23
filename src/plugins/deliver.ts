@@ -10,10 +10,11 @@
  * delivered at least once, and again after anything that went wrong before that step. An event
  * that cannot be published is left out, and counted as skipped in the step that passes it.
  */
+import { setImmediate } from "node:timers/promises";
 import { z } from "zod";
-import { readDeliverable } from "../published/read.js";
 import type { RegisteredFactory } from "../registry/config.js";
 import type { PluginConnection, PluginLimits } from "./connection.js";
+import { readDue } from "./deliverable.js";
 import { notStarted } from "./doctor.js";
 import { messageOf, plain, PluginError } from "./errors.js";
 import { ExtensionStore, type DeliveryRule } from "./extension-store.js";
@@ -72,7 +73,7 @@ interface Pass {
 function due({ id, types, factory, store, options }: Pass) {
   const read = { limit: options.rule.batch, types, env: options.env };
   const { cursor: after } = store.delivery(id);
-  const entries = readDeliverable(
+  const entries = readDue(
     factory,
     after === undefined ? read : { ...read, after },
   );
@@ -101,6 +102,8 @@ async function deliverTo(pass: Pass): Promise<void> {
       const { cursor, batch, skipped } = next;
       if (batch.length === 0) {
         store.skip(id, cursor, skipped);
+        // Nothing else here waits for anything, and the runner's other work must get its turn.
+        await setImmediate();
         continue;
       }
       // Read, and its files checked against their digest, only when there is an event for it.

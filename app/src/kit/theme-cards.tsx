@@ -1,7 +1,7 @@
 /**
- * The colour themes to choose from, as cards: one is chosen. The page's own theme is drawn small,
- * in light and in dark; a theme that is a file of the person's is shown by its name. One that
- * cannot be chosen is drawn at its place, off, and its tooltip says why.
+ * The colour themes to choose from, as cards: one is chosen. A theme the page has is drawn small,
+ * in light and in dark, in its own colours; a theme that is a file of the person's is shown by
+ * its name. One that cannot be chosen is drawn at its place, off, and its tooltip says why.
  */
 import { type ReactNode, useId } from "react";
 import { Icon } from "./icon.tsx";
@@ -13,14 +13,28 @@ export interface ThemeCard {
   readonly name: string;
   /** What it looks like, or where it comes from. */
   readonly note: string;
-  /** `own`: the page's own theme, drawn. `file`: no drawing, and these words in its place. */
-  readonly preview: "own" | { readonly file: string };
+  /**
+   * `own`: the default theme, drawn. `theme`: the built-in theme of that `data-theme`, drawn in
+   * its colours. `file`: no drawing, and these words in its place.
+   */
+  readonly preview:
+    | "own"
+    | { readonly theme: string }
+    | { readonly file: string };
   /** Why it cannot be chosen, as its tooltip. */
   readonly off?: string;
 }
 
-const Half = (props: { readonly mode: "light" | "dark" }) => (
-  <span className="ofs-theme-half" data-mode={props.mode}>
+const Half = (props: {
+  readonly mode: "light" | "dark";
+  /** The built-in theme whose colours the half takes; the default's without one. */
+  readonly theme: string | undefined;
+}) => (
+  <span
+    className="ofs-theme-half"
+    data-mode={props.mode}
+    data-theme={props.theme}
+  >
     <span className="ofs-theme-sample">
       <span className="ofs-theme-sample-line">
         Aa
@@ -35,13 +49,15 @@ const Half = (props: { readonly mode: "light" | "dark" }) => (
 );
 
 function Preview({ preview }: { readonly preview: ThemeCard["preview"] }) {
-  if (preview === "own")
+  if (preview === "own" || "theme" in preview) {
+    const theme = preview === "own" ? undefined : preview.theme;
     return (
       <span className="ofs-theme-preview" aria-hidden="true">
-        <Half mode="light" />
-        <Half mode="dark" />
+        <Half mode="light" theme={theme} />
+        <Half mode="dark" theme={theme} />
       </span>
     );
+  }
   return (
     <span className="ofs-theme-preview" data-look="file" aria-hidden="true">
       <Icon name="file" size="small" />
