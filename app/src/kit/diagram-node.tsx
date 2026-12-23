@@ -22,7 +22,7 @@ function Words({
   readonly room: number;
 }) {
   const { x, y, h } = node;
-  if (node.shape === "pill")
+  if (node.drawn === "pill")
     return (
       <>
         <circle
@@ -91,7 +91,7 @@ export function Node(props: {
 }) {
   const { node, selected, onSelect } = props;
   const { x, y, w, h, counted = false } = node;
-  const pill = node.shape === "pill";
+  const pill = node.drawn === "pill";
   const count = { w: countWidth(node.count ?? "00 tasks"), h: 18 };
   const room = pill ? w - 33 - 78 : w - 39 - 10 - (counted ? count.w + 9 : 0);
   const called =
@@ -106,7 +106,7 @@ export function Node(props: {
     <g
       className="kit-diagram-node"
       data-hue={node.hue ?? "neutral"}
-      data-shape={pill ? "pill" : "box"}
+      data-drawn={pill ? "pill" : "box"}
       data-selected={selected}
       data-faded={node.faded === true}
       onClick={(event) => {

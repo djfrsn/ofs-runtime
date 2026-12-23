@@ -42,7 +42,53 @@ import {
   Views,
 } from "./pane-parts.tsx";
 import { StagePane } from "./pane-stage.tsx";
+import type { GateData } from "./reads.ts";
 import { GateRows, Whole } from "./pane-whole.tsx";
+
+/** That a task waits at a gate now: the one that came last, with the way to it. */
+function Waiting(props: {
+  readonly factory: string;
+  readonly stage: string;
+  readonly live: PaneProps["live"];
+}) {
+  const { live } = props;
+  const waiting =
+    live?.positions.filter(
+      (p) => p.stage === props.stage && p.status === "waiting_gate",
+    ) ?? [];
+  const [first] = waiting;
+  if (first === undefined || live === undefined) return null;
+  const since =
+    first.since === undefined
+      ? []
+      : [`waiting ${agoText(first.since, live.now)}`];
+  return (
+    <Callout
+      tone="waiting"
+      title={`Waiting here now: ${plural(waiting.length, "task")}`}
+      text={[first.title, ...since].join(" · ")}
+      end={
+        <CalloutLink href={taskAddress(props.factory, first.id)}>
+          Review
+        </CalloutLink>
+      }
+    />
+  );
+}
+
+/** When a gate opens, where its file says more than "each time". */
+const Opens = ({ gate }: { readonly gate: GateData }) => (
+  <>
+    {gate.opens === "when" && (
+      <FieldCard label="Opens when">
+        <span>{gate.when ?? ""}</span>
+      </FieldCard>
+    )}
+    {gate.openIf !== undefined && (
+      <FieldCard label="The command that decides">{gate.openIf}</FieldCard>
+    )}
+  </>
+);
 
 function GatePane(props: PaneProps & { readonly node: DrawnNode }) {
   const { map, blueprint, live, node, onSelect } = props;
@@ -53,13 +99,6 @@ function GatePane(props: PaneProps & { readonly node: DrawnNode }) {
   const others = all.filter(
     (row) => row.scope === stage.scope && row.id !== node.id,
   );
-  const waiting =
-    all.find((row) => row.id === node.id)?.waiting === 0
-      ? []
-      : (live?.positions.filter(
-          (p) => p.stage === stage.name && p.status === "waiting_gate",
-        ) ?? []);
-  const [first] = waiting;
   return (
     <Inspector
       label={`About the gate ${gate.name}`}
@@ -85,35 +124,14 @@ function GatePane(props: PaneProps & { readonly node: DrawnNode }) {
                 title="Human gate"
                 text="Pauses the task until a person answers"
               />
-              {first !== undefined && live !== undefined && (
-                <Callout
-                  tone="waiting"
-                  title={`Waiting here now: ${plural(waiting.length, "task")}`}
-                  text={[
-                    first.title,
-                    first.since === undefined
-                      ? ""
-                      : `waiting ${agoText(first.since, live.now)}`,
-                  ]
-                    .filter((part) => part !== "")
-                    .join(" · ")}
-                  end={
-                    <CalloutLink href={taskAddress(map.factory.id, first.id)}>
-                      Review
-                    </CalloutLink>
-                  }
+              {all.find((row) => row.id === node.id)?.waiting !== 0 && (
+                <Waiting
+                  factory={map.factory.id}
+                  stage={stage.name}
+                  live={live}
                 />
               )}
-              {gate.opens === "when" && (
-                <FieldCard label="Opens when">
-                  <span>{gate.when ?? ""}</span>
-                </FieldCard>
-              )}
-              {gate.openIf !== undefined && (
-                <FieldCard label="The command that decides">
-                  {gate.openIf}
-                </FieldCard>
-              )}
+              <Opens gate={gate} />
               <Fold title="Prompt" open>
                 <Prompt text={gate.prompt} />
               </Fold>

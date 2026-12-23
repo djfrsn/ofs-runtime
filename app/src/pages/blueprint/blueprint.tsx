@@ -59,20 +59,22 @@ const Later = (props: {
   </Tooltip>
 );
 
+/** What the factory's files get wrong, each a row of a card. */
+const rows = (list: readonly DiagnosticData[]) =>
+  list.map((one) => (
+    <NoticeFinding
+      key={`${one.code} ${one.file} ${one.pointer} ${one.message}`}
+      grave={one.severity === "error"}
+      where={[one.file, one.pointer].filter(Boolean).join(" ")}
+      message={one.message}
+      code={one.code}
+    />
+  ));
+
 /** In place of the drawing when the factory's files give none. */
 function NoBlueprint({ map }: { readonly map: FactoryMapData }) {
   const errors = map.diagnostics.filter((one) => one.severity === "error");
   const warnings = map.diagnostics.filter((one) => one.severity !== "error");
-  const rows = (list: readonly DiagnosticData[]) =>
-    list.map((one) => (
-      <NoticeFinding
-        key={`${one.code} ${one.file} ${one.pointer} ${one.message}`}
-        grave={one.severity === "error"}
-        where={[one.file, one.pointer].filter(Boolean).join(" ")}
-        message={one.message}
-        code={one.code}
-      />
-    ));
   return (
     <CanvasNotice
       icon="blueprint"

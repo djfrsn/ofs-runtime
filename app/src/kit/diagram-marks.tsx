@@ -48,7 +48,7 @@ export interface DiagramNode extends Placed {
   /** What the mark says, read with the name and shown as its title. */
   readonly markWords?: string | undefined;
   /** A gate is a pill with the words "Human gate"; anything else a box. */
-  readonly shape?: "box" | "pill";
+  readonly drawn?: "box" | "pill";
   /** A second, quiet line under the name: who orchestrates, on the blueprint's own Start. */
   readonly note?: string | undefined;
   /** Off the way that is chosen: drawn fainter. It can still be chosen. */

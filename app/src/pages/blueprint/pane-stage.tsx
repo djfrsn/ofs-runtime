@@ -151,6 +151,34 @@ function Config(props: {
   );
 }
 
+/** The figures of a stage: what is known, and what the control room cannot say yet. */
+const Figures = (props: {
+  readonly live: PaneProps["live"];
+  readonly tasks: number | undefined;
+}) => (
+  <Stats
+    items={[
+      {
+        label: "Tasks",
+        value:
+          props.live === undefined
+            ? undefined
+            : (props.tasks ?? 0).toLocaleString("en-US"),
+      },
+      { label: "Median time" },
+      { label: "Sent back" },
+    ]}
+  />
+);
+
+/** The line under a stage's name: what it is, where, and who does its work. */
+function subOf(stage: StageData, worker: string): string {
+  const where = stage.scope === "root" ? "" : ` in ${stage.scope}`;
+  return stage.kind === "leaf"
+    ? `Stage${where} · worker ${worker}`
+    : `Scope${where} · orchestrated by ${worker}`;
+}
+
 export function StagePane(props: PaneProps & { readonly node: DrawnNode }) {
   const { map, blueprint, drawing, node, onSelect } = props;
   const stage = blueprint.stages.find((s) => s.name === node.stage);
@@ -194,19 +222,7 @@ export function StagePane(props: PaneProps & { readonly node: DrawnNode }) {
   const tasks = props.live?.stages[stage.name]?.tasks;
   const overview = leaf ? (
     <>
-      <Stats
-        items={[
-          {
-            label: "Tasks",
-            value:
-              props.live === undefined
-                ? undefined
-                : (tasks ?? 0).toLocaleString("en-US"),
-          },
-          { label: "Median time" },
-          { label: "Sent back" },
-        ]}
-      />
+      <Figures live={props.live} tasks={tasks} />
       {stage.description !== undefined && (
         <PanelNote>{stage.description}</PanelNote>
       )}
@@ -249,7 +265,7 @@ export function StagePane(props: PaneProps & { readonly node: DrawnNode }) {
       label={`About the stage ${stage.name}`}
       shows={node.id}
       title={stage.displayName ?? stage.name}
-      sub={`${leaf ? "Stage" : "Scope"}${stage.scope === "root" ? "" : ` in ${stage.scope}`} · ${leaf ? "worker" : "orchestrated by"} ${worker}`}
+      sub={subOf(stage, worker)}
       tile={<StageTile {...lookOfStage(stage)} />}
       onClose={props.onClose}
     >

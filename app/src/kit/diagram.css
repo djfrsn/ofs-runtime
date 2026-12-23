@@ -407,17 +407,17 @@
 }
 
 /* A human gate: a pill in the yellow of what waits on a person, with a dashed line. */
-.kit-diagram-node[data-shape="pill"] .kit-diagram-box {
+.kit-diagram-node[data-drawn="pill"] .kit-diagram-box {
   fill: var(--ofs-status-warn-bg);
   stroke: var(--ofs-line-gate);
   stroke-dasharray: var(--ofs-diagram-gate-dash);
 }
 
-.kit-diagram-node[data-shape="pill"] .kit-diagram-tile {
+.kit-diagram-node[data-drawn="pill"] .kit-diagram-tile {
   fill: var(--ofs-surface-card);
 }
 
-.kit-diagram-node[data-shape="pill"] .kit-diagram-name {
+.kit-diagram-node[data-drawn="pill"] .kit-diagram-name {
   font-weight: var(--ofs-text-card-title-weight);
 }
 

@@ -111,7 +111,7 @@ function boxOf(
     name: node.label,
     what: WHAT[node.kind],
     ...lookOf(node, blueprint),
-    shape: node.kind === "gate" ? "pill" : "box",
+    drawn: node.kind === "gate" ? "pill" : "box",
     note: noteOf(node, blueprint),
     where: terminal && node.scope !== "root" ? `in ${node.scope}` : undefined,
     counted,
