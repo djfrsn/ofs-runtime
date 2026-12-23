@@ -1,4 +1,8 @@
-import { type BenchState, useHeld } from "../workbench/bench.tsx";
+import {
+  type BenchState,
+  useHeld,
+  type BenchSection,
+} from "../workbench/bench.tsx";
 import { Button } from "./button.tsx";
 import type { ChartData } from "./chart-data.ts";
 import { Chart } from "./chart.tsx";
@@ -65,7 +69,7 @@ const pointedAt = (kind: "bars" | "line") => () => (
   />
 );
 
-export const CHART_STATES: readonly BenchState[] = [
+const CHART_STATES: readonly BenchState[] = [
   { name: "Bars", draw: (surface) => <Changes surface={surface} /> },
   { name: "All series", draw: five("bars") },
   { name: "Stacked bars", draw: five("stacked") },
@@ -172,4 +176,8 @@ export const CHART_STATES: readonly BenchState[] = [
       />
     ),
   },
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  { id: "chart", title: "Chart", order: 390, states: CHART_STATES },
 ];

@@ -5,9 +5,7 @@
  * one (`by: "delegate"` with the delegate's name, docs/cli.md). And the acceptance criteria in
  * force after it: an answer that sends the task back to work can replace the ones given with the
  * request (`ofs answer --criteria`). That reader is here and not in `criteria.ts` so that a
- * command that only reads the log loads no module more for it. For the same reason the reader of
- * a task's recorded decisions is at the end of this module (`decisions.ts` writes them): an
- * answer's text can name one.
+ * command that only reads the log loads no module more for it.
  */
 import { z } from "zod";
 import type { Actor } from "./actor.js";
@@ -47,15 +45,22 @@ export function gateAnswerActor(
 export const CRITERIA_EVENTS = [
   "task.created",
   "gate.answered",
+  "criteria.proposed",
 ] as const satisfies readonly EventType[];
 
-/** The answer that replaced a task's criteria: at which gate, by whom and when. */
+/**
+ * Where a task's criteria come from when not from its request: the answer that replaced them (at
+ * which gate, by whom and when), or the worker that proposed them.
+ */
 export interface CriteriaChange {
-  gate: string;
-  /** Who answered, in words: `human`, or `foreman-bot (delegate)`. */
+  /** The gate of the answer; absent for criteria in force as a worker proposed them. */
+  gate?: string;
+  /** Who answered, in words: `human`, or `foreman-bot (delegate)`; without a gate, who proposed. */
   by: string;
-  /** Time of the answer's event; absent when the events the reader was given carry none. */
+  /** Time of the event; absent when the events the reader was given carry none. */
   at?: string;
+  /** Who proposed the list the answer approved, or that is in force as proposed. */
+  proposedBy?: string;
 }
 
 /** A task's criteria in force, and the answer they come from when one replaced the first ones. */
@@ -69,6 +74,10 @@ interface CriteriaEvent {
   type: string;
   time?: string;
   payload: unknown;
+  stage?: string;
+  worker?: string;
+  adapter?: string;
+  model?: string;
 }
 
 const Criteria = z.array(z.object({ id: z.string(), text: z.string() }));
@@ -110,6 +119,118 @@ function replaced(event: CriteriaEvent): Replaced | undefined {
   return out;
 }
 
+/** A `criteria.proposed` event as a reader of any log takes it. */
+const Proposed = z.object({
+  criteria: Criteria,
+  criteriaOps: Ops.optional().catch(undefined),
+  role: z.string().optional(),
+  gate: z.string().optional(),
+  approve: z.array(z.string()).optional(),
+  problem: z.string().optional(),
+});
+
+/** Criteria a worker proposed (`criteria.proposed`, docs/review.md): the list and who proposed it. */
+export interface CriteriaProposal {
+  criteria: TaskCriterion[];
+  ops?: CriterionOp[];
+  /** Who proposed, in words: `role foreman (claude-code/sonnet)`. */
+  by: string;
+  role?: string;
+  worker?: string;
+  adapter?: string;
+  model?: string;
+  at?: string;
+  stage?: string;
+  /** The gate that approves the list and its approving answers; absent: in force as proposed. */
+  gate?: string;
+  approve?: string[];
+  /** Why the list is empty: the worker returned no valid one. */
+  problem?: string;
+}
+
+function proposal(event: CriteriaEvent): CriteriaProposal | undefined {
+  if (event.type !== "criteria.proposed") return undefined;
+  const { data } = Proposed.safeParse(event.payload);
+  if (data === undefined) return undefined;
+  const { criteria, criteriaOps: ops, role, ...said } = data;
+  const { worker, adapter, model, stage, time: at } = event;
+  const who = role === undefined ? `worker ${worker ?? "?"}` : `role ${role}`;
+  const by = `${who} (${adapter ?? "?"}/${model ?? "?"})`;
+  const out: CriteriaProposal = { criteria, by };
+  if (ops !== undefined) out.ops = ops;
+  if (said.approve !== undefined) out.approve = said.approve;
+  const { gate, problem } = said;
+  const more = { role, worker, adapter, model, stage, at, gate, problem };
+  return Object.assign(out, definedOf(more));
+}
+
+/** The entries of `fields` that hold a value. */
+function definedOf(fields: Record<string, string | undefined>): object {
+  return Object.fromEntries(
+    Object.entries(fields).filter(([, value]) => value !== undefined),
+  );
+}
+
+/** A task's criteria after some events: those in force, and a proposal that waits at its gate. */
+interface CriteriaTable {
+  inForce: CriteriaInForce;
+  /** The proposal no answer has approved yet; an answer at its gate changes this list. */
+  waiting?: CriteriaProposal;
+  /** The latest proposal, approved or not. */
+  proposal?: CriteriaProposal;
+}
+
+function criteriaTable(events: readonly CriteriaEvent[]): CriteriaTable {
+  const table: CriteriaTable = { inForce: { criteria: [] } };
+  for (const event of events) {
+    const offer = proposal(event);
+    const answer = replacedCriteria(event);
+    if (event.type === "task.created")
+      table.inForce = {
+        criteria: Created.safeParse(event.payload).data?.criteria ?? [],
+      };
+    else if (offer !== undefined) {
+      table.proposal = offer;
+      if (offer.gate !== undefined) table.waiting = offer;
+      else delete table.waiting;
+      if (offer.gate === undefined && offer.criteria.length > 0) {
+        const change: CriteriaChange = { by: offer.by, proposedBy: offer.by };
+        if (offer.at !== undefined) change.at = offer.at;
+        table.inForce = { criteria: offer.criteria, change };
+      }
+      continue;
+    } else if (answer !== undefined) {
+      const by = table.waiting?.by;
+      if (by !== undefined) answer.change.proposedBy = by;
+      table.inForce = answer;
+    } else continue;
+    delete table.waiting;
+  }
+  return table;
+}
+
+/**
+ * The latest proposal of criteria in `events`, and whether it still waits for an answer at its
+ * gate; undefined for a task nothing was proposed for.
+ */
+export function criteriaProposal(
+  events: readonly CriteriaEvent[],
+): (CriteriaProposal & { waiting: boolean }) | undefined {
+  const { proposal: latest, waiting } = criteriaTable(events);
+  return latest && { ...latest, waiting: waiting !== undefined };
+}
+
+/**
+ * The list an answer at a gate changes: the proposal that waits for approval, else the list in
+ * force. For a task nothing was proposed for, the list in force.
+ */
+export function criteriaOnTable(
+  events: readonly CriteriaEvent[],
+): TaskCriterion[] {
+  const { waiting, inForce } = criteriaTable(events);
+  return (waiting ?? inForce).criteria;
+}
+
 /** The criteria an answer put in force; undefined for any other event. */
 export function replacedCriteria(
   event: CriteriaEvent,
@@ -119,37 +240,39 @@ export function replacedCriteria(
 }
 
 /**
- * The criteria in force after `events`: those of the last answer that replaced them, else those
- * given with the request. Empty for a task without any.
+ * The criteria in force after `events`: those of the last answer that replaced them or approved
+ * a proposal, or of a proposal that needs no approval, else those given with the request. Empty
+ * for a task without any, and while a proposal waits at its gate.
  */
 export function criteriaInForce(
   events: readonly CriteriaEvent[],
 ): CriteriaInForce {
-  let inForce: CriteriaInForce = { criteria: [] };
-  for (const event of events) {
-    if (event.type === "task.created")
-      inForce = {
-        criteria: Created.safeParse(event.payload).data?.criteria ?? [],
-      };
-    else inForce = replacedCriteria(event) ?? inForce;
-  }
-  return inForce;
+  return criteriaTable(events).inForce;
 }
 
-/** The change in words: `changed at gate ship by human at 2026-03-09T09:12:00.000Z`. */
+/**
+ * The change in words: `changed at gate ship by human at 2026-03-09T09:12:00.000Z`, or, for a
+ * proposal, `proposed by role foreman (claude-code/sonnet) and approved at gate criteria by human at ...`.
+ */
 export function criteriaChangeText(change: CriteriaChange): string {
   const at = change.at === undefined ? "" : ` at ${change.at}`;
-  return `changed at gate ${change.gate} by ${change.by}${at}`;
+  const answered = `at gate ${change.gate} by ${change.by}${at}`;
+  if (change.proposedBy === undefined) return `changed ${answered}`;
+  const proposed = `proposed by ${change.proposedBy}`;
+  return change.gate === undefined
+    ? `${proposed}${at}`
+    : `${proposed} and approved ${answered}`;
 }
 
 /** One thing that happened to a criterion: when, and at which gate by whom when an answer did it. */
 interface CriterionStep {
-  what: "added" | "changed" | "removed";
+  /** `proposed` by a worker, `approved` at the proposal's gate; the others by an answer or a later proposal. */
+  what: "added" | "changed" | "removed" | "proposed" | "approved";
   /** The text it was given by this step; absent for a removal. */
   text?: string;
   /** Time of the event; absent when the events the reader was given carry none. */
   at?: string;
-  /** Who answered, in words; absent for a criterion given with the request. */
+  /** Who answered or proposed, in words; absent for a criterion given with the request. */
   by?: string;
   /** The gate of the answer; absent for a criterion given with the request. */
   gate?: string;
@@ -167,7 +290,7 @@ export interface CriterionHistory {
 /** What happened to one criterion over a stretch of the log, as one word. */
 export interface CriterionChange {
   id: string;
-  what: CriterionStep["what"];
+  what: "added" | "changed" | "removed";
 }
 
 /**
@@ -220,10 +343,36 @@ function wholeReplacement(
   ];
 }
 
+/** Applies an event's `ops` to the history: an added item is new, the others change a live one. */
+function applyOps(
+  all: CriterionHistory[],
+  ops: readonly CriterionOp[],
+  step: Omit<CriterionStep, "what" | "text">,
+  added: "added" | "proposed",
+): void {
+  const live = all.filter((c) => !c.removed);
+  for (const op of ops) {
+    const item = live.find((c) => c.id === op.id);
+    if (op.op === "add") {
+      const first: CriterionStep = { what: added, text: op.text, ...step };
+      all.push({ id: op.id, text: op.text, removed: false, steps: [first] });
+    } else if (item === undefined) continue;
+    else if (op.op === "remove") {
+      item.removed = true;
+      item.steps.push({ what: "removed", ...step });
+    } else {
+      item.text = op.text;
+      item.steps.push({ what: "changed", text: op.text, ...step });
+    }
+  }
+}
+
 /**
- * Every criterion the task has had, with what happened to it: given with the request, then
- * added, changed or removed by an answer at a gate (`gate.answered` with `criteriaOps`). Read
- * from the same two event types as `criteriaInForce`, and nothing else is stored for it.
+ * Every criterion the task has had, with what happened to it: given with the request or proposed
+ * by a worker (`criteria.proposed`), then added, changed or removed by an answer at a gate
+ * (`gate.answered` with `criteriaOps`) or by a later proposal. A proposed criterion that the
+ * answer at the proposal's gate leaves as it is gets the step `approved`. Read from the same
+ * event types as `criteriaInForce`, and nothing else is stored for it.
  *
  * An answer without `criteriaOps` (a log written before ids were kept), or whose ops do not
  * give its `criteria`, is read as a whole replacement: such a log gives `AC1` again to another
@@ -233,168 +382,46 @@ export function criteriaHistory(
   events: readonly CriteriaEvent[],
 ): CriterionHistory[] {
   const all: CriterionHistory[] = [];
-  const add = (c: TaskCriterion, step: Omit<CriterionStep, "what">) => {
-    const first: CriterionStep = { what: "added", text: c.text, ...step };
-    all.push({ id: c.id, text: c.text, removed: false, steps: [first] });
-  };
+  /** The ids of a proposal that waits for an answer at its gate. */
+  let waiting: string[] = [];
   for (const event of events) {
     const at = event.time === undefined ? {} : { at: event.time };
-    if (event.type === "task.created") {
-      const given = Created.safeParse(event.payload).data?.criteria ?? [];
-      for (const c of given) add(c, at);
-      continue;
-    }
-    const answer = replaced(event);
-    if (answer === undefined) continue;
-    const { gate, by } = answer.change;
-    const step = { ...at, by, gate };
-    const live = all.filter((c) => !c.removed);
-    const ops =
-      answer.ops !== undefined && opsGive(live, answer.ops, answer.criteria)
-        ? answer.ops
-        : wholeReplacement(live, answer.criteria);
-    for (const op of ops) {
-      const item = live.find((c) => c.id === op.id);
-      if (op.op === "add") add(op, step);
-      else if (item === undefined) continue;
-      else if (op.op === "remove") {
-        item.removed = true;
-        item.steps.push({ what: "removed", ...step });
-      } else {
-        item.text = op.text;
-        item.steps.push({ what: "changed", text: op.text, ...step });
-      }
-    }
+    const given =
+      event.type === "task.created"
+        ? (Created.safeParse(event.payload).data?.criteria ?? [])
+        : [];
+    applyOps(all, wholeReplacement([], given), at, "added");
+    const change = proposal(event) ?? replaced(event);
+    if (change !== undefined) waiting = applyChange(all, change, at, waiting);
   }
   return all;
-}
-
-// --- recorded decisions (`x-ofs.decisions`, `decisions.ts`, docs/execution.md) ---------------
-
-/** An id in running text: `D2` as a word of its own. */
-const ID_IN_TEXT = /\bD[1-9]\d*\b/g;
-
-/** One entry of the list as a stage's turn gives it; the runtime adds the id. */
-export const DecisionEntry = z.object({
-  unclear: z.string(),
-  chosen: z.string(),
-  alternative: z.string(),
-  where: z.string().exactOptional(),
-  changes: z.string().exactOptional(),
-});
-const Recorded = DecisionEntry.extend({ id: z.string() });
-
-/** One decision of a task, as the log holds it. */
-export interface TaskDecision extends z.infer<typeof Recorded> {
-  /** The stage and the visit that recorded it, and when. */
-  stage: string;
-  visit: number;
-  at?: string;
-  /**
-   * Who decided: the worker, adapter and model of the `output.accepted` that holds it, which is
-   * the worker as the task runs it and the model it is configured with. A model name the agent
-   * itself reported is on the visit's `turn.completed`.
-   */
-  worker?: string;
-  adapter?: string;
-  model?: string;
-  /** The later decision that replaced this one; absent while it is open. */
-  changedBy?: string;
-  /** The gates whose answer named this decision's id in its text. */
-  namedIn?: string[];
-}
-
-/** The fields of a logged event `taskDecisions` reads. */
-interface DecisionEvent {
-  type: string;
-  stage?: string;
-  time?: string;
-  worker?: string;
-  adapter?: string;
-  model?: string;
-  payload: unknown;
-}
-
-/** The event types `taskDecisions` reads; `store.eventsOf` is given this list. */
-export const DECISION_EVENTS = ["output.accepted", "gate.answered"] as const;
-
-const Accepted = z.object({
-  decisions: z.literal(true),
-  visit: z.number(),
-  outputs: z.object({ decisions: z.array(Recorded) }),
-});
-const Answered = z.object({ gateId: z.string(), text: z.string() });
-
-/** An answer at a gate: every decision its text names by id is noted as named there. */
-function noteNamed(all: TaskDecision[], event: DecisionEvent): void {
-  const answered = Answered.safeParse(event.payload);
-  if (!answered.success) return;
-  const { gateId, text: said } = answered.data;
-  for (const [id] of said.matchAll(ID_IN_TEXT)) {
-    const named = all.find((d) => d.id === id);
-    if (named !== undefined && !named.namedIn?.includes(gateId))
-      named.namedIn = [...(named.namedIn ?? []), gateId];
-  }
-}
-
-/** The accepted outputs of a declaring stage: its entries join the list, with who made them. */
-function noteRecorded(all: TaskDecision[], event: DecisionEvent): void {
-  const accepted = Accepted.safeParse(event.payload);
-  if (!accepted.success) return;
-  for (const entry of accepted.data.outputs.decisions) {
-    const changed = all.find((d) => d.id === entry.changes);
-    if (changed !== undefined) changed.changedBy = entry.id;
-    const decision: TaskDecision = {
-      ...entry,
-      stage: event.stage ?? "?",
-      visit: accepted.data.visit,
-    };
-    if (event.time !== undefined) decision.at = event.time;
-    if (event.worker !== undefined) decision.worker = event.worker;
-    if (event.adapter !== undefined) decision.adapter = event.adapter;
-    if (event.model !== undefined) decision.model = event.model;
-    all.push(decision);
-  }
 }
 
 /**
- * Every decision of a task, oldest first, from its events in log order. A decision is open until
- * a later one names it in `changes`.
+ * Applies a proposal or an answer that carries criteria to the history, and returns the ids
+ * that wait for approval after it: those of a proposal with a gate, none after anything else.
  */
-export function taskDecisions(
-  events: readonly DecisionEvent[],
-): TaskDecision[] {
-  const all: TaskDecision[] = [];
-  for (const event of events) {
-    if (event.type === "gate.answered") noteNamed(all, event);
-    if (event.type === "output.accepted") noteRecorded(all, event);
-  }
-  return all;
-}
-
-/** The decisions no later one replaced. */
-export const openDecisions = (all: readonly TaskDecision[]): TaskDecision[] =>
-  all.filter((d) => d.changedBy === undefined);
-
-/** One decision per line, as a prompt, a gate and `ofs show` list it. */
-export function decisionLines(list: readonly TaskDecision[]): string[] {
-  return list.map((d) => {
-    const where = d.where === undefined ? "" : ` (${d.where})`;
-    return `- \`${d.id}\`${where} ${d.unclear} Chosen: ${d.chosen} Alternative: ${d.alternative}`;
-  });
-}
-
-/** A gate's question with the task's open decisions listed under it; unchanged when there is none. */
-export function withOpenDecisions(
-  prompt: string,
-  known: readonly TaskDecision[],
-): string {
-  const open = openDecisions(known);
-  if (open.length === 0) return prompt;
-  return [
-    prompt.trimEnd(),
-    "",
-    "Decisions the request did not settle, as the agents of this task made them. To have one changed, name its id in the text of an answer that sends the task back:",
-    ...decisionLines(open),
-  ].join("\n");
+function applyChange(
+  all: CriterionHistory[],
+  change: CriteriaProposal | Replaced,
+  at: { at?: string },
+  waiting: readonly string[],
+): string[] {
+  const offer = "change" in change ? undefined : change;
+  const answer = "change" in change ? change.change : undefined;
+  const { by, gate } = answer ?? { by: offer?.by, gate: undefined };
+  const step = { ...at, ...definedOf({ by, gate }) };
+  const live = all.filter((c) => !c.removed);
+  const ops =
+    change.ops !== undefined && opsGive(live, change.ops, change.criteria)
+      ? change.ops
+      : wholeReplacement(live, change.criteria);
+  applyOps(all, ops, step, answer === undefined ? "proposed" : "added");
+  if (answer === undefined)
+    return offer?.gate === undefined ? [] : change.criteria.map((c) => c.id);
+  const touched = new Set(ops.map((op) => op.id));
+  for (const c of all)
+    if (!c.removed && waiting.includes(c.id) && !touched.has(c.id))
+      c.steps.push({ what: "approved", ...step });
+  return [];
 }

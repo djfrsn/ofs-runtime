@@ -1,4 +1,9 @@
-import { type BenchState, touched, useHeld } from "../workbench/bench.tsx";
+import {
+  type BenchState,
+  touched,
+  useHeld,
+  type BenchSection,
+} from "../workbench/bench.tsx";
 import { type StateTab, StateTabs } from "./state-tabs.tsx";
 
 const TABS: readonly StateTab[] = [
@@ -32,7 +37,7 @@ function States(props: {
   );
 }
 
-export const STATE_TABS_STATES: readonly BenchState[] = [
+const STATE_TABS_STATES: readonly BenchState[] = [
   ...touched("one shown", () => <States />),
   {
     name: "the one that waits is shown",
@@ -42,5 +47,15 @@ export const STATE_TABS_STATES: readonly BenchState[] = [
   {
     name: "more than fit in a line",
     draw: () => <States tabs={MANY} from="3" />,
+  },
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  // The parts of a page that is one long list, which the Tasks page brought.
+  {
+    id: "state-tabs",
+    title: "StateTabs",
+    order: 440,
+    states: STATE_TABS_STATES,
   },
 ];

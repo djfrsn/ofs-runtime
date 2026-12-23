@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { proposesCriteria } from "../load/xofs-read-only.js";
 import {
   DEFAULT_TURN_SETTINGS,
   MIN_TURN_SECONDS,
@@ -280,12 +281,25 @@ export function stageSettings(stage: Stage, defaults: Defaults): StageSettings {
     settings.deliver = deliver;
     settings.outputSchema = DELIVER_OUTPUT_SCHEMA;
   }
-  if (readOnlyStage(x["readOnly"], where, settings)) settings.readOnly = true;
-  // The outputs of a review and of a delivery are the runtime's own and a command stage runs no
-  // turn, so none of them records decisions (`ofs validate` refuses the setting beside them).
-  if (x["decisions"] === true && !review && !deliver && !x["run"])
-    settings.decisions = true;
+  // A stage that proposes the task's criteria reads and writes no file (`proposal.ts`).
+  const readOnly = proposesCriteria(stage) ? true : x["readOnly"];
+  if (readOnlyStage(readOnly, where, settings)) settings.readOnly = true;
+  if (recordsDecisions(x, settings)) settings.decisions = true;
   return settings;
+}
+
+/**
+ * `x-ofs.decisions`: the outputs of a review and of a delivery are the runtime's own and a
+ * command stage runs no turn, so none of them records decisions (`ofs validate` refuses the
+ * setting beside them).
+ */
+function recordsDecisions(x: JsonObject, settings: StageSettings): boolean {
+  return (
+    x["decisions"] === true &&
+    !settings.review &&
+    !settings.deliver &&
+    !x["run"]
+  );
 }
 
 /**

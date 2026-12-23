@@ -43,12 +43,6 @@ import {
   type OutputsFile,
 } from "./command-stage.js";
 import { LiveTurnWriter } from "./live-turn.js";
-import {
-  DECISION_EVENTS,
-  taskDecisions,
-  withOpenDecisions,
-  type TaskDecision,
-} from "./answerer.js";
 import { isObject } from "../load/json.js";
 import { storedCriteriaSection } from "./criteria.js";
 import type * as Recording from "./decisions.js";
@@ -212,6 +206,9 @@ import {
   stageToPlanAgain,
   stageEvidence,
 } from "../proof/hooks.js";
+import { proposesCriteria } from "../load/xofs-read-only.js";
+import type * as ProposalHooks from "./proposal.js";
+import { workerRole } from "../review/roles.js";
 
 const DEFAULT_LEASE_TTL_MS = 60_000;
 
@@ -634,6 +631,19 @@ export class Executor {
     this.freshDigest = options.freshDigest;
   }
 
+  /**
+   * What the executor asks of a stage that proposes a task's criteria (`proposal.ts`), loaded
+   * before a run of a factory that has such a stage. Undefined in every other factory, which
+   * loads nothing for it and runs as before.
+   */
+  private proposal: typeof ProposalHooks | undefined;
+
+  private async loadProposal(): Promise<void> {
+    const root = Object.values(this.factory.blueprint?.root.stages ?? {});
+    if (this.proposal === undefined && root.some(proposesCriteria))
+      this.proposal = await import("./proposal.js");
+  }
+
   // -------------------------------------------------------------------------
   // Public API
   // -------------------------------------------------------------------------
@@ -763,6 +773,8 @@ export class Executor {
    * `signals.stop` ends the run after the step that runs now; the task stays at that commit.
    */
   async run(taskId: string, signals: RunSignals = {}): Promise<RunOutcome> {
+    await this.loadProposal();
+    await this.loadRecording();
     const initial = this.taskRecord(taskId);
     const finished = TERMINAL_STATUSES.includes(initial.status);
     const work = await this.workLeft(taskId, finished);
@@ -1330,7 +1342,6 @@ export class Executor {
   private async step(rs: RunState, pos: Position): Promise<Commit | undefined> {
     try {
       const phase = pos.phase;
-      await this.loadRecording();
       this.roles.beforeStep(rs.task.id, phase.kind);
       switch (phase.kind) {
         case "edges":
@@ -1925,6 +1936,7 @@ export class Executor {
         workspace: rs.workspace,
         protocol: stageProtocol(stage, settings.outputSchema, stage.gates),
         context: ctx,
+        decisions: this.openDecisionLines(taskId),
       });
       events.push(...plan.events);
       next.phase =
@@ -1987,6 +1999,7 @@ export class Executor {
           decisions: this.decisionsPrompt(rs.task.id, settings),
         }) +
         proofPrompt(this.factory, stage, () => this.store.events(rs.task.id)) +
+        this.proposalBrief(stage, phase.visit) +
         deliverPrompt(settings.deliver !== undefined);
     const asked = await this.turn(rs, {
       kind: "stage",
@@ -2006,15 +2019,9 @@ export class Executor {
       deliver: settings.deliver !== undefined,
       readOnly: settings.readOnly === true,
     });
-    const reject = (reason: string): Commit =>
-      this.reject(rs, pos, {
-        phase,
-        stage,
-        settings,
-        reason,
-        events: asked.events,
-        turn: asked.turn,
-      });
+    const refused = { phase, stage, settings, events: asked.events };
+    const reject = (reason: string): Commit | Promise<Commit> =>
+      this.refuse(rs, pos, { ...refused, reason, turn: asked.turn });
     // A review, a delivery or a read-only stage that changed files is rejected like a failed
     // check; its changes were undone (decisions 285 to 287).
     if (asked.undone !== undefined)
@@ -2049,12 +2056,11 @@ export class Executor {
     // Proof: agent-supplied evidence is logged as ignored; a plan stage's plan must be valid.
     const proof = checkStageOutputs(this.factory, stage, outputs, phase, ctx);
     const turnEvents = [...asked.events, ...proof.events];
-    if (proof.reject !== undefined)
-      return this.reject(rs, pos, {
-        phase,
-        stage,
-        settings,
-        reason: proof.reject,
+    const unfit = proof.reject ?? this.unfitProposal(stage, outputs);
+    if (unfit !== undefined)
+      return this.refuse(rs, pos, {
+        ...refused,
+        reason: unfit,
         events: turnEvents,
         turn: asked.turn,
       });
@@ -2084,6 +2090,46 @@ export class Executor {
       events: turnEvents,
     });
     return { ...done, turn: asked.turn };
+  }
+
+  /** Why a proposing stage's list is not one the task can take (`proposal.ts`); else undefined. */
+  private unfitProposal(stage: Stage, outputs: Json): string | undefined {
+    return this.proposal?.proposalProblem(this.factory, stage, outputs);
+  }
+
+  /** What a proposing stage's turn is told after the stage's own prompt; "" for any other stage. */
+  private proposalBrief(stage: Stage, visit: number): string {
+    return this.proposal?.proposalPrompt(this.factory, stage, visit) ?? "";
+  }
+
+  /**
+   * A stage turn's result that is refused: the same conversation is asked again (`reject`).
+   * Except for a proposing stage whose worker returned no valid list after being asked again:
+   * the refusal is logged, the stage ends with nothing proposed, and its gate opens for the
+   * person to write the criteria (`proposal.ts`). The task neither fails nor goes on without.
+   */
+  private async refuse(
+    rs: RunState,
+    pos: Position,
+    refused: Rejection,
+  ): Promise<Commit> {
+    const { phase, stage, reason, events, turn } = refused;
+    const { visit, attempt } = phase;
+    if (this.proposal?.proposalGivenUp(stage, attempt) !== true)
+      return this.reject(rs, pos, refused);
+    const ctx = this.stageContext(rs.task.id, pos, stage, visit);
+    const done = await this.completeStage(rs, pos, {
+      stage,
+      visit,
+      attempt,
+      outputs: this.proposal.noProposal(reason),
+      requested: phase.requested,
+      events: [
+        ...events,
+        newEvent("output.rejected", { visit, attempt, reason }, ctx),
+      ],
+    });
+    return turn === undefined ? done : { ...done, turn };
   }
 
   /**
@@ -2364,7 +2410,9 @@ export class Executor {
       return {
         refused: `gate ${declared.name} was already asked and answered in this visit`,
       };
-    const planGate = refuseGateRequest(stage, declared.name);
+    const planGate =
+      refuseGateRequest(stage, declared.name) ??
+      this.proposal?.refuseProposalGate(stage, declared.name);
     if (planGate !== undefined) return { refused: planGate };
     const gateId = this.store.newGateId();
     const gs = gateSettings(stage, declared);
@@ -2912,6 +2960,7 @@ export class Executor {
         ...delivered.events,
         ...posted,
         ...planRecorded(this.factory, stage, visit, ended, ctx),
+        ...this.proposed(rs.task.id, stage, visit, ended, ctx),
         newEvent(
           "stage.ended",
           { visit, headCommit: await this.head(rs) },
@@ -2919,6 +2968,26 @@ export class Executor {
         ),
       ],
     };
+  }
+
+  /** `criteria.proposed` of a stage that proposes the task's criteria, naming its worker's role. */
+  private proposed(
+    taskId: string,
+    stage: Stage,
+    visit: number,
+    outputs: Json,
+    ctx: EventContext,
+  ): NewEvent[] {
+    if (this.proposal === undefined || stage.kind !== "leaf") return [];
+    const role = workerRole(this.worker(stage.worker, taskId));
+    const at = { store: this.store, taskId, visit, role };
+    return this.proposal.proposalRecorded(
+      at,
+      this.factory,
+      stage,
+      outputs,
+      ctx,
+    );
   }
 
   /** Skips gates already answered in this visit; past the last gate, moves on to the edges. */
@@ -3094,13 +3163,20 @@ export class Executor {
       gateId: this.store.newGateId(),
       gate: gate.name,
       mode: "completion",
-      // Proof: the plan gate shows the whole plan, every command included.
-      // A task's open decisions stand under the question of every gate a finished stage opens.
-      prompt: withOpenDecisions(
+      // Proof: the plan gate shows the whole plan, every command included. A task's open
+      // decisions stand under the question of every gate a finished stage opens.
+      prompt: this.withOpenDecisions(
+        rs.task.id,
         planGatePrompt(this.factory, stage, gate, phase.visit, () =>
           this.store.events(rs.task.id),
-        ) ?? gate.prompt,
-        this.decisions(rs.task.id),
+        ) ??
+          this.proposal?.proposalGatePrompt(
+            this.store,
+            rs.task.id,
+            stage,
+            gate,
+          ) ??
+          gate.prompt,
       ),
       expectedOutputs: gate.outputs,
       presented: JSON.stringify(
@@ -3580,14 +3656,31 @@ export class Executor {
     return factoryDefaults(this.factory);
   }
 
-  /** The task's recorded decisions, from its log (`decisions.ts`). */
-  private decisions(taskId: string): TaskDecision[] {
-    return taskDecisions(this.store.eventsOf(taskId, DECISION_EVENTS));
+  /** The task's recorded decisions, from its log; none in a factory that declares none. */
+  private decisions(taskId: string): Recording.TaskDecision[] {
+    const { recording } = this;
+    if (recording === undefined) return [];
+    return recording.taskDecisions(
+      this.store.eventsOf(taskId, recording.DECISION_EVENTS),
+    );
+  }
+
+  /** The task's open decisions as a reviewer is shown them; none in a factory that records none. */
+  private openDecisionLines(taskId: string): string[] | undefined {
+    return this.recording?.openDecisionLines(this.decisions(taskId));
+  }
+
+  /** A gate's question with the task's open decisions under it, in a factory that records them. */
+  private withOpenDecisions(taskId: string, prompt: string): string {
+    return (
+      this.recording?.withOpenDecisions(prompt, this.decisions(taskId)) ??
+      prompt
+    );
   }
 
   /**
-   * Loads `decisions.ts` before the first step of a factory with a stage that declares
-   * `x-ofs.decisions`, and never for any other factory: most record none.
+   * Loads `decisions.ts` before a run of a factory with a stage that declares
+   * `x-ofs.decisions`, as `loadProposal` does for its stage, and never for any other factory.
    */
   private async loadRecording(): Promise<void> {
     this.declares ??= this.graph.allStages().some((stage) => {
@@ -3597,7 +3690,7 @@ export class Executor {
     if (this.declares) this.recording ??= await import("./decisions.js");
   }
 
-  /** `decisions.ts` for a stage that declares decisions; `step` loaded it. */
+  /** `decisions.ts` for a stage that declares decisions; `run` loaded it. */
   private get recorder(): typeof Recording {
     if (this.recording === undefined)
       throw new Error("internal: decisions.ts is not loaded");

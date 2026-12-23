@@ -1,4 +1,5 @@
 @import "./kit.css";
+@import "../styles/tokens/parts/stage-list.css";
 
 .ofs-stages {
   display: flex;

@@ -11,7 +11,7 @@ import {
   RUNNER_STOPPED,
 } from "./seed.ts";
 
-export const TASKS_BENCH: PageBench = new Map([
+export const BENCH: PageBench = new Map([
   ["one-of-each", { name: "One task of each kind", answers: ONE_OF_EACH }],
   ["no-task", { name: "No task yet", answers: NO_TASK }],
   [

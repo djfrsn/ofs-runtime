@@ -48,6 +48,35 @@ describe("how it is drawn", () => {
     },
   );
 
+  it("another tab's view takes the place of the one before it: nothing under the tabs moves", async () => {
+    await onSection("tabs", async (page) => {
+      const one = "underline, one selected, rest";
+      // Every height the state has, frame by frame, while two more tabs are shown in turn.
+      await page.evaluate(`(() => {
+        const state = ${inState(one, "")};
+        window.heights = new Set();
+        const read = () => {
+          window.heights.add(state.getBoundingClientRect().height);
+          requestAnimationFrame(read);
+        };
+        read();
+      })()`);
+      const tabs = state(page, one).getByRole("tab");
+      await tabs.first().focus();
+      for (const _ of ["Changes", "Checks"]) {
+        await page.keyboard.press("ArrowRight");
+        await page.evaluate(
+          "new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))",
+        );
+      }
+      await expect
+        .poll(() => tabs.last().getAttribute("aria-selected"))
+        .toBe("true");
+      await settled(page);
+      expect(await page.evaluate("window.heights.size")).toBe(1);
+    });
+  });
+
   it("a long tab is one line, cut, with its whole label as title, and the row scrolls", async () => {
     await onSection("tabs", async (page) => {
       const radius = await computed(

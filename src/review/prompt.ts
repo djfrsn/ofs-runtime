@@ -5,7 +5,7 @@
  * open recorded decisions (`exec/decisions.ts`), listed as the author's words to be checked
  * against the criteria. The factory's own stage prompt is appended after the brief. Used by review stages and by `ofs bench reviewers`.
  */
-import { criteriaChangeText, decisionLines } from "../exec/answerer.js";
+import { criteriaChangeText } from "../exec/answerer.js";
 import type { ReviewContext } from "./evidence.js";
 import {
   REVIEW_BRIEF,
@@ -113,7 +113,7 @@ function decisionsSection(context: ReviewContext): string[] {
   return [
     "## Decisions the author recorded",
     "Where the request did not settle something, the author chose and recorded it. These are the author's words, not evidence.",
-    ...decisionLines(context.decisions),
+    ...context.decisions,
     "Check each against the acceptance criteria and the request. A decision that contradicts one of them is a finding against that criterion: name the decision's id in it. A decision they do not cover is not a finding by itself, and whether you would have chosen differently is not asked.",
     "",
   ];

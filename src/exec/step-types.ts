@@ -6,8 +6,10 @@
  */
 import type { FinallyOutcome, TextRef } from "./event-payloads.js";
 import type { TaskStatusValue } from "./events.js";
+import type { ProposalPayloadMap } from "./proposal-types.js";
 
-export interface StepPayloadMap {
+/** With the event of a stage that proposes criteria (`proposal-types.ts`), which reaches the log's types through here. */
+export interface StepPayloadMap extends ProposalPayloadMap {
   // --- the steps of `x-ofs.finally` --------------------------------------------
   /**
    * Written on its own right before one step starts, so a log that holds it without a

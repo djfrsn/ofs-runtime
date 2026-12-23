@@ -1,6 +1,6 @@
 /** The work of `ofs show`; `src/cli/commands/show.ts` declares the command. */
 import { actorText } from "../../exec/actor.js";
-import { criteriaChangeText, decisionLines } from "../../exec/answerer.js";
+import { criteriaChangeText } from "../../exec/answerer.js";
 import { effortText } from "../../exec/effort.js";
 import { shortDigest } from "../../exec/factory-digest.js";
 import { factorySourceText } from "../../exec/factory-source-types.js";
@@ -9,7 +9,12 @@ import {
   turnEffortLine,
   turnEffortsText,
 } from "../../exec/turn-cost.js";
-import { getTask, readTaskTimes, type TaskDetail } from "../../runtime/read.js";
+import {
+  getTask,
+  readTaskTimes,
+  withTaskDecisions,
+  type TaskDetail,
+} from "../../runtime/read.js";
 import type { TaskTimes } from "../../exec/times.js";
 import type { CliContext, CliIO } from "../context.js";
 import { EXIT } from "../exit.js";
@@ -119,6 +124,19 @@ function printTimes(
   return EXIT.ok;
 }
 
+/** A task and its recorded decisions as text; `decisions.ts` is loaded only for a task that has any. */
+type Shown = TaskDetail & { decisionsText: string };
+
+async function shown(
+  runtime: Parameters<typeof getTask>[0],
+  named: string,
+): Promise<Shown> {
+  const task = await withTaskDecisions(runtime, getTask(runtime, named));
+  if (task.decisions === undefined) return { ...task, decisionsText: "" };
+  const { shownDecisions } = await import("../../exec/decisions.js");
+  return { ...task, decisionsText: shownDecisions(task.decisions) };
+}
+
 export function showAction(
   context: CliContext,
   taskId: string,
@@ -130,7 +148,7 @@ export function showAction(
     const named = await taskIdOf(runtime, taskId, runtime);
     return opts.times
       ? printTimes(io, readTaskTimes(runtime, named), opts)
-      : printTask(io, getTask(runtime, named), opts.json === true);
+      : printTask(io, await shown(runtime, named), opts.json === true);
   });
 }
 
@@ -178,7 +196,7 @@ function createdByLine(t: TaskDetail): string {
 /** The acceptance criteria in force, one per line under their id, and the answer that changed them. */
 function criteriaLines(t: TaskDetail): string {
   const criteria = t.criteria ?? [];
-  if (criteria.length === 0) return "";
+  if (criteria.length === 0) return proposalLines(t);
   const each = criteria.map(
     (c) => `    ${c.id}: ${c.text.split("\n").join("\n      ")}\n`,
   );
@@ -189,17 +207,30 @@ function criteriaLines(t: TaskDetail): string {
   return `  acceptance criteria${changed}:\n${each.join("")}${criteriaChanges(t)}`;
 }
 
-/** What answers at gates did to single criteria, oldest first: one line per change. */
+/** The criteria a worker proposed that wait at their gate, or that it could not propose. */
+function proposalLines(t: TaskDetail): string {
+  const offer = t.criteriaProposal;
+  if (offer?.waiting !== true) return "";
+  const each = offer.criteria.map((c) => `    ${c.id}: ${firstLine(c.text)}\n`);
+  const none =
+    offer.problem === undefined
+      ? ""
+      : `    none: ${firstLine(offer.problem)}\n`;
+  return `  proposed criteria (by ${offer.by}, not in force until gate ${offer.gate} is answered):\n${each.join("")}${none}${criteriaChanges(t)}`;
+}
+
+/** What proposals and answers at gates did to single criteria, oldest first: one line per change. */
 function criteriaChanges(t: TaskDetail): string {
   const lines = (t.criteriaHistory ?? []).flatMap((c) =>
     c.steps
-      .filter((step) => step.gate !== undefined)
+      .filter((step) => step.by !== undefined)
       .map((step) => {
         const at = step.at === undefined ? "" : ` at ${step.at}`;
         const was = step.what === "removed" ? `: ${firstLine(c.text)}` : "";
+        const gate = step.gate === undefined ? "" : ` at gate ${step.gate}`;
         return {
           at: step.at ?? "",
-          line: `    ${c.id} ${step.what} at gate ${step.gate} by ${step.by}${at}${was}\n`,
+          line: `    ${c.id} ${step.what}${gate} by ${step.by}${at}${was}\n`,
         };
       }),
   );
@@ -207,20 +238,6 @@ function criteriaChanges(t: TaskDetail): string {
   // Steps are oldest first within a criterion; the list is by time across them, stably.
   lines.sort((a, b) => a.at.localeCompare(b.at));
   return `  criteria changes:\n${lines.map((l) => l.line).join("")}`;
-}
-
-/** The task's recorded decisions, oldest first: who made each, and what replaced or named it. */
-function decisionsText(t: TaskDetail): string {
-  const lines = (t.decisions ?? []).map((d) => {
-    const who = [d.worker, d.adapter, d.model].filter(Boolean).join("/");
-    const state = [
-      d.changes === undefined ? "" : `, replaces ${d.changes}`,
-      d.changedBy === undefined ? "" : `, replaced by ${d.changedBy}`,
-      d.namedIn === undefined ? "" : `, named at gate ${d.namedIn.join(", ")}`,
-    ].join("");
-    return `  ${decisionLines([d]).join("")}\n      by ${who || "unknown"} in stage ${d.stage} visit ${d.visit}${state}\n`;
-  });
-  return lines.length === 0 ? "" : `  decisions:\n${lines.join("")}`;
 }
 
 /** The first line of a text, for a line that names it. */
@@ -235,18 +252,20 @@ function labelLines(t: TaskDetail): string {
 }
 
 /** The task as `ofs show` prints it. */
-function printTask(io: CliIO, t: TaskDetail, asJson: boolean): number {
+function printTask(io: CliIO, record: Shown, asJson: boolean): number {
+  const { decisionsText, ...task } = record;
   if (asJson) {
-    json(io, t);
+    json(io, task);
     return EXIT.ok;
   }
+  const t = { ...task, decisionsText };
   io.stdout(`task ${t.id} in ${t.factory.name} (${t.factory.id})\n`);
   io.stdout(labelLines(t));
   io.stdout(createdByLine(t));
   io.stdout(triggerLine(t));
   io.stdout(`  request: ${t.request}\n`);
   io.stdout(criteriaLines(t));
-  io.stdout(decisionsText(t));
+  io.stdout(t.decisionsText);
   io.stdout(
     `  status: ${t.status}${t.failureReason ? ` (${t.failureReason})` : ""}\n`,
   );

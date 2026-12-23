@@ -1,9 +1,9 @@
-import type { BenchState } from "../workbench/bench.tsx";
+import { type BenchState, type BenchSection } from "../workbench/bench.tsx";
 import { Fact, Facts, SlotsFact } from "./facts.tsx";
 import { Stack } from "./layout.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
 
-export const FACTS_STATES: readonly BenchState[] = [
+const FACTS_STATES: readonly BenchState[] = [
   {
     name: "Lead",
     draw: () => (
@@ -72,4 +72,8 @@ export const FACTS_STATES: readonly BenchState[] = [
       </Facts>
     ),
   },
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  { id: "facts", title: "Facts", order: 320, states: FACTS_STATES },
 ];

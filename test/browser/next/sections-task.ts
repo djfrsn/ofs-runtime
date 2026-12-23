@@ -1,20 +1,13 @@
 /**
- * What the workbench must draw of a task's page and of the kit parts it is made of
- * (`sections.ts` has the rest, and says why these are written out).
+ * What the workbench must draw of a task's page and of the kit parts it is made of. `sections.ts`
+ * finds this file, and says why these are written out.
  */
+import type { DrawnSection } from "./sections.js";
+
 const PAPER = ["window", "card"];
 
-/** The states of `Command` after those of a touch; `quiet` is the look under a form that is not sent. */
-export const COMMAND_OTHER = [
-  "copied",
-  "not copied",
-  "quiet",
-  "quiet, long text",
-  "long text",
-];
-
 /** `Record`, `StageList` and `GateCard` of the kit. */
-export const RECORD_SECTIONS = [
+const RECORD_SECTIONS: DrawnSection[] = [
   {
     id: "record",
     surfaces: PAPER,
@@ -33,6 +26,7 @@ export const RECORD_SECTIONS = [
   },
   {
     id: "stage-list",
+    live: true,
     surfaces: PAPER,
     states: [
       "every row",
@@ -51,7 +45,7 @@ export const RECORD_SECTIONS = [
 ];
 
 /** The page of one task, each state on a page of its own. */
-export const TASK_SECTION = {
+const TASK_SECTION: DrawnSection = {
   id: "task",
   surfaces: ["window"],
   states: [
@@ -72,3 +66,5 @@ export const TASK_SECTION = {
     "Unavailable",
   ],
 };
+
+export const SECTIONS: DrawnSection[] = [...RECORD_SECTIONS, TASK_SECTION];

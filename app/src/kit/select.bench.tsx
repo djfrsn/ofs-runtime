@@ -1,4 +1,9 @@
-import { type BenchState, touched, useHeld } from "../workbench/bench.tsx";
+import {
+  type BenchState,
+  touched,
+  useHeld,
+  type BenchSection,
+} from "../workbench/bench.tsx";
 import { LONG } from "./samples.ts";
 import { Select } from "./select.tsx";
 
@@ -25,7 +30,7 @@ function Effort(props: Drawn & { readonly from?: string | null }) {
   );
 }
 
-export const SELECT_STATES: readonly BenchState[] = [
+const SELECT_STATES: readonly BenchState[] = [
   // Two lists cannot be open together, for each takes the focus.
   {
     name: "open",
@@ -52,5 +57,15 @@ export const SELECT_STATES: readonly BenchState[] = [
   {
     name: "empty",
     draw: () => <Effort from={null} label="Effort of no stage" options={[]} />,
+  },
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  {
+    id: "select",
+    title: "Select",
+    order: 40,
+    states: SELECT_STATES,
+    narrow: true,
   },
 ];

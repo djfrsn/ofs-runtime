@@ -10,8 +10,8 @@ import { z } from "zod";
 import { decisionsSection } from "../../src/exec/decisions.js";
 import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
 import type { Json } from "../../src/model/types.js";
-import { agentTaskDetail } from "../../src/mcp/records.js";
-import { getTask, ReadHome } from "../../src/runtime/read.js";
+import { agentTaskRecord } from "../../src/mcp/records.js";
+import { ReadHome } from "../../src/runtime/read.js";
 import { logOf } from "../review/helpers.js";
 import { startUiServer } from "../../src/ui/server/server.js";
 import { json, PAGE_ROOT } from "../ui/helpers.js";
@@ -145,7 +145,7 @@ describe("a stage that declares x-ofs.decisions", () => {
       );
       expect(page.task.decisions).toMatchObject(decisions);
       // The MCP record of `get_task`.
-      expect(agentTaskDetail(getTask(home, w.taskId)).decisions).toMatchObject(
+      expect((await agentTaskRecord(home, w.taskId)).decisions).toMatchObject(
         decisions,
       );
     } finally {

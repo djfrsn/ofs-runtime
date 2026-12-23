@@ -1,4 +1,4 @@
-import type { BenchState } from "../workbench/bench.tsx";
+import { type BenchState, type BenchSection } from "../workbench/bench.tsx";
 import { Link } from "./link.tsx";
 import { ELSEWHERE, LONG, TASKS, UNBROKEN } from "./samples.ts";
 
@@ -9,7 +9,7 @@ const both = () => (
   </>
 );
 
-export const LINK_STATES: readonly BenchState[] = [
+const LINK_STATES: readonly BenchState[] = [
   { name: "Rest", draw: both },
   { name: "Hover", force: "hover", draw: both },
   { name: "Focus", force: "focus", draw: both },
@@ -37,4 +37,8 @@ export const LINK_STATES: readonly BenchState[] = [
     draw: () => <Link text={`${LONG} ${UNBROKEN}`} to={ELSEWHERE} />,
   },
   { name: "No text", draw: () => <Link text="" to={ELSEWHERE} /> },
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  { id: "link", title: "Link", order: 250, states: LINK_STATES },
 ];

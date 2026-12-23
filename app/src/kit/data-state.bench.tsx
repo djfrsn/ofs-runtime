@@ -1,4 +1,8 @@
-import { type BenchState, useHeld } from "../workbench/bench.tsx";
+import {
+  type BenchState,
+  useHeld,
+  type BenchSection,
+} from "../workbench/bench.tsx";
 import { Button } from "./button.tsx";
 import { Card } from "./card.tsx";
 import {
@@ -50,7 +54,7 @@ function Ages() {
   );
 }
 
-export const DATA_STATES: readonly BenchState[] = [
+const DATA_STATES: readonly BenchState[] = [
   { name: "loading", draw: () => <Arrives /> },
   {
     name: "empty",
@@ -83,4 +87,14 @@ export const DATA_STATES: readonly BenchState[] = [
     ),
   },
   { name: "long text", draw: () => <ErrorNotice what={LONG} next={LONG} /> },
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  {
+    id: "data-state",
+    title: "States of data",
+    order: 170,
+    states: DATA_STATES,
+    narrow: true,
+  },
 ];

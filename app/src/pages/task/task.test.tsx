@@ -14,7 +14,7 @@ import {
   visitRows,
 } from "./rows.ts";
 import { MAP, STATES, taskPath } from "./seed.ts";
-import { TASK_BENCH } from "./task.bench.ts";
+import { BENCH } from "./task.bench.ts";
 import { durationText } from "./words.ts";
 
 beforeEach(() => void vi.useFakeTimers());
@@ -82,7 +82,7 @@ test.each([
 });
 
 test("each state of the workbench is one of these, and the page says task and never run", async () => {
-  for (const state of TASK_BENCH.keys()) {
+  for (const state of BENCH.keys()) {
     await open(state);
     // A stage runs, and a task is never called a run.
     expect(main()).not.toMatch(/\b(?<!has )runs?\b(?! again)/);

@@ -1,5 +1,5 @@
 /** The parts a page of cases is made of: its head, its rows, and the small lists of the cards beside. */
-import type { BenchState } from "../workbench/bench.tsx";
+import { type BenchState, type BenchSection } from "../workbench/bench.tsx";
 import { Button } from "./button.tsx";
 import { Section, Words } from "./card.tsx";
 import {
@@ -94,7 +94,7 @@ const done = (open: boolean) => (surface: string) => (
   </CasesDone>
 );
 
-export const CASE_LIST_STATES: readonly BenchState[] = [
+const CASE_LIST_STATES: readonly BenchState[] = [
   { name: "Rest", draw: cases(ROWS, "at rest") },
   { name: "Hover", force: "hover", draw: cases(ROWS, "hover") },
   { name: "Focus", force: "focus", draw: cases(ROWS, "focus") },
@@ -188,7 +188,7 @@ const answer = (surface: string) => (
   />
 );
 
-export const PAGE_HEAD_STATES: readonly BenchState[] = [
+const PAGE_HEAD_STATES: readonly BenchState[] = [
   {
     name: "A page: title, what it is about, actions, a line of facts",
     draw: head("Self-improvement", "What repeats across this factory's tasks."),
@@ -324,7 +324,7 @@ const entries = (rows: readonly Entry[]) => (surface: string) => (
   />
 );
 
-export const SIDE_LISTS_STATES: readonly BenchState[] = [
+const SIDE_LISTS_STATES: readonly BenchState[] = [
   { name: "Meters", draw: meters(METERS) },
   { name: "Meters, none", draw: meters([]) },
   { name: "Meters, long text", draw: meters(LONG_METERS) },
@@ -362,4 +362,15 @@ export const SIDE_LISTS_STATES: readonly BenchState[] = [
   },
   { name: "Entries, none", draw: entries([]) },
   { name: "Entries, long text", draw: entries(LONG_ENTRIES) },
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  { id: "page-head", title: "Page head", order: 350, states: PAGE_HEAD_STATES },
+  { id: "case-list", title: "CaseList", order: 360, states: CASE_LIST_STATES },
+  {
+    id: "side-lists",
+    title: "Lists beside",
+    order: 370,
+    states: SIDE_LISTS_STATES,
+  },
 ];

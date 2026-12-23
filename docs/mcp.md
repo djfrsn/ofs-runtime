@@ -112,7 +112,11 @@ They are recorded with the task as `AC1`, `AC2`, ... in the order given, are on 
 `get_task` returns (`criteria`), reach the implementing stages' prompt, and are answered one by
 one by a review. After an answer at a gate changed them (`ofs answer --criteria` or its single
 flags), all of these have the ones in force, and the record has `criteriaChange` beside them:
-the gate, the answerer and the time of that answer. A list with no statement, more than 50, or one longer than 4000 characters is a
+the gate, the answerer and the time of that answer. In a factory that has criteria proposed
+(`x-ofs.request.criteria: proposed`, [`review.md`](review.md#criteria-the-factory-proposes)) a
+`start_task` without `criteria` is taken, and the record has `criteriaProposal`: the proposed
+list, who proposed it, and `waiting` while a person has not answered its gate. No tool answers
+that gate. A list with no statement, more than 50, or one longer than 4000 characters is a
 tool error before the task is created. A factory that requires criteria
 (`x-ofs.request.criteria: required`) refuses a `start_task` without them, as a tool error in the
 words `ofs run` uses, which names the setting and this field. One that limits them

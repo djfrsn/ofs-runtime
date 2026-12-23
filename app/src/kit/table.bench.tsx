@@ -1,4 +1,8 @@
-import type { BenchState, Surface } from "../workbench/bench.tsx";
+import {
+  type BenchState,
+  type Surface,
+  type BenchSection,
+} from "../workbench/bench.tsx";
 import type { DataState } from "./data-state.tsx";
 import { ELSEWHERE, LONG, UNBROKEN } from "./samples.ts";
 import type { Column, TableRow } from "./table-order.ts";
@@ -82,7 +86,7 @@ const BARE: readonly TableRow[] = [
   },
 ];
 
-export const TABLE_STATES: readonly BenchState[] = [
+const TABLE_STATES: readonly BenchState[] = [
   { name: "Rest", draw: paged("rest") },
   { name: "Hover", force: "hover", draw: paged("hover") },
   { name: "Focus", force: "focus", draw: paged("focus") },
@@ -138,4 +142,8 @@ export const TABLE_STATES: readonly BenchState[] = [
       />
     ),
   },
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  { id: "table", title: "Table", order: 290, states: TABLE_STATES },
 ];

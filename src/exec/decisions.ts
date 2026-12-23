@@ -4,19 +4,14 @@
  * unclear, what was chosen and the alternative. The runtime adds the list to the stage's output
  * schema, gives each entry an id (`D1`, `D2`, ... per task, never used twice) and marks the
  * `output.accepted` that holds them. Every reader takes the task's list from the log
- * (`taskDecisions` in `answerer.ts`): a later entry that names an earlier one in `changes`
- * replaces it, and both stay readable. This module is the writing side: the schema, the ids and
- * the texts of a prompt and a gate.
+ * (`taskDecisions`): a later entry that names an earlier one in `changes` replaces it, and both
+ * stay readable. The module is loaded only where a factory declares the setting or a task's log
+ * holds such a list: the executor and every read import it lazily.
  */
+import { z } from "zod";
 import { isObject } from "../load/json.js";
 import type { Json, JsonObject } from "../model/types.js";
 import type { StageSettings } from "./config.js";
-import {
-  DecisionEntry,
-  decisionLines,
-  openDecisions,
-  type TaskDecision,
-} from "./answerer.js";
 
 /** The output of a declaring stage that holds the list. */
 const OUTPUT = "decisions";
@@ -81,6 +76,142 @@ function withDecisionsSchema(schema: JsonObject | undefined): JsonObject {
   };
 }
 
+/** An id in running text: `D2` as a word of its own. */
+const ID_IN_TEXT = /\bD[1-9]\d*\b/g;
+
+/** One entry of the list as a stage's turn gives it; the runtime adds the id. */
+const DecisionEntry = z.object({
+  unclear: z.string(),
+  chosen: z.string(),
+  alternative: z.string(),
+  where: z.string().exactOptional(),
+  changes: z.string().exactOptional(),
+});
+const Recorded = DecisionEntry.extend({ id: z.string() });
+
+/** One decision of a task, as the log holds it. */
+export interface TaskDecision extends z.infer<typeof Recorded> {
+  /** The stage and the visit that recorded it, and when. */
+  stage: string;
+  visit: number;
+  at?: string;
+  /**
+   * Who decided: the worker, adapter and model of the `output.accepted` that holds it, which is
+   * the worker as the task runs it and the model it is configured with. A model name the agent
+   * itself reported is on the visit's `turn.completed`.
+   */
+  worker?: string;
+  adapter?: string;
+  model?: string;
+  /** The later decision that replaced this one; absent while it is open. */
+  changedBy?: string;
+  /** The gates whose answer named this decision's id in its text. */
+  namedIn?: string[];
+}
+
+/** The fields of a logged event `taskDecisions` reads. */
+interface DecisionEvent {
+  type: string;
+  stage?: string;
+  time?: string;
+  worker?: string;
+  adapter?: string;
+  model?: string;
+  payload: unknown;
+}
+
+/** The event types `taskDecisions` reads; `store.eventsOf` is given this list. */
+export const DECISION_EVENTS = ["output.accepted", "gate.answered"] as const;
+
+const Accepted = z.object({
+  decisions: z.literal(true),
+  visit: z.number(),
+  outputs: z.object({ decisions: z.array(Recorded) }),
+});
+const Answered = z.object({ gateId: z.string(), text: z.string() });
+
+/** An answer at a gate: every decision its text names by id is noted as named there. */
+function noteNamed(all: TaskDecision[], event: DecisionEvent): void {
+  const answered = Answered.safeParse(event.payload);
+  if (!answered.success) return;
+  const { gateId, text: said } = answered.data;
+  for (const [id] of said.matchAll(ID_IN_TEXT)) {
+    const named = all.find((d) => d.id === id);
+    if (named !== undefined && !named.namedIn?.includes(gateId))
+      named.namedIn = [...(named.namedIn ?? []), gateId];
+  }
+}
+
+/** The accepted outputs of a declaring stage: its entries join the list, with who made them. */
+function noteRecorded(all: TaskDecision[], event: DecisionEvent): void {
+  const accepted = Accepted.safeParse(event.payload);
+  if (!accepted.success) return;
+  for (const entry of accepted.data.outputs.decisions) {
+    const changed = all.find((d) => d.id === entry.changes);
+    if (changed !== undefined) changed.changedBy = entry.id;
+    const decision: TaskDecision = {
+      ...entry,
+      stage: event.stage ?? "?",
+      visit: accepted.data.visit,
+    };
+    if (event.time !== undefined) decision.at = event.time;
+    if (event.worker !== undefined) decision.worker = event.worker;
+    if (event.adapter !== undefined) decision.adapter = event.adapter;
+    if (event.model !== undefined) decision.model = event.model;
+    all.push(decision);
+  }
+}
+
+/**
+ * Every decision of a task, oldest first, from its events in log order. A decision is open until
+ * a later one names it in `changes`.
+ */
+export function taskDecisions(
+  events: readonly DecisionEvent[],
+): TaskDecision[] {
+  const all: TaskDecision[] = [];
+  for (const event of events) {
+    if (event.type === "gate.answered") noteNamed(all, event);
+    if (event.type === "output.accepted") noteRecorded(all, event);
+  }
+  return all;
+}
+
+/** The decisions no later one replaced. */
+const openDecisions = (all: readonly TaskDecision[]): TaskDecision[] =>
+  all.filter((d) => d.changedBy === undefined);
+
+/** The open decisions as lines for a reviewer; undefined when there is none. */
+export function openDecisionLines(
+  all: readonly TaskDecision[],
+): string[] | undefined {
+  const open = openDecisions(all);
+  return open.length === 0 ? undefined : decisionLines(open);
+}
+
+/** One decision per line, as a prompt, a gate and `ofs show` list it. */
+export function decisionLines(list: readonly TaskDecision[]): string[] {
+  return list.map((d) => {
+    const where = d.where === undefined ? "" : ` (${d.where})`;
+    return `- \`${d.id}\`${where} ${d.unclear} Chosen: ${d.chosen} Alternative: ${d.alternative}`;
+  });
+}
+
+/** A gate's question with the task's open decisions listed under it; unchanged when there is none. */
+export function withOpenDecisions(
+  prompt: string,
+  known: readonly TaskDecision[],
+): string {
+  const open = openDecisions(known);
+  if (open.length === 0) return prompt;
+  return [
+    prompt.trimEnd(),
+    "",
+    "Decisions the request did not settle, as the agents of this task made them. To have one changed, name its id in the text of an answer that sends the task back:",
+    ...decisionLines(open),
+  ].join("\n");
+}
+
 /**
  * The outputs of a declaring stage's turn with an id on each entry of the list, or why the list
  * is refused: an entry may only replace a decision of the task that is still open. `known` is
@@ -126,4 +257,18 @@ export function decisionsSection(known: readonly TaskDecision[]): string {
       ...decisionLines(open),
     );
   return lines.join("\n");
+}
+
+/** The task's decisions as `ofs show` prints them: who made each, and what replaced or named it. */
+export function shownDecisions(list: readonly TaskDecision[]): string {
+  const lines = list.map((d) => {
+    const who = [d.worker, d.adapter, d.model].filter(Boolean).join("/");
+    const state = [
+      d.changes === undefined ? "" : `, replaces ${d.changes}`,
+      d.changedBy === undefined ? "" : `, replaced by ${d.changedBy}`,
+      d.namedIn === undefined ? "" : `, named at gate ${d.namedIn.join(", ")}`,
+    ].join("");
+    return `  ${decisionLines([d]).join("")}\n      by ${who || "unknown"} in stage ${d.stage} visit ${d.visit}${state}\n`;
+  });
+  return lines.length === 0 ? "" : `  decisions:\n${lines.join("")}`;
 }

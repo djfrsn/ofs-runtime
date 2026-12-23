@@ -1,4 +1,5 @@
 @import "./kit.css";
+@import "../styles/tokens/parts/record.css";
 
 /*
  * The two columns. What happened takes what is left, up to a most width; the facts have their own

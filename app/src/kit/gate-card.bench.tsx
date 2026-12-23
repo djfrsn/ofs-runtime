@@ -1,4 +1,8 @@
-import { type BenchState, useHeld } from "../workbench/bench.tsx";
+import {
+  type BenchState,
+  useHeld,
+  type BenchSection,
+} from "../workbench/bench.tsx";
 import { Button } from "./button.tsx";
 import { Command } from "./command.tsx";
 import {
@@ -43,7 +47,7 @@ function Choice({ options }: { readonly options: readonly string[] }) {
   );
 }
 
-export const GATE_CARD_STATES: readonly BenchState[] = [
+const GATE_CARD_STATES: readonly BenchState[] = [
   {
     name: "gate",
     draw: (surface) => (
@@ -108,4 +112,9 @@ export const GATE_CARD_STATES: readonly BenchState[] = [
       />
     ),
   },
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  // After the parts of Metrics, where it stood in the list.
+  { id: "gate-card", title: "GateCard", order: 398, states: GATE_CARD_STATES },
 ];

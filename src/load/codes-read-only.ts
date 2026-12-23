@@ -1,8 +1,9 @@
 /**
- * Diagnostic codes of two settings of a leaf stage's own turn (docs/execution.md):
- * `x-ofs.readOnly`, a turn that may not change files, and `x-ofs.decisions`, a turn whose
- * outputs carry the decisions the request did not settle. Part of the registry of diagnostic
- * codes; see `codes.ts`.
+ * Diagnostic codes of settings of a leaf stage's own turn: `x-ofs.readOnly`, a turn that may
+ * not change files (docs/execution.md); the stage that proposes a task's criteria,
+ * `x-ofs.proposeCriteria` (docs/review.md); and `x-ofs.decisions`, a turn whose outputs carry
+ * the decisions the request did not settle. Part of the registry of diagnostic codes; see
+ * `codes.ts`.
  */
 import type { CodeInfo } from "./code-info.js";
 
@@ -27,5 +28,13 @@ export const READ_ONLY_CODES = {
     severity: "error",
     summary:
       "`x-ofs.decisions` on a stage that holds nested stages, or next to `x-ofs.run`, `x-ofs.review` or `x-ofs.deliver`: only the turn of a leaf stage with outputs of its own can record decisions.",
+  },
+  "x-ofs/invalid-propose-criteria": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    postExpansion: true,
+    summary:
+      "`x-ofs.proposeCriteria` is not on exactly one leaf stage of the root scope that an agent works, in a factory that says `x-ofs.request.criteria: proposed` (and the other way round); or it names a gate the stage does not declare, a gate that is conditional (`when`, `x-ofs.openIf`) or has no `x-ofs.answers`; or `approve` lists an answer the gate does not allow.",
   },
 } as const satisfies Record<string, CodeInfo>;

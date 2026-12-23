@@ -1,4 +1,9 @@
-import { type BenchState, useOnce, useStage } from "../workbench/bench.tsx";
+import {
+  type BenchState,
+  useOnce,
+  useStage,
+  type BenchSection,
+} from "../workbench/bench.tsx";
 import { Button } from "./button.tsx";
 import { LONG } from "./samples.ts";
 import { type ToastMessage, ToastProvider, useToast } from "./toast.tsx";
@@ -68,7 +73,7 @@ function Arrives() {
   );
 }
 
-export const TOAST_STATES: readonly BenchState[] = [
+const TOAST_STATES: readonly BenchState[] = [
   {
     name: "ok, fail, run, warn, merge (five, the most shown at once)",
     draw: () => (
@@ -100,5 +105,15 @@ export const TOAST_STATES: readonly BenchState[] = [
         <Arrives />
       </Staged>
     ),
+  },
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  {
+    id: "toast",
+    title: "Toast",
+    order: 120,
+    states: TOAST_STATES,
+    on: ["window"],
   },
 ];

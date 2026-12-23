@@ -583,6 +583,20 @@ state: `rebuildTaskState` ignores them. Types: [`src/proof/types.ts`](../src/pro
 
 The evidence sheet also shows the events of the review policy below, when a task has them.
 
+### Criteria the factory proposes
+
+Written by a stage with `x-ofs.proposeCriteria`, in that stage's run. See
+[`review.md`](review.md#criteria-the-factory-proposes).
+
+| Type | Payload | When |
+| --- | --- | --- |
+| `criteria.proposed` | `visit`, `criteria` (the proposed list, `{ id, text }` as on `task.created`; empty when the worker returned no list the task can take), `criteriaOps` (how the list came from the one on the table before it — a proposal that still waited, else the criteria in force — in the form of `gate.answered`), `role?` (the role the proposing worker declares), `gate?` and `approve?` (the gate of the stage that approves the list and its approving answers; absent with `approval: none`), `problem?` (why the list is empty). The envelope's `worker`, `adapter` and `model` say who proposed | the stage's outputs were accepted; in the same step as `output.accepted`, before `stage.ended` |
+
+With a `gate`, the list is **not in force**: the criteria in force are those of the next
+`gate.answered` that carries `criteria`, which the approving answer always does. Without one,
+the list is in force from this event on. `criteriaInForce` and `criteriaHistory`
+(`src/exec/answerer.ts`) read `task.created`, `gate.answered` and this event, and nothing else.
+
 ### Review policy
 
 Written at the start of a review stage's visit (`x-ofs.review`), in that stage's run. See

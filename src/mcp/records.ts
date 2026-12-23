@@ -12,6 +12,7 @@ import {
   turnEffortsText,
 } from "../exec/turn-cost.js";
 import type { GateSummary, TaskDetail, TaskSummary } from "../runtime/api.js";
+import { getTask, withTaskDecisions } from "../runtime/read.js";
 import type { Json } from "../model/types.js";
 
 /** Said with every open gate. */
@@ -263,6 +264,8 @@ interface AgentTaskState extends AgentTask {
   criteriaChange?: TaskDetail["criteriaChange"];
   /** The task's recorded decisions, oldest first; one without `changedBy` is open. Absent without any. */
   decisions?: TaskDetail["decisions"];
+  /** The latest criteria the factory proposed, and whether they still wait at their gate (docs/review.md). */
+  criteriaProposal?: TaskDetail["criteriaProposal"];
   meaning: string;
   position: TaskDetail["position"];
   openGate: AgentGate | null;
@@ -344,6 +347,8 @@ export function agentTaskDetail(task: TaskDetail): AgentTaskDetail {
   if (task.criteriaChange !== undefined)
     state.criteriaChange = task.criteriaChange;
   if (task.decisions !== undefined) state.decisions = task.decisions;
+  if (task.criteriaProposal !== undefined)
+    state.criteriaProposal = task.criteriaProposal;
   if (moreOpen.length > 0) state.moreOpenGates = moreOpen.map(agentGate);
   const progress: AgentTaskProgress = {
     ...state,
@@ -364,4 +369,13 @@ export function agentTaskDetail(task: TaskDetail): AgentTaskDetail {
     ...effortOf(task.reportedEffort),
     workspace: task.workspace,
   };
+}
+
+/** What `get_task` returns for a task named by id or ticket key, its recorded decisions included. */
+export async function agentTaskRecord(
+  runtime: Parameters<typeof getTask>[0],
+  named: string,
+): Promise<AgentTaskDetail> {
+  const task = getTask(runtime, named);
+  return agentTaskDetail(await withTaskDecisions(runtime, task));
 }

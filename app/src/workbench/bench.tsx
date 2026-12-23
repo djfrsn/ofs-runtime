@@ -11,6 +11,15 @@ export type Surface = "window" | "card" | "sidebar" | "canvas";
 /** The surfaces a part sits on when its section does not say otherwise. */
 const PAPER: readonly Surface[] = ["window", "card"];
 
+/** For a control, which stands anywhere on a page. */
+export const EVERY: readonly Surface[] = [
+  "window",
+  "card",
+  "sidebar",
+  "canvas",
+];
+export const ANYWHERE = { on: EVERY, narrow: true };
+
 export interface BenchState {
   readonly name: string;
   /** Draws every interactive part as if it were so; the stylesheets read it as `data-force`. */
@@ -19,6 +28,25 @@ export interface BenchState {
   readonly only?: Surface;
   /** A name in it that must be told apart on the page takes the surface in. */
   readonly draw: (surface: Surface) => ReactNode;
+}
+
+/**
+ * One section of the workbench, at `/workbench?section=<id>`. The file beside a component
+ * (`<component>.bench.tsx`) exports its sections as `SECTIONS`, and `sections.ts` finds them.
+ */
+export interface BenchSection {
+  readonly id: string;
+  readonly title: string;
+  readonly states: readonly BenchState[];
+  /** The surfaces it is drawn on; the window and a card without it. */
+  readonly on?: readonly Surface[];
+  /** Each state in the width a control has in a form. */
+  readonly narrow?: boolean;
+  /**
+   * Its place in the list: lower is earlier. The sections that stood in the list when it was
+   * written by hand have one, in tens. A new section needs none: it comes after those, by its id.
+   */
+  readonly order?: number;
 }
 
 export function Bench(props: {

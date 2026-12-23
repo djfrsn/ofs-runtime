@@ -10,13 +10,13 @@ import {
   CRITERIA_EVENTS,
   criteriaHistory,
   criteriaInForce,
-  DECISION_EVENTS,
+  criteriaProposal,
   gateAnswerActor,
-  taskDecisions,
   type CriteriaChange,
+  type CriteriaProposal,
   type CriterionHistory,
-  type TaskDecision,
 } from "../exec/answerer.js";
+import type { TaskDecision } from "../exec/decisions.js";
 import type { TaskCriterion } from "../exec/events.js";
 import { FINALLY_LOG_TYPES, lastEnd } from "../exec/finally-log.js";
 import { taskWorkspacePath } from "../exec/home.js";
@@ -42,6 +42,7 @@ import {
 } from "../registry/task-worktrees.js";
 import {
   gateSummary,
+  locateTask,
   taskSummary,
   type GateSummary,
   type TaskSummary,
@@ -90,14 +91,22 @@ export interface TaskDetail extends TaskSummary {
   criteriaChange?: CriteriaChange;
   /**
    * Every criterion the task has had, removed ones too, with when, at which gate and by whom
-   * each was added, changed or removed. Absent while no answer changed the criteria.
+   * each was proposed, approved, added, changed or removed. Absent while no answer changed the
+   * criteria and none were proposed.
    */
   criteriaHistory?: CriterionHistory[];
   /**
    * Every recorded decision of the task, oldest first (`x-ofs.decisions`, `exec/decisions.ts`):
-   * one without `changedBy` is open. Absent while the task has recorded none.
+   * one without `changedBy` is open. Absent while the task has recorded none, and from
+   * `taskDetail` itself: `withTaskDecisions` adds them, loading the reader lazily.
    */
   decisions?: TaskDecision[];
+  /**
+   * The latest list of criteria a worker proposed for the task (docs/review.md): the list, who
+   * proposed it (role or worker, adapter, model), the gate that approves it and whether it still
+   * waits there. Absent for a task nothing was proposed for.
+   */
+  criteriaProposal?: CriteriaProposal & { waiting: boolean };
   /** The task's workspace folder. */
   workspace: string;
   /** The task's git worktrees: repository, branch, worktree path, base and head commits. */
@@ -247,12 +256,11 @@ export function taskDetail(
   const criteriaEvents = store.eventsOf(task.id, CRITERIA_EVENTS);
   const { criteria, change } = criteriaInForce(criteriaEvents);
   if (criteria.length > 0) detail.criteria = criteria;
-  if (change !== undefined) {
-    detail.criteriaChange = change;
+  const proposal = criteriaProposal(criteriaEvents);
+  if (change !== undefined) detail.criteriaChange = change;
+  if (proposal !== undefined) detail.criteriaProposal = proposal;
+  if (change !== undefined || proposal !== undefined)
     detail.criteriaHistory = criteriaHistory(criteriaEvents);
-  }
-  const decisions = taskDecisions(store.eventsOf(task.id, DECISION_EVENTS));
-  if (decisions.length > 0) detail.decisions = decisions;
   if (options.reportedEffort !== false)
     detail.reportedEffort = turnEfforts(
       store.eventsOf(task.id, ["turn.completed"]),
@@ -260,4 +268,24 @@ export function taskDetail(
   if (options.transcriptCost === false) return detail;
   detail.cost = sumTurnCosts(store.turns(task.id).map((turn) => turn.usage));
   return detail;
+}
+
+/**
+ * The detail with the task's recorded decisions (`x-ofs.decisions`, `exec/decisions.ts`). That
+ * module is loaded only for a task whose log holds a recorded list: most factories record none.
+ */
+export async function withTaskDecisions(
+  runtime: Parameters<typeof locateTask>[0],
+  detail: TaskDetail,
+): Promise<TaskDetail> {
+  const { store } = locateTask(runtime, detail.id);
+  const recorded = store
+    .eventsOf(detail.id, ["output.accepted"])
+    .some((event) => event.payload.decisions === true);
+  if (!recorded) return detail;
+  const { DECISION_EVENTS, taskDecisions } = await import(
+    "../exec/decisions.js"
+  );
+  const all = taskDecisions(store.eventsOf(detail.id, DECISION_EVENTS));
+  return all.length === 0 ? detail : { ...detail, decisions: all };
 }

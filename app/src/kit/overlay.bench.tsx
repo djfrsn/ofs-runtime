@@ -1,10 +1,14 @@
-import { type BenchState, useStage } from "../workbench/bench.tsx";
+import {
+  type BenchState,
+  useStage,
+  type BenchSection,
+} from "../workbench/bench.tsx";
 import { Button } from "./button.tsx";
 import { TextField } from "./field.tsx";
 import { Dialog, DialogClose, Popover } from "./overlay.tsx";
 import { LONG } from "./samples.ts";
 
-export const POPOVER_STATES: readonly BenchState[] = [
+const POPOVER_STATES: readonly BenchState[] = [
   {
     name: "closed",
     draw: () => (
@@ -66,7 +70,7 @@ function Staged(props: Drawn) {
   );
 }
 
-export const DIALOG_STATES: readonly BenchState[] = [
+const DIALOG_STATES: readonly BenchState[] = [
   {
     name: "closed",
     draw: () => (
@@ -101,5 +105,23 @@ export const DIALOG_STATES: readonly BenchState[] = [
     draw: () => (
       <Staged title={LONG} description={`${LONG} ${LONG}`} actions={ACTIONS} />
     ),
+  },
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  // The lightest and the darkest: more would not fit a window with each held open.
+  {
+    id: "popover",
+    title: "Popover",
+    order: 100,
+    states: POPOVER_STATES,
+    on: ["window", "canvas"],
+  },
+  {
+    id: "dialog",
+    title: "Dialog",
+    order: 110,
+    states: DIALOG_STATES,
+    on: ["window"],
   },
 ];
