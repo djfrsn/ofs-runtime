@@ -6,6 +6,7 @@ import { type ReactNode, useId } from "react";
 import { addressOf, type Place } from "./place.ts";
 import "./record.css";
 import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
+import { moveAmongTabs } from "./roving.ts";
 import { Tooltip } from "./tooltip.tsx";
 
 /** `over` stands over both columns; `side` goes under `children` where the window is narrow. */
@@ -207,8 +208,13 @@ export function SideTabs(props: {
   const open = tabs.find(({ id }) => id === shown);
   return (
     <>
-      <div className="ofs-side-tabs" role="tablist" aria-label={label}>
-        {tabs.map((tab) =>
+      <div
+        className="ofs-side-tabs"
+        role="tablist"
+        aria-label={label}
+        onKeyDown={moveAmongTabs}
+      >
+        {tabs.map((tab, at) =>
           tab.content === undefined ? (
             <Tooltip key={tab.id} text="Not built yet">
               <button
@@ -217,6 +223,9 @@ export function SideTabs(props: {
                 className="ofs-side-tab"
                 aria-selected="false"
                 aria-disabled="true"
+                // Reached by the arrow keys from the tab that is shown, and by Tab only when
+                // none is shown and it is the first.
+                tabIndex={open === undefined && at === 0 ? 0 : -1}
               >
                 {tab.label}
               </button>
@@ -229,6 +238,9 @@ export function SideTabs(props: {
               id={`${base}-${tab.id}`}
               className="ofs-side-tab"
               aria-selected={tab.id === shown}
+              tabIndex={
+                tab.id === shown || (open === undefined && at === 0) ? 0 : -1
+              }
               aria-controls={`${base}-panel`}
               onClick={() => onShow(tab.id)}
             >
