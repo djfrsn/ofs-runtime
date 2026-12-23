@@ -16,6 +16,7 @@ import { DatabaseSync } from "node:sqlite";
 import { ofsHome } from "../exec/home.js";
 import type { WorkAsk, WorkCost, WorkHeld, WorkHolder } from "../exec/work.js";
 import { pidAlive } from "./machine.js";
+import { chargedWeight, lookAt, reap, type PoolRow } from "./work-core.js";
 import {
   allEntries,
   bestWalls,
@@ -29,8 +30,7 @@ import {
   type EntryRow,
   type RunRow,
 } from "./work-db.js";
-import { learnedWidth } from "./work-history.js";
-import { grantFor, inUse, unitsOf, type Entry } from "./work-rule.js";
+import { unitsOf } from "./work-rule.js";
 import {
   inForce,
   keepLearner,
@@ -53,13 +53,15 @@ export interface WorkTiming {
 /** How many holders a waiter is told about. */
 const BEHIND = 5;
 
-const asEntry = (row: EntryRow): Entry => {
-  const entry: Entry = {
+const asRow = (row: EntryRow): PoolRow => {
+  const entry: PoolRow = {
     id: row.id,
     seq: row.seq,
     party: row.party,
     weight: row.weight,
     enqueuedAt: row.enqueuedAt,
+    pid: row.pid,
+    heartbeatAt: row.heartbeatAt,
   };
   if (row.granted !== undefined) entry.granted = row.granted;
   return entry;
@@ -141,25 +143,13 @@ export class WorkPool {
    * heartbeat old. Inside a transaction.
    */
   private live(self?: string): EntryRow[] {
-    const now = this.now();
-    return allEntries(this.db).filter((row) => {
-      const stale =
-        row.id !== self &&
-        (!pidAlive(row.pid) || row.heartbeatAt < now - this.staleMs);
-      if (stale) deleteEntry(this.db, row.id);
-      return !stale;
-    });
+    const { live, gone } = reap(allEntries(this.db), self, this.clock());
+    for (const row of gone) deleteEntry(this.db, row.id);
+    return live;
   }
 
-  /**
-   * The weight a command is charged: what its runs measured, once they are trusted, and never
-   * less than was declared. A measured width is a mean over the run, and a declaration may know
-   * the command's widest moment (a suite after an install), so the measurement only adds.
-   */
-  private charge(ask: WorkAsk, settings: WorkSettings): WorkAsk["weight"] {
-    if (ask.weight === "all" || settings.weights !== "learn") return ask.weight;
-    const learned = learnedWidth(runsOfKey(this.db, ask.key));
-    return learned === undefined ? ask.weight : Math.max(learned, ask.weight);
+  private clock(): { now: number; staleMs: number; alive: typeof pidAlive } {
+    return { now: this.now(), staleMs: this.staleMs, alive: pidAlive };
   }
 
   async enter(
@@ -174,12 +164,7 @@ export class WorkPool {
     const enqueuedAt = this.tx(() => this.enqueue(id, ask));
     let behind: WorkHolder[] = [];
     for (;;) {
-      const look = this.tx(() => {
-        // Another process took this row for stale while this one could not look: it waits anew.
-        if (!allEntries(this.db).some((row) => row.id === id))
-          this.enqueue(id, ask);
-        return this.look(id);
-      });
+      const look = this.tx(() => this.look(id, ask));
       if ("units" in look) {
         const waitedMs = behind.length === 0 ? 0 : look.at - enqueuedAt;
         return this.hold({ id, ask, enqueuedAt, waitedMs, behind }, look);
@@ -199,7 +184,11 @@ export class WorkPool {
 
   private enqueue(id: string, ask: WorkAsk): number {
     const now = this.now();
-    const weight = this.charge(ask, inForce(this.db).settings);
+    const weight = chargedWeight(
+      ask.weight,
+      runsOfKey(this.db, ask.key),
+      inForce(this.db).settings.weights,
+    );
     this.db
       .prepare(
         `INSERT INTO work_entries (id, pid, party, kind, label, key, factory_id, task_id, weight,
@@ -224,20 +213,26 @@ export class WorkPool {
   /** One look of a waiter: its units when it may go, else what it is behind. */
   private look(
     id: string,
+    ask: WorkAsk,
   ):
     | { units: number; size: number; others: number; at: number }
     | { behind: WorkHolder[]; size: number; used: number } {
-    const now = this.now();
-    const rows = this.live(id);
     const { size } = inForce(this.db);
-    const entries = rows.map(asEntry);
-    const units = grantFor(id, entries, { size, now, passMs: this.passMs });
-    const used = inUse(entries);
+    const rule = { ...this.clock(), size, passMs: this.passMs };
+    const { now } = rule;
+    let found = lookAt(allEntries(this.db).map(asRow), id, rule);
+    for (const gone of found.gone) deleteEntry(this.db, gone);
+    if (found.missing) {
+      // Another process took this row for stale while this one could not look: it waits anew.
+      this.enqueue(id, ask);
+      found = lookAt(allEntries(this.db).map(asRow), id, rule);
+    }
+    const { units, used } = found;
     if (units === undefined) {
       this.db
         .prepare("UPDATE work_entries SET heartbeat_at = ? WHERE id = ?")
         .run(now, id);
-      const behind = holdersOf(rows);
+      const behind = holdersOf(allEntries(this.db));
       // Nothing holds units and it still waits: it is behind a waiter nothing may pass.
       return {
         behind:

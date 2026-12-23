@@ -44,7 +44,7 @@ export function execKey(
 }
 
 /** One measured run, as the width is read from it. */
-interface Sample {
+export interface Sample {
   wallMs: number;
   cpuMs: number | undefined;
 }
