@@ -10,7 +10,7 @@ choice the spec does not make is marked **Choice**.
 | --- | --- |
 | `home.ts` | `$OFS_HOME` (default `~/.ofs`), factory id (`<slug>-<8 hex of sha256(abs root)>`), paths |
 | `store.ts` | One SQLite database per factory (`node:sqlite`, WAL, busy timeout, migrations) |
-| `events.ts` (with `event-payloads.ts`), `rebuild.ts`, `log.ts` | The event log, rebuilding state from it, renderers (`renderTrace` is the deterministic text view of a task's log). See [`events.md`](events.md) |
+| `events.ts` (with `event-payloads.ts` and the payloads by area in `events/`), `rebuild.ts`, `log.ts` | The event log, rebuilding state from it, renderers (`renderTrace` is the deterministic text view of a task's log). See [`events.md`](events.md) |
 | `verify.ts` | A task's rows compared with the state its events lead to (`ofs verify`) |
 | `executor.ts` | The step machine: `createTask`, `run` |
 | `gates.ts` | `answerGate`, the only writer of gate answers |

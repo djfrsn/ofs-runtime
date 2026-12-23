@@ -1,0 +1,28 @@
+/**
+ * Payloads of the events of the process that runs a task: its start and stop, its errors, and the
+ * checkpoint that closes each step (`docs/events.md`).
+ */
+import type { Actor } from "../actor.js";
+import type { TurnCutPayload } from "../event-payloads.js";
+import type { TaskStatusValue } from "../events.js";
+import type { Position } from "../position.js";
+
+export interface RunnerPayloadMap {
+  // --- runners (one `run` call that did work) -------------------------------
+  /** `actor`: who started or resumed this run of the task. */
+  "runner.started": {
+    runner: string;
+    takeover?: { previousRunner: string };
+    actor?: Actor;
+  };
+  /** `actor`: who asked for the stop (`ofs stop`), when one ended this run before its task did. */
+  "runner.stopped": { runner: string; status: TaskStatusValue; actor?: Actor };
+  error: { during: string; message: string; cut?: TurnCutPayload };
+  // --- checkpoint ----------------------------------------------------------------
+  /** Closes every executor step: the task's status and position after the step. */
+  "step.committed": {
+    step: string;
+    status: TaskStatusValue;
+    position: Position;
+  };
+}
