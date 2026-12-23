@@ -80,8 +80,8 @@ task itself.
   second agent, another provider's key, `gh`, a GitHub sign-in or App and anything fetched from
   a network may be used when a factory or the machine config names it; no default needs one,
   and `ofs doctor` calls none a failure when it is absent and unused. So a default names no
-  harness: it leaves that to the machine. `test/runtime/one-harness.test.ts` holds this and
-  lists the files under `examples/` that do name one. It holds for Claude Code as shipped; with
+  harness: it leaves that to the machine. `test/runtime/one-harness.test.ts` holds this, and
+  `one-harness-defaults.test.ts` beside it lists the files under `examples/` that do name one. It holds for Claude Code as shipped; with
   Codex or OpenCode alone a person still writes `defaultHarness` and a model that agent offers
   (decision `D-one-harness-1` says what is open).
 - **Know the direction.** [`docs/design/direction.md`](docs/design/direction.md) holds the

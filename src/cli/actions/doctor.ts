@@ -10,7 +10,6 @@ import {
 } from "../../deliver/doctor.js";
 import { DELIVER_PERMISSIONS } from "../../deliver/identity.js";
 import {
-  claudeAdapterEntry,
   locateAdapter,
   resolveAdapters,
   type AdapterConfig,
@@ -22,7 +21,6 @@ import { identitiesUsed } from "../../identity/uses.js";
 import { describeError } from "../../harness/errors.js";
 import { listAdapterModels } from "../../harness/models.js";
 import { roleAdapters } from "../../review/roles.js";
-import { configPath } from "../../registry/config.js";
 import { findCheckout } from "../../registry/registry.js";
 import { git, workTreeRoot } from "../../registry/git.js";
 import { repoLabel } from "../../registry/remote.js";
@@ -31,6 +29,7 @@ import {
   type Runtime,
 } from "../../runtime/runtime.js";
 import type { CliContext, CliIO } from "../context.js";
+import { otherAgentHint } from "./doctor-hint.js";
 import { EXIT } from "../exit.js";
 import { formatDiagnostic } from "../format.js";
 import { json, withRuntime } from "../shared.js";
@@ -357,31 +356,6 @@ async function checkOneSession(
     );
     return { adapter: type, ok: false, error: text, used };
   }
-}
-
-/**
- * What a person whose only agent is another one reads when the default harness is not signed in:
- * one signed-in agent is enough (decision D-one-harness-1), and workers that name no harness run
- * on `defaultHarness`. Names the agents installed here as programs; empty when there is none.
- */
-function otherAgentHint(
-  failed: string,
-  adapters: Readonly<Record<string, AdapterConfig>>,
-  env: NodeJS.ProcessEnv,
-): string {
-  const installed = Object.entries(adapters)
-    .filter(
-      ([type, adapter]) =>
-        type !== failed &&
-        // Claude Code's adapter is part of this package: being there says nothing of a sign-in.
-        adapter.args[0] !== claudeAdapterEntry() &&
-        locateAdapter(adapter, env).found,
-    )
-    .map(([type]) => type)
-    .toSorted((a, b) => a.localeCompare(b));
-  const first = installed[0];
-  if (first === undefined) return "";
-  return `\n  one signed-in agent is enough, and ${installed.join(" and ")} ${installed.length === 1 ? "is" : "are"} installed here: to run the workers that name no harness on ${installed.length === 1 ? "it" : first}, set \`defaultHarness: ${first}\` in ${configPath(env)} and give the factory a model it offers (ofs models ${first})`;
 }
 
 /**
