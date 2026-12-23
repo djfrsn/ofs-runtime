@@ -30,6 +30,8 @@ export interface PollTrigger {
   text: string;
   /** The command that lists the items. */
   run: string;
+  /** The command that claims one item before its task starts; absent: nothing is claimed. */
+  claim?: string;
   timeoutMs: number;
   maxItems: number;
   /** The schedules: the poll is due when the first of them is. */
@@ -72,6 +74,8 @@ function pollTrigger(
     crons,
     schedule,
   };
+  const claim = poll["claim"];
+  if (isString(claim)) trigger.claim = claim;
   const stage = doc.data["stage"];
   if (isString(stage)) trigger.stage = stage;
   return trigger;

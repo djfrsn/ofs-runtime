@@ -23,11 +23,10 @@ export function Section(props: {
   readonly action?: ReactNode;
   /**
    * On a page of cards: `list` over rows, `thing` for one of several things, and `group` for a
-   * heading over several cards, which has no box of its own.
+   * heading over several cards, which has no box of its own. As `rows` its head and each of its
+   * rows reach from edge to edge, with a line between them; what is no row stands in a `Words`.
    */
-  readonly look?: "list" | "thing" | "group";
-  /** `larger` sets the title of a `list` a step larger, where the design has it so. */
-  readonly head?: "larger";
+  readonly look?: "list" | "thing" | "group" | "rows";
   /** What stands right after the title: how many, or what is so. */
   readonly beside?: ReactNode;
   /** A quieter line under the title. */
@@ -60,7 +59,6 @@ export function Section(props: {
       aria-labelledby={name === undefined ? id : undefined}
       className={look === "group" ? "kit-section" : "kit-box kit-section"}
       data-look={look}
-      data-head={props.head}
     >
       <div className="kit-section-head">
         {before === undefined ? (
@@ -82,6 +80,11 @@ export function Section(props: {
     </section>
   );
 }
+
+/** In a section of `rows`: what is no row, with the room of one. */
+export const Words = (props: { readonly children: ReactNode }) => (
+  <div className="kit-section-words">{props.children}</div>
+);
 
 /**
  * With `tight` there is less room around it, for two groups of a line each. `quiet` is the faint

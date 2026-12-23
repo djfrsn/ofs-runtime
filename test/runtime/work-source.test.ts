@@ -1,0 +1,79 @@
+/**
+ * What the runtime reads from a claim command (docs/execution.md, "Work sources and the claim"):
+ * its answer is data, and one that cannot be read is no claim.
+ */
+import { describe, expect, it } from "vitest";
+import type { CommandResult } from "../../src/exec/commands.js";
+import {
+  claimAnswer,
+  claimBranch,
+  claimEnv,
+} from "../../src/runtime/work-source.js";
+
+/** A command that ended with `exitCode` and printed `stdout`. */
+function ran(stdout: string, over: Partial<CommandResult> = {}): CommandResult {
+  return {
+    exitCode: 0,
+    timedOut: false,
+    output: stdout,
+    stdout: { text: stdout, overflow: false },
+    ...over,
+  };
+}
+
+describe("the answer of a claim command", () => {
+  it("is the item's holder: this runtime, or another with its name on one line", () => {
+    expect(claimAnswer(ran('{"claimed": true, "by": "x"}\n'), 1000)).toEqual({
+      claimed: true,
+    });
+    expect(
+      claimAnswer(
+        ran('{"claimed": false, "by": " sam\\n(sam/r-x) ", "since": "t"}'),
+        1000,
+      ),
+    ).toEqual({ claimed: false, by: "sam (sam/r-x)", since: "t" });
+    expect(claimAnswer(ran('{"claimed": false, "by": "sam"}'), 1000)).toEqual({
+      claimed: false,
+      by: "sam",
+    });
+  });
+
+  it("is refused when the command failed or printed anything else", () => {
+    const refused: Array<[CommandResult, string]> = [
+      [ran("", { exitCode: 3 }), "exited with code 3"],
+      [ran("", { exitCode: null }), "did not run to its end"],
+      [ran("", { exitCode: null, timedOut: true }), "timed out after 2s"],
+      [ran("claimed"), "did not print one JSON object"],
+      [ran('{"claimed": true}\n{"claimed": true}'), "did not print one JSON"],
+      [ran('{"claimed": "yes"}'), "is not an object with `claimed`"],
+      [ran('{"claimed": false}'), "does not say `by` whom"],
+      [ran('{"claimed": false, "by": " "}'), "does not say `by` whom"],
+    ];
+    for (const [result, reason] of refused)
+      expect(() => claimAnswer(result, 2000)).toThrow(reason);
+  });
+});
+
+describe("what a claim is asked with", () => {
+  it("names the claimant, the item and the branch every runtime derives from its ticket", () => {
+    const item = { key: "issue-7", request: "Do it.", ticket: "I-7" };
+    expect(claimBranch(item)).toBe("ofs/I-7");
+    expect(
+      claimEnv({ claimant: "alex/r-k3m9qa", item, branch: "ofs/I-7" }),
+    ).toEqual({
+      OFS_CLAIMANT: "alex/r-k3m9qa",
+      OFS_ITEM_KEY: "issue-7",
+      OFS_ITEM_TICKET: "I-7",
+      OFS_ITEM_BRANCH: "ofs/I-7",
+    });
+  });
+
+  it("refuses an item whose ticket could not be a branch name", () => {
+    expect(() => claimBranch({ key: "a", request: "r" })).toThrow(
+      "has no `ticket`",
+    );
+    expect(() =>
+      claimBranch({ key: "a", request: "r", ticket: "../x" }),
+    ).toThrow("is not a ticket key");
+  });
+});

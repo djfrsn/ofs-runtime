@@ -1,0 +1,178 @@
+@import "./kit.css";
+
+.kit-meters,
+.kit-amounts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kit-meters-none {
+  margin: 0;
+  padding: var(--ofs-pad-meter);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+}
+
+.kit-meter {
+  padding: var(--ofs-pad-meter);
+}
+
+.kit-meter + .kit-meter,
+.kit-amount + .kit-amount {
+  border-top: var(--ofs-border-width) solid var(--ofs-line-quiet);
+}
+
+.kit-meter-name {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  justify-content: space-between;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-id);
+  font-weight: var(--ofs-text-body-weight);
+  gap: var(--ofs-space-2);
+  overflow-wrap: anywhere;
+}
+
+.kit-meter-kind {
+  flex: none;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-mono-note);
+  white-space: nowrap;
+}
+
+/* The browser's own bar, drawn as the kit's: each engine names its track and its fill itself. */
+.kit-meter-track {
+  display: block;
+  overflow: hidden;
+  width: 100%;
+  height: var(--ofs-size-meter);
+  margin: var(--ofs-size-head-gap) 0 0;
+  border: 0;
+  border-radius: var(--ofs-radius-pill);
+  appearance: none;
+  background: var(--ofs-surface-muted);
+}
+
+.kit-meter-track::-webkit-progress-bar {
+  background: var(--ofs-surface-muted);
+}
+
+.kit-meter-track::-webkit-progress-value {
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-surface-ink);
+}
+
+.kit-meter-track::-moz-progress-bar {
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-surface-ink);
+}
+
+.kit-meter-ends {
+  display: flex;
+  justify-content: space-between;
+  margin: var(--ofs-size-count-gap) 0 0;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-note);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-space-2);
+  line-height: var(--ofs-line-single);
+}
+
+.kit-meter-line {
+  margin: var(--ofs-size-count-gap) 0 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-secondary);
+  line-height: var(--ofs-size-line-row);
+}
+
+.kit-meter-note {
+  margin: var(--ofs-size-nudge) 0 0;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  line-height: var(--ofs-size-line-note);
+}
+
+.kit-amount {
+  display: flex;
+  align-items: baseline;
+  padding: var(--ofs-pad-amount);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-lead);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-space-3);
+  line-height: var(--ofs-line-single);
+}
+
+.kit-amount > dt {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow-wrap: anywhere;
+}
+
+/* An amount stands at the end of its line, and gives way only when it is longer than a figure. */
+.kit-amount > dd {
+  display: flex;
+  min-width: 0;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-end;
+  margin: 0;
+  gap: 0 var(--ofs-space-3);
+  overflow-wrap: anywhere;
+}
+
+.kit-amount-value {
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.kit-amount-note {
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+}
+
+.kit-amount[aria-disabled="true"] {
+  color: var(--ofs-ink-disabled);
+}
+
+.kit-pair-rows {
+  margin: 0;
+  padding: var(--ofs-pad-pair-rows);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+}
+
+.kit-pair-row {
+  display: flex;
+  padding: var(--ofs-space-2) 0;
+  font: var(--ofs-text-secondary);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-space-3);
+  line-height: var(--ofs-size-line-note);
+}
+
+.kit-pair-row + .kit-pair-row {
+  border-top: var(--ofs-border-width) solid var(--ofs-line-quiet);
+}
+
+.kit-pair-row > dt {
+  width: var(--ofs-size-column-small);
+  flex: none;
+  color: var(--ofs-ink-quiet);
+}
+
+.kit-pair-row > dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--ofs-ink-900);
+  overflow-wrap: anywhere;
+}
+
+.kit-pair-row [data-mono="true"] {
+  font-family: var(--ofs-font-mono);
+  font-size: var(--ofs-text-note-size);
+}

@@ -350,6 +350,9 @@ const POLL_TABLES = `
   CREATE TRIGGER IF NOT EXISTS trigger_polls_no_update BEFORE UPDATE ON trigger_polls
     BEGIN SELECT RAISE(ABORT, 'a poll record is never changed'); END;
   DROP TRIGGER IF EXISTS trigger_polls_no_delete;
+  CREATE TABLE IF NOT EXISTS trigger_claimant (
+    id TEXT NOT NULL
+  );
   CREATE TABLE IF NOT EXISTS trigger_refusals (
     automation TEXT NOT NULL,
     key TEXT NOT NULL,
@@ -1252,6 +1255,24 @@ export class Store {
     this.transaction(() => {
       for (const [automation, said] of last)
         this.writeRefusals(automation, said, []);
+    });
+  }
+
+  /**
+   * What tells this runtime's claims from another's with the same person's name: a random word
+   * made the first time a claim is asked for and kept with the factory's state (the record).
+   */
+  claimantId(): string {
+    this.assertWritable();
+    return this.transaction(() => {
+      const read = () =>
+        this.db.prepare("SELECT id FROM trigger_claimant LIMIT 1").get();
+      const held = read();
+      if (held !== undefined) return str(held["id"]);
+      this.db
+        .prepare("INSERT INTO trigger_claimant (id) VALUES (?)")
+        .run(shortId("r"));
+      return str(read()?.["id"]);
     });
   }
 
