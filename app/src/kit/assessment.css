@@ -62,6 +62,7 @@
 /* The scorer that judged, at the end of the head; its page is not built yet. */
 .ofs-assess-scorer {
   display: inline-flex;
+  min-height: var(--ofs-size-hit);
   align-items: center;
   margin: 0;
   margin-inline-start: auto;

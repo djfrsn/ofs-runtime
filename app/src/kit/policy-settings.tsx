@@ -94,7 +94,11 @@ export const PolicyChange = (props: {
   /** How long ago it last changed: "12d ago". */
   readonly changed: string;
 }) => (
-  <section className="ofs-policy-change" aria-label="Changing the policy">
+  <div
+    role="group"
+    className="ofs-policy-change"
+    aria-label="Changing the policy"
+  >
     <span className="ofs-policy-tile">
       <RecordIcon name="info" />
     </span>
@@ -123,5 +127,5 @@ export const PolicyChange = (props: {
         <span>steps 1–2, no model cost</span>
       </div>
     </div>
-  </section>
+  </div>
 );

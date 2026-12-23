@@ -73,7 +73,7 @@ const Thread = z.object({
   reopen: Reopen.optional().catch(undefined),
 });
 
-export type MessageData = z.infer<typeof Message>;
+type MessageData = z.infer<typeof Message>;
 export type ReplyData = z.infer<typeof Reply>;
 export type BlockedData = z.infer<typeof Blocked>;
 export type ReopenData = z.infer<typeof Reopen>;

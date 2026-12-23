@@ -26,12 +26,11 @@ const WAY: readonly (readonly [string, RunUntilStepView["kind"], string?])[] = [
 
 /** The way from `scoping`, with what a choice makes of each step. */
 const way = (does: readonly Does[]): RunUntilStepView[] =>
-  WAY.map(([name, kind, why], at) => ({
-    name,
-    kind,
-    does: does[at] ?? "later",
-    ...(why === undefined ? {} : { why }),
-  }));
+  WAY.map(([name, kind, why], at) => {
+    const step: RunUntilStepView = { name, kind, does: does[at] ?? "later" };
+    if (why !== undefined) step.why = why;
+    return step;
+  });
 
 /** The gate `scoping` is open: its answer can stop at the next gate, at a checkpoint, or at `ship`. */
 export const RUN_UNTIL: RunUntilResponse = {

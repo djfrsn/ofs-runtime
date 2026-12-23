@@ -10,7 +10,7 @@ import "./checkpoint.css";
 import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
 import { Act } from "./thread.tsx";
 
-export type StepHue = "triage" | "spec" | "implement" | "security" | "neutral";
+type StepHue = "triage" | "spec" | "implement" | "security" | "neutral";
 
 /** What the chosen target makes of a step of the way. */
 export type StepDoes =
@@ -42,17 +42,17 @@ export interface RunTarget {
   readonly recommended?: boolean | undefined;
 }
 
-const BADGES: Record<
-  StepDoes,
-  { readonly icon?: RecordIconName; readonly text: string }
-> = {
+const BADGES = {
   runs: { icon: "check", text: "Runs" },
   preapproved: { icon: "link", text: "Pre-approved by this answer" },
   passes: { icon: "flag", text: "Passes" },
   "stops-here": { icon: "flag", text: "Stops here" },
   "stops-for-you": { icon: "hand", text: "Stops for you" },
-  later: { text: "After you continue" },
-};
+  later: { icon: undefined, text: "After you continue" },
+} satisfies Record<
+  StepDoes,
+  { readonly icon: RecordIconName | undefined; readonly text: string }
+>;
 
 /** The mark of a step: a square in its stage's hue, a gate's hand, a checkpoint's flag. */
 const StepMark = (props: {
@@ -81,7 +81,7 @@ const StepMark = (props: {
 const StepBadge = (props: { readonly step: PlanStep }) => {
   const { does, locked } = props.step;
   const { icon, text } = BADGES[does];
-  const drawn = locked === true ? "lock" : icon;
+  const drawn: RecordIconName | undefined = locked === true ? "lock" : icon;
   return (
     <span className="ofs-run-badge" data-does={does}>
       {drawn !== undefined && <RecordIcon name={drawn} />}
@@ -91,7 +91,7 @@ const StepBadge = (props: { readonly step: PlanStep }) => {
 };
 
 /** The way from the gate under one choice: each stage, gate and checkpoint, and what becomes of it. */
-export const PlanList = (props: { readonly steps: readonly PlanStep[] }) => (
+const PlanList = (props: { readonly steps: readonly PlanStep[] }) => (
   <ol className="ofs-run-steps">
     {props.steps.map((step) => (
       <li key={`${step.kind}/${step.name}`} data-does={step.does}>
@@ -126,7 +126,7 @@ export function RunUntil(props: {
 }) {
   const live = props.live === true;
   return (
-    <section className="ofs-run-until" aria-label="Then run until">
+    <div role="group" className="ofs-run-until" aria-label="Then run until">
       <div className="ofs-run-until-head">
         <span className="ofs-run-until-title">Then run until</span>
         <span className="ofs-run-until-note">
@@ -169,7 +169,7 @@ export function RunUntil(props: {
           to this answer. It is never shown as a person's answer.
         </span>
       </p>
-    </section>
+    </div>
   );
 }
 
@@ -201,7 +201,8 @@ export function CheckpointCard(props: {
 }) {
   const live = props.live === true;
   return (
-    <section
+    <div
+      role="group"
       className="ofs-checkpoint"
       aria-label={`Reached checkpoint: ${props.name}`}
     >
@@ -275,6 +276,6 @@ export function CheckpointCard(props: {
           </Act>
         </div>
       </div>
-    </section>
+    </div>
   );
 }

@@ -10,4 +10,6 @@
   --ofs-size-gate-line-mark: 13px;
   --ofs-size-gate-line-row: 2px;
   --ofs-size-gate-line-word-gap: 6px;
+  /* What the height a hand needs adds to a line of words, taken back above and below. */
+  --ofs-space-gate-line-hit: -6px;
 }

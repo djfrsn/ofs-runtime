@@ -11,6 +11,17 @@ import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
 import type { StageLook } from "./stage-list.tsx";
 import { Act, type Said, SaidText } from "./thread.tsx";
 
+/** Each piece with a key of its own: where its words begin among all of them, and the words. */
+function placed(pieces: readonly Said[]) {
+  let begins = 0;
+  return pieces.map((one, at) => {
+    const words = one.map(({ text }) => text).join("");
+    const key = `${begins}/${words}`;
+    begins += words.length + 1;
+    return { key, one, at };
+  });
+}
+
 /** A worker that cannot go on: what it asks, what it assumed up to here, and what it changed. */
 export const BlockedCard = (props: {
   readonly worker: string;
@@ -22,7 +33,8 @@ export const BlockedCard = (props: {
   /** What it changed so far, each a few words: "3 files changed so far", a file, "checks not run yet". */
   readonly changed: readonly Said[];
 }) => (
-  <section
+  <div
+    role="group"
     className="ofs-blocked"
     aria-label={`${props.worker} cannot go on, at ${props.stage}`}
   >
@@ -57,9 +69,8 @@ export const BlockedCard = (props: {
       )}
       {props.changed.length > 0 && (
         <p className="ofs-blocked-files">
-          {props.changed.map((one, at) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: the pieces of one line never change places.
-            <Fragment key={at}>
+          {placed(props.changed).map(({ key, one, at }) => (
+            <Fragment key={key}>
               {at > 0 && <span aria-hidden="true">·</span>}
               <span>
                 {at === 0 && <RecordIcon name="file" />}
@@ -70,7 +81,7 @@ export const BlockedCard = (props: {
         </p>
       )}
     </div>
-  </section>
+  </div>
 );
 
 /** A stage or a gate that runs again. */
@@ -98,7 +109,8 @@ export const ReopenCard = (props: {
   readonly uses: Said;
   readonly live?: boolean | undefined;
 }) => (
-  <section
+  <div
+    role="group"
     className="ofs-reopen"
     aria-label={`Reopen the task at ${props.stage}`}
   >
@@ -164,7 +176,7 @@ export const ReopenCard = (props: {
         <Button look="primary">Reopen and send</Button>
       </Act>
     </div>
-  </section>
+  </div>
 );
 
 /** The task after a person said yes: that it runs again, and where. */

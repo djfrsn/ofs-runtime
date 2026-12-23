@@ -25,7 +25,13 @@ const record =
   () => <PolicyRecordView policy={read(view)} now={NOW} />;
 const settings =
   (view: AutonomyPolicyResponse): BenchState["draw"] =>
-  () => <PolicySettingsView policy={read(view)} now={NOW} />;
+  (surface) => (
+    <PolicySettingsView
+      policy={read(view)}
+      now={NOW}
+      navTitle={`On this page: ${view.mode}, on ${surface}`}
+    />
+  );
 
 export const SECTIONS: readonly BenchSection[] = [
   {

@@ -198,8 +198,7 @@ const row = (
   name: string,
   decidedBy: AutonomyRowView["decidedBy"],
   says: AutonomyRowView["says"],
-  answer: string,
-  other: Partial<AutonomyRowView> = {},
+  other: Partial<AutonomyRowView> & { readonly answer: string },
 ): AutonomyRowView => ({
   task: `t-made${at.toString(16).padStart(4, "0")}`,
   name,
@@ -209,7 +208,6 @@ const row = (
   counted: true,
   decidedBy,
   says,
-  answer,
   miss: false,
   ...other,
 });
@@ -263,56 +261,48 @@ export const POLICY: AutonomyPolicyResponse = {
       "Export: preserve heading anchors in HTML",
       JUDGE,
       "no-person",
-      "ship",
+      { answer: "ship" },
     ),
-    row(
-      2 * DAY,
-      "Render footnotes in the export to PDF",
-      JUDGE,
-      "no-person",
-      "ship",
-    ),
+    row(2 * DAY, "Render footnotes in the export to PDF", JUDGE, "no-person", {
+      answer: "ship",
+    }),
     row(
       2 * DAY + 5,
       "Keep alt text on pasted images",
       { step: 1, name: "no-rework" },
       "person",
-      "rework",
+      { answer: "rework" },
     ),
     row(
       4 * DAY,
       "Add tag autocomplete to the editor",
       { step: 2, name: "dependencyChange" },
       "person",
-      "ship",
+      { answer: "ship" },
     ),
-    row(5 * DAY, "Document the plugin API", JUDGE, "no-person", "ship"),
+    row(5 * DAY, "Document the plugin API", JUDGE, "no-person", {
+      answer: "ship",
+    }),
     row(
       6 * DAY,
       "Outline: show heading levels",
       { step: 3, votes: "2 of 3" },
       "person",
-      "rework",
+      { answer: "rework" },
     ),
     row(
       9 * DAY,
       "Sync the factory schema to 0.2.0",
       { step: 2, name: "factory/**" },
       "person",
-      "ship",
+      { answer: "ship" },
     ),
-    row(
-      13 * DAY,
-      "Fix broken links in the export guide",
-      JUDGE,
-      "no-person",
-      "rework",
-      {
-        digest: "7c2e04",
-        counted: false,
-        miss: true,
-      },
-    ),
+    row(13 * DAY, "Fix broken links in the export guide", JUDGE, "no-person", {
+      answer: "rework",
+      digest: "7c2e04",
+      counted: false,
+      miss: true,
+    }),
   ],
   total: 31,
   replay: {
@@ -348,8 +338,12 @@ export const POLICY_MISSED: AutonomyPolicyResponse = (() => {
       agreed: 15,
     },
     assessments: [
-      row(30, UNBROKEN, JUDGE, "no-person", "rework", { miss: true }),
-      { ...row(90, "A gate nobody has answered yet", JUDGE, "no-person", "") },
+      row(30, UNBROKEN, JUDGE, "no-person", { answer: "rework", miss: true }),
+      {
+        ...row(90, "A gate nobody has answered yet", JUDGE, "no-person", {
+          answer: "",
+        }),
+      },
     ].map((one) =>
       one.answer === "" ? (({ answer: _a, ...kept }) => kept)(one) : one,
     ),

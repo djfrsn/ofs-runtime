@@ -199,4 +199,4 @@ reading of it (`checkpoint-read.ts`, `thread-read.ts`, and `autonomy-read.ts` un
 is tested over those answers, and the workbench draws each part through that reading. Every control
 of these parts is off and says "Not built yet" unless the workbench sets `live` to show the designed
 look. What the runtime must record for each is in
-[`docs/decisions/gates-and-autonomy.md`](../decisions/gates-and-autonomy.md).
+`docs/decisions/gates-and-autonomy.md`.

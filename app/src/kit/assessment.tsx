@@ -24,7 +24,7 @@ export interface AssessFact {
   readonly holds: boolean;
 }
 
-export interface AssessVote {
+interface AssessVote {
   readonly name: string;
   readonly says: Says;
   /** How long it took: "4.1s". */
@@ -64,9 +64,7 @@ const Chip = (props: { readonly text: string; readonly says: Says }) => (
 );
 
 /** The steps of an assessment in their order, each with what it read. */
-export const AssessmentSteps = (props: {
-  readonly steps: readonly AssessStep[];
-}) => (
+const AssessmentSteps = (props: { readonly steps: readonly AssessStep[] }) => (
   <ol className="ofs-assess-steps">
     {props.steps.map((step, at) => (
       <li
@@ -151,7 +149,7 @@ export function AssessmentPanel(props: {
   const [open, setOpen] = useState(props.firstOpen === true);
   const id = useId();
   return (
-    <section className="ofs-assess" aria-labelledby={`${id}-title`}>
+    <div role="group" className="ofs-assess" aria-labelledby={`${id}-title`}>
       <div className="ofs-assess-head">
         <span className="ofs-assess-tile">
           <RecordIcon name="security" />
@@ -222,7 +220,7 @@ export function AssessmentPanel(props: {
           </span>
         </p>
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -265,7 +263,7 @@ export function NoPersonCard(props: {
   const id = useId();
   return (
     <li className="ofs-noperson">
-      <section aria-label={`Gate ${props.gate}: no person asked`}>
+      <div role="group" aria-label={`Gate ${props.gate}: no person asked`}>
         <button
           type="button"
           className="ofs-noperson-head"
@@ -302,7 +300,7 @@ export function NoPersonCard(props: {
             </div>
           </div>
         )}
-      </section>
+      </div>
     </li>
   );
 }

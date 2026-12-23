@@ -99,8 +99,9 @@
 /* The way to the answer it follows, at the end of the row; not built yet. */
 .ofs-gate-line-more {
   display: inline-flex;
+  min-height: var(--ofs-size-hit);
   align-items: center;
-  margin: 0;
+  margin: var(--ofs-space-gate-line-hit) 0;
   margin-inline-start: auto;
   padding: 0;
   border: 0;

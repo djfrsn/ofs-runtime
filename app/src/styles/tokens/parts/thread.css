@@ -39,4 +39,6 @@
   --ofs-radius-thread-confirm-button: 7px;
   --ofs-size-thread-confirm-gap: 10px;
   --ofs-shadow-thread-confirm: 0 8px 24px rgba(0, 0, 0, 0.22);
+  /* What the height a hand needs adds to a line of words, taken back above and below. */
+  --ofs-space-queued-hit: -7px;
 }

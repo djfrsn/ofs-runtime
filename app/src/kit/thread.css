@@ -59,7 +59,10 @@
 }
 
 .ofs-queued-cancel {
-  margin: 0;
+  display: inline-flex;
+  min-height: var(--ofs-size-hit);
+  align-items: center;
+  margin: var(--ofs-space-queued-hit) 0;
   padding: 0;
   border: 0;
   border-radius: var(--ofs-radius-xs);

@@ -66,4 +66,7 @@
   --ofs-size-policy-top: 14px;
   --ofs-size-policy-meters-top: 12px;
   --ofs-size-policy-stack: 20px;
+  /* What the height a hand needs adds to a line of words, taken back above and below. */
+  --ofs-space-policy-hit-over: -6px;
+  --ofs-space-policy-hit-under: -7px;
 }

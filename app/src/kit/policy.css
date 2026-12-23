@@ -764,8 +764,10 @@
 /* A way the control room does not have yet, as the words of a link: drawn, off. */
 .ofs-policy-off {
   display: inline-flex;
+  min-height: var(--ofs-size-hit);
   align-items: center;
-  margin: var(--ofs-space-2) 0 0;
+  margin: calc(var(--ofs-space-2) + var(--ofs-space-policy-hit-over)) 0
+    var(--ofs-space-policy-hit-under);
   padding: 0;
   border: 0;
   background: transparent;
@@ -778,7 +780,7 @@
 }
 
 .ofs-policy-off[data-look="mono"] {
-  margin: 0;
+  margin: var(--ofs-space-policy-hit-over) 0 var(--ofs-space-policy-hit-under);
   font-family: var(--ofs-font-mono);
 }
 

@@ -16,11 +16,19 @@ export type Said = readonly {
   readonly code?: boolean;
 }[];
 
-export const SaidText = (props: { readonly said: Said }) =>
-  props.said.map(({ text, code }, at) =>
-    // biome-ignore lint/suspicious/noArrayIndexKey: the pieces of one text never change places.
-    code === true ? <code key={at}>{text}</code> : <span key={at}>{text}</span>,
-  );
+export const SaidText = (props: { readonly said: Said }) => {
+  // The pieces of one text never change places: each is keyed by where its words begin.
+  let begins = 0;
+  return props.said.map(({ text, code }) => {
+    const key = `${begins}/${text}`;
+    begins += text.length;
+    return code === true ? (
+      <code key={key}>{text}</code>
+    ) : (
+      <span key={key}>{text}</span>
+    );
+  });
+};
 
 /** A control that acts once the runtime can: off, and saying so, until then. */
 export function Act(props: {
@@ -92,7 +100,7 @@ const SendMode = (props: {
 }) => (
   <div
     className="ofs-reply-menu"
-    role="radiogroup"
+    role="menu"
     aria-label="When you send while the agent is working"
   >
     <p className="ofs-reply-menu-title" aria-hidden="true">
@@ -100,11 +108,10 @@ const SendMode = (props: {
     </p>
     {WAYS.map(({ id, icon, name, what }) => (
       <Act key={id} live={props.live}>
-        {/* biome-ignore lint/a11y/useSemanticElements: a row with two lines of words, not an input. */}
         <button
           type="button"
           className="ofs-reply-way"
-          role="radio"
+          role="menuitemradio"
           aria-checked={props.way === id}
         >
           <RecordIcon name={icon} />
@@ -161,7 +168,8 @@ export function ReplyBox(props: ReplyBoxProps) {
   const live = props.live === true;
   const written = text !== undefined && text !== "";
   return (
-    <section
+    <div
+      role="group"
       className="ofs-composer ofs-reply"
       aria-label={`Reply to ${to}`}
       data-tone={props.tone}
@@ -266,6 +274,6 @@ export function ReplyBox(props: ReplyBoxProps) {
       {props.note !== undefined && (
         <p className="ofs-reply-note">{props.note}</p>
       )}
-    </section>
+    </div>
   );
 }

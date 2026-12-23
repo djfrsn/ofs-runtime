@@ -183,41 +183,39 @@ function targetSub(target: z.infer<typeof Target>, always?: string): string {
 }
 
 /** The choice under a gate's answers, with the way under the target that is chosen. */
-export function runUntilOf(
-  data: RunUntilData,
-  chosen: string | undefined,
-): {
-  readonly targets: readonly RunTarget[];
-  readonly chosen: string;
-  readonly summary: string;
-  readonly steps: readonly PlanStep[];
-} {
+export function runUntilOf(data: RunUntilData, chosen: string | undefined) {
   const picked =
     data.targets.find(({ to }) => to === chosen) ??
     data.targets.find(({ recommended }) => recommended === true) ??
     data.targets[0];
   const steps = picked?.steps ?? [];
   return {
-    targets: data.targets.map((target) => ({
-      id: target.to,
-      label: target.kind === "checkpoint" ? target.to : LABELS[target.kind],
-      sub: targetSub(target, data.alwaysStops),
-      recommended: target.recommended,
-    })),
+    targets: data.targets.map(
+      (target): RunTarget => ({
+        id: target.to,
+        label: target.kind === "checkpoint" ? target.to : LABELS[target.kind],
+        sub: targetSub(target, data.alwaysStops),
+        recommended: target.recommended,
+      }),
+    ),
     chosen: picked?.to ?? "",
     summary: summaryOf(steps),
-    steps: steps.map((step) => ({
-      name: step.name,
-      kind: step.kind,
-      hue: step.kind === "stage" ? stageLook(step.name).hue : undefined,
-      words: WORDS[step.kind],
-      does: doesOf(step),
-      sub: subOf(step),
-      locked:
-        step.kind === "gate" && step.does === "stops" && step.why !== undefined
-          ? true
-          : undefined,
-    })),
+    steps: steps.map(
+      (step): PlanStep => ({
+        name: step.name,
+        kind: step.kind,
+        hue: step.kind === "stage" ? stageLook(step.name).hue : undefined,
+        words: WORDS[step.kind],
+        does: doesOf(step),
+        sub: subOf(step),
+        locked:
+          step.kind === "gate" &&
+          step.does === "stops" &&
+          step.why !== undefined
+            ? true
+            : undefined,
+      }),
+    ),
   };
 }
 
@@ -304,29 +302,28 @@ export function pathNotesOf(data: TaskCheckpointsData) {
 }
 
 /** A blueprint's checkpoints, for the panel beside its drawing. */
-export function paneOf(data: BlueprintCheckpointsData): {
-  readonly checkpoints: readonly CheckpointRow[];
-  readonly gates: readonly GateRule[];
-  readonly file: string;
-  readonly text: string;
-} {
+export function paneOf(data: BlueprintCheckpointsData) {
   return {
-    checkpoints: data.checkpoints.map((checkpoint) => ({
-      name: checkpoint.name,
-      place: [
-        `after ${checkpoint.after}`,
-        ...(checkpoint.before === undefined
-          ? []
-          : [`before ${checkpoint.before}`]),
-        ...(checkpoint.when === undefined ? [] : [checkpoint.when]),
-      ].join(" · "),
-      count: `${checkpoint.tasks} ${checkpoint.tasks === 1 ? "task" : "tasks"}`,
-    })),
-    gates: data.gates.map(({ gate, preApprovable, why }) => ({
-      gate,
-      rule: preApprovable,
-      why,
-    })),
+    checkpoints: data.checkpoints.map(
+      (checkpoint): CheckpointRow => ({
+        name: checkpoint.name,
+        place: [
+          `after ${checkpoint.after}`,
+          ...(checkpoint.before === undefined
+            ? []
+            : [`before ${checkpoint.before}`]),
+          ...(checkpoint.when === undefined ? [] : [checkpoint.when]),
+        ].join(" · "),
+        count: `${checkpoint.tasks} ${checkpoint.tasks === 1 ? "task" : "tasks"}`,
+      }),
+    ),
+    gates: data.gates.map(
+      ({ gate, preApprovable, why }): GateRule => ({
+        gate,
+        rule: preApprovable,
+        why,
+      }),
+    ),
     file: data.source.file,
     text: data.source.text,
   };

@@ -155,8 +155,13 @@
   gap: var(--ofs-size-run-step-row);
 }
 
-.ofs-run-steps > li[data-does="later"] {
+/* What comes after the stop is quieter: its marks fade, and its name takes the quiet ink. */
+[data-does="later"] > .ofs-run-step > .ofs-run-step-mark {
   opacity: var(--ofs-opacity-run-later);
+}
+
+[data-does="later"] > .ofs-run-step > .ofs-run-step-name {
+  color: var(--ofs-ink-quiet);
 }
 
 .ofs-run-step {
@@ -503,8 +508,9 @@
 
 .ofs-checkpoint-pick-words {
   display: flex;
+  width: 0;
   min-width: 0;
-  flex: 1;
+  flex: 1 1 0;
   flex-direction: column;
   gap: var(--ofs-size-run-step-row);
 }
@@ -540,6 +546,7 @@
   margin-block-start: var(--ofs-space-1);
   border-collapse: separate;
   border-spacing: 0;
+  table-layout: fixed;
 }
 
 .ofs-checkpoint-rules th {
@@ -565,6 +572,7 @@
   color: var(--ofs-ink-700);
   font: var(--ofs-text-note);
   line-height: var(--ofs-line-run-sub);
+  overflow-wrap: anywhere;
   vertical-align: top;
 }
 
@@ -621,6 +629,9 @@
 
 .ofs-checkpoint-source {
   overflow-x: auto;
+  box-sizing: border-box;
+  width: 0;
+  min-width: 100%;
   margin: var(--ofs-space-2) 0 0;
   padding: var(--ofs-space-3) var(--ofs-space-4);
   border: var(--ofs-border-width) solid var(--ofs-line-row);

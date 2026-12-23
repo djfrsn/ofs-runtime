@@ -9,10 +9,10 @@ import { Off } from "./off.tsx";
 import "./policy.css";
 import { RecordIcon } from "./record-icon.tsx";
 
-export type PolicyTone = "ok" | "warn" | "fail" | "policy";
+type PolicyTone = "ok" | "warn" | "fail" | "policy";
 
 /** A few words in a pill; a state has its words, never its colour alone. */
-export const PolicyChip = (props: {
+const PolicyChip = (props: {
   readonly text: string;
   readonly tone?: PolicyTone | undefined;
   readonly icon?: "cross";
@@ -151,7 +151,8 @@ export function PolicyCard(props: {
 }) {
   const id = useId();
   return (
-    <section
+    <div
+      role="group"
       className="ofs-policy-card"
       data-look={props.look}
       aria-labelledby={id}
@@ -171,7 +172,7 @@ export function PolicyCard(props: {
         {props.end}
       </div>
       {props.children}
-    </section>
+    </div>
   );
 }
 

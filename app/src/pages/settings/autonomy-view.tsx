@@ -128,12 +128,19 @@ function ModeCard({ policy }: Shown) {
 }
 
 /** The policy as it is written in the factory's file. */
-export const PolicySettingsView = ({ policy, now }: Shown) => (
+export const PolicySettingsView = ({
+  policy,
+  now,
+  navTitle = "On this page",
+}: Shown & {
+  /** The name of the list of its parts, where a page holds more than one such list. */
+  readonly navTitle?: string;
+}) => (
   <>
     <Head policy={policy} now={now} view="policy" />
     <Settings
       under="tabs"
-      navTitle="On this page"
+      navTitle={navTitle}
       nav={NAV.map((label, at) => ({
         label,
         to: `#policy-${at}`,
