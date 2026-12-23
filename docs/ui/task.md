@@ -61,9 +61,9 @@ A task that failed or was cancelled has a notice over both columns: where it sto
 unit-tests after 3 of 3 attempts"), why, and on which branch its commits stay. Its actions stand in
 the design's order, under the words where they do not fit beside them: **Cancel task** and **Send
 back to** the stage before (both switched off), **Mark resolved**, and **Retry from** the stage. A
-cancelled task has **Retry from** alone, as its board has. The pill of a failed task has a round
-dot, as the board has, and not the kit's square; so has the pill of one that runs or starts, in blue. A
-person's retrying is a command, so it shows the command to copy. A task that was marked resolved has
+cancelled task has **Retry from** alone, as its board has, switched off: `ofs retry` takes a failed
+task only. The pill of a failed task has a round
+dot, as the board has, and not the kit's square; so has the pill of one that runs or starts, in blue. A task that was marked resolved has
 one notice instead: who resolved it and when, where the work is, the note, and that its end stays in
 its log.
 
@@ -103,14 +103,27 @@ gate is no longer open (somebody else answered it, or the task ended), the reaso
 the page shows the gate as it was answered. A server that was started again has a new token, so the page asks for the session once
 more and sends the answer again before it reports a refusal.
 
-Where the design has another form that is sent, the page has the command to copy instead:
+**A person's commands.** Five buttons give a command to the server (`POST /api/act/task/...`,
+[`ui.md`](../ui.md#acting-from-the-page-ofs-ui---next-ofs-start---serve)), each through the
+function its command calls:
 
-| In the design | On the page |
-| --- | --- |
-| **Retry from** a stage | A popover with `ofs retry <task>` |
-| **Mark resolved** | A form that opens under the notice: a commit and a note are typed, and the command is written as they are (`ofs resolve <task> --commit <sha> --note '<note>'`, quoted for a shell). Nothing is sent |
-| **Continue on the new definition** | A popover with `ofs accept <task>` |
-| **Cancel task** (of a held task) | A popover with `ofs cancel <task>` |
+| Button | Where | What it does |
+| --- | --- | --- |
+| **Retry from** a stage | The notice of a failed task | `ofs retry <task>`, at once |
+| **Mark resolved** | The notice of a failed task | Opens a form under the notice: a note (required) and a commit (optional, 4 to 40 hexadecimal digits). Its button is off until the note is written; it asks once, then does `ofs resolve <task> --commit <sha> --note '<note>'` |
+| **Continue on the new definition** | The card of a held task | `ofs accept <task>`, at once |
+| **Cancel task** | The head of a task that has not ended, at the end of the line of its state (a quiet button; no board draws it) | Asks once, then `ofs cancel <task>`: a runner that works on the task stops it. A refusal is a toast |
+| **Cancel task** | The card of a held task | Asks once, then `ofs cancel <task>`. Where the factory declares `x-ofs.finally` steps and no runner holds the task, the server runs them before it answers, as the command does |
+
+Whether the session may give them is asked of the server (`GET /api/session/task/<task id>`). A
+person may give all of them. A delegate may continue a held task where the machine config lets it
+accept for the factory, and nothing else. A session that may not give a command has the button as
+before: it opens the command to copy, with the server's reason over it, and the form that marks a
+task resolved writes its command and is marked "Read only". While a command is sent its button
+turns and no other is taken. After it, the page reads the task again and shows what that read
+says; where the task goes on and no runner is alive, a toast says so with `ofs start`. A refusal
+stands under the buttons with the command, except one that says the task is not as the page showed
+it (404 or 409), which is a toast over the task as it now is.
 
 What the design has and the control room cannot do yet is drawn where it belongs, switched off, with
 the tooltip "Not built yet":
@@ -120,7 +133,8 @@ the tooltip "Not built yet":
 | The pencil | After the task's name | Rename the task |
 | **Artifacts** | The first tab of the card of facts | The pull request, the documents, the screenshots, the commits and the changed files |
 | **Open full output** | A gate that waits | All of what the stage gave the gate |
-| **Send back to…** | The notice of a failed task, and the end of a gate's form | Send the task back to an earlier stage |
+| **Send back to…** | The notice of a failed task, and the end of a gate's form | Send the task back to an earlier stage the person picks. The runtime has no such command: a task goes back only along an answer its gate declares, and those answers are choices of the form already |
+| **Retry from** a stage | The notice of a cancelled task | The design has it; `ofs retry` takes only a task that failed |
 | **Cancel task** | The notice of a failed task | The design has it; `ofs cancel` takes only a task that has not ended |
 | **Show output** | Under an attempt that did not end well | The output of the check or the turn. The task's answer does not carry it |
 | **Open on GitHub** | The notice of a resolved task | Open the commit. It is a link where the task has a pull request |
@@ -130,14 +144,23 @@ the tooltip "Not built yet":
 | The reply, its history, its file and its send button | Under what happened | Write to the worker |
 | **Scorers**, **Summary** | A completed task | Each is a card that says "Not built yet" |
 
+**Criteria at a gate.** Where the server says an answer may change the task's criteria
+(`criteria` in `GET /api/session/gate/<gate id>`: an answer that sends the task back to work, or
+one that approves criteria the factory proposed), the form shows them under that answer, and only
+under it: each criterion a row with its id, **Change** (a field for its words, kept with **Done**)
+and **Remove** (struck through, **Keep** takes it back), and under the rows a field that adds one.
+A line says how many changes go with the answer. Nothing is sent until **Answer**: the answer then
+carries the single changes (`removeCriteria`, `changeCriteria`, `addCriteria`), as
+`ofs answer --remove-criterion`, `--change-criterion` and `--add-criterion` do, and the list is in
+force when the server has taken it. Changes made under one answer do not go with another that may
+carry none. The same words are added once. No board draws this form: its rows are the kit's
+(`kit/gate-criteria.tsx`), with the kit's field and buttons.
+
 What the design has and the page leaves out, because the runtime has no such data, and nothing is
 made up for it:
 
 - **The PIN and the lock** (the boards `LockedActions` and `PinUnlock`): who may act is decided by
   who started the control room, so there is nothing to unlock.
-- **Criteria changed with an answer.** `POST /api/act/answer` takes them as `ofs answer` does; no
-  board draws a form for them at a gate, so the page sends none.
-
 - **Blocked**: a task that something outside the factory blocks. The runtime has no such state.
 - **The assessment of a gate** (what an autonomy policy would have answered, and why).
 - **The description of each answer of a gate** ("spec starts with the scope as proposed"), and the

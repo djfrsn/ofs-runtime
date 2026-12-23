@@ -2,6 +2,7 @@
 import type { PageBench } from "../bench.ts";
 import { STATES } from "./seed.ts";
 import { ACTING_STATES } from "./seed-acting.ts";
+import { COMMAND_STATES } from "./seed-commands.ts";
 import { EARLY_STATES } from "./seed-early.ts";
 import { COURSE_STATES } from "./seed-course.ts";
 import { DOCUMENT_STATES } from "./seed-documents.ts";
@@ -17,6 +18,13 @@ export const BENCH: PageBench = new Map([
   [
     "waiting-delegate",
     { name: "Waiting at a gate: as a delegate", ...ACTING_STATES.delegate },
+  ],
+  [
+    "waiting-criteria",
+    {
+      name: "Waiting at a gate: an answer may change the criteria",
+      ...ACTING_STATES.criteria,
+    },
   ],
   [
     "answering",
@@ -42,6 +50,10 @@ export const BENCH: PageBench = new Map([
     { name: "An answer with no runner alive", ...ACTING_STATES.noRunner },
   ],
   ["running", { name: "Running", ...STATES.running }],
+  [
+    "running-person",
+    { name: "Running: a person may cancel", ...COMMAND_STATES.running },
+  ],
   ["resumed", { name: "Running on, after a gate", ...EARLY_STATES.resumed }],
   ["queued", { name: "Queued: the runner is offline", ...STATES.queued }],
   [
@@ -49,7 +61,69 @@ export const BENCH: PageBench = new Map([
     { name: "Starting: no stage has begun", ...EARLY_STATES.starting },
   ],
   ["held", { name: "Held: the factory changed", ...STATES.held }],
+  [
+    "held-person",
+    { name: "Held: a person may continue or cancel", ...COMMAND_STATES.held },
+  ],
+  [
+    "held-no-runner",
+    {
+      name: "Held: continued with no runner alive",
+      ...COMMAND_STATES.heldNoRunner,
+    },
+  ],
+  [
+    "held-cancel",
+    { name: "Held: a person cancels", ...COMMAND_STATES.heldCancel },
+  ],
+  [
+    "held-delegate",
+    { name: "Held: a delegate may continue", ...COMMAND_STATES.heldDelegate },
+  ],
+  [
+    "held-sending",
+    {
+      name: "Held: a command the server has not taken yet",
+      ...COMMAND_STATES.heldSending,
+    },
+  ],
+  [
+    "held-refused",
+    {
+      name: "Held: a command the server refuses",
+      ...COMMAND_STATES.heldRefused,
+    },
+  ],
   ["failed", { name: "Failed", ...STATES.failed }],
+  [
+    "failed-person",
+    { name: "Failed: a person may retry", ...COMMAND_STATES.failed },
+  ],
+  [
+    "failed-resolve",
+    {
+      name: "Failed: a person marks it resolved",
+      ...COMMAND_STATES.failedResolve,
+    },
+  ],
+  [
+    "failed-delegate",
+    { name: "Failed: as a delegate", ...COMMAND_STATES.failedDelegate },
+  ],
+  [
+    "failed-too-late",
+    {
+      name: "Failed: a retry that comes too late",
+      ...COMMAND_STATES.failedTooLate,
+    },
+  ],
+  [
+    "failed-again",
+    {
+      name: "Failed: a retry after which it fails again",
+      ...COMMAND_STATES.failedAgain,
+    },
+  ],
   ["cancelled", { name: "Cancelled", ...STATES.cancelled }],
   ["resolved", { name: "Failed, and marked resolved", ...STATES.resolved }],
   ["complete", { name: "Completed", ...STATES.complete }],

@@ -7,6 +7,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { Command } from "../../kit/command.tsx";
+import { HeadCancel } from "./act.tsx";
 import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
 import { Composer } from "../../kit/gate-card.tsx";
 import { Link } from "../../kit/link.tsx";
@@ -337,6 +338,7 @@ function Whole(props: {
             </>
           }
           facts={startedWords(task, now)}
+          act={<HeadCancel task={task} />}
         />
         <SummarySlot views={views} />
         <Tabs

@@ -27,7 +27,7 @@ import {
 } from "../../ui/server/page-file.js";
 import { DEFAULT_UI_PORT } from "../../ui/server/port.js";
 import type { UiServer, UiServerOptions } from "../../ui/server/server.js";
-import { GATE_RIGHTS_PATH, SESSION_PATH } from "../act.js";
+import { GATE_RIGHTS_PATH, SESSION_PATH, TASK_RIGHTS_PATH } from "../act.js";
 import { type Access, identified } from "./access.js";
 import { listenOnNetwork, namedHostOnly, networkUrl } from "./network.js";
 import {
@@ -41,6 +41,7 @@ import {
 import {
   actsOf,
   gateRights,
+  taskRights,
   newActToken,
   READ_ONLY,
   sessionOf,
@@ -163,7 +164,7 @@ async function createApp(
   }
   app.use(getOnly);
   app.get(SESSION_PATH, (c) =>
-    sendJson(c, sessionOf(actsOf(c.get("identity"), readOnly), token)),
+    sendJson(c, sessionOf(c.get("identity"), readOnly, token)),
   );
   app.get(`${GATE_RIGHTS_PATH}/:gate`, (c) =>
     sendJson(
@@ -173,6 +174,17 @@ async function createApp(
         stores.machine,
         actsOf(c.get("identity"), readOnly),
         c.req.param("gate"),
+      ),
+    ),
+  );
+  app.get(`${TASK_RIGHTS_PATH}/:task`, (c) =>
+    sendJson(
+      c,
+      taskRights(
+        stores,
+        stores.machine,
+        actsOf(c.get("identity"), readOnly),
+        c.req.param("task"),
       ),
     ),
   );

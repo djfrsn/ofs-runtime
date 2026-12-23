@@ -572,3 +572,103 @@
 .ofs-gate-body .kit-field-note:empty {
   display: none;
 }
+
+/* The criteria of a task in a gate's form: a label, a line of what an answer does, and the rows. */
+.ofs-criteria {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--ofs-space-2);
+}
+
+.ofs-criteria-label {
+  margin: 0;
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-secondary);
+  font-weight: var(--ofs-text-label-weight);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-criteria-note {
+  margin: 0;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+}
+
+.ofs-criteria-rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-lg);
+  background: var(--ofs-surface-card);
+  list-style: none;
+}
+
+.ofs-criteria-rows:empty {
+  display: none;
+}
+
+.ofs-criterion {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  padding: var(--ofs-pad-criterion);
+  gap: var(--ofs-space-3);
+}
+
+.ofs-criterion + .ofs-criterion {
+  border-top: var(--ofs-border-width) solid var(--ofs-line-hairline);
+}
+
+.ofs-criterion-id {
+  flex: none;
+  min-width: var(--ofs-size-criterion-id);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-id);
+}
+
+.ofs-criterion-text {
+  min-width: 0;
+  flex: 1;
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-body);
+  overflow-wrap: anywhere;
+}
+
+.ofs-criterion[data-state="removed"] .ofs-criterion-text {
+  color: var(--ofs-ink-quiet);
+  text-decoration: line-through;
+}
+
+.ofs-criterion-mark {
+  display: inline-block;
+  margin-left: var(--ofs-space-1);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+  text-decoration: none;
+}
+
+.ofs-criterion-acts {
+  display: flex;
+  flex: none;
+  gap: var(--ofs-space-1);
+}
+
+.ofs-criterion-edit {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: flex-end;
+  gap: var(--ofs-space-2);
+}
+
+.ofs-criterion-edit > .kit-field {
+  min-width: 0;
+  flex: 1;
+}
+
+.ofs-criterion-edit .kit-field-note:empty {
+  display: none;
+}

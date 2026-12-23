@@ -28,6 +28,7 @@ const STATES: [state: string, words: RegExp][] = [
   ["waiting", /Human gate\s+ship\s+after\s+review/],
   ["waiting-read-only", /was started with --read-only/],
   ["waiting-delegate", /As foreman-bot, a delegate/],
+  ["waiting-criteria", /Your answer/],
   ["answering", /Your answer/],
   ["answer-refused", /Your answer/],
   ["answer-too-late", /Your answer/],
