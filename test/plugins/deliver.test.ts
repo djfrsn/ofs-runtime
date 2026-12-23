@@ -419,6 +419,7 @@ describe("a runner that is stopped", () => {
     });
     const stop = new AbortController();
     const lines: string[] = [];
+    const handlers = process.listenerCount("SIGINT");
     try {
       const loop = runStartLoop(runtime, {
         signal: stop.signal,
@@ -427,7 +428,7 @@ describe("a runner that is stopped", () => {
       });
       const started = await pidWritten(pid);
       // The process's own signals stay the runner's: a plugin adds no handler to them.
-      expect(process.listenerCount("SIGINT")).toBe(0);
+      expect(process.listenerCount("SIGINT")).toBe(handlers);
       stop.abort();
       await loop;
       expect(await gone(started)).toBe(true);

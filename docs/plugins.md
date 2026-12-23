@@ -197,7 +197,8 @@ is enabled for. Without a runner nothing is delivered, and nothing is lost: the 
 from where the last one stopped.
 
 - **After the commit, beside the task.** The runner looks at each factory's log between its own
-  steps, twice a second. When the log has grown it reads the published events that lie after the
+  steps, twice a second. When the log has grown, and every 10 seconds when it has not (a plugin may
+  have been enabled or resumed meanwhile), it reads the published events that lie after the
   plugin's cursor, starts the plugin, and hands them over with `events.deliver`. No task waits for
   that: a task's steps and a delivery share nothing but the log, which the delivery only reads. A
   task run by `ofs run` without a runner is delivered when a runner next starts.
@@ -215,7 +216,8 @@ from where the last one stopped.
   cursor, 50 events at a time. A plugin enabled for the first time is delivered the factory's
   events from the first.
 - **A failed delivery is tried again, and then paused.** A delivery fails when the plugin cannot
-  be started, does not answer within 10 seconds, ends, or answers with something that is not valid.
+  be started, does not answer within 10 seconds, ends, or answers with something that is not valid,
+  and when the factory's log holds an event that cannot be published.
   The same events are tried again after 1 second, then 2, 4 and 8, and after the fifth failure in a
   row the plugin is **paused** for that factory: nothing more is delivered to it. The runner says
   so once, and `ofs plugin list` and `doctor` say so for as long as it lasts, with the reason.

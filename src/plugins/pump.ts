@@ -1,7 +1,7 @@
 /**
  * The runner's side of deliveries (docs/plugins.md, "Deliveries"): at each of its looks it says
- * how far a factory's log has come, and a pass is started when the log has grown or a plugin is
- * due for another try. Nothing here is awaited by the runner's loop, and the plugin host is
+ * how far a factory's log has come, and a pass is started when the log has grown, a plugin is due
+ * for another try, or ten seconds have passed. Nothing here is awaited by the runner's loop, and the plugin host is
  * loaded only when a plugin is enabled on this machine.
  */
 import { existsSync } from "node:fs";
@@ -21,12 +21,15 @@ export interface PumpOptions {
   readonly rule?: DeliveryRule | undefined;
 }
 
+/** A factory whose log stands still is looked at again after this long. */
+const RECHECK_MS = 10_000;
+
 export class DeliveryPump {
   private readonly options: PumpOptions;
   private readonly enabled: string;
   private readonly ending = new AbortController();
   private readonly running = new Map<string, Promise<void>>();
-  /** For each factory: the end of its log when its last pass started, and when to try again. */
+  /** For each factory: the end of its log when its last pass started, and when to look again. */
   private readonly seen = new Map<string, number>();
   private readonly again = new Map<string, number>();
 
@@ -44,10 +47,12 @@ export class DeliveryPump {
   look(factory: RegisteredFactory, lastSeq: number): void {
     const { id } = factory;
     if (this.running.has(id) || this.ending.signal.aborted) return;
-    const due = (this.again.get(id) ?? Number.POSITIVE_INFINITY) <= Date.now();
-    if (this.seen.get(id) === lastSeq && !due) return;
+    const now = Date.now();
+    if (this.seen.get(id) === lastSeq && (this.again.get(id) ?? 0) > now)
+      return;
     this.seen.set(id, lastSeq);
-    this.again.delete(id);
+    // Also without news of the log: a plugin may have been enabled, or resumed, meanwhile.
+    this.again.set(id, now + RECHECK_MS);
     if (!existsSync(this.enabled)) return;
     const pass = this.pass(factory)
       .catch((error: unknown) => {
@@ -78,6 +83,8 @@ export class DeliveryPump {
       rule: rule ?? DELIVERY_RULE,
       signal: this.ending.signal,
     });
-    if (retryAt !== undefined) this.again.set(factory.id, retryAt);
+    const again = this.again.get(factory.id) ?? retryAt;
+    if (retryAt !== undefined && again !== undefined)
+      this.again.set(factory.id, Math.min(retryAt, again));
   }
 }

@@ -123,18 +123,28 @@ export class ExtensionStore {
   /** Opens the store of a factory that has a folder under `$OFS_HOME`, and makes it when it is new. */
   static open(factoryId: string, env: NodeJS.ProcessEnv): ExtensionStore {
     const db = new DatabaseSync(fileOf(factoryId, env), { timeout: 5000 });
-    db.exec(`PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;${SCHEMA}`);
+    db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;");
+    db.exec(`BEGIN IMMEDIATE;${SCHEMA}COMMIT;`);
     return new ExtensionStore(db);
   }
 
-  /** The store of a factory when it has one. */
-  static existing(
+  /**
+   * The store of a factory when it has one, opened to read: nothing is made or changed. A file
+   * that a stopped runner left without its tables counts as no store.
+   */
+  static reading(
     factoryId: string,
     env: NodeJS.ProcessEnv,
   ): ExtensionStore | undefined {
-    return existsSync(fileOf(factoryId, env))
-      ? ExtensionStore.open(factoryId, env)
-      : undefined;
+    const file = fileOf(factoryId, env);
+    if (!existsSync(file)) return undefined;
+    const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 });
+    const tables = db
+      .prepare("SELECT count(*) AS n FROM sqlite_master WHERE type = 'table'")
+      .get();
+    if (tables?.["n"] === 2) return new ExtensionStore(db);
+    db.close();
+    return undefined;
   }
 
   close(): void {
@@ -252,12 +262,18 @@ export class ExtensionStore {
 
 /** Runs `work` on a factory's store when it has one, and closes it. */
 function withStore<T>(
-  factoryId: string,
+  [factoryId, how]: [string, "reading" | "open"],
   env: NodeJS.ProcessEnv,
   work: (store: ExtensionStore) => T,
 ): T | undefined {
-  const store = ExtensionStore.existing(factoryId, env);
+  const store = ExtensionStore.reading(factoryId, env);
   if (store === undefined) return undefined;
+  if (how === "reading") return closing(store, work);
+  store.close();
+  return closing(ExtensionStore.open(factoryId, env), work);
+}
+
+function closing<T>(store: ExtensionStore, work: (s: ExtensionStore) => T): T {
   try {
     return work(store);
   } finally {
@@ -274,7 +290,7 @@ export function readRecords(
   filter: RecordFilter = {},
   env: NodeJS.ProcessEnv = process.env,
 ): StoredRecord[] {
-  return withStore(factoryId, env, (store) => store.records(filter)) ?? [];
+  return withStore([factoryId, "reading"], env, (s) => s.records(filter)) ?? [];
 }
 
 /** How deliveries to a plugin for a factory stand; undefined when none was ever tried. */
@@ -283,7 +299,7 @@ export function readDelivery(
   plugin: string,
   env: NodeJS.ProcessEnv,
 ): DeliveryState | undefined {
-  return withStore(factoryId, env, (store) => store.delivery(plugin));
+  return withStore([factoryId, "reading"], env, (s) => s.delivery(plugin));
 }
 
 /** Lifts a pause, as enabling a plugin again does. */
@@ -292,7 +308,7 @@ export function resumeDelivery(
   plugin: string,
   env: NodeJS.ProcessEnv,
 ): void {
-  withStore(factoryId, env, (store) => store.resume(plugin));
+  withStore([factoryId, "open"], env, (s) => s.resume(plugin));
 }
 
 /** Removes a plugin's records and cursors from every factory of this home. Returns how many records. */
@@ -300,7 +316,8 @@ export function purgePlugin(plugin: string, env: NodeJS.ProcessEnv): number {
   const folder = join(ofsHome(env), "factories");
   const factories = existsSync(folder) ? readdirSync(folder) : [];
   return factories.reduce(
-    (all, id) => all + (withStore(id, env, (s) => s.purge(plugin)) ?? 0),
+    (all, id) =>
+      all + (withStore([id, "open"], env, (s) => s.purge(plugin)) ?? 0),
     0,
   );
 }
