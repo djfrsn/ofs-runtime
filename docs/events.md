@@ -698,6 +698,18 @@ excerpts the session saw, each change, the cost and the `ofs bench` commands. Th
 on the machine; the commit the runtime makes carries ids only. Fields and states:
 [`improve.md`](improve.md#records).
 
+## Messages to a running task
+
+A person's words to a worker of a task that has not ended (`ofs say`, [`cli.md`](cli.md#writing-to-a-running-task)).
+What the runtime does with them is in [`execution.md`](execution.md#a-persons-message-to-a-running-task).
+
+| Type | Payload |
+| --- | --- |
+| `message.sent` | `to` (the worker), `sessionKey` (the conversation it had, or would have next, when the message was sent), `text` (the exact words), `by`, `channel`, `interactive?` (whether a terminal was attached), `actor?` (who sent it, as under [Who caused an event](#who-caused-an-event)). The event's `id` names the message |
+| `message.delivered` | `messages` (the ids of the `message.sent` events, in the order the prompt held them), `sessionKey` (the conversation that got them). Written with the `turn.completed` of the turn whose prompt carried them, in the same commit: a turn that did not complete delivered nothing |
+
+A `message.sent` that no `message.delivered` names still waits, or its task ended first.
+
 ## How far a task runs
 
 An answer can say how far its task runs ([`execution.md`](execution.md#running-to-a-checkpoint)).

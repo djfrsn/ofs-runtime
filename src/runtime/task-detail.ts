@@ -22,6 +22,7 @@ import type { TaskCriterion } from "../exec/events.js";
 import { FINALLY_LOG_TYPES, lastEnd } from "../exec/finally-log.js";
 import { taskWorkspacePath } from "../exec/home.js";
 import { gateNoteView, type StaleMinutes } from "../exec/gate-note.js";
+import { taskThread, type ThreadEntry } from "../exec/message-log.js";
 import { phaseStage, type Frame, type Phase } from "../exec/position.js";
 import { gateApproval, taskRunTo, type RunTo } from "../exec/run-to.js";
 import {
@@ -121,6 +122,11 @@ export interface TaskDetail extends TaskSummary {
   repositories: TaskWorktree[];
   /** The newest version of each document attached to the task (docs/execution.md). */
   documents: DocumentVersion[];
+  /**
+   * The conversations a person wrote into (`ofs say`, docs/execution.md): their messages and
+   * those conversations' turns, in log order. Absent for a task nobody wrote to.
+   */
+  thread?: ThreadEntry[];
   /** `x-ofs.finally` steps of the task's end that did not succeed (empty when all did). */
   finallyProblems: FinallyStepSummary[];
   /**
@@ -268,6 +274,8 @@ export function taskDetail(
   if (task.result !== undefined) detail.result = task.result;
   const runTo = taskRunTo(store, task.id);
   if (runTo !== undefined) detail.runTo = runTo;
+  const thread = taskThread(store, task.id);
+  if (thread !== undefined) detail.thread = thread;
   const criteriaEvents = store.eventsOf(task.id, CRITERIA_EVENTS);
   const { criteria, change } = criteriaInForce(criteriaEvents);
   if (criteria.length > 0) detail.criteria = criteria;

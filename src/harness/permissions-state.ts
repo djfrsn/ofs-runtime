@@ -19,10 +19,11 @@ const GAP = "\\s+(?:--\\s+)?['\"]?";
 const END = "['\"]?(?![\\w-])";
 
 /**
- * `ofs cancel`, `ofs retry`, `ofs accept`: they change a task's state, and only a person runs
- * them. `accept` lets a task run under factory files that changed (decision 257).
+ * `ofs cancel`, `ofs retry`, `ofs accept`, `ofs say`: they change a task's state or speak to its
+ * agents as a person, and only a person runs them. `accept` lets a task run under factory files
+ * that changed (decision 257).
  */
-const CANCEL_RETRY = `${PROGRAM}${GAP}(?:cancel|retry|accept)${END}`;
+const CANCEL_RETRY = `${PROGRAM}${GAP}(?:cancel|retry|accept|say)${END}`;
 /**
  * `ofs improve`, `ofs improve dismiss` and `ofs improve compare` start or dismiss a proposal or
  * run its benchmark. `ofs improve --report`, `ofs improve list` and `ofs improve diff` only read
@@ -69,9 +70,9 @@ export function runtimeStateRules(
     {
       action: "deny",
       commands: [CANCEL_RETRY, IMPROVE],
-      tools: ["ofs[\\w-]*(?:cancel|retry|accept)"],
+      tools: ["ofs[\\w-]*(?:cancel|retry|accept)", "ofs[\\w-]*[_-]say$"],
       reason:
-        "only a person cancels, retries or accepts a factory change for a task, or starts or dismisses a proposal",
+        "only a person cancels, retries, writes to or accepts a factory change for a task, or starts or dismisses a proposal",
     },
     {
       action: "deny",

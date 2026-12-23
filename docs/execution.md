@@ -1423,8 +1423,8 @@ whichever it is; it is refused only when no stage can come any more.
 its edges, the runtime opens a gate of its own named **`run-to`** on that stage. No turn is made to
 open it. It shows the stage's outputs, the approval that brought the task there and the gates that
 approval answered on the way. It opens also when an answer at the stage's own gate sends the work
-back, before that edge is followed: `continue --to` the same checkpoint then does the rework and
-stops there again. Its answers:
+back, before that edge is followed: `continue --to` the same checkpoint, where the rule above takes
+it, then does the rework and stops there again. Its answers:
 
 | Answer | What the task does |
 | --- | --- |
@@ -1481,6 +1481,33 @@ conversation key, for a driver that cannot resume. It is absent for a new key.
 
 The result of a nested scope (and of the task) is
 `{ stages: { <stage>: <latest outputs> }, endedAt: <stage that took end> }`.
+
+### A person's message to a running task
+
+`ofs say` ([`cli.md`](cli.md#writing-to-a-running-task)) logs a person's words to one worker as
+`message.sent`. The executor reads the waiting messages from the log; nothing else keeps them.
+
+- **Between turns.** The worker's next prompt, of whatever kind (a stage, a re-ask, an edge or a
+  gate decision), starts with every message that waits for it, oldest first and word for word. The
+  runtime's own prompt follows.
+- **During a stage's turn, or while its checks run.** The turn, or the check, ends first. The runtime
+  looks when the turn has ended, before each check and after the last one. If a message waits, it
+  drops the result it has and asks one more turn in the same visit, with the words in front; the
+  stage's result is the one that turn gives, and the checks run on it from the first. This uses no
+  attempt. It comes before the result is read, so a reply the runtime would have rejected, or a
+  gate the agent asked for, is dropped too. Changes that were undone because the stage may not make
+  them are named in the new prompt.
+- **After that last look**, while the runtime commits, proves or delivers the stage's work, and
+  while a gate at the end of the stage is open, a message waits for the worker's next prompt. That
+  is in a later stage or visit, if there is one. A task that ends first never delivers it.
+- **A visit without a turn** (a review the risk tier skipped) gets no extra turn for a message.
+
+A message is for the worker, not for one session: when a stage with `x-ofs.session: fresh` has
+ended, a message sent to its conversation goes to that worker's next one.
+
+`message.delivered` is committed with the turn that carried the words. After a crash before that
+commit the same turn is asked again with the words in it; after it they are not sent again. So the
+log counts each message as delivered once, although an agent whose turn died may have read it before.
 
 ## Poll triggers
 

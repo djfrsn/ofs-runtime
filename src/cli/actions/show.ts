@@ -5,6 +5,7 @@ import { effortText } from "../../exec/effort.js";
 import { shortDigest } from "../../exec/factory-digest.js";
 import { factorySourceText } from "../../exec/factory-source-types.js";
 import { targetText } from "../../exec/run-to.js";
+import { TERMINAL_STATUSES } from "../../exec/store.js";
 import {
   costTotalsText,
   turnEffortLine,
@@ -272,6 +273,52 @@ function runToLines(t: TaskDetail): string {
   return `  runs to: ${targetText(to)} (said at gate ${approval.gate} by ${who} at ${at})${now}\n${lines.join("")}`;
 }
 
+/** Whether a person's message was delivered, for the line under it. */
+function deliveryState(
+  t: TaskDetail,
+  message: { deliveredAt?: string },
+): string {
+  if (message.deliveredAt !== undefined)
+    return `delivered with the turn that ended at ${message.deliveredAt}`;
+  return TERMINAL_STATUSES.includes(t.status)
+    ? `not delivered: the task is ${t.status}`
+    : "not delivered yet: it goes with this worker's next prompt, and counts as delivered when that turn ends";
+}
+
+/**
+ * The conversations a person wrote into (`ofs say`), each under its worker's name: the messages
+ * word for word and one line per turn. Nothing for a task nobody wrote to.
+ */
+function threadLines(t: TaskDetail): string {
+  const conversations = new Map<string, string[]>();
+  for (const entry of t.thread ?? []) {
+    const lines = conversations.get(entry.sessionKey) ?? [];
+    conversations.set(entry.sessionKey, lines);
+    if (entry.kind === "message") {
+      const who =
+        entry.actor === undefined
+          ? `${entry.by} via ${entry.channel}`
+          : actorText(entry.actor);
+      const text = entry.text.split("\n").join("\n      ");
+      lines.push(
+        `    ${entry.at} ${who}:\n      ${text}\n      (${deliveryState(t, entry)})\n`,
+      );
+    } else {
+      const stage = entry.stage === undefined ? "" : ` ${entry.stage}`;
+      const visit = entry.visit === undefined ? "" : `, visit ${entry.visit}`;
+      lines.push(
+        `    ${entry.at} turn ${entry.turn}${stage}${visit}, attempt ${entry.attempt}: ${entry.reply}\n`,
+      );
+    }
+  }
+  return [...conversations]
+    .map(
+      ([key, lines]) =>
+        `  thread with ${key.replace(`${t.id}:`, "")}:\n${lines.join("")}`,
+    )
+    .join("");
+}
+
 /** The task as `ofs show` prints it. */
 function printTask(io: CliIO, record: Shown, asJson: boolean): number {
   const { decisionsText, ...task } = record;
@@ -315,6 +362,7 @@ function printTask(io: CliIO, record: Shown, asJson: boolean): number {
   io.stdout(costLine(t));
   io.stdout(reportedEffortLines(t));
   io.stdout(documentLines(t.documents));
+  io.stdout(threadLines(t));
   for (const gate of t.openGates)
     io.stdout(formatGate(gate).replace(/^/gm, "  "));
   const stages = Object.entries(t.outputs);
