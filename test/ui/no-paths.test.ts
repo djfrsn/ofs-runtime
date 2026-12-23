@@ -11,7 +11,10 @@ import type {
   ImproveResponse,
   TaskResponse,
 } from "../../src/ui/server/api-types.js";
+import type { TaskCourseResponse } from "../../src/ui/server/api/course-types.js";
 import type { FactoryFilesResponse } from "../../src/ui/server/api/files-types.js";
+import { VISIT_KINDS } from "../../src/ui/server/api/visit-fold.js";
+import type { VisitEventsResponse } from "../../src/ui/server/api/visit-types.js";
 import {
   http,
   json,
@@ -175,17 +178,34 @@ describe("no answer names a folder of this machine", () => {
   it("the list of tasks, and every task of the fixture with its events: at most, in ofs ui, a task's workspace and worktrees", async () => {
     const found: string[] = [];
     let worktrees = 0;
+    let visits = 0;
     found.push(...(await pathsIn("/api/tasks")));
     for (const { id } of factories())
       found.push(...(await pathsIn(`/api/tasks?factory=${id}`)));
     for (const task of new Set(Object.values(fixture.manifest.tasks))) {
       found.push(...(await pathsIn(`/api/task/${task}`)));
       found.push(...(await pathsIn(`/api/task/${task}/events`)));
+      found.push(...(await pathsIn(`/api/task/${task}/evidence`)));
+      found.push(...(await pathsIn(`/api/task/${task}/verify`)));
+      const course = `/api/task/${task}/course`;
+      found.push(...(await pathsIn(course)));
+      for (const { n } of (await json<TaskCourseResponse>(port, course))
+        .visits) {
+        const events = `/api/task/${task}/visit/${n}/events?limit=500&kind=${VISIT_KINDS.join(",")}`;
+        found.push(...(await pathsIn(`/api/task/${task}/visit/${n}`)));
+        found.push(...(await pathsIn(events)));
+        const first = (await json<VisitEventsResponse>(port, events)).events[0];
+        found.push(
+          ...(await pathsIn(`/api/task/${task}/visit/of/${first?.id}`)),
+        );
+        visits += 1;
+      }
       const answer = await json<TaskResponse>(port, `/api/task/${task}`);
       worktrees += answer.task.repositories.filter((r) => r.present).length;
     }
     // What this is about is in the fixture: a workspace with the worktree of a repository in it.
     expect(worktrees).toBeGreaterThan(0);
+    expect(visits).toBeGreaterThan(0);
     expect(found.filter((one) => NEXT_SERVER || !KNOWN.test(one))).toEqual([]);
   });
 });

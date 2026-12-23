@@ -1,0 +1,138 @@
+/**
+ * The answers of the evidence routes (`evidence.ts`): the acceptance criteria of a task with what
+ * the review and the proofs say of each, the decisions its stages recorded, and what `ofs verify`
+ * finds for it. No answer names a folder of this machine: a file is named as the log names it,
+ * relative to its repository or to the evidence folder.
+ */
+
+/** What the last review of the task answered for one criterion (docs/review.md). */
+export interface CriterionReviewView {
+  met: boolean;
+  /** The file and line that make it true, or the check that shows it; "" when it gave none. */
+  evidence: string;
+}
+
+/** One command the runtime ran for a proof. */
+export interface ProofRunView {
+  /** What the run was: `head`, `base`, `viewport 1280x720`, `setup head`. */
+  label: string;
+  command: string;
+  /** The commit it ran on, in full. */
+  commit: string;
+  exitCode: number | null;
+  timedOut: boolean;
+  durationMs: number;
+  /**
+   * Where its output is read: the event of the evidence and the path of the text in it, for
+   * `GET /api/task/<id>/text/<event>?path=<path>`.
+   */
+  output: { event: string; path: string };
+}
+
+/** A file the runtime kept as evidence: a screenshot, a video, an artifact. */
+export interface ProofFileView {
+  /** As the log names it: relative to the evidence folder, or to the repository. */
+  path: string;
+  mediaType: string;
+  size: number;
+  viewport?: { width: number; height: number };
+}
+
+/** The proof of one criterion under the plan in force, as the runtime last collected it. */
+export interface CriterionProofView {
+  /** `command`, `test`, `screenshot`, `video`, `metric`, `artifact`, `human`; null without a proof. */
+  type: string | null;
+  /** `not_collected` while the runtime has collected nothing for it under the plan. */
+  status: "passed" | "failed" | "unproven" | "needs_human" | "not_collected";
+  /** Why it failed, or what its status means. */
+  reason: string;
+  repository?: string;
+  baseCommit?: string;
+  headCommit?: string;
+  runs: ProofRunView[];
+  files: ProofFileView[];
+  /** Test files of the proof that the task changed or deleted after the base commit. */
+  tamper: { file: string; change: "modified" | "deleted" }[];
+}
+
+export interface EvidenceCriterionView {
+  id: string;
+  text: string;
+  /** Absent while no review answered this criterion, or the criteria were replaced since. */
+  review?: CriterionReviewView;
+  /** Absent for a task without a proof plan. */
+  proof?: CriterionProofView;
+}
+
+/** The review the answers per criterion are from: the last accepted one of the task. */
+export interface EvidenceReviewView {
+  stage: string;
+  visit: number;
+  at: string;
+  verdict: "approved" | "changes_requested";
+  /** Who reviewed, as the event records it. */
+  adapter?: string;
+  model?: string;
+  /** The review was skipped for low risk, and answered nothing per criterion. */
+  skipped: boolean;
+}
+
+/** The proof plan of the task (docs/proof.md). */
+export interface EvidencePlanView {
+  digest: string;
+  stage: string;
+  gate: string;
+  approved: boolean;
+  approvedBy?: string;
+}
+
+/** One recorded decision of a stage (`x-ofs.decisions`, docs/execution.md). */
+export interface EvidenceDecisionView {
+  id: string;
+  unclear: string;
+  chosen: string;
+  alternative: string;
+  where?: string;
+  changes?: string;
+  stage: string;
+  visit: number;
+  at?: string;
+  worker?: string;
+  model?: string;
+  /** The later decision that replaced it; absent while it is open. */
+  changedBy?: string;
+  /** The gates whose answer named it. */
+  namedIn?: string[];
+}
+
+/** `GET /api/task/<id>/evidence`. */
+export interface TaskEvidenceResponse {
+  /** The criteria in force, in their order; empty for a task that has none. */
+  criteria: EvidenceCriterionView[];
+  /** Where the criteria in force are from: given with the request, or with an answer at a gate. */
+  criteriaFrom: "request" | "answer" | "plan" | "none";
+  review?: EvidenceReviewView;
+  /** Null for a task that runs under no proof plan. */
+  plan: EvidencePlanView | null;
+  /** What was not proven, in the runtime's sentences (`proofSummary`); empty without a plan. */
+  notProven: string[];
+  /** Whether `GET /api/task/<id>/sheet` answers for this task. */
+  sheet: boolean;
+  decisions: EvidenceDecisionView[];
+}
+
+/** One difference between a task's tables and its log, as `ofs verify` prints it. */
+export interface VerifyDifferenceView {
+  kind: string;
+  message: string;
+}
+
+/** `GET /api/task/<id>/verify`: `ofs verify <task>` as a read. It changes nothing. */
+export interface TaskVerifyResponse {
+  /** This server's clock when it compared. */
+  checkedAt: string;
+  /** Events of the task the comparison read. */
+  events: number;
+  consistent: boolean;
+  differences: VerifyDifferenceView[];
+}
