@@ -280,6 +280,49 @@
   --ofs-focus-ring: 2px solid var(--ofs-accent);
   --ofs-focus-offset: 2px;
 
+  /* The Metrics page: its cards, the bars of its counts, the rows of its tables and its filters. */
+  --ofs-pad-metric-card: 24px;
+  --ofs-pad-metric-kpi: 16px;
+  --ofs-pad-metric-cell: 0 12px;
+  --ofs-pad-metric-filter: 0 12px;
+  --ofs-pad-metric-segments: 3px;
+  --ofs-pad-metric-segment: 0 10px;
+  --ofs-size-metric-bar: 10px;
+  --ofs-size-metric-share: 120px;
+  --ofs-size-metric-row: 44px;
+  --ofs-size-metric-opening-row: 36px;
+  --ofs-size-metric-name: 164px;
+  --ofs-size-metric-name-wide: 200px;
+  --ofs-size-metric-count: 60px;
+  --ofs-size-metric-figures-gap: 24px;
+  /* A small control is as large as a hand needs and takes no more room in its line than what it shows. */
+  --ofs-pad-metric-about: calc(
+    (var(--ofs-size-hint-icon) - var(--ofs-size-hit)) /
+    2
+  );
+  --ofs-pad-metric-off: calc((var(--ofs-size-mark) - var(--ofs-size-hit)) / 2) 0;
+  /* A page of cases: its head, the rows of a card, and the cards beside them. */
+  --ofs-size-about: 640px;
+  --ofs-size-aside: 300px;
+  --ofs-size-aside-stacks: 900px;
+  --ofs-pad-case: 14px 16px;
+  --ofs-pad-case-head: 14px 16px 12px;
+  --ofs-pad-case-foot: 10px 16px 12px;
+  --ofs-pad-meter: 12px 16px;
+  --ofs-pad-amount: 8px 16px;
+  --ofs-pad-kind: 0 8px;
+  --ofs-pad-status: 2px 10px 2px 8px;
+  --ofs-size-kind-gap: 5px;
+  --ofs-size-meter: 6px;
+  --ofs-size-head-gap: 10px;
+  --ofs-size-line-row: 20px;
+  --ofs-size-line-title: 24px;
+  --ofs-size-line-page-title: 32px;
+  --ofs-size-line-note: 18px;
+  --ofs-pad-pair-rows: 6px 16px 8px;
+  --ofs-pad-case-head-words: 16px 16px 4px;
+  --ofs-pad-case-words: 0 16px 16px;
+  --ofs-size-line-words: 22px;
   /*
    * The request box of New task (kit/composer.css): its corner; its shadow at rest and with the
    * focus in it; the column it stands in, with the room over and under it and the drawing at its

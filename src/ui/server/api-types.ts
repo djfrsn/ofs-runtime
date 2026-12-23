@@ -936,7 +936,7 @@ export interface TriggerPollsResponse {
 // ---------------------------------------------------------------------------
 
 /** Which finishing times count. */
-export type RangeKindView = "today" | "7d" | "30d" | "all";
+export type RangeKindView = "today" | "7d" | "30d" | "90d" | "all";
 /** What the numbers of a range may be split by. */
 export type SplitKindView = "none" | "worker" | "model" | "adapter";
 
@@ -1019,6 +1019,19 @@ export interface NumbersResponse {
     to: string;
     allTime?: boolean;
   };
+  /**
+   * The same numbers over the period before the range: as many whole calendar days, ending where
+   * the range starts. Absent for `all`, which has nothing before it, and from a server that does
+   * not say it. It is of every task of that period together, whatever the split.
+   */
+  previous?: {
+    from: string;
+    to: string;
+    /** Tasks that finished in it. */
+    tasks: number;
+    total: NumbersGroupView;
+    denials: DenialMeasureView[];
+  };
   /** The first and last finishing times in this scope, whatever the range; absent when nothing has finished. */
   finished?: { first: string; last: string };
   /**
@@ -1044,6 +1057,13 @@ export interface NumbersResponse {
   denials: DenialMeasureView[];
   /** One line per number, exactly as `src/numbers/report.ts` computes it. */
   definitions: Record<string, string>;
+  /**
+   * The workers the tasks of the scope ran on, by name, whatever the range and the filter: what
+   * `?worker=` can be. A task's worker is that of its last stage turn, as for the split.
+   */
+  workers?: string[];
+  /** The worker the numbers are narrowed to (`?worker=`); absent when they are of every worker. */
+  worker?: string;
 }
 
 // ---------------------------------------------------------------------------

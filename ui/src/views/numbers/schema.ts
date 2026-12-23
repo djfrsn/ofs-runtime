@@ -19,6 +19,7 @@ const rangeKind: z.ZodType<RangeKindView> = z.enum([
   "today",
   "7d",
   "30d",
+  "90d",
   "all",
 ]);
 
