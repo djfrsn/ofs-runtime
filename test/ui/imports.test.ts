@@ -199,6 +199,7 @@ describe("import graph of the control room", () => {
       "runtime/resolve: resolveTask",
       "runtime/runtime: FactoryNotRunnableError",
       "runtime/runtime: openRuntime",
+      "runtime/stop-asked: readStopAsked",
     ]);
     // No other form of import hides a name from the list above.
     for (const file of acting)

@@ -1,8 +1,11 @@
 /**
  * The gates that wait on a person, a card each: the gate and its task, what the gate asks and how
  * long it has waited. The whole card is a link to the task at its gate, and says so on a button.
+ * Where a gate can be answered in its card, a second button beside that link opens a form under it.
  */
+import type { ReactNode } from "react";
 import { GateName } from "./answer-list.tsx";
+import { Button } from "./button.tsx";
 import { agoText, timeText } from "./format.ts";
 import "./open-gates.css";
 import { addressOf, type Place } from "./place.ts";
@@ -30,7 +33,63 @@ export function waitingText(at: string, now: string): string {
   return ago === "yesterday" ? "waiting since yesterday" : `waiting ${ago}`;
 }
 
+/** Answering a gate where it is listed: one form at a time, under the card of its gate. */
+export interface Answering {
+  /** The id of the gate whose form is shown; none without it. */
+  readonly open: string | undefined;
+  /** Shows the form of a gate, or with `undefined` none. */
+  readonly onOpen: (id: string | undefined) => void;
+  /** The form of the gate that is shown, drawn under its card. */
+  readonly form: ReactNode;
+}
+
 function Card(props: {
+  readonly gate: OpenGate;
+  readonly now: string;
+  readonly action: string;
+  readonly answering: Answering | undefined;
+}) {
+  const { gate, answering } = props;
+  if (answering === undefined)
+    return (
+      <li>
+        <Leading {...props} />
+      </li>
+    );
+  const open = answering.open === gate.id;
+  const formId = `ofs-waits-form-${gate.id}`;
+  return (
+    <li>
+      <div className="ofs-waits-card" data-open={open}>
+        <div className="ofs-waits-row">
+          <Leading {...props} />
+          <Button
+            size="row"
+            aria-expanded={open}
+            aria-controls={open ? formId : undefined}
+            onClick={() => answering.onOpen(open ? undefined : gate.id)}
+          >
+            Answer
+            <span className="kit-spoken">: {gate.text}</span>
+          </Button>
+        </div>
+        {open && (
+          <div
+            id={formId}
+            className="ofs-waits-form"
+            role="group"
+            aria-label={`Answer the gate ${gate.gate} of ${gate.text}`}
+          >
+            {answering.form}
+          </div>
+        )}
+      </div>
+    </li>
+  );
+}
+
+/** The card as a link: what waits, and the button that says where it leads. */
+function Leading(props: {
   readonly gate: OpenGate;
   readonly now: string;
   readonly action: string;
@@ -38,31 +97,29 @@ function Card(props: {
   const { gate, now, action } = props;
   const question = gate.question.trim();
   return (
-    <li>
-      <a
-        className="ofs-waits-one"
-        href={addressOf(gate.to)}
-        title={gate.title ?? gate.text}
-      >
-        <span className="ofs-waits-mark" aria-hidden="true" />
-        <span className="ofs-waits-main">
-          <span className="ofs-waits-head">
-            <GateName name={gate.gate} />
-            <span className="ofs-waits-name">{gate.text}</span>
-          </span>
-          <span className="ofs-waits-about" title={question}>
-            {question !== "" && `${question} · `}
-            <time dateTime={gate.at} title={timeText(gate.at)}>
-              {waitingText(gate.at, now)}
-            </time>
-          </span>
+    <a
+      className="ofs-waits-one"
+      href={addressOf(gate.to)}
+      title={gate.title ?? gate.text}
+    >
+      <span className="ofs-waits-mark" aria-hidden="true" />
+      <span className="ofs-waits-main">
+        <span className="ofs-waits-head">
+          <GateName name={gate.gate} />
+          <span className="ofs-waits-name">{gate.text}</span>
         </span>
-        <span className="ofs-waits-go">
-          {action}
-          <span className="kit-spoken">: {gate.text}</span>
+        <span className="ofs-waits-about" title={question}>
+          {question !== "" && `${question} · `}
+          <time dateTime={gate.at} title={timeText(gate.at)}>
+            {waitingText(gate.at, now)}
+          </time>
         </span>
-      </a>
-    </li>
+      </span>
+      <span className="ofs-waits-go">
+        {action}
+        <span className="kit-spoken">: {gate.text}</span>
+      </span>
+    </a>
   );
 }
 
@@ -75,8 +132,10 @@ export function OpenGates(props: {
   /** What the button on a card says: where the card leads. */
   readonly action: string;
   readonly empty: string;
+  /** Without it a card only leads to its task. */
+  readonly answering?: Answering | undefined;
 }) {
-  const { label, gates, now, action, empty } = props;
+  const { label, gates, now, action, empty, answering } = props;
   if (gates.length === 0)
     return (
       <p className="ofs-waits-empty" role="status">
@@ -86,7 +145,13 @@ export function OpenGates(props: {
   return (
     <ul className="ofs-waits" aria-label={label}>
       {gates.map((gate) => (
-        <Card key={gate.id} gate={gate} now={now} action={action} />
+        <Card
+          key={gate.id}
+          gate={gate}
+          now={now}
+          action={action}
+          answering={answering}
+        />
       ))}
     </ul>
   );

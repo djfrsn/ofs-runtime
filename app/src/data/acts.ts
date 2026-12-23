@@ -12,6 +12,9 @@ import {
   Answered,
   GATE_RIGHTS_PATH,
   GateRights,
+  RUNNER_ACT_PATH,
+  type RunnerAct,
+  RunnerActed,
   Session,
   SESSION_PATH,
   START_PATH,
@@ -26,7 +29,14 @@ import {
 import { SetupRefused } from "../../../src/app/setup.ts";
 import type { Ask } from "./reads.ts";
 
-export type { AnswerBody, GateRights, StartBody, TaskAct, TaskRights };
+export type {
+  AnswerBody,
+  GateRights,
+  RunnerAct,
+  StartBody,
+  TaskAct,
+  TaskRights,
+};
 
 /** How the page sends an act to its server: the path, the session's token, and the body as JSON. */
 export type Send = (
@@ -199,3 +209,11 @@ export function sendTaskAct(acting: Acting, task: string, given: TaskCommand) {
     said: Acted,
   });
 }
+
+/** Gives one of a person's commands for the runner of this machine: the address says all of it. */
+export const sendRunnerAct = (acting: Acting, act: RunnerAct) =>
+  sendAct(acting, {
+    path: `${RUNNER_ACT_PATH}/${act}`,
+    body: {},
+    said: RunnerActed,
+  });

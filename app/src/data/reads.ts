@@ -29,6 +29,8 @@ const Overview = z.object({
     runtimeAlive: z.boolean(),
   }),
   gates: z.array(Gate),
+  /** Tasks no runner has taken yet; an older server does not say. */
+  queued: z.number().optional(),
   factories: z.array(Factory.extend({ openGates: z.number() })),
   /** Factories whose state cannot be read. */
   problems: z.array(Factory.extend({ message: z.string() })),
