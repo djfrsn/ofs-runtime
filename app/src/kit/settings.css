@@ -21,9 +21,9 @@
 }
 
 .ofs-set-nav-title {
-  margin: 0 0 var(--ofs-space-2);
+  margin: 0 0 var(--ofs-size-settings-nav-gap);
   color: var(--ofs-ink-quiet);
-  font: var(--ofs-text-settings-over);
+  font: var(--ofs-text-settings-nav-title);
   overflow-wrap: anywhere;
 }
 

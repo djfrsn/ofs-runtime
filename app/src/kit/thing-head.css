@@ -72,6 +72,10 @@
   overflow-wrap: anywhere;
 }
 
+.ofs-thing-about[data-look="line"] {
+  line-height: var(--ofs-line-thing-about);
+}
+
 .ofs-thing-action {
   display: flex;
   flex: none;

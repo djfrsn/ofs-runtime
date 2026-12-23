@@ -8,7 +8,7 @@ import { Tooltip } from "./tooltip.tsx";
 
 type NativeButton = Omit<ComponentPropsWithRef<"button">, "className">;
 
-type ButtonSize = "small" | "large" | "row";
+type ButtonSize = "small" | "large" | "row" | "setting";
 
 interface ButtonProps extends NativeButton {
   /** `link` looks like a link and stands in a line of text. */
