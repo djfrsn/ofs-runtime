@@ -40,10 +40,17 @@ export interface PageEntry {
   /** It has places of its own: further parts of its address name one (`rest`). */
   readonly places?: boolean;
   readonly load: () => Promise<PageModule>;
+  /** The page draws its own title, so the frame draws none over it. */
+  readonly bare?: true;
 }
 
 export const BUILT_PAGES: readonly PageEntry[] = [
   { id: "dashboard", load: () => import("./dashboard/dashboard.tsx") },
+  {
+    id: "new-task",
+    load: () => import("./new-task/new-task.tsx"),
+    bare: true,
+  },
   { id: "tasks", load: () => import("./tasks/tasks.tsx") },
   {
     id: "improvement",

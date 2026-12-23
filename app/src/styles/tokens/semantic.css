@@ -85,7 +85,8 @@
   --ofs-status-fail-bg: light-dark(var(--ofs-red-50), var(--ofs-red-950));
   /* The word of that state on its background. */
   --ofs-status-fail-ink: light-dark(var(--ofs-red-650), var(--ofs-red-400));
-  --ofs-status-run: light-dark(var(--ofs-orange-500), var(--ofs-orange-400));
+  /* Something that runs is blue, as the design draws it: the accent's own value. */
+  --ofs-status-run: light-dark(var(--ofs-blue-600), var(--ofs-blue-400));
   --ofs-status-warn: light-dark(var(--ofs-yellow-400), var(--ofs-yellow-400));
   --ofs-status-warn-ink: light-dark(
     var(--ofs-yellow-700),
@@ -110,6 +111,9 @@
   /* Something of the machine to put right before work can go on. */
   --ofs-status-fix: light-dark(var(--ofs-orange-750), var(--ofs-orange-400));
   --ofs-status-fix-bg: light-dark(var(--ofs-orange-50), var(--ofs-orange-950));
+  /* The fill of the pill of something that runs, and its word there and beside a stage. */
+  --ofs-status-run-bg: light-dark(var(--ofs-blue-40), var(--ofs-blue-900));
+  --ofs-status-run-ink: light-dark(var(--ofs-blue-700), var(--ofs-blue-300));
 
   /*
    * A banner in a card: its fill, its words and its icon. The link at the end of the one that says
@@ -204,6 +208,8 @@
   /* The marks of the sidebar: a factory this machine cannot run, and one whose files have errors. */
   --ofs-mark-blocked: light-dark(var(--ofs-orange-700), var(--ofs-orange-430));
   --ofs-mark-error: light-dark(var(--ofs-red-550), var(--ofs-red-420));
+  /* The triangle before a task under way in a long list, which the design draws orange. */
+  --ofs-mark-running: light-dark(var(--ofs-orange-500), var(--ofs-orange-400));
 
   /* What a change is made to, on its tile and its badge: the factory's own files. */
   --ofs-kind-factory: light-dark(var(--ofs-violet-800), var(--ofs-violet-200));

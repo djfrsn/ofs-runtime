@@ -17,7 +17,7 @@ const list = (
 
 test("the pages come in the order of the design; one that is not built has no address", () => {
   expect(list().map(({ label, address }) => [label, address])).toEqual([
-    ["New task", undefined],
+    ["New task", `/${FACTORY}/new-task`],
     ["Tasks", `/${FACTORY}/tasks`],
     ["Blueprint", `/${FACTORY}/blueprint`],
     ["Workers", undefined],

@@ -70,7 +70,7 @@
 .ofs-long-play {
   width: var(--ofs-size-long-play);
   height: var(--ofs-size-long-play);
-  fill: var(--ofs-status-run);
+  fill: var(--ofs-mark-running);
 }
 
 .ofs-long-bars {
