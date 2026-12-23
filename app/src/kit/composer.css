@@ -270,11 +270,40 @@
   color: var(--ofs-ink-500);
 }
 
+/*
+ * As large as a hand needs, and drawn as small as the design has it: its fill is the circle in its
+ * middle, and it takes the room of that circle only.
+ */
 .kit-request-drop {
-  width: var(--ofs-size-request-drop);
-  height: var(--ofs-size-request-drop);
+  --kit-reach: calc((var(--ofs-size-hit) - var(--ofs-size-request-drop)) / 2);
+
+  position: relative;
+  width: var(--ofs-size-hit);
+  height: var(--ofs-size-hit);
+  margin: calc(-1 * var(--kit-reach));
   border-radius: var(--ofs-radius-pill);
   color: var(--ofs-ink-500);
+}
+
+.kit-request-drop::before {
+  position: absolute;
+  border-radius: var(--ofs-radius-pill);
+  content: "";
+  inset: var(--kit-reach);
+  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.kit-request-drop > .kit-request-icon {
+  position: relative;
+}
+
+.kit-request-drop:is(:hover, [data-force="hover"] *)::before {
+  background: var(--ofs-surface-hover);
+}
+
+.kit-request-drop:is(:active, [data-force="pressed"] *)::before {
+  background: var(--ofs-surface-active);
+  transition: none;
 }
 
 .kit-suggestions {

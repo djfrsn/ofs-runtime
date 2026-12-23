@@ -2,7 +2,7 @@
  * What the workbench must draw: each section with every state of its component, by the state's label.
  * Written out here and not read from the app, so a state that is lost there is missed here.
  */
-import { NEW_TASK_SECTIONS } from "./sections-new-task.js";
+import { PAGE_SECTIONS } from "./sections-pages.js";
 export interface DrawnSection {
   id: string;
   surfaces: string[];
@@ -426,6 +426,20 @@ export const SECTIONS: DrawnSection[] = [
     late: { part: ".ofs-chart-values", count: 4 },
   },
   {
+    id: "composer",
+    surfaces: PAPER,
+    states: [
+      ...touched("box"),
+      "box, empty",
+      "box, with what is not built drawn off",
+      "box, with files",
+      "box, long text",
+      "pick, not known",
+      ...touched("suggestions"),
+      "suggestions, off",
+    ],
+  },
+  {
     id: "views",
     surfaces: ["window"],
     // By file name, as the page lists them.
@@ -475,26 +489,5 @@ export const SECTIONS: DrawnSection[] = [
       "The server does not answer",
     ],
   },
-  // Each page that is built, its states as links too: `dashboard.test.ts` has what is drawn there.
-  {
-    id: "dashboard",
-    surfaces: ["window"],
-    states: [
-      "Nothing waiting",
-      "One of each kind waiting",
-      "Fifty waiting",
-      "No factory",
-      "One factory",
-      "Six factories",
-      "A factory that cannot run",
-      "A factory whose files do not validate",
-      "A factory that cannot be shown",
-      "Runner not running",
-      "Long names",
-      "A server that does not say everything",
-      "Loading",
-      "Unavailable",
-    ],
-  },
-  ...NEW_TASK_SECTIONS,
+  ...PAGE_SECTIONS,
 ];
