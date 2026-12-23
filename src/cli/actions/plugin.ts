@@ -33,7 +33,12 @@ async function run(
   try {
     context.setExitCode(await work(envOf(context)));
   } catch (error) {
-    context.setExitCode(reportError(context.io, error));
+    // Its message may quote a manifest.
+    const shown =
+      error instanceof PluginError
+        ? new PluginError(plain(error.message))
+        : error;
+    context.setExitCode(reportError(context.io, shown));
   }
 }
 

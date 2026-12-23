@@ -199,6 +199,8 @@ describe("what install and link refuse", () => {
     ["an id that is no id", { id: "../x" }, "id: is not a reverse-domain id"],
     ["an id of one part", { id: "hello" }, "id: is not a reverse-domain id"],
     ["a field there is not", { hooks: [] }, '"hooks"'],
+    // Quoted with nothing a terminal acts on.
+    ["a field with an escape", { "\u001b[2J": 1 }, '"�[2J"'],
     ["a name with an escape", { name: "a\u001b[2J" }, "name: must have words"],
     [
       "an unknown permission",

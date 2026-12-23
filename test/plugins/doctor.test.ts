@@ -180,12 +180,19 @@ describe("a plugin that works", () => {
     expect(names.filter((name) => name.startsWith("OFS_"))).toEqual([]);
     for (const name of Object.keys(secrets))
       if (name !== "TZ") expect(names).not.toContain(name);
-    if (process.platform === "win32") return; // Windows adds its own.
-    const passed = /^(?:LANG|LC_ALL|LC_CTYPE|TZ|TMPDIR|TEMP|TMP)$/;
-    // Added by macOS, and by Node when it measures coverage.
-    const added = ["__CF_USER_TEXT_ENCODING", "NODE_V8_COVERAGE"];
+    const known = [
+      /^(?:LANG|LC_ALL|LC_CTYPE|TZ|TMPDIR|TEMP|TMP)$/,
+      // Added by macOS, and by Node when it measures coverage.
+      /^(?:__CF_USER_TEXT_ENCODING|NODE_V8_COVERAGE)$/,
+    ];
+    if (process.platform === "win32")
+      known.push(
+        /^(?:SYSTEMROOT|SYSTEMDRIVE|WINDIR)$/i,
+        // Added by libuv.
+        /^(?:PATH|HOMEDRIVE|HOMEPATH|USERPROFILE|USERNAME|USERDOMAIN|LOGONSERVER)$/i,
+      );
     expect(
-      names.filter((name) => !passed.test(name) && !added.includes(name)),
+      names.filter((name) => !known.some((pattern) => pattern.test(name))),
     ).toEqual([]);
   });
 });
@@ -268,7 +275,9 @@ describe("a plugin that fails", () => {
     expect(fixed.code).toBe(0);
     expect(fixed.out).toMatch(/last error: \S+Z: ended with exit code 3/);
   });
+});
 
+describe("a plugin that fails once it was asked to end", () => {
   it("does not end after shutdown, or ends with an error", async () => {
     const home = await homeWithFactory();
     const stays = rawPlugin(NOTHING, `${PID}\n${STAYS}`);
@@ -287,6 +296,25 @@ describe("a plugin that fails", () => {
     expect(await gone(pid)).toBe(true);
   });
 
+  it.each([
+    ["a line", String.raw`late\n`],
+    ["a line without its end", "late"],
+  ])("writes %s after it answered shutdown", async (_, text) => {
+    const home = await homeWithFactory();
+    const extra = `import { writeSync } from "node:fs";
+process.on("exit", () => writeSync(1, "${text}"));`;
+    const code = rawPlugin(NOTHING, extra);
+    const folder = writePlugin(temp("p"), "example.late", code);
+    await enabled(home, "example.late", folder);
+    const { code: exit, reports } = await doctorOf(home);
+    expect(exit).toBe(1);
+    expect(reports[0]?.factories[0]?.error).toBe(
+      'wrote something on standard output that is no protocol message: "late"',
+    );
+  });
+});
+
+describe("a plugin that is enabled", () => {
   it("is not started when its files changed, it asks for more, or its factory is gone", async () => {
     const home = await homeWithFactory();
     const code = rawPlugin(NOTHING, PID);

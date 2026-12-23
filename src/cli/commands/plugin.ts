@@ -67,7 +67,9 @@ export const pluginCommand: CliCommand = {
       );
     plugin
       .command("doctor")
-      .description("Start each enabled plugin once and report how it went")
+      .description(
+        "Start each plugin once for every factory it is enabled for and report how it went",
+      )
       .argument("[id]", "one plugin's id; default: every plugin")
       .option("--json", "print the report as JSON")
       .action(async (id: string | undefined, opts: { json?: boolean }) =>

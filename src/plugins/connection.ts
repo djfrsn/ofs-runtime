@@ -31,8 +31,9 @@ export const PLUGIN_LIMITS: PluginLimits = {
 const PIPES_MS = 1_000;
 
 /**
- * Every variable a plugin gets when the host has it: the locale, the time zone, the folder for
- * temporary files and where Windows is.
+ * Every variable the host passes on when it has it: the locale, the time zone, the folder for
+ * temporary files and where Windows is. The system adds its own to these: on Windows libuv copies
+ * `PATH`, the user's folder and name and a few more from the host (docs/plugins.md, "The protocol").
  */
 const PASSED_ON: readonly string[] = [
   "LANG",
@@ -110,6 +111,8 @@ export class PluginConnection {
   private readonly failure: Promise<never>;
   private fail: (why: PluginError) => void = () => undefined;
   private failed = false;
+  /** Whether it answered `shutdown`, so that its end is no failure by itself. */
+  private finished = false;
   private lastId = 0;
   private line: Buffer[] = [];
   private lineBytes = 0;
@@ -206,7 +209,10 @@ export class PluginConnection {
     const { graceMs } = this.limits;
     this.killAt = Date.now() + graceMs;
     await this.request("shutdown", {}, z.json(), graceMs);
+    this.finished = true;
     const ended = await this.endedInTime();
+    // What it wrote after its answer is held to the protocol too.
+    if (this.failed) await this.failure;
     if (ended === undefined)
       throw new PluginError(
         `answered shutdown and did not end within ${graceMs} ms`,
@@ -250,7 +256,8 @@ export class PluginConnection {
       const done = (ended: Ended, why?: string) => {
         clearTimeout(pipes);
         for (const signal of ENDING) process.off(signal, stop);
-        if (!this.failed) this.fail(this.endProblem(ended, why));
+        if (!this.failed && (!this.finished || this.lineBytes > 0))
+          this.fail(this.endProblem(ended, why));
         child.stdout.destroy();
         child.stderr.destroy();
         resolve(ended);

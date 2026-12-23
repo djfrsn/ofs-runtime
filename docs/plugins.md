@@ -80,9 +80,10 @@ export default definePlugin({
 - An event type is one of `task.created`, `task.delivered`, `task.ended` and `gate.answered`. The
   list is a placeholder until the published set of events exists.
 - A job has an `id` and an `interval`: a whole number of minutes, hours or days (`15m`, `6h`, `1d`).
-- A view is declared without its body, with the fields of
-  [`design/contributions.md`](design/contributions.md#a-view); its `id` starts with the plugin's id
-  and a `/`.
+- A view is declared with exactly four fields: `id`, which starts with the plugin's id and a `/`,
+  `attach`, `title` and `components`. They mean what
+  [`design/contributions.md`](design/contributions.md#a-view) says. Any other field, `summary` and
+  the body included, is refused in this version.
 - The functions given for events and jobs are kept and not called yet.
 - Standard output belongs to the protocol. Write logs with `console.error`.
 
@@ -149,10 +150,19 @@ JSON-RPC 2.0 on standard input and output, one message in UTF-8 per line, withou
 | `register` | plugin to host, once, after `initialize` | `events`, a list of types; `jobs`, each with `id` and `interval`; `views`, each with `id`, `attach`, `title` and `components` | `null`, or an error that says what is wrong |
 | `shutdown` | host to plugin | none | anything; the plugin then exits with code 0 |
 
-The host starts the entry point with its own node, in the package's folder. The environment holds the
-locale, the time zone, the folder for temporary files and, on Windows, where Windows is, as far as
-the host has them (Windows and macOS add a few of their own). No other variable is passed on: no
-`PATH`, no `HOME`, no credential, nothing of the runtime.
+The host starts the entry point with its own node, in the package's folder. An installed plugin must
+write nothing there: that folder is the copy its digest was taken of, and a plugin whose files
+changed is not started again.
+
+The host passes on the locale, the time zone, the folder for temporary files and, on Windows, where
+Windows is, as far as it has them. It passes on no credential and no variable of the runtime. What a
+plugin finds beside these is added by node or the system:
+
+- On Windows, the host's `PATH`, `HOMEDRIVE`, `HOMEPATH`, `USERPROFILE`, `USERNAME`, `USERDOMAIN` and
+  `LOGONSERVER`, which node gives to every process it starts. On other systems a plugin gets no
+  `PATH` and no `HOME`.
+- On macOS, `__CF_USER_TEXT_ENCODING`.
+- `NODE_V8_COVERAGE`, when the host runs with it.
 
 | Limit | Value |
 | --- | --- |
