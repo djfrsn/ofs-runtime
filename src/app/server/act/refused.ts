@@ -24,7 +24,7 @@ export const shell = (words: readonly string[]) =>
     )
     .join(" ");
 
-/** A folder in brackets after what it is the folder of: ` (/home/sam/web)`, ` (C:\\web)`. */
+/** A folder in brackets after what it is the folder of: ` (/srv/web)`, ` (C:\\web)`. */
 const FOLDER_IN_BRACKETS = / \((?:\/|[A-Za-z]:[\\/])[^)]*\)/g;
 
 /**

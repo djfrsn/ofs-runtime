@@ -216,8 +216,8 @@ describe("accepting a change of the factory, and who may give no command", () =>
   it("a refusal names no folder of the machine: the home by its name, a checkout not at all", () => {
     // The sentence of `ofs resolve --commit` for a commit no repository of the task holds.
     const said =
-      "commit abcdef12 is in none of the repositories of task t-a: acme/web (/home/sam/h/tasks/t-a/web), acme/api (/srv/checkouts/api), acme/win (C:\\work\\win)";
-    expect(pathless(said, "/home/sam/h")).toBe(
+      "commit abcdef12 is in none of the repositories of task t-a: acme/web (/srv/scratch-home/tasks/t-a/web), acme/api (/srv/checkouts/api), acme/win (C:\\work\\win)";
+    expect(pathless(said, "/srv/scratch-home")).toBe(
       "commit abcdef12 is in none of the repositories of task t-a: acme/web ($OFS_HOME/tasks/t-a/web), acme/api, acme/win",
     );
   });
