@@ -92,8 +92,8 @@ export function useTaskAct(task: TaskData): TaskActing {
   const failed = giving.error;
   return {
     may: (kind) => rightOf(rights.data, kind),
-    sending:
-      giving.isPending || giving.isSuccess ? giving.variables?.act : undefined,
+    // Until the task has been read again: the mutation ends only when that read has.
+    sending: giving.isPending ? giving.variables.act : undefined,
     refused:
       failed === null || (failed instanceof ActRefused && failed.gone)
         ? undefined

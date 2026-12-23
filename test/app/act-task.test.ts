@@ -4,7 +4,10 @@
  * whoever started the server, and is refused where the command line would refuse the same process.
  */
 import { describe, expect, it } from "vitest";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import {
+  ACT_TOKEN_HEADER,
   Acted,
   TASK_ACT_PATH,
   TASK_RIGHTS_PATH,
@@ -20,6 +23,8 @@ import {
   refusal,
   room,
   type Room,
+  send,
+  type Sent,
 } from "./act-helpers.js";
 import { scratchTask as task, type Scratch } from "./act-task-helpers.js";
 
@@ -147,6 +152,67 @@ describe("a person's commands for a task, from the page", () => {
 });
 
 describe("accepting a change of the factory, and who may give no command", () => {
+  it("a commit that no repository of the task holds is refused without the folders the runtime's sentence lists", async () => {
+    const s = await task("lost-commit", "failed-in-repo");
+    const r = await room(s.home);
+    const lost = await give(r, "resolve", {
+      task: s.taskId,
+      note: "done by hand",
+      commit: "abcdef12",
+    });
+    expect(lost.status, lost.body).toBe(409);
+    expect(refusal(lost).error).toContain(
+      `commit abcdef12 is in none of the repositories of task ${s.taskId}: acme-test/lost-commit`,
+    );
+    for (const folder of [s.home, s.checkout ?? "", s.dir])
+      expect(lost.body).not.toContain(folder);
+    expect(await eventsOf(s, "task.resolved")).toEqual([]);
+  });
+
+  it("files of the factory that do not validate are not accepted, and the refusal names no folder", async () => {
+    const s = await task("accept-broken", "held");
+    writeFileSync(join(s.dir, "factory.yaml"), "name: [\n");
+    const r = await room(s.home);
+    const sent = await give(r, "accept", { task: s.taskId });
+    expect(sent.status, sent.body).toBe(422);
+    expect(sent.body).not.toContain(s.dir);
+    expect(await eventsOf(s, "factory.accepted")).toEqual([]);
+  });
+
+  it("holds a command to every rule of an act: its own page, the token, JSON, a POST", async () => {
+    const g = await atShipGate("task-guard");
+    const r = await room(g.home);
+    const { token = "" } = await r.session();
+    const path = `${TASK_ACT_PATH}/cancel`;
+    const good = {
+      Origin: r.origin,
+      "Content-Type": "application/json",
+      [ACT_TOKEN_HEADER]: token,
+    };
+    const body = JSON.stringify({ task: g.taskId });
+    const post = (headers: Record<string, string>) =>
+      send(r.port, "POST", path, headers, body);
+    const cases: [what: string, sent: Promise<Sent>, status: number][] = [
+      ["GET", send(r.port, "GET", path, good), 405],
+      ["another site", post({ ...good, Origin: "http://evil.example" }), 403],
+      [
+        "no token",
+        post({ Origin: good.Origin, "Content-Type": "application/json" }),
+        403,
+      ],
+      [
+        "a wrong token",
+        post({ ...good, [ACT_TOKEN_HEADER]: `${token}x` }),
+        403,
+      ],
+      ["a form", post({ ...good, "Content-Type": "text/plain" }), 415],
+    ];
+    for (const [what, sent, status] of cases)
+      expect([what, (await sent).status]).toEqual([what, status]);
+    const log = await logOf(g.home, g.taskId);
+    expect(log.some((e) => e.type === "task.cancelled")).toBe(false);
+  });
+
   it("a refusal names no folder of the machine: the home by its name, a checkout not at all", () => {
     // The sentence of `ofs resolve --commit` for a commit no repository of the task holds.
     const said =
