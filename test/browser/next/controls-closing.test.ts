@@ -206,15 +206,17 @@ describe("what closes", () => {
           })`,
         );
         await page.mouse.click(middle.x, middle.y);
-        // Not on what closes, nor on the place or the backdrop Base UI lays around it.
+        // Not on what closes, nor on the place or the backdrop Base UI lays around it. What the
+        // workbench holds open in a box of its own is the page, wherever the window's middle falls.
         expect(
           await page.evaluate(`(() => {
             const { closingPart: part, landedOn } = window;
             const around = part.closest('.kit-place, .kit-toasts') ?? part;
+            const laid = landedOn?.getAttribute('role') === 'presentation' && landedOn.closest('.bench-stage') === null;
             return {
               fading: part.checkVisibility(),
               landed: landedOn instanceof Element && landedOn !== document.documentElement,
-              onWhatCloses: around.contains(landedOn) || landedOn?.getAttribute('role') === 'presentation',
+              onWhatCloses: around.contains(landedOn) || laid,
             };
           })()`),
         ).toEqual({ fading: true, landed: true, onWhatCloses: false });
