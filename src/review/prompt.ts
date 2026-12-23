@@ -4,6 +4,7 @@
  * conversation, the author's summary or other stages' outputs. The factory's own stage prompt is
  * appended after the brief. Used by review stages and by `ofs bench reviewers`.
  */
+import { criteriaChangeText } from "../exec/answerer.js";
 import type { ReviewContext } from "./evidence.js";
 import {
   REVIEW_BRIEF,
@@ -61,7 +62,11 @@ function criteriaSection(context: ReviewContext): string[] {
         `- ${c.id !== undefined ? `\`${c.id}\` ` : ""}${c.text.trim()}`,
       );
   } else if (context.criteriaSource === "request-criteria") {
-    lines.push("Given with the task's request:");
+    lines.push(
+      context.change === undefined
+        ? "Given with the task's request:"
+        : `The criteria were ${criteriaChangeText(context.change)}; these replace every one given before, and no review made before that has answered them:`,
+    );
     for (const c of context.criteria)
       lines.push(
         `- \`${c.id ?? "?"}\` ${c.text.trim().split("\n").join("\n  ")}`,
@@ -88,7 +93,9 @@ function criteriaSection(context: ReviewContext): string[] {
 function evidenceSection(context: ReviewContext): string[] {
   const lines = ["## Evidence collected by the runtime"];
   if (context.proof.length === 0)
-    lines.push("The runtime collected no proof evidence for this task.");
+    lines.push(
+      `The runtime collected no proof evidence for ${context.change === undefined ? "this task" : "these criteria"}.`,
+    );
   else {
     lines.push("Proof evidence per criterion:");
     for (const p of context.proof)
