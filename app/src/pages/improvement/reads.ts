@@ -128,14 +128,19 @@ async function read<T>(
 const of = (factory: string) => `factory=${encodeURIComponent(factory)}`;
 
 /**
- * The report of a factory. No event tells of a proposal; a task that ends is the nearest there is,
- * and it is also when the signals of that task are all in the log.
+ * The report of a factory. An event of one of its tasks may be a signal, so each makes it stale; no
+ * event tells of a proposal, and a task that ends is the nearest there is.
  */
 export const improvementQuery = (ask: Ask, factory: string) =>
   queryOptions({
     queryKey: ["improvement", factory],
     queryFn: () => read(ask, `/api/improve?${of(factory)}`, Improvement),
-    meta: { follows: [{ factory, kind: "proposals" }] },
+    meta: {
+      follows: [
+        { factory, kind: "tasks" },
+        { factory, kind: "proposals" },
+      ],
+    },
   });
 
 /** One proposal in full. Its record does not change while it is read. */

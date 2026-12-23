@@ -164,6 +164,8 @@
   --ofs-size-record-at: 56px;
   /* At each end of a chip that is a tab. */
   --ofs-pad-chip-tab: 9px;
+  /* The least height of a row of a record: two lines and its room. */
+  --ofs-size-record-row: 66px;
 
   /* Line widths; the heavier ones are a selected card, the active tab and the ring that marks a run. */
   --ofs-border-width: 1px;

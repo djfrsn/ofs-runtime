@@ -5,12 +5,7 @@
  * until the control room can do it.
  */
 import { useQuery } from "@tanstack/react-query";
-import {
-  type ReactNode,
-  useMemo,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { type ReactNode, useMemo, useState, useSyncExternalStore } from "react";
 import { Button, NotBuiltYet } from "../../kit/button.tsx";
 import { Section } from "../../kit/card.tsx";
 import { Command } from "../../kit/command.tsx";
@@ -53,8 +48,32 @@ const PLACEHOLDER: ImprovementData = {
   proposals: [],
 };
 
-/** Patterns shown before the reader asks for all of them. */
+/** Patterns, and proposals of one group, shown before the reader asks for all of them. */
 const FIRST_PATTERNS = 5;
+const FIRST_PROPOSALS = 10;
+
+/**
+ * The first rows of a list, and the button that shows the rest. The row the address names is shown
+ * also when it is past the first of them.
+ */
+function useFirst<Row extends { readonly id: string }>(
+  rows: readonly Row[],
+  first: number,
+  named: string | undefined,
+  what: string,
+) {
+  const [all, setAll] = useState(false);
+  const at = rows.findIndex(({ id }) => id === named);
+  const shown = all || at >= first ? rows : rows.slice(0, first);
+  const more = shown.length < rows.length && (
+    <div>
+      <Button look="link" onClick={() => setAll(true)}>
+        Show all {rows.length} {what}
+      </Button>
+    </div>
+  );
+  return { shown, more };
+}
 
 /** A part of the page that says what it waits for until there is data. */
 const Awaited = (props: {
@@ -82,6 +101,8 @@ function useOpened() {
   return { ...openedIn(address), open };
 }
 
+const NO_PROPOSAL = "No proposal has been started in this factory yet";
+
 const changesNote = (waiting: number) => {
   if (waiting === 0) return "";
   return waiting === 1
@@ -102,18 +123,29 @@ function Proposals(props: {
   // A proposal the address names is shown, whichever group it is in.
   const named = done.some(({ id }) => id === opened.proposal);
   const tab = chosen ?? (named ? "done" : "review");
-  const list = (of: typeof rows, label: string, empty: string) => (
-    <div {...hold}>
-      <RecordList
-        label={label}
-        rows={of.map(proposalRow)}
-        now={data.now}
-        empty={empty}
-        open={opened.proposal}
-        onOpen={(id) => opened.open("proposal", id)}
-        body={(id) => <ProposalRecord factory={data.factory.id} id={id} />}
-      />
-    </div>
+  const first = {
+    review: useFirst(review, FIRST_PROPOSALS, opened.proposal, "to review"),
+    done: useFirst(done, FIRST_PROPOSALS, opened.proposal, "that are done"),
+  };
+  const list = (of: keyof typeof first, label: string, empty: string) => (
+    <Stack gap="small">
+      <div {...hold}>
+        <RecordList
+          label={label}
+          rows={first[of].shown.map(proposalRow)}
+          now={data.now}
+          empty={rows.length === 0 ? NO_PROPOSAL : empty}
+          open={opened.proposal}
+          onOpen={(id) => opened.open("proposal", id)}
+          record={
+            opened.proposal !== undefined && (
+              <ProposalRecord factory={data.factory.id} id={opened.proposal} />
+            )
+          }
+        />
+      </div>
+      {first[of].more}
+    </Stack>
   );
   return (
     <Section
@@ -143,7 +175,7 @@ function Proposals(props: {
               value: "review",
               label: "To review",
               content: list(
-                review,
+                "review",
                 "Proposals to review",
                 "Nothing to review",
               ),
@@ -159,7 +191,7 @@ function Proposals(props: {
               value: "done",
               label: "Done",
               content: list(
-                done,
+                "done",
                 "Proposals that are merged, dismissed or refused",
                 "No proposal has been merged, dismissed or refused yet",
               ),
@@ -176,22 +208,36 @@ function Patterns(props: {
   readonly data: ImprovementData;
   readonly opened: ReturnType<typeof useOpened>;
   readonly hold: Hold;
+  /** How many patterns came or went and are not shown so yet. */
+  readonly waiting: number;
 }) {
   const { loading, data, opened, hold } = props;
-  const [all, setAll] = useState(false);
   const { patterns } = data;
   const candidates = patterns.filter(({ candidate }) => candidate).length;
-  // The one the address names is shown, also when it is past the first of them.
-  const at = patterns.findIndex(({ id }) => id === opened.pattern);
-  const shown = all || at >= FIRST_PATTERNS ? patterns : patterns.slice(0, FIRST_PATTERNS);
+  const { shown, more } = useFirst(
+    patterns,
+    FIRST_PATTERNS,
+    opened.pattern,
+    "patterns",
+  );
+  const pattern = patterns.find(({ id }) => id === opened.pattern);
   const rule = [data.candidateRule, leftOut(data)].filter((part) => part);
   return (
     <Section
       title="Patterns"
       look="list"
-      beside={!loading && <CountPill count={candidates} label="candidates" />}
+      beside={
+        <>
+          {!loading && <CountPill count={candidates} label="candidates" />}
+          <div role="status">
+            <Facts look="note">
+              {loading ? "" : changesNote(props.waiting)}
+            </Facts>
+          </div>
+        </>
+      }
       action={<Facts look="note">{loading ? "" : countedText(data)}</Facts>}
-      foot={<Text look="note" text={rule.join(" ")} />}
+      foot={<Text look="note" text={loading ? "" : rule.join(" ")} />}
       footLook="sentence"
     >
       <Awaited loading={loading} label="Loading the patterns">
@@ -204,29 +250,18 @@ function Patterns(props: {
               empty="Nothing repeats in this factory's log yet"
               open={opened.pattern}
               onOpen={(id) => opened.open("pattern", id)}
-              body={(id) => {
-                const pattern = patterns.find((one) => one.id === id);
-                return (
-                  pattern !== undefined && (
-                    <PatternRecord
-                      pattern={pattern}
-                      settings={data.settings}
-                      onProposal={(proposal) =>
-                        opened.open("proposal", proposal)
-                      }
-                    />
-                  )
-                );
-              }}
+              record={
+                pattern !== undefined && (
+                  <PatternRecord
+                    pattern={pattern}
+                    settings={data.settings}
+                    onProposal={(id) => opened.open("proposal", id)}
+                  />
+                )
+              }
             />
           </div>
-          {shown.length < patterns.length && (
-            <div>
-              <Button look="link" onClick={() => setAll(true)}>
-                Show all {patterns.length} patterns
-              </Button>
-            </div>
-          )}
+          {more}
         </Stack>
       </Awaited>
     </Section>
@@ -373,6 +408,7 @@ export function Page({ factory }: PageProps) {
           data={{ ...data, patterns: [...patterns.rows] }}
           opened={opened}
           hold={patterns.hold}
+          waiting={patterns.waiting}
         />
         <Cost />
         <Settings loading={loading} data={data} />

@@ -47,7 +47,7 @@ function Records(props: {
       empty="Nothing to review"
       open={open}
       onOpen={setOpen}
-      body={(id) => `The record of row ${id}, as its file holds it.`}
+      record={`The record of row ${open}, as its file holds it.`}
     />
   );
 }

@@ -258,22 +258,15 @@ const RECORDS: [string, ImproveProposalResponse][] = [
   ],
 ];
 
-/** Without the keys whose value is `undefined`, as JSON has it. */
-const asSent = <T extends object>(answer: T): T =>
-  JSON.parse(JSON.stringify(answer)) as T;
-
 function state(
   name: string,
-  answer: ImproveResponse | object,
+  answer: ImproveResponse,
   other: Partial<PageState> = {},
 ): PageState {
   return {
     name,
     overview,
-    answers: new Map<string, object>([
-      [path, answer],
-      ...RECORDS,
-    ]),
+    answers: new Map<string, object>([[path, answer], ...RECORDS]),
     ...other,
   };
 }
@@ -287,14 +280,18 @@ const many = Array.from({ length: 50 }, (_, at) =>
 );
 
 const manyPatterns = Array.from({ length: 23 }, (_, at) =>
-  pattern(`p-${(at + 101).toString(16).padStart(8, "0")}`, `check failed: suite ${at + 1}`, {
-    candidate: at < 4,
-    signals: at < 4 ? 9 - at : 2,
-    tasks: at < 4 ? 5 : 1,
-    ...(at < 4 && {
-      proposeCommand: `ofs improve --pattern p-${(at + 101).toString(16).padStart(8, "0")} --factory storefront`,
-    }),
-  }),
+  pattern(
+    `p-${(at + 101).toString(16).padStart(8, "0")}`,
+    `check failed: suite ${at + 1}`,
+    {
+      candidate: at < 4,
+      signals: at < 4 ? 9 - at : 2,
+      tasks: at < 4 ? 5 : 1,
+      ...(at < 4 && {
+        proposeCommand: `ofs improve --pattern p-${(at + 101).toString(16).padStart(8, "0")} --factory storefront`,
+      }),
+    },
+  ),
 );
 
 const long = report({
@@ -321,13 +318,16 @@ const long = report({
 });
 
 /** A server of another version: no evidence on a row, a state and a place this page does not know. */
-const fieldsAbsent = {
-  ...report({ patterns: [UNDER] }),
-  proposals: [
-    { ...OPEN, evidence: undefined },
-    { ...MERGED, state: "superseded", where: { kind: "forge" }, createdAt: "" },
-  ],
-};
+function fieldsAbsent() {
+  const { evidence: _, ...bare } = OPEN;
+  const other = {
+    ...MERGED,
+    state: "superseded",
+    where: { kind: "forge" },
+    createdAt: "",
+  };
+  return { ...report({ patterns: [UNDER] }), proposals: [bare, other] };
+}
 
 export const IMPROVEMENT_STATES = {
   "to-review": state("Proposals to review", report()),
@@ -367,7 +367,10 @@ export const IMPROVEMENT_STATES = {
   ),
   "files-unreadable": state(
     "A factory whose files cannot be read",
-    report({ problem: "factory.yaml: line 12: x-ofs.improve.minSignals is not a number" }),
+    report({
+      problem:
+        "factory.yaml: line 12: x-ofs.improve.minSignals is not a number",
+    }),
   ),
   "cannot-be-read": state(
     "A factory whose state cannot be read",
@@ -382,10 +385,11 @@ export const IMPROVEMENT_STATES = {
     }),
   ),
   "long-names": state("Long names", long),
-  "fields-absent": state(
-    "A server that does not say everything",
-    asSent(fieldsAbsent),
-  ),
+  "fields-absent": {
+    name: "A server that does not say everything",
+    overview,
+    answers: new Map<string, object>([[path, fieldsAbsent()], ...RECORDS]),
+  },
   loading: state("Loading", report(), { server: "not yet" }),
   unavailable: state("Unavailable", report(), { server: "no" }),
 } satisfies Record<string, PageState>;

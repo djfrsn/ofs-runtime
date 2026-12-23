@@ -509,4 +509,26 @@ export const SECTIONS: DrawnSection[] = [
       "Unavailable",
     ],
   },
+  // `improvement.test.ts` has what is drawn there.
+  {
+    id: "improvement",
+    surfaces: ["window"],
+    states: [
+      "Proposals to review",
+      "A proposal open",
+      "A refused proposal open",
+      "A dismissed proposal open",
+      "A proposal whose record cannot be read",
+      "A pattern open",
+      "Nothing to review",
+      "Nothing in the log yet",
+      "Fifty proposals and many patterns",
+      "A factory whose files cannot be read",
+      "A factory whose state cannot be read",
+      "Long names",
+      "A server that does not say everything",
+      "Loading",
+      "Unavailable",
+    ],
+  },
 ];

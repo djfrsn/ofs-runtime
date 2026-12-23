@@ -20,14 +20,15 @@
   min-width: 0;
 }
 
-.ofs-record + .ofs-record {
-  border-top: var(--ofs-border-width) solid var(--ofs-line-row);
+.ofs-record:not(:last-child) {
+  border-bottom: var(--ofs-border-width) solid var(--ofs-line-row);
 }
 
 .ofs-record-row {
   display: flex;
   box-sizing: border-box;
   width: 100%;
+  min-height: var(--ofs-size-record-row);
   align-items: flex-start;
   margin: 0;
   padding: var(--ofs-pad-record);
@@ -85,7 +86,6 @@
 .ofs-record-facts {
   display: flex;
   min-width: 0;
-  max-width: 60%;
   flex: none;
   align-items: center;
   padding: var(--ofs-space-1) 0 0;
@@ -104,6 +104,8 @@
 
 .ofs-record-where {
   display: inline-flex;
+  width: var(--ofs-size-icon);
+  flex: none;
   color: var(--ofs-ink-700);
 }
 
@@ -143,7 +145,7 @@
 
 /* On a pressed row the lighter ink of a note would not hold. */
 .ofs-record-row:is(:active, [data-force="pressed"] *)
-  :is(.ofs-record-at, .ofs-record-opens) {
+:is(.ofs-record-at, .ofs-record-opens) {
   color: var(--ofs-ink-500);
 }
 

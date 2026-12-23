@@ -10,7 +10,7 @@ export const evidenceText = (signals: number, tasks: number) =>
   `${many(signals, "signal")} in ${many(tasks, "task")}`;
 
 /** The states the runtime gives a proposal today, each with its mark, its word and what it means. */
-const STATES: Readonly<Record<string, NonNullable<RecordRow["state"]>>> = {
+const STATES = {
   open: {
     state: "warn",
     word: "Waiting on you",
@@ -31,14 +31,14 @@ const STATES: Readonly<Record<string, NonNullable<RecordRow["state"]>>> = {
     detail:
       "The runtime refused every turn, because each would loosen a control. Nothing was kept",
   },
-};
+} satisfies Record<string, NonNullable<RecordRow["state"]>>;
+
+const known = (state: string): state is keyof typeof STATES =>
+  Object.hasOwn(STATES, state);
 
 /** A state this page does not know is no state: its own word, as the server gave it. */
 export const stateOf = (state: string): NonNullable<RecordRow["state"]> =>
-  (Object.hasOwn(STATES, state) ? STATES[state] : undefined) ?? {
-    state: "none",
-    word: state,
-  };
+  known(state) ? STATES[state] : { state: "none", word: state };
 
 /** Whether a proposal waits for a person. */
 export const toReview = ({ state }: RowData) => state === "open";
@@ -95,7 +95,9 @@ export function patternRow(pattern: PatternData): RecordRow {
 }
 
 /** What the report left out, in a sentence; nothing where it left nothing out. */
-export function leftOut({ excluded }: ImprovementData): string {
+export function leftOut({
+  excluded,
+}: Pick<ImprovementData, "excluded">): string {
   const parts = [
     excluded.used > 0 &&
       `${many(excluded.used, "signal")} used by a merged or dismissed proposal`,

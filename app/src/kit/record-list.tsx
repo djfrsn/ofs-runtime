@@ -67,6 +67,8 @@ function Record(props: {
   readonly row: RecordRow;
   readonly now: string;
   readonly open: boolean;
+  /** Whether a row of the list says where it is kept: then each has the place for it. */
+  readonly places: boolean;
   readonly onOpen: (id: string | undefined) => void;
   readonly children: ReactNode;
 }) {
@@ -96,10 +98,14 @@ function Record(props: {
           <span className="ofs-record-opens">
             <Swap shown={open ? "close" : "open"} choices={OPENS} />
           </span>{" "}
-          {where !== undefined && (
-            <span className="ofs-record-where" title={where.text}>
-              <Icon name={where.icon} />
-              <span className="kit-spoken">{where.text}</span>
+          {props.places && (
+            <span className="ofs-record-where" title={where?.text}>
+              {where !== undefined && (
+                <>
+                  <Icon name={where.icon} />
+                  <span className="kit-spoken">{where.text}</span>
+                </>
+              )}
             </span>
           )}{" "}
           <Since at={at} now={now} />
@@ -117,7 +123,7 @@ function Record(props: {
 
 /**
  * The rows in the order given. At most one is open, and the caller holds which, so an address can
- * name it; `body` draws the record of the open one, and is not asked for the others.
+ * name it; `record` is what stands under that one.
  */
 export function RecordList(props: {
   /** What the rows are; the list's accessible name. */
@@ -130,10 +136,12 @@ export function RecordList(props: {
   /** The id of the row that is open. */
   readonly open: string | undefined;
   readonly onOpen: (id: string | undefined) => void;
-  readonly body: (id: string) => ReactNode;
+  /** The record of the open row. */
+  readonly record: ReactNode;
 }) {
-  const { label, rows, now, empty, open, onOpen, body } = props;
+  const { label, rows, now, empty, open, onOpen, record } = props;
   if (rows.length === 0) return <p className="ofs-records-none">{empty}</p>;
+  const places = rows.some(({ where }) => where !== undefined);
   return (
     <ul className="ofs-records" aria-label={label}>
       {rows.map((row) => (
@@ -142,9 +150,10 @@ export function RecordList(props: {
           row={row}
           now={now}
           open={row.id === open}
+          places={places}
           onOpen={onOpen}
         >
-          {row.id === open && body(row.id)}
+          {row.id === open && record}
         </Record>
       ))}
     </ul>
