@@ -7,9 +7,10 @@ import { made, planGate, STATES, task, taskPath, visit } from "./seed.ts";
 import type { TaskDetailView, TaskResponse } from "./seed-types.ts";
 
 /** The task of a state made elsewhere. */
-function viewOf(state: (typeof STATES)[keyof typeof STATES]): TaskDetailView {
-  const [id = ""] = state.at.split("/").slice(-1);
-  return (state.answers.get(taskPath(id)) as TaskResponse).task;
+function viewOf(one: (typeof STATES)[keyof typeof STATES]): TaskDetailView {
+  const [id = ""] = one.at.split("/").slice(-1);
+  // SAFETY: `made` of seed.ts put the answer for the task of this state under this path.
+  return (one.answers.get(taskPath(id)) as TaskResponse).task;
 }
 
 const WAITING = viewOf(STATES.waiting);

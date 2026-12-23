@@ -4,10 +4,14 @@
  * opens to them. Pure: the words of `ofs show`, from the evidence the server read.
  */
 import type { CriterionMark } from "../../kit/criteria.tsx";
-import type { CriterionData, EvidenceData } from "./depth-reads.ts";
+import type {
+  CriterionData,
+  EvidenceData,
+  ProofData,
+} from "./evidence-reads.ts";
 import { ago } from "./words.ts";
 
-export interface CriterionView {
+interface CriterionView {
   readonly id: string;
   readonly text: string;
   readonly mark: CriterionMark;
@@ -61,17 +65,17 @@ function changeWords(history: History | undefined, now: string) {
   return `${what}${atGate(last)}${when(last.at, now)}`;
 }
 
-const PROOF_WORDS: Record<string, string> = {
+const PROOF_WORDS = {
   passed: "Proven by",
   failed: "Proof failed:",
   unproven: "Not proven:",
   needs_human: "A person must look at",
   not_collected: "No proof collected yet for",
-};
+} satisfies Record<ProofData["status"], string>;
 
 function proofWords({ proof }: CriterionData): string | undefined {
   if (proof === undefined) return undefined;
-  const words = PROOF_WORDS[proof.status] ?? "Proof:";
+  const words = PROOF_WORDS[proof.status];
   return `${words} ${proof.type === null ? "no proof" : `the ${proof.type}`}`;
 }
 
@@ -130,11 +134,11 @@ function sourceOf(evidence: EvidenceData, now: string): string | undefined {
   if (change === undefined) return undefined;
   if (change.gate === undefined)
     return `In force as proposed by ${change.by}${when(change.at, now)}`;
-  const proposed =
+  const first =
     change.proposedBy === undefined
       ? ""
       : `Proposed by ${change.proposedBy} · `;
-  return `${proposed}${change.proposedBy === undefined ? "Changed" : "approved"}${atGate(change)}${when(change.at, now)}`;
+  return `${first}${change.proposedBy === undefined ? "Changed" : "approved"}${atGate(change)}${when(change.at, now)}`;
 }
 
 /** The list a worker proposed, as long as it is not in force. */

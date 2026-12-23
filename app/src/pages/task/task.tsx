@@ -40,13 +40,8 @@ import type { PageProps } from "../registry.ts";
 import { START_COMMAND } from "./commands.ts";
 import { CourseBody, courseRows } from "./course.tsx";
 import { CriteriaEntry, criteriaRows } from "./criteria.tsx";
-import {
-  type CourseData,
-  courseQuery,
-  type EvidenceData,
-  evidenceQuery,
-  NO_COURSE,
-} from "./depth-reads.ts";
+import { type CourseData, courseQuery, NO_COURSE } from "./depth-reads.ts";
+import { type EvidenceData, evidenceQuery } from "./evidence-reads.ts";
 import { Hold, OpenGate } from "./gate.tsx";
 import { Over } from "./over.tsx";
 import { isStarting, notStarted } from "./path.ts";
@@ -72,7 +67,7 @@ import { Starting } from "./starting.tsx";
 import { Worked, Workers } from "./stage-open.tsx";
 import { CommandButton, IN_TERMINAL, pillOf, StatePill } from "./state.tsx";
 import { useViews } from "./views.tsx";
-import { VisitPage, visitCrumb } from "./visit.tsx";
+import { VisitPage, useVisitCrumb } from "./visit.tsx";
 import { ago, durationText, knownAs, nameOf, startedByWords } from "./words.ts";
 
 function Row(props: {
@@ -396,7 +391,7 @@ function useCrumbs(props: PageProps) {
   const { data } = useQuery(taskQuery(ask, factory, id));
   const name = data?.task === undefined ? id : nameOf(data.task);
   // A visit in depth is one step further, and the task's name is then the way back to the task.
-  const visit = visitCrumb(props, data?.task ?? undefined);
+  const visit = useVisitCrumb(props, data?.task ?? undefined);
   return [
     { label: "Tasks", to: pageAddress(factory, "tasks") },
     ...(visit === undefined
@@ -407,21 +402,30 @@ function useCrumbs(props: PageProps) {
 
 export { useCrumbs as crumbs };
 
-export function Page(props: PageProps) {
-  const { factory, task: id = "" } = props;
+/**
+ * What the page reads before it is drawn: all four, so that it is drawn once and nothing of it
+ * moves when the last arrives. The course and the evidence of a task that is there are always
+ * answered: a server without them is read as saying none.
+ */
+function useReads(factory: string, id: string) {
   const { ask } = useServices();
   const task = useQuery(taskQuery(ask, factory, id));
   const map = useQuery(blueprintQuery(ask, factory));
   const course = useQuery(courseQuery(ask, factory, id));
   const evidence = useQuery(evidenceQuery(ask, factory, id));
-  // All three, so that the page is drawn once and nothing of it moves when the last arrives. The
-  // course of a task that is there is always answered: a server without it is read as saying none.
+  const late = [course, evidence].some(
+    (read) => read.data === undefined && !read.isError,
+  );
   const waiting =
     task.data === undefined ||
     map.data === undefined ||
-    (task.data !== null &&
-      ((course.data === undefined && !course.isError) ||
-        (evidence.data === undefined && !evidence.isError)));
+    (task.data !== null && late);
+  return { task, map, course, evidence, waiting };
+}
+
+export function Page(props: PageProps) {
+  const { factory, task: id = "" } = props;
+  const { task, map, course, evidence, waiting } = useReads(factory, id);
   if (waiting) {
     if (task.isError)
       return (

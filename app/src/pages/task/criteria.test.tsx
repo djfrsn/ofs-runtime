@@ -1,7 +1,7 @@
 /** The acceptance criteria of a task as the page says them, at each moment of the task's life. */
 import { expect, test } from "vitest";
 import { criteriaMoments, criteriaView } from "./criteria-view.ts";
-import type { EvidenceData } from "./depth-reads.ts";
+import type { EvidenceData } from "./evidence-reads.ts";
 
 const NOW = "2026-12-01T12:00:00.000Z";
 const at = (minutes: number) =>

@@ -13,7 +13,7 @@ import {
 import { Link } from "../../kit/link.tsx";
 import { criteriaMoments, criteriaView } from "./criteria-view.ts";
 import { useServices } from "../../shell/services.ts";
-import { type EvidenceData, evidenceQuery } from "./depth-reads.ts";
+import { type EvidenceData, evidenceQuery } from "./evidence-reads.ts";
 import { taskPlaceAddress } from "./place.ts";
 import type { TaskData } from "./reads.ts";
 import type { Entry, Source } from "./rows.ts";
@@ -38,7 +38,7 @@ export function Criteria(props: {
     >
       {view.rows.map((row, at) => (
         <CriterionRow
-          key={`${row.id}/${row.mark}/${at}`}
+          key={`${row.id}/${row.mark}/${row.text}`}
           id={row.id}
           text={row.text}
           mark={row.mark}

@@ -8,7 +8,7 @@ import { readTaskPlace, taskPlaceAddress, useTaskPlace } from "./place.ts";
 import type { BlueprintData, TaskData } from "./reads.ts";
 
 /** The step of a visit in the top bar, and the way back to its task; none on the task's own page. */
-export function visitCrumb(
+export function useVisitCrumb(
   props: PageProps,
   task: TaskData | undefined,
 ): { readonly label: string; readonly back: string } | undefined {

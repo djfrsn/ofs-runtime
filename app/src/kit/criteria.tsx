@@ -12,21 +12,21 @@ import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
  */
 export type CriterionMark = "met" | "unmet" | "open" | "proposed" | "removed";
 
-const MARK_ICON: Record<CriterionMark, RecordIconName | undefined> = {
+const MARK_ICON = {
   met: "done",
   unmet: "cross",
   open: undefined,
   proposed: "clock",
   removed: "cross",
-};
+} satisfies Record<CriterionMark, RecordIconName | undefined>;
 
-const MARK_WORD: Record<CriterionMark, string> = {
+const MARK_WORD = {
   met: "met",
   unmet: "not met",
   open: "not judged yet",
   proposed: "proposed, not in force",
   removed: "removed",
-};
+} satisfies Record<CriterionMark, string>;
 
 /** One criterion: its mark, its id and words, and under them what is known of it. */
 export function CriterionRow(props: {

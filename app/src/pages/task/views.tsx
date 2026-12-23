@@ -1,8 +1,8 @@
 /** The views of a task beside its timeline, as the tabs under its head: Evidence and Documents. */
 import type { ReactNode } from "react";
 import { Criteria } from "./criteria.tsx";
-import type { EvidenceData } from "./depth-reads.ts";
-import { type TaskView, useTaskPlace } from "./place.ts";
+import type { EvidenceData } from "./evidence-reads.ts";
+import { type TaskView, useTaskPlace, VIEWS } from "./place.ts";
 import type { TaskData } from "./reads.ts";
 
 interface ViewTab {
@@ -14,11 +14,11 @@ interface ViewTab {
   readonly hint?: string;
 }
 
-const LABELS: Record<TaskView, string> = {
+const LABELS = {
   timeline: "Timeline",
   evidence: "Evidence",
   documents: "Documents",
-};
+} satisfies Record<TaskView, string>;
 
 /** What shows that the task did what was asked: its criteria, each with what is known of it. */
 function Evidence(props: {
@@ -66,9 +66,7 @@ export function useViews(
   return {
     value: open?.value ?? LABELS.timeline,
     onChange: (label: string) => {
-      const view = (Object.keys(LABELS) as TaskView[]).find(
-        (one) => LABELS[one] === label,
-      );
+      const view = VIEWS.find((one) => LABELS[one] === label);
       if (view !== undefined) go({ view });
     },
     more,

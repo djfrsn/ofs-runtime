@@ -264,26 +264,26 @@ describe("a task started without criteria in a factory that has them proposed", 
   });
 });
 
-describe("the control room's read of a task's criteria", () => {
-  /** What `GET /api/task/<id>/evidence` answers over the home as it is. */
-  async function evidenceOf(w: { home: string; taskId: string }) {
-    const reader = new ReadHome({ env: personEnv({ OFS_HOME: w.home }) });
-    const server = await startUiServer({
-      home: reader,
-      port: 0,
-      webRoot: PAGE_ROOT,
-    });
-    try {
-      return await json<TaskEvidenceResponse>(
-        server.port,
-        `/api/task/${w.taskId}/evidence`,
-      );
-    } finally {
-      await server.close();
-      reader.close();
-    }
+/** What `GET /api/task/<id>/evidence` answers over the home as it is. */
+async function evidenceOf(w: { home: string; taskId: string }) {
+  const reader = new ReadHome({ env: personEnv({ OFS_HOME: w.home }) });
+  const server = await startUiServer({
+    home: reader,
+    port: 0,
+    webRoot: PAGE_ROOT,
+  });
+  try {
+    return await json<TaskEvidenceResponse>(
+      server.port,
+      `/api/task/${w.taskId}/evidence`,
+    );
+  } finally {
+    await server.close();
+    reader.close();
   }
+}
 
+describe("the control room's read of a task's criteria", () => {
   it("says the proposal while it waits, and after the answer the list in force with what happened to each", async () => {
     const w = await start();
     const before = await evidenceOf(w);
