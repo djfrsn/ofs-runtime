@@ -51,7 +51,8 @@
   line-height: var(--ofs-line-single);
 }
 
-.ofs-stage-tile {
+/* Smaller than the kit's tile, whose six tints it takes (`kit-tile` in `icon.css`). */
+.ofs-stages .ofs-stage-tile {
   display: flex;
   width: var(--ofs-size-stage-tile);
   height: var(--ofs-size-stage-tile);
@@ -66,36 +67,6 @@
 .ofs-stage-tile > .kit-icon {
   width: var(--ofs-size-banner-icon);
   height: var(--ofs-size-banner-icon);
-}
-
-.ofs-stage-tile[data-tint="1"] {
-  background: var(--ofs-tile-teal-wash);
-  color: var(--ofs-tile-teal);
-}
-
-.ofs-stage-tile[data-tint="2"] {
-  background: var(--ofs-tile-sand-wash);
-  color: var(--ofs-tile-sand);
-}
-
-.ofs-stage-tile[data-tint="3"] {
-  background: var(--ofs-tile-plum-wash);
-  color: var(--ofs-tile-plum);
-}
-
-.ofs-stage-tile[data-tint="4"] {
-  background: var(--ofs-tile-slate-wash);
-  color: var(--ofs-tile-slate);
-}
-
-.ofs-stage-tile[data-tint="5"] {
-  background: var(--ofs-tile-blue-wash);
-  color: var(--ofs-tile-blue);
-}
-
-.ofs-stage-tile[data-tint="6"] {
-  background: var(--ofs-tile-rose-wash);
-  color: var(--ofs-tile-rose);
 }
 
 /* A name that does not fit is cut, and whole in its title: the words after it keep their line. */

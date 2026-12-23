@@ -66,7 +66,7 @@ export const StageRow = (props: {
   const icon = endIcon(end);
   return (
     <li className="ofs-stage-row" data-end={end}>
-      <span className="ofs-stage-tile" data-tint={tintOf(name)}>
+      <span className="kit-tile ofs-stage-tile" data-tint={tintOf(name)}>
         <RecordIcon name="stage" />
       </span>
       <code className="ofs-stage-name" title={name}>
