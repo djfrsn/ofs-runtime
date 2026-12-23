@@ -27,6 +27,15 @@ export function taskBranchName(taskId: string, ticket?: string): string {
 }
 
 /**
+ * The branch of a task started for an item its runtime claimed (docs/execution.md, "Work sources
+ * and the claim"): the item's ticket and nothing of this machine, so every runtime that starts a
+ * task for the item pushes the same ref, and the forge refuses the second one's commits.
+ */
+export function claimedBranchName(ticket: string): string {
+  return `ofs/${ticket}`;
+}
+
+/**
  * The branch name the task's `task.created` records, or undefined for a task created before this
  * version. A provider that makes branches then falls back to `taskBranchName(taskId)`, which is
  * the name every task had before the key went into it.
