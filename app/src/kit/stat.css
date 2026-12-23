@@ -77,3 +77,8 @@
   font-variant-numeric: var(--ofs-numeric-in-place);
   overflow-wrap: anywhere;
 }
+
+/* A number that nothing counts yet. */
+.ofs-stat[data-off] :is(.ofs-stat-label, .ofs-stat-value, .ofs-stat-note) {
+  color: var(--ofs-ink-disabled);
+}

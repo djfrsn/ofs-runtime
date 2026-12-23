@@ -37,6 +37,12 @@ export const STAT_WORDS_STATES: readonly BenchState[] = [
     draw: () => <Stat label="Pass rate" value={null} note="No verdict yet" />,
   },
   {
+    name: "Not built yet",
+    draw: () => (
+      <Stat label="Scorer cost" value={null} notBuilt note="Not counted yet" />
+    ),
+  },
+  {
     name: "A note while loading",
     draw: () => (
       <Stat

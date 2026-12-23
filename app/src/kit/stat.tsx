@@ -66,13 +66,33 @@ export function Stat(props: {
   readonly name?: string;
   /** One line of words under the value: what it is counted over. */
   readonly note?: string;
+  /** A number of the design that nothing counts yet: a dash, off, at its place. */
+  readonly notBuilt?: boolean;
   readonly change?: Change;
   readonly tasks?: Tasks;
   readonly state?: DataState;
   readonly holds?: readonly ("change" | "tasks")[];
 }) {
   const { label, value, unit, change, tasks, state = READY } = props;
-  const { holds = [], name, note } = props;
+  const { holds = [], name, note, notBuilt = false } = props;
+  if (notBuilt)
+    return (
+      <div
+        className="ofs-stat"
+        role="group"
+        aria-label={label}
+        aria-disabled
+        data-off
+        title="Not built yet"
+      >
+        <span className="ofs-stat-label">{label}</span>
+        <span className="ofs-stat-value">
+          <span aria-hidden="true">–</span>
+          <span className="kit-spoken">not built yet</span>
+        </span>
+        {note !== undefined && <span className="ofs-stat-note">{note}</span>}
+      </div>
+    );
   const ready = state.kind === "ready";
   const loading = state.kind === "loading";
   return (
