@@ -131,6 +131,63 @@ Four things of the design are not there, or not as the design has them:
   holds no slot, and not what each waits for. The line says that, and is absent when there are none.
 - A link from each count of a factory's card to its tasks in that state. The Tasks page is not built.
 
+### Self-improvement
+
+The page of one factory at `/<factory>/improvement`: what repeats in its log, and the changes proposed
+from it. It reads what **Improve** of `ofs ui` reads (`GET /api/improve` and, for an open record,
+`GET /api/improve/proposal/<id>`) and changes nothing. Beside its title is **Run now**, which shows
+the command that starts a proposal for the first candidate nobody has proposed on yet
+(`ofs improve --pattern <id> --factory <name>`); without such a candidate it is off and says so. From
+top to bottom the page has:
+
+- **Proposals**, with how many are to review, in three groups: **To review** (a proposal a person has
+  not merged or dismissed), **In flight** (switched off) and **Done** (merged, dismissed and refused),
+  newest first. A row has the first sentence of what the proposal says (its pattern's label when it
+  said nothing), and under it, in italics, its id, how many signals of how many tasks stand behind it
+  and its pattern; then its state in words, an icon when it is kept as a branch, and how long ago it
+  was started. A row opens in place to its record, and the address then names it
+  (`?proposal=<id>`), so it can be sent to somebody: what it says, where it is kept, its cost, who
+  started it, what the runtime's check refused, each change with what it is expected to prevent, the
+  command that shows the diff, the signals behind it (each leads to its event in the timeline of its
+  task), and the commands of its benchmarks. Under **Your answer** an open proposal has the command
+  that dismisses it; merging is done where the branch is. What an agent wrote is drawn as text.
+  Ten rows of a group are shown, and a button shows all of them.
+- **Patterns**, with how many are candidates and how many signals were counted: a row for each,
+  candidates first, with its label, its signals and tasks, its stage and worker, and one of
+  **Candidate**, **Proposal open** and **Under the threshold**. A row opens to its counts against the
+  thresholds (as bars while it is under them), its first and last signal, the members of a roll-up,
+  the proposals open on it (each opens above) and, for a candidate without one, the command that
+  starts a proposal (`?pattern=<id>`). Five are shown, and a button shows all. Under them is the
+  rule that makes a pattern a candidate, and how many signals were left out and why.
+- **Cost of the loop**, which is not summed anywhere yet: it says that each proposal's record has its
+  own cost.
+- **Settings**: `minSignals` and `minTasks` as the factory's `x-ofs.improve` has them, to read.
+
+While the pointer or the keyboard is in a list, rows that come or go wait until it leaves, and the
+card says how many changes wait. A number that changes moves nothing. A row is 67 pixels from the
+next, its tile 30 square, and the cards are 16 apart.
+
+Drawn switched off, with the tooltip "Not built yet":
+
+| Control | Where | What it will do |
+| --- | --- | --- |
+| **In flight** | The groups of Proposals | The changes that are being tested against past tasks before a person sees them |
+| **Approve** | An open proposal, under "Your answer" | Merge the proposal from the page |
+| **Send back** | The same | Return it to the loop with a reason |
+| **Show cost** | Cost of the loop | What the loop has spent, by day |
+| **Open in editor** | Settings | Change the thresholds from the page |
+
+A row of Proposals has one field more than `ofs ui` reads: `evidence`, `{ signals, tasks }`, how many
+events and how many different tasks the proposal's changes name. It is optional, so an older server's
+answer is still read; without it the line has the id and the pattern alone.
+
+Not there, because the runtime does not have it yet: the comparison of a proposal against past tasks
+(and so the preview of what applying it would do, a judge's verdict and the mark of thin evidence);
+proposals of other kinds than a change to the factory's files (a request to the product, a note about
+the machine); the search over proposals; the sums of what the loop cost; and a link from a pattern to
+its tasks, since the Tasks page is not built. The design's bar that asks for an approval across the top
+of the page is not drawn: the list of what is to review is first on the page instead.
+
 The other pages are not built yet: each says where `ofs ui` has what will be there, and Settings, which
 `ofs ui` does not have, that a factory's settings are in its files.
 

@@ -260,7 +260,7 @@ describe("the design's sizes, in a window 1332 by 836", () => {
   });
 });
 
-/** Writes an event to a task of the fixture's docs-site, as a running task would. */
+/** Ends a task of the fixture's docs-site once more: the page reads its report again when a task ends. */
 function appendToDocs(): void {
   const entry = served()
     .home.factories()
@@ -276,8 +276,8 @@ function appendToDocs(): void {
       task,
       [
         {
-          type: "error",
-          payload: { during: "a browser test", message: "new" },
+          type: "task.failed",
+          payload: { reason: "a browser test", step: "proof" },
         },
       ],
       { runId: rootRunId(task) },
