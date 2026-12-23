@@ -11,6 +11,7 @@
 import {
   type DrawnEdge,
   type DrawnNode,
+  gateWidth,
   type Drawing,
   METRICS,
   type NodeKind,
@@ -102,6 +103,14 @@ function moved(laid: Laid, dx: number, dy: number): Laid {
 
 const startId = (scope: string) => `start:${scope}`;
 const endId = (scope: string) => `end:${scope}`;
+/** The blueprint's own Start is the wide box with two lines; every other Start and End is narrow. */
+function terminalSize(kind: "start" | "end", nested: boolean) {
+  const { startW, startH, endW, nodeH } = METRICS;
+  return kind === "start" && !nested
+    ? { w: startW, h: startH }
+    : { w: endW, h: nodeH };
+}
+
 export const stageId = (stage: string) => `stage:${stage}`;
 export const gateId = (stage: string, gate: string) => `gate:${stage}/${gate}`;
 /** The id of the transition that is number `index` of `source`: a stage, or `start`. */
@@ -144,9 +153,9 @@ class Builder {
         id: kind === "start" ? startId(name) : endId(name),
         kind,
         label: kind === "start" ? "Start" : "End",
-        port: nested,
-        w: nested ? 0 : METRICS.nodeW,
-        h: nested ? 0 : METRICS.nodeH,
+        port: false,
+        lowered: nested,
+        ...terminalSize(kind, nested),
       });
 
     const edges: Edge[] = [];
@@ -169,8 +178,8 @@ class Builder {
           gate: gate.name,
           label: gate.name,
           port: false,
-          w: METRICS.nodeW,
-          h: METRICS.nodeH,
+          w: gateWidth(gate.name),
+          h: METRICS.gateH,
         });
         link(tail, node, {
           id: `link:${id}`,

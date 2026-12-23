@@ -69,12 +69,18 @@ export interface Drawing {
 }
 
 /**
- * Every size of the drawing. A node is as high as `--ofs-size-node` (a test holds the two
- * together) and as wide as the design's node at 100%.
+ * Every size of the drawing, at 100%: the design's boards. A stage is 232 by 36. The blueprint's
+ * own Start is wider and has a second line, for who orchestrates it; every other Start and End is
+ * narrower than a stage. A gate is a pill, lower than a box and as wide as its words.
  */
 export const METRICS = {
-  nodeW: 264,
-  nodeH: 34,
+  nodeW: 232,
+  nodeH: 36,
+  startW: 264,
+  startH: 52,
+  endW: 168,
+  gateH: 28,
+  gateMinW: 168,
   /** Between two boxes of one row, and between two rows. */
   colSpace: 40,
   rowSpace: 28,
@@ -86,7 +92,7 @@ export const METRICS = {
   scopeSide: 32,
   scopeFoot: 20,
   /** A scope's first row stands this much lower, under the name on its card's edge. */
-  portRise: 16,
+  portRise: 20,
   /** How far a transition of a stage to itself reaches out. */
   selfReach: 16,
   /** Around the whole drawing: room for the ring of a selected node and the mark of a task. */
@@ -111,4 +117,14 @@ export function contains(outer: Box, inner: Box): boolean {
     inner.x + inner.w <= outer.x + outer.w &&
     inner.y + inner.h <= outer.y + outer.h
   );
+}
+
+/**
+ * How wide a gate's pill is: its icon, its name in the fixed-width face at 7.2 a letter, and the
+ * words "Human gate". Counted, never measured, so the same name is always as wide; a name too long
+ * for a stage's width is cut where it is drawn.
+ */
+export function gateWidth(name: string): number {
+  const { gateMinW, nodeW } = METRICS;
+  return Math.min(nodeW, Math.max(gateMinW, Math.round(133.6 + 7.2 * name.length)));
 }
