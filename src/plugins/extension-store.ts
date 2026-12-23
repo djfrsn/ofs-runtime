@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import { ofsHome } from "../exec/home.js";
+import type { UnpublishableEvent } from "../published/read.js";
 import type { PluginRecord } from "./protocol.js";
 
 const SCHEMA = `
@@ -24,7 +25,8 @@ CREATE TABLE IF NOT EXISTS deliveries (
   paused_at TEXT,
   last_error TEXT,
   last_at TEXT,
-  last_ms INTEGER
+  last_ms INTEGER,
+  skipped TEXT
 );
 CREATE TABLE IF NOT EXISTS records (
   plugin TEXT NOT NULL,
@@ -39,6 +41,20 @@ CREATE TABLE IF NOT EXISTS records (
 CREATE INDEX IF NOT EXISTS records_by_task ON records (task, time);
 `;
 
+/** The events passed over because they cannot be published, as one column holds them. */
+const skippedSchema = z.object({
+  count: z.number(),
+  last: z.object({
+    id: z.string(),
+    type: z.string(),
+    /** Its number in the factory's log. */
+    seq: z.number(),
+    reason: z.string(),
+    /** When it was skipped. */
+    at: z.string(),
+  }),
+});
+
 const deliveryRow = z.object({
   cursor: z.string().nullable(),
   delivered: z.number(),
@@ -48,11 +64,13 @@ const deliveryRow = z.object({
   last_error: z.string().nullable(),
   last_at: z.string().nullable(),
   last_ms: z.number().nullable(),
+  // Absent in a store from before events were skipped that was only read since.
+  skipped: z.string().nullable().default(null),
 });
 
 /** How far one plugin has been delivered one factory's events, and how that went. */
 export interface DeliveryState {
-  /** The cursor of the last event of the last delivery it answered. */
+  /** The cursor of the last event that was delivered and answered, or skipped. */
   cursor?: string;
   /** Events delivered and answered, in all. */
   delivered: number;
@@ -67,6 +85,8 @@ export interface DeliveryState {
   /** When the last delivery was answered, and how long the plugin took for it. */
   lastAt?: string;
   lastMs?: number;
+  /** How many events were skipped because they cannot be published, and the last of them. */
+  skipped?: z.infer<typeof skippedSchema>;
 }
 
 const recordRow = z.object({
@@ -125,6 +145,8 @@ function stateOf(row: z.infer<typeof deliveryRow>): DeliveryState {
   if (row.last_error !== null) state.lastError = row.last_error;
   if (row.last_at !== null) state.lastAt = row.last_at;
   if (row.last_ms !== null) state.lastMs = row.last_ms;
+  if (row.skipped !== null)
+    state.skipped = skippedSchema.parse(JSON.parse(row.skipped));
   return state;
 }
 
@@ -139,8 +161,19 @@ export class ExtensionStore {
   static open(factoryId: string, env: NodeJS.ProcessEnv): ExtensionStore {
     const db = new DatabaseSync(fileOf(factoryId, env), { timeout: 5000 });
     db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;");
-    db.exec(`BEGIN IMMEDIATE;${SCHEMA}COMMIT;`);
-    return new ExtensionStore(db);
+    const store = new ExtensionStore(db);
+    store.atOnce(() => {
+      db.exec(SCHEMA);
+      const column = db
+        .prepare(
+          "SELECT 1 FROM pragma_table_info('deliveries') WHERE name = 'skipped'",
+        )
+        .get();
+      // A store from before events were skipped.
+      if (column === undefined)
+        db.exec("ALTER TABLE deliveries ADD COLUMN skipped TEXT");
+    });
+    return store;
   }
 
   /**
@@ -175,15 +208,70 @@ export class ExtensionStore {
       : stateOf(deliveryRow.parse(row));
   }
 
-  /** Keeps the records of an answered delivery and moves the cursor past it, as one step. */
+  /** Does `work` whole or not at all. */
+  private atOnce(work: () => void): void {
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      work();
+      this.db.exec("COMMIT");
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
+  /**
+   * Counts events that were passed over, in the step that moves the cursor past them. One that was
+   * counted before is not counted again: the numbers of the log only grow.
+   */
+  private countSkipped(
+    plugin: string,
+    skipped: readonly UnpublishableEvent[],
+    at: string,
+  ): void {
+    const before = this.delivery(plugin).skipped;
+    const fresh = skipped.filter(({ seq }) => seq > (before?.last.seq ?? 0));
+    const last = fresh.at(-1);
+    if (last === undefined) return;
+    const count = (before?.count ?? 0) + fresh.length;
+    this.db
+      .prepare("UPDATE deliveries SET skipped = ? WHERE plugin = ?")
+      .run(JSON.stringify({ count, last: { ...last, at } }), plugin);
+  }
+
+  /** Moves the cursor past events that cannot be published, with none to deliver among them. */
+  skip(
+    plugin: string,
+    cursor: string,
+    skipped: readonly UnpublishableEvent[],
+  ): void {
+    this.atOnce(() => {
+      this.db
+        .prepare(
+          `INSERT INTO deliveries (plugin, cursor) VALUES (?, ?)
+           ON CONFLICT (plugin) DO UPDATE SET cursor = excluded.cursor`,
+        )
+        .run(plugin, cursor);
+      this.countSkipped(plugin, skipped, new Date().toISOString());
+    });
+  }
+
+  /**
+   * Keeps the records of an answered delivery, moves the cursor past it and counts the events that
+   * were left out of it, as one step.
+   */
   commit(
     plugin: string,
-    delivered: { cursor: string; events: number; ms: number },
+    delivered: {
+      cursor: string;
+      events: number;
+      ms: number;
+      skipped: readonly UnpublishableEvent[];
+    },
     records: readonly PluginRecord[],
   ): void {
     const at = new Date().toISOString();
-    this.db.exec("BEGIN IMMEDIATE");
-    try {
+    this.atOnce(() => {
       const put = this.db.prepare(
         `INSERT INTO records (plugin, record, id, task, time, body, stored_at)
          VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -211,11 +299,8 @@ export class ExtensionStore {
              last_ms = excluded.last_ms`,
         )
         .run(plugin, delivered.cursor, delivered.events, at, delivered.ms);
-      this.db.exec("COMMIT");
-    } catch (error) {
-      this.db.exec("ROLLBACK");
-      throw error;
-    }
+      this.countSkipped(plugin, delivered.skipped, at);
+    });
   }
 
   /** Counts a failed delivery: the cursor stays, and the plugin waits or, after too many, is paused. */
