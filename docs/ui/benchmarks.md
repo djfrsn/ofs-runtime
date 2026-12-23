@@ -65,7 +65,7 @@ Why the page queues nothing: a benchmark runs agents, the control room's server 
 task ([`ui.md`](../ui.md#security-model)), and the runner, the one process that could take a
 queued benchmark between tasks, has no queue for one. The board's "Queues behind 1 interactive
 run" and its **Running** rows need that queue and a record of a run that has not ended
-([`D-acting-elsewhere-8`](../decisions/acting-elsewhere.md)).
+(`D-acting-elsewhere-8`).
 
 Drawn switched off, with "Not built yet": **Run name** (a run is named `b-…` when it starts),
 **Factory commit** (a run reads the factory's files as they are on this machine), **Add
