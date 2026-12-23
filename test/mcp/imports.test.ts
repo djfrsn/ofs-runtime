@@ -39,6 +39,8 @@ const FORBIDDEN = [
   "runtime/improve.ts",
   "improve/propose.ts",
   "improve/record-write.ts",
+  // Installing and enabling a plugin (docs/plugins.md): the CLI only.
+  "plugins/store.ts",
 ];
 
 /** Every relative module reached from `entries`: static `from`, bare `import '…'` and dynamic `import('…')`. */

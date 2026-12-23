@@ -25,4 +25,8 @@ export const NOT_BUILT = {
     next: "The settings of a factory are in its files.",
     command: undefined,
   },
+  "new-task": {
+    next: "A task is started in your terminal.",
+    command: 'ofs run "<request>"',
+  },
 } satisfies Record<PageId, Today>;

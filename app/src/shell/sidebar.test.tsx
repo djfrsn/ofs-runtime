@@ -75,7 +75,7 @@ test("a factory's pages are drawn in the design's order, each with its count; on
         row.querySelector("button")?.getAttribute("aria-disabled"),
     ]);
   expect(rows).toEqual([
-    ["New task", "true"],
+    ["New task", `${shop}/new-task`],
     ["Tasks2 tasks wait for you", `${shop}/tasks`],
     ["Blueprint", `${shop}/blueprint`],
     ["Workers", "true"],

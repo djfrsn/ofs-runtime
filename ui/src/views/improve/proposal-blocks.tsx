@@ -161,7 +161,11 @@ function DiffCommand(props: {
       />
       {data.diffIn === undefined ? null : (
         <p className="m-0 mt-3xs text-sm break-all text-muted">
-          in <span className="font-mono">{data.diffIn}</span>
+          {data.diffIn === "repository" ? (
+            "in the repository's folder"
+          ) : (
+            <RecordFolder folder={data.recordFolder} />
+          )}
         </p>
       )}
     </>
@@ -195,6 +199,17 @@ export function Diff(props: { readonly data: ImproveProposalResponse }) {
   );
 }
 
+/** Where the files of a proposal's record are: the page names no folder of the machine. */
+function RecordFolder(props: { readonly folder: string }) {
+  return (
+    <>
+      in the folder of the proposal&apos;s record,{" "}
+      <span className="font-mono">{props.folder}</span> under the runtime&apos;s
+      home
+    </>
+  );
+}
+
 export function Bench(props: { readonly data: ImproveProposalResponse }) {
   const { data } = props;
   const { commands, note } = data.bench;
@@ -208,7 +223,8 @@ export function Bench(props: { readonly data: ImproveProposalResponse }) {
         <>
           <p className="m-0 text-sm">
             These commands compare the current factory with the proposed one.
-            Each run spends model credit, so you start them:
+            Each run spends model credit, so you start them,{" "}
+            <RecordFolder folder={data.recordFolder} />:
           </p>
           {commands.map((command) => (
             <CommandBox

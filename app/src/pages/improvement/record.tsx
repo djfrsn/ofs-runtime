@@ -20,7 +20,7 @@ import {
   type ProposalData,
   proposalQuery,
 } from "./reads.ts";
-import { nameOf, namesPath, recordsCommand } from "./words.ts";
+import { inRecord, inRepository, nameOf, namesPath } from "./words.ts";
 
 const text = (value: string): Value => ({ type: "text", text: value });
 
@@ -133,23 +133,12 @@ function Diff({ data }: { readonly data: ProposalData }) {
         <Text kind="code" text={diff} />
       </Part>
     );
-  if (diffCommand === undefined) return null;
-  // A patch is read by its place on the machine, which the page does not show.
-  if (namesPath(diffCommand))
-    return (
-      <Part title="Diff">
-        <Text text="The record holds no diff. The change is a patch file in a folder of the machine the runtime is on, which this page does not show. The record says where; print it in your terminal:" />
-        <Command command={recordsCommand(data.factory.name)} />
-      </Part>
-    );
+  if (diffCommand === undefined || namesPath(diffCommand)) return null;
+  const place = diffIn === "record" ? inRecord(data) : inRepository(diffIn);
   return (
     <Part title="Diff">
       <Text
-        text={
-          diffIn === undefined
-            ? "The record holds no diff. Read it in your terminal:"
-            : "The record holds no diff. Read it in your terminal, in the repository's folder:"
-        }
+        text={`The record holds no diff. Read it in your terminal${place}:`}
       />
       <Command command={diffCommand} />
     </Part>
@@ -182,25 +171,19 @@ function Signals(props: {
 
 function Bench({ data }: { readonly data: ProposalData }) {
   const { note } = data.bench;
+  // A server of an older version sends commands with folders of its machine: those are not shown.
   const commands = data.bench.commands.filter((one) => !namesPath(one));
-  const left = data.bench.commands.length - commands.length;
-  if (data.bench.commands.length === 0 && note === undefined) return null;
+  if (commands.length === 0 && note === undefined) return null;
   return (
     <Part title="Compare on the benchmark">
       {commands.length > 0 && (
-        <Text text="These run agents and spend allowance, so they are yours to start:" />
+        <Text
+          text={`These compare the factory as it is with the proposed one. They run agents and spend allowance, so they are yours to start${inRecord(data)}:`}
+        />
       )}
       {commands.map((command) => (
         <Command key={command} command={command} />
       ))}
-      {left > 0 && (
-        <>
-          <Text
-            text={`The record holds ${left === 1 ? "1 command" : `${left} commands`} for running the benchmark on the factory as it is and as proposed. They run agents and spend allowance, so they are yours to start, and they name folders of the machine the runtime is on, which this page does not show. Print the record in your terminal:`}
-          />
-          <Command command={recordsCommand(data.factory.name)} />
-        </>
-      )}
       {note !== undefined && <Text look="note" text={note} />}
     </Part>
   );

@@ -64,6 +64,10 @@ const PATHS = {
   funnel: "M2.67 3.33h10.66l-4 5v4.34l-2.66 1V8.33z",
   pencil: "M2.67 13.33l.66-2.66 7.34-7.34 2 2-7.34 7.34zM9.33 4.67l2 2",
   file: "M4 1.67h5l3 3v9.66H4zM9 1.67v3h3",
+  // A sheet with its corner folded, and a folder with its tab: what the request box of New task
+  // names a file and a repository with.
+  document: "M4 2h5.33L12 4.67V14H4zM9.33 2v2.67H12",
+  folder: "M2.33 4.33h4L7.67 6h6v6.67H2.33z",
 };
 
 export type IconName = keyof typeof PATHS;

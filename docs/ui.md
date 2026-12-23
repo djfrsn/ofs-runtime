@@ -75,8 +75,8 @@ runner is online, which opens what that means and the command that starts one; t
 version. While the page does not hear of changes it says so there ("Paused since 10:42 · retrying").
 
 **Drawn and not built yet.** These are where the design has them, greyed, with the tooltip "Not
-built yet", and lead nowhere: the search beside the Dashboard, and in every factory New task,
-Workers, Automations, Scorers and Factory definition.
+built yet", and lead nowhere: the search beside the Dashboard, and in every factory Workers,
+Automations, Scorers and Factory definition.
 
 The frame reads two routes of its own besides `/api/overview`, both only after the overview has
 answered, so nothing new is asked before the frame is drawn: `GET /api/frame` (the version, the
@@ -86,7 +86,7 @@ it). The second loads every factory's files: with six registered copies of this 
 factory it took 108 ms the first time and 17 to 21 ms after. The page asks for it when it opens,
 when its stream connects or a factory becomes readable, and otherwise every five minutes.
 
-The first page that is built is the **Dashboard**. From top to bottom it has:
+The first page that is built is the **Dashboard**; [New task](#new-task) is built too. From top to bottom it has:
 
 - **Its title**, with a button **Add a factory** that shows the command to register one.
 - **The runner**: whether one is alive (a green dot with a faint ring while it is), a pip for each slot
@@ -290,12 +290,12 @@ top to bottom the page has:
   (`?proposal=<id>`), so it can be sent to somebody: what it says, where it is kept, its cost, who
   started it, what the runtime's check refused, each change with what it is expected to prevent, the
   command that shows the diff, the signals behind it (each leads to its event in the timeline of its
-  task), and where the commands of its benchmarks are. Under **Your answer** an open proposal has the command
+  task), and the commands of its benchmarks. Under **Your answer** an open proposal has the command
   that dismisses it; merging is done where the branch is. What an agent wrote is drawn as text.
-  The page shows no folder of the machine the runtime is on, though the server's answer names some:
-  the repository goes by its name, the diff is read "in the repository's folder", a patch file goes
-  by its name, and the commands of the benchmark, which are made of such folders, are in the record,
-  which `ofs improve list --json` prints.
+  No folder of the machine the runtime is on is shown, and the server sends none: the repository
+  goes by its name and the diff is read "in the repository's folder"; a patch file goes by its name,
+  and it and the commands of the benchmark are run in the folder of the proposal's record, which is
+  named by its path from the runtime's home (`factories/<factory>/improve/<proposal>`).
   Ten rows of a group are shown, and a button shows all of them.
 - **Patterns**, with how many there are and how many signals were counted: a row for each,
   candidates first, with its label, its signals and tasks, its stage and worker, and one of
@@ -458,6 +458,69 @@ changes, and on return to the window.
 of that file; per verdict `title`; `tasksScored` by week; per run row `endedAt`, `costUsd`,
 `suiteSlug`; per trial `judgePassed` and `timedOut`; and with `?factory=<id>` `suites`, each with
 its tasks and its configurations, whose `parts` give each override apart.
+
+### New task
+
+**New task** (`/<factory>/new-task`) is where a person writes what a task of that factory should do.
+The control room starts nothing yet, so what comes of the page is the command to copy: `ofs run`
+with what was entered, written again at every keystroke. It asks the server for nothing of its own;
+the repository in its box is from the overview the frame already has.
+
+In the middle of the page, under the title "Start a new factory task", stands a box for the
+request, and under it a row of small controls:
+
+- **+** attaches a document. A page cannot learn where a file a person chooses is on the disk, so
+  the path is typed, as the terminal would find it. Only `.html`, `.htm`, `.md` and `.txt` are
+  taken, as `--attach` takes them, and each path once. An attached file is a mark over the text of
+  the request, with a cross that takes it away.
+- At the end, the button that will start the task. The design has the words "Runs on this machine"
+  before it; they are left out, and nothing stands in their place.
+
+While nothing is written the page is the design's alone: the title, the box, the suggestions and
+the drawing. With the first word of a request, three fields the design does not have come under the
+suggestions, each a flag of `ofs run`: **Ticket** (`--ticket`), **Name** (`--name`) and **Criteria
+file** (`--criteria`, a path, typed for the same reason), and under them the command, with a button
+that copies it. Nothing the design has moves when they come; they come at once, with no animation. They go again when
+the request is emptied and no field holds a value; a field that holds one keeps them. A key or a
+name that `ofs run` would refuse is marked where it is typed, in the runtime's own rules
+([`cli.md`](cli.md)); the page cannot know whether a file exists. While there is no request, or a
+field is marked, there is no command, and a line says what is missing. The keyboard goes from the
+request through the box's controls and the suggestions to the fields, and then to the button that
+copies.
+
+The command names the factory by its id (`--factory`), and leaves out every flag whose field is
+empty. Each argument is quoted for a POSIX shell (sh, bash, zsh): a plain word stands as it is, and
+anything else in single quotes, so nothing in a request is expanded or run. A value that begins
+with a dash is joined to its flag (`--name='-x'`), and a request that begins with one stands last,
+after `--`. The space around a field is left out. The flags the design shows nothing for
+(`--stage`, `--risk`, `--effort`, `--onto`, `--detach`, `--json`) are not on the page: add them to
+the command by hand.
+
+At 1332 pixels wide the title is 120 under the top bar, the box is 680 wide and 144.5 high in the
+middle of the page area, its controls are 32 high, the suggestions are 16 under it and 32 high, and
+the drawing of a factory, 416 by 240, stands on the foot of the window. The fields and a command of
+one line end over the drawing; a longer command pushes it down, and the page scrolls.
+
+Drawn where the design has it, switched off, with the tooltip "Not built yet":
+
+| Control | Where | What it will do |
+| --- | --- | --- |
+| **Start task** (the arrow) | The end of the box | Start the task from the page. It is off however much is written; the command under the fields is what starts the task |
+| **Templates** (the T) | The row of controls | List the factory's templates. A factory has no templates, and `ofs run` no flag for one |
+| **Fix a bug**, **Add a setting**, **Write docs** | Under the box | The design's examples of a template: none of them exists in any factory |
+| The repository | The row of controls | Choose the repository the task works on. `ofs run` has no flag for it. It shows the short name of the factory's first repository (the last part of `org/name`) and how many more there are, with every whole name as its title; "not known" when the factory names none, and "loading" until the server has answered |
+
+Not there, or not as the design has it:
+
+- The list of templates that opens from the T, and the mark "Template: …" in the box: with no
+  templates there is nothing to open or to mark. The mark's look is the one an attached file has.
+- A plan by the foreman before the task starts. The runtime has none.
+- The **+** opens a place to type a path and not the system's file chooser.
+- A factory that cannot run, or whose files do not validate, has the same page: `ofs run` refuses
+  such a factory itself, with the reason.
+
+The other pages are not built yet: each says where `ofs ui` has what will be there, and Settings, which
+`ofs ui` does not have, that a factory's settings are in its files.
 
 Its addresses are `/<factory>/<page>`, where `<factory>` is the factory's id, and deeper:
 `/<factory>/tasks/<task>` and `/<factory>/tasks/<task>/events/<event>`. An address of the page
@@ -915,10 +978,13 @@ and when it was started. Opening one (`?proposal=<id>`, so it can be linked to) 
 - each **change**: the file, what changed, what it is expected to prevent, and the pattern and the
   event ids behind it — each event id a link to that task's timeline at that event;
 - the **diff**: the text when the record holds one, otherwise the command that reads it
-  (`git diff <base>...<branch>`, or `cat <patch file>`) with a copy button. The server never runs
-  git for a diff;
-- the exact **`ofs bench`** commands that compare the current factory with the proposed one, each
-  with a copy button — or the record's note that the factory has no suite;
+  (`git diff <base>...<branch>`, run in the repository's folder, or `cat proposal.patch`, run in
+  the folder of the proposal's record) with a copy button. The server never runs git for a diff;
+- the **`ofs bench`** commands that compare the current factory with the proposed one, each
+  with a copy button, as they are run in the folder of the proposal's record, which is named by
+  its path from the runtime's home (`factories/<factory>/improve/<proposal>`): the factory by its
+  registered name, the proposed one and the reports by their paths from that folder. Or the
+  record's note that the factory has no suite;
 - for an open proposal, `ofs improve dismiss <id> --factory <name>`, with the note that **only a
   person runs it**;
 - for a refused one, every reason the runtime gave, turn by turn, and that nothing was kept.
@@ -1092,8 +1158,13 @@ The control room is a read-only window for the person at this computer. What it 
   writes a record (the import test checks this). The one git command it runs is the read-only
   `git merge-base` that says whether a proposal's commit is in the repository's current branch;
   diffs are never run, only shown as a command to copy. A proposal record holds paths of this
-  machine (the repository, the worktree, the patch file) and the view shows them, as the task view
-  shows a workspace path.
+  machine (the repository, the worktree, the patch file, the commands of its benchmark); the
+  answers hold none of them: the repository and the patch file go by their names, the commands
+  are made again to be run in the repository's folder or in the folder of the proposal's record,
+  and that folder is named from the runtime's home. The answer about one task
+  (`GET /api/task/<id>`) is the one that names folders of this machine, the task's workspace and
+  the worktree of each of its repositories; `test/ui/no-paths.test.ts` asks every route and holds
+  it to that.
 - **No CORS header**, and these on every response: `Content-Security-Policy: default-src 'self';
   script-src 'self'; style-src 'self'; ... frame-src 'self'; frame-ancestors 'none'` (no inline
   script or style; the only thing it may frame is a document of its own), `X-Content-Type-Options:

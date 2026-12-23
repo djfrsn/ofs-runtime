@@ -132,6 +132,7 @@ function BuiltPage(props: {
       rest={at.rest}
     />
   );
+  if (entry.bare && data !== undefined) return page;
   if (data?.crumbs !== undefined && data.crumbs(at).length > 0) return page;
   return (
     <Titled title={title} page={data}>

@@ -15,7 +15,7 @@ const { on, served, factory } = servedShell();
 
 /** The pages of a factory in the sidebar's order; one without an address is drawn and not built. */
 const PAGES: [label: string, page: string | undefined][] = [
-  ["New task", undefined],
+  ["New task", "new-task"],
   ["Tasks", "tasks"],
   ["Blueprint", "blueprint"],
   ["Workers", undefined],
@@ -27,6 +27,9 @@ const PAGES: [label: string, page: string | undefined][] = [
   ["Factory definition", undefined],
   ["Factory settings", "settings"],
 ];
+
+/** A page that draws its own title has other words there than its name. */
+const TITLES = new Map([["New task", "Start a new factory task"]]);
 
 /** The pages of a factory, as the sidebar lists them. */
 const pagesOf = (page: Page, name: string) =>
@@ -127,7 +130,9 @@ describe("by keyboard alone", () => {
           continue;
         }
         await page.keyboard.press("Enter");
-        await title(page).filter({ hasText: label }).waitFor();
+        await title(page)
+          .filter({ hasText: TITLES.get(label) ?? label })
+          .waitFor();
         expect(pathOf(page)).toBe(`/${shop}/${id}`);
         expect(
           await pages.locator("[aria-current=page]").innerText(),

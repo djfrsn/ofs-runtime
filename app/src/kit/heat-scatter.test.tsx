@@ -124,7 +124,7 @@ test("a scatter names each point beside it and gives them all as a table that is
   const table = screen.getByRole("table", {
     name: "Pass rate against cost: the numbers",
   });
-  expect(table.classList.contains("kit-spoken")).toBe(true);
+  expect(table.parentElement?.classList.contains("kit-spoken")).toBe(true);
   expect(
     within(table)
       .getAllByRole("row")

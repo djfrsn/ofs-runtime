@@ -374,9 +374,15 @@ describe("over the fixture home", () => {
       expect(text).toMatch(/workers\/reviewer\/worker\.md/);
       expect(text).toMatch(/ofs improve dismiss p-\S+ --factory docs-site/);
       expect(text).toMatch(/git diff \S+\.\.\.ofs\/improve-p-/);
-      // The server's answer names folders of its machine; the page shows none of them.
+      // Neither the server's answer nor the page names a folder of the machine.
       expect(text).toMatch(/Repository\s+[\w.-]+\n/);
-      expect(text).toContain("ofs improve list --factory docs-site --json");
+      expect(text).toContain("in the repository's folder");
+      expect(text).toContain(
+        "ofs bench smoke --factory docs-site --out bench-current-smoke.md",
+      );
+      expect(text).toMatch(
+        /in the folder of the proposal's record \(factories\/docs-site-[0-9a-f]+\/improve\/p-\S+ under the runtime's home\)/,
+      );
       expect(text).not.toContain(served().dir);
       expect(text).not.toMatch(/(^|\s)\/(Users|home|private|tmp|var)\//);
       // What the agent wrote is drawn as text: its markup is on the page as letters.
