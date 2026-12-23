@@ -25,6 +25,8 @@ const FORBIDDEN = [
   "exec/interventions.ts",
   // Accepting a change of a factory's files for a task (decision 257).
   "exec/factory-accept.ts",
+  "runtime/accept-change.ts",
+  "runtime/delegate-accept.ts",
   // Marking a failed task as finished by hand (`ofs resolve <task>`, 335).
   "runtime/resolve.ts",
   "exec/resolve-task.ts",

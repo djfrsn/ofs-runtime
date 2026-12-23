@@ -97,7 +97,8 @@ cache table; the task's digest and a change waiting are read from the log.
 | --- | --- | --- |
 | `factory.digest_recorded` | `digest`, `late` (always `true`) | the first run of a task created before 0.2.3, which has no `factoryDigest`; the task continues |
 | `factory.changed` | `from` (the digest the task runs under), `to` (the digest of the factory's files as they are when the run starts, read again when the process's build differs; never that of a build the process kept), `reason` (which task, and the `ofs accept` commands) | a run found the factory's files changed; the run stops and the task does not continue. Once per new digest |
-| `factory.accepted` | `from?`, `digest`, `by`, `channel`, `interactive?` | `ofs accept` (human): the task runs under `digest` from its next run |
+| `factory.continued` | `from` (the digest the task runs under, and went on under), `to` (the digest of the files as they are now), `reason` | a run found the factory's files changed while the task had [only closing work left](execution.md#when-only-closing-work-is-left): it was not held and went on under the files it started with. Once per new digest |
+| `factory.accepted` | `from?`, `digest`, `by` (`human` for a person, `delegate` for a delegate of one), `channel`, `interactive?`, `delegate?` (the delegate's name), `rule?` (the entry of its `accept` list that allowed it: `{ factory }`) | `ofs accept`, by a person or with `--as` by a delegate: the task runs under `digest` from its next run |
 
 `task.created` also holds `factorySource?`: where the task's factory was read from —
 `{ source: "worktree" | "branch", branch?, commit?, fetchFailed?, checkedOut?, upstream?,
@@ -425,7 +426,7 @@ They belong to the task, not to a stage, so their envelope carries no `stage`.
 | `finally.started` | `end` (`completed`, `failed` or `cancelled`), `endSeq` (seq of the event of that end), `step` (its name), `index` (position in the list), `shell`, `command`, `cwd?` | right before the step starts |
 | `finally.ended` | `end`, `endSeq`, `step`, `index`, `exitCode`, `timedOut`, `durationMs`, `result` (`success`, `fail`, `timeout` or `not-started`), `output` (TextRef, always a blob), `reason?` | the step ended, however it ended |
 | `finally.owed` | `end`, `endSeq`, `steps` (the names of the steps still to run, in order) | once per end, before the first step a process runs for it |
-| `finally.not_run` | `end`, `endSeq`, `steps` (the names of the steps not run, in order), `from` (the digest the task ran under), `to` (the digest of the factory's files now), `reason` | a process found steps of `finally.owed` that never started, and the factory's files are not the ones the task ran under; once per end |
+| `finally.not_run` | `end`, `endSeq`, `steps` (the names of the steps not run, in order), `from` (the digest the task ran under), `to` (the digest of the factory's files now), `reason` | a process found steps of `finally.owed` that never started, the factory's files are not the ones the task ran under, and the runtime has no copy of those; once per end |
 
 `endSeq` says **which end** a run belongs to: a task that ends, is retried and
 ends again runs the steps again, and each run names the end event it followed.
@@ -440,8 +441,9 @@ died while that step ran, and the runtime never runs that step again. The next
 process that looks at the factory runs the steps of that end that have neither
 event.
 
-It does so only while the factory's files are the ones the task ran under. When they are not, it
-runs none and writes `finally.not_run`; the names come from `finally.owed`, because the changed
+It runs them as the files the task ran under declare them. When the factory's files are others now,
+it takes the runtime's copy of the task's files and writes `factory.continued` first. Without a copy
+it runs none and writes `finally.not_run`; the names come from `finally.owed`, because the changed
 files may not declare those steps any more. `finally.not_run` does not close the end: when the
 files are the task's again, a later process still runs the steps, and their `finally.started`
 follows it in the log. An end from before `finally.owed` existed, or whose process died before
@@ -622,7 +624,7 @@ An event that starts from a command, an MCP tool call or a poll carries the opti
 
 | Field | Values |
 | --- | --- |
-| `kind` | `person`; `delegate` (it answers or notes a gate for a person, [cli.md](cli.md#who-can-answer-a-gate)); `agent` (a coding agent that called an MCP tool or ran `ofs` in its own shell); `runtime` |
+| `kind` | `person`; `delegate` (it answers or notes a gate, or accepts a changed factory, for a person, [cli.md](cli.md#who-can-answer-a-gate)); `agent` (a coding agent that called an MCP tool or ran `ofs` in its own shell); `runtime` |
 | `name` | For a person `OFS_ACTOR`, else `actor.name` of the machine config ([config.md](config.md#fields)), else the operating system's user name. For a delegate its declared name. For an agent its role, and `agent` as long as nothing tells the runtime the role: neither an MCP call nor a coding agent's shell does today. For the runtime `runtime` |
 | `via` | `cli`, `mcp`, `control-room` (reserved: the control room is read-only and writes no event), `poll` (a poll trigger of `ofs start`), `runtime` (the runtime by itself) |
 
@@ -636,7 +638,7 @@ The events that carry it:
 | `runner.stopped` | who asked `ofs stop`, when that request ended this run; none on any other end |
 | `task.cancelled`, `task.retried`, `task.resolved` | who ran the command; in a benchmark, the runtime that cancels at a gate its script has no answer for |
 | `task.override` | reserved, like the event |
-| `factory.accepted` | who ran `ofs accept` |
+| `factory.accepted` | who ran `ofs accept`: a person, or the delegate of `--as` |
 | `gate.answered`, `gate.answer_rejected` | who answered: a person, a delegate, or the runtime for the script of a benchmark |
 | `gate.noted`, `gate.note_cleared` | who wrote or withdrew the note |
 | `proof.plan.approved` | who gave the gate answer that approved the plan |

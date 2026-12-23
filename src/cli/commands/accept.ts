@@ -2,9 +2,9 @@ import type { AcceptFlags } from "../actions/accept.js";
 import type { CliCommand } from "../context.js";
 
 /**
- * `ofs accept <task> [--no-run] [--json]` and `ofs accept --all [--factory F] [--json]`: a task
- * whose factory's files changed since it started runs under the factory as its files are now
- * (decision 257). Human only.
+ * `ofs accept <task> [--as D] [--no-run] [--json]` and `ofs accept --all [--factory F] [--json]`:
+ * a task whose factory's files changed since it started runs under the factory as its files are
+ * now (decision 257). Human only, but for a delegate the machine config declares (`--as`).
  */
 export const acceptCommand: CliCommand = {
   register(program, context) {
@@ -24,6 +24,10 @@ export const acceptCommand: CliCommand = {
       .option(
         "--factory <factory>",
         "with --all: factory name, id or path (default: the current directory's)",
+      )
+      .option(
+        "--as <delegate>",
+        "with a task: accept as a delegate the machine config declares for this factory (`delegates.<name>.accept`)",
       )
       .option("--no-run", "only record the acceptance")
       .option("--json", "print the result as JSON")

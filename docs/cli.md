@@ -1332,7 +1332,7 @@ and with **fresh** limits: the runs made and the due time of that visit are drop
 had already reached an end and is retried runs the `x-ofs.finally` steps again when it ends
 again; each run is logged with the end it belongs to.
 
-### `ofs accept <task> [--no-run] [--json]`, `ofs accept --all [--factory F] [--json]`
+### `ofs accept <task> [--as D] [--no-run] [--json]`, `ofs accept --all [--factory F] [--json]`
 
 A task runs under the factory it was created with: `task.created` records a digest of the
 resolved factory, and a run that builds the factory with another digest does not continue the
@@ -1344,16 +1344,35 @@ $ ofs resume t-k3m9qa
 error: task t-k3m9qa: the files of factory web-factory changed since the task started (digest 3f9a1c2e7b4d, now 0c5e8a1f9d2b); it does not continue until a person accepts the change: ofs accept t-k3m9qa (or, for every task of the factory: ofs accept --all --factory web-factory)
 ```
 
+A task with only closing work left is not held: no stage, check or gate is ahead of it any more,
+only the edges to its end and the `x-ofs.finally` steps. It finishes under the files it started
+with, and `factory.continued` in its log says so
+([`execution.md`](execution.md#when-only-closing-work-is-left) says where the line is).
+
 `ofs accept <task>` reads and validates the factory's files as they are now, logs
 `factory.accepted` with its digest, who and the channel, and continues the task here under the
 new files unless `--no-run` or a runner is alive. It refuses a finished task and a task
 that already runs under these files.
 
+`--as <delegate>` accepts as a delegate the machine config declares for this factory, also from a
+coding agent's shell ([below](#a-delegate-that-accepts-a-changed-factory-ofs-accept-task---as-delegate)).
+It goes with one task, not with `--all`. Without `--as` the command is a person's.
+
+When the files do not validate under the installed version, the command accepts nothing (exit 2).
+The first line names that version, because an install older than the files finds settings it does
+not know; the findings follow:
+
+```console
+$ ofs accept t-k3m9qa
+error: factory web-factory (web-factory-1a2b3c4d) is not valid under the installed ofs 0.2.8; its files may use settings newer than this version
+  ...
+```
+
 `--all` does the same for every unfinished task of the factory (`--factory`, or the current
 directory's) that runs under other files, whether or not a run has found the change yet: after
 editing a prompt with ten tasks waiting at gates, one command accepts it for all of them. It does
 not continue them; they continue on their next run. A task created before 0.2.3 has no digest
-and is left alone: its next run records one. Human only.
+and is left alone: its next run records one. `--all` is human only.
 
 If the files change back to the ones the task runs under before you accept, the next run
 continues the task with nothing to accept, and the change found is no longer shown once the task
@@ -1651,13 +1670,15 @@ hand, dismiss it with `--reason applied`. Human only.
 
 A gate is answered by **a person**, or by **a delegate of a person**: an agent that answers for
 them under a name they declared. The two are different paths of `ofs answer` and different records
-in the log. `cancel`, `retry`, `resolve <task>`, `accept`, `improve` (without `--report`) and
-`improve dismiss` have no delegate: they stay a person's.
+in the log. A delegate may also accept a changed factory for a task, when you declare that
+([below](#a-delegate-that-accepts-a-changed-factory-ofs-accept-task---as-delegate)). `cancel`,
+`retry`, `resolve <task>`, `accept --all`, `improve` (without `--report`) and `improve dismiss`
+have no delegate: they stay a person's.
 
 ### A person: `ofs answer <gate> <choice>`
 
-`ofs answer` without `--as`, and `cancel`, `retry`, `resolve <task>`, `accept`, `improve` and
-`improve dismiss`, refuse (exit 2):
+`ofs answer` and `ofs accept` without `--as`, and `cancel`, `retry`, `resolve <task>`, `improve`
+and `improve dismiss`, refuse (exit 2):
 
 - inside an agent session the runtime started (`OFS_AGENT_SESSION` is set);
 - inside a coding agent's shell: when one of the variables those agents set for the commands
@@ -1725,6 +1746,31 @@ delegates:
 What `--as` **is**: a record of who answered, and your own list of what may be answered for you.
 What it is **not**: proof of identity. A process running as you can claim any name, as it can
 remove the markers of the person's path.
+
+### A delegate that accepts a changed factory: `ofs accept <task> --as <delegate>`
+
+A delegate accepts a change of a factory's files for a task
+([`ofs accept`](#ofs-accept-task---as-d---no-run---json-ofs-accept---all---factory-f---json)) when
+its `accept` list names the factory:
+
+```yaml
+delegates:
+  foreman-bot:
+    accept:
+      - factory: web-factory   # one factory, by its id or its name
+```
+
+`accept` and `gates` are separate: a delegate that may answer a factory's gates may not accept its
+changes unless `accept` says so, and a config without `accept` declares nobody who may. The entry
+covers every change of that factory's files, whatever it is, so declare it only for a delegate you
+trust to look at the change first.
+
+Like a delegate's answer, the command may come from a coding agent's shell and from a terminal
+nobody sits at, and it is refused (exit 2) inside an agent session the runtime itself started. When
+this machine declares no delegate of that name, or its `accept` list does not name the factory, it
+is refused with the words a person's command is refused with inside a coding agent, and with what
+is missing. `factory.accepted` records `by: "delegate"`, `delegate: <name>` and `rule` (the entry
+that allowed it, as declared), and `ofs log` prints `accepted by <name> (delegate) via cli`.
 
 ### Saying you are looking at a gate: `ofs gate note`
 
