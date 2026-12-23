@@ -137,11 +137,10 @@ export const REVIEWED: Omit<CourseVisitView, "n" | "seq"> = {
       },
     ],
     findings: [],
-    posted: {
-      url: `${PULL}#pullrequestreview-1`,
-      event: "APPROVE",
-      comments: 0,
-      inBody: 0,
+    // The review comes before the delivery: there is no pull request to post it on yet.
+    postFailed: {
+      cause: "no-pull-request",
+      reason: "the task has no pull request yet",
     },
   },
 };
@@ -291,6 +290,7 @@ export const CONFLICT = base("t-pull3", {
     own("deliver", 6, 5, { visit: 2 }),
     visit("review", 1, undefined, { visit: 2, turns: 1 }),
   ],
+  delivery: PULLED,
 });
 
 export const LOOP = base("t-pull4", {
@@ -315,7 +315,7 @@ export const LOOP = base("t-pull4", {
       stage: "ship",
       gate: "ship",
       question: "Ship this change?",
-      presented: `${PULL}\n\nThe index is built at night and swapped when whole.`,
+      presented: "The index is built at night and swapped when whole.",
       answers: ["ship", "rework"],
       openedAt: minutesAgo(4),
       answerCommands: ["ofs answer g-ship4 ship", "ofs answer g-ship4 rework"],
@@ -326,8 +326,16 @@ export const LOOP = base("t-pull4", {
 /** Thirteen runs, two minutes apart, the last 48 seconds ago. */
 const RUNS = Array.from({ length: 13 }, (_, at) => run(at + 1, 26 - at * 2));
 
+/** What one wait differs in from the landing that is seeded. */
+interface WaitChange {
+  readonly note?: string;
+  readonly maxRuns?: number;
+  /** The waiting has no end. */
+  readonly noLimit?: boolean;
+}
+
 export const waiting = (
-  other: object = {},
+  change: WaitChange = {},
 ): Omit<CourseVisitView, "n" | "seq"> => ({
   stage: "land",
   visit: 1,
@@ -340,9 +348,9 @@ export const waiting = (
       intervalSeconds: 120,
       dueAt: new Date(Date.parse(minutesAgo(0)) + 72_000).toISOString(),
       firstStartedAt: minutesAgo(26),
-      timeoutSeconds: 7200,
-      note: "landing: in the merge queue",
-      ...other,
+      note: change.note ?? "landing: in the merge queue",
+      ...(change.noLimit !== true && { timeoutSeconds: 7200 }),
+      ...(change.maxRuns !== undefined && { maxRuns: change.maxRuns }),
     },
   },
 });

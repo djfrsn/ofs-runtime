@@ -42,6 +42,8 @@ function made(id: string) {
   if (state === undefined) throw new Error(`no state ${id}`);
   const path = taskPath(state.at.slice("tasks/".length));
   const { task, now } = readTaskAnswer(state.answers.get(path));
+  // SAFETY: the seed gives this answer as the server's own view of a course, which is what the
+  // page's schema reads; the tests that open the page read the same answer through that schema.
   const course = state.answers.get(`${path}/course`) as CourseData;
   return { task, now, course };
 }
@@ -182,12 +184,13 @@ test("the words of a delivery, a review and a command", () => {
   expect(commandWords(land, "", true)).toBe("Ended after 4m · ran 3 times");
   expect(
     runWords({
+      run: 1,
       startedAt: "2026-01-01T00:00:00Z",
       endedAt: "2026-01-01T00:00:02Z",
       exitCode: 75,
       result: "retry",
       durationMs: 2000,
-    } as Parameters<typeof runWords>[0]),
+    }),
   ).toBe("exit 75 · retry · 2s");
 });
 
