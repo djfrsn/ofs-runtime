@@ -137,6 +137,38 @@ describe("a check under the work pool", () => {
     expect((await tasks(home))[0]?.waiting).toBe(undefined);
   });
 
+  it("gives its place up when the task is cancelled while it waits", async () => {
+    const { home, opts } = await setup();
+    const pool = WorkPool.open({ OFS_HOME: home });
+    const whole = await pool.enter({
+      kind: "exec",
+      label: "the suite",
+      key: "suite",
+      weight: "all",
+    });
+    const running = cli(["run", "Make the change."], opts);
+    let waiting: string | undefined;
+    while (waiting === undefined) {
+      await new Promise((r) => setTimeout(r, 20));
+      waiting = (await tasks(home))[0]?.waiting;
+    }
+    const [task] = await tasks(home);
+    const cancelled = await cli(["cancel", task?.id ?? "", "--reason", "no"], {
+      home,
+    });
+    expect(cancelled.code, cancelled.err).toBe(0);
+    // The run ends while the pool is still held: the wait did not have to be granted first.
+    await running;
+    expect((await tasks(home))[0]?.status).toBe("cancelled");
+    expect(readWorkPool({ OFS_HOME: home }).waiters).toEqual([]);
+    const log = await cli(["log", task?.id ?? "", "--json"], { home });
+    expect(log.out).not.toContain('"check.ran"');
+    whole.done();
+    pool.close();
+  });
+});
+
+describe("the weight a check declares", () => {
   it("asks for the weight the factory declared and tells the check its units", async () => {
     const { home, opts } = await setup(
       'run: test -f change.txt && test "$OFS_UNITS" = 2\n            weight: 2',

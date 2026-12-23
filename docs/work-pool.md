@@ -31,9 +31,10 @@ the time until the last job ends.
 | 45 | 7.0 s | 8.51 | 5.4 s | 26.3 > 28.5 |
 | 60 | 6.4 s | 9.36 | 6.1 s | 28.5 > 38.5 |
 
-Up to the number of cores the time halves as the size doubles; past it the batch takes a third
-to a half longer. So the default of `limits.work.units` is the number of cores the machine
-reports. The bench's jobs are pure processor work. A command that also waits on a disk or a
+Up to the number of cores the time halves as the size doubles; past it there is no gain. Each
+row is one batch, so the rows past 30 say no more than that: twenty further batches at a size
+of 44 (the learner's run below) took 5.0 to 5.6 s, about a tenth longer than the one at 30. So
+the default of `limits.work.units` is the number of cores the machine reports. The bench's jobs are pure processor work. A command that also waits on a disk or a
 child would carry a larger pool, and one that is wider than its weight says a smaller one; the
 weights are where that is said, not the size.
 
@@ -90,14 +91,16 @@ and again and prints the size after each round.
 | ---: | ---: | --- | --- | --- |
 | 16 | 40 | 20, 24, 26 by round 5; then between 23 and 47; 35 at the end | 17 rising to 93 | It leaves a size that is plainly too small within five rounds. It does not settle: its batches took 4.9 to 9.8 s where a fixed 30 took 4.8 s. |
 | 20 | 20 | 22 and 18 tried in round 1, then 20 | 22 to 40 | This run met a defect, fixed since: the rest after a climb was counted in kept runs, of which one command has at most 20, so it never ended. |
-| 44 | 20 | 48 and 40 tried, then 44 | 28 to 50 | The same defect; and at 40 the trial read 41% slower than at 44, which is the machine's other work, not the size. |
+| 44 | 20 | 48 and 40 tried, then 44 | 28 to 50 | The same defect; and the trial at 40 read 41% slower than 44 while its batch took 5.6 s against 5.3 s. |
 
-The learner follows the load of whatever else runs on the machine, and during these runs that
-went from 17 to 93. It has not been shown to find the bench's best size, so the default stays
-`fixed`, and the measuring and the learned weights (which need no exploring) are what is on.
-What it would take to turn it on: the bench on a quiet machine finding 30 from both sides, and
-a score that is not fooled by a load it did not cause, for which the machine's load average at
-each run would have to be recorded with it. That is not built.
+The learner has not been shown to find the bench's best size, so the default stays `fixed`, and
+the measuring and the learned weights (which need no exploring) are what is on. Why it does not
+settle is not established. Three things were seen and none was isolated: the machine's load from
+other work went from 17 to 93 during the runs; a trial of 12 runs starts while commands granted
+under the size before it still hold their units, so its first runs are more crowded than its
+size says; and with 60 jobs of two seconds a base and two trials all fall inside one burst. What
+it would take to turn it on: the bench finding 30 from both sides on a quiet machine, and again
+on a busy one.
 
 ## What is recorded
 

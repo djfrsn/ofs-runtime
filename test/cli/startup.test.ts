@@ -176,7 +176,7 @@ import ${JSON.stringify(base.href)};
     // The work pool (D-work-pool-13) raised the built side: by one for the file that declares
     // `ofs exec` and `ofs pool`, by one more where the machine config is read and had no room
     // (`limits.work`, `registry/limits-config.ts`), and `doctor`, which assembles a factory, by
-    // the pool's lazy door and the executor's side of it (`work-lazy.ts`, `exec/work.ts`).
+    // the executor's side of the pool as well (`exec/work.ts`).
     const commands = [
       {
         args: ["verify", task],
@@ -214,7 +214,7 @@ import ${JSON.stringify(base.href)};
       {
         args: ["doctor", "--offline"],
         output: "not checked (--offline)",
-        ceilings: [571, 527],
+        ceilings: [570, 526],
         statuses: [0, 1],
       },
     ] as const;

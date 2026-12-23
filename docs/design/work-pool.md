@@ -172,8 +172,8 @@ and the measurements here were taken at a load of 50 to 80), so one trial can mi
 why a move needs 3% and why the default is `fixed`. An exploration costs at most a tenth of the
 pool for 12 runs. The bench is its test, and it has not passed it: from 16 it left the too-small
 size within five rounds and then moved between 23 and 47 while the machine's load rose from 17
-to 93 (`../work-pool.md`). It follows a load it did not cause. Before it can be the default it
-needs the load at each run recorded and taken out of the score; that is not built.
+to 93 (`../work-pool.md`). Why it does not settle is not established; it stays off until the
+bench shows it finding the best size from both sides.
 
 **Step 4: a strategy inside a command.** The runtime cannot change what an arbitrary command
 does inside, unless the factory gives it a knob. The knob is `OFS_UNITS`: a factory writes
