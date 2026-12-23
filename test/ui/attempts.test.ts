@@ -13,7 +13,7 @@ const at = (minute: number) =>
 const event = (
   minute: number,
   type: string,
-  payload: Record<string, unknown>,
+  payload: VisitEvent["payload"],
   stage = "check",
 ): VisitEvent => ({ type, time: at(minute), stage, payload });
 
