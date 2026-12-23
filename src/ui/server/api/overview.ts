@@ -29,12 +29,21 @@ import type {
   GateView,
   HeldTaskView,
   OverviewResponse,
+  TaskStartView,
 } from "../api-types.js";
 import { titleOf, type UiContext } from "../context.js";
 import { readEventBody } from "../event-body.js";
 import { factoryMap } from "../factory-map.js";
 import type { FactoryIndex } from "../index-cache.js";
 import type { Route } from "../routes.js";
+
+/** How a task was started, as its `task.created` says; undefined for a task without that event. */
+function startOf({ createdAt, trigger }: TaskFacts): TaskStartView | undefined {
+  if (createdAt === undefined) return undefined;
+  return trigger === undefined
+    ? { kind: "manual" }
+    : { kind: "trigger", ...trigger };
+}
 
 export function gateView(
   gate: GateSummary,
@@ -89,6 +98,9 @@ function failedTaskView(
   if (facts.name !== undefined) item.name = facts.name;
   if (t.failureReason !== undefined) item.failureReason = t.failureReason;
   if (facts.statusSince !== undefined) item.since = facts.statusSince;
+  if (facts.stage !== undefined) item.stage = facts.stage;
+  const startedBy = startOf(facts);
+  if (startedBy !== undefined) item.startedBy = startedBy;
   return item;
 }
 
@@ -142,7 +154,9 @@ function heldTasks(
       ({ gateId }) => gateId === undefined || !open.has(gateId),
     );
     if (hold === undefined) continue;
-    const { ticket, name } = index.task(id);
+    const facts = index.task(id);
+    const { ticket, name, stage } = facts;
+    const startedBy = startOf(facts);
     const since = began.get(hold.kind);
     const view: HeldTaskView = {
       factory: { id: entry.id, name: entry.name },
@@ -154,6 +168,8 @@ function heldTasks(
     if (ticket !== undefined) view.ticket = ticket;
     if (name !== undefined) view.name = name;
     if (since !== undefined) view.since = since;
+    if (stage !== undefined) view.stage = stage;
+    if (startedBy !== undefined) view.startedBy = startedBy;
     held.push(view);
   }
   return held;
@@ -169,6 +185,15 @@ function completedIn(index: FactoryIndex, range: TimeRange): number {
     )
       completed += 1;
   return completed;
+}
+
+/** When the task of a factory that was created last was created. */
+function lastTaskAt(index: FactoryIndex): string | undefined {
+  let last: string | undefined;
+  for (const { createdAt } of index.facts.values())
+    if (createdAt !== undefined && (last === undefined || createdAt > last))
+      last = createdAt;
+  return last;
 }
 
 type FilesCheck = Pick<FactoryCardView, "thingsToFix" | "fileErrors">;
@@ -245,20 +270,22 @@ async function overview(ctx: UiContext): Promise<OverviewResponse> {
     }
     queued += counts.queued;
     const open = answerableGates(store);
-    for (const g of open)
-      gates.push(
-        gateView(
-          gateSummary(
-            entry,
-            g,
-            now,
-            undefined,
-            gateNoteView(store, g, now, stale),
-          ),
-          store.getTask(g.taskId)?.request ?? "",
-          index.task(g.taskId),
+    for (const g of open) {
+      const view = gateView(
+        gateSummary(
+          entry,
+          g,
+          now,
+          undefined,
+          gateNoteView(store, g, now, stale),
         ),
+        store.getTask(g.taskId)?.request ?? "",
+        index.task(g.taskId),
       );
+      const startedBy = startOf(index.task(g.taskId));
+      if (startedBy !== undefined) view.startedBy = startedBy;
+      gates.push(view);
+    }
     for (const t of store.listTasks({ status: "failed" }))
       failed.push(
         failedTaskView({ id: entry.id, name: entry.name }, t, index.task(t.id)),
@@ -268,7 +295,7 @@ async function overview(ctx: UiContext): Promise<OverviewResponse> {
     );
     const cost = (range: typeof ranges.today): CostView =>
       costOf(index.turns, range);
-    factories.push({
+    const card: FactoryCardView = {
       id: entry.id,
       name: entry.name,
       repositories: home.repositories(entry),
@@ -277,7 +304,10 @@ async function overview(ctx: UiContext): Promise<OverviewResponse> {
       cost: { today: cost(ranges.today), week: cost(ranges.week) },
       completedWeek: completedIn(index, ranges.week),
       ...checks.get(entry.id),
-    });
+    };
+    const last = lastTaskAt(index);
+    if (last !== undefined) card.lastTaskAt = last;
+    factories.push(card);
   }
   // A factory registered but never run has no state store yet: a card with nothing in it, not a problem.
   const problems = home.problems();

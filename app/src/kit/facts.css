@@ -32,6 +32,12 @@
   content: "·";
 }
 
+/* The facts a card leads with stand further apart, and the dot between two is quiet. */
+.ofs-facts[data-look="lead"] > * + *::before {
+  margin: 0 var(--ofs-size-fact-gap);
+  color: var(--ofs-line-group);
+}
+
 .ofs-fact {
   display: inline-flex;
   min-width: 0;
@@ -51,18 +57,19 @@
 
 .ofs-pips {
   display: inline-flex;
-  gap: var(--ofs-space-1);
+  gap: var(--ofs-size-pip-gap);
 }
 
+/* A slot that is free is the same shape, empty. The words beside the pips say how many are in use. */
 .ofs-pip {
   box-sizing: border-box;
-  width: var(--ofs-size-dot);
+  width: var(--ofs-size-pip);
   height: var(--ofs-size-dot);
-  border: var(--ofs-border-width) solid var(--ofs-ink-300);
-  border-radius: var(--ofs-radius-pill);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-2xs);
 }
 
 .ofs-pip[data-used="true"] {
-  border-color: var(--ofs-ink-900);
-  background: var(--ofs-ink-900);
+  border-color: var(--ofs-accent);
+  background: var(--ofs-accent);
 }

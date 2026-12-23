@@ -10,6 +10,7 @@ const PATHS = {
   next: "M6 4l4 4-4 4",
   open: "M4 6l4 4 4-4",
   close: "M4 4l8 8M12 4l-8 8",
+  lock: "M4 7.5h8V13H4zM5.75 7.5v-2a2.25 2.25 0 0 1 4.5 0v2",
   check: "M3 8.5l3.5 3.5L13 5",
   add: "M8 3v10M3 8h10",
   warning: "M8 2.5l6 11H2zM8 6.5v3.5M8 11.8v.1",
@@ -32,6 +33,31 @@ const PATHS = {
 };
 
 export type IconName = keyof typeof PATHS;
+
+/** How many tints a tile has. */
+const TINTS = 6;
+
+/** The tint of the thing with this id: the same one each time, whatever stands beside it. */
+export function tintOf(id: string): number {
+  let sum = 0;
+  for (const letter of id)
+    sum = (sum * 31 + (letter.codePointAt(0) ?? 0)) % 997;
+  return (sum % TINTS) + 1;
+}
+
+/**
+ * An icon on a tinted tile, before the name of one thing among several. The tint only helps to
+ * tell one thing from the next: it says nothing by itself.
+ */
+export const Tile = (props: {
+  readonly icon: IconName;
+  /** One of the six tints, from 1; `tintOf` chooses it from an id. */
+  readonly tint: number;
+}) => (
+  <span className="kit-tile" data-tint={props.tint} aria-hidden="true">
+    <Icon name={props.icon} />
+  </span>
+);
 
 /** Beside words, or in a control that has a name, so it is hidden from a screen reader. */
 export function Icon(props: { readonly name: IconName }) {

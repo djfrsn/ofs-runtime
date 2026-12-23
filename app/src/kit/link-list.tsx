@@ -1,15 +1,21 @@
-/** Things that wait, a row each: what it is, how it stands, and the button that will act on it. */
+/**
+ * Things that wait, a row each: the mark of its state, its name, its state in words, where it
+ * stands and how it began, and the button that will act on it.
+ */
 import { NotBuiltYet } from "./button.tsx";
 import { agoText, timeText } from "./format.ts";
 import "./link-list.css";
-import { Badge, StatusPill } from "./pill.tsx";
+import { Badge, Chip, StatusPill } from "./pill.tsx";
 import { addressOf, type Place } from "./place.ts";
 import { type State, StateMark } from "./state-mark.tsx";
 
 export interface LinkRow {
   readonly id: string;
   readonly to: Place;
+  /** Its name, alone. */
   readonly text: string;
+  /** All it is known by, as the title of its name; without it, the name. */
+  readonly title?: string | undefined;
   readonly state: State;
   /** The state's word. */
   readonly word: string;
@@ -17,6 +23,10 @@ export interface LinkRow {
   readonly detail: string;
   /** An identifier that says where in the work it stands. */
   readonly place?: string | undefined;
+  /** How it came to be, in a word, and more of that as the word's title. */
+  readonly start?:
+    | { readonly text: string; readonly detail: string }
+    | undefined;
   /** What it belongs to. */
   readonly of: string;
   /** Since when; null where nobody recorded it. */
@@ -36,16 +46,22 @@ function Since(props: { readonly at: string | null; readonly now: string }) {
 }
 
 const RowLink = (props: { readonly row: LinkRow; readonly now: string }) => {
-  const { to, text, state, word, detail, place, of, at } = props.row;
+  const { to, text, title, state, word, detail, place, start } = props.row;
+  const { of, at } = props.row;
   return (
     <a className="ofs-rows-link" href={addressOf(to)}>
-      <StateMark state={state} large />
-      <span className="ofs-rows-text" title={text}>
+      <StateMark state={state} row />
+      <span className="ofs-rows-text" title={title ?? text}>
         {text}
       </span>{" "}
       <span className="ofs-rows-facts">
-        <StatusPill state={state} word={word} detail={detail} />{" "}
+        <StatusPill bare state={state} word={word} detail={detail} />{" "}
         {place !== undefined && <Badge mono text={place} />}{" "}
+        {start !== undefined && (
+          <>
+            <Chip text={start.text} detail={start.detail} />{" "}
+          </>
+        )}
         <span className="ofs-rows-where">
           <span className="ofs-rows-of" title={of}>
             {of}

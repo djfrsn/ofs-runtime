@@ -53,28 +53,40 @@ runner it shows the command.
 The first page that is built is the **Dashboard**. From top to bottom it has:
 
 - **Its title**, with a button **Add a factory** that shows the command to register one.
-- **The runner**: whether one is alive, a dot for each slot (none over 8), how many slots are in use
-  and how many tasks are queued. **Change** shows how to open the config file, where
+- **The runner**: whether one is alive (a green dot with a faint ring while it is), a pip for each slot
+  (none over 8; blue when in use, an empty outline when free), how many slots are in use and how many
+  tasks are queued. **Change** shows how to open the config file, where
   `limits.parallelRuns` sets how many tasks run at once. A second line says whether the page is live,
   as the top bar does, and when no runner is alive, how to start it.
-- **Needs you**: a row for each open gate, failed task and held task of every factory, newest first. A
-  row has the mark of its state, the task's key and name, its state with what it waits for as the
-  title, the stage of a gate, the factory, and how long ago it began to wait. It leads to the task. A
-  long list scrolls in place. While the pointer or the keyboard is in the list, or at a link
-  or a button of the factories under it, rows that come or go wait until it leaves.
-- **Factories**: a wide card for each that can work, with its repositories, links to its Blueprint, its
+- **Inbox**, with how many wait, across every factory: a row for each open gate, failed task and held
+  task, newest first. A row begins with the mark of its state: a yellow square for a task that waits
+  on you, a lock on a tile for a held one, a red cross for a failed one. Then it has the task's name
+  alone (its ticket key when it has no name, the first line of its request when it has neither; the
+  name, the key and the id are the title of the name), and its state in words, without a second mark:
+  **Waiting on you**, **Held**, or **Failed at** with the stage's name (**Failed** alone when the task
+  started no stage), with what it waits for as the title. After the state stand the stage of a gate or
+  of a held task, and a small chip that says how the task was started: **Manual** for a person's or an
+  agent's `ofs run` or `start_task`, or the name of the automation whose poll trigger started it, with
+  the item's key in its title. Last are the factory and how long ago it began to wait. The row leads to
+  the task. A row has no read state, and cannot be archived or dismissed. A long list scrolls in place.
+  While the pointer or the keyboard is in the list, or at a link or a button of the factories under
+  it, rows that come or go wait until it leaves. With no row it says "Nothing waiting on you".
+- **Factories**: a wide card for each that can work. It begins with a tinted tile with the factory
+  icon; the tint is one of six, chosen by the factory's id, so a factory keeps its tint. No picture can
+  be given to a factory. Then come its repositories, links to its Blueprint, its
   tasks and its metrics, how many of its tasks are in each state, zeros too, what it completed in 7
   days, and its cost today and in 7 days. "≥" before a cost says that some turns reported none. Tasks
   between two tries, and those whose gate is answered and that no runner has taken yet, have a count of
   their own when there are any. Cancelled tasks, and those completed longer ago, are not counted there.
-- **Factories that something stops**, two in a row: one that cannot run on this machine says how many
-  things there are to fix, and one whose files do not validate how many errors; both lead to its
-  Blueprint. The card then has how many tasks the factory has in all, and the same counts and costs as
-  a wide card, with the counts in two columns. The design's half card stops at the number of tasks.
+- **Factories that something stops**, two in a row, each with the same tile: one that cannot run on
+  this machine says how many things there are to fix, and one whose files do not validate how many
+  errors; both lead to its Blueprint. Under that the card has one line, "Last task 6 days ago · 38
+  tasks": when the factory's newest task was created, and how many tasks it has in all. It has
+  neither the counts by state nor the cost; those are on the factory's own pages.
 - **Factories that cannot be shown**: one row at the foot, which opens to say why for each.
 
 At 1332 pixels wide the content is 995 wide and starts 34 from the sidebar. The cards are 16 apart and
-the half cards 12, a row of Needs you is 50 high, and a banner in a card 44. Under 900 pixels the half
+the half cards 12, a row of the Inbox is 50 high, and a banner in a card 44. Under 900 pixels the half
 cards stand one under the other, and what stands beside a task's name goes under it.
 
 Some of what the design has there cannot work yet. It is drawn where it belongs, switched off, with the
@@ -82,12 +94,25 @@ tooltip "Not built yet":
 
 | Control | Where | What it will do |
 | --- | --- | --- |
-| **Review gate** | A row of Needs you with an open gate | Answer the gate |
+| **Review gate** | A row of the Inbox with an open gate | Answer the gate |
 | **Review change** | A row with a held task | Accept what the task waits for |
 | **Retry** | A row with a failed task | Try the task again |
 
-Three things of the design are not there because the overview does not say them: the stage a task failed
-at, the stage of a held task, and when a factory's last task was.
+For the row and the half card the overview says four things more, each optional, so that an older
+server's answer is still read: `stage` of a failed and of a held task (the stage it last started),
+`startedBy` of every task that waits (`{ kind: "manual" }` or `{ kind: "trigger", automation, key }`),
+and `lastTaskAt` of a factory. Where one is absent its chip, or that part of the line, is left out.
+
+Four things of the design are not there:
+
+- The chip of a task that an issue started. The runtime records the poll trigger that started a task
+  and the key of its item, not what kind of thing the item is, so such a task has the automation's
+  name.
+- A picture of the factory in its tile. A factory has none.
+- The line under the runner that says how many running tasks hold no slot. The overview does not say
+  it.
+- The sentence on the card of a factory whose files do not validate, that it starts nothing until
+  they do. The card has its banner and the one line.
 
 The other pages are not built yet: each says where `ofs ui` has what will be there, and Settings, which
 `ofs ui` does not have, that a factory's settings are in its files.

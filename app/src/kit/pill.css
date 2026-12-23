@@ -71,3 +71,16 @@
   border: var(--ofs-border-width) solid var(--ofs-line-node);
   background: transparent;
 }
+
+.kit-chip {
+  display: inline-flex;
+  max-width: 100%;
+  height: var(--ofs-size-chip);
+  align-items: center;
+  padding: var(--ofs-pad-chip);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-sm);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-mono-micro);
+}

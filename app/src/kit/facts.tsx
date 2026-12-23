@@ -16,13 +16,15 @@ export const Facts = (props: {
 /** One fact: what it is of, and what it is, which is set stronger; a state has its mark before it. */
 export const Fact = (props: {
   readonly state?: State | "none";
+  /** For the state `ok`: it is alive now, and its mark has a ring. */
+  readonly alive?: boolean | undefined;
   readonly label?: string;
   readonly value?: string;
 }) => {
-  const { state, label, value } = props;
+  const { state, alive, label, value } = props;
   return (
     <span className="ofs-fact">
-      {state !== undefined && <StateMark state={state} />}
+      {state !== undefined && <StateMark state={state} ring={alive} />}
       <span>
         {label}
         {label !== undefined && value !== undefined && " "}

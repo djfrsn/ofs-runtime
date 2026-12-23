@@ -1,0 +1,126 @@
+/**
+ * What the Dashboard makes of the server's answer, without the frame: what it reads of it, a row's
+ * words, and a card's tile and last line.
+ */
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+import type {
+  FactoryCardView,
+  OverviewResponse,
+} from "../../../../src/ui/server/api-types.ts";
+import { madeUpCard, madeUpOverview, minutesAgo } from "../../data/made-up.ts";
+import { FactoryCards } from "./factory-cards.tsx";
+import { needsOf } from "./needs.ts";
+import { dashboardQuery } from "./reads.ts";
+import { FIELDS_ABSENT, MANY_WAITING } from "./seed.ts";
+
+afterEach(cleanup);
+
+/** What the Dashboard makes of an answer. */
+function read(answer: Partial<OverviewResponse>) {
+  const { select } = dashboardQuery(() => Promise.reject(new Error("unused")));
+  if (select === undefined) throw new Error("it selects nothing");
+  return select({ ...answer });
+}
+
+const HOLD = {
+  onPointerEnter: vi.fn(),
+  onPointerLeave: vi.fn(),
+  onFocus: vi.fn(),
+  onBlur: vi.fn(),
+};
+
+const drawnCard = (other: Partial<FactoryCardView>) => {
+  const factories = [madeUpCard("storefront", 0, other)];
+  return (
+    <FactoryCards data={read(madeUpOverview({ factories }))} hold={HOLD} />
+  );
+};
+
+const card = () => screen.getByRole("region", { name: "storefront" });
+
+test("a task goes by its name, or its key, or the first line of its request; a failed one without a stage has failed", () => {
+  const factory = { id: "storefront-00000001", name: "storefront" };
+  const failed = [
+    { factory, id: "t-1", title: "Do it", ticket: "X-1", name: "named" },
+    { factory, id: "t-2", title: "Do it", ticket: "X-2", stage: "review" },
+    { factory, id: "t-3", title: "Do it" },
+    { factory, id: "t-4", title: "" },
+  ];
+  const found = needsOf(read(madeUpOverview({ failed })));
+  expect(
+    found.map(({ text, title, word, start }) => [text, title, word, start]),
+  ).toEqual([
+    ["named", "named · X-1 · t-1", "Failed", undefined],
+    ["X-2", "X-2 · t-2", "Failed at review", undefined],
+    ["Do it", "Do it · t-3", "Failed", undefined],
+    ["t-4", "t-4", "Failed", undefined],
+  ]);
+});
+
+test("a way to start a task that the page does not know is read as none, and the task is still shown", () => {
+  const factory = { id: "storefront-00000001", name: "storefront" };
+  // As a newer server may answer, which the types of this version do not know.
+  const answer: Partial<OverviewResponse> = JSON.parse(
+    JSON.stringify({
+      ...madeUpOverview(),
+      failed: [
+        {
+          factory,
+          id: "t-1",
+          title: "Do it",
+          startedBy: { kind: "webhook", from: "elsewhere" },
+        },
+      ],
+    }),
+  );
+  const [row] = needsOf(read(answer));
+  expect(row?.text).toBe("Do it");
+  expect(row?.start).toBeUndefined();
+});
+
+test.each([
+  [0, "just now"],
+  [1, "1 minute ago"],
+  [59, "59 minutes ago"],
+  [60, "1 hour ago"],
+  [26 * 60, "yesterday"],
+  [6 * 24 * 60, "6 days ago"],
+])("a last task %i minutes ago was %s", (minutes, words) => {
+  render(drawnCard({ thingsToFix: 1, lastTaskAt: minutesAgo(minutes) }));
+  expect(card().textContent).toContain(`Last task ${words} · 54 tasks`);
+});
+
+test("a healthy factory's card begins with its tile, in a tint that stays", () => {
+  const tintOf = () =>
+    card().querySelector(".kit-tile")?.getAttribute("data-tint");
+  const { rerender } = render(drawnCard({}));
+  const tint = tintOf();
+  expect(tint).toMatch(/^[1-6]$/);
+  rerender(drawnCard({ openGates: 3, thingsToFix: 1 }));
+  expect(tintOf()).toBe(tint);
+});
+
+test("the server's whole answer is read, and the held tasks may be absent", () => {
+  expect(read(MANY_WAITING).held).toHaveLength(16);
+  expect(read(FIELDS_ABSENT).held).toBeUndefined();
+});
+
+test.each(["completedWeek", "thingsToFix", "fileErrors"] as const)(
+  "a card without %s is read, with the others as they are",
+  (absent) => {
+    const given = madeUpCard("storefront", 0);
+    delete given[absent];
+    const [found] = read(madeUpOverview({ factories: [given] })).factories;
+    expect(given).toMatchObject(found ?? { found });
+    const others = ["completedWeek", "thingsToFix", "fileErrors"].filter(
+      (field) => field !== absent,
+    );
+    for (const field of others) expect(found).toHaveProperty(field);
+    expect(found).not.toHaveProperty(absent);
+  },
+);
+
+test("an answer without a field that is always there is refused", () => {
+  expect(() => read({ now: "", gates: [] })).toThrow(/machine/);
+});

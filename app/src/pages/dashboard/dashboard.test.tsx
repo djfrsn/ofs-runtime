@@ -18,7 +18,6 @@ import { Shell } from "../../shell/shell.tsx";
 import { DASHBOARD_BENCH } from "./dashboard.bench.ts";
 import { FactoryCards } from "./factory-cards.tsx";
 import { dashboardQuery } from "./reads.ts";
-import { FIELDS_ABSENT, MANY_WAITING } from "./seed.ts";
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
@@ -44,13 +43,17 @@ const counts = (name: string) =>
   within(card(name))
     .getAllByRole("listitem")
     .map((one) => one.textContent);
-const needs = () => screen.getByRole("list", { name: "What needs you" });
+const needs = () => screen.getByRole("list", { name: "What waits on you" });
 const rows = () =>
   within(needs())
     .getAllByRole("link")
     .map((row) => ({
       to: row.getAttribute("href"),
       name: row.querySelector(".ofs-rows-text")?.textContent,
+      title: row.querySelector(".ofs-rows-text")?.getAttribute("title"),
+      mark: row.firstElementChild?.firstElementChild?.getAttribute(
+        "data-state",
+      ),
       facts: [...(row.querySelector(".ofs-rows-facts")?.children ?? [])].map(
         (fact) => fact.textContent,
       ),
@@ -58,7 +61,10 @@ const rows = () =>
     }));
 
 test.each([
-  ["nothing-waiting", "Nothing needs you."],
+  [
+    "nothing-waiting",
+    "Inbox0 waitingacross every factoryNothing waiting on you",
+  ],
   ["one-of-each", "Gate ship: Ship this change?"],
   ["many-waiting", "50 waiting"],
   ["no-factory", "No factory is registered on this machine"],
@@ -85,35 +91,58 @@ test("no state of the workbench is missing from the test above", () => {
   expect(DASHBOARD_BENCH.size).toBe(14);
 });
 
-test("Needs you has each gate, failed and held task of every factory, newest first, each leading to its task", async () => {
+test("the Inbox has each gate, failed and held task of every factory, newest first, each leading to its task", async () => {
   await open("one-of-each");
+  expect(screen.getByRole("region", { name: "Inbox" })).toBeTruthy();
   expect(rows()).toEqual([
     {
       to: "/release-train-00000003/tasks/t-held5",
-      name: "t-held5 · Let a customer add a gift message",
+      // It has no name and no key: the first line of its request.
+      name: "Let a customer add a gift message",
+      title: "Let a customer add a gift message · t-held5",
+      mark: "held",
       facts: [
         "Held: the factory's files changed since it started",
+        "spec",
+        "Manual",
         "release-train·5m",
       ],
-      button: "Review change: t-held5 · Let a customer add a gift message",
+      button: "Review change: Let a customer add a gift message",
     },
     {
       to: "/docs-site-00000002/tasks/t-fail31",
-      name: "X-search-31 · search-index",
-      facts: ["Failed: the check unit-tests failed 3 times", "docs-site·31m"],
-      button: "Retry: X-search-31 · search-index",
+      name: "search-index",
+      title: "search-index · X-search-31 · t-fail31",
+      mark: "fail",
+      facts: [
+        "Failed at security-check: the check unit-tests failed 3 times",
+        "Manual",
+        "docs-site·31m",
+      ],
+      button: "Retry: search-index",
     },
     {
       to: "/storefront-00000001/tasks/t-open60",
-      name: "X-checkout-60 · checkout-limits",
+      name: "checkout-limits",
+      title: "checkout-limits · X-checkout-60 · t-open60",
+      mark: "warn",
       facts: [
         "Waiting on you: Gate ship: Ship this change?",
         "implement",
+        "issues",
         "storefront·1h",
       ],
-      button: "Review gate: X-checkout-60 · checkout-limits",
+      button: "Review gate: checkout-limits",
     },
   ]);
+  // The state's mark stands at the start of the row, and not a second time in its words.
+  expect(needs().querySelector(".kit-pill .kit-mark")).toBeNull();
+  expect(within(needs()).getByText("issues").parentElement?.title).toBe(
+    "Started by the poll trigger issues for #60",
+  );
+  expect(within(needs()).getAllByText("Manual")[0]?.parentElement?.title).toBe(
+    "Started by hand",
+  );
   const buttons = within(needs()).getAllByRole("button");
   for (const button of buttons)
     expect(button.getAttribute("aria-disabled")).toBe("true");
@@ -235,13 +264,35 @@ test("a count of things to fix that changes leaves the keyboard on its link", ()
   expect(document.activeElement?.textContent).toMatch(/1 thing to fix/);
 });
 
+const SIX_DAYS = "Last task 6 days ago · 54 tasks";
+const TWO_DAYS = "Last task 2 days ago · 54 tasks";
+
 test.each([
-  ["cannot-run", "storefront", /yet · 2 things to fix/, /2 things to fix/],
-  ["cannot-run", "docs-site", /yet · 1 thing to fix/, /1 thing to fix/],
-  ["files-do-not-validate", "storefront", /· 2 errors/, "View errors"],
+  [
+    "cannot-run",
+    "storefront",
+    /yet · 2 things to fix/,
+    /2 things to fix/,
+    SIX_DAYS,
+  ],
+  // The server knows of no task that was created in it.
+  [
+    "cannot-run",
+    "docs-site",
+    /yet · 1 thing to fix/,
+    /1 thing to fix/,
+    "ix54 tasks",
+  ],
+  [
+    "files-do-not-validate",
+    "storefront",
+    /· 2 errors/,
+    "View errors",
+    TWO_DAYS,
+  ],
 ])(
   "in the state %s the card of %s says %s and leads to its Blueprint",
-  async (state, name, words, link) => {
+  async (state, name, words, link, last) => {
     await open(state);
     expect(card(name).textContent).toMatch(words);
     const { href } = within(card(name)).getByRole<HTMLAnchorElement>("link", {
@@ -250,17 +301,11 @@ test.each([
     expect(new URL(href).pathname).toMatch(
       new RegExp(`^/${name}-0000000\\d/blueprint$`),
     );
-    // What stops a factory hides nothing of its tasks and their cost.
-    expect(counts(name)).toEqual([
-      "Waiting on you 0",
-      "Running 2",
-      "Queued 1",
-      "Held 0",
-      "Failed 0",
-      "Completed · 7 days 9",
-    ]);
-    for (const said of ["54 tasks", "Cost today $4.20", "Last 7 days $37.85"])
-      expect(card(name).textContent).toContain(said);
+    // Under what stops it the card has one line, and neither the counts nor the cost.
+    expect(card(name).textContent).toMatch(new RegExp(`${last}$`));
+    expect(within(card(name)).queryAllByRole("listitem")).toEqual([]);
+    expect(card(name).textContent).not.toContain("Cost today");
+    expect(card(name).querySelector(".kit-tile")).not.toBeNull();
   },
 );
 
@@ -282,6 +327,16 @@ test("what an older server does not say is drawn as not available", async () => 
   ])
     expect(shop).toContain(words);
   expect(main()).toContain("Held tasks: not available");
+  // Neither how a task was started nor the stage it failed at: no chip, and the word alone.
+  const facts = rows().map((row) => row.facts);
+  expect(facts).toEqual([
+    [
+      "Waiting on you: Gate ship: Ship this change?",
+      "implement",
+      "storefront·9m",
+    ],
+    ["Failed: the check unit-tests failed 3 times", "storefront·12m"],
+  ]);
 });
 
 test.each([
@@ -412,10 +467,10 @@ test("a gate that opens is shown once the link that had the keyboard is gone", a
 
 test("the first row comes also while the pointer is at the empty list", async () => {
   const { openGates } = await open("nothing-waiting");
-  fireEvent.pointerEnter(screen.getByText(/Nothing needs you/));
+  fireEvent.pointerEnter(screen.getByText(/Nothing waiting on you/));
   act(() => openGates(1));
   await pass();
-  expect(rows()[0]?.name).toBe("t-new0 · checkout-limits");
+  expect(rows()[0]?.name).toBe("checkout-limits");
 });
 
 test("when the server stops answering, the last good data stays and says how old it is", async () => {
@@ -429,7 +484,7 @@ test("when the server stops answering, the last good data stays and says how old
   act(() => server.openGates(1));
   await pass(5000);
   expect(main()).toContain("Last good data");
-  expect(rows()[0]?.name).toMatch(/^t-held5/);
+  expect(rows()[0]?.to).toMatch(/t-held5$/);
 });
 
 /** What the Dashboard makes of an answer. */
@@ -438,27 +493,3 @@ function read(answer: Partial<OverviewResponse>) {
   if (select === undefined) throw new Error("it selects nothing");
   return select({ ...answer });
 }
-
-test("the server's whole answer is read, and the held tasks may be absent", () => {
-  expect(read(MANY_WAITING).held).toHaveLength(16);
-  expect(read(FIELDS_ABSENT).held).toBeUndefined();
-});
-
-test.each(["completedWeek", "thingsToFix", "fileErrors"] as const)(
-  "a card without %s is read, with the others as they are",
-  (absent) => {
-    const given = madeUpCard("storefront", 0);
-    delete given[absent];
-    const [found] = read(madeUpOverview({ factories: [given] })).factories;
-    expect(given).toMatchObject(found ?? { found });
-    const others = ["completedWeek", "thingsToFix", "fileErrors"].filter(
-      (field) => field !== absent,
-    );
-    for (const field of others) expect(found).toHaveProperty(field);
-    expect(found).not.toHaveProperty(absent);
-  },
-);
-
-test("an answer without a field that is always there is refused", () => {
-  expect(() => read({ now: "", gates: [] })).toThrow(/machine/);
-});

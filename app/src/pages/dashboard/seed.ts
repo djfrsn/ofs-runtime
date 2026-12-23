@@ -55,6 +55,8 @@ const failedTask = (
   title: "Build the search index at night",
   failureReason: "the check unit-tests failed 3 times",
   since: minutesAgo(at),
+  stage: "security-check",
+  startedBy: { kind: "manual" },
   ...other,
 });
 
@@ -68,6 +70,8 @@ const heldTask = (
   kind: "factory-changed",
   message: "the files of the factory changed; it waits for ofs accept",
   since: minutesAgo(at),
+  stage: "spec",
+  startedBy: { kind: "manual" },
   ...other,
 });
 
@@ -76,6 +80,7 @@ const openGate = (at: number) =>
     ticket: `X-checkout-${at}`,
     name: "checkout-limits",
     openedAt: minutesAgo(at),
+    startedBy: { kind: "trigger", automation: "issues", key: `#${at}` },
   });
 
 export const NOTHING_WAITING = withCards(cardsOf(3));
@@ -146,14 +151,21 @@ export const NO_FACTORY = withCards([]);
 export const ONE_FACTORY = withCards(cardsOf(1));
 export const SIX_FACTORIES = withCards(cardsOf(6));
 
+const DAY = 24 * 60;
+
 export const CANNOT_RUN = withCards([
-  madeUpCard("storefront", 0, { thingsToFix: 2 }),
+  madeUpCard("storefront", 0, {
+    thingsToFix: 2,
+    lastTaskAt: minutesAgo(6 * DAY),
+  }),
+  // The server knows of no task that was created in it.
   madeUpCard("docs-site", 1, { thingsToFix: 1 }),
 ]);
 
 /** The server does not say whether a factory can run whose files do not validate. */
 const { thingsToFix: _, ...BROKEN } = madeUpCard("storefront", 0, {
   fileErrors: 2,
+  lastTaskAt: minutesAgo(2 * DAY),
 });
 
 export const FILES_DO_NOT_VALIDATE = withCards([
@@ -197,6 +209,7 @@ export const LONG_NAMES = withCards(
       failedTask(4, {
         factory: LONG_REF,
         failureReason: `no checkout of ${LONG_NAME}`,
+        stage: `check-${LONG_NAME}`,
       }),
     ],
   },
@@ -213,7 +226,13 @@ export const FIELDS_ABSENT = ((): OverviewResponse => {
         ...card
       }) => card,
     ),
-    { gates: [openGate(9)] },
+    // Neither how a task was started nor the stage it failed at.
+    {
+      gates: [openGate(9)].map(({ startedBy: _by, ...gate }) => gate),
+      failed: [failedTask(12)].map(
+        ({ startedBy: _by, stage: _stage, ...task }) => task,
+      ),
+    },
   );
   return rest;
 })();

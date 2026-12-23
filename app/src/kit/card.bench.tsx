@@ -1,6 +1,8 @@
 import type { BenchState } from "../workbench/bench.tsx";
 import { Button } from "./button.tsx";
 import { Card, Divider, Section } from "./card.tsx";
+import { Tile } from "./icon.tsx";
+import { Stack } from "./layout.tsx";
 import { CountPill } from "./pill.tsx";
 import { LONG } from "./samples.ts";
 
@@ -57,6 +59,27 @@ export const CARD_STATES: readonly BenchState[] = [
       >
         Two tasks ran.
       </Section>
+    ),
+  },
+  {
+    name: "section, things with a tile in each tint",
+    draw: (surface) => (
+      <Stack gap="small">
+        {[1, 2, 3, 4, 5, 6].map((tint) => (
+          <Section
+            key={tint}
+            title={`storefront ${tint} on ${surface}`}
+            level={4}
+            look="thing"
+            before={<Tile icon="factory" tint={tint} />}
+            under="A quieter line"
+            action={<Button size="small">Open</Button>}
+            foot={tint === 1 ? "A line at its foot" : undefined}
+          >
+            Two tasks ran.
+          </Section>
+        ))}
+      </Stack>
     ),
   },
   {

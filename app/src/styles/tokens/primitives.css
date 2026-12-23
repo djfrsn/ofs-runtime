@@ -77,10 +77,13 @@
   --ofs-blue-950: #0d1b4d;
   --ofs-blue-990: #04061c;
 
+  --ofs-slate-40: #f1f5f9;
   --ofs-slate-50: #eef1f6;
   --ofs-slate-100: #d6dce6;
+  --ofs-slate-150: #cbd5e1;
   --ofs-slate-300: #a3b3d6;
   --ofs-slate-600: #5b6b8c;
+  --ofs-slate-650: #475569;
   --ofs-slate-800: #334155;
   --ofs-slate-950: #1e2533;
 
@@ -111,6 +114,7 @@
 
   --ofs-red-50: #fdecec;
   --ofs-red-400: #f37171;
+  --ofs-red-550: #d23b3b;
   --ofs-red-600: #c22f2f;
   --ofs-red-950: #3a1919;
 
@@ -131,15 +135,43 @@
   --ofs-yellow-950: #2a2814;
 
   --ofs-green-50: #e9f7ee;
+  --ofs-green-100: #dcf1e4;
   --ofs-green-300: #5fd08a;
   --ofs-green-400: #3fbf6e;
   --ofs-green-550: #22a06b;
   --ofs-green-600: #16a34a;
   --ofs-green-700: #15803d;
+  --ofs-green-940: #21342a;
   --ofs-green-950: #14291c;
 
   --ofs-teal-300: #5fd0bf;
   --ofs-teal-700: #0f766e;
+
+  /* The tints of a tile: six hues of one strength, each a wash and an ink for light and for dark. */
+  --ofs-tint-teal-50: #e4f4f4;
+  --ofs-tint-teal-200: #90d5d5;
+  --ofs-tint-teal-600: #388a8a;
+  --ofs-tint-teal-950: #1e3838;
+  --ofs-tint-sand-50: #f4ede4;
+  --ofs-tint-sand-200: #d5b790;
+  --ofs-tint-sand-600: #8a6638;
+  --ofs-tint-sand-950: #382d1e;
+  --ofs-tint-purple-50: #efe4f4;
+  --ofs-tint-purple-200: #c090d5;
+  --ofs-tint-purple-600: #71388a;
+  --ofs-tint-purple-950: #311e38;
+  --ofs-tint-blue-50: #e4eaf4;
+  --ofs-tint-blue-200: #90a9d5;
+  --ofs-tint-blue-600: #38568a;
+  --ofs-tint-blue-950: #1e2838;
+  --ofs-tint-green-50: #e4f4e7;
+  --ofs-tint-green-200: #90d59c;
+  --ofs-tint-green-600: #388a46;
+  --ofs-tint-green-950: #1e3823;
+  --ofs-tint-rose-50: #f4e4e9;
+  --ofs-tint-rose-200: #d590a5;
+  --ofs-tint-rose-600: #8a3851;
+  --ofs-tint-rose-950: #381e26;
 
   /* The faces the page ships (main.tsx), then what the machine has. */
   --ofs-face-inter:

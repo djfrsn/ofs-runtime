@@ -7,7 +7,7 @@
 .ofs-rows {
   overflow: hidden auto;
   max-height: calc(7.5 * var(--ofs-size-wait));
-  margin: 0 calc(-1 * var(--ofs-space-2));
+  margin: 0 calc(-1 * var(--ofs-size-wait-reach));
   padding: 0;
   list-style: none;
 }
@@ -24,9 +24,9 @@
   box-sizing: border-box;
   min-height: var(--ofs-size-wait);
   align-items: center;
-  padding: 0 var(--ofs-space-2);
-  border-radius: var(--ofs-radius-md);
-  gap: var(--ofs-space-3);
+  padding: 0 var(--ofs-space-3);
+  border-radius: var(--ofs-radius-lg);
+  gap: var(--ofs-space-2);
   transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
 }
 
@@ -67,8 +67,20 @@
   gap: var(--ofs-space-2);
 }
 
-.ofs-rows-facts > .kit-pill {
+.ofs-rows-facts > :is(.kit-pill, .kit-chip) {
   max-width: var(--ofs-size-column-medium);
+}
+
+/* The state in words, where the mark is at the start of the row. */
+.ofs-rows-facts > .kit-pill:not([data-mono="true"]) {
+  padding: var(--ofs-pad-row-pill);
+  font-size: var(--ofs-size-row-pill-type);
+}
+
+/* Where it stands: an identifier on a quiet fill with an edge, apart from the state before it. */
+.ofs-rows-facts > .kit-pill[data-mono="true"] {
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  background: var(--ofs-surface-node);
 }
 
 .ofs-rows-where {
@@ -95,12 +107,12 @@
 }
 
 .ofs-rows[data-narrow="true"] .ofs-rows-text {
-  flex: 1 1 calc(100% - var(--ofs-size-mark) - var(--ofs-space-3));
+  flex: 1 1 calc(100% - var(--ofs-size-mark-place) - var(--ofs-space-3));
 }
 
 .ofs-rows[data-narrow="true"] .ofs-rows-facts {
   flex-wrap: wrap;
-  padding: 0 0 0 calc(var(--ofs-size-mark) + var(--ofs-space-3));
+  padding: 0 0 0 calc(var(--ofs-size-mark-place) + var(--ofs-space-3));
 }
 
 .ofs-rows-one:is(:hover, [data-force="hover"] *) {

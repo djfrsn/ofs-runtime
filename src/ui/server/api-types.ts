@@ -63,6 +63,14 @@ export interface GateNoteView {
   actor?: ActorView;
 }
 
+/**
+ * How a task was started: by a poll trigger (docs/execution.md), with its automation and the key of
+ * the item, or by hand, which is a person's or an agent's `ofs run` or `start_task`.
+ */
+export type TaskStartView =
+  | { kind: "manual" }
+  | { kind: "trigger"; automation: string; key: string };
+
 export interface GateView {
   factory: FactoryRefView;
   id: string;
@@ -71,6 +79,8 @@ export interface GateView {
   ticket?: string;
   /** The friendly name of the gate's task (`ofs run --name`); absent when it carries none. */
   name?: string;
+  /** How the gate's task was started; absent where the reader did not look it up. */
+  startedBy?: TaskStartView;
   /** First line of the task's request. */
   taskTitle: string;
   stage: string;
@@ -98,6 +108,10 @@ export interface FailedTaskView {
   failureReason?: string;
   /** When the task entered `failed`. */
   since?: string;
+  /** The stage the task last started, which is where it failed; absent when it started none. */
+  stage?: string;
+  /** How the task was started; absent when its log does not say that it was created. */
+  startedBy?: TaskStartView;
 }
 
 /** An unfinished task that waits for a person, and for more than the answer to an open gate. */
@@ -113,6 +127,10 @@ export interface HeldTaskView {
   message: string;
   /** When the event that holds it was written. */
   since?: string;
+  /** The stage the task last started; absent when it started none. */
+  stage?: string;
+  /** How the task was started; absent when its log does not say that it was created. */
+  startedBy?: TaskStartView;
 }
 
 export interface FactoryCardView {
@@ -131,6 +149,8 @@ export interface FactoryCardView {
   thingsToFix?: number;
   /** Errors in the factory's own files: 0 when they validate. Absent when they cannot be read. */
   fileErrors?: number;
+  /** When the task that was created last was created; absent when the factory has no task. */
+  lastTaskAt?: string;
   /** Registered, but no task was ever created in it (it has no state store yet). */
   fresh?: boolean;
 }

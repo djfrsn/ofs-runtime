@@ -8,7 +8,8 @@ import { ButtonLink } from "../../kit/button.tsx";
 import { Divider, Section } from "../../kit/card.tsx";
 import { Disclosure } from "../../kit/disclosure.tsx";
 import { Fact, Facts } from "../../kit/facts.tsx";
-import { moneyText, numberText } from "../../kit/format.ts";
+import { agoText, moneyText, numberText } from "../../kit/format.ts";
+import { Tile, tintOf } from "../../kit/icon.tsx";
 import { Grid, Item, Row, Stack } from "../../kit/layout.tsx";
 import { Link } from "../../kit/link.tsx";
 import type { Place } from "../../kit/place.ts";
@@ -132,14 +133,12 @@ function CostLine({ card, hold }: Pick<CardProps, "card" | "hold">) {
   );
 }
 
-/** What every card says of its factory: its tasks by state, and their cost. */
-const Numbers = (
-  props: Omit<CardProps, "title"> & { readonly columns?: boolean },
-) => {
-  const { card, hold, waiting, columns = false } = props;
+/** What a card says of a factory that can work: its tasks by state, and their cost. */
+const Numbers = (props: Omit<CardProps, "title">) => {
+  const { card, hold, waiting } = props;
   return (
     <div>
-      <StateCounts counts={stateCounts(card, waiting)} columns={columns} />
+      <StateCounts counts={stateCounts(card, waiting)} />
       {notKnown(card).map((words) => (
         <Text key={words} look="note" text={words} />
       ))}
@@ -155,6 +154,7 @@ function WideCard({ card, title, hold, waiting }: CardProps) {
       title={title}
       level={3}
       look="thing"
+      before={<Tile icon="factory" tint={tintOf(card.id)} />}
       under={<Repositories card={card} />}
       action={
         <div {...hold}>
@@ -179,14 +179,35 @@ function WideCard({ card, title, hold, waiting }: CardProps) {
   );
 }
 
-function HalfCard({ card, title, hold, waiting }: CardProps) {
-  const { id, counts, thingsToFix = 0, fileErrors = 0 } = card;
+/** `6 days ago`, as a sentence has it; the row of a list has the short form. */
+function agoWords(at: string, now: string): string {
+  const short = agoText(at, now);
+  if (short === "now") return "just now";
+  const [, count, unit] = /^([\d,]+)([mhd])$/.exec(short) ?? [];
+  if (count === undefined || unit === undefined) return short;
+  const name = { m: "minute", h: "hour", d: "day" }[unit] ?? unit;
+  return `${count} ${name}${count === "1" ? "" : "s"} ago`;
+}
+
+/** The one line under what stops a factory: when its last task was started, and how many it has. */
+function LastTask({ card, now }: { card: CardData; now: string }) {
+  const { counts, lastTaskAt } = card;
   const tasks = Object.values(counts).reduce((sum, count) => sum + count, 0);
+  const all = howMany(tasks, "task", "tasks");
+  const last =
+    lastTaskAt === undefined ? "" : `Last task ${agoWords(lastTaskAt, now)} · `;
+  return <Text look="note" text={last + all} />;
+}
+
+function HalfCard(props: Omit<CardProps, "waiting"> & { now: string }) {
+  const { card, title, hold, now } = props;
+  const { id, thingsToFix = 0, fileErrors = 0 } = card;
   return (
     <Section
       title={title}
       level={3}
       look="thing"
+      before={<Tile icon="factory" tint={tintOf(id)} />}
       under={<Repositories card={card} />}
       action={
         <div {...hold}>
@@ -197,32 +218,29 @@ function HalfCard({ card, title, hold, waiting }: CardProps) {
           />
         </div>
       }
+      foot={<LastTask card={card} now={now} />}
     >
-      <Stack gap="small">
-        <div {...hold}>
-          <Stack gap="small">
-            {thingsToFix > 0 && (
-              <Banner
-                tone="fix"
-                text="Can't run on this machine yet"
-                detail={`${howMany(thingsToFix, "thing", "things")} to fix`}
-                to={placeOf(id, "blueprint")}
-              />
-            )}
-            {fileErrors > 0 && (
-              <Banner
-                tone="fail"
-                text="Files don't validate"
-                detail={howMany(fileErrors, "error", "errors")}
-                to={placeOf(id, "blueprint")}
-                link="View errors"
-              />
-            )}
-          </Stack>
-        </div>
-        <Text look="note" text={howMany(tasks, "task", "tasks")} />
-        <Numbers card={card} hold={hold} waiting={waiting} columns />
-      </Stack>
+      <div {...hold}>
+        <Stack gap="small">
+          {thingsToFix > 0 && (
+            <Banner
+              tone="fix"
+              text="Can't run on this machine yet"
+              detail={`${howMany(thingsToFix, "thing", "things")} to fix`}
+              to={placeOf(id, "blueprint")}
+            />
+          )}
+          {fileErrors > 0 && (
+            <Banner
+              tone="fail"
+              text="Files don't validate"
+              detail={howMany(fileErrors, "error", "errors")}
+              to={placeOf(id, "blueprint")}
+              link="View errors"
+            />
+          )}
+        </Stack>
+      </div>
     </Section>
   );
 }
@@ -254,7 +272,7 @@ export function FactoryCards(props: {
   readonly hold: Hold;
 }) {
   const { data, hold } = props;
-  const { factories, problems, gates, held } = data;
+  const { factories, problems, gates, held, now } = data;
   const narrow = useNarrow();
   const all = [...factories, ...problems];
   /** Two checkouts of one factory have one name. */
@@ -293,7 +311,7 @@ export function FactoryCards(props: {
                 card={card}
                 title={titleOf(card)}
                 hold={hold}
-                waiting={waitingOf(card.id)}
+                now={now}
               />
             </Item>
           ))}

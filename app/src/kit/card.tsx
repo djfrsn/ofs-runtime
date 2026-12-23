@@ -27,11 +27,27 @@ export function Section(props: {
   readonly beside?: ReactNode;
   /** A quieter line under the title. */
   readonly under?: ReactNode;
+  /** What stands before the name and its line: the tile of a thing. */
+  readonly before?: ReactNode;
+  /** One quiet line under all of it. */
+  readonly foot?: ReactNode;
   readonly children?: ReactNode;
 }) {
   const { title, name, level = 2, action, look, beside, under } = props;
+  const { before, foot } = props;
   const id = useId();
   const Heading = `h${level}` as const;
+  const named = (
+    <div className="kit-section-name">
+      <div className="kit-section-line">
+        <Heading id={id} className="kit-section-title">
+          {title}
+        </Heading>
+        {beside}
+      </div>
+      {under}
+    </div>
+  );
   return (
     <section
       aria-label={name}
@@ -40,18 +56,18 @@ export function Section(props: {
       data-look={look}
     >
       <div className="kit-section-head">
-        <div className="kit-section-name">
-          <div className="kit-section-line">
-            <Heading id={id} className="kit-section-title">
-              {title}
-            </Heading>
-            {beside}
+        {before === undefined ? (
+          named
+        ) : (
+          <div className="kit-section-lead">
+            {before}
+            {named}
           </div>
-          {under}
-        </div>
+        )}
         {action}
       </div>
       {props.children}
+      {foot !== undefined && <div className="kit-section-foot">{foot}</div>}
     </section>
   );
 }

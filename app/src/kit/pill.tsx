@@ -40,12 +40,14 @@ export function StatusPill(props: {
   readonly live?: boolean;
   /** More of it than the pill has room for: its title, and read after the word. */
   readonly detail?: string;
+  /** The word alone, where the mark of the state already stands before it, as in a row. */
+  readonly bare?: boolean;
 }) {
-  const { state, word, live, detail } = props;
+  const { state, word, live, detail, bare = false } = props;
   const shown = wordOf(state, word);
   return (
     <span className="kit-pill" data-state={state} title={detail ?? shown}>
-      <StateMark state={state} live={live} />
+      {!bare && <StateMark state={state} live={live} />}
       <span className="kit-pill-word">{shown}</span>
       {detail !== undefined && <span className="kit-spoken">: {detail}</span>}
     </span>
@@ -64,6 +66,19 @@ export function CountPill(props: {
     <span className="kit-pill kit-count">
       {count > most ? `${most}+` : count.toLocaleString("en-US")}
       <span className="kit-spoken"> {label}</span>
+    </span>
+  );
+}
+
+/** How a thing came to be, as an identifier with square corners: by hand, by an automation. */
+export function Chip(props: {
+  readonly text: string;
+  /** More of it, as its title. */
+  readonly detail?: string;
+}) {
+  return (
+    <span className="kit-chip" title={props.detail ?? props.text}>
+      <span className="kit-pill-word">{props.text}</span>
     </span>
   );
 }

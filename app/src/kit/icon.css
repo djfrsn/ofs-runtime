@@ -8,3 +8,43 @@
   stroke-linejoin: round;
   stroke-width: var(--ofs-size-icon-line);
 }
+
+.kit-tile {
+  display: inline-flex;
+  width: var(--ofs-size-tile);
+  height: var(--ofs-size-tile);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ofs-radius-md);
+}
+
+.kit-tile[data-tint="1"] {
+  background: var(--ofs-tile-1-wash);
+  color: var(--ofs-tile-1);
+}
+
+.kit-tile[data-tint="2"] {
+  background: var(--ofs-tile-2-wash);
+  color: var(--ofs-tile-2);
+}
+
+.kit-tile[data-tint="3"] {
+  background: var(--ofs-tile-3-wash);
+  color: var(--ofs-tile-3);
+}
+
+.kit-tile[data-tint="4"] {
+  background: var(--ofs-tile-4-wash);
+  color: var(--ofs-tile-4);
+}
+
+.kit-tile[data-tint="5"] {
+  background: var(--ofs-tile-5-wash);
+  color: var(--ofs-tile-5);
+}
+
+.kit-tile[data-tint="6"] {
+  background: var(--ofs-tile-6-wash);
+  color: var(--ofs-tile-6);
+}

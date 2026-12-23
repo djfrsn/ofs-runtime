@@ -10,6 +10,7 @@ import { MachineState } from "../../src/runtime/machine.js";
 import { ReadHome } from "../../src/runtime/read.js";
 import type {
   FactoryTriggersResponse,
+  OverviewResponse,
   TriggerPollsResponse,
 } from "../../src/ui/server/api-types.js";
 import { homeEnv } from "../mcp/helpers.js";
@@ -119,6 +120,15 @@ describe("GET /api/factory/<id>/triggers (AC6)", () => {
       expect(polls.polls[1]?.started).toEqual([
         { key: "a", taskId: expect.stringMatching(/^t-/) },
       ]);
+
+      // The overview says of the task at its gate that this trigger started it, and for what.
+      const overview = await json<OverviewResponse>(port, "/api/overview");
+      expect(overview.gates.map(({ startedBy }) => startedBy)).toEqual([
+        { kind: "trigger", automation: "inbox", key: "a" },
+      ]);
+      expect(overview.factories[0]?.lastTaskAt).toBe(
+        "2026-03-04T10:05:30.000Z",
+      );
 
       const missing = await http(port, `/api/factory/${id}/triggers/nope`);
       expect(missing.status).toBe(404);

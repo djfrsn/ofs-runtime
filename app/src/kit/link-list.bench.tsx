@@ -8,11 +8,13 @@ const ROWS: readonly LinkRow[] = [
   {
     id: "1",
     to: TASKS,
-    text: "X-checkout · checkout-limits",
+    text: "checkout-limits",
+    title: "checkout-limits · X-checkout · t-1",
     state: "warn",
     word: "Waiting on you",
     detail: "Gate ship: Ship this change?",
     place: "review",
+    start: { text: "issues", detail: "Started by the poll trigger issues" },
     of: "storefront",
     at: "2026-01-15T10:30:00.000Z",
     action: "Review gate",
@@ -20,10 +22,13 @@ const ROWS: readonly LinkRow[] = [
   {
     id: "2",
     to: TASKS,
-    text: "X-gift · gift-message",
+    text: "gift-message",
+    title: "gift-message · X-gift · t-2",
     state: "held",
     word: "Held",
     detail: "the factory's files changed since it started",
+    place: "spec",
+    start: { text: "Manual", detail: "Started by hand" },
     of: "storefront",
     at: "2026-01-14T07:42:00.000Z",
     action: "Review change",
@@ -31,9 +36,9 @@ const ROWS: readonly LinkRow[] = [
   {
     id: "3",
     to: TASKS,
-    text: "X-search · search-index",
+    text: "search-index",
     state: "fail",
-    word: "Failed",
+    word: "Failed at unit-tests",
     detail: "the check unit-tests failed",
     of: "docs-site",
     at: null,
@@ -48,7 +53,7 @@ const listOf =
       label={`Tasks on ${surface}`}
       rows={rows}
       now={NOW}
-      empty="Nothing needs you."
+      empty="Nothing waiting on you"
       narrow={narrow}
     />
   );
@@ -62,8 +67,24 @@ const long = ROWS.map((row) => ({
   text: UNBROKEN,
   word: LONG,
   place: UNBROKEN,
+  start: { text: UNBROKEN, detail: LONG },
   of: UNBROKEN,
 }));
+
+/** The states that have no form of their own at the start of a row. */
+const others = (["ok", "run", "merge"] as const).map(
+  (state): LinkRow => ({
+    id: state,
+    to: TASKS,
+    text: "search-index",
+    state,
+    word: state,
+    detail: "as it is",
+    of: "docs-site",
+    at: null,
+    action: "Open",
+  }),
+);
 
 export const LINK_LIST_STATES: readonly BenchState[] = [
   { name: "Rest", draw: listOf(ROWS) },
@@ -74,4 +95,5 @@ export const LINK_LIST_STATES: readonly BenchState[] = [
   { name: "Narrow", draw: listOf(ROWS, true) },
   { name: "Empty", draw: listOf([]) },
   { name: "Long text", draw: listOf(long) },
+  { name: "States without a form of their own", draw: listOf(others) },
 ];

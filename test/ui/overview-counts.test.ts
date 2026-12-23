@@ -98,6 +98,8 @@ describe("held tasks", () => {
         kind: "factory-changed",
         message: "the files changed; run ofs accept",
         since: events.find(({ type }) => type === "factory.changed")?.time,
+        // It is queued: it started no stage yet.
+        startedBy: { kind: "manual" },
       },
     ]);
     expect(held?.[0]?.since).toEqual(expect.any(String));
@@ -126,6 +128,63 @@ describe("held tasks", () => {
     const { gates, held } = await overview();
     expect(gates.map(({ id }) => id)).toContain(gateId);
     expect(held).toEqual([]);
+  });
+});
+
+describe("how a task was started, and where it stands", () => {
+  it("a failed task has the stage it last started, and a task nobody's trigger started was started by hand", async () => {
+    const { failed, gates } = await overview();
+    const task = idOf(fixture.manifest.tasks, "failed");
+    const { events } = await json<EventsPageResponse>(
+      ui.server.port,
+      `/api/task/${task}/events?limit=500`,
+    );
+    const stages = events.filter(({ type }) => type === "stage.started");
+    expect(stages.length).toBeGreaterThan(0);
+    expect(failed).toMatchObject([
+      { id: task, stage: stages.at(-1)?.stage, startedBy: { kind: "manual" } },
+    ]);
+    expect(gates.length).toBeGreaterThan(0);
+    for (const gate of gates)
+      expect(gate.startedBy).toEqual({ kind: "manual" });
+  });
+
+  it("a held task has the stage it last started", async () => {
+    const task = idOf(fixture.manifest.tasks, "running");
+    append("storefront", task, [
+      newEvent("factory.changed", {
+        from: "a".repeat(64),
+        to: "b".repeat(64),
+        reason: "the files changed; run ofs accept",
+      }),
+    ]);
+    try {
+      const { held } = await overview();
+      expect(held).toMatchObject([{ id: task, stage: "implement" }]);
+    } finally {
+      append("storefront", task, [
+        newEvent("factory.accepted", {
+          digest: "b".repeat(64),
+          by: "human",
+          channel: "cli",
+        }),
+      ]);
+    }
+    expect((await overview()).held).toEqual([]);
+  });
+
+  it("a factory's card has when its last task was created, and none where it has no task", async () => {
+    const { tasks } = await json<{ tasks: { createdAt: string }[] }>(
+      ui.server.port,
+      `/api/tasks?factory=${entryOf("storefront").id}&limit=500`,
+    );
+    const last = tasks
+      .map(({ createdAt }) => createdAt)
+      .toSorted()
+      .at(-1);
+    expect(last).toEqual(expect.any(String));
+    expect((await cardOf("storefront")).lastTaskAt).toBe(last);
+    expect(await cardOf("release-train")).not.toHaveProperty("lastTaskAt");
   });
 });
 

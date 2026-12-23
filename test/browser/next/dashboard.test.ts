@@ -26,7 +26,7 @@ const { on, served, factory } = servedShell();
 
 /** Written out here and not read from the app, so a state that is lost there is missed here. */
 const STATES: [state: string, words: RegExp][] = [
-  ["nothing-waiting", /Nothing needs you/],
+  ["nothing-waiting", /Nothing waiting on you/],
   ["one-of-each", /Gate ship: Ship this change\?/],
   ["many-waiting", /50\s+waiting/],
   ["no-factory", /No factory is registered on this machine/],
@@ -179,7 +179,7 @@ describe("the design's sizes, in a window 1332 by 836", () => {
       await body((selector) => boxesOf(page, selector));
     });
 
-  it("six healthy factories: the runner, Needs you and the first factory are in the window, one under the other", async () => {
+  it("six healthy factories: the runner, the Inbox and the first factory are in the window, one under the other", async () => {
     await at1332("six-factories", async (find) => {
       const [sidebar, runner, needs, healthy] = await Promise.all([
         firstOf(find(".shell-sidebar")),
@@ -199,7 +199,7 @@ describe("the design's sizes, in a window 1332 by 836", () => {
     });
   });
 
-  it("the rows of Needs you are 50 apart, and their buttons 30 high at one end", async () => {
+  it("the rows of the Inbox are 50 apart, and their buttons 30 high at one end", async () => {
     await at1332("one-of-each", async (find) => {
       const [top, middle, last] = await find(".ofs-rows-one");
       if (!top || !middle || !last) throw new Error("there are three rows");
@@ -301,7 +301,7 @@ const focusedRow = (page: Page) =>
     `document.activeElement?.closest('${ROWS}') ? document.activeElement.getAttribute('href') : ''`,
   );
 
-/** Tab until a row of Needs you has the focus, and where that row leads. */
+/** Tab until a row of the Inbox has the focus, and where that row leads. */
 async function tabToRow(page: Page): Promise<string> {
   for (let stops = 0; stops < 60 && (await focusedRow(page)) === ""; stops += 1)
     await page.keyboard.press("Tab");
@@ -311,7 +311,7 @@ async function tabToRow(page: Page): Promise<string> {
 }
 
 describe("over the fixture home", () => {
-  it("a row of Needs you is reached and followed by keyboard to its task", async () => {
+  it("a row of the Inbox is reached and followed by keyboard to its task", async () => {
     await on(`/${factory("storefront")}/dashboard`, async (page) => {
       await page.locator(ROWS).first().waitFor();
       const address = await tabToRow(page);

@@ -7,7 +7,7 @@ export const FACTS_STATES: readonly BenchState[] = [
     name: "Lead",
     draw: () => (
       <Facts>
-        <Fact state="ok" value="Runner running" />
+        <Fact state="ok" alive value="Runner running" />
         <SlotsFact used={2} of={4} />
         <Fact label="3 queued" />
       </Facts>

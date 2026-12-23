@@ -108,6 +108,7 @@ function Runner({ data }: { readonly data: DashboardData }) {
         <Facts>
           <Fact
             state={alive ? "ok" : "warn"}
+            alive={alive}
             value={alive ? "Runner running" : "Runner not running"}
           />
           <SlotsFact used={slotsUsed} of={limit} />
@@ -140,7 +141,7 @@ function needsNote({ held }: DashboardData, waiting: number): string {
   return held === undefined ? "Held tasks: not available" : "";
 }
 
-function NeedsYou(props: {
+function Inbox(props: {
   readonly loading: boolean;
   readonly data: DashboardData;
   readonly rows: readonly LinkRow[];
@@ -151,7 +152,7 @@ function NeedsYou(props: {
   const narrow = useNarrow();
   return (
     <Section
-      title="Needs you"
+      title="Inbox"
       look="list"
       beside={
         <>
@@ -163,13 +164,13 @@ function NeedsYou(props: {
       }
       action={<Text look="note" text="across every factory" />}
     >
-      <Awaited loading={loading} label="Loading what needs you">
+      <Awaited loading={loading} label="Loading the Inbox">
         <div {...hold}>
           <LinkList
-            label="What needs you"
+            label="What waits on you"
             rows={rows}
             now={data.now}
-            empty="Nothing needs you."
+            empty="Nothing waiting on you"
             narrow={narrow}
           />
         </div>
@@ -225,7 +226,7 @@ export function Page() {
           <Awaited loading={loading} label="Loading the runner">
             <Runner data={data} />
           </Awaited>
-          <NeedsYou {...{ loading, data, rows, waiting, hold }} />
+          <Inbox {...{ loading, data, rows, waiting, hold }} />
         </Stack>
         <Stack>
           <Row gap="small">

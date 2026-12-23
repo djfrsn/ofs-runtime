@@ -68,7 +68,11 @@
   --ofs-status-ok: light-dark(var(--ofs-green-600), var(--ofs-green-400));
   --ofs-status-ok-bg: light-dark(var(--ofs-green-50), var(--ofs-green-950));
   --ofs-status-ok-ink: light-dark(var(--ofs-green-700), var(--ofs-green-300));
+  /* The ring around the mark of something alive: the mark's colour, faint. */
+  --ofs-status-ok-ring: light-dark(var(--ofs-green-100), var(--ofs-green-940));
   --ofs-status-fail: light-dark(var(--ofs-red-600), var(--ofs-red-400));
+  /* The cross at the start of a row, which has no background of its own. */
+  --ofs-status-fail-mark: light-dark(var(--ofs-red-550), var(--ofs-red-400));
   --ofs-status-fail-bg: light-dark(var(--ofs-red-50), var(--ofs-red-950));
   --ofs-status-run: light-dark(var(--ofs-orange-500), var(--ofs-orange-400));
   --ofs-status-warn: light-dark(var(--ofs-yellow-400), var(--ofs-yellow-400));
@@ -80,6 +84,13 @@
   --ofs-status-merge: light-dark(var(--ofs-violet-600), var(--ofs-violet-400));
   --ofs-status-held: light-dark(var(--ofs-slate-600), var(--ofs-slate-300));
   --ofs-status-held-bg: light-dark(var(--ofs-slate-50), var(--ofs-slate-950));
+  /* The mark at the start of a row: a tile, its edge and the lock on it. */
+  --ofs-status-held-tile: light-dark(var(--ofs-slate-40), var(--ofs-slate-950));
+  --ofs-status-held-line: light-dark(
+    var(--ofs-slate-150),
+    var(--ofs-slate-800)
+  );
+  --ofs-status-held-ink: light-dark(var(--ofs-slate-650), var(--ofs-slate-300));
   /* Something of the machine to put right before work can go on. */
   --ofs-status-fix: light-dark(var(--ofs-orange-700), var(--ofs-orange-400));
   --ofs-status-fix-bg: light-dark(var(--ofs-orange-50), var(--ofs-orange-950));
@@ -106,6 +117,44 @@
     var(--ofs-blue-930)
   );
   --ofs-stage-neutral: light-dark(var(--ofs-grey-930), var(--ofs-night-950));
+
+  /* The tile before a thing's name: six tints, to tell one thing from the next. Decorative. */
+  --ofs-tile-1: light-dark(var(--ofs-tint-teal-600), var(--ofs-tint-teal-200));
+  --ofs-tile-1-wash: light-dark(
+    var(--ofs-tint-teal-50),
+    var(--ofs-tint-teal-950)
+  );
+  --ofs-tile-2: light-dark(var(--ofs-tint-sand-600), var(--ofs-tint-sand-200));
+  --ofs-tile-2-wash: light-dark(
+    var(--ofs-tint-sand-50),
+    var(--ofs-tint-sand-950)
+  );
+  --ofs-tile-3: light-dark(
+    var(--ofs-tint-purple-600),
+    var(--ofs-tint-purple-200)
+  );
+  --ofs-tile-3-wash: light-dark(
+    var(--ofs-tint-purple-50),
+    var(--ofs-tint-purple-950)
+  );
+  --ofs-tile-4: light-dark(var(--ofs-tint-blue-600), var(--ofs-tint-blue-200));
+  --ofs-tile-4-wash: light-dark(
+    var(--ofs-tint-blue-50),
+    var(--ofs-tint-blue-950)
+  );
+  --ofs-tile-5: light-dark(
+    var(--ofs-tint-green-600),
+    var(--ofs-tint-green-200)
+  );
+  --ofs-tile-5-wash: light-dark(
+    var(--ofs-tint-green-50),
+    var(--ofs-tint-green-950)
+  );
+  --ofs-tile-6: light-dark(var(--ofs-tint-rose-600), var(--ofs-tint-rose-200));
+  --ofs-tile-6-wash: light-dark(
+    var(--ofs-tint-rose-50),
+    var(--ofs-tint-rose-950)
+  );
 
   /* Chart series, also told apart by shape; the heat ramp, with a number in each cell. */
   --ofs-chart-purple: light-dark(var(--ofs-violet-500), var(--ofs-violet-420));

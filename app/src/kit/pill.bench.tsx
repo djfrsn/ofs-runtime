@@ -1,6 +1,6 @@
 import { type BenchState, useHeld } from "../workbench/bench.tsx";
 import { Button } from "./button.tsx";
-import { Badge, CountPill, SourcePill, StatusPill } from "./pill.tsx";
+import { Badge, Chip, CountPill, SourcePill, StatusPill } from "./pill.tsx";
 import { LONG } from "./samples.ts";
 
 const STATES = ["ok", "fail", "run", "warn", "merge", "held"] as const;
@@ -41,6 +41,15 @@ export const PILL_STATES: readonly BenchState[] = [
     draw: () => <StatusPill state="warn" word="Waiting for review" />,
   },
   { name: "with no word", draw: () => <StatusPill state="fail" word="" /> },
+  {
+    name: "the word alone",
+    draw: () => (
+      <>
+        <StatusPill bare state="warn" /> <StatusPill bare state="held" />{" "}
+        <StatusPill bare state="fail" />
+      </>
+    ),
+  },
   { name: "turns from run to fail", draw: () => <Changes /> },
   { name: "badge", draw: () => <Badge text="Draft" /> },
   { name: "badge, identifier", draw: () => <Badge mono text="review" /> },
@@ -55,12 +64,17 @@ export const PILL_STATES: readonly BenchState[] = [
   },
   { name: "source", draw: () => <SourcePill source="GitHub" /> },
   {
+    name: "chip",
+    draw: () => <Chip text="Manual" detail="Started by hand" />,
+  },
+  {
     name: "long text",
     draw: () => (
       <>
         <StatusPill state="ok" word={LONG} />
         <Badge text={LONG} />
         <SourcePill source={LONG} />
+        <Chip text={LONG} />
       </>
     ),
   },

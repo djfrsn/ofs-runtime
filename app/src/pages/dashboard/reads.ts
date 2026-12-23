@@ -12,11 +12,25 @@ import {
 
 const Factory = z.object({ id: z.string(), name: z.string() });
 
+/** How a task was started; a kind this page does not know is read as none. */
+const StartedBy = z
+  .discriminatedUnion("kind", [
+    z.object({ kind: z.literal("manual") }),
+    z.object({
+      kind: z.literal("trigger"),
+      automation: z.string(),
+      key: z.string(),
+    }),
+  ])
+  .optional()
+  .catch(undefined);
+
 /** What each task that waits for a person has. */
 const Task = z.object({
   factory: Factory,
   ticket: z.string().optional(),
   name: z.string().optional(),
+  startedBy: StartedBy,
 });
 
 const Cost = z.object({
@@ -45,6 +59,7 @@ const Card = Factory.extend({
   completedWeek: z.number().optional(),
   thingsToFix: z.number().optional(),
   fileErrors: z.number().optional(),
+  lastTaskAt: z.string().optional(),
 });
 
 const Dashboard = z.object({
@@ -73,6 +88,7 @@ const Dashboard = z.object({
       title: z.string(),
       failureReason: z.string().optional(),
       since: z.string().optional(),
+      stage: z.string().optional(),
     }),
   ),
   held: z
@@ -83,6 +99,7 @@ const Dashboard = z.object({
         kind: z.string(),
         message: z.string(),
         since: z.string().optional(),
+        stage: z.string().optional(),
       }),
     )
     .optional(),

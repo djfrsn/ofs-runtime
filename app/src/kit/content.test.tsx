@@ -1,7 +1,7 @@
 /** The small content: headings, text, values, a list of values, progress, a link and a statistic. */
 import { render, screen } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
-import { SlotsFact } from "./facts.tsx";
+import { Fact, SlotsFact } from "./facts.tsx";
 import { agoText, moneyText, numberText, timeText } from "./format.ts";
 import { KeyValue } from "./key-value.tsx";
 import { Link } from "./link.tsx";
@@ -45,42 +45,90 @@ const drawnList = (rows: readonly LinkRow[]) => (
   <LinkList label="Tasks" rows={rows} now="2026-01-15T10:42:00Z" empty="None" />
 );
 
+const titleOf = (link: Element | undefined) =>
+  link?.querySelector(".ofs-rows-text")?.getAttribute("title");
+
 test("a row of a list leads to its thing, with the full words and the full time as titles", () => {
   const at = "2026-01-15T10:30:00Z";
   const row = {
     id: "1",
     to: TASKS,
-    text: "X-1 · name",
+    text: "name",
+    title: "name · X-1 · t-1",
     state: "fail",
-    word: "Failed",
+    word: "Failed at review",
     detail: "no reason",
     place: "review",
+    start: { text: "Manual", detail: "Started by hand" },
     of: "storefront",
     at,
     action: "Retry",
   } as const;
-  const rows = [row, { ...row, id: "2", at: null }];
+  const { title: _title, start: _start, ...plain } = row;
+  const rows = [row, { ...plain, id: "2", at: null }];
   const { container, rerender } = render(drawnList(rows));
   const [first, second] = screen.getAllByRole("link");
   expect(first?.getAttribute("href")).toBe(addressOf(TASKS));
   expect(first?.textContent).toBe(
-    "X-1 · name Failed: no reason review storefront·12m",
+    "name Failed at review: no reason review Manual storefront·12m",
+  );
+  expect(first?.querySelector(".kit-chip")?.getAttribute("title")).toBe(
+    "Started by hand",
   );
   // Its button is beside the link and not in it, and is off.
   const [button] = screen.getAllByRole("button");
-  expect(button?.textContent).toBe("Retry: X-1 · name");
+  expect(button?.textContent).toBe("Retry: name");
   expect(first?.contains(button ?? null)).toBe(false);
   expect(button?.getAttribute("aria-disabled")).toBe("true");
   const time = first?.querySelector("time");
   expect(time?.getAttribute("datetime")).toBe(at);
   expect(time?.title).toBe(timeText(at));
-  expect(first?.querySelector(".ofs-rows-text")?.getAttribute("title")).toBe(
-    "X-1 · name",
-  );
+  expect(titleOf(first)).toBe("name · X-1 · t-1");
+  // Without a title of its own the name is its title, and without a start there is no chip.
+  expect(titleOf(second)).toBe("name");
+  expect(second?.querySelector(".kit-chip")).toBeNull();
   expect(second?.textContent).toContain("not recorded");
   rerender(drawnList([]));
   expect(container.textContent).toBe("None");
 });
+
+test.each([
+  ["warn", 0, 0],
+  ["held", 1, 0],
+  ["fail", 1, 0],
+  ["ok", 0, 1],
+  ["run", 0, 1],
+] as const)(
+  "the mark at the start of a row of state %s is in the row's place, and its pill has the words alone",
+  (state, icons, small) => {
+    const row = {
+      id: "1",
+      to: TASKS,
+      text: "name",
+      state,
+      word: "As it is",
+      detail: "why",
+      of: "storefront",
+      at: null,
+      action: "Open",
+    };
+    const { container } = render(drawnList([row]));
+    const place = container.querySelector(".ofs-rows-link > .kit-mark-place");
+    expect(place?.getAttribute("aria-hidden")).toBe("true");
+    const form = place?.querySelector(`.kit-mark-row[data-state=${state}]`);
+    expect(form === null).toBe(small === 1);
+    expect(place?.querySelectorAll(".kit-mark[data-large]")).toHaveLength(
+      small,
+    );
+    // Held is a lock on its tile and fail a cross; what waits on a person is the square alone.
+    expect(place?.querySelectorAll("svg")).toHaveLength(icons);
+    // The state is said once in words; its mark is not drawn a second time.
+    expect(container.querySelector(".kit-pill .kit-mark")).toBeNull();
+    expect(container.querySelector(".kit-pill")?.textContent).toBe(
+      "As it is: why",
+    );
+  },
+);
 
 test("every count is there, a zero and one that nobody can say too, each with its mark", () => {
   const { container } = render(
@@ -112,6 +160,16 @@ test.each([
   expect(container.querySelectorAll("[data-used=true]")).toHaveLength(
     Math.min(3, pips),
   );
+});
+
+test("only the mark of something alive has a ring", () => {
+  const { container, rerender } = render(<Fact state="ok" alive value="On" />);
+  const ringed = () => container.querySelector(".kit-mark[data-ring=true]");
+  expect(ringed()?.getAttribute("data-state")).toBe("ok");
+  rerender(<Fact state="ok" value="On" />);
+  expect(ringed()).toBeNull();
+  rerender(<Fact state="warn" alive={false} value="Off" />);
+  expect(ringed()).toBeNull();
 });
 
 describe("Heading and Text", () => {

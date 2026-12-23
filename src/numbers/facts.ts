@@ -90,6 +90,11 @@ export interface TaskFacts {
   ticket?: string;
   /** The friendly name of the task, from `task.created` (`ofs run --name`); folded as the key is. */
   name?: string;
+  /**
+   * The poll trigger that started the task, from `task.created`: its automation and the key of the
+   * item. Absent for a task a person or an agent started. It is no number: folded as the key is.
+   */
+  trigger?: { automation: string; key: string };
   createdAt?: string;
   /** Latest status in the log (`queued` after `task.created`). */
   status?: TaskStatusName;
@@ -175,6 +180,10 @@ export function foldTaskFacts(
       if (ticket !== undefined) facts.ticket = ticket;
       const name = textOf(payload["name"]);
       if (name !== undefined) facts.name = name;
+      const trigger = fieldsOf(payload["trigger"]);
+      const automation = textOf(trigger["automation"]);
+      if (automation !== undefined)
+        facts.trigger = { automation, key: textOf(trigger["key"]) ?? "" };
       setStatus(facts, "queued", event.time);
       break;
     }

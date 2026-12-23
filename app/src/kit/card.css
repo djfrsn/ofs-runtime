@@ -29,6 +29,14 @@
   min-width: 0;
 }
 
+/* The tile and the name: the name begins a tile and a gap from the edge. */
+.kit-section-lead {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--ofs-space-3);
+}
+
 .kit-section-line {
   display: flex;
   min-width: 0;
@@ -50,13 +58,19 @@
   min-height: var(--ofs-size-pill);
 }
 
+/* The tile, the name with its line, and the buttons are level at their middles. */
 .kit-section[data-look="thing"] > .kit-section-head {
-  align-items: flex-start;
   margin: 0 0 var(--ofs-space-3);
 }
 
+.kit-section-foot {
+  margin: var(--ofs-size-stop-gap) 0 0;
+}
+
 /* A long name gives way to the buttons beside it. */
-.kit-section[data-look="thing"] > .kit-section-head > .kit-section-name + * {
+.kit-section[data-look="thing"] > .kit-section-head
+  > :is(.kit-section-name, .kit-section-lead)
+  + * {
   flex: none;
 }
 

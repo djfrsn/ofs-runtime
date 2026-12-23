@@ -86,6 +86,20 @@ export const PAIR_RULES: readonly PairRule[] = [
   { use: "text", colours: ["status-warn-ink"], on: ["status-warn-bg"] },
   { use: "text", colours: ["status-held"], on: ["status-held-bg"] },
   { use: "mark", colours: ["status-held"], on: PAPER },
+  // The marks at the start of a row that waits: a lock on its tile, and a cross on the row.
+  { use: "mark", colours: ["status-held-ink"], on: ["status-held-tile"] },
+  {
+    use: "mark",
+    colours: ["status-fail-mark"],
+    on: ["surface-card", "surface-hover", "surface-active"],
+  },
+  // The icon of a tile on its tint.
+  { use: "mark", colours: ["tile-1"], on: ["tile-1-wash"] },
+  { use: "mark", colours: ["tile-2"], on: ["tile-2-wash"] },
+  { use: "mark", colours: ["tile-3"], on: ["tile-3-wash"] },
+  { use: "mark", colours: ["tile-4"], on: ["tile-4-wash"] },
+  { use: "mark", colours: ["tile-5"], on: ["tile-5-wash"] },
+  { use: "mark", colours: ["tile-6"], on: ["tile-6-wash"] },
   { use: "mark", colours: ["status-fix"], on: ["status-fix-bg"] },
   { use: "text", colours: ["tour-head", "tour-body"], on: ["tour-bg"] },
   // Not text: in dark this has 4.22:1, and no ink of the design reaches 4.5:1 on this button. Its
@@ -153,6 +167,8 @@ export const NEVER_ALONE: readonly ColourToken[] = [
   "line-row",
   "status-run",
   "status-warn",
+  "status-ok-ring",
+  "status-held-line",
   "stage-triage",
   "chart-orange",
 ];
