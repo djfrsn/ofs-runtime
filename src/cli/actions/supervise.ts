@@ -16,7 +16,17 @@ import {
   writeControlRoomState,
 } from "../../runtime/control-room-state.js";
 import { sleep } from "../../runtime/sleep.js";
-import type { ServePlan } from "./serve.js";
+
+/**
+ * What the runner tells the server's process of a checked plan (`ServePlan` of `serve.ts`). Written
+ * out here so that this file, which the runner and every command's context load, names nothing of
+ * the server: the import graph from them reaches none of its code, its acting folder included.
+ */
+interface Served {
+  port: number;
+  host?: string;
+  readOnly?: boolean;
+}
 
 /** How the child is started and how long the runner waits before it starts it again. */
 export interface Supervision {
@@ -84,7 +94,7 @@ class Supervisor {
   private pause: ReturnType<typeof sleep> | undefined;
 
   constructor(
-    plan: ServePlan,
+    plan: Served,
     env: NodeJS.ProcessEnv,
     log: (line: string) => void,
     how: Supervision,
@@ -265,7 +275,7 @@ class Supervisor {
 
 /** Starts the control room's server as a child and keeps it running; rejects when it cannot start at all. */
 export async function superviseControlRoom(
-  plan: ServePlan,
+  plan: Served,
   options: {
     env: NodeJS.ProcessEnv;
     log: (line: string) => void;
