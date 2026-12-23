@@ -16,6 +16,7 @@ export const SECTIONS: DrawnSection[] = [
       "A view that could not be drawn",
       "Every view of a factory, by id",
       "A page of a plugin, under the frame's title",
+      "The lines in a row, cut where it ends",
       "The line of each view",
       "Observed by plugins, older ones left out",
     ],

@@ -1089,7 +1089,7 @@ busy, with a load of 36, so the times say only that the difference is within the
 | --- | --- | --- |
 | `GET /api/contributions?factory=…`, the list | 208 bytes, 2 to 4 ms | 4,516 bytes, 3 to 9 ms |
 | …`&task=<id>` / `&summaries=tasks` / `&bodies=factory` / `&bodies=page` | not asked | 1,464 / 2,411 / 1,803 / 3,029 bytes, 3 to 9 ms each |
-| Dashboard (three factories) | 3 requests more than before, 624 bytes; no code | the same 3 requests, 13.5 KB; no code |
+| Dashboard (three factories) | 3 requests more than before, 624 bytes; no code | the same 3 requests, 5.5 KB (4,516 bytes for the factory with plugins); no code |
 | Tasks | 1 request more, 208 bytes; no code | 2 requests, 6.9 KB; no code |
 | A task's page | 1 request more, 208 bytes; no code | 2 requests, 6.0 KB, and the renderer: 522 KB of JavaScript in 7 files |
 | Factory settings, Integrations | 1 request more, 208 bytes; no code | 2 requests, 6.3 KB, and the renderer |

@@ -393,6 +393,31 @@ describe("what is asked for wrongly, and what cannot be read", () => {
         ids.views.factory,
       );
       expect(after.views.length).toBe(before.views.length - 1);
+      // The same holds for a task's view: emptied, it has no line where tasks are listed.
+      const lines = async () =>
+        contributionsAnswer.parse(
+          JSON.parse(
+            (await http(running.server.port, `${path}&summaries=tasks`)).body,
+          ),
+        ).summaries;
+      const [first] = await lines();
+      if (first === undefined) throw new Error("the fixture has no summary");
+      const again = new DatabaseSync(
+        join(home, "factories", id, "extension.db"),
+      );
+      again
+        .prepare(
+          "UPDATE records SET body = json_set(body, '$.view.body', json('[]')) WHERE plugin = ? AND task = ?",
+        )
+        .run(first.plugin, first.task);
+      again.close();
+      expect((await lines()).map(({ task }) => task)).not.toContain(first.task);
+      const ofTask = contributionsAnswer.parse(
+        JSON.parse(
+          (await http(running.server.port, `${path}&task=${first.task}`)).body,
+        ),
+      );
+      expect(ofTask.views).toEqual([]);
     } finally {
       req.destroy();
       await running.close();

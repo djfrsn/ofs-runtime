@@ -52,6 +52,10 @@ const STATES: readonly BenchState[] = [
     draw: () => <Panels views={only("fresh", ", as a page")} titled={false} />,
   },
   {
+    name: "The lines in a row, cut where it ends",
+    draw: () => <Lines views={FACTORY_VIEWS} inRow />,
+  },
+  {
     name: "The line of each view",
     draw: () => <Lines views={FACTORY_VIEWS} />,
   },

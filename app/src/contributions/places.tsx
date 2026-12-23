@@ -16,6 +16,7 @@ import { Badge, Chip, SourcePill } from "../kit/pill.tsx";
 import { StateWord } from "../kit/state-word.tsx";
 import { Hint, Text } from "../kit/text.tsx";
 import { useServices } from "../shell/services.ts";
+import "./places.css";
 import {
   contributes,
   type ContributionsData,
@@ -74,37 +75,54 @@ const Unanswered = () => (
   />
 );
 
+const figureText = (label: string, value: number | null, unit?: string) =>
+  `${label}: ${value === null ? "not recorded" : numberText(value, unit)}`;
+
 /**
  * What each view says in one line: its state in a word, its figures, and the plugin it is from. It
  * is drawn with what every page has, so a place that shows only lines loads no renderer.
  */
-export function Lines(props: { readonly views: readonly ViewEntry[] }) {
+export function Lines(props: {
+  readonly views: readonly ViewEntry[];
+  /** In a row of other things: on one line, cut where the row ends, and never higher than it. */
+  readonly inRow?: boolean;
+}) {
   const lines = props.views.flatMap((entry) => {
     const line = lineOf(entry);
     return line === undefined ? [] : [{ entry, line }];
   });
   if (lines.length === 0) return null;
-  return (
-    <Row gap="medium">
-      {lines.map(({ entry, line }) => (
-        <Row key={entry.id} gap="small">
-          <StateWord tone={line.status.tone} word={line.status.word} />
-          {(line.statistics ?? []).map(({ label, value, unit }) => (
-            <Text
-              key={label}
-              text={`${label}: ${value === null ? "not recorded" : numberText(value, unit)}`}
-            />
-          ))}
-          {entry.state === "stale" && entry.at !== undefined && (
-            <>
-              <Badge text="Stale" />
-              <Text look="note" text={`as of ${timeText(entry.at)}`} />
-            </>
-          )}
-          <SourcePill source={entry.plugin} />
-        </Row>
+  const drawn = lines.map(({ entry, line }) => (
+    <Row key={entry.id} gap="small">
+      <StateWord tone={line.status.tone} word={line.status.word} />
+      {(line.statistics ?? []).map(({ label, value, unit }) => (
+        <Text key={label} text={figureText(label, value, unit)} />
       ))}
+      {entry.state === "stale" && entry.at !== undefined && (
+        <>
+          <Badge text="Stale" />
+          <Text look="note" text={`as of ${timeText(entry.at)}`} />
+        </>
+      )}
+      <SourcePill source={entry.plugin} />
     </Row>
+  ));
+  if (props.inRow !== true) return <Row gap="medium">{drawn}</Row>;
+  // What is cut is in the title, whole.
+  const said = lines
+    .map(({ entry, line }) =>
+      [
+        `${entry.plugin}: ${line.status.word}`,
+        ...(line.statistics ?? []).map(({ label, value, unit }) =>
+          figureText(label, value, unit),
+        ),
+      ].join(", "),
+    )
+    .join(" · ");
+  return (
+    <div className="ofs-added-line" title={said}>
+      {drawn}
+    </div>
   );
 }
 
@@ -145,7 +163,7 @@ export function TaskDetailPlace(props: {
 /** Where a factory is listed: what each of its views says in one line. */
 export function FactorySummaryPlace(props: { readonly factory: string }) {
   const views = of(useContributed(props.factory).data, "factory");
-  return <Lines views={views} />;
+  return <Lines views={views} inRow />;
 }
 
 /** In a factory's settings: each of its views as a panel. */
@@ -200,9 +218,8 @@ export function useTaskLines(factory: string): ReadonlyMap<string, ReactNode> {
             text={status.word}
             detail={[
               `From ${plugin}`,
-              ...statistics.map(
-                ({ label, value, unit }) =>
-                  `${label}: ${value === null ? "not recorded" : numberText(value, unit)}`,
+              ...statistics.map(({ label, value, unit }) =>
+                figureText(label, value, unit),
               ),
             ].join(" · ")}
           />

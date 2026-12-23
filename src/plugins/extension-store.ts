@@ -390,7 +390,8 @@ export class ExtensionStore {
 
   /**
    * The summaries of the views of tasks, of the `newest` such views by their own time, without
-   * their bodies: `summary` is JSON as the plugin gave it, to be checked by whoever shows it.
+   * their bodies: `summary` is JSON as the plugin gave it, to be checked by whoever shows it. A
+   * view with nothing in its body says nothing: empty means absent.
    */
   summaries(newest: number): z.infer<typeof summaryRow>[] {
     const rows = this.db
@@ -398,7 +399,7 @@ export class ExtensionStore {
         `SELECT plugin, task, body ->> '$.view.id' AS id, body -> '$.view.summary' AS summary
          FROM (SELECT * FROM records WHERE record = 'view' AND task <> ''
                ORDER BY time DESC, plugin, id LIMIT ?)
-         WHERE summary IS NOT NULL`,
+         WHERE summary IS NOT NULL AND json_array_length(body, '$.view.body') > 0`,
       )
       .all(newest);
     return rows.map((row) => summaryRow.parse(row));
