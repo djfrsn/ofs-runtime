@@ -17,7 +17,7 @@ import type { MapData } from "./reads.ts";
 const SHOP = { id: madeUpId("storefront", 0), name: "storefront" };
 
 /** The path of the made-up factory's map, and of a task. */
-export const MAP_PATH = `/api/factory/${SHOP.id}`;
+const MAP_PATH = `/api/factory/${SHOP.id}`;
 export const taskPath = (id: string) => `/api/task/${id}`;
 
 const stage = (

@@ -57,7 +57,7 @@ export type Entry =
     };
 
 /** Rows that belong together, with the time they are placed by. */
-export interface Timed {
+interface Timed {
   readonly at: string;
   readonly entries: readonly Entry[];
 }
