@@ -1,6 +1,7 @@
 /** The states of the Scorers page, each at `/workbench/shell?state=scorers/<id>`. */
 import type { MeasureResponse } from "../../../../src/ui/server/api-types.ts";
 import type { PageBench, PageState } from "../bench.ts";
+import { DRAFT_STATES } from "./draft-seed.ts";
 import {
   LABEL_REFUSED,
   LABELLED,
@@ -116,6 +117,7 @@ export const BENCH: PageBench = new Map([
   ["label-nothing", walkState("The label walk, no verdict", WALK_NOTHING)],
   ["label-long", walkState("The label walk, long text", WALK_LONG)],
   ["label-unknown", walkState("The label walk of no scorer", undefined)],
+  ...DRAFT_STATES,
   ["cannot-be-read", state("An answer that cannot be read", {})],
   ["loading", { name: "Loading", server: "not yet" }],
   ["unavailable", { name: "Unavailable", server: "no" }],

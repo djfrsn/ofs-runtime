@@ -13,13 +13,13 @@ const WALK_SCORER = "pr-quality";
 const READ_ONLY =
   "this control room was started with --read-only: it changes nothing. Run the command in a terminal on this machine";
 
-const PERSON: Session = {
+export const PERSON: Session = {
   acts: { kind: "person", name: "sam" },
   start: { may: true },
   token: "made-up",
 };
 
-const NOBODY: Session = {
+export const NOBODY: Session = {
   acts: { kind: "none", reason: READ_ONLY },
   start: { may: false, reason: READ_ONLY },
 };

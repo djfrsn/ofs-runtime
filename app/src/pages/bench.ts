@@ -14,6 +14,8 @@ export interface PageState {
   readonly server?: "not yet" | "no";
   /** What the server does with an act that is sent to it; it has no acting routes without this. */
   readonly act?: MadeUpAct;
+  /** What this browser kept from an earlier visit: a draft, by its key in the storage. */
+  readonly kept?: ReadonlyMap<string, string>;
 }
 
 /** How the made-up server answers an act. */

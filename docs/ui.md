@@ -944,6 +944,26 @@ files declare, run with the environment the machine config lets commands have, a
 takes as long as they do. A task a runner is working on is stopped by that runner, which runs the
 steps itself. The page asks once before it cancels, and before it marks a task resolved.
 
+**A factory file drafted on the page** has two acts, behind the same checks
+([`ui-transition.md`](design/ui-transition.md), section 11.10). Both take `factory` and `scorer`,
+the fields of a new scorer; neither takes a path or the text of a file. The server builds
+`scorers/<slug>/scorer.md` from the fields with the function the page previews with
+(`scorerFile`, `src/app/act-draft.ts`). `POST /api/act/draft/check` validates a copy of the
+factory's folder with the file added, removes the copy, and answers with the diagnostics, each
+marked as the draft's or as one the factory had before, and whether a file is already at the path.
+A person or a delegate may ask it. `POST /api/act/draft/publish` is a person's alone and goes
+through `publishDraft` (`src/runtime/draft.ts`): a new branch `ofs/draft-scorer-<slug>` from the
+repository's target branch, in a worktree of the runtime's own under `$OFS_HOME`; the factory
+validated there with the file; one commit of the one file, without the repository's hooks; the
+branch pushed with the function a delivery pushes with, never forced; and a pull request opened
+with `gh`. It refuses a file that exists, a branch that exists and a factory that does not
+validate. Without a remote the branch is left and the answer says so; a push or a `gh` that fails
+is said in the answer beside what was done. It never merges, and the person's working copy, its
+branch and its index are not touched. The answer names the branch, the commit, the target branch
+and the pull request, and no folder of the machine. **The owner decides** whether this stays: it
+is the one act that runs `git push` and `gh` in the server's process and writes refs into the
+factory's repository (`docs/decisions/acting-elsewhere.md`, 12 and 17).
+
 **A label for a scorer's sample** is `POST /api/act/label`, behind the same checks: `factory`,
 `scorer` (its slug), `key` (the sample, `<task>/<target>`) and `label` (one the scorer defines).
 Only a person labels: a delegate and a session that is nobody are answered 403, since the labels

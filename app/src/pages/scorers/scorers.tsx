@@ -5,12 +5,14 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
+import { ButtonLink } from "../../kit/button.tsx";
 import { Card } from "../../kit/card.tsx";
 import { FilterSign, OffFilter } from "../../kit/choices.tsx";
 import { Command } from "../../kit/command.tsx";
 import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
 import { ScoreKpi } from "../../kit/score-kpi.tsx";
 import { FootCard } from "../../kit/notice.tsx";
+import { Icon } from "../../kit/icon.tsx";
 import { Grid, Item, Row, Stack } from "../../kit/layout.tsx";
 import { CardNote, CardWords, LinkCard } from "../../kit/link-card.tsx";
 import { Group, Panel } from "../../kit/panel.tsx";
@@ -25,6 +27,7 @@ import { percentWords } from "../../kit/board-words.ts";
 import type { Crumb, PageProps } from "../registry.ts";
 import { Detail } from "./detail.tsx";
 import { LabelWalk } from "./label.tsx";
+import { NEW, NewScorer } from "./new.tsx";
 import {
   countedOf,
   ratesOf,
@@ -69,6 +72,8 @@ export function crumbs({ factory, rest = HERE }: PageProps): readonly Crumb[] {
   const [slug, part] = rest;
   if (slug === undefined) return [{ label: TITLE }];
   const list = { label: TITLE, to: placeOf(factory, "scorers") };
+  if (slug === NEW && part === undefined)
+    return [list, { label: "New scorer" }];
   if (part !== LABEL) return [list, { label: slug }];
   return [
     list,
@@ -285,20 +290,27 @@ function Groups(props: {
   );
 }
 
-const NewScorer = () => (
-  <Off
-    text="New scorer"
-    about="writes a scorer's file"
+/** The way to the form that drafts a scorer. */
+const NewLink = (props: { readonly factory: string }) => (
+  <ButtonLink
     look="primary"
-    size="full"
-    icon="add"
+    text="New scorer"
+    icon={<Icon name="add" />}
+    to={{ kind: "inside", path: placeOf(props.factory, "scorers", NEW) }}
   />
 );
 
 /** The page's own head, and what follows it at once. */
-const Head = (props: { readonly children?: ReactNode }) => (
+const Head = (props: {
+  readonly factory: string;
+  readonly children?: ReactNode;
+}) => (
   <Stack>
-    <ThingHead title={TITLE} about={ABOUT} action={<NewScorer />} />
+    <ThingHead
+      title={TITLE}
+      about={ABOUT}
+      action={<NewLink factory={props.factory} />}
+    />
     {props.children}
   </Stack>
 );
@@ -321,7 +333,9 @@ function Shown(props: {
     return <Detail factory={factory} data={data} slug={slug} />;
   return (
     <Stack gap="large">
-      <Head>{data.scorers.length > 0 && <Over data={data} />}</Head>
+      <Head factory={factory}>
+        {data.scorers.length > 0 && <Over data={data} />}
+      </Head>
       {data.scorers.length === 0 ? (
         <NoScorer />
       ) : (
@@ -335,6 +349,10 @@ export function Page({ factory, rest = HERE }: PageProps) {
   const [slug, part] = rest;
   if (slug !== undefined && part === LABEL)
     return <LabelWalk factory={factory} slug={slug} />;
+  // The form has this address: a scorer cannot be drafted with the name, and one that has it is
+  // reached by its label walk and the commands.
+  if (slug === NEW && part === undefined)
+    return <NewScorer factory={factory} />;
   return <Scorers factory={factory} slug={slug} />;
 }
 
@@ -349,7 +367,7 @@ function Scorers(props: {
   if (known === undefined && isError)
     return (
       <Stack gap="large">
-        <Head />
+        <Head factory={factory} />
         <Unavailable
           what="The server's answer about the scorers cannot be read."
           next="The page and the server may be of two versions. Stop the control room and start it again."
