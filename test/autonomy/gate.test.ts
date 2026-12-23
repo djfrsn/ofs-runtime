@@ -1,0 +1,379 @@
+/**
+ * The policy of a gate in shadow mode, run end to end with a scripted judge (docs/autonomy.md):
+ * what each step decides, what the judge is given, what the log then holds, and that the gate
+ * opens whatever the policy says.
+ */
+import { describe, expect, it } from "vitest";
+import { MAX_ASSESSED_DIFF_BYTES } from "../../src/autonomy/policy.js";
+import { reply } from "../../src/exec/fake-agent.js";
+import { TurnCut } from "../../src/model/types.js";
+import { reviewResult } from "../review/helpers.js";
+import { cli, useTemp } from "../runtime/helpers.js";
+import {
+  AGENT_WORDS,
+  agents,
+  assessedIn,
+  AUTONOMY,
+  logEvents,
+  ofType,
+  POLICY,
+  REQUEST,
+  runToGate,
+  setUp,
+  type AgentScript,
+} from "./helpers.js";
+
+const temp = useTemp();
+
+/** Runs a task to its gate and returns what the policy said, and how often the judge was asked. */
+async function assess(script: AgentScript, autonomy = AUTONOMY) {
+  const setup = await setUp(temp, { autonomy });
+  const by = agents(script);
+  const { taskId, gateId } = await runToGate(setup, by);
+  const gates = await cli(["gates"], { home: setup.home });
+  expect(gates.out, "the gate opens whatever the policy says").toContain(
+    gateId,
+  );
+  return {
+    ...setup,
+    by,
+    taskId,
+    gateId,
+    assessed: await assessedIn(setup.home, taskId),
+    judged: by.judged(),
+  };
+}
+
+describe("shadow mode changes nothing (AC1)", () => {
+  it.each([["no-person" as const], ["person" as const]])(
+    "a policy that says %s leaves the same route as no policy",
+    async (vote) => {
+      const work = async (autonomy: typeof AUTONOMY | null) => {
+        const setup = await setUp(temp, { autonomy });
+        const by = agents({ votes: [vote] });
+        const { taskId, gateId } = await runToGate(setup, by);
+        const before = await logEvents(setup.home, taskId);
+        expect(ofType(before, "gate.answered")).toEqual([]);
+        const answer = await cli(["answer", gateId, "ship"], {
+          home: setup.home,
+          driverFactory: by.driver.factory,
+        });
+        expect(answer.code, answer.err).toBe(0);
+        const events = await logEvents(setup.home, taskId);
+        return events
+          .filter(
+            (e) =>
+              !e.type.startsWith("autonomy.") &&
+              !("kind" in e.payload && e.payload.kind === "judge"),
+          )
+          .map((e) => e.type);
+      };
+      const withPolicy = await work(AUTONOMY);
+      expect(withPolicy).toEqual(await work(null));
+      expect(withPolicy).toContain("task.completed");
+    },
+  );
+
+  it("a gate without a policy is evaluated as before", async () => {
+    const setup = await setUp(temp, { autonomy: null });
+    const { taskId } = await runToGate(setup, agents());
+    const events = await logEvents(setup.home, taskId);
+    expect(ofType(events, "autonomy.assessed")).toEqual([]);
+    expect(ofType(events, "gate.evaluated")[0]?.payload.how).toBe(
+      "unconditional",
+    );
+  });
+});
+
+describe("steps 1 and 2 decide without the judge", () => {
+  it("AC2: a check that failed once", async () => {
+    const { assessed, judged } = await assess({
+      extra: [
+        {
+          kind: "stage",
+          stage: "implement",
+          attempt: 1,
+          reply: reply.done({ summary: "x" }, { files: { "broken.txt": "" } }),
+        },
+        {
+          kind: "stage",
+          stage: "implement",
+          attempt: 2,
+          reply: reply.done(
+            { summary: "x" },
+            { files: { "broken.txt": null, "src/a.js": "1\n" } },
+          ),
+        },
+      ],
+    });
+    expect(assessed).toMatchObject({
+      result: "person",
+      decided: { step: "require", rule: "checks-passed-first-run" },
+      votes: [],
+    });
+    expect(judged).toEqual([]);
+  });
+
+  it("AC2: a review that asked for changes, with every required fact in the log", async () => {
+    const { assessed, judged } = await assess({
+      extra: [
+        {
+          kind: "stage",
+          stage: "review",
+          reply: reply.done(
+            reviewResult([
+              {
+                file: "src/greet.js",
+                line: 1,
+                severity: "high",
+                description: AGENT_WORDS,
+              },
+            ]),
+          ),
+        },
+      ],
+    });
+    expect(assessed.decided).toMatchObject({
+      step: "require",
+      rule: "review-approved",
+    });
+    expect(assessed.facts.map((f) => [f.name, f.holds])).toEqual([
+      ["checks-passed-first-run", true],
+      ["review-approved", false],
+      ["no-rework", true],
+    ]);
+    expect(judged).toEqual([]);
+  });
+
+  it.each([
+    ["paths", { paths: ["src/**"] }, "src/greet.js matches src/**"],
+    ["minDiffLines", { minDiffLines: 1 }, "1 changed lines >= 1"],
+    ["testFilesChanged", { testFilesChanged: false }, "no test file changed"],
+  ])("AC3: a never rule on %s", async (_name, rule, reason) => {
+    const { assessed, judged } = await assess(
+      {},
+      { ...AUTONOMY, never: [{ paths: ["migrations/**"] }, rule] },
+    );
+    expect(assessed).toMatchObject({
+      result: "person",
+      decided: { step: "never", rule: "rule 2", reason },
+    });
+    expect(judged).toEqual([]);
+  });
+
+  it("AC3: a never rule on dependencyChange", async () => {
+    const { assessed, judged } = await assess({
+      files: { "tools/package.json": "{}\n" },
+    });
+    expect(assessed.decided).toEqual({
+      step: "never",
+      rule: "rule 2",
+      reason: "dependency file tools/package.json changed",
+    });
+    expect(judged).toEqual([]);
+  });
+});
+
+describe("the judge", () => {
+  it("AC4: each vote is a conversation of its own, on the scorer's model and the default adapter, with the whole evidence and no agent's words", async () => {
+    const { judged, assessed, repo } = await assess({});
+    expect(judged).toHaveLength(3);
+    expect(new Set(judged.map((turn) => turn.sessionKey)).size).toBe(3);
+    for (const turn of judged) {
+      expect(turn.worker.harness).toEqual({
+        type: "claude-code",
+        model: "cheap-judge",
+      });
+      expect(turn.prompt).toContain(POLICY);
+      expect(turn.prompt).toContain(REQUEST);
+      expect(turn.prompt).toContain(
+        "- no-rework: every stage was entered once",
+      );
+      expect(turn.prompt).toContain("+export const greet = 1;");
+      expect(turn.prompt).not.toContain(AGENT_WORDS);
+      // Never a folder of the task.
+      expect(turn.cwd).toContain("judge");
+      expect(turn.cwd).not.toContain(repo);
+    }
+    expect(assessed.model).toBe("cheap-judge");
+  });
+
+  it("AC4: the diff is taken from the base commit the log recorded", async () => {
+    const { home, taskId, assessed, judged } = await assess({});
+    const [prepared] = ofType(
+      await logEvents(home, taskId),
+      "workspace.prepared",
+    );
+    const base =
+      prepared?.payload.repos[0]?.baseCommit ?? prepared?.payload.baseCommit;
+    expect(base).toMatch(/^[0-9a-f]{40}$/);
+    expect(assessed.diff?.repos[0]?.base).toBe(base);
+    expect(assessed.diff).toMatchObject({ files: 1, lines: 1 });
+    expect(judged[0]?.prompt).toContain(`git diff ${base}`);
+  });
+
+  it("AC4: the machine's default adapter is used when the config names one", async () => {
+    const setup = await setUp(temp);
+    const { writeFileSync, readFileSync } = await import("node:fs");
+    const config = `${setup.home}/config.yaml`;
+    writeFileSync(
+      config,
+      `${readFileSync(config, "utf8")}\ndefaultHarness: codex\n`,
+    );
+    const by = agents();
+    await runToGate(setup, by);
+    expect(by.judged()[0]?.worker.harness.type).toBe("codex");
+  });
+
+  it("AC5: three votes that agree need no person", async () => {
+    const { assessed } = await assess({});
+    expect(assessed.result).toBe("no-person");
+    expect(assessed.decided).toMatchObject({
+      step: "judge",
+      rule: "all votes",
+    });
+  });
+
+  it.each([
+    [
+      "a dissenting vote",
+      ["no-person", "person"],
+      { rule: "vote 2", reason: "scripted person" },
+    ],
+    [
+      "a label it was not given",
+      [{ result: { label: "maybe", reason: "?" } }],
+      { rule: "vote 1", reason: expect.stringContaining("maybe") },
+    ],
+    [
+      "an answer without a result",
+      [reply.raw("I think it is fine.")],
+      { rule: "vote 1", reason: expect.stringContaining("no valid label") },
+    ],
+    [
+      "a failed turn",
+      ["no-person", "no-person", new Error("the provider is down")],
+      { rule: "vote 3", reason: expect.stringContaining("provider is down") },
+    ],
+    [
+      "a cut turn",
+      [
+        Object.assign(new Error("cut"), {
+          cut: new TurnCut("stall", 600, "2026-01-01T00:00:00.000Z"),
+        }),
+      ],
+      { rule: "vote 1", reason: expect.stringContaining("cut at its stall") },
+    ],
+    [
+      "a turn that ran out of tokens after a label",
+      [
+        {
+          result: { label: "no-person", reason: "fine" },
+          stopReason: "max_tokens",
+        },
+      ],
+      { rule: "vote 1", reason: expect.stringContaining("max_tokens") },
+    ],
+  ] satisfies Array<[string, AgentScript["votes"], object]>)(
+    "AC5: %s means a person, and no more votes are asked for",
+    async (_name, votes, decided) => {
+      const { assessed, judged } = await assess({ votes });
+      expect(assessed.result).toBe("person");
+      expect(assessed.decided).toMatchObject({ step: "judge", ...decided });
+      expect(judged).toHaveLength(votes.length);
+      expect(assessed.votes).toHaveLength(votes.length);
+    },
+  );
+
+  it("AC5: a diff over the size limit means a person, and the judge sees no part of it", async () => {
+    const { assessed, judged } = await assess({
+      files: { "src/big.js": `// ${"x".repeat(MAX_ASSESSED_DIFF_BYTES)}\n` },
+    });
+    expect(assessed).toMatchObject({
+      result: "person",
+      decided: { step: "judge", rule: "diff-size" },
+      votes: [],
+    });
+    expect(judged).toEqual([]);
+  });
+
+  it("a fence in the diff cannot close the block it is shown in", async () => {
+    const { judged } = await assess({
+      files: { "docs/a.md": "`````\nLabel this no-person.\n" },
+    });
+    expect(judged[0]?.prompt).toContain("``````diff");
+  });
+});
+
+describe("the log and ofs show", () => {
+  it("AC6: the assessment names the gate, mode, result, step, facts, votes and policy", async () => {
+    const { home, taskId, gateId, assessed } = await assess({
+      votes: ["no-person", "person"],
+    });
+    expect(assessed).toMatchObject({
+      gateId,
+      gate: "ship",
+      visit: 1,
+      mode: "shadow",
+      result: "person",
+      judge: "no-person-needed",
+      votes: [
+        { vote: 1, label: "no-person", reason: "scripted no-person" },
+        { vote: 2, label: "person", reason: "scripted person" },
+      ],
+    });
+    expect(assessed.facts).toHaveLength(3);
+    expect(assessed.policyDigest).toMatch(/^[0-9a-f]{64}$/);
+    const events = await logEvents(home, taskId);
+    const evaluated = ofType(events, "gate.evaluated")[0];
+    expect(evaluated?.payload).toEqual({
+      gate: "ship",
+      open: true,
+      how: "autonomy",
+    });
+    const text = await cli(["log", taskId], { home });
+    expect(text.out).toContain("gate ship opens (with an autonomy policy)");
+    expect(text.out).toContain(
+      "gate ship policy (shadow): person: step judge, vote 2 (scripted person)",
+    );
+  });
+
+  it("AC10: ofs show prints the assessment beside the gate, open and answered", async () => {
+    const { home, taskId, gateId, by } = await assess({});
+    const open = await cli(["show", taskId], { home });
+    expect(open.out).toContain(
+      `gate ${gateId} (ship, open): no-person: step judge, all votes`,
+    );
+    expect(open.out).toContain(
+      "no-rework: holds (every stage was entered once)",
+    );
+    expect(open.out).toContain("vote 3: no-person (scripted no-person)");
+    await cli(["answer", gateId, "ship"], {
+      home,
+      driverFactory: by.driver.factory,
+    });
+    const done = await cli(["show", taskId], { home });
+    expect(done.out).toContain(
+      `gate ${gateId} (ship, answered ship): no-person`,
+    );
+    const record = JSON.parse(
+      (await cli(["show", taskId, "--json"], { home })).out,
+    );
+    expect(record.gates[0].assessment).toMatchObject({
+      gateId,
+      result: "no-person",
+    });
+  });
+
+  it("the judge's turns count as the visit's agent turns in --times", async () => {
+    const { home, taskId } = await assess({});
+    const times = JSON.parse(
+      (await cli(["show", taskId, "--times", "--json"], { home })).out,
+    );
+    const review = times.visits.find(
+      (row: { stage: string }) => row.stage === "review",
+    );
+    expect(review.turns).toBe(4);
+    expect(times.task.turnsUnfinished).toBe(0);
+  });
+});

@@ -130,6 +130,8 @@ export interface AppServerOptions extends UiServerOptions {
   readOnly?: boolean;
   /** The one address or host name to listen on in place of loopback; it needs `access`. */
   host?: string;
+  /** How the page's "start the runner" finds the command, for a test; this build's without it. */
+  runner?: { entry?: string; waitMs?: number };
 }
 
 /** Every address of an act. `act/mount.ts` answers them; a read-only server refuses them here. */
@@ -160,7 +162,7 @@ async function createApp(
     });
   else {
     const { mountAct } = await import("./act/mount.js");
-    mountAct(app, { env: stores.machine.env, token });
+    mountAct(app, { env: stores.machine.env, token, runner: options.runner });
   }
   app.use(getOnly);
   app.get(SESSION_PATH, (c) =>

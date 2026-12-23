@@ -33,6 +33,8 @@ export interface FactoryRuntimeOptions {
   commands: CommandEnvRule;
   /** This machine's named GitHub identities, for a delivering stage's `x-ofs.deliver.as`. */
   identities?: Identities;
+  /** The machine's `defaultHarness`, which the judge of a gate's policy runs on (docs/autonomy.md). */
+  defaultHarnessType: string;
   /** Digest of the factory as its files resolve, before this machine's roles (decision 256). */
   digest: string;
   /** The digest of the factory's files as they are now, read again (decision 260). */
@@ -116,6 +118,7 @@ export class FactoryRuntime {
       leaseTtlMs: options.leaseTtlMs,
       cancelPollMs: options.cancelPollMs,
       commands: options.commands,
+      defaultHarnessType: options.defaultHarnessType,
       onStep: (info) => {
         for (const listener of this.listeners) listener(info);
       },

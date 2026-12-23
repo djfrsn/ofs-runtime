@@ -1,15 +1,18 @@
 /**
- *   GET /api/doctor   what this machine is set up as: the runtime, its runner, the agents and
- *                     the credential each would use, the roles, the limits, the delegates and
- *                     the registered factories
+ *   GET /api/doctor           what this machine is set up as: the runtime, its runner, the agents
+ *                             and the credential each would use, the roles, the limits, the
+ *                             delegates and the registered factories; and the checks of
+ *                             `ofs doctor` that reach nothing outside this machine
+ *   GET /api/doctor?probe=1   the same, with the checks that sign in or ask a host
  *
- * It is what `ofs doctor` and the machine config know, as data, and less: it starts no process
- * and asks no network, so it cannot say whether an agent is signed in (`ofs doctor` opens a
- * session for that). It reads the machine config, the names of the environment's variables with
- * those of the home's env file, whether each agent's program is on this machine, and `runtime.db`
- * read-only. It never holds a variable's value or a folder of this machine: the answer is built
- * field by field and parsed through its own strict schema (`doctor-types.ts`).
+ * The checks are made by `../doctor-read.ts`, which keeps them for a short time. The rest is read
+ * on every request and starts no process: it reads the machine config, the names of the
+ * environment's variables with those of the home's env file, whether each agent's program is on
+ * this machine, and `runtime.db` read-only. The answer never holds a variable's value or a folder
+ * of this machine: it is built field by field and parsed through its own strict schema
+ * (`doctor-types.ts`).
  */
+import type { IncomingMessage } from "node:http";
 import { isAbsolute, relative, sep } from "node:path";
 import { withEnvFile } from "../../../exec/home.js";
 import { locateAdapter, resolveAdapters } from "../../../harness/adapters.js";
@@ -24,6 +27,8 @@ import type {
   RegisteredFactory,
 } from "../../../registry/config.js";
 import type { UiContext } from "../context.js";
+import { bounded, doctorChecks } from "../doctor-read.js";
+import { HttpError } from "../http.js";
 import type { Route } from "../routes.js";
 import { doctorAnswer, type DoctorResponse } from "./doctor-types.js";
 import { runtimeVersion } from "./frame.js";
@@ -186,7 +191,8 @@ function runnerOf(ctx: UiContext): DoctorResponse["runner"] {
   return runner;
 }
 
-function doctor(ctx: UiContext): DoctorResponse {
+/** What this machine is set up as. */
+function setUp(ctx: UiContext): DoctorResponse {
   const { env } = ctx.home;
   const answer: DoctorResponse = {
     now: ctx.nowIso(),
@@ -206,7 +212,7 @@ function doctor(ctx: UiContext): DoctorResponse {
     config = ctx.home.config();
   } catch {
     // What is wrong with the file may quote its lines: `ofs doctor` says it, this answer does not.
-    return doctorAnswer.parse(answer);
+    return answer;
   }
   const { harness } = config;
   const known = Object.keys(resolveAdapters(config.adapters).adapters);
@@ -226,9 +232,34 @@ function doctor(ctx: UiContext): DoctorResponse {
   answer.limits = { parallelRuns: config.limits.parallelRuns };
   answer.delegates = delegatesOf(config);
   answer.factories = factoriesOf(config, ctx.home.home);
-  return doctorAnswer.parse(answer);
+  return answer;
+}
+
+/**
+ * Refuses a probe that a page of another site made the browser ask for: it could not read the
+ * answer, but the agents would be started. A program sends no such header.
+ */
+function refuseOtherSites(req: IncomingMessage): void {
+  const site = req.headers["sec-fetch-site"];
+  if (site !== undefined && site !== "same-origin" && site !== "none")
+    throw new HttpError(403, "forbidden: a probe from another site's page");
+}
+
+async function doctor(ctx: UiContext, probed: boolean) {
+  const { checks, leftOut, checkedAt } = await doctorChecks(ctx, probed);
+  const machine = bounded(setUp(ctx));
+  const answer = { ...machine.setUp, checks, probed, checkedAt };
+  const left = leftOut + machine.leftOut;
+  return doctorAnswer.parse(left === 0 ? answer : { ...answer, leftOut: left });
 }
 
 export const routes: Route[] = [
-  { pattern: /^\/api\/doctor$/, handle: ({ ctx }) => doctor(ctx) },
+  {
+    pattern: /^\/api\/doctor$/,
+    handle: ({ ctx, url, res }) => {
+      const probed = url.searchParams.get("probe") === "1";
+      if (probed) refuseOtherSites(res.req);
+      return doctor(ctx, probed);
+    },
+  },
 ];

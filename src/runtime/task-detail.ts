@@ -206,6 +206,18 @@ export interface TaskDetailOptions {
   now?: number;
 }
 
+/** Puts on each gate what its policy would have done, when it has one (docs/autonomy.md). */
+function noteAssessments(
+  store: Store,
+  taskId: string,
+  gates: TaskDetail["gates"],
+): void {
+  for (const { payload } of store.eventsOf(taskId, ["autonomy.assessed"])) {
+    const assessed = gates.find((g) => g.id === payload.gateId);
+    if (assessed !== undefined) assessed.assessment = payload;
+  }
+}
+
 /**
  * A task's detail. `transcriptCost: false` skips the cost sum, which reads every turn's full
  * transcript (the control room computes cost from the events instead).
@@ -232,6 +244,7 @@ export function taskDetail(
     noteActor(answered, gateAnswerActor(answers, g.id));
     return answered;
   });
+  noteAssessments(store, task.id, gates);
   const stage = phaseStage(position.phase);
   const taskPosition: TaskPosition = {
     scopes: position.stack.map((f: Frame) => f.scope),

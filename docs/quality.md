@@ -11,12 +11,20 @@ each delivery candidate after clean installs (389).
 Linux CI runs it on pull requests, merge groups and pushes to main. During implementation, use focused tests
 and leave `npm run checkpoint` to the factory. See [Verification](verification.md) for the policy,
 measurements and adoption guide. Once dependencies are installed, the gate needs no model,
-network or sign-in. Linux CI runs the Chromium suite in parallel on a second runner.
-Both runners install all three packages and build both pages from the same commit. CI launches
-Playwright's default headless shell. The browser job caches it and FFmpeg by platform,
-Playwright version and browser manifest. Every run installs system dependencies and
-any missing binaries. The required
-`test` check depends on both suites. Locally use `npm run test:browser` for the browser suite.
+network or sign-in.
+
+### The browser suite runs after the merge
+
+The Chromium suite (`test/browser/`, `npm run test:browser`) is not part of the required `test`
+check and does not run on a pull request or in the merge queue. It runs on every push to main,
+every two hours and on request (the `browser-tests` job), and a red run on main opens one issue,
+or adds a line to the open one. The owner decided this on 2026-12-23: the suite took 20 to 24
+minutes against 8 to 11 for everything else, and tests that raced dropped seven changes from the
+queue in a day, each time with every change behind them. What it gives up: a change that breaks a
+page in the browser can reach main and is found after, so whoever changes a page runs that page's
+browser files before the pull request. The job installs all three packages, builds both pages and
+launches Playwright's default headless shell, cached with FFmpeg by platform, Playwright version
+and browser manifest; every run installs system dependencies and any missing binaries.
 
 ## What it checks
 

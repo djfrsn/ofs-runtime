@@ -113,3 +113,48 @@
 .ofs-waits-one:is(:active, [data-force="pressed"] *) .ofs-waits-go {
   background: var(--ofs-surface-ink-pressed);
 }
+
+/*
+ * A card whose gate can be answered where it is listed: the link keeps its place and its words,
+ * the frame is the card's, and the form opens under the line inside it.
+ */
+.ofs-waits-card {
+  min-width: 0;
+  border: var(--ofs-border-width) solid var(--ofs-waits-line);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-status-warn-row);
+  transition: border-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.ofs-waits-card:has(.ofs-waits-one:is(:hover, [data-force="hover"] *)) {
+  border-color: var(--ofs-waits-line-hover);
+}
+
+.ofs-waits-row {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  padding-right: var(--ofs-space-4);
+  gap: 0 var(--ofs-space-2);
+}
+
+.ofs-waits-row > .ofs-waits-one {
+  flex: 1 1 var(--ofs-size-waits-main);
+  padding-right: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-xl);
+  background: none;
+}
+
+/* Where the card is narrow the button goes under the link, at the card's far edge. */
+.ofs-waits-row > .kit-button {
+  flex: none;
+  margin: var(--ofs-space-2) 0 var(--ofs-space-2) auto;
+}
+
+.ofs-waits-form {
+  border-top: var(--ofs-border-width) solid var(--ofs-waits-line);
+  border-radius: 0 0 var(--ofs-radius-xl) var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+}

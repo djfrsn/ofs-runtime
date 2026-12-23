@@ -13,6 +13,7 @@ import {
   taskTicket,
   type TaskLabels,
 } from "../deliver/state.js";
+import type { AutonomyPayloadMap } from "../autonomy/types.js";
 import type { TaskArtifact } from "../deliver/artifact-types.js";
 import type { TaskOnto, TaskStack } from "../deliver/stack-types.js";
 import type { TaskDelivery } from "../deliver/types.js";
@@ -205,6 +206,8 @@ export interface GateSummary {
    * answer ends the note. A note is not an answer and holds nobody back from answering.
    */
   note?: GateNoteView;
+  /** What the gate's policy would have done (docs/autonomy.md); given with a task's detail. */
+  assessment?: AutonomyPayloadMap["autonomy.assessed"];
 }
 
 const iso = (ms: number) => new Date(ms).toISOString();

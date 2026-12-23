@@ -25,6 +25,9 @@ import type { CheckedSnapshots } from "./snapshot-check.js";
 
 export { FactorySourceError, type SourceEntry } from "./source-snapshot.js";
 
+/** The branch is there and a viewer, which copies nothing, cannot read its commit yet (417). */
+export class NotCopiedError extends FactorySourceError {}
+
 /** A source read: the folder the factory's files are in now, and the record a task keeps. */
 export interface SourceRead {
   /** Builds of one key are of the same files: `worktree`, or the commit of a branch. */
@@ -251,7 +254,7 @@ function copiedRoot(
     factorySnapshotPath(entry.path, commit, env),
   );
   if (root !== undefined) return root;
-  throw new FactorySourceError(
+  throw new NotCopiedError(
     `factory ${entry.name}: branch ${branch} names commit ${commit.slice(0, 12)}, whose files are not copied yet; they are copied when a task is created on it or by: ofs register ${entry.path}`,
   );
 }

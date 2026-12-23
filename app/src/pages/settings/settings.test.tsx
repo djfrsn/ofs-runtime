@@ -159,7 +159,10 @@ test("nothing on the page changes the machine: every such control is off", async
     ].filter(
       (control) =>
         // A command is copied, a tab is opened, and the look of the page is the reader's own.
-        control.closest(".kit-command, [role=tablist], .ofs-choices") === null,
+        control.closest(".kit-command, [role=tablist], .ofs-choices") ===
+          null &&
+        // The runner is started and stopped here, by a session that may (runner-acts.test.tsx).
+        !/^(Start|Stop) runner$/.test(control.textContent),
     );
     expect(controls.length, state).toBeGreaterThan(0);
     for (const control of controls)
