@@ -249,8 +249,10 @@ interface AnsweredGate {
   stage: string;
   gate: string;
   choice?: string;
-  /** The kind of answerer: `human` for a person, `delegate` for a delegate of one. */
+  /** The kind of answerer: `human`, `delegate`, or `approval` for an approval at an earlier gate. */
   answeredBy?: string;
+  /** The approval that answered, when `answeredBy` is `approval`: no person answered this gate. */
+  approval?: GateSummary["approval"];
   /** The delegate that answered, when `answeredBy` is `delegate`; it answered through the CLI. */
   delegate?: string;
   /** Who answered, in words: `foreman-bot (delegate)`, or the plain `answeredBy` for a person. */
@@ -271,6 +273,8 @@ interface AgentTaskState extends AgentTask {
   criteriaProposal?: TaskDetail["criteriaProposal"];
   meaning: string;
   position: TaskDetail["position"];
+  /** How far the task runs, who said so and the gates that answered (docs/execution.md); absent when no answer says. */
+  runTo?: TaskDetail["runTo"];
   openGate: AgentGate | null;
   moreOpenGates?: AgentGate[];
 }
@@ -326,6 +330,7 @@ function answeredGate(g: GateSummary): AnsweredGate {
   if (g.answeredBy !== undefined) out.answeredBy = g.answeredBy;
   if (g.delegate !== undefined) out.delegate = g.delegate;
   if (g.answerer !== undefined) out.answerer = g.answerer;
+  if (g.approval !== undefined) out.approval = g.approval;
   noteActor(out, g.actor);
   return out;
 }
@@ -350,6 +355,7 @@ export function agentTaskDetail(task: TaskDetail): AgentTaskDetail {
   if (task.criteriaChange !== undefined)
     state.criteriaChange = task.criteriaChange;
   if (task.decisions !== undefined) state.decisions = task.decisions;
+  if (task.runTo !== undefined) state.runTo = task.runTo;
   if (task.criteriaProposal !== undefined)
     state.criteriaProposal = task.criteriaProposal;
   if (moreOpen.length > 0) state.moreOpenGates = moreOpen.map(agentGate);

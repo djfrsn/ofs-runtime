@@ -295,6 +295,28 @@
             "$ref": "#/$defs/finallyStep"
           },
           "description": "Steps the runtime runs once per task, in order, after it prepared the task's workspace and before the first stage; declared as the steps of finally are. A step that fails ends the setup and fails the task (docs/execution.md)."
+        },
+        "checkpoints": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "stage"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "$ref": "#/$defs/nonEmptyString",
+                "description": "What `ofs answer --to` names. Not `next` or `pull-request`."
+              },
+              "stage": {
+                "$ref": "#/$defs/nonEmptyString",
+                "description": "A stage of the blueprint, at any depth. The task stops when this stage ended and its own gates are answered."
+              }
+            }
+          },
+          "description": "The places an answer may let a task run to (`ofs answer --to`), in the order a task reaches them. A task whose route does not pass the one it was told to run to stops at the next one of this list it reaches (docs/execution.md)."
         }
       }
     },
@@ -589,6 +611,10 @@
             "person"
           ],
           "description": "`person`: only a person may answer this gate, never a delegate the machine config declares. Left out: anyone the machine allows."
+        },
+        "preApprovable": {
+          "$ref": "#/$defs/nonEmptyString",
+          "description": "The answer, among `answers` and not among `rework`, that an approval given earlier with `ofs answer --to` gives here while the task runs to its target. Left out: the gate always stops the task (docs/execution.md)."
         },
         "ui": {
           "$ref": "#/$defs/ui",

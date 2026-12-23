@@ -2110,3 +2110,31 @@ arrived.
 
 Every answer, cancel, retry, resolution and accept is in the event log with `by`, `channel`
 (`cli`) and `interactive` (whether it came from an interactive terminal).
+
+## How far a task runs: `ofs answer --to`
+
+`ofs answer <gate-id> [choice] --to <target>` says how far the task runs from this answer on:
+
+| Target | The task stops |
+| --- | --- |
+| `next` | after the next stage |
+| the name of a checkpoint of the factory (`x-ofs.checkpoints`) | after the checkpoint's stage, or at the next checkpoint it reaches when its route does not pass that one |
+| `pull-request` | after the stage that delivers the pull request; only in a factory that has one |
+
+```console
+$ ofs answer g-x7cw2p approve --to reviewed
+answered gate plan_ok (g-x7cw2p) of task t-k3m9qa in web-factory, runs to checkpoint reviewed
+```
+
+The gates on the way that the factory marks `x-ofs.preApprovable` are answered by this approval.
+The log, `ofs show` and `get_task` say so and never show them as a person's answer. Every other
+gate still stops the task; answer it without `--to` and the task goes on towards the same target.
+
+Where the task stops, a gate named `run-to` opens. Answer it `continue` (with `--to` for a further
+target, without it to run to the next gate that opens), or `iterate --text "<your note>"` to run the
+stage again with your note and stop there again. `ofs show` has a `runs to:` line with the target,
+who gave it and at which gate, whether the task is stopped there, and the gates it answered.
+
+A target the factory does not have is a usage error that lists the ones it has; nothing is
+recorded. `--to` does not go with `--as`: only a person says how far a task runs. All of the
+rules: [`execution.md`](execution.md#running-to-a-checkpoint).

@@ -30,6 +30,7 @@ import { waitingText } from "../exec/retry.js";
 import type { TaskHold } from "../exec/hold-types.js";
 import { GATE_ID_PATTERN, TASK_ID_PATTERN } from "../exec/ids.js";
 import type { TaskResolution } from "../exec/resolution.js";
+import { noteFlag, type RunTo } from "../exec/run-to.js";
 import type { GateMode, OfsEvent, TaskTrigger } from "../exec/events.js";
 import {
   TERMINAL_STATUSES,
@@ -189,8 +190,9 @@ export interface GateSummary {
   answerCommands: string[];
   choice?: string;
   text?: string;
-  /** The kind of answerer: `human` for a person, `delegate` for a delegate of one. */
+  /** `human`, `delegate`, or `approval`: an earlier gate's, which a task's detail names in `approval`. */
   answeredBy?: string;
+  approval?: RunTo["approval"];
   /** The delegate that answered, when `answeredBy` is `delegate` (docs/cli.md). */
   delegate?: string;
   /** Who answered, in words: `foreman-bot (delegate)`, or the plain `answeredBy` for a person. */
@@ -296,10 +298,12 @@ function quote(s: string): string {
 }
 
 /** `ofs answer` commands for a gate. Arguments are quoted for a POSIX shell when needed. */
-function answerCommands(gate: Pick<GateRecord, "id" | "answers">): string[] {
-  if (gate.answers && gate.answers.length > 0)
-    return gate.answers.map((a) => `ofs answer ${gate.id} ${quote(a)}`);
-  return [`ofs answer ${gate.id} --text "<your answer>"`];
+function answerCommands({ id, gate, answers }: GateRecord): string[] {
+  if (answers && answers.length > 0)
+    return answers.map(
+      (a) => `ofs answer ${id} ${quote(a)}${noteFlag(gate, a)}`,
+    );
+  return [`ofs answer ${id} --text "<your answer>"`];
 }
 
 /** The ticket key of a task, read from its `task.created`; undefined when it carries none. */

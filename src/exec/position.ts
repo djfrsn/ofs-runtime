@@ -21,7 +21,7 @@ export interface GateAnswer {
   gate: string;
   choice?: string;
   text?: string;
-  /** The kind of answerer: `human` for a person, `delegate` for a delegate of one. */
+  /** The kind of answerer: `human`, `delegate`, or `approval` for an earlier approval. */
   answeredBy: string;
   /** The delegate that answered, when `answeredBy` is `delegate` (docs/cli.md). */
   delegate?: string;
@@ -82,8 +82,13 @@ export type Phase =
        * into after this one (entering a scope with a path skips its `start` edges).
        */
       path?: string[];
-      /** Set by `retryTask` after a visit-limit failure: enter once more without the limit. */
+      /**
+       * Set by `retryTask` after a visit-limit failure, and by `iterate` at the gate `run-to`:
+       * enter once more without the limit.
+       */
       force?: boolean;
+      /** The note of `iterate` at the gate `run-to`, for the first turn of this visit. */
+      note?: TextRef;
       /**
        * Set when a person answered `again` at the `visit-limit` gate: this entry is one more than
        * `maxVisits` allows, and `visit.counted` records it as such (docs/execution.md).

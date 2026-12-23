@@ -453,6 +453,7 @@ pulled into the first patch (item F9), before anything else of the issue is buil
   device (item U1 stays open). Needed before 0.3-b.
 - **O5. Pre-approved gates:** how an answer given by a run-to target is recorded, so the log and
   the control room never show it as a person's answer to that gate. Needed before 0.3-a.
+  Built as D-run-to-1.
 - **O15. The GitHub identities a factory acts as** (see 0.2.5). Decided for this repository:
   the owner's account opens the pull requests and a GitHub App on the owner's account posts the
   reviews. **Decided (2026-12-19):** the shape of the setting as 0.2.5 proposed it, built as
@@ -901,6 +902,8 @@ after the move to the rebuilt control room: answering gates would otherwise be b
 on the page the rebuild replaces. They are named 0.3-a and 0.3-b here; the tag `v0.2.8` holds other
 work ([`status.md`](status.md)).
 
+- **Built**, except the rest of E4 named below: [`execution.md`](execution.md#running-to-a-checkpoint),
+  decisions D-run-to-1 to D-run-to-7.
 - **Changes.** The factory names checkpoints; each approval says how far the task runs (next
   stage, a checkpoint, the pull request); pre-approvable gates on the way are answered by that
   approval and recorded as such; `iterate` at a checkpoint goes back to its stage with a note.

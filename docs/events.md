@@ -691,3 +691,24 @@ task, and the event log is per task. The record holds the pattern's task and eve
 excerpts the session saw, each change, the cost and the `ofs bench` commands. These files stay
 on the machine; the commit the runtime makes carries ids only. Fields and states:
 [`improve.md`](improve.md#records).
+
+## How far a task runs
+
+An answer can say how far its task runs ([`execution.md`](execution.md#running-to-a-checkpoint)).
+No event type is new for it; two [gate events](#gates) carry more fields:
+
+| Type | Field | Meaning |
+| --- | --- | --- |
+| `gate.opened` | `targets?` | What `ofs answer --to` may name at this gate: `next`, the factory's checkpoints, and `pull-request` when a stage delivers. A gate opened before this field existed has none, and takes no `--to` |
+| `gate.opened` | `reached?` | Only on the runtime's own gate `run-to`, where a task stopped: `target` (what the answer asked for), `at` (what was reached: the target, or the next checkpoint when the route did not pass it) and `approvalGateId` (the gate of that answer) |
+| `gate.answered` | `to?` | How far the task runs from this answer on |
+| `gate.answered` | `approval?` | On an answer that no one gave at this gate: the approval that gave it (`gateId`, `gate`, `stage`, `to`) |
+
+An answer with `approval` has `by: approval`, `channel: runtime`, `interactive: false` and the actor
+`{ "kind": "runtime", "name": "approval at gate <gate>", "via": "runtime" }`, and is written in the
+same step as the `gate.opened` it answers. `ofs log` prints it as `answered by the approval at gate
+<gate> (<gate id>)`. The `run-to` gate has `mode: completion` and the answers `continue` and
+`iterate`.
+
+The target that stands is read from the log alone: the last `gate.answered` with `to`, until the
+`run-to` gate that stopped the task there is answered `continue`.

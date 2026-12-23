@@ -71,8 +71,8 @@ A gate of the task was answered.
 | `gate` | The gate's name |
 | `stage` | The stage the gate is on |
 | `choice` | Optional. The answer, when it is one of the answers the gate declares. An answer in a person's own words is not published |
-| `answeredBy.kind` | `person`, `delegate`, `agent` or `runtime` |
-| `answeredBy.name` | Optional. The person's or the delegate's name. Left out when the log does not say it |
+| `answeredBy.kind` | `person`, `delegate`, `agent` or `runtime`. `runtime` also when an approval at an earlier gate answered this one ([`execution.md`](execution.md#running-to-a-checkpoint)) |
+| `answeredBy.name` | Optional. The person's or the delegate's name; for such an approval `approval at gate <gate>`. Left out when the log does not say it |
 
 ## `gate.opened`, version 0 (experimental)
 

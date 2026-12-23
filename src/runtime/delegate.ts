@@ -69,7 +69,7 @@ export interface DelegateActor {
 export function answerGateAsDelegate(
   runtime: Runtime,
   gateId: string,
-  answer: Pick<GateAnswerInput, "choice" | "text"> & AnswerCriteria,
+  answer: Pick<GateAnswerInput, "choice" | "text" | "to"> & AnswerCriteria,
   actor: DelegateActor,
 ): GateSummary {
   const at = locateGate(runtime, gateId);
@@ -89,6 +89,8 @@ export function answerGateAsDelegate(
   if (actor.interactive !== undefined) input.interactive = actor.interactive;
   if (answer.choice !== undefined) input.choice = answer.choice;
   if (answer.text !== undefined) input.text = answer.text;
+  // Passed on to be refused there: only a person says how far a task runs (`targetRefusal`).
+  if (answer.to !== undefined) input.to = answer.to;
   carryCriteria(input, answer);
   const answered = writeAnswer(store, gateId, input, DELEGATE_BY);
   // The answer names the task's ticket key beside its id, as every other reader does (403).
