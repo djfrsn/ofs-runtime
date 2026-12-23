@@ -16,15 +16,14 @@ import {
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { COMPARE_REGISTRATION } from "../../src/cli/actions/improve-compare.js";
-import { findProposal } from "../../src/improve/find.js";
-import { proposalFolder } from "../../src/improve/read.js";
+import type { FakeRule } from "../../src/exec/fake-agent.js";
+import { listProposals, proposalFolder } from "../../src/improve/read.js";
 import type { ProposalRecord } from "../../src/improve/records.js";
 import { readConfig } from "../../src/registry/config.js";
 import { cli, fakeDrivers, personEnv, useTemp } from "../runtime/helpers.js";
 import {
   GOOD,
   GOOD_PROMPT,
-  improve,
   NAME,
   proposalReply,
   setupIn,
@@ -38,14 +37,15 @@ interface Proposed {
   s: Setup;
   record: ProposalRecord;
   folder: string;
+  /** The record's file as `ofs improve` wrote it. */
+  written: string;
   env: NodeJS.ProcessEnv;
 }
 
 /** A factory with an open proposal, and where its record is. */
 async function proposed(options: { git?: boolean } = {}): Promise<Proposed> {
   const s = await setupIn(temp, options);
-  const run = await improve(
-    s,
+  const rules: FakeRule[] =
     options.git === false
       ? [
           {
@@ -56,14 +56,20 @@ async function proposed(options: { git?: boolean } = {}): Promise<Proposed> {
             }),
           },
         ]
-      : [GOOD],
-  );
+      : [GOOD];
+  const run = await cli(["improve", "--factory", NAME], {
+    home: s.home,
+    driverFactory: fakeDrivers([...rules, ...WORK]).factory,
+  });
   expect(run.code, run.err).toBe(0);
-  const record = run.record;
-  if (record === undefined) throw new Error("ofs improve made no proposal");
   const env = personEnv({ OFS_HOME: s.home });
-  const { entry } = findProposal(record.id, env);
-  return { s, record, env, folder: proposalFolder(entry, env, record.id) };
+  const [entry] = readConfig(env).factories;
+  if (entry === undefined) throw new Error("no factory is registered");
+  const [record] = listProposals(entry, env);
+  if (record === undefined) throw new Error("ofs improve made no proposal");
+  const folder = proposalFolder(entry, env, record.id);
+  const written = readFileSync(join(folder, "proposal.json"), "utf8");
+  return { s, record, env, folder, written };
 }
 
 /** `ofs improve compare`, run in a folder that is in no factory. */
@@ -100,9 +106,9 @@ describe("ofs improve compare", () => {
     expect(registeredPaths(p)).toEqual(before);
     expect(existsSync(join(p.folder, COMPARE_REGISTRATION))).toBe(false);
     // The record itself is as it was: the reports are files beside it.
-    expect(
-      JSON.parse(readFileSync(join(p.folder, "proposal.json"), "utf8")),
-    ).toEqual(p.record);
+    expect(readFileSync(join(p.folder, "proposal.json"), "utf8")).toBe(
+      p.written,
+    );
   });
 
   it("removes the registration an earlier compare left behind, and only that", async () => {

@@ -10,9 +10,6 @@ import {
   type FakeReply,
   type FakeRule,
 } from "../../src/exec/fake-agent.js";
-import type { TurnRequest } from "../../src/model/types.js";
-import type { FactoryImproveReport } from "../../src/improve/read.js";
-import type { ProposalRecord } from "../../src/improve/records.js";
 import { nodeCheck } from "../helpers/node-check.js";
 import { copyGitFixture } from "../helpers/repo-template.js";
 import {
@@ -163,51 +160,4 @@ export async function setupIn(
   const s: Setup = { home, factory, tasks };
   if (repo !== undefined) s.repo = repo;
   return s;
-}
-
-export async function report(
-  s: Setup,
-  extra: string[] = [],
-): Promise<FactoryImproveReport> {
-  const r = await cli(
-    ["improve", "--report", "--json", "--factory", NAME, ...extra],
-    { home: s.home },
-  );
-  expect(r.code, r.err).toBe(0);
-  // SAFETY: `ofs improve --report --json` prints one report, and the command exited 0.
-  return JSON.parse(r.out) as FactoryImproveReport;
-}
-
-/** One `ofs improve --json` run: its exit code, output, the session's turns and the record. */
-export interface ImproveRun {
-  code: number;
-  record?: ProposalRecord;
-  out: string;
-  err: string;
-  calls: TurnRequest[];
-}
-
-export async function improve(
-  s: Setup,
-  rules: FakeRule[],
-  extra: string[] = [],
-): Promise<ImproveRun> {
-  const drivers = fakeDrivers([...rules, ...WORK]);
-  const r = await cli(["improve", "--json", "--factory", NAME, ...extra], {
-    home: s.home,
-    driverFactory: drivers.factory,
-  });
-  // SAFETY: `ofs improve --json` prints `{ proposal }`, a record or null, and nothing else.
-  const parsed =
-    r.out.trim() !== ""
-      ? (JSON.parse(r.out) as { proposal: ProposalRecord | null })
-      : { proposal: null };
-  const run: ImproveRun = {
-    code: r.code,
-    out: r.out,
-    err: r.err,
-    calls: drivers.calls().filter((c) => c.meta.stage === "improve"),
-  };
-  if (parsed.proposal) run.record = parsed.proposal;
-  return run;
 }
