@@ -8,6 +8,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { SESSION_PATH } from "../../../../src/app/act.ts";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { dismissCommand } from "./dismiss.ts";
@@ -221,9 +222,36 @@ test("who cannot act sees why, the button off, and the command with the reason t
   );
 });
 
+test("until the server has said who is here, the form claims neither a person nor a lock, and sends nothing", async () => {
+  const server = seededServer("improvement/answer-read-only");
+  if (server === undefined) throw new Error("no state answer-read-only");
+  const held: (() => void)[] = [];
+  const said = new Promise<void>((resolve) => held.push(resolve));
+  const ask = async (path: string) => {
+    if (path === SESSION_PATH) await said;
+    return server.services.ask(path);
+  };
+  render(<Shell services={{ ...server.services, ask }} />);
+  await act(() => import("./improvement.tsx"));
+  await pass();
+  const answer = await reject();
+  expect(answer.textContent).toContain("Rejecting dismisses the proposal.");
+  expect(answer.textContent).not.toMatch(/as you|Locked|does the same/);
+  expect(off(button(answer))).toBe("true");
+  fireEvent.click(button(answer));
+  await pass();
+  expect(server.sent).toEqual([]);
+  for (const say of held) say();
+  await pass();
+  expect(answer.textContent).toContain("Locked");
+  expect(answer.textContent).toContain("was started with --read-only");
+});
+
 test("a person rejects: the dismissal is sent once, and the page shows what the server then says", async () => {
   const server = await open("answer-dismisses");
   const answer = await reject("applied by hand");
+  expect(answer.textContent).toContain("dismisses the proposal, as you.");
+  expect(answer.textContent).toContain("it does the same");
   expect(answer.textContent).not.toContain("Locked");
   fireEvent.click(button(answer));
   await pass();
