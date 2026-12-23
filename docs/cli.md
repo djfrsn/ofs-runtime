@@ -228,6 +228,7 @@ that would, and says so in that check's own line instead of answering it:
 | the program of a `command` identity | a program this machine declared to produce a token may well fetch one |
 | the fetch of a factory read from a remote-tracking branch | it asks the remote; the factory is checked at the branch as last fetched ([config.md](config.md#where-a-factory-is-read-from)) |
 | the `sign-in <adapter>` checks | each opens a session with the agent |
+| `default branch checks` (`gh auth status`, `gh api graphql`) | both ask the host |
 
 What is left still answers the question that fails most often and needs nothing outside this
 machine: whether this machine declares each identity a factory names at all.
@@ -273,6 +274,28 @@ all checks passed
 With `--json`: `{ ok, home: { path, from }, sessions: [{ adapter, ok, models?, error?, used }],
 checks: [{ status, check, detail }], commandEnv: [name] }`. `sessions` is empty with
 `--no-sessions` and with `--offline`.
+
+A line **`default branch checks`** says whether CI is green on the default branch, one line for
+each repository of a registered factory that has a checkout here with a remote on a forge. The
+repository is the one of the remote a delivery would push to, and its default branch and that
+branch's head are the ones the forge has at that moment:
+
+```console
+ok    default branch checks: github.com/example/demo-app main at abc1234: 3 checks completed, none failed
+warn  default branch checks: github.com/example/demo-app main at abc1234: 1 check failed: test (1 h 33 min ago)
+```
+
+| What it finds | The line |
+| --- | --- |
+| no check's latest completed run failed (a skipped one did not), or none has completed yet | `ok` |
+| a check failed, was cancelled, timed out or asks for an action | `warn`, with the name of each and how long ago it ended |
+| `gh` is not on the PATH of the commands the runtime runs or is not signed in for the host, no checkout has a remote on a forge, the repository has no default branch yet, or `--offline` | `ok`, `not checked` and why |
+| `gh` is signed in and the forge does not answer, or answers with an error | `warn`, `could not be read` and the error |
+
+A check that is running again counts by its last completed run. The line never makes `ofs doctor`
+exit 1, and nothing but `ofs doctor` asks for it: starting or running a task does not. It reads
+the first 100 checks of the head; when a later one failed, the line says that the forge calls the
+head failed, without the name.
 
 ### `ofs models <adapter> [--model <id>] [--json]`
 
