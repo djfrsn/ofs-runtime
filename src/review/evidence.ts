@@ -6,7 +6,12 @@
  * (`proofSummary`, docs/proof.md); the check results come from `check.ran` events.
  */
 import { z } from "zod";
-import { criteriaInForce, type CriteriaChange } from "../exec/answerer.js";
+import {
+  criteriaChangesSince,
+  criteriaInForce,
+  type CriteriaChange,
+  type CriterionChange,
+} from "../exec/answerer.js";
 import { proofSummary } from "../proof/summary.js";
 
 /** The fields of a logged event this module reads. */
@@ -49,6 +54,11 @@ export interface ReviewContext {
   criteria: Criterion[];
   /** `request-criteria`: the answer at a gate they come from, when one replaced the first ones. */
   change?: CriteriaChange;
+  /**
+   * `request-criteria`: what answers at gates did to single criteria since the task's last
+   * review. Absent before the first review and when nothing changed since the last.
+   */
+  sinceLastReview?: CriterionChange[];
   /** `request-criteria`: the request's own text, shown as context beside its criteria. */
   request?: string;
   /** Latest evidence per criterion; empty when the runtime collected none. */
@@ -65,6 +75,22 @@ const CheckRan = z.object({
   exitCode: z.number().nullable().catch(null),
   timedOut: z.unknown().optional(),
 });
+
+/**
+ * What answers at gates did to the criteria since the last review of the task was accepted; none
+ * before its first. A review is a stage that wrote a `risk.computed` (`rounds.ts`).
+ */
+function changesSinceLastReview(
+  events: readonly LooseEvent[],
+): CriterionChange[] {
+  const reviews = new Set(
+    events.filter((e) => e.type === "risk.computed").map((e) => e.stage),
+  );
+  const last = events.findLastIndex(
+    (e) => e.type === "output.accepted" && reviews.has(e.stage),
+  );
+  return last < 0 ? [] : criteriaChangesSince(events, last + 1);
+}
 
 /** Reads the criteria and evidence of a task from its events. */
 export function readReviewContext(
@@ -110,14 +136,18 @@ export function readReviewContext(
     };
   }
   const given = criteriaInForce(events);
-  if (given.criteria.length > 0)
-    return {
+  if (given.criteria.length > 0) {
+    const context: ReviewContext = {
       criteriaSource: "request-criteria",
       ...given,
       request,
       proof: [],
       checks: [...checks.values()],
     };
+    const since = changesSinceLastReview(events);
+    if (since.length > 0) context.sinceLastReview = since;
+    return context;
+  }
   return {
     criteriaSource: "request",
     criteria: [{ text: request }],

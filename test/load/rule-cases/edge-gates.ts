@@ -1,7 +1,9 @@
 /**
  * Rule cases: edges decided by the answer a person gave at a gate (`x-ofs.when: { gate }`).
  * See docs/execution.md and docs/validation.md. The `check` stage of the `full` fixture declares
- * the gate `signoff` with the answers `yes` and `no`, and leaves two edges.
+ * the gate `signoff` with the answers `yes` and `no`, and leaves two edges. The answers a gate
+ * declares as a rework (`x-ofs.rework`) and the factory's limit on criteria
+ * (`x-ofs.request.maxCriteria`, docs/cli.md) are here too.
  */
 import type { JsonObject } from "../../../src/model/types.js";
 import type { Fixture } from "../../helpers/fixture.js";
@@ -21,6 +23,41 @@ function conditions(f: Fixture, first: JsonObject): void {
 }
 
 export const EDGE_GATE_CASES: Case[] = [
+  {
+    name: "gate: x-ofs.rework names an answer the gate does not declare",
+    base: "full",
+    mutate: (f) =>
+      f.set(F, [...CHECK, "gates", "signoff", "x-ofs", "rework"], ["maybe"]),
+    expect: [["gate/rework-unknown-answer", F]],
+  },
+  {
+    name: "gate: x-ofs.rework names one of the gate's answers",
+    base: "full",
+    mutate: (f) =>
+      f.set(F, [...CHECK, "gates", "signoff", "x-ofs", "rework"], ["no"]),
+    expect: [],
+  },
+  {
+    name: "gate: x-ofs.rework on a gate that declares no answers",
+    base: "full",
+    mutate: (f) =>
+      f.set(F, [...CHECK, "gates", "conditional", "x-ofs"], {
+        rework: ["no"],
+      }),
+    expect: [["gate/rework-unknown-answer", F]],
+  },
+  {
+    name: "request: maxCriteria is a count from 1 to 50",
+    base: "full",
+    mutate: (f) => f.set(F, ["x-ofs", "request"], { maxCriteria: 0 }),
+    expect: [["schema/minimum", F]],
+  },
+  {
+    name: "request: maxCriteria within the range is valid",
+    base: "full",
+    mutate: (f) => f.set(F, ["x-ofs", "request"], { maxCriteria: 8 }),
+    expect: [],
+  },
   {
     name: "gate: conditions on a gate's answer on every edge of a list are valid",
     base: "full",

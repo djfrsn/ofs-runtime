@@ -116,7 +116,11 @@ const Live = z.object({
   now: z.string(),
   stages: z.record(
     z.string(),
-    z.object({ here: z.number(), entries: z.number() }),
+    z.object({
+      here: z.number(),
+      entries: z.number(),
+      tasks: z.number().optional(),
+    }),
   ),
   positions: z.array(
     z.object({

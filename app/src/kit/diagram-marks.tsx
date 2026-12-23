@@ -14,6 +14,8 @@ export type Hue =
   | "implement"
   | "security"
   | "neutral"
+  | "ok"
+  | "gate"
   | "tile-teal"
   | "tile-sand"
   | "tile-plum"
@@ -45,6 +47,14 @@ export interface DiagramNode extends Placed {
   readonly mark?: NodeMark | undefined;
   /** What the mark says, read with the name and shown as its title. */
   readonly markWords?: string | undefined;
+  /** A gate is a pill with the words "Human gate"; anything else a box. */
+  readonly drawn?: "box" | "pill";
+  /** A second, quiet line under the name: who orchestrates, on the blueprint's own Start. */
+  readonly note?: string | undefined;
+  /** Off the way that is chosen: drawn fainter. It can still be chosen. */
+  readonly faded?: boolean;
+  /** Said after its name where two boxes have one name: "in work". */
+  readonly where?: string | undefined;
 }
 
 /** A card around the boxes of a scope, with its name on its upper edge and a line on its lower. */
@@ -58,6 +68,7 @@ export interface DiagramCard extends Placed {
   readonly foot: string;
   /** The selection is this card or in it. */
   readonly active: boolean;
+  readonly faded?: boolean;
 }
 
 export interface DiagramLine {
@@ -67,11 +78,15 @@ export interface DiagramLine {
   readonly points: readonly { readonly x: number; readonly y: number }[];
   /** It cannot be chosen: it only joins a stage and its gate. */
   readonly fixed?: boolean;
+  /** Off the way that is chosen: drawn fainter. */
+  readonly faded?: boolean;
+  /** A part of the way that is chosen, though not the transition itself: the gate's link on it. */
+  readonly lit?: boolean;
 }
 
 /** A mono letter and a sans letter of the drawing's small type, in its units: text is not measured. */
-const MONO = 7.25;
-const SANS = 5.9;
+export const MONO = 7.25;
+export const SANS = 5.9;
 const CORNER = 6;
 
 /** `text` cut to what `room` holds, with an ellipsis. */
@@ -107,112 +122,26 @@ export function pathOf(points: DiagramLine["points"]): string {
   return d;
 }
 
-const pressed = (event: KeyboardEvent, act: () => void) => {
+export const pressed = (event: KeyboardEvent, act: () => void) => {
   if (event.key !== "Enter" && event.key !== " ") return;
   event.preventDefault();
   act();
 };
 
-export function Node(props: {
-  readonly node: DiagramNode;
-  readonly selected: boolean;
-  readonly onSelect: (id: string) => void;
-}) {
-  const { node, selected, onSelect } = props;
-  const { x, y, w, h, counted = false } = node;
-  const pill = { w: 76, h: 18 };
-  const room = w - 36 - 10 - (counted ? pill.w + 8 : 0);
-  const called =
-    node.what === node.name ? node.name : `${node.what} ${node.name}`;
-  const spoken = [called, node.count, node.markWords]
-    .filter((part) => part !== undefined && part !== "")
-    .join(", ");
-  const select = () => onSelect(node.id);
-  return (
-    // The words lie on the button and not in it: what it is called is its label, whole and in order.
-    // A press on the words is a press on the button under them; the keys are the button's own.
-    <g
-      className="kit-diagram-node"
-      data-hue={node.hue ?? "neutral"}
-      data-selected={selected}
-      onClick={(event) => {
-        event.stopPropagation();
-        select();
-      }}
-    >
-      <title>{node.name}</title>
-      {/* A button element cannot stand in a drawing, so a group has its role. */}
-      <g
-        className="kit-diagram-press"
-        role="button"
-        tabIndex={0}
-        aria-label={spoken}
-        aria-pressed={selected}
-        data-id={node.id}
-        onKeyDown={(event) => pressed(event, select)}
-      >
-        <rect
-          className="kit-diagram-halo"
-          x={x - 3}
-          y={y - 3}
-          width={w + 6}
-          height={h + 6}
-          rx={10}
-        />
-        <rect
-          className="kit-diagram-box"
-          x={x}
-          y={y}
-          width={w}
-          height={h}
-          rx={8}
-        />
-      </g>
-      <IconAt name={node.icon} x={x + 10} y={y + (h - 16) / 2} />
-      <text
-        aria-hidden="true"
-        className="kit-diagram-name"
-        x={x + 36}
-        y={y + h / 2}
-      >
-        {fitted(node.name, room)}
-      </text>
-      {counted && (
-        <>
-          <rect
-            className="kit-diagram-pill"
-            x={x + w - pill.w - 8}
-            y={y + (h - pill.h) / 2}
-            width={pill.w}
-            height={pill.h}
-            rx={pill.h / 2}
-          />
-          <text
-            aria-hidden="true"
-            className="kit-diagram-count"
-            x={x + w - 8 - pill.w / 2}
-            y={y + h / 2}
-          >
-            {node.count ?? ""}
-          </text>
-        </>
-      )}
-      {node.mark !== undefined && (
-        <rect
-          className="kit-diagram-mark"
-          data-mark={node.mark}
-          x={x + w - 6}
-          y={y - 5}
-          width={11}
-          height={11}
-          rx={3.5}
-        >
-          <title>{node.markWords}</title>
-        </rect>
-      )}
-    </g>
-  );
-}
+/** An icon of the kit at another size than its own 16, at a place in the drawing. */
+export const Small = (props: {
+  readonly name: IconName;
+  readonly x: number;
+  readonly y: number;
+  readonly size: number;
+}) => (
+  <g
+    className="kit-diagram-small"
+    transform={`translate(${props.x} ${props.y}) scale(${props.size / 16})`}
+  >
+    <IconAt name={props.name} x={0} y={0} />
+  </g>
+);
 
 export function Card(props: {
   readonly card: DiagramCard;
@@ -222,23 +151,20 @@ export function Card(props: {
   const { card, selected, onSelect } = props;
   const { x, y, w, h } = card;
   const select = () => onSelect(card.id);
-  // The name and the note share what is left of the card's first half: the entry is at its middle.
-  const room = Math.max(80, w / 2 - 14 - 12 - 32);
-  const name = fitted(
-    card.name,
-    Math.max(room * 0.6, room - card.note.length * SANS),
-    MONO,
-  );
+  // The layout made the card wide enough for its name (`tagWidth`), so only a very long one is cut.
+  const room = Math.max(80, w - 28 - 70);
+  const name = fitted(card.name, room - card.note.length * SANS, MONO);
   const nameW = name.length * MONO;
-  const note = fitted(card.note, room - nameW, SANS);
-  const headW = 12 + nameW + 8 + note.length * SANS + 12;
-  const foot = fitted(card.foot, w - 28 - 24, SANS);
-  const footW = 10 + foot.length * SANS + 10;
+  const note = card.note;
+  const headW = 30 + nameW + 6 + note.length * SANS + 24;
+  const foot = fitted(card.foot, w - 28 - 42, SANS);
+  const footW = 28 + foot.length * SANS + 10;
   return (
     // A press on the words is a press on the button under them; the keys are the button's own.
     <g
       className="kit-diagram-card"
       data-active={card.active}
+      data-faded={card.faded === true}
       onClick={(event) => {
         event.stopPropagation();
         select();
@@ -274,7 +200,7 @@ export function Card(props: {
       <text
         aria-hidden="true"
         className="kit-diagram-tag-name"
-        x={x + 26}
+        x={x + 44}
         y={y}
       >
         {name}
@@ -282,11 +208,13 @@ export function Card(props: {
       <text
         aria-hidden="true"
         className="kit-diagram-tag-note"
-        x={x + 26 + nameW + 8}
+        x={x + 44 + nameW + 6}
         y={y}
       >
         {note}
       </text>
+      <Small name="blueprint" x={x + 25} y={y - 6.5} size={13} />
+      <Small name="outside" x={x + 14 + headW - 22} y={y - 6} size={12} />
       {foot !== "" && (
         <>
           <rect
@@ -298,10 +226,11 @@ export function Card(props: {
             height={22}
             rx={11}
           />
+          <Small name="worker" x={x + 24} y={y + h - 6} size={12} />
           <text
             aria-hidden="true"
             className="kit-diagram-tag-note"
-            x={x + 24}
+            x={x + 42}
             y={y + h}
           >
             {foot}
@@ -327,6 +256,8 @@ export function Line(props: {
       className="kit-diagram-line"
       data-selected={selected}
       data-fixed={fixed}
+      data-faded={line.faded === true}
+      data-lit={line.lit === true}
       data-id={line.id}
       aria-hidden="true"
       onClick={(event) => {
@@ -339,7 +270,7 @@ export function Line(props: {
       <path
         className="kit-diagram-wire"
         d={d}
-        markerEnd={`url(#${arrow}-${selected ? "on" : "off"})`}
+        markerEnd={`url(#${arrow}-${selected || line.lit === true ? "on" : "off"})`}
       />
       {first !== undefined && (
         <circle

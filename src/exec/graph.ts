@@ -58,6 +58,11 @@ export class BlueprintIndex {
     return entry.stage;
   }
 
+  /** The stages of the scope `name` is in, `name` among them: those an edge of it can lead to. */
+  siblingsOf(name: string): string[] {
+    return Object.keys(this.stages.get(name)?.scope.stages ?? {});
+  }
+
   /** Wrapper stages from the root down to `name`, then `name` itself. */
   pathTo(name: string): string[] {
     const entry = this.stages.get(name);

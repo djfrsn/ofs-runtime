@@ -5,9 +5,8 @@
  * model or adapter.
  *
  * Two pure steps, so a reader folds the log once and asks many questions of it:
- *
- * 1. `foldTaskNumbers` folds one event into one task's `TaskNumbers` (events in log order).
- * 2. `numbersReport` aggregates those facts over a range and a split.
+ * `foldTaskNumbers` folds one event into one task's `TaskNumbers` (events in log order), and
+ * `numbersReport` aggregates those facts over a range and a split.
  *
  * Nothing here reads a store, a file or a clock, and every number of the view comes from here:
  * the page computes none of its own. Each number's definition is in `NUMBER_DEFINITIONS`, which
@@ -18,6 +17,11 @@
  * by whatever finished it in the end, and a task still running counts in no range at all.
  */
 import { emptyCost, mergeCost } from "./cost.js";
+import {
+  CRITERIA_DEFINITIONS,
+  criteriaNumbers,
+  type CriteriaNumbers,
+} from "./criteria.js";
 import type { TerminalStatus } from "./facts.js";
 import { inRange, type TimeRange } from "./range.js";
 import { median, percentile } from "./stats.js";
@@ -26,10 +30,6 @@ import {
   terminalAt,
   type TaskNumbers,
 } from "./task-numbers.js";
-
-// ---------------------------------------------------------------------------
-// The report
-// ---------------------------------------------------------------------------
 
 /** What the numbers of 4 to 9 may be split by. */
 const SPLIT_KINDS = ["none", "worker", "model", "adapter"] as const;
@@ -50,7 +50,7 @@ interface Measure {
 }
 
 /** A count of human interventions, with its mean over the tasks in the range. */
-interface Intervention {
+export interface Intervention {
   count: Measure;
   /** The count divided by the tasks in the range; null when there is no task. */
   mean: number | null;
@@ -99,6 +99,8 @@ export interface NumbersGroup {
     retries: Intervention;
     cancels: Intervention;
   };
+  /** Acceptance criteria per task, and what answers at gates did to them (`criteria.ts`). */
+  criteria: CriteriaNumbers;
   /** The share (0 to 1) of the completed tasks with no intervention but a required gate answer. */
   clean: { share: Measure; of: number };
   /** Milliseconds from `task.created` to the completing event, over the completed tasks. */
@@ -378,6 +380,7 @@ function groupOf(key: string, tasks: readonly TaskNumbers[]): NumbersGroup {
       retries: intervention(retries.count, retries.tasks, tasks.length),
       cancels: intervention(cancels.count, cancels.tasks, tasks.length),
     },
+    criteria: criteriaNumbers(tasks),
     clean: {
       share: measure(
         completedTasks.length === 0
@@ -473,8 +476,9 @@ export const NUMBER_DEFINITIONS = {
     "Gate answers recorded as typed by a person in an interactive terminal.",
   gateAnswersNonInteractive:
     "Gate answers recorded as non-interactive, or from a script, test, CI or bot channel or operator: counted apart and never as a person’s.",
+  ...CRITERIA_DEFINITIONS,
   kickbacks:
-    "edge.chosen events marked kickback: an edge that followed a gate answer and sent the work back to a stage the task had already passed.",
+    "edge.chosen events marked kickback: an edge that followed a gate answer and sent the work back, to a stage the task had already passed or after an answer its gate declares as a rework.",
   retries: "task.retried events: a person made a failed task runnable again.",
   cancels: "task.cancelled events: a person stopped a task.",
   clean:

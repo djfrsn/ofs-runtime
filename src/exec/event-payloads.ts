@@ -23,12 +23,27 @@ export interface TextRef {
   excerpt?: { head: string; tail: string };
 }
 
-/** One acceptance criterion given with a task's request (`src/exec/criteria.ts`). */
+/** One acceptance criterion of a task (`src/exec/criteria.ts`). */
 export interface TaskCriterion {
-  /** `AC1`, `AC2`, ... in the order they were given. */
+  /**
+   * `AC1`, `AC2`, ...: the number after the highest the task's log has used, so an id names one
+   * criterion for the whole task and is never given to another. A log written before ids were
+   * kept restarts at `AC1` with each replacement.
+   */
   id: string;
   text: string;
 }
+
+/**
+ * One change an answer at a gate made to a task's criteria (`criteriaOps` of `gate.answered`).
+ * The answer's `criteria` is what is in force; the ops say how it came from the list before, and
+ * a reader that finds the two in disagreement goes by `criteria`. Absent in a log written before
+ * ids were kept.
+ */
+export type CriterionOp =
+  | { op: "add"; id: string; text: string }
+  | { op: "remove"; id: string }
+  | { op: "change"; id: string; text: string };
 
 /** The part of `task.created` that carries the request's acceptance criteria and the trigger that started it. */
 export interface TaskCriteriaPayload {
@@ -72,6 +87,12 @@ export interface EdgeChoice {
   reason?: string;
   /** `how: output`: the condition that held, absent for the edge that carries none. */
   condition?: EdgeConditionPayload;
+  /**
+   * The stage the chosen edge names, when the runtime entered another in its place: the stage
+   * that makes the task's proof plan, after an answer changed the criteria (docs/proof.md). `to`
+   * is the stage that was entered.
+   */
+  insteadOf?: string;
 }
 
 /**
