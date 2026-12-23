@@ -106,6 +106,8 @@ export class PluginConnection {
   private readonly child: ChildProcessWithoutNullStreams;
   private readonly limits: PluginLimits;
   private readonly onRequest: OnRequest;
+  /** The signals on which this host ends, and takes the plugin with it. */
+  private readonly signals: readonly NodeJS.Signals[];
   private readonly waiting = new Map<number, Waiting>();
   private readonly ended: Promise<Ended>;
   private readonly failure: Promise<never>;
@@ -138,12 +140,20 @@ export class PluginConnection {
     });
     // Nobody may be waiting when it fails; the next wait then sees it.
     this.failure.catch(() => undefined);
-    this.child = spawn(process.execPath, [plugin.entry], {
-      cwd: plugin.root,
-      env: pluginEnv(env),
-      stdio: "pipe",
-      windowsHide: true,
-    });
+    this.signals = endWithHost ? ENDING : [];
+    // Before the start: a signal that comes during it would end the host and leave the plugin.
+    for (const signal of this.signals) process.once(signal, this.stop);
+    try {
+      this.child = spawn(process.execPath, [plugin.entry], {
+        cwd: plugin.root,
+        env: pluginEnv(env),
+        stdio: "pipe",
+        windowsHide: true,
+      });
+    } catch (error) {
+      this.ignoreSignals();
+      throw error;
+    }
     // A plugin that has ended cannot be written to; that it ended is what is reported.
     this.child.stdin.on("error", () => undefined);
     this.child.stdout.on("data", (chunk: Buffer) => this.read(chunk));
@@ -151,7 +161,16 @@ export class PluginConnection {
       const all = Buffer.concat([this.stderr, chunk]);
       this.stderr = all.subarray(-limits.diagnosticsBytes);
     });
-    this.ended = this.watchEnd(endWithHost ? ENDING : []);
+    this.ended = this.watchEnd();
+  }
+
+  private readonly stop = (signal: NodeJS.Signals): void => {
+    this.child.kill("SIGKILL");
+    process.kill(process.pid, signal);
+  };
+
+  private ignoreSignals(): void {
+    for (const signal of this.signals) process.off(signal, this.stop);
   }
 
   /** The end of what the plugin wrote on its standard error. */
@@ -247,18 +266,13 @@ export class PluginConnection {
     }
   }
 
-  private watchEnd(signals: readonly NodeJS.Signals[]): Promise<Ended> {
+  private watchEnd(): Promise<Ended> {
     const { child } = this;
-    const stop = (signal: NodeJS.Signals) => {
-      child.kill("SIGKILL");
-      process.kill(process.pid, signal);
-    };
-    for (const signal of signals) process.once(signal, stop);
     return new Promise((resolve) => {
       let pipes: NodeJS.Timeout | undefined;
       const done = (ended: Ended, why?: string) => {
         clearTimeout(pipes);
-        for (const signal of signals) process.off(signal, stop);
+        this.ignoreSignals();
         if (!this.failed && (!this.finished || this.lineBytes > 0))
           this.fail(this.endProblem(ended, why));
         child.stdout.destroy();

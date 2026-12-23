@@ -36,7 +36,7 @@ import {
 } from "../../runtime/runtime.js";
 import type { CliContext, CliIO } from "../context.js";
 import { EXIT } from "../exit.js";
-import { formatDiagnostic } from "../format.js";
+import { formatDiagnostic, printCommandEnv } from "../format.js";
 import { json, withRuntime } from "../shared.js";
 
 /** The flags of `ofs doctor`, as commander hands them over. */
@@ -120,11 +120,12 @@ async function checkGit(runtime: Runtime, add: AddCheck): Promise<void> {
   }
 }
 
-/** Each repository the factory drives has a checkout that is still a git work tree. */
+/** Each repository the factory drives has a checkout that is still a git work tree. Notes those. */
 async function checkRepositories(
   config: MachineConfig,
   name: string,
   prepared: PreparedFactory,
+  checkouts: Set<string>,
   add: AddCheck,
 ): Promise<void> {
   for (const repo of prepared.effective.repositories.filter(
@@ -140,7 +141,10 @@ async function checkRepositories(
       );
     else if ((await workTreeRoot(checkout)) === undefined)
       add("fail", label, `${checkout} is not a git work tree any more`);
-    else add("ok", label, checkout);
+    else {
+      checkouts.add(checkout);
+      add("ok", label, checkout);
+    }
   }
 }
 
@@ -242,7 +246,7 @@ async function checkFactory(
   runtime: Runtime,
   config: MachineConfig,
   entry: FactoryEntry,
-  state: { used: Set<string>; offline: boolean },
+  state: { used: Set<string>; checkouts: Set<string>; offline: boolean },
   add: AddCheck,
 ): Promise<void> {
   const name = `factory ${entry.name} (${entry.id})`;
@@ -275,7 +279,7 @@ async function checkFactory(
         ...prepared.warnings.map((d) => `  ${formatDiagnostic(d)}`),
       ].join("\n"),
     );
-    await checkRepositories(config, name, prepared, add);
+    await checkRepositories(config, name, prepared, state.checkouts, add);
     await checkDelivery(
       runtime,
       config,
@@ -407,25 +411,6 @@ function printChecks(
   io.stdout(failed ? "some checks failed\n" : "all checks passed\n");
 }
 
-/**
- * The names a command the runtime runs for a factory (a check, a gate's `openIf`, a proof) would be given
- * on this machine. Names only, never a value: a tool that needs a variable it does not find is
- * then one list away from the reason. Pass more with `commands.env.pass` (docs/config.md).
- */
-function printCommandEnv(io: CliIO, names: readonly string[]): void {
-  io.stdout("\ncommand environment\n");
-  io.stdout(
-    "      the names a check, an openIf command or a proof command gets here (values are never shown or logged):\n",
-  );
-  io.stdout(`      ${names.join(", ")}\n`);
-  io.stdout(
-    "      OFS_TASK_ID, OFS_STAGE and the task's OFS_TASK_BASE are added per command; everything else is left out.\n",
-  );
-  io.stdout(
-    "      a proof command also gets its own OFS_* variables (docs/proof.md) and never the agents' model credentials.\n",
-  );
-}
-
 /** The work of `ofs doctor`: checks this machine without sending a prompt to any model. */
 export function doctorAction(
   context: CliContext,
@@ -455,6 +440,7 @@ export function doctorAction(
       `a poll's record is kept ${keepDays} day${keepDays === 1 ? "" : "s"}, and the last ${keepPolls} poll${keepPolls === 1 ? "" : "s"} of each automation whatever their age (triggers.keepDays, triggers.keepPolls)`,
     );
     const used = new Set<string>();
+    const checkouts = new Set<string>();
     const offline = opts.offline === true;
     for (const entry of config.factories)
       await checkFactory(
@@ -463,9 +449,15 @@ export function doctorAction(
         entry,
         // `--offline` makes no request at all, so the App check of an identity leaves out
         // the one request to the forge it would otherwise make (docs/cli.md).
-        { used, offline },
+        { used, checkouts, offline },
         add,
       );
+    if (offline)
+      add("ok", "default branch checks", `${NOT_OFFLINE}: gh api graphql`);
+    else {
+      const branches = await import("./doctor-default-branch.js");
+      await branches.addTo(checks, checkouts, runtime);
+    }
     checkAdapters(runtime, config, used, add);
     const openSessions = opts.sessions && !offline;
     const sessions = openSessions

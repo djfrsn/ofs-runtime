@@ -1,0 +1,74 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/steps.css";
+
+/*
+ * What happened to a thing, or what was checked of it, a row each: a small mark, what it is, and
+ * under that who, where and when. Rows are parted by the quiet line, the first from what is over it.
+ */
+.kit-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kit-step {
+  display: flex;
+  padding: var(--ofs-space-2) 0;
+  border-top: var(--ofs-border-width) solid var(--ofs-line-quiet);
+  gap: var(--ofs-gap-step);
+}
+
+.kit-step-mark {
+  display: flex;
+  flex: none;
+  margin-top: var(--ofs-size-step-rise);
+  color: var(--ofs-ink-400);
+}
+
+.kit-step[data-tone="ok"] > .kit-step-mark {
+  color: var(--ofs-status-ok);
+}
+
+.kit-step[data-tone="fail"] > .kit-step-mark {
+  color: var(--ofs-status-fail-mark);
+}
+
+.kit-step-words {
+  min-width: 0;
+}
+
+.kit-step-title {
+  display: block;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-step);
+  overflow-wrap: anywhere;
+}
+
+/* A check is a sentence, not a name. */
+.kit-steps[data-look="checks"] .kit-step-title {
+  font-weight: var(--ofs-weight-step-plain);
+  line-height: var(--ofs-size-step-check-line);
+}
+
+.kit-step-note {
+  margin-top: var(--ofs-size-step-under);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-note);
+  line-height: var(--ofs-size-step-note-line);
+  overflow-wrap: anywhere;
+}
+
+.kit-steps[data-look="checks"] .kit-step-note {
+  color: var(--ofs-ink-quiet);
+  line-height: var(--ofs-size-step-check-line);
+}
+
+/* One that is not built yet keeps its place, greyed. */
+.kit-step[aria-disabled="true"]
+:is(.kit-step-mark, .kit-step-title, .kit-step-note) {
+  color: var(--ofs-ink-disabled);
+}
+
+.kit-step[aria-disabled="true"] {
+  cursor: default;
+}

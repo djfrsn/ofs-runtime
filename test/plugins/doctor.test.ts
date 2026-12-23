@@ -12,7 +12,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -363,6 +363,48 @@ describe("a plugin that is enabled", () => {
       doctor.kill("SIGTERM");
       expect(await ended).toEqual([null, "SIGTERM"]);
       expect(await gone(pid)).toBe(true);
+    },
+  );
+
+  it.skipIf(process.platform === "win32")(
+    "is taken along when the doctor is stopped while it starts it",
+    async () => {
+      const home = await homeWithFactory();
+      const code = `import { writeFileSync } from "node:fs";\n${PID}\n${STAYS}`;
+      const folder = writePlugin(temp("p"), "example.hang", code);
+      await enabled(home, "example.hang", folder);
+      // Holds the doctor where its start of the plugin returns, until the signal was sent.
+      const sent = join(temp("sent"), "sent");
+      const hold = join(temp("hold"), "hold.mjs");
+      writeFileSync(
+        hold,
+        `import childProcess from "node:child_process";
+import { existsSync } from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
+const { spawn } = childProcess;
+const cell = new Int32Array(new SharedArrayBuffer(4));
+childProcess.spawn = (...given) => {
+  const child = spawn(...given);
+  while (!existsSync(${JSON.stringify(sent)})) Atomics.wait(cell, 0, 0, 5);
+  return child;
+};
+syncBuiltinESMExports();
+`,
+      );
+      const doctor = spawn(
+        process.execPath,
+        ["--import", pathToFileURL(hold).href, modules(), "plugin", "doctor"],
+        { env: personEnv({ OFS_HOME: home }), stdio: "ignore" },
+      );
+      const ended = once(doctor, "exit");
+      const pid = await pidWritten(join(folder, "pid"));
+      doctor.kill("SIGTERM");
+      writeFileSync(sent, "");
+      expect(await ended).toEqual([null, "SIGTERM"]);
+      const taken = await gone(pid);
+      // A failure leaves no process behind.
+      if (!taken) process.kill(pid, "SIGKILL");
+      expect(taken).toBe(true);
     },
   );
 });

@@ -59,7 +59,7 @@ const rowsOf = (list: string) =>
 
 test.each([
   ["to-review", "Tell the implementer to run the tests before it finishes."],
-  ["proposal-open", "This page only reads."],
+  ["proposal-open", "This control room's server cannot act."],
   ["proposal-refused", "the change would allow git push for every worker"],
   ["proposal-dismissed", "Dismissed by release-desk: applied"],
   ["proposal-missing", "The record of this proposal cannot be read."],
@@ -73,6 +73,16 @@ test.each([
   ["fields-absent", "superseded"],
   ["loading", "Loading the proposals"],
   ["unavailable", "The control room's server does not answer"],
+  ["answer-person", "Rejecting dismisses the proposal, as you."],
+  ["answer-delegate", "foreman-bot is a delegate, and only a person"],
+  ["answer-read-only", "was started with --read-only"],
+  ["answer-sending", "Approve and merge"],
+  ["answer-refused", "Approve and merge"],
+  ["answer-too-late", "Approve and merge"],
+  ["answer-dismisses", "Approve and merge"],
+  ["change-cut", "Only its first lines are shown."],
+  ["change-gone", "its branch or its commit is not in the repository any more"],
+  ["no-detail", "Task t-k3m9qa"],
 ])("the state %s says %j, and React reports nothing", async (state, words) => {
   const reported = vi.spyOn(console, "error").mockReturnValue();
   await open(state);
@@ -83,7 +93,7 @@ test.each([
 });
 
 test("no state of the workbench is missing from the test above", () => {
-  expect(BENCH.size).toBe(15);
+  expect(BENCH.size).toBe(25);
 });
 
 test("the page draws its own title, and the top bar says where it is", async () => {
@@ -236,89 +246,6 @@ test("only the first rows are shown until all are asked for", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Show all 23 patterns" }));
   await pass();
   expect(meters()).toBe(23);
-});
-
-test("a proposal has a page of its own: where it is, the way back, and what its record says", async () => {
-  await open("proposal-open");
-  expect(
-    screen.getAllByRole("heading", { level: 1 }).map((one) => one.textContent),
-  ).toEqual(["Tell the implementer to run the tests before it finishes."]);
-  const steps = within(
-    screen.getByRole("navigation", { name: "Where you are" }),
-  ).getAllByRole("listitem");
-  expect(steps.slice(-2).map((step) => step.textContent)).toEqual([
-    "Self-improvement",
-    "p-1a2b3c4d-1",
-  ]);
-  const back = `/${FACTORY.id}/improvement`;
-  expect(
-    screen
-      .getAllByRole("link", { name: "Self-improvement" })
-      .map((link) => link.getAttribute("href")),
-  ).toContain(back);
-  expect(main()).toContain("started by release-desk at a terminal (cli)");
-  expect(main()).toContain("3 signals in 3 taskscheck failed: tests");
-  // The title is the first line of what the agent said; the card has the rest.
-  expect(card("What it found").textContent).toBe(
-    "What it foundThree tasks ended with the tests failing after the implementer had said it was done. The worker's instructions did not ask for a run of the tests.",
-  );
-  expect(card("Changes").textContent).toContain(
-    "on branch ofs/improve-p-1a2b3c4d-1 of storefront",
-  );
-  expect(card("Changes").textContent).toContain(
-    "Expected to prevent: a check that fails on work reported as done",
-  );
-  // Each signal behind it leads to its event in the timeline of its task.
-  expect(
-    within(card("Signals"))
-      .getByRole("link", { name: "Task t-k3m9qa" })
-      .getAttribute("href"),
-  ).toBe(`/${FACTORY.id}/tasks/t-k3m9qa/events/e-000041`);
-  // One line and one command each, which work from any folder: no folder is named.
-  expect(card("Diff").textContent).toBe(
-    "DiffPrints the change in your terminal, from any folder.Copy the commandCopiedNot copiedofs improve diff p-1a2b3c4d-1",
-  );
-  expect(card("Compare on the benchmark").textContent).toBe(
-    "Compare on the benchmarkRuns the benchmark on the factory as it is and as proposed. It runs agents and spends allowance.Copy the commandCopiedNot copiedofs improve compare p-1a2b3c4d-1",
-  );
-});
-
-test("the answer to an open proposal: merge it yourself with git, or the command that dismisses it", async () => {
-  await open("proposal-open");
-  const answer = card("Your answer");
-  expect(answer.textContent).toContain("Read only");
-  const tabs = within(answer).getAllByRole("tab");
-  expect(tabs.map((tab) => tab.textContent)).toEqual([
-    "Approve",
-    "Send back: Not built yet",
-    "Reject",
-  ]);
-  expect(tabs.map(off)).toEqual(["false", "true", "false"]);
-  expect(answer.textContent).toContain(
-    "Read the change with ofs improve diff p-1a2b3c4d-1, then merge branch ofs/improve-p-1a2b3c4d-1 with git. Once",
-  );
-  fireEvent.click(within(answer).getByRole("tab", { name: "Reject" }));
-  await pass();
-  expect(answer.textContent).toContain(
-    "ofs improve dismiss p-1a2b3c4d-1 --factory storefront",
-  );
-});
-
-test("a proposal that is answered has nothing to answer it by", async () => {
-  await open("proposal-dismissed");
-  const answer = card("Your answer");
-  expect(within(answer).queryByRole("tab")).toBeNull();
-  expect(answer.textContent).not.toContain("Read only");
-  // A patch goes by its name, and the same command prints it.
-  expect(main()).toContain("Patch fileproposal.patch");
-  expect(card("Diff").textContent).toContain("ofs improve diff p-6a6b6c6d-1");
-});
-
-test("a refused proposal says what was refused, turn by turn", async () => {
-  await open("proposal-refused");
-  const why = card("Why it was refused");
-  expect(why.textContent).toContain("Turn 2permission");
-  expect(card("Your answer").textContent).toContain("Refused by the runtime.");
 });
 
 test("the words of a row, a meter and a sum", () => {

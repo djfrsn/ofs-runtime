@@ -101,6 +101,12 @@ const CARDS: readonly ThemeCard[] = [
     id: "harbor",
     name: "Harbor",
     note: "Blue-grey",
+    preview: { theme: "harbor" },
+  },
+  {
+    id: "later",
+    name: "Later",
+    note: "Not yet",
     preview: { file: "Not made yet" },
     off: "Not built yet",
   },
@@ -124,15 +130,29 @@ test("a theme is chosen by its card; one that is off is not, and says why", () =
   );
   const group = screen.getByRole("group", { name: "Colour theme" });
   const radios = [...group.querySelectorAll("input")];
-  expect(radios.map((radio) => radio.checked)).toEqual([true, false, false]);
+  expect(radios.map((radio) => radio.checked)).toEqual([
+    true,
+    false,
+    false,
+    false,
+  ]);
   expect(
-    screen.getByRole("radio", { name: "Harbor Blue-grey : Not built yet" }),
-  ).toBe(radios[1]);
-  expect(radios[1]?.getAttribute("aria-disabled")).toBe("true");
-  fireEvent.click(screen.getByRole("radio", { name: /^Harbor/ }));
+    screen.getByRole("radio", { name: "Later Not yet : Not built yet" }),
+  ).toBe(radios[2]);
+  expect(radios[2]?.getAttribute("aria-disabled")).toBe("true");
+  fireEvent.click(screen.getByRole("radio", { name: /^Later/ }));
   expect(chosen).toEqual([]);
   fireEvent.click(screen.getByRole("radio", { name: /^Harvest/ }));
-  expect(chosen).toEqual(["custom"]);
+  fireEvent.click(screen.getByRole("radio", { name: /^Harbor/ }));
+  expect(chosen).toEqual(["custom", "harbor"]);
+  // A built-in theme is drawn in its own colours: each half carries the theme, the default's none.
+  const halves = [...group.querySelectorAll(".ofs-theme-half")];
+  expect(halves.map((half) => half.getAttribute("data-theme"))).toEqual([
+    null,
+    null,
+    "harbor",
+    "harbor",
+  ]);
 });
 
 /** The declarations of `--ofs-<name>` in a stylesheet, by name, their spaces as one. */

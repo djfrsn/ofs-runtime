@@ -203,7 +203,7 @@
 
 .kit-request-send {
   --kit-fill: var(--ofs-surface-ink);
-  --kit-fill-hover: var(--ofs-ink-800);
+  --kit-fill-hover: var(--ofs-surface-ink-hover);
 
   width: var(--ofs-size-icon-button);
   height: var(--ofs-size-icon-button);

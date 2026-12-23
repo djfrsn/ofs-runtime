@@ -262,8 +262,10 @@ Control-room items say whether they concern the **server** (routes, numbers; kep
   code.
 - **U5. A browser-test fixture folder stays under `/tmp`** when a run is killed. Tests. Source:
   [`dogfood.md`](dogfood.md) "Open".
-- **U6. CI is invisible.** `main` was red for 93 minutes and nobody saw it; neither the factory
-  nor the control room knows about CI. Server and page. Source: [`dogfood.md`](dogfood.md).
+- **U6. CI is invisible in the control room.** `main` was red for 93 minutes and nobody saw it.
+  `ofs doctor` now says whether the default branch's checks are green ([`cli.md`](cli.md)). Left: a
+  person has to run it; the control room does not show it. Server and page. Source:
+  [`dogfood.md`](dogfood.md).
 - **U7. A task's documents: built; it still does not reach another device.** Built: a document (a
   spec, a design, a mock-up) is a self-contained HTML page, Markdown or plain text that belongs to
   a task. The person who starts the task attaches one (`ofs run --attach <file>`, the MCP tool
@@ -949,7 +951,9 @@ work ([`status.md`](status.md)).
 This is not part of issue 1. The owner asked for it after reading a proposal for messages between
 agents ([`design/agent-messaging.md`](design/agent-messaging.md)), which is not planned. What the
 owner wants from that proposal is narrower: to reply to any agent run and steer it, and to be the
-one a stuck agent reaches. Nothing of it is built.
+one a stuck agent reaches. Built of it: `ofs say`, its delivery between turns and after a turn, and
+the thread in `ofs show` ([`execution.md`](execution.md#a-persons-message-to-a-running-task)). Not
+built: `--interrupt`, the `blocked` result, everything on the page, and all of 0.2.11.
 
 ### What it is
 
@@ -965,7 +969,7 @@ one a stuck agent reaches. Nothing of it is built.
 
 ### What happens today
 
-- A person's words reach an agent only as the answer to a gate.
+- A person's words reach an agent as the answer to a gate, or with `ofs say` while the task runs.
 - A turn that ends with a question and no result is rejected and asked again, at most
   `x-ofs.maxAttempts` times; then the task fails ([`execution.md`](execution.md), "A leaf stage").
 - A worker can ask a person only where its stage declares a gate (`needs_gate`), once per visit.

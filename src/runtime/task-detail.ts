@@ -21,6 +21,7 @@ import type { TaskCriterion } from "../exec/events.js";
 import { FINALLY_LOG_TYPES, lastEnd } from "../exec/finally-log.js";
 import { taskWorkspacePath } from "../exec/home.js";
 import { gateNoteView, type StaleMinutes } from "../exec/gate-note.js";
+import { taskThread, type ThreadEntry } from "../exec/message-log.js";
 import { phaseStage, type Frame, type Phase } from "../exec/position.js";
 import {
   TERMINAL_STATUSES,
@@ -113,6 +114,11 @@ export interface TaskDetail extends TaskSummary {
   repositories: TaskWorktree[];
   /** The newest version of each document attached to the task (docs/execution.md). */
   documents: DocumentVersion[];
+  /**
+   * The conversations a person wrote into (`ofs say`, docs/execution.md): their messages and
+   * those conversations' turns, in log order. Absent for a task nobody wrote to.
+   */
+  thread?: ThreadEntry[];
   /** `x-ofs.finally` steps of the task's end that did not succeed (empty when all did). */
   finallyProblems: FinallyStepSummary[];
   /**
@@ -200,6 +206,18 @@ export interface TaskDetailOptions {
   now?: number;
 }
 
+/** Puts on each gate what its policy would have done, when it has one (docs/autonomy.md). */
+function noteAssessments(
+  store: Store,
+  taskId: string,
+  gates: TaskDetail["gates"],
+): void {
+  for (const { payload } of store.eventsOf(taskId, ["autonomy.assessed"])) {
+    const assessed = gates.find((g) => g.id === payload.gateId);
+    if (assessed !== undefined) assessed.assessment = payload;
+  }
+}
+
 /**
  * A task's detail. `transcriptCost: false` skips the cost sum, which reads every turn's full
  * transcript (the control room computes cost from the events instead).
@@ -226,10 +244,7 @@ export function taskDetail(
     noteActor(answered, gateAnswerActor(answers, g.id));
     return answered;
   });
-  for (const { payload } of store.eventsOf(task.id, ["autonomy.assessed"])) {
-    const assessed = gates.find((g) => g.id === payload.gateId);
-    if (assessed !== undefined) assessed.assessment = payload;
-  }
+  noteAssessments(store, task.id, gates);
   const stage = phaseStage(position.phase);
   const taskPosition: TaskPosition = {
     scopes: position.stack.map((f: Frame) => f.scope),
@@ -257,6 +272,8 @@ export function taskDetail(
     finallyProblems: finallyProblems(store, task.id),
   };
   if (task.result !== undefined) detail.result = task.result;
+  const thread = taskThread(store, task.id);
+  if (thread !== undefined) detail.thread = thread;
   const criteriaEvents = store.eventsOf(task.id, CRITERIA_EVENTS);
   const { criteria, change } = criteriaInForce(criteriaEvents);
   if (criteria.length > 0) detail.criteria = criteria;

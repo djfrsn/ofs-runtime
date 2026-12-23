@@ -24,6 +24,7 @@ import {
   rememberedMode,
 } from "../../theme/mode.ts";
 import {
+  BUILT_IN_THEMES,
   chooseTheme,
   rememberedTheme,
   type ServedThemes,
@@ -64,19 +65,12 @@ const NO_FILE = "The server was started without a theme file";
 
 function cardsOf(served: ServedThemes): ThemeCard[] {
   return [
-    {
-      id: "default",
-      name: "Default",
-      note: "Quiet greys, black accent",
-      preview: "own",
-    },
-    {
-      id: "harbor",
-      name: "Harbor",
-      note: "Blue-grey surfaces, blue accent",
-      preview: { file: "Not made yet" },
-      off: "Not built yet",
-    },
+    ...BUILT_IN_THEMES.map(({ id, name, note }) => ({
+      id,
+      name,
+      note,
+      preview: id === "default" ? ("own" as const) : { theme: id },
+    })),
     served.custom === undefined
       ? {
           id: "custom",
