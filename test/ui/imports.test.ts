@@ -8,7 +8,7 @@
  * `ui/src/page-source.test.ts`.)
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
@@ -90,7 +90,8 @@ const WRITES_PROPOSALS = [
 
 /** The acting folder of the new server, and whether a file is in it. */
 const ACT = join(SRC, "app/server/act");
-const inAct = (file: string) => file.startsWith(`${ACT}/`);
+/** Whether a file is in it; `sep`, since Windows joins a path with a backslash. */
+const inAct = (file: string) => file.startsWith(`${ACT}${sep}`);
 
 describe("import graph of the control room", () => {
   it("reaches no human-only module and nothing that runs a task, but through the acting folder", () => {
@@ -137,7 +138,10 @@ describe("import graph of the control room", () => {
               line,
             ),
           )
-          .map((line) => `${file.slice(SRC.length + 1)}: ${line.trim()}`),
+          .map(
+            (line) =>
+              `${file.slice(SRC.length + 1).replaceAll("\\", "/")}: ${line.trim()}`,
+          ),
       );
     expect(naming).toEqual([
       'app/server/server.ts: const { mountAct } = await import("./act/mount.js");',
