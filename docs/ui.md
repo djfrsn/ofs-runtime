@@ -48,7 +48,9 @@ A new page is being built beside this one, slice by slice ([the plan](design/ui-
 So far it has the frame, a sidebar and a top bar, the Dashboard, and the Metrics of a factory. A toast names
 the task of a gate that opens, or says how many opened together. The other pages are empty: each says
 where `ofs ui` has what will be there, and Factory settings, which `ofs ui` does not have, that a
-factory's settings are in its files. It changes nothing; to start the runner it shows the command.
+factory's settings are in its files. It changes one thing: it answers a gate, as whoever started it
+([Acting from the page](#acting-from-the-page-ofs-ui---next-ofs-start---serve)); `--read-only` turns
+that off. For everything else it shows the command, as it does to start the runner.
 
 **The sidebar** has the Dashboard at its top, with a button that collapses it, then one group for
 every registered factory, in the registry's order. The head of a group has the factory's icon with a
@@ -727,7 +729,9 @@ in its section above; these are the ones the other views show.
 
 ## Security model
 
-The control room is a read-only window for the person at this computer. What it does:
+The control room is a window for the person at this computer. `ofs ui` only reads. The new one
+(`--next`) reads, and answers a gate
+([Acting from the page](#acting-from-the-page-ofs-ui---next-ofs-start---serve)). What it does:
 
 - **Listens on loopback only**: `127.0.0.1`, and `[::1]` when the machine has it. `ofs ui` has no
   option to listen on another address: `ofs ui --next --host <address>` refuses every other one.
@@ -735,10 +739,13 @@ The control room is a read-only window for the person at this computer. What it 
   access control ([One command, and a hosted one](#one-command-and-a-hosted-one)).
 - **Refuses any other Host** with 403: only `127.0.0.1:<port>`, `localhost:<port>` and
   `[::1]:<port>` are served. This blocks DNS-rebinding pages from reading it.
-- **Answers only GET.** Any other method gets 405 with `Allow: GET`. No route changes state; the
-  server has no code path that can: its import graph reaches no human-only module
-  (`runtime/human.ts`) and nothing that runs a task (a test checks this).
-- **Opens every store read-only** (SQLite's read-only flag): no folder, no migration, no write. A
+- **Answers only GET**, but for the acting routes of the new control room (`/api/act/`). Any
+  other method gets 405 with `Allow: GET`. No other route changes state, and the server has no
+  other code path that can: outside its acting folder its import graph reaches no human-only
+  module (`runtime/human.ts`), and nowhere anything that runs a task (a test checks this).
+- **Opens every store read-only** (SQLite's read-only flag): no folder, no migration, no write.
+  The new control room opens one for writing for the length of one answer to a gate, and closes
+  it again. A
   store with a newer schema is named on the overview, not migrated. When no other process has a
   database open, SQLite itself creates its `-shm` and `-wal` files beside it on the first read; the
   database file and every other file stay byte-for-byte the same (a test checks this).
@@ -817,6 +824,66 @@ What it does **not** protect against:
 - **Secrets in the log.** The page shows what the log holds. If an agent printed a secret, it is
   on the page.
 
+### Acting from the page (`ofs ui --next`, `ofs start --serve`)
+
+The new control room answers a gate. That is the one thing it changes, and what follows holds it.
+`ofs ui` without `--next` still answers nothing.
+
+**Who the page acts as** is whoever started its server, with exactly the rights the command line
+would give that process, and nothing the reader of the page types changes it:
+
+| The server was started | The page acts as | An answer is recorded |
+| --- | --- | --- |
+| by a person: no marker of an agent's session in its environment, the check `ofs answer` makes | that person, under the name their events carry (`OFS_ACTOR`, else the name `ofs` works out) | as `ofs answer` records one, with `channel: "control-room"`, `interactive: false` and the actor `{ kind: "person", via: "control-room" }` |
+| inside a coding agent's session, with `OFS_ACTOR` naming a delegate | that delegate, and only at the gates where `delegates` in `$OFS_HOME/config.yaml` lets it answer: the check of `ofs answer --as`, made by the same function | as `ofs answer --as` records one, with the rule that allowed it, `channel: "control-room"` and the actor `{ kind: "delegate", via: "control-room" }` |
+| inside a coding agent's session with no `OFS_ACTOR`, or as a worker of a task | nobody | never: the route answers 403 with the sentence a person-only command gives, and the command a person would run |
+| with `--read-only` | nobody | never: every acting route answers 403, and the server's process does not load the acting code at all |
+| on a network, behind an access token | nobody, for now | never: a token names no person. Acting from a hosted control room waits for sign-in |
+
+Inside an agent's session `OFS_ACTOR` therefore names the delegate, where in a person's terminal
+it names the person. A name that the config does not declare as a delegate may answer nothing, so
+an agent that sets the person's name gains nothing by it.
+
+**The session.** `GET /api/session` says which of these the page is (`acts`: `person` or
+`delegate` with the name, or `none` with the reason) and, for a server that may act, a `token`.
+The token is 32 random bytes made when the server starts; it is kept in memory and is never
+logged or written, and a server that is started again has another. `GET
+/api/session/gate/<gate id>` says whether this session may answer one gate and with which of its
+answers, or why not, in the words the command line uses. Both only read.
+
+**The acting route** is `POST /api/act/answer`. Its body is JSON, read by a schema the page
+shares (`src/app/act.ts`): `gate`, and any of `choice`, `text`, and the changes of the criteria
+that `ofs answer` takes (`criteria` for a whole list, or `addCriteria`, `removeCriteria`,
+`changeCriteria`). It is answered only when all of these hold, and each has its own refusal:
+
+| The request | Else |
+| --- | --- |
+| is a `POST` | 405, `Allow: POST` |
+| has an `Origin` that is the server's own (`http://` and the `Host` it was asked by) | 403 |
+| carries the session's token in the header `x-ofs-act-token` (compared in constant time) | 403 |
+| has `Content-Type: application/json` | 415 |
+| has a body of at most 256 KiB | 413 |
+| has a body the schema reads | 400 |
+| comes from a session that acts as somebody, who may give this answer at this gate | 403, with the reason and the command |
+| names a gate that is open, of a task that still runs, with an answer the gate takes | 404, 409 or 422, with the runtime's sentence |
+
+A refusal is `{ "error": …, "command": … }`: the reason, and where there is one the `ofs answer`
+command that gives the same answer from a terminal. No answer carries a CORS header, no cookie is
+set, `form-action 'none'` stays in the policy, and no answer names a path of this machine.
+
+**What the server does with an answer.** It opens the factory's store for writing, writes the
+answer through the function `ofs answer` calls, and closes the store again; between answers it
+holds every store read-only, as before. It does not run the task: a runner that is alive sees the
+answer and goes on, and the route says whether one is (`runnerAlive`). The code that can do this is
+one folder, `src/app/server/act/`, the only place of the server that may import the runtime's
+human-only modules, and from them only what answers a gate (`test/ui/imports.test.ts`).
+
+**What this does not protect against.** The checks stop another site's page, a form, and a
+well-behaved agent. They are no boundary against a process that runs as the same user: it can
+read the token from `GET /api/session` and send the request itself, as it could run `ofs answer`
+with the markers of its session removed. A control room a person started acts as that person for
+any local process that asks. Start it with `--read-only` where that is not wanted.
+
 ## One command, and a hosted one
 
 ```sh
@@ -847,10 +914,11 @@ D-hosted-proof-4). Sign-in and roles are not built.
   running steps, the server after the runner, so the page shows the steps ending. The runner stops
   the server by closing its input, and the server also ends by itself when the runner is gone,
   however it went: no server is left holding the port.
-- **The server cannot act, twice over.** Its import graph reaches nothing that runs a task or
-  answers a gate (`test/ui/imports.test.ts`), and now its process holds no runner either: the
-  rule is a process boundary as well as a rule about imports. It still opens `$OFS_HOME`
-  read-only.
+- **The server runs no task, twice over.** Its import graph reaches nothing that runs one
+  (`test/ui/imports.test.ts`), and its process holds no runner either: the rule is a process
+  boundary as well as a rule about imports. It answers a gate through its acting folder alone, and
+  the runner beside it takes the task on. With `--read-only` it answers none, and opens
+  `$OFS_HOME` read-only throughout.
 
 What the second process costs in memory is in
 [Results of the proof](design/proof-results.md#one-command-two-processes). The owner chose it:
@@ -902,10 +970,14 @@ task in flight.
 | One policy on every response, errors included; no CORS header; no cookie | the same | `test/ui/server.test.ts` ("sends the security headers…"); `test/app/server.test.ts`; `serve.test.ts` ("keeps every rule…"); `access.test.ts` (the 401 and the 403) |
 | Two narrower policies for framed content | the same | `test/ui/documents.test.ts`, `test/ui/inbox.test.ts` |
 | Serves only its own built files, by name | the same | `test/ui/server.test.ts` ("serves the page and its files…"); `test/app/server.test.ts` |
-| Reads only: every store opened read-only | the same | `test/ui/readonly.test.ts` |
-| Cannot act: its import graph reaches nothing that runs a task or answers a gate | the same | `test/ui/imports.test.ts`, which also starts from `src/cli/actions/serve.ts` and `control-room.ts`, all that the server's process runs. Under `ofs start --serve` it is a process boundary too: the server's process holds no runner (`test/runtime/serve-supervised.test.ts`) |
+| Every read opens its store read-only, and reads write nothing, the session and a gate's rights included | the same | `test/ui/readonly.test.ts`; `test/app/act.test.ts` ("is the person who started it… writing nothing") |
+| Runs no task, and answers a gate only through `src/app/server/act/`, which takes from the human-only modules what answers a gate and nothing else | [Acting from the page](#acting-from-the-page-ofs-ui---next-ofs-start---serve) | `test/ui/imports.test.ts`, which also starts from `src/cli/actions/serve.ts` and `control-room.ts`, all that the server's process runs. Under `ofs start --serve` it is a process boundary too: the server's process holds no runner (`test/runtime/serve-supervised.test.ts`) |
+| The page acts as whoever started the server, with the rights of the command line: a person, a declared delegate, or nobody | the same | `test/app/act.test.ts` ("who a control room acts as", "an answer from the page"); `test/app/act-refused.test.ts` ("refuses a delegate what its rule does not allow…"); `test/runtime/serve-act.test.ts` |
+| An act is a `POST` of JSON under a size limit, from the server's own origin, with the session's token; each refusal has its own answer | the same | `test/app/act-refused.test.ts` ("has its own answer for each rule it breaks…") |
+| `--read-only` turns every acting route off, and the server loads no acting code | the same | `test/app/act.test.ts` ("is nobody on a server started read-only…"); `test/app/act-load.test.ts`; `serve-act.test.ts` ("with --read-only…") |
+| A hosted control room does not act | the same | `test/app/act.test.ts` ("is nobody for whoever holds an access token…") |
 | No path of this machine in an answer, but for the one about a task | the same | `test/ui/no-paths.test.ts` |
-| GET only. Nothing is written, so there is no body to limit and no write to hold to its origin: both arrive with the first acting route | the same | `test/ui/server.test.ts` ("answers only GET…"); `serve.test.ts` ("keeps every rule…") |
+| GET only, outside `/api/act/` | [Security model](#security-model) | `test/ui/server.test.ts` ("answers only GET…"); `serve.test.ts` ("keeps every rule…") |
 | Text of a log is never markup | the same | the page's own check (`app/quality/source-rules.ts`, `app/src/page-source.test.ts`) |
 | Every library of the page runs under the policy | [`proof-results.md`](design/proof-results.md) | `test/browser/next/proof.test.ts` (`npm run test:browser`), on the same server function; by hand once on `ofs start --serve` |
 | The runtime never stores or logs a credential value, and reads one only from a request, to hash it | [`CONTRIBUTING.md`](../CONTRIBUTING.md), bent as said above | `serve-host.test.ts` ("…keeps the token nowhere"); `access.test.ts` ("refuses a value that is not a digest, without repeating it") |
@@ -927,9 +999,11 @@ Rules a server on a network needs that are written nowhere yet. They are **propo
   server's disk, which a person at that machine may see and a remote reader need not.
 - **A public name** that differs from the address listened on (a proxy that keeps the `Host` it
   was asked for), as a list the person who starts the server gives.
-- **Requests from another site.** A browser that holds a session will send it with requests from
-  any page; sign-in brings a cookie, and with it the `Origin` check and the `SameSite` rule that
-  section 10 of the plan already names for the acting routes.
+- **Requests from another site, once there is sign-in.** The acting routes check `Origin` and a
+  token in a header, which a page of another site cannot read or send. Sign-in brings a cookie,
+  which a browser sends with requests from any page, and with it the `SameSite` rule that section
+  10 of the plan names.
+- **Acting from a hosted control room.** Refused today: it needs a person behind the request.
 
 ## The fixture home
 

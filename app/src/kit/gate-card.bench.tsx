@@ -52,8 +52,9 @@ function Choice({ options }: { readonly options: readonly string[] }) {
 /** The form of a page that sends the answer itself: the second answer is one it may not give. */
 function Sent(props: {
   readonly state: "rest" | "sending" | "refused" | "off";
+  readonly gate: string;
 }) {
-  const { state } = props;
+  const { state, gate } = props;
   const [value, setValue] = useHeld("approve");
   return (
     <>
@@ -88,6 +89,7 @@ function Sent(props: {
       </GateActions>
       {state === "refused" && (
         <AnswerRefused
+          gate={gate}
           reason={`gate g-1 was already answered. ${LONG}`}
           command={`ofs answer g-1 ${value}`}
         />
@@ -106,7 +108,7 @@ const sent = (state: "rest" | "sending" | "refused" | "off"): BenchState => ({
       since="10:30"
     >
       <GateText label="The gate asks" text="Ship this change?" />
-      <Sent state={state} />
+      <Sent state={state} gate={`ship-${state}-${surface}`} />
     </GateCard>
   ),
 });

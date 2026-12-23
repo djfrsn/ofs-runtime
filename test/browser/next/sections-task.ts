@@ -39,6 +39,8 @@ const RECORD_SECTIONS: DrawnSection[] = [
   },
   {
     id: "gate-card",
+    // The button of an answer that is being sent.
+    live: true,
     surfaces: PAPER,
     states: [
       "gate",

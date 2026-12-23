@@ -148,13 +148,15 @@ export const GateActions = (props: { readonly children: ReactNode }) => (
  * command that gives the same answer from a terminal.
  */
 export const AnswerRefused = (props: {
+  /** The gate it is of: a page may show more than one. */
+  readonly gate: string;
   readonly reason: string;
   readonly command?: string | undefined;
 }) => (
   <div className="ofs-answer-refused" role="alert">
     <Notice
       tone="fail"
-      label="The answer was not recorded"
+      label={`The answer to ${props.gate} was not recorded`}
       title="The answer was not recorded"
     >
       {props.reason}

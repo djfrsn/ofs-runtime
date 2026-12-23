@@ -652,7 +652,13 @@ so that one command runs the tasks and shows them
 server is started first: a port in use or an option that is refused ends the command with exit
 code 2 and no runner. It reads `$OFS_HOME` as `ofs ui` does, read-only, and answers until the
 runner has stopped: after Ctrl-C or `ofs stop` the page stays up while the running steps end.
-`--port` and `--host` without `--serve` are refused.
+`--port`, `--host` and `--read-only` without `--serve` are refused.
+
+The page answers gates as whoever ran this command: you, when you ran it in your own terminal; the
+delegate `OFS_ACTOR` names, when a coding agent ran it, and only where your config lets that
+delegate answer; nobody otherwise ([`ui.md`](ui.md#acting-from-the-page-ofs-ui---next-ofs-start---serve)).
+**`--read-only`** (`ofs start --serve --read-only`) turns that off: the page changes nothing,
+and shows the command for every answer. The first line then ends in `(read-only)`.
 
 The server runs in a process of its own, which the runner starts and watches
 ([`ofs control-room`](#ofs-control-room---port-n---host-address)). Whatever ends that process, the
@@ -737,7 +743,7 @@ with the same options. It is the one command to run after the runtime itself was
 running steps end on the old version and the tasks go on with the new one. Like `ofs start` it
 keeps running, so a script or an agent runs it in the background. When nothing ran it just starts.
 
-With `--serve` the new process serves the control room too; a `--serve` that would be refused is
+With `--serve` the new process serves the control room too, with `--read-only` if that is given; a `--serve` that would be refused is
 refused before the running process is asked to stop. A port that another program holds is found
 only after the old process has stopped: the command then ends with exit code 2 and no runner.
 
@@ -1722,6 +1728,11 @@ goes with `--next` only and accepts this machine's own addresses (`127.0.0.1`, `
 access control. [`ofs start --serve --host`](#ofs-start---drain---serve---port-n---host-address)
 serves the control room on a network, behind an access token.
 
+With `--next` the page answers gates, as whoever ran the command
+([`ui.md`](ui.md#acting-from-the-page-ofs-ui---next-ofs-start---serve)), and the second line of the
+output says as whom. `--read-only` goes with `--next` only and turns that off: the server changes
+nothing and loads no code that could.
+
 With `--next`, a `--theme` file sets colours only, and the page shows it without a switcher. It
 holds comments and rules for `:root[data-theme="custom"]`, and in them only colour tokens
 ([their names](design/language.md#tokens)) with `#rgb`, `#rrggbb`, or `light-dark()` of two of
@@ -1741,6 +1752,14 @@ $ ofs ui --no-open
 ofs control room: http://127.0.0.1:7419/
   read-only; Ctrl-C stops it
 
+$ ofs ui --next --no-open
+ofs control room: http://127.0.0.1:7419/
+  answers gates as sam; Ctrl-C stops it
+
+$ ofs ui --next --no-open --read-only
+ofs control room: http://127.0.0.1:7419/
+  read-only; Ctrl-C stops it
+
 $ ofs ui --next --host 0.0.0.0
 error: --host 0.0.0.0: ofs ui listens only on this machine (127.0.0.1 and ::1); ofs start --serve --host serves it on a network, behind an access token
 
@@ -1755,7 +1774,7 @@ error: --theme square.css: line 3: --ofs-radius-md is not a colour token; a them
 
 Not a command to run by hand, and not listed by `ofs --help`: the control room's server as the
 process that [`ofs start --serve`](#ofs-start---drain---serve---port-n---host-address) starts and
-supervises. It checks its options as `ofs start --serve` does (a `--host` that other machines
+supervises. It takes `--read-only` from the runner, and checks its options as `ofs start --serve` does (a `--host` that other machines
 reach is refused without `OFS_ACCESS_TOKEN_SHA256`), prints its address once it listens, and serves
 until its standard input closes, which is how the runner stops it and how it learns that the
 runner is gone. Under a runner Ctrl-C does not end it; started by hand in a terminal it does. Exit

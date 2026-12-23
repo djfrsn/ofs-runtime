@@ -124,7 +124,11 @@ export function AnswerForm(props: {
         <AnswerButton acting={acting} onSend={send} />
       </GateActions>
       {refused !== undefined && (
-        <AnswerRefused reason={refused.message} command={refused.command} />
+        <AnswerRefused
+          gate={gate.gate}
+          reason={refused.message}
+          command={refused.command}
+        />
       )}
       {cannot && (
         <>

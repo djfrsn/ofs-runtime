@@ -74,12 +74,34 @@ drawing of the page, so they may read the task's name.
 The page reads neither the task's `workspace` nor a repository's folder, so it is the same over
 the answer that names them by whole paths and the one that names them from the runtime's home.
 
-**The page changes nothing.** Where the design has a form that is sent, a PIN or an unlock step, the
-page has the command to copy instead (the owner dropped the PIN):
+**The page answers a gate, and changes nothing else.** It answers as whoever started the control
+room, with the rights the command line would give them
+([`ui.md`](../ui.md#acting-from-the-page-ofs-ui---next-ofs-start---serve)); the design's PIN and
+its unlock step are not built and not drawn (the owner dropped the PIN). The form of a gate that
+waits is the design's: **Your answer** with one card for each of the gate's answers (none for a
+gate that takes any words), **Note to** the stage's worker, and the row **Send back to…**
+(switched off) and **Answer**. It asks the server what this session may do at this gate
+(`GET /api/session/gate/<gate>`) and is drawn by the answer:
+
+| The session | The form |
+| --- | --- |
+| may answer (a person) | As the design has it. **Answer** sends the chosen answer, and the note as its text when it is not blank (`POST /api/act/answer`) |
+| may answer as a delegate | The same, with "As *name*, a delegate" at the end of the line of **Your answer**. An answer the delegate's rule does not allow is a card that cannot be chosen, and says so |
+| may not answer (a control room an agent started without a delegate, one started with `--read-only`, a delegate with no rule for this gate, a hosted one) | Marked **Read only**, with **Answer** switched off. Directly under the row is the command for the answer that is chosen, with the note as its text (`ofs answer <gate> <answer> --text '<note>'`, quoted for a shell), and the server's reason |
+
+From the click until the page has read the task again, **Answer** shows the mark of something
+under way and takes no second click. The page never shows the gate as answered on a guess: it reads
+the task again when the server has taken the answer, and the gate becomes a row of what happened
+by that read. When no runner is alive a toast says that the task goes on when one starts. An
+answer the server refuses changes nothing: its reason stands under the form, said at once to a
+screen reader, with the command that gives the same answer from a terminal, and the form stays as
+it was. A server that was started again has a new token, so the page asks for the session once
+more and sends the answer again before it reports a refusal.
+
+Where the design has another form that is sent, the page has the command to copy instead:
 
 | In the design | On the page |
 | --- | --- |
-| The answer of a gate, with its PIN | The design's form, marked **Read only**: **Your answer** with one card for each of the gate's answers, **Note to** the stage's worker, and the row **Send back to…** and **Answer**, both switched off. Directly under that row is the command for the answer that is chosen, with the note as its text (`ofs answer <gate> <answer> --text '<note>'`, quoted for a shell), and why the page shows a command. A gate that takes any words has no cards |
 | **Retry from** a stage | A popover with `ofs retry <task>` |
 | **Mark resolved** | A form that opens under the notice: a commit and a note are typed, and the command is written as they are (`ofs resolve <task> --commit <sha> --note '<note>'`, quoted for a shell). Nothing is sent |
 | **Continue on the new definition** | A popover with `ofs accept <task>` |
@@ -96,7 +118,6 @@ the tooltip "Not built yet":
 | **Artifacts** | The first tab of the card of facts | The pull request, the documents, the screenshots, the commits and the changed files |
 | **Open full output** | A gate that waits | All of what the stage gave the gate |
 | **Send back to…** | The notice of a failed task, and the end of a gate's form | Send the task back to an earlier stage |
-| **Answer** | The end of a gate's form | Answer the gate from the page |
 | **Cancel task** | The notice of a failed task | The design has it; `ofs cancel` takes only a task that has not ended |
 | **Show output** | Under an attempt that did not end well | The output of the check or the turn. The task's answer does not carry it |
 | **Open on GitHub** | The notice of a resolved task | Open the commit. It is a link where the task has a pull request |
@@ -108,6 +129,11 @@ the tooltip "Not built yet":
 
 What the design has and the page leaves out, because the runtime has no such data, and nothing is
 made up for it:
+
+- **The PIN and the lock** (the boards `LockedActions` and `PinUnlock`): who may act is decided by
+  who started the control room, so there is nothing to unlock.
+- **Criteria changed with an answer.** `POST /api/act/answer` takes them as `ofs answer` does; no
+  board draws a form for them at a gate, so the page sends none.
 
 - **Blocked**: a task that something outside the factory blocks. The runtime has no such state.
 - **The assessment of a gate** (what an autonomy policy would have answered, and why).
