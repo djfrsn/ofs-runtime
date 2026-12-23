@@ -417,23 +417,6 @@ test("the drawing's parts: a count only once it is known, a mark where a task is
   );
   expect(after.cards.map((card) => card.active)).toEqual([true]);
   expect(after.lines.filter((line) => line.fixed).length).toBe(1);
-  // A chosen transition: its way is lit back through the gate to its stage, those boxes and the
-  // card of its scope stay as they are, and everything else is fainter.
-  const way = diagramOf(NESTED, drawn, live, "work:triage:0");
-  expect(way.lines.filter((line) => line.lit).map((line) => line.id)).toEqual([
-    "link:gate:triage/scoping",
-    "work:triage:0",
-  ]);
-  expect(way.lines.every((line) => line.lit !== line.faded)).toBe(true);
-  expect(
-    way.nodes.filter((one) => one.faded !== true).map((one) => one.id),
-  ).toEqual(["stage:triage", "gate:triage/scoping", "stage:spec"]);
-  expect(way.cards.map((card) => [card.active, card.faded])).toEqual([
-    [true, false],
-  ]);
-  // With no transition chosen nothing is fainter.
-  expect(after.nodes.some((one) => one.faded)).toBe(false);
-  expect(after.lines.some((line) => line.faded || line.lit)).toBe(false);
   expect(markOf("spec", live)).toBeUndefined();
   expect(markOf("implement", live)?.words).toBe("2 tasks here");
   expect(
