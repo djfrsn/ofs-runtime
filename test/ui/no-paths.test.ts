@@ -61,7 +61,7 @@ async function pathsIn(path: string): Promise<string[]> {
   const reply = await http(port, path);
   expect(reply.status, path).toBe(200);
   const here = [fixture.dir, fixture.manifest.home];
-  return strings(JSON.parse(reply.body))
+  const found = strings(JSON.parse(reply.body))
     .filter(
       ([at, text]) =>
         !POINTER.test(at) &&
@@ -71,6 +71,10 @@ async function pathsIn(path: string): Promise<string[]> {
       ([at, text]) =>
         `${path} ${at}: ${text.replaceAll(fixture.dir, "<fixture>")}`,
     );
+  // A key is no string of the walk: with nothing found, the whole answer has no such folder.
+  if (found.length === 0)
+    for (const folder of here) expect(reply.body, path).not.toContain(folder);
+  return found;
 }
 
 const factories = () => Object.values(fixture.manifest.factories);
@@ -123,9 +127,9 @@ describe("no answer names a folder of this machine", () => {
 
   /**
    * A task's answer says where its workspace and the worktree of each of its repositories are, for
-   * the person at this machine who goes there (`ofs ui`'s task view shows both). Whether a server
-   * that is read from another machine may say so is the owner's question (G5 of
-   * docs/design/ui-transition.md); until it is answered these two are the only such places.
+   * the person at this machine who goes there. They are under the runtime's home, which the owner
+   * allowed a page to show (question 5 of docs/design/ui-transition.md, gap G5). These two are the
+   * only such places, and no other answer has one.
    */
   const KNOWN =
     /^\/api\/task\/t-[^/ ]+ \.task\.(workspace|repositories\[\d+\]\.path): /;
