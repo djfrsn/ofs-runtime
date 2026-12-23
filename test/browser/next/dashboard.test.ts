@@ -193,7 +193,8 @@ describe("the design's sizes, in a window 1332 by 836", () => {
         expect(x - sidebar.width).toBe(34);
         expect(width).toBe(995);
       }
-      expect(runner.height).toBe(69);
+      // One row where nothing stands under it: the owner's word (2026-12-23) over the board's two.
+      expect(runner.height).toBe(46);
       expect(needs.y - endOf(runner)).toBe(16);
       expect(healthy.y).toBeGreaterThan(endOf(needs));
       expect(healthy.height).toBe(142);

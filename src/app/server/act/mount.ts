@@ -15,6 +15,7 @@ import {
   TASK_ACTS,
   TaskAct,
 } from "../../act.js";
+import { DismissBody, DISMISS_PATH } from "../../act-improve.js";
 import {
   CHECKOUT_PATH,
   CheckoutBody,
@@ -28,6 +29,7 @@ import { actsOf, starterOf } from "../session.js";
 import { recordAnswer } from "./answer.js";
 import { mapFor } from "./checkout.js";
 import { ownPageOnly, smallBodyOnly } from "./guard.js";
+import { dismissFor } from "./improve.js";
 import { ActRefused, refusal } from "./refused.js";
 import { registerFor } from "./register.js";
 import { startFor } from "./start.js";
@@ -97,6 +99,9 @@ export function mountAct(app: Hono<AppEnv>, { env, token }: Acting): void {
   );
   act(START_PATH, StartBody, (identity, body) =>
     startFor(env, starterOf(identity, false), body),
+  );
+  act(DISMISS_PATH, DismissBody, (identity, body) =>
+    dismissFor(env, actsOf(identity, false), body),
   );
   // Setting a machine up (docs/first-run.md): a person's acts alone.
   act(REGISTER_PATH, RegisterBody, (identity, body) =>

@@ -178,6 +178,43 @@ export function afterGatePrompt(input: {
   ].join("\n");
 }
 
+/** Puts a person's messages, word for word, in front of a prompt of the runtime's own. */
+export function withMessages(
+  messages: readonly string[],
+  prompt: string,
+): string {
+  if (messages.length === 0) return prompt;
+  return [
+    "# A message from a person",
+    "",
+    "A person wrote this to you while the task runs:",
+    "",
+    ...messages.flatMap((text) => [text, "", "---", ""]),
+    prompt,
+  ].join("\n");
+}
+
+/**
+ * Sent in the same conversation, under the messages, when a person wrote before the stage's
+ * result was accepted: that result is dropped and asked for again.
+ */
+export function messageTurnPrompt(input: {
+  stage: LeafStage;
+  /** What else the agent has to know of its last turn. */
+  note: string | undefined;
+  outputSchema: JsonObject | undefined;
+  requestable: Gate[];
+}): string {
+  return [
+    `# Stage \`${input.stage.name}\`: go on with the message above`,
+    "",
+    "It arrived before your last result was accepted, so that result was not used. Do what the message asks, then give the stage's whole result again.",
+    ...(input.note === undefined ? [] : ["", input.note]),
+    "",
+    stageProtocol(input.stage, input.outputSchema, input.requestable),
+  ].join("\n");
+}
+
 export function edgePrompt(input: {
   request: string;
   scope: string;

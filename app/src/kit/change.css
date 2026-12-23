@@ -1,0 +1,168 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/change.css";
+
+/*
+ * A change to files, file by file: the name with how many lines were put in and taken away, then
+ * the hunks. A line has its number before and after the change, a mark, and its text. A long line
+ * does not wrap: the lines of a file scroll together, and the numbers stay where they are.
+ */
+.kit-change {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  gap: var(--ofs-space-3);
+}
+
+.kit-change-file {
+  overflow: hidden;
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-md);
+}
+
+.kit-change-head {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  padding: var(--ofs-pad-change-head);
+  background: var(--ofs-surface-node);
+  color: var(--ofs-ink-500);
+  gap: var(--ofs-space-2);
+}
+
+.kit-change-file:has(.kit-change-lines, .kit-change-none) > .kit-change-head {
+  border-bottom: var(--ofs-border-width) solid var(--ofs-line-hairline);
+}
+
+.kit-change-name {
+  min-width: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-change-name);
+  overflow-wrap: anywhere;
+}
+
+.kit-change-what {
+  flex: none;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+}
+
+.kit-change-counts {
+  display: flex;
+  flex: none;
+  margin-inline-start: auto;
+  font: var(--ofs-text-change-count);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-space-2);
+}
+
+.kit-change-counts > [data-kind="added"] {
+  color: var(--ofs-status-ok-ink);
+}
+
+.kit-change-counts > [data-kind="removed"] {
+  color: var(--ofs-status-fail-ink);
+}
+
+.kit-change-lines {
+  overflow-x: auto;
+  font: var(--ofs-text-change);
+  /* What a file holds: two dashes are drawn as two. */
+  font-variant-ligatures: none;
+}
+
+/* As wide as its longest line (a line does not wrap, so the least it fits in is all of it), so the
+   fill of a line reaches the end of the longest one. */
+.kit-change-table {
+  display: grid;
+  width: fit-content;
+  min-width: 100%;
+  grid-template-columns:
+    var(--ofs-size-change-number) var(--ofs-size-change-number)
+    var(--ofs-size-change-sign) minmax(max-content, 1fr);
+}
+
+.kit-change-line {
+  display: grid;
+  min-height: var(--ofs-size-change-line);
+  background: var(--ofs-surface-card);
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.kit-change-line > * {
+  background: var(--ofs-surface-row);
+}
+
+.kit-change-number {
+  padding-inline-end: var(--ofs-space-2);
+  color: var(--ofs-ink-quiet);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  text-align: end;
+  user-select: none;
+}
+
+.kit-change-sign {
+  border-inline-end: var(--ofs-border-width) solid var(--ofs-line-quiet);
+  color: var(--ofs-ink-quiet);
+  font-weight: var(--ofs-weight-change-sign);
+  text-align: center;
+  user-select: none;
+}
+
+.kit-change-line > .kit-change-text {
+  padding: var(--ofs-pad-change-text);
+  background: none;
+  color: var(--ofs-ink-900);
+  white-space: pre;
+}
+
+.kit-change-line[data-kind="hunk"] {
+  background: var(--ofs-surface-node);
+}
+
+.kit-change-line[data-kind="hunk"] > * {
+  background: var(--ofs-surface-muted);
+}
+
+.kit-change-line[data-kind="hunk"] > .kit-change-text {
+  background: none;
+  color: var(--ofs-ink-500);
+}
+
+.kit-change-line[data-kind="removed"] {
+  background: var(--ofs-status-fail-bg);
+}
+
+.kit-change-line[data-kind="removed"] > :not(.kit-change-text) {
+  background: var(--ofs-notice-fail-line);
+}
+
+/* On a tint the quiet grey of a number is too faint to read (3.98 to 1): a step darker. */
+.kit-change-line:is([data-kind="removed"], [data-kind="added"])
+> .kit-change-number {
+  color: var(--ofs-ink-800);
+}
+
+.kit-change-line[data-kind="removed"] > .kit-change-sign {
+  color: var(--ofs-status-fail-ink);
+}
+
+.kit-change-line[data-kind="added"] {
+  background: var(--ofs-status-ok-bg);
+}
+
+.kit-change-line[data-kind="added"] > :not(.kit-change-text) {
+  background: var(--ofs-status-ok-ring);
+}
+
+.kit-change-line[data-kind="added"] > .kit-change-sign {
+  color: var(--ofs-status-ok-ink);
+}
+
+.kit-change-none {
+  margin: 0;
+  padding: var(--ofs-pad-change-head);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+}

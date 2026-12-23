@@ -221,11 +221,11 @@ const edge = (stage: string, choice: string) => ({
   "x-ofs": { when: { gate: "ship", equals: choice } },
 });
 /** The part of a refusal that names the stage the choice leads to. */
-const unvisited = (stage: string) =>
-  `does not (it leads to stage ${stage}, which the task has not been in yet, and only a stage it has been in counts as back, unless the factory declares the answer in the gate's x-ofs.rework)`;
+const ahead = (stage: string) =>
+  `does not (it leads to stage ${stage}, which comes after stage ship in this task, and only a stage the task entered no later than the gate's own counts as back, unless the factory declares the answer in the gate's x-ofs.rework)`;
 
-describe("an edge into a stage the task has not been in", () => {
-  it("takes no criteria, and the refusal names the stage; a rework takes them from its second use", async () => {
+describe("an edge into a stage that comes after the gate's own", () => {
+  it("takes no criteria on its first use or a later one, and the refusal names the stage and the key that says otherwise", async () => {
     // `rework` goes to `fix` and `ship` to `deliver`: the task enters each only from this gate.
     const next = {
       worker: "implementer",
@@ -243,23 +243,31 @@ describe("an edge into a stage the task has not been in", () => {
       ],
     });
     const file = criteriaFile(NEW);
+    const none = "no declared answer of this gate does";
     await refused(
       w,
       ["rework", "--criteria", file],
-      `${unvisited("fix")}: no declared answer of this gate does yet`,
+      `${ahead("fix")}: ${none}`,
     );
     const plain = await w.run(["answer", w.gateId, "rework", "--text", REWORK]);
     expect(plain.code, plain.err).toBe(0);
     w.gateId = gateIdFrom(plain.out);
-    // A step forward into a stage of its own is still told which answer leads back.
+    // The task has been in `fix` now, and the log still cannot tell it from a next step that
+    // is taken once more (a landing tried again): undeclared, neither is back
+    // (D-real-data-faults-1).
+    await refused(
+      w,
+      ["rework", "--criteria", file],
+      `${ahead("fix")}: ${none}`,
+    );
     await refused(
       w,
       ["ship", "--criteria", file],
-      `${unvisited("deliver")}: only rework does`,
+      `${ahead("deliver")}: ${none}`,
     );
-    const second = await w.run(rework(w.gateId, [NEW]));
-    expect(second.code, second.err).toBe(0);
-    expect(w.prompts("fix")[1]).toContain(`- \`AC2\` ${NEW}`);
+    const again = await w.run(["answer", w.gateId, "rework", "--text", REWORK]);
+    expect(again.code, again.err).toBe(0);
+    expect((await w.run(["log", w.taskId])).out).not.toContain("[kickback]");
   });
 });
 
@@ -292,7 +300,7 @@ describe("an answer the gate declares as a rework (x-ofs.rework)", () => {
     await refused(
       w,
       ["ship", "--criteria", criteriaFile(NEW)],
-      `${unvisited("deliver")}: only rework does`,
+      `${ahead("deliver")}: only rework does`,
     );
     const first = await w.run(rework(w.gateId, [NEW]));
     expect(first.code, first.err).toBe(0);

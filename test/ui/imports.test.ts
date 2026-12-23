@@ -179,6 +179,8 @@ describe("import graph of the control room", () => {
       "exec/home: ofsHome",
       "exec/home: withEnvFile",
       "exec/interventions: InterventionError",
+      // Dismissing a proposal (`act/improve.ts`): the loop's error, and the one function.
+      "improve/record-write: ImproveError",
       "registry/registry: RegistryError",
       "registry/registry: mapCheckout",
       "registry/registry: registerFactory",
@@ -190,6 +192,7 @@ describe("import graph of the control room", () => {
       "runtime/human: acceptFactoryChange",
       "runtime/human: answerGate",
       "runtime/human: cancelTask",
+      "runtime/human: dismissImprovement",
       "runtime/human: retryTask",
       "runtime/records: LookupError",
       "runtime/resolve: resolveTask",

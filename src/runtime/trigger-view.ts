@@ -11,6 +11,7 @@
  */
 import { existsSync } from "node:fs";
 import type { PollRecord } from "../exec/poll-types.js";
+import type { LoadedMarkdownFile } from "../model/types.js";
 import type { Store } from "../exec/store.js";
 import { validateFactory } from "../load/index.js";
 import { dueAfter, type PollTrigger, pollTriggers } from "../load/poll.js";
@@ -112,11 +113,14 @@ async function sourceRoot(
   }
 }
 
-/** The factory's poll triggers as its files have them now, or why they cannot be read. */
-async function readTriggers(
+/** Every automation of the factory as its files have it now, by name; or why they cannot be read. */
+async function readAutomations(
   home: ReadHome,
   entry: RegisteredFactory,
-): Promise<{ triggers: PollTrigger[] } | { problem: string }> {
+): Promise<
+  | { automations: Readonly<Record<string, LoadedMarkdownFile>> }
+  | { problem: string }
+> {
   const source = await sourceRoot(entry, home.env);
   if ("problem" in source) return source;
   const config = home.config();
@@ -131,7 +135,7 @@ async function readTriggers(
       problem: `the factory does not validate (${errors} error${errors === 1 ? "" : "s"}), so ofs start polls none of its triggers; see: ofs validate ${entry.path}`,
     };
   }
-  return { triggers: pollTriggers(effective.loaded.automations) };
+  return { automations: effective.loaded.automations };
 }
 
 /**
@@ -187,31 +191,72 @@ function isPolling(home: ReadHome): boolean {
   return home.machine().runtimeProcess?.alive === true;
 }
 
+/**
+ * A factory's automations as its files have them, with the view of each poll trigger among them,
+ * when each was first seen by `ofs start`, and the word that tells this runtime's claims from
+ * another's (`Store.claimant`). The control room's Automations page reads it; it reads only.
+ */
+export interface FactoryAutomationsView extends FactoryTriggersView {
+  automations: Readonly<Record<string, LoadedMarkdownFile>>;
+  /** By automation, ISO 8601: when `ofs start` first saw its poll trigger. */
+  armed: Record<string, string>;
+  claimantId?: string;
+  polling: boolean;
+  now: string;
+}
+
+export async function factoryAutomations(
+  home: ReadHome,
+  entry: RegisteredFactory,
+  polling = isPolling(home),
+): Promise<FactoryAutomationsView> {
+  const now = home.now();
+  const out: FactoryAutomationsView = {
+    factory: { id: entry.id, name: entry.name },
+    triggers: [],
+    automations: {},
+    armed: {},
+    polling,
+    now: new Date(now).toISOString(),
+  };
+  const read = await readAutomations(home, entry);
+  if ("problem" in read) {
+    out.problem = read.problem;
+    return out;
+  }
+  out.automations = read.automations;
+  const triggers = pollTriggers(read.automations);
+  let store: Store | undefined;
+  try {
+    // A factory never run has no store: its triggers never polled.
+    store = triggers.length > 0 ? home.storeOrNone(entry) : undefined;
+  } catch (error) {
+    out.problem = error instanceof Error ? error.message : String(error);
+    return out;
+  }
+  out.triggers = triggers.map((t) => triggerView(t, store, polling, now));
+  for (const { automation } of triggers) {
+    const at = store?.armedAt(automation);
+    if (at !== undefined) out.armed[automation] = new Date(at).toISOString();
+  }
+  const claimantId = store?.claimant();
+  if (claimantId !== undefined) out.claimantId = claimantId;
+  return out;
+}
+
 async function factoryTriggers(
   home: ReadHome,
   entry: RegisteredFactory,
   polling: boolean,
 ): Promise<FactoryTriggersView> {
-  const out: FactoryTriggersView = {
-    factory: { id: entry.id, name: entry.name },
-    triggers: [],
-  };
-  const read = await readTriggers(home, entry);
-  if ("problem" in read) {
-    out.problem = read.problem;
-    return out;
-  }
-  let store: Store | undefined;
-  try {
-    // A factory never run has no store: its triggers never polled.
-    store = read.triggers.length > 0 ? home.storeOrNone(entry) : undefined;
-  } catch (error) {
-    out.problem = error instanceof Error ? error.message : String(error);
-    return out;
-  }
-  const now = home.now();
-  out.triggers = read.triggers.map((t) => triggerView(t, store, polling, now));
-  return out;
+  const { factory, triggers, problem } = await factoryAutomations(
+    home,
+    entry,
+    polling,
+  );
+  return problem === undefined
+    ? { factory, triggers }
+    : { factory, triggers, problem };
 }
 
 /** The poll triggers of the given factories (every registered one when none is given). */

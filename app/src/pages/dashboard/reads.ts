@@ -89,6 +89,8 @@ const Dashboard = z.object({
       failureReason: z.string().optional(),
       since: z.string().optional(),
       stage: z.string().optional(),
+      /** A person finished it by hand (`ofs resolve`): it is failed still, and waits on nobody. */
+      resolved: z.object({}).optional(),
     }),
   ),
   held: z

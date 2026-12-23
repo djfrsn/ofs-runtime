@@ -273,7 +273,7 @@ describe("the rows of the sidebar", () => {
         collapse: await cursor("[aria-label='Collapse the sidebar']"),
         recent: await cursor(".shell-recent"),
         runner: await cursor(".shell-runner"),
-        notBuilt: await cursor(".shell-pages button"),
+        // Every page of a factory is built: the search is what is still drawn off.
         search: await cursor("[aria-label='Search']"),
       }).toEqual({
         head: "pointer",
@@ -282,7 +282,6 @@ describe("the rows of the sidebar", () => {
         collapse: "pointer",
         recent: "pointer",
         runner: "pointer",
-        notBuilt: "default",
         search: "default",
       });
       await page.getByRole("button", { name: "Collapse the sidebar" }).click();

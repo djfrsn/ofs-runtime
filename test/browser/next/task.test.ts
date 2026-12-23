@@ -171,6 +171,8 @@ describe("the design's sizes, in a window 1332 wide", () => {
 
   it("waiting, read only: the gate's card, its head 50 high, the answers as cards and the command under the form's end", async () => {
     await at1332("waiting-read-only", async (page) => {
+      // The form is drawn once the page has asked who may answer; the name comes before it.
+      await page.locator(".ofs-gate .kit-command button").waitFor();
       const find = (selector: string) => boxesOf(page, selector);
       const [gate, head, actions, command, copy] = await Promise.all([
         firstOf(find(".ofs-gate")),

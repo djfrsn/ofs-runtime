@@ -155,6 +155,23 @@ describe("the human-only commands", () => {
     );
   });
 
+  it("denies ofs say in the same spellings", () => {
+    const commands = [
+      "ofs say t-abc123 'go on'",
+      "ofs say t-abc123 --to builder 'go on'",
+      "npx ofs say t-abc123 'go on'",
+      "npm exec ofs -- say t-abc123 'go on'",
+      "./node_modules/.bin/ofs say t-abc123 'go on'",
+      "node dist/cli/main.js say t-abc123 'go on'",
+      '"ofs" "say" t-abc123 "go on"',
+      "cd /elsewhere && ofs say t-abc123 'go on'",
+    ];
+    expect(answers(commands)).toEqual(all(commands, "deny"));
+    expect(decide({ kind: "other", toolName: "mcp__ofs__ofs_say" })).toBe(
+      "deny",
+    );
+  });
+
   it("denies the forms of ofs improve that change state", () => {
     const commands = [
       "ofs improve",

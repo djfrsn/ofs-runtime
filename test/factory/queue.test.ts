@@ -21,6 +21,7 @@ import {
   pull,
   QUEUE_SCRIPT,
   removed,
+  runs,
 } from "./queue-forge.js";
 
 /** When the visit under test started, and times around it. */
@@ -55,7 +56,7 @@ function run(
 ) {
   const gh = fakeGh(dir, replies, { found: options.found !== false });
   const file = join(dir, "outputs.json");
-  const runs = Array.from({ length: options.times ?? 1 }, () => {
+  const ran = Array.from({ length: options.times ?? 1 }, () => {
     writeFileSync(file, "");
     const result = spawnSync(process.execPath, [QUEUE_SCRIPT], {
       encoding: "utf8",
@@ -72,8 +73,8 @@ function run(
   });
   const text = readFileSync(file, "utf8");
   return {
-    codes: runs.map((r) => r.code),
-    err: runs.map((r) => r.err).join(""),
+    codes: ran.map((r) => r.code),
+    err: ran.map((r) => r.err).join(""),
     outputs: text === "" ? undefined : Outputs.parse(JSON.parse(text)),
     calls: callsOf(gh),
   };
@@ -104,13 +105,15 @@ describe("factory/land/queue.mjs", () => {
     );
   });
 
-  it("ends with failed and the failed checks when the pull request's own checks failed", () => {
+  it("ends with failed and the failed checks when no workflow run of the commit reported them", () => {
+    // A check of another service: there is nothing here to run again.
     const r = run([
       pull({ checks: "FAILURE", failing: ["test-windows"] }),
+      runs([{ id: 5, conclusion: "success" }]),
       adds(),
     ]);
     expect(r.codes).toEqual([0]);
-    expect(r.calls).toEqual(["read"]);
+    expect(r.calls).toEqual(["read", "runs"]);
     expect(r.outputs).toEqual({
       result: "failed",
       reason: `checks failed on ${PR_URL}: test-windows`,
