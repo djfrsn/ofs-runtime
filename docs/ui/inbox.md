@@ -7,7 +7,10 @@ The **Inbox** is at `/<factory>/inbox`: the gates of one factory that wait on a 
 history of those that were answered, with who answered each and how. It reads and changes nothing:
 a gate is answered on the page of its task, where every row leads. Nothing is read or unread, and
 nothing is archived or dismissed: a gate is open until it is answered, and from then on it is in the
-history. From top to bottom the page has:
+history. A failed or a held task is not here: it has no gate to answer, and "Inbox" is the word for
+the open gates, the ones `ofs gates` lists ([`direction.md`](../design/direction.md), "Words").
+The Dashboard's Inbox is wider on purpose: everything that waits on a person, over every factory
+([`dashboard.md`](dashboard.md)). From top to bottom the page has:
 
 - **Its title**, the lines about it under the title, and beside them **Tasks** with an arrow, the
   way back to the tasks the gates are of. The top bar says `<factory> / Tasks / Inbox`, and the
