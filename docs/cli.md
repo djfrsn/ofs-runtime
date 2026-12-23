@@ -1707,6 +1707,9 @@ the record. An id that two registered factories have is an error that names both
 chooses. Each suite's two reports are written beside the record, as
 `bench-current-<suite>.md` and `bench-proposed-<suite>.md` in
 `$OFS_HOME/factories/<id>/improve/<proposal-id>`, and printed; the record itself is not changed.
+The reports of an earlier compare of that suite are removed first. When the run on the factory as
+it is does not complete, the proposed one is not run for that suite: there would be nothing to
+compare it with.
 
 `ofs bench` selects a registered factory, so the proposed factory is registered for the run and
 unregistered when it ends, also when it fails. While it is registered, a file
@@ -1724,9 +1727,9 @@ a factory without a suite).
 $ ofs improve compare p-1a2b3c4d-1
 core: the factory as it is (web-factory)
 ...
+written: /path/to/.ofs/factories/web-factory-3f9a1c2e/improve/p-1a2b3c4d-1/bench-current-core.md
 core: the factory as proposed (p-1a2b3c4d-1)
 ...
-written: /path/to/.ofs/factories/web-factory-3f9a1c2e/improve/p-1a2b3c4d-1/bench-current-core.md
 written: /path/to/.ofs/factories/web-factory-3f9a1c2e/improve/p-1a2b3c4d-1/bench-proposed-core.md
 ```
 

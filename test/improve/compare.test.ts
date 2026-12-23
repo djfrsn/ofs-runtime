@@ -6,7 +6,13 @@
  * - compare is a person's command; diff only reads and prints the change of a branch or a patch;
  * - an id is found across the registered factories, and one in two of them is an error.
  */
-import { cpSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { COMPARE_REGISTRATION } from "../../src/cli/actions/improve-compare.js";
@@ -88,6 +94,9 @@ describe("ofs improve compare", () => {
     expect(done.err).toContain(
       `core: the factory as proposed (${p.record.id})`,
     );
+    expect(done.err).toContain(
+      `written: ${join(p.folder, "bench-proposed-core.md")}`,
+    );
     expect(registeredPaths(p)).toEqual(before);
     expect(existsSync(join(p.folder, COMPARE_REGISTRATION))).toBe(false);
     // The record itself is as it was: the reports are files beside it.
@@ -120,6 +129,20 @@ describe("ofs improve compare", () => {
     expect(done.code, done.err).toBe(0);
     expect(registeredPaths(p)).toEqual(theirs);
     expect(theirs).toHaveLength(2);
+  });
+
+  it("does not run the proposed factory when the run on the factory as it is did not complete", async () => {
+    const p = await proposed();
+    const before = registeredPaths(p);
+    rmSync(join(p.s.factory, "benchmarks"), { recursive: true });
+    const done = await compare(p);
+    expect(done.code).toBe(1);
+    expect(done.err).toContain(
+      "core: the factory as it is did not complete, so the proposed one was not run",
+    );
+    expect(done.err).not.toContain("written:");
+    expect(existsSync(join(p.folder, "bench-proposed-core.md"))).toBe(false);
+    expect(registeredPaths(p)).toEqual(before);
   });
 
   it("is a person's command, names its suites and says when there is nothing to compare", async () => {

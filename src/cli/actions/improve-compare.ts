@@ -112,17 +112,22 @@ export async function improveCompareAction(
 ): Promise<void> {
   const { io } = context;
   const env = envOf(context);
-  let worst: number = EXIT.ok;
-  const run = (suite: string, factory: RegisteredFactory, out: string) =>
-    benchRunAction(
-      {
-        ...context,
-        setExitCode: (code) => void (worst = Math.max(worst, code)),
-      },
+  /** One benchmark run, its report written to `out`; the exit code it would have set. */
+  const run = async (
+    suite: string,
+    factory: RegisteredFactory,
+    out: string,
+  ) => {
+    let code: number = EXIT.ok;
+    await benchRunAction(
+      { ...context, setExitCode: (set) => void (code = set) },
       deps,
       suite,
       { configuration: [], task: [], factory: factory.id, out },
     );
+    if (existsSync(out)) io.stderr(`written: ${out}\n`);
+    return code;
+  };
   try {
     const { humanTerminal } = await import("../human-terminal.js");
     humanTerminal(
@@ -132,14 +137,25 @@ export async function improveCompareAction(
     );
     const found = findProposal(id, env, opts.factory);
     const suites = suitesOf(found, opts.suite);
+    let worst: number = EXIT.ok;
     await withProposed(env, found, async (proposed) => {
       for (const suite of suites) {
         const files = compareFiles(found.folder, suite);
+        // Reports of an earlier compare are not left to be read as this one's.
+        for (const file of [files.current, files.proposed])
+          rmSync(file, { force: true });
         io.stderr(`${suite}: the factory as it is (${found.entry.name})\n`);
-        await run(suite, found.entry, files.current);
+        const current = await run(suite, found.entry, files.current);
+        worst = Math.max(worst, current);
+        // Without the first half there is nothing to compare the second with: it is not spent.
+        if (current !== EXIT.ok) {
+          io.stderr(
+            `${suite}: the factory as it is did not complete, so the proposed one was not run\n`,
+          );
+          continue;
+        }
         io.stderr(`${suite}: the factory as proposed (${id})\n`);
-        await run(suite, proposed, files.proposed);
-        io.stderr(`written: ${files.current}\nwritten: ${files.proposed}\n`);
+        worst = Math.max(worst, await run(suite, proposed, files.proposed));
       }
     });
     context.setExitCode(worst);

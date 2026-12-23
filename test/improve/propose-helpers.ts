@@ -13,6 +13,7 @@ import {
 import type { TurnRequest } from "../../src/model/types.js";
 import type { FactoryImproveReport } from "../../src/improve/read.js";
 import type { ProposalRecord } from "../../src/improve/records.js";
+import { nodeCheck } from "../helpers/node-check.js";
 import { copyGitFixture } from "../helpers/repo-template.js";
 import {
   cli,
@@ -22,6 +23,9 @@ import {
   writeFactory,
   type useTemp,
 } from "../runtime/helpers.js";
+
+/** The benchmark's check, written for every machine's shell: `compare.test.ts` runs it everywhere. */
+const FILE_EXISTS = nodeCheck("require('fs').existsSync('change.txt')");
 
 export const NAME = "imp-factory";
 export const MARKER = "ZEBRA-MARKER-7f3k";
@@ -51,7 +55,7 @@ export function writeE2EFactory(
     );
     write(
       "benchmarks/core/tasks/write-file.yaml",
-      "title: Write the file\nprompt: Write change.txt.\nsuccessCriteria: change.txt exists.\nx-ofs:\n  checks:\n    - name: file\n      run: test -f change.txt\n",
+      `title: Write the file\nprompt: Write change.txt.\nsuccessCriteria: change.txt exists.\nx-ofs:\n  checks:\n    - name: file\n      run: ${JSON.stringify(FILE_EXISTS)}\n`,
     );
   }
   return dir;
