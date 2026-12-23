@@ -47,8 +47,9 @@ ofs ui --next          # the new page, on the same port and with the same rules
 A new page is being built beside this one, slice by slice ([the plan](design/ui-transition.md)).
 So far it has the frame, a sidebar and a top bar, the Dashboard, and the Metrics of a factory. A toast names
 the task of a gate that opens, or says how many opened together. The other pages are empty: each says
-where `ofs ui` has what will be there, and Factory settings, which `ofs ui` does not have, that a
-factory's settings are in its files. It changes one thing: it answers a gate, as whoever started it
+where `ofs ui` has what will be there. [Factory settings](ui/settings.md) says what this machine is
+set up as and holds the one setting that is the page's own, its look. The page changes three things, as whoever
+started it: it answers a gate, starts a task, and gives a person's commands for a task
 ([Acting from the page](#acting-from-the-page-ofs-ui---next-ofs-start---serve)); `--read-only` turns
 that off. For everything else it shows the command, as it does to start the runner.
 

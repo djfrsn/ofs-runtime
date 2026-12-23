@@ -1741,7 +1741,8 @@ With `--next` the page answers gates, as whoever ran the command
 output says as whom. `--read-only` goes with `--next` only and turns that off: the server changes
 nothing and loads no code that could.
 
-With `--next`, a `--theme` file sets colours only, and the page shows it without a switcher. It
+With `--next`, a `--theme` file sets colours only. The page shows it until the reader chooses the
+page's own colours on the Factory settings page, which that browser then remembers. It
 holds comments and rules for `:root[data-theme="custom"]`, and in them only colour tokens
 ([their names](design/language.md#tokens)) with `#rgb`, `#rrggbb`, or `light-dark()` of two of
 those for light and dark. Anything else is an error that names the line (exit 2). The file is
