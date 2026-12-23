@@ -149,6 +149,12 @@ beforeAll(async () => {
     const program = join(dir, "bin", name);
     writeFileSync(program, `#!/bin/sh\n: > "${join(ran, name)}"\nexit 1\n`);
     chmodSync(program, 0o755);
+    // Windows starts no script by its first line. The runtime finds an agent there by the file of
+    // its name, as here; what a shell would start is the `.cmd` beside it, which leaves the same file.
+    writeFileSync(
+      `${program}.cmd`,
+      `@echo off\r\ntype nul > "${join(ran, name)}"\r\nexit /b 1\r\n`,
+    );
   }
   writeFileSync(
     join(home, "config.yaml"),
@@ -178,60 +184,51 @@ afterAll(async () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-/**
- * The agents' programs are scripts on a PATH of the test's own, which Windows does not run as
- * programs: what depends on a program being found is checked elsewhere, the rest there too.
- */
-const WITHOUT_PROGRAMS = process.platform === "win32";
-
 describe("GET /api/doctor over a home written for it", () => {
-  it.skipIf(WITHOUT_PROGRAMS)(
-    "says what the machine config and the names of the variables say",
-    async () => {
-      const { answer } = await ask();
-      expect(answer.config).toBe("ok");
-      expect(answer.runtime.home).toBe("OFS_HOME");
-      expect(answer.runtime.version).toMatch(/^\d+\.\d+\.\d+/);
-      expect(answer.runner).toEqual({ alive: false, slotsUsed: 0 });
-      expect(answer.harness).toEqual({
-        type: "claude-code",
-        source: "detected",
-        by: "OFS_HARNESSES",
-        usable: true,
-      });
-      expect(answer.limits).toEqual({ parallelRuns: 3 });
-      const agents = new Map(answer.agents.map((agent) => [agent.type, agent]));
-      expect([...agents.keys()]).toEqual(["claude-code", "codex", "opencode"]);
-      expect(agents.get("claude-code")).toMatchObject({
-        program: true,
-        chosen: true,
-        setUp: true,
-        // The key of the env file gives way to the subscription token beside it.
-        credential: {
-          used: "CLAUDE_CODE_OAUTH_TOKEN",
-          metered: false,
-          notPassed: ["ANTHROPIC_API_KEY"],
-        },
-        models: { implementer: "opus", reviewer: "sonnet", other: "sonnet" },
-      });
-      expect(agents.get("codex")).toMatchObject({
-        program: true,
-        chosen: false,
-        setUp: true,
-        credential: {
-          used: "CODEX_API_KEY",
-          metered: true,
-          notPassed: ["OPENAI_API_KEY"],
-        },
-        // The shell names its model: the variable is said, and what it holds is not.
-        models: { by: "OFS_CODEX_MODEL" },
-      });
-      expect(agents.get("opencode")).toMatchObject({
-        chosen: false,
-        setUp: false,
-      });
-    },
-  );
+  it("says what the machine config and the names of the variables say", async () => {
+    const { answer } = await ask();
+    expect(answer.config).toBe("ok");
+    expect(answer.runtime.home).toBe("OFS_HOME");
+    expect(answer.runtime.version).toMatch(/^\d+\.\d+\.\d+/);
+    expect(answer.runner).toEqual({ alive: false, slotsUsed: 0 });
+    expect(answer.harness).toEqual({
+      type: "claude-code",
+      source: "detected",
+      by: "OFS_HARNESSES",
+      usable: true,
+    });
+    expect(answer.limits).toEqual({ parallelRuns: 3 });
+    const agents = new Map(answer.agents.map((agent) => [agent.type, agent]));
+    expect([...agents.keys()]).toEqual(["claude-code", "codex", "opencode"]);
+    expect(agents.get("claude-code")).toMatchObject({
+      program: true,
+      chosen: true,
+      setUp: true,
+      // The key of the env file gives way to the subscription token beside it.
+      credential: {
+        used: "CLAUDE_CODE_OAUTH_TOKEN",
+        metered: false,
+        notPassed: ["ANTHROPIC_API_KEY"],
+      },
+      models: { implementer: "opus", reviewer: "sonnet", other: "sonnet" },
+    });
+    expect(agents.get("codex")).toMatchObject({
+      program: true,
+      chosen: false,
+      setUp: true,
+      credential: {
+        used: "CODEX_API_KEY",
+        metered: true,
+        notPassed: ["OPENAI_API_KEY"],
+      },
+      // The shell names its model: the variable is said, and what it holds is not.
+      models: { by: "OFS_CODEX_MODEL" },
+    });
+    expect(agents.get("opencode")).toMatchObject({
+      chosen: false,
+      setUp: false,
+    });
+  });
 
   it("lists the roles as mapped, the delegates and the factories", async () => {
     const { answer } = await ask();
@@ -332,37 +329,34 @@ describe("what GET /api/doctor does not say and does not do", () => {
     expect(post.status).toBe(405);
   });
 
-  it.skipIf(WITHOUT_PROGRAMS)(
-    "names the variable, not the model it holds, for a role nobody mapped",
-    async () => {
-      const good = readFileSync(join(home, "config.yaml"), "utf8");
-      try {
-        const { roles: _, ...rest } = CONFIG();
-        writeFileSync(
-          join(home, "config.yaml"),
-          stringify(rest, { lineWidth: 0 }),
-        );
-        const { body, answer } = await ask();
-        expect(answer.roles).toEqual([
-          {
-            role: "implementer",
-            from: "default",
-            adapter: "claude-code",
-            model: "opus",
-          },
-          {
-            role: "reviewer",
-            from: "default",
-            adapter: "codex",
-            modelBy: "OFS_CODEX_MODEL",
-          },
-        ]);
-        expect(body).not.toContain(SECRETS.model);
-      } finally {
-        writeFileSync(join(home, "config.yaml"), good);
-      }
-    },
-  );
+  it("names the variable, not the model it holds, for a role nobody mapped", async () => {
+    const good = readFileSync(join(home, "config.yaml"), "utf8");
+    try {
+      const { roles: _, ...rest } = CONFIG();
+      writeFileSync(
+        join(home, "config.yaml"),
+        stringify(rest, { lineWidth: 0 }),
+      );
+      const { body, answer } = await ask();
+      expect(answer.roles).toEqual([
+        {
+          role: "implementer",
+          from: "default",
+          adapter: "claude-code",
+          model: "opus",
+        },
+        {
+          role: "reviewer",
+          from: "default",
+          adapter: "codex",
+          modelBy: "OFS_CODEX_MODEL",
+        },
+      ]);
+      expect(body).not.toContain(SECRETS.model);
+    } finally {
+      writeFileSync(join(home, "config.yaml"), good);
+    }
+  });
 
   it("says only that a config that cannot be used is invalid", async () => {
     const good = readFileSync(join(home, "config.yaml"), "utf8");

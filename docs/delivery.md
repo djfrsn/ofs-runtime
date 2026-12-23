@@ -974,6 +974,10 @@ A factory with no landing stage is completed where its graph ends, as it always 
 queue, `merge` merges it (`LAND_MERGE_METHOD`, default `SQUASH`) on a target without a queue, and
 `person` does neither: the task says `waiting: a person must merge <address>` and waits.
 
+**What follows a failed check** is `LAND_RERUN`: `once` (the default) has the forge run the failed
+jobs of the commit again the first time and waits for them; `never` ends the landing as `failed`
+at the first failure (below, "When the pull request's own checks fail"; D-land-rerun-1).
+
 **A factory that adds this stage lets the runtime merge a pull request on a person's gate answer.
 A task whose gate did not open must not reach a stage that merges.** So the edge to the stage
 carries the accepting answer as its condition, and the edge without a condition, which is the one
@@ -1042,7 +1046,7 @@ land:
       x-ofs:
         when: { output: result, equals: behind }
     - stage: ship
-      when: Its checks failed, or the queue dropped it twice.
+      when: Its checks failed twice, or the queue dropped it twice.
       x-ofs:
         when: { output: result, equals: failed }
     - stage: end
@@ -1068,7 +1072,9 @@ to the runtime, D-land-2). In order:
 | conflicts with its target (`mergeable: CONFLICTING`), and the task's branch does not hold the target's head | `{ "result": "behind", "reason" }`, exit 0 | |
 | conflicts, and the branch holds the target's head already; or the forge has not worked out yet whether it merges | exit 75: the forge has not caught up | `landing: took in main, the forge is reading the branch again` |
 | was dropped by the queue twice in this visit | `{ "result": "failed", "reason" }` with the forge's reason and the failed checks, exit 0 | |
-| has failed checks on its newest commit | `{ "result": "failed", "reason" }` with their names, exit 0 | |
+| has failed checks on its newest commit, for the first time, and every workflow run of that commit has ended | has the forge run the failed jobs again (`gh run rerun <run> --failed`, for each run of the commit that failed); exit 75 | `landing: checks failed once on <names>; running them again` |
+| has failed checks, and a workflow run of that commit has not ended: one job failed and the others go on, or the jobs are being run again and the forge still shows the old failure | exit 75 | `landing: checks failed on <names>; its run has to end before they are run again`, or the line above |
+| has failed checks after they were run again; or `LAND_RERUN: never`; or no workflow run of the commit failed (a check of another service); or the forge refuses to run them again | `{ "result": "failed", "reason" }` with their names, and after a second failure the names of the first, exit 0 | |
 | has checks still running | exit 75 | `landing: checks running`, or `landing: took in main, checks running again` when its newest commit is a merge |
 | is ready | adds it (`enqueuePullRequest`) or merges it; exit 75. A forge that refuses is `failed` with what it said, or asked again while no checks are reported yet | `landing: in the merge queue`; after a drop, `landing: in the merge queue again, after it dropped the pull request once (<reason>)` |
 | cannot be read for a moment (a call that failed, a 5xx answer) | exit 75 | `landing: the forge did not answer, asking again (...)` |
@@ -1090,6 +1096,35 @@ review and the delivery (which writes its words again: the commit changed) and b
 landing. The person who answered `ship` is not asked again on this path; a factory that wants
 that leaves the first edge of `deliver` out.
 
+**When the pull request's own checks fail.** The first failure of the checks of a commit is
+followed by one more run of them, because a check fails for a slow machine or a flaky test more
+often than for the change: twice on 2026-12-23 a landing went back to its gate for a test the
+change did not touch, and a person ran the failed jobs again and answered `ship`. The script
+now does the first half of that itself. It lists the workflow runs of the pull request's newest commit, waits until all of them
+have ended (the forge runs nothing again before that), asks the forge to run the failed jobs of
+each failed run again, and says `landing: checks failed once on <names>; running them again`.
+The next looks read `checks running` and then whatever the checks say.
+
+**Whether the checks of a commit were run again already is read from the forge, and kept nowhere
+else**: a workflow run of that commit whose attempt (`run_attempt`) is above one. So the script
+still keeps no state, a run of it after a crash decides the same, and a new commit (a rework, a
+merge of the target) starts again by itself, because its runs are new. A run a person ran again
+counts as the one time too, and so does a run that passed on its second attempt when another
+run of the same commit fails only afterwards: one automatic rerun for a commit, not one for each
+workflow.
+
+A failure after that ends the visit as `failed` with both failures in the reason, `checks failed
+twice on <address>: <names>; the first time, before they were run again: <names>`, and the
+factory's edge takes the task to its gate, as before. The same end, at the first failure, when
+`LAND_RERUN` is `never`, when the failed check is not a workflow run's (a status another service
+reports, which this script cannot run again), and when the forge refuses (the reason carries what
+it said). One refusal is waited out: just after a rerun the forge's list of runs can still show
+the old attempt as ended, so the next look asks once more and is refused (`gh` prints `run <id>
+cannot be rerun; ...`). For ten minutes after the failed run ended, or after the visit started
+if that is later, a refusal is therefore a wait (`landing: checks failed once on <names>; the
+forge does not run them again yet, asking again (...)`); one that lasts longer is `failed`. A rate limit or a 5xx answer is waited out like any other. The script still does not
+tell a test the change touched from one it did not.
+
 **When the queue's own run fails.** The first drop in a visit is followed by one more add, with
 the forge's reason and the failed checks in the task's `waiting` line and in the log: a queue's
 run fails for a slow machine or a flaky test more often than for the change. A second drop ends
@@ -1098,7 +1133,14 @@ note: the person answers `ship` to land it again, with fresh limits, or `rework`
 does not tell a test the change touched from one it did not; it names the failed checks, not the
 tests in them.
 
-**Every loop is bounded and in the log.** At most two adds in a visit; the stage's
+**The two do not multiply.** The failed jobs of a commit are run again once whatever the queue
+did, because the forge's attempt number outlives the visit; the pull request is added once more
+after a drop in a visit whatever its checks did. The runs of the queue's own merge group belong
+to another commit and are never run again by this script: the second add is what repeats them.
+For one commit that is at most one rerun and one more add without a person.
+
+**Every loop is bounded and in the log.** At most one rerun of a commit's failed checks; at most
+two adds in a visit; the stage's
 `retry.timeoutSeconds` for the waiting of one visit (two hours here), after which the task fails
 with the limit named and `ofs retry` lands it again; `maxVisits` of the landing and of the
 delivery for the rounds, with `atVisitLimit` asking a person instead of failing. Every run is a
@@ -1110,7 +1152,9 @@ with what was waited for, every round a `visit.counted`, and every merge a `deli
 the forge**: a single GraphQL query that reads the pull request's state, whether it merges, the
 checks of its newest commit, its queue entry and the queue's last events. Two looks of a landing
 make one call more, the add (or the merge); a look that follows a drop makes one more to name the
-failed checks. With the settings above the looks of a visit are 30, 45, 68, 101, 152 and 228
+failed checks. A look that finds the pull request's checks failed makes one more, the list of
+the commit's workflow runs, then one for each failed run it has run again, or one for each run
+whose first failure it names; a look that only waits still makes one. With the settings above the looks of a visit are 30, 45, 68, 101, 152 and 228
 seconds apart and then five minutes (`x-ofs.run.retry.backoff`,
 [execution.md](execution.md#running-a-command-again-later)): 16 looks in the first hour of a
 visit, 12 an hour after that, 28 in the two hours a visit lasts at most. A limit or a 5xx answer
@@ -1131,14 +1175,20 @@ due time from the log. One that stops in the middle of a run starts the command 
 
 **What it needs.** `gh` signed in for the pull request's host, in the environment of a command the
 runtime runs ([What a person sets up](#what-a-person-sets-up)), with the right to add to the queue
-or to merge. An identity of the delivering stage (`x-ofs.deliver.as`) does not reach this command.
+or to merge, and to run a workflow's jobs again unless `LAND_RERUN` is `never`. An identity of the delivering stage (`x-ofs.deliver.as`) does not reach this command.
 
 **What is left out.**
 
 - A person's removal of the pull request from the queue is not told apart from a failed merge
   group: it is a drop, and the next run adds it again once.
-- Failed checks of the pull request itself are not run again: the task asks a person, who starts
-  them again on the forge and answers `ship`.
+- Failed checks are run again once, never twice, and only where a workflow run of the forge
+  reported them. After the second failure the task asks a person, who may start them again on the
+  forge and answer `ship`: the landing then waits for them, and a third failure asks again.
+- A crash between the reruns of two failed runs of one commit leaves the second one out: the
+  first already has an attempt above one, so the next failure asks a person.
 - It has run against a fake forge only. What the forge writes as a removal's reason, whether the
-  commit a removal names holds the merge group's checks, and how soon `mergeable` is right after
-  the target moved are not verified against a real queue.
+  commit a removal names holds the merge group's checks, how soon `mergeable` is right after
+  the target moved, and how soon the list of runs shows a rerun are not verified against a real
+  queue. What the forge itself says when it refuses a rerun that is under way is not documented,
+  so the wait above goes by the time and not by the words. The two reads the rerun decides from (the runs of a commit with `run_attempt`, the jobs
+  of an earlier attempt) were read from GitHub once, 2026-12-23; the rerun itself was not sent.

@@ -19,12 +19,18 @@ export function ThingHead(props: {
   readonly beside?: ReactNode;
   /** What it is about, in a sentence. */
   readonly about?: string | undefined;
+  /** The sentence is one short line: set as close under the title as a line of a label. */
+  readonly aboutLook?: "line";
   /** Lines under that: what is so of it. */
   readonly children?: ReactNode;
   /** What stands at the end of the head: beside the title and its lines. */
   readonly action?: ReactNode;
-  /** The action stands at the head's top, beside the way back or the line over the title. */
-  readonly actionAt?: "top";
+  /**
+   * `top`: the action stands at the head's top, beside the way back or the line over the title.
+   * `beside`: it stays in the title's row however long the text under the title is, which is then
+   * no wider than a column of reading.
+   */
+  readonly actionAt?: "top" | "beside";
 }) {
   const { back, over, title, mono = false, beside, about, action } = props;
   const top = props.actionAt === "top" && action !== undefined;
@@ -49,7 +55,10 @@ export function ThingHead(props: {
       ) : (
         first
       )}
-      <div className="ofs-thing-top">
+      <div
+        className="ofs-thing-top"
+        data-beside={props.actionAt === "beside" || undefined}
+      >
         <div className="ofs-thing-words">
           <div className="ofs-thing-line">
             <h1 className="ofs-thing-title" data-mono={mono || undefined}>
@@ -58,7 +67,9 @@ export function ThingHead(props: {
             {beside}
           </div>
           {about !== undefined && about !== "" && (
-            <p className="ofs-thing-about">{about}</p>
+            <p className="ofs-thing-about" data-look={props.aboutLook}>
+              {about}
+            </p>
           )}
           {props.children !== undefined && (
             <div className="ofs-thing-under">{props.children}</div>

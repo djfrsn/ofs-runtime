@@ -13,6 +13,7 @@ export const PAGES = [
   "tasks",
   "blueprint",
   "workers",
+  "automations",
   "metrics",
   "benchmarks",
   "scorers",
