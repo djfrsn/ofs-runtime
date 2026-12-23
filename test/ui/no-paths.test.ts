@@ -1,0 +1,144 @@
+/**
+ * No answer of the read server names a folder of the machine it runs on (docs/ui.md, "Security
+ * model"): every route the control rooms read is asked over the fixture home, and every string of
+ * every answer is looked at. The fixture has what holds such folders on disk: proposals on a branch
+ * and as a patch, each with the commands of its benchmark, checkouts, worktrees and a state home.
+ */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type {
+  ImproveProposalResponse,
+  ImproveResponse,
+} from "../../src/ui/server/api-types.js";
+import {
+  http,
+  json,
+  makeFixture,
+  serve,
+  type Fixture,
+  type Running,
+  FIXTURE_HOOK_MS,
+} from "./helpers.js";
+
+let fixture: Fixture;
+let ui: Running;
+let port: number;
+
+beforeAll(async () => {
+  fixture = await makeFixture();
+  ui = await serve(fixture);
+  port = ui.server.port;
+}, FIXTURE_HOOK_MS);
+
+afterAll(async () => {
+  await ui?.close();
+  fixture?.cleanup();
+});
+
+/**
+ * A word that begins a path from the root of a disk, or from a person's home: after the start, a
+ * space, a quote or an equals sign, as in a command. A path inside a repository (`workers/a.md`)
+ * and a branch (`ofs/improve-p-1`) begin with neither.
+ */
+const ROOTED = /(?:^|[\s'"=(])(?:\/[A-Za-z_.]|~[\\/]|[A-Za-z]:[\\/])/;
+
+/** Every string of an answer, each with where it stands. */
+function strings(value: unknown, at = ""): [at: string, text: string][] {
+  if (typeof value === "string") return [[at, value]];
+  if (Array.isArray(value))
+    return value.flatMap((one, index) => strings(one, `${at}[${index}]`));
+  if (typeof value === "object" && value !== null)
+    return Object.entries(value).flatMap(([key, one]) =>
+      strings(one, `${at}.${key}`),
+    );
+  return [];
+}
+
+/** A JSON pointer into a file of the factory begins with a slash and is no folder. */
+const POINTER = /\.pointer$/;
+
+/** The strings of the answer to `path` that name a folder of this machine, each with its place. */
+async function pathsIn(path: string): Promise<string[]> {
+  const reply = await http(port, path);
+  expect(reply.status, path).toBe(200);
+  const here = [fixture.dir, fixture.manifest.home];
+  return strings(JSON.parse(reply.body))
+    .filter(
+      ([at, text]) =>
+        !POINTER.test(at) &&
+        (ROOTED.test(text) || here.some((folder) => text.includes(folder))),
+    )
+    .map(
+      ([at, text]) =>
+        `${path} ${at}: ${text.replaceAll(fixture.dir, "<fixture>")}`,
+    );
+}
+
+const factories = () => Object.values(fixture.manifest.factories);
+
+describe("no answer names a folder of this machine", () => {
+  it("the improve report and every proposal of every factory: where it is kept, its diff and its benchmark", async () => {
+    const found: string[] = [];
+    const kinds = new Set<string>();
+    let commands = 0;
+    for (const { id } of factories()) {
+      const report = `/api/improve?factory=${id}`;
+      found.push(...(await pathsIn(report)));
+      for (const row of (await json<ImproveResponse>(port, report)).proposals) {
+        const one = `/api/improve/proposal/${row.id}?factory=${id}`;
+        found.push(...(await pathsIn(one)));
+        const proposal = await json<ImproveProposalResponse>(port, one);
+        kinds.add(proposal.proposal.where.kind);
+        commands += proposal.bench.commands.length;
+        if (proposal.diffCommand !== undefined) kinds.add("a diff command");
+      }
+    }
+    // What this is about is in the fixture: a branch, a patch, and commands of a benchmark.
+    expect([...kinds].toSorted()).toEqual([
+      "a diff command",
+      "branch",
+      "patch",
+    ]);
+    expect(commands).toBeGreaterThan(0);
+    expect(found).toEqual([]);
+  });
+
+  it("the frame, the overview, the numbers and the measurements", async () => {
+    const found: string[] = [];
+    for (const path of [
+      "/api/frame",
+      "/api/frame/factories",
+      "/api/overview",
+      "/api/inbox",
+      "/api/numbers",
+      "/api/measure",
+    ])
+      found.push(...(await pathsIn(path)));
+    for (const { id } of factories()) {
+      found.push(...(await pathsIn(`/api/factory/${id}`)));
+      found.push(...(await pathsIn(`/api/numbers?factory=${id}`)));
+      found.push(...(await pathsIn(`/api/measure?factory=${id}`)));
+    }
+    expect(found).toEqual([]);
+  });
+
+  /**
+   * A task's answer says where its workspace and the worktree of each of its repositories are, for
+   * the person at this machine who goes there (`ofs ui`'s task view shows both). Whether a server
+   * that is read from another machine may say so is the owner's question (G5 of
+   * docs/design/ui-transition.md); until it is answered these two are the only such places.
+   */
+  const KNOWN =
+    /^\/api\/task\/t-[^/ ]+ \.task\.(workspace|repositories\[\d+\]\.path): /;
+
+  it("the list of tasks, and every task of the fixture with its events: nothing but a task's workspace and worktrees", async () => {
+    const found: string[] = [];
+    found.push(...(await pathsIn("/api/tasks")));
+    for (const { id } of factories())
+      found.push(...(await pathsIn(`/api/tasks?factory=${id}`)));
+    for (const task of new Set(Object.values(fixture.manifest.tasks))) {
+      found.push(...(await pathsIn(`/api/task/${task}`)));
+      found.push(...(await pathsIn(`/api/task/${task}/events`)));
+    }
+    expect(found.filter((one) => !KNOWN.test(one))).toEqual([]);
+  });
+});

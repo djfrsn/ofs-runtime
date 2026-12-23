@@ -1227,7 +1227,11 @@ export interface ImprovePatternView {
   lastAt: string;
 }
 
-/** Where a proposal's change is: a branch in the factory's repository, or a patch file. */
+/**
+ * Where a proposal's change is: a branch in the factory's repository, or a patch file. Neither is
+ * a path of the server's machine: `repository` is the name of the repository's folder (the last
+ * part of its path), and `file` the name of the patch file in the folder of the proposal's record.
+ */
 export type ImproveWhereView =
   | {
       kind: "branch";
@@ -1310,12 +1314,27 @@ export interface ImproveProposalResponse {
   events: ImproveEventRefView[];
   /** The diff as text, when the record holds it. */
   diff?: string;
-  /** How to read the diff when the record does not hold it (the server never runs git for it). */
+  /**
+   * How to read the diff when the record does not hold it (the server never runs git for it). It
+   * names no path of the server's machine: it is run in the folder `diffIn` says.
+   */
   diffCommand?: string;
-  /** Where to run `diffCommand`. */
-  diffIn?: string;
-  /** The exact `ofs bench` commands, or the note that the factory has no suite. */
+  /**
+   * Where to run `diffCommand`: in the folder of the factory's `repository`, or in the folder of
+   * the proposal's `record` (`recordFolder`).
+   */
+  diffIn?: "repository" | "record";
+  /**
+   * The `ofs bench` commands, or the note that the factory has no suite. They are run in the
+   * folder of the proposal's record: the factory as it is goes by its registered name, and the
+   * proposed one and the reports by their paths from that folder.
+   */
   bench: { commands: string[]; note?: string };
+  /**
+   * The folder of the proposal's record, from the runtime's home (`$OFS_HOME`), with `/` between
+   * its parts: where its patch file, its worktree and the reports of its benchmarks are.
+   */
+  recordFolder: string;
   /** `ofs improve dismiss <id>`, for an open proposal. */
   dismissCommand?: string;
   /** Why the runtime refused each turn (a refused proposal). */

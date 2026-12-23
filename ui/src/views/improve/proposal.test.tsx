@@ -71,12 +71,15 @@ test("an opened proposal shows its facts, its changes with links into the timeli
     inside.getByText("git diff fdf22cf...ofs/improve-p-limit-2"),
   ).toBeTruthy();
   expect(inside.getByText(/This page never runs git/)).toBeTruthy();
+  // The repository by its name, the diff in its folder, the bench in the folder of the record.
+  expect(inside.getByText("docs-site", { selector: "span" })).toBeTruthy();
+  expect(inside.getByText("in the repository's folder")).toBeTruthy();
   expect(
-    inside.getAllByText("/repo/docs-site", { selector: "span" }),
-  ).toHaveLength(2);
+    inside.getByText("factories/docs-site-00000002/improve/p-limit-2"),
+  ).toBeTruthy();
   expect(
     inside.getByRole("button", {
-      name: "Copy: ofs bench smoke --factory /repo/docs-site (benchmark of proposal p-limit-2)",
+      name: "Copy: ofs bench smoke --factory docs-site --out bench-current-smoke.md (benchmark of proposal p-limit-2)",
     }),
   ).toBeTruthy();
   expect(
@@ -172,7 +175,7 @@ test("a diff held by the record is shown as text, its added and removed lines to
 test("a dismissed proposal says when, by whom and why; a patch is read with cat", async () => {
   const row = report().proposals[2];
   if (row === undefined) throw new Error("no dismissed proposal");
-  const { diffIn: _i, dismissCommand: _d, ...rest } = openProposal();
+  const { dismissCommand: _d, ...rest } = openProposal();
   show("#/improve?factory=f-2&proposal=p-plan-1", [
     [DOCS, json(report())],
     [
@@ -181,7 +184,9 @@ test("a dismissed proposal says when, by whom and why; a patch is read with cat"
         ...rest,
         proposal: row,
         interactive: true,
-        diffCommand: "cat /home/improve/p-plan-1/proposal.patch",
+        diffCommand: "cat proposal.patch",
+        diffIn: "record",
+        recordFolder: "factories/docs-site-00000002/improve/p-plan-1",
         bench: { commands: ["ofs bench smoke"], note: "the suite is small" },
         events: [],
         dismissed: { at: "not a time", by: "human", reason: "applied by hand" },
@@ -199,9 +204,10 @@ test("a dismissed proposal says when, by whom and why; a patch is read with cat"
   expect(
     inside.getByText("human via cli, in an interactive terminal"),
   ).toBeTruthy();
+  expect(inside.getByText("cat proposal.patch")).toBeTruthy();
   expect(
-    inside.getByText("cat /home/improve/p-plan-1/proposal.patch"),
-  ).toBeTruthy();
+    inside.getAllByText("factories/docs-site-00000002/improve/p-plan-1"),
+  ).toHaveLength(2);
   expect(inside.getByText("the suite is small")).toBeTruthy();
   expect(inside.getByText("not reported")).toBeTruthy();
   expect(inside.getByText("the record names no event")).toBeTruthy();

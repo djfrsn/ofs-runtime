@@ -186,12 +186,12 @@ top to bottom the page has:
   (`?proposal=<id>`), so it can be sent to somebody: what it says, where it is kept, its cost, who
   started it, what the runtime's check refused, each change with what it is expected to prevent, the
   command that shows the diff, the signals behind it (each leads to its event in the timeline of its
-  task), and where the commands of its benchmarks are. Under **Your answer** an open proposal has the command
+  task), and the commands of its benchmarks. Under **Your answer** an open proposal has the command
   that dismisses it; merging is done where the branch is. What an agent wrote is drawn as text.
-  The page shows no folder of the machine the runtime is on, though the server's answer names some:
-  the repository goes by its name, the diff is read "in the repository's folder", a patch file goes
-  by its name, and the commands of the benchmark, which are made of such folders, are in the record,
-  which `ofs improve list --json` prints.
+  No folder of the machine the runtime is on is shown, and the server sends none: the repository
+  goes by its name and the diff is read "in the repository's folder"; a patch file goes by its name,
+  and it and the commands of the benchmark are run in the folder of the proposal's record, which is
+  named by its path from the runtime's home (`factories/<factory>/improve/<proposal>`).
   Ten rows of a group are shown, and a button shows all of them.
 - **Patterns**, with how many there are and how many signals were counted: a row for each,
   candidates first, with its label, its signals and tasks, its stage and worker, and one of
@@ -688,10 +688,13 @@ and when it was started. Opening one (`?proposal=<id>`, so it can be linked to) 
 - each **change**: the file, what changed, what it is expected to prevent, and the pattern and the
   event ids behind it — each event id a link to that task's timeline at that event;
 - the **diff**: the text when the record holds one, otherwise the command that reads it
-  (`git diff <base>...<branch>`, or `cat <patch file>`) with a copy button. The server never runs
-  git for a diff;
-- the exact **`ofs bench`** commands that compare the current factory with the proposed one, each
-  with a copy button — or the record's note that the factory has no suite;
+  (`git diff <base>...<branch>`, run in the repository's folder, or `cat proposal.patch`, run in
+  the folder of the proposal's record) with a copy button. The server never runs git for a diff;
+- the **`ofs bench`** commands that compare the current factory with the proposed one, each
+  with a copy button, as they are run in the folder of the proposal's record, which is named by
+  its path from the runtime's home (`factories/<factory>/improve/<proposal>`): the factory by its
+  registered name, the proposed one and the reports by their paths from that folder. Or the
+  record's note that the factory has no suite;
 - for an open proposal, `ofs improve dismiss <id> --factory <name>`, with the note that **only a
   person runs it**;
 - for a refused one, every reason the runtime gave, turn by turn, and that nothing was kept.
@@ -865,8 +868,13 @@ The control room is a read-only window for the person at this computer. What it 
   writes a record (the import test checks this). The one git command it runs is the read-only
   `git merge-base` that says whether a proposal's commit is in the repository's current branch;
   diffs are never run, only shown as a command to copy. A proposal record holds paths of this
-  machine (the repository, the worktree, the patch file) and the view shows them, as the task view
-  shows a workspace path.
+  machine (the repository, the worktree, the patch file, the commands of its benchmark); the
+  answers hold none of them: the repository and the patch file go by their names, the commands
+  are made again to be run in the repository's folder or in the folder of the proposal's record,
+  and that folder is named from the runtime's home. The answer about one task
+  (`GET /api/task/<id>`) is the one that names folders of this machine, the task's workspace and
+  the worktree of each of its repositories; `test/ui/no-paths.test.ts` asks every route and holds
+  it to that.
 - **No CORS header**, and these on every response: `Content-Security-Policy: default-src 'self';
   script-src 'self'; style-src 'self'; ... frame-src 'self'; frame-ancestors 'none'` (no inline
   script or style; the only thing it may frame is a document of its own), `X-Content-Type-Options:
