@@ -71,9 +71,13 @@ export function startedByWords({
   return `${createdBy.name} ${viaWords(createdBy.via)}`;
 }
 
-/** The task by the name people know it by: its name, the first line of its request, or its id. */
-export const nameOf = ({ name, title, id }: TaskData) =>
-  [name, title, id].find((word) => word !== undefined && word !== "") ?? id;
+/**
+ * The task by the name people know it by: its name, or the key people report it by, or the first
+ * line of its request, or its id. The request itself is the first thing of the timeline.
+ */
+export const nameOf = ({ name, ticket, title, id }: TaskData) =>
+  [name, ticket, title, id].find((word) => word !== undefined && word !== "") ??
+  id;
 
 /** All it is known by, for a title. */
 export const knownAs = (task: TaskData) =>

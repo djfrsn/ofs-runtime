@@ -136,6 +136,30 @@ export default definePlugin({
 (`node examples/plugins/hello/build.mjs` in this repository). Installing copies no `node_modules`
 from a folder and installs no dependencies.
 
+### A second example: notifier
+
+[`examples/plugins/notifier`](../examples/plugins/notifier) records which tasks wait on a person. It
+shows how a plugin keeps a state, though its process ends after a delivery and remembers nothing:
+
+- **One observation a task, with the task's id as its `id`.** Each event replaces it, so the newest
+  event decides what it says and a repeated delivery adds nothing. `gate.opened`, and a `task.ended`
+  that is `failed` and not resolved, say that the task waits (`wait.gate`, `wait.failed`).
+  `gate.answered` and every other `task.ended` say that it does not (`wait.done`). A later wait of
+  the same task takes the same record.
+- **One view**, `example.notifier/waiting`, a page of its own. The host keeps its declaration and does
+  not take a body. The body it is meant to have, a table of what waits, oldest first, with the
+  minutes it has waited, is made by a function of the example that its tests hold against the
+  [contribution contract](design/contributions.md) and that nothing else calls. Until the host shows
+  views, `ofs plugin records example.notifier --factory <f>` lists the records, newest first and
+  without how long. It stops at 50, done ones included, and then says which `--limit` shows them all,
+  the longest wait among them.
+
+It notifies nobody: the host has no settings for a plugin and runs no command for one. Two gaps show
+in its records: a retry is not published, so a retried task stays `wait.failed` until its next gate or
+end; and a plugin cannot read its own records, so a task that completes without ever having waited
+gets a `wait.done` too. Its [README](../examples/plugins/notifier/README.md) lists what the host would
+have to add.
+
 ## Installing
 
 ```sh
@@ -193,7 +217,8 @@ example.hello 0.2.0  installed, digest matches
 - `deliveries` says how many events it was delivered, when the last delivery was answered and how
   long the plugin took for it, and after a failure why and when the next try is. A plugin whose
   deliveries are **paused** counts as failed. `waiting to be delivered` counts the events it
-  subscribed to that lie after its cursor, up to 1,000.
+  subscribed to that lie after its cursor and can be delivered, up to 1,000. Events that will be
+  [skipped](#deliveries) are not in it.
 - `warning: 2 events skipped that cannot be published`, under `deliveries`, says how many events were
   [left out](#deliveries), and when, which and why for the last one. It is a warning: the plugin is
   not paused and does not count as failed for it. `ofs plugin list` shows the same line.
@@ -248,7 +273,10 @@ from where the last one stopped.
   `doctor` show that as a warning, and as `delivery.skipped` with `--json`. Only events of the types
   the plugin was granted are counted. A later event of the same task that needs what the skipped one
   held, its repository for example, cannot be published either and is skipped too; the answer to a
-  gate whose opening was not readable is delivered without its choice. A skipped event is
+  gate whose opening was not readable is delivered without its choice. A skipped delivery of a
+  pull request still counts: the next one has the `delivery.id` and the `delivery.revision` it would
+  have had without the skip. When the skipped one does not say its pull request, the later
+  deliveries of that task are skipped too, because their revision is not known. A skipped event is
   not delivered later, also not after an upgrade that can read it; to be delivered the log from its
   first event, uninstall the plugin with `--purge`, which removes its records too, then install and
   enable it again. A person's own read, `ofs events published`, still

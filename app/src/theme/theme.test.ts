@@ -128,6 +128,19 @@ test("the theme the reader chose wins over the server's, while the server has it
   );
 });
 
+test("a built-in theme the reader chose is shown whatever the server starts with", async () => {
+  const kept = new Kept();
+  const open = () => kept;
+  chooseTheme(root, "nord", open);
+  expect(root.getAttribute("data-theme")).toBe("nord");
+  const fresh = document.createElement("html");
+  await showTheme(fresh, served(JSON.stringify({ default: "custom" })), open);
+  expect(fresh.getAttribute("data-theme")).toBe("nord");
+  expect(THEME_IDS.at(0)).toBe("default");
+  expect(THEME_IDS.at(-1)).toBe("custom");
+  expect(new Set(THEME_IDS).size).toBe(THEME_IDS.length);
+});
+
 /** The root as `public/first-paint.js` leaves it over what a browser keeps. */
 function firstPaint(items: Record<string, string> | "blocked") {
   const attributes = new Map<string, string>();

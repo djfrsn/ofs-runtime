@@ -15,7 +15,7 @@ import {
 } from "./rows.ts";
 import { MAP, STATES, taskPath } from "./seed.ts";
 import { BENCH } from "./task.bench.ts";
-import { durationText } from "./words.ts";
+import { durationText, knownAs, nameOf } from "./words.ts";
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
@@ -256,4 +256,61 @@ test("a command quotes what a shell would split", () => {
   expect(resolveCommand("t-1", " merged by hand ", " abc ")).toBe(
     "ofs resolve t-1 --commit abc --note 'merged by hand'",
   );
+});
+
+test("a task goes by its name, else by its key, else by the first line of its request", () => {
+  const { task } = taskOf("waiting");
+  const request = "Add a field to the form and keep the old one working";
+  const words = (known: { name?: string; ticket?: string }) => {
+    const { name: _name, ticket: _ticket, ...bare } = task;
+    const one = { ...bare, title: request, ...known };
+    return [nameOf(one), knownAs(one)];
+  };
+  expect(words({ name: "gift", ticket: "X-gift" })).toEqual([
+    "gift",
+    `gift · X-gift · ${task.id}`,
+  ]);
+  // The key is the name the control room shows, not the request, however long that is.
+  expect(words({ ticket: "X-gift" })).toEqual([
+    "X-gift",
+    `X-gift · ${task.id}`,
+  ]);
+  expect(words({})).toEqual([request, `${request} · ${task.id}`]);
+});
+
+test("a gate that has its stage's name is no second row of the path: the stage's row waits", () => {
+  const { task } = taskOf("waiting");
+  const blueprint = {
+    scopes: [{ name: "root", stages: ["criteria", "implement", "ship"] }],
+    stages: MAP.blueprint.stages.slice(0, 3).map((stage, at) => ({
+      ...stage,
+      kind: "leaf" as const,
+      name: ["criteria", "implement", "ship"][at] ?? "",
+      gates: [{ name: ["criteria", "review", "ship"][at] ?? "" }],
+    })),
+  };
+  const visit = task.stageVisits[0];
+  const gate = task.openGates[0];
+  if (visit === undefined || gate === undefined) throw new Error("no gate");
+  const at = {
+    ...task,
+    position: { scopes: [], stage: "ship" },
+    stageVisits: ["criteria", "implement", "ship"].map((stage) => ({
+      ...visit,
+      stage,
+    })),
+    answeredGates: [],
+    openGates: [{ ...gate, stage: "ship", gate: "ship" }],
+  };
+  expect(
+    pathOf(at, blueprint).map(({ name, state }) => `${name} ${state}`),
+  ).toEqual([
+    "Start done",
+    "criteria done",
+    "implement done",
+    // A gate of another name keeps its row, as on the board.
+    "review ahead",
+    "ship wait",
+    "End ahead",
+  ]);
 });
