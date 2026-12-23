@@ -58,7 +58,8 @@ it (the runner, the version, the home, the agents' programs) is still shown.
 its own colours, in light and in dark: **Default**, the page's own; **Harbor**, the design's second
 theme; ten palettes many editors have (the table below); and the theme of a file given with
 `ofs ui --next --theme <file.css>`, under the name its first line gives, which can be chosen only
-while the server has one. A theme sets colours only, and every theme has a light and a dark mode.
+while the server has one. A theme sets colours only, and every theme has a light and a dark mode:
+the palette's own two, except Nord's light, which is put together here from its sixteen colours.
 
 | Theme | Light, dark | Whose, and where its values were read | Licence |
 | --- | --- | --- | --- |
@@ -81,7 +82,9 @@ a test holds the file to the palettes. The contrast rules of the default theme h
 (`src/theme/pairs.ts`): where a palette's colour does not reach a pair's ratio it is made darker
 in light, or lighter in dark, with its hue kept, and the comment over each theme in `themes.css`
 lists every token that moved. A palette's quiet text and its hues read as text are what moves
-most. Where a palette lacks a hue its file says what stands in: Dracula has no blue (what runs is
+most; in One Dark, Catppuccin Latte and Rosé Pine Dawn the palette's text is so near its ground
+that the steps of text come to nearly one colour and the washes to nearly the card. Solarized's
+text is taken a tone stronger than the scheme's own, whose body text is under 4.5:1. Where a palette lacks a hue its file says what stands in: Dracula has no blue (what runs is
 its cyan), Rosé Pine no green (what is done is its foam, what runs its pine), and Nord, Gruvbox,
 One and Tokyo Night no pink. A test also holds a chart's five series, and the four states, apart
 from each other in every theme.

@@ -1,8 +1,10 @@
 /**
  * Solarized, by Ethan Schoonover: its sixteen colours, from the table of values in the README of
  * github.com/altercation/solarized (read 2026-12-23). MIT licence, copyright 2011 Ethan
- * Schoonover. Light is its light background (base3, base2) with the dark content tones; dark is
- * the reverse.
+ * Schoonover. Light is its light background (base3, base2) with the dark tones as text; dark is
+ * the reverse. The text here is a tone stronger than the scheme's own (its body text, base00 on
+ * base3 and base0 on base03, is under 4.5:1): the strongest is base03, running text base02, and
+ * what is said in passing base01; base3, base2 and base1 in dark.
  */
 import type { Palette } from "./roles.ts";
 

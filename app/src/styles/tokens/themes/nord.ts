@@ -1,7 +1,8 @@
 /**
  * Nord, by Sven Greb: its sixteen colours, from `src/nord.css` of github.com/nordtheme/nord (read
  * 2026-12-23). MIT licence, copyright 2016-present Sven Greb. Dark is Polar Night under Snow Storm
- * text; light is Snow Storm under Polar Night text. The palette has no pink: its red is both.
+ * text. Light is put together here from the same sixteen, Snow Storm under Polar Night text: the
+ * project publishes no light variant of its own. The palette has no pink: its red is both.
  */
 import type { Palette } from "./roles.ts";
 

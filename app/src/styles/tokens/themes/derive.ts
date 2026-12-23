@@ -75,6 +75,9 @@ function surfaces(parts: Required<Roles>, mode: Mode) {
     "surface-active": parts.active,
     "surface-muted": mix(card, ink, light ? 0.05 : 0.07),
     "surface-ink": parts.primary,
+    // Under the pointer and pressed, the fill goes the way text goes from its ground.
+    "surface-ink-hover": shade(parts.primary, light ? -0.05 : 0.05),
+    "surface-ink-pressed": shade(parts.primary, light ? -0.1 : 0.1),
     "surface-wizard-blue": mix(card, parts.blue, 0.1),
     "surface-wizard-yellow": mix(card, parts.yellow, 0.16),
     "surface-wizard-lavender": mix(card, parts.purple, 0.1),

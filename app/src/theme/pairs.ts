@@ -75,7 +75,11 @@ export const PAIR_RULES: readonly PairRule[] = [
   // The fill of what is chosen where no word stands on it: the line under a tab, a meter's bar.
   { use: "mark", colours: ["surface-ink"], on: PAPER },
   // A primary button under the pointer, and pressed.
-  { use: "text", colours: ["ink-inverse"], on: ["ink-800", "ink-700"] },
+  {
+    use: "text",
+    colours: ["ink-inverse"],
+    on: ["surface-ink-hover", "surface-ink-pressed"],
+  },
   // The pill of something merged: that state has no background of its own.
   { use: "text", colours: ["status-merge"], on: ["surface-muted"] },
   { use: "text", colours: ["ink-500"], on: ["heat-1"] },

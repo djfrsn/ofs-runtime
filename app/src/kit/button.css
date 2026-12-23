@@ -34,8 +34,8 @@
   border-width: 0;
 
   --kit-fill: var(--ofs-surface-ink);
-  --kit-fill-hover: var(--ofs-ink-800);
-  --kit-fill-pressed: var(--ofs-ink-700);
+  --kit-fill-hover: var(--ofs-surface-ink-hover);
+  --kit-fill-pressed: var(--ofs-surface-ink-pressed);
   --kit-text: var(--ofs-ink-inverse);
   --kit-text-hover: var(--ofs-ink-inverse);
 }
