@@ -54,6 +54,7 @@ const PAGES: Drawn[] = [
     surfaces: ["window"],
     states: [
       "Runs",
+      "The second suite, never run",
       "No run",
       "No run and no suite",
       "Sixty runs",

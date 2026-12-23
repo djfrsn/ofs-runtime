@@ -205,15 +205,20 @@ export function suitesOf({ suites = [], runs }: BenchmarksData): Shown[] {
   }));
   const known = new Set(declared.map(({ slug }) => slug));
   const only = new Map<string, Shown>();
-  for (const { suiteSlug, suite } of runs)
-    if (suiteSlug !== undefined && !known.has(suiteSlug))
-      only.set(suiteSlug, {
-        slug: suiteSlug,
-        name: suite,
-        declared: undefined,
-      });
+  for (const run of runs) {
+    const slug = slugOf(run);
+    if (slug !== undefined && !known.has(slug))
+      only.set(slug, { slug, name: run.suite, declared: undefined });
+  }
   return [...declared, ...only.values()];
 }
+
+/**
+ * The suite a run is of: its folder, or from a server that does not give that, its name. A report
+ * that cannot be read names none.
+ */
+const slugOf = ({ suiteSlug, suite, problem }: RunRowData) =>
+  suiteSlug ?? (problem === undefined && suite !== "" ? suite : undefined);
 
 const QUEUE =
   "A benchmark is run from a terminal and listed here when it has ended. A cost is what the adapters reported: read it as a lower bound.";
@@ -355,17 +360,21 @@ function Suite(props: {
   const suites = suitesOf(data);
   const chosen = suites.find(({ slug }) => slug === asked) ?? suites[0];
   if (chosen === undefined)
-    return (
+    return data.runs.length === 0 ? (
       <Empty
         what="This factory declares no benchmark suite, and none has run."
         next="A suite is a folder of the factory, benchmarks/<name>/, with a suite.yaml and its tasks."
         action={<Command command="ofs bench <suite>" />}
       />
+    ) : (
+      // Only reports that cannot be read: they are listed, so that none is lost.
+      <Runs factory={factory} runs={data.runs} />
     );
   // A report that cannot be read names no suite: it is listed with each, so that it is not lost.
-  const runs = data.runs.filter(
-    ({ suiteSlug }) => suiteSlug === undefined || suiteSlug === chosen.slug,
-  );
+  const runs = data.runs.filter((run) => {
+    const slug = slugOf(run);
+    return slug === undefined || slug === chosen.slug;
+  });
   const suite = chosen.declared;
   const counted = (word: string, count: number | undefined) =>
     count === undefined ? word : `${word} ${count}`;

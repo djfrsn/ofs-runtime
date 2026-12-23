@@ -33,34 +33,35 @@ const STATES: [page: string, state: string, words: RegExp][] = [
   ["scorers", "three", /Overall pass rate\s+84\s*%/],
   ["scorers", "none", /This factory has no scorer yet/],
   ["scorers", "never-scored", /No scorer has a verdict yet/],
-  ["scorers", "many", /Scorer 8/],
-  ["scorers", "long-names", /does-not-fit|a-name-that/i],
-  ["scorers", "fields-absent", /Improving scorers\s+Not recorded/],
-  ["scorers", "one", /Cohen's kappa\s+0\.71/],
-  ["scorers", "one-not-validated", /12 labelled pairs, 75% agreement/],
+  ["scorers", "many", /Across 2,079 verdicts of 8 scorers/],
+  ["scorers", "long-names", /Across 631 verdicts of 2 scorers/],
+  ["scorers", "fields-absent", /Tasks evaluated\s+Not recorded/],
+  ["scorers", "one", /Kappa 0\.71/],
+  ["scorers", "one-not-validated", /With you on 12 labelled · unvalidated/],
   ["scorers", "one-no-record", /No agreement record yet/],
-  ["scorers", "one-never-scored", /This scorer has given no verdict yet/],
-  ["scorers", "one-long-names", /All scorers/],
-  ["scorers", "one-fields-absent", /Latest verdicts/],
+  ["scorers", "one-never-scored", /0 tasks scored in 12 weeks/],
+  ["scorers", "one-long-names", /Scored tasks/],
+  ["scorers", "one-fields-absent", /338 verdicts, all time/],
   ["scorers", "one-unknown", /This factory has no scorer no-such-scorer/],
   ["scorers", "cannot-be-read", /answer about the scorers cannot be read/],
   ["scorers", "loading", /Loading the scorers/],
-  ["scorers", "unavailable", /answer about the scorers cannot be read/],
-  ["benchmarks", "runs", /b-k3m9qa\s+Checkout changes\s+Written/],
-  ["benchmarks", "no-run", /No benchmark has run in this factory yet/],
-  ["benchmarks", "no-suite", /No benchmark has run in this factory yet/],
+  ["scorers", "unavailable", /server does not answer/],
+  ["benchmarks", "runs", /b-k3m9qa\s+Succeeded/],
+  ["benchmarks", "second-suite", /2 of 2 suites/],
+  ["benchmarks", "no-run", /This suite has not been run yet/],
+  ["benchmarks", "no-suite", /declares no benchmark suite, and none has run/],
   ["benchmarks", "many", /1 to 20 of 60 rows/],
   ["benchmarks", "long-names", /b-longnames/],
-  ["benchmarks", "fields-absent", /b-k3m9qa/],
-  ["benchmarks", "result", /Trials that ran\s+36 of 36/],
+  ["benchmarks", "fields-absent", /1 of 1 suite/],
+  ["benchmarks", "result", /Completed trials\s+36 \/ 36/],
   ["benchmarks", "result-gaps", /Not drawn: balanced \(no trial of it ran\)/],
   ["benchmarks", "result-seven", /2 more, not drawn: see the table/],
-  ["benchmarks", "result-long-names", /Trials that ran\s+36 of 36/],
+  ["benchmarks", "result-long-names", /Completed trials\s+36 \/ 36/],
   ["benchmarks", "result-unreadable", /Run b-x4hn8s cannot be shown/],
   ["benchmarks", "result-elsewhere", /No benchmark run of this factory/],
   ["benchmarks", "cannot-be-read", /about the benchmarks cannot be read/],
   ["benchmarks", "loading", /Loading the benchmarks/],
-  ["benchmarks", "unavailable", /about the benchmarks cannot be read/],
+  ["benchmarks", "unavailable", /server does not answer/],
 ];
 
 /** What axe finds wrong in the page as it is. */
@@ -115,19 +116,12 @@ describe("every state of the Benchmarks and the Scorers pages", () => {
 
 /** What is behind a button of the pages: a popover, by its title, and the command in it. */
 const POPOVERS = [
-  ["scorers", "three", "Score a task", "Score a task", "ofs score <task>"],
-  [
-    "scorers",
-    "one-no-record",
-    "How to validate",
-    "Validate this scorer",
-    "ofs score agreement triage-clarity --labels <file>",
-  ],
-  ["benchmarks", "runs", "Run a suite", "Run a suite", "ofs bench <suite>"],
+  ["benchmarks", "runs", "Run", "Run this suite", "ofs bench <suite>"],
+  ["benchmarks", "second-suite", "Run", "Run this suite", "ofs bench smoke"],
   [
     "benchmarks",
     "result",
-    "Run again",
+    "Re-run",
     "Run the suite again",
     "ofs bench checkout",
   ],
@@ -136,10 +130,12 @@ const POPOVERS = [
 /** A tab of a page, and what is under it. */
 const TABS = [
   ["scorers", "one", "Config", /Rubric digest/],
+  ["scorers", "one", "Fail 3", /10 most recent verdicts/],
   ["scorers", "one-fields-absent", "Config", /files could not be read/],
-  ["benchmarks", "runs", "Suites", /ofs bench checkout/],
-  ["benchmarks", "fields-absent", "Suites", /files could not be read/],
-  ["benchmarks", "long-names", "Suites", /Checks/],
+  ["benchmarks", "runs", "Tasks 4", /example-org\/storefront @ 3f2a9c1/],
+  ["benchmarks", "runs", "Config 3", /benchmarks\/checkout\/suite\.yaml/],
+  ["benchmarks", "fields-absent", "Tasks", /do not declare this suite/],
+  ["benchmarks", "long-names", "Config 3", /Configurations live in/],
 ] as const;
 
 describe.each(["light", "dark"] as const)("opened in place (%s)", (scheme) => {
@@ -149,7 +145,7 @@ describe.each(["light", "dark"] as const)("opened in place (%s)", (scheme) => {
       await on(
         stateOf(name, state),
         async (page) => {
-          await page.getByRole("button", { name: button }).click();
+          await page.getByRole("button", { name: button, exact: true }).click();
           const popover = page.getByRole("dialog", { name: title });
           await popover.waitFor();
           await expect
@@ -186,7 +182,7 @@ describe.each(["light", "dark"] as const)("opened in place (%s)", (scheme) => {
           await page.screenshot({
             path: join(
               SHOTS,
-              `next-${name}-${state}-${tab.toLowerCase()}-${scheme}.png`,
+              `next-${name}-${state}-${tab.toLowerCase().replaceAll(" ", "-")}-${scheme}.png`,
             ),
           });
           expect(await axeFinds(page)).toEqual([]);
@@ -204,8 +200,8 @@ describe.each(["light", "dark"] as const)("opened in place (%s)", (scheme) => {
 
 it("what is not built yet is off, reached by keyboard, and says so", async () => {
   await on(stateOf("scorers", "one"), async (page) => {
-    await page.getByRole("heading", { name: "PR quality" }).waitFor();
-    const off = page.getByRole("button", { name: /New scorer/ });
+    await page.getByRole("heading", { name: "pr-quality" }).waitFor();
+    const off = page.getByRole("button", { name: /Open in editor/ }).first();
     expect(await off.getAttribute("aria-disabled")).toBe("true");
     await off.focus();
     await page.getByRole("tooltip", { name: "Not built yet" }).waitFor();
@@ -217,8 +213,19 @@ it("what is not built yet is off, reached by keyboard, and says so", async () =>
         .getByRole("tab", { name: "Pass rate" })
         .getAttribute("aria-selected"),
     ).toBe("true");
-    const stat = page.getByRole("group", { name: "Scorer cost" });
+    const stat = page.getByRole("group", { name: "All-time scorer cost" });
     expect(await stat.getAttribute("aria-disabled")).toBe("true");
+  });
+});
+
+it("another suite is chosen from the menu, and the address says which", async () => {
+  await on(stateOf("benchmarks", "runs"), async (page) => {
+    await page.getByRole("button", { name: /Checkout changes/ }).click();
+    await page.getByRole("menuitemradio", { name: /Smoke/ }).click();
+    await expect
+      .poll(() => new URL(page.url()).search)
+      .toContain("suite=smoke");
+    await expect.poll(() => mainText(page)).toMatch(/2 of 2 suites/);
   });
 });
 
@@ -252,7 +259,7 @@ it("Export CSV hands out a file of the trials shown, made in the page", async ()
 it("under 900 wide the numbers stand two by two and the cards one under the other", async () => {
   await on(stateOf("scorers", "three"), async (page) => {
     await page.setViewportSize({ width: 899, height: 1600 });
-    await page.getByRole("group", { name: "Verdicts" }).waitFor();
+    await page.getByRole("group", { name: "Overall pass rate" }).waitFor();
     await settled(page);
     await page.screenshot({ path: join(SHOTS, "next-scorers-three-899.png") });
     const stats = await boxesOf(page, "main .ofs-stat");
@@ -330,7 +337,11 @@ async function onChanging(
   await on(
     `/${id()}/scorers${search}`,
     async (page) => {
-      await page.getByRole("group", { name: "Verdicts" }).waitFor();
+      await page
+        .getByRole("group", { name: "Pass rate" })
+        .or(page.getByRole("group", { name: "Overall pass rate" }))
+        .first()
+        .waitFor();
       await settled(page);
       await body(page, () => {
         times = 100;
@@ -363,22 +374,24 @@ describe("over the fixture home", () => {
       // Four numbers, the chart, three cards and the group they are in, at the least.
       expect(was.length).toBeGreaterThan(9);
       const text = await mainText(page);
-      expect(text).toMatch(/Verdicts\s+558/);
+      expect(text).toMatch(/Across 558 verdicts/);
       now();
-      await expect.poll(() => mainText(page)).toMatch(/Verdicts\s+55,800/);
+      await expect.poll(() => mainText(page)).toMatch(/Across 55,800 verdicts/);
       expect(await boxes(page)).toEqual(was);
     });
   });
 
   it("nor any part of one scorer, whose verdicts are others", async () => {
     await onChanging("?scorer=first", async (page, now) => {
-      await page.getByRole("table", { name: "Latest verdicts" }).waitFor();
+      await page.getByRole("table", { name: "Scored tasks" }).waitFor();
       await settled(page);
       const was = await boxes(page);
       expect(was.length).toBeGreaterThan(18);
-      expect(await mainText(page)).toMatch(/Verdicts\s+186/);
+      expect(await mainText(page)).toMatch(/View all 186 \(all time\)/);
       now();
-      await expect.poll(() => mainText(page)).toMatch(/Verdicts\s+18,600/);
+      await expect
+        .poll(() => mainText(page))
+        .toMatch(/View all 18,600 \(all time\)/);
       await expect.poll(() => mainText(page)).toMatch(/wrong/);
       expect(await boxes(page)).toEqual(was);
     });
@@ -387,26 +400,29 @@ describe("over the fixture home", () => {
   it("a scorer is opened from its card and what its file says is read; the way back leads to the list", async () => {
     const docs = factory("docs-site");
     await on(`/${docs}/scorers`, async (page) => {
-      const card = page.getByRole("region", { name: "Docs quality" });
+      const card = page.getByRole("region", { name: "docs-quality" });
       await card.getByRole("link", { name: "Open" }).click();
       await expect
         .poll(() => new URL(page.url()).search)
         .toBe("?scorer=docs-quality");
-      await page.getByRole("table", { name: "Latest verdicts" }).waitFor();
+      await page.getByRole("table", { name: "Scored tasks" }).waitFor();
       expect(await mainText(page)).toMatch(/Validated/);
       await page.getByRole("tab", { name: "Config" }).click();
       await expect.poll(() => mainText(page)).toMatch(/Rubric digest/);
       expect(await axeFinds(page)).toEqual([]);
-      await page.getByRole("link", { name: "All scorers" }).click();
+      await page
+        .locator("main")
+        .getByRole("link", { name: "Scorers", exact: true })
+        .click();
       await expect.poll(() => new URL(page.url()).search).toBe("");
-      await page.getByRole("region", { name: "Clarity" }).waitFor();
+      await page.getByRole("region", { name: "clarity" }).waitFor();
       // The browser's own way back leads to the scorer again.
       await page.goBack();
-      await page.getByRole("table", { name: "Latest verdicts" }).waitFor();
+      await page.getByRole("table", { name: "Scored tasks" }).waitFor();
     });
   });
 
-  it("a run is opened from the list by keyboard and its result is read; the suites are the factory's files", async () => {
+  it("a run is opened from the list by keyboard and its result is read; the way back leads to its suite", async () => {
     const docs = factory("docs-site");
     await on(`/${docs}/benchmarks`, async (page) => {
       const table = page.getByRole("table", { name: "Benchmark runs" });
@@ -415,26 +431,28 @@ describe("over the fixture home", () => {
       await run.focus();
       await page.keyboard.press("Enter");
       await expect.poll(() => new URL(page.url()).search).toBe(`?run=${id}`);
-      await page.getByRole("table", { name: "Trials" }).waitFor();
+      await page.getByRole("table", { name: "Configurations" }).waitFor();
       const text = await mainText(page);
-      expect(text).toMatch(/Trials that ran\s+5 of 6/);
+      expect(text).toMatch(/Completed trials\s+5 \/ 6/);
       expect(text).toMatch(/Not drawn: fast/);
       // What a provider said is text: the fixture's markup in it is not run.
       expect(await page.locator("main script, main img").count()).toBe(0);
       expect(await axeFinds(page)).toEqual([]);
-      await page.getByRole("link", { name: "All runs" }).click();
+      await page.locator("main").getByRole("link", { name: "Smoke" }).click();
       await table.waitFor();
-      await page.getByRole("tab", { name: "Suites" }).click();
-      await page.getByRole("table", { name: "Tasks of Smoke" }).waitFor();
-      expect(await mainText(page)).toMatch(/ofs bench smoke/);
+      expect(new URL(page.url()).search).toBe("?suite=smoke");
+      await page.getByRole("tab", { name: /^Tasks/ }).click();
+      await page.getByRole("table", { name: "Tasks of the suite" }).waitFor();
     });
   });
 
-  it("a factory with no scorer and no suite says how each is made", async () => {
+  it("a factory with no suite says what one is", async () => {
     const shop = factory("storefront");
     await on(`/${shop}/benchmarks`, async (page) => {
       await page
-        .getByText("No benchmark has run in this factory yet.")
+        .getByText(
+          "This factory declares no benchmark suite, and none has run.",
+        )
         .waitFor();
     });
   });

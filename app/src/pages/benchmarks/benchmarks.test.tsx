@@ -143,10 +143,14 @@ test("a suite that never ran says so", async () => {
 
 test("a server that gives neither the suites nor what a run cost: the runs are listed all the same", async () => {
   await open("fields-absent");
-  // No row says which suite it is of, and no file declares one: there is nothing to choose among.
-  expect(words()).toContain(
-    "This factory declares no benchmark suite, and none has run.",
-  );
+  // No row says which folder its suite is in: the suite is told by its name.
+  expect(words()).toContain("1 of 1 suite");
+  expect(rowsOf("Benchmark runs")).toHaveLength(3);
+  expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+    "Runs 3",
+    "Tasks",
+    "Config",
+  ]);
 });
 
 test("a suite that only a run's report names is one to choose", () => {
@@ -161,7 +165,7 @@ test("a suite that only a run's report names is one to choose", () => {
   });
   const shown = suitesOf({
     now: "",
-    runs: [row("b-1", "old"), row("b-2", "old"), row("b-3")],
+    runs: [row("b-1", "old"), row("b-2", "old")],
     suites: [],
     run: undefined,
     runProblem: undefined,

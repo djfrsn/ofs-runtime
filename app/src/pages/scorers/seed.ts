@@ -211,7 +211,10 @@ const answer = (
   runs: [],
   suites: [],
   tasksScored: weeksOf(
-    RISING.map(() => [0, scorers.length === 0 ? 0 : 31]),
+    RISING.map(() => [
+      0,
+      scorers.some(({ verdicts }) => verdicts > 0) ? 31 : 0,
+    ]),
   ).map(({ from, verdicts }) => ({ from, tasks: verdicts })),
   ...other,
 });
