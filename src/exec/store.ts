@@ -1438,6 +1438,19 @@ export class Store {
     return { polls: rows.map((r) => parse<PollRecord>(r["body"])), total };
   }
 
+  /** The newest kept poll of `automation` that started a task, if one did. Reads only. */
+  lastStartingPoll(automation: string): PollRecord | undefined {
+    if (!this.hasPollLog()) return undefined;
+    const row = this.db
+      .prepare(
+        `SELECT body FROM trigger_polls
+          WHERE automation = ? AND json_array_length(json_extract(body, '$.started')) > 0
+          ORDER BY seq DESC LIMIT 1`,
+      )
+      .get(automation);
+    return row === undefined ? undefined : parse<PollRecord>(row["body"]);
+  }
+
   /**
    * How many of `automation`'s newest kept polls failed in a row, and whether every kept poll
    * failed (then the run may be longer: older polls were removed). Reads only.

@@ -310,7 +310,7 @@ a.ofs-poll-item:focus-visible {
 }
 
 .ofs-mono-chip[data-plain] {
-  font: var(--ofs-text-poll-number-label);
+  font: var(--ofs-text-plain-chip);
 }
 
 .ofs-poll-item-chip[data-tone="run"] {
@@ -371,7 +371,7 @@ a.ofs-poll-item:focus-visible {
   font: var(--ofs-text-limit-note);
 }
 
-.ofs-limit[data-off] .ofs-limit-line > :is(span, b) {
+.ofs-limit[data-off] .ofs-limit-line > b {
   color: var(--ofs-ink-quiet);
 }
 
@@ -525,6 +525,7 @@ button.ofs-poll-time:focus-visible {
   max-width: 100%;
   align-items: center;
   color: var(--ofs-accent);
+  font: var(--ofs-text-limit);
   gap: var(--ofs-space-1);
   text-decoration: none;
 }

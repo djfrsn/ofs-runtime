@@ -77,6 +77,8 @@ export interface AutomationView {
   /** The stage its tasks start at; absent: the blueprint's start. */
   stage?: string;
   lastPoll?: AutomationPollView;
+  /** The newest kept poll that started a task; absent when none of the kept polls did. */
+  lastTask?: AutomationPollView;
   /** When it is next due; absent when no `ofs start` process polls or it is not polled. */
   nextDue?: string;
   failedInRow: number;

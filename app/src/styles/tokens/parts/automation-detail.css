@@ -25,6 +25,8 @@
   --ofs-text-poll-chip:
     400 0.75rem / 1.3334 var(--ofs-font-mono); /* 12px on 16px */
   --ofs-pad-poll-chip: 2px 8px;
+  --ofs-text-plain-chip:
+    400 0.78125rem / 1.2 var(--ofs-font-sans); /* 12.5px on 15px */
   --ofs-size-fact-row: 40px;
   --ofs-size-fact-label: 96px;
   --ofs-text-fact-row:

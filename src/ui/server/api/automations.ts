@@ -12,6 +12,7 @@
  * outside (a poll's reason, the end of its command's output) is cut and names no folder of this
  * machine; why a factory's files could not be read is said without the folder.
  */
+import { scrubPaths } from "../../../model/commands.js";
 import { homedir } from "node:os";
 import { z } from "zod";
 import type { PollRecord } from "../../../exec/poll-types.js";
@@ -74,17 +75,10 @@ const triggersOf = (file: AutomationFile) =>
   file.triggers.filter((trigger) => trigger !== undefined);
 
 /**
- * A path from the root of a disk or from a person's home, where a text can name one: at its start
- * or after a space, a quote, an equals sign, a colon or a bracket. A path inside the repository
- * (`source/list.mjs`) and the path of an address (`https://host/a/b`) begin with neither.
- */
-const ROOTED =
-  /(^|[\s'"`=:([,;])(?:\/(?!\/)|~[\\/]|[A-Za-z]:[\\/])[^\s'"`)\]<>,;]*/g;
-
-/**
  * A text from outside (why a poll failed, what its command printed, why an item was refused)
  * without any folder of this machine: the factory's folder and the home are named as what they
- * are, and every other path from a root is left out, as git's errors are (`<path>`).
+ * are, and every other path from a root is `<path>`, by the function that scrubs the texts of the
+ * improvement report and the numbers (`scrubPaths`).
  */
 function scrubber(ctx: UiContext, entry: RegisteredFactory) {
   const home = ctx.home.env["HOME"] ?? homedir();
@@ -93,13 +87,13 @@ function scrubber(ctx: UiContext, entry: RegisteredFactory) {
     [home, "<home>"],
   ];
   return (text: string): string =>
-    folders
-      .reduce(
+    scrubPaths(
+      folders.reduce(
         (out, [folder, word]) =>
           folder.length > 1 ? out.replaceAll(folder, word) : out,
         text,
-      )
-      .replace(ROOTED, (_all, before: string) => `${before}<path>`);
+      ),
+    );
 }
 
 const cut = (text: string, most: number) =>
@@ -204,6 +198,8 @@ function polledView(
   if (trigger.nextDue !== undefined) view.nextDue = trigger.nextDue;
   if (trigger.lastPoll !== undefined)
     view.lastPoll = pollView(trigger.lastPoll, store, scrub);
+  const starting = store?.lastStartingPoll(trigger.automation);
+  if (starting !== undefined) view.lastTask = pollView(starting, store, scrub);
   return view;
 }
 

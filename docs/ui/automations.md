@@ -73,7 +73,7 @@ history 538 for eight polls, the columns of the form 585 and 485. What is left:
 
 | On the board | On the page | Why |
 | --- | --- | --- |
-| "Last task" on every card | "Last task" where the last poll started one, else "Last poll" | A poll is what is recorded; most polls start no task. |
+| "Last task" on every card | "Last task" where a kept poll started one; "Last poll" where none did, or where the last poll failed | A poll is what is recorded; most polls start no task. |
 | A picture for each automation by what it does | A picture by what fires it: poll, schedule (the sun), hook; the bars and the trophy are in the kit and no file asks for them | The files do not say what an automation is for. |
 | `exit 0 · 1.2s`, an item's title and when it was first seen, "Already seen" items | The exit alone; a started item has its task's title, the others say what was done with them | No record holds a poll's duration, an item's title or the items seen before. |
 | Parallel tasks and Queued as meters with numbers | The same rows with empty meters, "Not built yet" | The runtime has neither limit. The limits a file does set stand above them in the same rows. |

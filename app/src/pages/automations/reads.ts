@@ -61,6 +61,7 @@ const Automation = z.object({
   timeoutSeconds: z.number().optional(),
   stage: z.string().optional(),
   lastPoll: Poll.optional(),
+  lastTask: Poll.optional(),
   nextDue: z.string().optional(),
   failedInRow: z.number(),
   failedInRowAtLeast: z.boolean(),

@@ -78,6 +78,7 @@ const POLLS: readonly AutomationPollView[] = [
 ];
 
 const [LAST] = POLLS;
+const LAST_TASK = POLLS.find((one) => one.started.length > 0);
 
 const ISSUES: AutomationView = {
   name: "issues",
@@ -100,6 +101,7 @@ const ISSUES: AutomationView = {
   failedInRow: 0,
   failedInRowAtLeast: false,
   ...(LAST !== undefined && { lastPoll: LAST }),
+  ...(LAST_TASK !== undefined && { lastTask: LAST_TASK }),
 };
 
 const REVIEWS: AutomationView = {

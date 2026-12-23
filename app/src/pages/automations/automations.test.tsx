@@ -51,7 +51,7 @@ test("the list has every automation of the files: what fires it, its last poll a
   const issues = card("Issues labelled factory");
   expect(issues.textContent).toContain("Poll · every 5m");
   expect(issues.textContent).toContain(
-    "Last poll: 2m ago · 3 items · 0 new · started 0 · refused 1",
+    "Last task: 7m ago · 1 new · started #88",
   );
   expect(issues.textContent).toContain("Next: In 3m");
   expect(issues.textContent).toContain("automations/issues/automation.md");

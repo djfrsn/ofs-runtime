@@ -121,21 +121,33 @@ test("the last poll and the next one, or why there is none", () => {
     value: "Never",
   });
   // Where the poll started a task, the design's word and the key it was started for.
-  expect(lastWords({ ...AUTOMATION, lastPoll: POLL }, NOW)).toEqual({
-    label: "Last task",
-    value: "2m ago · 1 new · started a",
-  });
-  expect(
-    lastWords({ ...AUTOMATION, lastPoll: { ...POLL, started: [] } }, NOW),
-  ).toEqual({
+  const none = { ...POLL, started: [] };
+  expect(lastWords({ ...AUTOMATION, lastPoll: none }, NOW)).toEqual({
     label: "Last poll",
     value: "2m ago · 3 items · 1 new · started 0",
+  });
+  // A task was started by a poll that is kept, not the last one: when that was, and its key.
+  const earlier = {
+    ...POLL,
+    at: at(-600),
+    started: [
+      { key: "#88", taskId: "t-88" },
+      { key: "#89", taskId: "t-89" },
+    ],
+  };
+  expect(
+    lastWords({ ...AUTOMATION, lastPoll: none, lastTask: earlier }, NOW),
+  ).toEqual({
+    label: "Last task",
+    value: "10m ago · 1 new · started #88 and 1 more",
   });
   expect(
     lastWords(
       {
         ...AUTOMATION,
         lastPoll: { ...POLL, result: "failed", reason: "exit 3" },
+        // A failed last poll is said before the task an earlier one started.
+        lastTask: earlier,
       },
       NOW,
     ),

@@ -237,6 +237,29 @@ describe("GET /api/factory/<id>/automations/<name>", () => {
     expect((await http(port, base)).body).not.toContain(dir);
   });
 
+  it("serves the newest kept poll that started a task beside the last poll", async () => {
+    const { base, port, writer } = await open();
+    const inbox = async () =>
+      (await json<AutomationsResponse>(port, base)).automations.find(
+        ({ name }) => name === "inbox",
+      );
+    writer.recordPoll(poll(30), KEEP);
+    expect((await inbox())?.lastTask).toBeUndefined();
+    writer.recordPoll(
+      poll(20, { new: 1, started: [{ key: "a", taskId: "t-a" }] }),
+      KEEP,
+    );
+    writer.recordPoll(
+      poll(10, { new: 1, started: [{ key: "b", taskId: "t-b" }] }),
+      KEEP,
+    );
+    writer.recordPoll(poll(5), KEEP);
+    const now = await inbox();
+    expect(now?.lastPoll?.started).toEqual([]);
+    expect(now?.lastTask?.started.map(({ key }) => key)).toEqual(["b"]);
+    expect(now?.lastTask?.at).toBe(poll(10).at);
+  });
+
   it("names no path of this machine in what a poll's command printed, wherever the path leads", async () => {
     const { base, port, writer } = await open();
     writer.recordPoll(
@@ -249,6 +272,8 @@ describe("GET /api/factory/<id>/automations/<name>", () => {
           "cache=~/.cache/list C:\\Users\\someone\\list.log",
           "see https://example.test/a/b and source/list.mjs",
           "path:/etc/list.conf",
+          "at file:///opt/tools/list.mjs:12:3",
+          "3 / 4 done",
         ].join("\n"),
         refused: [{ key: "a", reason: "locked by /run/lock/a.lock" }],
       }),
@@ -261,8 +286,10 @@ describe("GET /api/factory/<id>/automations/<name>", () => {
       [
         "at list (<path>)",
         "cache=<path> <path>",
-        "see https://example.test/a/b and source/list.mjs",
+        "see https:<path> and source/list.mjs",
         "path:<path>",
+        "at file:<path>",
+        "3 / 4 done",
       ].join("\n"),
     );
     expect(last?.refused).toEqual([{ key: "a", reason: "locked by <path>" }]);
