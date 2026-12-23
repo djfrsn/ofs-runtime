@@ -109,9 +109,23 @@ function whereOf(fields: ProposalRecordFields): ImproveWhereView {
   return { kind: "none" };
 }
 
+/** How much stands behind a proposal, as its record holds it; nothing where it names no event. */
+function evidenceOf(
+  fields: ProposalRecordFields,
+): ImproveProposalRowView["evidence"] {
+  const { eventIds, signals } = fields.pattern;
+  if (eventIds.length === 0) return undefined;
+  const tasks = new Set(
+    signals.map(({ taskId }) => taskId).filter((id) => id !== ""),
+  );
+  return { signals: eventIds.length, tasks: tasks.size };
+}
+
 function rowOf(record: ProposalView): ImproveProposalRowView {
   const fields = readProposalRecord(record);
+  const evidence = evidenceOf(fields);
   return {
+    ...(evidence !== undefined && { evidence }),
     id: fields.id,
     state: record.current,
     pattern: { id: fields.pattern.id, label: fields.pattern.label },
