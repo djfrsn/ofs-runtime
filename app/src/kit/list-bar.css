@@ -119,6 +119,15 @@
   transition: none;
 }
 
+/* On a pressed button the lighter ink of its name would not hold. */
+.ofs-filter-button:not([aria-disabled="true"]):is(
+  :active,
+  [data-force="pressed"] *
+)
+> .ofs-filter-name {
+  color: var(--ofs-ink-400);
+}
+
 .ofs-filter-button[aria-disabled="true"],
 .ofs-filter-button[aria-disabled="true"] > * {
   color: var(--ofs-ink-disabled);

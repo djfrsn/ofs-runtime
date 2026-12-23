@@ -92,7 +92,10 @@ describe.each(["light", "dark"] as const)("opened in place (%s)", (scheme) => {
     await on(
       "/workbench/shell?state=tasks/one-of-each",
       async (page) => {
-        await page.getByRole("button", { name: "New task" }).click();
+        await page
+          .locator("main")
+          .getByRole("button", { name: "New task" })
+          .click();
         const popover = page.getByRole("dialog", { name: "New task" });
         await popover.waitFor();
         await expect
@@ -276,7 +279,9 @@ it.each(["one-of-each", "no-match", "chosen", "no-task"])(
   async (state) => {
     await on(`/workbench/shell?state=tasks/${state}`, async (page) => {
       await page.getByRole("tablist", { name: "Tasks by state" }).waitFor();
-      const start = page.getByRole("button", { name: /^(New|Start a) task$/ });
+      const start = page
+        .locator("main")
+        .getByRole("button", { name: /^(New|Start a) task$/ });
       if ((await start.count()) > 0) {
         await start.click();
         await page.getByRole("dialog", { name: "New task" }).waitFor();
@@ -364,13 +369,13 @@ async function onChanging(
   body: (page: Page, now: () => void) => Promise<void>,
 ): Promise<void> {
   let changed = false;
+  let live: Promise<unknown> = Promise.resolve();
   await on(
     `/${factory("storefront")}/tasks`,
     async (page) => {
       await page.locator(ROWS).first().waitFor();
-      await expect
-        .poll(() => page.locator(".shell-live").innerText())
-        .toMatch(/Live/);
+      // The page says nowhere that it is live: the stream has answered.
+      await live;
       await settled(page);
       await body(page, () => {
         changed = true;
@@ -379,6 +384,11 @@ async function onChanging(
     },
     {
       before: async (page) => {
+        live = page.waitForResponse((response) =>
+          (response.headers()["content-type"] ?? "").startsWith(
+            "text/event-stream",
+          ),
+        );
         await page.route("**/api/tasks?*", async (route) => {
           const response = await route.fetch();
           const tasks: TasksResponse = await response.json();
