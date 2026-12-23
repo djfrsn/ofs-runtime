@@ -11,6 +11,7 @@ import type {
   ImproveResponse,
   TaskResponse,
 } from "../../src/ui/server/api-types.js";
+import type { FactoryFilesResponse } from "../../src/ui/server/api/files-types.js";
 import {
   http,
   json,
@@ -138,6 +139,24 @@ describe("no answer names a folder of this machine", () => {
       found.push(...(await pathsIn(`/api/numbers?factory=${id}`)));
       found.push(...(await pathsIn(`/api/measure?factory=${id}`)));
     }
+    expect(found).toEqual([]);
+  });
+
+  it("the files of every factory, and the text of each", async () => {
+    const found: string[] = [];
+    let texts = 0;
+    for (const { id } of factories()) {
+      const listing = `/api/factory/${id}/files`;
+      found.push(...(await pathsIn(listing)));
+      for (const { name } of (await json<FactoryFilesResponse>(port, listing))
+        .files) {
+        const one = `/api/factory/${id}/file?name=${encodeURIComponent(name)}`;
+        found.push(...(await pathsIn(one)));
+        texts += 1;
+      }
+    }
+    // What this is about is in the fixture: files a request could name.
+    expect(texts).toBeGreaterThan(factories().length);
     expect(found).toEqual([]);
   });
 

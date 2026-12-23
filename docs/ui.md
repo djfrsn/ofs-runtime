@@ -76,8 +76,8 @@ runner is online, which opens what that means and the command that starts one; t
 version. While the page does not hear of changes it says so there ("Paused since 10:42 · retrying").
 
 **Drawn and not built yet.** These are where the design has them, greyed, with the tooltip "Not
-built yet", and lead nowhere: the search beside the Dashboard, and in every factory Workers,
-Automations, Scorers and Factory definition.
+built yet", and lead nowhere: the search beside the Dashboard, and in every factory
+Automations.
 
 The frame reads two routes of its own besides `/api/overview`, both only after the overview has
 answered, so nothing new is asked before the frame is drawn: `GET /api/frame` (the version, the
@@ -465,6 +465,8 @@ shows under the number):
 | …criteria added | Single criteria such answers added (criteriaOps with op add). An answer in a log written before criteriaOps existed counts every criterion it carries as added. |
 | …criteria removed | Single criteria such answers removed (criteriaOps with op remove). An answer in a log written before criteriaOps existed counts every criterion in force before it as removed. |
 | …criteria changed | Single criteria such answers gave a new text and left their id (criteriaOps with op change). |
+| Decisions recorded | Decisions the request did not settle, as the task’s stages recorded them: the entries of outputs.decisions of every output.accepted marked decisions, summed over the tasks in the range; the mean is that sum divided by the tasks in the range, a task that recorded none included. |
+| …named in an answer | Recorded decisions that a later gate.answered of the same task named by id (D1, D2, ...) in its text, each counted once however often it was named. |
 | Kickbacks | edge.chosen events marked kickback: an edge that followed a gate answer and sent the work back, to a stage the task had already passed or after an answer its gate declares as a rework. |
 | Retries | task.retried events: a person made a failed task runnable again. |
 | Cancels | task.cancelled events: a person stopped a task. |
@@ -761,6 +763,12 @@ The control room is a read-only window for the person at this computer. What it 
 - **Reads a factory's files only to draw its map**, with the loader and resolver a run uses, and
   **offline**: a git component source is read from its cache or reported, never fetched, and
   nothing is written. No absolute path of this machine is ever in a response.
+- **Sends a factory's own files as text, by the names of a listing**
+  ([the file route](ui/definition.md#the-file-route)). The listing is what the loader reads to
+  build the factory and the prompt files its blueprint names. A request names a file by its name
+  in that listing and never composes a path: any other name, `..`, an absolute path and a symlink
+  are the same 404. A file over 256 KiB or one that is not UTF-8 text is refused, and the page
+  draws the text as text.
 - **Reads the improve loop through its own read functions** (`improveReport`, `listProposals` in
   `src/improve/read.ts`): the event log, the factory's `x-ofs.improve` (parsed, not resolved) and
   the proposal records under `$OFS_HOME`. It reaches no module that starts a proposal session or

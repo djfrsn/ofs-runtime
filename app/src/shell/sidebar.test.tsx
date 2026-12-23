@@ -78,14 +78,14 @@ test("a factory's pages are drawn in the design's order, each with its count; on
     ["New task", `${shop}/new-task`],
     ["Tasks2 tasks wait for you", `${shop}/tasks`],
     ["Blueprint", `${shop}/blueprint`],
-    ["Workers", "true"],
+    ["Workers", `${shop}/workers`],
     ["Automations", "true"],
     ["Scorers", `${shop}/scorers`],
     ["Self-improvement1 proposal to answer", `${shop}/improvement`],
     ["Benchmarks", `${shop}/benchmarks`],
     ["Metrics", `${shop}/metrics`],
     ["Quality from the plugin example.qa", `${shop}/views/example.qa/quality`],
-    ["Factory definition", "true"],
+    ["Factory definition", `${shop}/definition`],
     ["Factory settings", `${shop}/settings`],
   ]);
   expect(item(/Quality/).getAttribute("aria-current")).toBe("page");
@@ -106,7 +106,7 @@ test("a factory's pages are drawn in the design's order, each with its count; on
 test("what is not built says so, and takes the reader nowhere", async () => {
   const opened = await open("live");
   const before = at(opened);
-  const off = pages().getByRole("button", { name: "Workers" });
+  const off = pages().getByRole("button", { name: "Automations" });
   fireEvent.click(off);
   fireEvent.focus(off);
   await pass();

@@ -48,6 +48,11 @@ export class BlueprintIndex {
     return scope;
   }
 
+  /** Every stage of the blueprint, nested ones included. */
+  allStages(): Stage[] {
+    return [...this.stages.values()].map((entry) => entry.stage);
+  }
+
   hasStage(name: string): boolean {
     return this.stages.has(name);
   }

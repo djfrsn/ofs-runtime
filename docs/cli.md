@@ -937,6 +937,12 @@ field is absent while no answer changed the criteria. It is read from the task's
 again with each replacement; it is read as it is, each replacement as "all removed, these
 added".
 
+A task whose stage records decisions ([`execution.md`](execution.md#recorded-decisions)) lists
+the open ones, with their ids, under the question of its gates in `ofs gates` and `ofs show`.
+`ofs show` prints every one under `decisions:`, with who made it, the decision that replaced it
+and the gates whose answer named it; `--json` has them as `decisions`. To have one changed, name
+its id in `--text` with an answer that sends the task back.
+
 In a task with a proof plan, an answer that changes the criteria sends the task through its
 plan stage first, in place of the stage the answer's edge names, so that a new plan is made and
 approved under the criteria in force before any proof runs again
@@ -1786,6 +1792,36 @@ refused: over-rows.view.json
 ```
 
 ### `ofs plugin <command>`: install, enable and check plugins, see [`plugins.md`](plugins.md)
+
+### `ofs plugin records --factory <factory> [<plugin>] [--task <task>] [--limit <n>] [--json]`
+
+Lists the [records](plugins.md#what-a-plugin-may-answer) plugins handed the host for a factory,
+newest first by the record's own time, and among equal times the last stored first. It reads only,
+starts no plugin, and an agent may run it. `<plugin>` is the id of a plugin that is installed or, when
+it was uninstalled without `--purge`, still has records in this factory. `--task` is the id of a
+task; with both, a record has to match both.
+
+Each record is one line: its time, the plugin's id, the task's id, the kind, the status, the text
+and, when it has one, the link. In a terminal the text is cut to what the width leaves it, but never
+to less than 20 cells (a wide character takes two); the link is not cut. When the output is not a terminal nothing is cut.
+Text, kind and link are the plugin's words: white space in the text becomes single spaces, and every
+other control or format character is shown as `�`, so none reaches the terminal.
+
+At most 50 records are listed, or `--limit` of them; when there are more, the last line says how
+many. With `--json` it prints one document,
+`{"factory": {"id", "name"}, "total", "records": [{"plugin", "storedAt", "record"}]}`, with every
+field of each record as it was kept. The limit holds there too: `total` is how many records matched
+in all, so when it is more than `records` holds, ask for a `--limit` that high.
+
+Exit 0 when the records were read, also when there are none, which it says in one line; 2 for an
+unknown factory, a plugin that is neither installed nor has records in this factory, or a `--limit`
+that is not a whole number of at least 1.
+
+```console
+$ ofs plugin records --factory work --limit 1
+2026-12-22T09:30:00.000Z  example.hello  t-k3m9qa  hello.ended  good  hello from work: the task completed
+11 more not shown; show all with: --limit 12
+```
 
 ### `ofs improve --report [--factory F] [--task <id>] [--since <time>] [--include-unvalidated] [--json]`
 
