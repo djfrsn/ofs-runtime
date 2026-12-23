@@ -96,7 +96,7 @@ function commandEnded(p: Payload, what: string): EventRow {
   };
 }
 
-export const SAYS_WORK: Readonly<Record<string, Say>> = {
+export const SAYS_WORK = {
   "session.started": (p) =>
     plain(
       "worker",
@@ -353,4 +353,4 @@ export const SAYS_WORK: Readonly<Record<string, Say>> = {
       { code: str(p["file"]) ?? "" },
       ` ${str(p["change"]) ?? "changed"}`,
     ),
-};
+} satisfies Readonly<Record<string, Say>>;

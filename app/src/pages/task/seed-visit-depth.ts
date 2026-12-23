@@ -7,7 +7,7 @@ import { EVENTS, type Listed, listed } from "./seed-visit-events.ts";
 import { at, MINUTE } from "./seed-visit-time.ts";
 
 export const count = (events: readonly Listed[]) => {
-  const counts: Record<VisitEventKind, number> = {
+  const counts = {
     turns: 0,
     checks: 0,
     permissions: 0,
@@ -16,7 +16,7 @@ export const count = (events: readonly Listed[]) => {
     errors: 0,
     runtime: 0,
     other: 0,
-  };
+  } satisfies Record<VisitEventKind, number>;
   for (const { kind } of events) counts[kind] += 1;
   return counts;
 };

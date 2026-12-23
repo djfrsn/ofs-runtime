@@ -2,6 +2,7 @@
 import type { ActivityTone, Word } from "../../kit/activity.tsx";
 import type { RecordIconName } from "../../kit/record-icon.tsx";
 import type { ListedEventData } from "./depth-reads.ts";
+import { z } from "zod";
 import { durationText } from "./words.ts";
 
 /** A text of an event that is asked for when a person wants it. */
@@ -23,16 +24,34 @@ export interface EventRow {
   readonly texts?: readonly EventText[];
 }
 
-export type Payload = Readonly<Record<string, unknown>>;
+const Fields = z.record(z.string(), z.unknown());
+const Text = z.string().min(1);
+const Count = z.number();
+const Items = z.array(z.unknown());
 
-export const str = (value: unknown): string | undefined =>
-  typeof value === "string" && value !== "" ? value : undefined;
-export const num = (value: unknown): number | undefined =>
-  typeof value === "number" && Number.isFinite(value) ? value : undefined;
+/** What an event carries, as the log holds it: each kind reads the fields it knows. */
+export type Payload = Readonly<z.infer<typeof Fields>>;
+
+const NOTHING: Payload = {};
+
+export const str = (value: unknown) => Text.safeParse(value).data;
+export const num = (value: unknown) => Count.safeParse(value).data;
 export const obj = (value: unknown): Payload =>
-  typeof value === "object" && value !== null ? (value as Payload) : {};
+  Fields.safeParse(value).data ?? NOTHING;
 export const list = (value: unknown): readonly unknown[] =>
-  Array.isArray(value) ? value : [];
+  Items.safeParse(value).data ?? [];
+
+/** What a row is said with: words as they are, and words with a look. */
+export type Said = string | Word;
+
+const SaidWord = z.union([
+  z.string().transform((text): Word => ({ text })),
+  z.custom<Word>(),
+]);
+
+/** Each part as a word of the row. */
+export const worded = (...said: readonly (Said | undefined)[]): Word[] =>
+  said.filter((part) => part !== undefined).map((part) => SaidWord.parse(part));
 
 /** A commit as a row names it. */
 export const shortCommit = (commit: string) => commit.slice(0, 7);
@@ -60,17 +79,17 @@ export function sizeText(bytes: number): string {
   return `${Math.round((bytes / 1024 / 1024) * 10) / 10} MB`;
 }
 
+const TextRef = z.union([
+  z.string().transform((preview) => ({ size: undefined, preview })),
+  z.object({
+    size: z.number().optional().catch(undefined),
+    preview: z.string().min(1).optional().catch(undefined),
+  }),
+]);
+
 /** A text of the log as the server lists it: its size, and its first words. */
-export function textRef(value: unknown): { size?: number; preview?: string } {
-  if (typeof value === "string") return { preview: value };
-  const ref = obj(value);
-  const size = num(ref["size"]);
-  const preview = str(ref["preview"]);
-  return {
-    ...(size === undefined ? {} : { size }),
-    ...(preview === undefined ? {} : { preview }),
-  };
-}
+export const textRef = (value: unknown) =>
+  TextRef.safeParse(value).data ?? { size: undefined, preview: undefined };
 
 export const text = (
   label: string,
@@ -107,19 +126,19 @@ export const who = (p: Payload) =>
 
 export const plain = (
   icon: RecordIconName,
-  ...words: (Word | undefined)[]
+  ...words: (Said | undefined)[]
 ): EventRow => ({
   icon,
   tone: "plain",
-  words: words.filter((word) => word !== undefined),
+  words: worded(...words),
 });
 export const failed = (
   icon: RecordIconName,
-  ...words: (Word | undefined)[]
+  ...words: (Said | undefined)[]
 ): EventRow => ({ ...plain(icon, ...words), tone: "fail" });
 export const good = (
   icon: RecordIconName,
-  ...words: (Word | undefined)[]
+  ...words: (Said | undefined)[]
 ): EventRow => ({ ...plain(icon, ...words), tone: "ok" });
 
 export type Say = (p: Payload, event: ListedEventData) => EventRow;

@@ -51,11 +51,14 @@ export function checkGlance(check: VisitData["checks"][number]): string {
     : "passed";
 }
 
-/** The requests of a visit in one line: the first that was denied, or that none was. */
-function deniedGlance(depth: VisitDepthData): {
+/** One line of the glance: its words, and the identifier after them. */
+interface Glanced {
   readonly text: string;
   readonly tail?: string;
-} {
+}
+
+/** The requests of a visit in one line: the first that was denied, or that none was. */
+function deniedGlance(depth: VisitDepthData): Glanced {
   const first = depth.permissions.find(({ decision }) => decision === "denied");
   if (depth.denied === 0 || first === undefined)
     return {

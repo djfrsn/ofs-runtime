@@ -59,27 +59,31 @@ const seen = (
   to: number | undefined,
   summary: string | undefined,
   other: Partial<StageVisitView> = {},
-): StageVisitView => ({
-  stage: name,
-  visit: 1,
-  startedAt: at(from),
-  ...(to === undefined ? {} : { endedAt: at(to) }),
-  worker: name === "research" ? "researcher" : "lifecycle-worker",
-  adapter: "claude-code",
-  model: "opus",
-  checks: [],
-  cost: madeUpCost(0.12, { inputTokens: 61_000, outputTokens: 4_200 }),
-  turns: 3,
-  attempts: [
-    {
-      attempt: 1,
-      startedAt: at(from),
-      ...(to === undefined ? {} : { endedAt: at(to), outcome: "accepted" }),
-      ...(summary === undefined ? {} : { summary }),
-    },
-  ],
-  ...other,
-});
+): StageVisitView => {
+  const attempt: NonNullable<StageVisitView["attempts"]>[number] = {
+    attempt: 1,
+    startedAt: at(from),
+  };
+  const visit: StageVisitView = {
+    stage: name,
+    visit: 1,
+    startedAt: at(from),
+    worker: name === "research" ? "researcher" : "lifecycle-worker",
+    adapter: "claude-code",
+    model: "opus",
+    checks: [],
+    cost: madeUpCost(0.12, { inputTokens: 61_000, outputTokens: 4_200 }),
+    turns: 3,
+    attempts: [attempt],
+  };
+  if (to !== undefined) {
+    visit.endedAt = at(to);
+    attempt.endedAt = at(to);
+    attempt.outcome = "accepted";
+  }
+  if (summary !== undefined) attempt.summary = summary;
+  return { ...visit, ...other };
+};
 
 const IMPLEMENT = seen(
   "implement",
@@ -144,12 +148,12 @@ const DONE = task("t-depth1", {
   durationMs: 46 * MINUTE * 1000,
 });
 
-const visitPath = (task: string, n: number) => `/api/task/${task}/visit/${n}`;
+const visitPath = (id: string, n: number) => `/api/task/${id}/visit/${n}`;
 
 /** The pages of a visit's events as the page asks for them: all but the runtime's, 100 at a time. */
 function pages(
   path: string,
-  events: readonly Listed[],
+  events: readonly Omit<Listed, "kind">[],
   kind?: string,
 ): [string, object][] {
   const out: [string, object][] = [];
@@ -161,8 +165,8 @@ function pages(
     const search = new URLSearchParams({
       after: String(after),
       limit: "100",
-      ...(kind === undefined ? {} : { kind }),
-    }).toString();
+    });
+    if (kind !== undefined) search.set("kind", kind);
     out.push([
       `${path}?${search}`,
       { events: some, next, done: from + 100 >= events.length },
@@ -192,9 +196,7 @@ const answersOf = (id: string): [string, object][] => [
   // All the events of the task, as the older route lists them: they carry no kind.
   ...pages(
     `/api/task/${id}/events`,
-    [...EVENTS, ...REVIEW_EVENTS].map(
-      ({ kind: _kind, ...event }) => event,
-    ) as never,
+    [...EVENTS, ...REVIEW_EVENTS].map(({ kind: _kind, ...event }) => event),
   ),
   // Each event as it is stored. The output of the check that failed would be markup, were it drawn as that.
   ...EVENTS.map(({ kind: _kind, ...event }): [string, object] => [

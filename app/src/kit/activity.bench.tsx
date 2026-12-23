@@ -42,7 +42,11 @@ const rows = (surface: string) => (
       icon="implement"
       tone="stage"
       hue="implement"
-      words={["Stage", { code: "implement" }, "entered · visit 1"]}
+      words={[
+        { text: "Stage" },
+        { code: "implement" },
+        { text: "entered · visit 1" },
+      ]}
       actions={actions(`the event of 09:46:10, on ${surface}`)}
     />
     <ActivityRow
@@ -112,7 +116,7 @@ const rows = (surface: string) => (
       icon="stage"
       tone="plain"
       from="plugin"
-      words={[UNBROKEN, { quiet: LONG }]}
+      words={[{ text: UNBROKEN }, { quiet: LONG }]}
       actions={actions(`the event of 10:07:15, on ${surface}`)}
     />
   </ActivityRows>
