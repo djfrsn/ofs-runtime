@@ -4,21 +4,22 @@
  * changes nothing: what the design has and the control room cannot do yet is drawn off.
  */
 import { useQuery } from "@tanstack/react-query";
-import { Card, Section } from "../../kit/card.tsx";
-import { OffFilter } from "../../kit/choices.tsx";
+import type { ReactNode } from "react";
+import { Card } from "../../kit/card.tsx";
+import { FilterSign, OffFilter } from "../../kit/choices.tsx";
 import { Command } from "../../kit/command.tsx";
 import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
-import { Facts } from "../../kit/facts.tsx";
-import { Icon } from "../../kit/icon.tsx";
 import { Kpi } from "../../kit/kpi.tsx";
+import { FootCard } from "../../kit/notice.tsx";
 import { Grid, Item, Row, Stack } from "../../kit/layout.tsx";
 import { CardNote, CardWords, LinkCard } from "../../kit/link-card.tsx";
+import { Group, Panel } from "../../kit/panel.tsx";
 import { Sparkline } from "../../kit/sparkline.tsx";
-import { Hint, Text } from "../../kit/text.tsx";
+import { Hint } from "../../kit/text.tsx";
 import { ThingHead } from "../../kit/thing-head.tsx";
 import { Trend } from "../../kit/trend.tsx";
 import { useServices } from "../../shell/services.ts";
-import { Off, Split } from "../measure/parts.tsx";
+import { Off } from "../measure/parts.tsx";
 import { placeOf, useNarrow } from "../measure/search.ts";
 import { percentWords } from "../measure/words.ts";
 import type { Crumb, PageProps } from "../registry.ts";
@@ -70,18 +71,15 @@ export function crumbs({ factory, rest = HERE }: PageProps): readonly Crumb[] {
 const Filters = () => (
   <Row apart>
     <Row gap="small">
-      <Facts look="note">
-        <Icon name="funnel" />
-      </Facts>
+      <FilterSign />
       <OffFilter name="Repo" value="All" about="filters by repository" />
       <OffFilter name="Automation" value="All" about="filters by automation" />
       <OffFilter name="Worker" value="All" about="filters by worker" />
     </Row>
-    <Off
-      text="Last 12 weeks"
+    <OffFilter
+      value="Last 12 weeks"
       about="chooses the time the numbers are of"
       icon="clock"
-      after="open"
     />
   </Row>
 );
@@ -89,7 +87,8 @@ const Filters = () => (
 function Totals({ data }: { readonly data: ScorersData }) {
   const narrow = useNarrow();
   const totals = totalsOf(data);
-  const { lowest, passRate, validated, labelled, scorers } = totals;
+  const { lowest, passRate, validated, labelled, scorers, over } = totals;
+  const time = over === "all time" ? "of all time" : `of the last ${over}`;
   const of = scorers === 1 ? "1 scorer" : `${scorers} scorers`;
   const scored = data.tasksScored;
   return (
@@ -98,7 +97,7 @@ function Totals({ data }: { readonly data: ScorersData }) {
         <Card>
           <Kpi
             label="Overall pass rate"
-            info="The share of all verdicts of the last 12 weeks that passed, over every scorer."
+            info={`The share of all verdicts ${time} that passed, over every scorer.`}
             value={passRate === null ? null : percentWords(passRate)}
             note={
               scored === undefined
@@ -112,9 +111,13 @@ function Totals({ data }: { readonly data: ScorersData }) {
         <Card>
           <Kpi
             label="Tasks evaluated"
-            info="How many tasks any scorer scored in the last 12 weeks."
+            info={`How many tasks any scorer scored: ${time}.`}
             value={scored === undefined ? null : scored.toLocaleString("en-US")}
-            note="Scored by any scorer in 12 weeks"
+            note={
+              scored === undefined
+                ? "The server does not count the tasks"
+                : `Scored by any scorer in ${over}`
+            }
           />
         </Card>
       </Item>
@@ -191,22 +194,14 @@ function ScorerCard(props: {
   );
 }
 
-const Aside = ({ text }: { readonly text: string }) => (
-  <Facts look="note">{text}</Facts>
-);
-
 function PassRates({ data }: { readonly data: ScorersData }) {
   const { times, series } = weeklyTrend(data.scorers);
   return (
-    <Section
+    <Panel
       title="Pass rate by scorer"
-      look="list"
-      under={
-        <Facts look="note">
-          Weekly. Built-in scorers are solid lines, custom scorers dashed.
-        </Facts>
-      }
-      action={<Facts look="note">Last 12 weeks</Facts>}
+      under="Weekly. Built-in scorers are solid lines, custom scorers dashed."
+      action="Last 12 weeks"
+      close
     >
       <Trend
         title="Pass rate by scorer"
@@ -220,33 +215,34 @@ function PassRates({ data }: { readonly data: ScorersData }) {
             : "The server does not give the weeks"
         }
       />
-    </Section>
+    </Panel>
   );
 }
 
-function List(props: { readonly factory: string; readonly data: ScorersData }) {
+/** The numbers and the chart: closer to each other than the groups of cards under them are. */
+const Over = ({ data }: { readonly data: ScorersData }) => (
+  <Stack>
+    <Filters />
+    <Totals data={data} />
+    <PassRates data={data} />
+  </Stack>
+);
+
+function Groups(props: {
+  readonly factory: string;
+  readonly data: ScorersData;
+}) {
   const { factory, data } = props;
   const narrow = useNarrow();
   return (
-    <Stack>
-      <Filters />
-      <Totals data={data} />
-      <PassRates data={data} />
-      <Section
-        title="Built-in"
-        look="group"
-        beside={<Aside text="Ship with every factory" />}
-      >
+    <>
+      <Group title="Built-in" note="Ship with every factory">
         <Hint
           text="No scorer ships with a factory yet"
           detail="Not built yet: every scorer is a file of the factory."
         />
-      </Section>
-      <Section
-        title="Custom"
-        look="group"
-        beside={<Aside text="Defined in this factory's repository" />}
-      >
+      </Group>
+      <Group title="Custom" note="Defined in this factory's repository">
         <Grid columns={narrow ? 1 : 3}>
           {data.scorers.map((scorer, index) => (
             <Item key={scorer.slug}>
@@ -258,37 +254,29 @@ function List(props: { readonly factory: string; readonly data: ScorersData }) {
             </Item>
           ))}
         </Grid>
-      </Section>
-      <Section
+      </Group>
+      <Group
         title="Judges"
-        look="group"
-        beside={
-          <Aside text="Scorers other features ask for a verdict. Not in the pass-rate chart." />
-        }
+        note="Scorers other features ask for a verdict. Not in the pass-rate chart."
       >
         <Hint
           text="No feature asks a scorer for a verdict yet"
           detail="Not built yet."
         />
-      </Section>
-      <Card look="line">
-        <Split>
-          <Facts look="note">
-            <Icon name="file" />
-          </Facts>
-          <Text
-            look="note"
-            text="Scorer definitions live in scorers/<slug>/scorer.md in the factory's repository. They are read-only here; change them in your editor and the next sampled task uses the new rubric."
-          />
+      </Group>
+      <FootCard
+        icon="file"
+        text="Scorer definitions live in scorers/<slug>/scorer.md in the factory's repository. They are read-only here; change them in your editor and the next sampled task uses the new rubric."
+        action={
           <Off
             text="Open scorers/ in editor"
             about="opens the folder of the scorers"
             icon="outside"
-            size="large"
+            size="full"
           />
-        </Split>
-      </Card>
-    </Stack>
+        }
+      />
+    </>
   );
 }
 
@@ -297,9 +285,17 @@ const NewScorer = () => (
     text="New scorer"
     about="writes a scorer's file"
     look="primary"
-    size="large"
+    size="full"
     icon="add"
   />
+);
+
+/** The page's own head, and what follows it at once. */
+const Head = (props: { readonly children?: ReactNode }) => (
+  <Stack>
+    <ThingHead title={TITLE} about={ABOUT} action={<NewScorer />} />
+    {props.children}
+  </Stack>
 );
 
 const NoScorer = () => (
@@ -320,11 +316,11 @@ function Shown(props: {
     return <Detail factory={factory} data={data} slug={slug} />;
   return (
     <Stack gap="large">
-      <ThingHead title={TITLE} about={ABOUT} action={<NewScorer />} />
+      <Head>{data.scorers.length > 0 && <Over data={data} />}</Head>
       {data.scorers.length === 0 ? (
         <NoScorer />
       ) : (
-        <List factory={factory} data={data} />
+        <Groups factory={factory} data={data} />
       )}
     </Stack>
   );
@@ -338,7 +334,7 @@ export function Page({ factory, rest = HERE }: PageProps) {
   if (known === undefined && isError)
     return (
       <Stack gap="large">
-        <ThingHead title={TITLE} about={ABOUT} action={<NewScorer />} />
+        <Head />
         <Unavailable
           what="The server's answer about the scorers cannot be read."
           next="The page and the server may be of two versions. Stop the control room and start it again."

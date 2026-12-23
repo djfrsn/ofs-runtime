@@ -5,13 +5,13 @@
  * summary) is drawn where the board has it, off.
  */
 import { Button } from "../../kit/button.tsx";
-import { Card, Section } from "../../kit/card.tsx";
+import { Card } from "../../kit/card.tsx";
 import { Empty, ErrorNotice } from "../../kit/data-state.tsx";
 import { Fact, Facts } from "../../kit/facts.tsx";
 import { HeatLegend, Heatmap } from "../../kit/heatmap.tsx";
 import { Icon } from "../../kit/icon.tsx";
-import { KeyValue } from "../../kit/key-value.tsx";
 import { Grid, Item, Row, Stack } from "../../kit/layout.tsx";
+import { Group, Panel, PanelLines, Panels } from "../../kit/panel.tsx";
 import { StatusPill } from "../../kit/pill.tsx";
 import {
   RowFact,
@@ -109,37 +109,37 @@ const factsOf = (run: RunData): RunFact[] => [
   { label: "Trials per task", value: String(run.trialsPerTask) },
 ];
 
-const Words = () => {
-  const narrow = useNarrow();
-  return (
-    <Grid columns={narrow ? 1 : 8}>
-      <Item span={narrow ? 1 : 5}>
-        <Section title="Summary" look="list">
-          <Hint
-            text={NOT_BUILT}
-            detail="No summary of a run is written. Its report is the numbers on this page."
-          />
-        </Section>
-      </Item>
-      <Item span={narrow ? 1 : 3}>
-        <Section title="Additional recommendations" look="list">
-          <KeyValue
-            pairs={[
-              {
-                label: "Most efficient",
-                value: { type: "number", value: null },
-              },
-              {
-                label: "Lowest cost option",
-                value: { type: "number", value: null },
-              },
-            ]}
-          />
-        </Section>
-      </Item>
-    </Grid>
-  );
-};
+const Words = () => (
+  <Panels split="lead" narrow={useNarrow()}>
+    <Panel title="Summary" look="snug">
+      <Hint
+        text={NOT_BUILT}
+        detail="No summary of a run is written. Its report is the numbers on this page."
+      />
+    </Panel>
+    <Panel title="Additional recommendations" look="snug">
+      <PanelLines
+        lines={[
+          {
+            label: "Most efficient",
+            name: undefined,
+            value: undefined,
+            why: NOT_BUILT,
+          },
+          {
+            label: "Lowest cost option",
+            name: undefined,
+            value: undefined,
+            why: NOT_BUILT,
+          },
+        ]}
+      />
+    </Panel>
+  </Panels>
+);
+
+const countWords = (count: number, one: string) =>
+  `${count} ${count === 1 ? one : `${one}s`}`;
 
 /** The colour of a configuration by its place in the run: as the board has the first three. */
 const SERIES = [1, 3, 4, 2, 5, 6];
@@ -149,10 +149,10 @@ const seriesOf = (run: RunData, name: string) =>
 
 const CONFIGURATIONS: readonly RowsColumn[] = [
   { id: "name", label: "Configuration" },
-  { id: "correct", label: "Correctness", share: 16, end: true, sorted: true },
-  { id: "judge", label: "Judge", share: 11, end: true },
-  { id: "overall", label: "Overall", share: 12, end: true },
-  { id: "cost", label: "Avg cost", share: 14, end: true },
+  { id: "correct", label: "Correctness", share: 19.5, end: true, sorted: true },
+  { id: "judge", label: "Judge", share: 12, end: true },
+  { id: "overall", label: "Overall", share: 14.63, end: true },
+  { id: "cost", label: "Avg cost", share: 12.95, end: true },
 ];
 
 const score = (value: number | null, why: string) =>
@@ -231,36 +231,34 @@ function Compared({ run }: { readonly run: RunData }) {
     (a, b) => (b.codePassRate ?? -1) - (a.codePassRate ?? -1),
   );
   return (
-    <Grid columns={narrow ? 1 : 2}>
-      <Item>
-        <Section title="Task correctness vs average cost" look="list">
-          <Scatter
-            title="Task correctness vs average cost"
-            named="Configuration"
-            x={{
-              label: "Average cost per trial (local estimate)",
-              write: moneyWords,
-            }}
-            y={{ label: "Task correctness", write: scoreWords }}
-            top={1}
-            points={pointsOf(run)}
-            empty="No configuration has both a cost and a trial its checks decided"
-          />
+    <Panels split="even" narrow={narrow}>
+      <Panel title="Task correctness vs average cost" look="snug">
+        <Scatter
+          title="Task correctness vs average cost"
+          named="Configuration"
+          x={{
+            label: "Average cost per trial (local estimate)",
+            write: moneyWords,
+          }}
+          y={{ label: "Task correctness", write: scoreWords }}
+          top={1}
+          points={pointsOf(run)}
+          empty="No configuration has both a cost and a trial its checks decided"
+        />
+        {run.chart.omitted.length > 0 && (
           <Text look="note" text={omittedWords(run)} />
-        </Section>
-      </Item>
-      <Item>
-        <Section title="Configurations" look="list">
-          <Rows
-            label="Configurations"
-            columns={CONFIGURATIONS}
-            rows={ordered.map((one) => configurationRow(run, one))}
-            firstOpen={ordered.slice(0, 1).map((one) => one.name)}
-            empty="The report names no configuration"
-          />
-        </Section>
-      </Item>
-    </Grid>
+        )}
+      </Panel>
+      <Panel title="Configurations" look="snug" flush>
+        <Rows
+          label="Configurations"
+          columns={CONFIGURATIONS}
+          rows={ordered.map((one) => configurationRow(run, one))}
+          firstOpen={ordered.slice(0, 1).map((one) => one.name)}
+          empty="The report names no configuration"
+        />
+      </Panel>
+    </Panels>
   );
 }
 
@@ -271,12 +269,9 @@ function ByScorer({ run }: { readonly run: RunData }) {
     run.trialsPerTask === 1 ? "1 trial" : `${run.trialsPerTask} trials`;
   const timedOut = timedOutOf(run.cells.flatMap((cell) => cell.trials)) > 0;
   return (
-    <Section
+    <Group
       title="By scorer"
-      look="group"
-      beside={
-        <Facts look="note">Mean of {trials} per task and configuration</Facts>
-      }
+      note={`Mean of ${trials} per task and configuration`}
     >
       <Stack>
         <Grid columns={narrow ? 1 : 3}>
@@ -316,7 +311,7 @@ function ByScorer({ run }: { readonly run: RunData }) {
           text={`Task correctness is the share of trials the task's own checks passed; Judge, the share the judge${run.judgeModel === undefined ? "" : ` (${run.judgeModel})`} passed, whose verdicts are unvalidated. A dash: nothing decided the trials.`}
         />
       </Stack>
-    </Section>
+    </Group>
   );
 }
 
@@ -325,7 +320,6 @@ const Actions = ({ run }: { readonly run: RunData | undefined }) => (
   <>
     <Button
       look="ghost"
-      size="large"
       disabled={run === undefined}
       onClick={() =>
         run !== undefined && download(`${run.runId}.csv`, trialsCsv(run))
@@ -337,7 +331,7 @@ const Actions = ({ run }: { readonly run: RunData | undefined }) => (
     <Off
       text="Open trials"
       about="opens the tasks of the trials"
-      size="large"
+      size="full"
       icon="outside"
     />
     <RunPopover word="Re-run" suite={run?.suite.slug ?? "<suite>"} />
@@ -346,19 +340,21 @@ const Actions = ({ run }: { readonly run: RunData | undefined }) => (
 
 const Result = ({ run }: { readonly run: RunData }) => (
   <>
-    <RunCard
-      lead="Overall recommendation"
-      name={undefined}
-      why="No configuration is recommended yet: the numbers below are what was measured"
-      facts={factsOf(run)}
-      overall={{
-        label: "Overall",
-        value: undefined,
-        note: "No overall score is worked out yet",
-      }}
-    />
-    <Words />
-    <Compared run={run} />
+    <Stack>
+      <RunCard
+        lead="Overall recommendation"
+        name={undefined}
+        why="No configuration is recommended yet: the numbers below are what was measured"
+        facts={factsOf(run)}
+        overall={{
+          label: "Overall",
+          value: undefined,
+          note: "No overall score is worked out yet",
+        }}
+      />
+      <Words />
+      <Compared run={run} />
+    </Stack>
     <ByScorer run={run} />
   </>
 );
@@ -381,6 +377,7 @@ export function RunResult(props: {
         }}
         title={run?.runId ?? asked}
         mono
+        actionAt="top"
         action={<Actions run={run} />}
       >
         {run !== undefined && (
@@ -391,12 +388,11 @@ export function RunResult(props: {
               detail="The run wrote its report"
             />
             <Facts look="small">
-              <Fact value={String(run.tasks.length)} unit="tasks" />
+              <Fact label={countWords(run.tasks.length, "task")} />
               <Fact
-                value={String(run.configurations.length)}
-                unit="configurations"
+                label={countWords(run.configurations.length, "configuration")}
               />
-              <Fact value={String(run.trialsPerTask)} unit="trials each" />
+              <Fact label={`${countWords(run.trialsPerTask, "trial")} each`} />
             </Facts>
           </Row>
         )}

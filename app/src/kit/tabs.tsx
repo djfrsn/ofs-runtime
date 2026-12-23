@@ -22,7 +22,9 @@ export function Tabs(props: {
   readonly value: string;
   readonly onChange: (value: string) => void;
   /** `chips` are small, each with an edge: the groups of a list, in the head of its card. */
-  readonly look?: "underline" | "pill" | "chips";
+  readonly look?: "underline" | "pill" | "chips" | "page";
+  /** With `page`: the tabs of one thing of a page, a step lower and smaller. */
+  readonly of?: "thing";
 }) {
   const { label, items, value, onChange, look = "underline" } = props;
   return (
@@ -39,6 +41,7 @@ export function Tabs(props: {
         activateOnFocus
         className="kit-tabs"
         data-look={look}
+        data-of={props.of}
       >
         {items.map((item) => {
           const tab = (

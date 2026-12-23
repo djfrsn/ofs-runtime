@@ -21,19 +21,34 @@ export function ThingHead(props: {
   readonly about?: string | undefined;
   /** Lines under that: what is so of it. */
   readonly children?: ReactNode;
-  /** What stands at the end of the head. */
+  /** What stands at the end of the head: beside the title and its lines. */
   readonly action?: ReactNode;
+  /** The action stands at the head's top, beside the way back or the line over the title. */
+  readonly actionAt?: "top";
 }) {
   const { back, over, title, mono = false, beside, about, action } = props;
-  return (
-    <div className="ofs-thing-head">
+  const top = props.actionAt === "top" && action !== undefined;
+  const first = (
+    <>
       {back !== undefined && (
         <a className="ofs-thing-back" href={back.to}>
           <Icon name="back" size="small" />
           {back.text}
         </a>
       )}
-      {over}
+      {over !== undefined && <div className="ofs-thing-over">{over}</div>}
+    </>
+  );
+  return (
+    <div className="ofs-thing-head">
+      {top ? (
+        <div className="ofs-thing-first">
+          {first}
+          <div className="ofs-thing-action">{action}</div>
+        </div>
+      ) : (
+        first
+      )}
       <div className="ofs-thing-top">
         <div className="ofs-thing-words">
           <div className="ofs-thing-line">
@@ -45,9 +60,11 @@ export function ThingHead(props: {
           {about !== undefined && about !== "" && (
             <p className="ofs-thing-about">{about}</p>
           )}
-          {props.children}
+          {props.children !== undefined && (
+            <div className="ofs-thing-under">{props.children}</div>
+          )}
         </div>
-        {action !== undefined && (
+        {action !== undefined && !top && (
           <div className="ofs-thing-action">{action}</div>
         )}
       </div>

@@ -3,7 +3,7 @@
 .ofs-trend {
   display: grid;
   min-width: 0;
-  gap: var(--ofs-space-3);
+  gap: var(--ofs-space-4);
 }
 
 .ofs-trend-chips {
@@ -71,7 +71,11 @@
   display: grid;
   min-width: 0;
   grid-template-columns: var(--ofs-size-trend-ticks) minmax(0, 1fr);
-  row-gap: var(--ofs-space-2);
+  row-gap: calc(var(--ofs-space-2) - var(--ofs-border-width));
+}
+
+.ofs-trend-plot {
+  padding-right: var(--ofs-size-trend-end);
 }
 
 .ofs-trend-plot[data-ends] {
@@ -95,6 +99,7 @@
   font: var(--ofs-text-tick);
   font-variant-numeric: var(--ofs-numeric-in-place);
   transform: translateY(-50%);
+  white-space: nowrap;
 }
 
 .ofs-trend-field:focus-visible {
@@ -210,12 +215,14 @@
 
 .ofs-trend-times {
   position: relative;
-  height: var(--ofs-size-series-box);
+  height: var(--ofs-size-tick-line);
   grid-column: 2;
 }
 
 .ofs-trend-times > span {
   position: absolute;
+  top: 0;
+  line-height: var(--ofs-size-tick-line);
   color: var(--ofs-ink-quiet);
   font: var(--ofs-text-tick);
   font-variant-numeric: var(--ofs-numeric-in-place);

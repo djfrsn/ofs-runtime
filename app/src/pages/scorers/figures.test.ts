@@ -8,8 +8,8 @@ import {
   targetWords,
   totalsOf,
   unvalidatedWords,
-  weeklyChart,
-  weekName,
+  underOf,
+  weeklyTrend,
 } from "./figures.ts";
 import type { ScorerData, WeekData } from "./reads.ts";
 
@@ -140,8 +140,8 @@ test("a week without a verdict is a gap in the line, not a zero", () => {
   ).toEqual([50, null, 100]);
 });
 
-test("the chart has a line for each scorer with a verdict in the weeks", () => {
-  const chart = weeklyChart([
+test("the chart has a line for each scorer, in their order, and a gap where a week has no verdict", () => {
+  const chart = weeklyTrend([
     scorer(
       "up",
       weeks([
@@ -158,17 +158,35 @@ test("the chart has a line for each scorer with a verdict in the weeks", () => {
     ),
     scorer("old-server", undefined),
   ]);
-  expect(chart).toMatchObject({
-    kind: "line",
-    series: [{ label: "up", values: [50, 50] }],
-  });
-  expect(chart).toHaveProperty("categories.length", 2);
-  expect(weeklyChart([])).toMatchObject({ categories: [], series: [] });
+  expect(chart.times).toEqual(["Jan 1", "Jan 8"]);
+  expect(chart.series).toEqual([
+    { label: "up", values: [50, 50], dashed: true },
+    { label: "silent", values: [null, null], dashed: true },
+    { label: "old-server", values: [], dashed: true },
+  ]);
+  expect(weeklyTrend([])).toEqual({ times: [], series: [] });
 });
 
-test("a week is named by its day; a text that is no time is left", () => {
-  expect(weekName("2026-01-08T12:00:00.000Z")).toBe("Jan 8");
-  expect(weekName("soon")).toBe("soon");
+const verdict = (target: string) => ({
+  taskId: "t-one",
+  target,
+  passed: true,
+  label: "solid",
+  reason: "",
+});
+
+test("under a scored task: the worker or the stage its verdict is of, else the task's id", () => {
+  expect(underOf(verdict("worker implementer"))).toEqual({
+    label: "Worker:",
+    text: "implementer",
+    mono: true,
+  });
+  expect(underOf(verdict("stage review"))).toEqual({
+    label: "Stage:",
+    text: "review",
+    mono: true,
+  });
+  expect(underOf(verdict("task"))).toEqual({ text: "t-one", mono: true });
 });
 
 test("what a scorer scores and samples, in words", () => {

@@ -39,7 +39,7 @@
 .ofs-thing-words {
   display: grid;
   min-width: 0;
-  gap: var(--ofs-space-2);
+  gap: var(--ofs-size-fact-gap);
 }
 
 .ofs-thing-line {
@@ -77,4 +77,56 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--ofs-space-2);
+}
+
+/* The way back or the line over the title, and the action at its end: the title begins under both. */
+.ofs-thing-first {
+  display: flex;
+  width: 100%;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ofs-space-3) var(--ofs-space-4);
+}
+
+.ofs-thing-first + .ofs-thing-top {
+  margin-top: calc(var(--ofs-size-under-gap) - var(--ofs-space-4));
+}
+
+/* The way back stands a little further from the title than the title from its lines. */
+.ofs-thing-back + .ofs-thing-top {
+  margin-top: calc(var(--ofs-space-1) - var(--ofs-border-width));
+}
+
+.ofs-thing-under {
+  min-width: 0;
+  margin-top: var(--ofs-size-under-gap);
+}
+
+.ofs-thing-head .kit-pill {
+  min-height: var(--ofs-size-pill-small);
+}
+
+/* The line over the title: quiet words, and what chooses the thing, lower than a button. */
+.ofs-thing-over {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-nav-count);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-space-2);
+}
+
+.ofs-thing-over .kit-button {
+  min-height: var(--ofs-size-over-control);
+  padding: 0 var(--ofs-space-2);
+  font: var(--ofs-text-nav-count);
+  gap: var(--ofs-space-1);
+}
+
+/* With no line of what it is about, what stands under the title stands a little further off. */
+.ofs-thing-line + .ofs-thing-under {
+  margin-top: var(--ofs-space-1);
 }

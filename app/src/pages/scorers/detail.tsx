@@ -3,12 +3,13 @@
  * scored last and the proposals from them; and under Config what its file says.
  */
 import { useState } from "react";
-import { Card, Divider, Section } from "../../kit/card.tsx";
+import { Card } from "../../kit/card.tsx";
 import { Choices } from "../../kit/choices.tsx";
 import { Empty } from "../../kit/data-state.tsx";
 import { Fact, Facts } from "../../kit/facts.tsx";
 import { FileText } from "../../kit/file-text.tsx";
 import { Kpi } from "../../kit/kpi.tsx";
+import { Panel } from "../../kit/panel.tsx";
 import { Grid, Item, Stack } from "../../kit/layout.tsx";
 import { Rows, type RowsColumn, type RowsRow } from "../../kit/rows.tsx";
 import { Tabs } from "../../kit/tabs.tsx";
@@ -31,7 +32,7 @@ import type { ScorerData, ScorersData, VerdictData } from "./reads.ts";
 
 /** The verdict has no score, time or cost of its own yet: those columns hold a dash. */
 const VERDICTS: readonly RowsColumn[] = [
-  { id: "task", label: "Task", share: 33 },
+  { id: "task", label: "Task", share: 34.03 },
   { id: "result", label: "Result", share: 10.8 },
   { id: "score", label: "Score", share: 9.9 },
   { id: "label", label: "Classification", share: 20.5 },
@@ -51,8 +52,8 @@ const verdictRow = (factory: string, verdict: VerdictData): RowsRow => ({
       under: underOf(verdict),
     },
     result: verdict.passed
-      ? { text: "Pass", state: "ok", why: verdict.reason }
-      : { text: "Fail", state: "fail", why: verdict.reason },
+      ? { text: "Pass", state: "ok", bare: true, why: verdict.reason }
+      : { text: "Fail", state: "fail", bare: true, why: verdict.reason },
     score: { text: undefined, why: NOT_WITH_A_VERDICT },
     label: { text: verdict.label },
     time: { text: undefined, why: NOT_WITH_A_VERDICT },
@@ -116,14 +117,9 @@ function Trend({ scorer }: { readonly scorer: ScorerData }) {
   const weekly = scorer.weekly ?? [];
   const counted = weekly.every((week) => week.tasks !== undefined);
   return (
-    <Section
+    <Panel
       title="Trend"
-      look="list"
-      under={
-        <Facts look="note">
-          Weekly pass rate and the daily cost of running this scorer's observer
-        </Facts>
-      }
+      under="Weekly pass rate and the daily cost of running this scorer's observer"
       action={
         <Choices
           label="What the trend is of"
@@ -155,7 +151,7 @@ function Trend({ scorer }: { readonly scorer: ScorerData }) {
             : "No verdict in the last 12 weeks"
         }
       />
-    </Section>
+    </Panel>
   );
 }
 
@@ -193,11 +189,10 @@ function ValidationCard({ scorer }: { readonly scorer: ScorerData }) {
   const narrow = useNarrow();
   const { agreement } = scorer;
   return (
-    <Section
+    <Panel
       title="Validation"
-      look="list"
       action={
-        <Facts look="small">
+        <Facts look="note">
           <Fact
             state={scorer.validated ? "ok" : "warn"}
             label={scorer.validated ? "validated" : "unvalidated"}
@@ -207,35 +202,26 @@ function ValidationCard({ scorer }: { readonly scorer: ScorerData }) {
           )}
         </Facts>
       }
-      under={
-        <Facts look="note">
-          Whether {scorer.slug} agrees with you, on the tasks you labelled
-          yourself.
-        </Facts>
+      under={`Whether ${scorer.slug} agrees with you, on the tasks you labelled yourself.`}
+      foot={
+        <>
+          {agreement === undefined ? (
+            <span>No agreement record yet</span>
+          ) : (
+            recordFacts(scorer).map((fact) => <span key={fact}>{fact}</span>)
+          )}
+          <span data-line>{scorer.state}</span>
+        </>
       }
-      foot={<Facts look="note">{scorer.state}</Facts>}
-      footLook="sentence"
     >
-      <Stack gap="snug">
-        <Grid columns={narrow ? 1 : 3}>
-          {NOT_SPLIT.map(([label, why]) => (
-            <Item key={label}>
-              <Kpi label={label} value={null} notBuilt small note={why} />
-            </Item>
-          ))}
-        </Grid>
-        <Divider quiet />
-        {agreement === undefined ? (
-          <Facts look="note">No agreement record yet</Facts>
-        ) : (
-          <Facts look="note" between="wide">
-            {recordFacts(scorer).map((fact) => (
-              <Fact key={fact} label={fact} />
-            ))}
-          </Facts>
-        )}
-      </Stack>
-    </Section>
+      <Grid columns={narrow ? 1 : 3}>
+        {NOT_SPLIT.map(([label, why]) => (
+          <Item key={label}>
+            <Kpi label={label} value={null} notBuilt small note={why} />
+          </Item>
+        ))}
+      </Grid>
+    </Panel>
   );
 }
 
@@ -250,24 +236,19 @@ function Scored(props: {
   const fail = last.filter((verdict) => !verdict.passed);
   const verdicts = { all: last, pass, fail }[shown] ?? last;
   return (
-    <Section
+    <Panel
       title="Scored tasks"
-      look="list"
+      close
       action={
         <Off
           text={`View all ${scorer.verdicts.toLocaleString("en-US")} (all time)`}
           about="lists every task this scorer scored"
-          look="ghost"
+          look="link"
         />
       }
-      under={
-        <Facts look="note">
-          The {last.length} most recent tasks this scorer scored. Score, run
-          time and cost are not recorded with a verdict yet.
-        </Facts>
-      }
+      under={`The ${last.length} most recent tasks this scorer scored. Score, run time and cost are not recorded with a verdict yet.`}
     >
-      <Stack gap="snug">
+      <Stack gap="small">
         <Choices
           label="Which scored tasks are shown"
           look="chips"
@@ -288,25 +269,20 @@ function Scored(props: {
           empty="This scorer has scored no such task yet"
         />
       </Stack>
-    </Section>
+    </Panel>
   );
 }
 
 const Proposals = ({ scorer }: { readonly scorer: ScorerData }) => (
-  <Section
+  <Panel
     title="Proposals from its failed tasks"
-    look="list"
-    under={
-      <Facts look="note">
-        What self-improvement proposed from the tasks {scorer.slug} failed.
-      </Facts>
-    }
+    under={`What self-improvement proposed from the tasks ${scorer.slug} failed.`}
   >
     <Hint
       text="Not built yet"
       detail="A proposal does not say which scorer's verdicts it came from."
     />
-  </Section>
+  </Panel>
 );
 
 const OpenInEditor = () => (
@@ -314,7 +290,7 @@ const OpenInEditor = () => (
     text="Open in editor"
     about="opens the scorer's file"
     icon="outside"
-    size="large"
+    size="full"
   />
 );
 
@@ -385,7 +361,7 @@ export function Detail(props: {
       </Stack>
     );
   return (
-    <Stack gap="large">
+    <Stack>
       <ThingHead
         back={back}
         title={scorer.slug}
@@ -403,6 +379,8 @@ export function Detail(props: {
       </ThingHead>
       <Tabs
         label="Parts of the scorer"
+        look="page"
+        of="thing"
         value={tab}
         onChange={setTab}
         items={[

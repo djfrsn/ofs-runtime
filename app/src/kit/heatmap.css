@@ -9,9 +9,9 @@
 .ofs-heat table {
   width: 100%;
   border-collapse: separate;
-  border-spacing: var(--ofs-space-1);
+  border-spacing: var(--ofs-size-heat-gap);
   /* The spacing is also around the table: taken back, so its edge is the edge of its cells. */
-  margin: calc(-1 * var(--ofs-space-1));
+  margin: calc(-1 * var(--ofs-size-heat-gap));
   table-layout: fixed;
 }
 
@@ -20,9 +20,9 @@
 }
 
 .ofs-heat caption {
-  padding: 0 var(--ofs-space-1) var(--ofs-space-2);
+  padding: var(--ofs-pad-heat-title);
   color: var(--ofs-ink-900);
-  font: var(--ofs-text-card-title);
+  font: var(--ofs-text-heat-title);
   overflow-wrap: anywhere;
   text-align: start;
 }
@@ -30,17 +30,30 @@
 .ofs-heat th {
   padding: 0;
   color: var(--ofs-ink-500);
-  font: var(--ofs-text-micro);
+  font: var(--ofs-text-pill-small);
+}
+
+.ofs-heat thead th {
+  height: var(--ofs-size-heat-head);
+  vertical-align: top;
+}
+
+/* What the rows are, over their names. */
+.ofs-heat thead th.ofs-heat-axis {
+  color: var(--ofs-ink-quiet);
+  text-align: start;
+  vertical-align: bottom;
 }
 
 /* The names of the rows are identifiers, and theirs is the one column with a width of its own. */
 .ofs-heat tbody th {
   font: var(--ofs-text-mono-micro);
+  font-size: var(--ofs-size-row-pill-type);
   text-align: start;
 }
 
 .ofs-heat-axis {
-  width: var(--ofs-size-column-small);
+  width: var(--ofs-size-heat-axis);
 }
 
 .ofs-heat-name {
@@ -51,7 +64,9 @@
 }
 
 .ofs-heat-cell {
-  padding: var(--ofs-space-2) var(--ofs-space-1);
+  height: var(--ofs-size-heat-cell);
+  box-sizing: border-box;
+  padding: 0 var(--ofs-space-1);
   border-radius: var(--ofs-radius-xs);
   background: var(--ofs-surface-muted);
   color: var(--ofs-ink-500);

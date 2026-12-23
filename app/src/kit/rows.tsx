@@ -33,8 +33,9 @@ export interface RowsCell {
   readonly strong?: boolean;
   /** One of several things: a dot in its colour before the text. */
   readonly series?: number;
-  /** In place of plain text: its state in a pill. */
+  /** In place of plain text: its state in a pill; `bare`, without the state's mark. */
   readonly state?: State;
+  readonly bare?: boolean;
   /** A quieter line under the text: `Worker:` and an identifier. */
   readonly under?: {
     readonly label?: string;
@@ -53,7 +54,7 @@ export interface RowsRow {
 }
 
 function Cell({ cell, to }: { readonly cell: RowsCell; readonly to?: string }) {
-  const { text, why, mono, strong, series, state, under } = cell;
+  const { text, why, mono, strong, series, state, bare, under } = cell;
   if (text === undefined)
     return (
       <span className="ofs-rows-none" title={why ?? "Not recorded"}>
@@ -72,7 +73,12 @@ function Cell({ cell, to }: { readonly cell: RowsCell; readonly to?: string }) {
         {text}
       </span>
     ) : (
-      <StatusPill state={state} word={text} detail={why ?? text} />
+      <StatusPill
+        state={state}
+        word={text}
+        detail={why ?? text}
+        {...(bare === true && { bare })}
+      />
     );
   return (
     <>

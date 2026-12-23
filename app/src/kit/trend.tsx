@@ -265,6 +265,22 @@ function Plot(props: {
               d={pathOf(values, floor)}
             />
           ))}
+          {!ends &&
+            shown.map(({ label, values, at: place }) => (
+              <path
+                key={label}
+                className="ofs-trend-dot"
+                data-series={place + 1}
+                data-each
+                d={values
+                  .map((value, index) =>
+                    value === null
+                      ? ""
+                      : `M${alongOf(index, values.length)} ${downOf(value, floor)}h0`,
+                  )
+                  .join("")}
+              />
+            ))}
           {at !== null &&
             shown.map(({ label, values, at: place }) => {
               const value = values[at] ?? null;

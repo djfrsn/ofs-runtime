@@ -4,13 +4,13 @@
   width: 100%;
   border-collapse: collapse;
   color: var(--ofs-ink-700);
-  font: var(--ofs-text-lead);
+  font: var(--ofs-text-secondary);
   font-variant-numeric: var(--ofs-numeric-in-place);
   table-layout: fixed;
 }
 
 .ofs-rows-opens {
-  width: var(--ofs-space-8);
+  width: var(--ofs-size-rows-opens);
 }
 
 .ofs-rows :is(th, td) {
@@ -21,8 +21,25 @@
   vertical-align: middle;
 }
 
+.ofs-rows :is(th, td):not(.ofs-rows-toggle) {
+  padding: 0 var(--ofs-space-2);
+}
+
+.ofs-rows :is(th, td):first-child:not(.ofs-rows-toggle) {
+  padding-left: var(--ofs-space-3);
+}
+
+.ofs-rows :is(th, td):last-child {
+  padding-right: var(--ofs-space-3);
+}
+
 .ofs-rows[data-look="wide"] :is(th, td) {
   padding: 0 var(--ofs-space-4);
+}
+
+.ofs-rows[data-look="wide"] td {
+  height: var(--ofs-size-row-47);
+  font: var(--ofs-text-lead);
 }
 
 .ofs-rows :is(th, td)[data-end] {
@@ -30,7 +47,7 @@
 }
 
 .ofs-rows th {
-  height: var(--ofs-size-row-34);
+  height: var(--ofs-size-rows-head);
   border-bottom: var(--ofs-border-width) solid var(--ofs-line-edge);
   color: var(--ofs-ink-quiet);
   font: var(--ofs-text-nav-count);
@@ -38,8 +55,13 @@
 }
 
 .ofs-rows td {
-  height: var(--ofs-size-row-47);
+  height: var(--ofs-size-row-49);
   border-bottom: var(--ofs-border-width) solid var(--ofs-line-quiet);
+}
+
+/* A card by itself: its head is lower. */
+.ofs-rows[data-look="wide"] th {
+  height: var(--ofs-size-row-34);
 }
 
 .ofs-rows tbody > tr:last-child > td {
@@ -127,7 +149,7 @@
 .ofs-rows-under {
   display: block;
   overflow: hidden;
-  margin-top: var(--ofs-size-under-gap);
+  margin-top: var(--ofs-border-width);
   color: var(--ofs-ink-quiet);
   font: var(--ofs-text-micro);
   text-overflow: ellipsis;
@@ -153,6 +175,7 @@
 
 .ofs-rows .ofs-rows-toggle {
   padding: 0 0 0 var(--ofs-space-2);
+  text-align: center;
 }
 
 .ofs-rows-toggle > button {
@@ -219,4 +242,9 @@
 .ofs-rows-box {
   overflow: hidden;
   padding: 0;
+}
+
+/* In a row a state's pill is lower, as the boards have it. */
+.ofs-rows .kit-pill {
+  min-height: var(--ofs-size-pill-small);
 }

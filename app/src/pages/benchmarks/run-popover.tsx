@@ -12,7 +12,7 @@ export const RunPopover = (props: {
   <Popover
     title={props.word === "Run" ? "Run this suite" : "Run the suite again"}
     trigger={
-      <Button look="primary" size="large">
+      <Button look="primary">
         <Icon name="play" />
         {props.word}
       </Button>

@@ -4,7 +4,7 @@
  * the control room cannot show yet is off, and its tooltip says so.
  */
 import "./choices.css";
-import { Icon } from "./icon.tsx";
+import { Icon, type IconName } from "./icon.tsx";
 import { Tooltip } from "./tooltip.tsx";
 
 export interface Choice {
@@ -68,18 +68,37 @@ export function Choices(props: {
  * drawn where it stands there, off. `icon` stands before it, for the first of a row.
  */
 export const OffFilter = (props: {
-  readonly name: string;
+  /** Without a name it is what a time is chosen with: only what it is set to. */
+  readonly name?: string;
   readonly value: string;
   /** What it would do, read to who does not see where it stands. */
   readonly about: string;
+  readonly icon?: IconName;
 }) => (
   <Tooltip text="Not built yet">
-    <button type="button" className="ofs-off-filter" aria-disabled>
-      <span>{props.name}</span>
-      <span aria-hidden="true">·</span>
+    <button
+      type="button"
+      className="ofs-off-filter"
+      data-look={props.name === undefined ? "range" : undefined}
+      aria-disabled
+    >
+      {props.icon !== undefined && <Icon name={props.icon} size="small" />}
+      {props.name !== undefined && (
+        <>
+          <span>{props.name}</span>
+          <span aria-hidden="true">·</span>
+        </>
+      )}
       <strong>{props.value}</strong>
       <Icon name="open" size="small" />
       <span className="kit-spoken">: {props.about}</span>
     </button>
   </Tooltip>
+);
+
+/** The sign that what follows it filters the page. */
+export const FilterSign = () => (
+  <span className="ofs-filter-sign">
+    <Icon name="funnel" />
+  </span>
 );

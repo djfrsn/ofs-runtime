@@ -11,7 +11,7 @@ import { Command } from "../../kit/command.tsx";
 import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
 import { Facts } from "../../kit/facts.tsx";
 import { Icon } from "../../kit/icon.tsx";
-import { Row, Stack } from "../../kit/layout.tsx";
+import { Stack } from "../../kit/layout.tsx";
 import { Menu } from "../../kit/menu.tsx";
 import { Notice } from "../../kit/notice.tsx";
 import { Rows, type RowsColumn, type RowsRow } from "../../kit/rows.tsx";
@@ -96,8 +96,11 @@ const runRow = (factory: string, suite: string, row: RunRowData): RowsRow => ({
     started: {
       text: row.startedAt === undefined ? undefined : dateWords(row.startedAt),
     },
-    tasks: { text: String(row.tasks) },
-    configurations: { text: String(row.configurations) },
+    // A report that cannot be read says nothing of its tasks: that is no count of zero.
+    tasks: { text: row.problem === undefined ? String(row.tasks) : undefined },
+    configurations: {
+      text: row.problem === undefined ? String(row.configurations) : undefined,
+    },
     time: { text: durationWords(row.startedAt, row.endedAt) },
     cost: {
       text: row.costUsd == null ? undefined : atLeastWords(row.costUsd),
@@ -279,8 +282,8 @@ function Chooser(props: {
   const go = useGo();
   const at = suites.findIndex(({ slug }) => slug === chosen.slug) + 1;
   return (
-    <Row gap="small">
-      <Facts look="note">Suite</Facts>
+    <>
+      <span>Suite</span>
       <Menu
         label="Suite"
         trigger={
@@ -297,10 +300,10 @@ function Chooser(props: {
         value={chosen.slug}
         onChoose={(suite) => go(factory, "benchmarks", suite)}
       />
-      <Facts look="note">
+      <span>
         {at} of {suites.length} {suites.length === 1 ? "suite" : "suites"}
-      </Facts>
-    </Row>
+      </span>
+    </>
   );
 }
 
@@ -309,7 +312,7 @@ const EditSuite = () => (
     text="Edit suite"
     about="opens the suite's file"
     look="ghost"
-    size="large"
+    size="full"
     icon="pencil"
   />
 );
@@ -319,7 +322,7 @@ const ABOUT =
 
 /** With the notice of how a run is started and what a cost is, as every tab of the board has it. */
 const Noted = (props: { readonly children: ReactNode }) => (
-  <Stack>
+  <Stack gap="snug">
     <Notice text={QUEUE} />
     {props.children}
   </Stack>
@@ -371,6 +374,7 @@ function Suite(props: {
         over={<Chooser factory={factory} suites={suites} chosen={chosen} />}
         title={chosen.name}
         about={suite?.description ?? ABOUT}
+        actionAt="top"
         action={
           <>
             <EditSuite />
@@ -380,6 +384,7 @@ function Suite(props: {
       />
       <Tabs
         label="Parts of the suite"
+        look="page"
         value={tab}
         onChange={setTab}
         items={[

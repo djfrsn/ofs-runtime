@@ -69,7 +69,7 @@
   padding: var(--ofs-space-1);
   border-radius: var(--ofs-radius-md);
   background: var(--ofs-surface-muted);
-  gap: 0;
+  gap: var(--ofs-space-1);
 }
 
 .ofs-choices[data-look="segments"] .ofs-choice {
@@ -92,7 +92,7 @@
 .ofs-off-filter {
   display: inline-flex;
   box-sizing: border-box;
-  height: var(--ofs-size-button);
+  height: var(--ofs-size-filter);
   align-items: center;
   padding: 0 var(--ofs-space-3);
   border: var(--ofs-border-width) solid var(--ofs-line-edge);
@@ -113,4 +113,24 @@
 .ofs-off-filter:focus-visible {
   outline: var(--ofs-focus-ring);
   outline-offset: var(--ofs-focus-offset);
+}
+
+/* What a time is chosen with: a button's corners, and its icon before it. */
+.ofs-off-filter[data-look="range"] {
+  border-radius: var(--ofs-radius-md);
+}
+
+.ofs-off-filter > .kit-icon {
+  flex: none;
+}
+
+/* The sign of a row of filters, in a place as high as they are. */
+.ofs-filter-sign {
+  display: inline-flex;
+  width: var(--ofs-size-filter);
+  height: var(--ofs-size-filter);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--ofs-ink-quiet);
 }

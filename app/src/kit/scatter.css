@@ -11,12 +11,12 @@
   color: var(--ofs-ink-700);
   font: var(--ofs-text-tick);
   font-variant-numeric: var(--ofs-numeric-in-place);
-  grid-template-columns: var(--ofs-size-icon) var(--ofs-size-plot-ticks) minmax(
+  grid-template-columns: var(--ofs-size-icon) var(--ofs-size-trend-ticks) minmax(
       0,
       1fr
     );
   /* A dot at the field's edge and the scale's first and last words are whole. */
-  padding: var(--ofs-space-2) var(--ofs-space-4) 0 0;
+  padding: var(--ofs-size-scatter-top) var(--ofs-space-6) 0 0;
 }
 
 .ofs-scatter-up {
@@ -42,7 +42,7 @@
 }
 
 .ofs-scatter-ticks[data-axis="x"] {
-  height: var(--ofs-space-6);
+  height: calc(var(--ofs-space-6) + var(--ofs-space-1));
   grid-column: 3;
 }
 

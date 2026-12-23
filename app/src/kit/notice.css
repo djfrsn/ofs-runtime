@@ -15,6 +15,31 @@
 }
 
 .ofs-notice > .kit-icon {
+  width: var(--ofs-size-banner-icon);
+  height: var(--ofs-size-banner-icon);
   flex: none;
-  color: var(--ofs-ink-quiet);
+  margin-top: var(--ofs-size-under-gap);
+  color: var(--ofs-ink-500);
+}
+
+.ofs-foot-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: var(--ofs-pad-foot-card);
+  background: var(--ofs-surface-row);
+  color: var(--ofs-ink-500);
+  gap: var(--ofs-space-3);
+}
+
+.ofs-foot-card > .kit-icon {
+  flex: none;
+}
+
+.ofs-foot-card > p {
+  min-width: 0;
+  flex: 1 1 var(--ofs-size-first-picture);
+  margin: 0;
+  font: var(--ofs-text-secondary);
+  line-height: var(--ofs-size-line-words);
 }

@@ -12,18 +12,19 @@
   min-width: 0;
   flex: 1 1 var(--ofs-size-first-text);
   align-content: start;
-  gap: var(--ofs-space-6);
+  gap: calc(var(--ofs-space-6) + var(--ofs-size-under-gap));
 }
 
 .ofs-run-lead {
   display: grid;
   min-width: 0;
-  gap: var(--ofs-space-2);
+  gap: calc(var(--ofs-space-2) + var(--ofs-border-width));
 }
 
 .ofs-run-label {
   color: var(--ofs-ink-quiet);
   font: var(--ofs-text-nav-count);
+  line-height: var(--ofs-size-kpi-label-line);
 }
 
 .ofs-run-name {
@@ -33,6 +34,7 @@
   color: var(--ofs-ink-900);
   font: var(--ofs-text-run-name);
   gap: var(--ofs-space-3);
+  line-height: var(--ofs-size-panel-snug-line);
   overflow-wrap: anywhere;
 }
 
@@ -47,19 +49,20 @@
 .ofs-run-facts {
   display: grid;
   margin: 0;
-  gap: var(--ofs-space-4) var(--ofs-space-4);
+  gap: calc(var(--ofs-space-4) + var(--ofs-size-under-gap)) var(--ofs-space-8);
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .ofs-run-facts > div {
   display: grid;
   min-width: 0;
-  gap: var(--ofs-size-fact-gap);
+  gap: calc(var(--ofs-size-fact-gap) + var(--ofs-border-width));
 }
 
 .ofs-run-facts dt {
   color: var(--ofs-ink-quiet);
   font: var(--ofs-text-micro);
+  line-height: var(--ofs-size-kpi-label-line);
 }
 
 .ofs-run-facts dd {
@@ -68,6 +71,7 @@
   color: var(--ofs-ink-900);
   font: var(--ofs-text-lead);
   font-variant-numeric: var(--ofs-numeric-in-place);
+  line-height: var(--ofs-size-run-value-line);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -75,31 +79,34 @@
 .ofs-run-facts dd[data-mono] {
   font: var(--ofs-text-mono-code);
   font-size: var(--ofs-text-note-size);
+  line-height: var(--ofs-size-run-value-line);
 }
 
 /* Behind a line at the card's end; under the facts where the card is narrow. */
 .ofs-run-overall {
   display: grid;
-  min-width: var(--ofs-size-overall);
+  width: calc(var(--ofs-size-overall) + var(--ofs-border-width));
   box-sizing: border-box;
-  flex: 0 1 auto;
+  flex: none;
   align-content: start;
   justify-items: end;
   padding-left: var(--ofs-space-6);
   border-left: var(--ofs-border-width) solid var(--ofs-line-quiet);
-  gap: var(--ofs-space-2);
   text-align: right;
 }
 
 .ofs-run-value {
   color: var(--ofs-ink-900);
+  margin-top: var(--ofs-space-2);
   font: var(--ofs-text-overall);
   font-variant-numeric: var(--ofs-numeric-in-place);
   letter-spacing: var(--ofs-text-overall-tracking);
+  line-height: var(--ofs-size-overall-line);
 }
 
 .ofs-run-note {
   max-width: var(--ofs-size-overall);
+  margin-top: var(--ofs-border-width);
   color: var(--ofs-ink-quiet);
   font: var(--ofs-text-micro);
 }

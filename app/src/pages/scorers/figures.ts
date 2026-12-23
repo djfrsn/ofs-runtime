@@ -67,6 +67,8 @@ export interface Totals {
   /** Not validated, with an agreement record: a person has begun to label. */
   readonly labelled: number;
   readonly scorers: number;
+  /** What the numbers are of: `12 weeks`, or `all time` from a server that gives no weeks. */
+  readonly over: string;
 }
 
 export function totalsOf({ scorers }: ScorersData): Totals {
@@ -87,6 +89,7 @@ export function totalsOf({ scorers }: ScorersData): Totals {
       (scorer) => !scorer.validated && scorer.agreement !== undefined,
     ).length,
     scorers: scorers.length,
+    over: counted.find(({ over }) => over !== "all time")?.over ?? "all time",
   };
 }
 

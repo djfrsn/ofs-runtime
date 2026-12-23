@@ -1,8 +1,8 @@
 /** What a heatmap, a scatter and a stat with words say; how they are drawn is a browser's test. */
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
-import { Heatmap, stepOf } from "./heatmap.tsx";
-import { endOf, Scatter } from "./scatter.tsx";
+import { HeatLegend, Heatmap, scoreStepOf, stepOf } from "./heatmap.tsx";
+import { Scatter, stepOf as acrossOf, upOf } from "./scatter.tsx";
 import { Stat } from "./stat.tsx";
 
 afterEach(cleanup);
@@ -64,54 +64,90 @@ test("a heatmap with no row says why, and one that loads is busy", () => {
   expect(screen.queryByRole("cell")).toBeNull();
 });
 
-test("an axis ends at a round number at or over the most", () => {
-  expect([0, 0.7, 1, 1.2, 3.72, 7, 42, 100].map(endOf)).toEqual([
-    1, 1, 1, 2, 5, 10, 50, 100,
+test("a score has the steps of the legend, and a cell with a late trial its mark", () => {
+  expect([0, 0.49, 0.5, 0.7, 0.85, 0.95, 1].map(scoreStepOf)).toEqual([
+    1, 1, 2, 3, 4, 5, 5,
   ]);
+  render(
+    <>
+      <Heatmap
+        title="Task correctness"
+        axis="Task"
+        as="decimal"
+        columns={["careful", "fast"]}
+        rows={[{ label: "export", values: [1, 0.5], marked: [false, true] }]}
+      />
+      <HeatLegend note="At least one trial ran into its time limit." />
+    </>,
+  );
+  const cells = screen.getAllByRole("cell");
+  expect(cells.map((cell) => cell.getAttribute("data-step"))).toEqual([
+    "5",
+    "2",
+  ]);
+  expect(cells[0]?.textContent).toBe("1.00");
+  expect(cells[1]?.textContent).toContain("0.50*");
+  expect(
+    screen.getByText(/At least one trial ran into its time limit/),
+  ).toBeTruthy();
+  for (const step of ["< 0.50", "0.50", "0.70", "0.85", "0.95+"])
+    expect(screen.getAllByText(step).length).toBeGreaterThan(0);
+});
+
+test("across goes in four steps to a little past the most; up from under the least to the top", () => {
+  expect([0, 0.31, 2.4, 41.2].map(acrossOf)).toEqual([0.25, 0.09, 0.7, 20]);
+  expect(upOf(0.68, 1)).toEqual([1, 0.9, 0.8, 0.7, 0.6]);
+  expect(upOf(0.33, 1)).toEqual([1, 0.75, 0.5, 0.25]);
+  expect(upOf(0, 1)).toEqual([1, 0.75, 0.5, 0.25, 0]);
 });
 
 const AXES = {
-  x: { label: "Cost", unit: "USD" },
-  y: { label: "Pass rate", unit: "%", most: 100 },
+  x: { label: "Cost", write: (usd: number) => `USD ${usd.toFixed(2)}` },
+  y: { label: "Pass rate", write: (rate: number) => rate.toFixed(2) },
+  top: 1,
 };
 
-test("a scatter says each point in a sentence and gives them as a table", () => {
-  render(
+test("a scatter names each point beside it and gives them all as a table that is not drawn", () => {
+  const { container } = render(
     <Scatter
       title="Pass rate against cost"
       named="Configuration"
       {...AXES}
       points={[
-        { label: "careful", x: 3.72, y: 92 },
-        { label: "fast", x: 1.44, y: 33 },
+        { label: "careful", x: 3.72, y: 0.92 },
+        { label: "fast", x: 1.44, y: 0.33 },
       ]}
-      firstOpen
     />,
   );
+  expect(container.textContent).toContain("careful");
+  expect(container.textContent).toContain("0.92 · USD 3.72");
+  const table = screen.getByRole("table", { name: "Pass rate against cost" });
+  expect(table.classList.contains("kit-spoken")).toBe(true);
   expect(
-    screen.getByText(
-      "careful: pass rate 92%, cost 3.72 USD. fast: pass rate 33%, cost 1.44 USD.",
-    ),
-  ).toBeTruthy();
-  const table = screen.getByRole("table", {
-    name: "Pass rate against cost: the numbers",
-  });
-  expect(within(table).getAllByRole("row")).toHaveLength(3);
+    within(table)
+      .getAllByRole("row")
+      .map((row) => row.textContent),
+  ).toEqual([
+    "ConfigurationPass rateCost",
+    "careful0.92USD 3.72",
+    "fast0.33USD 1.44",
+  ]);
 });
 
-test("a scatter draws five at most and says how many it left to the table", () => {
-  const points = Array.from({ length: 7 }, (_, at) => ({
+test("a scatter draws six at most and says how many it left to the table", () => {
+  const points = Array.from({ length: 8 }, (_, at) => ({
     label: `c${at}`,
     x: at,
-    y: at * 10,
+    y: at / 10,
   }));
   const { container } = render(
-    <Scatter title="Seven" named="Configuration" {...AXES} points={points} />,
+    <Scatter title="Eight" named="Configuration" {...AXES} points={points} />,
   );
+  expect(container.querySelectorAll(".ofs-scatter-point")).toHaveLength(6);
+  expect(container.textContent).toContain("2 more, not drawn");
   expect(
-    container.querySelectorAll(".ofs-scatter-field .ofs-scatter-point"),
-  ).toHaveLength(5);
-  expect(container.textContent).toContain("2 more, not drawn: see the table");
+    within(screen.getByRole("table", { name: "Eight" })).getAllByRole("row"),
+  ).toHaveLength(9);
 });
 
 test("a scatter with no point says why", () => {
