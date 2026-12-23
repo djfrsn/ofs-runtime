@@ -2,7 +2,7 @@
   position: relative;
   display: inline-flex;
   flex: none;
-  color: var(--ofs-stage-neutral);
+  color: var(--ofs-tile-slate);
 }
 
 .shell-tile-figure {
@@ -13,39 +13,62 @@
 }
 
 .shell-tile-ground {
-  fill: var(--ofs-surface-muted);
+  fill: var(--ofs-tile-slate-wash);
 }
 
-.shell-tile[data-hue="triage"] {
-  color: var(--ofs-stage-triage);
+/* The middle of some figures is a ring. */
+.shell-tile-ring {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: var(--ofs-size-tile-line);
 }
 
-.shell-tile[data-hue="triage"] .shell-tile-ground {
-  fill: var(--ofs-stage-triage-wash);
+.shell-tile[data-hue="1"] {
+  color: var(--ofs-tile-teal);
 }
 
-.shell-tile[data-hue="spec"] {
-  color: var(--ofs-stage-spec);
+.shell-tile[data-hue="1"] .shell-tile-ground {
+  fill: var(--ofs-tile-teal-wash);
 }
 
-.shell-tile[data-hue="spec"] .shell-tile-ground {
-  fill: var(--ofs-stage-spec-wash);
+.shell-tile[data-hue="2"] {
+  color: var(--ofs-tile-sand);
 }
 
-.shell-tile[data-hue="implement"] {
-  color: var(--ofs-stage-implement);
+.shell-tile[data-hue="2"] .shell-tile-ground {
+  fill: var(--ofs-tile-sand-wash);
 }
 
-.shell-tile[data-hue="implement"] .shell-tile-ground {
-  fill: var(--ofs-stage-implement-wash);
+.shell-tile[data-hue="3"] {
+  color: var(--ofs-tile-plum);
 }
 
-.shell-tile[data-hue="security"] {
-  color: var(--ofs-stage-security);
+.shell-tile[data-hue="3"] .shell-tile-ground {
+  fill: var(--ofs-tile-plum-wash);
 }
 
-.shell-tile[data-hue="security"] .shell-tile-ground {
-  fill: var(--ofs-stage-security-wash);
+.shell-tile[data-hue="4"] {
+  color: var(--ofs-tile-slate);
+}
+
+.shell-tile[data-hue="4"] .shell-tile-ground {
+  fill: var(--ofs-tile-slate-wash);
+}
+
+.shell-tile[data-hue="5"] {
+  color: var(--ofs-tile-blue);
+}
+
+.shell-tile[data-hue="5"] .shell-tile-ground {
+  fill: var(--ofs-tile-blue-wash);
+}
+
+.shell-tile[data-hue="6"] {
+  color: var(--ofs-tile-rose);
+}
+
+.shell-tile[data-hue="6"] .shell-tile-ground {
+  fill: var(--ofs-tile-rose-wash);
 }
 
 /* At the lower right corner of the icon, with a ring of the sidebar's colour that parts it from it. */
@@ -65,9 +88,9 @@
 }
 
 .shell-tile-dot[data-health="cannot-run"] {
-  background: var(--ofs-status-run);
+  background: var(--ofs-mark-blocked);
 }
 
 .shell-tile-dot[data-health="errors"] {
-  background: var(--ofs-status-fail);
+  background: var(--ofs-mark-error);
 }

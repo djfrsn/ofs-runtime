@@ -231,6 +231,67 @@ describe("the sidebar", () => {
   });
 });
 
+describe("the rows of the sidebar", () => {
+  it("a click on a page of a second factory moves and resizes nothing: only the fill of the row the reader is at changes", async () => {
+    await on(SEEDED, async (page) => {
+      await arrived(page);
+      await page.locator(".shell-head", { hasText: "docs-site" }).click();
+      const pages = page.getByRole("navigation", { name: "docs-site" });
+      await pages.locator(".shell-count").waitFor({ state: "detached" });
+      await settled(page);
+      /** Every row and button of the sidebar: where it is, how large, and in what type. */
+      const rows = () =>
+        page.evaluate<string[]>(
+          `[...document.querySelectorAll('.shell-sidebar :is(a, button, .shell-branch, h2, p)')].map((one) => { const { x, y, width, height } = one.getBoundingClientRect(); return [x, y, width, height, getComputedStyle(one).font].join(' '); })`,
+        );
+      const before = await rows();
+      expect(before.length).toBeGreaterThan(20);
+      const row = pages.getByRole("link", { name: "Metrics" });
+      await row.click();
+      await page.locator(".shell-where", { hasText: "docs-site" }).waitFor();
+      // The count of its proposals arrives with it, at the end of a row that keeps its box.
+      await pages.locator(".shell-count").waitFor();
+      await page.mouse.move(800, 500);
+      await settled(page);
+      expect(await row.getAttribute("aria-current")).toBe("page");
+      expect(await rows()).toEqual(before);
+      expect(await style(row, "background-color")).toBe(
+        await colour(page, "surface-active"),
+      );
+    });
+  });
+
+  it("the pointer says what can be pressed: a hand on a head, a row, a button and a recent task, and none on what is not built", async () => {
+    await on(SEEDED, async (page) => {
+      await arrived(page);
+      const cursor = (part: string) =>
+        style(page.locator(part).first(), "cursor");
+      expect({
+        head: await cursor(".shell-head"),
+        dashboard: await cursor(".shell-side-top a"),
+        page: await cursor(".shell-pages a"),
+        collapse: await cursor("[aria-label='Collapse the sidebar']"),
+        recent: await cursor(".shell-recent"),
+        runner: await cursor(".shell-runner"),
+        notBuilt: await cursor(".shell-pages button"),
+        search: await cursor("[aria-label='Search']"),
+      }).toEqual({
+        head: "pointer",
+        dashboard: "pointer",
+        page: "pointer",
+        collapse: "pointer",
+        recent: "pointer",
+        runner: "pointer",
+        notBuilt: "default",
+        search: "default",
+      });
+      await page.getByRole("button", { name: "Collapse the sidebar" }).click();
+      expect(await cursor(".shell-rail a")).toBe("pointer");
+      expect(await cursor(".shell-sidebar button")).toBe("pointer");
+    });
+  });
+});
+
 describe("the toast of a gate", () => {
   it("fades in and rises: one way, slowing down, within its duration", async () => {
     await on(SEEDED, async (page) => {
@@ -272,7 +333,8 @@ const WATCH = `(() => {
 const places = (page: Page) => page.evaluate<number>("window.__places.size");
 
 describe("the page area stays where it is", () => {
-  it("when the counts, the runner and the stream arrive after the first draw", async () => {
+  it("when the counts, the runner and the stream arrive after the first draw, and the frame's own reads come after the overview", async () => {
+    const asked: string[] = [];
     let answer: (() => void) | undefined;
     const held = new Promise<void>((resolve) => {
       answer = resolve;
@@ -280,10 +342,16 @@ describe("the page area stays where it is", () => {
     await on(
       `/${factory("storefront")}/inbox`,
       async (page) => {
-        await page.locator(".shell-version").waitFor();
+        await page.locator(".shell-runner").waitFor();
+        await settled(page);
         expect(await page.locator(".shell-head").count()).toBe(0);
+        // The frame is drawn, and nothing but the overview has been asked for it.
+        expect(asked).toEqual([]);
         const before = await boxOf(page, "main");
         answer?.();
+        await page.locator(".shell-version").waitFor();
+        expect(asked).toContain("/api/frame");
+        expect(asked).toContain("/api/frame/factories");
         await page.locator(".shell-pages .shell-count").first().waitFor();
         await page.locator(".shell-tile-dot").first().waitFor();
         expect(await boxOf(page, "main")).toEqual(before);
@@ -292,6 +360,10 @@ describe("the page area stays where it is", () => {
       {
         before: async (page) => {
           await page.addInitScript(WATCH);
+          page.on("request", (request) => {
+            const { pathname } = new URL(request.url());
+            if (pathname.startsWith("/api/frame")) asked.push(pathname);
+          });
           await page.route("**/api/overview", async (route) => {
             await held;
             await route.continue();
@@ -306,6 +378,7 @@ describe("the page area stays where it is", () => {
       await arrived(page);
       await page.evaluate(WATCH);
       const runner = await boxOf(page, ".shell-runner");
+      const version = await boxOf(page, ".shell-version");
       const says = (words: RegExp) =>
         expect
           .poll(() => page.locator(".shell-live").innerText())
@@ -316,6 +389,7 @@ describe("the page area stays where it is", () => {
       await page.getByRole("button", { name: "The stream breaks" }).click();
       await says(/Paused since 10:42 · retrying/);
       expect(await boxOf(page, ".shell-runner")).toEqual(runner);
+      expect(await boxOf(page, ".shell-version")).toEqual(version);
       await page.getByRole("button", { name: "The stream returns" }).click();
       await says(/^$/);
       expect(await boxOf(page, ".shell-runner")).toEqual(runner);

@@ -123,10 +123,14 @@ const Frame = z.object({
 export type FrameData = z.infer<typeof Frame>;
 export type RecentTask = FrameData["recent"][number];
 
-/** The runtime's version, who is at the page, and the tasks that changed last. */
-export const frameQuery = (ask: Ask) =>
+/**
+ * The runtime's version, who is at the page, and the tasks that changed last. Asked for once the
+ * overview is there (`ready`), so nothing new is asked before the frame has drawn.
+ */
+export const frameQuery = (ask: Ask, ready: boolean) =>
   queryOptions({
     queryKey: ["frame"],
+    enabled: ready,
     queryFn: () => read(ask, "/api/frame", Frame),
     meta: { follows: [everyFactory("tasks"), everyFactory("gates")] },
     // The ages it shows grow also while nothing happens.
@@ -146,16 +150,23 @@ const FactoryStates = z.object({
 
 export type FactoryState = z.infer<typeof FactoryStates>["factories"][number];
 
+/** Until the states of the factories are asked for again without a reason. */
+const STATES_MS = 5 * 60_000;
+
 /**
  * Of every registered factory: its branch, and what the factory map finds wrong with it. The
- * server reads every factory's files for it, and no event tells that one changed: asked by time.
+ * server reads every factory's files for it (about 20 ms for six factories), and no event tells
+ * that a file changed: it is asked for once the overview is there (`ready`), when the stream
+ * connects or a factory becomes readable, and otherwise every five minutes.
  */
-export const factoryStatesQuery = (ask: Ask) =>
+export const factoryStatesQuery = (ask: Ask, ready: boolean) =>
   queryOptions({
     queryKey: ["factory-states"],
+    enabled: ready,
     queryFn: async () =>
       (await read(ask, "/api/frame/factories", FactoryStates)).factories,
-    refetchInterval: PROPOSALS_MS,
+    meta: { follows: [everyFactory("factories")] },
+    refetchInterval: STATES_MS,
   });
 
 /** What an old address names without its factory: a benchmark run, or one task or several. */

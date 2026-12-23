@@ -19,6 +19,7 @@
   --ofs-grey-150: #d7d5d8;
   --ofs-grey-200: #c9c7ca;
   --ofs-grey-400: #a1a1a3;
+  --ofs-grey-550: #817f81;
   --ofs-grey-600: #6a686b;
   --ofs-grey-620: #646265;
   --ofs-grey-700: #575857;
@@ -110,6 +111,8 @@
 
   --ofs-red-50: #fdecec;
   --ofs-red-400: #f37171;
+  --ofs-red-420: #f05252;
+  --ofs-red-550: #dc2626;
   --ofs-red-600: #c22f2f;
   --ofs-red-950: #3a1919;
 
@@ -118,6 +121,8 @@
   --ofs-orange-420: #f29a4f;
   --ofs-orange-500: #f5822b;
   --ofs-orange-550: #e8842c;
+  --ofs-orange-430: #f0803c;
+  --ofs-orange-700: #c2410c;
   --ofs-orange-950: #3a2614;
 
   --ofs-yellow-40: #fdf5d8;
@@ -146,4 +151,30 @@
   --ofs-face-jetbrains-mono:
     "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, "SF Mono",
     SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* The tiles of factories: of each hue a ground and a figure, and the same for the dark scheme. */
+  --ofs-tile-teal-100: #e4f4f4;
+  --ofs-tile-teal-300: #8fcaca;
+  --ofs-tile-teal-600: #388a8a;
+  --ofs-tile-teal-900: #1f3a3a;
+  --ofs-tile-sand-100: #f4ede4;
+  --ofs-tile-sand-300: #cab08f;
+  --ofs-tile-sand-600: #8a6638;
+  --ofs-tile-sand-900: #3a2e1f;
+  --ofs-tile-plum-100: #efe4f4;
+  --ofs-tile-plum-300: #b98fca;
+  --ofs-tile-plum-600: #71388a;
+  --ofs-tile-plum-900: #331f3a;
+  --ofs-tile-slate-100: #ebebee;
+  --ofs-tile-slate-300: #b4b4c0;
+  --ofs-tile-slate-600: #4a4a55;
+  --ofs-tile-slate-900: #2a2a30;
+  --ofs-tile-blue-100: #e4e9f4;
+  --ofs-tile-blue-300: #8fa5ca;
+  --ofs-tile-blue-600: #38538a;
+  --ofs-tile-blue-900: #1f283a;
+  --ofs-tile-rose-100: #f4e4ec;
+  --ofs-tile-rose-300: #ca8fa9;
+  --ofs-tile-rose-600: #8a3860;
+  --ofs-tile-rose-900: #3a1f2b;
 }

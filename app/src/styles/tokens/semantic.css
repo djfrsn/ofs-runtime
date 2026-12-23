@@ -45,6 +45,7 @@
   --ofs-ink-300: light-dark(var(--ofs-grey-600), var(--ofs-night-600));
   /* The quiet words of the sidebar. Text on the sidebar only: it is too light on a pressed row. */
   --ofs-ink-quiet: light-dark(var(--ofs-grey-600), var(--ofs-night-600));
+  --ofs-ink-chevron: light-dark(var(--ofs-grey-550), var(--ofs-night-500));
   --ofs-ink-disabled: light-dark(var(--ofs-grey-400), var(--ofs-night-200));
   --ofs-ink-inverse: light-dark(var(--ofs-grey-0), var(--ofs-night-0));
 
@@ -105,6 +106,60 @@
     var(--ofs-blue-930)
   );
   --ofs-stage-neutral: light-dark(var(--ofs-grey-930), var(--ofs-night-950));
+
+  /* The tile of a factory: a figure on a ground of its hue. Decorative. */
+  --ofs-tile-teal: light-dark(
+    var(--ofs-tile-teal-600),
+    var(--ofs-tile-teal-300)
+  );
+  --ofs-tile-teal-wash: light-dark(
+    var(--ofs-tile-teal-100),
+    var(--ofs-tile-teal-900)
+  );
+  --ofs-tile-sand: light-dark(
+    var(--ofs-tile-sand-600),
+    var(--ofs-tile-sand-300)
+  );
+  --ofs-tile-sand-wash: light-dark(
+    var(--ofs-tile-sand-100),
+    var(--ofs-tile-sand-900)
+  );
+  --ofs-tile-plum: light-dark(
+    var(--ofs-tile-plum-600),
+    var(--ofs-tile-plum-300)
+  );
+  --ofs-tile-plum-wash: light-dark(
+    var(--ofs-tile-plum-100),
+    var(--ofs-tile-plum-900)
+  );
+  --ofs-tile-slate: light-dark(
+    var(--ofs-tile-slate-600),
+    var(--ofs-tile-slate-300)
+  );
+  --ofs-tile-slate-wash: light-dark(
+    var(--ofs-tile-slate-100),
+    var(--ofs-tile-slate-900)
+  );
+  --ofs-tile-blue: light-dark(
+    var(--ofs-tile-blue-600),
+    var(--ofs-tile-blue-300)
+  );
+  --ofs-tile-blue-wash: light-dark(
+    var(--ofs-tile-blue-100),
+    var(--ofs-tile-blue-900)
+  );
+  --ofs-tile-rose: light-dark(
+    var(--ofs-tile-rose-600),
+    var(--ofs-tile-rose-300)
+  );
+  --ofs-tile-rose-wash: light-dark(
+    var(--ofs-tile-rose-100),
+    var(--ofs-tile-rose-900)
+  );
+
+  /* The marks of the sidebar: a factory this machine cannot run, and one whose files have errors. */
+  --ofs-mark-blocked: light-dark(var(--ofs-orange-700), var(--ofs-orange-430));
+  --ofs-mark-error: light-dark(var(--ofs-red-550), var(--ofs-red-420));
 
   /* Chart series, also told apart by shape; the heat ramp, with a number in each cell. */
   --ofs-chart-purple: light-dark(var(--ofs-violet-500), var(--ofs-violet-420));
@@ -267,6 +322,14 @@
   --ofs-text-nav-count:
     var(--ofs-text-nav-count-weight) var(--ofs-text-nav-count-size) /
     var(--ofs-text-nav-count-line) var(--ofs-font-sans);
+
+  --ofs-text-nav-name-size: 0.8125rem; /* 13px */
+  --ofs-text-nav-name-line: 1.2308;
+  --ofs-text-nav-name-weight: 400;
+  --ofs-text-nav-name-tracking: normal;
+  --ofs-text-nav-name:
+    var(--ofs-text-nav-name-weight) var(--ofs-text-nav-name-size) /
+    var(--ofs-text-nav-name-line) var(--ofs-font-sans);
 
   --ofs-text-mono-title-size: 0.9375rem; /* 15px */
   --ofs-text-mono-title-line: 1.4;

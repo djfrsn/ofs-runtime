@@ -45,6 +45,12 @@ const head = (name: RegExp) =>
     "button",
     { name },
   );
+const branch = () => document.querySelector(".shell-branch")?.textContent;
+/** Which heads say that their group is open. */
+const expanded = () =>
+  [...document.querySelectorAll(".shell-head")].map((one) =>
+    one.getAttribute("aria-expanded"),
+  );
 const foot = () => document.querySelector(".shell-actor");
 /** The links of the rail, each with where it leads. */
 const links = () =>
@@ -84,11 +90,14 @@ test("a factory's pages are drawn in the design's order, each with its count; on
   ]);
   expect(item(/Quality/).getAttribute("aria-current")).toBe("page");
   expect(heading()).toBe("Quality");
-  // The other factories are listed too, with smaller rows and no count of proposals.
+  // Another factory is a closed head until it is opened, which closes this one. It has no count
+  // of proposals: those are asked for of the factory the reader is in.
+  expect(screen.queryByRole("navigation", { name: "docs-site" })).toBeNull();
+  fireEvent.click(head(/^docs-site/));
+  expect(screen.queryByRole("navigation", { name: "storefront" })).toBeNull();
   expect(item(/Tasks/, "docs-site").getAttribute("href")).toBe(
     "/docs-site-00000002/tasks",
   );
-  expect(item(/Tasks/, "docs-site").dataset["small"]).toBe("true");
   expect(item(/Self-improvement/, "docs-site").textContent).toBe(
     "Self-improvement",
   );
@@ -128,28 +137,22 @@ test("nothing that waits is no count at Tasks and none at the factory", async ()
   );
 });
 
-test("each factory says what is wrong with it, and where its files are read from", async () => {
+test("each factory says what is wrong with it; the open one says where its files are read from", async () => {
   await open("problem-states");
-  const heads = screen
-    .getAllByRole("button", { expanded: true })
-    .map((one) => one.textContent);
-  expect(heads).toEqual([
-    "storefront2 waiting",
-    "docs-siteCan't run here",
-    "release-train2 errors",
-    "billing1 error",
-    "support-deskCan't be shown",
-    "scratchCan run here",
+  const heads = [...document.querySelectorAll(".shell-head")];
+  expect(
+    heads.map((one) => [one.textContent, one.getAttribute("aria-expanded")]),
+  ).toEqual([
+    ["storefront2 waiting", "true"],
+    ["docs-siteCan't run here", "false"],
+    ["release-train2 errors", "false"],
+    ["billing1 error", "false"],
+    ["support-deskCan't be shown", "false"],
+    ["scratchCan run here", "false"],
   ]);
-  const branches = [...document.querySelectorAll(".shell-branch")];
-  expect(branches.map((branch) => branch.textContent)).toEqual([
-    "Viewing main",
-    "Viewing main",
-    "Viewing main",
-    "Viewing main",
-    "Viewing main",
-    "Viewing its folder",
-  ]);
+  expect(branch()).toBe("Viewing main");
+  fireEvent.click(head(/^scratch/));
+  expect(branch()).toBe("Viewing its folder");
   const marks = [...document.querySelectorAll(".shell-tile-dot")];
   expect(marks.map((mark) => mark.getAttribute("data-health"))).toEqual([
     "ok",
@@ -161,32 +164,54 @@ test("each factory says what is wrong with it, and where its files are read from
   ]);
 });
 
-test("a group is closed and opened at its head, and stays so for the session", async () => {
-  const { services, unmount } = await open("live");
-  const docs = () => head(/^docs-site/);
-  expect(docs().getAttribute("aria-expanded")).toBe("true");
-  fireEvent.click(docs());
-  expect(docs().getAttribute("aria-expanded")).toBe("false");
-  expect(screen.queryByRole("navigation", { name: "docs-site" })).toBeNull();
-  expect(screen.getByRole("navigation", { name: "storefront" })).toBeTruthy();
+test("one group is open at a time: the factory the reader is in, until a head is clicked", async () => {
+  const opened = await open("live");
+  expect(expanded()).toEqual(["true", "false", "false"]);
+  fireEvent.click(head(/^docs-site/));
+  expect(expanded()).toEqual(["false", "true", "false"]);
+  expect(head(/^docs-site/).getAttribute("aria-controls")).toBe(
+    screen.getByRole("navigation", { name: "docs-site" }).id,
+  );
+  // A click on the open one closes it, and then none is open.
+  fireEvent.click(head(/^docs-site/));
+  expect(expanded()).toEqual(["false", "false", "false"]);
+  // Going to a page of a factory opens that factory.
+  fireEvent.click(head(/^release-train/));
+  fireEvent.click(item(/Metrics/, "release-train"));
+  expect(at(opened)).toBe("/release-train-00000003/metrics");
+  expect(expanded()).toEqual(["false", "false", "true"]);
+  fireEvent.click(
+    within(screen.getByRole("region", { name: "Recents" })).getByRole("link", {
+      name: /search-index/,
+    }),
+  );
+  expect(expanded()).toEqual(["false", "true", "false"]);
+});
+
+test("at the Dashboard the group that was open last stays open, for the session; at first it is the factory of the address", async () => {
+  const { services, unmount } = await open("dashboard");
+  expect(expanded()).toEqual(["true", "false", "false"]);
+  fireEvent.click(head(/^docs-site/));
+  expect(expanded()).toEqual(["false", "true", "false"]);
   unmount();
   render(<Shell services={services} />);
   await pass();
-  expect(docs().getAttribute("aria-expanded")).toBe("false");
-  fireEvent.click(docs());
-  expect(docs().getAttribute("aria-controls")).toBe(
-    screen.getByRole("navigation", { name: "docs-site" }).id,
+  expect(expanded()).toEqual(["false", "true", "false"]);
+  // No page of a factory is where the reader is.
+  expect(document.querySelectorAll(".shell-pages [aria-current]")).toHaveLength(
+    0,
   );
 });
 
-test("a browser that keeps nothing still closes a group", async () => {
+test("a browser that keeps nothing still opens and closes a group", async () => {
   await open("live", {
     openSession: () => {
       throw new Error("storage is blocked");
     },
   });
   fireEvent.click(head(/^docs-site/));
-  expect(head(/^docs-site/).getAttribute("aria-expanded")).toBe("false");
+  expect(head(/^docs-site/).getAttribute("aria-expanded")).toBe("true");
+  expect(head(/^storefront/).getAttribute("aria-expanded")).toBe("false");
 });
 
 test("the tasks that changed last are listed with their factory and age, and lead to the task", async () => {

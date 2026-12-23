@@ -13,6 +13,7 @@ const TYPE_STYLES = [
   "nav-branch",
   "nav-note",
   "nav-count",
+  "nav-name",
   "body",
   "secondary",
   "label",

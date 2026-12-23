@@ -58,6 +58,7 @@
   border-radius: var(--ofs-radius-md);
   background: transparent;
   color: var(--ofs-ink-500);
+  cursor: pointer;
   transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
 }
 
@@ -152,6 +153,7 @@
   color: var(--ofs-ink-700);
   font: var(--ofs-text-nav-group);
   gap: var(--ofs-space-2);
+  cursor: pointer;
   text-align: start;
   transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
   white-space: nowrap;
@@ -174,7 +176,7 @@
 .shell-chevron {
   display: inline-flex;
   flex: none;
-  color: var(--ofs-ink-300);
+  color: var(--ofs-ink-chevron);
   transition: rotate var(--ofs-duration-hover) var(--ofs-ease);
 }
 
@@ -328,7 +330,7 @@
   padding: var(--ofs-pad-nav-foot);
   border-top: var(--ofs-border-width) solid var(--ofs-line-hairline);
   color: var(--ofs-ink-800);
-  font: var(--ofs-text-secondary);
+  font: var(--ofs-text-nav-name);
   gap: var(--ofs-space-2);
   white-space: nowrap;
 }
@@ -350,4 +352,39 @@
   overflow: hidden;
   min-width: 0;
   text-overflow: ellipsis;
+}
+
+/* The marks of a task's state, as the design draws them. */
+.shell-mark {
+  width: var(--ofs-size-dot);
+  height: var(--ofs-size-dot);
+  flex: none;
+  border-radius: var(--ofs-radius-mark);
+  background: var(--ofs-status-warn);
+}
+
+.shell-mark:not([data-kind="waiting"], [data-kind="failed"]) {
+  width: var(--ofs-size-nav-dot);
+  height: var(--ofs-size-nav-dot);
+  border-radius: var(--ofs-radius-pill);
+}
+
+.shell-mark[data-kind="running"] {
+  background: var(--ofs-accent);
+}
+
+.shell-mark[data-kind="done"] {
+  background: var(--ofs-status-ok);
+}
+
+.shell-mark[data-kind="idle"] {
+  background: var(--ofs-ink-disabled);
+}
+
+.shell-mark[data-kind="failed"] {
+  background: none;
+  fill: none;
+  stroke: var(--ofs-mark-error);
+  stroke-linecap: round;
+  stroke-width: var(--ofs-size-mark-line);
 }

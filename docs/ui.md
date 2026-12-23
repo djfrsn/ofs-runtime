@@ -57,11 +57,16 @@ mark of its state, its name, and at its end what needs saying: how many of its g
 read. Under the head is the branch its files are read from ("Viewing main"; "Viewing its folder"
 outside git) and its pages: Tasks with the number of its tasks that wait for a person, Blueprint,
 Self-improvement with the number of proposals to answer (of the factory you are in), Benchmarks,
-Metrics, the views of plugins, and Factory settings. Every group is listed open, the factory you are
-in with larger rows; a click on a head closes or opens its group, and the browser keeps that until
-its tab is closed. Under the factories, **Recents** lists up to four tasks with their factory and
-age. No record says which tasks a person opened, so these are the tasks that changed last, in any
-factory. At the foot is the first letter and the name of who is here: the actor name the runtime
+Metrics, the views of plugins (each with a plug at its end), and Factory settings. One group is open
+at a time: the factory you are in. A click on another head opens that group and closes the open one,
+and a click on the open head closes it. On the Dashboard, which is of no one factory, the group that
+was open last stays open, which the browser keeps until its tab is closed; at first it is the
+factory of the address. Under the factories, **Recents** lists up to four tasks with their factory
+and age. No record says which tasks a person opened, so these are the tasks that changed last, in
+any factory. The mark before each is its state: an amber square for one that waits for a person, a
+blue dot for one that runs or waits to try again, a red cross for one that failed, a green dot for
+one that completed, and a grey dot for one that is queued or cancelled.
+At the foot is the first letter and the name of who is here: the actor name the runtime
 would record for this machine (`OFS_ACTOR`, else the machine config, else the operating system's
 user). Collapsed, the sidebar is a rail with an icon for the Dashboard and one for each factory.
 
@@ -73,11 +78,13 @@ version. While the page does not hear of changes it says so there ("Paused since
 built yet", and lead nowhere: the search beside the Dashboard, and in every factory New task,
 Workers, Automations, Scorers and Factory definition.
 
-The frame reads two routes of its own besides `/api/overview`, so the overview stays as cheap as it
-is: `GET /api/frame` (the version, the actor name and the recent tasks) and
-`GET /api/frame/factories` (for each registered factory its branch, the number of errors in its
-files and whether this machine can run it), which loads every factory's files and is asked for once
-a minute.
+The frame reads two routes of its own besides `/api/overview`, both only after the overview has
+answered, so nothing new is asked before the frame is drawn: `GET /api/frame` (the version, the
+actor name and the recent tasks; about a millisecond) and `GET /api/frame/factories` (for each
+registered factory its branch, the number of errors in its files and whether this machine can run
+it). The second loads every factory's files: with six registered copies of this repository's own
+factory it took 108 ms the first time and 17 to 21 ms after. The page asks for it when it opens,
+when its stream connects or a factory becomes readable, and otherwise every five minutes.
 
 Its addresses are `/<factory>/<page>`, where `<factory>` is the factory's id, and deeper:
 `/<factory>/tasks/<task>` and `/<factory>/tasks/<task>/events/<event>`. An address of the page

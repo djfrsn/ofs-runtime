@@ -86,8 +86,10 @@ export function useKnown(place: Place): Known & {
     ...proposalsQuery(ask, factory?.id ?? ""),
     enabled: factory !== undefined,
   });
-  const { data: frame } = useQuery(frameQuery(ask));
-  const { data: states } = useQuery(factoryStatesQuery(ask));
+  const { data: frame } = useQuery(frameQuery(ask, data !== undefined));
+  const { data: states } = useQuery(
+    factoryStatesQuery(ask, data !== undefined),
+  );
   const viewed = viewedIn(place, factory);
   const groups =
     data &&

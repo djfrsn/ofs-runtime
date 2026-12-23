@@ -11,6 +11,8 @@ type LiveKind =
   | "gates"
   | "proposals"
   | "polls"
+  /** Which factories there are and what their files say: marked only with everything. */
+  | "factories"
   | `task:${string}`
   | `plugin:${string}`;
 

@@ -95,7 +95,6 @@
    * icon has a ring of the sidebar's own colour around it.
    */
   --ofs-size-nav-head: 34px;
-  --ofs-size-nav-row-small: 32px;
   --ofs-size-nav-recent: 40px;
   --ofs-size-nav-dot: 7px;
   --ofs-size-nav-dot-ring: 1.5px;
@@ -109,6 +108,9 @@
   --ofs-size-ring: 3px;
   --ofs-opacity-ring: 0.15;
   --ofs-radius-source: 5px;
+  --ofs-radius-mark: 2px;
+  --ofs-size-mark-line: 0.8px;
+  --ofs-size-tile-line: 0.9px;
   --ofs-pad-nav-row: 10px;
   --ofs-pad-nav-gap: 2px;
   --ofs-pad-nav-rows: 1px;

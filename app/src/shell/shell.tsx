@@ -17,7 +17,7 @@ import { staleMarks } from "../data/stale.ts";
 import { ToastProvider } from "../kit/toast.tsx";
 import { pageAddress, readAddress } from "./address.ts";
 import { useGateNews } from "./gate-news.ts";
-import { useClosedGroups } from "./groups.ts";
+import { useOpenGroup } from "./groups.ts";
 import { useKnown } from "./known.ts";
 import { itemOf } from "./navigation.ts";
 import { PageArea, titleOf } from "./page.tsx";
@@ -100,10 +100,10 @@ function Frame() {
   const { data, failed, factory, all, groups, frame, viewed, shown } =
     useKnown(place);
   const [rail, turnRail] = useRail(openStorage);
-  const [closed, turnGroup] = useClosedGroups(openSession);
   const area = useRef<HTMLElement>(null);
   const title = titleOf(shown);
   const home = factory?.id ?? all[0]?.id;
+  const [opened, turnGroup] = useOpenGroup(openSession, viewed?.id, home);
 
   const live = useLive();
   useLinks();
@@ -130,7 +130,7 @@ function Frame() {
         dashboard={home && pageAddress(home, "dashboard")}
         viewed={viewed?.id}
         current={shown.kind === "not-found" ? undefined : itemOf(place)}
-        closed={closed}
+        opened={opened}
         onGroup={turnGroup}
         rail={rail}
         onRail={turnRail}

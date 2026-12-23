@@ -121,6 +121,19 @@ export const PAIR_RULES: readonly PairRule[] = [
     colours: ["status-warn-ink"],
     on: ["surface-sidebar", "surface-hover", "surface-active"],
   },
+  // The sidebar's own marks: the chevron of a group, and what is wrong with a factory.
+  {
+    use: "mark",
+    colours: ["ink-chevron", "mark-blocked", "mark-error"],
+    on: ["surface-sidebar", "surface-hover", "surface-active"],
+  },
+  // The figure of a factory's tile, on the ground of its hue.
+  { use: "mark", colours: ["tile-teal"], on: ["tile-teal-wash"] },
+  { use: "mark", colours: ["tile-sand"], on: ["tile-sand-wash"] },
+  { use: "mark", colours: ["tile-plum"], on: ["tile-plum-wash"] },
+  { use: "mark", colours: ["tile-slate"], on: ["tile-slate-wash"] },
+  { use: "mark", colours: ["tile-blue"], on: ["tile-blue-wash"] },
+  { use: "mark", colours: ["tile-rose"], on: ["tile-rose-wash"] },
   {
     use: "mark",
     colours: [

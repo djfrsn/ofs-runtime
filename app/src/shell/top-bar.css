@@ -63,7 +63,8 @@
   border-radius: var(--ofs-radius-pill);
   background: var(--ofs-surface-card);
   color: var(--ofs-ink-800);
-  font: var(--ofs-text-secondary);
+  font: var(--ofs-text-nav-name);
+  cursor: pointer;
   gap: var(--ofs-pad-runner-gap);
   transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
 }
@@ -107,8 +108,7 @@
   border-radius: var(--ofs-radius-pill);
   color: var(--ofs-ink-500);
   font: var(--ofs-text-nav-count);
-  font-family: var(--ofs-font-mono);
-  font-weight: var(--ofs-text-micro-weight);
+  font-weight: var(--ofs-text-nav-name-weight);
 }
 
 /* Empty while the page is live: it takes no room then, and the gap before it is not there. */

@@ -1,9 +1,8 @@
 /**
  * What the sidebar says of each factory: its pages, what waits in it, and whether it can be used
- * here. And which groups the reader has closed, which the browser keeps until its tab is closed.
+ * here. And which group is open.
  */
-import { useState } from "react";
-import { z } from "zod";
+import { useEffect, useState } from "react";
 import type { FactoryState, OpenGate, OverviewData } from "../data/reads.ts";
 import type { OpenStorage } from "../theme/mode.ts";
 import {
@@ -106,32 +105,42 @@ export function wordsOf(group: FactoryGroup): string {
     .join(", ");
 }
 
-const KEY = "ofs-app-groups-closed";
+const KEY = "ofs-app-group-open";
 
-const Kept = z.array(z.string());
-
-function kept(open: OpenStorage): readonly string[] {
+function kept(open: OpenStorage): string | undefined {
   try {
-    return Kept.parse(JSON.parse(open().getItem(KEY) ?? "[]"));
+    return open().getItem(KEY) ?? undefined;
   } catch {
-    return [];
+    return undefined;
   }
 }
 
-/** The groups that are closed, and what opens or closes one. Every group is open until it is closed. */
-export function useClosedGroups(
+/**
+ * Which group is open: one at a time, as an accordion. The factory the reader is in opens when the
+ * reader comes to it; a click on a head opens another or closes the open one. Where the reader is in
+ * no factory, the one that was open last stays so, which the browser keeps until its tab is closed.
+ * Until anything has chosen one, `first` is open. The answer is the id of the open group, or an
+ * empty text when the reader closed it.
+ */
+export function useOpenGroup(
   open: OpenStorage,
-): readonly [closed: ReadonlySet<string>, turn: (id: string) => void] {
-  const [closed, setClosed] = useState(() => new Set(kept(open)));
-  const turn = (id: string) => {
-    const next = new Set(closed);
-    if (!next.delete(id)) next.add(id);
-    setClosed(next);
+  viewed: string | undefined,
+  first: string | undefined,
+): readonly [opened: string, turn: (id: string) => void] {
+  const [chosen, setChosen] = useState(() => viewed ?? kept(open));
+  const [seen, setSeen] = useState(viewed);
+  if (seen !== viewed) {
+    setSeen(viewed);
+    if (viewed !== undefined) setChosen(viewed);
+  }
+  useEffect(() => {
+    if (chosen === undefined) return;
     try {
-      open().setItem(KEY, JSON.stringify([...next]));
+      open().setItem(KEY, chosen);
     } catch {
       // The choice holds until the page is closed.
     }
-  };
-  return [closed, turn];
+  }, [open, chosen]);
+  const opened = chosen ?? first ?? "";
+  return [opened, (id) => setChosen(opened === id ? "" : id)];
 }

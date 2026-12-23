@@ -163,6 +163,11 @@ describe("by keyboard alone", () => {
   it("a page of another factory is opened from its group", async () => {
     await on(`/${factory("storefront")}/metrics`, async (page) => {
       const pages = pagesOf(page, "docs-site");
+      // Its group is closed until its head is pressed, which closes the one that was open.
+      expect(await pages.count()).toBe(0);
+      await tabTo(page, "docs-site");
+      await page.keyboard.press("Enter");
+      expect(await pagesOf(page, "storefront").count()).toBe(0);
       await pages.getByRole("link", { name: /^Metrics/ }).focus();
       await page.keyboard.press("Enter");
       await expect

@@ -20,8 +20,6 @@ interface NavFace {
   readonly label: string;
   /** At the end of the row: a count, a note, a mark. */
   readonly end?: ReactNode;
-  /** A lower row with smaller words, for a page of something the reader is not at. */
-  readonly small?: boolean;
   /** The sidebar is collapsed. */
   readonly rail?: boolean;
   /** The words of the tooltip, where the rail hides more than the label. */
@@ -45,10 +43,9 @@ function Face(props: NavFace & { readonly marked?: boolean }) {
 }
 
 /** What the row's own element is given; the words are cut when they are long, so it has a title. */
-const row = ({ label, rail = false, small = false }: NavFace) => ({
+const row = ({ label, rail = false }: NavFace) => ({
   className: "kit-nav-row",
   "data-rail": rail,
-  "data-small": small,
   title: rail ? undefined : label,
 });
 
@@ -76,9 +73,9 @@ type NavButtonProps = NavFace &
   Omit<ComponentPropsWithRef<"button">, "className" | "children" | "title">;
 
 export function NavButton(props: NavButtonProps) {
-  const { icon, label, end, small = false, rail = false, ...rest } = props;
+  const { icon, label, end, rail = false, ...rest } = props;
   const { tip = label, ...given } = rest;
-  const face = { icon, label, end, small, rail };
+  const face = { icon, label, end, rail };
   return (
     <Tooltip text={tip} side="right" disabled={!rail}>
       <button type="button" {...given} {...row(face)}>

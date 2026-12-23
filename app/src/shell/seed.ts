@@ -146,6 +146,13 @@ export const SEEDS: ReadonlyMap<
       pluginPages: [{ id: "example.qa/quality", title: "Quality" }],
     },
   ],
+  [
+    "plugin-view",
+    {
+      name: "A factory with a plugin's view",
+      pluginPages: [{ id: "example.qa/qa-cycles", title: "QA cycles" }],
+    },
+  ],
   ["loading", { name: "Not answered yet", answers: "not yet" }],
   [
     "unavailable",

@@ -33,18 +33,8 @@ export const NAV_STATES: readonly BenchState[] = [
     draw: () => <NavLink {...tasks} end={count(140)} />,
   },
   {
-    name: "small row",
-    draw: () => <NavLink {...tasks} small />,
-  },
-  {
     name: "row, not built",
     draw: () => <NavOff icon="workers" label="Workers" why="Not built yet" />,
-  },
-  {
-    name: "small row, not built",
-    draw: () => (
-      <NavOff icon="workers" label="Workers" small why="Not built yet" />
-    ),
   },
   { name: "rail, something waits", draw: () => inRail(3) },
   { name: "rail, nothing waits", draw: () => inRail(0) },

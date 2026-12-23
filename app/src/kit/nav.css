@@ -24,9 +24,9 @@
   white-space: nowrap;
 }
 
-.kit-nav-row[data-small="true"] {
-  height: var(--ofs-size-nav-row-small);
-  font: var(--ofs-text-nav-group);
+/* A row that does something says so to the pointer; a link does already. */
+button.kit-nav-row:not([aria-disabled="true"]) {
+  cursor: pointer;
 }
 
 /* In the rail a row is a square with the icon in its middle. */

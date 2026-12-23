@@ -5,7 +5,6 @@
 import type { FrameData, RecentTask } from "../data/reads.ts";
 import { Icon } from "../kit/icon.tsx";
 import { NavButton, NavLink, NavOff } from "../kit/nav.tsx";
-import { type State, StateMark } from "../kit/state-mark.tsx";
 import { Tooltip } from "../kit/tooltip.tsx";
 import { pageAddress, taskAddress } from "./address.ts";
 import { FactoryTile } from "./factory-tile.tsx";
@@ -23,10 +22,28 @@ export interface FactoryName {
   readonly name: string;
 }
 
+/** The marks of the design: what waits is a square, what runs a dot, what failed a cross. */
+type Mark = "waiting" | "running" | "failed" | "done" | "idle";
+
+function TaskMark({ kind }: { readonly kind: Mark }) {
+  if (kind !== "failed")
+    return <span className="shell-mark" data-kind={kind} />;
+  return (
+    <svg
+      className="shell-mark"
+      data-kind={kind}
+      viewBox="0 0 8 8"
+      aria-hidden="true"
+    >
+      <path d="M2 2l4 4M6 2 2 6" />
+    </svg>
+  );
+}
+
 function Count({ count }: { readonly count: ItemCount }) {
   return (
     <span className="shell-count" data-kind={count.kind}>
-      {count.kind === "waiting" && <StateMark state="warn" />}
+      {count.kind === "waiting" && <TaskMark kind="waiting" />}
       {written(count.value)}
       <span className="kit-spoken"> {count.label}</span>
     </span>
@@ -48,7 +65,7 @@ function endOf({ count, from }: NavigationItem) {
 
 function Pages(props: {
   readonly group: FactoryGroup;
-  /** The reader is in this factory: its rows are the large ones. */
+  /** The reader is in this factory: one of its pages may be where the reader is. */
   readonly viewed: boolean;
   readonly current: string | undefined;
 }) {
@@ -59,18 +76,12 @@ function Pages(props: {
         {group.items.map((item) => (
           <li key={item.id}>
             {item.address === undefined ? (
-              <NavOff
-                icon={item.icon}
-                label={item.label}
-                small={!viewed}
-                why={NOT_BUILT}
-              />
+              <NavOff icon={item.icon} label={item.label} why={NOT_BUILT} />
             ) : (
               <NavLink
                 icon={item.icon}
                 label={item.label}
                 href={item.address}
-                small={!viewed}
                 current={viewed && item.id === current}
                 end={endOf(item)}
               />
@@ -142,15 +153,19 @@ function Group(props: {
   );
 }
 
-/** The mark of a task's state, and its word for who does not see the mark. */
-const STATES = new Map<string, readonly [State | "none", string]>([
-  ["queued", ["none", "Queued"]],
-  ["running", ["run", "Running"]],
-  ["waiting_gate", ["warn", "Waiting for you"]],
-  ["waiting_retry", ["run", "Waiting to try again"]],
-  ["completed", ["ok", "Completed"]],
-  ["failed", ["fail", "Failed"]],
-  ["cancelled", ["none", "Cancelled"]],
+/**
+ * The mark of a task's state, and its word for who does not see the mark. The design draws three;
+ * a task that ended well and one that does nothing have its dot, in the green and the grey of a
+ * factory's state.
+ */
+const STATES = new Map<string, readonly [Mark, string]>([
+  ["queued", ["idle", "Queued"]],
+  ["running", ["running", "Running"]],
+  ["waiting_gate", ["waiting", "Waiting for you"]],
+  ["waiting_retry", ["running", "Waiting to try again"]],
+  ["completed", ["done", "Completed"]],
+  ["failed", ["failed", "Failed"]],
+  ["cancelled", ["idle", "Cancelled"]],
 ]);
 
 const MINUTE = 60_000;
@@ -179,10 +194,7 @@ function Recents({ frame }: { readonly frame: FrameData | undefined }) {
       )}
       <ul className="shell-recents">
         {frame?.recent.map((task) => {
-          const [state, word] = STATES.get(task.status) ?? [
-            "none",
-            task.status,
-          ];
+          const [mark, word] = STATES.get(task.status) ?? ["idle", task.status];
           const detail = `${task.factory.name} · ${ageOf(task.changedAt, frame.now)}`;
           return (
             <li key={`${task.factory.id}/${task.id}`}>
@@ -191,7 +203,7 @@ function Recents({ frame }: { readonly frame: FrameData | undefined }) {
                 href={taskAddress(task.factory.id, task.id)}
                 title={`${nameOf(task)}, ${word}`}
               >
-                <StateMark state={state} />
+                <TaskMark kind={mark} />
                 <span className="shell-recent-words">
                   <span className="shell-recent-name">{nameOf(task)}</span>
                   <span className="kit-spoken">, {word}, </span>
@@ -233,7 +245,8 @@ interface SidebarProps {
   readonly viewed: string | undefined;
   /** The id of the item the reader is at. */
   readonly current: string | undefined;
-  readonly closed: ReadonlySet<string>;
+  /** The id of the group that is open; empty when none is. */
+  readonly opened: string;
   readonly onGroup: (id: string) => void;
   readonly rail: boolean;
   readonly onRail: () => void;
@@ -286,7 +299,7 @@ function Rail(props: SidebarProps) {
 }
 
 function Whole(props: SidebarProps) {
-  const { groups, frame, viewed, current, closed, onGroup, onRail } = props;
+  const { groups, frame, viewed, current, opened, onGroup, onRail } = props;
   return (
     <div className="shell-side">
       <div className="shell-side-top">
@@ -326,7 +339,7 @@ function Whole(props: SidebarProps) {
                 group={group}
                 viewed={group.id === viewed}
                 current={current}
-                open={!closed.has(group.id)}
+                open={group.id === opened}
                 onTurn={() => onGroup(group.id)}
               />
             ))}

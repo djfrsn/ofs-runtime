@@ -140,12 +140,12 @@ test("a link goes inside the page, unless a key asks for another window", async 
   const left = fireEvent.click(item(/Metrics/), { metaKey: true });
   expect(left).toBe(true);
   expect(at(opened)).toBe("/storefront-00000001/blueprint");
+  fireEvent.click(head(/^docs-site/));
   fireEvent.click(item(/Metrics/, "docs-site"));
   expect(at(opened)).toBe("/docs-site-00000002/metrics");
   expect(item(/Metrics/, "docs-site").getAttribute("aria-current")).toBe(
     "page",
   );
-  expect(item(/Metrics/).getAttribute("aria-current")).toBeNull();
 });
 
 test("a gate that opens raises the count and is one toast that names its task; several are one with their count", async () => {
