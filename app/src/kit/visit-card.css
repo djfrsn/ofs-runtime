@@ -111,6 +111,13 @@
   line-height: var(--ofs-line-single);
 }
 
+/* A card that holds nothing but a note: what the server does not say. */
+.ofs-visit-card > .ofs-visit-note {
+  padding: var(--ofs-space-4);
+  font: var(--ofs-text-note);
+  overflow-wrap: anywhere;
+}
+
 .ofs-visit-check-head,
 .ofs-visit-denied-head {
   display: flex;
