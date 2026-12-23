@@ -535,8 +535,14 @@ function GatePane(props: PaneProps & { readonly node: DrawnNode }) {
           [
             "Overview",
             <>
-              <FieldCard label="Opens">
-                <span>{opensWords(gate)}</span>
+              <FieldCard label={gate.opens === "when" ? "Opens when" : "Opens"}>
+                <span>
+                  {gate.opens === "when"
+                    ? (gate.when ?? "")
+                    : gate.opens === "openIf"
+                      ? "When a command says so"
+                      : "Each time a task leaves the stage"}
+                </span>
               </FieldCard>
               {gate.openIf !== undefined && (
                 <FieldCard label="The command that decides">

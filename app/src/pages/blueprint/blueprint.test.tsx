@@ -184,7 +184,7 @@ test("a gate: of which stage, when it opens, and the way back to its stage", asy
   const server = await open("gate");
   expect(panel().getAttribute("aria-label")).toBe("About the gate scoping");
   expect(panel().textContent).toContain(
-    "Opens when: The scope is not clear from the request.",
+    "Opens whenThe scope is not clear from the request.",
   );
   expect(
     within(panel()).getByRole("button", {

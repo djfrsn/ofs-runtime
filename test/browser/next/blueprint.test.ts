@@ -27,7 +27,7 @@ const STATES: [state: string, words: RegExp][] = [
   ["overview", /7 stages · 11 transitions/],
   ["stage", /Do the work of triage\./],
   ["scope", /Nested stages\s*5/],
-  ["gate", /Opens when: The scope is not clear from the request\./],
+  ["gate", /The scope is not clear from the request\./],
   ["transition", /Transition priority/i],
   ["end", /A task that arrives here is complete\./],
   ["three-stages", /3 stages · 4 transitions/],
