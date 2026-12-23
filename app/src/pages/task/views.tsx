@@ -1,6 +1,7 @@
 /** The views of a task beside its timeline, as the tabs under its head: Evidence and Documents. */
 import type { ReactNode } from "react";
 import { Criteria } from "./criteria.tsx";
+import { DocumentsView } from "./documents.tsx";
 import type { EvidenceData } from "./evidence-reads.ts";
 import { type TaskView, useTaskPlace, VIEWS } from "./place.ts";
 import type { TaskData } from "./reads.ts";
@@ -55,9 +56,8 @@ export function useViews(
     {
       value: LABELS.documents,
       label: LABELS.documents,
-      content: null,
-      disabled: true,
-      hint: "Not built yet",
+      content: <DocumentsView task={task} now={now} />,
+      count: task.documents?.length,
     },
   ];
   const open = more.find(

@@ -18,4 +18,14 @@ export const SECTIONS: DrawnSection[] = [
       "line, opened",
     ],
   },
+  {
+    id: "documents",
+    surfaces: ["window", "card"],
+    states: [
+      "a text document",
+      "framed, and what is said in place of it",
+      "none",
+      "long text",
+    ],
+  },
 ];

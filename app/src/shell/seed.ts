@@ -16,7 +16,7 @@ import {
   minutesAgo,
 } from "../data/made-up.ts";
 import type { Ask } from "../data/reads.ts";
-import type { PageBench, PageState } from "../pages/bench.ts";
+import { type PageBench, type PageState, PlainText } from "../pages/bench.ts";
 import { BENCHES } from "../pages/benches.ts";
 import type { PluginPage } from "./navigation.ts";
 import type { Addresses, Services } from "./services.ts";
@@ -395,6 +395,7 @@ export function seededServer(
     if (seed.answers === "not yet") return new Promise(() => {});
     if (seed.answers === "no") throw new Error("the made-up server is off");
     const answer = since.get(path) ?? seed.page?.answers?.get(path);
+    if (answer instanceof PlainText) return new Response(answer.text);
     if (answer !== undefined) return new Response(JSON.stringify(answer));
     const { pathname } = new URL(path, "http://seed.invalid");
     if (pathname === "/api/overview") {

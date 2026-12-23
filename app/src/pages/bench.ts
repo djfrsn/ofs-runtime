@@ -2,6 +2,14 @@
 import type { OverviewResponse } from "../../../src/ui/server/api-types.ts";
 
 /** One state of a page: what the server answers in it. */
+/** An answer of the made-up server that is text and not JSON: a document, the output of a check. */
+export class PlainText {
+  readonly text: string;
+  constructor(text: string) {
+    this.text = text;
+  }
+}
+
 export interface PageState {
   readonly name: string;
   /** Where it is opened, after the factory in the address (`tasks/t-1`); at the page without it. */
