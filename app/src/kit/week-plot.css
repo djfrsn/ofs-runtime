@@ -54,9 +54,15 @@
   vector-effect: non-scaling-stroke;
 }
 
+/* While it loads, or with nothing to draw, it keeps the room of the plot. */
 .ofs-week-none {
   display: flex;
-  height: var(--ofs-size-week-columns);
+  min-height: var(--ofs-size-week-held-line);
   align-items: center;
   justify-content: center;
+  margin-top: var(--ofs-space-1);
+}
+
+.ofs-week-none[data-kind="columns"] {
+  min-height: var(--ofs-size-week-held-columns);
 }

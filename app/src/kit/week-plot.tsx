@@ -230,7 +230,11 @@ export function WeekPlot(props: {
     state.kind === "ready" && weeks.some(({ value }) => value !== null);
   if (!ready)
     return (
-      <div className="ofs-week-none" aria-busy={state.kind === "loading"}>
+      <div
+        className="ofs-week-none"
+        data-kind={kind}
+        aria-busy={state.kind === "loading"}
+      >
         <InPlace state={state} empty={props.empty} />
       </div>
     );

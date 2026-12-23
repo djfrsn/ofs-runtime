@@ -34,6 +34,8 @@ export interface Headline {
   readonly compared?: readonly [now: number | null, before: number | null];
   readonly note?: string | undefined;
   readonly caveat?: Caveat | undefined;
+  /** The lines under the number that come with it, kept free while it loads. */
+  readonly holds?: readonly ("shift" | "note" | "caveat")[];
 }
 
 /** The numbers of a tab, each on a card of its own. A falling cost is the better one. */
@@ -72,7 +74,7 @@ export function HeadlineCard(props: {
       note={item.note}
       caveat={item.caveat}
       state={loading ? { kind: "loading" } : { kind: "ready" }}
-      holds={["note"]}
+      holds={item.holds ?? ["note"]}
     />
   );
 }
@@ -84,6 +86,8 @@ export function SpendCard(props: {
   readonly shown: SpendShown;
   readonly action?: ReactNode;
   readonly foot?: ReactNode;
+  /** The body says itself that it loads, in the room it will take: it is drawn as it is. */
+  readonly own?: boolean;
   readonly children: ReactNode;
 }) {
   const { shown } = props;
@@ -94,7 +98,7 @@ export function SpendCard(props: {
       action={props.action}
       foot={props.foot}
     >
-      {shown.loading ? (
+      {shown.loading && props.own !== true ? (
         <InPlace state={{ kind: "loading" }} empty="" />
       ) : (
         props.children
@@ -102,6 +106,10 @@ export function SpendCard(props: {
     </MetricCard>
   );
 }
+
+/** What a part of a card is told while the answer is awaited. */
+export const stateOf = (shown: SpendShown) =>
+  shown.loading ? ({ kind: "loading" } as const) : ({ kind: "ready" } as const);
 
 /** An amount for each of some tasks as it is written, bounded by what their sum leaves out. */
 export const eachText = (each: number | null, cost: CostData) =>

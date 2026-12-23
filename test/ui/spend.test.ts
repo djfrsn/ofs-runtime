@@ -130,8 +130,8 @@ describe("GET /api/spend over real-shaped records", () => {
         current,
       ]),
     ).toEqual([
-      ["2026-02-23T00:00:00.000Z", 3, [ids.b], 3, false],
-      ["2026-03-02T00:00:00.000Z", 5.05, [ids.a], 2.45, true],
+      ["2026-02-23", 3, [ids.b], 3, false],
+      ["2026-03-02", 5.05, [ids.a], 2.45, true],
     ]);
     // Merged: a and b. 2.45 + 3.00 = 5.45, for two 2.725; 1,920 seconds of turns, for two 960.
     close(s.merged.each, 2.725);

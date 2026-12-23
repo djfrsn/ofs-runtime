@@ -163,7 +163,7 @@ const LETTERS: readonly Letter[] = ["a", "b", "c", "d", "e"];
 
 /** Writes the tasks into a new factory of the fixture's home; answers its id and each task's. */
 export async function writeSpendHome(
-  fixture: Fixture,
+  fixture: Pick<Fixture, "dir" | "env">,
 ): Promise<{ factory: string; ids: Record<Letter, string> }> {
   const ids: Partial<Record<Letter, string>> = {};
   let factory = "";

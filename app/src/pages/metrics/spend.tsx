@@ -10,6 +10,7 @@ import {
   type Headline,
   HeadlineCard,
   SpendCard,
+  stateOf,
   type SpendShown,
   tasksPlace,
   tasksWords,
@@ -40,6 +41,7 @@ function headlines(data: SpendData): Headline[] {
       value: reportedText(spend),
       compared: [spend.usd, previous?.spend.usd ?? null],
       caveat: caveatOf(spend),
+      holds: ["shift", "caveat"],
     },
     {
       id: "dailyAverage",
@@ -124,6 +126,7 @@ export function SpendTab({ shown }: { readonly shown: SpendShown }) {
       <MetricPair
         wide={
           <SpendCard
+            own
             title="Spend by week"
             under="Reported cost, by the week each turn returned in"
             shown={shown}
@@ -135,6 +138,7 @@ export function SpendTab({ shown }: { readonly shown: SpendShown }) {
               weeks={weeks}
               valued="Reported spend"
               tick={tickText}
+              state={stateOf(shown)}
               empty="No turn reported a cost in this range."
             />
           </SpendCard>

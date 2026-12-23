@@ -16,7 +16,7 @@ const WORKERS = ["implementer", "reviewer", "reporter"];
 /** The clock of the made-up server (`shell/seed.ts`), and the Monday of that week. */
 const NOW = new Date(2026, 0, 15, 10, 42);
 const monday = (weeksBack: number) =>
-  new Date(2026, 0, 12 - 7 * weeksBack).toISOString();
+  new Date(Date.UTC(2026, 0, 12 - 7 * weeksBack)).toISOString().slice(0, 10);
 const day = (back: number) => new Date(2026, 0, 15 - back).toISOString();
 
 type Range = (typeof RANGES)[number]["value"];
@@ -99,17 +99,17 @@ const MODELS: readonly (readonly [model: string, share: number])[] = [
 ];
 
 const EXPENSIVE = [
-  ["Fix sync scroll drift on long notes", "X-sync-scroll", 418, 18.4, true],
-  ["Incremental re-render for large documents", "X-rerender", 402, 14.75, true],
-  ["Export: preserve heading anchors in HTML", undefined, 433, 11.2, false],
+  ["Keep the cart when a session expires", "X-cart-session", 418, 18.4, true],
   [
-    "Command palette: fuzzy-match note titles",
-    "X-palette",
-    undefined,
-    9.85,
-    false,
+    "Batch the price updates of a large catalogue",
+    "X-price-batch",
+    402,
+    14.75,
+    true,
   ],
-  ["Backlink hover previews", undefined, 427, 8.3, true],
+  ["Invoices: keep the tax lines in the PDF", undefined, 433, 11.2, false],
+  ["Search: match product names loosely", "X-search", undefined, 9.85, false],
+  ["Order history on the account page", undefined, 427, 8.3, true],
 ] as const;
 
 interface Made {
@@ -217,11 +217,11 @@ function spend(range: Range, made: Made = {}): SpendResponse {
         : [
             { automation: null, merged: tasksCost(31, 5.8, whole) },
             {
-              automation: "On push to main",
+              automation: "Dependency updates",
               merged: tasksCost(40, 4.55, true),
             },
             {
-              automation: "Daily triage sweep",
+              automation: "Nightly stock check",
               merged: tasksCost(Math.max(1, merges - 71), 3.9, true),
             },
           ],

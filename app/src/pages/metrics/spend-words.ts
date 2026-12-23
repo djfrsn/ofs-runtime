@@ -131,11 +131,14 @@ const MONTHS = [
   "Dec",
 ];
 
-/** `Nov 16`: the day a week starts on, where the reader is. */
-export function weekName(from: string): string {
-  const time = new Date(from);
-  if (Number.isNaN(time.getTime())) return from;
-  return `${MONTHS[time.getMonth()]} ${time.getDate()}`;
+/**
+ * `Nov 16`: the day a week starts on, as the server names it (`2026-11-16`). The day is the
+ * server's, so it is written as it stands and not moved into the reader's zone.
+ */
+export function weekName(day: string): string {
+  const [, month, date] = /^\d{4}-(\d\d)-(\d\d)$/.exec(day) ?? [];
+  const name = MONTHS[Number(month) - 1];
+  return name === undefined ? day : `${name} ${Number(date)}`;
 }
 
 /** A step of a scale of money: `$8`, `$0.50`, `$1.2K`. */

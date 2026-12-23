@@ -209,8 +209,8 @@ const STATES: readonly BenchState[] = [
                 },
                 task: {
                   kind: "line",
-                  lead: "X-sync",
-                  text: "Fix sync scroll drift",
+                  lead: "X-cart-session",
+                  text: "Keep the cart when a session expires",
                   to: TASKS,
                 },
                 model: {

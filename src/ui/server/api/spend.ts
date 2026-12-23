@@ -73,7 +73,10 @@ function spend(ctx: UiContext, url: URL): SpendResponse {
     ...report,
     weeks: weeks.map((week) => ({
       ...week,
-      from: new Date(week.from).toISOString(),
+      // The day as the server's zone has it, which the instant alone does not say.
+      from: new Date(week.from + offsetMinutes * 60_000)
+        .toISOString()
+        .slice(0, 10),
     })),
     definitions: { ...SPEND_DEFINITIONS },
   };

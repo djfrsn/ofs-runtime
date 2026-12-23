@@ -5,9 +5,9 @@ import type {
   SpendWeek,
 } from "../../../numbers/index.js";
 
-/** A week of the report, its start as a time a page can read. */
+/** A week of the report, its start as a day a page can write without knowing the server's zone. */
 type SpendWeekView = Omit<SpendWeek, "from"> & {
-  /** The Monday the week starts on, at midnight where the server is. */
+  /** The Monday the week starts on where the server is, as a calendar day: `2026-03-02`. */
   from: string;
 };
 

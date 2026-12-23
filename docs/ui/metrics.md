@@ -110,7 +110,7 @@ falls as the cost rises (pull requests for $1,000) is written `≤`. A sum with 
 
 **Two rules place a number in the range.** Spend is counted by the time a *turn* returned, whatever
 became of its task. A cost for each task or merge is counted by the time the *task* ended, over
-every turn the task ever had. Weeks start on Monday where the server is.
+every turn the task ever had. Weeks start on Monday where the server is, and the answer names each by that day (`2026-03-02`), which the page writes as it stands.
 
 **A merge** is read where a factory records it: a stage's accepted output with `result: merged`
 (`output.accepted`), as this repository's landing stage writes once the forge has merged the pull

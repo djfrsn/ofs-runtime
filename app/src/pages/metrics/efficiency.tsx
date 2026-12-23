@@ -23,6 +23,7 @@ import {
   type Headline,
   HeadlineCard,
   SpendCard,
+  stateOf,
   type SpendShown,
   tasksPlace,
   tasksWords,
@@ -55,6 +56,7 @@ function headlines(data: SpendData): Headline[] {
       compared: [merged.each, previous?.merged.each ?? null],
       note: none ? "No merge recorded" : undefined,
       caveat: caveatOf(merged.cost),
+      holds: ["shift", "caveat"],
     },
     {
       id: "mergedPerThousand",
@@ -202,6 +204,7 @@ export function EfficiencyTab({ shown }: { readonly shown: SpendShown }) {
       <Grid columns={24} gap="medium">
         <Item span={24}>
           <SpendCard
+            own
             title="Cost per merged PR"
             under="Weekly, by the week the task finished in"
             shown={shown}
@@ -222,6 +225,7 @@ export function EfficiencyTab({ shown }: { readonly shown: SpendShown }) {
               valued="Cost per merged PR"
               counted="Merged PRs"
               tick={tickText}
+              state={stateOf(shown)}
               empty={NO_MERGE}
             />
           </SpendCard>

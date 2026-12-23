@@ -146,7 +146,7 @@ test("a task of the table leads to its page, and its pull request to the forge",
   const table = within(card("Most expensive tasks"));
   expect(
     table
-      .getByRole("link", { name: "Fix sync scroll drift on long notes" })
+      .getByRole("link", { name: "Keep the cart when a session expires" })
       .getAttribute("href"),
   ).toBe("/storefront-00000001/tasks/t-001");
   const forge = table.getByRole("link", { name: /^#418/ });
@@ -260,7 +260,9 @@ test("money as it is written", () => {
   expect(hoursText(20_000)).toBe("1m");
   expect(hoursText(691_319)).toBe("12m");
   expect(hoursText(5_040_000)).toBe("1.4h");
-  expect(weekName("not a time")).toBe("not a time");
+  expect(weekName("2026-03-02")).toBe("Mar 2");
+  expect(weekName("2026-11-16")).toBe("Nov 16");
+  expect(weekName("not a day")).toBe("not a day");
   expect(tickText(0.5)).toBe("$0.50");
   expect(tickText(8)).toBe("$8");
   expect(tickText(2000)).toBe("$2K");
