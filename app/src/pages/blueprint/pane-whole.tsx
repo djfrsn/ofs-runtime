@@ -105,6 +105,7 @@ export function Whole(props: PaneProps) {
                     blueprint={blueprint}
                     onSelect={onSelect}
                   />
+                  <FoldLater title="Autonomy" />
                 </Fold>
               )}
               {map.diagnostics.length > 0 && (
@@ -117,7 +118,6 @@ export function Whole(props: PaneProps) {
                   <ToFix map={map} />
                 </Fold>
               )}
-              <FoldLater title="Autonomy" />
               <FoldLater title="Checkpoints" />
               <FoldLater title="Permissions" />
               <FoldLater title="Reviewers" />

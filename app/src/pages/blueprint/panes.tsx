@@ -171,6 +171,7 @@ function GatePane(props: PaneProps & { readonly node: DrawnNode }) {
                     blueprint={blueprint}
                     onSelect={onSelect}
                   />
+                  <FoldLater title="Autonomy" />
                 </Fold>
               )}
               <FoldLater title="Who may answer" />

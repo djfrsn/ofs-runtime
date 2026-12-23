@@ -417,7 +417,8 @@ with the tooltip "Not built yet":
 | --- | --- | --- |
 | **Map** | Over the canvas, upper left | A small map of a large drawing |
 | **Code** | The switch over the canvas | The factory's files as text |
-| **Autonomy**, **Checkpoints**, **Permissions**, **Reviewers**, **Gate owners**, **Components** | The panel of the whole blueprint (Permissions and Reviewers also of a stage) | How far gates answer themselves, where a task's work is saved, what the factory may do, who reviews, who may answer gates, what it is built from |
+| **Autonomy** | Under the list of human gates | How far gates answer themselves |
+| **Checkpoints**, **Permissions**, **Reviewers**, **Gate owners**, **Components** | The panel of the whole blueprint (Permissions and Reviewers also of a stage) | Where a task's work is saved, what the factory may do, who reviews, who may answer gates, what it is built from |
 | **Median time**, **Sent back** | The Overview of a stage | How long the stage takes, and how often it sends a task back |
 | **Entry conditions**, **Exit conditions** | The panel of a stage | What a blueprint cannot declare yet |
 | **Change** | The Icon of a stage, under Config | Choosing the icon and the tint from the page: it comes with editing a factory's files. Until then they are set in the file |
