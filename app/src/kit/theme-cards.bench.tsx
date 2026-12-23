@@ -17,8 +17,13 @@ const CARDS: readonly ThemeCard[] = [
     id: "harbor",
     name: "Harbor",
     note: "Blue-grey surfaces, blue accent",
-    preview: { file: "Not made yet" },
-    off: "Not built yet",
+    preview: { theme: "harbor" },
+  },
+  {
+    id: "solarized",
+    name: "Solarized",
+    note: "Solarized Light and Dark",
+    preview: { theme: "solarized" },
   },
   {
     id: "custom",

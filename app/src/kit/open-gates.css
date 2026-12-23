@@ -107,9 +107,9 @@
 }
 
 .ofs-waits-one:is(:hover, [data-force="hover"] *) .ofs-waits-go {
-  background: var(--ofs-ink-800);
+  background: var(--ofs-surface-ink-hover);
 }
 
 .ofs-waits-one:is(:active, [data-force="pressed"] *) .ofs-waits-go {
-  background: var(--ofs-ink-700);
+  background: var(--ofs-surface-ink-pressed);
 }
