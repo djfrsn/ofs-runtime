@@ -164,6 +164,7 @@ function WideCard({ card, title, hold, waiting, under }: CardProps) {
       level={3}
       look="thing"
       before={<Tile icon="factory" tint={tintOf(card.id)} />}
+      to={placeOf(card.id, "tasks")}
       under={<Repositories card={card} />}
       action={
         <div {...hold}>
@@ -227,6 +228,7 @@ function StoppedCard(props: Omit<CardProps, "waiting"> & { now: string }) {
       level={3}
       look="thing"
       before={<Tile icon="factory" tint={tintOf(id)} />}
+      to={placeOf(id, "tasks")}
       under={<Repositories card={card} />}
       action={
         <div {...hold}>

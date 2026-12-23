@@ -123,7 +123,7 @@ describe("over the fixture home", () => {
       expect(await open.count()).toBe(1);
       await open.focus();
       await page.keyboard.press("Enter");
-      await page.getByText("This page only reads.").waitFor();
+      await page.getByRole("region", { name: "Your answer" }).waitFor();
       // The address names the proposal, after the page.
       expect(new URL(page.url()).pathname).toMatch(
         new RegExp(`^/${factory("docs-site")}/improvement/p-[^/]+$`),

@@ -228,6 +228,7 @@ that would, and says so in that check's own line instead of answering it:
 | the program of a `command` identity | a program this machine declared to produce a token may well fetch one |
 | the fetch of a factory read from a remote-tracking branch | it asks the remote; the factory is checked at the branch as last fetched ([config.md](config.md#where-a-factory-is-read-from)) |
 | the `sign-in <adapter>` checks | each opens a session with the agent |
+| `default branch checks` (`gh auth status`, `gh api graphql`) | both ask the host |
 
 What is left still answers the question that fails most often and needs nothing outside this
 machine: whether this machine declares each identity a factory names at all.
@@ -273,6 +274,28 @@ all checks passed
 With `--json`: `{ ok, home: { path, from }, sessions: [{ adapter, ok, models?, error?, used }],
 checks: [{ status, check, detail }], commandEnv: [name] }`. `sessions` is empty with
 `--no-sessions` and with `--offline`.
+
+A line **`default branch checks`** says whether CI is green on the default branch, one line for
+each repository of a registered factory that has a checkout here with a remote on a forge. The
+repository is the one of the remote a delivery would push to, and its default branch and that
+branch's head are the ones the forge has at that moment:
+
+```console
+ok    default branch checks: github.com/example/demo-app main at abc1234: 3 checks completed, none failed
+warn  default branch checks: github.com/example/demo-app main at abc1234: 1 check failed: test (1 h 33 min ago)
+```
+
+| What it finds | The line |
+| --- | --- |
+| no check's latest completed run failed (a skipped one did not), or none has completed yet; a head with more than 100 checks is described below | `ok` |
+| a check failed, was cancelled, timed out or asks for an action | `warn`, with the name of each and how long ago it ended |
+| `gh` is not on the PATH of the commands the runtime runs, `gh auth status` fails for the host (not signed in, or the host did not answer it), no checkout has a remote on a forge, the repository has no default branch yet, or `--offline` | `ok`, `not checked` and why |
+| `gh auth status` succeeds and then the checks cannot be read | `warn`, `could not be read` and the error |
+
+A check that is running again counts by its last completed run. The line never makes `ofs doctor`
+exit 1, and nothing but `ofs doctor` asks for it: starting or running a task does not. It reads
+the first 100 checks of the head. When there are more, no latest run among those failed and the
+forge calls the head failed, the line is a `warn` that says so, without a name.
 
 ### `ofs models <adapter> [--model <id>] [--json]`
 
@@ -959,7 +982,7 @@ approved under the criteria in force before any proof runs again
 `edge ship -> plan (...) [in place of implement: the criteria changed since the proof plan]`.
 
 It goes only with a choice that sends the task back to work: one after which the runtime itself
-follows an edge ([`execution.md`](execution.md)) to a stage the task has already been in, or one
+follows an edge ([`execution.md`](execution.md)) to a stage the task entered no later than the gate's own, or one
 the gate declares as a rework (`x-ofs.rework`, [`execution.md`](execution.md#gates)), wherever
 its edge leads. The
 answer is refused (exit 2), the gate stays open and nothing is logged:
@@ -972,11 +995,10 @@ approve is refused with criteria, and an approval is refused while nothing is pr
 answer gives none.
 
 - with any other choice, or none; the message names the choices of the gate that do send it back;
-- with a choice whose edge leads to a stage the task has not been in yet. That includes a
-  repair stage entered only from this gate, on its first use: the runtime cannot tell it from a
-  step forward. The message names that stage; once the task has been in it, the same choice
-  takes criteria. A factory that declares the answer in the gate's `x-ofs.rework` has it taken
-  the first time;
+- with a choice whose edge leads to a stage that comes after the gate's own in the task. That
+  includes a repair stage entered only from this gate: the runtime cannot tell it from a step
+  forward, on its first use or a later one. The message names that stage and the key: a factory
+  that declares the answer in the gate's `x-ofs.rework` has it taken;
 - at a gate whose stage's edges are chosen by a worker, since no choice decides the edge there;
 - at the `visit-limit` gate, and at a gate a stage asked for in the middle of its work;
 - in a task with a proof plan whose plan stage no edge of the gate's stage can enter (it is in
@@ -2115,3 +2137,36 @@ arrived.
 
 Every answer, cancel, retry, resolution and accept is in the event log with `by`, `channel`
 (`cli`) and `interactive` (whether it came from an interactive terminal).
+
+## Writing to a running task
+
+### `ofs say <task> [--to <worker>] <words> [--json]`
+
+Sends your words to an agent of a task that has not ended. Quote them as one argument; they reach
+the agent exactly as you typed them.
+
+```sh
+ofs say t-x7cw2p "Keep the old flag as well."
+ofs say X-search --to reviewer "The slow query is known; look at the rest."
+```
+
+- `<task>` is a task id, or a ticket key of the factory the current directory chooses.
+- `--to <worker>` names the worker. Without it the message goes to the worker of the agent stage
+  the task entered last. Before any agent stage was entered, `--to` is needed.
+- The command logs the message (`message.sent`) and returns. It does not run the task and stops
+  nothing. The words go out with that worker's next prompt. When that worker is in a turn of its
+  stage, the turn ends first, and the runtime then asks one more turn in the same visit before it
+  accepts the stage's result ([`execution.md`](execution.md#a-persons-message-to-a-running-task)).
+- A message to a worker that gets no further turn before the task ends is never delivered.
+  `ofs show` says so.
+- `--json` prints `id` (of the `message.sent` event), `at`, `task`, `to` and `sessionKey`.
+
+Only a person sends one, by the rules of [`ofs answer`](#a-person-ofs-answer-gate-choice): the
+command is refused inside an agent session and inside a coding agent, and without an interactive
+terminal unless `OFS_HUMAN_NON_INTERACTIVE=1`. There is no delegate for it, and the MCP server has no tool for it.
+It is also refused for a task that has ended, for blank words and for a worker the factory does not
+have. Every refusal exits with 2 and logs nothing.
+
+`ofs show <task>` prints the thread of each conversation a person wrote into: the messages word for
+word, each with whether it was delivered, and one line per turn with the start of the agent's
+reply. `ofs show --json` has the same as `thread`, which a task without messages does not have.

@@ -14,6 +14,7 @@ import type { OfsEvent } from "../../src/exec/events.js";
 import { factoryDefaults, stageSettings } from "../../src/exec/config.js";
 import { Executor } from "../../src/exec/executor.js";
 import { FakeAgent, reply, scriptTable } from "../../src/exec/fake-agent.js";
+import { writeMessage } from "../../src/exec/message-send.js";
 import { Store } from "../../src/exec/store.js";
 import { GitWorktreeWorkspaces } from "../../src/registry/worktrees.js";
 import { makeFactory, useTempHome } from "./helpers.js";
@@ -176,6 +177,47 @@ describe("a stage declared read-only", () => {
     expect(existsSync(join(worktree, "notes.txt"))).toBe(false);
     expect(git(worktree, "show", "HEAD:value.txt")).toBe("2");
     expect(git(worktree, "log", "--format=%s")).toContain("ofs: change");
+  });
+});
+
+describe("a stage declared read-only, beside the other rules of a stage", () => {
+  // The extra turn a person's message causes takes the place of the rejection, so its prompt has
+  // to carry what the rejection would have said, or the agent believes its change is there.
+  it("is told that its change was undone when a person's message comes first", async () => {
+    const repo = makeRepo(join(ctx.home, "repo", "app"));
+    const effective = factory(join(ctx.home, "checkouts", "read-only"));
+    const store = Store.open(effective);
+    const agent = new FakeAgent(
+      scriptTable([
+        {
+          kind: "stage",
+          stage: "plan",
+          reply: (t) => {
+            if (t.prompt.startsWith("# A message from a person"))
+              return reply.done({ plan: "plan b" });
+            writeMessage(store, t.taskId, { text: "Go on." }, { by: "human" });
+            return reply.done(
+              { plan: "I did it myself" },
+              { files: { "value.txt": "2\n" } },
+            );
+          },
+        },
+        { kind: "stage", stage: "change", reply: reply.done() },
+      ]),
+      { sessions: store.sessions },
+    );
+    const executor = new Executor({
+      factory: effective,
+      store,
+      driver: agent,
+      workspaces: new GitWorktreeWorkspaces({ checkoutFor: () => repo }),
+    });
+    const task = executor.createTask("Make value.txt hold 2.");
+    expect((await executor.run(task.id)).status).toBe("completed");
+    const planned = agent.calls.filter((c) => c.meta.stage === "plan");
+    expect(planned.map((c) => c.meta.attempt)).toEqual([1, 1]);
+    expect(planned[1]?.prompt).toContain("Go on.");
+    expect(planned[1]?.prompt).toContain("put the worktree back");
   });
 
   it("changes nothing beside x-ofs.review or x-ofs.deliver, whose turns are held already", () => {

@@ -6,11 +6,12 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { compareFiles } from "../../improve/bench-commands.js";
+import { NoDiffError, proposalDiff } from "../../improve/diff.js";
 import { findProposal, type FoundProposal } from "../../improve/find.js";
 import { ImproveError } from "../../improve/record-write.js";
 import type { MeasureDeps } from "../../measure/deps.js";
 import { readConfig, type RegisteredFactory } from "../../registry/config.js";
-import { git, realPath } from "../../registry/git.js";
+import { realPath } from "../../registry/git.js";
 import { registerFactory, unregisterFactory } from "../../registry/registry.js";
 import type { CliContext } from "../context.js";
 import { EXIT } from "../exit.js";
@@ -165,23 +166,6 @@ export async function improveCompareAction(
   }
 }
 
-/** The change of a proposal as text: its patch file, or the diff of its commit, read from git. */
-async function diffOf({ proposal }: FoundProposal): Promise<string> {
-  if (proposal.patch !== undefined && existsSync(proposal.patch.file))
-    return readFileSync(proposal.patch.file, "utf8");
-  const where = proposal.git;
-  if (where?.commit === undefined)
-    throw new ImproveError(
-      `proposal ${proposal.id} kept no change to show (it was refused, or its patch file is gone)`,
-    );
-  const diff = await git(where.repository, ["diff", where.base, where.commit]);
-  if (diff.code !== 0)
-    throw new ImproveError(
-      `could not read the diff of proposal ${proposal.id} in ${where.repository}: ${diff.stderr.trim() || `git diff exit ${diff.code}`}`,
-    );
-  return diff.stdout;
-}
-
 /** `ofs improve diff <proposal>`: prints the proposal's change. Read-only; anyone may run it. */
 export async function improveDiffAction(
   context: CliContext,
@@ -190,7 +174,15 @@ export async function improveDiffAction(
 ): Promise<void> {
   try {
     const found = findProposal(id, envOf(context), opts.factory);
-    context.io.stdout(await diffOf(found));
+    context.io.stdout(
+      await proposalDiff(found.proposal).catch((error: unknown) => {
+        // The module that reads a change is also read by the control room, which loads nothing
+        // that writes a record: here its error becomes the loop's own.
+        throw error instanceof NoDiffError
+          ? new ImproveError(error.message)
+          : error;
+      }),
+    );
     context.setExitCode(EXIT.ok);
   } catch (error) {
     const { reportError } = await import("../report-error.js");

@@ -191,3 +191,13 @@
 .kit-section-words > .ofs-text:not([data-look]) {
   line-height: var(--ofs-size-line-words);
 }
+
+/* A thing's title and tile that open it: they look as they did, and say so under the pointer. */
+.kit-section-to {
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.kit-section-title .kit-section-to:hover {
+  text-decoration: underline;
+}

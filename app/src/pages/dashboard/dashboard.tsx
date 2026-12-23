@@ -120,6 +120,14 @@ function Runner({ data }: { readonly data: DashboardData }) {
   const { machine, queued } = data;
   const { runtimeAlive: alive, slotsUsed, limit } = machine;
   const noSlot = noSlotWords(data);
+  // With nothing to say under the line, the whole strip is one row.
+  const under = !alive ? (
+    <NotRunning />
+  ) : noSlot !== "" ? (
+    <Facts look="note">
+      <Fact label={noSlot} />
+    </Facts>
+  ) : undefined;
   return (
     <Card look="line">
       <Stack gap="small">
@@ -133,28 +141,26 @@ function Runner({ data }: { readonly data: DashboardData }) {
             <SlotsFact used={slotsUsed} of={limit} />
             <Fact value={queued.toLocaleString("en-US")} unit="queued" />
           </Facts>
-          <Facts look="small" between="gap">
-            <Fact label="Parallel tasks" value={String(limit)} />
-            <Popover
-              title="Parallel tasks"
-              trigger={<Button look="link">Change</Button>}
-            >
-              <Text text="How many tasks run at once is limits.parallelRuns in the machine's config file:" />
-              <Command command={OPEN_CONFIG} />
-            </Popover>
-          </Facts>
+          <Row gap="medium">
+            {under === undefined && <LiveFact />}
+            <Facts look="small" between="gap">
+              <Fact label="Parallel tasks" value={String(limit)} />
+              <Popover
+                title="Parallel tasks"
+                trigger={<Button look="link">Change</Button>}
+              >
+                <Text text="How many tasks run at once is limits.parallelRuns in the machine's config file:" />
+                <Command command={OPEN_CONFIG} />
+              </Popover>
+            </Facts>
+          </Row>
         </Row>
-        <Row apart gap="none">
-          <div>
-            {!alive && <NotRunning />}
-            {alive && noSlot !== "" && (
-              <Facts look="note">
-                <Fact label={noSlot} />
-              </Facts>
-            )}
-          </div>
-          <LiveFact />
-        </Row>
+        {under !== undefined && (
+          <Row apart gap="none">
+            <div>{under}</div>
+            <LiveFact />
+          </Row>
+        )}
       </Stack>
     </Card>
   );

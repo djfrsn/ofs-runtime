@@ -193,7 +193,8 @@ example.hello 0.2.0  installed, digest matches
 - `deliveries` says how many events it was delivered, when the last delivery was answered and how
   long the plugin took for it, and after a failure why and when the next try is. A plugin whose
   deliveries are **paused** counts as failed. `waiting to be delivered` counts the events it
-  subscribed to that lie after its cursor, up to 1,000.
+  subscribed to that lie after its cursor and can be delivered, up to 1,000. Events that will be
+  [skipped](#deliveries) are not in it.
 - `warning: 2 events skipped that cannot be published`, under `deliveries`, says how many events were
   [left out](#deliveries), and when, which and why for the last one. It is a warning: the plugin is
   not paused and does not count as failed for it. `ofs plugin list` shows the same line.
@@ -248,7 +249,10 @@ from where the last one stopped.
   `doctor` show that as a warning, and as `delivery.skipped` with `--json`. Only events of the types
   the plugin was granted are counted. A later event of the same task that needs what the skipped one
   held, its repository for example, cannot be published either and is skipped too; the answer to a
-  gate whose opening was not readable is delivered without its choice. A skipped event is
+  gate whose opening was not readable is delivered without its choice. A skipped delivery of a
+  pull request still counts: the next one has the `delivery.id` and the `delivery.revision` it would
+  have had without the skip. When the skipped one does not say its pull request, the later
+  deliveries of that task are skipped too, because their revision is not known. A skipped event is
   not delivered later, also not after an upgrade that can read it; to be delivered the log from its
   first event, uninstall the plugin with `--purge`, which removes its records too, then install and
   enable it again. A person's own read, `ofs events published`, still

@@ -1,6 +1,7 @@
 /**
  * What the Self-improvement page reads: the report of one factory (`/api/improve`), and one proposal
- * in full when its row is opened (`/api/improve/proposal/<id>`). A schema names only the fields that
+ * in full when its row is opened (`/api/improve/proposal/<id>`, and `/detail` under it for its
+ * change as lines and its signals). A schema names only the fields that
  * are used here, and what a server of another version may not say is optional.
  */
 import { queryOptions } from "@tanstack/react-query";
@@ -111,7 +112,67 @@ const Proposal = z.object({
     .optional(),
 });
 
+const Line = z.object({
+  kind: z.enum(["same", "removed", "added"]),
+  before: z.number().optional(),
+  after: z.number().optional(),
+  text: z.string(),
+});
+
+const FileChange = z.object({
+  name: z.string(),
+  from: z.string().optional(),
+  change: z.enum(["changed", "added", "removed", "renamed"]),
+  added: z.number(),
+  removed: z.number(),
+  binary: z.boolean().default(false),
+  hunks: z.array(z.object({ header: z.string(), lines: z.array(Line) })),
+});
+
+/** The change as lines. What this page does not know of it is read as a change that is gone. */
+const Change = z
+  .discriminatedUnion("kind", [
+    z.object({
+      kind: z.literal("lines"),
+      files: z.array(FileChange),
+      cut: z.boolean(),
+    }),
+    z.object({ kind: z.literal("none") }),
+    z.object({ kind: z.literal("gone") }),
+  ])
+  .catch({ kind: "gone" });
+
+const Signal = z.object({
+  eventId: z.string(),
+  taskId: z.string(),
+  title: z.string().optional(),
+  kind: z.string(),
+  stage: z.string().optional(),
+  worker: z.string().optional(),
+  detail: z.string().optional(),
+  time: z.string(),
+  excerpt: z.string().optional(),
+  unvalidated: z.boolean().optional(),
+});
+
+/** What the record and the repository hold beyond the proposal itself (`/detail`). */
+const Detail = z.object({
+  change: Change,
+  signals: z.array(Signal),
+  signalCount: z.number(),
+  turns: z.number(),
+  compare: z.array(
+    z.object({
+      suite: z.string(),
+      currentAt: z.string().optional(),
+      proposedAt: z.string().optional(),
+    }),
+  ),
+});
+
 export type ImprovementData = z.infer<typeof Improvement>;
+export type DetailData = z.infer<typeof Detail>;
+export type SignalData = z.infer<typeof Signal>;
 export type PatternData = z.infer<typeof Pattern>;
 export type RowData = z.infer<typeof Row>;
 export type ProposalData = z.infer<typeof Proposal>;
@@ -150,5 +211,22 @@ export const proposalQuery = (ask: Ask, factory: string, id: string) =>
         `/api/improve/proposal/${encodeURIComponent(id)}?${of(factory)}`,
         Proposal,
       ),
+    meta: { follows: [{ factory, kind: "proposals" }] },
+  });
+
+/**
+ * The change of a proposal as lines, its signals and its comparison. Undefined from a server that
+ * does not have the route: the page then shows what the proposal itself says, as it did.
+ */
+export const detailQuery = (ask: Ask, factory: string, id: string) =>
+  queryOptions({
+    queryKey: ["improvement", factory, "proposal", id, "detail"],
+    queryFn: async () => {
+      const path = `/api/improve/proposal/${encodeURIComponent(id)}/detail?${of(factory)}`;
+      const reply = await ask(path);
+      if (reply.status === 404) return null;
+      if (!reply.ok) throw new Error(`${path} answered ${reply.status}`);
+      return Detail.parse(await reply.json());
+    },
     meta: { follows: [{ factory, kind: "proposals" }] },
   });

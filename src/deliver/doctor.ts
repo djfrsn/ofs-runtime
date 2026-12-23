@@ -6,7 +6,7 @@
  * and never asks it for a token.
  */
 import { git } from "../registry/git.js";
-import { parseRemoteUrl } from "../registry/remote.js";
+import { parseRemoteUrl, type RemoteRepo } from "../registry/remote.js";
 import type { EffectiveFactory, Scope, Stage } from "../model/types.js";
 import { PROGRAM_TIMEOUT_MS, programPath, runProgram } from "./programs.js";
 import { rawDeliver, deliverSettings } from "./settings.js";
@@ -44,21 +44,28 @@ export function declaresDelivery(factory: EffectiveFactory): boolean {
 }
 
 /**
- * The host a delivery from this checkout would push to: the host of the remote the delivery
+ * The repository a delivery from this checkout would push to: that of the remote the delivery
  * would choose (`chooseRemoteName`: `origin`, else the only remote), when its URL is a forge
  * URL. Undefined for a checkout whose remote is a local path, one with several remotes and no
  * `origin`, and one with none. The URL itself is never returned or printed.
  */
-export async function deliveryHost(
+export async function deliveryRemote(
   checkout: string,
-): Promise<string | undefined> {
+): Promise<RemoteRepo | undefined> {
   const list = await git(checkout, ["remote"]);
   if (list.code !== 0) return undefined;
   const chosen = chooseRemoteName(remoteNames(list.stdout));
   if (chosen === undefined) return undefined;
   const url = await git(checkout, ["remote", "get-url", chosen]);
   if (url.code !== 0) return undefined;
-  return parseRemoteUrl(url.stdout.trim())?.host;
+  return parseRemoteUrl(url.stdout.trim());
+}
+
+/** The host of that repository; undefined where `deliveryRemote` is. */
+export async function deliveryHost(
+  checkout: string,
+): Promise<string | undefined> {
+  return (await deliveryRemote(checkout))?.host;
 }
 
 /**

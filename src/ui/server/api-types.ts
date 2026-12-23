@@ -114,6 +114,11 @@ export interface FailedTaskView {
   stage?: string;
   /** How the task was started; absent when its log does not say that it was created. */
   startedBy?: TaskStartView;
+  /**
+   * What a person recorded when they finished this task by hand (`ofs resolve`, 335). The task
+   * is still failed, and waits on nobody; absent for one nobody resolved.
+   */
+  resolved?: TaskResolvedView;
 }
 
 /** An unfinished task that waits for a person, and for more than the answer to an open gate. */

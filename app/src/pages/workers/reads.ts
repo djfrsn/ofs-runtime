@@ -72,8 +72,17 @@ const Numbers = z.object({
     z.object({
       /** The worker's id. */
       key: z.string(),
+      /** Every task of it that ended in the range, however it ended. */
       tasks: z.number(),
-      cost: z.object({ median: Measure }),
+      cost: z.object({
+        /** Of the completed tasks that reported a cost, which are the tasks behind it. */
+        median: Measure.extend({ tasks: z.array(z.string()) }),
+        /**
+         * Turns of the completed tasks that reported no cost, and the tasks they are of: where one
+         * of those is behind the median, the median is a lower bound.
+         */
+        turnsNotReported: Measure.extend({ tasks: z.array(z.string()) }),
+      }),
     }),
   ),
 });
