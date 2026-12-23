@@ -46,6 +46,20 @@ afterAll(async () => {
   fixture?.cleanup();
 });
 
+/** The live stream of a server, as text, and the request to end it with. */
+function listening(at: number) {
+  const stream = { text: "" };
+  const req = get({ host: "127.0.0.1", port: at, path: "/api/live" }, (res) => {
+    res.setEncoding("utf8");
+    res.on("data", (chunk: string) => {
+      stream.text += chunk;
+    });
+  });
+  // The test ends the stream itself.
+  req.on("error", () => undefined);
+  return { stream, req };
+}
+
 /** Every file under `dir` with its digest, but what SQLite keeps beside a database it reads. */
 function snapshot(dir: string): Map<string, string> {
   const found = new Map<string, string>();
@@ -353,18 +367,7 @@ describe("what is asked for wrongly, and what cannot be read", () => {
   it("tells the open pages when a plugin's records change, and leaves out a view with nothing in it", async () => {
     const own = await makeFixture();
     const running = await serve(own, { pollMs: 20 });
-    const stream = { text: "" };
-    const req = get(
-      { host: "127.0.0.1", port: running.server.port, path: "/api/live" },
-      (res) => {
-        res.setEncoding("utf8");
-        res.on("data", (chunk: string) => {
-          stream.text += chunk;
-        });
-      },
-    );
-    // The test ends the stream itself.
-    req.on("error", () => undefined);
+    const { stream, req } = listening(running.server.port);
     try {
       const { home, factories, plugins: ids } = own.manifest;
       const id = factories.storefront.id;
