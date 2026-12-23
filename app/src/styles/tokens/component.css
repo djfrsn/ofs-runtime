@@ -311,7 +311,7 @@
   --ofs-size-plot-ticks: 34px;
   --ofs-size-ramp: 48px;
   --ofs-size-ramp-bar: 12px;
-  --ofs-size-fact-gap: 6px;
+  --ofs-size-fact-close: 6px;
   --ofs-pad-card-link: 16px;
   --ofs-pad-notice: 8px 12px;
   --ofs-pad-file: 16px 20px;
@@ -329,7 +329,6 @@
   --ofs-size-kpi-label-line: 15px;
   --ofs-size-kpi-value-line: 33px;
   --ofs-size-kpi-small-line: 24px;
-  --ofs-size-filter: 32px;
   --ofs-text-pill-small: 500 11.5px / 16px var(--ofs-font-sans);
   --ofs-size-pill-small: 20px;
   --ofs-size-tab-page: 44px;

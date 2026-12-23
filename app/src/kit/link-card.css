@@ -90,3 +90,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Facts in it stand as close as the words of one line, as the boards write them. */
+.ofs-link-card .ofs-facts {
+  --ofs-size-fact-gap: var(--ofs-size-fact-close);
+}

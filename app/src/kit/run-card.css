@@ -56,7 +56,7 @@
 .ofs-run-facts > div {
   display: grid;
   min-width: 0;
-  gap: calc(var(--ofs-size-fact-gap) + var(--ofs-border-width));
+  gap: calc(var(--ofs-size-fact-close) + var(--ofs-border-width));
 }
 
 .ofs-run-facts dt {
@@ -113,4 +113,9 @@
 
 .ofs-run-card [aria-disabled="true"] :is(.ofs-run-name, .ofs-run-value) {
   color: var(--ofs-ink-disabled);
+}
+
+/* Facts in it stand as close as the words of one line, as the boards write them. */
+.ofs-run-card .ofs-facts {
+  --ofs-size-fact-gap: var(--ofs-size-fact-close);
 }

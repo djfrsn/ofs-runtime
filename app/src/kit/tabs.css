@@ -204,7 +204,7 @@
 
 /* How many are under a tab: a small number after its label. */
 .kit-tab-count {
-  margin-left: var(--ofs-size-fact-gap);
+  margin-left: var(--ofs-size-fact-close);
   color: var(--ofs-ink-quiet);
   font: var(--ofs-text-nav-count);
   font-variant-numeric: var(--ofs-numeric-in-place);

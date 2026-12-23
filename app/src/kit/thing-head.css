@@ -39,7 +39,7 @@
 .ofs-thing-words {
   display: grid;
   min-width: 0;
-  gap: var(--ofs-size-fact-gap);
+  gap: var(--ofs-size-fact-close);
 }
 
 .ofs-thing-line {
@@ -129,4 +129,9 @@
 /* With no line of what it is about, what stands under the title stands a little further off. */
 .ofs-thing-line + .ofs-thing-under {
   margin-top: var(--ofs-space-1);
+}
+
+/* The facts of a head stand as close as the words of one line, as the boards write them. */
+.ofs-thing-head .ofs-facts {
+  --ofs-size-fact-gap: var(--ofs-size-fact-close);
 }
