@@ -254,14 +254,24 @@ function frameOf(seed: Seed, overview: OverviewResponse) {
   };
 }
 
-/** `/api/frame/factories` of a state. */
+/**
+ * `/api/frame/factories` of a state. In the state of a page the sidebar says of each factory what
+ * the page's own answer says of it.
+ */
 const statesOf = (seed: Seed) => ({
-  factories: seed.factories.map((factory, at) => ({
-    id: madeUpId(factory.name, at),
-    ...(factory.branch !== null && { branch: factory.branch ?? "main" }),
-    errors: factory.errors ?? 0,
-    canRun: factory.canRun ?? true,
-  })),
+  factories:
+    seed.page?.overview?.factories.map((card) => ({
+      id: card.id,
+      branch: "main",
+      errors: card.fileErrors ?? 0,
+      canRun: (card.thingsToFix ?? 0) === 0 && (card.fileErrors ?? 0) === 0,
+    })) ??
+    seed.factories.map((factory, at) => ({
+      id: madeUpId(factory.name, at),
+      ...(factory.branch !== null && { branch: factory.branch ?? "main" }),
+      errors: factory.errors ?? 0,
+      canRun: factory.canRun ?? true,
+    })),
 });
 
 /** Addresses that are kept here and not in the browser's history. */

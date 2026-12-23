@@ -1,4 +1,4 @@
-/** Whether the window is too narrow for two cards beside each other. */
+/** Whether the window is too narrow for what stands beside a name to stay beside it. */
 import { useSyncExternalStore } from "react";
 
 /** In pixels. */

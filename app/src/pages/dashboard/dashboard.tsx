@@ -252,6 +252,8 @@ export function Page() {
         <Inbox {...{ loading, data, rows, waiting, hold }} />
         <Section
           title="Factories"
+          // The sidebar has a part named Factories too: two parts of one page have two names.
+          name="Factory cards"
           look="group"
           beside={
             !loading && (
