@@ -282,12 +282,7 @@ export const SECTIONS: DrawnSection[] = [
     id: "text",
     surfaces: PAPER,
     states: [
-      "Plain",
-      "Figures",
-      "Lead",
-      "Note",
-      "Code",
-      "Hint",
+      ..."Plain Figures Lead Note Code Hint".split(" "),
       "Long text",
       "Long code",
       "No text",

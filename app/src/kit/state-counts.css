@@ -10,6 +10,8 @@
   flex-wrap: wrap;
   margin: 0 0 0 calc(-1 * var(--ofs-size-fact-gap));
   padding: 0;
+  /* A count that begins a further line has no line before it either. */
+  clip-path: inset(0 0 0 var(--ofs-size-fact-gap));
   color: var(--ofs-ink-500);
   font: var(--ofs-text-secondary);
   font-variant-numeric: var(--ofs-numeric-in-place);
