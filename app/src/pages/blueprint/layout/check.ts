@@ -2,7 +2,6 @@
  * What must hold of every drawing, as a list of what does not: the tests of the layout ask it of
  * made-up blueprints, and of this repository's own factory and its examples.
  */
-import type { MapBlueprintView } from "../../../../../src/ui/server/api-types.ts";
 import {
   type Box,
   contains,
@@ -11,7 +10,7 @@ import {
   overlaps,
   type Point,
 } from "./geometry.ts";
-import { stageId } from "./layout.ts";
+import { type Plan, stageId } from "./layout.ts";
 
 /** The least a line runs before its arrow: the arrow's own length. */
 const ARROW = 8;
@@ -94,7 +93,7 @@ function edgeProblems(drawing: Drawing): string[] {
 }
 
 /** Every transition the blueprint declares between things that exist. */
-export function declaredTransitions(blueprint: MapBlueprintView): number {
+export function declaredTransitions(blueprint: Plan): number {
   const inScope = new Map(blueprint.scopes.map((s) => [s.name, s.stages]));
   const drawn = (scope: string, to: string) =>
     to === "end" || (inScope.get(scope) ?? []).includes(to);
@@ -108,10 +107,7 @@ export function declaredTransitions(blueprint: MapBlueprintView): number {
 }
 
 /** What is wrong with `drawing` as the drawing of `blueprint`; nothing when it is right. */
-export function problemsOf(
-  drawing: Drawing,
-  blueprint: MapBlueprintView,
-): string[] {
+export function problemsOf(drawing: Drawing, blueprint: Plan): string[] {
   const transitions = drawing.edges.filter((e) => e.kind === "transition");
   const declared = declaredTransitions(blueprint);
   return [

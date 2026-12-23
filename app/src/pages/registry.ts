@@ -33,4 +33,5 @@ export interface PageEntry {
 
 export const BUILT_PAGES: readonly PageEntry[] = [
   { id: "dashboard", load: () => import("./dashboard/dashboard.tsx") },
+  { id: "blueprint", load: () => import("./blueprint/blueprint.tsx") },
 ];

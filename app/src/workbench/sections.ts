@@ -11,10 +11,12 @@ import { CHOICE_STATES } from "../kit/choice.bench.tsx";
 import { COMMAND_STATES } from "../kit/command.bench.tsx";
 import { COMMAND_LIST_STATES } from "../kit/command-list.bench.tsx";
 import { DATA_STATES } from "../kit/data-state.bench.tsx";
+import { DIAGRAM_STATES } from "../kit/diagram.bench.tsx";
 import { DISCLOSURE_STATES } from "../kit/disclosure.bench.tsx";
 import { FACTS_STATES } from "../kit/facts.bench.tsx";
 import { FIELD_STATES } from "../kit/field.bench.tsx";
 import { FILTER_STATES } from "../kit/filter.bench.tsx";
+import { INSPECTOR_STATES } from "../kit/inspector.bench.tsx";
 import { KEY_VALUE_STATES } from "../kit/key-value.bench.tsx";
 import {
   GRID_STATES,
@@ -118,6 +120,13 @@ export const SECTIONS: readonly BenchSection[] = [
   { id: "disclosure", title: "Disclosure", states: DISCLOSURE_STATES },
   { id: "timeline", title: "Timeline", states: TIMELINE_STATES },
   { id: "chart", title: "Chart", states: CHART_STATES },
+  { id: "diagram", title: "Diagram", states: DIAGRAM_STATES, on: ["canvas"] },
+  {
+    id: "inspector",
+    title: "Inspector",
+    states: INSPECTOR_STATES,
+    on: ["card", "canvas"],
+  },
   // Not a component: views as data, each drawn from its file.
   { id: "views", title: "Views", states: VIEW_STATES, on: ["window"] },
   // Not a component either: the frame around every page, each state on a page of its own.

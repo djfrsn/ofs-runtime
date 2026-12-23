@@ -1,0 +1,152 @@
+import { type BenchState, touched } from "../workbench/bench.tsx";
+import {
+  CanvasPaper,
+  FieldCard,
+  Finding,
+  Fold,
+  FoldLater,
+  Inspector,
+  PanelNote,
+  PickRow,
+  StageTile,
+  Written,
+} from "./inspector.tsx";
+import { LONG, UNBROKEN } from "./samples.ts";
+
+const nothing = () => {};
+
+const Panel = (props: { readonly title?: string; readonly back?: boolean }) => (
+  <div className="bench-stage" data-size="large">
+    <Inspector
+      label="About a stage"
+      shows="triage"
+      title={props.title ?? "triage"}
+      sub={`Orchestrated by ${props.title ?? "task-worker"}`}
+      tile={<StageTile icon="triage" hue="triage" />}
+      back={
+        props.back === true
+          ? { label: "triage › scoping", onClick: nothing }
+          : undefined
+      }
+      onClose={nothing}
+    >
+      <PanelNote>Everything below is read from the factory's files.</PanelNote>
+      <FieldCard label="Worker">task-worker</FieldCard>
+      <Fold title="Transitions" count={2} open>
+        <PickRow
+          icon="transition"
+          name="triage → spec"
+          note="1 of 2 · The scope is clear."
+          tag="Viewing"
+          current
+          onPick={nothing}
+        />
+        <PickRow
+          icon="transition"
+          name={props.title ?? "triage → end"}
+          note={props.title === undefined ? "2 of 2 · no condition" : LONG}
+          onPick={nothing}
+        />
+      </Fold>
+      <Fold title="Prompt">
+        <Written>Read the request and decide its scope.</Written>
+      </Fold>
+      <FoldLater title="Entry conditions" />
+    </Inspector>
+  </div>
+);
+
+const ROWS = () => (
+  <>
+    <PickRow icon="start" hue="neutral" name="start" onPick={nothing} />
+    <PickRow icon="stage" hue="neutral" name="work" leads onPick={nothing} />
+    <PickRow
+      icon="triage"
+      hue="triage"
+      name="triage"
+      depth={1}
+      onPick={nothing}
+    />
+    <PickRow icon="spec" hue="spec" name="spec" depth={1} onPick={nothing} />
+    <PickRow
+      icon="implement"
+      hue="implement"
+      name="implement"
+      depth={1}
+      onPick={nothing}
+    />
+    <PickRow
+      icon="security"
+      hue="security"
+      name="security-check"
+      depth={1}
+      onPick={nothing}
+    />
+    <PickRow
+      icon="tasks"
+      name="A task, as a link"
+      note="Running · at implement"
+      href="/storefront/tasks/t-1"
+    />
+    <PickRow icon="check" name="unit-tests" note="npm test · at most 600 s" />
+  </>
+);
+
+export const INSPECTOR_STATES: readonly BenchState[] = [
+  { name: "panel", draw: () => <Panel /> },
+  { name: "panel of what is inside another", draw: () => <Panel back /> },
+  { name: "panel, long text", draw: () => <Panel title={UNBROKEN} /> },
+  ...touched("rows", ROWS),
+  ...touched("list", () => (
+    <Fold title="Stages" count={11}>
+      <PickRow icon="stage" name="research" onPick={nothing} />
+    </Fold>
+  )),
+  {
+    name: "list, not built yet",
+    draw: () => <FoldLater title="Permissions" />,
+  },
+  {
+    name: "tiles",
+    draw: () => (
+      <>
+        <StageTile icon="stage" /> <StageTile icon="triage" hue="triage" />{" "}
+        <StageTile icon="spec" hue="spec" />{" "}
+        <StageTile icon="implement" hue="implement" />{" "}
+        <StageTile icon="security" hue="security" />{" "}
+        <StageTile icon="gate" small />
+      </>
+    ),
+  },
+  {
+    name: "findings",
+    draw: () => (
+      <>
+        <Finding
+          grave
+          code="blueprint.transition.unknown-stage"
+          message="The stage review has a transition to the stage polish, which the blueprint does not have."
+          where="factory.yaml /blueprint/stages/review/to/0"
+        />
+        <Finding grave={false} code={UNBROKEN} message={LONG} />
+      </>
+    ),
+  },
+  {
+    name: "written text, and its source",
+    draw: () => (
+      <>
+        <Written>{LONG}</Written>
+        <Written source>{`# Triage\n\n${LONG}`}</Written>
+      </>
+    ),
+  },
+  {
+    name: "paper on the canvas",
+    draw: () => (
+      <CanvasPaper>
+        <PanelNote>{LONG}</PanelNote>
+      </CanvasPaper>
+    ),
+  },
+];

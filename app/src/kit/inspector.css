@@ -1,0 +1,547 @@
+@import "./kit.css";
+
+/* The canvas and its panel side by side, on the canvas's own colour. */
+.kit-workspace {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  background: var(--ofs-surface-canvas);
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr) auto;
+}
+
+.kit-inspector {
+  display: grid;
+  overflow: hidden;
+  width: var(--ofs-size-inspector);
+  max-width: 100%;
+  min-height: 0;
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  margin: var(--ofs-space-3) var(--ofs-space-3) var(--ofs-space-3) 0;
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-secondary);
+}
+
+/* It comes in from the right, and so does what is shown in it next. */
+.kit-inspector-in {
+  display: grid;
+  min-height: 0;
+  animation: ofs-inspector-in var(--ofs-duration-panel) var(--ofs-ease);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+@keyframes ofs-inspector-in {
+  from {
+    opacity: 0;
+    translate: var(--ofs-space-2);
+  }
+}
+
+.kit-inspector-head {
+  padding: var(--ofs-pad-inspector-head);
+}
+
+.kit-inspector-back {
+  display: inline-flex;
+  min-height: var(--ofs-size-hit);
+  align-items: center;
+  padding: 0 var(--ofs-space-2) 0 0;
+  border: 0;
+  border-radius: var(--ofs-radius-sm);
+  margin: 0 0 var(--ofs-space-2);
+  background: transparent;
+  color: var(--ofs-ink-500);
+  cursor: pointer;
+  font: var(--ofs-text-mono-note);
+  gap: var(--ofs-space-1);
+}
+
+.kit-inspector-back:is(:hover, [data-force="hover"] *) {
+  color: var(--ofs-ink-900);
+}
+
+.kit-inspector-title {
+  display: flex;
+  align-items: center;
+  gap: var(--ofs-size-disclosure-gap);
+}
+
+.kit-inspector-name {
+  overflow: hidden;
+  min-width: 0;
+  flex: 1;
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-card-title);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kit-inspector-name[data-mono="true"] {
+  font: var(--ofs-text-mono-title);
+}
+
+.kit-inspector-close {
+  display: inline-flex;
+  width: var(--ofs-size-icon-button);
+  height: var(--ofs-size-icon-button);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-md);
+  background: transparent;
+  color: var(--ofs-ink-500);
+  cursor: pointer;
+  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.kit-inspector-close:is(:hover, [data-force="hover"] *) {
+  background: var(--ofs-surface-hover);
+}
+
+.kit-inspector-close:is(:active, [data-force="pressed"] *) {
+  background: var(--ofs-surface-active);
+  transition: none;
+}
+
+/* Under the name, which begins a tile and a gap from the edge. */
+.kit-inspector-sub {
+  overflow: hidden;
+  margin: var(--ofs-space-1) 0 0
+    calc(var(--ofs-size-inspector-tile) + var(--ofs-size-disclosure-gap));
+  color: var(--ofs-ink-400);
+  font: var(--ofs-text-note);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kit-inspector-body {
+  overflow: hidden auto;
+  min-height: 0;
+}
+
+/* The tabs of the panel reach its edges, and what is under them has the panel's room. */
+.kit-inspector-body .kit-tabs-root {
+  display: grid;
+  height: 100%;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.kit-inspector-body .kit-tabs {
+  padding-inline: var(--ofs-space-4);
+  margin-top: var(--ofs-space-1);
+}
+
+.kit-inspector-body .kit-tab-panel {
+  overflow: hidden auto;
+  min-height: 0;
+  padding: var(--ofs-pad-inspector-body);
+}
+
+.kit-stage-tile {
+  display: inline-flex;
+  width: var(--ofs-size-inspector-tile);
+  height: var(--ofs-size-inspector-tile);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-muted);
+  color: var(--ofs-stage-neutral);
+}
+
+.kit-stage-tile[data-small="true"] {
+  width: var(--ofs-size-pill);
+  height: var(--ofs-size-pill);
+  border-radius: var(--ofs-radius-sm);
+}
+
+.kit-stage-tile[data-hue="triage"] {
+  background: var(--ofs-stage-triage-wash);
+  color: var(--ofs-stage-triage);
+}
+
+.kit-stage-tile[data-hue="spec"] {
+  background: var(--ofs-stage-spec-wash);
+  color: var(--ofs-stage-spec);
+}
+
+.kit-stage-tile[data-hue="implement"] {
+  background: var(--ofs-stage-implement-wash);
+  color: var(--ofs-stage-implement);
+}
+
+.kit-stage-tile[data-hue="security"] {
+  background: var(--ofs-stage-security-wash);
+  color: var(--ofs-stage-security);
+}
+
+/* A list that folds. A line parts it from the next. */
+.kit-fold {
+  padding: var(--ofs-space-1) 0;
+  border-bottom: var(--ofs-border-width) solid var(--ofs-line-row);
+}
+
+.kit-fold:last-child {
+  border-bottom: 0;
+}
+
+.kit-fold-row {
+  display: flex;
+  width: 100%;
+  min-height: var(--ofs-size-button);
+  align-items: center;
+  padding: 0 var(--ofs-space-1);
+  border: 0;
+  border-radius: var(--ofs-radius-sm);
+  background: transparent;
+  color: var(--ofs-ink-800);
+  cursor: pointer;
+  font: var(--ofs-text-label);
+  gap: var(--ofs-space-2);
+  list-style: none;
+  text-align: start;
+  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.kit-fold-row::-webkit-details-marker {
+  display: none;
+}
+
+.kit-fold-row:is(:hover, [data-force="hover"] *) {
+  background: var(--ofs-surface-row);
+}
+
+.kit-fold-row > .kit-icon {
+  color: var(--ofs-ink-500);
+  stroke-width: var(--ofs-size-icon-line-fine);
+  transition: rotate var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.kit-fold[open] > .kit-fold-row > .kit-icon {
+  rotate: 90deg;
+}
+
+.kit-fold-row[aria-disabled="true"] {
+  background: transparent;
+  color: var(--ofs-ink-disabled);
+  cursor: default;
+}
+
+.kit-fold-row[aria-disabled="true"] > .kit-icon {
+  color: var(--ofs-ink-disabled);
+}
+
+.kit-fold-count {
+  align-self: center;
+  color: var(--ofs-ink-400);
+  font: var(--ofs-text-micro);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  font-weight: var(--ofs-text-label-weight);
+}
+
+.kit-fold-beside {
+  display: inline-flex;
+  margin-inline-start: auto;
+}
+
+/* What a list holds rises into place when it is opened. */
+.kit-fold[open] > .kit-fold-body {
+  animation: ofs-fold-in var(--ofs-duration-popup) var(--ofs-ease);
+}
+
+@keyframes ofs-fold-in {
+  from {
+    opacity: 0;
+    translate: 0 var(--ofs-space-2);
+  }
+}
+
+.kit-fold-body {
+  display: grid;
+  padding: var(--ofs-space-1) 0 var(--ofs-space-2);
+  gap: var(--ofs-space-2);
+}
+
+.kit-fold-body > .kit-pick + .kit-pick {
+  margin-top: calc(-1 * var(--ofs-space-2));
+}
+
+.kit-pick {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--ofs-size-button-small);
+  align-items: center;
+  padding: var(--ofs-pad-inspector-row);
+  border: 0;
+  border-radius: var(--ofs-radius-sm);
+  background: transparent;
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-space-2);
+  text-align: start;
+  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+button.kit-pick,
+a.kit-pick {
+  cursor: pointer;
+}
+
+a.kit-pick {
+  text-decoration: none;
+}
+
+button.kit-pick:is(:hover, [data-force="hover"] *),
+a.kit-pick:is(:hover, [data-force="hover"] *) {
+  background: var(--ofs-surface-hover);
+}
+
+button.kit-pick:is(:active, [data-force="pressed"] *) {
+  background: var(--ofs-surface-active);
+  transition: none;
+}
+
+.kit-pick[aria-current="true"] {
+  background: var(--ofs-surface-row);
+}
+
+.kit-pick[data-depth="1"] {
+  padding-inline-start: var(--ofs-space-6);
+}
+
+.kit-pick[data-depth="2"] {
+  padding-inline-start: calc(var(--ofs-space-6) + var(--ofs-space-4));
+}
+
+.kit-pick[data-depth="3"] {
+  padding-inline-start: calc(var(--ofs-space-6) + var(--ofs-space-8));
+}
+
+.kit-pick-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--ofs-ink-400);
+}
+
+.kit-pick-icon[data-hue="neutral"] {
+  color: var(--ofs-stage-neutral);
+}
+
+.kit-pick-icon[data-hue="triage"] {
+  color: var(--ofs-stage-triage);
+}
+
+.kit-pick-icon[data-hue="spec"] {
+  color: var(--ofs-stage-spec);
+}
+
+.kit-pick-icon[data-hue="implement"] {
+  color: var(--ofs-stage-implement);
+}
+
+.kit-pick-icon[data-hue="security"] {
+  color: var(--ofs-stage-security);
+}
+
+.kit-pick-words {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+}
+
+.kit-pick-name {
+  overflow: hidden;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-note);
+  font-size: var(--ofs-text-note-size);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kit-pick-note {
+  overflow: hidden;
+  color: var(--ofs-ink-400);
+  font: var(--ofs-text-micro);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kit-pick-tag {
+  flex: none;
+  padding: var(--ofs-pad-count);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-accent-wash);
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-micro);
+}
+
+.kit-pick-go {
+  display: inline-flex;
+  flex: none;
+  color: var(--ofs-ink-400);
+}
+
+.kit-field-card {
+  padding: var(--ofs-space-3);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-md);
+}
+
+.kit-field-card + .kit-field-card {
+  margin-top: var(--ofs-space-2);
+}
+
+.kit-field-card-label {
+  margin: 0 0 var(--ofs-space-1);
+  color: var(--ofs-ink-400);
+  font: var(--ofs-text-overline);
+  letter-spacing: var(--ofs-text-overline-tracking);
+  text-transform: uppercase;
+}
+
+.kit-field-card-value {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-id);
+  gap: var(--ofs-space-2);
+  overflow-wrap: anywhere;
+}
+
+.kit-field-card-value[data-sentence] {
+  font: var(--ofs-text-secondary);
+}
+
+.kit-written {
+  overflow: auto;
+  max-height: var(--ofs-size-list);
+  padding: var(--ofs-space-3);
+  border: var(--ofs-border-width) solid var(--ofs-line-row);
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-node);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.kit-written[data-source="true"] {
+  font: var(--ofs-text-mono-note);
+  white-space: pre-wrap;
+}
+
+.kit-written > :first-child {
+  margin-top: 0;
+}
+
+.kit-written > :last-child {
+  margin-bottom: 0;
+}
+
+.kit-written :is(h1, h2, h3, h4) {
+  margin: var(--ofs-space-3) 0 var(--ofs-space-1);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-label);
+}
+
+.kit-written :is(p, ul, ol, pre) {
+  margin: var(--ofs-space-2) 0;
+}
+
+.kit-written :is(ul, ol) {
+  padding-inline-start: var(--ofs-space-4);
+}
+
+.kit-written :is(code, pre) {
+  font: var(--ofs-text-mono-note);
+}
+
+.kit-written pre {
+  overflow: auto;
+}
+
+.kit-finding {
+  display: grid;
+  padding: var(--ofs-space-3);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-md);
+  gap: var(--ofs-space-1);
+}
+
+.kit-finding-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ofs-space-2);
+}
+
+.kit-finding-code {
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-note);
+  overflow-wrap: anywhere;
+}
+
+.kit-finding-message {
+  margin: 0;
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.kit-finding-where {
+  color: var(--ofs-ink-400);
+  font: var(--ofs-text-mono-micro);
+  overflow-wrap: anywhere;
+}
+
+.kit-panel-note {
+  margin: 0 0 var(--ofs-space-2);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+}
+
+.kit-canvas-paper {
+  display: grid;
+  overflow: auto;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--ofs-pad-canvas);
+  background: var(--ofs-surface-canvas);
+  place-items: start center;
+}
+
+.kit-canvas-sheet {
+  display: grid;
+  width: 100%;
+  max-width: var(--ofs-size-sheet);
+  padding: var(--ofs-pad-section);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+  gap: var(--ofs-space-3);
+}
+
+.kit-canvas-paper[data-bare="true"] > .kit-canvas-sheet {
+  width: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.kit-filled {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  background: var(--ofs-surface-canvas);
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+.kit-filled-said:not(:empty) {
+  padding: var(--ofs-space-2) var(--ofs-space-4) 0;
+}

@@ -8,12 +8,6 @@
  * own, and the stage's transitions leave from the last of its gates: a task passes the gates
  * before it moves on.
  */
-import type {
-  MapBlueprintView,
-  MapEdgeView,
-  MapScopeView,
-  MapStageView,
-} from "../../../../../src/ui/server/api-types.ts";
 import {
   type DrawnEdge,
   type DrawnNode,
@@ -24,6 +18,32 @@ import {
   round,
 } from "./geometry.ts";
 import { type PlaceEdge, type PlaceNode, placeScope } from "./place.ts";
+
+/** What the drawing needs of a blueprint: the server's map of one has all of it. */
+export interface PlanEdge {
+  readonly to: string;
+  readonly when?: string | undefined;
+}
+
+export interface PlanStage {
+  readonly name: string;
+  readonly displayName?: string | undefined;
+  readonly scope: string;
+  readonly kind: "leaf" | "scope";
+  readonly gates: readonly { readonly name: string }[];
+  readonly to: readonly PlanEdge[];
+}
+
+export interface PlanScope {
+  readonly name: string;
+  readonly start: readonly PlanEdge[];
+  readonly stages: readonly string[];
+}
+
+export interface Plan {
+  readonly scopes: readonly PlanScope[];
+  readonly stages: readonly PlanStage[];
+}
 
 interface Laid {
   readonly nodes: DrawnNode[];
@@ -89,10 +109,10 @@ export const transitionId = (scope: string, source: string, index: number) =>
   `${scope}:${source}:${index}`;
 
 class Builder {
-  private readonly scopes: Map<string, MapScopeView>;
-  private readonly stages: Map<string, MapStageView>;
+  private readonly scopes: Map<string, PlanScope>;
+  private readonly stages: Map<string, PlanStage>;
 
-  constructor(blueprint: MapBlueprintView) {
+  constructor(blueprint: Plan) {
     this.scopes = new Map(blueprint.scopes.map((s) => [s.name, s]));
     this.stages = new Map(blueprint.stages.map((s) => [s.name, s]));
   }
@@ -167,7 +187,7 @@ class Builder {
     const transitions = (
       from: Node,
       source: string,
-      list: readonly MapEdgeView[],
+      list: readonly PlanEdge[],
     ): void => {
       list.forEach((edge, index) => {
         const to =
@@ -232,7 +252,7 @@ class Builder {
   }
 
   private stageNode(
-    stage: MapStageView,
+    stage: PlanStage,
     depth: number,
   ): Omit<Node, "index" | "rank" | "order" | "x" | "y" | "isEnd"> {
     const base = {
@@ -261,7 +281,7 @@ class Builder {
 }
 
 /** The drawing of a blueprint. */
-export function layoutBlueprint(blueprint: MapBlueprintView): Drawing {
+export function layoutBlueprint(blueprint: Plan): Drawing {
   const root = new Builder(blueprint).scope("root", 0);
   const { minX, minY, maxX, maxY } = extentOf(root);
   const { around } = METRICS;
