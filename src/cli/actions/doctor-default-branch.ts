@@ -17,7 +17,6 @@ import {
 import { buildCommandEnv } from "../../exec/command-env.js";
 import { plain } from "../../plugins/errors.js";
 import { describeRemote, type RemoteRepo } from "../../registry/remote.js";
-import type { Runtime } from "../../runtime/runtime.js";
 import { durationText } from "./show-times.js";
 
 interface Check {
@@ -254,19 +253,18 @@ async function defaultBranchChecks(
 
 /**
  * Adds those lines to the doctor's checks. `gh` gets the cleaned environment of the commands the
- * runtime runs. The doctor loads this module only when it may ask the forge, not with `--offline`.
+ * runtime runs (`pass`: the names `commands.env.pass` adds). The doctor loads this module only
+ * when it may ask the forge: not with `--offline`, and not for the control room's read without a
+ * probe.
  */
 export async function addTo(
   checks: Check[],
   checkouts: ReadonlySet<string>,
-  runtime: Runtime,
+  at: { env: NodeJS.ProcessEnv; cwd: string; pass: readonly string[] },
 ): Promise<void> {
-  const { pass } = runtime.config().commands.env;
   const env = {
-    ...buildCommandEnv({ parent: runtime.env, pass }),
+    ...buildCommandEnv({ parent: at.env, pass: at.pass }),
     ...TOOL_ENV,
   };
-  checks.push(
-    ...(await defaultBranchChecks(checkouts, { env, cwd: runtime.cwd })),
-  );
+  checks.push(...(await defaultBranchChecks(checkouts, { env, cwd: at.cwd })));
 }
