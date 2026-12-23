@@ -19,6 +19,8 @@ export interface CliOptions {
   runtime?: Omit<RuntimeOptions, "env" | "cwd">;
   /** Whether standard input is an interactive terminal. Default: `process.stdin.isTTY`. */
   interactive?: boolean;
+  /** The width of the terminal, in characters. Default: `process.stdout.columns`, which only a terminal has. */
+  columns?: number;
   /** How `ofs start --serve` starts and restarts the control room's process (tests: a built entry, short waits). */
   serve?: Supervision;
   /** The deadlines and sizes a plugin is held to. Default `PLUGIN_LIMITS`. */
