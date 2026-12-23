@@ -53,16 +53,23 @@ The runtime is generic: it holds no workflow of its own. The factory files decid
 ## Requirements
 
 - Node.js 24 or later, npm, git.
-- A coding agent you are already signed in to. Claude Code works out of the box: its ACP adapter
-  is a dependency of this package. See [Agents](#agents) for Codex and OpenCode.
-- Nothing else. One agent you are signed in to is the only credential a factory needs with
-  every default: no second agent, no API key, no GitHub sign-in and no `gh`. A task then ends as
-  commits on a local branch. Each of the others is asked for only by a factory or a machine
-  config that names it: another agent by a worker or a role mapped to it, `gh` and its sign-in
-  by a stage that declares a delivery ([`docs/delivery.md`](docs/delivery.md)). With Codex or
-  OpenCode as your only agent, say so once in the machine config (`defaultHarness: codex`,
-  [`docs/config.md`](docs/config.md)) and give the sample factory a model that agent offers
-  (`workerDefaults.model`; `ofs models codex` lists them).
+- One coding agent that is set up on this machine: Claude Code, Codex or OpenCode. Claude Code
+  works out of the box when you are signed in to it: its ACP adapter is a dependency of this
+  package. See [Agents](#agents) for the programs of Codex and OpenCode.
+- Nothing else. One agent is the only credential a factory needs with every default: no second
+  agent, no other key, no GitHub sign-in and no `gh`. A task then ends as commits on a local
+  branch. Each of the others is asked for only by a factory or a machine config that names it:
+  `gh` and its sign-in by a stage that declares a delivery
+  ([`docs/delivery.md`](docs/delivery.md)).
+- No configuration but one file, and that only when the agent is not Claude Code on its own
+  login. The runtime uses the agent whose variable it finds, in the environment or in
+  `~/.ofs/.env`: Claude Code (`CLAUDE_CODE_OAUTH_TOKEN`), then Codex (`CODEX_API_KEY`), then
+  OpenCode (`OFS_USE_OPENCODE=1` with `OFS_OPENCODE_MODEL`, for a model you serve yourself); `OFS_DEFAULT_HARNESS=codex` names one outright, which is also
+  the line for an agent you signed in to with its own login. With two agents set up, the change
+  is made on the first and reviewed on the other. The change is made on the agent's flagship
+  model and every other role runs on a cost-efficient one. `ofs doctor` says which agent was chosen and
+  which variable said so. [`docs/config.md`](docs/config.md#which-agent-the-runtime-uses) has
+  the whole rule.
 - macOS or Linux; Windows is tested by CI only: the deterministic tests run on `windows-latest`,
   and no real-model run has been made there.
 
@@ -87,7 +94,9 @@ somewhere else, and `ofs doctor` prints the folder in use as its first line. See
 ## Quickstart (5 minutes)
 
 This runs the sample factory in `examples/sample-factory` (plan, approve, implement, review,
-report) on a tiny demo project. It spends a few short Sonnet turns on your Claude sign-in.
+report) on a tiny demo project. It spends a few short turns on the agent this machine is set up
+for ([Requirements](#requirements)): on a Claude sign-in, Opus for the change and Sonnet for the rest; the
+table in [`docs/config.md`](docs/config.md#the-model-of-a-role-nobody-mapped) has the others. The factory's files are the same for all three.
 
 **1. Make the demo project a git repository of its own.** From the `ofs-runtime` folder:
 
@@ -186,7 +195,8 @@ credential: [Signing in](docs/harness.md#signing-in). Also
 ## Agents
 
 Every agent is driven over the [Agent Client Protocol](https://agentclientprotocol.com) (ACP).
-A worker's `harness.type` (or the machine's default) selects the adapter.
+A worker's `harness.type` selects the adapter; a worker that names none runs on the agent the
+machine is set up for ([`docs/config.md`](docs/config.md#which-agent-the-runtime-uses)).
 
 | `harness.type` | Program | Tested with | Result |
 | --- | --- | --- | --- |

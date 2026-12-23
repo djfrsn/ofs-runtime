@@ -78,7 +78,8 @@ test("the header says what the task is, what it waits on, and what its numbers m
   setup(`#/task/${TASK}`, standard());
   expect(screen.getByText("Loading the task…")).toBeTruthy();
   await screen.findByRole("heading", { level: 1, name: TASK });
-  const head = screen.getByRole("region", { name: TASK });
+  // The title is drawn before the task's record has loaded: wait for the header itself.
+  const head = await screen.findByRole("region", { name: TASK });
   expect(within(head).getByText("at a gate")).toBeTruthy();
   expect(
     within(head).getByText("waits for a person to answer a gate"),

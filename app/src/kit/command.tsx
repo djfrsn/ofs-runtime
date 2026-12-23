@@ -36,6 +36,8 @@ const SPOKEN = {
 
 export function Command(props: {
   readonly command: string;
+  /** `quiet` is the lower block of a form that the page cannot send itself. */
+  readonly look?: "quiet";
   /** Holds what the button says, for the workbench. */
   readonly said?: Said;
 }) {
@@ -60,7 +62,7 @@ export function Command(props: {
   const came = last?.command === command ? last.said : "rest";
   const said = props.said ?? came;
   return (
-    <div className="kit-command">
+    <div className="kit-command" data-look={props.look}>
       <div className="kit-command-copy">
         <Button dense onClick={() => void copy()}>
           <Swap shown={said} choices={SAYS} />

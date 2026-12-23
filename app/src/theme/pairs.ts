@@ -135,6 +135,13 @@ export const PAIR_RULES: readonly PairRule[] = [
     on: ["banner-fail-bg"],
   },
   { use: "mark", colours: ["mark-error"], on: ["banner-fail-bg"] },
+  // A notice over a record that failed, and the stage a gate follows on the fill of what waits.
+  {
+    use: "text",
+    colours: ["notice-fail-title", "notice-fail-text"],
+    on: ["status-fail-bg"],
+  },
+  { use: "text", colours: ["gate-after"], on: ["status-warn-bg"] },
   // The squares before the counts by state.
   {
     use: "mark",
@@ -247,9 +254,12 @@ export const NEVER_ALONE: readonly ColourToken[] = [
   "count-line",
   "count-held",
   "mark-running",
+  "line-wire",
+  "line-gate",
   "status-warn",
   "status-ok-ring",
   "status-held-line",
+  "notice-fail-line",
   "stage-triage",
   "chart-orange",
 ];

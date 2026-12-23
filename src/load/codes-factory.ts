@@ -213,7 +213,7 @@ export const FACTORY_CODES = {
     by: "code",
     severity: "error",
     summary:
-      "`x-ofs.poll.claim` is not a command: it is blank or not a string.",
+      "`x-ofs.poll.claim` is not a command or `{ run, leaseSeconds }`: the command is blank or missing, or `leaseSeconds` is not a whole number of at least 60.",
   },
   "automations/poll-without-command": {
     section: "§5.4",

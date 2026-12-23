@@ -100,10 +100,14 @@ three places, each for the owner to confirm:
   every reader sees the earlier comment; the branch is the guard that does not depend on that.
   The forge's "Create a reference" can refuse, and is the stronger first guard if one is wanted
   ([`examples/claim-factory/README.md`](../../examples/claim-factory/README.md)).
-- **No claim is taken over by a timer.** A person removes a dead runtime's claim in the tracker.
+- **A claim is a lease** (the owner, 2026-12-22: nobody holds an item forever by not answering).
+  It stands 24 hours unless the factory says otherwise, its runtime renews it at every poll while
+  the task has not ended, and after it ran out another runtime takes the item and records from
+  whom. A holder that comes back finds its task cancelled, and a person decides about its work.
+  The end of a task is told to the source, which releases the claim or writes the outcome back.
 
-Not built: writing the outcome back to the item, a claim under a named identity, and a hosted
-instance that hands out work under a lease. Not run: two accounts on the scratch repository; the
+Not built: a claim under a named identity, and a hosted instance that hands out work under a
+lease. Not run: two accounts on the scratch repository; the
 steps are in the example's README.
 
 ## The validation factory

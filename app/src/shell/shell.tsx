@@ -22,7 +22,7 @@ import { useOpenGroup } from "./groups.ts";
 import { useKnown } from "./known.ts";
 import { LiveProvider } from "./live-words.tsx";
 import { itemOf } from "./navigation.ts";
-import { PageArea, placed, titleOf, useCrumbs } from "./page.tsx";
+import { namedBy, PageArea, placed, titleOf, useGivenCrumbs } from "./page.tsx";
 import { useRail } from "./rail.ts";
 import {
   followInside,
@@ -105,7 +105,8 @@ function Frame({ pages }: { readonly pages: readonly PageEntry[] }) {
   const [rail, turnRail] = useRail(openStorage);
   const area = useRef<HTMLElement>(null);
   const title = titleOf(shown);
-  const crumbs = useCrumbs(shown, pages);
+  // The steps the page that is drawn gives for where the reader is; the last names the window.
+  const [crumbs, setCrumbs] = useGivenCrumbs();
   const home = factory?.id ?? all[0]?.id;
   const [opened, turnGroup] = useOpenGroup(openSession, viewed?.id, home);
 
@@ -113,7 +114,7 @@ function Frame({ pages }: { readonly pages: readonly PageEntry[] }) {
   useLinks();
   useNewPage(area, address.replace(/[?#].*$/s, ""));
   useGateNews(data?.gates, factory?.id);
-  useWindowTitle(title, viewed?.name);
+  useWindowTitle(namedBy(crumbs, title), viewed?.name);
 
   return (
     <div className="shell-window">
@@ -150,7 +151,7 @@ function Frame({ pages }: { readonly pages: readonly PageEntry[] }) {
       />
       <main id="page" ref={area} tabIndex={-1} className="shell-page">
         <LiveProvider value={live}>
-          <PageArea shown={shown} pages={pages} />
+          <PageArea shown={shown} pages={pages} onCrumbs={setCrumbs} />
         </LiveProvider>
       </main>
     </div>

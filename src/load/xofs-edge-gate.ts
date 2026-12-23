@@ -153,6 +153,45 @@ function checkCoverage(
   return out;
 }
 
+/**
+ * The checks of a stage's gates themselves: a gate opens either by `when` or by `x-ofs.openIf`,
+ * and the answers it declares as sending the task back to work (`x-ofs.rework`) are answers it
+ * declares at all.
+ */
+export function checkGates(
+  stage: Stage,
+  at: string,
+  file: string,
+): Diagnostic[] {
+  const out: Diagnostic[] = [];
+  for (const gate of stage.gates) {
+    const xofs = gate.ext[KEY];
+    if (!isObject(xofs)) continue;
+    const where = pointer(at, "gates", gate.name);
+    if (gate.when !== undefined && xofs["openIf"] !== undefined)
+      out.push(
+        diag(
+          "gate/openif-with-when",
+          `gate ${JSON.stringify(gate.name)} opens either by \`when\` or by \`x-ofs.openIf\`, not both`,
+          { file, pointer: where },
+        ),
+      );
+    const rework = Array.isArray(xofs["rework"]) ? xofs["rework"] : [];
+    const answers = declaredAnswers(gate) ?? [];
+    for (const answer of rework) {
+      if (isString(answer) && answers.includes(answer)) continue;
+      out.push(
+        diag(
+          "gate/rework-unknown-answer",
+          `gate ${JSON.stringify(gate.name)} declares ${JSON.stringify(answer)} as an answer that sends the task back to work (x-ofs.rework), which is not one of its answers (${answers.length === 0 ? "it declares none in x-ofs.answers" : answers.join(", ")})`,
+          { file, pointer: pointer(where, KEY, "rework") },
+        ),
+      );
+    }
+  }
+  return out;
+}
+
 /** Every check of the gate conditions of one edge list. */
 export function checkGateConditions(
   list: EdgeList,

@@ -17,6 +17,7 @@ const BLUEPRINT_KIT = [
       "a stage chosen",
       "a transition chosen",
       "a scope chosen",
+      "the way of a transition, the rest fainter",
       "counts not known yet",
       "long text",
     ],
@@ -38,6 +39,10 @@ const BLUEPRINT_KIT = [
       "findings",
       "written text, and its source",
       "paper on the canvas",
+      "rows with what is there now",
+      "cards of the panel",
+      "a transition, its ends and its place",
+      "a notice on the canvas",
     ],
   },
 ];

@@ -45,3 +45,40 @@
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
+
+/*
+ * In a form the page cannot send itself: lower, on the fill of what is read and not written, with a
+ * smaller button. The button stands at the end of the first line, and the text wraps beside it.
+ */
+.kit-command[data-look="quiet"] {
+  display: flex;
+  align-items: flex-start;
+  padding: var(--ofs-pad-command-quiet);
+  background: var(--ofs-surface-node);
+  font-size: var(--ofs-text-note-size);
+  gap: var(--ofs-space-2);
+}
+
+.kit-command[data-look="quiet"]::after {
+  content: none;
+}
+
+.kit-command[data-look="quiet"] > .kit-command-copy {
+  order: 1;
+  margin: calc(var(--ofs-size-nudge) * -2) 0;
+  float: none;
+}
+
+.kit-command[data-look="quiet"] > .kit-command-text {
+  min-width: 0;
+  flex: 1;
+  line-height: var(--ofs-size-command-line);
+}
+
+.kit-command[data-look="quiet"] .kit-button {
+  min-height: var(--ofs-size-hit);
+  padding: 0 var(--ofs-space-2);
+  border-radius: var(--ofs-radius-sm);
+  font: var(--ofs-text-micro);
+  font-weight: var(--ofs-text-label-weight);
+}

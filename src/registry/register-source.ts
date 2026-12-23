@@ -3,7 +3,8 @@
  * sets it, `--worktree` sets it back to the working tree, and neither keeps what the entry has.
  */
 import { join, relative, resolve } from "node:path";
-import { branchSourceProblem, type RegisteredFactory } from "./config.js";
+import type { RegisteredFactory } from "./config.js";
+import { branchSourceProblem } from "../exec/home.js";
 import { nearestFolder, realPath } from "./git.js";
 import {
   FactorySourceError,

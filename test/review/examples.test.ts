@@ -29,7 +29,7 @@ function shippedFactories(): string[] {
 }
 
 describe("examples", () => {
-  it("examples/review-factory is valid, and needs a foreman, a worker and a reviewer role on a machine with a config", async () => {
+  it("examples/review-factory is valid with every role mapped, with some and with none", async () => {
     // Every worker of the example declares a role, so no worker is left on the factory's own
     // model: no `roles/partial`, with or without a machine config.
     const bare = await cli(["validate", "examples/review-factory"], {
@@ -42,15 +42,11 @@ describe("examples", () => {
     const mapped = await cli(["validate", "examples/review-factory"], { home });
     expect(mapped.code, mapped.out).toBe(0);
     expect(mapped.out).not.toContain("roles/partial");
+    // A role this machine does not map resolves by default (D-harness-detect-2).
     writeRoles(home, { worker: ANTHROPIC_ONLY["worker"]! });
-    const missing = await cli(["validate", "examples/review-factory"], {
-      home,
-    });
-    expect(missing.code).toBe(1);
-    expect(missing.out).toContain("roles/unmapped");
-    // The foreman's role needs a mapping too: that is why the example runs on one provider only.
-    expect(missing.out).toContain("role `foreman`");
-    expect(missing.out).toContain("role `reviewer`");
+    const partly = await cli(["validate", "examples/review-factory"], { home });
+    expect(partly.code, partly.out).toBe(0);
+    expect(partly.out).not.toContain("roles/unmapped");
   });
 
   it("every factory shipped in this repository is valid and declares roles on all of its workers or on none", async () => {

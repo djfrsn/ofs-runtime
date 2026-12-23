@@ -397,6 +397,32 @@ export interface VisitCheckView {
   failedBefore: boolean;
 }
 
+/**
+ * One attempt of a stage visit: a turn the stage's worker was asked for, and how it ended
+ * (docs/ui.md, "The page of a task"). `outcome` is absent while it runs, and for one the log
+ * says no end of.
+ */
+export interface VisitAttemptView {
+  attempt: number;
+  startedAt: string;
+  /** The last event of it: its turn's end, a check, the verdict on its output. */
+  endedAt?: string;
+  outcome?: "accepted" | "check-failed" | "rejected" | "cut";
+  /** For `rejected` and `check-failed`: the reason `output.rejected` gives. */
+  reason?: string;
+  /** For `check-failed`: the first check of the attempt that did not pass. */
+  check?: {
+    name: string;
+    command: string;
+    exitCode: number | null;
+    timedOut: boolean;
+  };
+  /** For `cut`: the limit that cut the turn, and the last thing the agent sent. */
+  cut?: { limit: string; limitSeconds: number; lastActivity?: string };
+  /** For `accepted`: the output `summary` of the stage, when it has one that is a text. */
+  summary?: string;
+}
+
 /** One visit of one stage, shown above the timeline (docs/ui.md, "Task"). */
 export interface StageVisitView {
   stage: string;
@@ -422,6 +448,8 @@ export interface StageVisitView {
   /** Cost of the stage's own turns of this visit (an edge, gate or judge turn is not one). */
   cost: CostView;
   turns: number;
+  /** The attempts of the visit, in their order; absent when the log has none for it. */
+  attempts?: VisitAttemptView[];
 }
 
 /**
@@ -487,6 +515,8 @@ export interface TaskDetailView extends TaskRowView {
   factorySource?: FactorySourceView;
   /** Who created the task. */
   createdBy?: ActorView;
+  /** How the task was started; absent when its log does not say that it was created. */
+  startedBy?: TaskStartView;
   request: string;
   failureReason?: string;
   position: { scopes: string[]; phase: string; stage?: string };
@@ -498,6 +528,11 @@ export interface TaskDetailView extends TaskRowView {
   /** One row per stage visit, in the order the task made them. */
   stageVisits: StageVisitView[];
   openGates: GateView[];
+  /**
+   * The gates of the task that were answered, in the order they were opened, each with its
+   * answer and who gave it. Absent from a server of a version that does not say.
+   */
+  answeredGates?: AnsweredGateView[];
   /** Steps of `x-ofs.finally` that did not succeed (empty when every one did, or there are none). */
   finallyProblems: FinallyProblemView[];
   eventCount: number;
@@ -870,8 +905,11 @@ export interface MapVisitView {
 
 export interface FactoryLiveResponse {
   now: string;
-  /** Per stage name: tasks there now, and entries into it over the whole log. */
-  stages: Record<string, { here: number; entries: number }>;
+  /**
+   * Per stage name: tasks there now, entries into it over the whole log, and how many tasks
+   * entered it (a task that came back counts once).
+   */
+  stages: Record<string, { here: number; entries: number; tasks?: number }>;
   /** Every unfinished task of the factory that has reached a stage, newest status first. */
   positions: MapTaskPositionView[];
   /** Recent entries into the stage named by `?stage=`, newest first; empty without it. */

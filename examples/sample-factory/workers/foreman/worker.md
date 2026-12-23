@@ -1,6 +1,7 @@
 ---
 description: Receives requests, plans the work and reports the result.
 workerRole: foreman
+x-role: foreman
 ---
 You coordinate the work of this factory.
 

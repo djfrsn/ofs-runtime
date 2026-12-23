@@ -23,9 +23,11 @@ has severity `error`.
    imported graphs. The review policy's rules (`src/review/validate.ts`) run here too.
 6. **This machine** (`ofs validate` only; `src/review/machine.ts`). The checks that depend on the
    machine rather than on the files:
-   - **Roles**, when `$OFS_HOME/config.yaml` exists: every role a worker declares must be mapped
-     in the machine config. These diagnostics (`roles/unmapped`, `roles/unknown-adapter`) are
-     errors; see [review.md](review.md). `roles/partial` — roles on some workers but not on all —
+   - **Roles**, when `$OFS_HOME/config.yaml` exists: a role the machine config maps must name
+     an adapter this machine has (`roles/unknown-adapter`, an error; see
+     [review.md](review.md)). A role it does not map is no error: it runs on the agent the
+     machine chose ([config.md](config.md#which-agent-the-runtime-uses)), so `roles/unmapped`
+     is not raised for a machine any more. `roles/partial` — roles on some workers but not on all —
      comes from the files instead, so step 5 reports it with or without a machine config.
    - **Identities**, when that file exists too: every identity a delivering stage names
      (`x-ofs.deliver.as`) must be declared under `identities` in the machine config. That
@@ -142,7 +144,7 @@ files; later milestones implement them.
 | §5.8 | Configuration workers exist; configuration names are unique | code | `benchmarks/unknown-configuration-worker`, `benchmarks/duplicate-configuration-name` |
 | §5.8 | `startingRepoRefs` pin 40-character hexadecimal SHAs | schema | `schema/pattern` |
 | x-ofs | Shape of `x-ofs` on the factory, stages, gates, edges, MCP server entries (`transport`), scorers and benchmark tasks | schema (`x-ofs.schema.json`) | `schema/*` with a pointer under `/x-ofs` |
-| x-ofs | Check names unique per stage and per benchmark task; `outputSchema` is a valid JSON Schema; a gate uses `when` or `x-ofs.openIf`, not both; `checks` are on a leaf stage, never on one that holds nested stages | code | `x-ofs/duplicate-check-name`, `x-ofs/invalid-output-schema`, `gate/openif-with-when`, `x-ofs/checks-on-scope-stage` |
+| x-ofs | Check names unique per stage and per benchmark task; `outputSchema` is a valid JSON Schema; a gate uses `when` or `x-ofs.openIf`, not both, and its `x-ofs.rework` names only answers it declares; `checks` are on a leaf stage, never on one that holds nested stages | code | `x-ofs/duplicate-check-name`, `x-ofs/invalid-output-schema`, `gate/openif-with-when`, `gate/rework-unknown-answer`, `x-ofs/checks-on-scope-stage` |
 | x-ofs | Command stages ([execution.md](execution.md)): `x-ofs.run` is on a leaf stage and is combined with none of `x-ofs.checks`, `x-ofs.review`, `x-ofs.evidence` and `x-ofs.turn`; no `{{` in `command` or `cwd`; each `env` entry names a variable the runtime does not own and holds a literal or exactly one reference, and a referenced stage exists | code | `x-ofs/run-on-scope-stage`, `x-ofs/run-with-checks`, `x-ofs/run-with-review`, `x-ofs/run-with-evidence`, `x-ofs/run-with-turn`, `x-ofs/run-placeholder-in-command`, `x-ofs/run-invalid-env-reference`, `x-ofs/run-reserved-env-name`, `x-ofs/run-unknown-env-stage` |
 | x-ofs | Delivery ([delivery.md](delivery.md)): `x-ofs.deliver` is on a leaf stage an agent works, so neither on a stage that holds nested stages nor beside `x-ofs.run` or `x-ofs.review`; `x-ofs.outputSchema` beside it is refused (the runtime sets the stage's outputs); the factory drives one repository a task works in; the factory's `x-ofs.tracker.url` is an https address with `{key}` exactly once | code | `x-ofs/deliver-on-scope-stage`, `x-ofs/deliver-with-run`, `x-ofs/deliver-with-review`, `x-ofs/deliver-with-output-schema`, `x-ofs/deliver-rework`, `x-ofs/deliver-sync`, `x-ofs/deliver-several-repositories`, `x-ofs/invalid-tracker` |
 | x-ofs | A read-only stage ([execution.md](execution.md)): `x-ofs.readOnly` is on a leaf stage an agent works, so neither on a stage that holds nested stages nor beside `x-ofs.run` — both run no turn to hold back | code | `x-ofs/read-only-on-scope-stage`, `x-ofs/read-only-with-run` |
@@ -256,6 +258,7 @@ expanded graph.
 | `x-ofs/when-unknown-answer` | error | x-ofs | code (post-expansion) | An edge's `x-ofs.when` compares a gate against a value that is not one of the answers the gate declares (`x-ofs.answers`). Checked only for a gate that declares answers. |
 | `x-ofs/when-answers-uncovered` | warning | x-ofs | code (post-expansion) | An edge list decides on a gate but no condition covers every answer the gate declares, and no edge of the list carries no condition: an uncovered answer would fail the task. A warning, because a factory may mean the task to fail on it (323). |
 | `gate/openif-with-when` | error | x-ofs | code (post-expansion) | A gate declares both `when` and `x-ofs.openIf`. |
+| `gate/rework-unknown-answer` | error | x-ofs | code (post-expansion) | A gate's `x-ofs.rework` names an answer the gate does not declare in `x-ofs.answers` (a gate that declares none has no answer to name). |
 | `x-ofs/invalid-role` | error | x-ofs | code (post-expansion) | A worker's `x-role` is not a role name (letters, digits, `-`, `_`), or `x-role` and `x-ofs.role` name different roles. |
 | `x-ofs/review-without-role` | error | x-ofs | code (post-expansion) | A review stage (`x-ofs.review`) is staffed by a worker that declares no role (`x-role`). |
 | `roles/partial` | warning | x-ofs | code (post-expansion) | Some workers declare a role (`x-role`) and others do not; the others run on the adapter and model the factory files give them, not on a machine's role mapping. The message names those workers and what each runs on. Mixing is allowed, so this is a warning. |
@@ -321,7 +324,7 @@ expanded graph.
 | `automations/multiple-unnamed-schedules` | error | §5.4 | code | More than one inline schedule omits `name`. |
 | `automations/duplicate-schedule-name` | error | §5.4 | code | Two inline schedules of one automation share a `name`. |
 | `automations/poll-cron-unreadable` | error | §5.4 | code | An automation with `x-ofs.poll` has a schedule `cron` this runtime cannot read: not five fields of numbers, `*`, lists, ranges and steps, and not `@hourly`, `@daily` or `@weekly`; or one no date matches. |
-| `automations/poll-claim-not-command` | error | §5.4 | code | `x-ofs.poll.claim` is not a command: it is blank or not a string. |
+| `automations/poll-claim-not-command` | error | §5.4 | code | `x-ofs.poll.claim` is not a command or `{ run, leaseSeconds }`: the command is blank or missing, or `leaseSeconds` is not a whole number of at least 60. |
 | `automations/poll-without-command` | error | §5.4 | code | `x-ofs.poll` has no command: `run` is missing or blank. |
 | `automations/poll-without-schedule` | error | §5.4 | code | An automation with `x-ofs.poll` has no trigger with `provider: schedule`, so it would never be polled. |
 | `webhooks/invalid-header-name` | error | §5.6 | code | `deliveryIdHeader` is not a valid HTTP header name. |

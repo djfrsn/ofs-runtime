@@ -13,7 +13,7 @@ import {
   readConfig,
   type MachineConfig,
 } from "../registry/config.js";
-import { applyRoles, workerRoleAdapters } from "./roles.js";
+import { applyRoles, machineRoles, workerRoleAdapters } from "./roles.js";
 
 /** `roles/unmapped` and `roles/unknown-adapter` errors of a factory on a machine. */
 export function roleDiagnostics(
@@ -21,7 +21,8 @@ export function roleDiagnostics(
   config: MachineConfig,
 ): Diagnostic[] {
   const { adapters } = resolveAdapters(config.adapters);
-  return applyRoles(effective, config.roles ?? {}, adapters).diagnostics;
+  return applyRoles(effective, machineRoles(config, effective), adapters)
+    .diagnostics;
 }
 
 /**
@@ -47,7 +48,7 @@ export function validateOnMachine(
 ): Diagnostic[] {
   const config = existsSync(configPath(env)) ? readConfig(env) : undefined;
   const { adapters } = resolveAdapters(config?.adapters);
-  const roles = config?.roles ?? {};
+  const roles = config ? machineRoles(config, effective) : {};
   const mapped = applyRoles(effective, roles, adapters);
   return [
     ...(config

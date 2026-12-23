@@ -15,10 +15,11 @@ import type { EffectiveFactory } from "../model/types.js";
 import {
   CRITERIA_EVENTS,
   criteriaChangeText,
+  criteriaHistory,
   criteriaInForce,
   type CriteriaInForce,
 } from "./answerer.js";
-import type { TaskCriterion } from "./events.js";
+import type { CriterionOp, TaskCriterion } from "./events.js";
 import type { Store } from "./store.js";
 
 /** Most criteria one task carries. */
@@ -105,13 +106,31 @@ function criteriaRequired(factory: Pick<EffectiveFactory, "ext">): boolean {
 }
 
 /**
+ * Why a task of this factory may not have `count` criteria in force: the factory sets a limit
+ * below it (`x-ofs.request.maxCriteria`, off unless set). Undefined otherwise.
+ */
+export function overCriteriaLimit(
+  ext: EffectiveFactory["ext"],
+  count: number,
+): string | undefined {
+  const x = ext["x-ofs"];
+  const request = isObject(x) ? x["request"] : undefined;
+  const max = isObject(request) ? request["maxCriteria"] : undefined;
+  if (!Number.isInteger(max) || count <= Number(max)) return undefined;
+  return `${count} acceptance criteria are more than a task of this factory may have (x-ofs.request.maxCriteria: ${Number(max)} in its factory.yaml): give at most ${Number(max)}, or split the work into more tasks`;
+}
+
+/**
  * Why a task may not be created: the factory requires acceptance criteria and the request has
- * none. Undefined otherwise. The same words for every way a task is started.
+ * none, or it has more than the factory allows. Undefined otherwise. The same words for every
+ * way a task is started.
  */
 export function criteriaRefusal(
   factory: Pick<EffectiveFactory, "ext" | "name">,
   criteria: readonly TaskCriterion[] | undefined,
 ): string | undefined {
+  const over = overCriteriaLimit(factory.ext, criteria?.length ?? 0);
+  if (over !== undefined) return `${factory.name}: ${over}`;
   if (!criteriaRequired(factory) || (criteria?.length ?? 0) > 0)
     return undefined;
   return `${factory.name} requires acceptance criteria with every request (x-ofs.request.criteria: required in its factory.yaml): give them with \`ofs run --criteria <file>\`, or with the \`criteria\` field of start_task`;
@@ -140,6 +159,133 @@ export function storedCriteriaSection(store: Store, taskId: string): string {
   return criteriaPromptSection(
     criteriaInForce(store.eventsOf(taskId, CRITERIA_EVENTS)),
   );
+}
+
+/** A list of criteria as an answer records it: the list, and the changes that lead to it. */
+export interface CriteriaAfter {
+  /** The list in force before the answer. */
+  before: TaskCriterion[];
+  criteria: TaskCriterion[];
+  ops: CriterionOp[];
+}
+
+/** One change to the list in force asked for at a gate (`ofs answer --add-criterion` and the like). */
+export type CriterionEdit =
+  | { op: "add"; text: string }
+  | { op: "remove"; id: string }
+  | { op: "change"; id: string; text: string };
+
+/** The highest number an id of the form `AC<n>` has had in the task's log; 0 without any. */
+function highestNumber(events: Parameters<typeof criteriaHistory>[0]): number {
+  return Math.max(
+    0,
+    ...criteriaHistory(events).map((c) =>
+      Number(/^AC(\d+)$/.exec(c.id)?.[1] ?? 0),
+    ),
+  );
+}
+
+/**
+ * A list given whole at a gate (`ofs answer --criteria`), as the answer records it: the list with
+ * the ids it has in this task, and the changes that lead to it from the list in force.
+ *
+ * A given text that equals one in force keeps that criterion's id (equal texts pair up in
+ * order, first with first). Any other is new and takes the number after the highest the task's
+ * log has used, so no id is given twice. A criterion in force that no given text equals is
+ * removed. The order is the given one. `events` are the task's `CRITERIA_EVENTS`.
+ */
+export function criteriaAfter(
+  events: Parameters<typeof criteriaHistory>[0],
+  given: readonly TaskCriterion[],
+): CriteriaAfter {
+  const before = criteriaInForce(events).criteria;
+  const left = [...before];
+  let last = highestNumber(events);
+  const added: CriterionOp[] = [];
+  const criteria = given.map(({ text }) => {
+    const at = left.findIndex((c) => c.text === text);
+    const kept = at < 0 ? undefined : left.splice(at, 1)[0];
+    if (kept !== undefined) return kept;
+    last += 1;
+    const fresh = { id: `AC${last}`, text };
+    added.push({ op: "add", ...fresh });
+    return fresh;
+  });
+  const removed = left.map((c): CriterionOp => ({ op: "remove", id: c.id }));
+  return { before, criteria, ops: [...removed, ...added] };
+}
+
+/**
+ * The list in force after single changes to it (`--remove-criterion`, `--change-criterion`,
+ * `--add-criterion`), in the order given: a removed criterion goes, a changed one keeps its id
+ * and place, an added one comes last with the number after the highest the task's log has used.
+ * Or the problem that refuses them: an id that is not in force or is named twice, an empty text,
+ * no criterion left, or a list over the limits of any list of criteria.
+ */
+export function criteriaEdited(
+  events: Parameters<typeof criteriaHistory>[0],
+  edits: readonly CriterionEdit[],
+): CriteriaAfter | { problem: string } {
+  const before = criteriaInForce(events).criteria;
+  const criteria = [...before];
+  const ops: CriterionOp[] = [];
+  const named = new Set<string>();
+  let last = highestNumber(events);
+  for (const edit of edits) {
+    const text = edit.op === "remove" ? "-" : edit.text.trim();
+    if (text === "") return { problem: "a criterion needs a text" };
+    if (edit.op === "add") {
+      last += 1;
+      const fresh = { id: `AC${last}`, text };
+      criteria.push(fresh);
+      ops.push({ op: "add", ...fresh });
+      continue;
+    }
+    const at = criteria.findIndex((c) => c.id === edit.id);
+    if (named.has(edit.id))
+      return { problem: `${edit.id} is named more than once` };
+    if (at < 0)
+      return {
+        problem: `no criterion ${edit.id} is in force (${before.length === 0 ? "the task has none" : `they are ${before.map((c) => c.id).join(", ")}`})`,
+      };
+    named.add(edit.id);
+    if (edit.op === "remove") {
+      criteria.splice(at, 1);
+      ops.push({ op: "remove", id: edit.id });
+    } else {
+      criteria[at] = { id: edit.id, text };
+      ops.push({ op: "change", id: edit.id, text });
+    }
+  }
+  if (criteria.length === 0)
+    return { problem: "they would leave the task without a criterion" };
+  const { problem } = criteriaOf(criteria.map((c) => c.text));
+  return problem === undefined
+    ? { before, criteria, ops }
+    : { problem: `the list ${problem}` };
+}
+
+/** The first line of a criterion's text, under its id. */
+function firstLine(c: TaskCriterion): string {
+  return `${c.id}: ${c.text.split("\n")[0] ?? ""}`;
+}
+
+/**
+ * What an answer does to the criteria, one line per criterion: those in force after it as
+ * `kept`, `changed` or `added`, then the `removed` ones. Printed before the answer is recorded.
+ */
+export function criteriaChangeLines(after: CriteriaAfter): string[] {
+  const how = new Map(after.ops.map((op) => [op.id, op.op]));
+  const word = { add: "added", change: "changed", remove: "removed" };
+  return [
+    ...after.criteria.map((c) => {
+      const op = how.get(c.id);
+      return `${op === undefined ? "kept" : word[op]} ${firstLine(c)}`;
+    }),
+    ...after.before
+      .filter((c) => how.get(c.id) === "remove")
+      .map((c) => `removed ${firstLine(c)}`),
+  ];
 }
 
 /** The criteria of a list a caller gave as a field (`start_task`); throws naming the field. */

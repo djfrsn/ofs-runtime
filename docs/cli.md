@@ -57,7 +57,7 @@ a task's log are older and wider: any process that runs the task writes them, `o
 Validates a factory folder. See [`validation.md`](validation.md). `--source` adds a component
 source for `extends` (a registry directory, or a git address such as `owner/repo#ref`);
 `--refresh` fetches git sources again; `--offline` uses only the cache. A worker that names no
-harness is checked on the machine config's `defaultHarness`, the one a run would give it.
+harness is checked on the harness this machine chose ([`config.md`](config.md#which-agent-the-runtime-uses)), the one a run would give it.
 
 ### `ofs resolve <dir> [--json] [--source <path-or-git> ...] [--refresh] [--offline]`
 
@@ -187,7 +187,10 @@ waiting at a gate, tasks waiting to run a command again
 
 Its first line is the folder this machine's state is in and how that was chosen: the `OFS_HOME`
 variable, or the default (`~/.ofs`; see [`config.md`](config.md)). Then it checks the Node
-version, that `git` runs, that each adapter's command is installed (a missing
+version, that `git` runs, which agent the runtime chose and why (on the `config` line:
+`harness: codex (detected: CODEX_API_KEY is set)`, the name of the variable and never its value;
+a further agent whose variable is set and that cannot be used is named as not used; a chosen name
+that is no adapter of this machine, and OpenCode chosen without `OFS_OPENCODE_MODEL`, are failures), that each adapter's command is installed (a missing
 adapter that no factory uses is a warning: one signed-in agent is enough), that each registered factory is still valid and
 runnable here, and that each of its repositories has a checkout that is a git work tree.
 A factory that declares a delivery (`x-ofs.deliver`) gets one line more, `<factory> delivery`:
@@ -241,9 +244,10 @@ factory's workers or this machine's role mapping would use. Each opens one sessi
 `signed in and usable (<n> models offered)` or the agent's own error, shortened to one line.
 Each adapter has the setup request timeout of the harness (120 s) and one adapter's failure
 does not stop the others; an adapter whose program was not found is left out, because the check
-above it already says so. When the adapter that fails is the default harness and another agent's
-program is installed here, the line adds that one signed-in agent is enough and the line of the
-machine config that makes that agent the default (`defaultHarness`). `--no-sessions` skips the whole check, for a machine with no network.
+above it already says so. When the adapter that fails is the harness the runtime chose with no
+variable of yours naming it (the default, or a `defaultHarness` line in the config) and another
+agent's program is installed here, the line adds that one signed-in agent is enough and the line
+that makes that agent the one used: `OFS_DEFAULT_HARNESS=<agent>` in `$OFS_HOME/.env`. `--no-sessions` skips the whole check, for a machine with no network.
 `--offline` skips it too, and with it every other check that leaves this machine (the table
 above).
 
@@ -408,7 +412,12 @@ $ ofs run "Add greet to src/greet.js" --criteria criteria.txt
 A factory can **require** them: with `x-ofs.request.criteria: required` in its `factory.yaml`, a
 request without criteria is refused before the task exists (exit 2), in the same words for
 `ofs run` and for the MCP tool `start_task`, naming the setting and `--criteria`
-(decision 419).
+(decision 419). A factory can also **limit** them: `x-ofs.request.maxCriteria: <n>` (1 to 50, off
+unless set) refuses a request with more than `n` criteria in the same way, and an answer at a
+gate that would leave the task with more (`ofs answer --criteria`, `--add-criterion`), with
+nothing logged. The message names the setting and says to split the work. A long list of
+criteria is a task that is too broad, and the numbers say how long the lists are
+([`ui.md`](ui.md#the-numbers)).
 
 **`--effort <level>`** runs this task at that reasoning level, in place of the level the machine
 config gives the role (`roles.<role>.reasoningLevel`, [`config.md`](config.md)). Hard work can
@@ -812,8 +821,13 @@ counts what it skipped and names who holds each item, as the source said it:
     skipped issue-13 (claimed by sam-gh (sam/r-x7cw2p) since 2026-03-04T10:14:51Z)
 ```
 
-With `--json` a poll then has `skipped[]` (`key`, `by`, `since?`) and the trigger `claim`; both
-are absent for a trigger without a claim.
+A poll also says what it did for the claims of this runtime's own tasks, a line each: `renewed
+the claim of issue-12`, `told the source t-p4n8vd (issue-12) completed`, `lost the claim of
+issue-9 to …: cancelled t-x7cw2p`, and a claim it could not look after, with why.
+
+With `--json` a poll then has `skipped[]` (`key`, `by`, `since?`) and `claims` (`renewed[]`,
+`ended[]`, `lost[]`, `problems[]`), and the trigger `claim` and `leaseSeconds`; all are absent
+for a trigger without a claim.
 
 Times are ISO 8601 on the runtime's clock, as `ofs tasks` prints them.
 
@@ -855,7 +869,7 @@ id when it has them
 `note: ...` line with who, how long ago and what they are doing, marked `(stale)` past the
 machine's limit (`ofs gate note`); it says nothing about who may answer.
 
-### `ofs answer <gate-id> [choice] [--text "..."] [--criteria <file>] [--as <delegate>] [--no-run] [--json]`
+### `ofs answer <gate-id> [choice] [--text "..."] [--criteria <file>] [--add-criterion <text>] [--remove-criterion <id>] [--change-criterion <id>=<text>] [--as <delegate>] [--no-run] [--json]`
 
 Records the answer. A gate with `x-ofs.answers` accepts only one of them as `choice`
 (`--text` adds a note); a gate without needs a choice or `--text`. Then, unless `--no-run` or
@@ -867,21 +881,79 @@ acceptance criteria replace all of the task's from this answer on. The file has 
 `gate.answered`, with who gave them; the implementer and the reviewer are given them in place of
 the old ones, with the gate, the answerer and the time, and `ofs show` lists them (`criteria`,
 with `criteriaChange` beside them in `--json`). A later answer with `--criteria` replaces them
-again. A delegate may give it wherever it may give the answer. In a task with an approved proof
-plan the plan stays as approved and its proofs keep running; the stage that collects evidence is
-told that the plan is older than the criteria in force ([`proof.md`](proof.md)).
+again. A delegate may give it wherever it may give the answer.
+
+**An id names one criterion for the whole task.** A paragraph of the file whose text equals a
+criterion in force keeps that criterion's id; equal texts pair up in order. Any other paragraph
+is a new criterion and takes the number after the highest the task has used, so no id is given
+twice, not that of a criterion removed before. A criterion in force that the file does not hold
+is removed. The answer records these changes beside the list (`criteriaOps`,
+[`events.md`](events.md)). A reworded paragraph is a removal and an addition: nothing in a file
+says that it is the same criterion.
+
+**`--add-criterion <text>`, `--remove-criterion <id>` and `--change-criterion <id>=<text>`**
+change single criteria and leave the others as they are, so neither a person nor an agent has
+to restate the list. Each may be given more than once, and they go together in one answer:
+
+```console
+$ ofs answer g-x7cw2p rework --remove-criterion AC1 \
+    --change-criterion AC2="Given no name, then the greeting asks for one." \
+    --add-criterion "Given a name, then the greeting is short."
+acceptance criteria from this answer on:
+  changed AC2: Given no name, then the greeting asks for one.
+  added AC3: Given a name, then the greeting is short.
+  removed AC1: Given a name, then the greeting is formal.
+answered gate ship (g-x7cw2p) of task t-k3m9qa in web-factory
+```
+
+A removed criterion goes, a changed one keeps its id and its place, and an added one comes last
+with the next number. They follow the rule of `--criteria` (only with a choice that sends the
+task back to work, a delegate wherever it may give the answer) and do not go with it. They are
+refused the same way, with nothing logged, for an id that is not in force, an id named twice,
+an empty text, a change that would leave the task without a criterion, and a list over the
+limits of `ofs run --criteria`.
+
+Before the answer is recorded the command prints what it does to the list, for `--criteria` as
+for the single flags: each criterion in force after it as `kept`, `changed` or `added`, then the
+`removed` ones, by id and first line. With `--json` it prints nothing of this; the answer's
+event and `ofs show --json` hold it.
+
+The reviewer's brief lists the criteria in force and says in one line what the answers since
+its last review did to single criteria ("`AC1` removed; `AC2` changed; `AC3` added";
+[`review.md`](review.md#the-review-stage)). The MCP record of a task carries `criteriaChange`
+beside `criteria` ([`mcp.md`](mcp.md)).
+
+`ofs show` prints, under the criteria in force, a line for each criterion an answer added,
+changed or removed, with the gate, the answerer and the time (`criteria changes:`). With
+`--json` the field `criteriaHistory` holds every criterion the task has had, removed ones too,
+each with its steps (`what`: `added`, `changed` or `removed`; `text`, `at`, `by`, `gate`). The
+field is absent while no answer changed the criteria. It is read from the task's log alone
+(`criteriaHistory` in `src/exec/answerer.ts`). A log written before ids were kept gives `AC1`
+again with each replacement; it is read as it is, each replacement as "all removed, these
+added".
+
+In a task with a proof plan, an answer that changes the criteria sends the task through its
+plan stage first, in place of the stage the answer's edge names, so that a new plan is made and
+approved under the criteria in force before any proof runs again
+([`proof.md`](proof.md#evidence-collection)). `ofs log` shows it on the edge:
+`edge ship -> plan (...) [in place of implement: the criteria changed since the proof plan]`.
 
 It goes only with a choice that sends the task back to work: one after which the runtime itself
-follows an edge ([`execution.md`](execution.md)) to a stage the task has already been in. The
+follows an edge ([`execution.md`](execution.md)) to a stage the task has already been in, or one
+the gate declares as a rework (`x-ofs.rework`, [`execution.md`](execution.md#gates)), wherever
+its edge leads. The
 answer is refused (exit 2), the gate stays open and nothing is logged:
 
 - with any other choice, or none; the message names the choices of the gate that do send it back;
 - with a choice whose edge leads to a stage the task has not been in yet. That includes a
   repair stage entered only from this gate, on its first use: the runtime cannot tell it from a
   step forward. The message names that stage; once the task has been in it, the same choice
-  takes criteria;
+  takes criteria. A factory that declares the answer in the gate's `x-ofs.rework` has it taken
+  the first time;
 - at a gate whose stage's edges are chosen by a worker, since no choice decides the edge there;
 - at the `visit-limit` gate, and at a gate a stage asked for in the middle of its work;
+- in a task with a proof plan whose plan stage no edge of the gate's stage can enter (it is in
+  another scope): no new plan could be made before the old one's proofs run again;
 - when the runtime holds no copy of the factory the task runs under (a task last run by a version
   that kept none), so it cannot tell where a choice leads;
 - when the file cannot be read or is not valid.
@@ -1031,7 +1103,8 @@ control room's API); who created it (`created by: alex (person) via cli`, field 
 recorded, [`events.md`](events.md#who-caused-an-event)); for a task a poll trigger started, the automation and the item's key it
 came from (`started by: automation issues, item "issue-12"`, field `trigger` with `--json`:
 `{ automation, key }`; [`execution.md`](execution.md#poll-triggers)), followed by
-`, claimed as alex/r-k3m9qa` (`trigger.claimant`) when its item was claimed first; status, position (scope and phase), the digest of the factory the task runs
+`, claimed as alex/r-k3m9qa` (`trigger.claimant`) when its item was claimed first, and by
+`, taken over from …, whose claim ran out …` (`trigger.after`) when another runtime held it before; status, position (scope and phase), the digest of the factory the task runs
 under (short; field
 `factoryDigest` with `--json`) and whether a change of the factory's files waits to be accepted,
 where the factory was read from in one line (`factory read from: branch origin/main at

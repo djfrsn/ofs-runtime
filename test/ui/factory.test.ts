@@ -464,6 +464,20 @@ describe("GET /api/factory/<id>/live", () => {
     expect(live.visits).toEqual([]);
   });
 
+  it("counts the tasks that entered a stage, each once however often it came back", async () => {
+    const live = await json<FactoryLiveResponse>(
+      port,
+      `/api/factory/${ids().storefront.id}/live`,
+    );
+    for (const [name, stage] of Object.entries(live.stages)) {
+      expect(stage.tasks, name).toBeDefined();
+      expect(stage.tasks, name).toBeLessThanOrEqual(stage.entries);
+    }
+    // One task of the seven came back to implement: eight entries, seven tasks.
+    expect(live.stages["implement"]).toMatchObject({ entries: 8, tasks: 7 });
+    expect(live.stages["report"]).toMatchObject({ entries: 3, tasks: 3 });
+  });
+
   it("gives a stage its recent entries, newest first, with the task behind each", async () => {
     const live = await json<FactoryLiveResponse>(
       port,
