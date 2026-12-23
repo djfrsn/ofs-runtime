@@ -55,6 +55,10 @@ const pathOf = (...names: readonly string[]) =>
 export const pageAddress = (factory: string, page: PageId) =>
   pathOf(factory, page);
 
+/** Where a factory is entered. */
+export const homeAddress = (factory: string) =>
+  pageAddress(factory, "dashboard");
+
 export const taskAddress = (factory: string, task: string, event?: string) =>
   event === undefined
     ? pathOf(factory, "tasks", task)

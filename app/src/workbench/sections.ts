@@ -1,16 +1,21 @@
 /**
  * The components the workbench draws, each at `/workbench?section=<id>`. A section is a file beside
- * its component (`<component>.bench.tsx`); adding one adds its import and one line here.
+ * its component (`<component>.bench.tsx`); adding one adds its import and one line here. A page's
+ * section comes from its line in `pages/benches.ts`.
  */
-import { BUTTON_STATES } from "../kit/button.bench.tsx";
+import { BANNER_STATES } from "../kit/banner.bench.tsx";
+import { BUTTON_STATES, LINK_BUTTON_STATES } from "../kit/button.bench.tsx";
 import { CARD_STATES } from "../kit/card.bench.tsx";
 import { CHART_STATES } from "../kit/chart.bench.tsx";
 import { CHOICE_STATES } from "../kit/choice.bench.tsx";
 import { COMMAND_STATES } from "../kit/command.bench.tsx";
 import { COMMAND_LIST_STATES } from "../kit/command-list.bench.tsx";
 import { DATA_STATES } from "../kit/data-state.bench.tsx";
+import { DISCLOSURE_STATES } from "../kit/disclosure.bench.tsx";
+import { FACTS_STATES } from "../kit/facts.bench.tsx";
 import { FIELD_STATES } from "../kit/field.bench.tsx";
 import { FILTER_STATES } from "../kit/filter.bench.tsx";
+import { IMPROVEMENT_PARTS_STATES } from "../kit/improvement-parts.bench.tsx";
 import { KEY_VALUE_STATES } from "../kit/key-value.bench.tsx";
 import {
   GRID_STATES,
@@ -19,20 +24,23 @@ import {
   STACK_STATES,
 } from "../kit/layout.bench.tsx";
 import { LINK_STATES } from "../kit/link.bench.tsx";
+import { LINK_LIST_STATES } from "../kit/link-list.bench.tsx";
 import { MENU_STATES } from "../kit/menu.bench.tsx";
 import { NAV_STATES } from "../kit/nav.bench.tsx";
 import { DIALOG_STATES, POPOVER_STATES } from "../kit/overlay.bench.tsx";
 import { PILL_STATES } from "../kit/pill.bench.tsx";
 import { PROGRESS_STATES } from "../kit/progress.bench.tsx";
+import { RECORD_LIST_STATES } from "../kit/record-list.bench.tsx";
 import { SELECT_STATES } from "../kit/select.bench.tsx";
 import { STAT_STATES } from "../kit/stat.bench.tsx";
+import { STATE_COUNTS_STATES } from "../kit/state-counts.bench.tsx";
 import { TABLE_STATES } from "../kit/table.bench.tsx";
-import { TABS_STATES } from "../kit/tabs.bench.tsx";
+import { TAB_CHIPS_STATES, TABS_STATES } from "../kit/tabs.bench.tsx";
 import { HEADING_STATES, TEXT_STATES } from "../kit/text.bench.tsx";
 import { TIMELINE_STATES } from "../kit/timeline.bench.tsx";
 import { TOAST_STATES } from "../kit/toast.bench.tsx";
 import { TOOLTIP_STATES } from "../kit/tooltip.bench.tsx";
-import { SHELL_STATES } from "../shell/shell.bench.tsx";
+import { PAGE_SECTIONS, SHELL_STATES } from "../shell/shell.bench.tsx";
 import { VIEW_STATES } from "../view/views.bench.tsx";
 import type { BenchState, Surface } from "./bench.tsx";
 
@@ -52,6 +60,11 @@ const ANYWHERE = { on: EVERY, narrow: true };
 
 export const SECTIONS: readonly BenchSection[] = [
   { id: "button", title: "Button", states: BUTTON_STATES, ...ANYWHERE },
+  {
+    id: "link-button",
+    title: "Button in a line of text",
+    states: LINK_BUTTON_STATES,
+  },
   { id: "field", title: "Field", states: FIELD_STATES, narrow: true },
   { id: "select", title: "Select", states: SELECT_STATES, narrow: true },
   {
@@ -100,10 +113,25 @@ export const SECTIONS: readonly BenchSection[] = [
   { id: "progress", title: "Progress", states: PROGRESS_STATES },
   { id: "stat", title: "Stat", states: STAT_STATES },
   { id: "table", title: "Table", states: TABLE_STATES },
+  { id: "link-list", title: "LinkList", states: LINK_LIST_STATES },
+  { id: "state-counts", title: "StateCounts", states: STATE_COUNTS_STATES },
+  { id: "facts", title: "Facts", states: FACTS_STATES },
+  { id: "banner", title: "Banner", states: BANNER_STATES },
+  { id: "disclosure", title: "Disclosure", states: DISCLOSURE_STATES },
+  { id: "record-list", title: "RecordList", states: RECORD_LIST_STATES },
+  { id: "tab-chips", title: "Tabs as chips", states: TAB_CHIPS_STATES },
+  {
+    id: "improvement-parts",
+    title: "Medium button, larger list head",
+    states: IMPROVEMENT_PARTS_STATES,
+    on: ["window"],
+  },
   { id: "timeline", title: "Timeline", states: TIMELINE_STATES },
   { id: "chart", title: "Chart", states: CHART_STATES },
   // Not a component: views as data, each drawn from its file.
   { id: "views", title: "Views", states: VIEW_STATES, on: ["window"] },
   // Not a component either: the frame around every page, each state on a page of its own.
   { id: "shell", title: "Shell", states: SHELL_STATES, on: ["window"] },
+  // Each page that is built, in the frame.
+  ...PAGE_SECTIONS,
 ];

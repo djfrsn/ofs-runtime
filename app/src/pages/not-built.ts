@@ -1,0 +1,27 @@
+/** Where to find today what a page will show. Read only while the page is not in `registry.ts`. */
+import type { PageId } from "../shell/address.ts";
+
+interface Today {
+  readonly next: string;
+  /** The command that opens it, where there is one. */
+  readonly command: string | undefined;
+}
+
+const present = (name: string): Today => ({
+  next: `The present control room has it in ${name}.`,
+  command: "ofs ui",
+});
+
+export const NOT_BUILT = {
+  dashboard: present("Overview, its first page"),
+  inbox: present("Inbox"),
+  tasks: present("Tasks"),
+  blueprint: present("Map"),
+  metrics: present("Numbers"),
+  benchmarks: present("Measure"),
+  improvement: present("Improve"),
+  settings: {
+    next: "The settings of a factory are in its files.",
+    command: undefined,
+  },
+} satisfies Record<PageId, Today>;

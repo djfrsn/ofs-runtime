@@ -16,7 +16,10 @@
 import { noteActor } from "../exec/actor.js";
 import { acceptFactory } from "../exec/factory-accept.js";
 import { factoryState } from "../exec/factory-digest.js";
-import { answerGate as writeAnswer } from "../exec/gates.js";
+import {
+  answerGate as writeAnswer,
+  type GateAnswerInput,
+} from "../exec/gates.js";
 import {
   cancelTask as writeCancel,
   retryTask as writeRetry,
@@ -108,7 +111,7 @@ export function whoOf(runtime: Runtime, actor: HumanActor): Who {
 export function answerGate(
   runtime: Runtime,
   gateId: string,
-  answer: { choice?: string; text?: string },
+  answer: Pick<GateAnswerInput, "choice" | "text" | "criteria">,
   who: HumanActor = {},
 ): GateSummary {
   assertHuman(runtime, "answer a gate");
@@ -120,6 +123,7 @@ export function answerGate(
   if (who.interactive !== undefined) input.interactive = who.interactive;
   if (answer.choice !== undefined) input.choice = answer.choice;
   if (answer.text !== undefined) input.text = answer.text;
+  if (answer.criteria !== undefined) input.criteria = answer.criteria;
   const gate = writeAnswer(store, gateId, input, who.by ?? "human");
   // The answer names the task's ticket key beside its id, as every other reader does (403).
   return gateSummary(

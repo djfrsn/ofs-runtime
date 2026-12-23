@@ -1,0 +1,94 @@
+/** What waits for a person, over all factories, as the rows of one list. */
+import type { LinkRow } from "../../kit/link-list.tsx";
+import { taskAddress } from "../../shell/address.ts";
+import type { DashboardData } from "./reads.ts";
+
+type Task = DashboardData["failed"][number];
+
+interface Named {
+  readonly factory: { readonly id: string; readonly name: string };
+  readonly name?: string | undefined;
+  readonly ticket?: string | undefined;
+  readonly title: string;
+  readonly startedBy?: Task["startedBy"];
+}
+
+/** How the task was started, in a word; nothing where the server does not say. */
+function startedOf(startedBy: Task["startedBy"]): LinkRow["start"] {
+  if (startedBy === undefined) return undefined;
+  if (startedBy.kind === "manual")
+    return { text: "Manual", detail: "Started by hand" };
+  const { automation, key } = startedBy;
+  return {
+    text: automation,
+    detail: `Started by the poll trigger ${automation} for ${key}`,
+  };
+}
+
+/** What a hold waits for. The server's own sentence names the task and the command first. */
+const heldFor = (kind: string, message: string) =>
+  kind === "factory-changed"
+    ? "the factory's files changed since it started"
+    : message;
+
+/**
+ * What every row has. The task goes by its name alone, or by the key people report it by, or by the
+ * first line of its request; the name, the key and the id are all in the title.
+ */
+function taskOf(id: string, task: Named) {
+  const { factory, name, ticket, title } = task;
+  const text = [name, ticket, title, id].find((word) => word) ?? id;
+  return {
+    to: { kind: "inside", path: taskAddress(factory.id, id) },
+    text,
+    title: [...new Set([text, ticket, id])].filter((word) => word).join(" · "),
+    start: startedOf(task.startedBy),
+    of: factory.name,
+  } as const;
+}
+
+const startOf = ({ at }: LinkRow) => Date.parse(at ?? "") || 0;
+
+/**
+ * Newest first; what does not say since when is last. The id of a row is not that of its task: a
+ * task may both have an open gate and be held.
+ */
+export function needsOf({
+  gates,
+  failed,
+  held = [],
+}: DashboardData): LinkRow[] {
+  const rows: LinkRow[] = [
+    ...gates.map((gate) => ({
+      ...taskOf(gate.taskId, { ...gate, title: gate.taskTitle }),
+      id: gate.id,
+      state: "warn" as const,
+      word: "Waiting on you",
+      detail: `Gate ${gate.gate}: ${gate.question}`,
+      place: gate.stage,
+      at: gate.openedAt,
+      action: "Review gate",
+    })),
+    // The stage is in the state's own words, so it has no chip beside them.
+    ...failed.map((task) => ({
+      ...taskOf(task.id, task),
+      id: `failed-${task.id}`,
+      state: "fail" as const,
+      word: task.stage === undefined ? "Failed" : `Failed at ${task.stage}`,
+      detail: task.failureReason ?? "no reason is recorded",
+      at: task.since ?? null,
+      action: "Retry",
+    })),
+    ...held.map((task) => ({
+      ...taskOf(task.id, task),
+      id: `held-${task.id}`,
+      state: "held" as const,
+      word: "Held",
+      detail: heldFor(task.kind, task.message),
+      place: task.stage,
+      at: task.since ?? null,
+      action: "Review change",
+    })),
+  ];
+  return rows.toSorted((a, b) => startOf(b) - startOf(a));
+}

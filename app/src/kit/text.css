@@ -19,6 +19,11 @@
   letter-spacing: var(--ofs-text-section-title-tracking);
 }
 
+.ofs-heading[data-look="group"] {
+  font: var(--ofs-text-group-title);
+  letter-spacing: var(--ofs-text-group-title-tracking);
+}
+
 .ofs-heading[data-look="card"] {
   font: var(--ofs-text-card-title);
   letter-spacing: var(--ofs-text-card-title-tracking);
@@ -37,6 +42,39 @@
   font: var(--ofs-text-body);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+
+.ofs-text[data-look="lead"] {
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-lead);
+}
+
+.ofs-text[data-look="note"] {
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+}
+
+/* A line that explains a figure: a small icon and a few words. */
+.ofs-hint {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-size-hint-gap);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-hint > .kit-icon {
+  width: var(--ofs-size-hint-icon);
+  height: var(--ofs-size-hint-icon);
+  color: var(--ofs-ink-chevron);
+  stroke-width: var(--ofs-size-icon-line-fine);
+}
+
+.ofs-text[data-figures="true"] {
+  font-variant-numeric: var(--ofs-numeric-in-place);
 }
 
 .ofs-code {

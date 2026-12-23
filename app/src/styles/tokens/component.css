@@ -4,6 +4,10 @@
  * translucent; they are not colour tokens, and no text is measured against them.
  */
 :root {
+  /* The two smallest are a pip and the mark at the start of a row. */
+  --ofs-radius-3xs: 2px;
+  --ofs-radius-2xs: 3px;
+  --ofs-radius-xs: 4px;
   --ofs-radius-sm: 6px;
   --ofs-radius-md: 8px;
   --ofs-radius-lg: 10px;
@@ -34,6 +38,8 @@
   --ofs-size-hit: 28px;
   --ofs-size-icon: 16px;
   --ofs-size-icon-line: 1.5px;
+  /* The lines of the design's own icons, which are drawn on a grid of 24: 2 and 1.7 of it. */
+  --ofs-size-icon-line-bold: 1.333px;
   --ofs-size-dot: 8px;
 
   /* The layout and the data, not in the design's data. */
@@ -71,6 +77,8 @@
    * --ofs-size-count holds three digits, so a count that grows from 9 to 100 moves nothing.
    */
   --ofs-size-button-dense: 34px;
+  --ofs-size-button-small: 30px;
+  --ofs-size-button-large: 38px;
   --ofs-size-switch: 36px;
   --ofs-size-switch-height: 20px;
   --ofs-size-switch-knob: 14px;
@@ -88,6 +96,116 @@
   /* Paddings of the design that are no step of the space scale. */
   --ofs-pad-tooltip: 6px 10px;
   --ofs-pad-section: 20px;
+  --ofs-pad-box: 16px 18px;
+  /* A box that ends with rows, whose own room is under the last of them. */
+  --ofs-pad-box-list: 16px 18px 10px;
+  /* The row that opens what is under it: its arrow stands close to the edge. */
+  --ofs-pad-disclosure: 8px 14px 8px 8px;
+  --ofs-size-disclosure-gap: 10px;
+  /* How many, beside a heading. */
+  --ofs-pad-count: 1px 8px;
+  /* Around the heading of a group of cards, which stands on the page itself. */
+  --ofs-pad-group-head: 6px 0 10px;
+  --ofs-pad-line: 14px 18px;
+  /* The page area: with the hairline at its start, 34 from the sidebar to what is in it. */
+  --ofs-pad-page: 24px 31px 24px 33px;
+
+  /* A row of what waits, from one to the next; the mark before it; a banner in a card. */
+  --ofs-size-wait: 50px;
+  --ofs-size-mark: 16px;
+  /* The icon of a banner; a banner stands this much further from the name over it than other parts. */
+  --ofs-size-banner-icon: 15px;
+  --ofs-size-nudge: 2px;
+  /* A banner whose end is a control as high as a hand needs: less room at that end. */
+  --ofs-pad-banner-open: 8px 6px 8px 12px;
+  /* The place of that mark, the square of what waits on a person, and the lock on a held one. */
+  --ofs-size-mark-place: 18px;
+  --ofs-size-mark-square: 14px;
+  --ofs-size-mark-glyph: 10px;
+  /* How far the fill of such a row reaches past what is in it, and the room inside it. */
+  --ofs-size-wait-reach: 6px;
+  /* From a fact of a card's first line to the dot before the next. */
+  --ofs-size-fact-gap: 14px;
+  /* A pip of a slot, wider than high, and the gap to the next. */
+  --ofs-size-pip: 14px;
+  --ofs-size-pip-gap: 3px;
+  /* The ring around the mark of something alive. */
+  --ofs-size-ring: 3px;
+  --ofs-shadow-ring: 0 0 0 var(--ofs-size-ring) var(--ofs-status-ok-ring);
+  /* The tile before a thing's name, and a chip with square corners. */
+  --ofs-size-tile: 32px;
+  --ofs-size-chip: 20px;
+  --ofs-pad-chip: 0 7px;
+  /*
+   * The state of a row in words: a little smaller than a pill elsewhere, with more room at its ends.
+   * The stage after it has an edge, and is as much higher.
+   */
+  --ofs-pad-row-pill: 0 10px;
+  --ofs-pad-row-stage: 0 9px;
+  --ofs-size-row-stage: 23px;
+  --ofs-size-row-pill-type: 0.71875rem; /* 11.5px */
+  /* The counts by state: a square, its label and its count; the live dot of a note. */
+  --ofs-size-count-gap: 6px;
+  --ofs-size-dot-small: 6px;
+  /* A hint: a small icon and a line. */
+  --ofs-size-hint-icon: 13px;
+  --ofs-size-hint-gap: 5px;
+  /* Facts with no dot between them, further apart; and the dot between two identifiers. */
+  --ofs-size-wide-gap: 20px;
+  --ofs-size-mono-gap: 1ch;
+  /* A row of a record that opens in place: its room, its smaller tile, and the gap after the tile. */
+  --ofs-pad-record: 13px 6px;
+  --ofs-size-tile-small: 30px;
+  --ofs-size-record-gap: 11px;
+  /* How long ago, in such a row: as wide as the longest of them. */
+  --ofs-size-record-at: 56px;
+  /* At each end of a chip that is a tab. */
+  --ofs-pad-chip-tab: 9px;
+  /* The least height of a row of a record: two lines and its room. */
+  --ofs-size-record-row: 66px;
+  /* A chip that is a tab, as high as the design draws it; the ends of a medium button. */
+  --ofs-size-chip-tab: 20.6px;
+  --ofs-pad-button-medium: 14px;
+  /* In a row of a record: the line of its title, and how far a pill reaches past the line of words. */
+  --ofs-size-record-title-line: 18px;
+  --ofs-size-record-pill-rise: 3px;
+
+  /*
+   * The sidebar and the top bar, as the design's boards have them. A row of a factory that is not
+   * viewed is lower; a group's head is between the two. The mark at the corner of a factory's
+   * icon has a ring of the sidebar's own colour around it.
+   */
+  --ofs-size-nav-head: 34px;
+  --ofs-size-nav-recent: 40px;
+  --ofs-size-nav-dot: 7px;
+  --ofs-size-nav-dot-ring: 1.5px;
+  --ofs-size-avatar: 26px;
+  --ofs-size-icon-small: 14px;
+  --ofs-size-icon-micro: 12px;
+  --ofs-size-icon-source: 18px;
+  /* The line of an icon in the sidebar: the design's 1.7 on a grid of 24, on the kit's grid of 16. */
+  --ofs-size-icon-line-fine: 1.13px;
+  --ofs-size-runner-pill: 32px;
+  --ofs-opacity-ring: 0.15;
+  --ofs-radius-source: 5px;
+  --ofs-radius-mark: 2px;
+  --ofs-size-mark-line: 0.8px;
+  --ofs-size-tile-line: 0.9px;
+  --ofs-pad-nav-row: 10px;
+  --ofs-pad-nav-gap: 2px;
+  --ofs-pad-nav-rows: 1px;
+  --ofs-pad-nav-small: 6px;
+  --ofs-pad-nav-indent: 14px;
+  --ofs-pad-nav-branch: 34px;
+  --ofs-pad-nav-recent: 9px;
+  --ofs-pad-nav-pill: 1px 7px;
+  --ofs-pad-nav-count: 1px 8px 1px 6px;
+  --ofs-pad-nav-count-gap: 5px;
+  --ofs-pad-nav-foot: 12px 6px 2px;
+  --ofs-pad-topbar: 20px;
+  --ofs-pad-runner-pill: 0 12px;
+  --ofs-pad-runner-gap: 7px;
+  --ofs-pad-version: 4px 10px;
 
   /* Line widths; the heavier ones are a selected card, the active tab and the ring that marks a run. */
   --ofs-border-width: 1px;

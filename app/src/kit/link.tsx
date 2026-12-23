@@ -7,8 +7,13 @@ import "./link.css";
  * A link outside, which opens in a new tab that cannot reach back to this page, or to a place in
  * the control room. An address that is not followed (`place.ts`) leaves the text without a link.
  */
-export function Link(props: { readonly text: string; readonly to: Place }) {
-  const { text, to } = props;
+export function Link(props: {
+  readonly text: string;
+  readonly to: Place;
+  /** In a line of the smaller text. */
+  readonly small?: boolean;
+}) {
+  const { text, to, small } = props;
   const address = addressOf(to);
   const written = to.kind === "outside" ? to.url : to.path;
   const words = <span className="ofs-link-text">{text.trim() || written}</span>;
@@ -16,13 +21,14 @@ export function Link(props: { readonly text: string; readonly to: Place }) {
     return <span className="ofs-unlinked">{words}</span>;
   if (to.kind === "inside")
     return (
-      <a className="ofs-link" href={address} title={text}>
+      <a className="ofs-link" data-small={small} href={address} title={text}>
         {words}
       </a>
     );
   return (
     <a
       className="ofs-link"
+      data-small={small}
       href={address}
       title={address}
       target="_blank"

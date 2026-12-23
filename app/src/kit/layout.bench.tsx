@@ -10,7 +10,7 @@ import {
 } from "./layout.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
 
-const GAPS: readonly Gap[] = ["none", "small", "medium", "large"];
+const GAPS: readonly Gap[] = ["none", "small", "snug", "medium", "large"];
 const SIZES: readonly Size[] = ["small", "medium", "large", "fill"];
 
 const Tile = (props: { readonly text: string }) => (
@@ -43,6 +43,7 @@ export const STACK_STATES: readonly BenchState[] = [
 
 export const ROW_STATES: readonly BenchState[] = [
   ...gaps(Row),
+  { name: "Apart", draw: () => <Row apart>{three.slice(0, 2)}</Row> },
   {
     name: "Sizes",
     draw: () => (

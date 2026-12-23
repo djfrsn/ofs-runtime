@@ -1,8 +1,8 @@
 /**
- * What the frame and its pages read: the module that knows the addresses of the server's API
- * (`src/ui/server/api-types.ts` has its answers). The live stream is opened in `main.tsx`, and a
- * theme's colours are read in `theme/theme.ts`. Every request is a GET, so none changes the runtime.
- * A schema names only the fields that are used here.
+ * What the frame reads of the server's API (`src/ui/server/api-types.ts` has its answers), and what
+ * the reads of a page are built on (`pages/<page>/reads.ts`). The live stream is opened in
+ * `main.tsx`, and a theme's colours are read in `theme/theme.ts`. Every request is a GET, so none
+ * changes the runtime. A schema names only the fields that are used here.
  */
 import { QueryClient, queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
@@ -32,8 +32,6 @@ const Overview = z.object({
   factories: z.array(Factory.extend({ openGates: z.number() })),
   /** Factories whose state cannot be read. */
   problems: z.array(Factory.extend({ message: z.string() })),
-  /** Who is at this page. The API has no such field yet, so the page says that it is not known. */
-  actor: z.object({ name: z.string() }).optional(),
 });
 
 export type OverviewData = z.infer<typeof Overview>;
@@ -82,12 +80,28 @@ const everyFactory = (kind: LiveKey["kind"]): LiveKey => ({
 const RUNNER_MS = 30_000;
 const PROPOSALS_MS = 60_000;
 
+/** Not checked yet: whoever selects from it checks the fields it uses. */
+const OverviewAnswer = z.looseObject({});
+export type OverviewAnswer = z.infer<typeof OverviewAnswer>;
+
+/**
+ * The whole answer of the overview. The frame and a page each `select` the fields they use from it,
+ * so it is asked for once for both, and both show the same moment.
+ */
+export const overviewAnswer = (ask: Ask) =>
+  queryOptions({
+    queryKey: ["overview"],
+    queryFn: () => read(ask, "/api/overview", OverviewAnswer),
+    meta: { follows: [everyFactory("tasks"), everyFactory("gates")] },
+  });
+
+const selectOverview = (answer: OverviewAnswer) => Overview.parse(answer);
+
 /** The factories, the runner and every open gate. */
 export const overviewQuery = (ask: Ask) =>
   queryOptions({
-    queryKey: ["overview"],
-    queryFn: () => read(ask, "/api/overview", Overview),
-    meta: { follows: [everyFactory("tasks"), everyFactory("gates")] },
+    ...overviewAnswer(ask),
+    select: selectOverview,
     refetchInterval: RUNNER_MS,
   });
 
@@ -102,6 +116,73 @@ export const proposalsQuery = (ask: Ask, factory: string) =>
     },
     meta: { follows: [{ factory, kind: "proposals" }] },
     refetchInterval: PROPOSALS_MS,
+  });
+
+const Frame = z.object({
+  /** The server's clock, which ages are counted from. */
+  now: z.string(),
+  version: z.string(),
+  actor: z.object({ name: z.string() }),
+  recent: z.array(
+    z.object({
+      factory: Factory,
+      id: z.string(),
+      name: z.string().optional(),
+      ticket: z.string().optional(),
+      title: z.string(),
+      status: z.string(),
+      changedAt: z.string(),
+    }),
+  ),
+});
+
+export type FrameData = z.infer<typeof Frame>;
+export type RecentTask = FrameData["recent"][number];
+
+/**
+ * The runtime's version, who is at the page, and the tasks that changed last. Asked for once the
+ * overview is there (`ready`), so nothing new is asked before the frame has drawn.
+ */
+export const frameQuery = (ask: Ask, ready: boolean) =>
+  queryOptions({
+    queryKey: ["frame"],
+    enabled: ready,
+    queryFn: () => read(ask, "/api/frame", Frame),
+    meta: { follows: [everyFactory("tasks"), everyFactory("gates")] },
+    // The ages it shows grow also while nothing happens.
+    refetchInterval: PROPOSALS_MS,
+  });
+
+const FactoryStates = z.object({
+  factories: z.array(
+    z.object({
+      id: z.string(),
+      branch: z.string().optional(),
+      errors: z.number(),
+      canRun: z.boolean(),
+    }),
+  ),
+});
+
+export type FactoryState = z.infer<typeof FactoryStates>["factories"][number];
+
+/** Until the states of the factories are asked for again without a reason. */
+const STATES_MS = 5 * 60_000;
+
+/**
+ * Of every registered factory: its branch, and what the factory map finds wrong with it. The
+ * server reads every factory's files for it (about 20 ms for six factories), and no event tells
+ * that a file changed: it is asked for once the overview is there (`ready`), when the stream
+ * connects or a factory becomes readable, and otherwise every five minutes.
+ */
+export const factoryStatesQuery = (ask: Ask, ready: boolean) =>
+  queryOptions({
+    queryKey: ["factory-states"],
+    enabled: ready,
+    queryFn: async () =>
+      (await read(ask, "/api/frame/factories", FactoryStates)).factories,
+    meta: { follows: [everyFactory("factories")] },
+    refetchInterval: STATES_MS,
   });
 
 /** What an old address names without its factory: a benchmark run, or one task or several. */

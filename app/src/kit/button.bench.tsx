@@ -1,7 +1,7 @@
 import { type BenchState, touched, useHeld } from "../workbench/bench.tsx";
-import { Button, IconButton } from "./button.tsx";
+import { Button, ButtonLink, IconButton, NotBuiltYet } from "./button.tsx";
 import { Icon } from "./icon.tsx";
-import { LONG } from "./samples.ts";
+import { LONG, TASKS } from "./samples.ts";
 
 const LOOKS = ["primary", "secondary", "ghost"] as const;
 
@@ -62,6 +62,29 @@ export const BUTTON_STATES: readonly BenchState[] = [
       </>
     ),
   },
+  {
+    name: "small",
+    draw: () => (
+      <>
+        <ButtonLink look="primary" size="small" text="Open" to={TASKS} />{" "}
+        <Button size="small">Retry</Button>
+      </>
+    ),
+  },
+  {
+    name: "large",
+    draw: () => (
+      <Button size="large">
+        <Icon name="add" />
+        Add a factory
+      </Button>
+    ),
+  },
+  ...touched("a link", () => <ButtonLink text="Open the task" to={TASKS} />),
+  {
+    name: "not built yet",
+    draw: () => <NotBuiltYet text="Review gate" about="checkout-limits" />,
+  },
   { name: "on until the next press", draw: () => <Toggles /> },
   { name: "turns to loading and back", draw: () => <Saves /> },
   { name: "long text", draw: () => <Button>{LONG}</Button> },
@@ -75,3 +98,8 @@ export const BUTTON_STATES: readonly BenchState[] = [
     draw: () => <IconButton label="Close" icon={close} aria-disabled />,
   },
 ];
+
+/** Apart from the others: its colour is that of a link, which is for the window and a card. */
+export const LINK_BUTTON_STATES: readonly BenchState[] = touched("link", () => (
+  <Button look="link">Change</Button>
+));

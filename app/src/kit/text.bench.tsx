@@ -1,11 +1,12 @@
 import type { BenchState } from "../workbench/bench.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
-import { Heading, type HeadingLook, Text } from "./text.tsx";
+import { Heading, type HeadingLook, Hint, Text } from "./text.tsx";
 
 const LOOKS: readonly HeadingLook[] = [
   "display",
   "page",
   "section",
+  "group",
   "card",
   "overline",
 ];
@@ -28,8 +29,24 @@ export const TEXT_STATES: readonly BenchState[] = [
     draw: () => <Text text={"Two checks ran.\nBoth passed."} />,
   },
   {
+    name: "Figures",
+    draw: () => <Text figures text={"111 completed\n888 completed"} />,
+  },
+  {
+    name: "Lead",
+    draw: () => <Text look="lead" text="Every factory on this machine." />,
+  },
+  {
+    name: "Note",
+    draw: () => <Text look="note" text="across every factory" />,
+  },
+  {
     name: "Code",
     draw: () => <Text kind="code" text="ofs answer t-4f2 --approve" />,
+  },
+  {
+    name: "Hint",
+    draw: () => <Hint text="Lower bounds: some turns report no cost" />,
   },
   { name: "Long text", draw: () => <Text text={`${LONG} ${UNBROKEN}`} /> },
   {

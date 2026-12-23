@@ -9,16 +9,20 @@ const STATE_WORDS = {
   run: "Running",
   warn: "Needs a person",
   merge: "Merged",
+  held: "Held",
 } satisfies Record<State, string>;
 
 /** The caller's word for a state, or the state's own when that one is missing or empty. */
 export const wordOf = (state: State, word = "") =>
   word.trim() === "" ? STATE_WORDS[state] : word;
 
-/** A word that is no state. */
-export function Badge(props: { readonly text: string }) {
+/** A word that is no state. With `mono` it is an identifier, such as the name of a stage. */
+export function Badge(props: {
+  readonly text: string;
+  readonly mono?: boolean;
+}) {
   return (
-    <span className="kit-pill" title={props.text}>
+    <span className="kit-pill" data-mono={props.mono} title={props.text}>
       <span className="kit-pill-word">{props.text}</span>
     </span>
   );
@@ -34,13 +38,18 @@ export function StatusPill(props: {
   readonly word?: string;
   /** For `run`: something is happening now, and the mark beats. */
   readonly live?: boolean;
+  /** More of it than the pill has room for: its title, and read after the word. */
+  readonly detail?: string;
+  /** The word alone, where the mark of the state already stands before it, as in a row. */
+  readonly bare?: boolean;
 }) {
-  const { state, word, live } = props;
+  const { state, word, live, detail, bare = false } = props;
   const shown = wordOf(state, word);
   return (
-    <span className="kit-pill" data-state={state} title={shown}>
-      <StateMark state={state} live={live} />
+    <span className="kit-pill" data-state={state} title={detail ?? shown}>
+      {!bare && <StateMark state={state} live={live} />}
       <span className="kit-pill-word">{shown}</span>
+      {detail !== undefined && <span className="kit-spoken">: {detail}</span>}
     </span>
   );
 }
@@ -57,6 +66,19 @@ export function CountPill(props: {
     <span className="kit-pill kit-count">
       {count > most ? `${most}+` : count.toLocaleString("en-US")}
       <span className="kit-spoken"> {label}</span>
+    </span>
+  );
+}
+
+/** How a thing came to be, as an identifier with square corners: by hand, by an automation. */
+export function Chip(props: {
+  readonly text: string;
+  /** More of it, as its title. */
+  readonly detail?: string;
+}) {
+  return (
+    <span className="kit-chip" title={props.detail ?? props.text}>
+      <span className="kit-pill-word">{props.text}</span>
     </span>
   );
 }

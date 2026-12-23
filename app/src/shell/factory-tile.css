@@ -1,0 +1,96 @@
+.shell-tile {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  color: var(--ofs-tile-slate);
+}
+
+.shell-tile-figure {
+  display: block;
+  width: var(--ofs-size-icon);
+  height: var(--ofs-size-icon);
+  fill: currentcolor;
+}
+
+.shell-tile-ground {
+  fill: var(--ofs-tile-slate-wash);
+}
+
+/* The middle of some figures is a ring. */
+.shell-tile-ring {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: var(--ofs-size-tile-line);
+}
+
+.shell-tile[data-hue="1"] {
+  color: var(--ofs-tile-teal);
+}
+
+.shell-tile[data-hue="1"] .shell-tile-ground {
+  fill: var(--ofs-tile-teal-wash);
+}
+
+.shell-tile[data-hue="2"] {
+  color: var(--ofs-tile-sand);
+}
+
+.shell-tile[data-hue="2"] .shell-tile-ground {
+  fill: var(--ofs-tile-sand-wash);
+}
+
+.shell-tile[data-hue="3"] {
+  color: var(--ofs-tile-plum);
+}
+
+.shell-tile[data-hue="3"] .shell-tile-ground {
+  fill: var(--ofs-tile-plum-wash);
+}
+
+.shell-tile[data-hue="4"] {
+  color: var(--ofs-tile-slate);
+}
+
+.shell-tile[data-hue="4"] .shell-tile-ground {
+  fill: var(--ofs-tile-slate-wash);
+}
+
+.shell-tile[data-hue="5"] {
+  color: var(--ofs-tile-blue);
+}
+
+.shell-tile[data-hue="5"] .shell-tile-ground {
+  fill: var(--ofs-tile-blue-wash);
+}
+
+.shell-tile[data-hue="6"] {
+  color: var(--ofs-tile-rose);
+}
+
+.shell-tile[data-hue="6"] .shell-tile-ground {
+  fill: var(--ofs-tile-rose-wash);
+}
+
+/* At the lower right corner of the icon, with a ring of the sidebar's colour that parts it from it. */
+.shell-tile-dot {
+  position: absolute;
+  right: calc(-1 * var(--ofs-pad-nav-gap));
+  bottom: calc(-1 * var(--ofs-pad-nav-gap));
+  width: var(--ofs-size-nav-dot);
+  height: var(--ofs-size-nav-dot);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-ink-disabled);
+  box-shadow: 0 0 0 var(--ofs-size-nav-dot-ring) var(--ofs-surface-sidebar);
+}
+
+.shell-tile-dot[data-health="ok"] {
+  background: var(--ofs-status-ok);
+}
+
+.shell-tile-dot[data-health="cannot-run"] {
+  background: var(--ofs-mark-blocked);
+}
+
+.shell-tile-dot[data-health="errors"] {
+  background: var(--ofs-mark-error);
+}

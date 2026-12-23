@@ -12,6 +12,13 @@
   overflow-wrap: anywhere;
 }
 
+/* As high as a hand needs, and for what stands around it no higher than its line. */
+.ofs-link[data-small="true"] {
+  margin: calc(-1 * var(--ofs-space-2)) 0;
+  font: var(--ofs-text-label);
+  line-height: var(--ofs-line-single);
+}
+
 .ofs-link {
   border-radius: var(--ofs-radius-sm);
   color: var(--ofs-accent);

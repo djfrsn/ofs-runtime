@@ -1,5 +1,5 @@
 /**
- * Every value of the kit and of the frame around the pages (`src/shell`) is a token
+ * Every value of the kit, of the frame (`src/shell`) and of the pages (`src/pages`) is a token
  * (docs/design/language.md): no length, time or curve is written in a component, and every token it
  * names exists. Colours are `quality/colour-rules.ts`'s, run here too, so that one test says it for
  * all.
@@ -11,10 +11,13 @@ import { colourProblems, declaredNames } from "../../quality/colour-rules.ts";
 
 const TOKENS = join("src", "styles", "tokens");
 
-const files = [join("src", "kit"), join("src", "shell")].flatMap((folder) =>
-  readdirSync(folder)
+const files = ["kit", "shell", "pages"].flatMap((folder) =>
+  readdirSync(join("src", folder), { recursive: true, encoding: "utf8" })
     .filter((name) => /\.(css|tsx?)$/.test(name) && !name.includes(".test."))
-    .map((name) => ({ name, text: readFileSync(join(folder, name), "utf8") })),
+    .map((name) => ({
+      name,
+      text: readFileSync(join("src", folder, name), "utf8"),
+    })),
 );
 
 const tokenFile = (name: string) =>

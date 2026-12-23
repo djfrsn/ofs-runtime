@@ -1,0 +1,115 @@
+@import "./kit.css";
+
+/* Each fact is one line, as high as its face makes it: the line is as high as the design's. */
+.ofs-facts {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-lead);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  line-height: var(--ofs-line-single);
+  overflow-wrap: anywhere;
+}
+
+.ofs-facts[data-look="small"] {
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-facts[data-look="note"] {
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-facts[data-look="mono"] {
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-mono-note);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-facts > * + *::before {
+  margin: 0 var(--ofs-space-2);
+  content: "·";
+}
+
+/* The facts a card leads with stand further apart, and the dot between two is quiet. */
+.ofs-facts[data-look="lead"] > * + *::before {
+  margin: 0 var(--ofs-size-fact-gap);
+  color: var(--ofs-line-group);
+}
+
+/* Identifiers stand as they would in one line of text. */
+.ofs-facts[data-look="mono"] > * + *::before {
+  margin: 0 var(--ofs-size-mono-gap);
+}
+
+/* With no dot: a gap alone, for facts that differ in kind. */
+.ofs-facts[data-between="gap"] {
+  gap: var(--ofs-space-2) var(--ofs-size-fact-gap);
+}
+
+.ofs-facts[data-between="wide"] {
+  gap: var(--ofs-space-2) var(--ofs-size-wide-gap);
+}
+
+.ofs-facts[data-between] > * + *::before {
+  content: none;
+}
+
+.ofs-fact {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+}
+
+/* After the dot, not before it. */
+.ofs-fact > .kit-mark,
+.ofs-pips {
+  margin-inline-end: var(--ofs-space-2);
+}
+
+/* In a note the mark is smaller, and closer to its words. */
+.ofs-facts[data-look="note"] .kit-mark {
+  width: var(--ofs-size-dot-small);
+  height: var(--ofs-size-dot-small);
+  margin-inline-end: var(--ofs-size-dot-small);
+}
+
+/* What a fact is: in the first line of a card it differs by its ink alone, and a state is set strong. */
+.ofs-fact-value {
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-label-weight);
+}
+
+.ofs-facts[data-look="lead"] .ofs-fact-value {
+  font-weight: inherit;
+}
+
+.ofs-facts .ofs-fact:has(> .kit-mark) .ofs-fact-value {
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.ofs-pips {
+  display: inline-flex;
+  gap: var(--ofs-size-pip-gap);
+}
+
+/* A slot that is free is the same shape, empty. The words beside the pips say how many are in use. */
+.ofs-pip {
+  box-sizing: border-box;
+  width: var(--ofs-size-pip);
+  height: var(--ofs-size-dot);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-2xs);
+}
+
+.ofs-pip[data-used="true"] {
+  border-color: var(--ofs-accent);
+  background: var(--ofs-accent);
+}
