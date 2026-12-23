@@ -74,7 +74,7 @@ export function useServices(): Services {
 }
 
 /** Outside the frame, although it is on this server. */
-const OUTSIDE = /^\/(?:workbench|api)(?:[/?#]|$)/;
+const OUTSIDE = /^\/(?:workbench|api|setup)(?:[/?#]|$)/;
 
 /**
  * Follows a link to another page of the control room without loading the page again. A link that

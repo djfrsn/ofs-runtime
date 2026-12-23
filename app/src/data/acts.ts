@@ -12,7 +12,6 @@ import {
   Answered,
   GATE_RIGHTS_PATH,
   GateRights,
-  Refused,
   RUNNER_ACT_PATH,
   type RunnerAct,
   RunnerActed,
@@ -27,6 +26,7 @@ import {
   TaskRights,
   Acted,
 } from "../../../src/app/act.ts";
+import { SetupRefused } from "../../../src/app/setup.ts";
 import type { Ask } from "./reads.ts";
 
 export type {
@@ -114,23 +114,36 @@ export class ActRefused extends Error {
   readonly command: string | undefined;
   /** True when the server says the thing to act on is not there to act on any more. */
   readonly gone: boolean;
-  constructor(reason: string, command?: string, gone = false) {
+  /** What is wrong in a factory's files, where a refusal lists it (`src/app/setup.ts`). */
+  readonly problems: readonly string[];
+  constructor(
+    reason: string,
+    command?: string,
+    gone = false,
+    problems: readonly string[] = [],
+  ) {
     super(reason);
     this.command = command;
     this.gone = gone;
+    this.problems = problems;
   }
 }
 
 async function refusalOf(reply: Response): Promise<ActRefused> {
-  const said = Refused.safeParse(await reply.json().catch(() => null));
+  const said = SetupRefused.safeParse(await reply.json().catch(() => null));
   // 404 and 409: no such gate, or one that was answered or whose task ended meanwhile.
   const gone = reply.status === 404 || reply.status === 409;
   return said.success
-    ? new ActRefused(said.data.error, said.data.command, gone)
+    ? new ActRefused(
+        said.data.error,
+        said.data.command,
+        gone,
+        said.data.problems,
+      )
     : new ActRefused(`The server answered ${reply.status}.`);
 }
 
-interface Acting {
+export interface Acting {
   readonly ask: Ask;
   readonly send: Send;
   readonly client: QueryClient;

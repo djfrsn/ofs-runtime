@@ -905,6 +905,12 @@ the task's `task.created` carries `{ kind: "agent", name: "agent", via: "control
 person started records that person. `--read-only` and an access token refuse it as they refuse an
 answer.
 
+**Setting a machine up is a person's alone.** `POST /api/act/register` registers a factory from a
+folder and `POST /api/act/checkout` maps a repository to its clone, as `ofs register` and `ofs
+checkout` do; both write `$OFS_HOME/config.yaml` and nothing else. A delegate, an agent's session
+and a worker get 403 with the command, which is stricter than the command line
+([First run](first-run.md)). A folder is typed, and no answer names one but in the typed words.
+
 **The session.** `GET /api/session` says which of these the page is (`acts`: `person` or
 `delegate` with the name, or `none` with the reason), whether it may start a task (`start`: `may`,
 and the reason when not) and, for a server that may do either, a `token`.
