@@ -107,6 +107,48 @@ async function onChanging(
   );
 }
 
+/**
+ * The benchmarks of the docs factory as if they were the storefront's, whose tasks a test can
+ * add an event to: every cost is a hundred times as high once `now` was called, and the page
+ * reads again because a task of its factory changed.
+ */
+async function onDearer(
+  body: (page: Page, now: () => void) => Promise<void>,
+): Promise<void> {
+  let times = 1;
+  const shop = factory("storefront");
+  const docs = factory("docs-site");
+  await on(
+    `/${shop}/benchmarks`,
+    async (page) => {
+      await page.getByRole("table", { name: "Benchmark runs" }).waitFor();
+      await settled(page);
+      await body(page, () => {
+        times = 100;
+        appendError(served(), taskId(served(), "waiting"), "something new");
+      });
+    },
+    {
+      before: async (page) => {
+        await page.route("**/api/measure?*", async (route) => {
+          const url = route.request().url().replace(shop, docs);
+          const response = await route.fetch({ url });
+          const text = (await response.text()).replaceAll(docs, shop);
+          const json = Answer.parse(JSON.parse(text));
+          for (const row of json.runs)
+            if (row.costUsd !== undefined && row.costUsd !== null)
+              row.costUsd *= times;
+          for (const one of json.run?.configurations ?? [])
+            if (one.costUsd !== null) one.costUsd *= times;
+          await route.fulfill({ response, json });
+        });
+      },
+    },
+  );
+}
+
+const costOf = (text: string) => /≥ \$([\d,.]+)/.exec(text)?.[1] ?? "";
+
 describe("over the fixture home", () => {
   it("numbers that change over the live stream move no card of the list of scorers", async () => {
     await onChanging("", async (page, now) => {
@@ -206,48 +248,19 @@ describe("over the fixture home", () => {
     });
   });
 
-  /**
-   * The benchmarks of the docs factory as if they were the storefront's, whose tasks a test can
-   * add an event to: every cost is a hundred times as high once `now` was called, and the page
-   * reads again because a task of its factory changed.
-   */
-  async function onDearer(
-    body: (page: Page, now: () => void) => Promise<void>,
-  ): Promise<void> {
-    let times = 1;
+  it("a factory with no suite says what one is", async () => {
     const shop = factory("storefront");
-    const docs = factory("docs-site");
-    await on(
-      `/${shop}/benchmarks`,
-      async (page) => {
-        await page.getByRole("table", { name: "Benchmark runs" }).waitFor();
-        await settled(page);
-        await body(page, () => {
-          times = 100;
-          appendError(served(), taskId(served(), "waiting"), "something new");
-        });
-      },
-      {
-        before: async (page) => {
-          await page.route("**/api/measure?*", async (route) => {
-            const url = route.request().url().replace(shop, docs);
-            const response = await route.fetch({ url });
-            const text = (await response.text()).replaceAll(docs, shop);
-            const json = Answer.parse(JSON.parse(text));
-            for (const row of json.runs)
-              if (row.costUsd !== undefined && row.costUsd !== null)
-                row.costUsd *= times;
-            for (const one of json.run?.configurations ?? [])
-              if (one.costUsd !== null) one.costUsd *= times;
-            await route.fulfill({ response, json });
-          });
-        },
-      },
-    );
-  }
+    await on(`/${shop}/benchmarks`, async (page) => {
+      await page
+        .getByText(
+          "This factory declares no benchmark suite, and none has run.",
+        )
+        .waitFor();
+    });
+  });
+});
 
-  const costOf = (text: string) => /≥ \$([\d,.]+)/.exec(text)?.[1] ?? "";
-
+describe("costs that change over the live stream", () => {
   it("costs that change move no row of the list of runs", async () => {
     await onDearer(async (page, now) => {
       const was = await boxes(page);
@@ -281,17 +294,6 @@ describe("over the fixture home", () => {
         .not.toBe(cost);
       await settled(page);
       expect(await boxes(page)).toEqual(was);
-    });
-  });
-
-  it("a factory with no suite says what one is", async () => {
-    const shop = factory("storefront");
-    await on(`/${shop}/benchmarks`, async (page) => {
-      await page
-        .getByText(
-          "This factory declares no benchmark suite, and none has run.",
-        )
-        .waitFor();
     });
   });
 });
