@@ -115,6 +115,22 @@ function useRights() {
   return { check: acts.reason, publish: acts.reason };
 }
 
+/**
+ * The sentence under the two buttons: what this control room can do with the draft. One that
+ * cannot publish is never told what publishing does.
+ */
+function underWords(
+  rights: { readonly check?: string; readonly publish?: string },
+  slug: string | undefined,
+) {
+  if (rights.check !== undefined)
+    return "This control room shows the draft and changes nothing. The command above validates the factory's folder from a terminal.";
+  if (rights.publish !== undefined)
+    return "This control room can validate the draft. It cannot publish it.";
+  if (slug === undefined) return "Fill in the form to validate it.";
+  return `Publishing commits this one file on a branch of the runtime's own, ofs/draft-scorer-${slug}, from the repository's target branch, pushes it and opens a pull request. It never merges, and your working copy is not touched.`;
+}
+
 /** Validating and publishing, and what came of each. */
 export function Publish(props: {
   readonly factory: string;
@@ -191,14 +207,7 @@ export function Publish(props: {
                 Publish as a pull request
               </Button>
             </Row>
-            <Text
-              look="note"
-              text={
-                draft === undefined
-                  ? "Fill in the form to validate it."
-                  : `Publishing commits this one file on a branch of the runtime's own, ofs/draft-scorer-${draft.slug}, from the repository's target branch, pushes it and opens a pull request. It never merges, and your working copy is not touched.`
-              }
-            />
+            <Text look="note" text={underWords(rights, draft?.slug)} />
           </>
         ) : (
           <Published published={published} />

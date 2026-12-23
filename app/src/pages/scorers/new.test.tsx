@@ -228,6 +228,9 @@ test("a control room that only reads shows the draft and the command, and sends 
   const server = await open("new-read-only");
   expect(text()).toContain("--read-only");
   expect(text()).toContain("ofs validate");
+  // It is not told what publishing does: it cannot publish.
+  expect(text()).toContain("shows the draft and changes nothing");
+  expect(text()).not.toContain("Publishing commits");
   expect(off(button("Validate"))).toBe(true);
   expect(off(button("Publish as a pull request"))).toBe(true);
   fireEvent.click(button("Validate"));
@@ -238,6 +241,8 @@ test("a control room that only reads shows the draft and the command, and sends 
 test("a delegate may validate and may not publish", async () => {
   const server = await open("new-delegate");
   expect(text()).toContain("Only a person publishes a factory file");
+  expect(text()).toContain("can validate the draft. It cannot publish it.");
+  expect(text()).not.toContain("Publishing commits");
   await press("Validate");
   expect(text()).toContain("The factory validates with this file.");
   expect(off(button("Publish as a pull request"))).toBe(true);

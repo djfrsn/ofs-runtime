@@ -40,8 +40,17 @@ const STATES: [page: string, state: string, words: RegExp][] = [
   ["scorers", "label-unknown", /no scorer pr-quality to label/],
   ["scorers", "new", /scorers\/<name>\/scorer\.md[\s\S]*New file/],
   ["scorers", "new-filled", /scorers\/changelog-entry\/scorer\.md/],
-  ["scorers", "new-read-only", /started with --read-only[\s\S]*ofs validate/],
-  ["scorers", "new-delegate", /Only a person publishes a factory file/],
+  // A room that cannot publish is not told what publishing does.
+  [
+    "scorers",
+    "new-read-only",
+    /^(?![\s\S]*Publishing commits)[\s\S]*started with --read-only[\s\S]*ofs validate[\s\S]*shows the draft and changes nothing/,
+  ],
+  [
+    "scorers",
+    "new-delegate",
+    /^(?![\s\S]*Publishing commits)[\s\S]*Only a person publishes a factory file[\s\S]*It cannot publish it/,
+  ],
   ["scorers", "new-no-stages", /gives no stage to pick/],
   ["scorers", "new-long", /New scorer/],
   ["scorers", "cannot-be-read", /answer about the scorers cannot be read/],
