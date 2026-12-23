@@ -271,6 +271,20 @@ describe("a landing the queue does not take", () => {
     s.forge([pull({ state: "MERGED", commit: MERGED })]);
     const done = await s.run(id);
     expect(done.status, done.failureReason).toBe("completed");
+    // Both answers sent the task on to the landing: the second is no kickback, though the task
+    // had been in `land` before (D-real-data-faults-1).
+    expect(
+      s
+        .events(id)
+        .flatMap((e) =>
+          e.type === "edge.chosen" && e.payload.from === "ship"
+            ? [[e.payload.to, e.payload.kickback, e.payload.afterGates]]
+            : [],
+        ),
+    ).toEqual([
+      ["land", false, ["ship/ship"]],
+      ["land", false, ["ship/ship"]],
+    ]);
   });
 });
 

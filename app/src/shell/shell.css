@@ -8,12 +8,31 @@
   background: var(--ofs-surface-window);
   grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr);
   inset: 0;
+  overflow: clip;
 }
 
+/*
+ * The page area is what its parts stand in: a part taken out of the flow (text for a screen reader
+ * alone) would else stand in the window, far below its end, and make the window itself scroll.
+ */
 .shell-page {
+  position: relative;
   overflow: auto;
   border-left: var(--ofs-border-width) solid var(--ofs-line-hairline);
   padding: var(--ofs-pad-page);
+}
+
+/*
+ * The focus is put in the page area when a new page is shown, so the keyboard goes on from its
+ * top; a ring around all of it then says nothing, and a browser draws one wherever no pointer was
+ * used yet, as on the first page. Who skips to the page sees where the focus went.
+ */
+.shell-page:focus-visible {
+  outline: none;
+}
+
+.shell-page[data-skipped]:focus-visible {
+  outline: var(--ofs-focus-ring);
   outline-offset: calc(-1 * var(--ofs-focus-offset));
 }
 

@@ -50,7 +50,8 @@ function taskOf(id: string, task: Named) {
 const startOf = ({ at }: LinkRow) => Date.parse(at ?? "") || 0;
 
 /**
- * Newest first; what does not say since when is last. The id of a row is not that of its task: a
+ * The open gates, the failed tasks nobody has finished by hand, and the held tasks. Newest first;
+ * what does not say since when is last. The id of a row is not that of its task: a
  * task may both have an open gate and be held.
  */
 export function needsOf({
@@ -69,16 +70,19 @@ export function needsOf({
       at: gate.openedAt,
       action: "Review gate",
     })),
-    // The stage is in the state's own words, so it has no chip beside them.
-    ...failed.map((task) => ({
-      ...taskOf(task.id, task),
-      id: `failed-${task.id}`,
-      state: "fail" as const,
-      word: task.stage === undefined ? "Failed" : `Failed at ${task.stage}`,
-      detail: task.failureReason ?? "no reason is recorded",
-      at: task.since ?? null,
-      action: "Retry",
-    })),
+    // The stage is in the state's own words, so it has no chip beside them. A failed task that
+    // a person finished by hand waits on nobody: it is on the Tasks page, as "Failed, resolved".
+    ...failed
+      .filter(({ resolved }) => resolved === undefined)
+      .map((task) => ({
+        ...taskOf(task.id, task),
+        id: `failed-${task.id}`,
+        state: "fail" as const,
+        word: task.stage === undefined ? "Failed" : `Failed at ${task.stage}`,
+        detail: task.failureReason ?? "no reason is recorded",
+        at: task.since ?? null,
+        action: "Retry",
+      })),
     ...held.map((task) => ({
       ...taskOf(task.id, task),
       id: `held-${task.id}`,

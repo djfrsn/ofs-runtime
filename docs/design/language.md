@@ -128,7 +128,10 @@ What holds for all of them:
 - **Content outlasts its states.** What a reader set in it (a tab, a sort, a page, a half-typed range)
   is still there after it was loading or stale, when one `Content` draws it in each of these states.
 - **The focus has one ring**, of `focus-ring` and `focus-offset`. Where a box cuts what passes its
-  edge, as a table does, the same ring is drawn inside.
+  edge, as a table does, the same ring is drawn inside. The page area is the one exception: the
+  frame puts the focus there when a new page is shown, so that the keyboard goes on from its top,
+  and draws no ring around the whole of it then; it draws the ring, inside, for who came by
+  **Skip to the page**.
 - `data-force="hover"`, `"pressed"` or `"focus"` on an element draws every component in it in that
   state. It is for the workbench and the tests only.
 

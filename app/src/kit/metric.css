@@ -445,6 +445,9 @@ span.ofs-figure:hover {
 }
 
 .ofs-opening-rows > ul {
+  /* A long list scrolls in its own height, so that the card beside it is not stretched. */
+  max-height: var(--ofs-size-metric-opening-list);
+  overflow-y: auto;
   margin: 0;
   padding: 0;
   list-style: none;
