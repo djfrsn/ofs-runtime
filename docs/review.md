@@ -237,7 +237,7 @@ blueprint:
           gate: criteria          # a gate of this stage; or `approval: none`
           # approve: [approve]    # default: the gate's first answer
         maxVisits: 3              # how often it may propose: twice more after a rejection
-        turn: { maxSeconds: 600 }
+        turn: { stallSeconds: 300, maxSeconds: 600 }   # a limit below the stall limit is refused
       gates:
         criteria:
           prompt: Approve the acceptance criteria of this task, change them, or reject them with a note.
