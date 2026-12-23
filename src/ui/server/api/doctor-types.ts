@@ -2,7 +2,8 @@
  * The answer of `GET /api/doctor` (`doctor.ts`): what the machine config, the names of the
  * environment's variables and the files of the runtime's home say about this machine. The schema
  * is strict and the handler parses its own answer through it, so nothing reaches the page that is
- * not named here: no value of a variable, no credential, and no folder of this machine.
+ * not named here: no value of a variable, no credential, and no folder of this machine. The
+ * checks of `ofs doctor` are its one free text, which `../doctor-text.ts` clears of them.
  */
 import { z } from "zod";
 
@@ -37,7 +38,7 @@ const agent = z
   .object({
     /** The adapter's name: `claude-code`, `codex`, `opencode`, or one the config adds. */
     type: z.string(),
-    /** Its program is on this machine. Whether it is signed in only `ofs doctor` can say. */
+    /** Its program is on this machine. Whether it is signed in only a probe can say (`checks`). */
     program: z.boolean(),
     /** Workers that name no agent run on it. */
     chosen: z.boolean(),
@@ -122,7 +123,8 @@ const factory = z
   })
   .strict();
 
-export const doctorAnswer = z
+/** What the machine is set up as. */
+export const machineSetUp = z
   .object({
     now: z.string(),
     /** `invalid`: `config.yaml` cannot be used; `ofs doctor` says why. The lists are then empty. */
@@ -163,4 +165,30 @@ export const doctorAnswer = z
   })
   .strict();
 
-export type DoctorResponse = z.infer<typeof doctorAnswer>;
+/** One check of `ofs doctor`. */
+const check = z
+  .object({
+    name: z.string(),
+    state: z.enum(["ok", "warn", "fail"]),
+    /** What it found, on one line. */
+    message: z.string(),
+    /** What to do about it, when the doctor says so. */
+    fix: z.string().optional(),
+  })
+  .strict();
+
+export const doctorAnswer = machineSetUp
+  .extend({
+    checks: z.array(check),
+    /** `?probe=1` was given: the checks that sign in or ask a host were run too. */
+    probed: z.boolean(),
+    /** When the checks were made: they are kept for a short time. The rest is as of `now`. */
+    checkedAt: z.string(),
+    /** How many entries of this answer's lists were left out to keep it small, when any was. */
+    leftOut: z.number().optional(),
+  })
+  .strict();
+
+/** What the machine is set up as: the answer without the checks. */
+export type DoctorResponse = z.infer<typeof machineSetUp>;
+export type DoctorCheckView = z.infer<typeof check>;

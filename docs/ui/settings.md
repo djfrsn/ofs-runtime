@@ -28,7 +28,7 @@ An address with a part the settings do not have says so, with a link back.
 - **Agents.** *Agents and sign-in*: each agent as **Set up**, **Not set up** or **Program not
   found**, the variable its credential comes from by name, any that is set and not passed, and
   which agent runs the workers that name none and how it was chosen. Whether an agent is signed in
-  cannot be known without starting it, which the server does not do: the page shows `ofs doctor`
+  cannot be known without starting it, which the page does not ask for: it shows `ofs doctor`
   to copy. *Default model config*: each role of the machine config with its agent, model,
   reasoning level, the model of a high-risk review and the candidates after it; a model that a
   variable names is said by the variable's name. *Messages to agents*: drawn, off. *Agent
@@ -90,12 +90,15 @@ a test.
 | `roles`, `otherRoles` | Each role's agent, model (or the variable that names it), reasoning level, escalation and candidates, and whether the config or the default gives it |
 | `limits`, `delegates` | Tasks at once; each delegate's rules |
 | `factories` | Each registered factory: id, name, branch, its own limit, and its folder as `{in: "home", path}`, `{in: "repository", repository, path}` or `{in: "elsewhere"}` |
+| `checks`, `probed`, `checkedAt`, `leftOut` | The checks of `ofs doctor`, which the page does not show yet ([`ui.md`](../ui.md#the-new-control-room---next)) |
 
 The route is built from a list of what it may say, field by field, and its answer is checked
-against its schema before it is sent. What it does not do, each held by `test/ui/doctor.test.ts`:
+against its schema before it is sent. What it does not do, held by `test/ui/doctor.test.ts` and
+`test/ui/doctor-checks.test.ts`:
 
-- It starts no program and opens no connection: no agent is asked for its version or its sign-in,
-  `gh` is not run. "Set up" means what the files and the names of variables show.
+- Without `?probe=1`, which the page does not send, it starts no agent and no `gh` and opens no
+  connection; it runs `git` on this machine for the checks. "Set up" means what the files and the
+  names of variables show.
 - It gives no value of a variable and no credential: a variable is named, never read out. A model
   that a variable names is given as that variable's name.
 - It gives no folder of this machine: the home is `OFS_HOME` or `default`, a factory's folder is
