@@ -91,6 +91,14 @@ const TASK_SECTION: DrawnSection = {
     "Evidence: a task without criteria",
     "Evidence: no criteria could be proposed",
     "Evidence: long text",
+    "Delivered: a pull request",
+    "A delivery that failed",
+    "A conflict, sent back and resolved",
+    "Review round 2, with findings, and a review skipped",
+    "Waiting to land: in the merge queue",
+    "A command stage that ran once",
+    "A landing that failed: the gate is open again",
+    "Long text in what the stages did",
   ],
 };
 
