@@ -41,6 +41,7 @@ const IN_CODE =
 /** The components with a size that follows from their data, so it is no token: how many rows, how much is done. */
 const MEASURED = new Set([
   "layout.tsx",
+  "long-rows.tsx",
   "metric-bars.tsx",
   "progress.tsx",
   "table.tsx",

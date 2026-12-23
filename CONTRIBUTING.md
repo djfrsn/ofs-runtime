@@ -59,6 +59,7 @@ task itself.
 | `src/cli`, `src/mcp` | The `ofs` command and the MCP server |
 | `src/measure` | Scorers and benchmarks |
 | `src/documents` | Documents attached to a task: the rules, the events, the prompt section, HTML to text |
+| `src/plugins` | The host of runtime plugins, and the SDK a plugin imports ([`docs/plugins.md`](docs/plugins.md)) |
 | `src/published` | The published events: what a plugin may see of a task ([`docs/published-events.md`](docs/published-events.md)) |
 | `schemas/` | The spec's JSON Schemas (vendored, unmodified) and the schema of `x-ofs` |
 | `plugin/` | The Claude Code plugin and its eval suite |

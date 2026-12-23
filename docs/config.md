@@ -477,6 +477,7 @@ $OFS_HOME/
   factories/<id>/blobs/                # long texts of the event log
   factories/<id>/commands/<task>/      # the outputs file of each command stage run (outside the worktrees)
   factories/<id>/workspaces/<task>/    # the task's worktrees (or a plain folder)
+  plugins/                             # installed and linked plugins, and what each is enabled for (plugins.md)
 ```
 
 The runtime never signs anyone in and never stores or prints a credential value. Remote URLs

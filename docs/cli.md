@@ -1610,6 +1610,8 @@ refused: over-rows.view.json
   body[0].rows: over the limit of 200 rows in a table: 201 found
 ```
 
+### `ofs plugin <command>`: install, enable and check plugins, see [`plugins.md`](plugins.md)
+
 ### `ofs improve --report [--factory F] [--task <id>] [--since <time>] [--include-unvalidated] [--json]`
 
 The improve report of a factory ([`improve.md`](improve.md)): the signals in its event log
