@@ -238,7 +238,7 @@ describe("the claim on an issue", () => {
     const issue = new Issue();
     const ask = { number: 7, claimant: "guest/r-guest", branch: "ofs/I-7" };
     // Asked at every poll: each time the claim is refused with the reason, and nothing stays.
-    for (const _poll of [1, 2, 3]) {
+    for (let poll = 1; poll <= 3; poll += 1) {
       await expect(
         claim(apiOf(issue, "guest", new Turns([]), false, "NONE"), ask),
       ).rejects.toThrow(
