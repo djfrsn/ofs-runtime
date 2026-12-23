@@ -426,7 +426,9 @@ export function seededServer(
     return stream;
   };
 
-  const storage = keeping(new Map([["ofs-app-rail", String(seed.rail)]]));
+  const storage = keeping(
+    new Map([["ofs-app-rail", String(seed.rail)], ...(seed.page?.kept ?? [])]),
+  );
   const session = keeping(new Map());
 
   return {

@@ -69,6 +69,20 @@ const KIT: Drawn[] = [
   },
 ];
 
+/** The parts of the form that plans a run. */
+const PLAN: Drawn = {
+  id: "run-plan",
+  surfaces: PAPER,
+  states: [
+    "Rows to take or leave",
+    "A count in the middle",
+    "A count at its least",
+    "A count at its most",
+    "An estimate",
+    "No estimate",
+  ],
+};
+
 /** `measure-pages.test.ts` has what is drawn of the page. */
 const BENCHMARKS: Drawn = {
   id: "benchmarks",
@@ -87,10 +101,15 @@ const BENCHMARKS: Drawn = {
     "A result with long names",
     "A run whose report cannot be read",
     "A run of another factory",
+    "A new run, with what earlier trials took",
+    "A new run, with part of it never run",
+    "A new run of a suite that never ran",
+    "A new run, long names",
+    "A new run of a suite the factory does not have",
     "An answer that cannot be read",
     "Loading",
     "Unavailable",
   ],
 };
 
-export const SECTIONS: DrawnSection[] = [...KIT, BENCHMARKS];
+export const SECTIONS: DrawnSection[] = [...KIT, PLAN, BENCHMARKS];

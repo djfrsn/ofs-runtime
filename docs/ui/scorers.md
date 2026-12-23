@@ -4,7 +4,8 @@ A page of the new control room ([`ui.md`](../ui.md#the-new-control-room---next))
 [`app/src/pages/scorers/`](../../app/src/pages/scorers).
 
 The page of one factory at `/<factory>/scorers`: the rubrics that grade a sample of its tasks. It
-reads `GET /api/measure?factory=<id>` and changes nothing. It is built to the owner's boards
+reads `GET /api/measure?factory=<id>`, and changes one thing: a person's labels, in
+[the label walk](#the-label-walk). It is built to the owner's boards
 `Scorers` and `ScorerDetail`, card for card. Its numbers are of the twelve weeks the server gives,
 not of the board's ninety days, and say so; from a server that gives no weeks they are of all time
 and say that. From top to bottom:
@@ -32,6 +33,39 @@ pass rate by week (**Daily cost** is off); **Validation**, with the agreement re
 by the first line of its request over the worker the verdict is of, leading to the task; and
 **Proposals from its failed tasks**, which is not built. Config has the text of the scorer's file
 as it is written, named by its path in the factory.
+
+## The label walk
+
+`/<factory>/scorers/<slug>/label`, reached by **Label its tasks** in a scorer's Validation card, is
+built to the board `LabelWalk`. It reads `GET /api/label-walk` and sends `POST /api/act/label`
+([`ui.md`](../ui.md#acting-from-the-page-ofs-ui---next-ofs-start---serve)); what is written and
+which samples make a walk is in [`measure.md`](../measure.md#labelling-one-sample-at-a-time).
+
+- The head: the way back, "Label" and the scorer's name, and why the person answers first. Under
+  it how many of the walk are labelled with a bar, the state the scorer is in (`validating` until
+  there is an agreement record, then `validated` or `unvalidated`), and how many of the labelled
+  ones the judge failed and passed.
+- The sample: which of the walk it is, the first line of the task's request, the checks the judge
+  was told of with their results, and under **Everything the judge read** the whole evidence as
+  text. The board's table of files with their coverage is of one made-up scorer; the page shows
+  what this scorer's judge was sent.
+- The question: the scorer's description as the question, and its labels, each with what the
+  scorer's file says it means and the key that chooses it. The digits 1 to 9 answer from anywhere
+  on the page but a field; a click does too. Until the answer, a note says that the verdict and
+  the link to the task come after it, and **Skip** leads to the next sample that waits.
+- After the answer: **The judge said**, its label, score and reason, whether you agree, **Next
+  task** (which has the focus, so Enter goes on) and **Open the task**, and under it how the label
+  was saved, with the name of who the control room acts as.
+- When nothing waits: that every sample has a label and what the agreement record says; or that
+  the scorer has fewer verdicts than its validation needs, or none, with the command that scores
+  a task.
+
+A label is sent at the key press and is not taken back on the page; the walk goes on from the
+labels the server holds, so it resumes in any window. A control room that acts as a delegate or as
+nobody shows the sample with its labels switched off, the reason, and `ofs score agreement` to
+copy. Two things differ from the board, both so that the page does not say a verdict early: the
+counts by verdict are of the labelled samples only, without "of 10", and the page does not say
+which half of the walk the sample at hand is from.
 
 Drawn switched off, with "Not built yet":
 
@@ -73,3 +107,33 @@ Where the page differs from its boards:
 
 The formats of shares, money and times, and the optional fields of `GET /api/measure` that this
 page reads, are written in [`benchmarks.md`](benchmarks.md), which shares them.
+
+## A new scorer
+
+`/<factory>/scorers/new`, reached by **New scorer** in the page's head, is built to the board
+`ScorerNew`. It sends `POST /api/act/draft/check` and `POST /api/act/draft/publish`
+([`ui.md`](../ui.md#acting-from-the-page-ofs-ui---next-ofs-start---serve)) and reads the
+blueprint's stages from the factory's map.
+
+- The form: the name (the scorer's folder), the description, what it grades (the rubric), the
+  labels with their scores and the passing score, the sampling rate, the stages it applies to (the
+  blueprint's own; none picked grades the task as a whole) and the judge's model. A field says
+  what is wrong with it in place. The draft is kept in this browser, one per factory, until it is
+  published or cleared with **Clear the draft**.
+- The file: its path with **New file**, and its text as the server would write it, which follows
+  every change. Nothing is written by typing.
+- **Validate** asks the runtime to validate the factory with the file. What it finds wrong with
+  the draft is listed with the file and the place; errors the factory had before are counted
+  apart, and a file that is already at the path is said. A change to the form asks for it again.
+- **Publish as a pull request** works once the factory validates: the runtime commits the one
+  file on a branch of its own, pushes it and opens a pull request, and the page says each of the
+  three and links the pull request, or says what was left undone. It never merges.
+- A control room that only reads shows the draft and `ofs validate`; one that acts as a delegate
+  validates and does not publish.
+
+Not built, and drawn off: **Open in editor**, and drafts of an automation and of a worker. What
+differs from the board: the form is three cards where the board has one; the labels have no
+coloured dot and their scores stand in fields with names; the sampling rate is a list of four
+shares with no monthly estimate, since the runtime has nothing to reckon one from; the judge's
+model is typed; the file is in the narrower column of the kit's page with an aside and scrolls
+sideways where the board wraps it; the file's lines are not highlighted as choices change.

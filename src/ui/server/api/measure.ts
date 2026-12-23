@@ -74,7 +74,7 @@ interface FactoryDir {
   bench: FactoryPaths;
 }
 
-function factoryDirs(ctx: UiContext): FactoryDir[] {
+export function factoryDirs(ctx: UiContext): FactoryDir[] {
   const out: FactoryDir[] = [];
   for (const entry of ctx.home.registered()) {
     const factory = { name: entry.name, root: entry.path };
@@ -262,7 +262,7 @@ function readRunFile(dir: FactoryDir, runId: string): RunFile {
 }
 
 /** Every run under every factory's `bench/runs/`, newest first. */
-function runFiles(dirs: readonly FactoryDir[]): RunFile[] {
+export function runFiles(dirs: readonly FactoryDir[]): RunFile[] {
   const runs: RunFile[] = [];
   for (const dir of dirs) {
     let names: string[];

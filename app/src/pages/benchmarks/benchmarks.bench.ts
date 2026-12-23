@@ -1,8 +1,14 @@
 /** The states of the Benchmarks page, each at `/workbench/shell?state=benchmarks/<id>`. */
 import type { MeasureResponse } from "../../../../src/ui/server/api-types.ts";
 import type { PageBench, PageState } from "../bench.ts";
+import type { BenchEstimateResponse } from "../../../../src/ui/server/api/bench-estimate-types.ts";
+import { estimatePath } from "./estimate.ts";
 import { measurePath } from "./reads.ts";
 import {
+  EARLIER,
+  EARLIER_NONE,
+  EARLIER_PARTLY,
+  PLANNED,
   FIELDS_ABSENT,
   LIST,
   LONG_NAMES,
@@ -29,6 +35,20 @@ const state = (
     at: `benchmarks/${encodeURIComponent(answer.run?.suite.slug ?? "checkout")}/${run}`,
   }),
 });
+
+/** The form that plans a run of the answer's first suite, over what the estimate's read answers. */
+function plan(
+  name: string,
+  answer: MeasureResponse,
+  earlier: BenchEstimateResponse | undefined,
+): PageState {
+  const slug = answer.suites?.[0]?.slug ?? PLANNED;
+  const answers = new Map<string, object>([
+    [measurePath(SHOP.id, null), answer],
+  ]);
+  if (earlier !== undefined) answers.set(estimatePath(SHOP.id, slug), earlier);
+  return { name, at: `benchmarks/${encodeURIComponent(slug)}/new`, answers };
+}
 
 export const BENCH: PageBench = new Map([
   ["runs", state("Runs", LIST)],
@@ -69,6 +89,23 @@ export const BENCH: PageBench = new Map([
   [
     "result-elsewhere",
     state("A run of another factory", ONE_OF_ANOTHER_FACTORY, "b-elsewhere"),
+  ],
+  ["new-run", plan("A new run, with what earlier trials took", LIST, EARLIER)],
+  [
+    "new-run-partly",
+    plan("A new run, with part of it never run", LIST, EARLIER_PARTLY),
+  ],
+  [
+    "new-run-no-estimate",
+    plan("A new run of a suite that never ran", LIST, EARLIER_NONE),
+  ],
+  [
+    "new-run-long-names",
+    plan("A new run, long names", LONG_NAMES, EARLIER_NONE),
+  ],
+  [
+    "new-run-no-suite",
+    plan("A new run of a suite the factory does not have", NO_SUITE, undefined),
   ],
   ["cannot-be-read", state("An answer that cannot be read", {})],
   ["loading", { name: "Loading", server: "not yet" }],

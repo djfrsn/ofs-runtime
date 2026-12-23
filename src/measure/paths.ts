@@ -7,6 +7,7 @@ import { areaPaths, Store, type StoreOptions } from "../exec/store.js";
  * Where measurements live, under the factory's state directory:
  *
  *   factories/<id>/scorers/<slug>/agreement.json   human-label agreement of a scorer
+ *   factories/<id>/scorers/<slug>/labels.json      a person's labels, given one at a time
  *   factories/<id>/bench/state.db                   benchmark trials (a store of their own)
  *   factories/<id>/bench/workspaces/<task>          trial workspaces (removed after each trial)
  *   factories/<id>/bench/runs/<run-id>/report.json  a benchmark run's report (and report.md)
@@ -31,6 +32,16 @@ export function agreementFile(paths: FactoryPaths, slug: string): string {
     "scorers",
     safe(slug, "scorer slug", SLUG),
     "agreement.json",
+  );
+}
+
+/** `factories/<id>/scorers/<slug>/labels.json` of the factory's main state. */
+export function labelsFile(paths: FactoryPaths, slug: string): string {
+  return join(
+    paths.dir,
+    "scorers",
+    safe(slug, "scorer slug", SLUG),
+    "labels.json",
   );
 }
 
