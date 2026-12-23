@@ -83,13 +83,17 @@ describe("ofs start --serve: the server is a process the runner supervises", () 
     expect(pid).not.toBe(process.pid);
 
     // A request that is being answered: the event stream, open.
+    // The cut shows as the answer's end or as an error of either side (Windows: a reset on the
+    // request); before any answer, an error is the test's failure.
     const cut = new Promise<void>((streamCut, reject) => {
+      let answering = false;
       get({ host: "127.0.0.1", port, path: "/api/live" }, (res) => {
+        answering = true;
         res.resume();
         res.once("data", () => process.kill(pid, "SIGKILL"));
         res.once("close", () => streamCut());
         res.once("error", () => streamCut());
-      }).on("error", reject);
+      }).on("error", (error) => (answering ? streamCut() : reject(error)));
     });
     await cut;
     await started.said(

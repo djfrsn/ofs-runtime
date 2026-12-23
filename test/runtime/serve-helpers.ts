@@ -39,6 +39,8 @@ function latch() {
 }
 
 /** A turn of `implement` that waits until the test lets it go. */
+const held: Array<() => void> = [];
+
 export function heldAgent() {
   const go = latch();
   const asked = latch();
@@ -54,6 +56,7 @@ export function heldAgent() {
       },
       { sessions: ctx.sessions },
     );
+  held.push(go.resolve);
   return { factory, release: go.resolve, asked: asked.promise };
 }
 
@@ -125,6 +128,8 @@ export class Started {
 
 const running: Started[] = [];
 afterEach(async () => {
+  // A test that failed with a turn still held: let it go, or its runner never stops.
+  for (const release of held.splice(0)) release();
   for (const started of running.splice(0)) {
     process.emit("SIGTERM", "SIGTERM");
     await started.done;
