@@ -7,7 +7,11 @@ import type { Store } from "../exec/store.js";
 import type { RegisteredFactory } from "../registry/config.js";
 import { openReadHome } from "../runtime/read.js";
 import { LookupError } from "../runtime/records.js";
-import { PUBLISHED_TYPES, type PublishedEvent } from "./events.js";
+import {
+  PUBLISHED_TYPES,
+  STABLE_TYPES,
+  type PublishedEvent,
+} from "./events.js";
 import {
   PROJECTION_READS,
   projectTask,
@@ -28,7 +32,10 @@ export interface PublishedEntry {
 export interface ReadPublishedOptions {
   /** The cursor of the last event the reader handled. Absent: from the start of the log. */
   after?: string;
-  /** Only these published types; one this runtime does not publish matches nothing. */
+  /**
+   * Only these published types; one this runtime does not publish matches nothing. Absent: every
+   * stable type, and no experimental one.
+   */
   types?: readonly string[];
   /** At most this many events, at least 1. */
   limit: number;
@@ -63,7 +70,7 @@ export function readPublished(
   factory: RegisteredFactory,
   options: ReadPublishedOptions,
 ): PublishedEntry[] {
-  const { after, types = PUBLISHED_TYPES, limit, env = process.env } = options;
+  const { after, types = STABLE_TYPES, limit, env = process.env } = options;
   if (!Number.isSafeInteger(limit) || limit < 1)
     throw new RangeError(`limit is a whole number of at least 1, not ${limit}`);
   const home = openReadHome({ env });

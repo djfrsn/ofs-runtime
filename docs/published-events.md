@@ -1,7 +1,7 @@
 # Published events
 
-What a reader outside the runtime may see of a task: four types of event, each with a versioned
-shape. A plugin is the first such reader ([`design/direction.md`](design/direction.md)). The
+What a reader outside the runtime may see of a task: a small set of event types, each with a
+versioned shape and a [stability](#stability). A plugin is the first such reader ([`design/direction.md`](design/direction.md)). The
 runtime's own [event log](events.md) stays private: its types and payloads may change with any
 release, and nothing outside the runtime should read them.
 
@@ -15,8 +15,8 @@ a task's log into them is in [`src/published/project.ts`](../src/published/proje
 | Field | Meaning |
 | --- | --- |
 | `id` | The event's id. The same event has the same id each time it is read, and no other event has it |
-| `type` | One of the four types below |
-| `version` | The version of that type's shape: `1` |
+| `type` | One of the types below |
+| `version` | The version of that type's shape: `1` for a stable type, `0` for an experimental one |
 | `time` | When it happened, ISO 8601 in UTC |
 | `factory.id` | The factory's id |
 | `factory.name` | The factory's name |
@@ -74,6 +74,37 @@ A gate of the task was answered.
 | `answeredBy.kind` | `person`, `delegate`, `agent` or `runtime` |
 | `answeredBy.name` | Optional. The person's or the delegate's name. Left out when the log does not say it |
 
+## `gate.opened`, version 0 (experimental)
+
+A gate of the task opened and waits for an answer. A gate that is asked again opens again.
+
+| Field | Meaning |
+| --- | --- |
+| `gate` | The gate's name |
+| `stage` | The stage the gate is on |
+
+## Stability
+
+| Type | Version | Stability |
+| --- | --- | --- |
+| `task.created` | 1 | stable |
+| `task.delivered` | 1 | stable |
+| `task.ended` | 1 | stable |
+| `gate.answered` | 1 | stable |
+| `gate.opened` | 0 | experimental |
+
+- **Stable**: the version is 1 or more, and the type changes only as [Compatibility](#compatibility)
+  says.
+- **Experimental**: the version is 0. The type is published to learn whether its shape is right.
+  **It may change or go in any release, without a new version and without notice.** A reader gets it
+  only by naming it: a read that names no type returns the stable ones, and a plugin subscribes to
+  it with `"experimental": true` in its manifest ([`plugins.md`](plugins.md#subscribing-to-events)).
+- **Promotion** is a change to the set: the type's line in `PUBLISHED`
+  ([`src/published/events.ts`](../src/published/events.ts)) becomes
+  `{ version: 1, stability: "stable" }`, and its row above and its heading say the same. From then on
+  its events carry version 1 and ids of their own, and a subscription to version 0 is refused with a
+  message that names version 1.
+
 ## What is left out
 
 Deliberately: the text of the request and its acceptance criteria, prompts, what a model wrote, the
@@ -82,10 +113,12 @@ and every path of the machine. Such text can hold anything, and what is once pub
 take back.
 
 Also left out, and possible later as an optional field or a new type: who started the task, the
-key of the item an automation started it for, a retry, a gate that opened, and a delivery that
-failed.
+key of the item an automation started it for, a retry, the answers a gate declares, and a
+delivery that failed.
 
 ## Compatibility
+
+These hold for a stable type.
 
 - **Within a version only optional fields are added.** No field is removed or renamed, no optional
   one is made required, and none changes its meaning or gets a new possible value. A reader
@@ -109,7 +142,8 @@ at most `limit` entries, each an `event` with its `cursor`.
 - A cursor is opaque. It is not bound to a process and has no expiry: it holds as long as the
   factory's log does. A cursor of another factory's log is refused, never taken for a place in this
   one.
-- `types` keeps only the types named. A cursor from a read with one set of types works with
+- `types` keeps only the types named; without it the stable types are returned. An experimental
+  type is returned only when it is named. A cursor from a read with one set of types works with
   another, and stands for the same place in the log: what lies before it is not returned.
 - An event of the private log that no published type comes from is passed over. A stored event that
   should be published and cannot be, because a newer runtime wrote it or its record is damaged, is
@@ -122,7 +156,8 @@ ofs events published [--factory F] [--after <cursor>] [--type <t> ...] [--limit 
 ```
 
 Prints the published events of a factory, one on each line, with the cursor at the end of the line.
-It reads only, and an agent may run it. Without `--factory` the current directory decides
+It reads only, and an agent may run it. Without `--type` it prints the stable types; an
+experimental type is printed when `--type` names it. Without `--factory` the current directory decides
 ([`cli.md`](cli.md#choosing-the-factory)). `--type` can be given several times. `--limit` is 100
 when it is not given; when the command stops at the limit it says so on standard error, with the
 cursor to go on from.
