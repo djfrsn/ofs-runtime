@@ -187,6 +187,11 @@ adapters:
     stripEnv: false
 ```
 
+Which of the agents a worker that names none runs on is chosen from the same variables, by name
+([`config.md`](config.md#which-agent-the-runtime-uses)); they can be written in `$OFS_HOME/.env`
+instead of the shell. A key the adapter's `stripEnv` removes chooses nothing, since it never
+reaches the agent.
+
 A machine with none of these: the agent's program is installed but nobody is signed in. Then
 `ofs doctor` reports that adapter's own error before any turn is paid for, and a run fails with
 `auth-required` (below).

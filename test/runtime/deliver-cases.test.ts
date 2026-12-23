@@ -122,6 +122,7 @@ async function setup(options: SetupOptions) {
     remoteDir,
     checkout,
     gh,
+    drivers,
     opts: { home, cwd: checkout, driverFactory: drivers.factory, env: gh.env },
   };
 }
@@ -337,12 +338,23 @@ describe("a delivery that cannot be finished", () => {
     );
   });
 
-  it("says what to do when gh is missing", async () => {
+  it("refuses to start a task when gh is missing, before a turn is paid for", async () => {
     const s = await setup({ replies: [], ghFound: false });
     const run = await cli(["run", "Add a greeting."], s.opts);
+    expect(run.code).not.toBe(0);
     expect(run.out + run.err).toContain("GitHub CLI (gh) is not on the PATH");
     expect(run.out + run.err).toContain("gh auth login");
-    const taskId = taskIdFrom(run.out);
+    // No task exists and no agent was asked anything.
+    expect(s.drivers.calls()).toEqual([]);
+    expect((await cli(["tasks"], s.opts)).out).not.toMatch(/t-[0-9a-z]/);
+  });
+
+  it("says what to do when gh went missing after the task started", async () => {
+    const s = await setup({ replies: [] });
+    const queued = await cli(["run", "Add a greeting.", "--detach"], s.opts);
+    const taskId = taskIdFrom(queued.out);
+    const without = setupGh(temp("gh"), s.home, [], { found: false });
+    await cli(["start", "--drain"], { ...s.opts, env: without.env });
     const events = logOf(s.home, s.factory, taskId);
     const failed = present(
       events.find((e) => e.type === "deliver.failed"),
@@ -351,6 +363,9 @@ describe("a delivery that cannot be finished", () => {
     expect(failed.type === "deliver.failed" && failed.payload.cause).toBe(
       "gh-missing",
     );
+    expect(
+      failed.type === "deliver.failed" ? failed.payload.reason : "",
+    ).toContain("gh auth login");
     // Nothing was pushed: the runtime looks for its tools before it touches the remote.
     expect(
       refsOf(s.remote).filter((r) => r.startsWith("refs/heads/")),

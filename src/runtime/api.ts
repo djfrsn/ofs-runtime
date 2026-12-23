@@ -7,7 +7,7 @@
  * in `human.ts`, which this module does not import, so an MCP server built on this API cannot
  * reach them.
  */
-import { deliveryEntryRefusal } from "../deliver/entry.js";
+import { deliveryEntryRefusal, deliveryToolRefusal } from "../deliver/entry.js";
 import { resolveOnto, type OntoAsk } from "../deliver/onto.js";
 import type { TaskOnto } from "../deliver/stack-types.js";
 import { ticketKeyProblem } from "../deliver/tracker.js";
@@ -334,17 +334,34 @@ function refuseStart(prepared: FactoryRuntime, options: StartOptions): void {
   if (criteria !== undefined) throw new LookupError(criteria);
 }
 
-async function startOn(
+/** A factory that delivers needs `gh` before its task exists (D-harness-detect-3). */
+function refuseWithoutTools(runtime: Runtime, prepared: FactoryRuntime): void {
+  const noTool = deliveryToolRefusal(prepared.effective, {
+    parent: runtime.env,
+    pass: runtime.config().commands.env.pass,
+  });
+  if (noTool !== undefined) throw new LookupError(noTool);
+}
+
+/** The harness this machine chose and why, recorded once so a run on an agent nobody named can be explained. */
+function chosenHarness(runtime: Runtime) {
+  const { type, source, by } = runtime.config().harness;
+  return by === undefined ? { type, source } : { type, source, by };
+}
+
+type CreateOptions = NonNullable<
+  Parameters<FactoryRuntime["executor"]["createTask"]>[1]
+>;
+
+/** What a task is created with, from what its start was asked with. */
+function createOptionsOf(
   runtime: Runtime,
   prepared: FactoryRuntime,
   options: StartOptions,
   factorySource: FactorySourceRecord,
-): Promise<StartResult> {
-  const { entry } = prepared;
-  refuseStart(prepared, options);
-  const createOptions: NonNullable<
-    Parameters<typeof prepared.executor.createTask>[1]
-  > = { factorySource };
+): CreateOptions {
+  const createOptions: CreateOptions = { factorySource };
+  createOptions.harness = chosenHarness(runtime);
   if (options.entryStage !== undefined)
     createOptions.entryStage = options.entryStage;
   if (options.risk !== undefined) createOptions.risk = options.risk;
@@ -360,6 +377,24 @@ async function startOn(
   if (options.documents !== undefined)
     createOptions.documents = options.documents;
   if (options.actor !== undefined) createOptions.actor = options.actor;
+  return createOptions;
+}
+
+async function startOn(
+  runtime: Runtime,
+  prepared: FactoryRuntime,
+  options: StartOptions,
+  factorySource: FactorySourceRecord,
+): Promise<StartResult> {
+  const { entry } = prepared;
+  refuseStart(prepared, options);
+  refuseWithoutTools(runtime, prepared);
+  const createOptions = createOptionsOf(
+    runtime,
+    prepared,
+    options,
+    factorySource,
+  );
   const task = prepared.executor.createTask(options.request, createOptions);
   const summary = taskSummary(entry, task, prepared.store);
   if (options.detach) return { task: summary };

@@ -101,10 +101,14 @@ function keysOf(file: string): Set<string> {
 }
 
 describe("the defaults leave the harness to the machine", () => {
-  it("the runtime's default harness is claude-code, and a new machine config maps no role and declares no identity", () => {
+  it("with nothing set up the harness is claude-code by default, and a new machine config maps no role and declares no identity", () => {
     expect(DEFAULT_HARNESS_TYPE).toBe(CLAUDE_CODE);
     const config = defaultConfig();
-    expect(config.defaultHarness).toBe(CLAUDE_CODE);
+    // With no variable that says which agent is set up: the first of the order, as a default.
+    expect(config.harness).toMatchObject({
+      type: CLAUDE_CODE,
+      source: "default",
+    });
     expect(config.roles ?? {}).toEqual({});
     expect(config.identities ?? {}).toEqual({});
     expect(config.adapters ?? {}).toEqual({});
@@ -131,7 +135,7 @@ describe("the defaults leave the harness to the machine", () => {
     expect(named).toEqual(NAMES_A_HARNESS);
   });
 
-  it("the sample factory resolves to claude-code workers and declares no role, delivery, posted review or poll", async () => {
+  it("the sample factory gives every worker a role and declares no delivery, posted review or poll", async () => {
     const resolved = await cli(["resolve", SAMPLE, "--json"], {
       home: temp("home"),
     });
@@ -156,13 +160,17 @@ describe("the defaults leave the harness to the machine", () => {
     ]);
     for (const worker of factory.workers)
       expect(worker.harness.type, worker.id).toBe(CLAUDE_CODE);
-    // Each of these would ask the machine for something a Claude Code sign-in is not: a role
-    // mapping in the machine config, `gh` and a GitHub sign-in, or a poll command.
-    const needsMore = ["x-role", "role", "deliver", "postReview", "poll"];
+    // Each of these would ask the machine for something one agent's sign-in is not: `gh` and a
+    // GitHub sign-in, or a poll command.
+    const needsMore = ["deliver", "postReview", "poll"];
     for (const file of shippedFiles("examples/sample-factory")) {
       const keys = keysOf(file);
       for (const key of needsMore)
         expect(keys.has(key), `${file}: ${key}`).toBe(false);
+      // Every worker declares a role, so the machine chooses its agent and model
+      // (D-harness-detect-2): that is what lets any one agent run the sample unchanged.
+      if (/workers\/[^/]+\/worker\.md$/.test(file))
+        expect(keys.has("x-role"), file).toBe(true);
     }
   });
 });

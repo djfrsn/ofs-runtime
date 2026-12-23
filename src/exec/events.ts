@@ -111,6 +111,7 @@ export interface PayloadMap extends ModulePayloads {
     factoryDigest?: string;
     /** Where the factory was read from (docs/execution.md, 414); absent before it was recorded. */
     factorySource?: FactorySourceRecord;
+    harness?: { type: string; source: string; by?: string }; // the machine's choice, D-harness-detect-1
     /** Who started the task; `actor` on any event: who caused it (`actor.ts`), absent in old logs. */
     actor?: Actor;
   };
