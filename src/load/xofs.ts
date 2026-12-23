@@ -24,7 +24,7 @@ import {
 } from "./xofs-finally.js";
 import { checkFactoryTracker, checkStageDeliver } from "./xofs-deliver.js";
 import { checkStageReadOnly } from "./xofs-read-only.js";
-import { checkUi, lastOf } from "./xofs-ui.js";
+import { STAGE_ICONS, STAGE_TINTS } from "../app/stage-looks.js";
 import { checkStageRun } from "./xofs-run.js";
 
 // The rules of `x-ofs.atVisitLimit` and of the gate name the runtime keeps live next door;
@@ -324,3 +324,47 @@ export function checkAllXOfs(factory: JsonObject, file: string): Diagnostic[] {
   out.push(...refuseFinallyElsewhere(factory, file, reported));
   return out;
 }
+
+// ----- x-ofs.ui: the icon and the tint of a stage or a gate in the control room's Blueprint -----
+// The schema holds its shape; the names are checked here, against the one list, so that the
+// message can say which stage, which value, and what the list holds. A name that is not in the
+// list is a warning: how a stage is drawn stops no task. Here and not in a module of its own:
+// every command that validates loads this file, and a module more is counted against each
+// (test/cli/startup.test.ts); the list itself is one, since the control room's page reads it too.
+
+/**
+ * `ui` of one `x-ofs` value whose shape the schema has accepted. `what` names the stage or the
+ * gate ("stage plan", "gate approve of stage plan"); `at` points at the `x-ofs` value.
+ */
+function checkUi(
+  xofs: JsonObject,
+  what: string,
+  file: string,
+  at: string,
+): Diagnostic[] {
+  const ui = xofs["ui"];
+  if (!isObject(ui)) return [];
+  const out: Diagnostic[] = [];
+  const { icon, tint } = ui;
+  if (isString(icon) && !STAGE_ICONS.some((known) => known === icon))
+    out.push(
+      diag(
+        "x-ofs/unknown-icon",
+        `${what}: x-ofs.ui.icon is ${JSON.stringify(icon)}, which is no icon of the control room; it is one of ${STAGE_ICONS.join(", ")}`,
+        { file, pointer: pointer(at, "ui", "icon") },
+      ),
+    );
+  if (isString(tint) && !STAGE_TINTS.some((known) => known === tint))
+    out.push(
+      diag(
+        "x-ofs/unknown-tint",
+        `${what}: x-ofs.ui.tint is ${JSON.stringify(tint)}, which is no tint of the control room; it is one of ${STAGE_TINTS.join(", ")}`,
+        { file, pointer: pointer(at, "ui", "tint") },
+      ),
+    );
+  return out;
+}
+
+/** The last name of a pointer: the stage's, for one that points at a stage. */
+const lastOf = (at: string): string =>
+  (at.split("/").at(-1) ?? "").replaceAll("~1", "/").replaceAll("~0", "~");
