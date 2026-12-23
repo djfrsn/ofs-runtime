@@ -24,6 +24,7 @@ import {
 } from "./xofs-finally.js";
 import { checkFactoryTracker, checkStageDeliver } from "./xofs-deliver.js";
 import { checkStageReadOnly } from "./xofs-read-only.js";
+import { checkUi, lastOf } from "./xofs-ui.js";
 import { checkStageRun } from "./xofs-run.js";
 
 // The rules of `x-ofs.atVisitLimit` and of the gate name the runtime keeps live next door;
@@ -51,6 +52,7 @@ export function checkStageXOfs(
   out.push(...checkStageDeliver(stage, file, stagePointer));
   out.push(...checkStageDocuments(stage, file, stagePointer));
   out.push(...checkStageReadOnly(stage, file, stagePointer));
+  out.push(...checkUi(value, `stage ${lastOf(stagePointer)}`, file, at));
   out.push(...duplicateCheckNames(value, file, at, "stage"));
   out.push(...checkTurn(value["turn"], file, pointer(at, "turn")));
   if (value["outputSchema"] !== undefined) {
@@ -79,10 +81,19 @@ export function checkGateXOfs(
   const value = gate[KEY];
   if (value === undefined) return [];
   const at = pointer(gatePointer, KEY);
-  return [
+  const problems = [
     ...validateXOfs("gate", value, file, at),
     ...refuseFinally(value, "a gate", file, at),
   ];
+  if (problems.length > 0 || !isObject(value)) return problems;
+  return checkUi(value, gateName(gate, gatePointer), file, at);
+}
+
+/** What a gate is called in a message: its name, and the stage it belongs to. */
+function gateName(gate: JsonObject, gatePointer: string): string {
+  const stage = gatePointer.split("/").at(-3) ?? "";
+  const name = isString(gate["name"]) ? gate["name"] : lastOf(gatePointer);
+  return `gate ${name} of stage ${stage}`;
 }
 
 /** Check names unique within one `x-ofs.checks` list (`at` points at the `x-ofs` value). */

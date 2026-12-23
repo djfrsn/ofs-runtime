@@ -14,7 +14,8 @@ import {
 } from "../../kit/inspector.tsx";
 import type { DrawnEdge, DrawnNode } from "./layout/geometry.ts";
 import { stageId } from "./layout/layout.ts";
-import { lookOf, transitionName, transitionsOf } from "./model.ts";
+import { lookOf, lookOfGate } from "./looks.ts";
+import { transitionName, transitionsOf } from "./model.ts";
 import {
   type PaneProps,
   Prompt,
@@ -36,7 +37,7 @@ function GatePane(props: PaneProps & { readonly node: DrawnNode }) {
       shows={node.id}
       title={gate.name}
       sub={`Human gate of ${stage.name}. A task waits here for a person.`}
-      tile={<StageTile icon="gate" />}
+      tile={<StageTile {...lookOfGate(gate)} />}
       back={{
         label: `${stage.name} › ${gate.name}`,
         onClick: () => onSelect(stageId(stage.name)),

@@ -178,9 +178,13 @@ reads them (`GET /api/factory/<id>`) and changes nothing.
   it on its lower one. A human gate is a box under its stage, joined to it by a line that cannot be
   chosen; what leaves the stage leaves from its last gate. A transition is a line with an arrow. One
   that leads back (a rework loop) runs up the right side, and one that skips stages down the left
-  side, each in a lane of its own. A stage's icon and its tint follow its name (triage and review,
-  spec, implement, security; any other is a plain cube); the tint says nothing by itself. Long names
-  are cut, with the whole name as the title.
+  side, each in a lane of its own. A stage's icon and its tint are the ones its factory's file names
+  (`x-ofs.ui: { icon, tint }` on the stage, and on a gate; the names are in
+  [architecture.md](architecture.md#stage-icons-and-tints)), each key by itself. What the file
+  leaves out follows the stage's name (triage and review, spec, implement, security; any other is a
+  plain cube), and so does a name the control room does not have, with `ofs validate`'s warning
+  among the panel's **Problems**. The tint says nothing by itself. Long names are cut, with the
+  whole name as the title.
 - **Where the tasks are** is asked for after the drawing is there (`/api/factory/<id>/live`): each
   stage then says how many times a task entered it ("12 visits"), and has a small square at its
   corner while a task is at it, yellow when one waits on a person there. The places are reserved, so
@@ -197,7 +201,8 @@ reads them (`GET /api/factory/<id>`) and changes nothing.
   factory that is under way, each a link. For a **stage** it has three views: **Overview** (the
   prompt, as it reads and on request as it was written, the transitions in the order they are tried,
   the outputs, the human gates), **Config** (the worker, what it runs on, the session, the limits, the
-  checks, inputs and outputs) and **Tasks** (those at the stage now, and those that entered it last).
+  checks, inputs and outputs; first the **Icon**: the icon on its tint, their names, and whether
+  the file chose them) and **Tasks** (those at the stage now, and those that entered it last).
   For a **scope** it says who orchestrates it and what it holds; for a **gate**, of which stage it
   is, when it opens, its prompt, its outputs and the answers it takes, with the way back to its stage;
   for a **transition**, where it starts, where it ends, its rule, and its place among the transitions
@@ -227,6 +232,7 @@ with the tooltip "Not built yet":
 | **Code** | The switch over the canvas | The factory's files as text |
 | **Permissions**, **Reviewers**, **Components** | The panel of the whole blueprint, and of a stage | What the factory may do, who reviews, what it is built from |
 | **Entry conditions**, **Exit conditions** | The panel of a stage | What a blueprint cannot declare yet |
+| **Change** | The Icon of a stage, under Config | Choosing the icon and the tint from the page: it comes with editing a factory's files. Until then they are set in the file |
 | **Who may answer**, **Answered so far** | The panel of a gate | The gate's owners, and its history |
 | **Times taken** | The panel of a transition | How often a task went that way, and when last |
 

@@ -1,5 +1,7 @@
 /** The panel of a stage, and of a scope: what it does, how it is set up, and the tasks at it. */
+import { NotBuiltYet } from "../../kit/button.tsx";
 import { Icon } from "../../kit/icon.tsx";
+import { IconField } from "../../kit/icon-field.tsx";
 import {
   FieldCard,
   Fold,
@@ -11,7 +13,8 @@ import {
 } from "../../kit/inspector.tsx";
 import type { DrawnEdge, DrawnNode } from "./layout/geometry.ts";
 import { gateId, stageId } from "./layout/layout.ts";
-import { listed, lookOfStage, plural, transitionsOf } from "./model.ts";
+import { lookOfGate, lookOfStage, lookWords } from "./looks.ts";
+import { listed, plural, transitionsOf } from "./model.ts";
 import {
   opensWords,
   type PaneProps,
@@ -45,8 +48,17 @@ function Config(props: {
 }) {
   const { stage, worker, outgoing } = props;
   const leaf = stage.kind === "leaf";
+  const chosen = lookWords(stage);
   return (
     <>
+      <IconField
+        {...lookOfStage(stage)}
+        name={chosen.name}
+        note={chosen.from}
+        action={
+          <NotBuiltYet text="Change" about={`the icon of ${stage.name}`} />
+        }
+      />
       <FieldCard label={leaf ? "Worker" : "Orchestrated by"}>
         <Icon name="worker" />
         {worker}
@@ -132,8 +144,7 @@ export function StagePane(props: PaneProps & { readonly node: DrawnNode }) {
       {stage.gates.map((gate) => (
         <PickRow
           key={gate.name}
-          icon="gate"
-          hue="neutral"
+          {...lookOfGate(gate)}
           name={gate.name}
           note={opensWords(gate)}
           onPick={() => onSelect(gateId(stage.name, gate.name))}

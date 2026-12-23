@@ -4,8 +4,10 @@ import type {
   FactoryLiveResponse,
   FactoryMapResponse,
   MapBlueprintView,
+  MapStageView,
   OverviewResponse,
 } from "../../../../src/ui/server/api-types.ts";
+import { STAGE_ICONS, STAGE_TINTS } from "../../../../src/app/stage-looks.ts";
 import { madeUpCard, madeUpOverview, minutesAgo } from "../../data/made-up.ts";
 import type { PageState } from "../bench.ts";
 import {
@@ -243,6 +245,53 @@ const NO_TASKS: FactoryLiveResponse = {
   visits: [],
 };
 
+// The tints by their place in the list: this file, as every page's, writes no colour's name.
+const [TEAL, SAND, PLUM, SLATE, BLUE, ROSE] = STAGE_TINTS;
+
+/** Stages whose names say nothing to the control room, each drawn as its factory chose. */
+const chosen = (research: Partial<MapStageView>) =>
+  madeUpBlueprint({ root: ["intake"], assemble: ["typeset"] }, [
+    madeUpStage("intake", ["research"], { icon: "tray", tint: SAND }),
+    madeUpStage("research", ["draft"], {
+      tint: TEAL,
+      gates: [madeUpGate("sources", { icon: "check", tint: ROSE })],
+      ...research,
+    }),
+    madeUpStage("draft", ["assemble"], { icon: "code", tint: BLUE }),
+    madeUpStage("assemble", ["end"], {
+      kind: "scope",
+      prompt: "",
+      icon: "factory",
+      tint: SLATE,
+    }),
+    madeUpStage("typeset", ["proofread"], {
+      scope: "assemble",
+      icon: "map",
+      tint: PLUM,
+    }),
+    // A tint by itself, and nothing: the icon is then the usual one.
+    madeUpStage("proofread", ["hand-over"], {
+      scope: "assemble",
+      tint: ROSE,
+    }),
+    madeUpStage("hand-over", ["end"], { scope: "assemble" }),
+  ]);
+
+const CHOSEN = chosen({ icon: "search" });
+
+/**
+ * As the server answers for a file that names an icon it does not have: the name is left out, so
+ * the stage has its usual icon, and `ofs validate`'s warning is among the problems.
+ */
+const UNKNOWN = chosen({});
+const UNKNOWN_ICON: DiagnosticView = {
+  code: "x-ofs/unknown-icon",
+  severity: "warning",
+  message: `stage research: x-ofs.ui.icon is "rocket", which is no icon of the control room; it is one of ${STAGE_ICONS.join(", ")}`,
+  file: "factory.yaml",
+  pointer: "/blueprint/stages/research/x-ofs/ui/icon",
+};
+
 export const STATES: readonly (readonly [string, PageState])[] = [
   ["overview", state("The design's blueprint", NESTED)],
   ["stage", state("A stage chosen", NESTED, { at: "stage:triage" })],
@@ -250,6 +299,18 @@ export const STATES: readonly (readonly [string, PageState])[] = [
   ["gate", state("A gate chosen", NESTED, { at: "gate:triage/scoping" })],
   ["transition", state("A transition chosen", NESTED, { at: "work:review:0" })],
   ["end", state("The end chosen", NESTED, { at: "end:root" })],
+  [
+    "chosen-icons",
+    state("Icons and tints the factory chose", CHOSEN, {
+      at: "stage:research",
+    }),
+  ],
+  [
+    "unknown-icon",
+    state("An icon the control room does not have", UNKNOWN, {
+      map: { diagnostics: [UNKNOWN_ICON] },
+    }),
+  ],
   ["three-stages", state("Three stages", THREE)],
   ["twenty-stages", state("Twenty stages", TWENTY)],
   ["long-names", state("Long names", LONG)],

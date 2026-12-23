@@ -14,14 +14,8 @@ import { BLUEPRINT_BENCH } from "./blueprint.bench.ts";
 import { addressOf, chosenIn } from "./blueprint.tsx";
 import { madeUpStage, NESTED } from "./layout/blueprints.ts";
 import { layoutBlueprint } from "./layout/layout.ts";
-import {
-  diagramOf,
-  listed,
-  lookOfStage,
-  markOf,
-  plural,
-  visitsText,
-} from "./model.ts";
+import { lookOfStage } from "./looks.ts";
+import { diagramOf, listed, markOf, plural, visitsText } from "./model.ts";
 import { FACTORY, madeUpLive } from "./seed.ts";
 
 beforeEach(() => void vi.useFakeTimers());
@@ -81,6 +75,8 @@ test("every state of the workbench is one the page can open", () => {
     "gate",
     "transition",
     "end",
+    "chosen-icons",
+    "unknown-icon",
     "three-stages",
     "twenty-stages",
     "long-names",

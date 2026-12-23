@@ -196,6 +196,36 @@
   color: var(--ofs-stage-security);
 }
 
+.kit-stage-tile[data-hue="tile-teal"] {
+  background: var(--ofs-tile-teal-wash);
+  color: var(--ofs-tile-teal);
+}
+
+.kit-stage-tile[data-hue="tile-sand"] {
+  background: var(--ofs-tile-sand-wash);
+  color: var(--ofs-tile-sand);
+}
+
+.kit-stage-tile[data-hue="tile-plum"] {
+  background: var(--ofs-tile-plum-wash);
+  color: var(--ofs-tile-plum);
+}
+
+.kit-stage-tile[data-hue="tile-slate"] {
+  background: var(--ofs-tile-slate-wash);
+  color: var(--ofs-tile-slate);
+}
+
+.kit-stage-tile[data-hue="tile-blue"] {
+  background: var(--ofs-tile-blue-wash);
+  color: var(--ofs-tile-blue);
+}
+
+.kit-stage-tile[data-hue="tile-rose"] {
+  background: var(--ofs-tile-rose-wash);
+  color: var(--ofs-tile-rose);
+}
+
 /* A list that folds. A line parts it from the next. */
 .kit-fold {
   padding: var(--ofs-space-1) 0;
@@ -362,6 +392,30 @@ button.kit-pick:is(:active, [data-force="pressed"] *) {
 
 .kit-pick-icon[data-hue="security"] {
   color: var(--ofs-stage-security);
+}
+
+.kit-pick-icon[data-hue="tile-teal"] {
+  color: var(--ofs-tile-teal);
+}
+
+.kit-pick-icon[data-hue="tile-sand"] {
+  color: var(--ofs-tile-sand);
+}
+
+.kit-pick-icon[data-hue="tile-plum"] {
+  color: var(--ofs-tile-plum);
+}
+
+.kit-pick-icon[data-hue="tile-slate"] {
+  color: var(--ofs-tile-slate);
+}
+
+.kit-pick-icon[data-hue="tile-blue"] {
+  color: var(--ofs-tile-blue);
+}
+
+.kit-pick-icon[data-hue="tile-rose"] {
+  color: var(--ofs-tile-rose);
 }
 
 .kit-pick-words {

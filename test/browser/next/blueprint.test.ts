@@ -30,6 +30,8 @@ const STATES: [state: string, words: RegExp][] = [
   ["gate", /The scope is not clear from the request\./],
   ["transition", /Transition priority/i],
   ["end", /A task that arrives here is complete\./],
+  ["chosen-icons", /Do the work of research\./],
+  ["unknown-icon", /Problems\s*1/],
   ["three-stages", /3 stages · 4 transitions/],
   ["twenty-stages", /20 stages/],
   ["long-names", /a-scope-with-a-name-that-is-far-longer/],

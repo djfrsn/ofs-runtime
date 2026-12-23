@@ -31,12 +31,17 @@ blueprint:
       outputs: A short plan listing the files to change and how to test the change.
       prompt:
         file: stages/plan.md
+      # How the control room draws the stage in its Blueprint: an icon and a tint, by name
+      # (docs/architecture.md lists them). Neither changes what a task does.
+      x-ofs:
+        ui: { icon: map, tint: teal }
       gates:
         plan_approval:
           prompt: Read the plan. Approve it, or ask for a revision and say what to change.
           outputs: "'approve', or 'revise' with notes."
           x-ofs:
             answers: [approve, revise]
+            ui: { icon: check }
       # Both edges are decided by the person's answer at the gate, in code: no model call.
       to:
         - stage: plan
@@ -52,6 +57,8 @@ blueprint:
       worker: implementer
       inputs: The approved plan.
       outputs: A summary of the change and the test results.
+      x-ofs:
+        ui: { icon: factory, tint: slate }
       start:
         to: implement
       stages:
@@ -60,6 +67,7 @@ blueprint:
           prompt: Make the change described in the plan. Keep the diff small and add or update tests.
           outputs: The list of changed files and a one-paragraph summary.
           x-ofs:
+            ui: { icon: code, tint: blue }
             checks:
               - name: tests
                 run: npm test
@@ -87,6 +95,8 @@ blueprint:
               outputs: "'proceed' or 'stop'."
           x-ofs:
             session: fresh
+            # A tint alone: the icon stays the one the control room gives a stage of this name.
+            ui: { tint: plum }
           to:
             - stage: implement
               when: The review requested changes.
@@ -97,6 +107,8 @@ blueprint:
     report:
       worker: foreman
       prompt: Summarise what changed, how it was tested, and anything left to do.
+      x-ofs:
+        ui: { icon: send, tint: sand }
       to: end
 
     answer:

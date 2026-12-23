@@ -61,6 +61,31 @@
   color: var(--ofs-stage-security);
 }
 
+/* The tints a factory may choose for a stage: those of a tile. */
+.kit-diagram-node[data-hue="tile-teal"] .kit-icon {
+  color: var(--ofs-tile-teal);
+}
+
+.kit-diagram-node[data-hue="tile-sand"] .kit-icon {
+  color: var(--ofs-tile-sand);
+}
+
+.kit-diagram-node[data-hue="tile-plum"] .kit-icon {
+  color: var(--ofs-tile-plum);
+}
+
+.kit-diagram-node[data-hue="tile-slate"] .kit-icon {
+  color: var(--ofs-tile-slate);
+}
+
+.kit-diagram-node[data-hue="tile-blue"] .kit-icon {
+  color: var(--ofs-tile-blue);
+}
+
+.kit-diagram-node[data-hue="tile-rose"] .kit-icon {
+  color: var(--ofs-tile-rose);
+}
+
 .kit-diagram-box {
   fill: var(--ofs-surface-node);
   stroke: var(--ofs-line-node);

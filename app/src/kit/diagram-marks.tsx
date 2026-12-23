@@ -7,7 +7,19 @@ import type { KeyboardEvent } from "react";
 import { IconAt, type IconName } from "./icon.tsx";
 
 /** A tint for the icon of a stage. It only helps to tell stages apart: the name says which it is. */
-export type Hue = "triage" | "spec" | "implement" | "security" | "neutral";
+/** The four of the design's stages and none; then the six tints of a tile, by their tokens' names, which a factory may choose. */
+export type Hue =
+  | "triage"
+  | "spec"
+  | "implement"
+  | "security"
+  | "neutral"
+  | "tile-teal"
+  | "tile-sand"
+  | "tile-plum"
+  | "tile-slate"
+  | "tile-blue"
+  | "tile-rose";
 
 /** What stands at a stage now: a task that runs, or one that waits on a person. */
 type NodeMark = "run" | "warn";

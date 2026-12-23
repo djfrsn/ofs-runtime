@@ -18,6 +18,9 @@ const Gate = z.object({
   prompt: z.string(),
   outputs: z.string(),
   answers: z.array(z.string()).optional(),
+  // A name, looked up where it is drawn: one this page does not know yet is drawn as none.
+  icon: z.string().optional(),
+  tint: z.string().optional(),
 });
 
 const Stage = z.object({
@@ -43,6 +46,8 @@ const Stage = z.object({
   inputs: z.string().optional(),
   outputs: z.string().optional(),
   review: z.object({ maxDiffBytes: z.number() }).optional(),
+  icon: z.string().optional(),
+  tint: z.string().optional(),
   /** Set for a review stage: its reviewer is chosen for each task. */
   reviewers: z.unknown().optional(),
   proofPlan: z.object({ gate: z.string() }).optional(),

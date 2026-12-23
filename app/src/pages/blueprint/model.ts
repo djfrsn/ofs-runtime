@@ -6,48 +6,11 @@ import type {
   DiagramCard,
   DiagramLine,
   DiagramNode,
-  Hue,
 } from "../../kit/diagram.tsx";
-import type { IconName } from "../../kit/icon.tsx";
 import type { Drawing, DrawnEdge, DrawnNode } from "./layout/geometry.ts";
 import { stageId } from "./layout/layout.ts";
-import type { BlueprintData, LiveData, StageData } from "./reads.ts";
-
-export interface Look {
-  readonly icon: IconName;
-  readonly hue: Hue;
-}
-
-const NEUTRAL: Look = { icon: "stage", hue: "neutral" };
-
-/** The design's stages by name; a hue tells kinds of stage apart and says nothing by itself. */
-const BY_NAME: readonly (readonly [RegExp, Look])[] = [
-  [/triage/, { icon: "triage", hue: "triage" }],
-  [/review/, { icon: "review", hue: "triage" }],
-  [/spec|plan|design/, { icon: "spec", hue: "spec" }],
-  [/implement|build|fix/, { icon: "implement", hue: "implement" }],
-  [/security/, { icon: "security", hue: "security" }],
-];
-
-export function lookOfStage(stage: StageData | undefined): Look {
-  if (stage === undefined || stage.kind === "scope") return NEUTRAL;
-  if (stage.review !== undefined) return { icon: "review", hue: "triage" };
-  const name = stage.name.toLowerCase();
-  return BY_NAME.find(([word]) => word.test(name))?.[1] ?? NEUTRAL;
-}
-
-export function lookOf(node: DrawnNode, blueprint: BlueprintData): Look {
-  switch (node.kind) {
-    case "start":
-      return { icon: "start", hue: "neutral" };
-    case "end":
-      return { icon: "end", hue: "neutral" };
-    case "gate":
-      return { icon: "gate", hue: "neutral" };
-    default:
-      return lookOfStage(blueprint.stages.find((s) => s.name === node.stage));
-  }
-}
+import { type Look, lookOf } from "./looks.ts";
+import type { BlueprintData, LiveData } from "./reads.ts";
 
 const WHAT = {
   start: "Start",

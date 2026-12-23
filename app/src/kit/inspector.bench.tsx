@@ -1,4 +1,6 @@
 import { type BenchState, touched } from "../workbench/bench.tsx";
+import { NotBuiltYet } from "./button.tsx";
+import { IconField } from "./icon-field.tsx";
 import {
   CanvasPaper,
   FieldCard,
@@ -126,6 +128,69 @@ export const INSPECTOR_STATES: readonly BenchState[] = [
         <StageTile icon="security" hue="security" />{" "}
         <StageTile icon="gate" small />
       </>
+    ),
+  },
+  {
+    name: "tiles, in a tint a factory chose",
+    draw: () => (
+      <>
+        <StageTile icon="map" hue="tile-teal" />{" "}
+        <StageTile icon="code" hue="tile-sand" />{" "}
+        <StageTile icon="search" hue="tile-plum" />{" "}
+        <StageTile icon="factory" hue="tile-slate" />{" "}
+        <StageTile icon="worker" hue="tile-blue" />{" "}
+        <StageTile icon="benchmarks" hue="tile-rose" />
+        <PickRow icon="map" hue="tile-teal" name="survey" onPick={nothing} />
+        <PickRow icon="code" hue="tile-sand" name="draft" onPick={nothing} />
+        <PickRow
+          icon="search"
+          hue="tile-plum"
+          name="research"
+          onPick={nothing}
+        />
+        <PickRow
+          icon="factory"
+          hue="tile-slate"
+          name="assemble"
+          onPick={nothing}
+        />
+        <PickRow
+          icon="worker"
+          hue="tile-blue"
+          name="hand-over"
+          onPick={nothing}
+        />
+        <PickRow
+          icon="benchmarks"
+          hue="tile-rose"
+          name="grade"
+          onPick={nothing}
+        />
+      </>
+    ),
+  },
+  {
+    name: "the icon, as a field",
+    draw: () => (
+      <IconField
+        icon="map"
+        hue="tile-teal"
+        name="map · teal"
+        note="Chosen in the factory's file"
+        action={<NotBuiltYet text="Change" about="the icon of survey" />}
+      />
+    ),
+  },
+  {
+    name: "the icon, as a field, long text",
+    draw: () => (
+      <IconField
+        icon="stage"
+        hue="neutral"
+        name={UNBROKEN}
+        note={LONG}
+        action={<NotBuiltYet text="Change" about="the icon" />}
+      />
     ),
   },
   {
