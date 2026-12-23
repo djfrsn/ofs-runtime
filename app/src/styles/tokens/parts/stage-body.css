@@ -31,7 +31,8 @@
   --ofs-size-body-back-icon: 16px;
   --ofs-size-body-back-line: 2px;
   --ofs-pad-body-file: 3px 9px;
-  --ofs-pad-body-aside: 6px 0 6px 29px;
+  /* Its pill is higher than its words: the words stand where the design has them. */
+  --ofs-pad-body-aside: 2px 0 10px 29px;
   --ofs-pad-body-aside-pill: 3px 10px;
   --ofs-size-body-aside-icon: 12px;
   --ofs-pad-body-log: 2px 0 4px 21px;

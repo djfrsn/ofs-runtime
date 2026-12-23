@@ -6,12 +6,17 @@
 import { useQuery } from "@tanstack/react-query";
 import { FactCode, FactNote, type FactRow } from "../../kit/record.tsx";
 import { useServices } from "../../shell/services.ts";
-import { left, useClock } from "./course-wait.tsx";
+import { useClock } from "./course-wait.tsx";
 import { type CourseData, courseQuery, NO_COURSE } from "./depth-reads.ts";
 import type { TaskData } from "./reads.ts";
 import { durationText } from "./words.ts";
 
 const SECOND = 1000;
+const MINUTE = 60 * SECOND;
+
+/** A time left, to the minute: beside the task it changes once a minute, and nothing beside it moves. */
+const nearly = (ms: number) =>
+  ms < MINUTE ? "in under 1m" : `in ${durationText(ms - (ms % MINUTE))}`;
 
 /** The target of the last delivery, and what became of a conflict with it. */
 function deliveryFacts(course: CourseData): FactRow[] {
@@ -71,7 +76,7 @@ export function useCourseFacts(task: TaskData, now: string): FactRow[] {
       label: "Runs again",
       value: (
         <>
-          {`in ${left(Date.parse(wait.dueAt) - at)}`}
+          {nearly(Date.parse(wait.dueAt) - at)}
           <FactNote
             text={` · every ${durationText(wait.intervalSeconds * SECOND)}`}
           />
@@ -84,7 +89,7 @@ export function useCourseFacts(task: TaskData, now: string): FactRow[] {
         wait.timeoutSeconds * SECOND;
       rows.push({
         label: "Times out",
-        value: `in ${durationText(Math.max(0, end - at - ((end - at) % 60_000)))}`,
+        value: nearly(end - at),
       });
     }
   }

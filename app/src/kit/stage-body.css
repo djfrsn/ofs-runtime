@@ -386,7 +386,6 @@
   width: var(--ofs-size-body-back-icon);
   height: var(--ofs-size-body-back-icon);
   flex: none;
-  margin-block-start: var(--ofs-size-nudge);
   color: var(--ofs-status-fix);
   stroke-width: var(--ofs-size-body-back-line);
 }

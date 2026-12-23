@@ -105,7 +105,7 @@ export function commandWords(
 }
 
 /** A time left, to the second under an hour; what is past is due. */
-export const left = (ms: number) => (ms <= 0 ? "now" : durationText(ms));
+const left = (ms: number) => (ms <= 0 ? "now" : durationText(ms));
 
 /** How long it has waited: to the minute, so that it changes once a minute. */
 const waited = (ms: number) =>

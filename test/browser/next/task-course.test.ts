@@ -1,7 +1,7 @@
 /**
  * What a task's page says of a delivery, a review and a command, in a real browser: each state
  * over the made-up server (`/workbench/shell?state=task/<id>`), in light and in dark, where axe
- * finds nothing and nothing is wider than it is seen; that what the page reads again moves no box
+ * finds nothing and nothing is wider than it is seen; that a stream that breaks and returns moves no box
  * of what happened; and that the time to the next start counts down in its place. Every test ends
  * by checking that the policy was not violated and that every request was a GET
  * (`shell-support.ts`).
@@ -94,21 +94,28 @@ describe("every state of what a task's stages did", () => {
     );
 });
 
-describe("what is read again moves nothing", () => {
+describe("when the stream breaks and returns", () => {
   it.each([
     ["delivered", /opened PR #132/],
     ["review-loop", /Review round 2/],
     ["landing", /landing: in the merge queue/],
   ] as const)(
-    "%s: the stream breaks and returns, the page is read again, and every box is where it was",
+    "%s: every box of what happened is where it was",
     async (state, words) => {
       await on(`/workbench/shell?state=task/${state}`, async (page) => {
         await opened(page, words);
         const before = await boxesOf(page, PARTS);
         expect(before.length).toBeGreaterThan(3);
+        const live = (said: RegExp) =>
+          expect
+            .poll(() => page.locator(".shell-live").innerText())
+            .toMatch(said);
         await page.getByRole("button", { name: "The stream breaks" }).click();
+        await live(/Paused since/);
         await page.getByRole("button", { name: "The stream returns" }).click();
-        await page.waitForTimeout(1200);
+        await live(/^$/);
+        // What is stale is read again a moment after the stream's word.
+        await page.waitForTimeout(600);
         await settled(page);
         expect(await boxesOf(page, PARTS)).toEqual(before);
       });
