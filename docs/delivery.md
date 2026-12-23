@@ -1262,6 +1262,16 @@ land:
 | `LAND_SLOT_STALE_SECONDS` | The age at which a held slot is taken over, default the check's bound plus 600 |
 | `PULL_REQUEST` | Optional. With `gh`, its title and body name the commit and it is closed after the push |
 
+**The stage's settings for a check.** The check runs inside the stage's command, so the
+stage's `timeoutSeconds` has to be longer than `LAND_CHECK_TIMEOUT_SECONDS` (plus the fetch and
+the push: 300 seconds more is ample), and `retry.timeoutSeconds` long enough for the landings
+that wait their turn. The stage keeps `weight: 0`
+([work pool](execution.md#checks-and-commands-under-the-work-pool-weight)): most of its runs
+only look at the slot, and a weight on the stage would make each of them wait for units. A
+heavy check takes its units itself, by being written as
+`ofs exec --weight <n> -- "<the check>"` where `ofs` is on the `PATH` of the commands the
+runtime runs; the time it waits for units then counts against the check's bound.
+
 `LAND_COMPLETE`, `LAND_RERUN` and `LAND_MERGE_METHOD` are not read: a direct landing ends when
 the commit is on the base, and there is no check of the forge to run again.
 
@@ -1274,7 +1284,7 @@ the commit is on the base, and there is no check of the forge to run again.
 | `gh` is not on the `PATH` | lands with git alone on `LAND_BASE` (default `main`); the outputs carry `note: the pull request was left open: gh is not on the PATH` | |
 | the checkout's own git configuration (`--local`, `--worktree`) sets a merge driver or a filter | exit 1 with a sentence: each is a program git would start, and an agent can write that configuration (as the delivery's sync, decision 410) | |
 | another landing holds the slot | exit 75; it never waits inside the run | `landing: another change is landing (task <id>)` |
-| the slot's holder is not running any more, or the slot is older than its bound | takes it over, ends the check that landing left running, and removes its worktree | |
+| the slot's holder is not running any more, or the slot is older than its bound | takes it over, removes its worktree, and ends the check that landing left running when the process is shown to be that check; otherwise leaves the process alone and says so in `note` | |
 | the base cannot be fetched | exit 75 | `landing: <base> could not be fetched from <remote>, asking again` |
 | the commit this branch's landing pushed is on the base already (a run after a stop between the push and the outcome) | `{ "result": "merged", "commit" }` with that commit; nothing is pushed | |
 | the pull request was closed, and not by this landing | exit 1 with a sentence | |
@@ -1305,8 +1315,15 @@ change files sets `LAND_CHECK`.
 older than its bound, is taken over by the next landing. A killed landing can leave its check
 running: the check has a process group of its own, so that this script can stop it at its
 bound, and the runtime's kill of the command at `timeoutSeconds` does not reach it. The slot
-therefore names the check's process, and the landing that takes the slot over ends it with
-what it started, then removes the temporary worktree (at a fixed place for the repository,
+therefore names the check's process and when it started, and the landing that takes the slot
+over ends it with what it started, but **only a process it can show is that check**: one
+with that id that started at that time (`ps -o lstart=`) and leads its own process group. A
+process id is given to another program after a restart or in time, and the script never ends
+one it cannot show is its own. When a process with the id is there and is not shown to be the
+check (always on Windows, where neither is read, and where the runtime's own kill reaches the
+check), it is left running and the outcome's `note` says `a check of an earlier landing may
+still be running`; its worktree is removed, so it fails by itself. The landing then removes
+the temporary worktree (at a fixed place for the repository,
 under the machine's temporary folder). A run stopped after its push finds its commit again: before the push it is
 kept under `refs/ofs/landed/<the branch's head>` in the local repository, and a later run that
 finds it on the base says `merged` with it. Those references are removed after a week.
@@ -1321,9 +1338,11 @@ finds it on the base says `merged` with it. Those references are removed after a
 - Landings wait in line for the slot inside the stage's `retry.timeoutSeconds`. With a check
   of 45 minutes and a limit of two hours the third task in line passes the limit and fails
   with it named (`ofs retry` lands it); a factory with a long check raises the limit.
-- Until the next landing takes the slot, the check of a killed landing keeps running. The
-  takeover ends it by the process id the slot names; a machine that gave that id to another
-  process group meanwhile would have that one ended.
+- Until the next landing takes the slot, the check of a killed landing keeps running.
+- The command is not told its stage's `timeoutSeconds`, so the script cannot refuse a
+  `LAND_CHECK_TIMEOUT_SECONDS` that is longer: a stage with the default 240 seconds and a check
+  of minutes is killed in the middle of every check, and the task fails with the timeout
+  named. The two numbers are the factory's to keep in step.
 - Every check starts from a new worktree, so it pays for its installs each time.
 - A push the remote refuses for a sign-in that may not push reads as a refusal by its rules.
 - The slot is one machine's. Two machines landing on one remote are kept right by the push and

@@ -3,7 +3,7 @@
  * and what a killed landing leaves behind: one landing at a time in a repository, never a
  * blocked one, never a forced push.
  */
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -16,7 +16,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SLOT_HELD } from "../../factory/land/direct.mjs";
+import { CHECK_LEFT, SLOT_HELD } from "../../factory/land/direct.mjs";
 import {
   appears,
   CHECK,
@@ -49,7 +49,13 @@ function deadPid(): number {
   return Number(ended.stdout);
 }
 
-function holdSlot(holder: { pid: number; at: number; task: string }): void {
+function holdSlot(holder: {
+  pid: number;
+  at: number;
+  task: string;
+  check?: number;
+  checkStarted?: string;
+}): void {
   mkdirSync(dirname(at.slot), { recursive: true });
   writeFileSync(at.slot, JSON.stringify(holder));
 }
@@ -172,6 +178,12 @@ describe("what a killed landing leaves", () => {
     expect(at.tip()).toBe(before);
     expect(at.leftovers()).toContain("slot");
     expect(isRunning(check)).toBe(true);
+    // Windows: a start time and a group are not read there, so the check is left alone and
+    // said (`CHECK_LEFT`); what the next landing does beside it is not asserted here.
+    if (process.platform === "win32") {
+      process.kill(check, "SIGKILL");
+      return;
+    }
 
     try {
       const ran = await at.run(a, {
@@ -189,6 +201,38 @@ describe("what a killed landing leaves", () => {
       if (isRunning(check)) process.kill(check, "SIGKILL");
     }
     expect(at.leftovers()).toEqual([]);
+  });
+
+  it("does not end a process the slot names that is not shown to be its check", async () => {
+    const a = at.task("task-a", { "a.txt": "a\n" });
+    // A person's program that was given the id of a check long gone; it leads its own group.
+    const theirs = spawn(
+      process.execPath,
+      ["-e", "setInterval(() => {}, 1000)"],
+      {
+        detached: true,
+        stdio: "ignore",
+      },
+    );
+    const pid = theirs.pid ?? 0;
+    try {
+      holdSlot({
+        pid: deadPid(),
+        at: Date.now(),
+        task: "long-ago",
+        check: pid,
+        checkStarted: "Thu Jan 1 00:00:00 1970",
+      });
+
+      const ran = await at.run(a);
+
+      expect(ran.outputs?.result, ran.err).toBe("merged");
+      expect(ran.outputs?.note).toBe(CHECK_LEFT);
+      expect(isRunning(pid)).toBe(true);
+      expect(at.leftovers()).toEqual([]);
+    } finally {
+      theirs.kill("SIGKILL");
+    }
   });
 
   it("removes the worktree a killed landing left before it checks", async () => {

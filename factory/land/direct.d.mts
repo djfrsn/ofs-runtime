@@ -10,6 +10,9 @@ export const SLOT_HELD: string;
 /** What a remote that refuses a push to an unmoved base is told to a person as. */
 export const RULES: string;
 
+/** The note of a landing that left a process alone it could not show to be an earlier check. */
+export const CHECK_LEFT: string;
+
 /** Where the repository of `cwd` keeps its slot, and the temporary worktree of a check. */
 export function landingPaths(cwd?: string): {
   dir: string;

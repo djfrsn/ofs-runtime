@@ -154,10 +154,11 @@ function alive(pid) {
 function takeSlot(paths, staleMs, task) {
   mkdirSync(paths.dir, { recursive: true });
   const mine = JSON.stringify({ pid: process.pid, at: Date.now(), task });
+  let left;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
       writeFileSync(paths.slot, mine, { flag: "wx" });
-      return { held: true, mine };
+      return { held: true, mine, left };
     } catch (error) {
       if (error.code !== "EEXIST") throw error;
     }
@@ -196,14 +197,53 @@ function takeSlot(paths, staleMs, task) {
     rmSync(aside, { force: true });
     // The check of a landing that was killed is in a process group of its own and may still
     // run, in the worktree this landing is about to remove.
-    killTree(holder?.check);
+    left = endLeftCheck(holder);
   }
   return { held: false, by: "" };
 }
 
+/** What a landing says when it could not show that a process is the check an earlier one left. */
+export const CHECK_LEFT =
+  "a check of an earlier landing may still be running: it could not be shown to be that check, so it was not stopped; its worktree is removed, so it fails by itself";
+
+/**
+ * What tells one process from any later one with the same id: when it started, and that it
+ * leads its own process group, as a check does. Nothing on Windows, where neither is read.
+ */
+function identity(pid) {
+  if (process.platform === "win32" || !Number.isInteger(pid) || pid <= 1) return undefined;
+  const run = spawnSync("ps", ["-o", "lstart=", "-o", "pgid=", "-p", String(pid)], {
+    encoding: "utf8",
+    timeout: 10_000,
+    env: { ...process.env, LC_ALL: "C", TZ: "UTC" },
+  });
+  const words = run.status === 0 ? run.stdout.trim().split(/\s+/) : [];
+  if (words.length < 2 || Number(words.at(-1)) !== pid) return undefined;
+  return words.slice(0, -1).join(" ");
+}
+
+/**
+ * Ends the check a slot that was taken over names, only when the process with that id is shown
+ * to be that check: it started when the slot says and leads its own group. A process id is
+ * given to another program in time, and this script never ends one it cannot show is its own.
+ * Returns what to say when a process is there and was left alone.
+ */
+function endLeftCheck(holder) {
+  const pid = holder?.check;
+  if (!alive(pid)) return undefined;
+  const now = identity(pid);
+  if (now === undefined || now !== holder.checkStarted) return CHECK_LEFT;
+  killTree(pid);
+  return undefined;
+}
+
 /** Notes the running check in the slot, so a landing that takes the slot over can end it. */
 function noteCheck(paths, slot, pid) {
-  const next = JSON.stringify({ ...JSON.parse(slot.mine), check: pid });
+  const next = JSON.stringify({
+    ...JSON.parse(slot.mine),
+    check: pid,
+    checkStarted: identity(pid),
+  });
   try {
     if (readFileSync(paths.slot, "utf8") !== slot.mine) return;
     const beside = `${paths.slot}.${process.pid}.next`;
@@ -227,7 +267,11 @@ function releaseSlot(paths, mine) {
 /** Removes the temporary worktree and what git remembers of it. Safe when there is none. */
 function removeTree(paths) {
   git(["worktree", "remove", "--force", paths.tree]);
-  rmSync(paths.tree, { recursive: true, force: true, maxRetries: 5 });
+  try {
+    rmSync(paths.tree, { recursive: true, force: true, maxRetries: 5 });
+  } catch {
+    // Held by a process that still runs in it (Windows): making it again says so.
+  }
   git(["worktree", "prune"]);
 }
 
@@ -402,7 +446,7 @@ function seconds(env, name, fallback) {
 }
 
 /** One landing attempt: the outcome, or `{ waiting }` to run again later. */
-export async function land(env) {
+async function attempt(env, said) {
   const url = env.PULL_REQUEST ?? "";
   if (url !== "" && !/^https:\/\/[^/\s]+\/[^/\s]+\/[^/\s]+\/pull\/\d+$/.test(url))
     throw new Error(
@@ -437,6 +481,7 @@ export async function land(env) {
   const slot = takeSlot(paths, stale, env.OFS_TASK_ID ?? "");
   if (!slot.held)
     return { waiting: slot.by ? `${SLOT_HELD} (task ${slot.by})` : SLOT_HELD };
+  if (slot.left) said.push(slot.left);
   try {
     // Whatever a killed landing left: this process holds the slot, so nothing else uses them.
     removeTree(paths);
@@ -497,7 +542,9 @@ export async function land(env) {
     if (command !== "") {
       try {
         if (!git(["worktree", "add", "--detach", paths.tree, commit.out]).ok)
-          throw new Error("git could not make the temporary worktree; run ofs retry");
+          throw new Error(
+            "git could not make the temporary worktree (a check of an earlier landing may still run in it); run ofs retry",
+          );
         const ran = await check(command, paths.tree, bound, (pid) =>
           noteCheck(paths, slot, pid),
         );
@@ -551,6 +598,14 @@ export async function land(env) {
   } finally {
     releaseSlot(paths, slot.mine);
   }
+}
+
+/** One landing attempt: the outcome, or `{ waiting }` to run again later. */
+export async function land(env) {
+  const said = [];
+  const outcome = await attempt(env, said);
+  if (said.length === 0 || outcome.waiting !== undefined) return outcome;
+  return { ...outcome, note: [outcome.note, ...said].filter(Boolean).join("; ") };
 }
 
 /** Runs one attempt and writes its outcome where the runtime reads it. */
