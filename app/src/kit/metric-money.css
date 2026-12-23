@@ -1,0 +1,174 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/metric-money.css";
+
+@import "./series-colour.css";
+
+/* Amounts by name: the name on a third of the row, its bar, and the amount at the end. */
+.ofs-amount-rows {
+  display: grid;
+  /* A row is as wide as the card, whatever is written in it. */
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  gap: var(--ofs-space-1);
+  list-style: none;
+}
+
+.ofs-amount-rows > li,
+.ofs-amount-foot {
+  display: flex;
+  min-height: var(--ofs-size-amount-row);
+  align-items: center;
+  gap: var(--ofs-space-3);
+  font: var(--ofs-text-secondary);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.ofs-amount-name {
+  overflow: hidden;
+  width: var(--ofs-size-amount-name);
+  flex: none;
+  color: var(--ofs-ink-900);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-amount-name[data-mono="true"] {
+  font: var(--ofs-text-note);
+  font-family: var(--ofs-font-mono);
+}
+
+.ofs-amount-aside {
+  color: var(--ofs-ink-300);
+  font: var(--ofs-text-micro);
+}
+
+.ofs-amount-track {
+  display: block;
+  overflow: hidden;
+  min-width: 0;
+  height: var(--ofs-size-progress);
+  flex: 1;
+  border-radius: var(--ofs-radius-xs);
+  background: var(--ofs-surface-muted);
+}
+
+.ofs-amount-track > span {
+  display: block;
+  height: 100%;
+  border-radius: var(--ofs-radius-xs);
+  background: var(--series);
+}
+
+/* An amount the runtime worked out is drawn in stripes of its colour: it is not a reported one. */
+.ofs-amount-rows > [data-look="estimated"] .ofs-amount-track > span {
+  background: var(--series);
+  mask-image: var(--ofs-mask-amount-hatch);
+}
+
+/* Nothing was reported: no length, the whole track in stripes inside a dashed edge. */
+.ofs-amount-rows > [data-look="none"] .ofs-amount-track {
+  box-sizing: border-box;
+  border: var(--ofs-border-width) dashed var(--ofs-line-group);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-fill-amount-none);
+}
+
+.ofs-amount-rows > [data-look="none"] :is(.ofs-amount-name, .ofs-amount-value) {
+  color: var(--ofs-ink-500);
+}
+
+.ofs-amount-value {
+  min-width: var(--ofs-size-amount-value);
+  flex: none;
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-label-weight);
+  text-align: end;
+  white-space: nowrap;
+}
+
+.ofs-amount-value .ofs-figure {
+  font-weight: inherit;
+}
+
+.ofs-amount-foot {
+  padding-top: var(--ofs-space-2);
+  border-top: var(--ofs-border-width) solid var(--ofs-line-quiet);
+  margin-top: var(--ofs-space-2);
+}
+
+.ofs-amount-words {
+  overflow: hidden;
+  min-width: 0;
+  flex: 1;
+  color: var(--ofs-ink-300);
+  font: var(--ofs-text-note);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The parts of a cost that are not recorded: their legend and their bar, there and off. */
+.ofs-parts-legend {
+  display: inline-flex;
+  min-height: var(--ofs-size-hit);
+  align-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-sm);
+  margin: var(--ofs-space-parts-legend);
+  background: transparent;
+  color: var(--ofs-ink-disabled);
+  cursor: default;
+  font: var(--ofs-text-micro);
+  gap: var(--ofs-space-3);
+}
+
+.ofs-parts-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ofs-space-1);
+}
+
+.ofs-parts-mark {
+  width: var(--ofs-size-dot);
+  height: var(--ofs-size-dot);
+  border-radius: var(--ofs-radius-mark);
+  background: var(--ofs-count-line);
+}
+
+.ofs-parts-off {
+  display: grid;
+  gap: var(--ofs-space-1);
+}
+
+/* The control is as high as a hand needs, and takes the room of its bar alone. */
+.ofs-parts-bar {
+  display: flex;
+  width: 100%;
+  min-height: var(--ofs-size-hit);
+  align-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-xs);
+  margin: var(--ofs-space-parts-bar);
+  background: transparent;
+  cursor: default;
+}
+
+.ofs-parts-track {
+  height: var(--ofs-size-progress);
+  flex: 1;
+  border-radius: var(--ofs-radius-xs);
+  background: var(--ofs-surface-muted);
+}
+
+.ofs-parts-recorded {
+  color: var(--ofs-ink-300);
+  font: var(--ofs-text-tick);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+:is(.ofs-parts-legend, .ofs-parts-bar):focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
+}

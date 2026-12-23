@@ -3,6 +3,7 @@
  * say how many are in it, and one that waits on a person has the mark of that before its count.
  */
 import type { KeyboardEvent } from "react";
+import { moveAmongTabs } from "./roving.ts";
 import "./state-tabs.css";
 import { Tooltip } from "./tooltip.tsx";
 
@@ -16,15 +17,6 @@ export interface StateTab {
   /** The control room cannot show it yet: it is off, and its tooltip says so. */
   readonly notBuilt?: boolean;
 }
-
-type Step = (at: number, count: number) => number;
-
-const KEYS: ReadonlyMap<string, Step> = new Map<string, Step>([
-  ["ArrowRight", (at, count) => (at + 1) % count],
-  ["ArrowLeft", (at, count) => (at - 1 + count) % count],
-  ["Home", () => 0],
-  ["End", (_, count) => count - 1],
-]);
 
 function Count({ tab }: { readonly tab: StateTab }) {
   const { count = 0, waiting = false } = tab;
@@ -52,13 +44,8 @@ export function StateTabs(props: {
 }) {
   const { label, tabs, value, onChange } = props;
   const move = (event: KeyboardEvent<HTMLDivElement>) => {
-    const next = KEYS.get(event.key);
-    const buttons = [...event.currentTarget.querySelectorAll("button")];
-    const at = buttons.findIndex((one) => one === document.activeElement);
-    if (next === undefined || at < 0) return;
-    event.preventDefault();
-    const to = next(at, buttons.length);
-    buttons[to]?.focus();
+    const to = moveAmongTabs(event);
+    if (to === undefined) return;
     const tab = tabs[to];
     if (tab !== undefined && tab.notBuilt !== true) onChange(tab.value);
   };
