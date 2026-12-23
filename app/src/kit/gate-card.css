@@ -53,7 +53,8 @@
   line-height: var(--ofs-line-single);
 }
 
-.ofs-gate-name {
+/* Under the title only: the pill of a gate's name in a list is `GateName`'s, of the same class. */
+.ofs-gate-title > .ofs-gate-name {
   color: var(--ofs-ink-900);
   font: var(--ofs-text-mono-id);
   font-size: var(--ofs-text-lead-size);
@@ -427,7 +428,7 @@
 }
 
 /* The answers a gate takes, one card each, the chosen one with the stronger edge. */
-.ofs-answers {
+.ofs-answer-cards {
   display: flex;
   min-width: 0;
   flex-direction: column;
@@ -437,7 +438,7 @@
   gap: var(--ofs-space-2);
 }
 
-.ofs-answers > legend {
+.ofs-answer-cards > legend {
   display: flex;
   width: 100%;
   align-items: center;

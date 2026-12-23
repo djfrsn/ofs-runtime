@@ -32,13 +32,21 @@ async function pageAt(path: string): Promise<ReactNode> {
     const { SeededShell } = await import("./shell/seeded.tsx");
     return <SeededShell state={asked.get("state") ?? "live"} />;
   }
+  if (path === "/workbench/setup") {
+    const { SeededSetup } = await import("./setup/seeded.tsx");
+    return <SeededSetup state={asked.get("state") ?? ""} />;
+  }
   if (path === "/workbench/proof") {
     const { App } = await import("./app.tsx");
     return <App openStream={openStream} />;
   }
-  const { Shell } = await import("./shell/shell.tsx");
   const { browserAddresses } = await import("./shell/services.ts");
   const { browserSend } = await import("./data/acts.ts");
+  // The first-run pages are outside the frame: no factory's id is `setup`.
+  const { Shell } =
+    path === "/setup" || path.startsWith("/setup/")
+      ? await import("./setup/shell.ts")
+      : await import("./shell/shell.tsx");
   return (
     <Shell
       services={{

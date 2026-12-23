@@ -135,6 +135,7 @@ describe("no answer names a folder of this machine", () => {
       "/api/frame",
       "/api/frame/factories",
       "/api/doctor",
+      "/api/runner",
       "/api/overview",
       "/api/inbox",
       "/api/numbers",

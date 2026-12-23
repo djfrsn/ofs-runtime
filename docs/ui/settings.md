@@ -20,7 +20,8 @@ An address with a part the settings do not have says so, with a link back.
 ## What is shown
 
 - **Machine.** *Local machine*: whether the runner runs, its pid and since when, how many tasks run
-  now; the runtime's home, by those words and whether `OFS_HOME` names it or it is the default,
+  now, and **Stop runner** or **Start runner**
+  ([Starting and stopping the runner](dashboard.md#starting-and-stopping-the-runner)); the runtime's home, by those words and whether `OFS_HOME` names it or it is the default,
   never by its folder; how many tasks run at once (`limits.parallelRuns`). *Read this factory
   from*: the working tree or a branch, as it is registered, then the factory's folder (relative to
   the home or to its repository's checkout, or "Outside the runtime's home") and every registered

@@ -4,6 +4,7 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useCallback, useLayoutEffect, useState } from "react";
+import { ButtonLink } from "../kit/button.tsx";
 import { Command } from "../kit/command.tsx";
 import { Empty, LoadingWord, Unavailable } from "../kit/data-state.tsx";
 import { Stack } from "../kit/layout.tsx";
@@ -250,8 +251,17 @@ function bodyOf(shown: Shown): ReactNode {
       return (
         <Empty
           what="No factory is registered on this machine."
-          next="Register one in your terminal. It appears here by itself."
-          action={<Command command="ofs register path/to/factory" />}
+          next="Set one up here, or register its folder in your terminal. It appears here by itself."
+          action={
+            <>
+              <ButtonLink
+                look="primary"
+                text="Set up a factory"
+                to={{ kind: "inside", path: "/setup" }}
+              />
+              <Command command="ofs register path/to/factory" />
+            </>
+          }
         />
       );
     case "not-found":

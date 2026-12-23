@@ -213,7 +213,9 @@ function LastTask({ card, now }: { card: CardData; now: string }) {
   );
 }
 
-function StoppedCard(props: Omit<CardProps, "waiting"> & { now: string }) {
+function StoppedCard(
+  props: Omit<CardProps, "waiting"> & { now: string; fixes?: FixesOf },
+) {
   const { card, title, hold, now } = props;
   const { id, thingsToFix = 0, fileErrors = 0 } = card;
   return (
@@ -246,6 +248,7 @@ function StoppedCard(props: Omit<CardProps, "waiting"> & { now: string }) {
               to={placeOf(id, "blueprint")}
             />
           )}
+          {thingsToFix > 0 && props.fixes?.(id)}
           {fileErrors > 0 && (
             <Banner
               tone="fail"
@@ -279,6 +282,8 @@ function Problems(props: {
   );
 }
 
+type FixesOf = ((factory: string) => ReactNode) | undefined;
+
 const isStopped = ({ thingsToFix = 0, fileErrors = 0 }: CardData) =>
   thingsToFix > 0 || fileErrors > 0;
 
@@ -286,6 +291,8 @@ export function FactoryCards(props: {
   readonly data: DashboardData;
   /** For what a reader can press here: no row over it comes or goes meanwhile. */
   readonly hold: Hold;
+  /** What a factory lacks to run here, row by row, under the line that counts it. */
+  readonly fixes?: FixesOf;
 }) {
   const { data, hold } = props;
   const { factories, problems, gates, held, now } = data;
@@ -316,6 +323,7 @@ export function FactoryCards(props: {
             title={titleOf(card)}
             hold={hold}
             now={now}
+            fixes={props.fixes}
           />
         ) : (
           <WideCard

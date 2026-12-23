@@ -225,6 +225,8 @@ const FILES_CHECK_MS = 30_000;
 
 interface KeptCheck {
   readonly at: number;
+  /** The machine config it was made under: a checkout that is mapped, or an agent chosen, ends it. */
+  readonly config: unknown;
   readonly check: Promise<FilesCheck>;
 }
 
@@ -239,10 +241,15 @@ function filesCheck(
   filesChecks.set(ctx, checks);
   const now = ctx.now();
   const kept = checks.get(entry.id);
-  if (kept !== undefined && Math.abs(now - kept.at) < FILES_CHECK_MS)
+  const config = ctx.home.config();
+  if (
+    kept !== undefined &&
+    kept.config === config &&
+    Math.abs(now - kept.at) < FILES_CHECK_MS
+  )
     return kept.check;
   const check = factoryMap(ctx, entry).then(countsOf, () => ({}));
-  checks.set(entry.id, { at: now, check });
+  checks.set(entry.id, { at: now, config, check });
   return check;
 }
 

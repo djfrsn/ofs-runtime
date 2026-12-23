@@ -159,11 +159,11 @@ describe("import graph of the control room", () => {
     const acting = files(ACT, /\.ts$/);
     expect(reach(acting)).toContain("runtime/human.ts");
     expect(reach(acting)).toContain("runtime/delegate.ts");
-    // What the folder itself names of the runtime, the executor and the command line.
+    // What the folder itself names of the runtime, the executor, the registry and the command line.
     const taken = acting
       .flatMap((file) => [
         ...readFileSync(file, "utf8").matchAll(
-          /^import (?!type )\{([^}]*)\} from "(?:\.\.\/)+((?:runtime|exec|cli|harness|improve)\/[^"]+)\.js";/gm,
+          /^import (?!type )\{([^}]*)\} from "(?:\.\.\/)+((?:runtime|exec|cli|harness|improve|registry)\/[^"]+)\.js";/gm,
         ),
       ])
       .flatMap(([, names = "", from = ""]) =>
@@ -179,9 +179,15 @@ describe("import graph of the control room", () => {
       "exec/criteria: parseCriteria",
       "exec/errors: UnknownTaskError",
       "exec/gates: GateAnswerError",
+      "exec/home: ofsHome",
+      "exec/home: withEnvFile",
       "exec/interventions: InterventionError",
       // Dismissing a proposal (`act/improve.ts`): the loop's error, and the one function.
       "improve/record-write: ImproveError",
+      "registry/config: readConfig",
+      "registry/registry: RegistryError",
+      "registry/registry: mapCheckout",
+      "registry/registry: registerFactory",
       "runtime/api: startTask",
       "runtime/delegate-accept: acceptFactoryChangeAsDelegate",
       "runtime/delegate: DelegateError",
@@ -201,6 +207,7 @@ describe("import graph of the control room", () => {
       "runtime/resolve: resolveTask",
       "runtime/runtime: FactoryNotRunnableError",
       "runtime/runtime: openRuntime",
+      "runtime/stop-asked: readStopAsked",
     ]);
     // No other form of import hides a name from the list above.
     for (const file of acting)
