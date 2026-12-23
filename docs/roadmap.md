@@ -262,8 +262,10 @@ Control-room items say whether they concern the **server** (routes, numbers; kep
   code.
 - **U5. A browser-test fixture folder stays under `/tmp`** when a run is killed. Tests. Source:
   [`dogfood.md`](dogfood.md) "Open".
-- **U6. CI is invisible.** `main` was red for 93 minutes and nobody saw it; neither the factory
-  nor the control room knows about CI. Server and page. Source: [`dogfood.md`](dogfood.md).
+- **U6. CI is invisible in the control room.** `main` was red for 93 minutes and nobody saw it.
+  `ofs doctor` now says whether the default branch's checks are green ([`cli.md`](cli.md)). Left: a
+  person has to run it; the control room does not show it. Server and page. Source:
+  [`dogfood.md`](dogfood.md).
 - **U7. A task's documents: built; it still does not reach another device.** Built: a document (a
   spec, a design, a mock-up) is a self-contained HTML page, Markdown or plain text that belongs to
   a task. The person who starts the task attaches one (`ofs run --attach <file>`, the MCP tool
