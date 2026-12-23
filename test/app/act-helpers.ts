@@ -3,7 +3,7 @@
  * server over it started in a chosen environment, and requests as the page sends them.
  */
 import { request } from "node:http";
-import { afterEach, expect } from "vitest";
+import { expect } from "vitest";
 import {
   ACT_TOKEN_HEADER,
   ANSWER_PATH,
@@ -25,6 +25,7 @@ import { logOf } from "../review/helpers.js";
 import {
   cli,
   fakeDrivers,
+  closeBeforeRemoval,
   gateIdFrom,
   personEnv,
   taskIdFrom,
@@ -100,11 +101,6 @@ export interface Sent {
   body: string;
 }
 
-const closing: (() => Promise<void>)[] = [];
-afterEach(async () => {
-  for (const close of closing.splice(0)) await close();
-});
-
 export function send(
   port: number,
   method: string,
@@ -145,7 +141,8 @@ export async function room(
     webRoot: PAGE_ROOT,
     ...options,
   });
-  closing.push(async () => {
+  // The server holds the stores it read open until it closes: it closes before any home goes.
+  closeBeforeRemoval(async () => {
     await server.close();
     read.close();
   });
