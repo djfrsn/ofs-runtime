@@ -2130,5 +2130,5 @@ tasks that have ended, which costs model turns; they are recorded in the task's 
 
 Prints, for each gate with a policy, how its assessments compare with what a person answered at an
 interactive terminal: how many are labelled, the agreement, the misses (`no-person` where the
-person sent the work back) and their rate, whether the thresholds are met, and how many assessments
+person asked for changes) and their rate, whether the thresholds are met, and how many assessments
 are void because the policy was edited since.

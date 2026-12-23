@@ -6,6 +6,7 @@
 import type { EventOf } from "../exec/events.js";
 import { BlueprintIndex } from "../exec/graph.js";
 import type { Store } from "../exec/store.js";
+import { isObject } from "../load/json.js";
 import type { EffectiveFactory, Gate } from "../model/types.js";
 import { isPersonAction } from "../numbers/gates.js";
 import { gatePolicy, type Policy } from "./policy.js";
@@ -14,14 +15,9 @@ import type { AutonomyResult } from "./types.js";
 /** The highest share of misses a policy may have; reported, and nothing acts on it yet. */
 const MAX_MISS_RATE = 0.05;
 
-const RECORD_EVENTS = [
-  "autonomy.assessed",
-  "gate.answered",
-  "edge.chosen",
-] as const;
+const RECORD_EVENTS = ["autonomy.assessed", "gate.answered"] as const;
 
 type RecordEvent = EventOf<(typeof RECORD_EVENTS)[number]>;
-type Assessed = EventOf<"autonomy.assessed">;
 
 /** A gate of the factory that has a policy. */
 export interface PolicyGate {
@@ -34,7 +30,7 @@ interface AutonomySample {
   taskId: string;
   gateId: string;
   result: AutonomyResult;
-  /** What the person's answer says: `person` when it sent the work back, else `no-person`. */
+  /** What the person's answer says: `person` when it asked for changes, else `no-person`. */
   label: AutonomyResult;
   /** The policy said no person was needed, and the person asked for changes. */
   miss: boolean;
@@ -78,32 +74,33 @@ export function policyGates(factory: EffectiveFactory): PolicyGate[] {
     );
 }
 
+/** Whether the gate lists the answer under `x-ofs.answers` or `x-ofs.rework`. */
+function lists(gate: Gate, key: "answers" | "rework", choice: string): boolean {
+  const x = gate.ext["x-ofs"];
+  const listed = isObject(x) ? x[key] : undefined;
+  return Array.isArray(listed) && listed.includes(choice);
+}
+
 /**
- * The label a person's answer gives an assessed gate: `person` when the task then went back to
- * work, else `no-person`. Undefined when nobody answered at an interactive terminal (an answer from
- * the control room's page is recorded as not interactive), and until the edge after the answer is
- * chosen, which is what says where the task went.
+ * The label a person's answer gives an assessed gate: `person` for an answer the gate declares in
+ * `x-ofs.rework`, `no-person` for any other of its answers. Where the task then went says nothing:
+ * an approval can lead to a stage entered before, and a rework to one that never was. Undefined
+ * when nobody answered at an interactive terminal (an answer from the control room's page is
+ * recorded as not interactive), and for an answer the gate no longer has.
  */
 function answerLabel(
   events: readonly RecordEvent[],
-  assessed: Assessed,
+  gateId: string,
+  gate: Gate,
 ): AutonomyResult | undefined {
-  const { gateId, gate } = assessed.payload;
-  const at = events.findIndex(
+  const answer = events.find(
     (e) => e.type === "gate.answered" && e.payload.gateId === gateId,
   );
-  const answer = events[at];
   if (answer?.type !== "gate.answered" || !isPersonAction(answer.payload))
     return undefined;
-  const edge = events
-    .slice(at + 1)
-    .filter((e) => e.type === "edge.chosen")
-    .find((e) => e.payload.from === assessed.stage);
-  if (edge === undefined) return undefined;
-  const { kickback, condition } = edge.payload;
-  // With several gates on a stage, the edge's condition says whose answer sent the work back.
-  const another = condition?.gate !== undefined && condition.gate !== gate;
-  return kickback && !another ? "person" : "no-person";
+  const { choice } = answer.payload;
+  if (choice === undefined || !lists(gate, "answers", choice)) return undefined;
+  return lists(gate, "rework", choice) ? "person" : "no-person";
 }
 
 /** The gate's assessments of every task: those with a label, and how many have none or are void. */
@@ -127,12 +124,12 @@ function assessments(
         voided += 1;
         continue;
       }
-      const label = answerLabel(events, e);
+      const { gateId, result } = e.payload;
+      const label = answerLabel(events, gateId, gate);
       if (label === undefined) {
         unlabelled += 1;
         continue;
       }
-      const { gateId, result } = e.payload;
       const miss = result === "no-person" && label === "person";
       samples.push({ taskId: task.id, gateId, result, label, miss });
     }

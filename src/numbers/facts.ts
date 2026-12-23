@@ -49,19 +49,21 @@ export const FACT_EVENT_TYPES: readonly string[] = [
   "visit.counted",
   "turn.started",
   "turn.completed",
+  "autonomy.voted",
 ];
 
 /**
  * A turn the runtime asked for and has not recorded the answer of: the task's **latest**
- * `turn.started`, unless a `turn.completed` for the same session key came after it.
+ * `turn.started`, unless a `turn.completed` for the same session key came after it, or the
+ * `autonomy.voted` of a judge turn that failed and so has no `turn.completed`.
  *
  * Only the latest one can be running. A task's turns are asked one at a time — one runner holds
  * the task's lease; a scorer's judge turns run only on a task that has completed or failed, and
  * those of a gate's policy one after another in the step that opens the gate — so a
  * `turn.started` that a later `turn.started` follows is a turn that died with its process or (a
- * `gate` turn before its policy's judge) has returned, never one still in flight. Keeping such a start (one per session key, say) would show a turn that
- * answers nothing as running for the rest of the task's life, which is exactly what this is
- * meant to tell apart.
+ * `gate` turn before its policy's judge) has returned, never one still in flight. Keeping such a
+ * start (one per session key, say) would show a turn that answers nothing as running for the rest
+ * of the task's life, which is exactly what this is meant to tell apart.
  *
  * It counts for nothing (not a turn, not a cost); it only says what is running now. A crash
  * leaves one behind until the turn is asked again, so a reader must also check that a runtime
@@ -131,6 +133,21 @@ function setStatus(
   }
 }
 
+/** `task.created`: when, its ticket key, its name and what started it. */
+function foldTaskCreated(facts: TaskFacts, event: NumbersEvent): void {
+  facts.createdAt = event.time;
+  const payload = fieldsOf(event.payload);
+  const ticket = textOf(payload["ticket"]);
+  if (ticket !== undefined) facts.ticket = ticket;
+  const name = textOf(payload["name"]);
+  if (name !== undefined) facts.name = name;
+  const trigger = fieldsOf(payload["trigger"]);
+  const automation = textOf(trigger["automation"]);
+  if (automation !== undefined)
+    facts.trigger = { automation, key: textOf(trigger["key"]) ?? "" };
+  setStatus(facts, "queued", event.time);
+}
+
 /** `visit.counted`: the highest visit number of the stage. */
 function foldVisitCounted(facts: TaskFacts, event: NumbersEvent): void {
   const visit = numberOf(fieldsOf(event.payload)["visit"]);
@@ -155,15 +172,10 @@ function openTurnOf(event: NumbersEvent): OpenTurn {
   return open;
 }
 
-/** `turn.completed`: its cost, and the answer to the turn in flight. */
-function foldTurnCompleted(facts: TaskFacts, event: NumbersEvent): void {
-  const payload = fieldsOf(event.payload);
-  addTurnCost(facts.cost, payload["usage"]);
-  // The answer to the turn in flight: nothing is running on that conversation any more.
-  if (
-    facts.openTurn !== undefined &&
-    facts.openTurn.sessionKey === payload["sessionKey"]
-  )
+/** The turn in flight ended: nothing is running on that conversation any more. */
+function closeTurn(facts: TaskFacts, event: NumbersEvent): void {
+  const { sessionKey } = fieldsOf(event.payload);
+  if (facts.openTurn !== undefined && facts.openTurn.sessionKey === sessionKey)
     delete facts.openTurn;
 }
 
@@ -174,20 +186,9 @@ export function foldTaskFacts(
 ): TaskFacts {
   facts.lastEventAt = event.time;
   switch (event.type) {
-    case "task.created": {
-      facts.createdAt = event.time;
-      const payload = fieldsOf(event.payload);
-      const ticket = textOf(payload["ticket"]);
-      if (ticket !== undefined) facts.ticket = ticket;
-      const name = textOf(payload["name"]);
-      if (name !== undefined) facts.name = name;
-      const trigger = fieldsOf(payload["trigger"]);
-      const automation = textOf(trigger["automation"]);
-      if (automation !== undefined)
-        facts.trigger = { automation, key: textOf(trigger["key"]) ?? "" };
-      setStatus(facts, "queued", event.time);
+    case "task.created":
+      foldTaskCreated(facts, event);
       break;
-    }
     case "step.committed": {
       const status = fieldsOf(event.payload)["status"];
       if (isStatus(status)) setStatus(facts, status, event.time);
@@ -211,7 +212,11 @@ export function foldTaskFacts(
       facts.openTurn = openTurnOf(event);
       break;
     case "turn.completed":
-      foldTurnCompleted(facts, event);
+      addTurnCost(facts.cost, fieldsOf(event.payload)["usage"]);
+      closeTurn(facts, event);
+      break;
+    case "autonomy.voted":
+      closeTurn(facts, event);
       break;
     default:
       break;

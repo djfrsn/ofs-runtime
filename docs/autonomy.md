@@ -21,6 +21,7 @@ gates:
     prompt: Read the review and the diff. Answer 'ship' or 'rework'.
     x-ofs:
       answers: [ship, rework]
+      rework: [rework]               # the answers that ask for changes
       autonomy:
         mode: shadow                 # the default, and the only mode
         require:                     # step 1
@@ -61,8 +62,15 @@ test was removed or made weaker. Documentation and small fixes with a new test n
 
 Its labels must be exactly `no-person` and `person`, and it must have a model.
 `samplingRate: 0` keeps `ofs score` from scoring finished tasks with it unless it is named.
-`ofs validate` checks all of this ([`validation.md`](validation.md)), and refuses a policy on a
-gate that approves a proof plan or proposed criteria: there is no change yet to judge.
+
+The gate must say in `x-ofs.rework` which of its answers ask for changes
+([`execution.md`](execution.md#gates)): that is how a person's answer is compared with the policy.
+List each answer that does not take the change as it is, one that rejects it and ends the task
+too.
+
+`ofs validate` checks that the labels, the model and `x-ofs.rework` are there
+([`validation.md`](validation.md)), and refuses a policy on a gate that approves a proof plan or
+proposed criteria: there is no change yet to judge.
 
 ## What decides, in order
 
@@ -127,12 +135,13 @@ The control room does not show it yet.
 
 `ofs autonomy record` compares the assessments with what people answered.
 
-**The label** is the answer of a person at an interactive terminal. When the task then goes back to
-work (the edge after the answer is a kickback), the label is `person`; on any other edge it is
-`no-person`. An answer given without an interactive terminal, from the control
-room's page, or by a delegate is no label.
+**The label** is the answer of a person at an interactive terminal: `person` when the gate lists it
+in `x-ofs.rework`, `no-person` when it is another of the gate's answers. Where the task went after
+it does not count, so an approval given twice, because a later step failed in between, is an
+approval both times. An answer given without an interactive terminal, from the control room's page,
+or by a delegate is no label, and neither is one the gate no longer has.
 
-**A miss** is a `no-person` where the person sent the work back. Agreement and misses are reported
+**A miss** is a `no-person` where the person asked for changes. Agreement and misses are reported
 apart, because a policy that sends everything to a person can agree often and is useless:
 
 | Figure | What it is |
@@ -160,7 +169,8 @@ judge turns, and no assessment is written, so a replay never counts in the recor
 
 A diff needs the commits: when a task's worktree is gone, they are read from the checkout this
 machine maps for the repository ([`config.md`](config.md)). When they are in neither, the result
-is `person` with the rule `no-diff`.
+is `person` with the rule `no-diff`. So it is for a task with several repositories whose gate was
+not assessed when it opened: the log then does not name the head of each.
 
 ## What it is not
 

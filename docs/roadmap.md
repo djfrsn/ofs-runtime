@@ -1092,6 +1092,7 @@ gates:
     outputs: "'ship', or 'rework' with notes."
     x-ofs:
       answers: [ship, rework]
+      rework: [rework]              # says which answer asks for changes: the label needs it
       autonomy:
         mode: shadow                # the default: record only. enforce: may keep the gate closed
         require:                    # step 1

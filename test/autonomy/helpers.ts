@@ -52,7 +52,32 @@ interface AutonomySpec {
   autonomy?: JsonObject | null;
   /** The Markdown body of the scorer. */
   policy?: string;
+  /** `ship` leads to a stage `land` that may lead back to the gate, and `rework` to a stage `repair`. */
+  landing?: boolean;
 }
+
+/** The stages after the gate of a factory with a landing. */
+const LANDING_STAGES: JsonObject = {
+  repair: {
+    worker: "implementer",
+    prompt: "Repair the change.",
+    outputs: "A summary.",
+    to: "review",
+  },
+  land: {
+    worker: "implementer",
+    prompt: "Land the change.",
+    outputs: "landed: yes or no.",
+    to: [
+      {
+        stage: "review",
+        when: "The landing failed.",
+        "x-ofs": { when: { output: "landed", equals: "no" } },
+      },
+      { stage: "end", when: "It landed." },
+    ],
+  },
+};
 
 function writeAutonomyFactory(dir: string, spec: AutonomySpec = {}): string {
   const write = (rel: string, text: string) => {
@@ -60,7 +85,7 @@ function writeAutonomyFactory(dir: string, spec: AutonomySpec = {}): string {
     writeFileSync(join(dir, rel), text);
   };
   const autonomy = spec.autonomy === undefined ? AUTONOMY : spec.autonomy;
-  const gate: JsonObject = { answers: ["ship", "rework"] };
+  const gate: JsonObject = { answers: ["ship", "rework"], rework: ["rework"] };
   if (autonomy !== null) gate["autonomy"] = autonomy;
   write(
     "factory.yaml",
@@ -96,13 +121,17 @@ function writeAutonomyFactory(dir: string, spec: AutonomySpec = {}): string {
             },
             to: [
               {
-                stage: "implement",
+                stage: spec.landing === true ? "repair" : "implement",
                 when: "The person asked for changes.",
                 "x-ofs": { when: { gate: "ship", equals: "rework" } },
               },
-              { stage: "end", when: "The person shipped it." },
+              {
+                stage: spec.landing === true ? "land" : "end",
+                when: "The person shipped it.",
+              },
             ],
           },
+          ...(spec.landing === true ? LANDING_STAGES : undefined),
         },
       },
     }),

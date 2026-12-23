@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { AutonomyRecord } from "../../src/autonomy/record.js";
+import { reply } from "../../src/exec/fake-agent.js";
 import { cli, useTemp } from "../runtime/helpers.js";
 import {
   agents,
@@ -53,7 +54,7 @@ async function answered(
 }
 
 describe("labels and the record (AC7, AC8)", () => {
-  it("counts agreement and misses apart, and a miss is a no-person the person sent back", async () => {
+  it("counts agreement and misses apart, and a miss is a no-person where the person asked for changes", async () => {
     const setup = await setUp(temp);
     await answered(setup, "no-person", "ship");
     const missed = await answered(setup, "no-person", "rework");
@@ -84,6 +85,67 @@ describe("labels and the record (AC7, AC8)", () => {
     expect(text.out).toContain("agreement: 33.3%");
     expect(text.out).toContain("misses: 1 of 2 said to need no person (50.0%)");
     expect(text.out).toContain(`miss: task ${missed.taskId}`);
+  });
+
+  it("reads the label from the answer, not from where the task then went", async () => {
+    const setup = await setUp(temp, {
+      autonomy: { judge: "no-person-needed" },
+      landing: true,
+    });
+    const { home } = setup;
+    let landings = 0;
+    const by = agents({
+      extra: [
+        {
+          kind: "stage",
+          stage: "land",
+          reply: () => {
+            landings += 1;
+            return reply.done({ landed: landings === 1 ? "no" : "yes" });
+          },
+        },
+        {
+          kind: "stage",
+          stage: "repair",
+          reply: reply.done({ summary: "Repaired." }),
+        },
+      ],
+    });
+    const answer = async (gateId: string, choice: string) => {
+      const out = await cli(["answer", gateId, choice], {
+        home,
+        driverFactory: by.driver.factory,
+        interactive: true,
+      });
+      expect(out.code, out.err).toBe(0);
+    };
+
+    // Approved, the landing failed, approved again: the second edge into `land` is a kickback.
+    const { taskId, gateId } = await runToGate(setup, by);
+    await answer(gateId, "ship");
+    const again = ofType(await logEvents(home, taskId), "gate.opened").at(-1);
+    await answer(again?.payload.gateId ?? "", "ship");
+    const edges = ofType(await logEvents(home, taskId), "edge.chosen");
+    expect(
+      edges
+        .filter((e) => e.payload.to === "land")
+        .map((e) => e.payload.kickback),
+    ).toEqual([false, true]);
+    expect(await records(setup)).toMatchObject({
+      n: 2,
+      noPerson: 2,
+      misses: 0,
+      agreement: 1,
+    });
+
+    // Changes asked for, which leads to a stage the task was never in.
+    const other = await runToGate(setup, by);
+    await answer(other.gateId, "rework");
+    const record = await records(setup);
+    expect(record).toMatchObject({ n: 3, noPerson: 3, misses: 1 });
+    expect(record.samples.filter((s) => s.miss)).toEqual([
+      expect.objectContaining({ taskId: other.taskId, label: "person" }),
+    ]);
   });
 
   it("editing the policy voids the record", async () => {

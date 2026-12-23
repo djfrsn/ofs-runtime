@@ -11,6 +11,6 @@ export const AUTONOMY_CODES = {
     severity: "error",
     postExpansion: true,
     summary:
-      "`x-ofs.autonomy` names a `judge` that is not a scorer of the factory, whose labels are not exactly `no-person` and `person`, or that has no model; or it is on a gate that approves a proof plan or proposed criteria, where there is no change to judge.",
+      "`x-ofs.autonomy` names a `judge` that is not a scorer of the factory, whose labels are not exactly `no-person` and `person`, or that has no model; or it is on a gate that approves a proof plan or proposed criteria, where there is no change to judge, or on one that declares no `x-ofs.rework`, without which a person's answer cannot be compared with it.",
   },
 } as const satisfies Record<string, CodeInfo>;

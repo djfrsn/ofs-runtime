@@ -1,7 +1,7 @@
 /**
  * What `ofs validate` says of `x-ofs.autonomy` beyond its shape: the scorer it names exists, has
  * the two labels a policy answers with and a model to be asked on, and the gate is one that has a
- * change to judge.
+ * change to judge and says which of its answers ask for changes.
  */
 import { diag } from "../load/codes.js";
 import { isObject, isString, objectList, pointer } from "../load/json.js";
@@ -57,11 +57,13 @@ function gateProblem(
   stage: Stage,
   gate: Gate,
 ): string | undefined {
-  const autonomy = xofs(gate.ext)["autonomy"];
+  const { autonomy, rework } = xofs(gate.ext);
   // Any other shape is reported by the schema.
   if (!isObject(autonomy) || !isString(autonomy["judge"])) return undefined;
   if (approvesPlan(stage, gate))
     return `gate ${JSON.stringify(gate.name)} approves a plan or criteria: there is no change yet for a policy to judge`;
+  if (rework === undefined)
+    return `gate ${JSON.stringify(gate.name)} does not say which of its answers ask for changes (x-ofs.rework), so a person's answer could not be compared with the policy`;
   return scorerProblem(factory, autonomy["judge"]);
 }
 

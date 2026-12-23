@@ -15,6 +15,7 @@ function policy(
     POLICY,
     `---\nname: No person needed\nscopeMode: task\npassingScore: 1\nsamplingRate: 0\n${scorer}---\nSend changes to money to a person.\n`,
   );
+  f.set(F, [...CHECK, "gates", "signoff", "x-ofs", "rework"], ["no"]);
   f.set(F, [...CHECK, "gates", "signoff", "x-ofs", "autonomy"], {
     judge: "no-person-needed",
     ...settings,
@@ -65,6 +66,18 @@ export const AUTONOMY_CASES: Case[] = [
     name: "autonomy: the judge has other labels",
     base: "full",
     mutate: (f) => policy(f, { judge: "task-outcome" }),
+    expect: [["x-ofs/invalid-autonomy", F]],
+  },
+  {
+    name: "autonomy: the gate does not say which answers ask for changes",
+    base: "full",
+    mutate: (f) => {
+      policy(f);
+      f.set(F, [...CHECK, "gates", "signoff", "x-ofs"], {
+        answers: ["yes", "no"],
+        autonomy: { judge: "no-person-needed" },
+      });
+    },
     expect: [["x-ofs/invalid-autonomy", F]],
   },
   {

@@ -37,8 +37,9 @@ describe("over the fixture home", () => {
   function setPolicy(steps: JsonObject): void {
     const file = join(storefront, "factory.yaml");
     const doc = parseDocument(readFileSync(file, "utf8"));
-    const gate = "blueprint.stages.implement.gates.ship.x-ofs.autonomy";
-    doc.setIn(gate.split("."), { judge: "no-person-needed", ...steps });
+    const gate = "blueprint.stages.implement.gates.ship.x-ofs".split(".");
+    doc.setIn([...gate, "rework"], ["reject"]);
+    doc.setIn([...gate, "autonomy"], { judge: "no-person-needed", ...steps });
     writeFileSync(file, doc.toString());
   }
 
