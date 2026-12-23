@@ -315,7 +315,7 @@ prevent), **Signals** (each leads to its event in the timeline of its task), **D
 when the record has it, else one line and the command that prints it, `ofs improve diff`) and
 **Compare on the benchmark** (one line and the command `ofs improve compare`, which is the
 reader's to start). Beside them **Your answer**, which is read only: for
-an open proposal **Approve** says that the runtime merges nothing and names the branch to merge with git, **Send back** is off, and **Reject** gives the command that
+an open proposal **Approve** says that the runtime merges nothing and names `ofs improve diff` and the branch to merge with git, **Send back** is off, and **Reject** gives the command that
 dismisses it; a proposal that is answered says what became of it. Under it is what the record
 says: the proposal, its pattern, the worker and model of its session, its branch and repository
 or its patch file, when it was started and what it cost. What an agent wrote is drawn as text.

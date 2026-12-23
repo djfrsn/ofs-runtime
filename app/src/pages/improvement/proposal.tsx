@@ -194,14 +194,16 @@ const READ_ONLY = (
 
 /** Taking the change: the runtime merges nothing, so it is the reader's own git. */
 function Approve({ data }: { readonly data: ProposalData }) {
-  const { where } = data.proposal;
+  const { where, id } = data.proposal;
   if (where.kind !== "branch")
     return (
-      <Text text="Its change is a patch file in the folder of the proposal's record. The runtime merges nothing: apply it to the factory's files by hand." />
+      <Text
+        text={`The runtime merges nothing. Its change is a patch, which ofs improve diff ${id} prints: apply it to the factory's files by hand, then dismiss the proposal.`}
+      />
     );
   return (
     <Text
-      text={`The runtime merges nothing. Read the diff, then merge branch ${where.branch} with git, in the repository's folder. Once its commit is in the current branch, this page says Merged; after a squash or a rebase, dismiss the proposal.`}
+      text={`The runtime merges nothing. Read the change with ofs improve diff ${id}, then merge branch ${where.branch} with git. Once its commit is in the current branch, this page says Merged; after a squash or a rebase, dismiss the proposal.`}
     />
   );
 }

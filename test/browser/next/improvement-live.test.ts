@@ -134,7 +134,7 @@ describe("over the fixture home", () => {
       expect(text).toMatch(/ofs improve diff p-\S+/);
       // Neither the server's answer nor the page names a folder of the machine.
       expect(text).toMatch(/Repository\s+[\w.-]+\n/);
-      expect(text).toContain("in the repository's folder");
+      expect(text).not.toContain("in the repository's folder");
       expect(text).toMatch(/ofs improve compare p-\S+/);
       expect(text).not.toContain("in the folder of the proposal's record");
       expect(text).not.toContain(served().dir);

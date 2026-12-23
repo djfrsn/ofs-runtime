@@ -295,7 +295,7 @@ test("the answer to an open proposal: merge it yourself with git, or the command
   ]);
   expect(tabs.map(off)).toEqual(["false", "true", "false"]);
   expect(answer.textContent).toContain(
-    "merge branch ofs/improve-p-1a2b3c4d-1 with git",
+    "Read the change with ofs improve diff p-1a2b3c4d-1, then merge branch ofs/improve-p-1a2b3c4d-1 with git. Once",
   );
   fireEvent.click(within(answer).getByRole("tab", { name: "Reject" }));
   await pass();
