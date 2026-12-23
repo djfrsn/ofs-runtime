@@ -15,6 +15,7 @@ export const PAGES = [
   "benchmarks",
   "improvement",
   "settings",
+  "new-task",
 ] as const;
 
 export type PageId = (typeof PAGES)[number];

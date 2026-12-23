@@ -30,10 +30,17 @@ const TYPE_STYLES = [
   "mono-micro",
 ];
 const SPACES = [1, 2, 3, 4, 6, 8].map((step) => `space-${step}`);
-const RADII = ["sm", "md", "lg", "xl", "pill"].map((step) => `radius-${step}`);
-const SHADOWS = ["float", "composer", "toast", "tour"].map(
-  (use) => `shadow-${use}`,
+const RADII = ["sm", "md", "lg", "xl", "pill", "2xl"].map(
+  (step) => `radius-${step}`,
 );
+const SHADOWS = [
+  "float",
+  "composer",
+  "toast",
+  "tour",
+  "request",
+  "request-focus",
+].map((use) => `shadow-${use}`);
 const SIZES = [
   "topbar",
   "sidebar",
@@ -85,6 +92,13 @@ const PART_SIZES = [
   "chart-dot",
   "chart-line",
   "chart-swatch",
+  "stage",
+  "stage-drawing",
+  "request-chip",
+  "request-pick",
+  "request-glyph",
+  "request-drop",
+  "icon-chip",
 ].map((part) => `size-${part}`);
 
 const typeValue = (name: string) =>

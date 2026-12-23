@@ -268,4 +268,28 @@
   /* The focus ring, the same on everything that takes the focus. */
   --ofs-focus-ring: 2px solid var(--ofs-accent);
   --ofs-focus-offset: 2px;
+
+  /*
+   * The request box of New task (kit/composer.css): its corner; its shadow at rest and with the
+   * focus in it; the column it stands in, with the room over and under it and the drawing at its
+   * foot; and what stands in the box.
+   */
+  --ofs-radius-2xl: 14px;
+  --ofs-shadow-request: 0 4px 16px rgba(0, 0, 0, 0.06);
+  --ofs-shadow-request-focus: 0 0 0 2px
+    color-mix(in srgb, var(--ofs-accent) 25%, transparent);
+  --ofs-size-stage: 680px;
+  --ofs-pad-stage: 120px 0 280px;
+  --ofs-size-stage-drawing: 416px;
+  /* The line of the drawing, of its own grid of 520 by 300. */
+  --ofs-size-stage-line: 2;
+  --ofs-size-request-type: 0.9375rem; /* 15px */
+  --ofs-pad-request: 4px 4px 7px;
+  --ofs-pad-stage-head: 0 0 7px;
+  --ofs-size-request-chip: 26px;
+  --ofs-pad-request-chip: 0 4px 0 10px;
+  --ofs-size-request-pick: 28px;
+  --ofs-size-request-glyph: 18px;
+  --ofs-size-request-drop: 20px;
+  --ofs-size-icon-chip: 13px;
 }
