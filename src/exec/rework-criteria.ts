@@ -4,12 +4,15 @@
  * task's acceptance criteria (`ofs answer --criteria`,
  * docs/cli.md): only one that sends the task back to work. That is read from the blueprint the
  * task runs under (the runtime's copy of it) and the task's log: with this choice the runtime
- * itself follows an edge from the gate's stage to a stage the task has already been in.
+ * itself follows an edge from the gate's stage to a stage the task entered no later than that
+ * one (`isBehind`), or the gate declares the answer as a rework.
  */
 import {
   declaredRework,
   GATE_CHOICE_EVENTS,
+  isBehind,
   lastGateChoices,
+  STAGE_START_EVENTS,
 } from "./edge-gate.js";
 import {
   CRITERIA_EVENTS,
@@ -46,18 +49,10 @@ function targetOf(
   return decidedTarget(graph.stage(stage), store.outputs(taskId), choices);
 }
 
-/** Whether `target` is a stage the task has already been in. */
-function visited(store: Store, taskId: string, target: string | undefined) {
-  return (
-    target !== undefined &&
-    target !== "end" &&
-    store.visitCount(taskId, target) > 0
-  );
-}
-
 /**
  * Whether `choice` at the gate sends the task back to work: its edge, which the runtime follows
- * itself, leads to a stage the task has been in, or the gate declares the answer as a rework.
+ * itself, leads to a stage the task entered no later than the gate's own (`isBehind`), or the
+ * gate declares the answer as a rework.
  */
 function sendsBack(
   store: Store,
@@ -69,7 +64,11 @@ function sendsBack(
   if (target === undefined || target === "end") return false;
   return (
     declaredRework(graph.stage(gate.stage), gate.gate, choice) ||
-    visited(store, gate.taskId, target)
+    isBehind(
+      store.eventsOf(gate.taskId, STAGE_START_EVENTS),
+      gate.stage,
+      target,
+    )
   );
 }
 
@@ -131,15 +130,16 @@ function reworkCriteriaRefusal(
     choice === undefined
       ? "an answer without a choice"
       : `the choice ${JSON.stringify(choice)}`;
-  // An edge into a stage the task has not been in is refused like a step forward, which it
-  // cannot be told from; the refusal names that stage, so a first rework into a repair stage
-  // of its own is not read as "this gate has no answer that leads back".
-  const unvisited = target !== undefined && target !== "end";
-  const where = unvisited
-    ? ` (it leads to stage ${target}, which the task has not been in yet, and only a stage it has been in counts as back, unless the factory declares the answer in the gate's x-ofs.rework)`
+  // An edge into a stage that comes after the gate's own is refused like a step forward, which
+  // it cannot be told from; the refusal names that stage and the key that says otherwise, so a
+  // rework into a repair stage of its own is not read as "this gate has no answer that leads
+  // back".
+  const ahead = target !== undefined && target !== "end";
+  const where = ahead
+    ? ` (it leads to stage ${target}, which comes after stage ${gate.stage} in this task, and only a stage the task entered no later than the gate's own counts as back, unless the factory declares the answer in the gate's x-ofs.rework)`
     : "";
-  const none = unvisited
-    ? "no declared answer of this gate does yet"
+  const none = ahead
+    ? "no declared answer of this gate does"
     : "no declared answer of this gate does, by an edge the runtime follows itself";
   const which = back.length === 0 ? none : `only ${back.join(", ")} does`;
   return `criteria can be given only with a choice that sends the task back to work, and ${given} at gate ${gate.id} (${gate.gate}) does not${where}: ${which}`;

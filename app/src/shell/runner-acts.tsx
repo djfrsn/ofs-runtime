@@ -23,7 +23,7 @@ import { useToast } from "../kit/toast.tsx";
 import { useServices } from "./services.ts";
 
 type Look = "primary" | "secondary" | "link";
-type Size = "small" | "row";
+type Size = "small" | "row" | "setting";
 
 const RUNNER_COMMANDS = {
   start: "ofs start",

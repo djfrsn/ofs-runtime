@@ -1,5 +1,6 @@
 /** Boxes that group: a card, a section with a heading, and a line between two groups. */
 import { type ReactNode, useId } from "react";
+import { addressOf, type Place } from "./place.ts";
 import "./card.css";
 
 /** One thing among others like it. As a `line` it holds a line or two and has less room over them. */
@@ -27,12 +28,19 @@ export function Section(props: {
    * rows reach from edge to edge, with a line between them; what is no row stands in a `Words`.
    */
   readonly look?: "list" | "thing" | "group" | "rows";
+  /**
+   * The room around what a box holds, where a board has less than a box has: `rows` for rows that
+   * have room of their own at the sides, `even` for the same on every side.
+   */
+  readonly inset?: "rows" | "even";
   /** What stands right after the title: how many, or what is so. */
   readonly beside?: ReactNode;
   /** A quieter line under the title. */
   readonly under?: ReactNode;
   /** What stands before the name and its line: the tile of a thing. */
   readonly before?: ReactNode;
+  /** Where the thing is opened: its title, and the tile before it, lead there. */
+  readonly to?: Place;
   /** One quiet line under all of it; as a `sentence` it may wrap, and stands closer. */
   readonly foot?: ReactNode;
   readonly footLook?: "sentence";
@@ -41,12 +49,19 @@ export function Section(props: {
   const { title, name, level = 2, action, look, beside, under } = props;
   const { before, foot, footLook } = props;
   const id = useId();
+  const address = props.to === undefined ? undefined : addressOf(props.to);
   const Heading = `h${level}` as const;
   const named = (
     <div className="kit-section-name">
       <div className="kit-section-line">
         <Heading id={id} className="kit-section-title">
-          {title}
+          {address === undefined ? (
+            title
+          ) : (
+            <a className="kit-section-to" href={address}>
+              {title}
+            </a>
+          )}
         </Heading>
         {beside}
       </div>
@@ -59,13 +74,26 @@ export function Section(props: {
       aria-labelledby={name === undefined ? id : undefined}
       className={look === "group" ? "kit-section" : "kit-box kit-section"}
       data-look={look}
+      data-inset={props.inset}
     >
       <div className="kit-section-head">
         {before === undefined ? (
           named
         ) : (
           <div className="kit-section-lead">
-            {before}
+            {address === undefined ? (
+              before
+            ) : (
+              // The title beside it is the link a keyboard and a screen reader meet.
+              <a
+                className="kit-section-to"
+                href={address}
+                tabIndex={-1}
+                aria-hidden="true"
+              >
+                {before}
+              </a>
+            )}
             {named}
           </div>
         )}

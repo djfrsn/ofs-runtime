@@ -318,7 +318,7 @@ A turn that answers is a `turn.completed` with `kind: answer`. A refused questio
 | `src/exec/protocol.ts` | `parseStageReply`, new `parseAnswerReply` | The two result shapes. |
 | `src/exec/prompts.ts` | `stageProtocol`, new `answerPrompt` and `afterAnswerPrompt` | Tell the stage it may ask; ask the scope's worker; continue the stage with the answer. |
 | `src/exec/position.ts` | `Phase` | A phase `answer` with the question's id and text reference. |
-| `src/exec/events.ts` | `PayloadMap` | The three events. |
+| `src/exec/events/turn.ts` | `TurnPayloadMap` | The three events. |
 | `src/exec/executor.ts` | `stepTurn`, `step`, new `stepAnswer`, `normalizeGates` | Commit the question; run the answer turn; on an answer go back to phase `turn` with the follow-up and the same attempt; on a pass go to phase `wait`; skip the ask gate at completion; leave the ask gate out of `requestable` and reject a `needs_gate` that names it. |
 | `src/model/types.ts` | `TurnKind` | Add `answer`. |
 | `src/exec/rebuild.ts`, `src/exec/log.ts` | `rebuildTaskState`, `renderLogText`, `renderTrace` | The new phase and events. |

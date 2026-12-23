@@ -106,6 +106,12 @@ describe("no answer names a folder of this machine", () => {
       for (const row of (await json<ImproveResponse>(port, report)).proposals) {
         const one = `/api/improve/proposal/${row.id}?factory=${id}`;
         found.push(...(await pathsIn(one)));
+        // Its change as lines and its signals as the log has them.
+        found.push(
+          ...(await pathsIn(
+            `/api/improve/proposal/${row.id}/detail?factory=${id}`,
+          )),
+        );
         const proposal = await json<ImproveProposalResponse>(port, one);
         kinds.add(proposal.proposal.where.kind);
         commands += proposal.bench.commands.length;
@@ -142,6 +148,7 @@ describe("no answer names a folder of this machine", () => {
       found.push(
         ...(await pathsIn(`/api/inbox?factory=${id}&answered=200&days=3660`)),
       );
+      found.push(...(await pathsIn(`/api/factory/${id}/automations`)));
     }
     expect(found).toEqual([]);
   });

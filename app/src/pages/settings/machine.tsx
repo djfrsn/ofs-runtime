@@ -52,7 +52,7 @@ function LocalMachine({ doctor }: Shown) {
               : "Not running"
           }
         />
-        <RunnerButton alive={runner.alive} size="small" />
+        <RunnerButton alive={runner.alive} size="setting" />
       </Setting>
       <Setting
         label="Data directory"
@@ -63,6 +63,7 @@ function LocalMachine({ doctor }: Shown) {
           text={runtime.home === "default" ? "default" : "OFS_HOME"}
         />
         <Off
+          size="setting"
           text="Reveal"
           look="ghost"
           about="opens the folder of the runtime's home"
@@ -216,7 +217,11 @@ const Schedules = () => (
       label="Automations of this factory"
       under="The runner polls them while it runs. On another machine they start off."
     >
-      <Off text="Manage" about="opens the automations of this factory" />
+      <Off
+        size="setting"
+        text="Manage"
+        about="opens the automations of this factory"
+      />
     </Setting>
   </SettingsSection>
 );
@@ -234,7 +239,11 @@ const History = () => (
       label="Clear local history"
       under="Deletes the tasks and their logs. The repository is not touched."
     >
-      <Off text="Clear local history" about="deletes the tasks of this home" />
+      <Off
+        size="setting"
+        text="Clear local history"
+        about="deletes the tasks of this home"
+      />
     </Setting>
   </SettingsSection>
 );

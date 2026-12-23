@@ -15,7 +15,11 @@ The **Dashboard** is the first page of the control room. From top to bottom it h
   after **Change** ([Starting and stopping the runner](#starting-and-stopping-the-runner)); at its end it says whether the page is live
   ("Live · updated just now"), which the top bar says only while it is not.
 - **Inbox**, with how many wait, across every factory: a row for each open gate, failed task and held
-  task, newest first. A row begins with the mark of its state: a yellow square for a task that waits
+  task, newest first. It is everything that waits on a person, which is more than the gates: the
+  **Inbox** page of a factory and `ofs gates` list the open gates alone, the same ones as here
+  (`test/ui/waits-on-a-person.test.ts`), so on a machine with failed tasks and no open gate this
+  list has rows and the page's **Open** tab has none. A failed task that a person finished by hand
+  (`ofs resolve`) waits on nobody and has no row; it stays on the Tasks page as "Failed, resolved". A row begins with the mark of its state: a yellow square for a task that waits
   on you, a lock on a tile for a held one, a red cross for a failed one. Then it has the task's name
   alone (its ticket key when it has no name, the first line of its request when it has neither; the
   name, the key and the id are the title of the name), and its state in words, without a second mark:

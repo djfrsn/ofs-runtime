@@ -22,7 +22,12 @@ const PARTS: DrawnSection = {
 const HEAD: DrawnSection = {
   id: "worker-head",
   surfaces: ["window"],
-  states: ["The head of a worker", "The head of a worker, long text"],
+  states: [
+    "The head of a list, its sentence as a lead",
+    "The head of a worker",
+    "The head of a worker, long text",
+    "The views of a worker, under its head",
+  ],
 };
 
 /** `workers.test.ts` has what is drawn there. */
@@ -40,6 +45,7 @@ const PAGE: DrawnSection = {
     "One worker, its file",
     "One worker, its tasks",
     "A worker whose file has a warning",
+    "A worker none of whose tasks was completed with a cost",
     "A shared worker, which has no file here",
     "A worker on no stage, whose file is not shown",
     "One worker, long names",

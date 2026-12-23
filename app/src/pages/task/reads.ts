@@ -258,7 +258,7 @@ export const taskQuery = (ask: Ask, factory: string, id: string) =>
  */
 export const blueprintQuery = (ask: Ask, factory: string) =>
   queryOptions({
-    queryKey: ["blueprint", factory],
+    queryKey: ["task", "blueprint", factory],
     queryFn: async () => {
       const reply = await ask(`/api/factory/${encodeURIComponent(factory)}`);
       if (!reply.ok) return null;

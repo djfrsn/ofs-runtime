@@ -5,9 +5,9 @@ Hand work to your software factory (a factory written in the Open Factory Spec a
 or what is waiting for you. The plugin adds the `ofs` MCP server (start a task, read tasks, gates
 and logs) and a skill that teaches Claude how to use it.
 
-Claude can start tasks and read state. It cannot answer a gate, cancel or retry a task, or
-register a factory: you do those in your own terminal (`ofs answer`, `ofs cancel`, `ofs retry`,
-`ofs accept`, `ofs register`).
+Claude can start tasks and read state. It cannot answer a gate, cancel or retry a task, write
+to a running one, or register a factory: you do those in your own terminal (`ofs answer`,
+`ofs cancel`, `ofs retry`, `ofs say`, `ofs accept`, `ofs register`).
 
 Install in Claude Code:
 
