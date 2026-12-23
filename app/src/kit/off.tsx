@@ -15,7 +15,7 @@ export const Off = (props: {
   /** `full` is a button of a page's head. */
   readonly size?: "small" | "full";
   /** Before the text. */
-  readonly icon?: "add" | "outside" | "clock" | "pencil";
+  readonly icon?: "add" | "outside" | "clock" | "pencil" | "play" | "code";
   /** After the text: it would open a list. */
   readonly after?: "open";
 }) => (
