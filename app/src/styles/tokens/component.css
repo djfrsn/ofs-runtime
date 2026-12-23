@@ -123,6 +123,7 @@
   --ofs-size-inspector-row: 40px;
   /* The paper on a canvas that has no drawing: as wide as a line reads well. */
   --ofs-size-sheet: 640px;
+  --ofs-size-notice: 720px;
 
   /* A row of what waits, from one to the next; the mark before it; a banner in a card. */
   --ofs-size-wait: 50px;

@@ -305,7 +305,15 @@ test("files that do not validate: no drawing, what is wrong, and the command tha
   await open("invalid-files");
   expect(within(main()).queryByRole("group")).toBeNull();
   const text = main().textContent ?? "";
-  expect(text).toContain("The factory's files do not validate");
+  expect(text).toContain("This blueprint can't be drawn");
+  expect(text).toMatch(/The factory's files have \d+ errors?\./);
+  expect(text).toMatch(/Errors\d/);
+  for (const name of ["Validate again", "Open in editor"])
+    expect(
+      within(main())
+        .getByRole("button", { name: new RegExp(`^${name} ?: not built yet$`) })
+        .getAttribute("aria-disabled"),
+    ).toBe("true");
   expect(text).toContain("ofs validate .");
   expect(text).toContain("blueprint.transition.unknown-stage");
   expect(text).toContain("factory.yaml /blueprint/stages/review/to/0");

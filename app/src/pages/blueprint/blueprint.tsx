@@ -5,18 +5,30 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { Button } from "../../kit/button.tsx";
+import {
+  CanvasNotice,
+  NoticeCard,
+  NoticeFinding,
+  NoticeRows,
+} from "../../kit/canvas-notice.tsx";
 import { Command } from "../../kit/command.tsx";
 import { LoadingWord, Unavailable } from "../../kit/data-state.tsx";
 import { Diagram, DiagramButton } from "../../kit/diagram.tsx";
 import { CanvasPaper, Filled, Workspace } from "../../kit/inspector.tsx";
-import { Heading, Text } from "../../kit/text.tsx";
+import { Tooltip } from "../../kit/tooltip.tsx";
 import { pageAddress } from "../../shell/address.ts";
 import { useServices } from "../../shell/services.ts";
 import { layoutBlueprint } from "./layout/layout.ts";
-import { diagramOf } from "./model.ts";
-import { Problems, ToFix } from "./pane-parts.tsx";
+import { diagramOf, plural } from "./model.ts";
+import { ToFix, toFixCount } from "./pane-parts.tsx";
 import { Pane } from "./panes.tsx";
-import { type FactoryMapData, liveQuery, mapQuery } from "./reads.ts";
+import {
+  type DiagnosticData,
+  type FactoryMapData,
+  liveQuery,
+  mapQuery,
+} from "./reads.ts";
 
 /** The page takes the whole page area: the canvas reaches its edges. */
 export const fill = true;
@@ -34,20 +46,69 @@ export const addressOf = (factory: string, chosen: string | undefined) => {
     : `${page}?at=${encodeURIComponent(chosen)}`;
 };
 
+/** A button of the design that is not built: at its place, and off. */
+const Later = (props: {
+  readonly text: string;
+  readonly look: "primary" | "secondary";
+}) => (
+  <Tooltip text="Not built yet">
+    <Button look={props.look} aria-disabled>
+      {props.text}
+      <span className="kit-spoken">: not built yet</span>
+    </Button>
+  </Tooltip>
+);
+
 /** In place of the drawing when the factory's files give none. */
 function NoBlueprint({ map }: { readonly map: FactoryMapData }) {
-  return (
-    <CanvasPaper>
-      <Heading
-        level={2}
-        look="card"
-        text="The factory's files do not validate"
+  const errors = map.diagnostics.filter((one) => one.severity === "error");
+  const warnings = map.diagnostics.filter((one) => one.severity !== "error");
+  const rows = (list: readonly DiagnosticData[]) =>
+    list.map((one) => (
+      <NoticeFinding
+        key={`${one.code} ${one.file} ${one.pointer} ${one.message}`}
+        grave={one.severity === "error"}
+        where={[one.file, one.pointer].filter(Boolean).join(" ")}
+        message={one.message}
+        code={one.code}
       />
-      <Text text="So there is no blueprint to draw, and no task of this factory can start. Put right what is listed here, then check the files with this command, in the factory's folder. The page reads them again when it is opened." />
-      <Command command="ofs validate ." />
-      <Problems list={map.diagnostics} />
-      <ToFix map={map} />
-    </CanvasPaper>
+    ));
+  return (
+    <CanvasNotice
+      icon="blueprint"
+      title="This blueprint can't be drawn"
+      text={`The factory's files have ${plural(errors.length, "error")}. Put them right in your editor; the page reads the files again when it is opened. No task of this factory can start until then.`}
+      actions={
+        <>
+          <Later text="Validate again" look="secondary" />
+          <Later text="Open in editor" look="primary" />
+        </>
+      }
+      note={
+        <>
+          Check the files with this command, in the factory's folder.
+          <Command command="ofs validate ." />
+        </>
+      }
+    >
+      {errors.length > 0 && (
+        <NoticeCard title="Errors" count={errors.length}>
+          {rows(errors)}
+        </NoticeCard>
+      )}
+      {warnings.length > 0 && (
+        <NoticeCard title="Warnings" count={warnings.length}>
+          {rows(warnings)}
+        </NoticeCard>
+      )}
+      {toFixCount(map) > 0 && (
+        <NoticeCard title="To fix on this machine" count={toFixCount(map)}>
+          <NoticeRows>
+            <ToFix map={map} />
+          </NoticeRows>
+        </NoticeCard>
+      )}
+    </CanvasNotice>
   );
 }
 

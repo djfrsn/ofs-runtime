@@ -1,0 +1,132 @@
+/* On the canvas in place of a drawing that cannot be made. */
+
+.kit-canvas-notice {
+  display: grid;
+  overflow: auto;
+  min-width: 0;
+  min-height: 0;
+  align-content: start;
+  padding: var(--ofs-pad-canvas);
+  background: var(--ofs-surface-canvas);
+  gap: var(--ofs-space-6);
+  justify-items: center;
+}
+
+.kit-canvas-notice-head {
+  display: grid;
+  max-width: var(--ofs-size-sheet);
+  padding-top: var(--ofs-space-8);
+  gap: var(--ofs-space-2);
+  justify-items: center;
+  text-align: center;
+}
+
+.kit-canvas-notice-tile {
+  display: inline-flex;
+  width: var(--ofs-size-button-large);
+  height: var(--ofs-size-button-large);
+  align-items: center;
+  justify-content: center;
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-lg);
+  margin-bottom: var(--ofs-space-2);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-700);
+}
+
+.kit-canvas-notice-title {
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-group-title);
+}
+
+.kit-canvas-notice-text {
+  margin: 0;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+}
+
+.kit-canvas-notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: var(--ofs-space-2);
+  gap: var(--ofs-space-2);
+}
+
+.kit-canvas-notice-note {
+  display: grid;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-micro);
+  gap: var(--ofs-space-2);
+  justify-items: center;
+}
+
+.kit-canvas-notice-cards {
+  display: grid;
+  width: 100%;
+  max-width: var(--ofs-size-notice);
+  gap: var(--ofs-space-4);
+}
+
+.kit-notice-card {
+  overflow: hidden;
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+}
+
+.kit-notice-card-head {
+  display: flex;
+  align-items: baseline;
+  padding: var(--ofs-space-3) var(--ofs-space-4);
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-label);
+  font-weight: var(--ofs-text-card-title-weight);
+  gap: var(--ofs-space-2);
+}
+
+.kit-notice-card-count {
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-micro);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.kit-notice-row {
+  display: flex;
+  align-items: flex-start;
+  padding: var(--ofs-space-4);
+  border-top: var(--ofs-border-width) solid var(--ofs-line-row);
+  gap: var(--ofs-space-3);
+}
+
+.kit-notice-rows {
+  padding: var(--ofs-space-2) var(--ofs-space-3) var(--ofs-space-3);
+  border-top: var(--ofs-border-width) solid var(--ofs-line-row);
+}
+
+.kit-notice-words {
+  display: grid;
+  min-width: 0;
+  gap: var(--ofs-space-1);
+}
+
+.kit-notice-where {
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-note);
+  overflow-wrap: anywhere;
+}
+
+.kit-notice-message {
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.kit-notice-code {
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-mono-micro);
+  overflow-wrap: anywhere;
+}
