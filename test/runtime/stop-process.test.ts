@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { stringify } from "yaml";
 import type { OfsEvent } from "../../src/exec/events.js";
 import { registerFactory } from "../../src/registry/registry.js";
+import { readControlRoomState } from "../../src/runtime/control-room-state.js";
 import { openRuntime } from "../../src/runtime/runtime.js";
 import { fileWritten } from "../harness/fixtures/mock-until.js";
 import { alive, mockAdapter } from "../harness/helpers.js";
@@ -79,6 +80,18 @@ class Ofs {
 
   kill(): void {
     this.child.kill("SIGKILL");
+  }
+}
+
+/** Waits until nothing answers on the port. */
+async function gone(port: number): Promise<void> {
+  for (;;) {
+    const answered = await http(port, "/api/tasks").then(
+      () => true,
+      () => false,
+    );
+    if (!answered) return;
+    await new Promise((r) => setTimeout(r, 10));
   }
 }
 
@@ -268,7 +281,9 @@ describe("stopping a real runtime process", () => {
     expect(stop.out).toContain(`(pid ${restart.pid}) stopped`);
     expect(await restart.exited, restart.out).toBe(0);
   });
+});
 
+describe("stopping a real runtime process that serves the control room", () => {
   it("ofs start --serve: quit at once, the page goes with the runner, and the next one goes on with the task and serves again", async () => {
     const held = await heldTask();
     const start = ofs(held.home, "start", "--serve", "--port", "0");
@@ -284,7 +299,8 @@ describe("stopping a real runtime process", () => {
     const stop = ofs(held.home, "stop", "--now");
     expect(await stop.exited, stop.out).toBe(0);
     expect(await start.exited, start.out).toBe(130);
-    await expect(http(port, "/api/tasks")).rejects.toThrow();
+    // The server is a process of its own: it ends when it finds its runner gone.
+    await gone(port);
 
     writeFileSync(held.go, "");
     const next = ofs(held.home, "restart", "--serve", "--port", "0");
@@ -303,5 +319,30 @@ describe("stopping a real runtime process", () => {
     expect(next.out).toMatch(
       /runner stopped: 1 run, 0 with errors\ncontrol room stopped\n$/,
     );
+  });
+
+  it("ofs start --serve: a runner that is killed takes its server with it, and the port is free", async () => {
+    const held = await heldTask();
+    const start = ofs(held.home, "start", "--serve", "--port", "0");
+    await fileWritten(`${held.go}.asked`);
+    const port = Number(
+      /control room: http:\/\/127\.0\.0\.1:(\d+)\//.exec(start.out)?.[1],
+    );
+    const server = present(
+      readControlRoomState(personEnv({ OFS_HOME: held.home }))?.pid,
+      "the server's process",
+    );
+    expect(server).not.toBe(start.pid);
+    expect(alive(server)).toBe(true);
+    expect((await http(port, "/api/tasks")).status).toBe(200);
+
+    start.kill();
+    await start.exited;
+    await gone(port);
+    while (alive(server)) await new Promise((r) => setTimeout(r, 10));
+    // What the dead runner wrote about its server is read as nothing.
+    expect(
+      readControlRoomState(personEnv({ OFS_HOME: held.home })),
+    ).toBeUndefined();
   });
 });

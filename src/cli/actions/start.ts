@@ -3,7 +3,8 @@ import { runStartLoop } from "../../runtime/start.js";
 import type { CliContext } from "../context.js";
 import { EXIT } from "../exit.js";
 import { withRuntime } from "../shared.js";
-import type { ServeFlags, ServePlan, Serving } from "./serve.js";
+import type { ServeFlags, ServePlan } from "./serve.js";
+import type { Supervised } from "./supervise.js";
 
 export interface StartFlags extends ServeFlags {
   drain?: boolean;
@@ -37,19 +38,21 @@ export async function servePlan(
 }
 
 /**
- * The control room of `--serve`, started before the runtime is opened: a port that is taken ends
- * the command with nothing running. `null` when it could not start.
+ * The control room of `--serve`: a process of its own that the runner supervises, started before
+ * the runtime is opened, so a port that is taken ends the command with nothing running. `null`
+ * when it could not start.
  */
 async function controlRoom(
   context: CliContext,
   plan: ServePlan,
-): Promise<Serving | null> {
+): Promise<Supervised | null> {
   try {
-    const { serveControlRoom } = await import("./serve.js");
-    const room = await serveControlRoom(
-      plan,
-      context.options.env ?? process.env,
-    );
+    const { superviseControlRoom } = await import("./supervise.js");
+    const room = await superviseControlRoom(plan, {
+      env: context.options.env ?? process.env,
+      log: (line) => context.io.stdout(`${line}\n`),
+      supervision: context.options.serve,
+    });
     context.io.stdout(
       `control room: ${room.url}${plan.access === undefined ? "" : " (answers only with the access token)"}\n`,
     );
@@ -73,7 +76,10 @@ export async function startAction(
     // The page is served until the last running step has ended, and no longer.
     if (room !== undefined) {
       await room.close();
-      context.io.stdout("control room stopped\n");
+      const again = room.restarts();
+      context.io.stdout(
+        `control room stopped${again === 0 ? "" : ` (the runner started it again ${again} time${again === 1 ? "" : "s"})`}\n`,
+      );
     }
   }
 }

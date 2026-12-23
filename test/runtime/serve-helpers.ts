@@ -7,6 +7,7 @@ import type { CliOptions } from "../../src/cli/context.js";
 import { runCli } from "../../src/cli/program.js";
 import { FakeAgent, scriptTable } from "../../src/exec/fake-agent.js";
 import { registerFactory } from "../../src/registry/registry.js";
+import { useBuiltCli } from "../helpers/built-cli.js";
 import { http } from "../ui/helpers.js";
 import {
   cli,
@@ -17,7 +18,16 @@ import {
   writeFactory,
 } from "./helpers.js";
 
-const temp = useTemp();
+/**
+ * The tests' folders. They are made here, before the hook below that stops what a test left
+ * running: hooks run last-registered first, so a runner is stopped before its home is removed.
+ * Windows refuses to remove a folder whose files a process still holds open.
+ */
+export const temp = useTemp();
+const built = useBuiltCli("modules");
+
+/** The built CLI entry the tests' servers run from. */
+export const builtEntry = () => built.entry();
 
 /** A promise and the function that settles it. */
 function latch() {
@@ -59,6 +69,8 @@ export class Started {
     options: {
       env?: NodeJS.ProcessEnv;
       driverFactory?: NonNullable<CliOptions["runtime"]>["driverFactory"];
+      /** The CLI entry the server's process is started from. Default: the built one. */
+      entry?: string;
     } = {},
   ) {
     this.done = runCli(
@@ -70,6 +82,12 @@ export class Started {
       {
         env: personEnv({ ...options.env, OFS_HOME: home }),
         interactive: true,
+        // The server is a process of its own: started from a build, restarted without the real waits.
+        serve: {
+          entry: options.entry ?? built.entry(),
+          firstMs: 20,
+          capMs: 80,
+        },
         runtime: {
           pollMs: 20,
           ...(options.driverFactory && {
@@ -131,6 +149,17 @@ export async function interrupt(started: Started): Promise<number> {
   forget(started);
   process.emit("SIGTERM", "SIGTERM");
   return started.done;
+}
+
+/** `ofs start` run to its end in this process. */
+export async function finished(
+  args: string[],
+  home: string,
+  options: ConstructorParameters<typeof Started>[2] = {},
+): Promise<{ code: number; out: string; err: string }> {
+  const started = new Started(args, home, options);
+  const code = await started.done;
+  return { code, out: started.out, err: started.err };
 }
 
 /** Whether anything accepts a connection on the port. */

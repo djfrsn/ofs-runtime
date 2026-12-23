@@ -86,7 +86,8 @@ describe("import graph of the control room", () => {
       ...files(join(SRC, "ui/server"), /\.ts$/),
       ...files(join(SRC, "app/server"), /\.ts$/),
       join(SRC, "cli/commands/ui.ts"),
-      // What `ofs start --serve` adds to the runner's process: the server, and nothing of the runner.
+      // The process `ofs start --serve` runs the server in: the server, and nothing of the runner.
+      join(SRC, "cli/actions/control-room.ts"),
       join(SRC, "cli/actions/serve.ts"),
     ];
     expect(entries.length).toBeGreaterThanOrEqual(8);

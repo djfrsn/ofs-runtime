@@ -9,10 +9,9 @@ import { createServer } from "node:net";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { http } from "../ui/helpers.js";
-import { cli, fakeDrivers, useTemp } from "./helpers.js";
-import { interrupt, listening, queued, start } from "./serve-helpers.js";
+import { cli, fakeDrivers } from "./helpers.js";
+import { interrupt, listening, queued, start, temp } from "./serve-helpers.js";
 
-const temp = useTemp();
 const ACCESS_DIGEST = "OFS_ACCESS_TOKEN_SHA256";
 const token = randomBytes(32).toString("hex");
 const digest = createHash("sha256").update(token).digest("hex");
@@ -46,7 +45,7 @@ describe("ofs start --serve --host: a server other machines reach", () => {
         );
         expect(refused.code, host).toBe(2);
         expect(refused.err).toBe(
-          `error: --host ${host}: a control room that other machines can reach does not start without access control; set ${ACCESS_DIGEST} to the SHA-256 of an access token (docs/ui.md, "One process, and a hosted one")\n`,
+          `error: --host ${host}: a control room that other machines can reach does not start without access control; set ${ACCESS_DIGEST} to the SHA-256 of an access token (docs/ui.md, "One command, and a hosted one")\n`,
         );
         expect(refused.out).toBe("");
         expect(readdirSync(home)).toEqual([]);

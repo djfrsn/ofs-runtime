@@ -1,11 +1,12 @@
 /**
- * `ofs start --serve`: the control room's server in the runner's own process, so that one process
- * runs the tasks and shows them (docs/design/direction.md, "The processes").
+ * `ofs start --serve`: what the control room's server is started with, checked, and the server
+ * itself (docs/design/direction.md, "The processes"). The runner's process uses `planServe`
+ * alone, to refuse before anything is opened; the server runs in a process of its own
+ * (`control-room.ts`), which the runner supervises (`supervise.ts`).
  *
- * The two stay what they are. The server is the one of `ofs ui --next` and still opens
- * `$OFS_HOME` read-only through `ReadHome`, beside the runner's own stores: sharing a process
- * gives it nothing it may write and no module that runs a task (`test/ui/imports.test.ts`). This
- * module and `start.ts` are the only ones that know both.
+ * The server is the one of `ofs ui --next` and opens `$OFS_HOME` read-only through `ReadHome`.
+ * Nothing here reaches a module that runs a task (`test/ui/imports.test.ts`), and since the
+ * server has its own process that rule is a process boundary too.
  */
 import {
   ACCESS_DIGEST,
@@ -72,7 +73,7 @@ export function planServe(
     checkNetwork(opts.host, access);
   } catch (error) {
     throw new Error(
-      `${error instanceof Error ? error.message : String(error)}; set ${ACCESS_DIGEST} to the SHA-256 of an access token (docs/ui.md, "One process, and a hosted one")`,
+      `${error instanceof Error ? error.message : String(error)}; set ${ACCESS_DIGEST} to the SHA-256 of an access token (docs/ui.md, "One command, and a hosted one")`,
       { cause: error },
     );
   }

@@ -198,6 +198,10 @@ itself uses), with the `gh auth login` command when it is not
 started with `ofs run --onto` gets a line `<factory> stacks` as well: whether the `gh stack`
 extension a stacked delivery needs is installed, with the `gh extension install github/gh-stack`
 command when it is not ([`delivery.md`](delivery.md#the-stack)).
+While a runner started with `ofs start --serve` is running there is a line `control room`: where
+it is served and by which process, how often the runner started it again, and when and why it last
+stopped. It is a warning while the server is down and the runner is waiting to start it again;
+the tasks go on meanwhile.
 
 For each **identity** a factory names — a delivering stage's `x-ofs.deliver.as`
 ([`delivery.md`](delivery.md#the-identity-a-delivery-acts-as)) and a review stage's
@@ -628,14 +632,24 @@ runner stopped: 2 runs, 0 with errors
 
 What is armed and what it did: [`ofs triggers`](#ofs-triggers-automation---factory-f---limit-n---failed---json).
 
-**`--serve`** also serves the new control room ([`ofs ui --next`](#ofs-ui---port-n---no-open---theme-filecss---next---host-address))
-from this process, so that one process runs the tasks and shows them
-([`ui.md`](ui.md#one-process-and-a-hosted-one)). It listens on `127.0.0.1` (and `[::1]`) at port
+**`--serve`** also serves the new control room ([`ofs ui --next`](#ofs-ui---port-n---no-open---theme-filecss---next---host-address)),
+so that one command runs the tasks and shows them
+([`ui.md`](ui.md#one-command-and-a-hosted-one)). It listens on `127.0.0.1` (and `[::1]`) at port
 7419, or at `--port <n>` (`0` picks a free one), prints the address and opens no browser. The
 server is started first: a port in use or an option that is refused ends the command with exit
 code 2 and no runner. It reads `$OFS_HOME` as `ofs ui` does, read-only, and answers until the
 runner has stopped: after Ctrl-C or `ofs stop` the page stays up while the running steps end.
 `--port` and `--host` without `--serve` are refused.
+
+The server runs in a process of its own, which the runner starts and watches
+([`ofs control-room`](#ofs-control-room---port-n---host-address)). Whatever ends that process, the
+runner and its tasks go on, and the runner starts the server again on the same port: after 1
+second, then 2, 4, 8, 16, and every 30 seconds from then on, for as long as the runner lives. A
+server that has served for 30 seconds starts the waits over. Each stop is a line of the runner's
+output, and [`ofs doctor`](#ofs-doctor---no-sessions---offline---json) says how often the server
+was started again and why it last stopped. The server's process ends when the runner stops, and
+by itself when the runner is gone (killed, for one): it does not stay
+behind holding the port.
 
 `--host <address>` names the one address or host name other machines reach the server by. With
 this machine's own (`127.0.0.1`, `::1`, `localhost`) nothing changes. With any other, the server
@@ -649,9 +663,11 @@ name. The runtime is never given the token itself.
 $ ofs start --serve
 control room: http://127.0.0.1:7419/
 runner started: 2 factories, up to 2 tasks at a time
+control room stopped (ended by SIGKILL); the runner goes on, and starts it again in 1 s (restart 1)
+control room: http://127.0.0.1:7419/ (back after restart 1)
 
 $ ofs start --serve --host 10.0.0.5
-error: --host 10.0.0.5: a control room that other machines can reach does not start without access control; set OFS_ACCESS_TOKEN_SHA256 to the SHA-256 of an access token (docs/ui.md, "One process, and a hosted one")
+error: --host 10.0.0.5: a control room that other machines can reach does not start without access control; set OFS_ACCESS_TOKEN_SHA256 to the SHA-256 of an access token (docs/ui.md, "One command, and a hosted one")
 
 $ token=$(openssl rand -hex 32)      # keep it; give it to the people who may read
 $ OFS_ACCESS_TOKEN_SHA256=$(printf %s "$token" | shasum -a 256 | cut -d' ' -f1) ofs start --serve --host 10.0.0.5
@@ -1646,6 +1662,15 @@ error: --theme missing.css: cannot be read
 $ ofs ui --next --theme square.css
 error: --theme square.css: line 3: --ofs-radius-md is not a colour token; a theme sets colours only
 ```
+
+### `ofs control-room [--port <n>] [--host <address>]`
+
+Not a command to run by hand, and not listed by `ofs --help`: the control room's server as the
+process that [`ofs start --serve`](#ofs-start---drain---serve---port-n---host-address) starts and
+supervises. It checks its options as `ofs start --serve` does (a `--host` that other machines
+reach is refused without `OFS_ACCESS_TOKEN_SHA256`), prints its address once it listens, and serves
+until its standard input closes, which is how the runner stops it and how it learns that the
+runner is gone. Ctrl-C does not end it. Exit code 2 when it cannot start.
 
 ### `ofs view check <file> [--json]`
 

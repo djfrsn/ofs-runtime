@@ -41,3 +41,27 @@ export const uiCommand: CliCommand = {
       });
   },
 };
+
+/**
+ * `ofs control-room [--port <n>] [--host <address>]`: the control room's server as the child
+ * process `ofs start --serve` supervises. Not a command a person runs: `ofs ui` and
+ * `ofs start --serve` are. Declared here so that registering it loads no module of its own
+ * (`test/cli/startup.test.ts`); like `ofs ui`, it reaches no module that runs a task.
+ */
+export const controlRoomCommand: CliCommand = {
+  register(program, context) {
+    program
+      .command("control-room", { hidden: true })
+      .description(
+        "The control room's server as ofs start --serve runs it; serves until its input closes",
+      )
+      .option("--port <n>", "the port")
+      .option("--host <address>", "the address other machines reach it by")
+      .action(async (opts: { port?: string; host?: string }) => {
+        const { controlRoomAction } = await import(
+          "../actions/control-room.js"
+        );
+        await controlRoomAction(context, opts);
+      });
+  },
+};

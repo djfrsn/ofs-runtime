@@ -12,17 +12,17 @@ import { z } from "zod";
 import { openRuntime } from "../../src/runtime/runtime.js";
 import { SECURITY_HEADERS } from "../../src/ui/server/http.js";
 import { http } from "../ui/helpers.js";
-import { cli, parseJson, personEnv, useTemp } from "./helpers.js";
+import { cli, parseJson, personEnv } from "./helpers.js";
 import {
+  finished,
   forget,
   heldAgent,
   interrupt,
   listening,
   queued,
   start,
+  temp,
 } from "./serve-helpers.js";
-
-const temp = useTemp();
 
 const taskList = z.object({
   tasks: z.array(z.object({ id: z.string(), status: z.string() })),
@@ -63,8 +63,7 @@ describe("ofs start --serve: one process", () => {
     expect(await listening(port)).toBe(false);
 
     // The lock was given up and the task goes on where it was: its turn is not run again.
-    const next = await cli(["start", "--serve", "--port", "0", "--drain"], {
-      home,
+    const next = await finished(["--serve", "--port", "0", "--drain"], home, {
       driverFactory: heldAgent().factory,
     });
     expect(next.code, next.err).toBe(0);
@@ -172,11 +171,9 @@ describe("ofs start --serve: when one of the two cannot start", () => {
     const address = blocker.address();
     if (!(address instanceof Object)) throw new Error("not listening");
     try {
-      const busy = await cli(
-        ["start", "--serve", "--port", `${address.port}`],
-        {
-          home,
-        },
+      const busy = await finished(
+        ["--serve", "--port", `${address.port}`],
+        home,
       );
       expect(busy.code).toBe(2);
       expect(busy.err).toContain(`port ${address.port} on 127.0.0.1 is in use`);
@@ -192,7 +189,7 @@ describe("ofs start --serve: when one of the two cannot start", () => {
     const other = openRuntime({ env: personEnv({ OFS_HOME: home }) });
     const lock = other.machine.acquireRuntimeLock();
     try {
-      const second = await cli(["start", "--serve", "--port", "0"], { home });
+      const second = await finished(["--serve", "--port", "0"], home);
       expect(second.code).toBe(2);
       expect(second.err).toContain("another runner");
       const port = Number(/127\.0\.0\.1:(\d+)/.exec(second.out)?.[1]);

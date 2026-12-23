@@ -17,6 +17,9 @@
  *   ... one task running      as before, and a second task whose turn the agent holds open. The
  *                             agent is a child process, and its memory is not the runner's
  *
+ * `ofs start --serve` is two processes: the runner, and the server it supervises. Their resident
+ * sizes are read separately and added; the heap is the runner's.
+ *
  * After `--idle` seconds it reads the process's resident set size from `ps`, and then its heap
  * and its resident size once more from inside: a preload given to that one process (`--import`,
  * never `NODE_OPTIONS`, which its children would inherit) runs a full collection and writes
@@ -180,6 +183,24 @@ function residentMb(pid) {
   return (Number(ps.stdout.trim()) * 1024) / MB;
 }
 
+/** The control room's process under a runner started with `--serve`, as the runner wrote it for `ofs doctor`. */
+function serverPid(home) {
+  try {
+    return JSON.parse(readFileSync(join(home, "control-room.json"), "utf8"))
+      .pid;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The resident size of the command's process, and of the server's process beside it. */
+function resident(pid, home) {
+  const server = serverPid(home);
+  const own = residentMb(pid);
+  const other = server === undefined ? 0 : residentMb(server);
+  return { own, other, both: own + other };
+}
+
 /** Starts one command, does `during` with the address it printed, waits, and reads its memory. */
 async function measure(dir, home, args, during) {
   const report = join(dir, `usage-${Date.now()}.json`);
@@ -214,10 +235,10 @@ process.on("SIGUSR2", () => {
     const series = [];
     for (const at of earlier) {
       await sleep(began + at * 1000 - Date.now());
-      series.push(residentMb(child.pid));
+      series.push(resident(child.pid, home).both);
     }
     await sleep(began + idleSeconds * 1000 - Date.now());
-    const rss = residentMb(child.pid);
+    const { own, other, both: rss } = resident(child.pid, home);
     child.kill("SIGUSR2");
     await written(report);
     await sleep(50);
@@ -225,6 +246,8 @@ process.on("SIGUSR2", () => {
     await done?.();
     return {
       rss,
+      own,
+      other,
       series,
       rssCollected: usage.rss / MB,
       heapUsed: usage.heapUsed / MB,
@@ -341,7 +364,7 @@ try {
           .join("  ")}`,
       );
     console.log(
-      `  resident ${cell(samples, "rss")}  after a collection ${cell(samples, "rssCollected")}  heap used ${cell(samples, "heapUsed")}  heap total ${cell(samples, "heapTotal")}  external ${cell(samples, "external")}`,
+      `  resident ${cell(samples, "rss")} = the command ${cell(samples, "own")} + its server's process ${cell(samples, "other")}  the command after a collection ${cell(samples, "rssCollected")}  heap used ${cell(samples, "heapUsed")}  heap total ${cell(samples, "heapTotal")}  external ${cell(samples, "external")}`,
     );
   }
 } finally {

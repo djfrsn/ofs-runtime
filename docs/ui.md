@@ -1197,7 +1197,7 @@ The control room is a read-only window for the person at this computer. What it 
 - **Listens on loopback only**: `127.0.0.1`, and `[::1]` when the machine has it. `ofs ui` has no
   option to listen on another address: `ofs ui --next --host <address>` refuses every other one.
   The one way to another address is `ofs start --serve --host`, which does not start without
-  access control ([One process, and a hosted one](#one-process-and-a-hosted-one)).
+  access control ([One command, and a hosted one](#one-command-and-a-hosted-one)).
 - **Refuses any other Host** with 403: only `127.0.0.1:<port>`, `localhost:<port>` and
   `[::1]:<port>` are served. This blocks DNS-rebinding pages from reading it.
 - **Answers only GET.** Any other method gets 405 with `Allow: GET`. No route changes state; the
@@ -1278,26 +1278,45 @@ What it does **not** protect against:
 - **Secrets in the log.** The page shows what the log holds. If an agent printed a secret, it is
   on the page.
 
-## One process, and a hosted one
+## One command, and a hosted one
 
 ```sh
-ofs start --serve                      # the runner and the new control room, one process, on 127.0.0.1
+ofs start --serve                      # the runner and the new control room, one command, on 127.0.0.1
 ofs start --serve --host 10.0.0.5      # refused unless OFS_ACCESS_TOKEN_SHA256 is set
 ```
 
-`ofs start --serve` runs the runner and the server of `ofs ui --next` in one process
-([`cli.md`](cli.md#ofs-start---drain---serve---port-n---host-address)). It is the proof of two
-rows of [the direction](design/direction.md#decisions): one process, and a hosted mode that
-refuses to start open (decisions D-hosted-proof-1 to D-hosted-proof-4). Sign-in and roles are
-not built.
+`ofs start --serve` runs the runner and the server of `ofs ui --next` with one command, one lock
+and one stop ([`cli.md`](cli.md#ofs-start---drain---serve---port-n---host-address)). It is the
+proof of two rows of [the direction](design/direction.md#decisions): the runner and the server
+together, and a hosted mode that refuses to start open (decisions D-hosted-proof-1 to
+D-hosted-proof-4). Sign-in and roles are not built.
 
-**The two stay what they are.** The server still opens `$OFS_HOME` read-only, through its own
-handles beside the runner's, and its import graph still reaches nothing that runs a task or
-answers a gate: sharing a process gives it no way to act. One signal, or `ofs stop`, ends both:
-the runner after its running steps, the server after the runner, so the page shows the steps
-ending. What it costs in memory is in [Results of the proof](design/proof-results.md#one-process).
-What one process costs in robustness: an error that ends the server's process ends the runner
-with it, and the tasks go on at the next start from their last committed step, as after any stop.
+**Two processes, one of them in charge.** The server runs in a process of its own
+(`ofs control-room`), which the runner starts and supervises (`src/cli/actions/supervise.ts`):
+
+- **Nothing in the server can end the runner or a task.** The runner loads none of the server's
+  code. When the server's process ends, for any reason, the runner writes a line, goes on with its
+  tasks and starts the server again on the same port: after 1 second, then 2, 4, 8, 16, and every
+  30 seconds from then on. It never gives up while it lives. A page that was open loses its event
+  stream and reconnects.
+- **The runner says what happened.** Each stop is a line of its output with the reason (the
+  server's own error, or how its process ended), and `ofs doctor` has a line `control room`: where
+  it is served, how often it was started again, and when and why it last stopped; a warning while
+  it is down. The runner keeps this in `$OFS_HOME/control-room.json` while it runs. It is working
+  data, not a record: no event is written for a restart.
+- **The server ends with the runner.** One signal, or `ofs stop`, ends both: the runner after its
+  running steps, the server after the runner, so the page shows the steps ending. The runner stops
+  the server by closing its input, and the server also ends by itself when the runner is gone,
+  however it went: no server is left holding the port.
+- **The server cannot act, twice over.** Its import graph reaches nothing that runs a task or
+  answers a gate (`test/ui/imports.test.ts`), and now its process holds no runner either: the
+  rule is a process boundary as well as a rule about imports. It still opens `$OFS_HOME`
+  read-only.
+
+What the second process costs in memory is in
+[Results of the proof](design/proof-results.md#one-command-two-processes). The owner chose it:
+the first build put both in one process, where an error in the server ended the runner, and that
+trade of reliability for memory was refused.
 
 **A server other machines reach** is one started with `--host <address>` where the address is not
 this machine's own. Three things then hold, each in the server itself and not only in the command:
@@ -1331,7 +1350,7 @@ One token is one identity: it names no person and has no role.
 
 ### The rules, and what holds each
 
-The server in the combined process is the one function `ofs ui --next` starts
+The server that `ofs start --serve` supervises is the one function `ofs ui --next` starts
 (`startAppServer`), so a rule held for one is held for both. Every file of `test/ui/` runs
 against that server (the `next-server` project of `vitest.config.ts`);
 `test/runtime/serve.test.ts` asks the server of a running `ofs start --serve` once more, with a
@@ -1345,14 +1364,15 @@ task in flight.
 | Two narrower policies for framed content | the same | `test/ui/documents.test.ts`, `test/ui/inbox.test.ts` |
 | Serves only its own built files, by name | the same | `test/ui/server.test.ts` ("serves the page and its files…"); `test/app/server.test.ts` |
 | Reads only: every store opened read-only | the same | `test/ui/readonly.test.ts` |
-| Cannot act: its import graph reaches nothing that runs a task or answers a gate | the same | `test/ui/imports.test.ts`, which now starts from `src/cli/actions/serve.ts` too |
+| Cannot act: its import graph reaches nothing that runs a task or answers a gate | the same | `test/ui/imports.test.ts`, which also starts from `src/cli/actions/serve.ts` and `control-room.ts`, all that the server's process runs. Under `ofs start --serve` it is a process boundary too: the server's process holds no runner (`test/runtime/serve-supervised.test.ts`) |
 | No path of this machine in an answer, but for the one about a task | the same | `test/ui/no-paths.test.ts` |
 | GET only. Nothing is written, so there is no body to limit and no write to hold to its origin: both arrive with the first acting route | the same | `test/ui/server.test.ts` ("answers only GET…"); `serve.test.ts` ("keeps every rule…") |
 | Text of a log is never markup | the same | the page's own check (`app/quality/source-rules.ts`, `app/src/page-source.test.ts`) |
 | Every library of the page runs under the policy | [`proof-results.md`](design/proof-results.md) | `test/browser/next/proof.test.ts` (`npm run test:browser`), on the same server function; by hand once on `ofs start --serve` |
 | The runtime never stores or logs a credential value, and reads one only from a request, to hash it | [`CONTRIBUTING.md`](../CONTRIBUTING.md), bent as said above | `serve-host.test.ts` ("…keeps the token nowhere"); `access.test.ts` ("refuses a value that is not a digest, without repeating it") |
-| A hosted server refuses to start open | [`direction.md`](design/direction.md#decisions), "Serving" | `serve-host.test.ts` ("refuses to start open, before anything is opened"; `ofs restart` the same); `access.test.ts` ("does not start open…") |
-| A plugin runs in its own process, with a short list of variables | [`plugins.md`](plugins.md) | `test/plugins/`. The combined process starts no plugin: only `ofs plugin` does today |
+| A hosted server refuses to start open | [`direction.md`](design/direction.md#decisions), "Serving" | `serve-host.test.ts` ("refuses to start open, before anything is opened"; `ofs restart` the same); `access.test.ts` ("does not start open…"); `serve-supervised.test.ts` (the server's process, started by hand, refuses as the runner does) |
+| Nothing in the server ends the runner or a task; the server ends with the runner | this section | `serve-supervised.test.ts` (killed in a request; failing at every start; a home that cannot be written; the runner's stop); `test/runtime/stop-process.test.ts` (a runner that is killed takes its server with it) |
+| A plugin runs in its own process, with a short list of variables | [`plugins.md`](plugins.md) | `test/plugins/`. Neither process of `ofs start --serve` starts a plugin: only `ofs plugin` does today |
 
 Rules a server on a network needs that are written nowhere yet. They are **proposed, not built**:
 
