@@ -206,7 +206,9 @@ describe("what closes", () => {
           })`,
         );
         await page.mouse.click(middle.x, middle.y);
-        // Not on what closes, nor on the place or the backdrop Base UI lays around it.
+        // Not on what closes, nor on the place or the backdrop Base UI lays around it. A backdrop
+        // the workbench holds open in a stage is the page: which stage lies under the click
+        // depends on how many rows the list of sections takes.
         expect(
           await page.evaluate(`(() => {
             const { closingPart: part, landedOn } = window;
@@ -214,7 +216,7 @@ describe("what closes", () => {
             return {
               fading: part.checkVisibility(),
               landed: landedOn instanceof Element && landedOn !== document.documentElement,
-              onWhatCloses: around.contains(landedOn) || landedOn?.getAttribute('role') === 'presentation',
+              onWhatCloses: around.contains(landedOn) || (landedOn?.getAttribute('role') === 'presentation' && landedOn.closest('.bench-stage') === null),
             };
           })()`),
         ).toEqual({ fading: true, landed: true, onWhatCloses: false });

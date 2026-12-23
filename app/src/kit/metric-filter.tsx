@@ -14,10 +14,10 @@ export const FilterRow = (props: {
   readonly children: ReactNode;
   readonly end?: ReactNode;
 }) => (
-  <div className="ofs-filter-row">
+  <div className="ofs-metric-filters">
     <Icon name="filter" />
     {props.children}
-    <span className="ofs-filter-row-end">{props.end}</span>
+    <span className="ofs-metric-filters-end">{props.end}</span>
   </div>
 );
 
@@ -49,7 +49,7 @@ export function FilterPill(props: {
       ) : (
         <Icon name={icon} />
       )}
-      <span className="ofs-filter-value">{chosen?.label ?? value}</span>
+      <span className="ofs-metric-filter-value">{chosen?.label ?? value}</span>
       <Icon name="open" size="small" />
     </>
   );
@@ -59,7 +59,7 @@ export function FilterPill(props: {
       <Tooltip text="Not built yet">
         <button
           type="button"
-          className="ofs-filter-pill"
+          className="ofs-metric-filter"
           data-look={look}
           aria-disabled="true"
         >
@@ -74,7 +74,7 @@ export function FilterPill(props: {
       value={value}
       onChoose={onChoose}
       trigger={
-        <button type="button" className="ofs-filter-pill" data-look={look}>
+        <button type="button" className="ofs-metric-filter" data-look={look}>
           {words}
         </button>
       }
@@ -92,9 +92,9 @@ export function Segments(props: {
 }) {
   const { label, items, value, onChoose } = props;
   return (
-    <fieldset className="ofs-segments">
+    <fieldset className="ofs-metric-segments">
       <legend className="kit-spoken">{label}</legend>
-      <span className="ofs-segments-name" aria-hidden="true">
+      <span className="ofs-metric-segments-name" aria-hidden="true">
         {label}
       </span>
       {items.map((item) => (

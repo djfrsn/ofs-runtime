@@ -212,20 +212,20 @@ span.ofs-figure:hover {
 }
 
 /* Two or three numbers side by side, each under its name. */
-.ofs-figures {
+.ofs-metric-figures {
   display: flex;
   margin: 0;
   flex-wrap: wrap;
   gap: var(--ofs-space-2) var(--ofs-size-metric-figures-gap);
 }
 
-.ofs-figures-name {
+.ofs-metric-figures-name {
   color: var(--ofs-ink-300);
   font: var(--ofs-text-note);
   line-height: var(--ofs-line-single);
 }
 
-.ofs-figures-value {
+.ofs-metric-figures-value {
   margin: 0;
   min-height: calc(
     var(--ofs-text-kpi-value-size) *
@@ -527,7 +527,7 @@ li[data-open="true"] > .ofs-opening-row .ofs-opening-name > .kit-icon {
 }
 
 /* The row over the numbers: what they are narrowed by, and at its end the range. */
-.ofs-filter-row {
+.ofs-metric-filters {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -535,15 +535,15 @@ li[data-open="true"] > .ofs-opening-row .ofs-opening-name > .kit-icon {
   color: var(--ofs-ink-300);
 }
 
-.ofs-filter-row > .kit-icon {
+.ofs-metric-filters > .kit-icon {
   margin: 0 var(--ofs-space-2);
 }
 
-.ofs-filter-row-end {
+.ofs-metric-filters-end {
   margin-inline-start: auto;
 }
 
-.ofs-filter-pill {
+.ofs-metric-filter {
   display: inline-flex;
   height: var(--ofs-size-icon-button);
   align-items: center;
@@ -561,11 +561,11 @@ li[data-open="true"] > .ofs-opening-row .ofs-opening-name > .kit-icon {
   cursor: pointer;
 }
 
-.ofs-filter-pill[data-look="button"] {
+.ofs-metric-filter[data-look="button"] {
   border-radius: var(--ofs-radius-md);
 }
 
-.ofs-filter-pill:is(:hover, [data-force="hover"] *, [aria-expanded="true"]) {
+.ofs-metric-filter:is(:hover, [data-force="hover"] *, [aria-expanded="true"]) {
   background: var(--ofs-surface-hover);
 }
 
@@ -573,25 +573,25 @@ li[data-open="true"] > .ofs-opening-row .ofs-opening-name > .kit-icon {
   color: var(--ofs-ink-disabled);
 }
 
-.ofs-filter-value {
+.ofs-metric-filter-value {
   color: var(--ofs-ink-900);
   font-weight: var(--ofs-text-label-weight);
 }
 
-.ofs-filter-pill[aria-disabled="true"] {
+.ofs-metric-filter[aria-disabled="true"] {
   cursor: default;
 }
 
-.ofs-filter-pill[aria-disabled="true"]:hover {
+.ofs-metric-filter[aria-disabled="true"]:hover {
   background: var(--ofs-surface-card);
 }
 
-.ofs-filter-pill[aria-disabled="true"] .ofs-filter-value {
+.ofs-metric-filter[aria-disabled="true"] .ofs-metric-filter-value {
   color: var(--ofs-ink-disabled);
 }
 
 /* A few ways to see one thing, side by side: the one chosen stands out as a key that is down. */
-.ofs-segments {
+.ofs-metric-segments {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -603,14 +603,14 @@ li[data-open="true"] > .ofs-opening-row .ofs-opening-name > .kit-icon {
   gap: var(--ofs-size-nudge);
 }
 
-.ofs-segments-name {
+.ofs-metric-segments-name {
   padding: 0 var(--ofs-size-count-gap) 0 var(--ofs-space-1);
   color: var(--ofs-ink-300);
   font: var(--ofs-text-note);
   line-height: var(--ofs-line-single);
 }
 
-.ofs-segments button {
+.ofs-metric-segments button {
   height: var(--ofs-size-hit);
   margin: 0;
   padding: var(--ofs-pad-metric-segment);
@@ -627,11 +627,11 @@ li[data-open="true"] > .ofs-opening-row .ofs-opening-name > .kit-icon {
   cursor: pointer;
 }
 
-.ofs-segments button:is(:hover, [data-force="hover"] *) {
+.ofs-metric-segments button:is(:hover, [data-force="hover"] *) {
   color: var(--ofs-ink-900);
 }
 
-.ofs-segments button[aria-pressed="true"] {
+.ofs-metric-segments button[aria-pressed="true"] {
   background: var(--ofs-surface-card);
   box-shadow: var(--ofs-shadow-float);
   color: var(--ofs-ink-900);

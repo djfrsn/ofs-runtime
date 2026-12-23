@@ -135,7 +135,7 @@ describe("the board's sizes, in a window 1440 wide", () => {
       const [title] = await boxesOf(page, "main .ofs-metric-title");
       expect(Math.round((title?.x ?? 0) - (cards[0]?.x ?? 0))).toBe(25);
       // The filters and the range are 32 high, the keys of the split 28.
-      const pills = await boxesOf(page, "main .ofs-filter-pill");
+      const pills = await boxesOf(page, "main .ofs-metric-filter");
       expect(pills.map(({ height }) => height)).toEqual([32, 32, 32, 32]);
     });
   });

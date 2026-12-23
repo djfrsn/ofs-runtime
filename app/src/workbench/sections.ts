@@ -135,7 +135,7 @@ export const SECTIONS: readonly BenchSection[] = [
   { id: "chart", title: "Chart", states: CHART_STATES },
   {
     id: "metrics-parts",
-    title: "Metrics: cards, bars, filters",
+    title: "Metric parts",
     states: METRICS_PARTS_STATES,
     // Cards of a page: none of them stands in a card.
     on: ["window"],

@@ -168,11 +168,11 @@ export const Figures = (props: {
     readonly value: string | null;
   }[];
 }) => (
-  <dl className="ofs-figures">
+  <dl className="ofs-metric-figures">
     {props.items.map(({ name, value }) => (
       <div key={name}>
-        <dt className="ofs-figures-name">{name}</dt>
-        <dd className="ofs-figures-value">{value ?? "–"}</dd>
+        <dt className="ofs-metric-figures-name">{name}</dt>
+        <dd className="ofs-metric-figures-value">{value ?? "–"}</dd>
       </div>
     ))}
   </dl>
