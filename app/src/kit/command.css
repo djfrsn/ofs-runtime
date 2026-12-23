@@ -65,7 +65,7 @@
 
 .kit-command[data-look="quiet"] > .kit-command-copy {
   order: 1;
-  margin: calc(var(--ofs-size-nudge) * -1) 0;
+  margin: calc(var(--ofs-size-nudge) * -2) 0;
   float: none;
 }
 
@@ -76,7 +76,7 @@
 }
 
 .kit-command[data-look="quiet"] .kit-button {
-  min-height: var(--ofs-size-command-copy);
+  min-height: var(--ofs-size-hit);
   padding: 0 var(--ofs-space-2);
   border-radius: var(--ofs-radius-sm);
   font: var(--ofs-text-micro);

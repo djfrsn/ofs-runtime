@@ -137,12 +137,16 @@ describe("the design's sizes, in a window 1332 wide", () => {
       const [row] = await find(".ofs-stage-row");
       const [workers] = await find(".ofs-stage-workers > button");
       const [worker] = await find(".ofs-stage-worker");
+      // The line of the workers takes 24 of the list, and its button is the 28 a person can press.
       expect([
         worked?.height,
         row?.height,
         workers?.height,
+        worker === undefined || workers === undefined
+          ? undefined
+          : worker.y - workers.y,
         worker?.height,
-      ]).toEqual([27, 38, 24, 29]);
+      ]).toEqual([27, 38, 28, 26, 29]);
       const pills = await find(".ofs-record-marks > .kit-pill");
       expect(pills.map(({ height }) => height)).toEqual([22]);
       // A row of facts is 33 high, and 34 where its value is in the type of code.
@@ -169,7 +173,7 @@ describe("the design's sizes, in a window 1332 wide", () => {
       expect(head.height).toBe(50);
       expect(segments.height).toBe(38);
       expect(command.y - endOf(segments)).toBe(10);
-      expect([command.height, copy.height]).toEqual([38, 24]);
+      expect([command.height, copy.height]).toEqual([38, 28]);
     });
   });
 
@@ -312,10 +316,13 @@ describe("over the fixture home", () => {
     const id = taskId(served(), "waiting");
     await on(`/${factory("storefront")}/tasks/${id}`, async (page) => {
       await page.setViewportSize({ width: 1332, height: 1600 });
+      // Live, the frame says nothing of its stream: the page is read again once the stream answers.
+      const stream = page.waitForResponse((answer) =>
+        answer.url().endsWith("/api/live"),
+      );
+      await page.reload();
+      await stream;
       await page.locator(".ofs-gate").first().waitFor();
-      await expect
-        .poll(() => page.locator(".shell-live").innerText())
-        .toMatch(/Live/);
       await settled(page);
       const boxes = () =>
         boxesOf(

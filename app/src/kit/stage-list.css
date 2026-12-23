@@ -26,7 +26,10 @@
   line-height: var(--ofs-line-single);
 }
 
+/* Each is as high as what a person can press, and takes the room the design gives its line. */
 .ofs-stage-worked > button {
+  min-height: var(--ofs-size-hit);
+  margin-block-end: calc(var(--ofs-border-width) * -1);
   padding: var(--ofs-pad-worked);
   font: var(--ofs-text-note);
   line-height: var(--ofs-line-single);
@@ -142,6 +145,8 @@
 }
 
 .ofs-stage-workers > button {
+  min-height: var(--ofs-size-hit);
+  margin-block: calc(var(--ofs-size-nudge) * -1);
   padding: var(--ofs-pad-stage-workers);
   font: var(--ofs-text-secondary);
   line-height: var(--ofs-line-single);

@@ -135,8 +135,9 @@
 .ofs-gate-more {
   display: inline-flex;
   flex: none;
+  min-height: var(--ofs-size-hit);
   align-items: center;
-  margin: 0 0 0 auto;
+  margin: calc(var(--ofs-space-2) * -1) 0 calc(var(--ofs-space-2) * -1) auto;
   padding: 0;
   border: 0;
   border-radius: var(--ofs-radius-sm);

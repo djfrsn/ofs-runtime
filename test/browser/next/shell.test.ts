@@ -58,9 +58,9 @@ describe("addresses", () => {
   it("the old address of a task leads to its new one, in the factory it is of", async () => {
     const task = taskId(served(), "waiting");
     await on(`/#/task/${task}`, async (page) => {
-      await title(page)
-        .filter({ hasText: `Task ${task}` })
-        .waitFor();
+      // The page of a task has its own heading: the task's name, and the way back over it.
+      await title(page).waitFor();
+      await page.locator("main").getByRole("link", { name: "Tasks" }).waitFor();
       expect(pathOf(page)).toBe(`/${factory("storefront")}/tasks/${task}`);
       expect(new URL(page.url()).hash).toBe("");
     });
