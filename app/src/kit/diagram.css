@@ -17,7 +17,9 @@
   display: grid;
   overflow: auto;
   padding: var(--ofs-pad-canvas);
-  inset: 0;
+  padding-bottom: var(--ofs-space-6);
+  /* The drawing ends over the controls at the canvas's foot: nothing drawn lies under them. */
+  inset: 0 0 var(--ofs-size-canvas-foot);
   place-items: start center;
 }
 
