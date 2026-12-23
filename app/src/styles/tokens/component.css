@@ -201,7 +201,7 @@
   --ofs-size-filter: 32px;
   --ofs-pad-filter: 0 10px 0 12px;
   --ofs-pad-search: 0 8px 0 10px;
-  --ofs-size-search: 340px;
+  --ofs-size-search: 300px;
   --ofs-size-search-least: 240px;
   --ofs-size-filter-icon: 13px;
   /* Two ways to look at the list, side by side on one fill: the fill's room, one of them, its icon. */

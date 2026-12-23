@@ -156,6 +156,8 @@ describe("the design's sizes, in a window 1332 by 1011", () => {
     on(`/workbench/shell?state=tasks/${state}`, async (page) => {
       await page.setViewportSize({ width: 1332, height: 1011 });
       await page.getByRole("tablist", { name: "Tasks by state" }).waitFor();
+      // Every weight the page draws in is there before anything is measured.
+      await page.evaluate("document.fonts.ready.then(() => 0)");
       await settled(page);
       await page.screenshot({
         path: join(SHOTS, `next-tasks-${state}-1332.png`),
@@ -190,7 +192,7 @@ describe("the design's sizes, in a window 1332 by 1011", () => {
       expect(bar.y - endOf(tabs)).toBe(12);
       expect(bar.height).toBe(32);
       expect([bar.x, bar.width]).toEqual([title.x, 995]);
-      expect([search.x, Math.round(search.width), search.height]).toEqual([
+      expect([search.x, search.width, search.height]).toEqual([
         title.x,
         300,
         32,

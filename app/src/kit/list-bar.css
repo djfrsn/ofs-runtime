@@ -22,9 +22,10 @@
 .ofs-search {
   display: flex;
   box-sizing: border-box;
-  max-width: var(--ofs-size-search);
+  /* Its own width, whatever the words beside it measure; it gives way only where the bar is short. */
+  min-width: min(var(--ofs-size-search-least), 100%);
   height: var(--ofs-size-filter);
-  flex: 1 1 var(--ofs-size-search-least);
+  flex: 0 1 var(--ofs-size-search);
   align-items: center;
   padding: var(--ofs-pad-search);
   border: var(--ofs-border-width) solid var(--ofs-line-hairline);
