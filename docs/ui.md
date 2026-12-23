@@ -287,7 +287,7 @@ board of it: how the factory's tasks ended and what they needed. It reads `GET /
   switched off. The range, the worker, the split and the tab are kept in the address
   (`?range=30d&worker=reviewer&split=model`), so a reload, a link and Back keep them.
 - **Four numbers**, each on a card: Tasks finished (with how many failed and were cancelled), Median
-  time to completion (with the 90th percentile), Done with no extra help (with "29 of 39 completed
+  time to completion (with the 90th percentile), Done autonomously (with "29 of 39 completed
   tasks") and Interventions per task. Under each value is its change against the period before,
   with an arrow: a count by its percentage ("↑ 17% vs previous 90 days"), a time by the time
   between, a share by its points, a rate by the difference. Green is a change for the better and
@@ -345,6 +345,8 @@ Drawn and not built yet, or not as the board has them:
 | The stage after a failed check's name ("npm test · implement"), and "7 tasks at security-check" | A failed check is counted by its name only. The row has the name; the link is drawn as "Tasks by stage", switched off |
 | The change line on the cards | The Reliability board has none; the board's other tabs have it, and it was asked for here. It is drawn as on those tabs |
 | The card "Tasks that finished" | It is named "Finished tasks": the owner's departure from the board's words |
+| The number "Done with no extra help" | It is named "Done autonomously": the owner's departure from the board's words |
+| "Counted once per task, whether or not a retry passed", under Failed checks by name | It says "Counted once per task": the owner's departure from the board's words |
 | "Every number opens the tasks behind it" | Only a count does, so the line under the cards says "An underlined count opens the tasks behind it" |
 | Where the Tasks page came from ("7 tasks behind: failed checks", "Back to Reliability") | A count leads to the Tasks page narrowed by `?ids=`; that page does not yet say which number it came from or lead back |
 | The words under the split's card | The board says the adapter of the implement stage; the runtime counts a task by its last stage turn, and the card says that |

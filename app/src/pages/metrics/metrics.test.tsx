@@ -86,7 +86,7 @@ test("the cards are the board's, in its order", async () => {
   ).toEqual([
     "Tasks finished",
     "Median time to completion",
-    "Done with no extra help",
+    "Done autonomously",
     "Interventions per task",
   ]);
   expect(
@@ -127,7 +127,7 @@ test("a number on a card says how far it is from the period before, what it is m
   expect(kpi("Median time to completion").textContent).toBe(
     "Median time to completionAbout Median time to completion14m 20s↓ down 2m 40s vs previous 90 days90th percentile 1h 52m",
   );
-  expect(kpi("Done with no extra help").textContent).toContain(
+  expect(kpi("Done autonomously").textContent).toContain(
     "74%↑ up 1 pt vs previous 90 days29 of 39 completed tasks",
   );
   // A time is no list of tasks, so it is no link.

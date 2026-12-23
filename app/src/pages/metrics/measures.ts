@@ -215,12 +215,7 @@ const HEADLINES: readonly Headline[] = [
     },
   },
   {
-    ...measure(
-      "clean",
-      "Done with no extra help",
-      "share",
-      (g) => g.clean.share,
-    ),
+    ...measure("clean", "Done autonomously", "share", (g) => g.clean.share),
     better: "up",
     note: (g) =>
       `${several(g.clean.share.tasks.length)} of ${several(g.clean.of)} completed ${g.clean.of === 1 ? "task" : "tasks"}`,
@@ -288,7 +283,7 @@ const RELIABILITY: readonly (readonly Card[])[] = [
       id: "failedChecks",
       title: "Failed checks by name",
       span: 11,
-      under: "Counted once per task, whether or not a retry passed",
+      under: "Counted once per task",
       read: ({ total }) => total.rework.failedChecks,
       count: "tasks",
       tone: "fail",

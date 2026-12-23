@@ -123,7 +123,7 @@ export const METRICS_PARTS_STATES: readonly BenchState[] = [
           note="90th percentile 3h 10m"
         />
         <Kpi
-          label="Done with no extra help"
+          label="Done autonomously"
           value="64%"
           shift={{ text: "–", against: AGAINST }}
           note="247 of 386 completed tasks"
