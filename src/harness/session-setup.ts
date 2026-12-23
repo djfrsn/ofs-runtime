@@ -377,28 +377,42 @@ async function selectModel(
   return updated;
 }
 
+/** The options after the level was selected, and the level when it went by the environment alone. */
+interface LevelSelection {
+  options: SessionConfigOption[];
+  byEnv?: string;
+}
+
+/**
+ * A level the agent has no option for, which went to it in its environment before the session
+ * opened: the agent does not confirm it, and the record says which way it went (decision 440).
+ */
+function levelByEnv(
+  ctx: ConfigureContext,
+  wanted: string,
+  options: SessionConfigOption[],
+): LevelSelection {
+  ctx.emit?.({
+    type: "config",
+    sessionKey: ctx.sessionKey,
+    setting: "reasoningLevel",
+    requested: wanted,
+    selected: wanted,
+    via: "env",
+  });
+  return { options, byEnv: wanted };
+}
+
 async function selectReasoning(
   ctx: ConfigureContext,
   options: SessionConfigOption[],
-): Promise<SessionConfigOption[]> {
+): Promise<LevelSelection> {
   const wanted = ctx.worker.harness.reasoningLevel;
-  if (!wanted) return options;
+  if (!wanted) return { options };
   const option = findOption(options, ctx.adapter.reasoningVia);
   if (!option) {
-    if (ctx.reasoningInEnv) {
-      // The agent offers the option only for models its own list knows. The level went to it
-      // in its environment before the session opened; the agent does not confirm it, and the
-      // record says which way it went (decision 440).
-      ctx.emit?.({
-        type: "config",
-        sessionKey: ctx.sessionKey,
-        setting: "reasoningLevel",
-        requested: wanted,
-        selected: wanted,
-        via: "env",
-      });
-      return options;
-    }
+    // The agent offers the option only for models its own list knows.
+    if (ctx.reasoningInEnv) return levelByEnv(ctx, wanted, options);
     throw new HarnessError(
       "config",
       ctx.adapterName,
@@ -414,7 +428,7 @@ async function selectReasoning(
       `Agent \`${ctx.adapterName}\` does not offer reasoning level \`${wanted}\`. It offers: ${values.join(", ")}.`,
     );
   }
-  if (currentValue(option) === value) return options;
+  if (currentValue(option) === value) return { options };
   let updated: SessionConfigOption[];
   try {
     updated = await ctx.process.setConfigOption(
@@ -427,18 +441,9 @@ async function selectReasoning(
     // answered the model request: the list read above still held the option, with this value,
     // and the agent now refuses it. A refusal of a value its own list offered means the list
     // was stale. With the level in its environment that is the case above (decision 440).
-    if (ctx.reasoningInEnv && aboutTheValue(error)) {
-      ctx.emit?.({
-        type: "config",
-        sessionKey: ctx.sessionKey,
-        setting: "reasoningLevel",
-        requested: wanted,
-        selected: wanted,
-        via: "env",
-      });
-      return options.filter((o) => o.id !== option.id);
-    }
-    throw error;
+    if (!ctx.reasoningInEnv || !aboutTheValue(error)) throw error;
+    const left = options.filter((o) => o.id !== option.id);
+    return levelByEnv(ctx, wanted, left);
   }
   const selected = currentValue(updated.find((o) => o.id === option.id));
   if (selected !== value) {
@@ -456,7 +461,7 @@ async function selectReasoning(
     selected: value,
     via: "configOption",
   });
-  return updated;
+  return { options: updated };
 }
 
 /**
@@ -465,7 +470,8 @@ async function selectReasoning(
  * the turn really ran on: the exact one when the adapter passed it in the environment, which
  * selects a version a picker's name can stand for several of (`claude-haiku-4-5`, which the
  * built-in prices have an entry for, against the `haiku` the option reports); else the value the
- * agent reports for its model option, when it reports one.
+ * agent reports for its model option, when it reports one. With it, the level that went by the
+ * environment alone, as `selected`: the agent has no option to read it back from (D-level-env-1).
  */
 export async function configureSession(
   ctx: ConfigureContext,
@@ -475,10 +481,14 @@ export async function configureSession(
   let options = ctx.configOptions;
   options = now(await selectMode(ctx, options));
   options = now(await selectModel(ctx, options));
-  options = now(await selectReasoning(ctx, options));
+  const level = await selectReasoning(ctx, options);
+  options = now(level.options);
   const model =
     ctx.modelInEnv && ctx.worker.harness.model
       ? ctx.worker.harness.model
       : currentValue(findOption(options, ctx.adapter.modelVia));
-  return model !== undefined ? { model } : {};
+  const settings: SessionSettings = model !== undefined ? { model } : {};
+  if (level.byEnv !== undefined)
+    settings.reasoning = { level: level.byEnv, source: "selected" };
+  return settings;
 }
