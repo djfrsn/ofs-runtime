@@ -8,6 +8,7 @@ import {
   claimAnswer,
   claimBranch,
   claimEnv,
+  endEnv,
 } from "../../src/runtime/work-source.js";
 
 /** A command that ended with `exitCode` and printed `stdout`. */
@@ -82,5 +83,52 @@ describe("what a claim is asked with", () => {
     expect(() =>
       claimBranch({ key: "a", request: "r", ticket: "../x" }),
     ).toThrow("is not a ticket key");
+  });
+});
+
+describe("a claim that took the item over", () => {
+  it("says whom it was held by before, on one line", () => {
+    expect(
+      claimAnswer(
+        ran(
+          '{"claimed":true,"after":{"by":"alex\\n(r-a)","expired":"2026-03-04T10:15:00Z"}}',
+        ),
+        60_000,
+      ),
+    ).toEqual({
+      claimed: true,
+      after: { by: "alex (r-a)", expired: "2026-03-04T10:15:00Z" },
+    });
+    expect(
+      claimAnswer(ran('{"claimed":true,"after":{"by":"alex"}}'), 60_000),
+    ).toEqual({ claimed: true, after: { by: "alex" } });
+  });
+});
+
+describe("what a source is told of a task's end", () => {
+  it("is the task, how it ended, why, and its pull request", () => {
+    const env = endEnv(
+      {
+        claimant: "alex/r-k3m9qa",
+        item: { key: "issue-7", ticket: "I-7" },
+        branch: "ofs/I-7",
+        leaseSeconds: 600,
+      },
+      {
+        taskId: "t-abc123",
+        status: "failed",
+        reason: "x".repeat(5000),
+        pullRequest: "https://example.test/pull/9",
+      },
+    );
+    expect(env).toMatchObject({
+      OFS_CLAIM_ACTION: "end",
+      OFS_CLAIMANT: "alex/r-k3m9qa",
+      OFS_ITEM_KEY: "issue-7",
+      OFS_TASK_ID: "t-abc123",
+      OFS_TASK_STATUS: "failed",
+      OFS_TASK_PULL_REQUEST: "https://example.test/pull/9",
+    });
+    expect(env["OFS_TASK_REASON"]).toHaveLength(1000);
   });
 });

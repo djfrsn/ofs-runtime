@@ -118,7 +118,11 @@ export const RESOURCE_CASES: Case[] = [
           claim: { run: "./claim.sh", leaseSeconds: 1.5 },
         },
       }),
-    expect: [["automations/poll-claim-not-command", NIGHTLY]],
+    expect: [
+      ["automations/poll-claim-not-command", NIGHTLY],
+      ["schema/minimum", NIGHTLY],
+      ["schema/type", NIGHTLY],
+    ],
   },
   {
     name: "a poll trigger without a schedule trigger",
