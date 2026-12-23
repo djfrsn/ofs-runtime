@@ -127,7 +127,8 @@ export function AnswerForm(props: {
         <AnswerRefused
           gate={gate.gate}
           reason={refused.message}
-          command={refused.command}
+          // A form that is off has the command of the chosen answer under it already.
+          command={cannot ? undefined : refused.command}
         />
       )}
       {cannot && (

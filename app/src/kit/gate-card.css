@@ -542,6 +542,20 @@
   gap: var(--ofs-space-2);
 }
 
+.ofs-gate-actions .kit-button[data-look="primary"] {
+  padding: var(--ofs-pad-gate-answer);
+}
+
+.ofs-gate-actions .kit-button[data-look="secondary"] {
+  padding: var(--ofs-pad-gate-back);
+  gap: var(--ofs-size-gate-back-gap);
+}
+
+/* The label of the note is as dark as the one of the answers. */
+.ofs-gate-body .kit-field-label {
+  color: var(--ofs-ink-800);
+}
+
 .ofs-gate-body > .kit-command {
   margin: calc(var(--ofs-space-1) * -1) 0 0;
 }

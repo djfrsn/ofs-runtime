@@ -97,11 +97,24 @@ test("an answer the server refuses shows its reason and its command, and the for
   await pass();
   const said = within(gate()).getByRole("alert");
   expect(said.textContent).toContain("The answer was not recorded");
-  expect(said.textContent).toContain("gate g-ship1 was already answered");
+  expect(said.textContent).toContain("the answer could not be recorded");
   expect(said.textContent).toContain("ofs answer g-ship1 approve");
   expect(button().getAttribute("aria-busy")).toBeNull();
   expect(within(gate()).getAllByRole("radio")).toHaveLength(2);
   expect(server.sent).toHaveLength(1);
+});
+
+test("an answer that comes too late says why in a toast, and the gate is shown as it was answered", async () => {
+  const server = await open("answer-too-late");
+  fireEvent.click(button());
+  await pass();
+  expect(server.sent).toHaveLength(1);
+  // The server's reason stays after the form has gone.
+  expect(document.body.textContent).toContain("The answer was not recorded");
+  expect(document.body.textContent).toContain(
+    "gate g-ship1 was already answered",
+  );
+  expect(screen.queryByRole("region", { name: /^Human gate/ })).toBeNull();
 });
 
 test("with no runner alive, an answer that was taken says when the task goes on", async () => {

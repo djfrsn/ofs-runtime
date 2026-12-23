@@ -77,16 +77,21 @@ export const gateRightsQuery = (
 /** An act the server refused, or could not be asked: its reason, and the command that does the same. */
 export class ActRefused extends Error {
   readonly command: string | undefined;
-  constructor(reason: string, command?: string) {
+  /** True when the server says the thing to act on is not there to act on any more. */
+  readonly gone: boolean;
+  constructor(reason: string, command?: string, gone = false) {
     super(reason);
     this.command = command;
+    this.gone = gone;
   }
 }
 
 async function refusalOf(reply: Response): Promise<ActRefused> {
   const said = Refused.safeParse(await reply.json().catch(() => null));
+  // 404 and 409: no such gate, or one that was answered or whose task ended meanwhile.
+  const gone = reply.status === 404 || reply.status === 409;
   return said.success
-    ? new ActRefused(said.data.error, said.data.command)
+    ? new ActRefused(said.data.error, said.data.command, gone)
     : new ActRefused(`The server answered ${reply.status}.`);
 }
 

@@ -65,6 +65,7 @@ const TASK_SECTION: DrawnSection = {
     "Waiting at a gate: as a delegate",
     "An answer the server has not taken yet",
     "An answer the server refuses",
+    "An answer that comes too late",
     "An answer the server takes",
     "An answer with no runner alive",
     "Running",

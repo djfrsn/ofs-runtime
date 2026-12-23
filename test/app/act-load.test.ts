@@ -6,7 +6,6 @@
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { ANSWER_PATH } from "../../src/app/act.js";
 import { useBuiltCli } from "../helpers/built-cli.js";
@@ -15,9 +14,8 @@ import { http } from "../ui/helpers.js";
 
 const temp = useTemp();
 const built = useBuiltCli("modules");
-const PRELOAD = fileURLToPath(
-  new URL("../helpers/loaded-modules.mjs", import.meta.url),
-);
+/** As an address: `--import` takes no bare path of a Windows drive. */
+const PRELOAD = new URL("../helpers/loaded-modules.mjs", import.meta.url).href;
 
 /** Runs `ofs ui --next` until it has answered one act, and returns the modules it loaded. */
 async function loadedBy(flags: string[]): Promise<{

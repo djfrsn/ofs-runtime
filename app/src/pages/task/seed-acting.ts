@@ -91,6 +91,12 @@ const TAKEN: Answered = {
 };
 
 const REFUSED: Refused = {
+  error: "the answer could not be recorded; the command says why in a terminal",
+  command: `ofs answer ${GATE} approve`,
+};
+
+/** Somebody else answered first: the server says so, and from then on that the gate is answered. */
+const TOO_LATE: Refused = {
   error: `gate ${GATE} was already answered`,
   command: `ofs answer ${GATE} approve`,
 };
@@ -103,7 +109,15 @@ export const ACTING_STATES = {
   ),
   delegate: acting(DELEGATE, { may: true, choices: ["approve"] }),
   answering: acting(PERSON, EVERY_ANSWER, { status: "never" }),
-  refused: acting(PERSON, EVERY_ANSWER, { status: 409, says: REFUSED }),
+  refused: acting(PERSON, EVERY_ANSWER, { status: 500, says: REFUSED }),
+  tooLate: acting(PERSON, EVERY_ANSWER, {
+    status: 409,
+    says: TOO_LATE,
+    after: {
+      task: WAITING.id,
+      answers: new Map([[taskPath(WAITING.id), ANSWERED]]),
+    },
+  }),
   answers: acting(PERSON, EVERY_ANSWER, {
     status: 200,
     says: TAKEN,

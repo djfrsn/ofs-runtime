@@ -60,6 +60,7 @@ export async function atShipGate(
   );
   const started = await cli(["run", "make a change", "--factory", factory], {
     home,
+    env: PERSON,
     driverFactory: fakeDrivers().factory,
   });
   expect(started.code, started.err).toBe(0);
@@ -148,12 +149,18 @@ export async function room(
   });
   const { port } = server;
   const origin = `http://127.0.0.1:${port}`;
+  /** No answer of the room, a refusal included, names the home's folder on this machine. */
+  const pathless = async (sent: Promise<Sent>) => {
+    const answer = await sent;
+    expect(answer.body).not.toContain(home);
+    return answer;
+  };
   const get: Room["get"] = (path, headers = {}) =>
-    send(port, "GET", path, headers);
+    pathless(send(port, "GET", path, headers));
   const session = async () =>
     Session.parse(JSON.parse((await get(SESSION_PATH)).body));
   const post: Room["post"] = (body, headers) =>
-    send(port, "POST", ANSWER_PATH, headers, body);
+    pathless(send(port, "POST", ANSWER_PATH, headers, body));
   return {
     port,
     origin,

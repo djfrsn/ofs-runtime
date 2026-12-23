@@ -54,9 +54,23 @@ export function useGateAnswer(gate: OpenGateData, task: TaskData): GateAnswer {
         client.invalidateQueries({ queryKey: ["overview"] }),
       ]);
     },
-    // What the session may do can have changed with what was refused.
-    onError: () =>
-      client.invalidateQueries({ queryKey: ["gate-rights", gate.id] }),
+    onError: (refused) => {
+      // The gate was answered by somebody else, or its task ended: the form goes when the task
+      // is read again, so the reason is said where it stays.
+      if (refused instanceof ActRefused && refused.gone)
+        toast({
+          state: "fail",
+          word: "Not recorded",
+          title: "The answer was not recorded",
+          description: refused.message,
+          id: `refused-${gate.id}`,
+        });
+      // What the session may do, and what the task is, can have changed with what was refused.
+      return Promise.all([
+        client.invalidateQueries({ queryKey: ["gate-rights", gate.id] }),
+        client.invalidateQueries({ queryKey: ["task", task.id] }),
+      ]);
+    },
   });
   const acts = session.data?.acts;
   return {

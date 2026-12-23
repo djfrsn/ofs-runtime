@@ -17,6 +17,7 @@ import {
   room,
 } from "../../app/act-helpers.js";
 import { cli, fakeDrivers } from "../../runtime/helpers.js";
+import { REWORK, waiting } from "../../runtime/rework-helpers.js";
 import { SHOTS } from "../helpers.js";
 
 /** The page as built (`npm run test:browser` builds first). */
@@ -103,29 +104,37 @@ describe("a gate answered from the page", () => {
     ]);
   });
 
-  it("another answer and a note go with it, as the person's exact words", async () => {
-    const g = await atShipGate("click-note");
-    const note = "Not yet: the report names no test.";
+  it("an answer that sends the task back to work goes with its note, as the person's exact words", async () => {
+    // A gate whose answer `rework` leads back to the stage before it.
+    const w = await waiting();
+    const g = { ...w, factory: "review-test" };
     await atGate(g, async ({ page, changing }) => {
-      await gate(page).getByRole("radio", { name: "reject" }).check({
+      await gate(page).getByRole("radio", { name: "rework" }).check({
         force: true,
       });
       await gate(page)
         .getByRole("textbox", { name: /^Note to/ })
-        .fill(note);
-      await shot(page, "note");
+        .fill(REWORK);
       await answer(page).click();
       await gate(page).waitFor({ state: "detached" });
+      await expect
+        .poll(() => page.locator("main").innerText())
+        .toMatch(/ship\s+rework\s+by sam/);
       expect(changing).toEqual([`POST ${ANSWER_PATH}`]);
     });
     expect(await answers(g)).toEqual([
       expect.objectContaining({
-        choice: "reject",
-        text: note,
+        choice: "rework",
+        text: REWORK,
         channel: "control-room",
         actor: { kind: "person", name: "sam", via: "control-room" },
       }),
     ]);
+    // A runner takes the task back to the stage the answer names, with the note.
+    const on = await w.run(["resume", w.taskId], PERSON);
+    expect(on.code, on.err).toBe(0);
+    expect(w.prompts("implement")).toHaveLength(2);
+    expect(w.prompts("implement")[1]).toContain(REWORK);
   });
 
   it("an answer the server refuses shows its reason, and nothing more is written", async () => {
@@ -143,14 +152,15 @@ describe("a gate answered from the page", () => {
       });
       expect(other.code, other.err).toBe(0);
       await answer(page).click();
-      const said = gate(page).getByRole("alert");
-      await said.waitFor();
-      expect(await said.innerText()).toContain(
-        `gate ${g.gateId} was already answered`,
-      );
-      expect(await said.innerText()).toContain(
-        `ofs answer ${g.gateId} approve`,
-      );
+      // The server's reason is said where it stays, and the page shows who did answer.
+      await page
+        .getByText(`gate ${g.gateId} was already answered`)
+        .first()
+        .waitFor();
+      await gate(page).waitFor({ state: "detached" });
+      await expect
+        .poll(() => page.locator("main").innerText())
+        .toMatch(/ship\s+reject\s+by sam/);
       await shot(page, "refused");
       expect(changing).toEqual([`POST ${ANSWER_PATH}`]);
       // The browser logs the refusal, and the stream that was cut; the page logs nothing.

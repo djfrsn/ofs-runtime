@@ -30,6 +30,7 @@ const STATES: [state: string, words: RegExp][] = [
   ["waiting-delegate", /As foreman-bot, a delegate/],
   ["answering", /Your answer/],
   ["answer-refused", /Your answer/],
+  ["answer-too-late", /Your answer/],
   ["answer-taken", /Your answer/],
   ["answer-no-runner", /Your answer/],
   ["running", /Visit 2 · Running for 8m/],

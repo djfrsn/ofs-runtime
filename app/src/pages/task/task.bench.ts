@@ -26,6 +26,10 @@ export const BENCH: PageBench = new Map([
     { name: "An answer the server refuses", ...ACTING_STATES.refused },
   ],
   [
+    "answer-too-late",
+    { name: "An answer that comes too late", ...ACTING_STATES.tooLate },
+  ],
+  [
     "answer-taken",
     { name: "An answer the server takes", ...ACTING_STATES.answers },
   ],

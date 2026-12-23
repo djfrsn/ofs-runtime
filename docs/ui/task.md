@@ -94,8 +94,10 @@ under way and takes no second click. The page never shows the gate as answered o
 the task again when the server has taken the answer, and the gate becomes a row of what happened
 by that read. When no runner is alive a toast says that the task goes on when one starts. An
 answer the server refuses changes nothing: its reason stands under the form, said at once to a
-screen reader, with the command that gives the same answer from a terminal, and the form stays as
-it was. A server that was started again has a new token, so the page asks for the session once
+screen reader, with the command that gives the same answer from a terminal, and what was chosen
+and typed stays. The page then asks again what the session may do and what the task is. When the
+gate is no longer open (somebody else answered it, or the task ended), the reason is a toast, and
+the page shows the gate as it was answered. A server that was started again has a new token, so the page asks for the session once
 more and sends the answer again before it reports a refusal.
 
 Where the design has another form that is sent, the page has the command to copy instead:
