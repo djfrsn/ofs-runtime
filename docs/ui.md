@@ -1252,9 +1252,13 @@ The control room is a read-only window for the person at this computer. What it 
   answers hold none of them: the repository and the patch file go by their names, the commands
   name the proposal alone (`ofs improve diff`, `ofs improve compare`), and the folder of the
   record is named from the runtime's home. The answer about one task
-  (`GET /api/task/<id>`) is the one that names folders of this machine, the task's workspace and
-  the worktree of each of its repositories; `test/ui/no-paths.test.ts` asks every route and holds
-  it to that.
+  (`GET /api/task/<id>`) of `ofs ui` is the one that names folders of this machine, the task's
+  workspace (`workspace`) and the worktree of each of its repositories (`repositories[].path`).
+  `ofs ui --next` names them from the runtime's home: `workspace` is `folder`
+  (`factories/<factory>/workspaces/<task>`) and `present`, whether it exists, and a repository has
+  `folder` in place of `path`. `test/ui/no-paths.test.ts` holds both servers to that over a
+  fixture home. Text a task's log holds, such as its request or the reason it failed, is sent as
+  it was written.
 - **No CORS header**, and these on every response: `Content-Security-Policy: default-src 'self';
   script-src 'self'; style-src 'self'; ... frame-src 'self'; frame-ancestors 'none'` (no inline
   script or style; the only thing it may frame is a document of its own), `X-Content-Type-Options:
