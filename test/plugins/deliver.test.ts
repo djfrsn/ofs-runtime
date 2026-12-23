@@ -7,194 +7,38 @@
  */
 import { cpSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
-import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { runCli } from "../../src/cli/program.js";
-import type { Json } from "../../src/model/types.js";
 import { PLUGIN_LIMITS } from "../../src/plugins/connection.js";
-import { DELIVERY_RULE, type DeliveryRule } from "../../src/plugins/deliver.js";
 import { readRecords } from "../../src/plugins/extension-store.js";
-import { PUBLISHED_TYPES } from "../../src/published/events.js";
-import { readPublished } from "../../src/published/read.js";
-import { readConfig } from "../../src/registry/config.js";
 import { openRuntime } from "../../src/runtime/runtime.js";
 import { runStartLoop } from "../../src/runtime/start.js";
 import { gone, pidWritten } from "../helpers/pid-file.js";
 import {
   cli,
   fakeDrivers,
-  makeRepo,
   parseJson,
-  personEnv,
   present,
-  taskIdFrom,
   useTemp,
-  writeFactory,
 } from "../runtime/helpers.js";
+import {
+  deliveries,
+  EXAMPLE,
+  FIELDS,
+  logOf,
+  newHome as homeIn,
+  plugin,
+  published,
+  records,
+  runTask,
+  SDK,
+  withPlugin,
+} from "./deliver-helpers.js";
 import { writePlugin } from "./helpers.js";
 
 const temp = useTemp();
-const EXAMPLE = fileURLToPath(
-  new URL("../../examples/plugins/hello", import.meta.url),
-);
-const SDK = fileURLToPath(
-  new URL("../../src/plugins/sdk/index.ts", import.meta.url),
-);
-const EVERY = PUBLISHED_TYPES.map(
-  (type): Record<string, Json> =>
-    type === "gate.opened"
-      ? { type, version: 0, experimental: true }
-      : { type, version: 1 },
-);
-const FIELDS = {
-  permissions: ["tasks:delivery", "storage:own"],
-  events: EVERY,
-};
-
-/**
- * A plugin without the SDK that registers every type and answers a delivery with `deliver`, the
- * body of a function of the delivery's `events` that returns the answer.
- */
-const plugin = (
-  deliver: string,
-) => `import { createInterface } from "node:readline";
-import { appendFileSync, existsSync, writeFileSync } from "node:fs";
-const send = (message) => console.log(JSON.stringify({ jsonrpc: "2.0", ...message }));
-const deliver = (events) => { ${deliver} };
-createInterface({ input: process.stdin }).on("line", (line) => {
-  const { id, method, params } = JSON.parse(line);
-  if (method === "initialize") {
-    send({ id, result: { apiVersion: 0 } });
-    send({ id: "r", method: "register", params: { events: ${JSON.stringify(PUBLISHED_TYPES)}, jobs: [], views: [] } });
-  } else if (method === "events.deliver") {
-    const result = deliver(params.events);
-    if (result !== undefined) send({ id, result });
-  } else if (method === "shutdown") {
-    send({ id, result: null });
-    process.stdin.destroy();
-  }
-});
-`;
-
-/** Appends each delivery to `file` as one line: the ids of its events. */
-const records = (file: string) =>
-  `appendFileSync(${JSON.stringify(file)}, JSON.stringify(events.map((e) => e.id)) + "\\n");`;
-
-interface Home {
-  home: string;
-  repo: string;
-  env: NodeJS.ProcessEnv;
-  factory: ReturnType<typeof readConfig>["factories"][number];
-  /** `ofs` as a person, with short deadlines for plugins. */
-  ofs(args: string[], rule?: Partial<DeliveryRule>): Promise<string>;
-}
-
-async function newHome(): Promise<Home> {
-  const home = temp("home");
-  const folder = writeFactory(temp("factory"), {
-    name: "deliveries",
-    repositories: [{ owner: "acme-test", name: "queued" }],
-  });
-  const repo = makeRepo(
-    join(temp("repo"), "queued"),
-    "git@github.com:acme-test/queued.git",
-  );
-  const env = personEnv({ OFS_HOME: home });
-  const drivers = fakeDrivers();
-  const ofs: Home["ofs"] = async (args, rule = {}) => {
-    let out = "";
-    let err = "";
-    const code = await runCli(
-      args,
-      { stdout: (t) => void (out += t), stderr: (t) => void (err += t) },
-      {
-        env,
-        cwd: repo,
-        interactive: true,
-        runtime: { pollMs: 20, driverFactory: drivers.factory },
-        pluginLimits: { ...PLUGIN_LIMITS, requestMs: 400, graceMs: 400 },
-        // One try in a runner's life, unless a test asks for more.
-        deliveryRule: { ...DELIVERY_RULE, backoffMs: 600_000, ...rule },
-      },
-    );
-    expect(err).toBe("");
-    expect(code, out).toBe(0);
-    return out;
-  };
-  await ofs(["register", folder, "--checkout", `acme-test/queued=${repo}`]);
-  const factory = present(readConfig(env).factories[0], "the factory");
-  return { home, repo, env, factory, ofs };
-}
-
-/** Links a plugin written on the spot and enables it. */
-async function withPlugin(at: Home, id: string, code: string): Promise<void> {
-  await at.ofs(["plugin", "link", writePlugin(temp("p"), id, code, FIELDS)]);
-  await at.ofs(["plugin", "enable", id, "--factory", "deliveries"]);
-}
-
-/** One task from its request to its end: queued, run to its gate, answered, run to completion. */
-async function runTask(at: Home, rule?: Partial<DeliveryRule>) {
-  const taskId = taskIdFrom(await at.ofs(["run", "some work", "--detach"]));
-  const first = await at.ofs(["start", "--drain"], rule);
-  const gate = present(
-    /at gate ship \((g-[a-z0-9]+)\)/.exec(first)?.[1],
-    "a gate",
-  );
-  await at.ofs(["answer", gate, "approve", "--no-run"]);
-  const second = await at.ofs(["start", "--drain"], rule);
-  expect(second).toContain(`deliveries ${taskId} completed`);
-  return { taskId, out: first + second };
-}
-
-/** The types of the task's own events, in the order of its log. */
-function logOf(at: Home): string[] {
-  const db = new DatabaseSync(
-    join(at.home, "factories", at.factory.id, "state.db"),
-    { readOnly: true },
-  );
-  try {
-    return db
-      .prepare("SELECT type FROM events ORDER BY seq")
-      .all()
-      .map((row) => String(row["type"]));
-  } finally {
-    db.close();
-  }
-}
-
-const deliverySchema = z.looseObject({
-  delivered: z.number(),
-  failures: z.number(),
-  pausedAt: z.string().optional(),
-  lastError: z.string().optional(),
-});
-const listSchema = z.array(
-  z.looseObject({
-    id: z.string(),
-    enabledFor: z.array(z.looseObject({ delivery: deliverySchema.optional() })),
-  }),
-);
-
-/** How deliveries to each plugin stand, by plugin id, as `ofs plugin list --json` gives it. */
-async function deliveries(at: Home) {
-  const listed = parseJson(
-    listSchema,
-    await at.ofs(["plugin", "list", "--json"]),
-  );
-  return Object.fromEntries(
-    listed.map((p) => [p.id, p.enabledFor[0]?.delivery]),
-  );
-}
-
-const published = (at: Home) =>
-  readPublished(at.factory, {
-    limit: 100,
-    types: PUBLISHED_TYPES,
-    env: at.env,
-  });
+const newHome = () => homeIn(temp);
 
 describe("the example plugin", () => {
   it("is delivered the events it subscribed to, and its observation is kept", async () => {
@@ -390,10 +234,6 @@ describe("deliveries", () => {
   });
 });
 
-/** Answers a delivery with one observation about its first event; `fields` replace its own. */
-const observation = (fields: string) =>
-  `return { records: events.slice(0, 1).map((e) => ({ record: "observation", id: e.id, task: e.task.id, time: e.time, kind: "seen", status: "neutral", text: "seen", ${fields} })) };`;
-
 describe("a runner that is stopped", () => {
   it("ends a plugin that has not answered, counts nothing against it and leaves the events due", async () => {
     const at = await newHome();
@@ -443,109 +283,5 @@ describe("a runner that is stopped", () => {
     const doctor = await cli(["plugin", "doctor", "--json"], at);
     // The task's creation, and its gate if the runner got that far.
     expect(doctor.out).toMatch(/"waiting": [12]\b/);
-  });
-});
-
-describe("what a plugin answers", () => {
-  const cases: [string, string, string[], string][] = [
-    [
-      "a record about a task that is not of the delivery",
-      observation('task: "t-other"'),
-      FIELDS.permissions,
-      'records.0.task: "t-other" is not the task of an event of this delivery',
-    ],
-    [
-      "a text over the limit",
-      observation('text: "x".repeat(2001)'),
-      FIELDS.permissions,
-      "records.0.text: ",
-    ],
-    [
-      "a link that is no address of the web",
-      observation('link: { kind: "outside", url: "javascript:alert(1)" }'),
-      FIELDS.permissions,
-      "records.0.link",
-    ],
-    [
-      "something that changes a task",
-      "return { veto: true };",
-      FIELDS.permissions,
-      '"veto"',
-    ],
-    [
-      "a record without the permission to store",
-      observation(""),
-      ["tasks:delivery"],
-      "a record its permissions do not cover: an observation needs storage:own",
-    ],
-  ];
-
-  it.each(cases)("is refused whole: %s", async (_, code, permissions, why) => {
-    const at = await newHome();
-    const folder = writePlugin(temp("p"), "example.bad", plugin(code), {
-      ...FIELDS,
-      permissions,
-    });
-    await at.ofs(["plugin", "link", folder]);
-    await at.ofs([
-      "plugin",
-      "enable",
-      "example.bad",
-      "--factory",
-      "deliveries",
-    ]);
-    await at.ofs(["run", "some work", "--detach"]);
-    await at.ofs(["start", "--drain"]);
-    const state = (await deliveries(at))["example.bad"];
-    expect(state).toMatchObject({ delivered: 0, failures: 1 });
-    expect(state?.lastError).toContain(why);
-    expect(readRecords(at.factory.id, {}, at.env)).toEqual([]);
-  });
-
-  it("is kept with a link, and replaced by a record of the same id", async () => {
-    const at = await newHome();
-    const link = 'link: { kind: "inside", path: "/tasks" }';
-    await withPlugin(
-      at,
-      "example.good",
-      plugin(observation(`id: "one", ${link}`)),
-    );
-    await runTask(at, { batch: 1 });
-    const kept = readRecords(at.factory.id, { plugin: "example.good" }, at.env);
-    expect(kept.map((k) => k.record)).toMatchObject([
-      { id: "one", link: { kind: "inside", path: "/tasks" } },
-    ]);
-  });
-});
-
-describe("a linked plugin that changed", () => {
-  it("is not delivered an event it did not subscribe to when it was enabled", async () => {
-    const at = await newHome();
-    const folder = writePlugin(
-      temp("p"),
-      "example.more",
-      plugin("return {};"),
-      {
-        ...FIELDS,
-        events: EVERY.slice(0, 1),
-      },
-    );
-    await at.ofs(["plugin", "link", folder]);
-    await at.ofs([
-      "plugin",
-      "enable",
-      "example.more",
-      "--factory",
-      "deliveries",
-    ]);
-    writePlugin(folder, "example.more", plugin("return {};"), FIELDS);
-    await at.ofs(["run", "some work", "--detach"]);
-    await at.ofs(["start", "--drain"]);
-    const state = (await deliveries(at))["example.more"];
-    expect(state?.lastError).toContain(
-      "not started: it now subscribes to task.delivered@1, task.ended@1, gate.answered@1, gate.opened@0, which it did not when it was enabled",
-    );
-    const doctor = await cli(["plugin", "doctor"], at);
-    expect(doctor.out).toContain("FAILED: not started: it now subscribes to");
   });
 });
