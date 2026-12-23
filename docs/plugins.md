@@ -156,6 +156,11 @@ ofs plugin doctor example.hello
 An id is installed once: to put another version in place, uninstall the first and enable the new one
 again. A manifest for another `apiVersion` is refused.
 
+`uninstall`, and so putting another version in place, works while the plugin runs for a delivery.
+On Windows a folder cannot be moved while a process started in it runs, so there `uninstall` first
+disables the plugin, which is then started no more, and tries the move again for up to 20 seconds,
+until that delivery has ended. If the folder is still held then, it says so and is run once more.
+
 A command that is stopped halfway leaves no half-installed plugin. An `uninstall` that is stopped may
 leave the plugin installed and disabled; run it again. What such a command left in
 `plugins/staging` is removed by a later install, link or uninstall, once it is an hour old.

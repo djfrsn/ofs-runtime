@@ -58,11 +58,11 @@ async function run(
 function runForPerson(
   context: CliContext,
   action: string,
-  work: (env: NodeJS.ProcessEnv) => string,
+  work: (env: NodeJS.ProcessEnv) => string | Promise<string>,
 ): Promise<void> {
-  return run(context, (env) => {
+  return run(context, async (env) => {
     humanTerminal(context, { env }, action);
-    context.io.stdout(`${work(env)}\n`);
+    context.io.stdout(`${await work(env)}\n`);
     return EXIT.ok;
   });
 }
@@ -174,11 +174,11 @@ export function uninstallAction(
   id: string,
   opts: { purge?: boolean },
 ): Promise<void> {
-  return runForPerson(context, "uninstall a plugin", (env) => {
+  return runForPerson(context, "uninstall a plugin", async (env) => {
     const purge = opts.purge === true;
     // What an uninstalled plugin left behind can still be purged.
     const installed = listPlugins(env).some((p) => p.manifest.id === id);
-    if (installed || !purge) uninstallPlugin(id, env);
+    if (installed || !purge) await uninstallPlugin(id, env);
     const purged = purge ? purgePlugin(id, env) : 0;
     // Neither installed nor remembered: an id nobody knows, refused as one.
     if (!installed && purged === 0) readPlugin(id, env);
