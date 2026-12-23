@@ -45,14 +45,19 @@ export function stateOf({ delivery, asksMore }: Enabled): {
   }
 }
 
+/** `4m ago`, `Just now`, `Yesterday`: an age as a value of its own. */
+function agoWords(at: string, now: string): string {
+  const short = agoText(at, now);
+  if (short === "now") return "Just now";
+  return /^[\d,]+[mhd]$/.test(short)
+    ? `${short} ago`
+    : short.charAt(0).toUpperCase() + short.slice(1);
+}
+
 const ago = (at: string | undefined, now: string, none: string) =>
   at === undefined
     ? { value: none, quiet: true }
-    : {
-        value:
-          agoText(at, now) === "now" ? "Just now" : `${agoText(at, now)} ago`,
-        detail: timeText(at),
-      };
+    : { value: agoWords(at, now), detail: timeText(at) };
 
 function nextOf(delivery: DeliveryData, now: string) {
   if (delivery.state === "paused") return { value: "Paused" };
@@ -107,8 +112,7 @@ export function skippedWords(
 ): string | undefined {
   if (skipped === undefined || skipped.count === 0) return undefined;
   const { type, at, reason } = skipped.last;
-  const when = agoText(at, now);
-  const last = `the last a ${type}, ${when === "now" ? "just now" : `${when} ago`}`;
+  const last = `the last a ${type}, ${agoWords(at, now).replace(/^[JY]/, (first) => first.toLowerCase())}`;
   const why = reason === undefined ? "" : ` (${reason})`;
   return `${many(skipped.count, "event was", "events were")} left out because the runtime could not publish ${skipped.count === 1 ? "it" : "them"}: ${last}${why}. The plugin did not fail.`;
 }

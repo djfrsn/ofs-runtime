@@ -6,9 +6,10 @@
  */
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { get } from "node:http";
 import { join, relative } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { checkView } from "../../src/app/view.js";
 import {
   CONTRIBUTION_LIMITS,
@@ -344,6 +345,56 @@ describe("what is asked for wrongly, and what cannot be read", () => {
       expect(third.views).toEqual([]);
       expect(third.plugins.length).toBe(3);
     } finally {
+      await running.close();
+      own.cleanup();
+    }
+  });
+
+  it("tells the open pages when a plugin's records change, and leaves out a view with nothing in it", async () => {
+    const own = await makeFixture();
+    const running = await serve(own, { pollMs: 20 });
+    const stream = { text: "" };
+    const req = get(
+      { host: "127.0.0.1", port: running.server.port, path: "/api/live" },
+      (res) => {
+        res.setEncoding("utf8");
+        res.on("data", (chunk: string) => {
+          stream.text += chunk;
+        });
+      },
+    );
+    // The test ends the stream itself.
+    req.on("error", () => undefined);
+    try {
+      const { home, factories, plugins: ids } = own.manifest;
+      const id = factories.storefront.id;
+      const path = `/api/contributions?factory=${id}`;
+      await vi.waitFor(() => expect(stream.text).toContain("event: hello"));
+      const before = contributionsAnswer.parse(
+        JSON.parse((await http(running.server.port, path)).body),
+      );
+      expect(before.views.map((view) => view.id)).toContain(ids.views.factory);
+      expect(stream.text).not.toContain("event: plugins");
+      // The plugin's next answer has nothing in the view: the host keeps it, and no page shows it.
+      const db = new DatabaseSync(join(home, "factories", id, "extension.db"));
+      db.prepare(
+        "UPDATE records SET body = json_set(body, '$.view.body', json('[]')) WHERE plugin = ? AND task = '' AND body ->> '$.view.id' = ?",
+      ).run(ids.checks, ids.views.factory);
+      db.close();
+      await vi.waitFor(() =>
+        expect(stream.text).toContain(
+          `event: plugins\ndata: ${JSON.stringify({ factoryId: id })}\n\n`,
+        ),
+      );
+      const after = contributionsAnswer.parse(
+        JSON.parse((await http(running.server.port, path)).body),
+      );
+      expect(after.views.map((view) => view.id)).not.toContain(
+        ids.views.factory,
+      );
+      expect(after.views.length).toBe(before.views.length - 1);
+    } finally {
+      req.destroy();
       await running.close();
       own.cleanup();
     }
