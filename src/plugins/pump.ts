@@ -8,10 +8,11 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { ofsHome } from "../exec/home.js";
 import type { RegisteredFactory } from "../registry/config.js";
+import type { LogFollower } from "../runtime/start.js";
 import type { PluginLimits } from "./connection.js";
 import type { DeliveryRule } from "./deliver.js";
 
-export interface PumpOptions {
+interface PumpOptions {
   readonly env: NodeJS.ProcessEnv;
   readonly log: (line: string) => void;
   /** Called when a pass has ended, so that a loop that waits for it looks again. */
@@ -24,7 +25,7 @@ export interface PumpOptions {
 /** A factory whose log stands still is looked at again after this long. */
 const RECHECK_MS = 10_000;
 
-export class DeliveryPump {
+export class DeliveryPump implements LogFollower {
   private readonly options: PumpOptions;
   private readonly enabled: string;
   private readonly ending = new AbortController();

@@ -73,10 +73,15 @@ interface Pass {
   readonly factory: RegisteredFactory;
   readonly store: ExtensionStore;
   readonly options: DeliverOptions;
+  /** Whether a person's binding for the factory is still there. */
+  enabled(): boolean;
 }
 
 /** The published events after the plugin's cursor, at most `limit`. */
-function due({ id, types, factory, store, options }: Pass, limit: number) {
+function due(
+  { id, types, factory, store, options }: Omit<Pass, "enabled">,
+  limit: number,
+) {
   const read = { limit, types, env: options.env };
   const { cursor } = store.delivery(id);
   return readPublished(
@@ -93,7 +98,8 @@ async function deliverTo(pass: Pass, plugin: PluginPackage): Promise<void> {
   const end = () => void connection?.close();
   signal.addEventListener("abort", end);
   try {
-    while (!signal.aborted) {
+    // Disabled meanwhile: the delivery in flight was its last.
+    while (!signal.aborted && pass.enabled()) {
       const entries = due(pass, rule.batch);
       const last = entries.at(-1);
       if (last === undefined) break;
@@ -148,7 +154,9 @@ async function passFor(
       // What was granted says which types to look for; the package is read, and its files
       // checked against their digest, only when something is due.
       const types = binding.events.map((key) => key.replace(/@\d+$/, ""));
-      const pass: Pass = { id, types, factory, store, options };
+      const enabled = () =>
+        bindingsOf(id, options.env).some((b) => b.factory.id === factory.id);
+      const pass: Pass = { id, types, factory, store, options, enabled };
       if (due(pass, 1).length > 0)
         await deliverTo(pass, startable(record, binding, options.env));
       return undefined;

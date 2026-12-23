@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { PLUGIN_LIMITS } from "../../src/plugins/connection.js";
 import { readRecords } from "../../src/plugins/extension-store.js";
+import { DeliveryPump } from "../../src/plugins/pump.js";
 import { openRuntime } from "../../src/runtime/runtime.js";
 import { runStartLoop } from "../../src/runtime/start.js";
 import { gone, pidWritten } from "../helpers/pid-file.js";
@@ -275,7 +276,13 @@ describe("a runner that is stopped", () => {
       const loop = runStartLoop(runtime, {
         signal: stop.signal,
         log: (line) => lines.push(line),
-        deliveries: { limits: { ...PLUGIN_LIMITS, graceMs: 200 } },
+        deliveries: (log, wake) =>
+          new DeliveryPump({
+            env: at.env,
+            log,
+            wake,
+            limits: { ...PLUGIN_LIMITS, graceMs: 200 },
+          }),
       });
       const started = await pidWritten(pid);
       // The process's own signals stay the runner's: a plugin adds no handler to them.

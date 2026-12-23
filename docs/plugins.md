@@ -203,6 +203,13 @@ from where the last one stopped.
   plugin's cursor, starts the plugin, and hands them over with `events.deliver`. No task waits for
   that: a task's steps and a delivery share nothing but the log, which the delivery only reads. A
   task run by `ofs run` without a runner is delivered when a runner next starts.
+- **No restart, ever.** The runner keeps nothing of plugins in memory: every pass reads from
+  `$OFS_HOME/plugins` which plugins are enabled for the factory and what each subscribed to. So
+  `enable`, `disable`, `uninstall` and an `install` of another version take effect on a running
+  runner at its next pass: with the factory's next event, or within 10 seconds when its log stands
+  still. A newly enabled plugin is delivered from its cursor if it has one (it was enabled before,
+  and not purged), else from the first event of the log. A disabled one gets nothing after the
+  delivery in flight. Another version is the program started for the next delivery.
 - **A plugin runs while there is something for it.** It is started for a delivery and ended when
   nothing is left, so an event pays for a process start (see [What it costs](#what-it-costs)).
 - **In the order of the log.** Events come in the order of the factory's log, so those of one task

@@ -28,7 +28,6 @@ import { SettledEnds } from "./settled-ends.js";
 import { sleep } from "./sleep.js";
 import { aborted, stepCount, watchStop } from "./stop.js";
 import { PollScheduler } from "./triggers.js";
-import { DeliveryPump, type PumpOptions } from "../plugins/pump.js";
 
 export class RuntimeBusyError extends Error {
   readonly pid: number;
@@ -46,8 +45,12 @@ export interface StartLoopOptions {
   log?: (line: string) => void;
   /** Aborted (Ctrl-C): no new step starts, and the loop ends after the running ones. */
   signal?: AbortSignal;
-  /** Other limits for deliveries to plugins than a person's (tests). */
-  deliveries?: Pick<PumpOptions, "limits" | "rule">;
+  /**
+   * What follows the factories' logs beside the tasks: the deliveries of published events to
+   * plugins (`src/plugins/pump.ts`, docs/plugins.md). The caller supplies it, so this module
+   * reaches nothing of the plugin host; without one nothing is delivered.
+   */
+  deliveries?: (log: (line: string) => void, wake: () => void) => LogFollower;
   /** After a run error, wait this long before trying the task again. Default 60 s. With `drain`, never. */
   retryDelayMs?: number;
 }
@@ -259,13 +262,20 @@ async function endWork(
   return true;
 }
 
-/** Published events go to plugins from the runner, beside the tasks and never in one (docs/plugins.md). */
-const pumpFor = (
-  runtime: Runtime,
-  options: StartLoopOptions,
-  log: (line: string) => void,
-  wake: () => void,
-) => new DeliveryPump({ ...options.deliveries, env: runtime.env, log, wake });
+/** Something the loop tells how far each factory's log has come, and never waits for. */
+export interface LogFollower {
+  /** How much of its work runs now; the loop is not drained while it is not 0. */
+  readonly busy: number;
+  look(factory: RegisteredFactory, lastSeq: number): void;
+  /** Ends what runs. */
+  end(): Promise<void>;
+}
+
+const NO_FOLLOWER: LogFollower = {
+  busy: 0,
+  look: () => undefined,
+  end: () => Promise.resolve(),
+};
 
 export async function runStartLoop(
   runtime: Runtime,
@@ -297,7 +307,7 @@ export async function runStartLoop(
   const block = (key: string) => blockedUntil.set(key, Date.now() + holdMs);
   const failures: FailureContext = { runtime, log, broken, result, block };
   const polls = new PollScheduler(runtime, log, () => wake?.());
-  const deliveries = pumpFor(runtime, options, log, () => wake?.());
+  const deliveries = options.deliveries?.(log, () => wake?.()) ?? NO_FOLLOWER;
   const idle = (pending: number) =>
     inFlight.size + pending + polls.busy + deliveries.busy === 0;
 
