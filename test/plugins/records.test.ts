@@ -76,7 +76,8 @@ function fill(at: Home, count: number, text = "number"): void {
   mkdirSync(dirname(storeFile(at)), { recursive: true });
   const store = ExtensionStore.open(at.factory.id, at.env);
   try {
-    store.commit("example.many", { cursor: "c", events: 1, ms: 1 }, records);
+    const delivered = { cursor: "c", events: 1, ms: 1, skipped: [] };
+    store.commit("example.many", delivered, records);
   } finally {
     store.close();
   }

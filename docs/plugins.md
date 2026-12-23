@@ -194,6 +194,9 @@ example.hello 0.2.0  installed, digest matches
   long the plugin took for it, and after a failure why and when the next try is. A plugin whose
   deliveries are **paused** counts as failed. `waiting to be delivered` counts the events it
   subscribed to that lie after its cursor, up to 1,000.
+- `warning: 2 events skipped that cannot be published`, under `deliveries`, says how many events were
+  [left out](#deliveries), and when, which and why for the last one. It is a warning: the plugin is
+  not paused and does not count as failed for it. `ofs plugin list` shows the same line.
 
 Exit 0 when every enabled plugin works, 1 when one fails or is paused, 2 for an unknown id.
 
@@ -225,18 +228,31 @@ from where the last one stopped.
   has answered and its records are stored, as one step. Whatever goes wrong before that (the plugin
   crashes, the runner is stopped, the machine restarts) leaves the cursor where it was, and the
   same events are delivered again. A plugin tells a repeat by the event's `id`.
-- **Nothing is held back in memory, and nothing is dropped.** What waits for a plugin is the log
-  itself. A plugin that was down, disabled or paused for a day or a year is caught up from its
+- **Nothing is held back in memory, and nothing is dropped to catch up.** What waits for a plugin is
+  the log itself. A plugin that was down, disabled or paused for a day or a year is caught up from its
   cursor, 50 events at a time. A plugin enabled for the first time is delivered the factory's
   events from the first.
 - **A failed delivery is tried again, and then paused.** A delivery fails when the plugin cannot
-  be started, does not answer within 10 seconds, ends, or answers with something that is not valid,
-  and when the factory's log holds an event that cannot be published.
+  be started, does not answer within 10 seconds, ends, or answers with something that is not valid.
   The same events are tried again after 1 second, then 2, 4 and 8, and after the fifth failure in a
   row the plugin is **paused** for that factory: nothing more is delivered to it. The runner says
   so once, and `ofs plugin list` and `doctor` say so for as long as it lasts, with the reason.
   `ofs plugin enable <id> --factory <f>` lets it go on from its cursor. One plugin's failures hold
   up no other plugin: each is delivered to by itself.
+- **An event that cannot be published is skipped, and the skip is recorded.** The log may hold an
+  event a newer runtime wrote, or one that lacks what its published event needs. A delivery leaves
+  it out, and the events before and after it are delivered as ever. This is no failure and pauses
+  nothing. The step that moves the cursor past the event also counts it for that plugin and factory
+  and keeps, for the last one, its id, its type in the runtime's log, its number there, the reason
+  and the time it was skipped, so a repeated delivery does not count it twice. `ofs plugin list` and
+  `doctor` show that as a warning, and as `delivery.skipped` with `--json`. Only events of the types
+  the plugin was granted are counted. A later event of the same task that needs what the skipped one
+  held, its repository for example, cannot be published either and is skipped too; the answer to a
+  gate whose opening was not readable is delivered without its choice. A skipped event is
+  not delivered later, also not after an upgrade that can read it; to be delivered the log from its
+  first event, uninstall the plugin with `--purge`, which removes its records too, then install and
+  enable it again. A person's own read, `ofs events published`, still
+  [fails on such an event](published-events.md#reading-them).
 - **A stopped runner ends the plugins it started.** What they had not answered stays due, and is
   not counted as a failure.
 
@@ -357,7 +373,7 @@ $OFS_HOME/plugins/
   runs/<id>/<factory id>.json          # what it registered last, the time it took, its last error
   staging/                             # a plugin being installed or removed
 $OFS_HOME/factories/<factory id>/
-  extension.db                         # what plugins answered, and each plugin's cursor
+  extension.db                         # what plugins answered, each plugin's cursor, what it skipped
 ```
 
 `ofs plugin uninstall` removes everything under `plugins/` that is the plugin's, and with `--purge`

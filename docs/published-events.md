@@ -148,7 +148,8 @@ at most `limit` entries, each an `event` with its `cursor`.
   another, and stands for the same place in the log: what lies before it is not returned.
 - An event of the private log that no published type comes from is passed over. A stored event that
   should be published and cannot be, because a newer runtime wrote it or its record is damaged, is
-  an error that names it, so that no reader misses it unaware.
+  an error that names it, so that no reader misses it unaware. Deliveries to plugins differ: they
+  [skip such an event and record the skip](plugins.md#deliveries).
 
 ## The command
 
