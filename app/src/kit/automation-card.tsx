@@ -130,7 +130,7 @@ export const OutsideText = (props: {
   readonly label: string;
   readonly text: string;
 }) => (
-  // biome-ignore lint/a11y/noNoninteractiveTabindex: a box that scrolls is reached by the keyboard.
+  // It takes the focus: a box that scrolls is reached by the keyboard too.
   <pre className="ofs-outside-text" aria-label={props.label} tabIndex={0}>
     {props.text}
   </pre>
