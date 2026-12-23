@@ -154,7 +154,7 @@ export function Ready(props: {
             icon="settings"
             tint="first"
             title="Higher-quality outputs"
-            text="Slower and dearer. Stages use the stronger model unless a worker names its own."
+            text="Slower and dearer. Stages use the stronger model by default."
             checked={false}
             notBuilt
           />

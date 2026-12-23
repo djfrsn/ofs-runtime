@@ -210,7 +210,8 @@
   align-items: baseline;
   color: var(--ofs-ink-800);
   font: var(--ofs-text-wparts-line);
-  gap: var(--ofs-space-3);
+  gap: var(--ofs-space-wparts-check);
+  line-height: var(--ofs-size-wparts-check-line);
 }
 
 .kit-wparts-checks > li > .kit-icon {

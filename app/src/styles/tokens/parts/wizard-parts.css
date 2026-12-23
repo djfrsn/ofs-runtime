@@ -78,4 +78,7 @@
   --ofs-text-wparts-end: 500 0.78125rem / 1.2 var(--ofs-font-sans);
   /* How much of a check's line its detail may take before it is cut. */
   --ofs-size-wparts-check-detail: 56%;
+  /* A check's line: its height, and the room between its mark and its words. */
+  --ofs-size-wparts-check-line: 17px;
+  --ofs-space-wparts-check: 11px;
 }

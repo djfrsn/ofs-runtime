@@ -156,6 +156,7 @@ const WIZARD_STATES: readonly BenchState[] = [
           pictureLabel={`The picture of the step ${tone}`}
           picture={<WizardPill text="a picture" />}
           foot={foot}
+          sample
         >
           <WizardBody>{options()}</WizardBody>
         </Wizard>
@@ -176,6 +177,7 @@ const WIZARD_STATES: readonly BenchState[] = [
         picture={<WizardPill text="a picture" tone="warn" />}
         foot={foot}
         narrow
+        sample
       >
         <WizardBody gap="snug">{options()}</WizardBody>
       </Wizard>

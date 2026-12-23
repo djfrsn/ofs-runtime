@@ -3,7 +3,7 @@
  * thing at a step, with the way back and the ways on at its foot; the right is a picture of what
  * the answers make. What a step cannot do yet is drawn where it will be, off, and says so.
  */
-import type { ComponentPropsWithRef, ReactNode } from "react";
+import { type ComponentPropsWithRef, type ReactNode, useId } from "react";
 import { Icon, type IconName } from "./icon.tsx";
 import { addressOf, type Place } from "./place.ts";
 import { Tooltip } from "./tooltip.tsx";
@@ -30,12 +30,16 @@ export function Wizard(props: {
   readonly picture: ReactNode;
   readonly foot: ReactNode;
   readonly narrow?: boolean;
+  /** Drawn among other things and not as the page: its left half is then no landmark. */
+  readonly sample?: boolean;
   readonly children: ReactNode;
 }) {
   const { step, steps = 4, title, lead, tone, narrow = false } = props;
+  const id = useId();
+  const Left = props.sample === true ? "div" : "main";
   return (
     <div className="kit-wizard" data-narrow={narrow}>
-      <main className="kit-wizard-left" aria-labelledby="kit-wizard-title">
+      <Left className="kit-wizard-left" aria-labelledby={id}>
         <a className="kit-wizard-exit" href={addressOf(props.exit)}>
           <Icon name="close" />
           Exit
@@ -49,13 +53,13 @@ export function Wizard(props: {
             <i key={at} data-done={at < step} />
           ))}
         </div>
-        <h1 id="kit-wizard-title" className="kit-wizard-title">
+        <h1 id={id} className="kit-wizard-title">
           {title}
         </h1>
         <p className="kit-wizard-lead">{lead}</p>
         {props.children}
         {props.foot}
-      </main>
+      </Left>
       <aside
         className="kit-wizard-right"
         data-tone={tone}

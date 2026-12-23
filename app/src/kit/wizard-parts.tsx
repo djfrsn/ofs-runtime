@@ -2,7 +2,7 @@
  * The lists of a first-run step and the pictures of its right half (boards Wiz1 to Wiz4). A list
  * says what is so on this machine; a picture shows what the step makes, from the same answers.
  */
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { Icon, type IconName } from "./icon.tsx";
 import { addressOf, type Place } from "./place.ts";
 import { Tooltip } from "./tooltip.tsx";
@@ -19,6 +19,7 @@ export const WizardSearchOff = (props: { readonly text: string }) => (
         className="kit-wparts-search-box"
         tabIndex={0}
         role="searchbox"
+        aria-label={props.text}
         aria-disabled="true"
       >
         <Icon name="search" />
@@ -349,12 +350,12 @@ export const PictureSummary = (props: {
       </div>
       <dl className="kit-wparts-terms">
         {props.terms.map(({ term, value, mono, off }) => (
-          <div key={term} className="kit-wparts-contents">
+          <Fragment key={term}>
             <dt>{term}</dt>
             <dd data-mono={mono} data-off={off}>
               {value}
             </dd>
-          </div>
+          </Fragment>
         ))}
       </dl>
     </div>
