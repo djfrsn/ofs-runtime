@@ -156,7 +156,7 @@ export type CourseVisitData = z.infer<typeof CourseVisit>;
 export type DeliveryData = z.infer<typeof Delivery>;
 export type SyncData = z.infer<typeof Sync>;
 export type ReviewData = z.infer<typeof Review>;
-export type FindingData = z.infer<typeof Finding>;
+type FindingData = z.infer<typeof Finding>;
 export type CommandData = z.infer<typeof CommandBody>;
 
 /** A server that has no course says nothing of any visit. */
