@@ -1,11 +1,13 @@
 /**
  * No page of the control room draws a focus ring when it is loaded: nobody has pressed a key or a
  * button, so a ring then is the browser's guess and says nothing (D-real-data-faults-3). Every page
- * the sidebar leads to is loaded fresh, of every factory of the fixture home, and so is a task in
- * each state and a worker: a page that is added is in the sidebar, so it is in this test without a line
- * here. The focus is nowhere, or in the page area, which draws no ring for it; it is never put on
+ * the app has an address for (its own list of pages) and every one the sidebar leads to is loaded
+ * fresh, of every factory of the fixture home, and so is a task in each state and a worker: a page
+ * that is added is in that list, so it is in this test without a line here. The focus is nowhere, or in the page area, which draws no ring for it; it is never put on
  * a control, least of all one that is off.
  */
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import { json } from "../../ui/helpers.js";
@@ -24,6 +26,31 @@ const READ = `(() => {
     ringed,
   };
 })()`;
+
+interface Read {
+  readonly focus: string;
+  readonly ringed: readonly string[];
+}
+
+/**
+ * The pages the app has an address for (`PAGES` in `app/src/shell/address.ts`), read from the
+ * source: the app's modules are not built for this side, and the list is one plain array.
+ */
+function registeredPages(): string[] {
+  const source = readFileSync(
+    fileURLToPath(
+      new URL("../../../app/src/shell/address.ts", import.meta.url),
+    ),
+    "utf8",
+  );
+  const list = /export const PAGES = \[([^\]]*)\] as const/.exec(source)?.[1];
+  const pages = [...(list ?? "").matchAll(/"([^"]+)"/g)].map(
+    ([, id]) => id ?? "",
+  );
+  // The list was found: a dozen pages, not none.
+  expect(pages.length).toBeGreaterThan(10);
+  return pages;
+}
 
 /** The page is drawn with what it reads, and what it does when it appears is done. */
 async function drawn(page: Page): Promise<void> {
@@ -52,6 +79,8 @@ describe("a page that was just loaded", () => {
     });
     for (const factory of home.factories()) {
       const at = encodeURIComponent(factory.id);
+      // And every page the app has an address for, in the sidebar or not.
+      for (const id of registeredPages()) addresses.add(`/${factory.id}/${id}`);
       const { tasks } = await json<{
         tasks: { id: string; status: string }[];
       }>(port, `/api/tasks?factory=${at}`);
@@ -68,15 +97,13 @@ describe("a page that was just loaded", () => {
         addresses.add(`/${factory.id}/workers/${worker.id}`);
     }
     expect(addresses.size).toBeGreaterThan(20);
-    const found: Record<string, unknown> = {};
+    const found: Record<string, Read> = {};
     // One window in which nobody ever pressed a key or a button; each address is a new document.
     await on("/", async (page) => {
       for (const address of addresses) {
         await page.goto(base + address);
         await drawn(page);
-        const read = await page.evaluate<{ focus: string; ringed: string[] }>(
-          READ,
-        );
+        const read = await page.evaluate<Read>(READ);
         if (
           read.ringed.length > 0 ||
           !["nowhere", "page area"].includes(read.focus)
