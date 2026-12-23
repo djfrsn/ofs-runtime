@@ -1,0 +1,401 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/activity.css";
+
+.ofs-activity {
+  min-width: 0;
+  padding: var(--ofs-pad-activity);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.ofs-activity-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ofs-space-2) var(--ofs-space-3);
+}
+
+.ofs-activity-head > h2 {
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-body);
+  font-weight: var(--ofs-text-card-title-weight);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-activity-count {
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  line-height: var(--ofs-line-single);
+}
+
+/* As high as a line of the head, whatever the control in it needs: the head keeps its height. */
+.ofs-activity-control {
+  display: inline-flex;
+  height: var(--ofs-size-activity-control);
+  align-items: center;
+  margin-inline-start: auto;
+}
+
+.ofs-activity-scope {
+  display: flex;
+  margin: var(--ofs-size-activity-scope-rise) 0 0;
+}
+
+.ofs-activity-chips {
+  display: flex;
+  flex-wrap: wrap;
+  margin: var(--ofs-space-2) 0 0;
+  gap: var(--ofs-size-count-gap);
+}
+
+.ofs-activity-chip {
+  display: inline-flex;
+  height: var(--ofs-size-activity-chip);
+  box-sizing: border-box;
+  align-items: center;
+  margin: 0;
+  padding: var(--ofs-pad-activity-chip);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-800);
+  cursor: pointer;
+  font: var(--ofs-text-note);
+  gap: var(--ofs-size-count-gap);
+  line-height: var(--ofs-line-single);
+  white-space: nowrap;
+}
+
+.ofs-activity-chip > span {
+  color: var(--ofs-ink-quiet);
+}
+
+.ofs-activity-chip[data-quiet] {
+  color: var(--ofs-ink-300);
+}
+
+.ofs-activity-chip:is(:hover, [data-force="hover"] *) {
+  background: var(--ofs-surface-row);
+}
+
+.ofs-activity-chip[aria-pressed="true"] {
+  border-color: var(--ofs-line-strong);
+  background: var(--ofs-surface-row);
+}
+
+.ofs-activity-chip[aria-disabled="true"] {
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-disabled);
+  cursor: default;
+}
+
+.ofs-activity-chip[aria-disabled="true"] > span {
+  color: inherit;
+}
+
+:is(
+  .ofs-activity-chip,
+  .ofs-activity-button,
+  .ofs-activity-show,
+  .ofs-activity-more,
+  .ofs-activity-text > pre
+):focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
+}
+
+.ofs-activity-rows {
+  display: flex;
+  flex-direction: column;
+  margin: var(--ofs-size-activity-rise) 0 0;
+  padding: 0;
+  gap: var(--ofs-size-activity-rows-gap);
+  list-style: none;
+}
+
+.ofs-activity-row {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  padding: var(--ofs-pad-activity-row);
+  border-radius: var(--ofs-radius-md);
+  gap: var(--ofs-size-count-gap);
+}
+
+.ofs-activity-row:is(:hover, :focus-within, [data-force="hover"] *) {
+  background: var(--ofs-surface-row);
+}
+
+/* The row an address named. */
+.ofs-activity-row[data-marked] {
+  background: var(--ofs-accent-wash);
+  box-shadow: var(--ofs-shadow-activity-marked);
+}
+
+.ofs-activity-line {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-size-disclosure-gap);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-activity-line > time {
+  width: var(--ofs-size-activity-time);
+  flex: none;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-mono-note);
+  font-size: var(--ofs-text-nav-note-size);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-activity-tile {
+  display: flex;
+  width: var(--ofs-size-activity-tile);
+  height: var(--ofs-size-activity-tile);
+  box-sizing: border-box;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ofs-radius-sm);
+  background: var(--ofs-surface-muted);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-mono-micro);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-activity-tile > .kit-icon {
+  width: var(--ofs-size-activity-icon);
+  height: var(--ofs-size-activity-icon);
+  stroke-width: var(--ofs-size-activity-icon-line);
+}
+
+.ofs-activity-tile[data-tone="ok"] {
+  background: var(--ofs-status-ok-bg);
+  color: var(--ofs-status-ok-ink);
+}
+
+.ofs-activity-tile[data-tone="fail"] {
+  background: var(--ofs-status-fail-bg);
+  color: var(--ofs-status-fail-ink);
+}
+
+.ofs-activity-tile[data-tone="unknown"] {
+  border: var(--ofs-border-width) dashed var(--ofs-line-group);
+  background: transparent;
+}
+
+.ofs-activity-tile[data-hue="triage"] {
+  background: var(--ofs-stage-triage-wash);
+  color: var(--ofs-stage-triage);
+}
+
+.ofs-activity-tile[data-hue="spec"] {
+  background: var(--ofs-stage-spec-wash);
+  color: var(--ofs-stage-spec);
+}
+
+.ofs-activity-tile[data-hue="implement"] {
+  background: var(--ofs-stage-implement-wash);
+  color: var(--ofs-stage-implement);
+}
+
+.ofs-activity-tile[data-hue="security"] {
+  background: var(--ofs-stage-security-wash);
+  color: var(--ofs-stage-security);
+}
+
+.ofs-activity-words {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow-wrap: anywhere;
+}
+
+.ofs-activity-words > b {
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.ofs-activity-words > code {
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-note);
+  font-size: var(--ofs-text-note-size);
+  line-height: var(--ofs-line-single);
+}
+
+/* Said in passing: no quotation marks, the ink of a note. */
+.ofs-activity-words > q {
+  color: var(--ofs-ink-quiet);
+  quotes: none;
+}
+
+.ofs-activity-words > em {
+  color: var(--ofs-status-ok-ink);
+  font-style: normal;
+  font-weight: var(--ofs-text-label-weight);
+}
+
+.ofs-activity-words > em[data-tone="fail"] {
+  color: var(--ofs-status-fail-ink);
+}
+
+.ofs-activity-from {
+  margin-inline-end: var(--ofs-size-count-gap);
+  padding: var(--ofs-pad-activity-from);
+  border-radius: var(--ofs-radius-xs);
+  background: var(--ofs-surface-muted);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-mono-micro);
+  line-height: var(--ofs-line-single);
+}
+
+/*
+ * Over the end of the row, so that showing them moves no word of it. They are in the focus order
+ * always, and seen while the pointer or the focus is on the row.
+ */
+.ofs-activity-actions {
+  position: absolute;
+  display: inline-flex;
+  padding: 0 0 0 var(--ofs-space-2);
+  background: var(--ofs-surface-row);
+  gap: var(--ofs-space-1);
+  inset-block-start: var(--ofs-size-count-gap);
+  inset-inline-end: var(--ofs-size-disclosure-gap);
+  opacity: 0;
+}
+
+.ofs-activity-row[data-marked] .ofs-activity-actions {
+  background: var(--ofs-accent-wash);
+}
+
+.ofs-activity-row:is(:hover, :focus-within, [data-force="hover"] *)
+  .ofs-activity-actions,
+.ofs-activity-actions:has([aria-pressed="true"]) {
+  opacity: 1;
+}
+
+.ofs-activity-button {
+  height: var(--ofs-size-activity-button);
+  box-sizing: border-box;
+  margin: 0;
+  padding: var(--ofs-pad-activity-button);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-sm);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-800);
+  cursor: pointer;
+  font: var(--ofs-text-micro);
+  line-height: var(--ofs-line-single);
+  white-space: nowrap;
+}
+
+.ofs-activity-button:is(:hover, [data-force="hover"] *),
+.ofs-activity-show:is(:hover, [data-force="hover"] *) {
+  background: var(--ofs-surface-hover);
+}
+
+.ofs-activity-quote,
+.ofs-activity-shows,
+.ofs-activity-text {
+  margin: 0 0 0 var(--ofs-size-activity-under);
+}
+
+.ofs-activity-quote {
+  padding: var(--ofs-pad-activity-quote);
+  border-inline-start: var(--ofs-border-mark) solid var(--ofs-line-hairline);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-note);
+  line-height: var(--ofs-size-activity-quote-line);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.ofs-activity-shows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ofs-size-count-gap);
+}
+
+.ofs-activity-show {
+  display: inline-flex;
+  height: var(--ofs-size-activity-show);
+  box-sizing: border-box;
+  align-items: center;
+  margin: 0;
+  padding: var(--ofs-pad-activity-show);
+  border: var(--ofs-border-width) solid var(--ofs-line-edge);
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-800);
+  cursor: pointer;
+  font: var(--ofs-text-note);
+  font-weight: var(--ofs-text-label-weight);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-activity-text {
+  min-width: 0;
+}
+
+.ofs-activity-text > pre {
+  overflow: auto;
+  max-height: var(--ofs-size-activity-text-most);
+  box-sizing: border-box;
+  margin: 0;
+  padding: var(--ofs-pad-activity-quote);
+  border: var(--ofs-border-width) solid var(--ofs-line-quiet);
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-row);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-mono-note);
+  line-height: var(--ofs-size-activity-text-line);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.ofs-activity-text > p,
+.ofs-activity-note {
+  margin: var(--ofs-space-1) 0 0;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+}
+
+.ofs-activity-note {
+  margin: var(--ofs-size-activity-rise) 0 0;
+  font: var(--ofs-text-note);
+}
+
+.ofs-activity-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: var(--ofs-size-activity-chips-rise) 0 0;
+  padding: var(--ofs-size-activity-chips-rise) 0 0;
+  border-top: var(--ofs-border-width) solid var(--ofs-line-quiet);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  gap: var(--ofs-space-2);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-activity-more {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-xs);
+  background: transparent;
+  color: var(--ofs-accent);
+  cursor: pointer;
+  font: inherit;
+  font-weight: var(--ofs-text-label-weight);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-activity-more:is(:hover, [data-force="hover"] *) {
+  text-decoration: underline;
+}

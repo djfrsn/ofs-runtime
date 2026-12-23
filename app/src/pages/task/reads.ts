@@ -15,6 +15,8 @@ const Cost = z.object({
   reported: z.number(),
   estimated: z.number(),
   notReported: z.number(),
+  inputTokens: z.number().nullable().optional().catch(undefined),
+  outputTokens: z.number().nullable().optional().catch(undefined),
 });
 
 /** How a task was started; a kind this page does not know is read as none. */
@@ -100,7 +102,14 @@ const Visit = z.object({
   model: z.string().optional(),
   reviewer: z.object({ adapter: z.string(), model: z.string() }).optional(),
   reviewSkipped: z.string().optional(),
-  checks: z.array(z.object({ name: z.string(), passed: z.boolean() })),
+  checks: z.array(
+    z.object({
+      name: z.string(),
+      passed: z.boolean(),
+      runs: z.number().optional().catch(undefined),
+      failedBefore: z.boolean().optional().catch(undefined),
+    }),
+  ),
   cost: Cost,
   turns: z.number(),
   // A server that says them another way is read as one that does not say them.

@@ -1,0 +1,111 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/stage-open.css";
+
+.ofs-glance {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  padding: var(--ofs-pad-glance);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-note);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-size-glance-gap);
+  line-height: var(--ofs-size-glance-line);
+}
+
+.ofs-glance-line,
+.ofs-glance-totals {
+  display: flex;
+  min-width: 0;
+  min-height: var(--ofs-size-glance-line);
+  align-items: center;
+  margin: 0;
+  gap: var(--ofs-size-count-gap);
+}
+
+/* Each part gives way only where the line is too short for all of them, and is cut there. */
+.ofs-glance-line > span,
+.ofs-glance-line > code {
+  overflow: hidden;
+  min-width: 0;
+  flex: 0 1 auto;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-glance-totals > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ofs-glance-line > .kit-icon {
+  width: var(--ofs-size-hint-icon);
+  height: var(--ofs-size-hint-icon);
+  flex: none;
+  color: var(--ofs-status-ok);
+  stroke-width: var(--ofs-size-glance-icon-line);
+}
+
+.ofs-glance-line[data-mark="fail"] > .kit-icon {
+  color: var(--ofs-status-fail-mark);
+}
+
+.ofs-glance-line[data-mark="lock"] > .kit-icon {
+  color: var(--ofs-ink-500);
+  stroke-width: var(--ofs-size-glance-lock-line);
+}
+
+.ofs-glance-line > code {
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-note);
+  line-height: var(--ofs-size-glance-line);
+}
+
+/* The identifier after the words gives way first. */
+.ofs-glance-line > .ofs-glance-tail {
+  flex-shrink: 1000;
+  color: var(--ofs-ink-800);
+}
+
+.ofs-glance-totals {
+  flex-wrap: wrap;
+  gap: var(--ofs-space-1) var(--ofs-space-3);
+}
+
+.ofs-glance-totals > a {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: auto;
+  border-radius: var(--ofs-radius-xs);
+  color: var(--ofs-accent);
+  cursor: pointer;
+  font-weight: var(--ofs-text-label-weight);
+  gap: var(--ofs-size-glance-link-gap);
+  text-decoration: none;
+}
+
+.ofs-glance-totals > a:is(:hover, [data-force="hover"] *) {
+  text-decoration: underline;
+}
+
+.ofs-glance-totals > a:focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
+}
+
+.ofs-glance-totals > a > .kit-icon {
+  width: var(--ofs-size-hint-icon);
+  height: var(--ofs-size-hint-icon);
+  stroke-width: var(--ofs-size-glance-lock-line);
+}
+
+/* What was asked for when the stage was opened comes in without moving a line. */
+.ofs-glance-late {
+  animation: ofs-glance-late var(--ofs-duration-popup) var(--ofs-ease);
+}
+
+@keyframes ofs-glance-late {
+  from {
+    opacity: 0;
+  }
+}

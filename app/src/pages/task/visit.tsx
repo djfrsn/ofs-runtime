@@ -2,10 +2,27 @@
  * One visit of a stage in depth, in place of the task's page: `?stage=<n>`, or the address of one
  * event, which opens the visit the event is of with the event in view.
  */
+import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
+import { Content, Empty } from "../../kit/data-state.tsx";
+import { Link } from "../../kit/link.tsx";
+import { StatusPill } from "../../kit/pill.tsx";
+import { Record } from "../../kit/record.tsx";
+import type { StageEnd } from "../../kit/stage-list.tsx";
+import type { State } from "../../kit/state-mark.tsx";
+import { VisitCard, VisitNote } from "../../kit/visit-card.tsx";
+import { VisitHead, VisitMain } from "../../kit/visit-head.tsx";
+import { useServices } from "../../shell/services.ts";
 import type { PageProps } from "../registry.ts";
+import { type Named, VisitActivity } from "./activity.tsx";
+import { visitOfQuery, visitQuery } from "./depth-reads.ts";
 import { readTaskPlace, taskPlaceAddress, useTaskPlace } from "./place.ts";
-import type { BlueprintData, TaskData } from "./reads.ts";
+import { type BlueprintData, type TaskData, taskQuery } from "./reads.ts";
+import { stageLook } from "./stage-look.ts";
+import { VisitDid } from "./visit-parts.tsx";
+import { eventThereQuery } from "./visit-reads.ts";
+import { tookFacts, visitEnds, visitOf, VisitSide } from "./visit-side.tsx";
+import { nameOf } from "./words.ts";
 
 /** The step of a visit in the top bar, and the way back to its task; none on the task's own page. */
 export function useVisitCrumb(
@@ -24,6 +41,178 @@ export function useVisitCrumb(
   };
 }
 
+const PILL: Readonly<Record<StageEnd, readonly [State, string] | undefined>> = {
+  done: ["ok", "Completed"],
+  fail: ["fail", "Failed"],
+  run: ["run", "Running"],
+  wait: ["warn", "Waiting on you"],
+  held: ["held", "Held"],
+  stopped: ["held", "Stopped"],
+  idle: undefined,
+};
+
+interface Props {
+  readonly task: TaskData;
+  readonly blueprint: BlueprintData | null;
+  readonly now: string;
+}
+
+const BackToTask = ({ task }: { readonly task: TaskData }) => (
+  <Link
+    text="Open the task"
+    to={{
+      kind: "inside",
+      path: taskPlaceAddress(task.factory.id, task.id),
+    }}
+  />
+);
+
+/** The page of one visit; without `n`, of the events of the task that are of no visit. */
+function Visit(
+  props: Props & {
+    readonly n: number | undefined;
+    readonly named?: Named | undefined;
+  },
+) {
+  const { task, blueprint, now, n } = props;
+  const { ask } = useServices();
+  const factory = task.factory.id;
+  const visit = n === undefined ? undefined : task.stageVisits[n - 1];
+  const read = useQuery({
+    ...visitQuery(ask, factory, task.id, n ?? 0),
+    enabled: visit !== undefined,
+  });
+  // When the task was last read: it is read again whenever its log grows, and the list of all
+  // its events then asks for what came after its last.
+  const { dataUpdatedAt: asked } = useQuery(taskQuery(ask, factory, task.id));
+  if (n !== undefined && visit === undefined)
+    return (
+      <Empty
+        what={`This task has no visit ${n}.`}
+        next={`It has ${task.stageVisits.length.toLocaleString("en-US")} so far.`}
+        action={<BackToTask task={task} />}
+      />
+    );
+  const depth = visit === undefined ? undefined : read.data;
+  const end =
+    n === undefined ? "idle" : (visitEnds(task, now)[n - 1] ?? "idle");
+  const pill = PILL[end];
+  const stage = blueprint?.stages.find(({ name }) => name === visit?.stage);
+  return (
+    <Record
+      side={
+        <VisitSide
+          task={task}
+          blueprint={blueprint}
+          now={now}
+          n={n}
+          depth={depth}
+        />
+      }
+    >
+      <VisitMain>
+        <VisitHead
+          back={{
+            text: nameOf(task),
+            to: taskPlaceAddress(factory, task.id),
+          }}
+          name={visit?.stage ?? "Before the first stage"}
+          look={visit === undefined ? undefined : stageLook(visit.stage)}
+          state={
+            pill !== undefined && (
+              <StatusPill
+                state={pill[0]}
+                word={pill[1]}
+                mark="dot"
+                live={end === "run"}
+              />
+            )
+          }
+          of={
+            visit === undefined
+              ? "no visit"
+              : `visit ${visitOf(visit.visit, depth?.maxVisits ?? stage?.maxVisits)}`
+          }
+          summary={
+            visit?.attempts?.findLast(({ summary }) => summary !== undefined)
+              ?.summary
+          }
+          worker={visit?.worker}
+          facts={
+            visit === undefined
+              ? ["The events of the task before any stage began"]
+              : tookFacts(task, visit, now, end === "run")
+          }
+        />
+        {visit !== undefined && depth === null && (
+          <VisitCard label="What the visit did">
+            <VisitNote text="Not available: this server does not give a visit in depth. Its checks, requests, commits and turns are in the task's log." />
+          </VisitCard>
+        )}
+        {depth !== undefined && depth !== null && (
+          <VisitDid factory={factory} task={task.id} depth={depth} />
+        )}
+        {(visit === undefined || depth !== undefined) && (
+          <VisitActivity
+            key={n ?? "none"}
+            factory={factory}
+            task={task.id}
+            n={n}
+            stage={visit?.stage}
+            depth={depth}
+            version={asked}
+            named={props.named}
+          />
+        )}
+      </VisitMain>
+    </Record>
+  );
+}
+
+/** The address of one event: the visit it is of, with its row in view. */
+function EventPlace(props: Props & { readonly event: string }) {
+  const { task, event } = props;
+  const { ask } = useServices();
+  const of = useQuery(visitOfQuery(ask, task.id, event));
+  const there = useQuery({
+    ...eventThereQuery(ask, task.id, event),
+    enabled: of.data === null,
+  });
+  if (of.data === undefined && !of.isError)
+    return (
+      <Content state={{ kind: "loading", label: "Loading the event" }}>
+        {null}
+      </Content>
+    );
+  if (of.data === null && there.data === undefined && !there.isError)
+    return (
+      <Content state={{ kind: "loading", label: "Loading the event" }}>
+        {null}
+      </Content>
+    );
+  if (of.data === null || of.data === undefined)
+    return there.data === true ? (
+      <Empty
+        what="This server cannot say which stage the event is of."
+        next="The event is in the task's log. Open the task to see what happened."
+        action={<BackToTask task={task} />}
+      />
+    ) : (
+      <Empty
+        what={`This task has no event ${event}.`}
+        next="The address may have a mistake in it, or the event is of another task."
+        action={<BackToTask task={task} />}
+      />
+    );
+  return (
+    <Visit
+      {...props}
+      n={of.data.n ?? undefined}
+      named={{ id: event, seq: of.data.seq }}
+    />
+  );
+}
+
 /** The visit that is open, or the task's own page (`children`) when none is. */
 export function VisitPage(props: {
   readonly place: PageProps;
@@ -32,11 +221,27 @@ export function VisitPage(props: {
   readonly now: string;
   readonly children: ReactNode;
 }) {
-  const { factory, id } = { factory: props.task.factory.id, id: props.task.id };
-  const [place] = useTaskPlace(factory, id);
-  if (place.stage === undefined && props.place.event === undefined)
-    return props.children;
-  return props.children;
+  const { task, blueprint, now } = props;
+  const [place] = useTaskPlace(task.factory.id, task.id);
+  if (props.place.event !== undefined)
+    return (
+      <EventPlace
+        task={task}
+        blueprint={blueprint}
+        now={now}
+        event={props.place.event}
+      />
+    );
+  if (place.stage === undefined) return props.children;
+  return (
+    <Visit
+      key={place.stage}
+      task={task}
+      blueprint={blueprint}
+      now={now}
+      n={place.stage}
+    />
+  );
 }
 
 export { readTaskPlace };

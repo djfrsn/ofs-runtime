@@ -1,0 +1,22 @@
+/* Layer 3, for one part: what `kit/visit-head.css` alone uses. */
+:root {
+  /*
+   * The page of one visit of a stage: the way back, the stage's tile and name with its marks, one
+   * line of what it did and one of what it took; the cards under them, and the room between those.
+   */
+  --ofs-size-visit-gap: 20px;
+  --ofs-size-visit-back-gap: 7px;
+  --ofs-size-visit-back-icon: 15px;
+  --ofs-size-visit-back-line: 1.7px;
+  --ofs-size-visit-name-rise: 14px;
+  --ofs-size-visit-tile: 28px;
+  --ofs-size-visit-tile-icon: 15px;
+  --ofs-pad-visit-of: 2px 9px;
+  --ofs-size-visit-facts-rise: 6px;
+  /* The stages of the task beside it: the card, a row with its small tile, and the mark at its end. */
+  --ofs-pad-visit-stages: 12px 8px;
+  --ofs-pad-visit-stages-title: 2px 8px 6px;
+  --ofs-pad-visit-stage: 6px 8px;
+  --ofs-size-visit-stage-tile: 20px;
+  --ofs-size-visit-stage-mark-line: 2.2px;
+}
