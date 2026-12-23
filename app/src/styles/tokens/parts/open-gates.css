@@ -1,0 +1,18 @@
+/*
+ * Layer 3, for one part: what `kit/open-gates.css` alone uses, the gates that wait on a person, a
+ * card each, which leads to the task at its gate.
+ */
+:root {
+  --ofs-pad-waits: 14px 16px;
+  --ofs-size-waits-gap: 10px;
+  --ofs-size-waits-mark: 14px;
+  /* What a card has least beside its button, before the button goes under it. */
+  --ofs-size-waits-main: 260px;
+  --ofs-size-waits-about-gap: 6px;
+  --ofs-size-waits-about-line: 16px;
+  --ofs-waits-line: light-dark(#f2d675, var(--ofs-yellow-500));
+  --ofs-waits-line-hover: light-dark(
+    var(--ofs-yellow-400),
+    var(--ofs-yellow-400)
+  );
+}

@@ -53,11 +53,12 @@ async function pageAt(path: string): Promise<ReactNode> {
   );
 }
 
-// Before the first paint of the page, so it never shows in other colours first.
+// `public/first-paint.js` has done both before the first frame, from what the browser remembers;
+// here they are done again by the code that owns them, and the theme with what the server has.
 showMode(document.documentElement, rememberedMode(openStorage));
 const [page] = await Promise.all([
   pageAt(window.location.pathname),
-  showTheme(document.documentElement, (path) => fetch(path)),
+  showTheme(document.documentElement, (path) => fetch(path), openStorage),
 ]);
 
 createRoot(root).render(<StrictMode>{page}</StrictMode>);

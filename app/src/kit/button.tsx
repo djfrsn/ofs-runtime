@@ -1,8 +1,8 @@
 /** A button with a label, and one with an icon and a name. */
 import type { ComponentPropsWithRef, ReactNode } from "react";
 import "./button.css";
-import { LoadingWord } from "./data-state.tsx";
 import { Icon } from "./icon.tsx";
+import { LoadingWord } from "./data-state.tsx";
 import { addressOf, type Place } from "./place.ts";
 import { Swap } from "./swap.tsx";
 import { Tooltip } from "./tooltip.tsx";
@@ -83,17 +83,21 @@ export const ButtonLink = (props: {
   readonly to: Place;
   readonly look?: "primary" | "secondary";
   readonly size?: ButtonSize;
-  /** Before the text. */
-  readonly icon?: "add";
   readonly text: string;
+  /** The way back to the page this one is a part of: an arrow stands before the words. */
+  readonly back?: boolean;
+  /** An icon before the words. */
+  readonly icon?: ReactNode;
 }) => (
   <a
     className="kit-button"
     href={addressOf(props.to)}
     data-look={props.look ?? "secondary"}
     data-size={props.size}
+    data-back={props.back}
   >
-    {props.icon !== undefined && <Icon name={props.icon} />}
+    {props.back === true && <Icon name="back" />}
+    {props.icon}
     {props.text}
   </a>
 );

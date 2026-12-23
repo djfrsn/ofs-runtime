@@ -67,8 +67,8 @@ test("a plugin's view comes before the factory's definition, by id, with an addr
     expect(itemOf(readAddress(address))).toBe(id);
 });
 
-test("the Inbox is under the Dashboard, and an address of no page under nothing", () => {
-  expect(itemOf(readAddress(`/${FACTORY}/inbox`))).toBe("dashboard");
+test("the Inbox is under Tasks, and an address of no page under nothing", () => {
+  expect(itemOf(readAddress(`/${FACTORY}/inbox`))).toBe("tasks");
   expect(itemOf(readAddress(`/${FACTORY}/tasks/t-1`))).toBe("tasks");
   expect(itemOf(readAddress("/"))).toBeUndefined();
 });

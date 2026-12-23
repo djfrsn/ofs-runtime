@@ -1,6 +1,8 @@
 /**
  * The inbox: `GET /api/inbox?answered=&offset=` (every open gate of every factory with what a
- * person needs to answer it, oldest first, and a page of answered gates, most recent first),
+ * person needs to answer it, oldest first, and a page of answered gates, most recent first; of one
+ * factory with `factory=`, and the answered ones narrowed by `gate=`, `by=`, `started=` and
+ * `days=`, `inbox-history.ts`),
  * `GET /api/inbox/count` (open gates only, for the navigation), and
  * `GET /api/task/<id>/sheet` (the task's evidence sheet as its own HTML document).
  *
@@ -27,14 +29,27 @@ import type {
   CommitView,
   InboxCountResponse,
   InboxGateView,
-  InboxResponse,
+  TaskStartView,
 } from "../api-types.js";
 import type { UiContext } from "../context.js";
 import { HttpError, intParam, sendSheet } from "../http.js";
 import { jsonNumber } from "../lenient.js";
 import type { Route } from "../routes.js";
-import { gateView } from "./overview.js";
+import { gateView, startOf } from "./overview.js";
 import { answeredView } from "./answered.js";
+import type {
+  HistoryGateView,
+  InboxHistoryResponse,
+} from "./inbox-history-types.js";
+import {
+  answerDirection,
+  DIRECTION_EVENTS,
+  historyChoices,
+  historyQuery,
+  inHistory,
+  whoAnswered,
+  startedTask,
+} from "./inbox-history.js";
 import { findTask } from "./task.js";
 
 /** Answered gates sent in one page by default, and at most. */
@@ -77,12 +92,16 @@ function commitsOf(events: readonly OfsEvent[]): CommitView[] {
 }
 
 /** An open gate with the task's request, the stage's accepted outputs, the commits and the sheet. */
-function openGateView(store: Store, gate: GateSummary): InboxGateView {
+function openGateView(
+  store: Store,
+  gate: GateSummary,
+  startedBy: TaskStartView | undefined,
+): InboxGateView {
   const request = store.getTask(gate.taskId)?.request ?? "";
   const events = store.events(gate.taskId);
   const plan = proofSummary(events).plan;
   const accepted = store.outputs(gate.taskId)[gate.stage];
-  return {
+  const view: InboxGateView = {
     // The task's ticket key and name come from the log this already read.
     ...gateView(gate, request, taskLabels(events)),
     request,
@@ -100,17 +119,57 @@ function openGateView(store: Store, gate: GateSummary): InboxGateView {
               : "no evidence sheet yet: this task has a proof plan, but nobody has approved it",
         },
   };
+  if (startedBy !== undefined) view.startedBy = startedBy;
+  return view;
 }
 
-function inbox(ctx: UiContext, url: URL): InboxResponse {
+/** An answered gate with who answered it, in one word, and how its task was started. */
+function historyView(
+  view: AnsweredGateView,
+  startedBy: TaskStartView | undefined,
+): HistoryGateView {
+  const row: HistoryGateView = { ...view, who: whoAnswered(view) };
+  if (startedBy !== undefined) row.startedBy = startedBy;
+  return row;
+}
+
+/**
+ * What only the gates of the page asked for are given, since each is read from its task's log:
+ * where the answer sent the task, and who started the task.
+ */
+function addFromLog(store: Store, gate: HistoryGateView): void {
+  const direction = answerDirection(
+    store.eventsOf(gate.taskId, DIRECTION_EVENTS),
+    gate,
+  );
+  if (direction !== undefined) gate.direction = direction;
+  const createdBy = startedTask(store.eventsOf(gate.taskId, ["task.created"]));
+  if (createdBy !== undefined) gate.createdBy = createdBy;
+}
+
+function inbox(ctx: UiContext, url: URL): InboxHistoryResponse {
   const limit = intParam(url, "answered", ANSWERED_PAGE, MAX_ANSWERED_PAGE);
   const offset = intParam(url, "offset", 0);
+  const query = historyQuery(url);
+  const { factory } = query;
+  // A factory registered but never run has no store yet: its lists are empty, not an error.
+  if (
+    factory !== undefined &&
+    !ctx.home.registered().some((entry) => entry.id === factory)
+  )
+    throw new HttpError(404, "no such factory");
   const now = ctx.now();
   const stale = () => noteStaleMinutes(ctx.home);
   const open: InboxGateView[] = [];
-  const answered: AnsweredGateView[] = [];
+  const all: HistoryGateView[] = [];
+  const stores = new Map<string, Store>();
   for (const entry of ctx.home.factories()) {
+    if (factory !== undefined && entry.id !== factory) continue;
     const store = ctx.home.store(entry);
+    stores.set(entry.id, store);
+    const index = ctx.index(entry);
+    const startedBy = ({ taskId }: { taskId: string }) =>
+      startOf(index.task(taskId));
     for (const gate of answerableGates(store))
       open.push(
         openGateView(
@@ -122,22 +181,31 @@ function inbox(ctx: UiContext, url: URL): InboxResponse {
             undefined,
             gateNoteView(store, gate, now, stale),
           ),
+          startedBy(gate),
         ),
       );
     for (const gate of store.listGates({ status: "answered" }))
-      answered.push(answeredView(ctx, entry, store, gate));
+      all.push(
+        historyView(answeredView(ctx, entry, store, gate), startedBy(gate)),
+      );
   }
   open.sort((a, b) => a.openedAt.localeCompare(b.openedAt));
+  const answered = all.filter((gate) => inHistory(gate, query, now));
   // Most recently answered first; a gate whose answer time the log does not hold sorts last.
   answered.sort((a, b) =>
     (b.answeredAt ?? "").localeCompare(a.answeredAt ?? ""),
   );
   const page = answered.slice(offset, offset + limit);
-  const response: InboxResponse = {
+  for (const gate of page) {
+    const store = stores.get(gate.factory.id);
+    if (store !== undefined) addFromLog(store, gate);
+  }
+  const response: InboxHistoryResponse = {
     now: ctx.nowIso(),
     open,
     answered: page,
     answeredTotal: answered.length,
+    ...historyChoices(all),
   };
   if (offset + page.length < answered.length)
     response.answeredNext = offset + page.length;

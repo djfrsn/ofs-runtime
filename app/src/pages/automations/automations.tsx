@@ -14,6 +14,7 @@ import {
 } from "../../kit/automation-card.tsx";
 import { ButtonLink } from "../../kit/button.tsx";
 import { Command } from "../../kit/command.tsx";
+import { Icon } from "../../kit/icon.tsx";
 import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
 import { Stack } from "../../kit/layout.tsx";
 import { Off } from "../../kit/off.tsx";
@@ -144,7 +145,7 @@ const NewLink = ({ factory }: { readonly factory: string }) => (
   <ButtonLink
     to={{ kind: "inside", path: placeOf(factory, "automations", ...NEW) }}
     look="primary"
-    icon="add"
+    icon={<Icon name="add" />}
     text="New automation"
   />
 );

@@ -88,8 +88,9 @@ test("the page is named Tasks, says whose tasks it lists, and has what a person 
   expect(main().textContent).toContain(
     "Tasks executed on this machine by the local runner.Gate history",
   );
-  const history = screen.getByRole("button", { name: "Gate history" });
-  expect(history.getAttribute("aria-disabled")).toBe("true");
+  // The history of the answered gates is a tab of the factory's Inbox.
+  const history = screen.getByRole("link", { name: "Gate history" });
+  expect(history.getAttribute("href")).toBe(`/${FACTORY}/inbox?tab=answered`);
   fireEvent.click(screen.getByRole("button", { name: "New task" }));
   await pass();
   expect(
@@ -235,7 +236,7 @@ test("the stage, the trigger and the order are chosen from menus and kept in the
 
 test("what the board has and the control room cannot do yet is drawn, and off", async () => {
   await open("one-of-each");
-  for (const name of [/^Worker/, "Board", "Gate history"])
+  for (const name of [/^Worker/, "Board"])
     expect(
       screen.getByRole("button", { name }).getAttribute("aria-disabled"),
     ).toBe("true");
@@ -289,7 +290,7 @@ test("one chosen task is said as one", async () => {
 test("a factory with no task has the first-use picture, the command to start one, and nothing beside the title", async () => {
   await open("no-task");
   expect(screen.queryByRole("button", { name: "New task" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Gate history" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "Gate history" })).toBeNull();
   expect(screen.queryByRole("searchbox")).toBeNull();
   expect(tab("All tasks").getAttribute("aria-selected")).toBe("true");
   expect(main().textContent).toContain("Runner online · ready to pick up work");

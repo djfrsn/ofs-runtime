@@ -1,0 +1,546 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/settings.css";
+
+/* A page of settings: its sections in a column, and beside it the way to each of them. */
+.ofs-set {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ofs-space-8);
+}
+
+.ofs-set-main {
+  min-width: 0;
+  max-width: var(--ofs-size-settings-column);
+  flex: 1 1 var(--ofs-size-settings-column-least);
+}
+
+.ofs-set-nav {
+  min-width: 0;
+  flex: 0 1 var(--ofs-size-settings-nav);
+  padding-top: var(--ofs-space-6);
+}
+
+.ofs-set-nav-title {
+  margin: 0 0 var(--ofs-space-2);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-settings-over);
+  overflow-wrap: anywhere;
+}
+
+.ofs-set-nav-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.ofs-set-nav-item {
+  display: block;
+  overflow: hidden;
+  padding: var(--ofs-pad-settings-nav-item);
+  border-radius: var(--ofs-radius-sm);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-settings-nav);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-set-nav-item:is(:hover, [data-force="hover"] *) {
+  background: var(--ofs-surface-hover);
+}
+
+.ofs-set-nav-item[aria-current="true"] {
+  background: var(--ofs-surface-muted);
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-label-weight);
+}
+
+/* One section: its name, a line about it, its rows. A line parts it from the next. */
+.ofs-set-section {
+  padding: var(--ofs-pad-settings-section);
+  border-bottom: var(--ofs-border-width) solid var(--ofs-line-hairline);
+}
+
+.ofs-set-section:last-child {
+  border-bottom: 0;
+}
+
+/* Under tabs, which leave room of their own over what they show. */
+.ofs-set[data-under="tabs"] .ofs-set-section:first-child,
+.ofs-set[data-under="tabs"] > .ofs-set-nav {
+  padding-top: var(--ofs-space-2);
+}
+
+.ofs-set-title {
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-settings-title);
+  overflow-wrap: anywhere;
+}
+
+.ofs-set-lead {
+  margin: var(--ofs-space-1) 0 0;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  overflow-wrap: anywhere;
+}
+
+.ofs-set-body {
+  margin-top: var(--ofs-space-2);
+}
+
+/* One setting: what it is and a line about it, and at the end what it is set to. */
+.ofs-setting {
+  display: flex;
+  min-height: var(--ofs-size-setting-row);
+  flex-wrap: wrap;
+  align-items: center;
+  padding: var(--ofs-space-2) 0;
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-setting);
+  gap: var(--ofs-space-3);
+}
+
+.ofs-setting-words {
+  min-width: 0;
+  flex: 1 1 var(--ofs-size-setting-words);
+  overflow-wrap: anywhere;
+}
+
+.ofs-setting-words[data-mono="true"] > .ofs-setting-name {
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-id);
+  font-weight: var(--ofs-text-body-weight);
+}
+
+.ofs-setting-under {
+  display: block;
+  margin-top: var(--ofs-size-setting-under-gap);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-setting-under);
+}
+
+.ofs-setting-end {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ofs-space-2);
+}
+
+/* A line that names what stands under it, and what stands under it. */
+.ofs-setting-over {
+  margin: 0;
+  padding-top: var(--ofs-space-2);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-setting);
+}
+
+.ofs-setting-block {
+  padding-top: var(--ofs-space-2);
+}
+
+.ofs-setting-over[data-gap="large"],
+.ofs-setting-block[data-gap="large"] {
+  padding-top: var(--ofs-space-4);
+}
+
+.ofs-setting-stack {
+  display: grid;
+  min-width: 0;
+  gap: var(--ofs-size-setting-stack-gap);
+}
+
+.ofs-setting-note {
+  margin: var(--ofs-space-2) 0 0;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  overflow-wrap: anywhere;
+}
+
+.ofs-set-code {
+  padding: var(--ofs-pad-setting-code);
+  border-radius: var(--ofs-radius-xs);
+  background: var(--ofs-surface-node);
+  color: inherit;
+  font: var(--ofs-text-setting-code);
+  overflow-wrap: anywhere;
+}
+
+/* What a setting is set to, as words: a value, an identifier, a state with its mark. */
+.ofs-setting-value {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-setting-value);
+  font-variant-numeric: tabular-nums;
+  gap: var(--ofs-size-setting-state-gap);
+  overflow-wrap: anywhere;
+}
+
+.ofs-setting-value[data-look="mono"] {
+  font: var(--ofs-text-setting-mono);
+}
+
+.ofs-setting-value[data-look="strong"] {
+  font: var(--ofs-text-setting);
+  font-weight: var(--ofs-text-label-weight);
+  gap: var(--ofs-space-2);
+}
+
+.ofs-setting-value[data-look="quiet"] {
+  color: var(--ofs-ink-quiet);
+}
+
+.ofs-setting-value[data-state="ok"] {
+  color: var(--ofs-status-ok-ink);
+}
+
+.ofs-setting-value[data-state="warn"] {
+  color: var(--ofs-status-warn-ink);
+}
+
+.ofs-setting-value[data-state="fail"] {
+  color: var(--ofs-status-fail);
+}
+
+.ofs-setting-value > .kit-icon {
+  flex: none;
+}
+
+.ofs-setting-dot {
+  width: var(--ofs-size-dot);
+  height: var(--ofs-size-dot);
+  flex: none;
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-ink-disabled);
+}
+
+.ofs-setting-dot[data-on="true"] {
+  background: var(--ofs-status-ok);
+}
+
+.ofs-setting-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--ofs-pad-setting-badge);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-sm);
+  background: var(--ofs-surface-node);
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-note);
+  line-height: var(--ofs-text-micro-line);
+  white-space: nowrap;
+}
+
+/* Facts: a name and what is so of it, line under line. */
+.ofs-set-facts {
+  margin: 0;
+}
+
+.ofs-set-facts-title {
+  margin: 0 0 var(--ofs-size-setting-under-gap);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-settings-over);
+}
+
+.ofs-set-fact {
+  display: flex;
+  box-sizing: border-box;
+  padding: var(--ofs-space-2) 0;
+  border-top: var(--ofs-border-width) solid var(--ofs-line-quiet);
+  font: var(--ofs-text-setting-value);
+  gap: var(--ofs-space-4);
+}
+
+.ofs-set-fact > dt {
+  width: var(--ofs-size-fact-label);
+  flex: none;
+  color: var(--ofs-ink-quiet);
+  overflow-wrap: anywhere;
+}
+
+.ofs-set-fact > dd {
+  min-width: 0;
+  flex: 1;
+  margin: 0;
+  color: var(--ofs-ink-900);
+  overflow-wrap: anywhere;
+}
+
+.ofs-set-fact-mono {
+  font: var(--ofs-text-setting-mono);
+}
+
+.ofs-set-fact-under {
+  display: block;
+  margin-top: var(--ofs-size-fact-under-gap);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  line-height: var(--ofs-text-nav-branch-line);
+}
+
+.ofs-set-facts[data-look="about"] > .ofs-set-fact {
+  min-height: var(--ofs-size-fact-about);
+  align-items: center;
+  border-top: 0;
+  border-bottom: var(--ofs-border-width) solid var(--ofs-line-quiet);
+  gap: var(--ofs-space-3);
+}
+
+.ofs-set-facts[data-look="about"] > .ofs-set-fact > dt {
+  width: var(--ofs-size-fact-label-about);
+}
+
+/* A list under a setting: a line each, with what is so of it at its end. */
+.ofs-set-list {
+  padding: 0;
+  margin: var(--ofs-size-setting-stack-gap) 0 0;
+  list-style: none;
+}
+
+.ofs-set-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: var(--ofs-pad-setting-list-row);
+  border-top: var(--ofs-border-width) solid var(--ofs-line-quiet);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-setting);
+  gap: var(--ofs-size-setting-stack-gap) var(--ofs-space-3);
+}
+
+.ofs-set-list-name {
+  min-width: 0;
+  flex: 1 1 var(--ofs-size-setting-words);
+  overflow-wrap: anywhere;
+}
+
+/* What a session can do and what it cannot, side by side. */
+.ofs-set-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ofs-space-2);
+}
+
+.ofs-set-can {
+  min-width: 0;
+  flex: 1 1 var(--ofs-size-can);
+  padding: var(--ofs-pad-can);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-lg);
+  background: var(--ofs-surface-card);
+}
+
+.ofs-set-can-title {
+  margin: 0 0 var(--ofs-space-1);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-settings-over);
+}
+
+.ofs-set-can-list {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.ofs-set-can-list > li {
+  display: flex;
+  align-items: center;
+  padding: var(--ofs-pad-can-row);
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-setting-value);
+  gap: var(--ofs-space-2);
+  overflow-wrap: anywhere;
+}
+
+.ofs-set-can-list .kit-icon {
+  flex: none;
+  color: var(--ofs-ink-quiet);
+}
+
+.ofs-set-can[data-can="true"] .kit-icon {
+  color: var(--ofs-status-ok);
+}
+
+/*
+ * Controls the control room cannot work yet: each shows what is so now, takes the focus for its
+ * tooltip, and answers no press.
+ */
+.ofs-set-off {
+  padding: 0;
+  border: 0;
+  margin: 0;
+  background: none;
+  color: inherit;
+  cursor: default;
+  font: inherit;
+  text-align: start;
+}
+
+.ofs-set-off:focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
+}
+
+/* The button is as high as a control must be to be hit; the track is drawn inside it. */
+.ofs-set-switch {
+  display: inline-flex;
+  width: var(--ofs-size-switch);
+  height: var(--ofs-size-hit);
+  flex: none;
+  align-items: center;
+  background: none;
+}
+
+.ofs-set-switch::before {
+  width: var(--ofs-size-switch);
+  height: var(--ofs-size-switch-height);
+  flex: none;
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-line-node);
+  content: "";
+}
+
+.ofs-set-switch::after {
+  width: var(--ofs-size-switch-knob-on);
+  height: var(--ofs-size-switch-knob-on);
+  flex: none;
+  margin-left: calc(var(--ofs-size-switch-gap) - var(--ofs-size-switch));
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-surface-card);
+  content: "";
+}
+
+.ofs-set-switch[aria-checked="true"]::before {
+  background: var(--ofs-ink-disabled);
+}
+
+.ofs-set-switch[aria-checked="true"]::after {
+  margin-left: calc(
+    -1 *
+    (var(--ofs-size-switch-gap) + var(--ofs-size-switch-knob-on))
+  );
+}
+
+.ofs-set-select {
+  display: inline-flex;
+  width: var(--ofs-size-off-select);
+  max-width: 100%;
+  height: var(--ofs-size-button);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--ofs-pad-off-select);
+  border: var(--ofs-border-width) solid var(--ofs-line-node);
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-disabled);
+  font: var(--ofs-text-body);
+  gap: var(--ofs-space-2);
+}
+
+.ofs-set-select[data-size="small"] {
+  width: var(--ofs-size-off-select-small);
+}
+
+.ofs-set-select-text {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-set-stepper {
+  display: inline-flex;
+  overflow: hidden;
+  align-items: center;
+  border: var(--ofs-border-width) solid var(--ofs-line-node);
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-card);
+}
+
+.ofs-set-step {
+  display: inline-flex;
+  width: var(--ofs-size-icon-button);
+  height: var(--ofs-size-icon-button);
+  align-items: center;
+  justify-content: center;
+  color: var(--ofs-ink-disabled);
+}
+
+.ofs-set-step:focus-visible {
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+.ofs-set-stepper-value {
+  width: var(--ofs-size-stepper-value);
+  border-inline: var(--ofs-border-width) solid var(--ofs-line-quiet);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-setting-strong);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--ofs-size-icon-button);
+  text-align: center;
+}
+
+/* Two ways of one thing as cards, one of them the way it is now. */
+.ofs-set-options {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  padding: 0;
+  border: 0;
+  margin: 0;
+  gap: var(--ofs-space-2);
+}
+
+.ofs-set-option {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 var(--ofs-size-option);
+  align-items: flex-start;
+  padding: var(--ofs-space-3);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-lg);
+  background: var(--ofs-surface-card);
+  gap: var(--ofs-space-3);
+}
+
+.ofs-set-option[aria-checked="true"] {
+  border-color: var(--ofs-ink-900);
+}
+
+.ofs-set-option-mark {
+  width: var(--ofs-size-check);
+  height: var(--ofs-size-check);
+  box-sizing: border-box;
+  flex: none;
+  border: var(--ofs-border-width) solid var(--ofs-line-group);
+  border-radius: var(--ofs-radius-pill);
+  margin-top: var(--ofs-size-option-mark-rise);
+}
+
+.ofs-set-option[aria-checked="true"] > .ofs-set-option-mark {
+  border: var(--ofs-pad-option-mark) solid var(--ofs-ink-900);
+}
+
+.ofs-set-option-words {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--ofs-space-1);
+  overflow-wrap: anywhere;
+}
+
+.ofs-set-option-name {
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-setting-strong);
+}
+
+.ofs-set-option-detail {
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-setting-under);
+}

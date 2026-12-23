@@ -157,11 +157,14 @@ export const PageActions = (props: { readonly children: ReactNode }) => (
  * there is one, and the list. The distances between them are the page's, not those of a stack.
  */
 export const ListPage = (props: {
+  /** The head of a page that draws its own: the tabs and the list then stand a card's room under it. */
+  readonly head?: ReactNode;
   readonly tabs: ReactNode;
   readonly bar?: ReactNode;
   readonly children: ReactNode;
 }) => (
-  <div className="ofs-list-page">
+  <div className="ofs-list-page" data-head={props.head !== undefined}>
+    {props.head}
     {props.tabs}
     {props.bar !== undefined && (
       <div className="ofs-list-page-bar">{props.bar}</div>

@@ -90,6 +90,13 @@ export const PAIR_RULES: readonly PairRule[] = [
     ],
     on: ["surface-window", "surface-card"],
   },
+  // A setting whose value needs a look (Settings), and the mark of a file on a theme's card.
+  {
+    use: "text",
+    colours: ["status-warn-ink"],
+    on: ["surface-window", "surface-card"],
+  },
+  { use: "mark", colours: ["ink-chevron"], on: ["surface-row"] },
   { use: "text", colours: ["status-run-ink"], on: ["status-run-bg"] },
   { use: "text", colours: ["status-ok-ink"], on: ["status-ok-bg"] },
   { use: "text", colours: ["status-fail"], on: ["status-fail-bg"] },

@@ -47,6 +47,8 @@ export function StateTabs(props: {
   readonly tabs: readonly StateTab[];
   readonly value: string;
   readonly onChange: (value: string) => void;
+  /** The first tab begins where the title over it begins, and each has more room at its ends. */
+  readonly flush?: boolean;
 }) {
   const { label, tabs, value, onChange } = props;
   const move = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -66,6 +68,7 @@ export function StateTabs(props: {
       role="tablist"
       aria-label={label}
       className="ofs-state-tabs"
+      data-flush={props.flush}
       onKeyDown={move}
     >
       {tabs.map((tab, at) => {
