@@ -1,0 +1,139 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/heatmap.css";
+
+.ofs-heat {
+  min-width: 0;
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-secondary);
+}
+
+.ofs-heat table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: var(--ofs-size-heat-gap);
+  /* The spacing is also around the table: taken back, so its edge is the edge of its cells. */
+  margin: calc(-1 * var(--ofs-size-heat-gap));
+  table-layout: fixed;
+}
+
+.ofs-heat:has(.kit-in-place) table {
+  margin-bottom: var(--ofs-space-2);
+}
+
+.ofs-heat caption {
+  padding: var(--ofs-pad-heat-title);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-heat-title);
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.ofs-heat th {
+  padding: 0;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-pill-small);
+}
+
+.ofs-heat thead th {
+  height: var(--ofs-size-heat-head);
+  vertical-align: top;
+}
+
+/* What the rows are, over their names. */
+.ofs-heat thead th.ofs-heat-axis {
+  color: var(--ofs-ink-quiet);
+  text-align: start;
+  vertical-align: bottom;
+}
+
+/* The names of the rows are identifiers, and theirs is the one column with a width of its own. */
+.ofs-heat tbody th {
+  font: var(--ofs-text-mono-micro);
+  font-size: var(--ofs-size-row-pill-type);
+  text-align: start;
+}
+
+.ofs-heat-axis {
+  width: var(--ofs-size-heat-axis);
+}
+
+.ofs-heat-name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-heat-cell {
+  height: var(--ofs-size-heat-cell);
+  box-sizing: border-box;
+  padding: 0 var(--ofs-space-1);
+  border-radius: var(--ofs-radius-xs);
+  background: var(--ofs-surface-muted);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-micro);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  font-weight: var(--ofs-text-label-weight);
+  text-align: center;
+}
+
+.ofs-heat-cell[data-step="1"] {
+  background: var(--ofs-heat-1);
+  color: var(--ofs-ink-500);
+}
+
+.ofs-heat-cell[data-step="2"] {
+  background: var(--ofs-heat-2);
+  color: var(--ofs-ink-700);
+}
+
+.ofs-heat-cell[data-step="3"] {
+  background: var(--ofs-heat-3);
+  color: var(--ofs-ink-900);
+}
+
+.ofs-heat-cell[data-step="4"] {
+  background: var(--ofs-heat-4);
+  color: var(--ofs-ink-inverse);
+}
+
+.ofs-heat-cell[data-step="5"] {
+  background: var(--ofs-heat-5);
+  color: var(--ofs-ink-inverse);
+}
+
+.ofs-heat-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-micro);
+  gap: var(--ofs-space-2) var(--ofs-space-6);
+}
+
+.ofs-heat-legend > ol {
+  display: flex;
+  padding: 0;
+  margin: 0;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-tick);
+  gap: var(--ofs-size-under-gap);
+  list-style: none;
+}
+
+.ofs-heat-legend li {
+  display: grid;
+  width: var(--ofs-size-ramp);
+  gap: var(--ofs-space-1);
+}
+
+.ofs-heat-legend .ofs-heat-cell {
+  height: var(--ofs-size-ramp-bar);
+  padding: 0;
+  border: var(--ofs-border-width) solid var(--ofs-line-quiet);
+  border-radius: 0;
+}
+
+.ofs-heat-legend > p {
+  margin: 0;
+}

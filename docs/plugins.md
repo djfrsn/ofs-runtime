@@ -17,7 +17,7 @@ change.
 - `install`, `link`, `enable`, `disable` and `uninstall` are a person's commands. They are refused
   inside a coding agent's session, and without an interactive terminal unless
   `OFS_HUMAN_NON_INTERACTIVE=1` is set, exactly as `ofs cancel` is
-  ([`cli.md`](cli.md#who-can-answer-a-gate)). `list` and `doctor` run anywhere.
+  ([`cli.md`](cli.md#who-can-answer-a-gate)). `list`, `doctor` and `records` run anywhere.
 - **A plugin is not sandboxed.** It runs as you, and can read and write what you can. Its permissions
   decide what it may declare to the host; they do not hold back the operating system. Enable only
   what you would run yourself.
@@ -149,6 +149,7 @@ ofs plugin doctor example.hello
 | `ofs plugin install <path>` | Copies the package into `$OFS_HOME/plugins` and records its manifest and a digest of its files. No script of the package is run. From a folder, `.git` and `node_modules` are left out; a link in it is refused. At most 10,000 files and 100 MiB. Nothing is fetched from a registry |
 | `ofs plugin link <folder>` | Uses the folder itself, for development: every start reads it as it then is. It is shown as a link and has no digest |
 | `ofs plugin list [--json]` | Every plugin: version, digest or linked folder, permissions, the events it subscribes to, the factories it is enabled for, and for each how its deliveries stand |
+| `ofs plugin records --factory <f> [<id>] [--task <task>] [--limit <n>] [--json]` | The records plugins answered with for one factory, newest first ([The extension store](#the-extension-store)) |
 | `ofs plugin enable <id> --factory <f>` | Lets the plugin run for one registered factory, on this machine, with the permissions and the subscription its manifest asks for now. Running it again grants what the manifest then asks for, and lets a paused plugin be delivered events again |
 | `ofs plugin disable <id> --factory <f>` | Takes that back. The plugin stays installed |
 | `ofs plugin uninstall <id> [--purge]` | Disables the plugin everywhere and removes the copy, or the link and not its folder. The records it stored are kept, and so is how far it was delivered events, so installing it again goes on where it stopped. With `--purge` both are removed from every factory, for good; that also works for a plugin that was uninstalled before |
@@ -272,8 +273,13 @@ with `ofs plugin uninstall <id> --purge`.
 `readRecords(factoryId, { task, plugin })` in
 [`src/plugins/extension-store.ts`](../src/plugins/extension-store.ts) returns the records of a
 factory, of one task or of one plugin, by their own time. It starts no plugin, which is what a page
-needs: it shows what was stored also when the plugin is slow or gone. No command, route or page
-shows them yet.
+needs: it shows what was stored also when the plugin is slow or gone. No route or page shows
+them yet.
+
+`ofs plugin records --factory <factory> [<plugin>] [--task <task>] [--limit <n>] [--json]` lists them,
+newest first, 50 unless `--limit` says otherwise ([`cli.md`](cli.md)). It starts no plugin and
+changes nothing, so a person or an agent may run it at any time. The records of a
+plugin that was uninstalled without `--purge` are listed too, also by its id.
 
 ### What it costs
 
@@ -360,7 +366,7 @@ its rows of every `extension.db`.
 ## What is not built yet
 
 - Measures and signals: the other two kinds of record of the contribution contract.
-- A command or a page that shows the records; `readRecords` is what they will read.
+- A page that shows the records; `readRecords` is what it will read.
 - A plugin that stays running between deliveries.
 - Running jobs.
 - Showing views in the control room.

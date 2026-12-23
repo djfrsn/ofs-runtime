@@ -56,6 +56,8 @@ export interface StageSettings {
   deliver?: DeliverSpec;
   /** `x-ofs.readOnly`: the stage's turn may not change files (docs/execution.md). */
   readOnly?: true;
+  /** `x-ofs.decisions`: the stage's outputs carry the list `decisions`; the executor adds it to `outputSchema` (`decisions.ts`). */
+  decisions?: true;
 }
 
 export interface GateSettings {
@@ -282,6 +284,7 @@ export function stageSettings(stage: Stage, defaults: Defaults): StageSettings {
   // A stage that proposes the task's criteria reads and writes no file (`proposal.ts`).
   const readOnly = proposesCriteria(stage) ? true : x["readOnly"];
   if (readOnlyStage(readOnly, where, settings)) settings.readOnly = true;
+  if (x["decisions"] === true) settings.decisions = true;
   return settings;
 }
 

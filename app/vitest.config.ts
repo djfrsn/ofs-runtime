@@ -1,6 +1,10 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
+// The tests run in UTC on every machine. Set here, in the process that starts the workers: a worker
+// thread takes the zone of its process, and a `TZ` set inside one has no effect.
+process.env["TZ"] = "UTC";
+
 export default defineConfig({
   plugins: [react()],
   test: {

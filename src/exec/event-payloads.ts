@@ -23,6 +23,33 @@ export interface TextRef {
   excerpt?: { head: string; tail: string };
 }
 
+/** `check.ran`: one run of a check command of a stage. */
+export interface CheckRanPayload {
+  /** Clean candidate at the start of a guarded delivery check. */
+  checkedCommit?: string;
+  visit: number;
+  attempt: number;
+  name: string;
+  command: string;
+  passed: boolean;
+  exitCode: number | null;
+  timedOut: boolean;
+  durationMs: number;
+  output: TextRef;
+}
+
+/** `output.accepted`: the outputs a stage's visit ended with. */
+export interface OutputAcceptedPayload {
+  visit: number;
+  attempt: number;
+  outputs: Json;
+  /**
+   * The stage declares `x-ofs.decisions`: `outputs.decisions` is the list the runtime gave ids
+   * to (`src/exec/decisions.ts`). Absent for any other stage, whatever its outputs are called.
+   */
+  decisions?: true;
+}
+
 /** One acceptance criterion of a task (`src/exec/criteria.ts`). */
 export interface TaskCriterion {
   /**

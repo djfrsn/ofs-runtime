@@ -53,9 +53,12 @@ export const OWN_PAGES: readonly {
   { id: "inbox", label: "Inbox" },
   { id: "tasks", label: "Tasks" },
   { id: "blueprint", label: "Blueprint" },
+  { id: "workers", label: "Workers" },
   { id: "metrics", label: "Metrics" },
   { id: "benchmarks", label: "Benchmarks" },
+  { id: "scorers", label: "Scorers" },
   { id: "improvement", label: "Self-improvement" },
+  { id: "definition", label: "Factory definition" },
   { id: "settings", label: "Factory settings" },
   { id: "new-task", label: "New task" },
 ];
@@ -87,9 +90,9 @@ const BEFORE_VIEWS: readonly FactoryPage[] = [
     counts: "waiting",
   },
   { id: "blueprint", label: "Blueprint", icon: "blueprint", page: "blueprint" },
-  { id: "workers", label: "Workers", icon: "workers" },
+  { id: "workers", label: "Workers", icon: "workers", page: "workers" },
   { id: "automations", label: "Automations", icon: "automations" },
-  { id: "scorers", label: "Scorers", icon: "scorers" },
+  { id: "scorers", label: "Scorers", icon: "scorers", page: "scorers" },
   {
     id: "improvement",
     label: "Self-improvement",
@@ -107,7 +110,12 @@ const BEFORE_VIEWS: readonly FactoryPage[] = [
 ];
 
 const AFTER_VIEWS: readonly FactoryPage[] = [
-  { id: "definition", label: "Factory definition", icon: "definition" },
+  {
+    id: "definition",
+    label: "Factory definition",
+    icon: "definition",
+    page: "definition",
+  },
   {
     id: "settings",
     label: "Factory settings",

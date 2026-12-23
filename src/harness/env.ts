@@ -172,7 +172,7 @@ export function defaultModels(): ReadonlyMap<string, RoleModels> {
 const NEEDS_MODEL: readonly string[] = ["opencode"];
 
 /** `OFS_CLAUDE_CODE_MODEL`, `OFS_CODEX_MODEL`, `OFS_OPENCODE_MODEL`: the default model of a harness on this machine. */
-function modelVariable(type: string): string {
+export function modelVariable(type: string): string {
   return `OFS_${type.toUpperCase().replaceAll(/[^A-Z0-9]/g, "_")}_MODEL`;
 }
 
@@ -249,6 +249,38 @@ export function stripFor(
   });
 }
 
+/** The credential a built-in agent will use here, by the names of variables: never a value. */
+export interface CredentialFacts {
+  /** The variable that is passed to the agent; without one, the agent's own sign-in is used. */
+  used?: string;
+  /** `used` is a key that is billed by use, not a subscription. */
+  metered: boolean;
+  /** Variables that are set and removed before the agent starts. */
+  notPassed: string[];
+}
+
+/** The credential of a built-in agent, as facts; nothing for any other adapter. */
+export function credentialFacts(
+  type: string,
+  adapter: Parameters<typeof stripFor>[0],
+  env: NodeJS.ProcessEnv,
+): CredentialFacts | undefined {
+  if (!SET_UP_BY.has(type) || NEEDS_MODEL.includes(type)) return undefined;
+  const strip = stripFor(adapter, env);
+  const names = (SET_UP_BY.get(type) ?? []).filter(
+    (name) => !name.startsWith("OFS_") && isSet(env, name),
+  );
+  const used = names.find((name) => !strip.includes(name));
+  const facts: CredentialFacts = {
+    metered:
+      used !== undefined &&
+      (PREFERRED_OVER.has(used) || used.endsWith("_API_KEY")),
+    notPassed: names.filter((name) => strip.includes(name)),
+  };
+  if (used !== undefined) facts.used = used;
+  return facts;
+}
+
 /**
  * The credential a built-in agent will use, for `ofs doctor`: the variable's name, never a
  * value, said plainly when it is a key that is billed by use. Empty for any other adapter.
@@ -258,22 +290,18 @@ export function credentialText(
   adapter: Parameters<typeof stripFor>[0],
   env: NodeJS.ProcessEnv,
 ): string {
-  const strip = stripFor(adapter, env);
-  const names = (SET_UP_BY.get(type) ?? []).filter(
-    (name) => !name.startsWith("OFS_") && isSet(env, name),
-  );
-  if (!SET_UP_BY.has(type) || NEEDS_MODEL.includes(type)) return "";
-  const used = names.find((name) => !strip.includes(name));
-  const dropped = names.filter((name) => strip.includes(name));
+  const facts = credentialFacts(type, adapter, env);
+  if (facts === undefined) return "";
+  const { used, metered, notPassed } = facts;
   const how =
     used === undefined
       ? "the agent's own sign-in (no variable is passed)"
-      : PREFERRED_OVER.has(used) || used.endsWith("_API_KEY")
+      : metered
         ? `${used}, an API key: metered billing, not a subscription`
         : used;
   const not =
-    dropped.length > 0
-      ? `; ${dropped.join(", ")} set and not passed to the agent`
+    notPassed.length > 0
+      ? `; ${notPassed.join(", ")} set and not passed to the agent`
       : "";
   return `; credential: ${how}${not}`;
 }

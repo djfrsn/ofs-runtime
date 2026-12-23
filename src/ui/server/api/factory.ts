@@ -10,6 +10,7 @@
  *                                                due time (`ofs triggers --factory`)
  *   GET /api/factory/<id>/triggers/<automation>  that trigger's polls, newest first
  *                                                (`?limit=`, default 20; `ofs triggers <a>`)
+ *   GET /api/factory/<id>/files and /file        the factory's own files (`files.ts`)
  *
  * The map comes from the factory's files (`factory-map.ts`); the live layer comes from the event
  * log through the per-factory index, so a new event moves it without a reload.
@@ -33,6 +34,7 @@ import type {
 } from "../api-types.js";
 import { titleOf, type UiContext } from "../context.js";
 import { factoryMap } from "../factory-map.js";
+import { routes as fileRoutes } from "./files.js";
 import { HttpError } from "../http.js";
 import type { Route } from "../routes.js";
 
@@ -211,4 +213,5 @@ export const routes: Route[] = [
         url.searchParams.get("limit"),
       ),
   },
+  ...fileRoutes,
 ];

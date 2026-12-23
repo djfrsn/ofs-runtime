@@ -1,7 +1,9 @@
 /**
- * Diagnostic codes of the stages whose turn may not change files: `x-ofs.readOnly`
- * (docs/execution.md), and the stage that proposes a task's criteria, `x-ofs.proposeCriteria`
- * (docs/review.md). Part of the registry of diagnostic codes; see `codes.ts`.
+ * Diagnostic codes of settings of a leaf stage's own turn: `x-ofs.readOnly`, a turn that may
+ * not change files (docs/execution.md); the stage that proposes a task's criteria,
+ * `x-ofs.proposeCriteria` (docs/review.md); and `x-ofs.decisions`, a turn whose outputs carry
+ * the decisions the request did not settle. Part of the registry of diagnostic codes; see
+ * `codes.ts`.
  */
 import type { CodeInfo } from "./code-info.js";
 
@@ -19,6 +21,13 @@ export const READ_ONLY_CODES = {
     severity: "error",
     summary:
       "`x-ofs.readOnly` next to `x-ofs.run`: a command stage runs no turn, and a command is the factory author's own.",
+  },
+  "x-ofs/decisions-misplaced": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "`x-ofs.decisions` on a stage that holds nested stages, or next to `x-ofs.run`, `x-ofs.review` or `x-ofs.deliver`: only the turn of a leaf stage with outputs of its own can record decisions.",
   },
   "x-ofs/invalid-propose-criteria": {
     section: "x-ofs",

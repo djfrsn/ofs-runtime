@@ -1,0 +1,138 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/thing-head.css";
+
+.ofs-thing-head {
+  display: grid;
+  min-width: 0;
+  justify-items: start;
+  gap: var(--ofs-space-3);
+}
+
+.ofs-thing-back {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ofs-ink-quiet);
+  cursor: pointer;
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-space-2);
+  text-decoration: none;
+}
+
+.ofs-thing-back:is(:hover, [data-force="hover"] *) {
+  color: var(--ofs-ink-900);
+}
+
+.ofs-thing-back:focus-visible {
+  border-radius: var(--ofs-radius-xs);
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
+}
+
+.ofs-thing-top {
+  display: flex;
+  width: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ofs-space-3) var(--ofs-space-4);
+}
+
+.ofs-thing-words {
+  display: grid;
+  min-width: 0;
+  gap: var(--ofs-size-fact-close);
+}
+
+.ofs-thing-line {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ofs-space-1) var(--ofs-space-3);
+}
+
+.ofs-thing-title {
+  min-width: 0;
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-page-title);
+  letter-spacing: var(--ofs-text-page-title-tracking);
+  overflow-wrap: anywhere;
+}
+
+.ofs-thing-title[data-mono] {
+  font: var(--ofs-text-thing-title);
+  letter-spacing: 0;
+}
+
+.ofs-thing-about {
+  margin: 0;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-lead);
+  overflow-wrap: anywhere;
+}
+
+.ofs-thing-action {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ofs-space-2);
+}
+
+/* The way back or the line over the title, and the action at its end: the title begins under both. */
+.ofs-thing-first {
+  display: flex;
+  width: 100%;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ofs-space-3) var(--ofs-space-4);
+}
+
+.ofs-thing-first + .ofs-thing-top {
+  margin-top: calc(var(--ofs-size-under-gap) - var(--ofs-space-4));
+}
+
+/* The way back stands a little further from the title than the title from its lines. */
+.ofs-thing-back + .ofs-thing-top {
+  margin-top: calc(var(--ofs-space-1) - var(--ofs-border-width));
+}
+
+.ofs-thing-under {
+  min-width: 0;
+  margin-top: var(--ofs-size-under-gap);
+}
+
+.ofs-thing-head .kit-pill {
+  min-height: var(--ofs-size-pill-small);
+}
+
+/* The line over the title: quiet words, and what chooses the thing, lower than a button. */
+.ofs-thing-over {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-nav-count);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-space-2);
+}
+
+.ofs-thing-over .kit-button {
+  min-height: var(--ofs-size-over-control);
+  padding: 0 var(--ofs-space-2);
+  font: var(--ofs-text-nav-count);
+  gap: var(--ofs-space-1);
+}
+
+/* With no line of what it is about, what stands under the title stands a little further off. */
+.ofs-thing-line + .ofs-thing-under {
+  margin-top: var(--ofs-space-1);
+}
+
+/* The facts of a head stand as close as the words of one line, as the boards write them. */
+.ofs-thing-head .ofs-facts {
+  --ofs-size-fact-gap: var(--ofs-size-fact-close);
+}

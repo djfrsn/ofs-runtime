@@ -9,7 +9,7 @@ import { readText, walkPath } from "../load/fs.js";
 import { isAbsoluteForAnyOs } from "../load/rules/hooks.js";
 
 /** Normalises a factory-relative path, or returns `undefined` if it leaves the root. */
-function insideRoot(rel: string): string | undefined {
+export function insideRoot(rel: string): string | undefined {
   if (isAbsoluteForAnyOs(rel) || /^[A-Za-z]:/.test(rel)) return undefined;
   const normalised = posix.normalize(rel.replace(/\\/g, "/"));
   if (

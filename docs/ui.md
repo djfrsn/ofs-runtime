@@ -47,8 +47,9 @@ ofs ui --next          # the new page, on the same port and with the same rules
 A new page is being built beside this one, slice by slice ([the plan](design/ui-transition.md)).
 So far it has the frame, a sidebar and a top bar, the Dashboard, and the Metrics of a factory. A toast names
 the task of a gate that opens, or says how many opened together. The other pages are empty: each says
-where `ofs ui` has what will be there, and Factory settings, which `ofs ui` does not have, that a
-factory's settings are in its files. It changes one thing: it answers a gate, as whoever started it
+where `ofs ui` has what will be there. [Factory settings](ui/settings.md) says what this machine is
+set up as and holds the one setting that is the page's own, its look. The page changes one thing: it
+answers a gate, as whoever started it
 ([Acting from the page](#acting-from-the-page-ofs-ui---next-ofs-start---serve)); `--read-only` turns
 that off. For everything else it shows the command, as it does to start the runner.
 
@@ -77,8 +78,8 @@ runner is online, which opens what that means and the command that starts one; t
 version. While the page does not hear of changes it says so there ("Paused since 10:42 · retrying").
 
 **Drawn and not built yet.** These are where the design has them, greyed, with the tooltip "Not
-built yet", and lead nowhere: the search beside the Dashboard, and in every factory Workers,
-Automations, Scorers and Factory definition.
+built yet", and lead nowhere: the search beside the Dashboard, and in every factory
+Automations.
 
 The frame reads two routes of its own besides `/api/overview`, both only after the overview has
 answered, so nothing new is asked before the frame is drawn: `GET /api/frame` (the version, the
@@ -87,6 +88,17 @@ registered factory its branch, the number of errors in its files and whether thi
 it). The second loads every factory's files: with six registered copies of this repository's own
 factory it took 108 ms the first time and 17 to 21 ms after. The page asks for it when it opens,
 when its stream connects or a factory becomes readable, and otherwise every five minutes.
+
+The Factory settings page reads `GET /api/doctor`: what this machine is set up as, from the machine
+config, the names of the environment's variables and the files of the home. It starts no program
+and asks nothing of the network, and its answer holds no value of a variable, no credential and no
+folder of this machine ([`ui/settings.md`](ui/settings.md#what-the-server-says)).
+
+**Mode and theme** are the reader's own and are chosen on the Factory settings page: light, dark
+or the system's, and the page's own colours or those of a file given with `--theme`. The browser
+keeps both (`localStorage`), nothing of them is sent to the server, and a small script of the
+page's own origin (`/first-paint.js`, no inline script: the policy is as it was) puts them on the
+root before the first frame, so a page that is opened again never shows in other colours first.
 
 ### Adding a page
 
@@ -112,8 +124,7 @@ of an answer that other pages read are shared: each goes to main first, in a sma
 own. [Adding a page](design/language.md#adding-a-page) of the design language says what each file
 holds and why these stay shared.
 
-The other pages are not built yet: each says where `ofs ui` has what will be there, and Settings, which
-`ofs ui` does not have, that a factory's settings are in its files.
+The other pages are not built yet: each says where `ofs ui` has what will be there.
 
 Its addresses are `/<factory>/<page>`, where `<factory>` is the factory's id, and deeper:
 `/<factory>/tasks/<task>` and `/<factory>/tasks/<task>/events/<event>`, and for a page that has
@@ -456,6 +467,8 @@ shows under the number):
 | …criteria added | Single criteria such answers added (criteriaOps with op add). An answer in a log written before criteriaOps existed counts every criterion it carries as added. |
 | …criteria removed | Single criteria such answers removed (criteriaOps with op remove). An answer in a log written before criteriaOps existed counts every criterion in force before it as removed. |
 | …criteria changed | Single criteria such answers gave a new text and left their id (criteriaOps with op change). |
+| Decisions recorded | Decisions the request did not settle, as the task’s stages recorded them: the entries of outputs.decisions of every output.accepted marked decisions, summed over the tasks in the range; the mean is that sum divided by the tasks in the range, a task that recorded none included. |
+| …named in an answer | Recorded decisions that a later gate.answered of the same task named by id (D1, D2, ...) in its text, each counted once however often it was named. |
 | Kickbacks | edge.chosen events marked kickback: an edge that followed a gate answer and sent the work back, to a stage the task had already passed or after an answer its gate declares as a rework. |
 | Retries | task.retried events: a person made a failed task runnable again. |
 | Cancels | task.cancelled events: a person stopped a task. |
@@ -757,6 +770,12 @@ The control room is a window for the person at this computer. `ofs ui` only read
 - **Reads a factory's files only to draw its map**, with the loader and resolver a run uses, and
   **offline**: a git component source is read from its cache or reported, never fetched, and
   nothing is written. No absolute path of this machine is ever in a response.
+- **Sends a factory's own files as text, by the names of a listing**
+  ([the file route](ui/definition.md#the-file-route)). The listing is what the loader reads to
+  build the factory and the prompt files its blueprint names. A request names a file by its name
+  in that listing and never composes a path: any other name, `..`, an absolute path and a symlink
+  are the same 404. A file over 256 KiB or one that is not UTF-8 text is refused, and the page
+  draws the text as text.
 - **Reads the improve loop through its own read functions** (`improveReport`, `listProposals` in
   `src/improve/read.ts`): the event log, the factory's `x-ofs.improve` (parsed, not resolved) and
   the proposal records under `$OFS_HOME`. It reaches no module that starts a proposal session or
