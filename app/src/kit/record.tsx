@@ -17,13 +17,13 @@ export const Record = (props: {
   readonly children: ReactNode;
 }) => (
   <div
-    className="ofs-record"
+    className="ofs-record-page"
     data-over={props.over ? true : undefined}
     data-close={props.close === true ? true : undefined}
   >
     {props.over}
-    <div className="ofs-record-main">{props.children}</div>
-    <aside className="ofs-record-side">{props.side}</aside>
+    <div className="ofs-record-page-main">{props.children}</div>
+    <aside className="ofs-record-page-side">{props.side}</aside>
   </div>
 );
 
@@ -36,7 +36,7 @@ export const NotBuiltMark = (props: {
   <Tooltip text="Not built yet">
     <button
       type="button"
-      className="ofs-record-off"
+      className="ofs-record-page-off"
       aria-disabled="true"
       aria-label={props.label}
     >
@@ -61,19 +61,19 @@ export function RecordHead(props: {
 }) {
   const { back, title, known, rename, marks, facts } = props;
   return (
-    <header className="ofs-record-head">
-      <a className="ofs-record-back" href={addressOf(back.to)}>
+    <header className="ofs-record-page-head">
+      <a className="ofs-record-page-back" href={addressOf(back.to)}>
         <RecordIcon name="back" />
         {back.text}
       </a>
-      <div className="ofs-record-name">
+      <div className="ofs-record-page-name">
         <h1 title={known ?? title}>{title}</h1>
         {rename !== undefined && <NotBuiltMark label={rename} icon="edit" />}
       </div>
-      <div className="ofs-record-marks">
+      <div className="ofs-record-page-marks">
         {marks}
         {facts !== undefined && (
-          <span className="ofs-record-facts">{facts}</span>
+          <span className="ofs-record-page-facts">{facts}</span>
         )}
       </div>
     </header>
@@ -82,7 +82,7 @@ export function RecordHead(props: {
 
 /** What happened, under the name: the parts one under the other. */
 export const RecordBody = (props: { readonly children: ReactNode }) => (
-  <div className="ofs-record-body">{props.children}</div>
+  <div className="ofs-record-page-body">{props.children}</div>
 );
 
 /** What was asked for, in the words it was asked in. */
@@ -91,7 +91,7 @@ export const RequestBubble = (props: {
   /** For a screen reader: whose words they are. */
   readonly label: string;
 }) => (
-  <p className="ofs-record-bubble">
+  <p className="ofs-record-page-bubble">
     <span className="kit-spoken">{props.label}: </span>
     {props.text}
   </p>
@@ -106,8 +106,8 @@ export const RequestCard = (props: {
   readonly about?: string | undefined;
   readonly text: string;
 }) => (
-  <div className="ofs-record-request">
-    <div className="ofs-record-request-from">
+  <div className="ofs-record-page-request">
+    <div className="ofs-record-page-request-from">
       <RecordIcon name="trigger" />
       <b>{props.from}</b>
       <code>{props.name}</code>
@@ -137,7 +137,7 @@ export const NothingYet = (props: {
   readonly title: string;
   readonly text: string;
 }) => (
-  <div className="ofs-record-nothing">
+  <div className="ofs-record-page-nothing">
     <span>
       <RecordIcon name="clock" />
     </span>
@@ -148,7 +148,7 @@ export const NothingYet = (props: {
 
 /** One quiet line under what happened, as where a reply will be once there is whom to reply to. */
 export const QuietLine = (props: { readonly text: string }) => (
-  <p className="ofs-record-quiet">{props.text}</p>
+  <p className="ofs-record-page-quiet">{props.text}</p>
 );
 
 /** Something of the machine that keeps the record from moving, in a strip over everything. */
@@ -159,8 +159,8 @@ export const Strip = (props: {
   readonly text: string;
   readonly action?: ReactNode;
 }) => (
-  <section className="ofs-record-strip" aria-label={props.label}>
-    <span className="ofs-record-strip-tile">
+  <section className="ofs-record-page-strip" aria-label={props.label}>
+    <span className="ofs-record-page-strip-tile">
       <RecordIcon name="power" />
     </span>
     <p>

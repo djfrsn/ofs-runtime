@@ -65,6 +65,6 @@
 }
 
 /* An icon drawn on the design's grid of 24: its line is as wide as it is said, at any size. */
-.ofs-record-icon {
+.ofs-record-page-icon {
   vector-effect: non-scaling-stroke;
 }

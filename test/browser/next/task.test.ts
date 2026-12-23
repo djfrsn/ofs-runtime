@@ -71,7 +71,7 @@ describe("every state of a task's page", () => {
             expect(await axeFinds(page)).toEqual([]);
             // The window and the page area are no wider than they are seen.
             const wider = await page.evaluate<number[]>(
-              "[document.documentElement, ...document.querySelectorAll('main, .ofs-record, .ofs-stages')].map((e) => e.scrollWidth - e.clientWidth)",
+              "[document.documentElement, ...document.querySelectorAll('main, .ofs-record-page, .ofs-stages')].map((e) => e.scrollWidth - e.clientWidth)",
             );
             expect(wider.filter((width) => width > 0)).toEqual([]);
             // Nothing says "run" for a task; a stage runs.
@@ -120,11 +120,11 @@ describe("the design's sizes, in a window 1332 wide", () => {
       const [sidebar, top, main, side, back, name, marks] = await Promise.all([
         firstOf(find(".shell-sidebar")),
         firstOf(find("main")),
-        firstOf(find(".ofs-record-main")),
-        firstOf(find(".ofs-record-side")),
-        firstOf(find(".ofs-record-back")),
+        firstOf(find(".ofs-record-page-main")),
+        firstOf(find(".ofs-record-page-side")),
+        firstOf(find(".ofs-record-page-back")),
         firstOf(find("main h1")),
-        firstOf(find(".ofs-record-marks")),
+        firstOf(find(".ofs-record-page-marks")),
       ]);
       const under = (box: Box) => box.y - top.y;
       expect(main.x - sidebar.width).toBe(34);
@@ -149,7 +149,7 @@ describe("the design's sizes, in a window 1332 wide", () => {
           : worker.y - workers.y,
         worker?.height,
       ]).toEqual([27, 38, 28, 26, 29]);
-      const pills = await find(".ofs-record-marks > .kit-pill");
+      const pills = await find(".ofs-record-page-marks > .kit-pill");
       expect(pills.map(({ height }) => height)).toEqual([22]);
       // A row of facts is 33 high, and 34 where its value is in the type of code.
       const facts = await find(".ofs-fact-row");
@@ -194,9 +194,9 @@ describe("the design's sizes, in a window 1332 wide", () => {
       const find = (selector: string) => boxesOf(page, selector);
       const [notice, main, side, back] = await Promise.all([
         firstOf(find(".ofs-notice")),
-        firstOf(find(".ofs-record-main")),
-        firstOf(find(".ofs-record-side")),
-        firstOf(find(".ofs-record-back")),
+        firstOf(find(".ofs-record-page-main")),
+        firstOf(find(".ofs-record-page-side")),
+        firstOf(find(".ofs-record-page-back")),
       ]);
       expect(notice.x).toBe(main.x);
       expect(Math.round(notice.x + notice.width)).toBe(
@@ -282,7 +282,7 @@ describe.each(["light", "dark"] as const)("opened in place (%s)", (scheme) => {
         await page.getByRole("radio", { name: "reject" }).check();
         expect(await command.innerText()).toBe("ofs answer g-ship1 reject");
         // By keyboard: from the way back, the next stop is the button that will rename the task.
-        await page.locator(".ofs-record-back").focus();
+        await page.locator(".ofs-record-page-back").focus();
         await page.keyboard.press("Tab");
         await page.getByRole("tooltip", { name: "Not built yet" }).waitFor();
         // Every control that is off is in the focus order, says that it is off, and is no link.
@@ -309,7 +309,10 @@ it("the form that marks a task resolved rises 8 as it opens, and is whole at onc
   await on("/workbench/shell?state=task/failed", async (page) => {
     await page.getByRole("button", { name: "Mark resolved" }).click();
     await page.getByRole("region", { name: "Mark resolved" }).waitFor();
-    expect(await opening(page)).toEqual({ name: "ofs-record-open", ms: 180 });
+    expect(await opening(page)).toEqual({
+      name: "ofs-record-page-open",
+      ms: 180,
+    });
   });
   await on(
     "/workbench/shell?state=task/failed",
@@ -350,7 +353,7 @@ describe("over the fixture home", () => {
       const boxes = () =>
         boxesOf(
           page,
-          "main h1, .ofs-record-marks, .ofs-record-bubble, .ofs-stages > li, .ofs-side-card, .ofs-fact-row, .ofs-path > li, .ofs-composer",
+          "main h1, .ofs-record-page-marks, .ofs-record-page-bubble, .ofs-stages > li, .ofs-side-card, .ofs-fact-row, .ofs-path > li, .ofs-composer",
         );
       const was = await boxes();
       expect(was.length).toBeGreaterThan(12);

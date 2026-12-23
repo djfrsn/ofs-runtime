@@ -496,5 +496,4 @@ export const SECTIONS: DrawnSection[] = withImprovement([
       "Unavailable",
     ],
   },
-  mine.TASK_SECTION,
-]);
+]).concat(mine.TASK_SECTION);

@@ -9,7 +9,7 @@
   box-shadow: var(--ofs-shadow-gate);
 }
 
-:is(.ofs-gate, .ofs-hold, .ofs-composer, .ofs-locked) .ofs-record-icon {
+:is(.ofs-gate, .ofs-hold, .ofs-composer, .ofs-locked) .ofs-record-page-icon {
   stroke-width: var(--ofs-size-icon-line-fine);
 }
 
@@ -405,13 +405,13 @@
   line-height: var(--ofs-line-single);
 }
 
-.ofs-composer-foot .ofs-record-off {
+.ofs-composer-foot .ofs-record-page-off {
   width: var(--ofs-size-icon-button);
   height: var(--ofs-size-icon-button);
 }
 
-.ofs-composer-foot > :last-child .ofs-record-off,
-.ofs-composer-foot > .ofs-record-off:last-child {
+.ofs-composer-foot > :last-child .ofs-record-page-off,
+.ofs-composer-foot > .ofs-record-page-off:last-child {
   background: var(--ofs-surface-muted);
 }
 

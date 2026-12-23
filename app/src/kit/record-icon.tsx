@@ -43,7 +43,7 @@ export type RecordIconName = keyof typeof DRAWN;
 /** Beside words, or in a control that has a name, so it is hidden from a screen reader. */
 export const RecordIcon = (props: { readonly name: RecordIconName }) => (
   <svg
-    className="kit-icon ofs-record-icon"
+    className="kit-icon ofs-record-page-icon"
     data-icon={props.name}
     viewBox="0 0 24 24"
     aria-hidden="true"

@@ -4,7 +4,7 @@
  * The two columns. What happened takes what is left, up to a most width; the facts have their own
  * width. Where what happened would get narrower than its least, the facts go under it.
  */
-.ofs-record {
+.ofs-record-page {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
@@ -13,16 +13,16 @@
   color: var(--ofs-ink-700);
   font: var(--ofs-text-body);
   font-variant-numeric: var(--ofs-numeric-in-place);
-  gap: var(--ofs-space-8) var(--ofs-size-record-gap);
+  gap: var(--ofs-space-8) var(--ofs-size-record-columns);
 }
 
 /* As the design has a record that is not under way: a little lower, the columns further apart. */
-.ofs-record:not([data-close]) {
+.ofs-record-page:not([data-close]) {
   margin: 0;
   column-gap: var(--ofs-space-8);
 }
 
-.ofs-record-main {
+.ofs-record-page-main {
   display: flex;
   min-width: 0;
   max-width: var(--ofs-size-record-main);
@@ -30,7 +30,7 @@
   flex-direction: column;
 }
 
-.ofs-record-side {
+.ofs-record-page-side {
   display: flex;
   min-width: 0;
   max-width: var(--ofs-size-record-side-most);
@@ -39,18 +39,18 @@
   gap: var(--ofs-space-4);
 }
 
-.ofs-record-icon {
+.ofs-record-page-icon {
   stroke-width: var(--ofs-size-icon-line-fine);
 }
 
 /* The way back, the name, its marks. */
-.ofs-record-head {
+.ofs-record-page-head {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
 }
 
-.ofs-record-back {
+.ofs-record-page-back {
   display: inline-flex;
   align-items: center;
   border-radius: var(--ofs-radius-sm);
@@ -62,21 +62,21 @@
   transition: color var(--ofs-duration-hover) var(--ofs-ease);
 }
 
-.ofs-record-back > .kit-icon {
+.ofs-record-page-back > .kit-icon {
   width: var(--ofs-size-banner-icon);
   height: var(--ofs-size-banner-icon);
 }
 
-.ofs-record-back:is(:hover, [data-force="hover"] *) {
+.ofs-record-page-back:is(:hover, [data-force="hover"] *) {
   color: var(--ofs-ink-900);
 }
 
-.ofs-record-back:is(:active, [data-force="pressed"] *) {
+.ofs-record-page-back:is(:active, [data-force="pressed"] *) {
   color: var(--ofs-ink-900);
   transition: none;
 }
 
-.ofs-record-name {
+.ofs-record-page-name {
   display: flex;
   max-width: 100%;
   align-items: center;
@@ -84,7 +84,7 @@
   gap: var(--ofs-space-2);
 }
 
-.ofs-record-name > h1 {
+.ofs-record-page-name > h1 {
   overflow: hidden;
   min-width: 0;
   margin: 0;
@@ -95,7 +95,7 @@
 }
 
 /* A control that is off: it has a place a hand can press, and answers with nothing. */
-.ofs-record-off {
+.ofs-record-page-off {
   display: inline-flex;
   width: var(--ofs-size-hit);
   height: var(--ofs-size-hit);
@@ -110,12 +110,12 @@
   cursor: default;
 }
 
-.ofs-record-off > .kit-icon {
+.ofs-record-page-off > .kit-icon {
   width: var(--ofs-size-banner-icon);
   height: var(--ofs-size-banner-icon);
 }
 
-.ofs-record-marks {
+.ofs-record-page-marks {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -124,7 +124,7 @@
 }
 
 /* The pills of a record: the design's, a little smaller in type and wider at their ends. */
-.ofs-record-marks > .kit-pill,
+.ofs-record-page-marks > .kit-pill,
 .ofs-fact-row > dd > .kit-pill {
   padding: 0 calc(var(--ofs-space-2) + var(--ofs-size-nudge));
   font-size: var(--ofs-size-row-pill-type);
@@ -135,20 +135,20 @@
   margin: calc(var(--ofs-space-1) * -1 + var(--ofs-border-width)) 0;
 }
 
-.ofs-record-facts {
+.ofs-record-page-facts {
   color: var(--ofs-ink-quiet);
   font: var(--ofs-text-note);
   line-height: var(--ofs-line-single);
 }
 
-.ofs-record-body {
+.ofs-record-page-body {
   display: flex;
   flex-direction: column;
   margin: var(--ofs-size-record-body) 0 0;
   gap: var(--ofs-size-fact-gap);
 }
 
-.ofs-record-bubble {
+.ofs-record-page-bubble {
   max-width: min(100%, var(--ofs-size-record-bubble));
   align-self: flex-end;
   margin: 0;
@@ -429,12 +429,12 @@
   padding: var(--ofs-pad-notice);
   border: var(--ofs-border-width) solid var(--ofs-line-hairline);
   border-radius: var(--ofs-radius-xl);
-  animation: ofs-record-open var(--ofs-duration-panel) var(--ofs-ease);
+  animation: ofs-record-page-open var(--ofs-duration-panel) var(--ofs-ease);
   background: var(--ofs-surface-card);
   gap: var(--ofs-size-record-name);
 }
 
-@keyframes ofs-record-open {
+@keyframes ofs-record-page-open {
   from {
     opacity: 0;
     translate: 0 var(--ofs-space-2);
@@ -493,19 +493,19 @@
 }
 
 /* Everything of a record that can be clicked says so to the pointer. */
-.ofs-record button:not([aria-disabled="true"]) {
+.ofs-record-page button:not([aria-disabled="true"]) {
   cursor: pointer;
 }
 
 /* What something that is not a person asked for: a card, and over its words where it came from. */
-.ofs-record-request {
+.ofs-record-page-request {
   padding: var(--ofs-pad-record-request);
   border: var(--ofs-border-width) solid var(--ofs-line-hairline);
   border-radius: var(--ofs-radius-xl);
   background: var(--ofs-surface-card);
 }
 
-.ofs-record-request-from {
+.ofs-record-page-request-from {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -516,18 +516,18 @@
   line-height: var(--ofs-line-single);
 }
 
-.ofs-record-request-from > .kit-icon {
+.ofs-record-page-request-from > .kit-icon {
   width: var(--ofs-size-banner-icon);
   height: var(--ofs-size-banner-icon);
   color: var(--ofs-ink-500);
 }
 
-.ofs-record-request-from > b {
+.ofs-record-page-request-from > b {
   color: var(--ofs-ink-800);
   font-weight: var(--ofs-text-label-weight);
 }
 
-.ofs-record-request-from > code {
+.ofs-record-page-request-from > code {
   padding: var(--ofs-size-nudge) var(--ofs-pad-runner-gap);
   border: var(--ofs-border-width) solid var(--ofs-line-hairline);
   border-radius: var(--ofs-radius-sm);
@@ -536,7 +536,7 @@
   white-space: nowrap;
 }
 
-.ofs-record-request > p {
+.ofs-record-page-request > p {
   margin: 0;
   color: var(--ofs-ink-900);
   font: var(--ofs-text-body);
@@ -578,7 +578,7 @@
 }
 
 /* Nothing has happened yet. */
-.ofs-record-nothing {
+.ofs-record-page-nothing {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -589,7 +589,7 @@
   text-align: center;
 }
 
-.ofs-record-nothing > span {
+.ofs-record-page-nothing > span {
   display: flex;
   box-sizing: border-box;
   width: var(--ofs-size-record-nothing);
@@ -602,19 +602,19 @@
   color: var(--ofs-ink-500);
 }
 
-.ofs-record-nothing .kit-icon {
+.ofs-record-page-nothing .kit-icon {
   width: var(--ofs-size-icon-source);
   height: var(--ofs-size-icon-source);
 }
 
-.ofs-record-nothing > b {
+.ofs-record-page-nothing > b {
   color: var(--ofs-ink-900);
   font: var(--ofs-text-body);
   font-weight: var(--ofs-text-card-title-weight);
   line-height: var(--ofs-line-single);
 }
 
-.ofs-record-nothing > p {
+.ofs-record-page-nothing > p {
   max-width: var(--ofs-size-record-nothing-text);
   margin: 0;
   color: var(--ofs-ink-500);
@@ -622,7 +622,7 @@
   line-height: var(--ofs-line-sentence);
 }
 
-.ofs-record-quiet {
+.ofs-record-page-quiet {
   margin: var(--ofs-space-6) 0 0;
   color: var(--ofs-ink-500);
   font: var(--ofs-text-note);
@@ -630,7 +630,7 @@
 }
 
 /* Over everything, from one edge of the page to the other. */
-.ofs-record-strip {
+.ofs-record-page-strip {
   display: flex;
   box-sizing: border-box;
   flex-wrap: wrap;
@@ -646,7 +646,7 @@
   gap: var(--ofs-space-3);
 }
 
-.ofs-record-strip-tile {
+.ofs-record-page-strip-tile {
   display: flex;
   box-sizing: border-box;
   width: var(--ofs-size-notice-tile);
@@ -660,7 +660,7 @@
   color: var(--ofs-ink-500);
 }
 
-.ofs-record-strip > p {
+.ofs-record-page-strip > p {
   min-width: 0;
   flex: 1 1 var(--ofs-size-pane-medium);
   margin: 0;
@@ -668,6 +668,6 @@
   font: var(--ofs-text-lead);
 }
 
-.ofs-record-strip > p > b {
+.ofs-record-page-strip > p > b {
   font-weight: var(--ofs-text-card-title-weight);
 }

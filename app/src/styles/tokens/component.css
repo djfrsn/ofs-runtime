@@ -178,7 +178,7 @@
   --ofs-size-record-main-least: 520px;
   --ofs-size-record-side: 300px;
   --ofs-size-record-side-most: 360px;
-  --ofs-size-record-gap: 28px;
+  --ofs-size-record-columns: 28px;
   /* What a record was asked for, as a bubble at the end of its line; the label of a fact. */
   --ofs-size-record-bubble: 560px;
   --ofs-pad-record-bubble: 11px 14px;
