@@ -146,6 +146,7 @@ They take plain data, and each stands on the window or on a card.
 | `Timeline` | What happened, oldest first, each row with its time and its state's word; a row from a plugin names it. A long list scrolls in place, and a row that arrives is added at the end | For things that are compared or sorted: a `Table` |
 | `Chart` | How numbers relate: bars, stacked bars, a line over time, a distribution. It always has a sentence and a table with the same numbers. At most five series are drawn; the table has all of them | For one or two numbers (`Stat`), or where the exact value matters more than the course (`Table`) |
 | `ChoiceFilter`, `RangeFilter` | What a reader narrows the tables and charts of the same view by: one of a few options, or two bounds. The view holds the value | For a setting that is kept, or for something that reaches beyond the view |
+| `Composer` | Where a person writes what a task should do: a box for the text whose edge says that the focus is in it, with a row of small controls under the text (`RequestTool`, `RequestPick`, `RequestSend`), the marks of what was added over it (`RequestMark`), and `Suggestions` under it. `Stage` puts it in a column in the middle of a page, under a title, over a drawing of a factory. A control that is `off` keeps its place and the focus and says "Not built yet" | For a field of a form: that is a `TextArea`. More than once on a page |
 
 Rules they share:
 
