@@ -22,7 +22,58 @@ import {
   NotBuiltLink,
   OffButton,
 } from "./gate-card.tsx";
+import {
+  type CriteriaDraft,
+  CriteriaEdit,
+  changesIn,
+} from "./gate-criteria.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
+
+const CRITERIA = [
+  { id: "AC1", text: "Given two indexes, the swap is atomic." },
+  { id: "AC2", text: "Given a failed swap, the old index still answers." },
+  { id: "AC3", text: `Given a long criterion: ${LONG} ${UNBROKEN}` },
+];
+
+/** One of each change: a criterion removed, one with other words, and one added. */
+const CHANGED: CriteriaDraft = {
+  removed: ["AC1"],
+  changed: { AC2: "Given a failed swap, the old index answers and says so." },
+  added: ["Given a swap, the log names both indexes."],
+};
+
+/** The criteria in a gate's form, with the draft kept as a page keeps it. */
+function Criteria(props: { readonly draft: CriteriaDraft }) {
+  const [draft, setDraft] = useHeld(props.draft);
+  const count = changesIn(draft);
+  return (
+    <CriteriaEdit
+      label="Acceptance criteria"
+      note={
+        count === 0
+          ? "They stay as they are."
+          : `${count} changes go with the answer.`
+      }
+      list={CRITERIA}
+      draft={draft}
+      onChange={setDraft}
+    />
+  );
+}
+
+const criteria = (name: string, draft: CriteriaDraft): BenchState => ({
+  name: `criteria in the form: ${name}`,
+  draw: (surface) => (
+    <GateCard
+      name={`criteria-${name}-${surface}`}
+      after="review"
+      waiting="12m"
+      since="10:30"
+    >
+      <Criteria draft={draft} />
+    </GateCard>
+  ),
+});
 
 /** The answers, with the one that is chosen kept as a page keeps it, and the form's end. */
 function Choice({ options }: { readonly options: readonly string[] }) {
@@ -152,6 +203,8 @@ const GATE_CARD_STATES: readonly BenchState[] = [
   sent("sending"),
   sent("refused"),
   sent("off"),
+  criteria("as they are", { removed: [], changed: {}, added: [] }),
+  criteria("with changes", CHANGED),
   {
     name: "hold",
     draw: () => (

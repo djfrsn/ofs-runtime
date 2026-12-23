@@ -15,7 +15,8 @@ import { Markdown } from "../../markdown.tsx";
 import { AnswerForm } from "./answer-form.tsx";
 import { acceptCommand, cancelCommand } from "./commands.ts";
 import type { HoldData, OpenGateData, TaskData } from "./reads.ts";
-import { CommandButton, IN_TERMINAL, short } from "./state.tsx";
+import { ActButton, CANCEL_ASK, TaskActRefused, useTaskAct } from "./act.tsx";
+import { short } from "./state.tsx";
 import { ago, between, durationText } from "./words.ts";
 
 /** A gate that waits: what it asks, what its stage gave, and the form that answers it. */
@@ -57,6 +58,7 @@ export function Hold(props: {
   readonly task: TaskData;
 }) {
   const { hold, task } = props;
+  const acting = useTaskAct(task);
   if (hold.kind !== "factory-changed")
     return (
       <HoldCard title="The task is held">
@@ -79,25 +81,29 @@ export function Hold(props: {
         <NotBuiltLink text="View changes" />
       </HoldLine>
       <HoldActions>
-        <CommandButton
+        <ActButton
+          acting={acting}
+          act={{ act: "accept" }}
           look="primary"
           text="Continue on the new definition"
           title="Continue on the new definition"
-          about={IN_TERMINAL}
           command={acceptCommand(task.id)}
         />
         <NotBuiltButton
           text="Keep the old definition for this task"
           about="go on under the files the task started with"
         />
-        <CommandButton
+        <ActButton
+          acting={acting}
+          act={{ act: "cancel" }}
           look="ghost"
           text="Cancel task"
           title="Cancel the task"
-          about={IN_TERMINAL}
           command={cancelCommand(task.id)}
+          ask={CANCEL_ASK}
         />
       </HoldActions>
+      <TaskActRefused acting={acting} />
     </HoldCard>
   );
 }

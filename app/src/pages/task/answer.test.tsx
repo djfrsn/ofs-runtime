@@ -162,3 +162,94 @@ test("a server that says nothing of acting is one the page cannot answer through
   expect(form.textContent).toContain("Read only");
   expect(form.textContent).toContain("This control room's server cannot act.");
 });
+
+const criteria = () =>
+  within(gate()).queryByRole("group", { name: "Acceptance criteria" });
+const press = (name: string) =>
+  fireEvent.click(within(gate()).getByRole("button", { name }));
+
+test("the criteria stand in the form only under an answer that may change them, as the server says", async () => {
+  await open("waiting-criteria");
+  // `approve` is chosen first, and may change none.
+  expect(criteria()).toBeNull();
+  fireEvent.click(within(gate()).getByRole("radio", { name: "reject" }));
+  expect(criteria()?.textContent).toContain(
+    "AC1Given two indexes, the swap is atomic.",
+  );
+  expect(criteria()?.textContent).toContain("They stay as they are.");
+  fireEvent.click(within(gate()).getByRole("radio", { name: "approve" }));
+  expect(criteria()).toBeNull();
+  // A gate whose rights name no criteria has none in its form, whatever is chosen.
+  cleanup();
+  await open("waiting");
+  fireEvent.click(within(gate()).getByRole("radio", { name: "reject" }));
+  expect(criteria()).toBeNull();
+});
+
+test("one criterion removed, one changed and one added go with the answer as single changes", async () => {
+  const server = await open("waiting-criteria");
+  fireEvent.click(within(gate()).getByRole("radio", { name: "reject" }));
+  press("Remove AC1");
+  press("Change AC2");
+  fireEvent.change(within(gate()).getByLabelText("The words of AC2"), {
+    target: {
+      value: " Given a failed swap, the old index answers and says so. ",
+    },
+  });
+  press("Done");
+  fireEvent.change(within(gate()).getByLabelText("Add a criterion"), {
+    target: { value: "Given a swap, the log names both indexes." },
+  });
+  press("Add");
+  expect(criteria()?.textContent).toContain("3 changes go with the answer.");
+  expect(criteria()?.textContent).toContain("· removed");
+  expect(criteria()?.textContent).toContain("says so.· changed");
+  fireEvent.click(button());
+  await pass();
+  expect(server.sent).toEqual([
+    [
+      "/api/act/answer",
+      {
+        gate: "g-ship1",
+        choice: "reject",
+        removeCriteria: ["AC1"],
+        changeCriteria: [
+          {
+            id: "AC2",
+            text: "Given a failed swap, the old index answers and says so.",
+          },
+        ],
+        addCriteria: ["Given a swap, the log names both indexes."],
+      },
+    ],
+  ]);
+});
+
+test("a change that is taken back is not sent, nor one made under an answer that may carry none", async () => {
+  const server = await open("waiting-criteria");
+  fireEvent.click(within(gate()).getByRole("radio", { name: "reject" }));
+  press("Remove AC1");
+  press("Keep AC1");
+  press("Change AC2");
+  // The same words, and then no words: neither is a change.
+  press("Done");
+  press("Change AC2");
+  fireEvent.change(within(gate()).getByLabelText("The words of AC2"), {
+    target: { value: "  " },
+  });
+  press("Done");
+  fireEvent.change(within(gate()).getByLabelText("Add a criterion"), {
+    target: { value: "Given a swap, it is logged." },
+  });
+  press("Add");
+  press("Remove the new criterion 1");
+  expect(criteria()?.textContent).toContain("They stay as they are.");
+  press("Remove AC2");
+  // The answer is changed to one that may carry no criteria: the change stays here.
+  fireEvent.click(within(gate()).getByRole("radio", { name: "approve" }));
+  fireEvent.click(button());
+  await pass();
+  expect(server.sent).toEqual([
+    ["/api/act/answer", { gate: "g-ship1", choice: "approve" }],
+  ]);
+});

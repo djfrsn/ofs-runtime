@@ -15,8 +15,8 @@ import {
 } from "./events.js";
 import {
   criteriaLimitRefusal,
+  criteriaRefusalAt,
   proposalAnswer,
-  reworkCriteriaRefusal,
 } from "./rework-criteria.js";
 import { TERMINAL_STATUSES, type GateRecord, type Store } from "./store.js";
 
@@ -135,10 +135,9 @@ function criteriaRule(
   const carries =
     input.criteria !== undefined || input.criteriaEdits !== undefined;
   const proposal = proposalAnswer(store, gate, choice, carries);
-  const refusal =
-    proposal === undefined && carries
-      ? reworkCriteriaRefusal(store, gate, choice)
-      : proposal?.refused;
+  const refusal = carries
+    ? criteriaRefusalAt(store, gate, choice)
+    : proposal?.refused;
   if (refusal !== undefined)
     throw new GateAnswerError("criteria-refused", refusal);
   return proposal?.approves?.criteria;
