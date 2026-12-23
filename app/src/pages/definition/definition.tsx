@@ -293,7 +293,7 @@ export function Page({ factory }: { readonly factory: string }) {
     <Stack gap="large">
       <Content state={state}>
         <Stack gap="large">
-          <Stack gap="snug">
+          <Stack gap="medium">
             <Facts factory={factory} files={files} map={map} />
             {names.length === 0 || current === undefined ? (
               <Empty

@@ -3,7 +3,15 @@
 
 /* A table of a few rows that is read and not sorted: every row a line, no head of its own box. */
 .kit-plain-box {
+  /* What is only spoken in a cell is placed in the box, so it is cut off with the cell. */
+  position: relative;
   overflow-x: auto;
+
+  /* A wide table scrolls in its box, and makes nothing around the box wider. */
+  contain: inline-size;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   padding: var(--ofs-pad-worker-table);
   border: var(--ofs-border-width) solid var(--ofs-line-hairline);
   border-radius: var(--ofs-radius-xl);
@@ -197,8 +205,8 @@
   line-height: var(--ofs-line-single);
   padding: var(--ofs-pad-worker-pill);
   border-radius: var(--ofs-radius-pill);
-  background: var(--ofs-accent-wash);
-  color: var(--ofs-accent);
+  background: var(--ofs-status-run-bg);
+  color: var(--ofs-status-run-ink);
   font: var(--ofs-text-micro);
   font-size: var(--ofs-size-worker-pill-type);
   font-weight: var(--ofs-text-label-weight);
@@ -432,6 +440,7 @@
 .kit-worker-column {
   display: grid;
   min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
   flex: 1 1 var(--ofs-size-worker-main);
   gap: var(--ofs-space-4);
 }
@@ -442,6 +451,7 @@
 
 .kit-worker-config {
   margin: 0;
+  padding-block-end: var(--ofs-pad-worker-config-end);
 }
 
 .kit-worker-config-row {
@@ -504,8 +514,11 @@
 }
 
 .kit-worker-rule-chips > li {
+  display: inline-flex;
   max-width: var(--ofs-share-worker-100);
   box-sizing: border-box;
+  min-height: var(--ofs-size-worker-rule-chip);
+  align-items: center;
   padding: var(--ofs-pad-worker-rule-chip);
   border-radius: var(--ofs-radius-sm);
   background: var(--ofs-status-ok-bg);
@@ -587,7 +600,11 @@
 }
 
 .kit-worker-staffed-name {
-  flex: none;
+  overflow: hidden;
+  min-width: 0;
+  flex: 0 1 auto;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--ofs-ink-900);
   font: var(--ofs-text-mono-id);
 }
@@ -679,8 +696,7 @@
 
 .kit-worker-task {
   display: flex;
-  box-sizing: content-box;
-  min-height: var(--ofs-size-worker-staffed-row);
+  min-height: var(--ofs-size-worker-task-row);
   align-items: center;
   padding: var(--ofs-pad-worker-task);
   border-block-end: var(--ofs-border-width) solid var(--ofs-line-quiet);

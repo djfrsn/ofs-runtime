@@ -1,0 +1,166 @@
+/**
+ * The Workers page in a real browser: each state of it over the made-up server
+ * (`/workbench/shell?state=workers/<id>`), in light and in dark, where axe finds nothing and
+ * nothing is wider than it is seen; the sizes of the owner's boards at 1440; the tabs of one
+ * worker by the keyboard. Every test ends by checking that the policy was not violated and that
+ * every request was a GET (`shell-support.ts`). Each state is also written as a picture to
+ * `test-output/ui-screenshots`, for a person to look at.
+ */
+import { mkdirSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import type { Page } from "playwright";
+import { describe, expect, it } from "vitest";
+import { SHOTS } from "../helpers.js";
+import { servedShell } from "./shell-support.js";
+import { settled } from "./support.js";
+
+const AXE = readFileSync(
+  createRequire(import.meta.url).resolve("axe-core/axe.min.js"),
+  "utf8",
+);
+
+const { on } = servedShell();
+
+/** Written out here and not read from the app, so a state that is lost there is missed here. */
+const STATES: [state: string, words: RegExp][] = [
+  ["list", /7 workers · 2 from a shared base/],
+  ["empty", /This factory has no workers\./],
+  ["files-wrong", /Its files do not load/],
+  ["long-names", /with-a-name-that-does-not-fit/],
+  ["loading", /Loading the workers/],
+  ["unavailable", /The control room's server does not answer/],
+  ["worker", /The factory's policy, the same for every worker/],
+  ["worker-definition", /18 lines/],
+  ["worker-tasks", /Add a gift message to the order/],
+  ["worker-warned", /1 warning/],
+  ["worker-shared", /A shared worker has no file among this factory's files/],
+  ["worker-idle", /This file is not among the factory's files/],
+  ["worker-long", /with-a-name-that-does-not-fit/],
+  ["worker-missing", /This factory has no worker named nobody/],
+  ["worker-loading", /Loading the worker/],
+];
+
+/** What axe finds wrong in the page as it is. */
+async function axeFinds(page: Page): Promise<string[]> {
+  await page.evaluate(AXE);
+  return page.evaluate<string[]>(
+    "axe.run(document).then((r) => r.violations.map((v) => v.id + ' ' + v.nodes.map((n) => n.target.join(' ')).join(', ')))",
+  );
+}
+
+const stateAt = (state: string) => `/workbench/shell?state=workers/${state}`;
+
+/** How much wider than it is seen each thing is that must not scroll sideways. */
+const wider = (page: Page) =>
+  page.evaluate<number[]>(
+    "[document.documentElement, ...document.querySelectorAll('main, .kit-worker-columns, .kit-explain')].map((e) => e.scrollWidth - e.clientWidth)",
+  );
+
+describe("every state of the Workers page", () => {
+  for (const colorScheme of ["light", "dark"] as const)
+    it.each(STATES)(
+      `%s (${colorScheme}): it says so, axe finds nothing, and no policy is broken`,
+      async (state, words) => {
+        await on(
+          stateAt(state),
+          async (page) => {
+            // High enough to see the whole page in the picture.
+            await page.setViewportSize({ width: 1280, height: 1700 });
+            await expect
+              .poll(() => page.locator("main").innerText(), { timeout: 10_000 })
+              .toMatch(words);
+            await settled(page);
+            mkdirSync(SHOTS, { recursive: true });
+            await page.screenshot({
+              path: join(SHOTS, `next-workers-${state}-${colorScheme}.png`),
+            });
+            expect((await axeFinds(page)).join("; ")).toBe("");
+            expect((await wider(page)).filter((width) => width > 0)).toEqual(
+              [],
+            );
+          },
+          { colorScheme },
+        );
+      },
+    );
+});
+
+type Box = Record<"x" | "y" | "width" | "height", number>;
+
+const boxesOf = (page: Page, selector: string) =>
+  page.evaluate<Box[]>(
+    `[...document.querySelectorAll('${selector}')].map((e) => {
+      const { x, y, width, height } = e.getBoundingClientRect();
+      return { x, y, width, height };
+    })`,
+  );
+
+describe("the sizes of the boards", () => {
+  it("the list at 1440: rows of 48, the tile of 28, a head of 40 over them", async () => {
+    await on(stateAt("list"), async (page) => {
+      await page.setViewportSize({ width: 1440, height: 940 });
+      await page.locator(".kit-plain-table tbody tr").first().waitFor();
+      await settled(page);
+      const rows = await boxesOf(page, ".kit-plain-table tbody tr");
+      expect(rows.map(({ height }) => height)).toEqual(rows.map(() => 48));
+      const [head] = await boxesOf(page, ".kit-plain-table thead tr");
+      expect(head?.height).toBe(40);
+      const [tile] = await boxesOf(page, ".kit-worker-tile");
+      expect([tile?.width, tile?.height]).toEqual([28, 28]);
+      const chips = await boxesOf(page, ".kit-worker-chip");
+      expect(new Set(chips.map(({ height }) => height))).toEqual(new Set([24]));
+    });
+  });
+
+  it("one worker at 1440: a tile of 44, rows of 40 and of 45, two columns", async () => {
+    await on(stateAt("worker"), async (page) => {
+      await page.setViewportSize({ width: 1440, height: 1400 });
+      await page.locator(".kit-worker-config-row").first().waitFor();
+      await settled(page);
+      const [tile] = await boxesOf(page, ".kit-worker-tile");
+      expect([tile?.width, tile?.height]).toEqual([44, 44]);
+      const config = await boxesOf(page, ".kit-worker-config-row");
+      expect(config.map(({ height }) => height)).toEqual(config.map(() => 40));
+      const staffed = await boxesOf(page, ".kit-worker-staffed > li");
+      expect(staffed.map(({ height }) => height)).toEqual(
+        staffed.map(() => 45),
+      );
+      const tasks = await boxesOf(page, ".kit-worker-task");
+      expect(tasks.map(({ height }) => height)).toEqual(tasks.map(() => 45));
+      const [main, side] = await boxesOf(page, ".kit-worker-column");
+      expect(main?.y).toBe(side?.y);
+      expect((main?.width ?? 0) > (side?.width ?? 0)).toBe(true);
+    });
+  });
+
+  it("narrow: the cards of one worker go under one another, and the table scrolls in its box", async () => {
+    await on(stateAt("worker"), async (page) => {
+      await page.setViewportSize({ width: 700, height: 1400 });
+      await page.locator(".kit-worker-config-row").first().waitFor();
+      await settled(page);
+      const [main, side] = await boxesOf(page, ".kit-worker-column");
+      expect((side?.y ?? 0) > (main?.y ?? 0)).toBe(true);
+      expect((await wider(page)).filter((width) => width > 0)).toEqual([]);
+    });
+    await on(stateAt("list"), async (page) => {
+      await page.setViewportSize({ width: 700, height: 1000 });
+      await page.locator(".kit-plain-table tbody tr").first().waitFor();
+      expect((await wider(page)).filter((width) => width > 0)).toEqual([]);
+    });
+  });
+});
+
+describe("one worker by the keyboard", () => {
+  it("the arrow keys go through the tabs", async () => {
+    await on(stateAt("worker"), async (page) => {
+      await page.getByRole("tab", { name: "Overview" }).focus();
+      await page.keyboard.press("ArrowRight");
+      await page
+        .getByRole("region", { name: "workers/implementer/worker.md" })
+        .waitFor();
+      await page.keyboard.press("ArrowRight");
+      await page.getByRole("columnheader", { name: "Attempts" }).waitFor();
+    });
+  });
+});

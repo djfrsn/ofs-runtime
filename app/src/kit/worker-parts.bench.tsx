@@ -57,9 +57,9 @@ const row = (name: string, about: string, model: string) => ({
   ],
 });
 
-const table = (long: boolean) => () => (
+const table = (told: string, long: boolean) => (surface: string) => (
   <PlainTable
-    label="Workers"
+    label={`Workers, ${told}, on the ${surface}`}
     widths="workers"
     columns={COLUMNS}
     rows={[
@@ -119,14 +119,18 @@ const STATES: readonly BenchState[] = [
       />
     ),
   },
-  { name: "A table of workers", draw: table(false) },
-  { name: "A table of workers, hover", force: "hover", draw: table(false) },
-  { name: "A table of workers, long text", draw: table(true) },
+  { name: "A table of workers", draw: table("at rest", false) },
+  {
+    name: "A table of workers, hover",
+    force: "hover",
+    draw: table("under the pointer", false),
+  },
+  { name: "A table of workers, long text", draw: table("long text", true) },
   {
     name: "A table of tasks",
-    draw: () => (
+    draw: (surface) => (
       <PlainTable
-        label="Tasks"
+        label={`Tasks, on the ${surface}`}
         widths="tasks"
         columns={[
           { label: "Task" },
@@ -179,8 +183,6 @@ const STATES: readonly BenchState[] = [
       </Explain>
     ),
   },
-  { name: "The head of a worker", draw: head("triage", "Reads a request") },
-  { name: "The head of a worker, long text", draw: head(UNBROKEN, LONG) },
   {
     name: "The cards of a worker",
     draw: () => (
@@ -299,6 +301,18 @@ const STATES: readonly BenchState[] = [
   },
 ];
 
+/** Alone and on the window only: a head is the first heading of its page. */
+const HEAD_STATES: readonly BenchState[] = [
+  { name: "The head of a worker", draw: head("triage", "Reads a request") },
+  { name: "The head of a worker, long text", draw: head(UNBROKEN, LONG) },
+];
+
 export const SECTIONS: readonly BenchSection[] = [
   { id: "worker-parts", title: "Worker parts", states: STATES },
+  {
+    id: "worker-head",
+    title: "Worker head",
+    states: HEAD_STATES,
+    on: ["window"],
+  },
 ];

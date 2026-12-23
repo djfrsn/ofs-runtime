@@ -27,8 +27,11 @@
   --ofs-size-worker-side: 340px;
   --ofs-size-worker-config-row: 40px;
   --ofs-size-worker-config-label: 128px;
-  --ofs-size-worker-rule-label: 56px;
+  --ofs-size-worker-rule-label: 52px;
+  --ofs-size-worker-rule-chip: 22px;
   --ofs-size-worker-staffed-row: 44px;
+  /* A row of 44 and the line under it. */
+  --ofs-size-worker-task-row: 45px;
   --ofs-size-worker-staffed-tile: 24px;
   --ofs-size-worker-figure: 150px;
   --ofs-size-worker-task-mark: 18px;
@@ -41,7 +44,8 @@
   --ofs-pad-worker-chip-plain: 0 8px;
   --ofs-pad-worker-pill: 1px 8px;
   --ofs-pad-worker-head-pill: 3px 9px;
-  --ofs-pad-worker-rule-chip: 2px 8px;
+  --ofs-pad-worker-rule-chip: 0 9px;
+  --ofs-pad-worker-config-end: 6px;
   --ofs-pad-worker-figure: 12px;
   --ofs-pad-worker-tasks: 16px 16px 8px;
   --ofs-pad-worker-task: 0 8px;

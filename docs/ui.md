@@ -750,6 +750,12 @@ The control room is a read-only window for the person at this computer. What it 
 - **Reads a factory's files only to draw its map**, with the loader and resolver a run uses, and
   **offline**: a git component source is read from its cache or reported, never fetched, and
   nothing is written. No absolute path of this machine is ever in a response.
+- **Sends a factory's own files as text, by the names of a listing**
+  ([the file route](ui/definition.md#the-file-route)). The listing is what the loader reads to
+  build the factory and the prompt files its blueprint names. A request names a file by its name
+  in that listing and never composes a path: any other name, `..`, an absolute path and a symlink
+  are the same 404. A file over 256 KiB or one that is not UTF-8 text is refused, and the page
+  draws the text as text.
 - **Reads the improve loop through its own read functions** (`improveReport`, `listProposals` in
   `src/improve/read.ts`): the event log, the factory's `x-ofs.improve` (parsed, not resolved) and
   the proposal records under `$OFS_HOME`. It reaches no module that starts a proposal session or

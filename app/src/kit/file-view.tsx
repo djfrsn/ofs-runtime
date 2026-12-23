@@ -29,7 +29,9 @@ export const FileChip = (props: {
     {props.about !== undefined && (
       <span className="kit-spoken">{props.about}: </span>
     )}
-    {props.text}
+    <span className="kit-file-chip-text" title={props.text}>
+      {props.text}
+    </span>
   </span>
 );
 

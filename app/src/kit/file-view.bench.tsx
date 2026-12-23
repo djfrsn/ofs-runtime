@@ -49,9 +49,14 @@ Run the tests. <script>alert("text, not markup")</script>
 
 const nothing = () => {};
 
-const tree = (current: string, closed: readonly string[] = []) => (
+/** `told` tells one drawing from another: what a landmark is named must be said once on a page. */
+const tree = (
+  told: string,
+  current: string,
+  closed: readonly string[] = [],
+) => (
   <FileTree
-    label="Repository files"
+    label={`Repository files, ${told}`}
     names={NAMES}
     current={current}
     onPick={nothing}
@@ -59,9 +64,14 @@ const tree = (current: string, closed: readonly string[] = []) => (
   />
 );
 
-const files = (current: string, text: string, closed?: readonly string[]) => (
+const files = (
+  told: string,
+  current: string,
+  text: string,
+  closed?: readonly string[],
+) => (
   <Files>
-    {tree(current, closed)}
+    {tree(told, current, closed)}
     <FilePane>
       <FileHead
         name={current}
@@ -69,7 +79,7 @@ const files = (current: string, text: string, closed?: readonly string[]) => (
         action={<FileAction text="Copy path" onClick={nothing} said="" />}
       />
       <CodeView
-        label={current}
+        label={`${current}, ${told}`}
         text={text}
         kind={current.endsWith(".md") ? "markdown" : "yaml"}
       />
@@ -100,11 +110,14 @@ const STATES: readonly BenchState[] = [
       </FileFacts>
     ),
   },
-  { name: "A YAML file open", draw: () => files("factory.yaml", YAML) },
+  {
+    name: "A YAML file open",
+    draw: (surface) => files(`open, on the ${surface}`, "factory.yaml", YAML),
+  },
   {
     name: "A Markdown file open, folders closed",
-    draw: () =>
-      files("workers/implementer/worker.md", MARKDOWN, [
+    draw: (surface) =>
+      files(`on the ${surface}`, "workers/implementer/worker.md", MARKDOWN, [
         "prompts",
         "benchmarks",
       ]),
@@ -112,15 +125,16 @@ const STATES: readonly BenchState[] = [
   {
     name: "A file under the pointer",
     force: "hover",
-    draw: () => files("factory.yaml", YAML),
+    draw: (surface) =>
+      files(`under the pointer, on the ${surface}`, "factory.yaml", YAML),
   },
   {
     name: "A long line and a marked line",
-    draw: () => (
+    draw: (surface) => (
       <FileBox>
         <FileHead name={`prompts/${UNBROKEN}.md`} lines={2} />
         <CodeView
-          label="A long file"
+          label={`A long file, on the ${surface}`}
           text={`key: "${LONG} ${LONG}"\nother: ${UNBROKEN}`}
           kind="yaml"
           marked={[2]}
@@ -130,9 +144,9 @@ const STATES: readonly BenchState[] = [
   },
   {
     name: "A file that is not shown",
-    draw: () => (
+    draw: (surface) => (
       <Files>
-        {tree("factory.yaml")}
+        {tree(`not shown, on the ${surface}`, "factory.yaml")}
         <FilePane>
           <FileHead name="factory.yaml" />
           <FileSaid>
