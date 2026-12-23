@@ -57,10 +57,14 @@ function run(
 }
 
 /** The forge's answer for a default branch `main` whose head has these checks. */
-function head(state: string, nodes: JsonObject[]): GhReply {
+function head(state: string, nodes: JsonObject[], more = false): GhReply {
   const target = {
     oid: `abc1234${"0".repeat(33)}`,
-    statusCheckRollup: { state, contexts: { nodes } },
+    // `more`: the head has more checks than the forge listed.
+    statusCheckRollup: {
+      state,
+      contexts: { pageInfo: { hasNextPage: more }, nodes },
+    },
   };
   return {
     match: ["api", "graphql"],
@@ -197,14 +201,27 @@ describe("ofs doctor: the default branch's checks", () => {
     expect(found.detail).toBe(`${HEAD}: 1 check failed: lint (1 h 3 min ago)`);
   });
 
-  it("warns when only the forge's verdict on all the checks is red", async () => {
+  it("is ok when a failed check passed on a later run, also while the forge's verdict is red", async () => {
     const s = await setup([
       SIGNED_IN,
-      head("FAILURE", [run("test", "SUCCESS")]),
+      head("FAILURE", [
+        run("test", "FAILURE", ago(93)),
+        run("test", "SUCCESS", ago(10)),
+      ]),
+    ]);
+    const found = await doctorLine(s);
+    expect(found.status).toBe("ok");
+    expect(found.detail).toBe(`${HEAD}: 1 check completed, none failed`);
+  });
+
+  it("warns by the forge's verdict when its list of checks was cut off", async () => {
+    const s = await setup([
+      SIGNED_IN,
+      head("FAILURE", [run("test", "SUCCESS")], true),
     ]);
     const found = await doctorLine(s);
     expect(found.status).toBe("warn");
-    expect(found.detail).toContain("the forge says checks failed");
+    expect(found.detail).toContain("the forge calls it failed; only the first");
   });
 
   it("is not checked, and no failure, without a gh or without a sign-in", async () => {
@@ -215,7 +232,9 @@ describe("ofs doctor: the default branch's checks", () => {
     const s = await setup([SIGNED_OUT]);
     const signedOut = await doctorLine(s);
     expect(signedOut.status).toBe("ok");
-    expect(signedOut.detail).toMatch(/^not checked: .*not signed in/);
+    expect(signedOut.detail).toMatch(
+      /^not checked: .*gh auth status failed for github\.com/,
+    );
     expect(s.gh.calls().every((c) => c.args[0] === "auth")).toBe(true);
   });
 

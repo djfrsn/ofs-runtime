@@ -46,7 +46,7 @@ const MAX_ERROR = 240;
 const QUERY =
   "query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { " +
   "defaultBranchRef { name target { oid ... on Commit { statusCheckRollup { state " +
-  "contexts(first: 100) { nodes { __typename " +
+  "contexts(first: 100) { pageInfo { hasNextPage } nodes { __typename " +
   "... on CheckRun { name conclusion completedAt checkSuite { workflowRun { event workflow { name } } } } " +
   "... on StatusContext { context state createdAt } } } } } } } } }";
 
@@ -78,7 +78,10 @@ const answerSchema = z.object({
             statusCheckRollup: z
               .object({
                 state: z.string(),
-                contexts: z.object({ nodes: z.array(nodeSchema) }),
+                contexts: z.object({
+                  pageInfo: z.object({ hasNextPage: z.boolean() }),
+                  nodes: z.array(nodeSchema),
+                }),
               })
               .nullish(),
           }),
@@ -151,11 +154,12 @@ function judge(repository: string, branch: Branch): Check {
       "warn",
       `${where}: ${count(failed.length)} failed: ${failed.map(failedText).join(", ")}`,
     );
-  // The list holds the first 100 checks; the forge's own verdict covers all of them.
-  if (rollup && FAILED.has(rollup.state))
+  // The forge's own verdict is asked only about a list that was cut off, for the checks after it.
+  // Of a whole list it says nothing more, and it may count a run that a later one replaced.
+  if (rollup?.contexts.pageInfo.hasNextPage && FAILED.has(rollup.state))
     return line(
       "warn",
-      `${where}: the forge says checks failed, but none of the first 100 it lists did`,
+      `${where}: the forge calls it failed; only the first 100 checks were read, and no latest run among them failed`,
     );
   if (completed.length === 0)
     return line("ok", `${where}: no check has completed`);
@@ -224,7 +228,7 @@ async function defaultBranchChecks(
   if (remotes.size === 0)
     return [
       notChecked(
-        "no registered factory has a checkout here whose remote is on a forge",
+        "no registered factory that loads here has a checkout whose remote is on a forge",
       ),
     ];
   const gh = programPath("gh", at.env);
@@ -240,7 +244,9 @@ async function defaultBranchChecks(
     checks.push(
       signIn.status === "ok"
         ? await read(gh, remote, at)
-        : notChecked(`${repository}: ${signIn.detail}`),
+        : notChecked(
+            `${repository}: gh auth status failed for ${remote.host}: gh is not signed in there, or the host did not answer`,
+          ),
     );
   }
   return checks;

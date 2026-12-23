@@ -287,15 +287,15 @@ warn  default branch checks: github.com/example/demo-app main at abc1234: 1 chec
 
 | What it finds | The line |
 | --- | --- |
-| no check's latest completed run failed (a skipped one did not), or none has completed yet | `ok` |
+| no check's latest completed run failed (a skipped one did not), or none has completed yet; a head with more than 100 checks is described below | `ok` |
 | a check failed, was cancelled, timed out or asks for an action | `warn`, with the name of each and how long ago it ended |
-| `gh` is not on the PATH of the commands the runtime runs or is not signed in for the host, no checkout has a remote on a forge, the repository has no default branch yet, or `--offline` | `ok`, `not checked` and why |
-| `gh` is signed in and the forge does not answer, or answers with an error | `warn`, `could not be read` and the error |
+| `gh` is not on the PATH of the commands the runtime runs, `gh auth status` fails for the host (not signed in, or the host did not answer it), no checkout has a remote on a forge, the repository has no default branch yet, or `--offline` | `ok`, `not checked` and why |
+| `gh auth status` succeeds and then the checks cannot be read | `warn`, `could not be read` and the error |
 
 A check that is running again counts by its last completed run. The line never makes `ofs doctor`
 exit 1, and nothing but `ofs doctor` asks for it: starting or running a task does not. It reads
-the first 100 checks of the head; when a later one failed, the line says that the forge calls the
-head failed, without the name.
+the first 100 checks of the head. When there are more, no latest run among those failed and the
+forge calls the head failed, the line is a `warn` that says so, without a name.
 
 ### `ofs models <adapter> [--model <id>] [--json]`
 
