@@ -9,39 +9,6 @@ const PAPER = ["window", "card"];
 /** After `Disclosure`, as the workbench has them. */
 const PARTS: DrawnSection[] = [
   {
-    id: "record-list",
-    surfaces: PAPER,
-    states: [
-      "Rest",
-      "Hover",
-      "Focus",
-      "Pressed",
-      "One open",
-      "Empty",
-      "Long text",
-    ],
-  },
-  {
-    id: "tab-chips",
-    surfaces: PAPER,
-    states: [
-      ...["rest", "hover", "focus-visible", "pressed"].map(
-        (how) => `chips, one selected, ${how}`,
-      ),
-      "chips, disabled",
-      "chips, long text",
-    ],
-  },
-  {
-    id: "improvement-parts",
-    surfaces: ["window"],
-    states: [
-      "Button, medium",
-      "Button, medium, off",
-      "Section, list with a larger head",
-    ],
-  },
-  {
     id: "page-head",
     surfaces: PAPER,
     states: [

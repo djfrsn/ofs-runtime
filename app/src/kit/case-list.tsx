@@ -42,6 +42,7 @@ export const CaseStatus = ({ state, word, detail }: CaseState) =>
     <StatusPill
       state={state}
       word={word}
+      mark="dot"
       {...(detail !== undefined && { detail })}
     />
   );

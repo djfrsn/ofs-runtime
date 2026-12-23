@@ -167,8 +167,8 @@ test("what the runtime cannot do is drawn off: Settings, In flight and the bench
   expect(costs.textContent).toContain("Proposal sessions≥ $0.14lower bound");
   expect(costs.textContent).toContain("Reading the log$0no model");
   expect(
-    within(costs).getByTitle("Not built yet").getAttribute("aria-disabled"),
-  ).toBe("true");
+    costs.querySelector('.kit-amount[aria-disabled="true"]')?.textContent,
+  ).toBe("Benchmarks–not built yet");
 });
 
 test("each pattern says how far it is towards a proposal", async () => {

@@ -335,6 +335,7 @@ function Standing({
     <>
       <FactLine
         icon="clock"
+        parted
         before={
           <>
             <CaseStatus {...stateOf(proposal.state)} />

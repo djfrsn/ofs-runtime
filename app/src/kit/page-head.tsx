@@ -11,9 +11,11 @@ export const FactLine = (props: {
   readonly icon?: "clock" | "branch";
   /** What stands before the facts and is no fact: a state, a kind. */
   readonly before?: ReactNode;
+  /** A point between what stands before and the first fact. */
+  readonly parted?: boolean;
   readonly facts: readonly ReactNode[];
 }) => (
-  <div className="kit-fact-line">
+  <div className="kit-fact-line" data-parted={props.parted}>
     {props.before}
     {Children.map(
       props.facts.filter(

@@ -78,12 +78,6 @@
   padding: 0 var(--ofs-space-3);
 }
 
-/* The same on a page of one factory, as low as a button of a bar. */
-.kit-button[data-size="medium"] {
-  min-height: var(--ofs-size-button-dense);
-  padding: 0 var(--ofs-pad-button-medium);
-}
-
 /* At the end of a row of a card: as high as an icon button, with the words of a label. */
 .kit-button[data-size="row"] {
   min-height: var(--ofs-size-icon-button);
@@ -91,7 +85,7 @@
   font: var(--ofs-text-label);
 }
 
-.kit-button:is([data-size="large"], [data-size="medium"]) > .kit-icon {
+.kit-button[data-size="large"] > .kit-icon {
   width: var(--ofs-size-banner-icon);
   height: var(--ofs-size-banner-icon);
   stroke-width: var(--ofs-size-icon-line-fine);

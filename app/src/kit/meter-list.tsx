@@ -3,6 +3,7 @@
  * threshold, and amounts with what they are of.
  */
 import "./meter-list.css";
+import { Tooltip } from "./tooltip.tsx";
 
 export interface Meter {
   readonly id: string;
@@ -90,15 +91,16 @@ export const AmountList = (props: {
         key={label}
         className="kit-amount"
         aria-disabled={value === undefined || undefined}
-        title={value === undefined ? "Not built yet" : undefined}
       >
         <dt>{label}</dt>
         <dd>
           {value === undefined ? (
-            <>
-              <span aria-hidden="true">–</span>
-              <span className="kit-spoken">not built yet</span>
-            </>
+            <Tooltip text="Not built yet">
+              <span className="kit-amount-off" tabIndex={0}>
+                <span aria-hidden="true">–</span>
+                <span className="kit-spoken">not built yet</span>
+              </span>
+            </Tooltip>
           ) : (
             <span className="kit-amount-value">{value}</span>
           )}

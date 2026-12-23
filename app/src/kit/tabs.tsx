@@ -20,10 +20,9 @@ export function Tabs(props: {
   readonly value: string;
   readonly onChange: (value: string) => void;
   /**
-   * `chips` are small, each with an edge: the groups of a list, in the head of its card.
    * `segments` are a few choices of one width that fill their place, the chosen one raised.
    */
-  readonly look?: "underline" | "pill" | "chips" | "segments";
+  readonly look?: "underline" | "pill" | "segments";
 }) {
   const { label, items, value, onChange, look = "underline" } = props;
   return (

@@ -80,12 +80,6 @@
   gap: var(--ofs-size-count-gap);
 }
 
-.kit-case-line > .kit-pill > .kit-mark,
-.kit-page-head .kit-fact-line > .kit-pill > .kit-mark {
-  width: var(--ofs-size-dot-small);
-  height: var(--ofs-size-dot-small);
-}
-
 /* What a case is made of is said in the ink of words, not of a note. */
 .kit-case .kit-fact-line:has(> .kit-kind) {
   color: var(--ofs-ink-700);

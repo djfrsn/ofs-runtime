@@ -104,3 +104,12 @@
   color: var(--ofs-ink-500);
   font: var(--ofs-text-mono-micro);
 }
+
+/* The round dot of a state whose word stands beside it. */
+.kit-pill-dot {
+  width: var(--ofs-size-dot-small);
+  height: var(--ofs-size-dot-small);
+  flex: none;
+  border-radius: var(--ofs-radius-pill);
+  background: currentcolor;
+}

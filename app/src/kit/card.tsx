@@ -27,8 +27,6 @@ export function Section(props: {
    * rows reach from edge to edge, with a line between them; what is no row stands in a `Words`.
    */
   readonly look?: "list" | "thing" | "group" | "rows";
-  /** `larger` sets the title of a `list` a step larger, where the design has it so. */
-  readonly head?: "larger";
   /** What stands right after the title: how many, or what is so. */
   readonly beside?: ReactNode;
   /** A quieter line under the title. */
@@ -61,7 +59,6 @@ export function Section(props: {
       aria-labelledby={name === undefined ? id : undefined}
       className={look === "group" ? "kit-section" : "kit-box kit-section"}
       data-look={look}
-      data-head={props.head}
     >
       <div className="kit-section-head">
         {before === undefined ? (

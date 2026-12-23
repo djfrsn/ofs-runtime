@@ -92,6 +92,16 @@
   min-height: var(--ofs-size-pill);
 }
 
+/* A state and a kind stand further apart than facts do, and so does the point after them. */
+.kit-page-head .kit-fact-line > :not(.kit-fact) {
+  margin-inline-end: var(--ofs-space-1);
+}
+
+/* Under the first, as high as a badge with an edge, which the design has there. */
+.kit-page-head:not(:has(.kit-page-about)) > .kit-fact-line + .kit-fact-line {
+  min-height: calc(var(--ofs-size-pill) + 2 * var(--ofs-border-width));
+}
+
 /* The icon and the point stand in the words of their fact, so neither is left alone on a line. */
 .kit-fact > .kit-icon {
   margin-inline-end: var(--ofs-size-count-gap);
@@ -104,6 +114,7 @@
   overflow-wrap: anywhere;
 }
 
+.kit-fact-line[data-parted="true"] > :not(.kit-fact) + .kit-fact::before,
 .kit-fact + .kit-fact::before {
   margin-inline-end: var(--ofs-size-count-gap);
   color: var(--ofs-ink-quiet);
@@ -113,4 +124,11 @@
 .kit-fact[aria-disabled="true"],
 .kit-fact > [aria-disabled="true"] {
   color: var(--ofs-ink-disabled);
+}
+
+.kit-page-head
+  .kit-fact-line[data-parted="true"]
+  > :not(.kit-fact)
+  + .kit-fact::before {
+  margin-inline-end: var(--ofs-size-head-gap);
 }

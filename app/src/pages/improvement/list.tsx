@@ -93,9 +93,11 @@ const Standing = ({ loading, data }: Part) => (
   <FactLine
     icon="clock"
     facts={[
-      <span key="schedule" aria-disabled="true" title="Not built yet">
-        Schedule: not built yet
-      </span>,
+      <Tooltip key="schedule" text="Not built yet">
+        <span aria-disabled="true" tabIndex={0}>
+          Schedule: not built yet
+        </span>
+      </Tooltip>,
       "a person starts each proposal",
       loading ? "" : countedText(data),
     ]}

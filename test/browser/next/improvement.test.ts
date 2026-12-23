@@ -324,7 +324,7 @@ describe("the boards' sizes, in a window 1440 wide", () => {
       if (!state || !made) throw new Error("there are two lines");
       expect(Math.round(state.y - title.y - title.height)).toBe(8);
       expect(Math.round(made.y - state.y - state.height)).toBe(8);
-      expect(Math.round(made.height)).toBe(22);
+      expect(Math.round(made.height)).toBe(24);
       // The answer: three choices of one width, 30 high, on a track of 38.
       const track = await firstOf(find('.kit-tabs[data-look="segments"]'));
       const tabs = await find('.kit-tabs[data-look="segments"] .kit-tab');
