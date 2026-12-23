@@ -126,6 +126,7 @@ describe("no answer names a folder of this machine", () => {
     for (const path of [
       "/api/frame",
       "/api/frame/factories",
+      "/api/doctor",
       "/api/overview",
       "/api/inbox",
       "/api/numbers",

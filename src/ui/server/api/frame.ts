@@ -29,7 +29,7 @@ const RECENT = 4;
 
 /** The version in `package.json`, read once: it does not change while the server runs. */
 let version: string | undefined;
-function runtimeVersion(): string {
+export function runtimeVersion(): string {
   if (version !== undefined) return version;
   version = "0.0.0";
   try {
