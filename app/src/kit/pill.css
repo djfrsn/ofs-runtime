@@ -39,9 +39,10 @@
   color: var(--ofs-status-warn-ink);
 }
 
-/* The colour of a run is too light to be read as text, so it is on the mark beside the word. */
+/* A run has its own fill and word; its mark keeps the state's colour, which is seen on that fill. */
 .kit-pill[data-state="run"] {
-  color: var(--ofs-ink-800);
+  background: var(--ofs-status-run-bg);
+  color: var(--ofs-status-run-ink);
 }
 
 .kit-pill[data-state="merge"] {
