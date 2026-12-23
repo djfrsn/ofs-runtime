@@ -26,7 +26,7 @@ const { on } = servedShell();
 /** Written out here and not read from the app, so a state that is lost there is missed here. */
 const STATES: [state: string, words: RegExp][] = [
   ["to-review", /Tell the implementer to run the tests before it finishes\./],
-  ["proposal-open", /This page only reads\./],
+  ["proposal-open", /This control room's server cannot act\./],
   ["proposal-refused", /the change would allow git push for every worker/],
   ["proposal-dismissed", /Dismissed by release-desk: applied/],
   ["proposal-missing", /The record of this proposal cannot be read\./],
@@ -40,6 +40,16 @@ const STATES: [state: string, words: RegExp][] = [
   ["fields-absent", /Under the threshold/],
   ["loading", /Loading the proposals/],
   ["unavailable", /The control room's server does not answer/],
+  ["answer-person", /Rejecting dismisses the proposal, as you\./],
+  ["answer-delegate", /foreman-bot is a delegate, and only a person/],
+  ["answer-read-only", /was started with --read-only/],
+  ["answer-sending", /Approve and merge/],
+  ["answer-refused", /Approve and merge/],
+  ["answer-too-late", /Approve and merge/],
+  ["answer-dismisses", /Approve and merge/],
+  ["change-cut", /Only its first lines are shown\./],
+  ["change-gone", /its commit is not in the repository any more/],
+  ["no-detail", /Task t-k3m9qa/],
 ];
 
 /** What axe finds wrong in the page as it is. */
@@ -316,7 +326,7 @@ describe("the boards' sizes, in a window 1440 wide", () => {
   it("a proposal: the way back, the title, its two lines, and the answer beside", async () => {
     await on(stateAt("proposal-open"), async (page) => {
       await page.setViewportSize({ width: 1440, height: 1100 });
-      await page.getByText("This page only reads.").waitFor();
+      await page.getByRole("region", { name: "Your answer" }).waitFor();
       await settled(page);
       await page.screenshot({
         path: join(SHOTS, "next-improvement-proposal-1440.png"),
@@ -362,6 +372,36 @@ describe("the boards' sizes, in a window 1440 wide", () => {
       expect(label.width).toBe(96);
       const side = await firstOf(find(".kit-with-aside-side"));
       expect(Math.round(side.width)).toBe(300);
+    });
+  });
+});
+
+describe("the boards' sizes of a proposal's change, in a window 1440 wide", () => {
+  it("the lines of the change, a check and a step of the history", async () => {
+    await on(stateAt("proposal-open"), async (page) => {
+      await page.setViewportSize({ width: 1440, height: 1100 });
+      await page.locator(".kit-change-line").first().waitFor();
+      await settled(page);
+      const find = (selector: string) => boxesOf(page, selector);
+      // The change: a head of 35 over lines of 24, two numbers of 40 and a mark of 25 before the text.
+      const head = await firstOf(find(".kit-change-head"));
+      expect(Math.round(head.height)).toBe(35);
+      const [before, after, sign, text] = await find(
+        '.kit-change-line[data-kind="removed"] > *',
+      );
+      if (!before || !after || !sign || !text) throw new Error("no line");
+      expect([before, after, sign].map(({ width }) => width)).toEqual([
+        40, 40, 25,
+      ]);
+      expect([before.height, Math.round(text.x - sign.x - sign.width)]).toEqual(
+        [24, 0],
+      );
+      // A check with a note is 59 from the next, a step of the history 52.
+      const checks = await find('.kit-steps[data-look="checks"] > .kit-step');
+      const steps = await find(".kit-steps:not([data-look]) > .kit-step");
+      expect(
+        [checks[0], steps[0]].map((row) => Math.round(row?.height ?? 0)),
+      ).toEqual([59, 52]);
     });
   });
 });

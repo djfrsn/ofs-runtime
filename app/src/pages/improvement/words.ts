@@ -4,7 +4,7 @@ import type { Amount, Meter } from "../../kit/meter-list.tsx";
 import { pageAddress } from "../../shell/address.ts";
 import type { ImprovementData, PatternData, RowData } from "./reads.ts";
 
-const many = (count: number, one: string, more = `${one}s`) =>
+export const many = (count: number, one: string, more = `${one}s`) =>
   `${count.toLocaleString("en-US")} ${count === 1 ? one : more}`;
 
 /** `3 signals in 2 tasks`. */
@@ -174,7 +174,7 @@ export function sessionsCost(rows: readonly RowData[]): Amount {
 }
 
 /** A word of a command, quoted for a shell where it has to be. */
-const shellWord = (word: string) =>
+export const shellWord = (word: string) =>
   /^[\w.@:/-]+$/.test(word) ? word : `'${word.replaceAll("'", `'\\''`)}'`;
 
 /** The command that starts a proposal, from what is chosen in the page. */

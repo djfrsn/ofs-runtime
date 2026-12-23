@@ -57,6 +57,23 @@ const PARTS: DrawnSection[] = [
   },
 ];
 
+const PROPOSAL_PARTS: DrawnSection[] = [
+  {
+    id: "change",
+    surfaces: ["card"],
+    states: [
+      "one file",
+      "a new file, a renamed one and one that is not text",
+      "long names and lines",
+    ],
+  },
+  {
+    id: "steps",
+    surfaces: PAPER,
+    states: ["a history", "checks, one of them not built yet", "long text"],
+  },
+];
+
 /** `improvement.test.ts` has what is drawn there. */
 const PAGE: DrawnSection = {
   id: "improvement",
@@ -77,7 +94,17 @@ const PAGE: DrawnSection = {
     "A server that does not say everything",
     "Loading",
     "Unavailable",
+    "A person at a proposal",
+    "A delegate at a proposal",
+    "A proposal in a control room that only reads",
+    "A dismissal on its way",
+    "A dismissal the server did not take",
+    "A proposal somebody else dismissed first",
+    "A dismissal the server takes",
+    "A proposal whose change is longer than is shown",
+    "A proposal whose change cannot be read",
+    "A proposal on a server without its detail",
   ],
 };
 
-export const SECTIONS: DrawnSection[] = [...PARTS, PAGE];
+export const SECTIONS: DrawnSection[] = [...PARTS, ...PROPOSAL_PARTS, PAGE];
