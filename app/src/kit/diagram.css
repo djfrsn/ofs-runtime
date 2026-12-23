@@ -1,0 +1,362 @@
+@import "./kit.css";
+
+/*
+ * The canvas: the field the paper floats on. The drawing scrolls in it, under controls that stay.
+ * Its sizes are those of the design's blueprint, and what is in the drawing is placed by numbers
+ * the page gives (the layout), so only looks are written here.
+ */
+.kit-diagram {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  background: var(--ofs-surface-canvas);
+}
+
+.kit-diagram-area {
+  position: absolute;
+  display: grid;
+  overflow: auto;
+  padding: var(--ofs-pad-canvas);
+  inset: 0;
+  place-items: start center;
+}
+
+.kit-diagram-drawing {
+  display: block;
+  flex: none;
+  overflow: visible;
+}
+
+.kit-diagram-drawing text {
+  dominant-baseline: central;
+  user-select: none;
+}
+
+.kit-diagram-drawing :is(.kit-diagram-node, .kit-diagram-card) {
+  cursor: pointer;
+}
+
+/* The ring of the focus is the halo of a box and the frame of a card. */
+.kit-diagram-press {
+  outline: none;
+}
+
+.kit-diagram-drawing .kit-icon {
+  color: var(--ofs-stage-neutral);
+}
+
+.kit-diagram-node[data-hue="triage"] .kit-icon {
+  color: var(--ofs-stage-triage);
+}
+
+.kit-diagram-node[data-hue="spec"] .kit-icon {
+  color: var(--ofs-stage-spec);
+}
+
+.kit-diagram-node[data-hue="implement"] .kit-icon {
+  color: var(--ofs-stage-implement);
+}
+
+.kit-diagram-node[data-hue="security"] .kit-icon {
+  color: var(--ofs-stage-security);
+}
+
+/* The tints a factory may choose for a stage: those of a tile. */
+.kit-diagram-node[data-hue="tile-teal"] .kit-icon {
+  color: var(--ofs-tile-teal);
+}
+
+.kit-diagram-node[data-hue="tile-sand"] .kit-icon {
+  color: var(--ofs-tile-sand);
+}
+
+.kit-diagram-node[data-hue="tile-plum"] .kit-icon {
+  color: var(--ofs-tile-plum);
+}
+
+.kit-diagram-node[data-hue="tile-slate"] .kit-icon {
+  color: var(--ofs-tile-slate);
+}
+
+.kit-diagram-node[data-hue="tile-blue"] .kit-icon {
+  color: var(--ofs-tile-blue);
+}
+
+.kit-diagram-node[data-hue="tile-rose"] .kit-icon {
+  color: var(--ofs-tile-rose);
+}
+
+.kit-diagram-box {
+  fill: var(--ofs-surface-node);
+  stroke: var(--ofs-line-node);
+  stroke-width: var(--ofs-border-width);
+}
+
+.kit-diagram-node:is(:hover, [data-force="hover"] *) .kit-diagram-box {
+  stroke: var(--ofs-line-group);
+}
+
+.kit-diagram-node[data-selected="true"] .kit-diagram-box {
+  fill: var(--ofs-surface-card);
+  stroke: var(--ofs-accent-ring);
+  stroke-width: var(--ofs-border-selected);
+}
+
+/* Around a chosen box, and around the one that has the focus. */
+.kit-diagram-halo {
+  fill: none;
+  stroke: var(--ofs-accent);
+  stroke-opacity: 0;
+  stroke-width: var(--ofs-size-ring);
+}
+
+.kit-diagram-node[data-selected="true"] .kit-diagram-halo {
+  stroke-opacity: 0.18;
+}
+
+.kit-diagram-node:is(:has(:focus-visible), [data-force="focus"] *)
+  .kit-diagram-halo {
+  stroke-opacity: 1;
+  stroke-width: var(--ofs-border-tab);
+}
+
+.kit-diagram-name {
+  fill: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-id);
+}
+
+.kit-diagram-pill {
+  fill: var(--ofs-surface-card);
+}
+
+.kit-diagram-count {
+  fill: var(--ofs-ink-400);
+  font: var(--ofs-text-micro);
+  font-size: var(--ofs-text-overline-size);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  text-anchor: middle;
+}
+
+/* What stands at a stage now. The words for it are in the stage's name, and in the panel. */
+.kit-diagram-mark {
+  stroke: var(--ofs-surface-canvas);
+  stroke-width: var(--ofs-border-mark);
+}
+
+.kit-diagram-mark[data-mark="run"] {
+  fill: var(--ofs-chart-purple);
+}
+
+.kit-diagram-mark[data-mark="warn"] {
+  fill: var(--ofs-status-warn);
+}
+
+.kit-diagram-frame {
+  fill: var(--ofs-surface-card);
+  fill-opacity: 0.35;
+  stroke: var(--ofs-line-group);
+  stroke-width: var(--ofs-border-width);
+}
+
+.kit-diagram-card:is(:hover, [data-force="hover"] *) .kit-diagram-frame {
+  stroke: var(--ofs-ink-400);
+}
+
+.kit-diagram-card[data-active="true"] .kit-diagram-frame {
+  stroke: var(--ofs-line-strong);
+  stroke-width: var(--ofs-border-mark);
+}
+
+.kit-diagram-card:is(:has(:focus-visible), [data-force="focus"] *)
+  .kit-diagram-frame {
+  stroke: var(--ofs-accent);
+  stroke-width: var(--ofs-border-tab);
+}
+
+.kit-diagram-tag {
+  fill: var(--ofs-surface-card);
+  stroke: var(--ofs-line-node);
+  stroke-width: var(--ofs-border-width);
+}
+
+.kit-diagram-tag[data-quiet] {
+  stroke: var(--ofs-line-hairline);
+}
+
+.kit-diagram-tag-name {
+  fill: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-note);
+  font-weight: var(--ofs-text-mono-id-weight);
+}
+
+.kit-diagram-tag-note {
+  fill: var(--ofs-ink-400);
+  font: var(--ofs-text-micro);
+  font-size: var(--ofs-text-overline-size);
+}
+
+.kit-diagram-wire {
+  fill: none;
+  stroke: var(--ofs-line-edge);
+  stroke-width: var(--ofs-size-icon-line);
+}
+
+/* Wider than the line, so that a hand finds it. */
+.kit-diagram-reach {
+  fill: none;
+  stroke: transparent;
+  stroke-width: var(--ofs-space-3);
+}
+
+.kit-diagram-line[data-fixed="false"] {
+  cursor: pointer;
+}
+
+.kit-diagram-line[data-fixed="false"]:is(:hover, [data-force="hover"] *)
+  .kit-diagram-wire {
+  stroke: var(--ofs-line-group);
+}
+
+.kit-diagram-line[data-selected="true"] .kit-diagram-wire {
+  stroke: var(--ofs-accent);
+  stroke-width: var(--ofs-border-tab);
+}
+
+.kit-diagram-from {
+  fill: var(--ofs-ink-800);
+}
+
+.kit-diagram-line[data-selected="true"] .kit-diagram-from {
+  fill: var(--ofs-accent);
+}
+
+.kit-diagram-arrow {
+  overflow: visible;
+  fill: var(--ofs-line-strong);
+}
+
+.kit-diagram-arrow[data-selected="true"] {
+  fill: var(--ofs-accent);
+}
+
+/* The controls that float over the canvas: paper, with a hairline and the least of shadows. */
+.kit-diagram-float {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: var(--ofs-space-2);
+}
+
+.kit-diagram-float[data-at="start"] {
+  inset: var(--ofs-space-3) auto auto var(--ofs-space-3);
+}
+
+.kit-diagram-float[data-at="end"] {
+  inset: var(--ofs-space-3) var(--ofs-space-3) auto auto;
+}
+
+.kit-diagram-float[data-at="top"] {
+  inset: var(--ofs-space-3) auto auto 50%;
+  translate: -50%;
+}
+
+.kit-diagram-float[data-at="bottom"] {
+  inset: auto var(--ofs-space-4) var(--ofs-space-4) auto;
+}
+
+.kit-diagram-button {
+  display: inline-flex;
+  width: var(--ofs-size-icon-button);
+  height: var(--ofs-size-icon-button);
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-card);
+  box-shadow: var(--ofs-shadow-float);
+  color: var(--ofs-ink-500);
+  cursor: pointer;
+  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.kit-diagram-button:is(:hover, [data-force="hover"] *) {
+  background: var(--ofs-surface-hover);
+}
+
+.kit-diagram-button:is(:active, [data-force="pressed"] *) {
+  background: var(--ofs-surface-active);
+  transition: none;
+}
+
+.kit-diagram :is(button, [role="button"])[aria-disabled="true"] {
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-disabled);
+  cursor: default;
+}
+
+.kit-diagram-views,
+.kit-diagram-zoom {
+  padding: var(--ofs-space-1);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-surface-card);
+  box-shadow: var(--ofs-shadow-float);
+  gap: 0;
+}
+
+.kit-diagram-view {
+  display: inline-flex;
+  min-height: var(--ofs-size-hit);
+  align-items: center;
+  padding: 0 var(--ofs-pad-view);
+  border: 0;
+  border-radius: var(--ofs-radius-pill);
+  background: transparent;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-label);
+  gap: var(--ofs-size-count-gap);
+}
+
+.kit-diagram-view[aria-current="true"] {
+  background: var(--ofs-surface-ink);
+  color: var(--ofs-ink-inverse);
+}
+
+.kit-diagram-round {
+  display: inline-flex;
+  width: var(--ofs-size-hit);
+  height: var(--ofs-size-hit);
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-pill);
+  background: transparent;
+  color: var(--ofs-ink-500);
+  cursor: pointer;
+  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.kit-diagram-round:is(:hover, [data-force="hover"] *):not(:disabled) {
+  background: var(--ofs-surface-hover);
+}
+
+.kit-diagram-round:is(:active, [data-force="pressed"] *):not(:disabled) {
+  background: var(--ofs-surface-active);
+  transition: none;
+}
+
+.kit-diagram-round:disabled {
+  color: var(--ofs-ink-disabled);
+  cursor: default;
+}
+
+/* As wide as "200%", so that a step moves nothing. */
+.kit-diagram-scale {
+  width: var(--ofs-size-count);
+  color: var(--ofs-ink-400);
+  font: var(--ofs-text-micro);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  text-align: center;
+}

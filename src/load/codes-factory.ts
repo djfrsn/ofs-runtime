@@ -376,4 +376,21 @@ export const FACTORY_CODES = {
     summary:
       "`x-ofs.setup` somewhere other than the blueprint: the steps run once for the whole task, before its first stage.",
   },
+  // `x-ofs.ui`: the icon and the tint of a stage or a gate in the control room's Blueprint
+  // (docs/architecture.md). Here and not in a file of their own: every command loads the registry,
+  // and a module more is counted against each (test/cli/startup.test.ts).
+  "x-ofs/unknown-icon": {
+    section: "x-ofs",
+    by: "code",
+    severity: "warning",
+    summary:
+      "`x-ofs.ui.icon` names an icon the control room does not have. The stage or gate is drawn with the icon it would have without the key; nothing a task does changes.",
+  },
+  "x-ofs/unknown-tint": {
+    section: "x-ofs",
+    by: "code",
+    severity: "warning",
+    summary:
+      "`x-ofs.ui.tint` names a tint the control room does not have. The stage or gate is drawn with the tint it would have without the key.",
+  },
 } as const satisfies Record<string, CodeInfo>;
