@@ -93,7 +93,8 @@ mcp:
 
 # Roles (docs/review.md): the adapter and model of each worker role on this machine. A worker
 # with `x-role: reviewer` runs on this mapping instead of its own model. Map every role the
-# factory declares, the foreman's included; a worker without a role keeps the factory's own
+# factory declares, the foreman's included (it also proposes a task's acceptance criteria in a
+# factory that has them proposed, so a small model here keeps that cheap); a worker without a role keeps the factory's own
 # model (`ofs validate` warns with `roles/partial`).
 roles:
   foreman: { adapter: claude-code, model: sonnet }

@@ -412,6 +412,9 @@ what is delivered is the commit the review saw (305). Two things hold them to it
 a judge turn only the first, because it runs outside the executor's turns, in an
 empty folder of its own (285).
 
+A stage that proposes a task's criteria (`x-ofs.proposeCriteria`,
+[review.md](review.md#criteria-the-factory-proposes)) is held to the rules of a read-only stage.
+
 **`x-ofs.readOnly`** is the general form of this for a stage that works for an
 agent: a stage that plans, reads or judges and whose change belongs to the stage
 that follows it (decision 364). It is a boolean on a leaf stage an

@@ -152,7 +152,8 @@ worker must have a role. The runtime then:
     ([execution.md](execution.md#the-gate-at-a-visit-limit)) is told it is one more than the limit
     allows and again the last: the limit itself never changes (decision 342);
   - the acceptance criteria, each with an id, from the first of three sources that has any: the
-    task's approved proof plan; else the criteria given with the request (`ofs run --criteria`,
+    task's approved proof plan; else the criteria given with the request or proposed by the
+    factory and approved ([below](#criteria-the-factory-proposes)) (`ofs run --criteria`,
     `AC1`, `AC2`, ..., with the request's own text shown as context); else the request itself,
     as the one criterion `request` ("the change does what the request asks").
     **An answer that sent the task back can have replaced them** (`ofs answer --criteria`): the
@@ -209,6 +210,97 @@ worker must have a role. The runtime then:
 Object form: `review: { author: <worker>, maxDiffBytes: <n> }`. A review stage cannot set
 `outputSchema` (the result shape is fixed) and cannot be a scope. There is one review behaviour:
 no setting selects another.
+
+## Criteria the factory proposes
+
+A review validates acceptance criteria, so somebody has to write them. A factory can have its
+own foreman do it for a request that comes without any:
+
+```yaml
+x-ofs:
+  request:
+    criteria: proposed            # optional (default) | required | proposed
+
+blueprint:
+  worker: foreman
+  start:
+    to: implement                 # a task that was given criteria starts here, as before
+  stages:
+    criteria:
+      worker: foreman             # any worker; its role decides the model on each machine
+      prompt: Propose the acceptance criteria of this request.
+      outputs: The acceptance criteria, as a list of given/when/then sentences.
+      x-ofs:
+        proposeCriteria:
+          gate: criteria          # a gate of this stage; or `approval: none`
+          # approve: [approve]    # default: the gate's first answer
+        maxVisits: 3              # how often it may propose: twice more after a rejection
+        turn: { maxSeconds: 600 }
+      gates:
+        criteria:
+          prompt: Approve the acceptance criteria of this task, change them, or reject them with a note.
+          outputs: "'approve', or 'reject' with what is wrong."
+          x-ofs:
+            answers: [approve, reject]
+      to:
+        - stage: criteria
+          when: The proposal was rejected.
+          x-ofs: { when: { gate: criteria, equals: reject } }
+        - stage: implement
+          when: The criteria were approved.
+```
+
+- **Who starts where.** With `x-ofs.request.criteria: proposed`, a task started **without**
+  criteria enters at the stage of the root scope that sets `x-ofs.proposeCriteria` (its
+  `task.created` says `entryStage`); `--stage` naming another stage is refused for such a
+  request. A task started **with** criteria (`ofs run --criteria`, `start_task`'s `criteria`)
+  never enters that stage: it starts where the blueprint starts and its log is what it was
+  before this setting existed. `required` and `optional` mean what they meant.
+- **The turn.** One stage turn of the stage's worker, so it runs on the model this machine maps
+  that worker's role to (`roles.foreman`), or on what the factory's files give a worker without a
+  role; its time, tokens and cost are on the task's record like any turn's. It may not change
+  files (it is held to the rules of `x-ofs.readOnly`,
+  [execution.md](execution.md#turns-that-may-not-change-files)) and is bounded by the stage's
+  `x-ofs.turn`. The runtime adds a brief to the stage's prompt; the turn returns
+  `"criteria": ["Given ..., when ..., then ...", ...]` in its outputs.
+- **What is accepted.** A list of strings, at least one and at most the factory's
+  `x-ofs.request.maxCriteria` (else the runtime's 50), each written as given/when/then (a text
+  holds `given` or `when`, and later `then`). Each gets its id (`AC1`, ...) by the rule of a
+  list a person gives: the number after the highest the task's log has used, so a second
+  proposal never takes the ids of a rejected one. Recorded as `criteria.proposed`, whose envelope
+  names the worker, adapter and model, and whose payload names the role.
+- **A list that cannot be taken.** The worker is asked once more with the reason. After that the
+  stage ends with nothing proposed and its gate opens saying so: the person writes the criteria
+  with the approving answer (`--criteria <file>` or `--add-criterion`). A bare approval of
+  nothing is refused. With `approval: none` there is no gate to ask, so the stage is asked again
+  up to its `maxAttempts` and the task then fails.
+- **The gate.** Its prompt is the gate's own, then the list with its ids and who proposed it.
+  An answer in `approve` puts the list in force: as it is, or with the changes the answer
+  carries (`--criteria`, `--add-criterion`, `--remove-criterion`, `--change-criterion`,
+  [cli.md](cli.md)), recorded as `criteria` and `criteriaOps` on `gate.answered` like any change
+  of criteria at a gate. Any other answer carries no criteria and follows its edge: back to the
+  stage for another proposal (it sees the note; bounded by the stage's `maxVisits`), or to
+  `end`. A delegate may answer when a rule of the machine's `delegates` covers the gate
+  ([cli.md](cli.md#who-can-answer-a-gate)); `x-ofs.answeredBy: person` keeps it to a person.
+  The gate must always open (no `when`, no `x-ofs.openIf`) and have `x-ofs.answers`.
+- **No approval.** `proposeCriteria: { approval: none }` puts the list in force as the worker
+  returns it. No person has read it, and the task's record says so: the criteria are "proposed
+  by role foreman (claude-code/sonnet)", with no gate and no answerer.
+- **Afterwards** the task runs as one that was given those criteria: the implementing stages'
+  prompts list them, and the review answers each by its id.
+
+`ofs show` prints a proposal that waits (`proposed criteria (by ..., not in force until gate
+criteria is answered)`), and for each criterion who proposed it, and who approved, changed or
+removed it at the gate. With `--json`, and in the MCP task record and the control room's task
+read, `criteriaProposal` holds the latest proposal — `criteria`, `by`, `role`, `worker`,
+`adapter`, `model`, `at`, `stage`, `gate`, `approve`, `problem`, `waiting` — and
+`criteriaHistory` the steps `proposed` and `approved` beside `added`, `changed` and `removed`.
+The gate's read carries the list in its `question`.
+
+`ofs validate` refuses a setting that cannot work (`x-ofs/invalid-propose-criteria`,
+[validation.md](validation.md)). How good a model's proposals are is not something the runtime
+can check; measure it with a benchmark suite whose target is the proposing stage
+([measure.md](measure.md)).
 
 ## What a review decides
 
@@ -418,6 +510,10 @@ Logged in the review stage's run (see [`events.md`](events.md)):
   — `reasoningLevel` is the level the turns of that visit run at, resolved as above (absent when
   nothing names one and the agent's own default stands)
 - `review.skipped {visit, tier, reason}`
+
+A stage that proposes criteria logs `criteria.proposed {visit, criteria, criteriaOps, role?,
+gate?, approve?, problem?}` in its own run
+([Criteria the factory proposes](#criteria-the-factory-proposes)).
 
 The review itself is the stage's `output.accepted`: `outputs` holds the derived `verdict`, the
 answer per criterion and the findings with what each blocks as, and `verdictCorrected` with
