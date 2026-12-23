@@ -258,18 +258,12 @@ describe("a run in the list", () => {
   });
 
   it("a trial whose check ran into its time limit says so; a report without checks says nothing", () => {
-    const trial = (checks?: unknown) => ({
-      configuration: "c",
-      task: "t",
-      trial: 1,
-      ...(checks !== undefined && { checks }),
-    });
     const report = readBenchReport({
       trials: [
-        trial([{ timedOut: false }, { timedOut: true }]),
-        trial([{ timedOut: false }]),
-        trial(),
-        trial("not a list"),
+        { trial: 1, checks: [{ timedOut: false }, { timedOut: true }] },
+        { trial: 2, checks: [{ timedOut: false }] },
+        { trial: 3 },
+        { trial: 4, checks: "not a list" },
       ],
     });
     expect(
