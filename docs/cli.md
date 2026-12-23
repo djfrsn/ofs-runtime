@@ -1670,7 +1670,8 @@ process that [`ofs start --serve`](#ofs-start---drain---serve---port-n---host-ad
 supervises. It checks its options as `ofs start --serve` does (a `--host` that other machines
 reach is refused without `OFS_ACCESS_TOKEN_SHA256`), prints its address once it listens, and serves
 until its standard input closes, which is how the runner stops it and how it learns that the
-runner is gone. Ctrl-C does not end it. Exit code 2 when it cannot start.
+runner is gone. Under a runner Ctrl-C does not end it; started by hand in a terminal it does. Exit
+code 2 when it cannot start.
 
 ### `ofs view check <file> [--json]`
 

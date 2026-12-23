@@ -40,8 +40,14 @@ export function writeControlRoomState(
 ): void {
   const file = fileOf(env);
   mkdirSync(ofsHome(env), { recursive: true });
-  writeFileSync(`${file}.${process.pid}.tmp`, `${JSON.stringify(state)}\n`);
-  renameSync(`${file}.${process.pid}.tmp`, file);
+  const draft = `${file}.${process.pid}.tmp`;
+  try {
+    writeFileSync(draft, `${JSON.stringify(state)}\n`);
+    renameSync(draft, file);
+  } catch (error) {
+    rmSync(draft, { force: true });
+    throw error;
+  }
 }
 
 export function removeControlRoomState(env: NodeJS.ProcessEnv): void {
@@ -66,4 +72,17 @@ export function readControlRoomState(
   }
   const state = stateSchema.safeParse(value).data;
   return state !== undefined && pidAlive(state.runnerPid) ? state : undefined;
+}
+
+/**
+ * Waits until no living runner says it serves a control room, at most `ms`: `ofs restart` starts
+ * its server only once the old runner's, which is stopped after the runner, has let go of the port.
+ */
+export async function controlRoomGone(
+  env: NodeJS.ProcessEnv,
+  ms = 10_000,
+): Promise<void> {
+  const until = Date.now() + ms;
+  while (readControlRoomState(env) !== undefined && Date.now() < until)
+    await new Promise((r) => setTimeout(r, 20));
 }

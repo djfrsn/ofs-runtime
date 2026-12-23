@@ -20,7 +20,10 @@ function released(): Promise<void> {
     process.stdin.resume();
     process.once("SIGTERM", done);
     // Ctrl-C in the runner's terminal reaches this process too: the runner decides when it ends.
-    process.on("SIGINT", () => undefined);
+    // Started by hand in a terminal, there is no runner, and Ctrl-C ends it.
+    process.on("SIGINT", () => {
+      if (process.stdin.isTTY) done();
+    });
   });
 }
 

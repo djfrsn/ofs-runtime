@@ -16,6 +16,7 @@ import { http } from "../ui/helpers.js";
 import { cli, parseJson, personEnv, present } from "./helpers.js";
 import {
   builtEntry,
+  forget,
   heldAgent,
   interrupt,
   listening,
@@ -170,7 +171,9 @@ await import(${JSON.stringify(pathToFileURL(builtEntry()).href)});
     expect(await interrupt(started)).toBe(0);
     expect(started.out).toContain("runner stopped: 1 run, 0 with errors");
   });
+});
 
+describe("ofs start --serve: the server's process at the edges", () => {
   it("a home where the server's state cannot be written costs the doctor its line, not the runner its server", async () => {
     const home = temp("home");
     const started = start(["--serve", "--port", "0"], home);
@@ -200,6 +203,24 @@ await import(${JSON.stringify(pathToFileURL(builtEntry()).href)});
     expect(refused.err).toContain(
       "error: --host 192.0.2.10: a control room that other machines can reach does not start without access control",
     );
+  });
+
+  it("ofs restart --serve serves again on the same port: it waits for the old server's process to be gone", async () => {
+    const home = temp("home");
+    const old = start(["--serve", "--port", "0"], home);
+    const port = await old.port();
+    const before = await serverPid(home);
+    await old.said(/runner started/);
+    const next = start(["--serve", "--port", `${port}`], home, {
+      command: "restart",
+    });
+    forget(old);
+    expect(await old.done).toBe(0);
+    expect(await next.port()).toBe(port);
+    await next.said(/runner started/);
+    expect(await serverPid(home)).not.toBe(before);
+    expect((await http(port, "/api/overview")).status).toBe(200);
+    expect(await interrupt(next)).toBe(0);
   });
 
   it("the server's process ends when the runner stops, and nothing is left of it", async () => {

@@ -71,10 +71,12 @@ export class Started {
       driverFactory?: NonNullable<CliOptions["runtime"]>["driverFactory"];
       /** The CLI entry the server's process is started from. Default: the built one. */
       entry?: string;
+      /** `restart` in place of `start`. */
+      command?: "restart";
     } = {},
   ) {
     this.done = runCli(
-      ["start", ...args],
+      [options.command ?? "start", ...args],
       {
         stdout: (t) => void (this.out += t),
         stderr: (t) => void (this.err += t),

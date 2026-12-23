@@ -1,4 +1,5 @@
 /** The work of `ofs stop` and `ofs restart`; `src/cli/commands/start.ts` declares them. */
+import { controlRoomGone } from "../../runtime/control-room-state.js";
 import { AGENT_SESSION_MARKER } from "../../harness/env.js";
 import type { Runtime } from "../../runtime/runtime.js";
 import {
@@ -111,5 +112,9 @@ export async function restartAction(
     if (!stopped) context.io.stderr("nothing was started\n");
     return stopped ? EXIT.ok : EXIT.failed;
   });
-  if (stopped) await startAction(context, opts);
+  if (!stopped) return;
+  // The old runner stops its server after itself: its port is free once its state is gone.
+  if (opts.serve === true)
+    await controlRoomGone(context.options.env ?? process.env);
+  await startAction(context, opts);
 }
