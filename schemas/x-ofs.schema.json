@@ -886,6 +886,10 @@
         "maxItems": {
           "$ref": "#/$defs/positiveInteger",
           "description": "Most tasks one poll starts; the other new items are held for a later poll. Default 20."
+        },
+        "claim": {
+          "type": "string",
+          "description": "Optional: the command that claims one item in the place the items come from, so that several runtimes polling it start one task between them (docs/execution.md, \"Work sources and the claim\"). Run like `run`, once for each new item before its task is created, with OFS_CLAIMANT, OFS_ITEM_KEY, OFS_ITEM_TICKET and OFS_ITEM_BRANCH set. It prints one JSON object: `{\"claimed\": true}`, or `{\"claimed\": false, \"by\": <who holds it>}` with an optional `since`. Without it no item is claimed."
         }
       }
     },

@@ -102,6 +102,13 @@ export const RESOURCE_CASES: Case[] = [
     expect: [["automations/poll-without-command", NIGHTLY]],
   },
   {
+    name: "a poll trigger whose claim is not a command",
+    base: "full",
+    mutate: (f) =>
+      f.set(NIGHTLY, ["x-ofs"], { poll: { run: "./list.sh", claim: " " } }),
+    expect: [["automations/poll-claim-not-command", NIGHTLY]],
+  },
+  {
     name: "a poll trigger without a schedule trigger",
     base: "full",
     mutate: (f) => f.set(INTAKE, ["x-ofs"], { poll: { run: "./list.sh" } }),

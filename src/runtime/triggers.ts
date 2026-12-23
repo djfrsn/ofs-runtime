@@ -6,6 +6,10 @@
  * once ever for its automation: the keys are read from the event log. Every poll goes into the
  * factory's poll log (`Store.recordPoll`), which removes the records past their lifetime.
  *
+ * A trigger with a claim command (`work-source.ts`) claims each new item before its task is
+ * created; an item another runtime holds is skipped, with who holds it, and asked for again at
+ * the next poll.
+ *
  * Only `ofs start` polls: `ofs run`, `ofs resume` and the MCP server never build a scheduler.
  */
 import { POLL_ACTOR } from "../exec/actor.js";
@@ -19,8 +23,18 @@ import type { RegisteredFactory } from "../registry/config.js";
 import type { BranchCommit } from "../registry/factory-source.js";
 import type { BuildUse } from "./factory-runtime.js";
 import { startTask, type StartOptions } from "./api.js";
+import { readerName } from "./actor.js";
 import { type PollItem, pollItems } from "./poll-items.js";
 import type { Runtime } from "./runtime.js";
+import {
+  claimAnswer,
+  claimBranch,
+  claimEnv,
+  type ClaimRequest,
+  skippedOf,
+  skippedText,
+  sourceEnv,
+} from "./work-source.js";
 
 /** How often a factory's triggers are read again, on the runtime's clock: a cron counts minutes. */
 const READ_EVERY_MS = 60_000;
@@ -101,6 +115,8 @@ function pollLine(
       `held for a later poll (over maxItems ${trigger.maxItems}): ${poll.held.join(", ")}`,
     );
   for (const r of poll.refused) parts.push(`refused ${r.key}: ${r.reason}`);
+  if (poll.skipped !== undefined && poll.skipped.length > 0)
+    parts.push(`skipped ${poll.skipped.map(skippedText).join(", ")}`);
   return `${describe(entry, trigger)}: ${parts.join("; ")}`;
 }
 
@@ -205,7 +221,7 @@ export class PollScheduler {
     const use = await this.runtime.use(entry);
     let ran: { trigger: PollTrigger; result: CommandResult } | undefined;
     try {
-      ran = await this.runOn(use, scheduled);
+      ran = await this.runOn(use, scheduled, store);
     } finally {
       await use.done();
     }
@@ -261,6 +277,7 @@ export class PollScheduler {
   private async runOn(
     use: BuildUse,
     scheduled: PollTrigger,
+    store: Store,
   ): Promise<{ trigger: PollTrigger; result: CommandResult } | undefined> {
     const trigger = pollTriggers(use.build.effective.loaded.automations).find(
       (t) => t.automation === scheduled.automation,
@@ -269,13 +286,70 @@ export class PollScheduler {
     const result = await runCommand(trigger.run, {
       cwd: use.root,
       timeoutMs: trigger.timeoutMs,
-      env: buildCommandEnv({
-        parent: this.runtime.env,
-        pass: this.runtime.config().commands.env.pass,
-      }),
+      // A source with a claim is told who asks, so it can list what is this runtime's to take.
+      env: this.commandEnv(
+        trigger.claim === undefined ? {} : sourceEnv(this.claimant(store)),
+      ),
       stdoutLimit: MAX_STDOUT_CHARS,
     });
     return { trigger, result };
+  }
+
+  /** The cleaned command environment, with what the runtime sets for this command. */
+  private commandEnv(extra: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+    return buildCommandEnv(
+      {
+        parent: this.runtime.env,
+        pass: this.runtime.config().commands.env.pass,
+      },
+      extra,
+    );
+  }
+
+  /**
+   * Who this runtime claims as: the person's name as this machine's events give it, and the word
+   * that tells this runtime's state from another's under the same name.
+   */
+  private claimant(store: Store): string {
+    return `${readerName(this.runtime)}/${store.claimantId()}`;
+  }
+
+  /**
+   * Claims the item in its source, in the folder and on the commit the poll ran in. Returns what
+   * was asked when the item is this runtime's, undefined when another holds it (noted on the
+   * record), and throws when the claim could not be made.
+   */
+  private async claim(
+    entry: RegisteredFactory,
+    store: Store,
+    poll: Polled,
+    command: string,
+    item: PollItem,
+  ): Promise<ClaimRequest | undefined> {
+    const { trigger, record } = poll;
+    const request: ClaimRequest = {
+      claimant: this.claimant(store),
+      item,
+      // Refused before anything is written into the source: an item without a ticket.
+      branch: claimBranch(item),
+    };
+    const use = await this.runtime.use(entry, undefined, poll.at);
+    let result: CommandResult;
+    try {
+      result = await runCommand(command, {
+        cwd: use.root,
+        timeoutMs: trigger.timeoutMs,
+        env: this.commandEnv(claimEnv(request)),
+        stdoutLimit: MAX_STDOUT_CHARS,
+      });
+    } finally {
+      await use.done();
+    }
+    const answer = claimAnswer(result, trigger.timeoutMs);
+    if (answer.claimed) return request;
+    record.skipped ??= [];
+    record.skipped.push(skippedOf(item.key, answer));
+    return undefined;
   }
 
   /**
@@ -303,7 +377,14 @@ export class PollScheduler {
         continue;
       }
       try {
-        const taskId = await this.startOne(entry, poll, item);
+        const { claim } = trigger;
+        const claimed =
+          claim === undefined
+            ? undefined
+            : await this.claim(entry, store, poll, claim, item);
+        // Another runtime holds the item: nothing starts here, and the record says who.
+        if (claim !== undefined && claimed === undefined) continue;
+        const taskId = await this.startOne(entry, poll, item, claimed);
         record.started.push({ key: item.key, taskId });
       } catch (error) {
         const reason = error instanceof Error ? error.message : String(error);
@@ -320,6 +401,7 @@ export class PollScheduler {
     entry: RegisteredFactory,
     poll: Polled,
     item: PollItem,
+    claimed?: ClaimRequest,
   ): Promise<string> {
     const { trigger } = poll;
     const options: StartOptions = {
@@ -330,6 +412,15 @@ export class PollScheduler {
       trigger: { automation: trigger.automation, key: item.key },
       actor: POLL_ACTOR,
     };
+    if (claimed !== undefined) {
+      // The claim is on the task's record, and its branch is the one every runtime would use.
+      options.trigger = {
+        automation: trigger.automation,
+        key: item.key,
+        claimant: claimed.claimant,
+      };
+      options.branch = claimed.branch;
+    }
     if (trigger.stage !== undefined) options.entryStage = trigger.stage;
     if (item.ticket !== undefined) options.ticket = item.ticket;
     const criteria = listedCriteria(item.criteria);

@@ -16,6 +16,15 @@ interface PollRefused {
   reason: string;
 }
 
+/** An item another runtime holds the claim of: no task was started for it here. */
+export interface PollSkipped {
+  key: string;
+  /** Who holds the claim, as the source names them. */
+  by: string;
+  /** Since when, as the source gives it. */
+  since?: string;
+}
+
 export interface PollRecord {
   /** The automation's name: its directory under `automations/`. */
   automation: string;
@@ -36,6 +45,11 @@ export interface PollRecord {
   held: string[];
   /** Items the factory refused, each logged again only when its reason changes. */
   refused: PollRefused[];
+  /**
+   * New items a claim was asked for and another runtime holds: not started, not seen, asked for
+   * again at the next poll. Absent in the record of a trigger without a claim.
+   */
+  skipped?: PollSkipped[];
   /** The tail of the command's output, for a failed poll. */
   output?: string;
 }

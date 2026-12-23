@@ -168,6 +168,11 @@ export interface StartOptions extends RunHooks {
    */
   trigger?: TaskTrigger;
   /**
+   * The branch of a task for an item the poll claimed (`claimedBranchName`), in place of the
+   * usual `ofs/<key>-<task id>`. Never given by a person or an agent.
+   */
+  branch?: string;
+  /**
    * Start this task on top of another task of the same factory (`ofs run --onto`, the `onto`
    * field of `start_task`): its workspace is prepared from that task's branch, and its pull
    * request is opened against it (docs/delivery.md). The parent is named by its task id, or by a
@@ -349,6 +354,7 @@ async function startOn(
     createOptions.effort = options.effort;
   if (options.criteria !== undefined) createOptions.criteria = options.criteria;
   if (options.trigger !== undefined) createOptions.trigger = options.trigger;
+  if (options.branch !== undefined) createOptions.branch = options.branch;
   if (options.onto !== undefined)
     createOptions.onto = ontoFor(runtime, prepared, options, options.onto);
   if (options.documents !== undefined)
