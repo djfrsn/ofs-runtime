@@ -45,6 +45,8 @@ function scorerConfig(scorer: Scorer): ScorerConfigView {
     minSamples: scorer.validation.minSamples,
     minAgreement: scorer.validation.minAgreement,
   };
+  view.file = scorer.file;
+  view.rubric = scorer.rubric;
   if (scorer.description !== undefined) view.description = scorer.description;
   if (scorer.model !== undefined) view.model = scorer.model;
   return view;

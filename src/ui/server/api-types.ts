@@ -1103,6 +1103,10 @@ export interface ScorerConfigView {
   /** What an agreement record must reach for the scorer to be validated. */
   minSamples: number;
   minAgreement: number;
+  /** The scorer's file, by its name in the factory's folder. */
+  file?: string;
+  /** The Markdown body of the file: the rubric as its judge reads it. */
+  rubric?: string;
 }
 
 /** One scorer of one factory: its state, its pass rate, and its latest verdicts. */
@@ -1147,6 +1151,8 @@ export interface BenchTrialView {
   judge?: string;
   /** Whether that verdict is `pass`; absent when the judge gave none. */
   judgePassed?: boolean;
+  /** True when a check of the trial ran into its time limit; absent otherwise. */
+  timedOut?: boolean;
 }
 
 /** One cell of the configuration-by-task table: every trial of that pair, in order. */

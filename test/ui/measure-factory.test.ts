@@ -6,6 +6,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { MeasureResponse } from "../../src/ui/server/api-types.js";
+import { readBenchReport } from "../../src/ui/server/bench-report.js";
 import {
   scoredOf,
   weeklyOf,
@@ -133,6 +134,9 @@ describe("GET /api/measure?factory=<id>", () => {
       "weak",
     ]);
     expect(quality?.config?.rubricDigest).toMatch(/^[0-9a-f]{16,}$/);
+    // The file by its name in the factory's folder, never a path of this machine, and its rubric.
+    expect(quality?.config?.file).toMatch(/^scorers\/[^/]+\/scorer\.md$/);
+    expect(quality?.config?.rubric?.length).toBeGreaterThan(0);
     // What the row had, it still has.
     expect(quality?.verdicts).toBe(2);
     // The thresholds a scorer does not set are the defaults.
@@ -197,7 +201,7 @@ describe("GET /api/measure?factory=<id>", () => {
     const body = JSON.stringify(await measure(`?factory=${docs()}`));
     expect(body).not.toContain(fixture.manifest.home);
     expect(body).not.toMatch(/\/Users\/|\/home\/[a-z]/);
-    expect(body).not.toMatch(/"(secrets|mcpServers|file|rubric)"/);
+    expect(body).not.toMatch(/"(secrets|mcpServers)"/);
   });
 });
 
@@ -251,5 +255,25 @@ describe("a run in the list", () => {
       costs.reduce((sum, cost) => sum + cost, 0),
       10,
     );
+  });
+
+  it("a trial whose check ran into its time limit says so; a report without checks says nothing", () => {
+    const trial = (checks?: unknown) => ({
+      configuration: "c",
+      task: "t",
+      trial: 1,
+      ...(checks !== undefined && { checks }),
+    });
+    const report = readBenchReport({
+      trials: [
+        trial([{ timedOut: false }, { timedOut: true }]),
+        trial([{ timedOut: false }]),
+        trial(),
+        trial("not a list"),
+      ],
+    });
+    expect(
+      report?.trials.map((one) => one.checks.some((c) => c.timedOut)),
+    ).toEqual([true, false, false, false]);
   });
 });

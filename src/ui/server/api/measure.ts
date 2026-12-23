@@ -343,6 +343,7 @@ function trialView(trial: BenchReportTrial): BenchTrialView {
   if (judge !== undefined) view.judge = judge;
   if (trial.judge.label !== undefined)
     view.judgePassed = trial.judge.label === "pass";
+  if (trial.checks.some((check) => check.timedOut)) view.timedOut = true;
   return view;
 }
 
