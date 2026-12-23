@@ -1,4 +1,6 @@
 import { noteActor, type Actor } from "./actor.js";
+import { CRITERIA_EVENTS } from "./answerer.js";
+import { criteriaAfter } from "./criteria.js";
 import {
   newEvent,
   type DelegateRulePayload,
@@ -178,7 +180,14 @@ function writeAnswer(
     if (text !== undefined) payload.text = text;
     if (input.delegate !== undefined) payload.delegate = input.delegate;
     if (input.rule !== undefined) payload.rule = input.rule;
-    if (input.criteria !== undefined) payload.criteria = input.criteria;
+    if (input.criteria !== undefined) {
+      const after = criteriaAfter(
+        store.eventsOf(gate.taskId, CRITERIA_EVENTS),
+        input.criteria,
+      );
+      payload.criteria = after.criteria;
+      payload.criteriaOps = after.ops;
+    }
     noteActor(payload, input.actor);
     store.append(
       gate.taskId,

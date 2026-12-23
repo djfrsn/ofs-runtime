@@ -6,235 +6,25 @@
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { stringify } from "yaml";
-import { z } from "zod";
 import { criteriaInForce } from "../../src/exec/answerer.js";
-import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
-import type { JsonObject } from "../../src/model/types.js";
+import { reply } from "../../src/exec/fake-agent.js";
 import { updateConfig } from "../../src/registry/config.js";
+import { logOf } from "../review/helpers.js";
+import { gateIdFrom, personEnv, present } from "./helpers.js";
 import {
-  logOf,
-  registered,
-  reviewResult,
-  reviewRules,
-} from "../review/helpers.js";
-import { ANTHROPIC_ONLY } from "../review/machines.js";
-import {
-  cli,
-  fakeDrivers,
-  gateIdFrom,
-  parseJson,
-  personEnv,
-  present,
-  taskIdFrom,
-  useTemp,
-  type CliRun,
-} from "./helpers.js";
-
-const temp = useTemp();
-
-const OLD = "Given a name, then the greeting is formal.";
-const NEW = "Given a name, then the greeting is short.";
-const NEWER = "Given a name, then the greeting is loud.";
-const REWORK = "Formal was wrong: make it short.";
-
-/** implement -> review -> ship, whose answer `rework` goes back to implement and `ship` ends. */
-function writeShipFactory(
-  dir: string,
-  ship: JsonObject,
-  x: JsonObject,
-  more: JsonObject = {},
-): void {
-  const factory = {
-    schemaVersion: "0.2.0",
-    name: "review-test",
-    repositories: [{ owner: "example-test", name: "app" }],
-    workerDefaults: { model: "test-model" },
-    "x-ofs": { risk: { default: "medium" } },
-    blueprint: {
-      worker: "foreman",
-      start: { to: "implement" },
-      stages: {
-        implement: {
-          worker: "implementer",
-          prompt: "Make the change.",
-          outputs: "A summary.",
-          "x-ofs": x,
-          to: "review",
-        },
-        review: {
-          worker: "reviewer",
-          prompt: "Review it.",
-          "x-ofs": { review: true },
-          to: [
-            {
-              stage: "implement",
-              when: "Changes were requested.",
-              "x-ofs": {
-                when: { output: "verdict", equals: "changes_requested" },
-              },
-            },
-            { stage: "ship", when: "Otherwise." },
-          ],
-        },
-        ship: { worker: "foreman", prompt: "Write a note.", ...ship },
-        ...more,
-      },
-    },
-  };
-  writeFileSync(join(dir, "factory.yaml"), stringify(factory));
-}
-
-const SHIP: JsonObject = {
-  gates: {
-    ship: {
-      prompt: "Ship it?",
-      outputs: "ship or rework",
-      "x-ofs": { answers: ["ship", "rework"] },
-    },
-  },
-  to: [
-    {
-      stage: "implement",
-      when: "Answered rework.",
-      "x-ofs": { when: { gate: "ship", equals: "rework" } },
-    },
-    { stage: "end", when: "Otherwise." },
-  ],
-};
-
-/** The same gate, asked by the worker in the middle of its turn. */
-const SHIP_ASKS: FakeRule = {
-  kind: "stage",
-  stage: "ship",
-  reply: reply.needsGate("ship", "Ship?"),
-};
-
-/** Reviews answer the criteria their own prompt lists; the first `reject` of them find one unmet. */
-function rules(reject: number, extra: FakeRule[]): FakeRule[] {
-  let reviews = 0;
-  return reviewRules({
-    extra: [
-      ...extra,
-      {
-        kind: "stage",
-        stage: "review",
-        reply: (turn) => {
-          reviews += 1;
-          const ids = [...turn.prompt.matchAll(/^- `(AC\d+)` /gm)].map((m) =>
-            present(m[1], "a criterion's id"),
-          );
-          const finding = {
-            file: "src/greet.js",
-            line: 1,
-            severity: "high",
-            description: "not there",
-          };
-          const outputs = reviewResult(
-            reviews <= reject ? [finding] : [],
-            ids.length > 0 ? ids : ["request"],
-          );
-          return { result: { status: "done", outputs } };
-        },
-      },
-      {
-        kind: "stage",
-        stage: "ship",
-        reply: { result: { status: "done", outputs: { note: "ready" } } },
-      },
-    ],
-  });
-}
-
-interface Waiting {
-  home: string;
-  taskId: string;
-  gateId: string;
-  run: (args: string[], env?: NodeJS.ProcessEnv) => Promise<CliRun>;
-  /** The prompts of the stage's turns so far, oldest first. */
-  prompts: (stage: string) => string[];
-}
-
-function criteriaFile(...texts: string[]): string {
-  const file = join(temp("criteria"), "criteria.txt");
-  writeFileSync(file, texts.map((text, i) => `${i + 1}. ${text}\n`).join(""));
-  return file;
-}
-
-/** A task that waits at the first gate the factory opens. */
-async function waiting(
-  spec: {
-    given?: string[];
-    ship?: JsonObject;
-    implement?: JsonObject;
-    /** More stages of the blueprint, by name. */
-    stages?: JsonObject;
-    reject?: number;
-    extra?: FakeRule[];
-  } = {},
-): Promise<Waiting> {
-  const { home, repo, factory } = await registered(temp, ANTHROPIC_ONLY);
-  writeShipFactory(
-    factory,
-    spec.ship ?? SHIP,
-    spec.implement ?? {},
-    spec.stages,
-  );
-  const drivers = fakeDrivers(rules(spec.reject ?? 0, spec.extra ?? []));
-  const run: Waiting["run"] = (args, env = {}) =>
-    cli(args, { home, cwd: repo, driverFactory: drivers.factory, env });
-  const given = spec.given ?? [OLD];
-  const flags =
-    given.length === 0 ? [] : ["--criteria", criteriaFile(...given)];
-  const started = await run(["run", "Add a greeting.", ...flags]);
-  expect(started.code, started.err).toBe(0);
-  return {
-    home,
-    taskId: taskIdFrom(started.out),
-    gateId: gateIdFrom(started.out),
-    run,
-    prompts: (stage) =>
-      drivers
-        .calls()
-        .filter((c) => c.kind === "stage" && c.meta.stage === stage)
-        .map((c) => c.prompt),
-  };
-}
-
-const Shown = z.looseObject({
-  factory: z.object({ id: z.string() }),
-  factoryDigest: z.string(),
-  criteria: z.array(z.object({ id: z.string(), text: z.string() })).optional(),
-  criteriaChange: z
-    .object({ gate: z.string(), by: z.string(), at: z.string() })
-    .optional(),
-});
-
-const shown = async (w: Waiting) =>
-  parseJson(Shown, (await w.run(["show", w.taskId, "--json"])).out);
-
-/** `ofs answer <gate> rework --criteria <file with the texts>` and more arguments. */
-const rework = (gateId: string, texts: string[], ...more: string[]) => [
-  "answer",
-  gateId,
-  "rework",
-  "--criteria",
-  criteriaFile(...texts),
-  ...more,
-];
-
-/** Runs an answer that must be refused with `reason`, and checks that the log did not change. */
-async function refused(
-  w: Waiting,
-  args: string[],
-  reason: string,
-): Promise<void> {
-  const before = await logOf(w.home, w.taskId);
-  const answer = await w.run(["answer", w.gateId, ...args]);
-  expect(answer.code).toBe(2);
-  expect(answer.err).toContain(reason);
-  expect(await logOf(w.home, w.taskId)).toEqual(before);
-}
+  criteriaFile,
+  NEW,
+  NEWER,
+  OLD,
+  refused,
+  rework,
+  REWORK,
+  SHIP,
+  SHIP_ASKS,
+  shown,
+  temp,
+  waiting,
+} from "./rework-helpers.js";
 
 describe("a rework with --criteria", () => {
   it("records them with who answered, and tells the implementer and the reviewer the new ones", async () => {
@@ -246,8 +36,8 @@ describe("a rework with --criteria", () => {
 
     const log = await logOf(w.home, w.taskId);
     const criteria = [
-      { id: "AC1", text: NEW },
-      { id: "AC2", text: "Second." },
+      { id: "AC2", text: NEW },
+      { id: "AC3", text: "Second." },
     ];
     const at = log.findIndex((e) => e.type === "gate.answered");
     expect(log[at]?.payload).toMatchObject({
@@ -264,14 +54,14 @@ describe("a rework with --criteria", () => {
 
     const implement = present(w.prompts("implement")[1], "the rework's prompt");
     expect(implement).toContain(REWORK);
-    expect(implement).toContain(`- \`AC1\` ${NEW}\n- \`AC2\` Second.`);
+    expect(implement).toContain(`- \`AC2\` ${NEW}\n- \`AC3\` Second.`);
     expect(implement).toMatch(
       /The criteria were changed at gate ship by human at \d{4}-.*Z; these replace every one given before\. The change is done/,
     );
     expect(implement).not.toContain(OLD);
 
     const review = present(w.prompts("review")[1], "the second review");
-    expect(review).toContain(`- \`AC1\` ${NEW}\n- \`AC2\` Second.`);
+    expect(review).toContain(`- \`AC2\` ${NEW}\n- \`AC3\` Second.`);
     expect(review).toMatch(
       /The criteria were changed at gate ship by human at \d{4}-.*Z; these replace/,
     );
@@ -286,7 +76,7 @@ describe("a rework with --criteria", () => {
     expect(now.criteria).toEqual(criteria);
     expect(now.criteriaChange).toMatchObject({ gate: "ship", by: "human" });
     expect((await w.run(["show", w.taskId])).out).toMatch(
-      / {2}acceptance criteria \(changed at gate ship by human at .*Z\):\n {4}AC1: /,
+      / {2}acceptance criteria \(changed at gate ship by human at .*Z\):\n {4}AC2: /,
     );
     expect((await w.run(["log", w.taskId])).out).toContain(
       "acceptance criteria replaced (2)",
@@ -315,11 +105,12 @@ describe("a rework with --criteria", () => {
     expect(second.code, second.err).toBe(0);
 
     const now = await shown(w);
-    expect(now.criteria).toEqual([{ id: "AC1", text: NEWER }]);
+    // An id is never given twice in a task: the third criterion it has had is AC3.
+    expect(now.criteria).toEqual([{ id: "AC3", text: NEWER }]);
     expect(now.criteriaChange?.by).toBe("foreman-bot (delegate)");
     for (const stage of ["implement", "review"]) {
       const prompt = w.prompts(stage)[2];
-      expect(prompt).toContain(`- \`AC1\` ${NEWER}`);
+      expect(prompt).toContain(`- \`AC3\` ${NEWER}`);
       expect(prompt).toContain("by foreman-bot (delegate) at ");
       expect(prompt).not.toContain(NEW);
     }
@@ -468,7 +259,7 @@ describe("an edge into a stage the task has not been in", () => {
     );
     const second = await w.run(rework(w.gateId, [NEW]));
     expect(second.code, second.err).toBe(0);
-    expect(w.prompts("fix")[1]).toContain(`- \`AC1\` ${NEW}`);
+    expect(w.prompts("fix")[1]).toContain(`- \`AC2\` ${NEW}`);
   });
 });
 

@@ -179,7 +179,32 @@ function criteriaLines(t: TaskDetail): string {
     t.criteriaChange === undefined
       ? ""
       : ` (${criteriaChangeText(t.criteriaChange)})`;
-  return `  acceptance criteria${changed}:\n${each.join("")}`;
+  return `  acceptance criteria${changed}:\n${each.join("")}${criteriaChanges(t)}`;
+}
+
+/** What answers at gates did to single criteria, oldest first: one line per change. */
+function criteriaChanges(t: TaskDetail): string {
+  const lines = (t.criteriaHistory ?? []).flatMap((c) =>
+    c.steps
+      .filter((step) => step.gate !== undefined)
+      .map((step) => {
+        const at = step.at === undefined ? "" : ` at ${step.at}`;
+        const was = step.what === "removed" ? `: ${firstLine(c.text)}` : "";
+        return {
+          at: step.at ?? "",
+          line: `    ${c.id} ${step.what} at gate ${step.gate} by ${step.by}${at}${was}\n`,
+        };
+      }),
+  );
+  if (lines.length === 0) return "";
+  // Steps are oldest first within a criterion; the list is by time across them, stably.
+  lines.sort((a, b) => a.at.localeCompare(b.at));
+  return `  criteria changes:\n${lines.map((l) => l.line).join("")}`;
+}
+
+/** The first line of a text, for a line that names it. */
+function firstLine(text: string): string {
+  return text.split("\n")[0] ?? "";
 }
 
 /** The name and the ticket a person gave the task (`ofs run --name`, `--ticket`), when they did. */

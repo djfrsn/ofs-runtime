@@ -800,7 +800,24 @@ acceptance criteria replace all of the task's from this answer on. The file has 
 `gate.answered`, with who gave them; the implementer and the reviewer are given them in place of
 the old ones, with the gate, the answerer and the time, and `ofs show` lists them (`criteria`,
 with `criteriaChange` beside them in `--json`). A later answer with `--criteria` replaces them
-again. A delegate may give it wherever it may give the answer. In a task with an approved proof
+again. A delegate may give it wherever it may give the answer.
+
+**An id names one criterion for the whole task.** A paragraph of the file whose text equals a
+criterion in force keeps that criterion's id; equal texts pair up in order. Any other paragraph
+is a new criterion and takes the number after the highest the task has used, so no id is given
+twice, not that of a criterion removed before. A criterion in force that the file does not hold
+is removed. The answer records these changes beside the list (`criteriaOps`,
+[`events.md`](events.md)). A reworded paragraph is a removal and an addition: nothing in a file
+says that it is the same criterion.
+
+`ofs show` prints, under the criteria in force, a line for each criterion an answer added,
+changed or removed, with the gate, the answerer and the time (`criteria changes:`). With
+`--json` the field `criteriaHistory` holds every criterion the task has had, removed ones too,
+each with its steps (`what`: `added`, `changed` or `removed`; `text`, `at`, `by`, `gate`). The
+field is absent while no answer changed the criteria. It is read from the task's log alone
+(`criteriaHistory` in `src/exec/answerer.ts`). A log written before ids were kept gives `AC1`
+again with each replacement; it is read as it is, each replacement as "all removed, these
+added". In a task with an approved proof
 plan the plan stays as approved and its proofs keep running; the stage that collects evidence is
 told that the plan is older than the criteria in force ([`proof.md`](proof.md)).
 

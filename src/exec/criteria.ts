@@ -15,10 +15,11 @@ import type { EffectiveFactory } from "../model/types.js";
 import {
   CRITERIA_EVENTS,
   criteriaChangeText,
+  criteriaHistory,
   criteriaInForce,
   type CriteriaInForce,
 } from "./answerer.js";
-import type { TaskCriterion } from "./events.js";
+import type { CriterionOp, TaskCriterion } from "./events.js";
 import type { Store } from "./store.js";
 
 /** Most criteria one task carries. */
@@ -140,6 +141,46 @@ export function storedCriteriaSection(store: Store, taskId: string): string {
   return criteriaPromptSection(
     criteriaInForce(store.eventsOf(taskId, CRITERIA_EVENTS)),
   );
+}
+
+/** A list of criteria as an answer records it: the list, and the changes that lead to it. */
+export interface CriteriaAfter {
+  criteria: TaskCriterion[];
+  ops: CriterionOp[];
+}
+
+/** The number of an id of the form `AC<n>`; 0 for any other. */
+function idNumber(id: string): number {
+  return Number(/^AC(\d+)$/.exec(id)?.[1] ?? 0);
+}
+
+/**
+ * A list given whole at a gate (`ofs answer --criteria`), as the answer records it: the list with
+ * the ids it has in this task, and the changes that lead to it from the list in force.
+ *
+ * A given text that equals one in force keeps that criterion's id (equal texts pair up in
+ * order, first with first). Any other is new and takes the number after the highest the task's
+ * log has used, so no id is given twice. A criterion in force that no given text equals is
+ * removed. The order is the given one. `events` are the task's `CRITERIA_EVENTS`.
+ */
+export function criteriaAfter(
+  events: Parameters<typeof criteriaHistory>[0],
+  given: readonly TaskCriterion[],
+): CriteriaAfter {
+  const left = [...criteriaInForce(events).criteria];
+  let last = Math.max(0, ...criteriaHistory(events).map((c) => idNumber(c.id)));
+  const added: CriterionOp[] = [];
+  const criteria = given.map(({ text }) => {
+    const at = left.findIndex((c) => c.text === text);
+    const kept = at < 0 ? undefined : left.splice(at, 1)[0];
+    if (kept !== undefined) return kept;
+    last += 1;
+    const fresh = { id: `AC${last}`, text };
+    added.push({ op: "add", ...fresh });
+    return fresh;
+  });
+  const removed = left.map((c): CriterionOp => ({ op: "remove", id: c.id }));
+  return { criteria, ops: [...removed, ...added] };
 }
 
 /** The criteria of a list a caller gave as a field (`start_task`); throws naming the field. */

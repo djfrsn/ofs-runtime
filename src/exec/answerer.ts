@@ -9,7 +9,12 @@
  */
 import { z } from "zod";
 import type { Actor } from "./actor.js";
-import type { EventType, OfsEvent, TaskCriterion } from "./events.js";
+import type {
+  CriterionOp,
+  EventType,
+  OfsEvent,
+  TaskCriterion,
+} from "./events.js";
 
 /** The `by` of a `gate.answered` event written by `ofs answer --as`. */
 export const DELEGATE_BY = "delegate";
@@ -67,18 +72,29 @@ interface CriteriaEvent {
 const Criteria = z.array(z.object({ id: z.string(), text: z.string() }));
 /** The criteria `task.created` carries, as a reader of any log sees them: odd values give none. */
 const Created = z.object({ criteria: Criteria.catch([]) });
+const Id = z.object({ id: z.string() });
+const Text = Id.extend({ text: z.string() });
+/** The changes an answer lists item by item; a list a reader cannot take is read as none. */
+const Ops = z.array(
+  z.discriminatedUnion("op", [
+    Text.extend({ op: z.literal("add") }),
+    Id.extend({ op: z.literal("remove") }),
+    Text.extend({ op: z.literal("change") }),
+  ]),
+);
 /** An answer that carries criteria; any other answer does not fit it and changes nothing. */
 const Replacing = z.object({
   gate: z.string(),
   by: z.string(),
   delegate: z.string().optional(),
   criteria: Criteria.min(1),
+  criteriaOps: Ops.optional().catch(undefined),
 });
 
-/** The criteria an answer put in force; undefined for any other event. */
-export function replacedCriteria(
-  event: CriteriaEvent,
-): Required<CriteriaInForce> | undefined {
+/** What an answer that carries criteria says: the list, the answer, and its own account of the changes. */
+type Replaced = Required<CriteriaInForce> & { ops?: CriterionOp[] };
+
+function replaced(event: CriteriaEvent): Replaced | undefined {
   if (event.type !== "gate.answered") return undefined;
   const { data } = Replacing.safeParse(event.payload);
   if (data === undefined) return undefined;
@@ -87,7 +103,17 @@ export function replacedCriteria(
     by: answererText(data.by, data.delegate),
   };
   if (event.time !== undefined) change.at = event.time;
-  return { criteria: data.criteria, change };
+  const out: Replaced = { criteria: data.criteria, change };
+  if (data.criteriaOps !== undefined) out.ops = data.criteriaOps;
+  return out;
+}
+
+/** The criteria an answer put in force; undefined for any other event. */
+export function replacedCriteria(
+  event: CriteriaEvent,
+): Required<CriteriaInForce> | undefined {
+  const found = replaced(event);
+  return found && { criteria: found.criteria, change: found.change };
 }
 
 /**
@@ -112,4 +138,104 @@ export function criteriaInForce(
 export function criteriaChangeText(change: CriteriaChange): string {
   const at = change.at === undefined ? "" : ` at ${change.at}`;
   return `changed at gate ${change.gate} by ${change.by}${at}`;
+}
+
+/** One thing that happened to a criterion: when, and at which gate by whom when an answer did it. */
+interface CriterionStep {
+  what: "added" | "changed" | "removed";
+  /** The text it was given by this step; absent for a removal. */
+  text?: string;
+  /** Time of the event; absent when the events the reader was given carry none. */
+  at?: string;
+  /** Who answered, in words; absent for a criterion given with the request. */
+  by?: string;
+  /** The gate of the answer; absent for a criterion given with the request. */
+  gate?: string;
+}
+
+/** A criterion a task has had, in force or removed, and what happened to it, oldest first. */
+export interface CriterionHistory {
+  id: string;
+  /** Its latest text. */
+  text: string;
+  removed: boolean;
+  steps: CriterionStep[];
+}
+
+/** Whether the answer's own `ops`, applied to the criteria `live` before it, give `criteria`. */
+function opsGive(
+  live: readonly CriterionHistory[],
+  ops: readonly CriterionOp[],
+  criteria: readonly TaskCriterion[],
+): boolean {
+  const after = new Map(live.map((c) => [c.id, c.text]));
+  for (const op of ops) {
+    if (op.op === "add" ? after.has(op.id) : !after.has(op.id)) return false;
+    if (op.op === "remove") after.delete(op.id);
+    else after.set(op.id, op.text);
+  }
+  return (
+    after.size === criteria.length &&
+    criteria.every((c) => after.get(c.id) === c.text)
+  );
+}
+
+/** A replacement that says nothing of single items: every criterion before it goes, every one of it comes. */
+function wholeReplacement(
+  live: readonly CriterionHistory[],
+  criteria: readonly TaskCriterion[],
+): CriterionOp[] {
+  return [
+    ...live.map((c): CriterionOp => ({ op: "remove", id: c.id })),
+    ...criteria.map((c): CriterionOp => ({ op: "add", ...c })),
+  ];
+}
+
+/**
+ * Every criterion the task has had, with what happened to it: given with the request, then
+ * added, changed or removed by an answer at a gate (`gate.answered` with `criteriaOps`). Read
+ * from the same two event types as `criteriaInForce`, and nothing else is stored for it.
+ *
+ * An answer without `criteriaOps` (a log written before ids were kept), or whose ops do not
+ * give its `criteria`, is read as a whole replacement: such a log gives `AC1` again to another
+ * criterion, so the earlier `AC1` ends there as removed and the later one is an item of its own.
+ */
+export function criteriaHistory(
+  events: readonly CriteriaEvent[],
+): CriterionHistory[] {
+  const all: CriterionHistory[] = [];
+  const add = (c: TaskCriterion, step: Omit<CriterionStep, "what">) => {
+    const first: CriterionStep = { what: "added", text: c.text, ...step };
+    all.push({ id: c.id, text: c.text, removed: false, steps: [first] });
+  };
+  for (const event of events) {
+    const at = event.time === undefined ? {} : { at: event.time };
+    if (event.type === "task.created") {
+      const given = Created.safeParse(event.payload).data?.criteria ?? [];
+      for (const c of given) add(c, at);
+      continue;
+    }
+    const answer = replaced(event);
+    if (answer === undefined) continue;
+    const { gate, by } = answer.change;
+    const step = { ...at, by, gate };
+    const live = all.filter((c) => !c.removed);
+    const ops =
+      answer.ops !== undefined && opsGive(live, answer.ops, answer.criteria)
+        ? answer.ops
+        : wholeReplacement(live, answer.criteria);
+    for (const op of ops) {
+      const item = live.find((c) => c.id === op.id);
+      if (op.op === "add") add(op, step);
+      else if (item === undefined) continue;
+      else if (op.op === "remove") {
+        item.removed = true;
+        item.steps.push({ what: "removed", ...step });
+      } else {
+        item.text = op.text;
+        item.steps.push({ what: "changed", text: op.text, ...step });
+      }
+    }
+  }
+  return all;
 }
