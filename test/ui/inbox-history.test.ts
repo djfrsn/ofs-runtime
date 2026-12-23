@@ -56,6 +56,16 @@ describe("who answered a gate", () => {
       { kind: "script", name: "alex", via: "cli" },
     ],
     [
+      "a person's click in the control room, which is no typed answer",
+      {
+        by: "human",
+        channel: "control-room",
+        interactive: false,
+        actor: { kind: "person", name: "alex", via: "control-room" },
+      },
+      { kind: "person", name: "alex", via: "control-room" },
+    ],
+    [
       "a person's name on a scripted channel",
       { by: "human", channel: "ci-runner", interactive: true, actor: person },
       { kind: "script", name: "alex", via: "cli" },

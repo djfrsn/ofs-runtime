@@ -218,15 +218,17 @@ describe("by keyboard alone", () => {
 });
 
 describe("what the server says", () => {
-  it("the runner is alive or not, and what starts it is a command to copy", async () => {
+  it("the runner is alive or not, and its popover has what starts it", async () => {
     const inbox = `/${factory("storefront")}/inbox`;
     await on(inbox, async (page) => {
       const runner = page.getByRole("button", { name: /^Runner/ });
       await expect.poll(() => runner.innerText()).toMatch(/^Runner offline$/);
       await runner.click();
-      const more = page.getByRole("dialog", { name: "Runner" });
+      const more = page.getByRole("dialog", { name: "Local runner" });
       await more.waitFor();
-      expect(await more.locator("code").innerText()).toBe("ofs start");
+      // The button is there and is not pressed here: it would start a runner (runner-act.test.ts).
+      await more.getByRole("button", { name: "Start runner" }).waitFor();
+      expect(await more.innerText()).toContain("Offline");
     });
     await whileRuntimeRuns(served(), () =>
       on(inbox, async (page) => {
