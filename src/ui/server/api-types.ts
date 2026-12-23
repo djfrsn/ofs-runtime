@@ -1199,6 +1199,13 @@ export interface BenchRunRowView {
 }
 
 /** A benchmark suite as the factory's files declare it, read for `?factory=`. */
+/** One override of a suite's configuration: the worker, and the harness or model it is given. */
+export interface BenchSuitePartView {
+  worker: string;
+  harness?: string;
+  model?: string;
+}
+
 export interface BenchSuiteView {
   slug: string;
   name: string;
@@ -1210,7 +1217,7 @@ export interface BenchSuiteView {
     name: string;
     overrides: string;
     /** Each override apart: the worker, and the harness and the model it gets, where it names one. */
-    parts?: Array<{ worker: string; harness?: string; model?: string }>;
+    parts?: BenchSuitePartView[];
   }>;
   tasks: Array<{
     slug: string;

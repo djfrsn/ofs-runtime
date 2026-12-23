@@ -3,6 +3,7 @@
  * only the events appended since the last read (the log is append-only, so nothing read changes).
  * Only the Measure route uses it, so the other views pay nothing for it.
  */
+import { z } from "zod";
 import type { Store } from "../../exec/store.js";
 import {
   foldScore,
@@ -26,10 +27,11 @@ const WEEK = 7 * DAY;
 /** How many weeks a scorer's course is given for. */
 export const WEEKS = 12;
 
+const Slugged = z.object({ slug: z.string() });
+
 function slugOf(payload: unknown): string {
-  if (typeof payload !== "object" || payload === null) return "";
-  const slug: unknown = Reflect.get(payload, "slug");
-  return typeof slug === "string" ? slug : "";
+  const read = Slugged.safeParse(payload);
+  return read.success ? read.data.slug : "";
 }
 
 /**

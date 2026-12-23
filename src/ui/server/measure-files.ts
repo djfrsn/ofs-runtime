@@ -10,9 +10,14 @@ import { effectiveScorers } from "../../measure/scorers.js";
 import { loadSuite } from "../../measure/suite.js";
 import type { EffectiveFactory } from "../../model/types.js";
 import type { RegisteredFactory } from "../../registry/config.js";
-import type { BenchSuiteView, ScorerConfigView } from "./api-types.js";
+import { z } from "zod";
+import type {
+  BenchSuitePartView,
+  BenchSuiteView,
+  ScorerConfigView,
+} from "./api-types.js";
 import type { UiContext } from "./context.js";
-import { effectiveFactory } from "./factory-map.js";
+import { effectiveFactory } from "./effective-factory.js";
 
 export interface MeasureFiles {
   /** By scorer slug. */
@@ -45,34 +50,34 @@ function scorerConfig(scorer: Scorer): ScorerConfigView {
   return view;
 }
 
+/** Of a harness's settings, the two this view names; one that is no text is left out. */
+const HarnessWords = z.object({
+  type: z.string().optional().catch(undefined),
+  model: z.string().optional().catch(undefined),
+});
+
+type Override = Suite["configurations"][number]["overrides"][number];
+
 /** What a configuration overrides, in the words a run's report uses. */
-function overridesText(
-  overrides: Suite["configurations"][number]["overrides"],
-) {
+function overridesText(overrides: readonly Override[]) {
   if (overrides.length === 0) return "factory as declared";
   return overrides
     .map(({ worker, model, harness }) => {
       if (model !== undefined) return `${worker}: ${model}`;
-      const type =
-        typeof harness?.["type"] === "string"
-          ? harness["type"]
-          : "(inherited type)";
-      const of = typeof harness?.["model"] === "string" ? harness["model"] : "";
-      return `${worker}: ${`${type} ${of}`.trim()}`;
+      const words = HarnessWords.parse(harness ?? {});
+      const type = words.type ?? "(inherited type)";
+      return `${worker}: ${`${type} ${words.model ?? ""}`.trim()}`;
     })
     .join("; ");
 }
 
 /** One override apart; a harness or a model it does not name is left out. */
-function partOf(
-  override: Suite["configurations"][number]["overrides"][number],
-) {
-  const { worker, model, harness } = override;
-  const part: { worker: string; harness?: string; model?: string } = { worker };
-  const type = harness?.["type"];
-  const of = model ?? harness?.["model"];
-  if (typeof type === "string") part.harness = type;
-  if (typeof of === "string") part.model = of;
+function partOf({ worker, model, harness }: Override): BenchSuitePartView {
+  const words = HarnessWords.parse(harness ?? {});
+  const part: BenchSuitePartView = { worker };
+  const of = model ?? words.model;
+  if (words.type !== undefined) part.harness = words.type;
+  if (of !== undefined) part.model = of;
   return part;
 }
 
