@@ -13,7 +13,7 @@ command is shown wherever the page cannot act.
 | 1. Create a factory | `/setup` | types the folder that holds `factory.yaml`; sees which coding agents this machine has | `ofs register <folder>` |
 | 2. Set up your factory | `/setup/<factory>/repositories` | gives each declared repository the folder of its clone | `ofs checkout <repository> <folder>` |
 | 3. Meet your factory's blueprint | `/setup/<factory>/blueprint` | reads what stages, groups, transitions and gates are, beside the factory's own stages | none: it only reads |
-| 4. Ready to run | `/setup/<factory>/ready` | sees the checks of this machine, runs them again, and goes on to a first task | `ofs doctor`, `ofs start` |
+| 4. Ready to run | `/setup/<factory>/ready` | sees the checks of this machine, runs them again, starts the runner, and goes on to a first task | `ofs doctor`, `ofs start` |
 
 The first task is started on the factory's own New task page (`/<factory>/new-task`), which step 4
 links to. With no runner alive it is queued, and the page says so.
@@ -77,8 +77,9 @@ Where the design has them, greyed, with the tooltip "Not built yet":
 - The **model configuration** and the **Improvement** switch (step 4): both are set in files.
 - **Choose agent** (Dashboard): the page does not write roles or agents into the machine config.
 
-The runner is not started from the page. Step 4, the Dashboard and the top bar give `ofs start`
-to copy.
+The runner is started from step 4 with **Start runner**, the button the Dashboard has: a person's
+act alone (`POST /api/act/runner/start`). A delegate and a control room that only reads get the
+command in its place, and the command stands beside the button for everyone.
 
 ## For those who build it
 

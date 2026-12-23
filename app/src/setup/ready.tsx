@@ -1,7 +1,7 @@
 /**
  * The last step (board Wiz4): whether this machine can run the factory now, check by check, and
- * the way to a first task. The runner is not started from the page: its command is shown. The
- * model choice and the Improvement switch of the design are not built, and are drawn off.
+ * the way to a first task. A person starts the runner here, with the frame's own button; its
+ * command is shown beside it. The model choice and the Improvement switch of the design are not built, and are drawn off.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { overviewQuery } from "../data/reads.ts";
@@ -27,6 +27,7 @@ import {
   WizardOption,
   WizardOptions,
 } from "../kit/wizard.tsx";
+import { StartRunner } from "../shell/runner-acts.tsx";
 import { useServices } from "../shell/services.ts";
 import { readAgain } from "./acts.ts";
 import { stepAddress } from "./address.ts";
@@ -46,7 +47,7 @@ function headOf(canRun: boolean, alive: boolean) {
   if (!alive)
     return {
       title: "Ready to run",
-      lead: "This machine can run the factory. No runner is alive, so a task you start is queued until one is: the checks below have the command.",
+      lead: "This machine can run the factory. No runner is alive, so a task you start is queued until one is. Start one under the checks below.",
     };
   return {
     title: "Factory running!",
@@ -192,11 +193,11 @@ export function Ready(props: {
           <WizardChecks label="Checks of this machine" items={checks} />
           {!alive && (
             <WizardUnder>
-              <WizardHint text="The runner is the process that runs tasks. Start it in your terminal; it is not started from the page yet." />
+              <WizardHint text="The runner is the process that runs tasks. Start it here, or in your terminal:" />
               <Command command="ofs start" look="quiet" />
-              <WizardLine notBuilt start>
-                Start the runner
-              </WizardLine>
+              <div>
+                <StartRunner look="secondary" size="small" />
+              </div>
             </WizardUnder>
           )}
         </WizardBox>

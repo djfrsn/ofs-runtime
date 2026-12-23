@@ -1,7 +1,8 @@
 /**
  * The first-run pages by clicks, in a real browser on the real server (docs/first-run.md): from a
- * home with nothing in it to a first task that is queued. No runner is started and no agent runs:
- * the task waits in the queue, which is where this ends. What was written is read from the
+ * home with nothing in it to a first task that is queued, which is where that ends: no runner is
+ * started there and no agent runs. The runner is started from the last step on a home of its own
+ * with nothing queued, and ended. What was written is read from the
  * machine's config and the overview.
  */
 import { realpathSync } from "node:fs";
@@ -10,9 +11,16 @@ import { chromium, type Browser, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CHECKOUT_PATH, REGISTER_PATH } from "../../../src/app/setup.js";
 import { z } from "zod";
-import { Session, START_PATH } from "../../../src/app/act.js";
+import {
+  RUNNER_ACT_PATH,
+  RUNNER_PATH,
+  Session,
+  START_PATH,
+} from "../../../src/app/act.js";
 import { readConfig } from "../../../src/registry/config.js";
 import { AGENT, PERSON, room } from "../../app/act-helpers.js";
+import { endBeforeRemoval, exited } from "../../app/act-runner-helpers.js";
+import { alive } from "../../harness/helpers.js";
 import {
   makeRepo,
   personEnv,
@@ -22,7 +30,9 @@ import {
 import { SHOTS } from "../helpers.js";
 
 /** The page as built (`npm run test:browser` builds first). */
-const PAGE = join(import.meta.dirname, "../../../dist/app/page");
+const DIST = join(import.meta.dirname, "../../../dist");
+const PAGE = join(DIST, "app/page");
+const CLI = join(DIST, "cli/main.js");
 
 const temp = useTemp();
 
@@ -65,8 +75,12 @@ async function opened(
   home: string,
   body: (o: Opened) => Promise<void>,
   started: NodeJS.ProcessEnv = PERSON,
+  runner = false,
 ): Promise<void> {
-  const r = await room(home, started, { webRoot: PAGE });
+  const r = await room(home, started, {
+    webRoot: PAGE,
+    ...(runner && { runner: { entry: CLI } }),
+  });
   const context = await browser.newContext({
     viewport: { width: 1440, height: 900 },
   });
@@ -240,6 +254,85 @@ describe("from an empty home to a first task", () => {
       expect(changing).toEqual([`POST ${CHECKOUT_PATH}`]);
       await shot(page, "dashboard-fixed");
     });
+  });
+});
+
+/** A factory that is registered and whose repository has its folder: the last step's address. */
+async function setUp(
+  origin: string,
+  m: ReturnType<typeof machine>,
+): Promise<string> {
+  const said = Session.parse(
+    await (await fetch(`${origin}/api/session`)).json(),
+  );
+  const send = (path: string, body: unknown) =>
+    fetch(`${origin}${path}`, {
+      method: "POST",
+      headers: {
+        origin,
+        "content-type": "application/json",
+        "x-ofs-act-token": said.token ?? "",
+      },
+      body: JSON.stringify(body),
+    });
+  await send(REGISTER_PATH, { path: m.factory });
+  await send(CHECKOUT_PATH, { repository: "example-org/web", path: m.clone });
+  const overview = z
+    .object({ factories: z.array(z.object({ id: z.string() })) })
+    .parse(await (await fetch(`${origin}/api/overview`)).json());
+  return `${origin}/setup/${overview.factories[0]?.id}/ready`;
+}
+
+describe("the runner, from the last step", () => {
+  it("a person starts it by a click, with no task queued, and the step says that the factory runs", async () => {
+    const m = machine("runner");
+    await opened(
+      m.home,
+      async ({ page, origin, changing }) => {
+        await page.goto(await setUp(origin, m));
+        await title(page, "Ready to run");
+        const start = page.getByRole("button", { name: "Start runner" });
+        await start.scrollIntoViewIfNeeded();
+        await shot(page, "4-runner-step");
+        await start.click();
+        await title(page, "Factory running!");
+        const runner = z
+          .object({ alive: z.boolean(), pid: z.number() })
+          .parse(await (await fetch(`${origin}${RUNNER_PATH}`)).json());
+        endBeforeRemoval(runner.pid);
+        expect(alive(runner.pid)).toBe(true);
+        await page
+          .getByRole("button", { name: "Start runner" })
+          .waitFor({ state: "detached" });
+        await shot(page, "4-runner-started");
+        expect(changing).toEqual([`POST ${RUNNER_ACT_PATH}/start`]);
+        // Nothing was queued, so no agent ran: the runner is ended here.
+        process.kill(runner.pid, "SIGKILL");
+        await exited(runner.pid);
+      },
+      PERSON,
+      true,
+    );
+  });
+
+  it("a control room an agent started gets the command, and its click sends nothing", async () => {
+    const m = machine("runner-agent");
+    const person = await room(m.home, PERSON, { webRoot: PAGE });
+    const address = await setUp(person.origin, m);
+    await opened(
+      m.home,
+      async ({ page, origin, changing }) => {
+        await page.goto(`${origin}${new URL(address).pathname}`);
+        await title(page, "Ready to run");
+        await page.getByRole("button", { name: "Start runner" }).click();
+        const shown = page.getByRole("dialog", { name: "Start the runner" });
+        await shown.getByText("ofs start").waitFor();
+        await shot(page, "4-runner-agent");
+        expect(changing).toEqual([]);
+      },
+      AGENT,
+      true,
+    );
   });
 });
 

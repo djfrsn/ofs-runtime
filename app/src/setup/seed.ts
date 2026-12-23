@@ -4,7 +4,11 @@
  * the real one does: a factory that is registered is there, a repository that is mapped has its
  * checkout.
  */
-import type { Session } from "../../../src/app/act.ts";
+import {
+  RUNNER_ACT_PATH,
+  RUNNER_PATH,
+  type Session,
+} from "../../../src/app/act.ts";
 import {
   CHECKOUT_PATH,
   type CheckedOut,
@@ -357,6 +361,7 @@ export function seededSetup(id: string): SeededSetup | undefined {
   const state = STATES.get(id);
   if (state === undefined) return undefined;
   let factory = state.factory;
+  let machine = state.machine ?? MACHINE;
   const sent: [string, unknown][] = [];
   const names = () =>
     factory?.factory.name === LONG ? [`example/${LONG}`] : [WEB, API];
@@ -365,14 +370,21 @@ export function seededSetup(id: string): SeededSetup | undefined {
     if (state.server === "not yet") return new Promise(() => {});
     if (state.server === "no") throw new Error("the made-up server is off");
     if (path === "/api/session") return json(state.session ?? PERSON);
-    if (path === "/api/doctor") return json(state.machine ?? MACHINE);
+    if (path === "/api/doctor") return json(machine);
+    if (path === RUNNER_PATH)
+      return json({
+        now: "2026-01-15T12:00:00Z",
+        ...machine.runner,
+        running: 0,
+        serves: false,
+      });
     if (path === "/api/overview")
       return json(
         madeUpOverview({
           machine: {
             slotsUsed: 0,
             limit: 4,
-            runtimeAlive: (state.machine ?? MACHINE).runner.alive,
+            runtimeAlive: machine.runner.alive,
           },
           queued: 0,
           factories:
@@ -394,6 +406,10 @@ export function seededSetup(id: string): SeededSetup | undefined {
 
   const send: Send = async (path, _token, body) => {
     sent.push([path, body]);
+    if (path === `${RUNNER_ACT_PATH}/start`) {
+      machine = RUNNING;
+      return json({ act: "start", outcome: "started", pid: 4821 });
+    }
     if (path === REGISTER_PATH) {
       const { register } = state;
       if (register === undefined) return json({ error: "refused" }, 500);

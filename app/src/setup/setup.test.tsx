@@ -220,6 +220,16 @@ test.each([
   },
 );
 
+test("a person starts the runner from the last step, and the step then says it runs", async () => {
+  const server = await open("ready");
+  expect(title()).toBe("Ready to run");
+  fireEvent.click(button("Start runner"));
+  await pass(3000);
+  expect(server.sent).toEqual([["/api/act/runner/start", {}]]);
+  expect(title()).toBe("Factory running!");
+  expect(screen.queryByRole("button", { name: "Start runner" })).toBeNull();
+});
+
 test("everything a factory lacks is a check that needs attention", async () => {
   await open("much-to-fix");
   const checks = screen.getByRole("list", { name: "Checks of this machine" });
