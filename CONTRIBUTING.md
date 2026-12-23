@@ -59,6 +59,7 @@ task itself.
 | `src/cli`, `src/mcp` | The `ofs` command and the MCP server |
 | `src/doctor` | The checks of `ofs doctor`, for the command and the control room |
 | `src/measure` | Scorers and benchmarks |
+| `src/autonomy` | The policy of a gate, which changes need no person: recorded only ([`docs/autonomy.md`](docs/autonomy.md)) |
 | `src/documents` | Documents attached to a task: the rules, the events, the prompt section, HTML to text |
 | `src/plugins` | The host of runtime plugins, and the SDK a plugin imports ([`docs/plugins.md`](docs/plugins.md)) |
 | `src/published` | The published events: what a plugin may see of a task ([`docs/published-events.md`](docs/published-events.md)) |
