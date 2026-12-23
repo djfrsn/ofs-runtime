@@ -9,7 +9,7 @@ import {
   SCORE_EVENT_TYPES,
   type ScorerTally,
 } from "../../numbers/index.js";
-import type { ScorerWeekView } from "./api-types.js";
+import type { ScoredWeekView, ScorerWeekView } from "./api-types.js";
 import { readEventBody } from "./event-body.js";
 
 /** One verdict, as far as a rate over time needs it. */
@@ -17,6 +17,8 @@ export interface VerdictMark {
   /** In ms; `NaN` when the event's time does not read as one. */
   at: number;
   passed: boolean;
+  /** Absent in a mark that only a rate is worked out of. */
+  taskId?: string;
 }
 
 const DAY = 86_400_000;
@@ -48,8 +50,21 @@ export function weeklyOf(
       verdicts: mine.length,
       passed,
       passRate: mine.length === 0 ? null : passed / mine.length,
+      tasks: new Set(mine.map(({ taskId }) => taskId)).size,
     };
   });
+}
+
+/** The same weeks over every scorer: how many tasks got a verdict in each. */
+export function scoredOf(
+  history: ReadonlyMap<string, readonly VerdictMark[]>,
+  dayStart: number,
+): ScoredWeekView[] {
+  const all = [...history.values()].flat();
+  return weeklyOf(all, dayStart).map(({ from, tasks = 0 }) => ({
+    from,
+    tasks,
+  }));
 }
 
 export class ScoresIndex {
@@ -92,7 +107,11 @@ export class ScoresIndex {
     if (tally === undefined || tally.verdicts === before) return;
     if (newest === undefined) return;
     const marks = this.history.get(slug) ?? [];
-    marks.push({ at: Date.parse(newest.at), passed: newest.passed });
+    marks.push({
+      at: Date.parse(newest.at),
+      passed: newest.passed,
+      taskId: newest.taskId,
+    });
     this.history.set(slug, marks);
   }
 

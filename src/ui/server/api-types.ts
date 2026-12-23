@@ -1046,6 +1046,8 @@ export interface ScoreVerdictView {
   /** The judge's own words. */
   reason: string;
   at: string;
+  /** The first line of the task's request, for the factory `?factory=` names, when the task is on record. */
+  title?: string;
 }
 
 /** The agreement record of a scorer (`scorers/<slug>/agreement.json`), as it reads. */
@@ -1068,6 +1070,16 @@ export interface ScorerWeekView {
   passed: number;
   /** `passed / verdicts`; null in a week without a verdict, which is not a rate of zero. */
   passRate: number | null;
+  /** How many tasks the verdicts are of: one task scored twice counts once. */
+  tasks?: number;
+}
+
+/** Seven days of a factory's scoring, over every scorer. */
+export interface ScoredWeekView {
+  /** When the seven days begin: a midnight of this machine. */
+  from: string;
+  /** The tasks that got a verdict of any scorer; a task scored in two weeks counts in each. */
+  tasks: number;
 }
 
 /** What a scorer's own file says about how it scores, read for `?factory=`. */
@@ -1129,6 +1141,8 @@ export interface BenchTrialView {
   costUsd: number | null;
   /** The judge's verdict, always unvalidated; absent when it did not run. */
   judge?: string;
+  /** Whether that verdict is `pass`; absent when the judge gave none. */
+  judgePassed?: boolean;
 }
 
 /** One cell of the configuration-by-task table: every trial of that pair, in order. */
@@ -1244,6 +1258,8 @@ export interface MeasureResponse {
   runProblem?: { runId: string; message: string };
   /** The suites of the factory `?factory=` names, by slug. Absent when its files cannot be read. */
   suites?: BenchSuiteView[];
+  /** The last twelve weeks of the factory `?factory=` names: the tasks that were scored in each. */
+  tasksScored?: ScoredWeekView[];
 }
 
 // ---------------------------------------------------------------------------

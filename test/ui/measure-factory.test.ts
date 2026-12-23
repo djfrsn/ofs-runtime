@@ -6,7 +6,11 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { MeasureResponse } from "../../src/ui/server/api-types.js";
-import { weeklyOf, WEEKS } from "../../src/ui/server/measure-index.js";
+import {
+  scoredOf,
+  weeklyOf,
+  WEEKS,
+} from "../../src/ui/server/measure-index.js";
 import {
   FIXTURE_HOOK_MS,
   type Fixture,
@@ -56,10 +60,40 @@ describe("a scorer's weeks", () => {
       verdicts: 2,
       passed: 1,
       passRate: 0.5,
+      // These marks name no task: they count as of one.
+      tasks: 1,
     });
     expect(weeks.at(-2)).toMatchObject({ verdicts: 1, passRate: 1 });
     expect(weeks[0]).toMatchObject({ verdicts: 0, passed: 0, passRate: null });
     expect(weeks.reduce((sum, week) => sum + week.verdicts, 0)).toBe(3);
+  });
+
+  it("count a task once however often it was scored in the week, by scorer and over all of them", () => {
+    const today = Date.UTC(2026, 2, 8);
+    const mark = (taskId: string, daysAgo = 0) => ({
+      at: today - daysAgo * DAY,
+      passed: true,
+      taskId,
+    });
+    const first = [mark("t-a"), mark("t-a"), mark("t-b"), mark("t-a", 7)];
+    expect(weeklyOf(first, today).at(-1)).toMatchObject({
+      verdicts: 3,
+      tasks: 2,
+    });
+    const scored = scoredOf(
+      new Map([
+        ["first", first],
+        ["second", [mark("t-b"), mark("t-c")]],
+      ]),
+      today,
+    );
+    expect(scored).toHaveLength(WEEKS);
+    expect(scored.at(-1)).toEqual({
+      from: "2026-03-02T00:00:00.000Z",
+      tasks: 3,
+    });
+    // A task scored in two weeks counts in each.
+    expect(scored.at(-2)?.tasks).toBe(1);
   });
 
   it("come with every scorer, and count the verdicts the row counts", async () => {
@@ -152,6 +186,40 @@ describe("GET /api/measure?factory=<id>", () => {
     expect(body).not.toContain(fixture.manifest.home);
     expect(body).not.toMatch(/\/Users\/|\/home\/[a-z]/);
     expect(body).not.toMatch(/"(secrets|mcpServers|file|rubric)"/);
+  });
+});
+
+describe("what the pages show of a task and of a trial", () => {
+  it("a verdict of the factory asked for has the first line of its task's request", async () => {
+    const m = await measure(`?factory=${docs()}`);
+    const mine = m.scorers.filter((s) => s.factory.id === docs());
+    const verdicts = mine.flatMap((s) => s.last);
+    expect(verdicts.length).toBeGreaterThan(0);
+    for (const verdict of verdicts) expect(verdict.title).toMatch(/\S/);
+    // Without `?factory=` no task is looked up.
+    const plain = await measure();
+    expect(plain.scorers.flatMap((s) => s.last).some((v) => "title" in v)).toBe(
+      false,
+    );
+  });
+
+  it("the weeks of the factory asked for say how many tasks were scored", async () => {
+    const m = await measure(`?factory=${docs()}`);
+    expect(m.tasksScored).toHaveLength(WEEKS);
+    const tasks = (m.tasksScored ?? []).reduce((sum, w) => sum + w.tasks, 0);
+    expect(tasks).toBeGreaterThan(0);
+    expect((await measure()).tasksScored).toBeUndefined();
+  });
+
+  it("a trial says whether the judge passed it, and nothing when the judge gave no verdict", async () => {
+    const { run } = await measure();
+    const trials = (run?.cells ?? []).flatMap((cell) => cell.trials);
+    const judged = trials.filter((t) => t.judgePassed !== undefined);
+    expect(judged.length).toBe(run?.judge.verdicts);
+    for (const t of judged)
+      expect(t.judge).toBe(`${t.judgePassed ? "pass" : "fail"}, unvalidated`);
+    for (const t of trials.filter((one) => one.judgePassed === undefined))
+      expect(t.judge ?? "not run").toMatch(/^not run/);
   });
 });
 

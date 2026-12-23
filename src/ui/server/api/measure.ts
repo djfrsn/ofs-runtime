@@ -52,9 +52,9 @@ import {
   type BenchReportTarget,
   type BenchReportTrial,
 } from "../bench-report.js";
-import type { UiContext } from "../context.js";
+import { titleOf, type UiContext } from "../context.js";
 import { measureFiles, type MeasureFiles } from "../measure-files.js";
-import { weeklyOf } from "../measure-index.js";
+import { scoredOf, weeklyOf } from "../measure-index.js";
 import { HttpError } from "../http.js";
 import type { Json } from "../../../model/types.js";
 import type { Route } from "../routes.js";
@@ -155,6 +155,24 @@ function scorerRow(dir: FactoryDir, tally: ScorerTally): ScorerRowView {
   return row;
 }
 
+/** Gives each verdict shown the first line of its task's request, where the task is on record. */
+function titled(ctx: UiContext, dir: FactoryDir, row: ScorerRowView): void {
+  const store = ctx.home.tryStore(dir.entry);
+  if (!store) return;
+  for (const verdict of row.last) {
+    const request = store.getTask(verdict.taskId)?.request;
+    if (request !== undefined) verdict.title = titleOf(request);
+  }
+}
+
+/** The weeks of the factory that was asked for: the tasks scored in each, over every scorer. */
+function tasksScored(ctx: UiContext, asked: Asked | undefined) {
+  const entry = ctx.home.registered().find((one) => one.id === asked?.id);
+  if (entry === undefined || !ctx.home.tryStore(entry)) return undefined;
+  const today = startOfDay(ctx.now(), ctx.offsetMinutes());
+  return scoredOf(ctx.scores(entry).history, today);
+}
+
 /** The factory whose files were read for this answer, and what they say. */
 interface Asked {
   id: string;
@@ -193,6 +211,7 @@ function scorerRows(
       row.weekly = weeklyOf(index?.history.get(slug) ?? [], today);
       const config = declared?.get(slug);
       if (config !== undefined) row.config = config;
+      if (asked?.id === dir.entry.id) titled(ctx, dir, row);
       rows.push(row);
     }
   }
@@ -330,6 +349,8 @@ function trialView(trial: BenchReportTrial): BenchTrialView {
   };
   if (trial.reason !== undefined) view.reason = trial.reason;
   if (judge !== undefined) view.judge = judge;
+  if (trial.judge.label !== undefined)
+    view.judgePassed = trial.judge.label === "pass";
   return view;
 }
 
@@ -449,6 +470,8 @@ async function measure(ctx: UiContext, url: URL): Promise<MeasureResponse> {
     runs: runs.map(runRow),
   };
   if (files?.files !== undefined) response.suites = files.files.suites;
+  const scored = tasksScored(ctx, files);
+  if (scored !== undefined) response.tasksScored = scored;
   let shown: RunFile | undefined;
   if (asked !== null && asked !== "") {
     const found = runs.find((r) => r.runId === asked);
