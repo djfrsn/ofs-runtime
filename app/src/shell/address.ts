@@ -13,6 +13,7 @@ export const PAGES = [
   "blueprint",
   "metrics",
   "benchmarks",
+  "scorers",
   "improvement",
   "settings",
 ] as const;
