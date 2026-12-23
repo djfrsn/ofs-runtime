@@ -186,7 +186,7 @@
 }
 
 .ofs-file-fact > dt {
-  width: var(--ofs-size-fact-label);
+  width: var(--ofs-size-file-fact-label);
   flex: none;
   color: var(--ofs-ink-quiet);
 }

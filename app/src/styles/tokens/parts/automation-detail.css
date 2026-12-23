@@ -28,7 +28,7 @@
   --ofs-text-plain-chip:
     400 0.78125rem / 1.2 var(--ofs-font-sans); /* 12.5px on 15px */
   --ofs-size-fact-row: 40px;
-  --ofs-size-fact-label: 96px;
+  --ofs-size-file-fact-label: 96px;
   --ofs-text-fact-row:
     400 0.8125rem / 1.3077 var(--ofs-font-sans); /* 13px on 17px */
   --ofs-text-fact-code:
