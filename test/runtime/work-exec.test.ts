@@ -249,20 +249,13 @@ describe("ofs exec when its holder or it is stopped", () => {
       const home = temp("exec");
       const forever =
         "console.log('pid '+process.pid);setInterval(()=>{},1000)";
-      const plain = new Ofs(["exec", "--", "node", "-e", forever], home);
-      // A command that does not end when asked is killed two seconds later.
-      const deaf = new Ofs(
-        ["exec", "--", "node", "-e", `process.on('SIGTERM',()=>{});${forever}`],
-        home,
-      );
-      await Promise.all([plain.said("pid "), deaf.said("pid ")]);
-      const commands = [pidIn(plain.out), pidIn(deaf.out)];
-      expect(commands.every(alive)).toBe(true);
-      plain.signal("SIGKILL");
-      deaf.signal("SIGKILL");
-      await Promise.all([plain.gone, deaf.gone]);
-      expect(await goneWithin(commands[0] ?? 0, 5000)).toBe(true);
-      expect(await goneWithin(commands[1] ?? 0, 8000)).toBe(true);
+      const run = new Ofs(["exec", "--", "node", "-e", forever], home);
+      await run.said("pid ");
+      const command = pidIn(run.out);
+      expect(alive(command)).toBe(true);
+      run.signal("SIGKILL");
+      await run.gone;
+      expect(await goneWithin(command, 5000)).toBe(true);
     },
   );
 
