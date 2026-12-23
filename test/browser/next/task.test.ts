@@ -269,14 +269,16 @@ describe.each(["light", "dark"] as const)("opened in place (%s)", (scheme) => {
   });
 });
 
+/** The animation the form opens with: its name, and how long it takes. */
+const opening = (page: Page) =>
+  page.evaluate<{ name: string; ms: number }>(
+    `(() => {
+      const style = getComputedStyle(document.querySelector('.ofs-over-card'));
+      return { name: style.animationName, ms: parseFloat(style.animationDuration) * 1000 };
+    })()`,
+  );
+
 it("the form that marks a task resolved rises 8 as it opens, and is whole at once when motion is reduced", async () => {
-  const opening = (page: Page) =>
-    page.evaluate<{ name: string; ms: number }>(
-      `(() => {
-        const style = getComputedStyle(document.querySelector('.ofs-over-card'));
-        return { name: style.animationName, ms: parseFloat(style.animationDuration) * 1000 };
-      })()`,
-    );
   await on("/workbench/shell?state=task/failed", async (page) => {
     await page.getByRole("button", { name: "Mark resolved" }).click();
     await page.getByRole("region", { name: "Mark resolved" }).waitFor();

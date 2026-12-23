@@ -26,7 +26,7 @@ function systemUserName(env: NodeJS.ProcessEnv): string {
 }
 
 /** `actor.name` of the machine config; a config that cannot be used names nobody. */
-function configuredName(machine: Machine): string | undefined {
+function configuredName(machine: Pick<Machine, "config">): string | undefined {
   try {
     return machine.config().actor?.name;
   } catch (error) {
@@ -62,6 +62,19 @@ function personName(machine: Machine): string {
   return (
     givenName(machine) ?? configuredName(machine) ?? systemUserName(machine.env)
   );
+}
+
+/**
+ * The same name for one who only reads (the control room's server): it warns nobody, so an
+ * `OFS_ACTOR` that cannot be a name is passed over in silence.
+ */
+export function readerName(reader: Pick<Machine, "env" | "config">): string {
+  const given = reader.env[ACTOR_VARIABLE];
+  const named =
+    given !== undefined && actorNameProblem(given) === undefined
+      ? given.trim()
+      : undefined;
+  return named ?? configuredName(reader) ?? systemUserName(reader.env);
 }
 
 /** The way in a caller of the human channel names (`HumanActor.channel`), when it is a known one. */

@@ -20,7 +20,7 @@
   border: 0;
   border-radius: var(--ofs-radius-sm);
   background: transparent;
-  color: var(--ofs-ink-note);
+  color: var(--ofs-ink-quiet);
   cursor: default;
   font: inherit;
   line-height: var(--ofs-line-single);
@@ -66,33 +66,33 @@
 }
 
 .ofs-stage-tile[data-tint="1"] {
-  background: var(--ofs-tile-1-wash);
-  color: var(--ofs-tile-1);
+  background: var(--ofs-tile-teal-wash);
+  color: var(--ofs-tile-teal);
 }
 
 .ofs-stage-tile[data-tint="2"] {
-  background: var(--ofs-tile-2-wash);
-  color: var(--ofs-tile-2);
+  background: var(--ofs-tile-sand-wash);
+  color: var(--ofs-tile-sand);
 }
 
 .ofs-stage-tile[data-tint="3"] {
-  background: var(--ofs-tile-3-wash);
-  color: var(--ofs-tile-3);
+  background: var(--ofs-tile-plum-wash);
+  color: var(--ofs-tile-plum);
 }
 
 .ofs-stage-tile[data-tint="4"] {
-  background: var(--ofs-tile-4-wash);
-  color: var(--ofs-tile-4);
+  background: var(--ofs-tile-slate-wash);
+  color: var(--ofs-tile-slate);
 }
 
 .ofs-stage-tile[data-tint="5"] {
-  background: var(--ofs-tile-5-wash);
-  color: var(--ofs-tile-5);
+  background: var(--ofs-tile-blue-wash);
+  color: var(--ofs-tile-blue);
 }
 
 .ofs-stage-tile[data-tint="6"] {
-  background: var(--ofs-tile-6-wash);
-  color: var(--ofs-tile-6);
+  background: var(--ofs-tile-rose-wash);
+  color: var(--ofs-tile-rose);
 }
 
 /* A name that does not fit is cut, and whole in its title: the words after it keep their line. */
@@ -109,12 +109,12 @@
 }
 
 [data-end="idle"] > .ofs-stage-name {
-  color: var(--ofs-ink-note);
+  color: var(--ofs-ink-quiet);
 }
 
 .ofs-stage-words {
   flex: none;
-  color: var(--ofs-ink-note);
+  color: var(--ofs-ink-quiet);
   white-space: nowrap;
 }
 
@@ -223,7 +223,7 @@
 
 .ofs-stage-by {
   flex: none;
-  color: var(--ofs-ink-note);
+  color: var(--ofs-ink-quiet);
   white-space: nowrap;
 }
 
@@ -237,7 +237,7 @@
   display: flex;
   align-items: center;
   padding: var(--ofs-pad-stage-event);
-  color: var(--ofs-ink-note);
+  color: var(--ofs-ink-quiet);
   font: var(--ofs-text-secondary);
   gap: var(--ofs-space-2);
   line-height: var(--ofs-line-single);
@@ -302,5 +302,5 @@
 }
 
 .ofs-stage-strip > span {
-  color: var(--ofs-ink-note);
+  color: var(--ofs-ink-quiet);
 }

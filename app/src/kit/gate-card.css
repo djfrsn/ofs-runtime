@@ -94,7 +94,7 @@
 
 .ofs-gate-label {
   flex: none;
-  color: var(--ofs-ink-note);
+  color: var(--ofs-ink-quiet);
   font: var(--ofs-text-micro);
   font-weight: var(--ofs-text-label-weight);
   line-height: var(--ofs-line-single);
@@ -245,7 +245,7 @@
 
 .ofs-locked-note {
   margin: var(--ofs-space-1) 0 0;
-  color: var(--ofs-ink-note);
+  color: var(--ofs-ink-quiet);
   font: var(--ofs-text-note);
   line-height: var(--ofs-size-mark-place);
 }
@@ -352,7 +352,7 @@
 
 .ofs-hold-beside {
   margin-inline-start: auto;
-  color: var(--ofs-ink-note);
+  color: var(--ofs-ink-quiet);
   font: var(--ofs-text-note);
   line-height: var(--ofs-line-single);
 }
@@ -376,7 +376,7 @@
   align-items: center;
   padding: var(--ofs-space-2) 0 0;
   border-top: var(--ofs-border-width) solid var(--ofs-line-quiet);
-  color: var(--ofs-ink-note);
+  color: var(--ofs-ink-quiet);
   font: var(--ofs-text-note);
   gap: var(--ofs-size-count-gap) var(--ofs-space-3);
   line-height: var(--ofs-line-single);
@@ -455,7 +455,7 @@
 }
 
 .ofs-composer-context {
-  color: var(--ofs-ink-note);
+  color: var(--ofs-ink-quiet);
   font: var(--ofs-text-note);
   line-height: var(--ofs-line-single);
 }
@@ -469,7 +469,7 @@
   border: 0;
   border-radius: var(--ofs-radius-sm);
   background: transparent;
-  color: var(--ofs-ink-note);
+  color: var(--ofs-ink-quiet);
   cursor: default;
   font: var(--ofs-text-body);
   line-height: var(--ofs-line-single);
@@ -491,7 +491,7 @@
   min-width: 0;
   flex: 1;
   padding: 0 var(--ofs-size-hint-gap);
-  color: var(--ofs-ink-note);
+  color: var(--ofs-ink-quiet);
   font: var(--ofs-text-micro);
   line-height: var(--ofs-line-single);
 }

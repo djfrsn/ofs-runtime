@@ -80,9 +80,10 @@ task itself.
 - **Enforce in code.** If the spec says a runtime must reject what it cannot enforce, reject it.
 - **Gates are for people.** Nothing an agent can call may answer a gate, cancel or retry a task.
   A gate may also be answered by a delegate a person declared (`ofs answer --as`,
-  [`docs/cli.md`](docs/cli.md#who-can-answer-a-gate)), through the CLI and nothing else.
-  `src/mcp` must not import `src/runtime/human.ts` or `src/runtime/delegate.ts` (a test checks
-  this).
+  [`docs/cli.md`](docs/cli.md#who-can-answer-a-gate)), and such a delegate may accept a changed
+  factory for a task, through the CLI and nothing else.
+  `src/mcp` must not import `src/runtime/human.ts`, `src/runtime/delegate.ts` or
+  `src/runtime/delegate-accept.ts` (a test checks this).
 - **No credentials.** The runtime never reads, stores or logs a credential value.
 - **Say what was run.** `docs/status.md` and the adapter table in the README list real results
   only. Mark anything not run as not run.

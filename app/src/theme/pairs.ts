@@ -70,6 +70,8 @@ export const PAIR_RULES: readonly PairRule[] = [
     colours: ["ink-inverse"],
     on: ["surface-ink", "tooltip", "heat-4", "heat-5"],
   },
+  // The first letter of the person's name on its tile.
+  { use: "text", colours: ["ink-inverse"], on: ["surface-avatar"] },
   // A primary button under the pointer, and pressed.
   { use: "text", colours: ["ink-inverse"], on: ["ink-800", "ink-700"] },
   // The pill of something merged: that state has no background of its own.
@@ -86,10 +88,11 @@ export const PAIR_RULES: readonly PairRule[] = [
   { use: "text", colours: ["status-fail"], on: ["status-fail-bg"] },
   { use: "text", colours: ["status-fail-ink"], on: ["status-fail-bg"] },
   { use: "text", colours: ["status-held-ink"], on: ["status-held-tile"] },
-  // What is said in passing, on every surface but a pressed one, where `ink-400` takes its place.
+  // What is said in passing (the quiet words of the sidebar too: a page that is not the one shown, a
+  // label, a note), on every surface but a pressed one, where `ink-400` takes its place.
   {
     use: "text",
-    colours: ["ink-note"],
+    colours: ["ink-quiet"],
     on: [
       "surface-window",
       "surface-card",
@@ -103,14 +106,14 @@ export const PAIR_RULES: readonly PairRule[] = [
   },
   {
     use: "mark",
-    colours: ["ink-hint"],
+    colours: ["ink-chevron"],
     on: ["surface-window", "surface-card"],
   },
   // A banner in a card: its words, its icon, the arrow at its end, and the link of the one that fails.
   { use: "text", colours: ["banner-fix-ink"], on: ["banner-fix-bg"] },
   {
     use: "mark",
-    colours: ["banner-fix-mark", "ink-500"],
+    colours: ["mark-blocked", "ink-500"],
     on: ["banner-fix-bg"],
   },
   {
@@ -118,11 +121,11 @@ export const PAIR_RULES: readonly PairRule[] = [
     colours: ["banner-fail-ink", "banner-fail-link"],
     on: ["banner-fail-bg"],
   },
-  { use: "mark", colours: ["banner-fail-mark"], on: ["banner-fail-bg"] },
+  { use: "mark", colours: ["mark-error"], on: ["banner-fail-bg"] },
   // The squares before the counts by state.
   {
     use: "mark",
-    colours: ["count-blocked", "count-fail"],
+    colours: ["mark-blocked", "mark-error"],
     on: ["surface-card"],
   },
   { use: "text", colours: ["status-warn-ink"], on: ["status-warn-bg"] },
@@ -135,13 +138,6 @@ export const PAIR_RULES: readonly PairRule[] = [
     colours: ["status-fail-mark"],
     on: ["surface-card", "surface-hover", "surface-active"],
   },
-  // The icon of a tile on its tint.
-  { use: "mark", colours: ["tile-1"], on: ["tile-1-wash"] },
-  { use: "mark", colours: ["tile-2"], on: ["tile-2-wash"] },
-  { use: "mark", colours: ["tile-3"], on: ["tile-3-wash"] },
-  { use: "mark", colours: ["tile-4"], on: ["tile-4-wash"] },
-  { use: "mark", colours: ["tile-5"], on: ["tile-5-wash"] },
-  { use: "mark", colours: ["tile-6"], on: ["tile-6-wash"] },
   { use: "mark", colours: ["status-fix"], on: ["status-fix-bg"] },
   { use: "text", colours: ["tour-head", "tour-body"], on: ["tour-bg"] },
   // Not text: in dark this has 4.22:1, and no ink of the design reaches 4.5:1 on this button. Its
@@ -178,6 +174,19 @@ export const PAIR_RULES: readonly PairRule[] = [
     colours: ["status-warn-ink"],
     on: ["surface-sidebar", "surface-hover", "surface-active"],
   },
+  // The sidebar's own marks: the chevron of a group, and what is wrong with a factory.
+  {
+    use: "mark",
+    colours: ["ink-chevron", "mark-blocked", "mark-error"],
+    on: ["surface-sidebar", "surface-hover", "surface-active"],
+  },
+  // The figure of a factory's tile, or the icon of a tile before a thing's name, on the ground of its hue.
+  { use: "mark", colours: ["tile-teal"], on: ["tile-teal-wash"] },
+  { use: "mark", colours: ["tile-sand"], on: ["tile-sand-wash"] },
+  { use: "mark", colours: ["tile-plum"], on: ["tile-plum-wash"] },
+  { use: "mark", colours: ["tile-slate"], on: ["tile-slate-wash"] },
+  { use: "mark", colours: ["tile-blue"], on: ["tile-blue-wash"] },
+  { use: "mark", colours: ["tile-rose"], on: ["tile-rose-wash"] },
   {
     use: "mark",
     colours: [

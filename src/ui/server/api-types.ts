@@ -1357,3 +1357,52 @@ export interface ThemesResponse {
   themes: ThemeEntry[];
   default: ThemeChoiceId;
 }
+
+/** A task that changed lately, as the frame of the new control room lists it. */
+export interface RecentTaskView {
+  factory: FactoryRefView;
+  id: string;
+  /** The ticket key of the task; absent when it carries none. */
+  ticket?: string;
+  /** The friendly name of the task (`ofs run --name`); absent when it carries none. */
+  name?: string;
+  /** First line of the request. */
+  title: string;
+  status: TaskStatus;
+  /** When the task's record last changed. */
+  changedAt: string;
+}
+
+/** `GET /api/frame`: what the frame of the new control room shows of this machine. */
+export interface FrameResponse {
+  now: string;
+  /** The version of the runtime that serves the page. */
+  version: string;
+  /**
+   * The person of this machine, as their events name them: `OFS_ACTOR`, else `actor.name` of the
+   * machine config, else the operating system's user name (docs/events.md).
+   */
+  actor: { name: string };
+  /** The tasks of every factory that changed last, newest first; four at most. */
+  recent: RecentTaskView[];
+}
+
+/** One registered factory, as its group in the sidebar needs it. */
+export interface FrameFactoryView {
+  id: string;
+  /**
+   * The branch the factory's files are read from: the one its `source` names, else the one
+   * checked out in its folder. Absent outside a git repository and on a detached HEAD.
+   */
+  branch?: string;
+  /** How many of the factory map's diagnostics are errors. */
+  errors: number;
+  /** `readiness.canRun` of the factory map. */
+  canRun: boolean;
+}
+
+/** `GET /api/frame/factories`: every registered factory, readable or not, in the registry's order. */
+export interface FrameFactoriesResponse {
+  now: string;
+  factories: FrameFactoryView[];
+}

@@ -28,7 +28,7 @@ import type {
 import type { UiContext } from "../context.js";
 import { HttpError, intParam } from "../http.js";
 import type { Route } from "../routes.js";
-import { answeredView } from "./inbox.js";
+import { answeredView } from "./answered.js";
 import { gateView, startOf } from "./overview.js";
 import { sendBlob, sendPage, SHA256 } from "./blobs.js";
 import { readEventBody } from "../event-body.js";

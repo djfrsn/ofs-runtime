@@ -171,7 +171,10 @@ describe("the design's sizes, in a window 1332 by 836", () => {
   ) =>
     on(`/workbench/shell?state=dashboard/${state}`, async (page) => {
       await page.setViewportSize({ width: 1332, height: 836 });
-      await page.getByRole("heading", { name: "Factories" }).waitFor();
+      await page
+        .locator("main")
+        .getByRole("heading", { name: "Factories" })
+        .waitFor();
       await settled(page);
       await page.screenshot({
         path: join(SHOTS, `next-dashboard-${state}-1332.png`),
@@ -267,8 +270,8 @@ async function onChanging(
     async (page) => {
       await page.locator(ROWS).first().waitFor();
       await expect
-        .poll(() => page.locator(".shell-live").innerText())
-        .toMatch(/Live/);
+        .poll(() => page.locator("main").innerText())
+        .toMatch(/Live · updated/);
       await settled(page);
       await body(page, () => {
         changed = true;

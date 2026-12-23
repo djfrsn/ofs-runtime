@@ -81,9 +81,10 @@ test("a page's code is loaded when the page is opened, and once", async () => {
     fireEvent.click(screen.getByRole("link", { name }));
     return pass();
   };
-  await follow(/^Tasks/);
-  await follow(/^Inbox/);
-  await follow(/^Tasks/);
+  // The sidebar's link of the factory leads to its tasks, and the Dashboard's away from them.
+  await follow(/^storefront/);
+  await follow(/^Dashboard/);
+  await follow(/^storefront/);
   expect(words()).toContain(`At ${SHOP}`);
   expect(load).toHaveBeenCalledTimes(1);
 });

@@ -2,6 +2,7 @@
  * What the workbench must draw: each section with every state of its component, by the state's label.
  * Written out here and not read from the app, so a state that is lost there is missed here.
  */
+import * as mine from "./sections-task.js";
 interface DrawnSection {
   id: string;
   surfaces: string[];
@@ -195,9 +196,8 @@ export const SECTIONS: DrawnSection[] = [
     states: [
       ...touched("row"),
       "row, where the reader is",
-      "row, count of 0",
       "row, count over 99",
-      "row, with nowhere to go",
+      "row, not built",
       "rail, something waits",
       "rail, nothing waits",
       "rail, something waits where the reader is",
@@ -242,14 +242,7 @@ export const SECTIONS: DrawnSection[] = [
   {
     id: "command",
     surfaces: EVERY,
-    states: [
-      ...touched("command"),
-      "copied",
-      "not copied",
-      "quiet",
-      "quiet, long text",
-      "long text",
-    ],
+    states: [...touched("command"), ...mine.COMMAND_OTHER],
   },
   {
     id: "stack",
@@ -290,12 +283,7 @@ export const SECTIONS: DrawnSection[] = [
     id: "text",
     surfaces: PAPER,
     states: [
-      "Plain",
-      "Figures",
-      "Lead",
-      "Note",
-      "Code",
-      "Hint",
+      ..."Plain Figures Lead Note Code Hint".split(" "),
       "Long text",
       "Long code",
       "No text",
@@ -437,30 +425,7 @@ export const SECTIONS: DrawnSection[] = [
     ],
     late: { part: ".ofs-chart-values", count: 4 },
   },
-  {
-    id: "record",
-    surfaces: PAPER,
-    states: [
-      "head",
-      "head, long text",
-      "request",
-      "facts in tabs",
-      "path",
-      "notice: failed",
-      "notice: quiet",
-      "card over the columns",
-    ],
-  },
-  {
-    id: "stage-list",
-    surfaces: PAPER,
-    states: ["every row", "a row from a plugin", "completed", "long text"],
-  },
-  {
-    id: "gate-card",
-    surfaces: PAPER,
-    states: ["gate", "gate, long text", "hold", "reply, switched off"],
-  },
+  ...mine.RECORD_SECTIONS,
   {
     id: "views",
     surfaces: ["window"],
@@ -483,15 +448,19 @@ export const SECTIONS: DrawnSection[] = [
     surfaces: ["window"],
     // Each leads to a page of its own; what is drawn there is `shell-states.test.ts`'s.
     states: [
-      "Runner alive",
-      "Runner not alive",
+      "Runner online",
+      "Runner offline",
       "Live",
       "Paused and retrying",
       "Never connected",
+      "At the Dashboard",
       "No factory",
       "One factory",
+      "Six factories",
       "Many factories",
-      "A factory with a very long name",
+      "A factory in each state",
+      "Long names",
+      "Nothing recent",
       "Counts of 0",
       "Counts of 1",
       "Counts over 99",
@@ -499,9 +468,10 @@ export const SECTIONS: DrawnSection[] = [
       "Several gates open at once",
       "Collapsed to a rail",
       "With the name of the actor",
-      "Without the name of the actor",
+      "A server that does not say who is here",
       "An address with no page",
       "With the page of a plugin",
+      "A factory with a plugin's view",
       "Not answered yet",
       "The server does not answer",
     ],
@@ -527,23 +497,4 @@ export const SECTIONS: DrawnSection[] = [
       "Unavailable",
     ],
   },
-  {
-    id: "task",
-    surfaces: ["window"],
-    states: [
-      "Waiting at a gate",
-      "Running",
-      "Queued: nothing has happened",
-      "Held: the factory changed",
-      "Failed",
-      "Cancelled",
-      "Failed, and marked resolved",
-      "Completed",
-      "Long names",
-      "A server that does not say everything",
-      "No such task",
-      "Loading",
-      "Unavailable",
-    ],
-  },
-];
+].concat(mine.TASK_SECTION);

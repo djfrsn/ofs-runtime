@@ -103,6 +103,7 @@ import {
   checkFactoryDigest,
   factoryDigest,
   factoryState,
+  recordContinued,
 } from "./factory-digest.js";
 import { reopenUnverifiedGate } from "./gate-check.js";
 import {
@@ -559,6 +560,7 @@ function checkFailure(
 export class Executor {
   readonly factory: EffectiveFactory;
   readonly store: Store;
+  private readonly options: ExecutorOptions;
   private readonly driver: AgentDriver;
   private readonly workspaces: WorkspaceProvider;
   private readonly graph: BlueprintIndex;
@@ -581,6 +583,7 @@ export class Executor {
   private steps = 0;
 
   constructor(options: ExecutorOptions) {
+    this.options = options;
     this.factory = options.factory;
     this.store = options.store;
     this.driver = options.driver;
@@ -719,8 +722,12 @@ export class Executor {
    * issued again).
    *
    * A task that already finished runs only the `x-ofs.finally` steps its end still owes (the
-   * crash rule): the steps of an end are part of reaching that end. When the factory's files are
-   * not the ones the task ran under, the steps left over are recorded as not run instead.
+   * crash rule): the steps of an end are part of reaching that end.
+   *
+   * When the factory's files are not the ones the task runs under and only closing work is left,
+   * that work runs under the task's own files, from the runtime's copy of them (`startedWith`).
+   * Without a copy an unfinished task is held, and the steps left over of a finished one are
+   * recorded as not run.
    *
    * `signals.stop` ends the run after the step that runs now; the task stays at that commit.
    */
@@ -729,14 +736,10 @@ export class Executor {
     const finished = TERMINAL_STATUSES.includes(initial.status);
     const work = await this.workLeft(taskId, finished);
     if (work === undefined) return this.outcome(taskId);
-    // The task runs under the factory it started with or one a person accepted (257). A
-    // finished task is past that question: it owes steps only under that same factory.
-    if (!finished)
-      await checkFactoryDigest(this.store, taskId, {
-        name: this.factory.name,
-        digest: this.digest,
-        fresh: this.freshDigest,
-      });
+    const own = finished
+      ? await this.stepsUnderOwnFiles(taskId, work.otherFiles)
+      : await this.checkFiles(taskId);
+    if (own !== undefined) return own.run(taskId, signals);
 
     this.runs += 1;
     const owner = `${this.runnerId}.${this.runs}`;
@@ -984,12 +987,71 @@ export class Executor {
   private async finallyUnderOtherFiles(
     taskId: string,
   ): Promise<OtherFiles | undefined> {
-    const from = factoryState(this.store, taskId).digest;
+    const { digest: from, continuedPast } = factoryState(this.store, taskId);
     if (from === undefined || from === this.digest) return undefined;
     const events = this.store.eventsOf(taskId, FINALLY_LOG_TYPES);
-    if (unrunSteps(events) === undefined) return undefined;
+    // A task that went on past a change may have died before the names of its steps were logged.
+    if (unrunSteps(events) === undefined && continuedPast === undefined)
+      return undefined;
     const to = (await this.freshDigest?.()) ?? this.digest;
     return to === from ? undefined : { from, to };
+  }
+
+  /**
+   * The task runs under the factory it started with or one that was accepted (257): a run on
+   * other files throws. Returns the executor to go on with when the files changed and only closing
+   * work is left, undefined when this one is right.
+   */
+  private async checkFiles(taskId: string): Promise<Executor | undefined> {
+    const own = await checkFactoryDigest(this.store, taskId, {
+      name: this.factory.name,
+      digest: this.digest,
+      fresh: this.freshDigest,
+      closing: async (digest) => {
+        const { onlyClosingLeft } = await import("./closing.js");
+        const kept = await this.kept(digest);
+        return kept !== undefined && onlyClosingLeft(this.store, taskId, kept);
+      },
+    });
+    return own === undefined ? undefined : this.startedWith(own);
+  }
+
+  /**
+   * For a finished task that still owes steps while the factory's files are others: the executor
+   * of its own files, which runs them, and the event that says so. Undefined without a copy.
+   */
+  private async stepsUnderOwnFiles(
+    taskId: string,
+    otherFiles: OtherFiles | undefined,
+  ): Promise<Executor | undefined> {
+    if (otherFiles === undefined) return undefined;
+    const own = await this.startedWith(otherFiles.from);
+    if (own?.finallyPending(taskId))
+      recordContinued(this.store, taskId, this.factory.name, otherFiles);
+    return own;
+  }
+
+  /** The runtime's copy of the files with this digest. Its reader is loaded here: few runs need it. */
+  private async kept(digest: string): Promise<EffectiveFactory | undefined> {
+    const { keptFactory } = await import("./factory-copy.js");
+    return keptFactory(this.store, digest, this.factory);
+  }
+
+  /**
+   * An executor of the files with this digest, from the runtime's copy of them; undefined without
+   * one. For closing work only, which takes no turn: this machine's roles are not applied to it.
+   */
+  private async startedWith(digest: string): Promise<Executor | undefined> {
+    const factory = await this.kept(digest);
+    if (factory === undefined) return undefined;
+    const options: ExecutorOptions = {
+      ...this.options,
+      factory,
+      factoryDigest: digest,
+    };
+    delete options.freshDigest;
+    delete options.roles;
+    return new Executor(options);
   }
 
   /** The factory's `x-ofs.finally` steps; an empty list when it declares none. */

@@ -3,7 +3,11 @@
  * store, agent driver, workspaces and executor. One `Runtime` serves every factory on the
  * machine; each factory keeps its own store, sessions and workspaces.
  */
-import { factoryDigest, factorySource } from "../exec/factory-digest.js";
+import {
+  factoryDigest,
+  factorySource,
+  keepFactory,
+} from "../exec/factory-digest.js";
 import { ofsHome } from "../exec/home.js";
 import { Store, type StoreOptions } from "../exec/store.js";
 import { resolveAdapters, type AdapterConfig } from "../harness/adapters.js";
@@ -219,16 +223,14 @@ export class Runtime {
     return pool.get(key) ?? pool.newest(key, this.build(entry, from));
   }
 
-  /**
-   * The digest of the factory's files as they are now, validation only and no driver: from the
-   * source of the task `taskId`, or the source a new task would read.
-   */
+  /** The digest of the factory's files now (the source of `taskId`, or a new task's), with a copy kept; builds no driver. */
   async freshDigest(
     entry: RegisteredFactory,
     taskId?: string,
   ): Promise<string> {
     const read = await this.source(entry, taskId, { withState: false });
-    return factoryDigest((await this.load(entry, read)).validated);
+    const { validated } = await this.load(entry, read);
+    return keepFactory(this.store(entry), validated);
   }
 
   /**
@@ -452,8 +454,8 @@ export class Runtime {
     });
     const runtimeOptions: FactoryRuntimeOptions = {
       executorClass: (await import("../exec/executor.js")).Executor,
-      // The factory's own files, before this machine's roles: the machine config is not in it.
-      digest: factoryDigest(validated),
+      // The factory's own files, before this machine's roles, with a copy for their closing work.
+      digest: keepFactory(store, validated),
       // Read again from the same source: the working tree, or the same commit (414).
       fresh: async () =>
         factoryDigest((await this.load(entry, read)).validated),

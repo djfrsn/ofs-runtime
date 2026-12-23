@@ -5,10 +5,11 @@
  * (via `continueTask`/`Executor.run`, see `runnable` in `src/runtime/run.ts`) already does this;
  * `ofs resume`'s CLI layer used to return early for every terminal task before checking.
  */
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { Executor } from "../../src/exec/executor.js";
+import { factoryState } from "../../src/exec/factory-digest.js";
 import { FakeAgent, reply, scriptTable } from "../../src/exec/fake-agent.js";
 import { taskWorkspacePath, type FactoryPaths } from "../../src/exec/home.js";
 import { Store } from "../../src/exec/store.js";
@@ -207,16 +208,58 @@ async function stoppedAfterFirst(env: NodeJS.ProcessEnv): Promise<string> {
   }
 }
 
+/** The state store of the one registered factory. */
+function openStore(env: NodeJS.ProcessEnv): Store {
+  const entry = present(readConfig(env).factories[0], "the factory");
+  return Store.open({ name: entry.name, root: entry.path }, { env });
+}
+
 describe("steps a stop left to the next process, under changed factory files", () => {
-  // The names of the steps come from the log: the changed files may not declare them any more.
-  it.each([
-    ["still declare the step", (y: string) => y.replace("Do the work", "Do")],
+  const changes: [string, (yaml: string) => string][] = [
+    ["still declare the step", (y) => y.replace("Do the work", "Do")],
     [
       "declare no steps",
-      (y: string) => y.replace(/ {2}x-ofs:[\s\S]*(?= {2}stages:)/, ""),
+      (y) => y.replace(/ {2}x-ofs:[\s\S]*(?= {2}stages:)/, ""),
     ],
-  ])(
-    "are recorded once as not run, and shown, when the files %s",
+  ];
+
+  it.each(changes)(
+    "run under the files the task ran under, with one event, when the files %s",
+    async (_files, change) => {
+      const home = temp("home");
+      const factory = temp("factory");
+      writeFinallyFactory(factory);
+      const env = { ...process.env, OFS_HOME: home };
+      await registerFactory(factory, { env });
+      const taskId = await stoppedAfterFirst(env);
+      const file = join(factory, "factory.yaml");
+      writeFileSync(file, change(readFileSync(file, "utf8")));
+      for (let i = 0; i < 2; i += 1) {
+        const started = await cli(["start", "--drain"], {
+          home,
+          driverFactory: fakeDrivers().factory,
+        });
+        expect(started.code, started.err).toBe(0);
+      }
+
+      const store = openStore(env);
+      try {
+        expect(order(store.paths, taskId)).toEqual(["first", "second"]);
+        expect(store.eventsOf(taskId, ["finally.not_run"])).toEqual([]);
+        const went = store.eventsOf(taskId, ["factory.continued"]);
+        expect(went).toHaveLength(1);
+        const { from, to } = present(went[0], "the event").payload;
+        expect(from).toBe(factoryState(store, taskId).digest);
+        expect(to).not.toBe(from);
+      } finally {
+        store.close();
+      }
+    },
+  );
+
+  // The names of the steps come from the log: the changed files may not declare them any more.
+  it.each(changes)(
+    "are recorded once as not run, and shown, without a copy of the task's files, when the files %s",
     async (_files, change) => {
       const home = temp("home");
       const factory = temp("factory");
@@ -229,6 +272,11 @@ describe("steps a stop left to the next process, under changed factory files", (
       const changed = change(original);
       expect(changed).not.toBe(original);
       writeFileSync(file, changed);
+      // A task last run by a version that kept no copies has none.
+      const before = openStore(env);
+      const { digest } = factoryState(before, taskId);
+      rmSync(join(before.blobDir, present(digest, "the task's digest")));
+      before.close();
 
       const run = async (...args: string[]): Promise<string> => {
         const done = await cli(args, {

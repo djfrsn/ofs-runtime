@@ -41,7 +41,7 @@
   padding: 0 var(--ofs-space-2);
   margin: 0 calc(-1 * var(--ofs-space-2));
   border-radius: var(--ofs-radius-md);
-  color: var(--ofs-ink-note);
+  color: var(--ofs-ink-quiet);
   font: var(--ofs-text-note);
   font-variant-numeric: var(--ofs-numeric-in-place);
   gap: var(--ofs-space-3);

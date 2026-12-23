@@ -46,15 +46,36 @@ interface FactoryChangedPayload {
   reason: string;
 }
 
-/** A person accepted the factory as its files are now for this task (`ofs accept`). */
+/**
+ * A process found the factory's files changed while the task had only closing work left, and the
+ * task went on under the files it started with. Written once per new digest.
+ */
+interface FactoryContinuedPayload {
+  /** The digest the task runs under, and went on under. */
+  from: string;
+  /** The digest of the factory as its files are now, in the process that found it. */
+  to: string;
+  /** One sentence for a person: what changed, and why the task was not held. */
+  reason: string;
+}
+
+/**
+ * The factory as its files are now was accepted for this task (`ofs accept`): by a person, or by
+ * a delegate one declared (`--as`).
+ */
 interface FactoryAcceptedPayload {
   /** The digest the task ran under; absent for a task that had none recorded. */
   from?: string;
   /** The digest accepted: the task runs under it from now on. */
   digest: string;
+  /** `human` for a person, `delegate` for a delegate of one. */
   by: string;
   channel: string;
   interactive?: boolean;
+  /** The delegate that accepted, when `by` is `delegate`. */
+  delegate?: string;
+  /** The entry of the delegate's `accept` list that allowed it, as declared. */
+  rule?: { factory: string };
   actor?: Actor;
 }
 
@@ -79,5 +100,6 @@ export interface HoldPayloadMap {
   "gate.reopened": GateReopenedPayload;
   "factory.digest_recorded": FactoryDigestRecordedPayload;
   "factory.changed": FactoryChangedPayload;
+  "factory.continued": FactoryContinuedPayload;
   "factory.accepted": FactoryAcceptedPayload;
 }

@@ -52,7 +52,7 @@
   display: inline-flex;
   align-items: center;
   border-radius: var(--ofs-radius-sm);
-  color: var(--ofs-ink-note);
+  color: var(--ofs-ink-quiet);
   cursor: pointer;
   font: var(--ofs-text-secondary);
   gap: calc(var(--ofs-space-2) - var(--ofs-border-width));
@@ -135,7 +135,7 @@
 }
 
 .ofs-record-facts {
-  color: var(--ofs-ink-note);
+  color: var(--ofs-ink-quiet);
   font: var(--ofs-text-note);
   line-height: var(--ofs-line-single);
 }
@@ -192,7 +192,7 @@
   border: 0;
   border-bottom: var(--ofs-border-tab) solid transparent;
   background: transparent;
-  color: var(--ofs-ink-note);
+  color: var(--ofs-ink-quiet);
   cursor: pointer;
   font: var(--ofs-text-label);
   line-height: var(--ofs-line-single);
@@ -230,7 +230,7 @@
 .ofs-fact-row > dt {
   width: var(--ofs-size-record-label);
   flex: none;
-  color: var(--ofs-ink-note);
+  color: var(--ofs-ink-quiet);
 }
 
 .ofs-fact-row > dd {
@@ -247,7 +247,7 @@
 }
 
 .ofs-fact-note {
-  color: var(--ofs-ink-note);
+  color: var(--ofs-ink-quiet);
 }
 
 /* A path: a dot for each step, and the step the record is at with a ring in its state's colour. */
@@ -282,7 +282,7 @@
 }
 
 .ofs-path > li[data-state="ahead"] {
-  color: var(--ofs-ink-note);
+  color: var(--ofs-ink-quiet);
 }
 
 .ofs-path-dot {
