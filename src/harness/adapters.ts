@@ -9,7 +9,7 @@ import { createRequire } from "node:module";
 import { delimiter, dirname, isAbsolute, join } from "node:path";
 import { z } from "zod";
 import type { Diagnostic, JsonObject } from "../model/types.js";
-import { DEFAULT_BILLING_KEYS, DEFAULT_HARNESS_VARIABLE } from "./env.js";
+import { DEFAULT_BILLING_KEYS, HARNESS_LIST_VARIABLE } from "./env.js";
 
 interface McpTransportSupport {
   stdio: boolean;
@@ -54,6 +54,8 @@ export interface AdapterConfig {
    * credential is used instead of API credit. Empty to keep them (opt-out).
    */
   stripEnv: string[];
+  /** The machine config set `stripEnv` itself: the list is applied as written (`stripFor`). */
+  stripEnvSet?: true;
   capabilities: AdapterCapabilities;
   modelVia: SettingRoute;
   reasoningVia: SettingRoute;
@@ -245,9 +247,12 @@ export function otherAgentHint(
   failed: string,
   adapters: Readonly<Record<string, AdapterConfig>>,
   at: { env: NodeJS.ProcessEnv; home: string },
-  source: string,
+  chosen: { type: string; source: string },
 ): string {
-  // A person who named the agent in the environment knows which one it is.
+  const { source } = chosen;
+  // Only for the harness the runtime chose, and not when a variable of the person's named it:
+  // they know which agent it is.
+  if (chosen.type !== failed) return "";
   if (source !== "default" && source !== "configured") return "";
   const installed = Object.entries(adapters)
     .filter(
@@ -261,13 +266,13 @@ export function otherAgentHint(
     .toSorted((a, b) => a.localeCompare(b));
   const first = installed[0];
   if (first === undefined) return "";
-  const line = `${DEFAULT_HARNESS_VARIABLE}=${first} in ${join(at.home, ".env")}`;
+  const where = join(at.home, ".env");
   // A config an older `ofs register` wrote names `claude-code` itself, and the config wins.
   const how =
     source === "configured"
-      ? `set \`defaultHarness: ${first}\` in the machine config, or remove that line and write ${line}`
-      : `write ${line}`;
-  return `\n  one signed-in agent is enough, and ${installed.join(" and ")} ${installed.length === 1 ? "is" : "are"} installed here: to use ${installed.length === 1 ? "it" : first}, ${how} (docs/config.md)`;
+      ? `set \`defaultHarness: ${first}\` in the machine config, or remove that line and write ${HARNESS_LIST_VARIABLE}=${installed.join(",")} in ${where}`
+      : `write ${HARNESS_LIST_VARIABLE}=${installed.join(",")} in ${where}`;
+  return `\n  one signed-in agent is enough, and ${installed.join(" and ")} ${installed.length === 1 ? "is" : "are"} installed here: ${how} (the agents you are signed in to, the first makes the change; docs/config.md)`;
 }
 
 // ---------------------------------------------------------------------------
@@ -382,6 +387,7 @@ function mergeAdapter(
   };
   const mode = over.mode ?? base.mode;
   if (mode !== undefined) merged.mode = mode;
+  if (over.stripEnv !== undefined) merged.stripEnvSet = true;
   return merged;
 }
 

@@ -19,7 +19,11 @@ import { checkIdentities } from "../../identity/doctor.js";
 import { machineIdentities } from "../../identity/machine.js";
 import type { IdentityScope } from "../../identity/tokens.js";
 import { identitiesUsed } from "../../identity/uses.js";
-import { harnessProblem, harnessText } from "../../harness/env.js";
+import {
+  credentialText,
+  harnessProblem,
+  harnessText,
+} from "../../harness/env.js";
 import { describeError } from "../../harness/errors.js";
 import { listAdapterModels } from "../../harness/models.js";
 import { roleAdapters } from "../../review/roles.js";
@@ -307,7 +311,8 @@ function checkAdapters(
     a.localeCompare(b),
   )) {
     const { found, what } = locateAdapter(adapter, runtime.env);
-    if (found) add("ok", `adapter ${type}`, what);
+    const paid = credentialText(type, adapter, runtime.env);
+    if (found) add("ok", `adapter ${type}`, `${what}${paid}`);
     else
       add(
         used.has(type) ? "fail" : "warn",
@@ -372,7 +377,6 @@ async function checkSessions(
 ): Promise<SessionCheck[]> {
   const { adapters } = resolveAdapters(config.adapters);
   const wanted = new Set([...used, ...roleAdapters(config.roles ?? {})]);
-  const { source } = config.harness;
   const results: SessionCheck[] = [];
   for (const type of [...wanted].toSorted((a, b) => a.localeCompare(b))) {
     const adapter = adapters[type];
@@ -384,10 +388,7 @@ async function checkSessions(
         adapter,
         {
           used: used.has(type),
-          hint:
-            type === config.harness.type
-              ? otherAgentHint(type, adapters, runtime, source)
-              : "",
+          hint: otherAgentHint(type, adapters, runtime, config.harness),
         },
         add,
       ),

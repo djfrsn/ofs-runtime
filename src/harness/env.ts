@@ -9,6 +9,7 @@
  * authenticates against it, which travel together (`CREDENTIAL_PAIRS`). The runtime never reads
  * or logs values.
  */
+import { ENV_FILE_NAMES } from "../exec/home.js";
 
 /** API keys that bill API credit. The default strip list when an adapter does not name its own. */
 export const DEFAULT_BILLING_KEYS: readonly string[] = [
@@ -106,7 +107,7 @@ export function buildAgentEnv(
 const HARNESS_ORDER: readonly string[] = ["claude-code", "codex", "opencode"];
 
 /** Names the harness in the environment (or the home's env file); `defaultHarness` in the machine config wins over it. */
-export const DEFAULT_HARNESS_VARIABLE = "OFS_DEFAULT_HARNESS";
+const DEFAULT_HARNESS_VARIABLE = "OFS_DEFAULT_HARNESS";
 
 /**
  * The variables that say an agent is set up, per built-in harness: the ones its program reads a
@@ -203,10 +204,78 @@ export interface HarnessChoice {
 
 /** What the choice asks of a harness's adapter on this machine. */
 export interface HarnessProgram {
-  /** Its `stripEnv`: a variable that is removed before the agent starts does not set the agent up. */
+  /** Whether this machine has an adapter of that name. */
+  known: boolean;
+  /** What is removed before the agent starts (`stripFor`): such a variable does not set the agent up. */
   strip: readonly string[];
-  /** Why its program cannot be started here; nothing when it can. Asked only when a variable names the harness. */
+  /** Why its program cannot be started here; nothing when it can. Asked only when something names the harness. */
   missing: () => string | undefined;
+}
+
+/**
+ * The agents a person has, by name and separated by commas (`OFS_HARNESSES=claude-code,codex`):
+ * the way to name an agent that is signed in by its own login, which no variable shows
+ * (D-harness-gaps-1). Each counts as set up when its program is here, in the listed order.
+ */
+export const HARNESS_LIST_VARIABLE = "OFS_HARNESSES";
+
+/** The credential a provider's key gives way to when both are set, per key. */
+const PREFERRED_OVER = new Map<string, readonly string[]>([
+  ["ANTHROPIC_API_KEY", ["CLAUDE_CODE_OAUTH_TOKEN"]],
+  ["ANTHROPIC_AUTH_TOKEN", ["CLAUDE_CODE_OAUTH_TOKEN"]],
+  ["OPENAI_API_KEY", ["CODEX_API_KEY"]],
+]);
+
+/**
+ * What is removed from one adapter's environment (D-harness-gaps-2). Keys are stripped so that
+ * a subscription sign-in is used and not metered API credit. One case is left out: a key the
+ * person wrote in the home's env file, with no other credential of that agent in the
+ * environment, is the credential they chose, so it is kept. A key that is only in the shell is
+ * stripped as before (an agent's own login is a file the runtime cannot see, and a key left in
+ * a shell must not start billing), and a `stripEnv` the machine config sets is applied as written.
+ */
+export function stripFor(
+  adapter: { stripEnv: readonly string[]; stripEnvSet?: true },
+  env: NodeJS.ProcessEnv,
+): string[] {
+  if (adapter.stripEnvSet) return [...adapter.stripEnv];
+  const written = (env[ENV_FILE_NAMES] ?? "").split(",");
+  return adapter.stripEnv.filter((name) => {
+    const chosen =
+      written.includes(name) &&
+      isSet(env, name) &&
+      !(PREFERRED_OVER.get(name) ?? []).some((other) => isSet(env, other));
+    return !chosen;
+  });
+}
+
+/**
+ * The credential a built-in agent will use, for `ofs doctor`: the variable's name, never a
+ * value, said plainly when it is a key that is billed by use. Empty for any other adapter.
+ */
+export function credentialText(
+  type: string,
+  adapter: Parameters<typeof stripFor>[0],
+  env: NodeJS.ProcessEnv,
+): string {
+  const strip = stripFor(adapter, env);
+  const names = (SET_UP_BY.get(type) ?? []).filter(
+    (name) => !name.startsWith("OFS_") && isSet(env, name),
+  );
+  if (!SET_UP_BY.has(type) || NEEDS_MODEL.includes(type)) return "";
+  const used = names.find((name) => !strip.includes(name));
+  const dropped = names.filter((name) => strip.includes(name));
+  const how =
+    used === undefined
+      ? "the agent's own sign-in (no variable is passed)"
+      : PREFERRED_OVER.has(used) || used.endsWith("_API_KEY")
+        ? `${used}, an API key: metered billing, not a subscription`
+        : used;
+  const not =
+    dropped.length > 0
+      ? `; ${dropped.join(", ")} set and not passed to the agent`
+      : "";
+  return `; credential: ${how}${not}`;
 }
 
 /** The models of a harness's roles: the one its variable names for all of them, else the table's. */
@@ -225,6 +294,31 @@ function noModel(type: string, env: NodeJS.ProcessEnv): string | undefined {
   return `${modelVariable(type)} names no model, and ${type} has no default one`;
 }
 
+/** The agents `OFS_HARNESSES` names: the ones that can be used, the ones that cannot and why, and a name that is no adapter. */
+function listedHarnesses(
+  env: NodeJS.ProcessEnv,
+  programOf: (type: string) => HarnessProgram,
+) {
+  const by = HARNESS_LIST_VARIABLE;
+  const names = (env[by] ?? "")
+    .split(",")
+    .map((name) => name.trim())
+    .filter((name, at, all) => name !== "" && all.indexOf(name) === at);
+  const usable: Array<{ type: string; by: string }> = [];
+  const passedOver: string[] = [];
+  const unknown = names.filter((type) => !programOf(type).known);
+  for (const type of names.filter((name) => !unknown.includes(name))) {
+    const why = programOf(type).missing() ?? noModel(type, env);
+    if (why === undefined) usable.push({ type, by });
+    else passedOver.push(`${type}: ${by} names it, but ${why}`);
+  }
+  const problem =
+    unknown.length > 0
+      ? `${by} names ${unknown.join(", ")}, which is no adapter of this machine`
+      : undefined;
+  return { names, usable, passedOver, problem };
+}
+
 /**
  * Chooses the harness (decision D-harness-detect-1). The first harness a variable names is the
  * choice whatever else is true of it, so a key never sends the work to an agent nobody named:
@@ -236,13 +330,19 @@ export function chooseHarness(
   env: NodeJS.ProcessEnv,
   programOf: (type: string) => HarnessProgram,
 ): HarnessChoice {
-  const detected = HARNESS_ORDER.flatMap((type) => {
+  const list = listedHarnesses(env, programOf);
+  const byVariable = HARNESS_ORDER.flatMap((type) => {
     const { strip } = programOf(type);
     const by = (SET_UP_BY.get(type) ?? []).find(
       (name) => !strip.includes(name) && isSet(env, name),
     );
     return by === undefined ? [] : [{ type, by }];
   });
+  // The list first, in its own order; then what a variable names and the list does not.
+  const detected = [
+    ...list.usable,
+    ...byVariable.filter((d) => !list.names.includes(d.type)),
+  ];
   const named = (env[DEFAULT_HARNESS_VARIABLE] ?? "").trim();
   const first = detected[0];
   const chosen: Pick<HarnessChoice, "type" | "source" | "by"> =
@@ -254,7 +354,7 @@ export function chooseHarness(
           ? { type: first.type, source: "detected", by: first.by }
           : { type: HARNESS_ORDER[0] ?? "claude-code", source: "default" };
   const setUp = [chosen.type];
-  const passedOver: string[] = [];
+  const passedOver = [...list.passedOver];
   for (const { type, by } of detected) {
     if (type === chosen.type) continue;
     const why = programOf(type).missing() ?? noModel(type, env);
@@ -266,7 +366,8 @@ export function chooseHarness(
   const choice: HarnessChoice = { ...chosen, setUp, passedOver, models };
   // A config that names the harness is a person's own: their factory or roles name the model.
   const problem =
-    chosen.source === "configured" ? undefined : noModel(chosen.type, env);
+    list.problem ??
+    (chosen.source === "configured" ? undefined : noModel(chosen.type, env));
   if (problem !== undefined) choice.problem = problem;
   return choice;
 }
@@ -296,6 +397,8 @@ export function defaultRole(
 export function harnessVariables(): string[] {
   return [
     DEFAULT_HARNESS_VARIABLE,
+    HARNESS_LIST_VARIABLE,
+    ENV_FILE_NAMES,
     ...[...SET_UP_BY.values()].flat(),
     ...HARNESS_ORDER.map(modelVariable),
   ];

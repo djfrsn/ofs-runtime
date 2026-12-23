@@ -26,6 +26,7 @@ import { locateAdapter, resolveAdapters } from "../harness/adapters.js";
 import {
   chooseHarness,
   harnessToWrite,
+  stripFor,
   type HarnessChoice,
 } from "../harness/env.js";
 import {
@@ -268,7 +269,8 @@ function withHarness(
       const at = adapter ? locateAdapter(adapter, env) : undefined;
       return at?.found === false ? at.what : undefined;
     };
-    return { strip: adapter?.stripEnv ?? [], missing };
+    const strip = adapter ? stripFor(adapter, env) : [];
+    return { known: adapter !== undefined, strip, missing };
   });
   return { ...config, defaultHarness: harness.type, harness };
 }

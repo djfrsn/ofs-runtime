@@ -242,9 +242,14 @@ The choice, first match wins:
 
 1. `defaultHarness` in this file.
 2. `OFS_DEFAULT_HARNESS=<adapter>` in the environment.
-3. The first agent, in the order `claude-code`, `codex`, `opencode`, that one of its variables
-   names (set and not empty).
-4. `claude-code`, as before there was a choice: the agent a person signed in to with its own
+3. The first agent of `OFS_HARNESSES` whose program is on this machine. The variable lists the
+   agents you have, by name and separated by commas (`OFS_HARNESSES=claude-code,codex`), and is
+   how an agent you signed in to with its own login is named, since no variable shows a login.
+   The first makes the change and the next reviews it. A name that is no adapter fails
+   `ofs doctor` (decision D-harness-gaps-1).
+4. The first agent, in the order `claude-code`, `codex`, `opencode`, that one of its variables
+   names (set and not empty). Such an agent that the list does not hold comes after the list.
+5. `claude-code`, as before there was a choice: the agent a person signed in to with its own
    login needs no variable.
 
 | Agent | Named when one of these is set | Its model variable |
@@ -258,8 +263,7 @@ The choice, first match wins:
   ([`harness.md`](harness.md#signing-in)), and neither does a switch set to `0` or `false`.
 - No session is opened to choose. The choice is made by every command, and a session costs a
   process and seconds; `ofs doctor` opens the sessions and says whether the chosen agent is
-  signed in. So an agent you signed in to with its own login, other than Claude Code, is named
-  with `OFS_DEFAULT_HARNESS`.
+  signed in. So agents you signed in to with their own logins are listed in `OFS_HARNESSES`.
 - The first agent a variable names is the choice even when its program is not installed:
   `ofs doctor` then fails on that program, and the work is not moved to an agent you did not
   name. A further agent counts as set up only when its program is here (it would be given the
@@ -332,13 +336,28 @@ holds is never replaced, and `OFS_HOME` is never read from the file. The runtime
 log or record a value from it. Keep the file readable by you alone (`chmod 600`): the runtime
 does not change its mode.
 
+**An API key written here.** An adapter's `stripEnv` removes the provider's API keys from the
+agent's environment so that a subscription sign-in is used and not credit billed by use
+([`harness.md`](harness.md#environment)). One case is left out (decision D-harness-gaps-2): a
+key written in this file, with no other credential of that agent set (`CLAUDE_CODE_OAUTH_TOKEN`
+for `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN`, `CODEX_API_KEY` for `OPENAI_API_KEY`), is the
+credential you chose: it is kept, it sets the agent up, and `ofs doctor` says on the adapter's
+line `credential: ANTHROPIC_API_KEY, an API key: metered billing, not a subscription`. With a
+subscription token set too, the key is removed as before and doctor says which is used. A key
+that is only in your shell is removed as before, because an agent's own login is a file the
+runtime cannot see and a key left in a shell must never start billing. A `stripEnv` the machine
+config sets is applied as written. The names the file holds (never a value) are passed on in
+`OFS_ENV_FILE_NAMES`, which is how this rule knows a key was written here.
+
 ```sh
 # ~/.ofs/.env, one of:
 CLAUDE_CODE_OAUTH_TOKEN=...     # Claude Code, from `claude setup-token`
 CODEX_API_KEY=...               # Codex
 OFS_USE_OPENCODE=1              # OpenCode, with the model you serve:
 OFS_OPENCODE_MODEL=...          #   a name from `ofs models opencode`
-OFS_DEFAULT_HARNESS=codex       # an agent signed in with its own login, or to choose among several
+OFS_HARNESSES=claude-code,codex # agents signed in with their own logins: the first makes the change
+OFS_DEFAULT_HARNESS=codex       # to choose among several, whatever their order
+ANTHROPIC_API_KEY=...           # an API key as the only credential: kept for the agent, billed by use
 ```
 
 ## Where a factory is read from

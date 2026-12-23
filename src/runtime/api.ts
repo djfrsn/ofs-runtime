@@ -334,6 +334,15 @@ function refuseStart(prepared: FactoryRuntime, options: StartOptions): void {
   if (criteria !== undefined) throw new LookupError(criteria);
 }
 
+/** A factory that delivers needs `gh` before its task exists (D-harness-detect-3). */
+function refuseWithoutTools(runtime: Runtime, prepared: FactoryRuntime): void {
+  const noTool = deliveryToolRefusal(prepared.effective, {
+    parent: runtime.env,
+    pass: runtime.config().commands.env.pass,
+  });
+  if (noTool !== undefined) throw new LookupError(noTool);
+}
+
 /** The harness this machine chose and why, recorded once so a run on an agent nobody named can be explained. */
 function chosenHarness(runtime: Runtime) {
   const { type, source, by } = runtime.config().harness;
@@ -348,11 +357,7 @@ async function startOn(
 ): Promise<StartResult> {
   const { entry } = prepared;
   refuseStart(prepared, options);
-  const noTool = deliveryToolRefusal(prepared.effective, {
-    parent: runtime.env,
-    pass: runtime.config().commands.env.pass,
-  });
-  if (noTool !== undefined) throw new LookupError(noTool);
+  refuseWithoutTools(runtime, prepared);
   const createOptions: NonNullable<
     Parameters<typeof prepared.executor.createTask>[1]
   > = { factorySource };

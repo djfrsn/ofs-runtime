@@ -29,6 +29,9 @@ const ENV_LINE = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/;
  * that is not `NAME=value` is skipped. Nothing is expanded. The values go where the environment
  * goes (to the agents) and nowhere else: never to a log, an event or a message.
  */
+/** Set by `withEnvFile`: the names the home's env file holds, separated by commas. */
+export const ENV_FILE_NAMES = "OFS_ENV_FILE_NAMES";
+
 export function withEnvFile(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   let text: string;
   try {
@@ -37,14 +40,18 @@ export function withEnvFile(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
     return env;
   }
   const out: NodeJS.ProcessEnv = { ...env };
+  const names: string[] = [];
   for (const line of text.split(/\r?\n/)) {
     const [, name, raw] = ENV_LINE.exec(line) ?? [];
     if (name === undefined || raw === undefined || name === "OFS_HOME")
       continue;
+    names.push(name);
     if (env[name] !== undefined) continue;
     const quoted = /^(["'])(.*)\1$/.exec(raw);
     out[name] = quoted?.[2] ?? raw;
   }
+  // The names the file holds, never a value: a key a person wrote there is theirs on purpose.
+  out[ENV_FILE_NAMES] = names.join(",");
   return out;
 }
 

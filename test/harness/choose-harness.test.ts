@@ -28,6 +28,7 @@ const temp = useTemp();
 
 /** The built-in presets' `stripEnv`, as a machine with no adapter override has them. */
 const here = (type: string) => ({
+  known: builtinAdapters()[type] !== undefined,
   strip: builtinAdapters()[type]?.stripEnv ?? [],
   missing: () => undefined,
 });
@@ -46,6 +47,7 @@ const OPENCODE = { OFS_USE_OPENCODE: "1", OFS_OPENCODE_MODEL: LOCAL };
 
 /** A machine with every program but Codex's. */
 const withoutCodex = (type: string) => ({
+  known: true,
   strip: [],
   missing: () => (type === "codex" ? "codex-acp not found on PATH" : undefined),
 });
@@ -143,6 +145,7 @@ describe("chooseHarness", () => {
     // A machine that keeps the key (`stripEnv: false`) is set up by it.
     expect(
       chooseHarness(undefined, { OPENAI_API_KEY: "x" }, () => ({
+        known: true,
         strip: [],
         missing: () => undefined,
       })),
@@ -170,6 +173,49 @@ describe("chooseHarness", () => {
     expect(choose({ OFS_CLAUDE_CODE_MODEL: "opus" }).models).toEqual({
       "claude-code": opus,
     });
+  });
+});
+
+describe("OFS_HARNESSES", () => {
+  it("names the agents a person has, in their order, each set up when its program is here", () => {
+    expect(choose({ OFS_HARNESSES: "claude-code, codex" })).toMatchObject({
+      type: "claude-code",
+      source: "detected",
+      by: "OFS_HARNESSES",
+      setUp: ["claude-code", "codex"],
+    });
+    expect(choose({ OFS_HARNESSES: "codex,claude-code" }).type).toBe("codex");
+    // An agent a variable names and the list does not comes after the list.
+    expect(
+      choose({ OFS_HARNESSES: "codex", CLAUDE_CODE_OAUTH_TOKEN: "x" }).setUp,
+    ).toEqual(["codex", "claude-code"]);
+    // OFS_DEFAULT_HARNESS still says which one makes the change.
+    expect(
+      choose({
+        OFS_HARNESSES: "claude-code,codex",
+        OFS_DEFAULT_HARNESS: "codex",
+      }).setUp,
+    ).toEqual(["codex", "claude-code"]);
+  });
+
+  it("passes over a listed agent whose program is missing, and fails on a name that is no adapter", () => {
+    const choice = chooseHarness(
+      undefined,
+      { OFS_HARNESSES: "codex,claude-code" },
+      withoutCodex,
+    );
+    expect(choice).toMatchObject({
+      type: "claude-code",
+      setUp: ["claude-code"],
+      passedOver: [
+        "codex: OFS_HARNESSES names it, but codex-acp not found on PATH",
+      ],
+    });
+    const typo = choose({ OFS_HARNESSES: "claude-code,codx" });
+    expect(typo.type).toBe("claude-code");
+    expect(harnessProblem(typo, ["claude-code"])).toBe(
+      "OFS_HARNESSES names codx, which is no adapter of this machine",
+    );
   });
 });
 
@@ -332,6 +378,8 @@ describe("withEnvFile", () => {
       CODEX_API_KEY: "abc",
       OFS_CODEX_MODEL: "some model",
       OFS_USE_OPENCODE: "1",
+      // The names the file holds, for the rule on keys (`stripFor`); never a value.
+      OFS_ENV_FILE_NAMES: "CODEX_API_KEY,OFS_CODEX_MODEL,OFS_USE_OPENCODE",
     });
   });
 
@@ -339,6 +387,11 @@ describe("withEnvFile", () => {
     const dir = home("CODEX_API_KEY=from-file\nOFS_HOME=/elsewhere\nEMPTY=\n");
     expect(
       withEnvFile({ OFS_HOME: dir, CODEX_API_KEY: "from-shell", EMPTY: "" }),
-    ).toEqual({ OFS_HOME: dir, CODEX_API_KEY: "from-shell", EMPTY: "" });
+    ).toEqual({
+      OFS_HOME: dir,
+      CODEX_API_KEY: "from-shell",
+      EMPTY: "",
+      OFS_ENV_FILE_NAMES: "CODEX_API_KEY,EMPTY",
+    });
   });
 });
