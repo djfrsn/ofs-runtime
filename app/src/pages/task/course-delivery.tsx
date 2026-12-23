@@ -36,7 +36,7 @@ export const bodyEnd = (end: StageEnd | undefined): BodyEnd =>
 const STOPPED = new Set(["conflict", "refused", "blocked", "failed"]);
 
 /** The sync that stopped the delivery: its last, when nothing was pushed after it. */
-export function stoppedAt(delivery: DeliveryData): SyncData | undefined {
+function stoppedAt(delivery: DeliveryData): SyncData | undefined {
   const last = delivery.syncs.at(-1);
   return last !== undefined &&
     STOPPED.has(last.outcome) &&

@@ -15,7 +15,7 @@ const plural = (count: number, one: string) =>
   `${count} ${one}${count === 1 ? "" : "s"}`;
 
 /** Who reviewed, as the name of the card and of each finding: no person, a model on an adapter. */
-export const reviewerWords = (review: ReviewData) =>
+const reviewerWords = (review: ReviewData) =>
   review.reviewer === undefined
     ? "reviewer"
     : `${review.reviewer.adapter} / ${review.reviewer.model}`;

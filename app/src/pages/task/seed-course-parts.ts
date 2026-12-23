@@ -14,7 +14,7 @@ import type { TaskDetailView } from "./seed-types.ts";
 
 const SHOP = task("t-x", {}).factory;
 export const REPO = "example-org/storefront";
-export const PULL = "https://github.com/example-org/storefront/pull/132";
+const PULL = "https://github.com/example-org/storefront/pull/132";
 
 const PULLED = {
   url: PULL,

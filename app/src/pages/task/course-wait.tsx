@@ -47,7 +47,7 @@ const MINUTE = 60 * SECOND;
  * The server's time, carried on by this machine's clock since the answer came: a time that counts
  * down goes on between two answers. Each second it is read again.
  */
-export function useClock(now: string): number {
+function useClock(now: string): number {
   const from = useMemo(
     () => ({ server: Date.parse(now) || Date.now(), here: Date.now() }),
     [now],
@@ -101,7 +101,7 @@ export function commandWords(
   if (command.runs.length === 1) return runWords(last);
   const over = durationText(between(first.startedAt, last.endedAt));
   const how = last.result === "success" && !reopened ? "Succeeded" : "Ended";
-  return `${how} after ${over} · ${plural(command.runs.length, "run")}`;
+  return `${how} after ${over} · ran ${plural(command.runs.length, "time")}`;
 }
 
 /** A time left, to the second under an hour; what is past is due. */
@@ -139,12 +139,12 @@ function Waiting(props: {
       since={waited(Math.max(0, at - since))}
     >
       <WaitLead note={wait.note}>
-        The runtime runs <code>{command.command}</code> again after {every}, for
-        as long as the command asks to be run again.
+        The runtime starts <code>{command.command}</code> again after {every},
+        for as long as the command asks for it.
       </WaitLead>
       <WaitTiles>
         <WaitTile
-          label="Next run in"
+          label="Runs again in"
           value={Number.isNaN(due) ? "not known" : left(due - at)}
         />
         <WaitTile
@@ -187,7 +187,7 @@ function Waiting(props: {
       />
       {last !== undefined && (
         <WaitLast
-          title={`Last run · ${waited(Math.max(0, at - Date.parse(last.endedAt ?? last.startedAt)))} ago`}
+          title={`Last ran · ${waited(Math.max(0, at - Date.parse(last.endedAt ?? last.startedAt)))} ago`}
         >
           <WaitChip
             end={failed(last) ? "fail" : "wait"}
@@ -196,7 +196,7 @@ function Waiting(props: {
           {last.reason !== undefined && (
             <WaitChip end="wait" text={last.reason} />
           )}
-          <WaitChip end="off" text="what the run saw, check by check" />
+          <WaitChip end="off" text="what the command saw, check by check" />
         </WaitLast>
       )}
       <WaitOutcomes
@@ -209,8 +209,8 @@ function Waiting(props: {
         ]}
       />
       <WaitNote>
-        If the runner restarts, this wait goes on at the recorded time. A run
-        that came due meanwhile happens once, when the runner is back.
+        If the runner restarts, this wait goes on at the recorded time. One that
+        came due meanwhile happens once, when the runner is back.
       </WaitNote>
       <WaitFoot text="No agent is running. Waiting costs nothing.">
         <WaitOff
@@ -221,7 +221,7 @@ function Waiting(props: {
         <WaitOff
           look="plain"
           text="Poll now"
-          about={`run the command of ${visit.stage} now`}
+          about={`start the command of ${visit.stage} now`}
         />
       </WaitFoot>
     </WaitCard>
@@ -301,10 +301,10 @@ export function CommandBody(props: {
             }
           >
             <StepLine>
-              From {clock(first.startedAt)} · the last run: {runWords(last)}
+              From {clock(first.startedAt)} · the last time: {runWords(last)}
               {last.reason !== undefined && ` · ${last.reason}`}
             </StepLine>
-            <StepMore text={`Show ${runs.length} runs`}>
+            <StepMore text={`Show all ${runs.length} times`}>
               {runs.map((run) => (
                 <StepRun
                   key={run.run}

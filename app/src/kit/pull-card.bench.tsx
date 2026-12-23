@@ -9,6 +9,9 @@ import {
 import { LONG, UNBROKEN } from "./samples.ts";
 import { StageList } from "./stage-list.tsx";
 
+/** The pull request under the one shown. */
+const UNDER = `#${129}`;
+
 const rest = (number: number) => (
   <>
     <PullOff text="Show PR description" about="the pull request's own words" />
@@ -61,7 +64,7 @@ const PULL_CARD_STATES: readonly BenchState[] = [
           view="View pull request"
           stack={
             <PullStack
-              on="#129"
+              on={UNDER}
               text="the pull request under it in the stack"
             />
           }
@@ -87,7 +90,7 @@ const PULL_CARD_STATES: readonly BenchState[] = [
           tone="ok"
           url="https://github.com/example-org/storefront/pull/1320456"
           view="View on GitHub"
-          stack={<PullStack on="#129" text={LONG} />}
+          stack={<PullStack on={UNDER} text={LONG} />}
         >
           {rest(1320456)}
         </PullCard>

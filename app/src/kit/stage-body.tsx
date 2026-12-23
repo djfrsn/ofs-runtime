@@ -27,7 +27,7 @@ const TILE = {
 } satisfies Record<string, RecordIconName>;
 
 /** The chip of what the runtime does itself, with no agent. */
-export const RuntimeChip = (props: { readonly text?: string }) => (
+const RuntimeChip = (props: { readonly text?: string }) => (
   <span className="ofs-body-chip">
     <RecordIcon name="runtime" />
     {props.text ?? "runtime"}

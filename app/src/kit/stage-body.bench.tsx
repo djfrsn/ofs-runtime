@@ -16,6 +16,9 @@ import {
 } from "./stage-body.tsx";
 import { StageList } from "./stage-list.tsx";
 
+/** The number of the pull request, as it is said. */
+const PULL = `#${132}`;
+
 const STAGE_BODY_STATES: readonly BenchState[] = [
   {
     name: "a delivery",
@@ -56,7 +59,7 @@ const STAGE_BODY_STATES: readonly BenchState[] = [
             end="done"
             title={
               <>
-                Open pull request <b>#132</b>
+                Open pull request <b>{PULL}</b>
               </>
             }
           >
