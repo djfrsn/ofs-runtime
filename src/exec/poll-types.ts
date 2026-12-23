@@ -93,3 +93,9 @@ export interface FailedInRow {
   /** Every kept poll failed: older polls may have been removed, so the run is at least `polls`. */
   everyKept: boolean;
 }
+
+/** How many polls of an automation the log keeps from some time on, and how many of them failed. */
+export interface PollCounts {
+  polls: number;
+  failed: number;
+}
