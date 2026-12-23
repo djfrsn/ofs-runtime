@@ -10,6 +10,15 @@ export interface PageProps {
   readonly factory: string;
   readonly task?: string | undefined;
   readonly event?: string | undefined;
+  /** The parts of the address after the page's own (`/<factory>/<page>/<part>…`). */
+  readonly rest?: readonly string[] | undefined;
+}
+
+/** One step of where the reader is, after the factory; the last one is where they are. */
+export interface Crumb {
+  readonly label: string;
+  /** The address it leads to. */
+  readonly to?: string;
 }
 
 /** What the module of a page exports. The frame draws the title, and these two with it. */
@@ -19,6 +28,11 @@ export interface PageModule {
   readonly about?: string;
   /** What stands beside the title. */
   readonly Action?: ComponentType;
+  /**
+   * Where the reader is on a page that has places of its own: the steps after the factory's, in
+   * the top bar. Where it gives any, the frame draws no title, and the page draws its own.
+   */
+  readonly crumbs?: (props: PageProps) => readonly Crumb[];
 }
 
 export interface PageEntry {

@@ -31,6 +31,15 @@ test("every address the page writes is read back as what it names", () => {
     factory: SHOP,
     view: "example.qa/quality",
   });
+  // A page may name something of its own after it: the parts are the page's to read.
+  const deeper = pageAddress(SHOP, "improvement", "p 1", "more");
+  expect(deeper).toBe(`/${SHOP}/improvement/p%201/more`);
+  expect(readAddress(deeper)).toEqual({
+    kind: "page",
+    factory: SHOP,
+    page: "improvement",
+    rest: ["p 1", "more"],
+  });
   expect(readAddress(`/${SHOP}`)).toMatchObject({ page: "dashboard" });
   expect(readAddress(`/${SHOP}/inbox/?a=b#c`)).toMatchObject({ page: "inbox" });
 });
@@ -38,7 +47,6 @@ test("every address the page writes is read back as what it names", () => {
 test("an address that names nothing is known as that, with the factory it begins with", () => {
   for (const rest of [
     "nothing",
-    "inbox/deeper",
     "tasks/t-1/events",
     "tasks/t-1/other/e-9",
     "tasks/t-1/events/e-9/more",
