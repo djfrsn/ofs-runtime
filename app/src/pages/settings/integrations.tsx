@@ -24,7 +24,11 @@ const Plugins = ({ name }: Shown) => (
         detail="The server does not list the plugins of a factory."
       />
       <span>
-        <Off text="Plugins" about="opens the plugins of this machine" />
+        <Off
+          size="setting"
+          text="Plugins"
+          about="opens the plugins of this machine"
+        />
       </span>
     </SettingBlock>
     <SettingBlock label="To add a plugin to this factory, install it, then enable it">

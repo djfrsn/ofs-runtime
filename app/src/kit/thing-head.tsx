@@ -19,6 +19,8 @@ export function ThingHead(props: {
   readonly beside?: ReactNode;
   /** What it is about, in a sentence. */
   readonly about?: string | undefined;
+  /** The sentence is one short line: set as close under the title as a line of a label. */
+  readonly aboutLook?: "line";
   /** Lines under that: what is so of it. */
   readonly children?: ReactNode;
   /** What stands at the end of the head: beside the title and its lines. */
@@ -65,7 +67,9 @@ export function ThingHead(props: {
             {beside}
           </div>
           {about !== undefined && about !== "" && (
-            <p className="ofs-thing-about">{about}</p>
+            <p className="ofs-thing-about" data-look={props.aboutLook}>
+              {about}
+            </p>
           )}
           {props.children !== undefined && (
             <div className="ofs-thing-under">{props.children}</div>

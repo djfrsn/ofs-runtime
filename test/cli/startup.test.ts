@@ -173,48 +173,50 @@ import ${JSON.stringify(base.href)};
   it("read commands load their own dependencies within the module ceilings", () => {
     const { home, repo, factory, task } = homeWithTasks();
     // Each pair pins the built modules and the bundle respectively.
-    // The work pool (D-work-pool-13) raised the built side: by one for the file that declares
-    // `ofs exec` and `ofs pool`, by one more where the machine config is read and had no room
-    // (`limits.work`, `registry/limits-config.ts`), and `doctor`, which assembles a factory, by
-    // the executor's side of the pool as well (`exec/work.ts`).
+    // The work pool (D-work-pool-13) raised the built side by two: the file that declares
+    // `ofs exec` and `ofs pool`, and `registry/limits-config.ts`, where `limits.work` is read
+    // (`config.ts` had no room). `doctor`, which assembles a factory, loads the executor's side
+    // of the pool as well (`exec/work.ts`): three built, two bundled. `tasks` loads one more
+    // file of the bundle: it can read the pool when a task runs, and the bundler cuts what that
+    // shares with the rest into a file of its own.
     const commands = [
       {
         args: ["verify", task],
         output: ": consistent (2 events)",
-        ceilings: [272, 228],
+        ceilings: [274, 228],
       },
-      { args: ["list"], output: "2 queued", ceilings: [271, 227] },
-      { args: ["inbox"], output: "no open gates", ceilings: [271, 227] },
-      { args: ["tasks"], output: "startup task 1", ceilings: [285, 241] },
+      { args: ["list"], output: "2 queued", ceilings: [273, 227] },
+      { args: ["inbox"], output: "no open gates", ceilings: [273, 227] },
+      { args: ["tasks"], output: "startup task 1", ceilings: [287, 242] },
       {
         args: ["log", task],
         output: "task created",
-        ceilings: [281, 237],
+        ceilings: [283, 237],
       },
       {
         args: ["evidence", task, "--no-open"],
         output: "no proof plan, so there is no evidence sheet",
-        ceilings: [262, 217],
+        ceilings: [263, 217],
       },
       {
         args: ["show", task],
         output: "startup task 1",
-        ceilings: [276, 232],
+        ceilings: [278, 232],
       },
       {
         args: ["validate", factory, "--json"],
         output: '"valid": true',
-        ceilings: [426, 381],
+        ceilings: [427, 381],
       },
       {
         args: ["resolve", factory],
         output: "startup-factory",
-        ceilings: [422, 377],
+        ceilings: [423, 377],
       },
       {
         args: ["doctor", "--offline"],
         output: "not checked (--offline)",
-        ceilings: [570, 526],
+        ceilings: [572, 527],
         statuses: [0, 1],
       },
     ] as const;

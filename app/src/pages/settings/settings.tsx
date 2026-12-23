@@ -120,8 +120,12 @@ function Drawn(props: {
   const shown: Shown = { factory, here, name, doctor };
   const { group, section, unknown } = place;
   return (
-    <Stack gap="snug">
-      <ThingHead title={TITLE} about={`Settings for ${name}.`} />
+    <Stack gap="medium">
+      <ThingHead
+        title={TITLE}
+        about={`Settings for ${name}.`}
+        aboutLook="line"
+      />
       {unknown || group === undefined ? (
         <Empty
           what="The settings have no such part."
@@ -133,6 +137,7 @@ function Drawn(props: {
           label="Groups of settings"
           look="page"
           of="thing"
+          line="page"
           value={group.id}
           onChange={(id) => go(factory, "settings", id)}
           items={GROUPS.map((one) => ({

@@ -35,8 +35,9 @@ export interface AnswererView {
 
 /**
  * Where an answer sent its task: `on`, or `back` to work. It is the runtime's own word, the
- * `kickback` of the edge it chose after the answer (`edge.chosen`): back is a stage the task had
- * been in, or an answer the gate declares as a rework (`x-ofs.rework`).
+ * `kickback` of the edge it chose after the answer (`edge.chosen`): back is a stage the task
+ * entered no later than the gate's own, or an answer the gate declares as a rework
+ * (`x-ofs.rework`).
  */
 export type AnswerDirection = "on" | "back";
 

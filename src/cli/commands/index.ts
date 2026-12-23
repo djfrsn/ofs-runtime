@@ -36,6 +36,7 @@ import { improveCommand } from "./improve.js";
 import { verifyCommand } from "./verify.js";
 import { viewCommand } from "./view.js";
 import { pluginCommand } from "./plugin.js";
+import { sayCommand } from "./say.js";
 import { execCommand, poolCommand } from "./pool.js";
 
 /** Every CLI command, in help order. Later milestones append theirs here. */
@@ -78,6 +79,7 @@ export const commands: readonly CliCommand[] = [
   pluginCommand,
   improveCommand,
   triggersCommand,
+  sayCommand,
   execCommand,
   poolCommand,
 ];

@@ -31,7 +31,11 @@ function Answering({ doctor }: Shown) {
         label="Session"
         under="Who is at this page is the server's to say. The page holds no PIN and no lock."
       >
-        <Off text="End session" about="ends the session of this browser" />
+        <Off
+          size="setting"
+          text="End session"
+          about="ends the session of this browser"
+        />
       </Setting>
       <SettingBlock label="Answer a gate">
         <Command look="quiet" command="ofs answer <gate> <choice>" />
@@ -63,6 +67,7 @@ function Answering({ doctor }: Shown) {
       </SettingNote>
       <Setting label="Add a delegate">
         <Off
+          size="setting"
           text="Add a delegate"
           about="adds a delegate to the machine config"
         />
@@ -81,7 +86,11 @@ const Autonomy = () => (
       under="It records what it would decide; you're still asked until the record allows enforce."
     >
       {NOT_BUILT}
-      <Off text="View policy" about="opens the autonomy policy of a gate" />
+      <Off
+        size="setting"
+        text="View policy"
+        about="opens the autonomy policy of a gate"
+      />
     </Setting>
   </SettingsSection>
 );
@@ -136,6 +145,7 @@ function Improvement({ factory }: Shown) {
       </Setting>
       <Setting label="factory.yaml" mono>
         <Off
+          size="setting"
           text="Open in editor"
           about="opens the factory's file in an editor"
         />

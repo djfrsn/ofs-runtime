@@ -74,6 +74,13 @@
   font: var(--ofs-text-label);
 }
 
+/* At the end of a setting's row: as high as `row`, with the ends of `small`. */
+.kit-button[data-size="setting"] {
+  min-height: var(--ofs-size-icon-button);
+  padding: 0 var(--ofs-space-3);
+  font: var(--ofs-text-label);
+}
+
 /* The page's own action: less room at its ends, and a smaller icon with a finer line. */
 .kit-button[data-size="large"] {
   min-height: var(--ofs-size-button-large);
