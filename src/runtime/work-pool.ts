@@ -16,7 +16,13 @@ import { DatabaseSync } from "node:sqlite";
 import { ofsHome } from "../exec/home.js";
 import type { WorkAsk, WorkCost, WorkHeld, WorkHolder } from "../exec/work.js";
 import { pidAlive } from "./machine.js";
-import { chargedWeight, lookAt, reap, type PoolRow } from "./work-core.js";
+import {
+  chargedWeight,
+  lookAt,
+  reap,
+  type PoolRow,
+  type PoolRule,
+} from "./work-core.js";
 import {
   allEntries,
   bestWalls,
@@ -148,7 +154,7 @@ export class WorkPool {
     return live;
   }
 
-  private clock(): { now: number; staleMs: number; alive: typeof pidAlive } {
+  private clock(): Pick<PoolRule, "now" | "staleMs" | "alive"> {
     return { now: this.now(), staleMs: this.staleMs, alive: pidAlive };
   }
 

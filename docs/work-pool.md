@@ -112,3 +112,81 @@ time, processor time of its process tree, the units it held and the units in use
 how long it waited, and its exit code. At most 200 commands, the last 20 runs of each, nothing
 older than 14 days. `ofs pool --history` reads it. A wait of a task's check or command is also
 an event of that task, `work.waited` ([`events.md`](events.md)).
+
+## Checked
+
+The pool's decisions are functions with no database, process or clock in them
+(`src/runtime/work-rule.ts`, `work-core.ts`, `work-history.ts`); `work-pool.ts` reads the rows,
+calls them and writes what they say. A model check in the suite drives those same functions: a
+few commands that ask, look, hold, release, cancel, age past the pass limit, die and go silent,
+in every order, each reachable state visited once and held to the properties below.
+
+This is exhaustive for the bounds in the table and randomised beyond them. It is not a proof
+for every size, and it does not cover the database: that each look is one transaction is taken
+as given.
+
+| Case (`test/runtime/work-model.test.ts`) | Bounds | States |
+| --- | --- | --- |
+| three commands | sizes 1 to 4; every choice of weights from 0, 1, 2 and the size; one ask each; one may die | 49,600 |
+| death and silence | sizes 1 to 4; three commands of weight 1 or more than the size; one may die, one may go silent | 108,240 |
+| four commands | sizes 1 to 4; every choice of weights from 0, 1, 2 and the size; one ask each | 228,834 |
+| four commands, a death | weights 0, 1, 2 and the size at sizes 1 to 4, and 1, 1, 2, 3 at size 3; one may die | 39,950 |
+| size changes | three commands and one change of size among 1 to 4; two commands, two changes and a death | 119,270 |
+| one task twice | three commands, two of one task, asking again for ever | 8,282 |
+| for ever | three commands of every weight asking again for ever, one may die; with a silence for weights 1, 2 and the size; four of weights 1, 1, 2 and the size | 72,282 |
+
+In a pool whose size does not change, the size, a weight above it and `all` are the same units;
+one case shows the three give the same states, and the others use one of them. A random walk
+(12 commands of 5 tasks, sizes 1 to 32, weights to 33 and `all`, 3 deaths, 4 silences, 6 changes
+of size, 4,200 steps from 6 fixed seeds) holds the same properties past the bounds.
+
+The properties, each with the test that holds it:
+
+- **Safety.** The units granted never exceed the size at a grant, a command that takes the
+  whole pool is granted beside nothing, and one that asked for `all` runs beside nothing also
+  after the pool grew under it (`work-model.test.ts`, every case; `work-rule.test.ts`).
+- **Weight 0.** It runs at once, holds nothing and is never a row another command waits behind
+  (every case; on the real path `work-checks.test.ts` and `command-factory.test.ts`).
+- **No deadlock.** When a waiter fits and no waiter past the pass limit is short of units, a
+  grant is enabled; with nothing held, some waiter may always go (every case).
+- **No passing.** A grant never goes to a later command while a waiter past the limit could not
+  go, and never takes the units such a waiter could have had (every case; on the database
+  `work-model-pool.test.ts`).
+- **No starvation.** No round of events in which every holder releases or dies and every
+  waiter keeps looking leaves a waiter waiting for ever ("for ever" and "one task twice"). With
+  the pass limit taken out of the model the same check finds the heavy waiter that light ones
+  pass for ever, which is why the limit exists.
+- **Recovery.** After any look, no row of a dead or silent process is left, and its units
+  count as free (every case with a death or a silence).
+- **Conservation.** A row holds exactly the units its command was told, and no event but a
+  grant adds units (every case).
+- **Idempotence.** A second look of a holder gives the same units, and a second release, or
+  one after another command took the units, changes nothing (every case; on the database
+  `work-model-pool.test.ts`).
+- **A change of size.** With more held than the new size nothing is granted until enough is
+  given back, and the waiters are judged by the new size at their next look ("size changes").
+- **Learning** (`work-model-learn.test.ts`, every sequence of up to five runs from a set that
+  includes zero, huge, missing and not-a-number times). A learned weight is a whole number of at
+  least 1 and exists only after three runs that count; the units charged are never under the
+  declared weight's and never over the size, so no measurement makes a command wait for ever;
+  more processor time never lowers it; runs without processor time, and `weights: declared`,
+  change nothing; weight 0 and `all` stay as declared; only the last ten runs count.
+
+Two cases where more than the size runs at once, both by design: a holder that is alive but
+silent for 60 s loses its row while its command still runs, and a command started under one
+that holds units (`ofs exec` inside a check) runs without asking.
+
+What the check found, each now a test. A holder of `all` in a pool that then grew had other
+commands granted beside it (all of a pool of 1, the size becomes 2, a second command is
+granted): the rule now grants nothing beside a holder of `all`. A weight that is not a number
+made its command wait for ever: it now takes the whole pool, as the database reads it. A run
+with a time that is not a number could move the learned weight to anything: it now teaches
+nothing. The rule that charges a command would have raised a declared 0: it now leaves it. No
+path to the last three was found: a declared weight is a whole number or `all` (`readWeight`),
+weight 0 never asks the pool, and a time that is not a number is stored as none.
+
+Not checked: the transactions of SQLite, the glue of `WorkPool` around the functions (the model
+states asking, releasing and cancelling again in its own words), a weight that changes between
+two asks of one command, more than one silence in a run of events (a waiter that goes silent
+loses its age when its row is written again), starvation while the size changes, and the
+learned size.

@@ -13,6 +13,7 @@ import { readTimes, timedArgv, timedShell } from "../../exec/commands.js";
 import { ofsHome } from "../../exec/home.js";
 import {
   readWeight,
+  entersPool,
   UNITS_ENV,
   type WorkAsk,
   type WorkCost,
@@ -219,7 +220,7 @@ export async function execAction(
   }
   // Under a command that holds units already (a check that calls `ofs exec`), and with weight
   // 0, the command runs at once: it would otherwise wait for its own parent (D-work-pool-7).
-  if (weight === 0 || (run.env[UNITS_ENV] ?? "") !== "") {
+  if (!entersPool(weight) || (run.env[UNITS_ENV] ?? "") !== "") {
     const ended = await runToEnd(start(run.words, run.env, cwd));
     context.setExitCode(ended.code);
     return;

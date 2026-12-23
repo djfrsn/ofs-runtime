@@ -58,6 +58,8 @@ export function learnedWidth(runs: readonly Sample[]): number | undefined {
   const widths: number[] = [];
   for (const run of runs) {
     if (run.cpuMs === undefined || run.wallMs < MIN_WALL_MS) continue;
+    // A time that is no number teaches nothing: one in the sort would move the percentile.
+    if (!Number.isFinite(run.cpuMs) || !Number.isFinite(run.wallMs)) continue;
     widths.push(run.cpuMs / run.wallMs);
     if (widths.length === WIDTH_RUNS) break;
   }

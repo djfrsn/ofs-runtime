@@ -26,6 +26,12 @@ export interface PoolRule {
   alive: (pid: number) => boolean;
 }
 
+/** The rows a look keeps and those it removes. */
+export interface Reaped<Row> {
+  live: Row[];
+  gone: Row[];
+}
+
 /**
  * The rows that are still there and those to remove: a row of a process that is gone or silent
  * is stale. The row of the one that looks (`self`) is never stale to itself: a machine that
@@ -35,7 +41,7 @@ export function reap<Row extends Pick<PoolRow, "id" | "pid" | "heartbeatAt">>(
   rows: readonly Row[],
   self: string | undefined,
   rule: Pick<PoolRule, "now" | "staleMs" | "alive">,
-): { live: Row[]; gone: Row[] } {
+): Reaped<Row> {
   const live: Row[] = [];
   const gone: Row[] = [];
   for (const row of rows) {
@@ -93,7 +99,8 @@ export function chargedWeight(
   runs: readonly Sample[],
   weights: "learn" | "declared",
 ): Weight {
-  if (declared === "all" || weights !== "learn") return declared;
+  if (declared === "all" || declared === 0 || weights !== "learn")
+    return declared;
   const learned = learnedWidth(runs);
   return learned === undefined ? declared : Math.max(learned, declared);
 }
