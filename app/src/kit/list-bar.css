@@ -1,0 +1,268 @@
+@import "./kit.css";
+
+.ofs-list-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ofs-space-2);
+}
+
+/* The room between the two ends: as wide as it is left, with or without its words. */
+.ofs-list-bar-note {
+  overflow: hidden;
+  min-width: 0;
+  flex: 1;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-search {
+  display: flex;
+  box-sizing: border-box;
+  /* Its own width, whatever the words beside it measure; it gives way only where the bar is short. */
+  min-width: min(var(--ofs-size-search-least), 100%);
+  height: var(--ofs-size-filter);
+  flex: 0 1 var(--ofs-size-search);
+  align-items: center;
+  padding: var(--ofs-pad-search);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-400);
+  cursor: text;
+  gap: var(--ofs-space-2);
+  transition: border-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.ofs-search > .kit-icon {
+  width: var(--ofs-size-banner-icon);
+  height: var(--ofs-size-banner-icon);
+  stroke-width: var(--ofs-size-icon-line-fine);
+}
+
+.ofs-search-input {
+  min-width: 0;
+  flex: 1;
+  padding: 0;
+  border: 0;
+  margin: 0;
+  background: transparent;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-secondary);
+  outline: none;
+}
+
+.ofs-search-input::placeholder {
+  color: var(--ofs-ink-400);
+  opacity: 1;
+}
+
+/* A field answers a pointer with its edge. */
+.ofs-search:is(:hover, [data-force="hover"] *) {
+  border-color: var(--ofs-line-strong);
+}
+
+.ofs-filter-button {
+  display: inline-flex;
+  box-sizing: border-box;
+  max-width: 100%;
+  height: var(--ofs-size-filter);
+  flex: none;
+  align-items: center;
+  padding: var(--ofs-pad-filter);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  margin: 0;
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-800);
+  cursor: pointer;
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-size-count-gap);
+  line-height: var(--ofs-line-single);
+  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
+  white-space: nowrap;
+}
+
+.ofs-filter-name {
+  color: var(--ofs-ink-quiet);
+}
+
+.ofs-filter-value {
+  overflow: hidden;
+  max-width: var(--ofs-size-column-medium);
+  font-weight: var(--ofs-text-label-weight);
+  text-overflow: ellipsis;
+}
+
+.ofs-filter-button > .kit-icon {
+  width: var(--ofs-size-filter-icon);
+  height: var(--ofs-size-filter-icon);
+  color: var(--ofs-ink-400);
+  stroke-width: var(--ofs-size-icon-line-fine);
+}
+
+.ofs-filter-button:not([aria-disabled="true"]):is(
+  :hover,
+  [aria-expanded="true"],
+  [data-force="hover"] *
+) {
+  background: var(--ofs-surface-hover);
+}
+
+.ofs-filter-button:not([aria-disabled="true"]):is(
+  :active,
+  [data-force="pressed"] *
+) {
+  background: var(--ofs-surface-active);
+  transition: none;
+}
+
+/* On a pressed button the lighter ink of its name would not hold. */
+.ofs-filter-button:not([aria-disabled="true"]):is(
+  :active,
+  [data-force="pressed"] *
+)
+> .ofs-filter-name {
+  color: var(--ofs-ink-400);
+}
+
+.ofs-filter-button[aria-disabled="true"],
+.ofs-filter-button[aria-disabled="true"] > * {
+  color: var(--ofs-ink-disabled);
+  cursor: default;
+}
+
+.ofs-segments {
+  display: inline-flex;
+  flex: none;
+  padding: 0 var(--ofs-pad-segments);
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-muted);
+  gap: var(--ofs-size-state-tab-gap);
+}
+
+.ofs-segment {
+  position: relative;
+  z-index: 0;
+  display: inline-flex;
+  box-sizing: border-box;
+  /* As high as the fill around it, so a hand can press it; what is drawn of it is lower. */
+  height: var(--ofs-size-filter);
+  align-items: center;
+  padding: var(--ofs-pad-segment);
+  border: 0;
+  margin: 0;
+  background: transparent;
+  color: var(--ofs-ink-500);
+  cursor: pointer;
+  font: var(--ofs-text-label);
+  gap: var(--ofs-size-count-gap);
+  transition:
+    background-color var(--ofs-duration-hover) var(--ofs-ease),
+    color var(--ofs-duration-hover) var(--ofs-ease);
+  white-space: nowrap;
+}
+
+.ofs-segment > .kit-icon {
+  width: var(--ofs-size-segment-icon);
+  height: var(--ofs-size-segment-icon);
+  stroke-width: var(--ofs-size-icon-line-fine);
+}
+
+.ofs-segment::before {
+  position: absolute;
+  z-index: -1;
+  height: var(--ofs-size-segment);
+  border-radius: var(--ofs-radius-sm);
+  margin: auto 0;
+  content: "";
+  inset: 0;
+  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.ofs-segment[aria-pressed="true"] {
+  color: var(--ofs-ink-900);
+}
+
+.ofs-segment[aria-pressed="true"]::before {
+  background: var(--ofs-surface-card);
+  box-shadow: var(--ofs-shadow-segment);
+}
+
+.ofs-segment:not([aria-disabled="true"], [aria-pressed="true"]):is(
+  :hover,
+  [data-force="hover"] *
+) {
+  color: var(--ofs-ink-900);
+}
+
+.ofs-segment[aria-disabled="true"] {
+  color: var(--ofs-ink-disabled);
+  cursor: default;
+}
+
+/* The buttons of a page with a list: as high as a button, with a little less room at their ends. */
+.ofs-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ofs-space-2);
+}
+
+.ofs-page-actions > .kit-button {
+  min-height: var(--ofs-size-button);
+  padding: var(--ofs-pad-page-action);
+}
+
+.ofs-page-actions > .kit-button > .kit-icon {
+  stroke-width: var(--ofs-size-icon-line-fine);
+}
+
+/* The quieter of them is set a little smaller, as the line under the title is. */
+.ofs-page-actions > .kit-button[data-look="secondary"] {
+  font-size: var(--ofs-text-lead-size);
+  gap: var(--ofs-size-page-action-gap);
+}
+
+.ofs-page-actions > .kit-button[data-look="secondary"] > .kit-icon {
+  width: var(--ofs-size-banner-icon);
+  height: var(--ofs-size-banner-icon);
+}
+
+.ofs-page-actions > .kit-button:not([aria-disabled="true"]) {
+  cursor: pointer;
+}
+
+/* What a button of the page shows in place of doing it; it takes no place of its own in the popover. */
+.ofs-how-to {
+  display: contents;
+}
+
+/* Whatever can be pressed in the page's list, or in what one of its buttons shows. */
+:is(.ofs-list-page, .ofs-how-to)
+  :is(.kit-button, a[href]):not([aria-disabled="true"], :disabled) {
+  cursor: pointer;
+}
+
+/* Nearer to the title's line than a part of a page is to the one over it. */
+.ofs-list-page {
+  margin: var(--ofs-size-list-rise) 0 0;
+}
+
+.ofs-list-page-bar {
+  margin: var(--ofs-space-3) 0 0;
+}
+
+.ofs-list-page-rows {
+  margin: var(--ofs-size-list-bar-gap) 0 0;
+}
+
+/* Over the rows: that a link chose them, and the way to all of them. */
+.ofs-list-chosen {
+  margin: 0;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-lead);
+}

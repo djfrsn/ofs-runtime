@@ -58,6 +58,7 @@ export const COLOUR_TOKENS = [
   "status-warn",
   "status-warn-ink",
   "status-warn-bg",
+  "status-warn-row",
   "status-merge",
   "status-held",
   "status-held-bg",
