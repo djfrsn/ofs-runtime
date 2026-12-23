@@ -136,6 +136,29 @@ export default definePlugin({
 (`node examples/plugins/hello/build.mjs` in this repository). Installing copies no `node_modules`
 from a folder and installs no dependencies.
 
+### A second example: notifier
+
+[`examples/plugins/notifier`](../examples/plugins/notifier) records which tasks wait on a person. It
+shows how a plugin keeps a state, though its process ends after a delivery and remembers nothing:
+
+- **One observation a task, with the task's id as its `id`.** Each event replaces it, so the newest
+  event decides what it says and a repeated delivery adds nothing. `gate.opened`, and a `task.ended`
+  that is `failed` and not resolved, say that the task waits (`wait.gate`, `wait.failed`).
+  `gate.answered` and every other `task.ended` say that it does not (`wait.done`). A later wait of
+  the same task takes the same record.
+- **One view**, `example.notifier/waiting`, a page of its own. The host keeps its declaration and does
+  not take a body. The body it is meant to have, a table of what waits, oldest first, with the
+  minutes it has waited, is made by a function of the example that its tests hold against the
+  [contribution contract](design/contributions.md) and that nothing else calls. Until the host shows
+  views, `ofs plugin records example.notifier --factory <f>` lists the records, newest first and
+  without how long.
+
+It notifies nobody: the host has no settings for a plugin and runs no command for one. Two gaps show
+in its records: a retry is not published, so a retried task stays `wait.failed` until its next gate or
+end; and a plugin cannot read its own records, so a task that completes without ever having waited
+gets a `wait.done` too. Its [README](../examples/plugins/notifier/README.md) lists what the host would
+have to add.
+
 ## Installing
 
 ```sh
