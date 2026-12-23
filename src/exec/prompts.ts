@@ -56,6 +56,13 @@ function contextSection(stack: Frame[]): string[] {
   return lines.length > 0 ? ["## Context", ...lines] : [];
 }
 
+/**
+ * What every stage's turn is told about the machine's work pool (D-work-pool-6): two sentences,
+ * and no tool's name, because a factory's test command is its own.
+ */
+const WORK_POOL_NOTE =
+  "Run tests, builds and other commands that keep the processor busy as `ofs exec -- <command>`: every task on this machine shares its processors through it, and the command starts as soon as there is room. If `ofs` is not found or does not know `exec`, run the command as it is.";
+
 export function stageProtocol(
   stage: Pick<LeafStage, "name">,
   outputSchema: JsonObject | undefined,
@@ -86,6 +93,7 @@ export function stageProtocol(
   }
   lines.push(
     `Claims in prose are not checked; only this block and the stage's checks count (stage \`${stage.name}\`).`,
+    WORK_POOL_NOTE,
   );
   return lines.join("\n");
 }

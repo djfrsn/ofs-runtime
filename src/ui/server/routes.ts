@@ -20,8 +20,12 @@ import { routes as frameRoutes } from "./api/frame.js";
 import { routes as doctorRoutes } from "./api/doctor.js";
 import { routes as benchEstimateRoutes } from "./api/bench-estimate.js";
 import { routes as labelWalkRoutes } from "./api/label-walk.js";
+import { routes as evidenceRoutes } from "./api/evidence.js";
+import { routes as courseRoutes } from "./api/course.js";
+import { routes as visitRoutes } from "./api/visit.js";
 import { routes as contributionRoutes } from "./api/contributions.js";
 import { routes as automationsRoutes } from "./api/automations.js";
+import { routes as poolRoutes } from "./api/pool.js";
 import { routes as runnerRoutes } from "./api/runner.js";
 
 interface RouteRequest {
@@ -64,8 +68,12 @@ const ROUTES: readonly Route[] = [
   ...doctorRoutes,
   ...benchEstimateRoutes,
   ...labelWalkRoutes,
+  ...evidenceRoutes,
+  ...courseRoutes,
+  ...visitRoutes,
   ...contributionRoutes,
   ...automationsRoutes,
+  ...poolRoutes,
   ...runnerRoutes,
 ];
 

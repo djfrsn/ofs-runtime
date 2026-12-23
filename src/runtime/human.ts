@@ -118,7 +118,7 @@ export function whoOf(runtime: Runtime, actor: HumanActor): Who {
 export function answerGate(
   runtime: Runtime,
   gateId: string,
-  answer: Pick<GateAnswerInput, "choice" | "text"> & AnswerCriteria,
+  answer: Pick<GateAnswerInput, "choice" | "text" | "to"> & AnswerCriteria,
   who: HumanActor = {},
 ): GateSummary {
   assertHuman(runtime, "answer a gate");
@@ -130,6 +130,7 @@ export function answerGate(
   if (who.interactive !== undefined) input.interactive = who.interactive;
   if (answer.choice !== undefined) input.choice = answer.choice;
   if (answer.text !== undefined) input.text = answer.text;
+  if (answer.to !== undefined) input.to = answer.to;
   carryCriteria(input, answer);
   const gate = writeAnswer(store, gateId, input, who.by ?? "human");
   // The answer names the task's ticket key beside its id, as every other reader does (403).

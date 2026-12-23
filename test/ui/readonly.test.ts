@@ -27,6 +27,8 @@ import type {
   OverviewResponse,
   TasksResponse,
 } from "../../src/ui/server/api-types.js";
+import type { TaskCourseResponse } from "../../src/ui/server/api/course-types.js";
+import type { TaskVerifyResponse } from "../../src/ui/server/api/evidence-types.js";
 import {
   http,
   json,
@@ -90,6 +92,21 @@ describe("the control room writes nothing", () => {
       const { tasks } = await json<TasksResponse>(port, "/api/tasks");
       for (const t of tasks) {
         await json(port, `/api/task/${t.id}`);
+        await json(port, `/api/task/${t.id}/evidence`);
+        const verified = await json<TaskVerifyResponse>(
+          port,
+          `/api/task/${t.id}/verify`,
+        );
+        expect(verified.consistent, t.id).toBe(true);
+        const course = await json<TaskCourseResponse>(
+          port,
+          `/api/task/${t.id}/course`,
+        );
+        for (const { n } of course.visits) {
+          await json(port, `/api/task/${t.id}/visit/${n}`);
+          await json(port, `/api/task/${t.id}/visit/${n}/events?kind=runtime`);
+          reads += 1;
+        }
         const page = await json<EventsPageResponse>(
           port,
           `/api/task/${t.id}/events`,
@@ -101,6 +118,7 @@ describe("the control room writes nothing", () => {
               port,
               `/api/task/${t.id}/text/${e.id}?path=${path}`,
             );
+            await json(port, `/api/task/${t.id}/visit/of/${e.id}`);
             expect(r.status, `${e.type} ${path}`).toBe(200);
             reads += 1;
           }

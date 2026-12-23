@@ -1,0 +1,257 @@
+import { writeFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import {
+  configPath,
+  defaultConfig,
+  readConfig,
+  writeConfig,
+} from "../../src/registry/config.js";
+import { useTemp } from "./helpers.js";
+import { RESERVED_ENV_NAMES } from "../../src/exec/command-stage.js";
+import { parseTimes } from "../../src/exec/commands.js";
+import { UNITS_ENV } from "../../src/exec/work.js";
+import { execKey, learnedWidth } from "../../src/runtime/work-history.js";
+import { grantFor, type Entry } from "../../src/runtime/work-rule.js";
+import {
+  nextSize,
+  REST_RUNS,
+  sizeBounds,
+  sizeReason,
+  startSize,
+  TRIAL_SAMPLES,
+  type SizeState,
+} from "../../src/runtime/work-size.js";
+
+let seq = 0;
+function waiter(
+  id: string,
+  weight: Entry["weight"],
+  extra: Partial<Entry> = {},
+): Entry {
+  seq += 1;
+  return { id, seq, party: id, weight, enqueuedAt: 1000, ...extra };
+}
+const holder = (id: string, granted: number, party = id): Entry =>
+  waiter(id, granted, { granted, party });
+const rule = { size: 10, now: 2000, passMs: 60_000 };
+
+const temp = useTemp();
+
+describe("who goes next in the work pool", () => {
+  it("grants a command its weight when that many units are free", () => {
+    expect(grantFor("a", [holder("h", 6), waiter("a", 4)], rule)).toBe(4);
+    expect(grantFor("a", [holder("h", 7), waiter("a", 4)], rule)).toBe(
+      undefined,
+    );
+  });
+
+  it("grants the whole pool for `all` and for a weight over its size", () => {
+    expect(grantFor("a", [waiter("a", "all")], rule)).toBe(10);
+    expect(grantFor("a", [waiter("a", 64)], rule)).toBe(10);
+    expect(grantFor("a", [holder("h", 1), waiter("a", "all")], rule)).toBe(
+      undefined,
+    );
+  });
+
+  it("lets a small command pass a large one that does not fit yet", () => {
+    const entries = [holder("h", 6), waiter("big", "all"), waiter("small", 1)];
+    expect(grantFor("small", entries, rule)).toBe(1);
+    expect(grantFor("big", entries, rule)).toBe(undefined);
+  });
+
+  it("lets nothing pass a command that has waited the bound", () => {
+    const entries = [
+      holder("h", 6),
+      waiter("big", "all", { enqueuedAt: 2000 - 60_000 }),
+      waiter("small", 1),
+    ];
+    expect(grantFor("small", entries, rule)).toBe(undefined);
+    // Once the holder is gone the large one goes, and only then the small one.
+    expect(grantFor("big", entries.slice(1), rule)).toBe(10);
+  });
+
+  it("serves the task that holds the fewest units first, then by arrival", () => {
+    const entries = [
+      holder("h", 8, "task-1"),
+      waiter("second-of-1", 2, { party: "task-1" }),
+      waiter("first-of-2", 2, { party: "task-2" }),
+    ];
+    expect(grantFor("first-of-2", entries, rule)).toBe(2);
+    expect(grantFor("second-of-1", entries, rule)).toBe(undefined);
+  });
+
+  it("does not give the same free units to two waiters", () => {
+    const entries = [holder("h", 7), waiter("a", 2), waiter("b", 2)];
+    expect(grantFor("a", entries, rule)).toBe(2);
+    expect(grantFor("b", entries, rule)).toBe(undefined);
+  });
+
+  it("serves a command that waited the bound before a fairer, newer one", () => {
+    const entries = [
+      holder("h", 9, "task-1"),
+      waiter("old", 1, { party: "task-1", enqueuedAt: 2000 - 60_000 }),
+      waiter("new", 1, { party: "task-2" }),
+    ];
+    expect(grantFor("old", entries, rule)).toBe(1);
+    expect(grantFor("new", entries, rule)).toBe(undefined);
+  });
+});
+
+describe("the key of an `ofs exec` command", () => {
+  it("writes paths as <path> and a run of them as one", () => {
+    expect(
+      execKey(["npx", "vitest", "run", "test/a.test.ts", "test/b.test.ts"]),
+    ).toBe("npx vitest run <path>");
+    expect(execKey(["npx", "vitest", "run"])).toBe("npx vitest run");
+    expect(execKey(["make", "-j8", "check"], (w) => w === "check")).toBe(
+      "make -j8 <path>",
+    );
+  });
+
+  it("keeps the program and options, and at most eight words", () => {
+    expect(execKey(["./bin/tool", "--out=dist/x"])).toBe(
+      "./bin/tool --out=dist/x",
+    );
+    expect(execKey("a b c d e f g h i j".split(" ")).split(" ")).toHaveLength(
+      8,
+    );
+  });
+});
+
+const run = (cpuMs: number | undefined, wallMs = 10_000) => ({
+  cpuMs,
+  wallMs,
+});
+
+describe("the learned width of a command", () => {
+  it("is unknown before three measured runs of two seconds", () => {
+    expect(learnedWidth([run(40_000), run(40_000)])).toBe(undefined);
+    expect(
+      learnedWidth([run(4000, 1000), run(4000, 1000), run(4000, 1000)]),
+    ).toBe(undefined);
+    expect(learnedWidth([run(undefined), run(undefined), run(undefined)])).toBe(
+      undefined,
+    );
+  });
+
+  it("is the high percentile of processor time over wall time, rounded up, at least 1", () => {
+    expect(learnedWidth([run(98_000), run(60_000), run(101_000)])).toBe(11);
+    expect(learnedWidth([run(3000), run(2000), run(1000)])).toBe(1);
+    expect(learnedWidth([run(30_300), run(30_000), run(30_100)])).toBe(3);
+  });
+
+  it("follows a command that changed within its last ten runs", () => {
+    const grown = [
+      ...Array.from({ length: 10 }, () => run(80_000)),
+      run(20_000),
+      run(20_000),
+    ];
+    expect(learnedWidth(grown)).toBe(8);
+  });
+});
+
+describe("the variable a pooled command is given", () => {
+  it("is one a command stage may not set", () => {
+    expect(RESERVED_ENV_NAMES).toContain(UNITS_ENV);
+  });
+});
+
+describe("what the shell's times say", () => {
+  it("reads the children's user and system time", () => {
+    expect(parseTimes("0m0.002s 0m0.005s\n0m1.230s 0m0.450s\n")).toBe(1680);
+    expect(parseTimes("0m0.00s 0m0.00s\n1m2,5s 0m0,5s\n")).toBe(63_000);
+  });
+  it("is unknown for anything else", () => {
+    expect(parseTimes("")).toBe(undefined);
+    expect(parseTimes("real 1.0\n")).toBe(undefined);
+  });
+});
+
+/** 12 real cores: past 12 the units share the same 12, and each one more costs 3% in switching. */
+const twelve = (size: number): number =>
+  Math.min(1, 12 / size) * (1 - 0.03 * Math.max(0, size - 12));
+
+describe("the learned size of the pool", () => {
+  const bounds = sizeBounds(16);
+
+  /** Runs the learner on a machine where a run makes `progress(size)` of its best time. */
+  function climb(
+    from: number,
+    progress: (size: number) => number,
+    rounds = 40,
+  ): SizeState {
+    let state = startSize(from, 0);
+    let lastRun = 0;
+    for (let round = 0; round < rounds; round += 1) {
+      const count = state.phase === "rest" ? REST_RUNS : TRIAL_SAMPLES;
+      lastRun += count;
+      const samples = Array.from({ length: count }, () => progress(state.size));
+      state = nextSize(state, { samples, runs: count, lastRun }, bounds);
+    }
+    return state;
+  }
+
+  it("waits for a trial's worth of runs at a full pool", () => {
+    const state = startSize(16, 0);
+    const few = { samples: [1, 1, 1], runs: 3, lastRun: 3 };
+    expect(nextSize(state, few, bounds)).toBe(state);
+  });
+
+  it("ends a rest by the runs' numbers when only the last few runs are kept", () => {
+    const resting: SizeState = { ...startSize(16, 100), phase: "rest" };
+    const kept = { samples: [], runs: 20 };
+    expect(nextSize(resting, { ...kept, lastRun: 130 }, bounds)).toBe(resting);
+    expect(
+      nextSize(resting, { ...kept, lastRun: 100 + REST_RUNS }, bounds),
+    ).toMatchObject({ phase: "base", sinceRun: 100 + REST_RUNS });
+  });
+
+  it("moves toward the size where more units stop being more work done", () => {
+    const score = (size: number): number => size * twelve(size);
+    const found = climb(16, twelve);
+    expect(found.best).toBeLessThan(16);
+    expect(found.best).toBeGreaterThanOrEqual(12);
+    // It stops near the best there is, not always at it: a move needs more than 3%.
+    expect(score(found.best)).toBeGreaterThan(score(12) * 0.95);
+    // From below it climbs to the same place.
+    expect(score(climb(6, twelve).best)).toBeGreaterThan(score(12) * 0.95);
+  });
+
+  it("grows while units are free progress, up to its bound", () => {
+    expect(climb(16, () => 1).best).toBe(bounds.max);
+  });
+
+  it("stays where a step either way is within the noise", () => {
+    expect(climb(16, (size) => 16 / size).best).toBe(16);
+  });
+
+  it("says why the size is what it is", () => {
+    const found = climb(
+      16,
+      (size) => Math.min(1, 12 / size) * (size > 12 ? 0.9 : 1),
+    );
+    expect(sizeReason(found)).toMatch(/^size \d+: at \d+ the same commands /);
+    expect(sizeReason(startSize(16, 0))).toBe(
+      "size 16: not compared with another size yet",
+    );
+  });
+});
+
+describe("limits.work in the machine config", () => {
+  it("is one unit a core, a fixed size and learned weights when nothing is written", () => {
+    expect(defaultConfig().limits.work).toEqual({
+      size: "fixed",
+      weights: "learn",
+    });
+  });
+
+  it("is kept as written, and a size that is no whole number from 1 is refused", () => {
+    const env = { OFS_HOME: temp("home") };
+    const config = defaultConfig();
+    config.limits.work = { units: 12, size: "learn", weights: "declared" };
+    writeConfig(config, env);
+    expect(readConfig(env).limits.work).toEqual(config.limits.work);
+    writeFileSync(configPath(env), "limits: { work: { units: 0 } }\n");
+    expect(() => readConfig(env)).toThrow(/limits\.work\.units/);
+  });
+});

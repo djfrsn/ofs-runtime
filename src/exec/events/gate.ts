@@ -6,6 +6,7 @@ import type {
   GateMode,
   TaskCriterion,
 } from "../event-payloads.js";
+import type { Approval, RunToStop } from "../run-to-types.js";
 import type { PendingLimitEdge } from "../visit-limit-types.js";
 
 export interface GatePayloadMap {
@@ -34,13 +35,20 @@ export interface GatePayloadMap {
     question?: string;
     /** `mode: limit`: the stage that reached its limit, the limit, and the edge that was held. */
     visitLimit?: PendingLimitEdge;
+    /** How far an answer here may let the task run (`ofs answer --to`, docs/execution.md). */
+    targets?: string[];
+    /** The runtime's own gate `run-to`: the target the task ran to, and where it stopped. */
+    reached?: RunToStop;
   };
   "gate.answered": {
     gateId: string;
     gate: string;
     choice?: string;
     text?: string;
-    /** `human` for a person, `delegate` for a delegate of one (docs/cli.md). */
+    /**
+     * `human` for a person, `delegate` for a delegate of one (docs/cli.md), `approval` when an
+     * earlier approval answered a pre-approvable gate (docs/execution.md).
+     */
     by: string;
     channel: string;
     interactive?: boolean;
@@ -53,6 +61,10 @@ export interface GatePayloadMap {
     /** How `criteria` came from the list before, item by item; `criteria` wins where they disagree. */
     criteriaOps?: CriterionOp[];
     actor?: Actor;
+    /** `ofs answer --to`: how far the task runs from this answer on. */
+    to?: string;
+    /** The approval that gave this answer, when `by` is `approval`. */
+    approval?: Approval;
   };
   /** A human answer that was refused (not one of `x-ofs.answers`, gate already answered, task closed). */
   "gate.answer_rejected": {

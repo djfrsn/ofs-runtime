@@ -4,8 +4,8 @@
  * because `accept` names a stage of the limited stage's own scope, and a scope is only complete
  * after `extends` and the imports are resolved.
  *
- * The name of the gate the runtime opens is checked here too: no factory may declare a gate of
- * that name, so an edge condition on a gate's answer always reads the factory's own gate.
+ * The names of the gates the runtime opens are checked here too: no factory may declare a gate of
+ * such a name, so an edge condition on a gate's answer always reads the factory's own gate.
  */
 import type {
   Diagnostic,
@@ -15,6 +15,7 @@ import type {
 } from "../model/types.js";
 import { diag } from "./codes.js";
 import { isObject, isString, pointer } from "./json.js";
+import { RUN_TO_GATE } from "../exec/run-to.js";
 import { VISIT_LIMIT_GATE } from "../exec/visit-limit-types.js";
 
 const KEY = "x-ofs";
@@ -79,7 +80,13 @@ function acceptTarget(
   ];
 }
 
-/** A gate of the name the runtime keeps for its own gate at a visit limit. */
+/** The names of the runtime's own gates, and when it opens each. */
+const RESERVED = new Map([
+  [VISIT_LIMIT_GATE, "when a stage reaches its visit limit"],
+  [RUN_TO_GATE, "where a task has run as far as an answer said"],
+]);
+
+/** A gate of a name the runtime keeps for a gate of its own. */
 function reservedGateNames(
   gates: readonly { name: string }[],
   stage: string,
@@ -87,11 +94,11 @@ function reservedGateNames(
   file: string,
 ): Diagnostic[] {
   return gates
-    .filter((gate) => gate.name === VISIT_LIMIT_GATE)
+    .filter((gate) => RESERVED.has(gate.name))
     .map((gate) =>
       diag(
         "x-ofs/gate-name-reserved",
-        `stage ${JSON.stringify(stage)} declares a gate named ${JSON.stringify(gate.name)}: that name belongs to the gate the runtime opens when a stage reaches its visit limit, and an edge condition on a gate's answer could not tell the two apart`,
+        `stage ${JSON.stringify(stage)} declares a gate named ${JSON.stringify(gate.name)}: that name belongs to the gate the runtime opens ${RESERVED.get(gate.name)}, and an edge condition on a gate's answer could not tell the two apart`,
         { file, pointer: pointer(at, "gates", gate.name) },
       ),
     );

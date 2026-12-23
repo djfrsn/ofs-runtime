@@ -20,6 +20,11 @@ import { isAbsolute, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { parse, stringify } from "yaml";
 import { z } from "zod";
+import {
+  limitsSchema,
+  writtenLimits,
+  type WrittenLimits,
+} from "./limits-config.js";
 import { branchSourceProblem, ofsHome, withEnvFile } from "../exec/home.js";
 import { identitiesSchema } from "../identity/config.js";
 import { locateAdapter, resolveAdapters } from "../harness/adapters.js";
@@ -41,8 +46,6 @@ import {
   gateNotesSchema,
 } from "../exec/gate-note-types.js";
 import { delegatesSchema } from "./delegates.js";
-
-const DEFAULT_PARALLEL_RUNS = 2;
 
 /** A configuration problem: the file cannot be read, parsed or validated. */
 export class MachineConfigError extends Error {}
@@ -86,15 +89,6 @@ const factoryEntrySchema = z
       })
       .strict()
       .optional(),
-  })
-  .strict();
-
-const limitsSchema = z
-  .object({
-    /** Tasks running at the same time on this machine, across all factories. */
-    parallelRuns: z.number().int().min(1).default(DEFAULT_PARALLEL_RUNS),
-    /** Optional per-factory share of `parallelRuns`, keyed by factory id or name. */
-    factories: z.record(z.string().min(1), z.number().int().min(1)).default({}),
   })
   .strict();
 
@@ -387,12 +381,6 @@ export class ConfigReader {
   }
 }
 
-/** The limits as written: an empty per-factory share is left out. */
-interface WrittenLimits {
-  parallelRuns: number;
-  factories?: MachineConfig["limits"]["factories"];
-}
-
 /** The config as written to config.yaml; keys are added in the order they appear in the file. */
 type WrittenConfig = Partial<
   Omit<FileConfig, "limits" | "mcp" | "commands">
@@ -425,12 +413,7 @@ function serializable(
   // Only what a person chose: a harness the runtime chose itself is never written (D-harness-detect-1).
   out.defaultHarness = harnessToWrite(config.defaultHarness, config.harness);
   if (config.sources.length > 0) out.sources = config.sources;
-  const limits: WrittenLimits = {
-    parallelRuns: config.limits.parallelRuns,
-  };
-  if (Object.keys(config.limits.factories).length > 0)
-    limits.factories = config.limits.factories;
-  out.limits = limits;
+  out.limits = writtenLimits(config.limits);
   if (config.commands.env.pass.length > 0) out.commands = config.commands;
   if (config.permissions !== undefined) out.permissions = config.permissions;
   out.acknowledgeLocalRunners = config.acknowledgeLocalRunners;

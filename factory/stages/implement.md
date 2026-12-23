@@ -29,8 +29,10 @@ assumption.
 The dependencies of the repository, of `ui/` and of `app/` are installed before your turn. Install again
 only after you changed a `package.json` or a lock file.
 
-Run focused tests for each behaviour you change. Use `npx vitest run <path>` for the runtime
-or `npm --prefix ui test -- <path>` for the page (`--prefix app` for the new one). Check adjacent consumers of shared code.
+Run focused tests for each behaviour you change, through the machine's work pool so that the
+tasks beside yours and your own tests do not slow each other: `ofs exec -- npx vitest run <path>`
+for the runtime or `ofs exec -- npm --prefix ui test -- <path>` for the page (`--prefix app` for
+the new one). Check adjacent consumers of shared code.
 For a review correction test the fix and its callers. For broad changes exercise every affected
 area. Use `npm run pins` for changes to the controls. Report the commands and results.
 

@@ -1,0 +1,341 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/review-round.css";
+
+.ofs-round-line {
+  display: flex;
+  align-items: center;
+  margin: var(--ofs-pad-round-line);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+  gap: var(--ofs-size-disclosure-gap);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-round-line > b {
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-card-title-weight);
+  letter-spacing: var(--ofs-text-round-tracking);
+}
+
+.ofs-round-line > span:last-child {
+  height: var(--ofs-border-width);
+  flex: 1;
+  background: var(--ofs-line-hairline);
+}
+
+.ofs-round-card {
+  min-width: 0;
+  margin: var(--ofs-size-round-card-gap) 0 var(--ofs-space-1);
+  padding: var(--ofs-pad-round-card);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+}
+
+.ofs-round-card p {
+  margin: 0;
+}
+
+.ofs-round-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-lead);
+  gap: var(--ofs-space-2);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-round-source {
+  display: inline-flex;
+  overflow: hidden;
+  max-width: 100%;
+  align-items: center;
+  padding: var(--ofs-pad-round-source);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-round-source);
+  background: var(--ofs-surface-node);
+  color: var(--ofs-ink-700);
+  font-size: var(--ofs-text-overline-size);
+  font-weight: var(--ofs-text-card-title-weight);
+  gap: var(--ofs-size-locked-gap);
+  white-space: nowrap;
+}
+
+.ofs-round-source > .kit-icon {
+  width: var(--ofs-size-round-source-icon);
+  height: var(--ofs-size-round-source-icon);
+  stroke-width: var(--ofs-size-icon-line-fine);
+}
+
+.ofs-round-verdict {
+  padding: var(--ofs-pad-round-verdict);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-status-ok-bg);
+  color: var(--ofs-status-ok-ink);
+  font-size: var(--ofs-size-row-pill-type);
+  font-weight: var(--ofs-text-label-weight);
+  white-space: nowrap;
+}
+
+.ofs-round-verdict[data-tone="fail"] {
+  background: var(--ofs-status-fail-bg);
+  color: var(--ofs-status-fail-ink);
+}
+
+.ofs-round-beside {
+  min-width: 0;
+  margin-inline-start: auto;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-round-card > p.ofs-round-text {
+  margin-block-start: var(--ofs-space-2);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  overflow-wrap: anywhere;
+}
+
+.ofs-round-text b {
+  color: var(--ofs-ink-800);
+  font-weight: var(--ofs-text-label-weight);
+}
+
+.ofs-round-finding {
+  display: flex;
+  margin-block-start: var(--ofs-space-3);
+  padding: var(--ofs-space-3) 0 0;
+  border-block-start: var(--ofs-border-width) solid var(--ofs-line-quiet);
+  gap: var(--ofs-size-disclosure-gap);
+}
+
+.ofs-round-mark {
+  display: flex;
+  width: var(--ofs-size-round-mark);
+  height: var(--ofs-size-round-mark);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-stage-neutral);
+  color: var(--ofs-ink-inverse);
+}
+
+.ofs-round-mark > .kit-icon {
+  width: var(--ofs-size-round-mark-icon);
+  height: var(--ofs-size-round-mark-icon);
+}
+
+.ofs-round-finding > div {
+  min-width: 0;
+  flex: 1;
+}
+
+.ofs-round-finding p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  gap: var(--ofs-size-count-gap);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-round-finding p > b {
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.ofs-round-finding p > code {
+  min-width: 0;
+  color: var(--ofs-ink-700);
+  font-family: var(--ofs-font-mono);
+  overflow-wrap: anywhere;
+}
+
+.ofs-round-severity {
+  padding: 0 var(--ofs-size-count-gap);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-pill);
+  color: var(--ofs-ink-700);
+  font-size: var(--ofs-size-row-pill-type);
+  font-weight: var(--ofs-text-label-weight);
+}
+
+.ofs-round-finding blockquote {
+  margin: var(--ofs-size-count-gap) 0 0;
+  padding: var(--ofs-pad-round-quote);
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-sidebar);
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-secondary);
+  line-height: var(--ofs-line-round-quote);
+  overflow-wrap: anywhere;
+}
+
+.ofs-round-criteria {
+  margin-block-start: var(--ofs-space-3);
+  padding-block-start: var(--ofs-space-3);
+  border-block-start: var(--ofs-border-width) solid var(--ofs-line-quiet);
+}
+
+.ofs-round-criteria > summary {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--ofs-radius-sm);
+  color: var(--ofs-accent);
+  cursor: pointer;
+  font: var(--ofs-text-note);
+  font-weight: var(--ofs-text-label-weight);
+  gap: var(--ofs-space-1);
+  line-height: var(--ofs-line-single);
+  list-style: none;
+}
+
+.ofs-round-criteria > summary::-webkit-details-marker {
+  display: none;
+}
+
+.ofs-round-criteria > summary > .kit-icon {
+  width: var(--ofs-size-round-decided-icon);
+  height: var(--ofs-size-round-decided-icon);
+  stroke-width: var(--ofs-size-icon-line-fine);
+  transition: transform var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.ofs-round-criteria[open] > summary > .kit-icon {
+  transform: rotate(180deg);
+}
+
+.ofs-round-criteria > ul {
+  margin: var(--ofs-space-2) 0 0;
+  padding: 0;
+  animation: ofs-round-open var(--ofs-duration-popup) var(--ofs-ease);
+  list-style: none;
+}
+
+@keyframes ofs-round-open {
+  from {
+    opacity: 0;
+    transform: translateY(var(--ofs-space-2));
+  }
+}
+
+.ofs-round-criteria li {
+  display: flex;
+  align-items: baseline;
+  padding: var(--ofs-size-nudge) 0;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  gap: var(--ofs-space-2);
+  overflow-wrap: anywhere;
+}
+
+.ofs-round-criteria li > .kit-icon {
+  width: var(--ofs-size-round-decided-icon);
+  height: var(--ofs-size-round-decided-icon);
+  flex: none;
+  align-self: center;
+  color: var(--ofs-status-ok);
+}
+
+.ofs-round-criteria li[data-met="false"] > .kit-icon {
+  color: var(--ofs-status-fail-mark);
+}
+
+.ofs-round-criteria li > code {
+  flex: none;
+  color: var(--ofs-ink-800);
+  font-family: var(--ofs-font-mono);
+}
+
+.ofs-round-criteria li > span:last-child {
+  min-width: 0;
+}
+
+/* What decided, on the rule under the card. */
+.ofs-round-decided {
+  padding: var(--ofs-pad-round-decided-row);
+}
+
+.ofs-round-decided > span {
+  display: inline-flex;
+  max-width: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: var(--ofs-pad-round-decided);
+  border: var(--ofs-border-width) solid var(--ofs-status-held-line);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-status-held-ink);
+  font: var(--ofs-text-micro);
+  gap: var(--ofs-size-count-gap);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-round-decided .kit-icon {
+  width: var(--ofs-size-round-decided-icon);
+  height: var(--ofs-size-round-decided-icon);
+  stroke-width: var(--ofs-size-icon-line-fine);
+}
+
+.ofs-round-decided code {
+  font-family: var(--ofs-font-mono);
+  font-size: var(--ofs-text-note-size);
+}
+
+/* The place of what the reviewer was shown. */
+.ofs-round-seen {
+  overflow: hidden;
+  margin: var(--ofs-size-round-card-gap) 0 var(--ofs-space-1);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+}
+
+.ofs-round-seen-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: var(--ofs-pad-round-seen-head);
+  border-block-end: var(--ofs-border-width) solid var(--ofs-line-quiet);
+  gap: var(--ofs-size-disclosure-gap);
+}
+
+.ofs-round-seen-head > b {
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-secondary);
+  font-weight: var(--ofs-text-card-title-weight);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-round-seen-tabs {
+  display: inline-flex;
+  padding: var(--ofs-pad-round-seen-tabs);
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-muted);
+}
+
+.ofs-round-seen-tabs > button {
+  /* What a hand must hit is at least the hit size; the switch keeps its height. */
+  min-height: var(--ofs-size-hit);
+  margin: var(--ofs-size-round-hit-lift) 0;
+  padding: var(--ofs-pad-round-seen-tab);
+  border: 0;
+  border-radius: var(--ofs-radius-sm);
+  background: transparent;
+  color: var(--ofs-ink-disabled);
+  cursor: default;
+  font: var(--ofs-text-note);
+  font-weight: var(--ofs-text-label-weight);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-round-seen > p {
+  margin: 0;
+  padding: var(--ofs-pad-round-seen-body);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+}

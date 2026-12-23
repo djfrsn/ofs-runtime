@@ -1,0 +1,38 @@
+/* Layer 3, for one part: what `kit/activity.css` alone uses. */
+:root {
+  /*
+   * What happened in a visit, event by event: the card, the kinds it is narrowed by, a row with
+   * its time, its tile and its words, what stands under a row, and the line at the card's end.
+   */
+  --ofs-pad-activity: 16px;
+  --ofs-size-activity-rise: 12px;
+  /* The choice of whose events are listed has room of its own around its buttons. */
+  --ofs-size-activity-scope-rise: 10px;
+  --ofs-size-activity-control: 18px;
+  --ofs-size-activity-chips-rise: 10px;
+  --ofs-size-activity-chip: 28px;
+  --ofs-pad-activity-chip: 0 11px;
+  --ofs-size-activity-rows-gap: 2px;
+  --ofs-pad-activity-row: 7px 10px;
+  --ofs-size-activity-time: 58px;
+  --ofs-size-activity-tile: 22px;
+  --ofs-size-activity-icon: 13px;
+  --ofs-size-activity-icon-line: 1.7px;
+  /* Under a row, in from its time and its tile. */
+  --ofs-size-activity-under: 100px;
+  /* The design draws it 24 high; a hand must hit the hit size. */
+  --ofs-size-activity-button: var(--ofs-size-hit);
+  --ofs-pad-activity-button: 0 8px;
+  --ofs-pad-activity-quote: 8px 12px;
+  --ofs-size-activity-quote-line: 1.55;
+  --ofs-size-activity-text-line: 1.6;
+  --ofs-size-activity-text-most: 320px;
+  --ofs-size-activity-show: 28px;
+  --ofs-pad-activity-show: 0 10px;
+  --ofs-pad-activity-from: 1px 6px;
+  /* The row an address named has a line of the accent at its start. */
+  --ofs-shadow-activity-marked: inset 2px 0 0 var(--ofs-accent);
+
+  /* A control lower than the hit size is given that size and drawn back by this, so its line keeps its height. */
+  --ofs-size-activity-hit-lift: min(0px, calc((1lh - var(--ofs-size-hit)) / 2));
+}

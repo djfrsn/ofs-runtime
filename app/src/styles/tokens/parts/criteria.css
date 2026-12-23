@@ -1,0 +1,15 @@
+/* Layer 3, for one part: what `kit/criteria.css` alone uses. */
+:root {
+  /*
+   * The acceptance criteria of a task: the head of their card, the row of each with its mark, and
+   * the line of what happened that opens to them.
+   */
+  --ofs-pad-criteria-head: 13px 16px 12px;
+  --ofs-pad-criteria-row: 13px 16px;
+  --ofs-size-criteria-mark: 16px;
+  --ofs-size-criteria-gap: 10px;
+  --ofs-size-criteria-drop: 1px;
+  --ofs-pad-criteria-opener: 4px 0 4px 2px;
+  --ofs-pad-criteria-opened: 6px 0 8px;
+  --ofs-pad-criteria-flag: 2px 8px;
+}

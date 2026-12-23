@@ -1,0 +1,237 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/documents.css";
+
+.ofs-documents-head {
+  display: flex;
+  align-items: baseline;
+  padding: var(--ofs-pad-documents-head);
+  gap: var(--ofs-space-2);
+}
+
+.ofs-documents-title {
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-card-title);
+  font-weight: var(--ofs-text-section-title-weight);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-documents-about {
+  min-width: 0;
+  flex: 1;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  line-height: var(--ofs-line-single);
+  text-align: end;
+}
+
+/* Where the two do not fit side by side, the list stands over the frame. */
+.ofs-documents-columns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--ofs-size-documents-gap);
+}
+
+.ofs-documents-columns > div {
+  min-width: 0;
+  flex: 1 0 var(--ofs-size-documents-list);
+  max-width: var(--ofs-size-documents-list);
+}
+
+.ofs-documents-columns > :last-child {
+  flex: 1 1 var(--ofs-size-documents-least);
+}
+
+.ofs-documents-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  gap: var(--ofs-size-documents-between);
+  list-style: none;
+}
+
+.ofs-documents-item {
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  align-items: flex-start;
+  margin: 0;
+  padding: var(--ofs-pad-documents-item);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-lg);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-quiet);
+  cursor: pointer;
+  font: var(--ofs-text-micro);
+  gap: var(--ofs-size-documents-item-gap);
+  line-height: var(--ofs-line-single);
+  text-align: start;
+  transition:
+    border-color var(--ofs-duration-hover) var(--ofs-ease),
+    background-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.ofs-documents-item:is(:hover, [data-force="hover"] *) {
+  background: var(--ofs-surface-hover);
+}
+
+.ofs-documents-item[aria-current="true"] {
+  border-color: var(--ofs-line-strong);
+}
+
+.ofs-documents-item:focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
+}
+
+.ofs-documents-tile {
+  display: flex;
+  width: var(--ofs-size-documents-tile);
+  height: var(--ofs-size-documents-tile);
+  flex: none;
+  align-items: center;
+  align-self: center;
+  justify-content: center;
+  border-radius: var(--ofs-radius-sm);
+  background: var(--ofs-surface-muted);
+  color: var(--ofs-ink-500);
+}
+
+.ofs-documents-words {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--ofs-size-documents-lines);
+}
+
+.ofs-documents-name {
+  overflow: hidden;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-id);
+  font-size: var(--ofs-text-note-size);
+  font-weight: var(--ofs-text-card-title-weight);
+  line-height: var(--ofs-line-single);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-documents-by {
+  overflow-wrap: anywhere;
+}
+
+.ofs-documents-by code {
+  font: var(--ofs-text-mono-micro);
+  font-size: inherit;
+}
+
+.ofs-documents-note {
+  margin: 0;
+  padding: var(--ofs-pad-documents-note);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+}
+
+/* One document, apart from the page: a bar that says so, and under it the document's own frame. */
+.ofs-documents-shown {
+  overflow: hidden;
+  min-width: 0;
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+}
+
+.ofs-documents-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: var(--ofs-pad-documents-bar);
+  border-block-end: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  background: var(--ofs-surface-muted);
+  gap: var(--ofs-size-documents-bar-gap);
+}
+
+.ofs-documents-bar > .ofs-documents-name {
+  flex: 0 1 auto;
+}
+
+.ofs-documents-safe {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  padding: var(--ofs-pad-documents-safe);
+  border: var(--ofs-border-width) solid var(--ofs-line-node);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-pill-small);
+  gap: var(--ofs-space-1);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-documents-safe > .kit-icon {
+  width: var(--ofs-size-documents-lock);
+  height: var(--ofs-size-documents-lock);
+  color: var(--ofs-ink-500);
+}
+
+.ofs-documents-facts {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-mono-micro);
+  gap: var(--ofs-space-3);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-documents-open {
+  display: inline-flex;
+  border-radius: var(--ofs-radius-xs);
+  color: var(--ofs-ink-500);
+  cursor: pointer;
+}
+
+.ofs-documents-open:is(:hover, [data-force="hover"] *) {
+  color: var(--ofs-ink-900);
+}
+
+.ofs-documents-open:focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
+}
+
+.ofs-documents-open > .kit-icon {
+  width: var(--ofs-size-documents-open);
+  height: var(--ofs-size-documents-open);
+}
+
+.ofs-documents-frame {
+  display: block;
+  width: 100%;
+  height: var(--ofs-size-documents-frame);
+  border: 0;
+  /* A document is written for paper: it has no dark form, and is shown on white in both themes. */
+  background: var(--ofs-surface-document);
+  color-scheme: light;
+}
+
+.ofs-documents-text {
+  overflow: auto;
+  max-height: var(--ofs-size-documents-frame);
+  margin: 0;
+  padding: var(--ofs-pad-documents-text);
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-mono-id);
+  font-weight: var(--ofs-text-note-weight);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.ofs-documents-said {
+  margin: 0;
+  padding: var(--ofs-pad-documents-text);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+}
