@@ -12,6 +12,7 @@ import type { Place } from "./address.ts";
 import { type FactoryGroup, groupsOf } from "./groups.ts";
 import type { PluginPage } from "./navigation.ts";
 import type { Shown } from "./page.tsx";
+import { usePluginPages } from "../contributions/places.tsx";
 import { useServices } from "./services.ts";
 import type { FactoryName } from "./sidebar.tsx";
 import { useStart } from "./start.ts";
@@ -53,7 +54,9 @@ function shownIn(
   if (data !== undefined && factory === undefined) return notFound;
   if (place.kind === "page") return place;
   const view = pluginPages.find(({ id }) => id === place.view);
-  return view === undefined ? notFound : { kind: "view", view };
+  return view === undefined
+    ? notFound
+    : { kind: "view", view, factory: place.factory };
 }
 
 /**
@@ -73,7 +76,7 @@ export function useKnown(place: Place): Known & {
   readonly viewed: FactoryName | undefined;
   readonly shown: Shown;
 } {
-  const { ask, pluginPages } = useServices();
+  const { ask, pluginPages: given } = useServices();
   const { data, isError: failed } = useQuery(overviewQuery(ask));
   const all = data === undefined ? [] : factoriesOf(data);
   const home = all[0]?.id;
@@ -88,15 +91,30 @@ export function useKnown(place: Place): Known & {
   const { data: states } = useQuery(
     factoryStatesQuery(ask, data !== undefined),
   );
+  // The pages plugins add to the factory of the address, with those the frame was started with.
+  const added = usePluginPages(factory?.id);
+  const pluginPages = [...given, ...added.pages];
   const viewed = viewedIn(place, factory);
   const groups =
     data &&
-    groupsOf({ data, states, viewed: factory?.id, proposals, pluginPages });
+    groupsOf({
+      data,
+      states,
+      viewed: factory?.id,
+      proposals,
+      pluginPages: given,
+      added: factory && { factory: factory.id, pages: added.pages },
+    });
   const known = { data, failed, all, factory };
   const shown = (): Shown => {
     if (data === undefined && failed) return { kind: "unavailable" };
     if (data !== undefined && home === undefined) return { kind: "no-factory" };
     if (place.kind === "start") return startShown(start, home);
+    // An address of a plugin's page is believed until the server has said which there are.
+    if (place.kind === "view" && factory !== undefined && !added.known) {
+      const started = given.some(({ id }) => id === place.view);
+      if (!started) return { kind: "loading" };
+    }
     return shownIn(place, known, pluginPages);
   };
   return { ...known, groups, frame, viewed, shown: shown() };

@@ -1,0 +1,141 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/plugin-card.css";
+
+/* The cards of the plugins of one factory, one below the other. */
+.ofs-plugins {
+  display: grid;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  gap: var(--ofs-size-plugin-card-gap);
+  list-style: none;
+}
+
+.ofs-plugin {
+  display: grid;
+  min-width: 0;
+  padding: var(--ofs-pad-plugin-card);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-700);
+  gap: var(--ofs-size-plugin-card-row-gap);
+  overflow-wrap: anywhere;
+}
+
+/* As high as its controls, with the name and the state at its start. */
+.ofs-plugin-head {
+  display: flex;
+  min-width: 0;
+  min-height: var(--ofs-size-button-small);
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ofs-space-2) var(--ofs-space-3);
+}
+
+.ofs-plugin-named {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ofs-space-1) var(--ofs-size-plugin-card-gap);
+}
+
+.ofs-plugin-name {
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-plugin-name);
+}
+
+.ofs-plugin-id {
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-plugin-label);
+  font-family: var(--ofs-font-mono);
+}
+
+.ofs-plugin-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ofs-space-2);
+}
+
+.ofs-plugin-facts {
+  display: grid;
+  margin: 0;
+  gap: var(--ofs-size-plugin-card-row-gap) var(--ofs-size-plugin-fact-gap);
+  grid-template-columns: repeat(
+      auto-fit,
+      minmax(var(--ofs-size-plugin-fact-least), 1fr)
+    );
+}
+
+.ofs-plugin-fact {
+  display: grid;
+  min-width: 0;
+  gap: var(--ofs-size-plugin-fact-under);
+}
+
+.ofs-plugin-fact > dt {
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-plugin-label);
+}
+
+.ofs-plugin-fact > dd {
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-plugin-value);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.ofs-plugin-fact > dd[data-quiet="true"] {
+  color: var(--ofs-ink-quiet);
+}
+
+/* What it adds and what it was sent, in one line; what is to be known of it under that. */
+.ofs-plugin-line {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  margin: 0;
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-plugin-line);
+  gap: 0 var(--ofs-space-2);
+}
+
+.ofs-plugin-line-label {
+  color: var(--ofs-ink-quiet);
+}
+
+.ofs-plugin-count {
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-weight-plugin-count);
+}
+
+.ofs-plugin-dot {
+  color: var(--ofs-line-hairline);
+}
+
+.ofs-plugin-notes {
+  display: grid;
+  min-width: 0;
+  gap: var(--ofs-space-2);
+}
+
+.ofs-plugin-note {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  margin: 0;
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-plugin-line);
+  gap: var(--ofs-space-2);
+}
+
+.ofs-plugin-note-words {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: var(--ofs-space-2);
+}

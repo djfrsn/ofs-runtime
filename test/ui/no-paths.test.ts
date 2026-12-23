@@ -72,6 +72,16 @@ const strings = (body: string): Found[] => Strings.parse(JSON.parse(body));
 /** A JSON pointer into a file of the factory begins with a slash and is no folder. */
 const POINTER = /\.pointer$/;
 
+/**
+ * A link of a plugin's view that stays inside the control room is an address of the page: it begins
+ * with a slash and the id of a factory, and is no folder.
+ */
+const insideLink = (at: string, text: string) =>
+  /\.(?:to|link)\.path$/.test(at) &&
+  Object.values(fixture.manifest.factories).some(({ id }) =>
+    text.startsWith(`/${id}/`),
+  );
+
 /** The strings of the answer to `path` that name a folder of this machine, each with its place. */
 async function pathsIn(path: string): Promise<string[]> {
   const reply = await http(port, path);
@@ -81,6 +91,7 @@ async function pathsIn(path: string): Promise<string[]> {
     .filter(
       ([at, text]) =>
         !POINTER.test(at) &&
+        !insideLink(at, text) &&
         (ROOTED.test(text) || here.some((folder) => text.includes(folder))),
     )
     .map(
@@ -148,6 +159,17 @@ describe("no answer names a folder of this machine", () => {
       found.push(
         ...(await pathsIn(`/api/inbox?factory=${id}&answered=200&days=3660`)),
       );
+      // What plugins add: the list, the bodies of each kind, the lines of the tasks, one task.
+      const added = `/api/contributions?factory=${id}`;
+      for (const more of [
+        "",
+        "&bodies=factory",
+        "&bodies=page",
+        "&summaries=tasks",
+      ])
+        found.push(...(await pathsIn(`${added}${more}`)));
+      for (const task of Object.values(fixture.manifest.tasks))
+        found.push(...(await pathsIn(`${added}&task=${task}`)));
       found.push(...(await pathsIn(`/api/factory/${id}/automations`)));
     }
     expect(found).toEqual([]);

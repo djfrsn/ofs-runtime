@@ -57,6 +57,11 @@ function recordLine(
   { plugin, record }: StoredRecord,
   columns: number | undefined,
 ): string {
+  if (record.record === "view") {
+    const { view, time, task = "-" } = record;
+    const about = `view ${view.id} on a ${view.attach}`;
+    return `${plain([time, plugin, task, about, view.title].join("  "))}\n`;
+  }
   const { time, task, kind, status, link } = record;
   const before = plain([time, plugin, task, kind, status].join("  "));
   const text = plain(record.text.replace(/\s+/g, " ").trim());

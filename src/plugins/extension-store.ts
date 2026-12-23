@@ -95,6 +95,15 @@ const recordRow = z.object({
   stored_at: z.string(),
 });
 
+const countRow = z.object({ plugin: z.string(), records: z.number() });
+
+const summaryRow = z.object({
+  plugin: z.string(),
+  task: z.string(),
+  id: z.string(),
+  summary: z.string(),
+});
+
 /** A record as kept: what the plugin supplied, the plugin, and when the host stored it. */
 export interface StoredRecord {
   readonly plugin: string;
@@ -103,8 +112,26 @@ export interface StoredRecord {
 }
 
 export interface RecordFilter {
+  /** The records about one task; `""` for those of no task: the views of a factory and its pages. */
   readonly task?: string;
   readonly plugin?: string;
+  /** One kind of record. */
+  readonly record?: PluginRecord["record"];
+  /** At most this many, the newest by their own time; they come oldest first as ever. */
+  readonly newest?: number;
+}
+
+/**
+ * What a record is kept under, with its plugin and its kind, and the task it is about. A view is
+ * kept once for each task it is of, and once when it is of none.
+ */
+function placeOf(record: PluginRecord) {
+  if (record.record === "observation")
+    return { id: record.id, task: record.task };
+  const { view, task } = record;
+  return task === undefined
+    ? { id: view.id, task: "" }
+    : { id: `${view.id} ${task}`, task };
 }
 
 /** How a failed delivery is followed up. */
@@ -130,8 +157,10 @@ export const DELIVERY_RULE: DeliveryRule = {
   failures: 5,
 };
 
-const fileOf = (factoryId: string, env: NodeJS.ProcessEnv) =>
+/** The file of a factory's store. */
+export const extensionStoreFile = (factoryId: string, env: NodeJS.ProcessEnv) =>
   join(ofsHome(env), "factories", factoryId, "extension.db");
+const fileOf = extensionStoreFile;
 
 /** Fields of a row that are set, under the names of the state. */
 function stateOf(row: z.infer<typeof deliveryRow>): DeliveryState {
@@ -187,10 +216,16 @@ export class ExtensionStore {
     const file = fileOf(factoryId, env);
     if (!existsSync(file)) return undefined;
     const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 });
-    const tables = db
-      .prepare("SELECT count(*) AS n FROM sqlite_master WHERE type = 'table'")
-      .get();
-    if (tables?.["n"] === 2) return new ExtensionStore(db);
+    try {
+      const tables = db
+        .prepare("SELECT count(*) AS n FROM sqlite_master WHERE type = 'table'")
+        .get();
+      if (tables?.["n"] === 2) return new ExtensionStore(db);
+    } catch (error) {
+      // A file that is no database stays open until it is closed: nobody could remove it.
+      db.close();
+      throw error;
+    }
     db.close();
     return undefined;
   }
@@ -279,16 +314,11 @@ export class ExtensionStore {
            task = excluded.task, time = excluded.time, body = excluded.body,
            stored_at = excluded.stored_at`,
       );
-      for (const record of records)
-        put.run(
-          plugin,
-          record.record,
-          record.id,
-          record.task,
-          record.time,
-          JSON.stringify(record),
-          at,
-        );
+      for (const record of records) {
+        const { id, task } = placeOf(record);
+        const body = JSON.stringify(record);
+        put.run(plugin, record.record, id, task, record.time, body, at);
+      }
       this.db
         .prepare(
           `INSERT INTO deliveries (plugin, cursor, delivered, last_at, last_ms)
@@ -333,13 +363,17 @@ export class ExtensionStore {
 
   /** The records kept, by their own time and then by plugin. */
   records(filter: RecordFilter = {}): StoredRecord[] {
+    const { task, plugin, record, newest } = filter;
     const rows = this.db
       .prepare(
-        `SELECT plugin, body, stored_at FROM records
-         WHERE (?1 IS NULL OR task = ?1) AND (?2 IS NULL OR plugin = ?2)
-         ORDER BY time, plugin, id`,
+        `SELECT plugin, body, stored_at FROM (
+           SELECT * FROM records
+           WHERE (?1 IS NULL OR task = ?1) AND (?2 IS NULL OR plugin = ?2)
+             AND (?3 IS NULL OR record = ?3)
+           ORDER BY time DESC, plugin DESC, id DESC LIMIT ?4
+         ) ORDER BY time, plugin, id`,
       )
-      .all(filter.task ?? null, filter.plugin ?? null);
+      .all(task ?? null, plugin ?? null, record ?? null, newest ?? -1);
     return rows.map((given) => {
       const row = recordRow.parse(given);
       return {
@@ -348,6 +382,33 @@ export class ExtensionStore {
         record: JSON.parse(row.body),
       };
     });
+  }
+
+  /** How many records are kept of each plugin. */
+  counts(): { plugin: string; records: number }[] {
+    const rows = this.db
+      .prepare(
+        "SELECT plugin, count(*) AS records FROM records GROUP BY plugin ORDER BY plugin",
+      )
+      .all();
+    return rows.map((row) => countRow.parse(row));
+  }
+
+  /**
+   * The summaries of the views of tasks, of the `newest` such views by their own time, without
+   * their bodies: `summary` is JSON as the plugin gave it, to be checked by whoever shows it. A
+   * view with nothing in its body says nothing: empty means absent.
+   */
+  summaries(newest: number): z.infer<typeof summaryRow>[] {
+    const rows = this.db
+      .prepare(
+        `SELECT plugin, task, body ->> '$.view.id' AS id, body -> '$.view.summary' AS summary
+         FROM (SELECT * FROM records WHERE record = 'view' AND task <> ''
+               ORDER BY time DESC, plugin, id LIMIT ?)
+         WHERE summary IS NOT NULL AND json_array_length(body, '$.view.body') > 0`,
+      )
+      .all(newest);
+    return rows.map((row) => summaryRow.parse(row));
   }
 
   /** Removes what is kept for a plugin: its cursor, and its records. Returns how many records. */
@@ -391,6 +452,15 @@ export function readRecords(
   env: NodeJS.ProcessEnv = process.env,
 ): StoredRecord[] {
   return withStore([factoryId, "reading"], env, (s) => s.records(filter)) ?? [];
+}
+
+/** Runs `read` on a factory's store without changing it; undefined for a factory without one. */
+export function readStore<T>(
+  factoryId: string,
+  env: NodeJS.ProcessEnv,
+  read: (store: ExtensionStore) => T,
+): T | undefined {
+  return withStore([factoryId, "reading"], env, read);
 }
 
 /** How deliveries to a plugin for a factory stand; undefined when none was ever tried. */
