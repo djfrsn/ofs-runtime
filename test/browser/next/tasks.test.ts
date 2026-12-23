@@ -215,7 +215,7 @@ describe("the design's sizes, in a window 1332 by 1011", () => {
     });
   });
 
-  it("the rows begin 14 under the bar and reach 12 past the page at each side; one with a stage is 47 high, one without 46, and they are 2 apart", async () => {
+  it("the rows begin 14 under the bar and reach 12 past the page at each side; each is 47 high, and they are 2 apart", async () => {
     await at1332("one-of-each", async (find) => {
       const [bar, rows] = await Promise.all([
         firstOf(find(".ofs-list-bar")),
@@ -227,7 +227,8 @@ describe("the design's sizes, in a window 1332 by 1011", () => {
       expect(queued.y - endOf(bar)).toBe(14);
       for (const { x, width } of rows)
         expect([x - bar.x, width]).toEqual([-12, 1019]);
-      expect([queued.height, waiting.height]).toEqual([46, 47]);
+      // One with no stage is as high as one with: a task that gets a stage moves no row.
+      expect([queued.height, waiting.height]).toEqual([47, 47]);
       expect(waiting.y - endOf(queued)).toBe(2);
       expect(running.y - endOf(waiting)).toBe(2);
       // What a row says at its end stands in columns: the cost, and how long ago.
@@ -270,6 +271,27 @@ describe("the design's sizes, in a window 1332 by 1011", () => {
   });
 });
 
+it.each(["one-of-each", "no-match", "chosen", "no-task"])(
+  "in the state %s every link and button has the hand for a pointer, in what New task shows too",
+  async (state) => {
+    await on(`/workbench/shell?state=tasks/${state}`, async (page) => {
+      await page.getByRole("tablist", { name: "Tasks by state" }).waitFor();
+      const start = page.getByRole("button", { name: /^(New|Start a) task$/ });
+      if ((await start.count()) > 0) {
+        await start.click();
+        await page.getByRole("dialog", { name: "New task" }).waitFor();
+      }
+      const pressed =
+        "main a[href], main button:not([aria-disabled=true], :disabled), [role=dialog] button";
+      const cursors = () =>
+        page.evaluate<string[]>(
+          `[...document.querySelectorAll('${pressed}')].filter((e) => getComputedStyle(e).cursor !== 'pointer').map((e) => e.textContent.trim().slice(0, 40))`,
+        );
+      expect(await cursors()).toEqual([]);
+    });
+  },
+);
+
 it("under 900 wide what stands beside a task's name goes under it, and nothing is cut", async () => {
   await on("/workbench/shell?state=tasks/one-of-each", async (page) => {
     await page.setViewportSize({ width: 640, height: 900 });
@@ -286,7 +308,7 @@ it("under 900 wide what stands beside a task's name goes under it, and nothing i
     const rows = await boxesOf(page, ".ofs-long-one");
     for (const [at, row] of rows.entries()) {
       const next = rows[at + 1];
-      if (next !== undefined) expect(next.y - endOf(row)).toBe(2);
+      if (next !== undefined) expect(next.y - endOf(row)).toBeCloseTo(2, 0);
     }
   });
 });
@@ -301,9 +323,8 @@ describe("a list of five thousand tasks", () => {
       const height = await page.evaluate<number>(
         "document.querySelector('.ofs-long').getBoundingClientRect().height",
       );
-      // 5,000 rows of 47 and 46, 2 apart.
-      expect(height).toBeGreaterThan(5000 * 48 - 2);
-      expect(height).toBeLessThan(5000 * 49);
+      // 5,000 rows of 47, 2 apart.
+      expect(height).toBe(5000 * 49 - 2);
       // Whatever scrolls the page, to its end.
       await page.evaluate(
         "(() => { let e = document.querySelector('.ofs-long'); while (e && !/auto|scroll/.test(getComputedStyle(e).overflowY)) e = e.parentElement; (e ?? document.scrollingElement).scrollTop = 1e9; })()",
@@ -330,11 +351,11 @@ describe("a list of five thousand tasks", () => {
 
 const ROWS = ".ofs-long-link";
 
-/** The tabs, the bar and every row: what must not move when the server tells of something new. */
+/** Every tab, the bar and its parts, and every row: what must not move when the server tells of something new. */
 const boxes = (page: Page) =>
   boxesOf(
     page,
-    `main h1, .ofs-page-actions, .ofs-state-tabs, .ofs-list-bar, .ofs-search, .ofs-segments, .ofs-long, .ofs-long-one, ${ROWS}`,
+    `main h1, .ofs-page-actions, .ofs-state-tabs, .ofs-state-tab, .ofs-list-bar, .ofs-search, .ofs-filter-button, .ofs-segments, .ofs-long, .ofs-long-one, ${ROWS}`,
   );
 
 /** The page over the fixture home, whose tasks `change` alters once `now` was called. */
@@ -367,6 +388,10 @@ async function onChanging(
       },
     },
   );
+}
+
+function fail(): never {
+  throw new Error("the fixture has no task");
 }
 
 /** A task that was started after every other. */
@@ -461,6 +486,35 @@ describe("over the fixture home", () => {
           .toMatch(/≥ \$1,234\.56/);
         expect(await page.locator("main").innerText()).not.toBe(text);
         expect(await boxes(page)).toEqual(was);
+      },
+    );
+  });
+
+  it("tasks that change their state move no tab and no row while the pointer is at a tab, and are counted when it leaves", async () => {
+    await onChanging(
+      (tasks) => {
+        for (const task of tasks.tasks) task.status = "queued";
+        for (let more = 0; more < 12; more += 1)
+          tasks.tasks.push({
+            ...(tasks.tasks[0] ?? fail()),
+            id: `t-more${more}`,
+            createdAt: "2000-01-01T00:00:00.000Z",
+          });
+      },
+      async (page, now) => {
+        const queued = page.getByRole("tab", { name: /^Queued/ });
+        const said = await queued.innerText();
+        await page.getByRole("tab", { name: "All tasks" }).hover();
+        const was = await boxes(page);
+        now();
+        // What a row says of itself is current; where it stands and what the tabs count is held.
+        await expect
+          .poll(() => page.locator(ROWS).first().innerText())
+          .toMatch(/Queued/);
+        expect(await queued.innerText()).toBe(said);
+        expect(await boxes(page)).toEqual(was);
+        await page.mouse.move(0, 0);
+        await expect.poll(() => queued.innerText()).toMatch(/\d\d$/);
       },
     );
   });

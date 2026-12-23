@@ -142,6 +142,11 @@ export function Segments(props: {
   );
 }
 
+/** What a button of such a page shows in place of doing it: the words and the command to copy. */
+export const HowTo = (props: { readonly children: ReactNode }) => (
+  <div className="ofs-how-to">{props.children}</div>
+);
+
 /** The buttons beside the title of a page with a list, the main one last. */
 export const PageActions = (props: { readonly children: ReactNode }) => (
   <div className="ofs-page-actions">{props.children}</div>

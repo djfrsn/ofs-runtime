@@ -17,7 +17,8 @@
 .ofs-long-link {
   display: flex;
   box-sizing: border-box;
-  min-height: var(--ofs-size-long-row-least);
+  /* Every row, also one with no stage beside its name: a task that gets one moves no row. */
+  min-height: var(--ofs-size-long-row);
   flex-wrap: wrap;
   align-items: center;
   padding: var(--ofs-space-3);

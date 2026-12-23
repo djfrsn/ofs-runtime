@@ -184,8 +184,6 @@
    * The gap to the next row, between its facts, and the places of its cost and its age.
    */
   --ofs-size-long-row: 47px;
-  /* The least a row is high: its name and a state in words beside it. */
-  --ofs-size-long-row-least: 46px;
   --ofs-size-long-row-gap: 2px;
   --ofs-size-long-row-reach: 12px;
   --ofs-size-long-fact-gap: 10px;

@@ -13,6 +13,8 @@ interface Still<Row> {
   readonly rows: readonly Row[];
   /** How many rows came or went and are not shown so yet. */
   readonly waiting: number;
+  /** Whether the reader is at them now: what stands around the rows holds still with them. */
+  readonly held: boolean;
   readonly hold: Hold;
 }
 
@@ -56,7 +58,7 @@ export function useStill<Row extends { readonly id: string }>(
       if (!currentTarget.contains(relatedTarget)) setFocused(false);
     },
   };
-  if (!still) return { rows, waiting: 0, hold };
+  if (!still) return { rows, waiting: 0, held: false, hold };
   const now = new Map(rows.map((row) => [row.id, row]));
   const here = new Set(kept.rows.map(({ id }) => id));
   const came = rows.filter(({ id }) => !here.has(id)).length;
@@ -64,6 +66,7 @@ export function useStill<Row extends { readonly id: string }>(
   return {
     rows: kept.rows.map((row) => now.get(row.id) ?? row),
     waiting: came + went,
+    held: true,
     hold,
   };
 }

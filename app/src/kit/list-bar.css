@@ -210,6 +210,17 @@
   cursor: pointer;
 }
 
+/* What a button of the page shows in place of doing it; it takes no place of its own in the popover. */
+.ofs-how-to {
+  display: contents;
+}
+
+/* Whatever can be pressed in the page's list, or in what one of its buttons shows. */
+:is(.ofs-list-page, .ofs-how-to)
+  :is(.kit-button, a[href]):not([aria-disabled="true"], :disabled) {
+  cursor: pointer;
+}
+
 /* Nearer to the title's line than a part of a page is to the one over it. */
 .ofs-list-page {
   margin: var(--ofs-size-list-rise) 0 0;

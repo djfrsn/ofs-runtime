@@ -165,8 +165,8 @@ The tab, the filters, the search and the order are kept in the address (`status`
 `q`, `sort`, and `ids` for the tasks a link from elsewhere chose), so a reload, a link and the way back
 show the same list; these are the names the page of `ofs ui` uses, and its links lead here. A letter
 typed replaces the address and leaves one way back. While the pointer or the keyboard is at the list,
-no row comes, goes or changes its place; the bar says how many changes wait, and they are shown when
-the reader leaves. What the reader asks for (a tab, a filter, a search) is shown at once. A row's own
+or at the tabs, no row comes, goes or changes its place and no count of a tab changes; the bar says
+how many rows wait, and they are shown when the reader leaves. What the reader asks for (a tab, a filter, a search) is shown at once. A row's own
 words are always current.
 
 Only the rows near what is seen are in the document, so the list stays fast with thousands of tasks.
@@ -181,7 +181,7 @@ the same command, and whether a runner is alive; it has no bar and nothing besid
 
 At 1332 pixels wide the tabs are 28 high and 2 apart, and the first begins 2 before the title. The bar
 is 32 high, 12 under the tabs, with a search 300 wide. The rows begin 14 under the bar and reach 12
-past the content at each side; a row with a stage is 47 high, one without 46, and they are 2 apart.
+past the content at each side; a row is 47 high, and they are 2 apart.
 The picture of a factory with no task is 320 wide between its edges, 80 under the tabs.
 
 What the design has there and the control room cannot do yet is drawn where it belongs, switched off,
@@ -217,9 +217,12 @@ These things of the design are not there, or not as the design has them:
 - The order of the design's rows, which follows no one rule. The list is ordered by what **Sort** says.
 - The card over the list that says "1 requires human review". It belongs to the frame, which names a
   gate that opens in a toast.
+- A row with no stage beside its name is 47 high like every other, where the design has it 46: a
+  task that gets a stage then moves no row under it.
 - The numerals of a tab's count are of one width, as the design language asks of a number that
-  changes in place, so a count of 1 is 2.8 pixels wider than the design draws it. A count that gets
-  another digit still moves the tabs after it by that digit.
+  changes in place, so a count of 1 is 2.8 pixels wider than the design draws it. A count that comes,
+  goes or gets another digit moves the tabs after it; while the pointer or the keyboard is at the
+  tabs or at the list, the counts wait with the rows.
 - The line under the title is drawn by the frame in one line, where the design wraps it at 560 pixels
   into two; everything under it stands 19 pixels higher than in the design.
 - The same line stands under the title of one task too, whose page is not built here: the frame takes

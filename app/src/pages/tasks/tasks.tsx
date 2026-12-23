@@ -4,7 +4,7 @@
  * act it shows the command, or a control that is off until the control room can do it.
  */
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, useSyncExternalStore } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { Button } from "../../kit/button.tsx";
 import { Command } from "../../kit/command.tsx";
 import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
@@ -13,6 +13,7 @@ import { Icon } from "../../kit/icon.tsx";
 import { Stack } from "../../kit/layout.tsx";
 import {
   FilterMenu,
+  HowTo,
   ListBar,
   ListPage,
   PageActions,
@@ -289,8 +290,10 @@ function NewTask(props: { readonly label: string; readonly command: string }) {
         </Button>
       }
     >
-      <Text text={START} />
-      <Command command={props.command} />
+      <HowTo>
+        <Text text={START} />
+        <Command command={props.command} />
+      </HowTo>
     </Popover>
   );
 }
@@ -304,16 +307,22 @@ function Listing(props: {
   const list = useMemo(() => listOf(data, factory), [data, factory]);
   const counts = useMemo(() => countsOf(list), [list]);
   const found = useMemo(() => rowsFor(list, filters), [list, filters]);
-  const { rows, waiting, hold } = useStill(found, search);
+  const { rows, waiting, held, hold } = useStill(found, search);
+  // A count that gets a digit moves the tabs after it: while the reader is at the tabs or at the
+  // list, the counts wait with the rows.
+  const [shown, setShown] = useState(counts);
+  if (!held && shown !== counts) setShown(counts);
   const tabs = (
-    <StateTabs
-      label="Tasks by state"
-      tabs={tabsOf(counts)}
-      value={filters.tab}
-      onChange={(tab) =>
-        set({ tab: TAB_IDS.find((id) => id === tab) ?? "all" })
-      }
-    />
+    <div {...hold}>
+      <StateTabs
+        label="Tasks by state"
+        tabs={tabsOf(held ? shown : counts)}
+        value={filters.tab}
+        onChange={(tab) =>
+          set({ tab: TAB_IDS.find((id) => id === tab) ?? "all" })
+        }
+      />
+    </div>
   );
   if (list.length === 0)
     return (
