@@ -4,7 +4,7 @@
 //   0   the outcome is in the outputs file:
 //       { "result": "merged", "commit": "<the commit on the target branch>" }
 //       { "result": "behind", "reason": "..." }   it conflicts with its target: take the target in
-//       { "result": "failed", "reason": "..." }   checks failed, or the queue dropped it twice
+//       { "result": "failed", "reason": "..." }   checks failed twice, or the queue dropped it twice
 //   75  not there yet: run again later. The outputs file says what it waits for, as
 //       { "waiting": "landing: in the merge queue" }, which the runtime shows with the task;
 //   1   anything else, a pull request closed without being merged included, with one sentence
@@ -12,12 +12,15 @@
 //
 // It keeps no state of its own. What to do is decided from the pull request on the forge and
 // from the time this visit of the stage started, so a second run and a run after a crash are safe
-// (a factory may declare that: x-ofs.run.rerun).
+// (a factory may declare that: x-ofs.run.rerun). Whether the failed checks of a commit were run
+// again already is the forge's to say too: a workflow run of that commit whose attempt is above one.
 //
 // Environment: PULL_REQUEST (the address, from the delivering stage's output), LAND_BY (how it
 // lands: "queue", the default, adds it to the forge's merge queue; "merge" merges it, by
-// LAND_MERGE_METHOD, default SQUASH; "person" only waits for a person to merge it), and
-// LAND_COMPLETE (what ends the task as completed: "merged", the default, or "delivered"), and
+// LAND_MERGE_METHOD, default SQUASH; "person" only waits for a person to merge it),
+// LAND_COMPLETE (what ends the task as completed: "merged", the default, or "delivered"),
+// LAND_RERUN (what follows the first failure of the checks of a commit: "once", the default, has
+// the forge run the failed jobs again and waits; "never" ends as failed at once), and
 // OFS_VISIT_STARTED_AT and OFS_OUTPUTS_FILE, which the runtime sets.
 import { spawnSync } from "node:child_process";
 import { realpathSync, writeFileSync } from "node:fs";
@@ -47,7 +50,7 @@ const FAILED = new Set([
  */
 export const READ =
   "query($url: URI!) { resource(url: $url) { ... on PullRequest { " +
-  "id state mergeable baseRefName baseRefOid mergeCommit { oid } " +
+  "id state mergeable baseRefName baseRefOid headRefOid mergeCommit { oid } " +
   "mergeQueue { id } mergeQueueEntry { state } " +
   "commits(last: 1) { nodes { commit { parents { totalCount } statusCheckRollup { state " +
   "contexts(first: 100) { nodes { __typename ... on CheckRun { name conclusion } " +
@@ -85,19 +88,15 @@ function fatal(message) {
 }
 
 /**
- * One GraphQL call through `gh`: the answer's `data`, or an error that says what to do.
+ * One call of `gh`, run to its end: what it printed, or an error that says what to do.
  * `advice` is what a person does when the forge itself refuses the call.
  */
-function ask(host, query, variables, advice) {
-  const fields = Object.entries(variables).flatMap(([name, value]) => [
-    "-f",
-    `${name}=${value}`,
-  ]);
-  const run = spawnSync(
-    "gh",
-    ["api", "graphql", "-f", `query=${query}`, "--hostname", host, ...fields],
-    { encoding: "utf8", maxBuffer: 16 * 1024 * 1024, timeout: 60_000 },
-  );
+function gh(host, args, advice) {
+  const run = spawnSync("gh", args, {
+    encoding: "utf8",
+    maxBuffer: 16 * 1024 * 1024,
+    timeout: 60_000,
+  });
   if (run.error?.code === "ENOENT")
     throw fatal(
       "the GitHub CLI (gh) is not on the PATH of the commands the runtime runs; install it from cli.github.com, sign it in with gh auth login, then run ofs retry",
@@ -112,19 +111,56 @@ function ask(host, query, variables, advice) {
       throw fatal(
         `gh is not signed in for ${host}; run gh auth login --hostname ${host}, then ofs retry`,
       );
-    throw new Error(`${said || `gh exit code ${run.status}`}; ${advice}`);
+    const refused = said || `gh exit code ${run.status}`;
+    throw new Error(advice ? `${refused}; ${advice}` : refused);
   }
+  return run.stdout;
+}
+
+/** What `gh api` answered, as JSON. */
+function answer(host, args, advice) {
+  const said = gh(host, ["api", ...args, "--hostname", host], advice);
   try {
-    return JSON.parse(run.stdout).data;
+    return JSON.parse(said);
   } catch {
     throw new Error("gh did not answer with JSON; run ofs retry to ask again");
   }
 }
 
+/** One GraphQL call: the answer's `data`. */
+function ask(host, query, variables, advice) {
+  const fields = Object.entries(variables).flatMap(([name, value]) => [
+    "-f",
+    `${name}=${value}`,
+  ]);
+  return answer(host, ["graphql", "-f", `query=${query}`, ...fields], advice).data;
+}
+
+/** Where the forge lists the workflow runs of a commit, each with its `run_attempt`. */
+export const runsPath = (repo, head) =>
+  `repos/${repo}/actions/runs?head_sha=${head}&per_page=100`;
+
+/** Where the forge lists the jobs of one attempt of a workflow run. */
+export const jobsPath = (repo, run, attempt) =>
+  `repos/${repo}/actions/runs/${run}/attempts/${attempt}/jobs?per_page=100`;
+
+/** The words of `gh` that have the forge run the failed jobs of a workflow run again. */
+export const rerunCall = (host, repo, run) => [
+  "run",
+  "rerun",
+  String(run),
+  "--failed",
+  "--repo",
+  `${host}/${repo}`,
+];
+
+/** Whether this conclusion or state, in either case, is a failure. */
+const isFailed = (how) => FAILED.has(String(how ?? "").toUpperCase());
+
 /** The names of the checks among `nodes` that failed. */
 function failedNames(nodes) {
   return (nodes ?? [])
-    .filter((check) => FAILED.has(check.conclusion ?? check.state))
+    .filter((check) => isFailed(check.conclusion ?? check.state))
     .map((check) => check.name ?? check.context);
 }
 
@@ -154,6 +190,73 @@ function unanswered(error) {
   return plain(`landing: the forge did not answer, asking again (${error.message})`, 200);
 }
 
+/** The jobs that failed in the attempt before the last one of each of `runs`, by name. */
+function failedBefore(at, runs) {
+  try {
+    const names = runs.flatMap((run) =>
+      failedNames(
+        answer(at.host, [jobsPath(at.repo, run.id, run.run_attempt - 1)], "").jobs,
+      ),
+    );
+    return names.join(", ") || "the forge named none";
+  } catch {
+    return "the forge did not say which";
+  }
+}
+
+/**
+ * The checks of the pull request's newest commit failed (`names`). The first time, the forge is
+ * asked to run the failed jobs of that commit's workflow runs again, once all of them have ended,
+ * and the landing waits; a failure after that ends it. "After that" is read from the forge and
+ * kept nowhere else: a run of this commit whose attempt is above one was run again, by this
+ * script or by a person. A new commit has new runs, so it starts again by itself.
+ */
+function failedChecks(at, names) {
+  const failed = (first, more = "") => ({
+    result: "failed",
+    reason: plain(`${first} on ${at.url}: ${names}${more}`, REASON_LIMIT),
+  });
+  if (at.rerun === "never" || !at.head) return failed("checks failed");
+  /** A call that was not answered for the forge's own reasons is asked again; any other ends it. */
+  const unless = (error, more) => {
+    if (error.fatal) throw error;
+    if (LIMITED.test(error.message) || BROKEN.test(error.message))
+      return { waiting: unanswered(error) };
+    return failed("checks failed", `; ${more}: ${error.message}`);
+  };
+  let runs;
+  try {
+    runs = answer(at.host, [runsPath(at.repo, at.head)], "").workflow_runs ?? [];
+  } catch (error) {
+    return unless(error, "whether they were run again could not be read");
+  }
+  const again = runs.filter((run) => run.run_attempt > 1);
+  const once = `landing: checks failed once on ${plain(names, 120)}; running them again`;
+  if (runs.some((run) => run.status !== "completed"))
+    return {
+      waiting:
+        again.length > 0
+          ? once
+          : `landing: checks failed on ${plain(names, 100)}; its run has to end before they are run again`,
+    };
+  const ended = runs.filter((run) => isFailed(run.conclusion));
+  // A check that no workflow run of this commit reported: nothing here can run it again.
+  if (ended.length === 0) return failed("checks failed");
+  if (again.length > 0)
+    return failed(
+      "checks failed twice",
+      `; the first time, before they were run again: ${failedBefore(at, again)}`,
+    );
+  for (const run of ended) {
+    try {
+      gh(at.host, rerunCall(at.host, at.repo, run.id), "");
+    } catch (error) {
+      return unless(error, "the forge did not run them again");
+    }
+  }
+  return { waiting: once };
+}
+
 /** Whether the task's branch here already holds `commit`: then the forge has not caught up. */
 function holds(commit) {
   if (!/^[0-9a-f]{40,64}$/.test(commit ?? "")) return false;
@@ -166,12 +269,13 @@ function holds(commit) {
 
 /**
  * One step: the outcome when there is one, or `{ waiting }` to run again later. Every loop is
- * bounded here or by the stage: one add again after a drop in a visit, and the stage's
- * `x-ofs.run.retry` limits for the waiting.
+ * bounded here or by the stage: one add again after a drop in a visit, the failed checks of a
+ * commit run again once, and the stage's `x-ofs.run.retry` limits for the waiting.
  */
 function step(env) {
   const url = env.PULL_REQUEST ?? "";
-  const host = /^https:\/\/([^/\s]+)\/[^/\s]+\/[^/\s]+\/pull\/\d+$/.exec(url)?.[1];
+  const [, host, repo] =
+    /^https:\/\/([^/\s]+)\/([^/\s]+\/[^/\s]+)\/pull\/\d+$/.exec(url) ?? [];
   if (host === undefined)
     throw new Error(
       "there is no pull request for this task: PULL_REQUEST is not a pull request's address; set it to {{outputs.<the delivering stage>.pullRequest}} in x-ofs.run.env and put this stage after the delivery",
@@ -184,6 +288,9 @@ function step(env) {
   const by = env.LAND_BY || "queue";
   if (!["queue", "merge", "person"].includes(by))
     throw new Error(`LAND_BY is ${plain(by, 40)}; it is queue, merge or person`);
+  const rerun = env.LAND_RERUN || "once";
+  if (rerun !== "once" && rerun !== "never")
+    throw new Error(`LAND_RERUN is ${plain(rerun, 40)}; it is once or never`);
 
   const unread = `${url} could not be read: check the address and what gh is signed in as, then run ofs retry`;
   let pull;
@@ -245,13 +352,10 @@ function step(env) {
   const commit = pull.commits?.nodes?.[0]?.commit;
   const rollup = commit?.statusCheckRollup;
   if (rollup?.state === "FAILURE" || rollup?.state === "ERROR")
-    return {
-      result: "failed",
-      reason: plain(
-        `checks failed on ${url}: ${failedNames(rollup.contexts?.nodes).join(", ") || "the forge named none"}`,
-        REASON_LIMIT,
-      ),
-    };
+    return failedChecks(
+      { url, host, repo, head: pull.headRefOid, rerun },
+      failedNames(rollup.contexts?.nodes).join(", ") || "the forge named none",
+    );
   if (rollup?.state === "PENDING" || rollup?.state === "EXPECTED")
     return {
       waiting:

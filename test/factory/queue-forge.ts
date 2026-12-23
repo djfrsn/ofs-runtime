@@ -3,7 +3,15 @@
  * GraphQL call of the script, matched by the call's own query.
  */
 import { fileURLToPath } from "node:url";
-import { ADD, CHECKS, MERGE, READ } from "../../factory/land/queue.mjs";
+import {
+  ADD,
+  CHECKS,
+  jobsPath,
+  MERGE,
+  READ,
+  rerunCall,
+  runsPath,
+} from "../../factory/land/queue.mjs";
 import type { JsonObject } from "../../src/model/types.js";
 import type { FakeGh, GhReply } from "../helpers/fake-gh.js";
 
@@ -11,6 +19,9 @@ export const QUEUE_SCRIPT = fileURLToPath(
   new URL("../../factory/land/queue.mjs", import.meta.url),
 );
 export const PR_URL = "https://github.com/example/demo-app/pull/7";
+const REPO = "example/demo-app";
+/** The newest commit of the pull request, unless a test says another. */
+const HEAD = "a".repeat(40);
 
 /** The first words of a call with this query. */
 const call = (query: string) => ["api", "graphql", "-f", `query=${query}`];
@@ -44,6 +55,8 @@ export interface PullIs {
   /** The checks of its newest commit, and the names of the ones that failed. */
   checks?: "SUCCESS" | "PENDING" | "FAILURE";
   failing?: string[];
+  /** Its newest commit. */
+  head?: string;
   /** Its newest commit is a merge (of the target, by a delivery that took it in). */
   merge?: boolean;
   /** The head of the target branch, and the commit the pull request merged as. */
@@ -62,6 +75,7 @@ export function pull(is: PullIs = {}): GhReply {
       mergeable: is.mergeable ?? "MERGEABLE",
       baseRefName: "main",
       baseRefOid: is.base ?? "b".repeat(40),
+      headRefOid: is.head ?? HEAD,
       mergeCommit: is.commit === undefined ? null : { oid: is.commit },
       mergeQueue: is.queue === false ? null : { id: "MQ_1" },
       mergeQueueEntry: is.queued === true ? { state: "QUEUED" } : null,
@@ -114,6 +128,49 @@ export function checks(nodes: JsonObject[]): GhReply {
   });
 }
 
+/** One workflow run of a commit as the forge lists it: its attempt, and how it ended if it has. */
+export interface RunIs {
+  id: number;
+  attempt?: number;
+  /** Left out: the run has not ended. */
+  conclusion?: "success" | "failure" | "cancelled";
+}
+
+/** The workflow runs of the commit `head`. */
+export function runs(list: RunIs[], head: string = HEAD): GhReply {
+  const body = {
+    workflow_runs: list.map((run) => ({
+      id: run.id,
+      run_attempt: run.attempt ?? 1,
+      status: run.conclusion === undefined ? "in_progress" : "completed",
+      conclusion: run.conclusion ?? null,
+    })),
+  };
+  return {
+    match: ["api", runsPath(REPO, head)],
+    stdout: `${JSON.stringify(body)}\n`,
+  };
+}
+
+/** The forge runs the failed jobs of the run again. */
+export function reruns(run: number): GhReply {
+  return { match: rerunCall("github.com", REPO, run) };
+}
+
+/** The jobs of one attempt of a run that failed, by name, beside one that passed. */
+export function jobs(run: number, attempt: number, failed: string[]): GhReply {
+  const body = {
+    jobs: [
+      { name: "lint", conclusion: "success" },
+      ...failed.map((name) => ({ name, conclusion: "failure" })),
+    ],
+  };
+  return {
+    match: ["api", jobsPath(REPO, run, attempt)],
+    stdout: `${JSON.stringify(body)}\n`,
+  };
+}
+
 /** What the script asked the forge for, in order. */
 export function callsOf(gh: FakeGh): string[] {
   const names = new Map([
@@ -122,5 +179,10 @@ export function callsOf(gh: FakeGh): string[] {
     [`query=${CHECKS}`, "checks"],
     [`query=${MERGE}`, "merge"],
   ]);
-  return gh.calls().map((c) => names.get(c.args[3] ?? "") ?? "unknown");
+  return gh.calls().map(({ args }) => {
+    if (args[0] === "run") return `rerun ${args[2]}`;
+    if (args[1]?.includes("/attempts/")) return "jobs";
+    if (args[1]?.includes("/actions/runs?")) return "runs";
+    return names.get(args[3] ?? "") ?? "unknown";
+  });
 }
