@@ -3,4 +3,5 @@
  * `registry.ts`, so that the control room people use loads no made-up answer.
  */
 export { DASHBOARD_BENCH as dashboard } from "./dashboard/dashboard.bench.ts";
+export { BENCHMARKS_BENCH as benchmarks } from "./benchmarks/benchmarks.bench.ts";
 export { SCORERS_BENCH as scorers } from "./scorers/scorers.bench.ts";
