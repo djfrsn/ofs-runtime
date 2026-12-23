@@ -54,7 +54,7 @@ import {
 } from "./task-detail.js";
 
 export type { GateSummary, StoreSource, TaskSummary } from "./records.js";
-export type { TaskDetail } from "./task-detail.js";
+export { withTaskDecisions, type TaskDetail } from "./task-detail.js";
 
 export interface FactorySummary {
   id: string;

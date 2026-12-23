@@ -14,6 +14,7 @@ export const PAGES = [
   "blueprint",
   "metrics",
   "benchmarks",
+  "scorers",
   "improvement",
   "settings",
   "new-task",

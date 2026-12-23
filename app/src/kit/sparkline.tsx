@@ -24,11 +24,38 @@ export function pathOf(values: readonly (number | null)[]): string {
     .join("");
 }
 
-/** A trend the size of a word. Its accessible name says the range and the last value. */
+/** Where the last value that is known stands, as a line of no length: its round ends make a dot. */
+function endOf(values: readonly (number | null)[]): string {
+  const at = values.findLastIndex((value) => value !== null);
+  const parts = pathOf(values).split(/(?=[ML])/);
+  const last = parts.at(-1);
+  return at < 0 || last === undefined ? "" : `M${last.slice(1)}`;
+}
+
+/** The ground under each unbroken stretch of the line, down to the foot of the square. */
+function areaOf(values: readonly (number | null)[]): string {
+  return pathOf(values)
+    .split(/(?=M)/)
+    .map((stretch) => {
+      const points = stretch.split(/(?=[ML])/);
+      const first = points[0]?.slice(1).split(" ")[0];
+      const last = points.at(-1)?.slice(1).split(" ")[0];
+      return points.length < 2 ? "" : `${stretch}L${last} 100L${first} 100Z`;
+    })
+    .join("");
+}
+
+/**
+ * A trend the size of a word. Its accessible name says the range and the last value. With
+ * `series` it is one of several things and has that one's colour, a tint under the line and a dot
+ * at its end, and is as high as a card's line of it; `dashed` as its line is in the chart.
+ */
 export function Sparkline(props: {
   readonly values: readonly (number | null)[];
+  readonly series?: number;
+  readonly dashed?: boolean;
 }) {
-  const { values } = props;
+  const { values, series, dashed = false } = props;
   return (
     <svg
       className="ofs-sparkline"
@@ -36,8 +63,16 @@ export function Sparkline(props: {
       preserveAspectRatio="none"
       role="img"
       aria-label={`Trend: ${rangeText(values)}`}
+      data-series={series}
+      data-dashed={dashed || undefined}
     >
-      <path d={pathOf(values)} />
+      {series !== undefined && (
+        <path className="ofs-sparkline-area" d={areaOf(values)} />
+      )}
+      <path className="ofs-sparkline-line" d={pathOf(values)} />
+      {series !== undefined && (
+        <path className="ofs-sparkline-end" d={endOf(values)} />
+      )}
     </svg>
   );
 }

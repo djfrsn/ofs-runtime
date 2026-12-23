@@ -42,6 +42,7 @@ const trial = lenientObject(
     durationMs: measure,
     usage,
     judge,
+    checks: lenientList(lenientObject(z.object({ timedOut: flag }))),
   }),
 );
 

@@ -9,7 +9,12 @@ import {
   turnEffortLine,
   turnEffortsText,
 } from "../../exec/turn-cost.js";
-import { getTask, readTaskTimes, type TaskDetail } from "../../runtime/read.js";
+import {
+  getTask,
+  readTaskTimes,
+  withTaskDecisions,
+  type TaskDetail,
+} from "../../runtime/read.js";
 import type { TaskTimes } from "../../exec/times.js";
 import type { CliContext, CliIO } from "../context.js";
 import { EXIT } from "../exit.js";
@@ -119,6 +124,19 @@ function printTimes(
   return EXIT.ok;
 }
 
+/** A task and its recorded decisions as text; `decisions.ts` is loaded only for a task that has any. */
+type Shown = TaskDetail & { decisionsText: string };
+
+async function shown(
+  runtime: Parameters<typeof getTask>[0],
+  named: string,
+): Promise<Shown> {
+  const task = await withTaskDecisions(runtime, getTask(runtime, named));
+  if (task.decisions === undefined) return { ...task, decisionsText: "" };
+  const { shownDecisions } = await import("../../exec/decisions.js");
+  return { ...task, decisionsText: shownDecisions(task.decisions) };
+}
+
 export function showAction(
   context: CliContext,
   taskId: string,
@@ -130,7 +148,7 @@ export function showAction(
     const named = await taskIdOf(runtime, taskId, runtime);
     return opts.times
       ? printTimes(io, readTaskTimes(runtime, named), opts)
-      : printTask(io, getTask(runtime, named), opts.json === true);
+      : printTask(io, await shown(runtime, named), opts.json === true);
   });
 }
 
@@ -234,17 +252,20 @@ function labelLines(t: TaskDetail): string {
 }
 
 /** The task as `ofs show` prints it. */
-function printTask(io: CliIO, t: TaskDetail, asJson: boolean): number {
+function printTask(io: CliIO, record: Shown, asJson: boolean): number {
+  const { decisionsText, ...task } = record;
   if (asJson) {
-    json(io, t);
+    json(io, task);
     return EXIT.ok;
   }
+  const t = { ...task, decisionsText };
   io.stdout(`task ${t.id} in ${t.factory.name} (${t.factory.id})\n`);
   io.stdout(labelLines(t));
   io.stdout(createdByLine(t));
   io.stdout(triggerLine(t));
   io.stdout(`  request: ${t.request}\n`);
   io.stdout(criteriaLines(t));
+  io.stdout(t.decisionsText);
   io.stdout(
     `  status: ${t.status}${t.failureReason ? ` (${t.failureReason})` : ""}\n`,
   );

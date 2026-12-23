@@ -1,0 +1,28 @@
+/** What `GET /api/measure` says of the tasks behind the verdicts of the factory it was asked for. */
+import type { RegisteredFactory } from "../../../registry/config.js";
+import type { ScorerRowView } from "../api-types.js";
+import { titleOf, type UiContext } from "../context.js";
+import { scoredOf } from "../measure-index.js";
+import { startOfDay } from "../../../numbers/index.js";
+
+/** Gives each verdict shown the first line of its task's request, where the task is on record. */
+export function titled(
+  ctx: UiContext,
+  entry: RegisteredFactory,
+  row: ScorerRowView,
+): void {
+  const store = ctx.home.tryStore(entry);
+  if (!store) return;
+  for (const verdict of row.last) {
+    const request = store.getTask(verdict.taskId)?.request;
+    if (request !== undefined) verdict.title = titleOf(request);
+  }
+}
+
+/** The weeks of the factory that was asked for: the tasks scored in each, over every scorer. */
+export function tasksScored(ctx: UiContext, asked: string | undefined) {
+  const entry = ctx.home.registered().find((one) => one.id === asked);
+  if (entry === undefined || !ctx.home.tryStore(entry)) return undefined;
+  const today = startOfDay(ctx.now(), ctx.offsetMinutes());
+  return scoredOf(ctx.scores(entry).history, today);
+}

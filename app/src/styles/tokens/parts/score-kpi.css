@@ -1,0 +1,10 @@
+/* Layer 3, for one part: what `kit/score-kpi.css` alone uses. */
+:root {
+  --ofs-text-figure: 650 1.6875rem / 1.2 var(--ofs-font-sans); /* 27px */
+  --ofs-text-figure-tracking: -0.4px;
+  --ofs-text-figure-unit: 600 0.9375rem / 1.25 var(--ofs-font-sans); /* 15px */
+  --ofs-size-info: 13px;
+  --ofs-size-kpi-value-line: 33px;
+  --ofs-size-kpi-small-line: 24px;
+  --ofs-size-info-reach: 7.5px;
+}

@@ -52,6 +52,16 @@ export function checkStageXOfs(
   out.push(...checkStageDeliver(stage, file, stagePointer));
   out.push(...checkStageDocuments(stage, file, stagePointer));
   out.push(...checkStageReadOnly(stage, file, stagePointer));
+  // Decisions are recorded by the turn of a leaf stage whose outputs are its own.
+  const without = ["run", "review", "deliver"].find((k) => value[k]);
+  if (value["decisions"] === true && (without || isObject(stage["stages"])))
+    out.push(
+      diag(
+        "x-ofs/decisions-misplaced",
+        `x-ofs.decisions ${without ? `next to x-ofs.${without}` : "on a stage that holds nested stages"}: only the turn of a leaf stage with outputs of its own can record decisions`,
+        { file, pointer: pointer(at, "decisions") },
+      ),
+    );
   out.push(...checkUi(value, `stage ${lastOf(stagePointer)}`, file, at));
   out.push(...duplicateCheckNames(value, file, at, "stage"));
   out.push(...checkTurn(value["turn"], file, pointer(at, "turn")));
