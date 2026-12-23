@@ -75,7 +75,9 @@ const PROPOSED = { criteria: "proposed" };
 const start = (
   lists: Json[] = [[FIRST, SECOND]],
   stage: JsonObject = proposing(),
-  role: { foremanRole?: string } = { foremanRole: "foreman" },
+  role: { foremanRole?: string; unmapped?: boolean } = {
+    foremanRole: "foreman",
+  },
 ) =>
   waiting({
     given: [],
@@ -345,6 +347,20 @@ describe("the gate of a proposal", () => {
       by,
       waiting: false,
     });
+  });
+
+  it("proposes on a machine that maps no role: the foreman role resolves by default", async () => {
+    // One signed-in agent and nothing configured (docs/config.md): the role still has a worker.
+    const w = await start([[FIRST]], proposing(), {
+      foremanRole: "foreman",
+      unmapped: true,
+    });
+    const proposal = (await detail(w)).criteriaProposal;
+    expect(proposal).toMatchObject({ role: "foreman", waiting: true });
+    expect(proposal?.by).toBe(BY);
+    const answer = await w.run(["answer", w.gateId, "approve"]);
+    expect(answer.code, answer.err).toBe(0);
+    expect(w.prompts("implement")[0]).toContain(`- \`AC1\` ${FIRST}`);
   });
 
   it("refuses to be steered past the proposing stage", async () => {

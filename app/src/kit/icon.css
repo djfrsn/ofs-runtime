@@ -63,3 +63,8 @@
   background: var(--ofs-tile-rose-wash);
   color: var(--ofs-tile-rose);
 }
+
+/* An icon drawn on the design's grid of 24: its line is as wide as it is said, at any size. */
+.ofs-record-page-icon {
+  vector-effect: non-scaling-stroke;
+}

@@ -8,6 +8,7 @@ import { SHEET_CSP } from "../../src/ui/server/http.js";
 import type {
   InboxCountResponse,
   InboxResponse,
+  TaskResponse,
 } from "../../src/ui/server/api-types.js";
 import {
   http,
@@ -201,5 +202,34 @@ describe("GET /api/task/<id>/sheet", () => {
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).not.toContain("unsafe-inline");
     expect(page.headers["x-frame-options"]).toBe("DENY");
+  });
+});
+
+describe("GET /api/task/<id>: the gates that were answered", () => {
+  it("gives a task its own answered gates, in the order they were opened, with the answer", async () => {
+    const id = tasks("kickback");
+    const { task } = await json<TaskResponse>(port, `/api/task/${id}`);
+    const answered = task.answeredGates ?? [];
+    expect(answered.length).toBeGreaterThan(0);
+    expect(answered.every((gate) => gate.taskId === id)).toBe(true);
+    const opened = answered.map((gate) => gate.openedAt);
+    expect([...opened].toSorted((a, b) => a.localeCompare(b))).toEqual(opened);
+    expect(
+      answered.find((g) => g.id === gates("kickbackReject")),
+    ).toMatchObject({ gate: "ship", choice: "reject", channel: "cli" });
+    // No gate is in both lists.
+    const open = new Set(task.openGates.map((gate) => gate.id));
+    expect(answered.filter((gate) => open.has(gate.id))).toEqual([]);
+  });
+
+  it("is an empty list for a task whose gate is still open", async () => {
+    const { task } = await json<TaskResponse>(
+      port,
+      `/api/task/${tasks("waiting")}`,
+    );
+    expect(task.answeredGates).toEqual([]);
+    expect(task.openGates.length).toBeGreaterThan(0);
+    // Started by hand, as every task of the fixture that no trigger started.
+    expect(task.startedBy).toEqual({ kind: "manual" });
   });
 });

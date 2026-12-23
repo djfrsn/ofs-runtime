@@ -173,12 +173,14 @@ export async function waiting(
     extra?: FakeRule[];
     /** The role the foreman's worker declares (`x-role`); left out, it declares none. */
     foremanRole?: string;
+    /** True for a machine that maps no role: every role resolves by the runtime's defaults. */
+    unmapped?: boolean;
   } = {},
 ): Promise<Waiting> {
   const { foremanRole } = spec;
   const { home, repo, factory } = await registered(
     temp,
-    ANTHROPIC_ONLY,
+    spec.unmapped === true ? undefined : ANTHROPIC_ONLY,
     foremanRole === undefined ? {} : { foremanRole },
   );
   writeShipFactory(

@@ -5,6 +5,7 @@
 import { withPages } from "./metrics-sections.js";
 import { BLUEPRINT_PAGE, withBlueprint } from "./sections-blueprint.js";
 import { NEW_TASK_SECTION, PAGE_SECTIONS } from "./sections-pages.js";
+import * as mine from "./sections-task.js";
 import { TASKS_SECTIONS } from "./sections-tasks.js";
 export interface DrawnSection {
   id: string;
@@ -140,6 +141,7 @@ export const SECTIONS: DrawnSection[] = withPages([
       "run, live",
       "with its own word",
       "with no word",
+      "with a round dot",
       "the word alone",
       "turns from run to fail",
       "badge",
@@ -244,7 +246,7 @@ export const SECTIONS: DrawnSection[] = withPages([
   {
     id: "command",
     surfaces: EVERY,
-    states: [...touched("command"), "copied", "not copied", "long text"],
+    states: [...touched("command"), ...mine.COMMAND_OTHER],
   },
   {
     id: "stack",
@@ -427,6 +429,7 @@ export const SECTIONS: DrawnSection[] = withPages([
     ],
     late: { part: ".ofs-chart-values", count: 4 },
   },
+  ...mine.RECORD_SECTIONS,
   {
     id: "composer",
     surfaces: PAPER,
@@ -494,4 +497,4 @@ export const SECTIONS: DrawnSection[] = withPages([
   // Each page that is built, its states as links too.
   BLUEPRINT_PAGE,
   ...PAGE_SECTIONS,
-]).concat(NEW_TASK_SECTION, withBlueprint(TASKS_SECTIONS));
+]).concat(NEW_TASK_SECTION, mine.TASK_SECTION, withBlueprint(TASKS_SECTIONS));

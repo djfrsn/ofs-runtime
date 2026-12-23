@@ -93,12 +93,14 @@ The level of the role's own mapping is **not** lent to another entry: it was cho
 that mapping names, so an escalation or a candidate that names none falls through to the factory
 level or to the agent's default, never to the primary model's level.
 
-A role the machine does not map, or a mapping that names an adapter the machine does not have,
-is an error. It names the role, the worker and the config key to add:
+A role the machine does not map runs by default (decision D-harness-detect-2): on the agent the
+machine chose, the role named `reviewer` on another agent when one is set up, so that the review
+comes from another agent than the change, and each on the model the table in
+[`config.md`](config.md#the-model-of-a-role-nobody-mapped) gives that kind of role. `review.assigned` records the
+reviewer and how independent it is either way. A mapping written under `roles` always wins.
 
-```console
-error roles/unmapped workers/reviewer/worker.md /x-role: Worker `reviewer` declares role `reviewer`, which this machine does not map. Add `roles.reviewer: { adapter: <adapter>, model: <model> }` to the machine config ($OFS_HOME/config.yaml); see docs/review.md.
-```
+A mapping that names an adapter the machine does not have is an error (`roles/unknown-adapter`).
+It names the role, the worker and the adapter.
 
 `ofs register`, `ofs doctor` and the check before every run report it. `ofs validate` reports
 it only when the machine has a config file, so a factory can be validated on a machine (or in

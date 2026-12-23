@@ -8,4 +8,5 @@ export { previousCostIn } from "../harness/turn-usage.js";
 export { machineIdentities } from "../identity/machine.js";
 export { GitWorktreeWorkspaces } from "../registry/worktrees.js";
 export { reviewPolicyFor } from "../review/policy.js";
+export { machineRoles } from "../review/roles.js";
 export { rolesReader } from "./live-roles.js";

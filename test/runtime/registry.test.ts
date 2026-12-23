@@ -34,7 +34,7 @@ const temp = useTemp();
 describe("machine config", () => {
   it("reads the default when there is no file", () => {
     const home = temp("home");
-    expect(readConfig({ OFS_HOME: home })).toEqual({
+    expect(readConfig({ OFS_HOME: home })).toMatchObject({
       factories: [],
       checkouts: {},
       defaultHarness: "claude-code",
@@ -81,7 +81,7 @@ describe("machine config", () => {
       aliases: { "claude-code": { haiku: "claude-haiku-4-5" } },
     };
     writeConfig(config, env);
-    expect(readConfig(env)).toEqual(config);
+    expect({ ...readConfig(env), harness: config.harness }).toEqual(config);
     const text = readFileSync(configPath(env), "utf8");
     expect(text.startsWith("# ofs-runtime machine config.")).toBe(true);
     // Writing again yields the same file.

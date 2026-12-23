@@ -13,7 +13,6 @@ import type { PostReviewPayloadMap } from "../review/post-types.js";
 import type { SessionConfigPayloadMap } from "./session-config-types.js";
 import type { StepPayloadMap } from "./step-types.js";
 import type { Position } from "./position.js";
-import type { ProposalPayloadMap } from "./proposal-types.js";
 import type {
   ProofAgentEvidenceIgnoredPayload,
   ProofEvidenceCollectedPayload,
@@ -76,7 +75,6 @@ type ModulePayloads = HoldPayloadMap &
   PostReviewPayloadMap &
   SessionConfigPayloadMap &
   GateNotePayloadMap &
-  ProposalPayloadMap &
   StepPayloadMap;
 
 export interface PayloadMap extends ModulePayloads {
@@ -112,6 +110,7 @@ export interface PayloadMap extends ModulePayloads {
     factoryDigest?: string;
     /** Where the factory was read from (docs/execution.md, 414); absent before it was recorded. */
     factorySource?: FactorySourceRecord;
+    harness?: { type: string; source: string; by?: string }; // the machine's choice, D-harness-detect-1
     /** Who started the task; `actor` on any event: who caused it (`actor.ts`), absent in old logs. */
     actor?: Actor;
   };
