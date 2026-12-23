@@ -2,12 +2,15 @@
  * The new control room's server (`ofs ui --next`), on Hono (docs/design/ui-transition.md). It holds
  * what `ofs ui` holds:
  *
- * - It listens on loopback only (`loopback.ts`); there is no option to listen anywhere else.
- * - Every rule of `policy.ts` runs before any route.
+ * - It listens on loopback only (`loopback.ts`), unless it is given one other address or name and
+ *   an access that is not the open one (`network.ts`, which refuses anything else).
+ * - Every rule of `policy.ts` runs before any route, and then `identified` of `access.ts`: the
+ *   one place that says who sent a request.
  * - Every read goes through `stores.ts`. Nothing here reaches a module that answers a gate,
  *   cancels, retries or runs a task; `test/ui/imports.test.ts` checks that.
  * - It serves the page's own built files by name, and writes nothing to disk.
  */
+import type { IncomingMessage, ServerResponse } from "node:http";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getRequestListener } from "@hono/node-server";
@@ -22,6 +25,8 @@ import {
 } from "../../ui/server/page-file.js";
 import { DEFAULT_UI_PORT } from "../../ui/server/port.js";
 import type { UiServer, UiServerOptions } from "../../ui/server/server.js";
+import { type Access, identified, LOCAL_ACCESS } from "./access.js";
+import { listenOnNetwork, namedHostOnly, networkUrl } from "./network.js";
 import {
   type AppEnv,
   failed,
@@ -103,8 +108,15 @@ function sendPageFile(c: Context<AppEnv>, webRoot: string): Response {
   return c.body(body, 200, { "Content-Type": type });
 }
 
+export interface AppServerOptions extends UiServerOptions {
+  /** Who may read. Default: the person at this machine, which only loopback may be served with. */
+  access?: Access;
+  /** The one address or host name to listen on in place of loopback; it needs `access`. */
+  host?: string;
+}
+
 function createApp(
-  options: UiServerOptions,
+  options: AppServerOptions,
   stores: FactoryStores,
   port: () => number,
 ): Hono<AppEnv> {
@@ -114,7 +126,13 @@ function createApp(
     getPath: (request) => new URL(request.url).pathname,
   });
   app.onError(failed);
-  app.use(securityHeaders, ownHostOnly(port), getOnly);
+  const { host, access = LOCAL_ACCESS } = options;
+  app.use(
+    securityHeaders,
+    host === undefined ? ownHostOnly(port) : namedHostOnly(host, port),
+    identified(access),
+    getOnly,
+  );
   app.get("/api/live", (c) => {
     stores.follow(c.env.outgoing);
     return RESPONSE_ALREADY_SENT;
@@ -138,7 +156,7 @@ function createApp(
 }
 
 export async function startAppServer(
-  options: UiServerOptions,
+  options: AppServerOptions,
 ): Promise<UiServer> {
   const stores = new FactoryStores(options);
   let port = 0;
@@ -150,14 +168,21 @@ export async function startAppServer(
     // The adapter would otherwise replace `Request` and `Response` for the whole process.
     overrideGlobalObjects: false,
   });
-  const listening = await listenOnLoopback((req, res) => {
+  const { host } = options;
+  const wanted = options.port ?? DEFAULT_UI_PORT;
+  const serve = (req: IncomingMessage, res: ServerResponse) => {
     req.url = readTarget(req.url);
     void answer(req, res);
-  }, options.port ?? DEFAULT_UI_PORT);
+  };
+  const listening =
+    host === undefined
+      ? await listenOnLoopback(serve, wanted)
+      : await listenOnNetwork(serve, wanted, host, options.access);
   port = listening.port;
   return {
     port,
-    url: `http://127.0.0.1:${port}/`,
+    url:
+      host === undefined ? `http://127.0.0.1:${port}/` : networkUrl(host, port),
     addresses: () => listening.addresses(),
     close: async () => {
       stores.close();

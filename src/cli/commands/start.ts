@@ -2,20 +2,40 @@ import type { StartFlags } from "../actions/start.js";
 import type { StopFlags } from "../actions/stop.js";
 import type { TriggersFlags } from "../actions/triggers.js";
 import type { CliCommand } from "../context.js";
+import { DEFAULT_UI_PORT } from "../../ui/server/port.js";
+import type { Command } from "commander";
+
+/** The options of `--serve`, the same for `ofs start` and `ofs restart`. */
+function serveOptions(command: Command): Command {
+  return command
+    .option(
+      "--serve",
+      "also serve the new control room from this process, on 127.0.0.1",
+    )
+    .option(
+      "--port <n>",
+      `with --serve: the port (default ${DEFAULT_UI_PORT}; 0 picks a free one)`,
+    )
+    .option(
+      "--host <address>",
+      "with --serve: the one address or host name other machines reach it by; refused unless OFS_ACCESS_TOKEN_SHA256 is set",
+    );
+}
 
 /** `ofs start [--drain]`: the runtime process for every registered factory. */
 export const startCommand: CliCommand = {
   register(program, context) {
-    program
-      .command("start")
-      .description(
-        "Run queued, answered and interrupted tasks of every registered factory, within the parallel limit",
-      )
-      .option("--drain", "exit when nothing is runnable")
-      .action(async (opts: StartFlags) => {
-        const { startAction } = await import("../actions/start.js");
-        await startAction(context, opts);
-      });
+    serveOptions(
+      program
+        .command("start")
+        .description(
+          "Run queued, answered and interrupted tasks of every registered factory, within the parallel limit",
+        )
+        .option("--drain", "exit when nothing is runnable"),
+    ).action(async (opts: StartFlags) => {
+      const { startAction } = await import("../actions/start.js");
+      await startAction(context, opts);
+    });
   },
 };
 
@@ -41,16 +61,17 @@ export const stopCommand: CliCommand = {
 /** `ofs restart [--drain]`: `ofs stop`, then `ofs start` in this process. */
 export const restartCommand: CliCommand = {
   register(program, context) {
-    program
-      .command("restart")
-      .description(
-        "Stop the runner after its running steps, then take its place (ofs stop, then ofs start)",
-      )
-      .option("--drain", "exit when nothing is runnable")
-      .action(async (opts: StartFlags) => {
-        const { restartAction } = await import("../actions/stop.js");
-        await restartAction(context, opts);
-      });
+    serveOptions(
+      program
+        .command("restart")
+        .description(
+          "Stop the runner after its running steps, then take its place (ofs stop, then ofs start)",
+        )
+        .option("--drain", "exit when nothing is runnable"),
+    ).action(async (opts: StartFlags) => {
+      const { restartAction } = await import("../actions/stop.js");
+      await restartAction(context, opts);
+    });
   },
 };
 

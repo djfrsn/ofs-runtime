@@ -9,7 +9,7 @@ import {
 import type { CliContext, CliIO } from "../context.js";
 import { EXIT } from "../exit.js";
 import { withRuntime } from "../shared.js";
-import { startAction, type StartFlags } from "./start.js";
+import { servePlan, startAction, type StartFlags } from "./start.js";
 
 export interface StopFlags {
   now?: boolean;
@@ -101,6 +101,8 @@ export async function restartAction(
   opts: StartFlags,
 ): Promise<void> {
   if (refusedInAgent(context)) return;
+  // A --serve that is refused is refused while the old process still runs.
+  if ((await servePlan(context, opts)) === null) return;
   let stopped = false;
   await withRuntime(context, async (runtime) => {
     // An invalid config is refused while the old process still runs: a new one could not start.

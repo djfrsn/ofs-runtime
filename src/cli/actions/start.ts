@@ -3,15 +3,82 @@ import { runStartLoop } from "../../runtime/start.js";
 import type { CliContext } from "../context.js";
 import { EXIT } from "../exit.js";
 import { withRuntime } from "../shared.js";
+import type { ServeFlags, ServePlan, Serving } from "./serve.js";
 
-export interface StartFlags {
+export interface StartFlags extends ServeFlags {
   drain?: boolean;
 }
 
-export function startAction(
+/** Prints why `--serve` cannot do what was asked. */
+function refused(context: CliContext, error: unknown): null {
+  context.io.stderr(
+    `error: ${error instanceof Error ? error.message : String(error)}\n`,
+  );
+  context.setExitCode(EXIT.usage);
+  return null;
+}
+
+/**
+ * What `--serve` asks for, checked before anything is opened; `undefined` without it, and `null`
+ * when it was refused (and said so).
+ */
+export async function servePlan(
+  context: CliContext,
+  opts: StartFlags,
+): Promise<ServePlan | undefined | null> {
+  if (opts.serve !== true && opts.port === undefined && opts.host === undefined)
+    return undefined;
+  try {
+    const { planServe } = await import("./serve.js");
+    return planServe(opts, context.options.env ?? process.env);
+  } catch (error) {
+    return refused(context, error);
+  }
+}
+
+/**
+ * The control room of `--serve`, started before the runtime is opened: a port that is taken ends
+ * the command with nothing running. `null` when it could not start.
+ */
+async function controlRoom(
+  context: CliContext,
+  plan: ServePlan,
+): Promise<Serving | null> {
+  try {
+    const { serveControlRoom } = await import("./serve.js");
+    const room = await serveControlRoom(
+      plan,
+      context.options.env ?? process.env,
+    );
+    context.io.stdout(
+      `control room: ${room.url}${plan.access === undefined ? "" : " (answers only with the access token)"}\n`,
+    );
+    return room;
+  } catch (error) {
+    return refused(context, error);
+  }
+}
+
+export async function startAction(
   context: CliContext,
   opts: StartFlags,
 ): Promise<void> {
+  const plan = await servePlan(context, opts);
+  if (plan === null) return;
+  const room = plan && (await controlRoom(context, plan));
+  if (room === null) return;
+  try {
+    await runnerAction(context, opts);
+  } finally {
+    // The page is served until the last running step has ended, and no longer.
+    if (room !== undefined) {
+      await room.close();
+      context.io.stdout("control room stopped\n");
+    }
+  }
+}
+
+function runnerAction(context: CliContext, opts: StartFlags): Promise<void> {
   const { io } = context;
   return withRuntime(
     context,
