@@ -949,7 +949,9 @@ work ([`status.md`](status.md)).
 This is not part of issue 1. The owner asked for it after reading a proposal for messages between
 agents ([`design/agent-messaging.md`](design/agent-messaging.md)), which is not planned. What the
 owner wants from that proposal is narrower: to reply to any agent run and steer it, and to be the
-one a stuck agent reaches. Nothing of it is built.
+one a stuck agent reaches. Built of it: `ofs say`, its delivery between turns and after a turn, and
+the thread in `ofs show` ([`execution.md`](execution.md#a-persons-message-to-a-running-task)). Not
+built: `--interrupt`, the `blocked` result, everything on the page, and all of 0.2.11.
 
 ### What it is
 
@@ -965,7 +967,7 @@ one a stuck agent reaches. Nothing of it is built.
 
 ### What happens today
 
-- A person's words reach an agent only as the answer to a gate.
+- A person's words reach an agent as the answer to a gate, or with `ofs say` while the task runs.
 - A turn that ends with a question and no result is rejected and asked again, at most
   `x-ofs.maxAttempts` times; then the task fails ([`execution.md`](execution.md), "A leaf stage").
 - A worker can ask a person only where its stage declares a gate (`needs_gate`), once per visit.
