@@ -8,6 +8,7 @@ import type { Json, LoadedMarkdownFile } from "../model/types.js";
 import { isString } from "./json.js";
 import {
   type Cron,
+  claimOf,
   nextDue,
   parseCron,
   pollOf,
@@ -32,6 +33,8 @@ export interface PollTrigger {
   run: string;
   /** The command that claims one item before its task starts; absent: nothing is claimed. */
   claim?: string;
+  /** How long a claim stands after it was last made or renewed; set when `claim` is. */
+  leaseSeconds?: number;
   timeoutMs: number;
   maxItems: number;
   /** The schedules: the poll is due when the first of them is. */
@@ -74,8 +77,11 @@ function pollTrigger(
     crons,
     schedule,
   };
-  const claim = poll["claim"];
-  if (isString(claim)) trigger.claim = claim;
+  const claim = claimOf(poll);
+  if (claim !== undefined) {
+    trigger.claim = claim.run;
+    trigger.leaseSeconds = claim.leaseSeconds;
+  }
   const stage = doc.data["stage"];
   if (isString(stage)) trigger.stage = stage;
   return trigger;

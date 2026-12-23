@@ -19,25 +19,45 @@ Every call is `gh api` with the sign-in `gh` has on the machine. The runtime is 
 and reads none.
 
 **The claim** is a comment on the issue: a line for people ("Claimed by the runtime of
-alex/r-k3m9qa. The work will be on the branch `ofs/I-12`.") and a marker that holds the
-claimant. The claim command
+alex/r-k3m9qa. The work will be on the branch `ofs/I-12`. …") and a marker that holds the
+claimant and how long the claim stands. Asked to `claim`, the command reads the issue's
+comments and then:
 
-1. reads the issue's comments, and if one of them is a claim, answers from it;
-2. otherwise writes its claim, and **reads the comments again**;
-3. takes the claim with the **lowest comment id** as the holder. If that is another runtime's, it
-   deletes its own comment and answers `{"claimed": false, "by": "<login> (<claimant>)", "since": …}`;
-4. if it is its own, assigns the issue to its account, for people to see, and answers
-   `{"claimed": true}`.
+- **nobody holds the issue:** it writes its claim and **reads the comments again**. The claim
+  with the **lowest comment id** holds the issue; a claimant that finds another's first deletes
+  its own and answers `{"claimed": false, "by": "<login> (<claimant>)", "since": …}`. The holder
+  assigns the issue to its account, for people to see, and answers `{"claimed": true}`;
+- **it holds the issue itself:** it **edits its own comment**. That is the renewal: GitHub sets
+  the comment's `updated_at`, and the lease runs from there. No comment is added, at any poll;
+- **another holds it and that lease has run out:** it writes a claim that names the one it
+  follows, reads again, and answers `{"claimed": true, "after": {"by": …, "expired": …}}` if the
+  take-over counts. The claim it followed stays on the issue, and no longer counts;
+- **another holds it otherwise:** it writes nothing and says who.
+
+Asked to `end`, it edits or removes its own comment and adds none: a **cancelled** task's claim is
+removed; a **completed** or **resolved** one's becomes "Finished by the runtime of …: <pull
+request>" and never runs out, so finished work is not started again while the issue is open; a
+**failed** one's says so and stands for one more lease, for a retry.
+
+**Whose clock decides that a lease ran out.** GitHub's. A claim stands for its lease after its
+comment's `updated_at`. A take-over holds the `updated_at` it read on the claim it follows, and
+counts if that time plus the lease is before the take-over's own `created_at`. If the old claim
+was edited since, the edit decides: a renewal before the take-over was written keeps the issue,
+one after it came too late. Every reader works that out from the same four values, so two
+machines whose clocks disagree still agree on the holder. A machine's own clock is used for one
+thing: whether to *try* a take-over. A clock that runs ahead writes a claim that does not count
+and deletes it again, at every poll until the lease has really run out; a clock that runs
+behind takes over that much later.
 
 Only a comment written by an owner, member or collaborator counts as a claim: on a public
 repository anybody may comment. A runtime whose own account is none of these has its comment
-removed again and the claim fails with that reason, so nothing piles up on the issue. A claim
-ends when someone deletes its comment.
+removed again and the claim fails with that reason, so nothing piles up on the issue.
 
 Each listed issue that another runtime holds costs one claim command, and so one read of the
 issue's comments, at every poll, for as long as the issue is open and labelled; `maxItems` does
-not bound that. The claimant written on the issue holds the name the machine's events use: set
-`OFS_ACTOR` or `actor.name` if the operating system's user name should not be on the tracker.
+not bound that. Each task of this runtime that has not ended costs one read, one edit and one
+read at every poll. The claimant written on the issue holds the name the machine's events use:
+set `OFS_ACTOR` or `actor.name` if the operating system's user name should not be on the tracker.
 
 ## What GitHub's API can and cannot guarantee
 
@@ -61,7 +81,8 @@ other runtime's earlier comment yet, both runtimes are told the issue is theirs
 (`test/runtime/claim-factory.test.ts` holds that case). How often GitHub serves such a read is
 not known and was not measured.
 
-The second guard does not depend on any of this: both tasks are on `ofs/I-<number>`, the push
+A renewal and a take-over written in the same second cannot be ordered either: GitHub's times
+have no finer grain. The second guard does not depend on any of this: both tasks are on `ofs/I-<number>`, the push
 of a delivery is never forced, and the forge refuses the second runtime's commits. It acts when
 the work is delivered, so it prevents two pull requests for one issue and not the second
 runtime's work.
@@ -81,7 +102,7 @@ a second account.
 What the owner provides:
 
 1. **A second GitHub account** that is a collaborator (write access) of the scratch repository
-   `gigabrain-os/ofs-scratch`. A claim counts only from an owner, member or collaborator, and
+   `<owner>/<repository>`. A claim counts only from an owner, member or collaborator, and
    only an account with push access can be assigned.
 2. **A `gh` sign-in for it in a folder of its own**, made by the owner:
    `GH_CONFIG_DIR=$HOME/.config/gh-second gh auth login`. The first account is the machine's
@@ -97,19 +118,19 @@ Steps, with `A` and `B` as two folders outside any repository:
 # The factory's files, once per runtime, pointed at the scratch repository.
 for r in A B; do
   cp -R examples/claim-factory "$r/claim-factory"
-  # in $r/claim-factory: source/config.json -> "repository": "gigabrain-os/ofs-scratch"
-  #                      factory.yaml       -> repositories: owner gigabrain-os, name ofs-scratch
+  # in $r/claim-factory: source/config.json -> "repository": "<owner>/<repository>"
+  #                      factory.yaml       -> repositories: owner <owner>, name <repository>
   #                      automations/issues/automation.md -> cron "*/5 * * * *", maxItems 5
-  git clone git@github.com:gigabrain-os/ofs-scratch.git "$r/ofs-scratch"
+  git clone git@github.com:<owner>/<repository>.git "$r/<repository>"
 done
 
 # Runtime A: the machine's own gh sign-in.
 OFS_HOME=A/home OFS_ACTOR=first ofs register A/claim-factory \
-  --checkout gigabrain-os/ofs-scratch=A/ofs-scratch
+  --checkout <owner>/<repository>=A/<repository>
 
 # Runtime B: the second account. Its home passes GH_CONFIG_DIR to the source's commands.
 OFS_HOME=B/home OFS_ACTOR=second ofs register B/claim-factory \
-  --checkout gigabrain-os/ofs-scratch=B/ofs-scratch
+  --checkout <owner>/<repository>=B/<repository>
 # Edit B/home/config.yaml so that it holds (docs/config.md):
 #   commands:
 #     env:
@@ -130,8 +151,10 @@ What to read afterwards, for every issue:
   with the two comments' times, because that is the case the comment cannot rule out.
 - `ofs tasks` in both homes: the tasks of both together are one per issue, each on `ofs/I-<number>`.
 
-To see the takeover rule: stop runtime A, delete its claim comment on an issue whose task has
-not ended, and let B poll. B starts the issue.
+To see a lease run out: set `leaseSeconds: 600` in both copies of the automation, stop runtime
+A while a task of its own waits, and let B poll for more than ten minutes. B skips the issue,
+then starts it; `ofs show` on B's task says whom it was taken over from. Start A again: at its
+next poll it prints `lost the claim of issue-<number> to …`, and its task is cancelled.
 
 **This run does not exercise the branch guard.** The example's blueprint ends without a
 delivery, so nothing is pushed. The guard is held by a test against a local remote
@@ -140,7 +163,7 @@ the worktree of A's task and then of B's, `git push origin ofs/I-<number>` (neve
 `--force`); the second is refused. A factory that delivers
 ([`examples/deliver-factory`](../deliver-factory)) makes that push itself.
 
-**A branch a dead runtime left on the remote.** If A had pushed `ofs/I-<number>` before it
-stopped, B's delivery for the same issue is refused as well, every time: the branch holds
-commits B's does not. The person who removes A's claim also deletes or renames that branch on
-the remote, or keeps the claim and finishes A's work from it.
+**A branch a runtime that was gone left on the remote.** If A had pushed `ofs/I-<number>`
+before it stopped, B's delivery for the same issue is refused, every time: the branch holds
+commits B's does not. A person deletes or renames that branch on the remote, or finishes A's
+work from it.
