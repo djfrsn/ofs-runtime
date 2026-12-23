@@ -8,7 +8,7 @@ import { Notice, OverCard, QuietMark } from "../../kit/record.tsx";
 import { RecordIcon } from "../../kit/record-icon.tsx";
 import { Text } from "../../kit/text.tsx";
 import { resolveCommand, retryCommand } from "./commands.ts";
-import type { BlueprintData, TaskData } from "./reads.ts";
+import { attemptsAllowed, type BlueprintData, type TaskData } from "./reads.ts";
 import { CommandButton, IN_TERMINAL, READ_ONLY } from "./state.tsx";
 import { ago } from "./words.ts";
 
@@ -71,7 +71,7 @@ function triedWords(task: TaskData, blueprint: BlueprintData | null): string {
   const most = blueprint?.stages.find(({ name }) => name === task.stage);
   return most === undefined
     ? ` after ${tried} attempt${tried === 1 ? "" : "s"}`
-    : ` after ${tried} of ${most.maxAttempts} attempts`;
+    : ` after ${tried} of ${attemptsAllowed(most.maxAttempts)} attempts`;
 }
 
 /** A task a person marked resolved: who, when, where the work is, and that its end stays as it was. */

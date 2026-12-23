@@ -14,7 +14,12 @@ import {
 } from "../../kit/record.tsx";
 import { Text } from "../../kit/text.tsx";
 import { firstStage, isStarting, pathOf } from "./path.ts";
-import { type BlueprintData, criteriaOf, type TaskData } from "./reads.ts";
+import {
+  attemptsAllowed,
+  type BlueprintData,
+  criteriaOf,
+  type TaskData,
+} from "./reads.ts";
 import { short, StatePill } from "./state.tsx";
 import {
   ago,
@@ -53,7 +58,11 @@ function placeFacts(task: TaskData, blueprint: BlueprintData | null) {
     },
   ];
   const limits = blueprint?.stages.find(({ name }) => name === stage);
-  const attempt = attemptFact(task, stage, limits?.maxAttempts);
+  const attempt = attemptFact(
+    task,
+    stage,
+    limits && attemptsAllowed(limits.maxAttempts),
+  );
   if (attempt !== undefined) rows.push(attempt);
   const visits = task.visits[stage];
   if (visits !== undefined)
@@ -270,12 +279,12 @@ function factsOf(
     ...(who === undefined ? [] : [{ label: "Started by", value: who }]),
     ...queueFacts(task),
     ...placeFacts(task, blueprint),
-    ...workFacts(task, blueprint),
-    ...costFacts(task),
-    ...gateFacts(task),
     ...(criteriaOf(task).length === 0
       ? []
       : [{ label: "Criteria", value: `${criteriaOf(task).length} in force` }]),
+    ...workFacts(task, blueprint),
+    ...costFacts(task),
+    ...gateFacts(task),
     ...timeFacts(task, now),
     ...resolvedFacts(task, now),
   ];

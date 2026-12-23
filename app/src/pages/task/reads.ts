@@ -198,11 +198,20 @@ const TaskAnswer = z.object({ now: z.string(), task: Task });
 
 export type TaskData = z.infer<typeof Task>;
 
-/** The criteria in force, each with the id it keeps for the whole task; none where none are said. */
+/**
+ * The criteria in force, each with the id it keeps for the whole task; none where none are said.
+ * The list in force is the one the record goes by; the history gives it where the list is absent.
+ */
 export const criteriaOf = (task: TaskData) =>
-  task.criteriaHistory?.filter(({ removed }) => !removed) ??
   task.criteria ??
+  task.criteriaHistory?.filter(({ removed }) => !removed) ??
   [];
+
+/**
+ * How often a visit of a stage may be tried. The factory's `maxAttempts` counts the times a worker
+ * is asked again, so there is one attempt more than it says.
+ */
+export const attemptsAllowed = (maxAttempts: number) => maxAttempts + 1;
 
 /** The server's answer about a task, read as this page reads it. */
 export const readTaskAnswer = (answer: unknown) => TaskAnswer.parse(answer);

@@ -41,7 +41,7 @@ const stage = (
   model: "sonnet",
   kind,
   maxVisits: 3,
-  maxAttempts: 3,
+  maxAttempts: 2,
   gates: gates.map((gate) => ({ name: gate })),
 });
 

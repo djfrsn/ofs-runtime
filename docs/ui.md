@@ -340,8 +340,8 @@ the steps through `crumbs`, as the page of a proposal does; the frame asks for t
 drawing of the page, so they may read the task's name.
 
 **Acceptance criteria.** Under what happened stands a card of the criteria in force, each with its
-id (`AC2`), and among the facts "Criteria: 3 in force". They are read from `criteriaHistory` of
-the answer (every criterion that is not removed), and from `criteria` where there is no history;
+id (`AC2`), and among the facts "Criteria: 3 in force". They are read from `criteria` of the answer, the list in force, and from `criteriaHistory`
+(every criterion that is not removed) where the answer has the history alone;
 a task without any has neither the card nor the fact. `GET /api/task/<id>` does not carry either
 field yet, so until it does the card is seen in the workbench only
 (`/workbench/shell?state=task/criteria`).
