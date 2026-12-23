@@ -271,7 +271,7 @@ export function criteriaHistory(
 
 // --- recorded decisions (`x-ofs.decisions`, `decisions.ts`, docs/execution.md) ---------------
 
-/** An id in running text: `D2`, not the `D-word-2` of a document. */
+/** An id in running text: `D2` as a word of its own. */
 const ID_IN_TEXT = /\bD[1-9]\d*\b/g;
 
 /** One entry of the list as a stage's turn gives it; the runtime adds the id. */
