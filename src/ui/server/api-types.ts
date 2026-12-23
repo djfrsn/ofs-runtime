@@ -391,6 +391,32 @@ export interface VisitCheckView {
   failedBefore: boolean;
 }
 
+/**
+ * One attempt of a stage visit: a turn the stage's worker was asked for, and how it ended
+ * (docs/ui.md, "The page of a task"). `outcome` is absent while it runs, and for one the log
+ * says no end of.
+ */
+export interface VisitAttemptView {
+  attempt: number;
+  startedAt: string;
+  /** The last event of it: its turn's end, a check, the verdict on its output. */
+  endedAt?: string;
+  outcome?: "accepted" | "check-failed" | "rejected" | "cut";
+  /** For `rejected` and `check-failed`: the reason `output.rejected` gives. */
+  reason?: string;
+  /** For `check-failed`: the first check of the attempt that did not pass. */
+  check?: {
+    name: string;
+    command: string;
+    exitCode: number | null;
+    timedOut: boolean;
+  };
+  /** For `cut`: the limit that cut the turn, and the last thing the agent sent. */
+  cut?: { limit: string; limitSeconds: number; lastActivity?: string };
+  /** For `accepted`: the output `summary` of the stage, when it has one that is a text. */
+  summary?: string;
+}
+
 /** One visit of one stage, shown above the timeline (docs/ui.md, "Task"). */
 export interface StageVisitView {
   stage: string;
@@ -416,6 +442,8 @@ export interface StageVisitView {
   /** Cost of the stage's own turns of this visit (an edge, gate or judge turn is not one). */
   cost: CostView;
   turns: number;
+  /** The attempts of the visit, in their order; absent when the log has none for it. */
+  attempts?: VisitAttemptView[];
 }
 
 /**

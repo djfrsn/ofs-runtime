@@ -29,6 +29,12 @@ import type { UiContext } from "../context.js";
 import { HttpError, intParam } from "../http.js";
 import type { Route } from "../routes.js";
 import { answeredView } from "./answered.js";
+import {
+  ATTEMPT_EVENT_TYPES,
+  type AttemptsByVisit,
+  foldAttempt,
+  withAttempts,
+} from "./attempts.js";
 import { gateView, startOf } from "./overview.js";
 import { sendBlob, sendPage, SHA256 } from "./blobs.js";
 import { readEventBody } from "../event-body.js";
@@ -64,11 +70,18 @@ export function findTask(ctx: UiContext, taskId: string) {
  */
 function stageVisitViews(store: Store, taskId: string): StageVisitView[] {
   const visits: StageVisit[] = [];
-  for (const row of store.rawTaskEvents(taskId, { types: VISIT_EVENT_TYPES })) {
+  const attempts: AttemptsByVisit = new Map();
+  const types = [...new Set([...VISIT_EVENT_TYPES, ...ATTEMPT_EVENT_TYPES])];
+  for (const row of store.rawTaskEvents(taskId, { types })) {
     const event = readEventBody(row.body);
-    if (event !== undefined) foldStageVisit(visits, event);
+    if (event === undefined) continue;
+    foldStageVisit(visits, event);
+    foldAttempt(attempts, event);
   }
-  return visits.map((v) => ({ ...v, cost: { ...v.cost } }));
+  return withAttempts(
+    visits.map((v) => ({ ...v, cost: { ...v.cost } })),
+    attempts,
+  );
 }
 
 function taskDetailView(ctx: UiContext, taskId: string): TaskResponse {
