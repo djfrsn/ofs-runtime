@@ -181,6 +181,7 @@ describe("import graph of the control room", () => {
       "exec/interventions: InterventionError",
       // Dismissing a proposal (`act/improve.ts`): the loop's error, and the one function.
       "improve/record-write: ImproveError",
+      "registry/config: readConfig",
       "registry/registry: RegistryError",
       "registry/registry: mapCheckout",
       "registry/registry: registerFactory",
