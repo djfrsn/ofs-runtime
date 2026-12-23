@@ -166,7 +166,175 @@ Four things of the design are not there, or not as the design has them:
 - The words of the line under the runner. The design says that tasks wait on CI or on a review; the
   overview says how many tasks of each factory wait to be run again (`waiting_retry`), which is what
   holds no slot, and not what each waits for. The line says that, and is absent when there are none.
-- A link from each count of a factory's card to its tasks in that state. The Tasks page is not built.
+- A link from each count of a factory's card to its tasks in that state.
+
+### Tasks
+
+The second page is **Tasks**, at `/<factory>/tasks`: every task of one factory as a list. It asks the
+server one thing, `/api/tasks?factory=<id>`, and counts, narrows and orders the answer itself, so a
+tab, a filter or a letter typed asks for nothing. From top to bottom it has:
+
+- **Its title**, and beside it **New task**, which shows the command that starts one
+  (`ofs run "what to do" --factory <name>`).
+- **Tabs by state**: **All tasks**, then **Waiting on you**, **Running**, **Queued**, **Held**,
+  **Complete**, **Failed** and **Cancelled**. Those of what is under way or waits, and **Failed**, say
+  how many they hold, whatever else narrows the list. Every task is under one of them: a held task is
+  under **Held** whatever its status, until it has ended, and one that waits to be run again
+  (`waiting_retry`) is under **Running**. The arrow keys go from tab to tab.
+- **The bar**: a search that narrows the list as it is typed (it looks through the name, the ticket
+  key, the first line of the request, the id, the stage and the state), **Stage**, **Trigger**
+  (**Manual**, or the automation whose poll trigger started the task), and at the far end **Sort**:
+  **Newest** (when the task was created), **Oldest**, **Last finished**, **Highest cost**.
+- **The list**: a row for each task, a link to the task. It begins with the mark of its state, then the
+  task's name (its ticket key when it has no name, the first line of its request when it has neither;
+  the name, the key and the id are the title of the name). At the end of the row stand, where they
+  apply: how often it was sent back, its state in words (**Waiting on you**, **Held**, **Waiting to run
+  again**, **Queued**, **Failed at** with the stage, **Cancelled**, and **No runner** for a task that
+  was running when the runner stopped), its stage, the chip that says how it was started, its cost and
+  how long ago it was created. A task that is running or complete has no words: its mark says it. "≥"
+  before a cost says that some turns reported none, "~" that the runtime estimated it, and a dash that
+  nobody reported one; it is never shown as $0.00.
+- **The resolved mark**: a failed or cancelled task that a person finished by hand (`ofs resolve`)
+  keeps its mark and its tab, and says **Resolved** in green, with the first seven characters of the
+  commit where its stage would stand; who resolved it and the note are the title.
+
+The tab, the filters, the search and the order are kept in the address (`status`, `stage`, `trigger`,
+`q`, `sort`, and `ids` for the tasks a link from elsewhere chose), so a reload, a link and the way back
+show the same list; these are the names the page of `ofs ui` uses, and its links lead here. A letter
+typed replaces the address and leaves one way back. While the pointer or the keyboard is at the list,
+or at the tabs, no row comes, goes or changes its place and no count of a tab changes; the bar says
+how many rows wait, and they are shown when the reader leaves. What the reader asks for (a tab, a filter, a search) is shown at once. A row's own
+words are always current.
+
+Only the rows near what is seen are in the document, so the list stays fast with thousands of tasks.
+Measured on the made-up list of 5,000 (`/workbench/shell?state=tasks/five-thousand`, the built page,
+Chrome, a window 1332 by 1011, the machine's load average at 28): 23 rows and 409 elements in the page
+area, the first row 206 ms after the address was opened, each of 17 changes of the search and 6 of the
+tab painted in the next frame (16.4 ms at most), 40,000 pixels scrolled in 200 steps with no frame
+longer than 16.8 ms, and no task of the page longer than 50 ms when the stream told of a gate and
+the 5,000 were read again. The made-up server answers from memory, so these numbers leave out what
+the real server takes to read 5,000 tasks and to send them.
+
+A factory with no task has the tabs, a picture of the rows that will be there, **Start a task** with
+the same command, and whether a runner is alive; it has no bar and nothing beside its title.
+
+At 1332 pixels wide the tabs are 28 high and 2 apart, and the first begins 2 before the title. The bar
+is 32 high, 12 under the tabs, with a search 300 wide. The rows begin 14 under the bar and reach 12
+past the content at each side; a row is 47 high, and they are 2 apart.
+The picture of a factory with no task is 320 wide between its edges, 80 under the tabs.
+
+What the design has there and the control room cannot do yet is drawn where it belongs, switched off,
+with the tooltip "Not built yet":
+
+| Control | Where | What it will do |
+| --- | --- | --- |
+| **Blocked** | The tabs | Tasks something outside the factory blocks. The runtime has no such state |
+| **Archived** | The tabs | Tasks put away. A task cannot be archived |
+| **Background tasks** | The tabs | Tasks the runtime starts for itself. It starts none |
+| **Tests** | The tabs | Tasks that only test. The runtime does not tell them apart |
+| **Worker** | The bar | Narrow the list by the machine that ran the task. One runner on one machine runs them all |
+| **Board** | The bar, beside **List** | The tasks as columns by state |
+| **Gate history** | Beside the title | Every gate that was answered. No read of the server lists them |
+| **Take the blueprint tour** | A factory with no task | A walk through the Blueprint, which is not built |
+
+For the row the answer of `/api/tasks` says two things more, each optional, so that an older server's
+answer is still read: `startedBy` of a task (`{ kind: "manual" }` or
+`{ kind: "trigger", automation, key }`), and `failureReason` of a failed one. Where `startedBy` is
+absent the chip is left out.
+
+These things of the design are not there, or not as the design has them:
+
+- The first tab is **All tasks**, not "My runs": the control room knows one actor, so there is no
+  list of anybody else's tasks to set it apart from.
+- The key hint "/" in the search. "/" opens the frame's own search, and one key cannot do both.
+- The words **Waiting on CI**, **Review round 2**, **Merge conflict** and **PR #132 open** beside a
+  task. The list's answer says the task's status and stage, not what a stage waits for, and nothing
+  about a pull request.
+- The chips **Git hook**, **Automation** and **Agent session · Claude Code**. The runtime records
+  whether a poll trigger started a task and which; everything else is **Manual**.
+- A row for a blocked task, with its red triangle: there is no such state.
+- The order of the design's rows, which follows no one rule. The list is ordered by what **Sort** says.
+- The card over the list that says "1 requires human review". It belongs to the frame, which names a
+  gate that opens in a toast.
+- A row with no stage beside its name is 47 high like every other, where the design has it 46: a
+  task that gets a stage then moves no row under it.
+- The numerals of a tab's count are of one width, as the design language asks of a number that
+  changes in place, so a count of 1 is 2.8 pixels wider than the design draws it. A count that comes,
+  goes or gets another digit moves the tabs after it; while the pointer or the keyboard is at the
+  tabs or at the list, the counts wait with the rows.
+- The line under the title is "Tasks executed on this machine by the local runner." alone. The
+  design goes on "Other machines keep their own history." and wraps into two lines; the owner
+  decided against the second sentence, so the line is one, and everything under it stands 19 pixels
+  higher than in the design.
+- The same line stands under the title of one task too, whose page is not built here: the frame takes
+  one line and one `Action` from the page's module for both addresses.
+
+The address of the old page's board (`view=board`) and its filter by factory (`factory=`) are read as
+the list of the factory in the address.
+
+### Self-improvement
+
+The page of one factory at `/<factory>/improvement`: what repeats in its log, and the changes proposed
+from it. It reads what **Improve** of `ofs ui` reads (`GET /api/improve` and, for an open record,
+`GET /api/improve/proposal/<id>`) and changes nothing. Beside its title is **Run now**, which shows
+the command that starts a proposal for the first candidate nobody has proposed on yet
+(`ofs improve --pattern <id> --factory <name>`); without such a candidate it is off and says so. From
+top to bottom the page has:
+
+- **Proposals**, with how many are to review, in three groups: **To review** (a proposal a person has
+  not merged or dismissed), **In flight** (switched off) and **Done** (merged, dismissed and refused),
+  newest first. A row has the first sentence of what the proposal says (its pattern's label when it
+  said nothing), and under it, in italics, its id, how many signals of how many tasks stand behind it
+  and its pattern; then its state in words, an icon when it is kept as a branch, and how long ago it
+  was started. A row opens in place to its record, and the address then names it
+  (`?proposal=<id>`), so it can be sent to somebody: what it says, where it is kept, its cost, who
+  started it, what the runtime's check refused, each change with what it is expected to prevent, the
+  command that shows the diff, the signals behind it (each leads to its event in the timeline of its
+  task), and where the commands of its benchmarks are. Under **Your answer** an open proposal has the command
+  that dismisses it; merging is done where the branch is. What an agent wrote is drawn as text.
+  The page shows no folder of the machine the runtime is on, though the server's answer names some:
+  the repository goes by its name, the diff is read "in the repository's folder", a patch file goes
+  by its name, and the commands of the benchmark, which are made of such folders, are in the record,
+  which `ofs improve list --json` prints.
+  Ten rows of a group are shown, and a button shows all of them.
+- **Patterns**, with how many there are and how many signals were counted: a row for each,
+  candidates first, with its label, its signals and tasks, its stage and worker, and one of
+  **Candidate**, **Proposal open** and **Under the threshold**. A row opens to its counts against the
+  thresholds (as bars while it is under them), its first and last signal, the members of a roll-up,
+  the proposals open on it (each opens above) and, for a candidate without one, the command that
+  starts a proposal (`?pattern=<id>`). Five are shown, and a button shows all. Under them is the
+  rule that makes a pattern a candidate, and how many signals were left out and why.
+- **Cost of the loop**, which is not summed anywhere yet: it says that each proposal's record has its
+  own cost.
+- **Settings**: `minSignals` and `minTasks` as the factory's `x-ofs.improve` has them, to read.
+
+While the pointer or the keyboard is in a list, rows that come or go wait until it leaves, and the
+card says how many changes wait. A number that changes moves nothing. A row is 67 pixels from the
+next, its tile 30 square, and the cards are 16 apart; the buttons beside the title are 34 high, the
+title of a card is 15 pixels, and a chip of the groups 20.6 high.
+
+Drawn switched off, with the tooltip "Not built yet":
+
+| Control | Where | What it will do |
+| --- | --- | --- |
+| **Configure** | Beside the title | Change the thresholds and the schedule of the loop |
+| **Search** | Proposals, when a group has more than ten | Find a proposal by its words |
+| **In flight** | The groups of Proposals | The changes that are being tested against past tasks before a person sees them |
+| **Approve** | An open proposal, under "Your answer" | Merge the proposal from the page |
+| **Send back** | The same | Return it to the loop with a reason |
+| **Show cost** | Cost of the loop | What the loop has spent, by day |
+| **Open in editor** | Settings | Change the thresholds from the page |
+
+A row of Proposals has one field more than `ofs ui` reads: `evidence`, `{ signals, tasks }`, how many
+events and how many different tasks the proposal's changes name. It is optional, so an older server's
+answer is still read; without it the line has the id and the pattern alone.
+
+Not there, because the runtime does not have it yet: the comparison of a proposal against past tasks
+(and so the preview of what applying it would do, a judge's verdict and the mark of thin evidence);
+proposals of other kinds than a change to the factory's files (a request to the product, a note about
+the machine); the sums of what the loop cost; and a link from a pattern to
+its tasks, since the Tasks page is not built. The design's bar that asks for an approval across the top
+of the page is not drawn: the list of what is to review is first on the page instead.
 
 The second page is the **Blueprint** of one factory (`/<factory>/blueprint`): the factory's stages
 as a drawing, and beside it a panel about what is chosen. It reads the factory's files as the runtime

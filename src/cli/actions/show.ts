@@ -1,5 +1,6 @@
 /** The work of `ofs show`; `src/cli/commands/show.ts` declares the command. */
 import { actorText } from "../../exec/actor.js";
+import { criteriaChangeText } from "../../exec/answerer.js";
 import { effortText } from "../../exec/effort.js";
 import { shortDigest } from "../../exec/factory-digest.js";
 import { factorySourceText } from "../../exec/factory-source-types.js";
@@ -167,14 +168,18 @@ function createdByLine(t: TaskDetail): string {
     : `  created by: ${actorText(t.createdBy)}\n`;
 }
 
-/** The acceptance criteria given with the request, one per line under their id. */
+/** The acceptance criteria in force, one per line under their id, and the answer that changed them. */
 function criteriaLines(t: TaskDetail): string {
   const criteria = t.criteria ?? [];
   if (criteria.length === 0) return "";
   const each = criteria.map(
     (c) => `    ${c.id}: ${c.text.split("\n").join("\n      ")}\n`,
   );
-  return `  acceptance criteria:\n${each.join("")}`;
+  const changed =
+    t.criteriaChange === undefined
+      ? ""
+      : ` (${criteriaChangeText(t.criteriaChange)})`;
+  return `  acceptance criteria${changed}:\n${each.join("")}`;
 }
 
 /** The name and the ticket a person gave the task (`ofs run --name`, `--ticket`), when they did. */

@@ -2,11 +2,13 @@
  * What the workbench must draw of the Blueprint and of the kit parts it brought: a part of
  * `sections.ts`, in a file of its own. Written out here and not read from the app.
  */
+import type { DrawnSection } from "./sections.js";
+
 const touched = (of: string) =>
   ["rest", "hover", "focus-visible", "pressed"].map((how) => `${of}, ${how}`);
 
 /** The diagram and the panel beside it, as components. */
-export const BLUEPRINT_KIT = [
+const BLUEPRINT_KIT = [
   {
     id: "diagram",
     surfaces: ["canvas"],
@@ -67,3 +69,9 @@ export const BLUEPRINT_PAGE = {
     "Unavailable",
   ],
 };
+
+/** The sections that end the list, with the Blueprint's parts after the last. */
+export const withBlueprint = (last: DrawnSection[]): DrawnSection[] => [
+  ...last,
+  ...BLUEPRINT_KIT,
+];

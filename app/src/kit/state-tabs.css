@@ -1,0 +1,84 @@
+@import "./kit.css";
+
+/* The fill of the first tab reaches a little past what stands under the row. */
+.ofs-state-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0 calc(-1 * var(--ofs-size-state-tab-gap));
+  gap: var(--ofs-size-state-tab-gap);
+}
+
+.ofs-state-tab-place {
+  display: contents;
+}
+
+.ofs-state-tab {
+  display: inline-flex;
+  box-sizing: border-box;
+  min-height: var(--ofs-size-hit);
+  flex: none;
+  align-items: center;
+  padding: var(--ofs-pad-state-tab);
+  border: 0;
+  margin: 0;
+  border-radius: var(--ofs-radius-pill);
+  background: transparent;
+  color: var(--ofs-ink-500);
+  cursor: pointer;
+  font: var(--ofs-text-label);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-size-count-gap);
+  transition:
+    background-color var(--ofs-duration-hover) var(--ofs-ease),
+    color var(--ofs-duration-hover) var(--ofs-ease);
+  white-space: nowrap;
+}
+
+.ofs-state-tab[aria-selected="true"] {
+  background: var(--ofs-surface-active);
+  color: var(--ofs-ink-900);
+}
+
+.ofs-state-tab-count {
+  display: inline-flex;
+  align-items: center;
+  font: var(--ofs-text-micro);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  font-weight: var(--ofs-text-label-weight);
+  gap: var(--ofs-space-1);
+}
+
+/* On the fill of the tab that is shown the ink of the state holds too. */
+.ofs-state-tab-count[data-waiting] {
+  color: var(--ofs-status-warn-ink);
+}
+
+.ofs-state-tab-mark {
+  width: var(--ofs-size-dot);
+  height: var(--ofs-size-dot);
+  border-radius: var(--ofs-radius-3xs);
+  background: var(--ofs-status-warn);
+}
+
+.ofs-state-tab:not([aria-disabled="true"], [aria-selected="true"]):is(
+  :hover,
+  [data-force="hover"] *
+) {
+  background: var(--ofs-surface-hover);
+  color: var(--ofs-ink-900);
+}
+
+.ofs-state-tab:not([aria-disabled="true"]):is(
+  :active,
+  [data-force="pressed"] *
+) {
+  background: var(--ofs-surface-active);
+  color: var(--ofs-ink-900);
+  transition: none;
+}
+
+.ofs-state-tab[aria-disabled="true"] {
+  color: var(--ofs-ink-disabled);
+  cursor: default;
+}

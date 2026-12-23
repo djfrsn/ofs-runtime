@@ -8,10 +8,9 @@
  * end of the task, and no gate is declared on the way. A stage of any kind ahead, a command stage
  * included, is a no: what it runs is work of the factory's files, not the closing of a task.
  */
-import type { EffectiveFactory, Stage } from "../model/types.js";
+import type { EffectiveFactory } from "../model/types.js";
 import { GATE_CHOICE_EVENTS, lastGateChoices } from "./edge-gate.js";
-import { chooseByCondition } from "./edge-output.js";
-import { edgeCondition } from "./edge-when.js";
+import { decidedTarget } from "./edge-output.js";
 import { reopenUnverifiedGate } from "./gate-check.js";
 import { BlueprintIndex } from "./graph.js";
 import type { Phase, Position } from "./position.js";
@@ -72,19 +71,6 @@ function afterLimit(
   return { from: pending.from, to: action.to };
 }
 
-/** Where the runtime goes after `stage` by itself; undefined when a worker has to choose. */
-function decidedTarget(walk: Walk, stage: Stage): string | undefined {
-  if (stage.to.every((edge) => edgeCondition(edge) === undefined))
-    return stage.to.length === 1 ? stage.to[0]?.to : undefined;
-  const picked = chooseByCondition(
-    stage.to,
-    stage.name,
-    walk.store.outputs(walk.taskId),
-    lastGateChoices(walk.store.eventsOf(walk.taskId, GATE_CHOICE_EVENTS)),
-  );
-  return "failed" in picked ? undefined : stage.to[picked.choice - 1]?.to;
-}
-
 /** Whether the unfinished task has only closing work left under `factory`, the one it runs under. */
 export function onlyClosingLeft(
   store: Store,
@@ -101,7 +87,11 @@ export function onlyClosingLeft(
     const target =
       at.to ??
       (walk.graph.hasStage(at.from)
-        ? decidedTarget(walk, walk.graph.stage(at.from))
+        ? decidedTarget(
+            walk.graph.stage(at.from),
+            store.outputs(taskId),
+            lastGateChoices(store.eventsOf(taskId, GATE_CHOICE_EVENTS)),
+          )
         : undefined);
     if (target !== "end") return false;
     if (frame.wrapperVisit === undefined) return true;

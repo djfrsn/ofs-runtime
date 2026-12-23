@@ -328,6 +328,10 @@ export interface TaskRowView {
    * (`ofs resolve`, 335). The status is unchanged; absent for a task nobody resolved.
    */
   resolved?: TaskResolvedView;
+  /** How the task was started; absent when its log does not say that it was created. */
+  startedBy?: TaskStartView;
+  /** Why a failed task failed, as its record says; absent for any other, and where none is recorded. */
+  failureReason?: string;
 }
 
 /** A task a person finished by hand, as the log records it (`ofs resolve`, 335). */
@@ -1260,6 +1264,8 @@ export interface ImproveProposalRowView {
   cost: string;
   /** The first line of the agent's summary (empty for a refused proposal). */
   summary: string;
+  /** What the record holds behind it: the signals of its pattern, and the tasks they are of. */
+  evidence?: { signals: number; tasks: number };
 }
 
 export interface ImproveResponse {

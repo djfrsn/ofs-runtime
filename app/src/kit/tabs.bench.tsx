@@ -2,6 +2,8 @@ import { type BenchState, touched, useHeld } from "../workbench/bench.tsx";
 import { LONG } from "./samples.ts";
 import { Tabs } from "./tabs.tsx";
 
+type Look = "underline" | "pill" | "chips";
+
 const ITEMS = [
   { value: "log", label: "Log", content: "What the stage did." },
   { value: "changes", label: "Changes", content: "What it changed." },
@@ -9,7 +11,13 @@ const ITEMS = [
 ];
 const WITH_DISABLED = [
   ...ITEMS,
-  { value: "cost", label: "Cost", content: "", disabled: true },
+  {
+    value: "cost",
+    label: "Cost",
+    content: "",
+    disabled: true,
+    hint: "Not built yet",
+  },
 ];
 const WITH_LONG = [
   { value: "log", label: LONG, content: LONG },
@@ -17,7 +25,7 @@ const WITH_LONG = [
 ];
 
 function Views(props: {
-  readonly look: "underline" | "pill";
+  readonly look: Look;
   readonly items?: typeof WITH_DISABLED;
 }) {
   const [value, setValue] = useHeld("log");
@@ -32,7 +40,7 @@ function Views(props: {
   );
 }
 
-const statesOf = (look: "underline" | "pill"): BenchState[] => [
+const statesOf = (look: Look): BenchState[] => [
   ...touched(`${look}, one selected`, () => <Views look={look} />),
   {
     name: `${look}, disabled`,
@@ -48,3 +56,6 @@ export const TABS_STATES: readonly BenchState[] = [
   ...statesOf("underline"),
   ...statesOf("pill"),
 ];
+
+/** The chips have a section of their own, on the card they are made for. */
+export const TAB_CHIPS_STATES: readonly BenchState[] = statesOf("chips");
