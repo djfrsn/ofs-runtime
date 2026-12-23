@@ -28,7 +28,9 @@
   --ofs-size-nav-row: 36px;
   --ofs-size-button: 36px;
   --ofs-size-icon-button: 32px;
-  --ofs-size-node: 34px;
+  --ofs-size-node: 36px;
+  --ofs-diagram-gate-dash: 3px 2px;
+  --ofs-diagram-faded-opacity: 0.45;
   --ofs-size-inspector: 439px;
 
   /*

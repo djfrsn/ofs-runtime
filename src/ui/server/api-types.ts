@@ -870,8 +870,11 @@ export interface MapVisitView {
 
 export interface FactoryLiveResponse {
   now: string;
-  /** Per stage name: tasks there now, and entries into it over the whole log. */
-  stages: Record<string, { here: number; entries: number }>;
+  /**
+   * Per stage name: tasks there now, entries into it over the whole log, and how many tasks
+   * entered it (a task that came back counts once).
+   */
+  stages: Record<string, { here: number; entries: number; tasks?: number }>;
   /** Every unfinished task of the factory that has reached a stage, newest status first. */
   positions: MapTaskPositionView[];
   /** Recent entries into the stage named by `?stage=`, newest first; empty without it. */

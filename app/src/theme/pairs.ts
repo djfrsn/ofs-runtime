@@ -245,6 +245,7 @@ export const NEVER_ALONE: readonly ColourToken[] = [
   "count-line",
   "count-held",
   "mark-running",
+  "line-gate",
   "status-warn",
   "status-ok-ring",
   "status-held-line",

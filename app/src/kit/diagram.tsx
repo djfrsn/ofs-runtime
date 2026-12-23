@@ -11,8 +11,8 @@ import {
   type DiagramLine,
   type DiagramNode,
   Line,
-  Node,
 } from "./diagram-marks.tsx";
+import { Node } from "./diagram-node.tsx";
 import { Icon, type IconName } from "./icon.tsx";
 import { Tooltip } from "./tooltip.tsx";
 import "./diagram.css";

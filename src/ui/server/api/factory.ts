@@ -119,7 +119,11 @@ function factoryLive(
   );
   const here = countByStage(positions);
   for (const [name, entries] of Object.entries(index.stages.entries))
-    response.stages[name] = { here: here[name] ?? 0, entries };
+    response.stages[name] = {
+      here: here[name] ?? 0,
+      entries,
+      tasks: index.stages.tasks[name] ?? 0,
+    };
   for (const [name, count] of Object.entries(here))
     response.stages[name] ??= { here: count, entries: 0 };
   response.positions = positions;

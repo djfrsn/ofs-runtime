@@ -100,6 +100,7 @@ export const COLOUR_TOKENS = [
   "mark-blocked",
   "mark-error",
   "mark-running",
+  "line-gate",
   "chart-purple",
   "chart-green",
   "chart-blue",
