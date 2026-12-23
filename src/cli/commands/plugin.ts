@@ -62,8 +62,12 @@ export const pluginCommand: CliCommand = {
       .command("uninstall")
       .description("Remove a plugin from this machine; its data is kept")
       .argument("<id>", "the plugin's id")
-      .action(async (id: string) =>
-        (await actions()).uninstallAction(context, id),
+      .option(
+        "--purge",
+        "also remove the records it stored and how far it was delivered events",
+      )
+      .action(async (id: string, opts: { purge?: boolean }) =>
+        (await actions()).uninstallAction(context, id, opts),
       );
     plugin
       .command("doctor")

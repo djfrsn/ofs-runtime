@@ -1,6 +1,7 @@
 # Hello
 
-The smallest plugin with one declaration of each kind: an event, a job and a view.
+The smallest plugin with one declaration of each kind: two events, one of them experimental, a
+job and a view. It answers the end of a task with one observation, which the host keeps.
 [`docs/plugins.md`](../../../docs/plugins.md) explains each part.
 
 In a checkout of this repository, after `npm install`:

@@ -20,9 +20,15 @@ import { isAbsolute, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { parse, stringify } from "yaml";
 import { z } from "zod";
-import { ofsHome } from "../exec/home.js";
+import { branchSourceProblem, ofsHome, withEnvFile } from "../exec/home.js";
 import { identitiesSchema } from "../identity/config.js";
-import { resolveAdapters } from "../harness/adapters.js";
+import { locateAdapter, resolveAdapters } from "../harness/adapters.js";
+import {
+  chooseHarness,
+  harnessToWrite,
+  stripFor,
+  type HarnessChoice,
+} from "../harness/env.js";
 import {
   applyPolicyOverride,
   defaultPermissionPolicy,
@@ -37,7 +43,6 @@ import {
 import { delegatesSchema } from "./delegates.js";
 
 const DEFAULT_PARALLEL_RUNS = 2;
-const DEFAULT_HARNESS = "claude-code";
 
 /** A configuration problem: the file cannot be read, parsed or validated. */
 export class MachineConfigError extends Error {}
@@ -46,36 +51,6 @@ const absolutePath = z
   .string()
   .min(1)
   .refine((p) => isAbsolute(p), { message: "must be an absolute path" });
-
-/** Seven to sixty-four hex digits: an abbreviated or full commit id (SHA-1 or SHA-256). */
-const COMMIT_ID = /^[0-9a-f]{7,64}$/i;
-
-/**
- * Characters and sequences `git check-ref-format` refuses (`.lock` at the end of any part), and
- * a leading `-` (an option to git).
- */
-const NOT_A_NAME =
-  /[\s~^:?*[\\]|\.\.|\/\/|@\{|^[-/.]|[/.]$|\.lock(?:\/|$)|\/\./;
-
-/** A part named `HEAD`: `origin/HEAD` is an alias of the remote's default branch, not a branch. */
-const HEAD_PART = /(?:^|\/)HEAD$/;
-
-/**
- * Why `name` cannot be the branch of a factory's `source.branch` (docs/config.md, 414);
- * undefined when it can. A short branch name, local (`main`) or remote-tracking (`origin/main`).
- * A commit id is refused: the source is a name that moves.
- */
-export function branchSourceProblem(name: string): string | undefined {
-  if (name === "")
-    return "must name a branch (for example origin/main or main)";
-  if (COMMIT_ID.test(name))
-    return "a commit id is not accepted: name a branch, which moves (for example origin/main or main)";
-  if (HEAD_PART.test(name) || name === "@" || name.startsWith("refs/"))
-    return "must be the short name of a branch (for example origin/main or main), not HEAD or an alias";
-  const control = [...name].some((c) => c < " " || c === "\u007f");
-  if (control || NOT_A_NAME.test(name)) return "is not a branch name";
-  return undefined;
-}
 
 /** A registered factory's source setting in words (`ofs register`, `ofs list`). */
 export function sourceSettingText(
@@ -222,7 +197,7 @@ const configSchema = z
     /** Adapter overrides and additions, passed to `resolveAdapters`. */
     adapters: z.record(z.string().min(1), z.unknown()).optional(),
     /** Harness type selected by the `model:` shorthand. */
-    defaultHarness: z.string().min(1).default(DEFAULT_HARNESS),
+    defaultHarness: z.string().min(1).optional(),
     /** Component sources for `extends`, consulted after a factory's own `x-ofs.sources`. */
     sources: z.array(z.record(z.string(), z.unknown())).default([]),
     limits: limitsSchema.prefault({}),
@@ -264,7 +239,13 @@ const configSchema = z
   })
   .strict();
 
-export type MachineConfig = z.output<typeof configSchema>;
+/** The config as the file holds it: `defaultHarness` only when a person wrote it. */
+type FileConfig = z.output<typeof configSchema>;
+/** The config as it is used: with the harness chosen for this machine (`chooseHarness`). */
+export type MachineConfig = FileConfig & {
+  defaultHarness: string;
+  harness: HarnessChoice;
+};
 export type RoleMapping = z.output<typeof roleSchema>;
 export type RegisteredFactory = z.output<typeof factoryEntrySchema>;
 
@@ -273,14 +254,29 @@ export function configPath(env: NodeJS.ProcessEnv = process.env): string {
 }
 
 export function defaultConfig(): MachineConfig {
-  return configSchema.parse({});
+  return withHarness(configSchema.parse({}), {});
+}
+
+/** The config with its harness chosen: the file's own, else what `env` says (docs/config.md). */
+function withHarness(
+  config: FileConfig,
+  env: NodeJS.ProcessEnv,
+): MachineConfig {
+  const { adapters } = resolveAdapters(config.adapters);
+  const harness = chooseHarness(config.defaultHarness, env, (type) => {
+    const adapter = adapters[type];
+    const missing = () => {
+      const at = adapter ? locateAdapter(adapter, env) : undefined;
+      return at?.found === false ? at.what : undefined;
+    };
+    const strip = adapter ? stripFor(adapter, env) : [];
+    return { known: adapter !== undefined, strip, missing };
+  });
+  return { ...config, defaultHarness: harness.type, harness };
 }
 
 /** Validates a parsed config value. Throws `MachineConfigError` listing every problem. */
-export function parseConfig(
-  value: unknown,
-  where = "config.yaml",
-): MachineConfig {
+export function parseConfig(value: unknown, where = "config.yaml"): FileConfig {
   const parsed = configSchema.safeParse(value ?? {});
   if (!parsed.success) {
     const issues = parsed.error.issues
@@ -321,7 +317,7 @@ export function parseConfig(
 export function readConfig(
   env: NodeJS.ProcessEnv = process.env,
 ): MachineConfig {
-  const config = readWritten(env);
+  const config = withHarness(readWritten(env), withEnvFile(env));
   const role = config.roles?.["implementer"] ?? config.roles?.["worker"];
   if (role === undefined) return config;
   const roles = { ...config.roles, implementer: role, worker: role };
@@ -329,9 +325,9 @@ export function readConfig(
 }
 
 /** The config with the keys the file has, as it is changed and written back. */
-function readWritten(env: NodeJS.ProcessEnv): MachineConfig {
+function readWritten(env: NodeJS.ProcessEnv): FileConfig {
   const file = configPath(env);
-  if (!existsSync(file)) return defaultConfig();
+  if (!existsSync(file)) return configSchema.parse({});
   let raw: unknown;
   try {
     raw = parse(readFileSync(file, "utf8"));
@@ -399,7 +395,7 @@ interface WrittenLimits {
 
 /** The config as written to config.yaml; keys are added in the order they appear in the file. */
 type WrittenConfig = Partial<
-  Omit<MachineConfig, "limits" | "mcp" | "commands">
+  Omit<FileConfig, "limits" | "mcp" | "commands">
 > & {
   limits?: WrittenLimits;
   mcp?: { autoStart: false };
@@ -407,7 +403,7 @@ type WrittenConfig = Partial<
 };
 
 /** Adds to `out` the settings of the runtime's own behaviour that differ from their defaults. */
-function writeChangedSettings(config: MachineConfig, out: WrittenConfig): void {
+function writeChangedSettings(config: FileConfig, out: WrittenConfig): void {
   if (!config.mcp.autoStart) out.mcp = { autoStart: false };
   if (config.gateNotes.staleMinutes !== DEFAULT_NOTE_STALE_MINUTES)
     out.gateNotes = config.gateNotes;
@@ -419,12 +415,15 @@ function writeChangedSettings(config: MachineConfig, out: WrittenConfig): void {
 }
 
 /** The config as written: defaults that were not changed are left out, to keep the file short. */
-function serializable(config: MachineConfig): WrittenConfig {
+function serializable(
+  config: FileConfig & { harness?: HarnessChoice },
+): WrittenConfig {
   const out: WrittenConfig = {};
   out.factories = config.factories;
   out.checkouts = config.checkouts;
   if (config.adapters !== undefined) out.adapters = config.adapters;
-  out.defaultHarness = config.defaultHarness;
+  // Only what a person chose: a harness the runtime chose itself is never written (D-harness-detect-1).
+  out.defaultHarness = harnessToWrite(config.defaultHarness, config.harness);
   if (config.sources.length > 0) out.sources = config.sources;
   const limits: WrittenLimits = {
     parallelRuns: config.limits.parallelRuns,
@@ -458,7 +457,7 @@ const HEADER =
 
 /** Validates and writes the config atomically (a temporary file renamed over the old one). */
 export function writeConfig(
-  config: MachineConfig,
+  config: FileConfig & { harness?: HarnessChoice },
   env: NodeJS.ProcessEnv = process.env,
 ): void {
   const valid = parseConfig(serializable(config));
@@ -479,7 +478,7 @@ export function writeConfig(
 /** Read, change, write. The file keeps the name it gives a role (`readConfig`). */
 export function updateConfig<T>(
   env: NodeJS.ProcessEnv,
-  change: (config: MachineConfig) => T,
+  change: (config: FileConfig) => T,
 ): T {
   const config = readWritten(env);
   const result = change(config);

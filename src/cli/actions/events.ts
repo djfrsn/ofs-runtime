@@ -41,6 +41,8 @@ function detail(event: PublishedEvent): string {
       const who = name === undefined ? kind : `${name} (${kind})`;
       return `${event.stage}/${event.gate}: ${event.choice ?? "(own words, not published)"} by ${who}`;
     }
+    case "gate.opened":
+      return `${event.stage}/${event.gate} (experimental)`;
   }
 }
 

@@ -155,7 +155,7 @@ This is a developer's tool first, and a developer rarely uses it alone: a coding
 beside them. Both are users the tool is designed for.
 
 For a developer: setup is short. A command says what it did. An error names what is wrong and the
-next step. Defaults are safe and need no configuration to be useful. Documents are current, and
+next step. Defaults are safe and need no configuration to be useful. One signed-in agent is enough: a person who is signed in to any one supported agent, and to nothing else, can set up a factory and take a task from the request to its end with the defaults. Every other agent, key, forge sign-in or network service is used only where a factory or the machine names it, and its absence is never why a default run fails. Documents are current, and
 a new command or setting is documented in the change that adds it.
 
 For an agent: the CLI and the MCP server are doors of the same rank as the control room, not

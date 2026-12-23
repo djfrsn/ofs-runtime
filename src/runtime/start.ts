@@ -45,6 +45,12 @@ export interface StartLoopOptions {
   log?: (line: string) => void;
   /** Aborted (Ctrl-C): no new step starts, and the loop ends after the running ones. */
   signal?: AbortSignal;
+  /**
+   * What follows the factories' logs beside the tasks: the deliveries of published events to
+   * plugins (`src/plugins/pump.ts`, docs/plugins.md). The caller supplies it, so this module
+   * reaches nothing of the plugin host; without one nothing is delivered.
+   */
+  deliveries?: (log: (line: string) => void, wake: () => void) => LogFollower;
   /** After a run error, wait this long before trying the task again. Default 60 s. With `drain`, never. */
   retryDelayMs?: number;
 }
@@ -256,6 +262,27 @@ async function endWork(
   return true;
 }
 
+/** Something the loop tells how far each factory's log has come, and never waits for. */
+export interface LogFollower {
+  /** How much of its work runs now; the loop is not drained while it is not 0. */
+  readonly busy: number;
+  look(factory: RegisteredFactory, lastSeq: number): void;
+  /** Ends what runs. */
+  end(): Promise<void>;
+}
+
+const NO_FOLLOWER: LogFollower = {
+  busy: 0,
+  look: () => undefined,
+  end: () => Promise.resolve(),
+};
+
+const followerOf = (
+  options: StartLoopOptions,
+  log: (line: string) => void,
+  wake: () => void,
+): LogFollower => options.deliveries?.(log, wake) ?? NO_FOLLOWER;
+
 export async function runStartLoop(
   runtime: Runtime,
   options: StartLoopOptions = {},
@@ -285,9 +312,11 @@ export async function runStartLoop(
   /** Holds a task back: until the next look after the delay, or for good under `--drain`. */
   const block = (key: string) => blockedUntil.set(key, Date.now() + holdMs);
   const failures: FailureContext = { runtime, log, broken, result, block };
-  const polls = new PollScheduler(runtime, log, () => wake?.());
+  const wakeLoop = () => wake?.();
+  const polls = new PollScheduler(runtime, log, wakeLoop);
+  const deliveries = followerOf(options, log, wakeLoop);
   const idle = (pending: number) =>
-    inFlight.size === 0 && pending === 0 && polls.busy === 0;
+    inFlight.size + pending + polls.busy + deliveries.busy === 0;
 
   const launch = (
     entry: RegisteredFactory,
@@ -351,6 +380,7 @@ export async function runStartLoop(
         `triggers of ${entry.name}: ${error instanceof Error ? error.message : String(error)}`,
       );
     });
+    deliveries.look(entry, store.maxSeq());
     const share =
       config.limits.factories[entry.id] ?? config.limits.factories[entry.name];
     let pending = 0;
@@ -397,6 +427,7 @@ export async function runStartLoop(
       .then(() => Promise.allSettled(inFlight.values()));
     result.quit = await endWork(runtime, ended, watch.quit);
   } finally {
+    await deliveries.end();
     watch.end();
     lock.held.release();
   }

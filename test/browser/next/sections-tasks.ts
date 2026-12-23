@@ -26,7 +26,6 @@ export const TASKS_SECTIONS: DrawnSection[] = [
       "Five thousand tasks",
       "Long names",
       "A server that does not say everything",
-      "The page of one task",
       "Loading",
       "Unavailable",
     ],

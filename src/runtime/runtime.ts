@@ -382,7 +382,8 @@ export class Runtime {
     );
     problems.push(...adapterDiagnostics);
     // Workers with a role (`x-role`) get the adapter and model this machine maps the role to.
-    const roles = applyRoles(validated, config.roles ?? {}, adapters);
+    const mappings = assembly.machineRoles(config, validated);
+    const roles = applyRoles(validated, mappings, adapters);
     const effective = roles.effective;
     const checkUnder = (
       mapped: EffectiveFactory,
@@ -395,7 +396,7 @@ export class Runtime {
       });
     problems.push(
       ...roles.diagnostics,
-      ...checkUnder(effective, config.roles ?? {}),
+      ...checkUnder(effective, mappings),
       // A command stage whose shell this machine lacks fails every visit, and there is nobody to
       // ask again: the factory is refused before a task starts (docs/execution.md).
       ...assembly.checkRunShells(effective, this.env),
@@ -459,7 +460,7 @@ export class Runtime {
       // Read again from the same source: the working tree, or the same commit (414).
       fresh: async () =>
         factoryDigest((await this.load(entry, read)).validated),
-      review: assembly.reviewPolicyFor(config.roles ?? {}, validated, adapters),
+      review: assembly.reviewPolicyFor(mappings, validated, adapters),
       // Read again for each turn: an edit of the roles applies to a task that runs.
       roles: assembly.rolesReader({
         validated,

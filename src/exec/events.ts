@@ -26,6 +26,7 @@ import type {
 } from "./visit-limit-types.js";
 import type {
   BenchCheckPayload,
+  CheckRanPayload,
   CommandOutcome,
   DelegateRulePayload,
   EdgeChoice,
@@ -112,6 +113,7 @@ export interface PayloadMap extends ModulePayloads {
     factoryDigest?: string;
     /** Where the factory was read from (docs/execution.md, 414); absent before it was recorded. */
     factorySource?: FactorySourceRecord;
+    harness?: { type: string; source: string; by?: string }; // the machine's choice, D-harness-detect-1
     /** Who started the task; `actor` on any event: who caused it (`actor.ts`), absent in old logs. */
     actor?: Actor;
   };
@@ -235,19 +237,7 @@ export interface PayloadMap extends ModulePayloads {
   };
   "output.rejected": { visit: number; attempt: number; reason: string };
   "output.accepted": OutputAcceptedPayload;
-  "check.ran": {
-    /** Clean candidate at the start of a guarded delivery check. */
-    checkedCommit?: string;
-    visit: number;
-    attempt: number;
-    name: string;
-    command: string;
-    passed: boolean;
-    exitCode: number | null;
-    timedOut: boolean;
-    durationMs: number;
-    output: TextRef;
-  };
+  "check.ran": CheckRanPayload;
   // --- command stages (`x-ofs.run`, docs/execution.md) ---------------------
   /**
    * Written on its own right before the command of a command stage starts, so a log that holds

@@ -26,6 +26,30 @@ if (!process.env["PLAYWRIGHT_BROWSERS_PATH"]) {
           );
 }
 
+/**
+ * The variables that say which agent a machine is set up for (`harnessVariables`, written out so
+ * that this file loads no runtime module; `test/harness/choose-harness.test.ts` keeps the list in
+ * step). A test process starts as a machine nobody set up, whatever the shell that ran it holds;
+ * the tests on real agents (`vitest.real.config.ts`) do not load this file and keep theirs.
+ */
+export const HARNESS_VARIABLES: readonly string[] = [
+  "OFS_DEFAULT_HARNESS",
+  "OFS_HARNESSES",
+  "OFS_ENV_FILE_NAMES",
+  "CLAUDE_CODE_OAUTH_TOKEN",
+  "ANTHROPIC_API_KEY",
+  "ANTHROPIC_AUTH_TOKEN",
+  "CLAUDE_CODE_USE_BEDROCK",
+  "CLAUDE_CODE_USE_VERTEX",
+  "CODEX_API_KEY",
+  "OPENAI_API_KEY",
+  "OFS_USE_OPENCODE",
+  "OFS_CLAUDE_CODE_MODEL",
+  "OFS_CODEX_MODEL",
+  "OFS_OPENCODE_MODEL",
+];
+for (const name of HARNESS_VARIABLES) delete process.env[name];
+
 const fakeHome = mkdtempSync(join(tmpdir(), "ofs-test-userhome-"));
 process.env["HOME"] = fakeHome;
 process.env["USERPROFILE"] = fakeHome;

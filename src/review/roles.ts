@@ -4,6 +4,7 @@
  * Factory files never name the machine's models for a role; the machine does. See docs/review.md.
  */
 import type { AdapterConfig } from "../harness/adapters.js";
+import { defaultRole } from "../harness/env.js";
 import type { AdaptersByWorker } from "../harness/capabilities.js";
 import type {
   Diagnostic,
@@ -13,7 +14,7 @@ import type {
   Json,
   JsonObject,
 } from "../model/types.js";
-import type { RoleMapping } from "../registry/config.js";
+import type { MachineConfig, RoleMapping } from "../registry/config.js";
 
 export type { RoleMapping };
 
@@ -149,6 +150,28 @@ export function mappedHarness(
   }
   if (worker.harness.auth !== undefined) harness.auth = worker.harness.auth;
   return harness;
+}
+
+/**
+ * The machine's role mappings for one factory: the ones the config holds, and for every role a
+ * worker declares that it does not hold, a default from the harness this machine chose
+ * (D-harness-detect-2, `defaultRole`): the chosen harness and its model for that kind of role,
+ * and for `reviewer` another harness than the `implementer`'s when one is set up. A mapping a
+ * person wrote always wins.
+ */
+export function machineRoles(
+  config: Pick<MachineConfig, "roles" | "harness">,
+  effective: Pick<EffectiveFactory, "workers">,
+) {
+  const roles = { ...config.roles };
+  // The agent the change is made on, wherever a person put it.
+  const author = roles["implementer"]?.adapter ?? config.harness.type;
+  for (const worker of Object.values(effective.workers)) {
+    const role = workerRole(worker);
+    if (role === undefined || roles[role] !== undefined) continue;
+    roles[role] = defaultRole(config.harness, role, author);
+  }
+  return roles;
 }
 
 export interface AppliedRoles {
