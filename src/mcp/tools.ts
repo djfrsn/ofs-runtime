@@ -18,7 +18,6 @@ import {
   type SelectOptions,
 } from "../registry/registry.js";
 import {
-  getTask,
   listFactories,
   listOpenGates,
   listTasks,
@@ -37,7 +36,7 @@ import {
 import {
   agentGate,
   agentTask,
-  agentTaskDetail,
+  agentTaskRecord,
   cut,
   HUMAN_ONLY_NOTE,
   statusMeaning,
@@ -411,8 +410,8 @@ export async function startTaskTool(
 export function getTaskTool(
   ctx: ToolContext,
   args: Args<"get_task">,
-): AgentTaskDetail {
-  return agentTaskDetail(getTask(ctx.runtime, args.task));
+): Promise<AgentTaskDetail> {
+  return agentTaskRecord(ctx.runtime, args.task);
 }
 
 type TaskFilter = NonNullable<Parameters<typeof listTasks>[1]>;

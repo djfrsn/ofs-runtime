@@ -17,6 +17,7 @@
 export * from "./facts.js";
 export * from "./cost.js";
 export * from "./criteria.js";
+export * from "./decisions.js";
 export * from "./gates.js";
 export * from "./measure.js";
 export * from "./range.js";
