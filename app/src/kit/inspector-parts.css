@@ -106,6 +106,13 @@
   white-space: nowrap;
 }
 
+/* A hand must find it. */
+button.kit-way-name {
+  min-width: var(--ofs-size-hit);
+  min-height: var(--ofs-size-hit);
+  text-align: start;
+}
+
 button.kit-way-name:is(:hover, [data-force="hover"] *) {
   text-decoration: underline;
 }

@@ -42,13 +42,13 @@ export const NoticeCard = (props: {
   readonly count: number;
   readonly children: ReactNode;
 }) => (
-  <section className="kit-notice-card" aria-label={props.title}>
+  <div className="kit-notice-card">
     <h3 className="kit-notice-card-head">
       {props.title}
       <span className="kit-notice-card-count">{props.count}</span>
     </h3>
     {props.children}
-  </section>
+  </div>
 );
 
 /** Something the factory's files get wrong, as a row: how grave, where, what, and its code. */
