@@ -237,7 +237,7 @@ it. An item has an id, a label, an icon, an address and, where something waits t
 is `99+` over 99. The counts are those of the factory in the address. A page of the runtime is a line
 of `OWN_PAGES`, its id in `PAGES` of `address.ts`, and an icon in the kit. A plugin's view that
 attaches to `page` is an item after them, by id, from `pluginPages` of the shell's services; nothing
-fills that list until there is a plugin host.
+fills that list until the plugin host serves views.
 
 **The data of the frame and the pages** is read through one module,
 [`reads.ts`](../../app/src/data/reads.ts), which knows the addresses of the API it reads. Two things

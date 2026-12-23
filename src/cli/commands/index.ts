@@ -35,6 +35,7 @@ import { uiCommand } from "./ui.js";
 import { improveCommand } from "./improve.js";
 import { verifyCommand } from "./verify.js";
 import { viewCommand } from "./view.js";
+import { pluginCommand } from "./plugin.js";
 
 /** Every CLI command, in help order. Later milestones append theirs here. */
 export const commands: readonly CliCommand[] = [
@@ -71,6 +72,7 @@ export const commands: readonly CliCommand[] = [
   evidenceCommand,
   uiCommand,
   viewCommand,
+  pluginCommand,
   improveCommand,
   triggersCommand,
 ];
