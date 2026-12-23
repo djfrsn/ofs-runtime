@@ -34,6 +34,10 @@
 
 .kit-diagram-drawing :is(.kit-diagram-node, .kit-diagram-card) {
   cursor: pointer;
+}
+
+/* The ring of the focus is the halo of a box and the frame of a card. */
+.kit-diagram-press {
   outline: none;
 }
 
@@ -61,16 +65,13 @@
   fill: var(--ofs-surface-node);
   stroke: var(--ofs-line-node);
   stroke-width: var(--ofs-border-width);
-  transition:
-    fill var(--ofs-duration-hover) var(--ofs-ease),
-    stroke var(--ofs-duration-hover) var(--ofs-ease);
 }
 
 .kit-diagram-node:is(:hover, [data-force="hover"] *) .kit-diagram-box {
   stroke: var(--ofs-line-group);
 }
 
-.kit-diagram-node[aria-pressed="true"] .kit-diagram-box {
+.kit-diagram-node[data-selected="true"] .kit-diagram-box {
   fill: var(--ofs-surface-card);
   stroke: var(--ofs-accent-ring);
   stroke-width: var(--ofs-border-selected);
@@ -82,14 +83,14 @@
   stroke: var(--ofs-accent);
   stroke-opacity: 0;
   stroke-width: var(--ofs-size-ring);
-  transition: stroke-opacity var(--ofs-duration-hover) var(--ofs-ease);
 }
 
-.kit-diagram-node[aria-pressed="true"] .kit-diagram-halo {
+.kit-diagram-node[data-selected="true"] .kit-diagram-halo {
   stroke-opacity: 0.18;
 }
 
-.kit-diagram-node:is(:focus-visible, [data-force="focus"] *) .kit-diagram-halo {
+.kit-diagram-node:is(:has(:focus-visible), [data-force="focus"] *)
+  .kit-diagram-halo {
   stroke-opacity: 1;
   stroke-width: var(--ofs-border-tab);
 }
@@ -130,7 +131,6 @@
   fill-opacity: 0.35;
   stroke: var(--ofs-line-group);
   stroke-width: var(--ofs-border-width);
-  transition: stroke var(--ofs-duration-hover) var(--ofs-ease);
 }
 
 .kit-diagram-card:is(:hover, [data-force="hover"] *) .kit-diagram-frame {
@@ -142,7 +142,7 @@
   stroke-width: var(--ofs-border-mark);
 }
 
-.kit-diagram-card:is(:focus-visible, [data-force="focus"] *)
+.kit-diagram-card:is(:has(:focus-visible), [data-force="focus"] *)
   .kit-diagram-frame {
   stroke: var(--ofs-accent);
   stroke-width: var(--ofs-border-tab);
@@ -174,7 +174,6 @@
   fill: none;
   stroke: var(--ofs-line-edge);
   stroke-width: var(--ofs-size-icon-line);
-  transition: stroke var(--ofs-duration-hover) var(--ofs-ease);
 }
 
 /* Wider than the line, so that a hand finds it. */

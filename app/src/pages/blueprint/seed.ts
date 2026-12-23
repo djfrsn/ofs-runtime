@@ -193,7 +193,12 @@ const PROBLEMS: DiagnosticView[] = [
 ];
 
 const LONG = madeUpBlueprint(
-  { root: ["collect-every-requirement-from-the-request-and-its-attachments"] },
+  {
+    root: ["collect-every-requirement-from-the-request-and-its-attachments"],
+    "a-scope-with-a-name-that-is-far-longer-than-its-card-is-wide": [
+      "verification",
+    ],
+  },
   [
     madeUpStage(
       "collect-every-requirement-from-the-request-and-its-attachments",
@@ -275,6 +280,15 @@ export const STATES: readonly (readonly [string, PageState])[] = [
         }),
         undefined,
       ),
+    },
+  ],
+  [
+    "cannot-be-read",
+    {
+      name: "A blueprint that cannot be read",
+      at: "blueprint",
+      overview: OVERVIEW,
+      answers: new Map(),
     },
   ],
   ["loading", { name: "Loading", at: "blueprint", server: "not yet" }],

@@ -23,7 +23,7 @@
   font: var(--ofs-text-secondary);
 }
 
-/* It comes in from the right, and so does what is shown in it next. */
+/* What it shows rises into place, and so does what is shown in it next. */
 .kit-inspector-in {
   display: grid;
   min-height: 0;
@@ -34,7 +34,7 @@
 @keyframes ofs-inspector-in {
   from {
     opacity: 0;
-    translate: var(--ofs-space-2);
+    translate: 0 var(--ofs-space-2);
   }
 }
 

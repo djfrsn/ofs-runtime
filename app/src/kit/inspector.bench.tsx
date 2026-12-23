@@ -15,10 +15,14 @@ import { LONG, UNBROKEN } from "./samples.ts";
 
 const nothing = () => {};
 
-const Panel = (props: { readonly title?: string; readonly back?: boolean }) => (
+const Panel = (props: {
+  readonly on: string;
+  readonly title?: string;
+  readonly back?: boolean;
+}) => (
   <div className="bench-stage" data-size="large">
     <Inspector
-      label="About a stage"
+      label={`About ${props.back === true ? "a gate" : (props.title ?? "a stage")}, on the ${props.on}`}
       shows="triage"
       title={props.title ?? "triage"}
       sub={`Orchestrated by ${props.title ?? "task-worker"}`}
@@ -93,9 +97,15 @@ const ROWS = () => (
 );
 
 export const INSPECTOR_STATES: readonly BenchState[] = [
-  { name: "panel", draw: () => <Panel /> },
-  { name: "panel of what is inside another", draw: () => <Panel back /> },
-  { name: "panel, long text", draw: () => <Panel title={UNBROKEN} /> },
+  { name: "panel", draw: (on) => <Panel on={on} /> },
+  {
+    name: "panel of what is inside another",
+    draw: (on) => <Panel on={on} back />,
+  },
+  {
+    name: "panel, long text",
+    draw: (on) => <Panel on={on} title={UNBROKEN} />,
+  },
   ...touched("rows", ROWS),
   ...touched("list", () => (
     <Fold title="Stages" count={11}>

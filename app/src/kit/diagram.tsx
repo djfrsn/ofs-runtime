@@ -63,8 +63,7 @@ export interface DiagramLine {
   /** What it joins, read to who does not see it: "triage to spec". */
   readonly name: string;
   readonly points: readonly { readonly x: number; readonly y: number }[];
-  /** Without it the line cannot be chosen: it only joins a stage and its gate. */
-  readonly chosen?: boolean;
+  /** It cannot be chosen: it only joins a stage and its gate. */
   readonly fixed?: boolean;
 }
 
@@ -121,45 +120,60 @@ function Node(props: {
   const { x, y, w, h, counted = false } = node;
   const pill = { w: 62, h: 18 };
   const room = w - 36 - 10 - (counted ? pill.w + 8 : 0);
-  const spoken = [node.what, node.name, node.count, node.markWords]
+  const called =
+    node.what === node.name ? node.name : `${node.what} ${node.name}`;
+  const spoken = [called, node.count, node.markWords]
     .filter((part) => part !== undefined && part !== "")
     .join(", ");
   const select = () => onSelect(node.id);
   return (
-    // biome-ignore lint/a11y/useSemanticElements: a button cannot stand in a drawing
+    // The words lie on the button and not in it: what it is called is its label, whole and in order.
+    // biome-ignore lint/a11y/noStaticElementInteractions: the press on the words is the button's
+    // biome-ignore lint/a11y/useKeyWithClickEvents: the keys are the button's, which is in it
     <g
       className="kit-diagram-node"
-      role="button"
-      tabIndex={0}
-      aria-label={spoken}
-      aria-pressed={selected}
       data-hue={node.hue ?? "neutral"}
-      data-id={node.id}
+      data-selected={selected}
       onClick={(event) => {
         event.stopPropagation();
         select();
       }}
-      onKeyDown={(event) => pressed(event, select)}
     >
       <title>{node.name}</title>
-      <rect
-        className="kit-diagram-halo"
-        x={x - 3}
-        y={y - 3}
-        width={w + 6}
-        height={h + 6}
-        rx={10}
-      />
-      <rect
-        className="kit-diagram-box"
-        x={x}
-        y={y}
-        width={w}
-        height={h}
-        rx={8}
-      />
+      {/* biome-ignore lint/a11y/useSemanticElements: a button cannot stand in a drawing */}
+      <g
+        className="kit-diagram-press"
+        role="button"
+        tabIndex={0}
+        aria-label={spoken}
+        aria-pressed={selected}
+        data-id={node.id}
+        onKeyDown={(event) => pressed(event, select)}
+      >
+        <rect
+          className="kit-diagram-halo"
+          x={x - 3}
+          y={y - 3}
+          width={w + 6}
+          height={h + 6}
+          rx={10}
+        />
+        <rect
+          className="kit-diagram-box"
+          x={x}
+          y={y}
+          width={w}
+          height={h}
+          rx={8}
+        />
+      </g>
       <IconAt name={node.icon} x={x + 10} y={y + (h - 16) / 2} />
-      <text className="kit-diagram-name" x={x + 36} y={y + h / 2}>
+      <text
+        aria-hidden="true"
+        className="kit-diagram-name"
+        x={x + 36}
+        y={y + h / 2}
+      >
         {fitted(node.name, room)}
       </text>
       {counted && (
@@ -173,6 +187,7 @@ function Node(props: {
             rx={pill.h / 2}
           />
           <text
+            aria-hidden="true"
             className="kit-diagram-count"
             x={x + w - 8 - pill.w / 2}
             y={y + h / 2}
@@ -219,29 +234,35 @@ function Card(props: {
   const foot = fitted(card.foot, w - 28 - 24, SANS);
   const footW = 10 + foot.length * SANS + 10;
   return (
-    // biome-ignore lint/a11y/useSemanticElements: a button cannot stand in a drawing
+    // biome-ignore lint/a11y/noStaticElementInteractions: the press on the words is the button's
+    // biome-ignore lint/a11y/useKeyWithClickEvents: the keys are the button's, which is in it
     <g
       className="kit-diagram-card"
-      role="button"
-      tabIndex={0}
-      aria-label={`${card.what} ${card.name}, ${card.note}`}
-      aria-pressed={selected}
       data-active={card.active}
-      data-id={card.id}
       onClick={(event) => {
         event.stopPropagation();
         select();
       }}
-      onKeyDown={(event) => pressed(event, select)}
     >
-      <rect
-        className="kit-diagram-frame"
-        x={x}
-        y={y}
-        width={w}
-        height={h}
-        rx={12}
-      />
+      {/* biome-ignore lint/a11y/useSemanticElements: a button cannot stand in a drawing */}
+      <g
+        className="kit-diagram-press"
+        role="button"
+        tabIndex={0}
+        aria-label={`${card.what} ${card.name}, ${card.note.replace(/^· /, "")}`}
+        aria-pressed={selected}
+        data-id={card.id}
+        onKeyDown={(event) => pressed(event, select)}
+      >
+        <rect
+          className="kit-diagram-frame"
+          x={x}
+          y={y}
+          width={w}
+          height={h}
+          rx={12}
+        />
+      </g>
       <rect
         className="kit-diagram-tag"
         x={x + 14}
@@ -250,10 +271,20 @@ function Card(props: {
         height={24}
         rx={12}
       />
-      <text className="kit-diagram-tag-name" x={x + 26} y={y}>
+      <text
+        aria-hidden="true"
+        className="kit-diagram-tag-name"
+        x={x + 26}
+        y={y}
+      >
         {name}
       </text>
-      <text className="kit-diagram-tag-note" x={x + 26 + nameW + 8} y={y}>
+      <text
+        aria-hidden="true"
+        className="kit-diagram-tag-note"
+        x={x + 26 + nameW + 8}
+        y={y}
+      >
         {note}
       </text>
       {foot !== "" && (
@@ -267,7 +298,12 @@ function Card(props: {
             height={22}
             rx={11}
           />
-          <text className="kit-diagram-tag-note" x={x + 24} y={y + h}>
+          <text
+            aria-hidden="true"
+            className="kit-diagram-tag-note"
+            x={x + 24}
+            y={y + h}
+          >
             {foot}
           </text>
         </>
@@ -374,7 +410,7 @@ export function Diagram(props: {
       Number.parseFloat(style.paddingTop) -
       Number.parseFloat(style.paddingBottom);
     const share = Math.min(across / width, down / height);
-    setZoom(Math.round(Math.min(200, Math.max(25, share * 100))));
+    setZoom(Math.floor(Math.min(200, Math.max(25, share * 100))));
   };
   // What is chosen from a list beside the drawing is brought into view.
   useEffect(() => {
