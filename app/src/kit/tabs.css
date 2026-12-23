@@ -196,3 +196,8 @@
 .kit-tabs[data-look="chips"] + .kit-tab-panel {
   padding: var(--ofs-space-1) 0 0;
 }
+
+/* A tab that can be chosen says so to the pointer; one that is off does not. */
+.kit-tab:not([aria-disabled="true"]) {
+  cursor: pointer;
+}

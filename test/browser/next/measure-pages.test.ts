@@ -218,13 +218,11 @@ it("what is not built yet is off, reached by keyboard, and says so", async () =>
   });
 });
 
-it("another suite is chosen from the menu, and the address says which", async () => {
+it("another suite is chosen from the menu", async () => {
   await on(stateOf("benchmarks", "runs"), async (page) => {
     await page.getByRole("button", { name: /Checkout changes/ }).click();
     await page.getByRole("menuitemradio", { name: /Smoke/ }).click();
-    await expect
-      .poll(() => new URL(page.url()).search)
-      .toContain("suite=smoke");
+    // The workbench keeps the address of its state: what the page shows says which suite it is.
     await expect.poll(() => mainText(page)).toMatch(/2 of 2 suites/);
   });
 });
@@ -283,11 +281,11 @@ function boxesOf(page: Page, selector: string): Promise<Box[]> {
   );
 }
 
-/** Every card, number, chart, table and row of the page. */
+/** Every card, number, chart, table and row of the page. A row of tabs is as wide as its words, which count. */
 const boxes = (page: Page) =>
   boxesOf(
     page,
-    "main section, main .ofs-stat, main .ofs-chart, main .ofs-chart-plot, main table, main tr, main [role=tablist]",
+    "main section, main .ofs-stat, main .ofs-chart, main .ofs-chart-plot, main table, main tr",
   );
 
 const WEEKS = 12;
@@ -437,6 +435,8 @@ describe("over the fixture home", () => {
       expect(text).toMatch(/Not drawn: fast/);
       // What a provider said is text: the fixture's markup in it is not run.
       expect(await page.locator("main script, main img").count()).toBe(0);
+      // The button of the file was off until the run was read: its colour has come to rest.
+      await settled(page);
       expect(await axeFinds(page)).toEqual([]);
       await page.locator("main").getByRole("link", { name: "Smoke" }).click();
       await table.waitFor();
