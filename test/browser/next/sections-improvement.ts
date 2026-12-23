@@ -101,6 +101,7 @@ const PAGE: DrawnSection = {
     "A dismissal the server did not take",
     "A proposal somebody else dismissed first",
     "A dismissal the server takes",
+    "A proposal whose change is longer than is shown",
     "A proposal whose change cannot be read",
     "A proposal on a server without its detail",
   ],

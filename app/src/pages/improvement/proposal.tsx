@@ -180,7 +180,9 @@ export function ProposalPage(props: {
   const { ask, now } = useServices();
   const { data, isError } = useQuery(proposalQuery(ask, factory, id));
   // Asked beside the proposal: the page stands without it, and fills in when it comes.
-  const { data: detail } = useQuery(detailQuery(ask, factory, id));
+  const asked = useQuery(detailQuery(ask, factory, id));
+  // A read that failed is shown as one the server does not have: the page says so and goes on.
+  const detail = asked.isError ? null : asked.data;
   const back = { text: props.back, to: pageAddress(factory, "improvement") };
   if (data === undefined)
     return (

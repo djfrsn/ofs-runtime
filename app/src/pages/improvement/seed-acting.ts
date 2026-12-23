@@ -19,6 +19,7 @@ import {
   proposal,
   proposalPath,
   report,
+  SECOND,
   state,
 } from "./seed.ts";
 import { detailPath } from "./seed-detail.ts";
@@ -123,6 +124,13 @@ export const ACTING_STATES = {
     says: TAKEN,
     after,
   }),
+  "change-cut": state(
+    "A proposal whose change is longer than is shown",
+    report(),
+    {
+      at: `improvement/${SECOND.id}`,
+    },
+  ),
   "change-gone": without("A proposal whose change cannot be read", {
     now: minutesAgo(0),
     change: { kind: "gone" },

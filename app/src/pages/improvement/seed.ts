@@ -106,7 +106,7 @@ const UNDER = pattern("p-9f8e7d6c", "permission denied: git push", {
 });
 
 export const OPEN = row("p-1a2b3c4d-1");
-const SECOND = row("p-3c3d3e3f-1", {
+export const SECOND = row("p-3c3d3e3f-1", {
   pattern: { id: "p-3c3d3e3f", label: "sent back to spec" },
   createdAt: minutesAgo(26 * HOUR),
   summary: "Ask for the acceptance criteria in the spec before work starts.",

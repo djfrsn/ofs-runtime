@@ -27,30 +27,30 @@ const WORKER: ImproveFileChangeView = {
   binary: false,
   hunks: [
     {
-      header: "@@ -49,3 +49,6 @@ ## When you implement",
+      header: "@@ -12,3 +12,6 @@ ## Before you finish",
       lines: [
-        { kind: "same", before: 49, after: 49, text: "## When you implement" },
+        { kind: "same", before: 12, after: 12, text: "## Before you finish" },
         {
           kind: "removed",
-          before: 50,
+          before: 13,
           text: "- Say that you are done when the change is made.",
         },
         {
           kind: "added",
-          after: 50,
+          after: 13,
           text: "- Run the tests of what you changed before you finish.",
         },
         {
           kind: "added",
-          after: 51,
+          after: 14,
           text: "- Say that you are done only when they pass, and name the",
         },
-        { kind: "added", after: 52, text: "  command you ran." },
-        { kind: "added", after: 53, text: "" },
+        { kind: "added", after: 15, text: "  command you ran." },
+        { kind: "added", after: 16, text: "" },
         {
           kind: "same",
-          before: 51,
-          after: 54,
+          before: 14,
+          after: 17,
           text: "- Keep the change to what the spec names.",
         },
       ],

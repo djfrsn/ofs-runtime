@@ -47,6 +47,7 @@ const STATES: [state: string, words: RegExp][] = [
   ["answer-refused", /Approve and merge/],
   ["answer-too-late", /Approve and merge/],
   ["answer-dismisses", /Approve and merge/],
+  ["change-cut", /Only its first lines are shown\./],
   ["change-gone", /its commit is not in the repository any more/],
   ["no-detail", /Task t-k3m9qa/],
 ];

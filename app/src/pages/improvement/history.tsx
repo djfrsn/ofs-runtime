@@ -2,9 +2,13 @@
  * What happened to a proposal, newest first, as its record says it; and the cards of the design
  * the runtime keeps no record for, each in its place and off.
  */
+import type { ReactNode } from "react";
 import { Button } from "../../kit/button.tsx";
 import { Section, Words } from "../../kit/card.tsx";
+import { Checkbox } from "../../kit/choice.tsx";
 import { agoText } from "../../kit/format.ts";
+import { NotBuiltButton } from "../../kit/gate-card.tsx";
+import { Row, Stack } from "../../kit/layout.tsx";
 import { type Step, StepList } from "../../kit/steps.tsx";
 import { Text } from "../../kit/text.tsx";
 import { Tooltip } from "../../kit/tooltip.tsx";
@@ -104,6 +108,7 @@ const NotBuilt = (props: {
   readonly button: string;
   readonly about: string;
   readonly why: string;
+  readonly children?: ReactNode;
 }) => (
   <Section
     title={props.title}
@@ -118,7 +123,9 @@ const NotBuilt = (props: {
       </Tooltip>
     }
     foot={<Text look="note" text={`Not built yet. ${props.why}`} />}
-  />
+  >
+    {props.children}
+  </Section>
 );
 
 /** For a proposal that waits: the request it came from, and the tasks its merge would hold. */
@@ -135,7 +142,24 @@ export const NotBuiltOpen = () => (
       button="Send back to the task"
       about="that makes the change"
       why="The runtime merges nothing and starts no task for a proposal, so it holds none while a change is taken."
-    />
+    >
+      <Words>
+        <Stack gap="snug">
+          <Checkbox
+            label="Move the held tasks onto the new definition after merging"
+            disabled
+          />
+          <Row gap="small">
+            <NotBuiltButton
+              look="primary"
+              text="Merge"
+              about="the proposal's change"
+            />
+            <NotBuiltButton text="Reject" about="while tasks are held" />
+          </Row>
+        </Stack>
+      </Words>
+    </NotBuilt>
   </>
 );
 

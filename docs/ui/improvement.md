@@ -50,7 +50,8 @@ and what it is made from. In the wide column:
   the lines of a file scroll together.
 - **Checks**: what the runtime checked after each turn, as the record says it: a turn it refused
   with the rule and the reason, that the change it kept loosens no control, and that the changed
-  factory validates. **Merges cleanly** is off.
+  factory validates. The record holds no result of these two for a change that was kept: the
+  runtime keeps a change only when both passed, so a kept change says so. **Merges cleanly** is off.
 - **Signals**: each event with the title of its task, when, its kind, stage and worker, what the
   event says, and the excerpt of the log the record kept; a judge that is not validated is marked.
   Each leads to its event in the timeline of its task. A hundred are shown.
@@ -111,7 +112,7 @@ Drawn switched off, with the tooltip "Not built yet" or the words "Not built yet
 | **Merges cleanly** | A proposal, Checks | Say whether the branch merges. Needs: a trial merge, recorded |
 | **Open the comparison** | A proposal, Compare on the benchmark | The two sides case by case. Needs: the ids of the two benchmark runs in the proposal's record |
 | **Request**, **Open the request** | An open proposal | The request a person approved before the change was made. Needs: a proposal that begins as a request, and a task that makes its change |
-| **Tasks the merge holds**, **Send back to the task** | An open proposal | The tasks held while a change is taken, and moving them to it. Needs: which tasks run on which digest of the factory, and a merge by the runtime |
+| **Tasks the merge holds**, with **Send back to the task**, **Merge**, **Reject** and the checkbox that moves the held tasks | An open proposal | The tasks held while a change is taken, and moving them to it. Needs: which tasks run on which digest of the factory, and a merge by the runtime |
 | **Before and after**, **Open Metrics** | A merged proposal | What was measured before and after the change. Needs: the time or the digest at which the proposal's commit became the factory's definition |
 
 A row of `GET /api/improve` has one field more than `ofs ui` reads: `evidence`,

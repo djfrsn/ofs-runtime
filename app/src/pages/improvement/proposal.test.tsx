@@ -94,17 +94,26 @@ test("the change is shown line by line, with what was put in and taken away", as
   ).getAllByRole("row");
   expect(rows).toHaveLength(8);
   expect(rows[2]?.textContent).toBe(
-    "50−taken away: - Say that you are done when the change is made.",
+    "13−taken away: - Say that you are done when the change is made.",
   );
   expect(rows[3]?.textContent).toBe(
-    "50+put in: - Run the tests of what you changed before you finish.",
+    "13+put in: - Run the tests of what you changed before you finish.",
   );
   expect(rows[7]?.textContent).toBe(
-    "5154- Keep the change to what the spec names.",
+    "1417- Keep the change to what the spec names.",
   );
 });
 
 test("a change that is cut, gone or not served gives the command that prints it", async () => {
+  await open("change-cut");
+  expect(card("The change").textContent).toContain(
+    "2 files · 7 lines put in, 1 taken away",
+  );
+  expect(card("The change").textContent).toContain(
+    "Only its first lines are shown. The command prints it in your terminal, from any folder.",
+  );
+  expect(card("Signals").textContent).toContain("And 2 more signals.");
+  cleanup();
   await open("change-gone");
   expect(card("The change").textContent).toContain(
     "its branch or its commit is not in the repository any more. The command prints it in your terminal, from any folder.",
@@ -115,7 +124,7 @@ test("a change that is cut, gone or not served gives the command that prints it"
   cleanup();
   await open("no-detail");
   expect(card("The change").textContent).toContain(
-    "ofs improve diff p-1a2b3c4d-1",
+    "This server did not send the lines of the change. The command prints it",
   );
   // The signals are then their ids alone, each a link into its task.
   expect(
@@ -179,6 +188,7 @@ test("what the design draws and the runtime does not record keeps its place, off
   for (const [title, name] of [
     ["Request", /Open the request/],
     ["Tasks the merge holds", /Send back to the task/],
+    ["Tasks the merge holds", /^Merge/],
     ["Compare on the benchmark", /Open the comparison/],
     ["Your answer", /Approve and merge/],
   ] as const)

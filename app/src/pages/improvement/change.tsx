@@ -16,7 +16,7 @@ import { many, namesPath } from "./words.ts";
 
 interface Part {
   readonly data: ProposalData;
-  /** Undefined while it is asked for; null from a server that does not have it. */
+  /** Undefined while it is asked for; null from a server that does not have it, or did not answer. */
   readonly detail: DetailData | null | undefined;
 }
 
@@ -65,7 +65,9 @@ export function TheChange({ data, detail }: Part) {
             why={
               detail === undefined
                 ? "Reading the change."
-                : "The change cannot be read here: its branch or its commit is not in the repository any more."
+                : detail === null
+                  ? "This server did not send the lines of the change."
+                  : "The change cannot be read here: its branch or its commit is not in the repository any more."
             }
           />
         </Words>

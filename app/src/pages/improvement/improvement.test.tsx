@@ -80,6 +80,7 @@ test.each([
   ["answer-refused", "Approve and merge"],
   ["answer-too-late", "Approve and merge"],
   ["answer-dismisses", "Approve and merge"],
+  ["change-cut", "Only its first lines are shown."],
   ["change-gone", "its branch or its commit is not in the repository any more"],
   ["no-detail", "Task t-k3m9qa"],
 ])("the state %s says %j, and React reports nothing", async (state, words) => {
@@ -92,7 +93,7 @@ test.each([
 });
 
 test("no state of the workbench is missing from the test above", () => {
-  expect(BENCH.size).toBe(24);
+  expect(BENCH.size).toBe(25);
 });
 
 test("the page draws its own title, and the top bar says where it is", async () => {
