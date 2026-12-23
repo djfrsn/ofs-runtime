@@ -36,7 +36,7 @@ instance reads what arrived when it is back.
 | Subject | Decision | Principle |
 | --- | --- | --- |
 | The record | The event log stays the source of truth for a task | Robust, Observable |
-| What plugins see of it | A small published set of event types, each with a versioned shape. The runtime's other events stay private and may change. First proposal for the set: a task was created, delivered, ended; a gate was answered | Small, Extensible |
+| What plugins see of it | A small published set of event types, each with a versioned shape. The runtime's other events stay private and may change. The set: a task was created, delivered, ended; a gate was answered. Built: [`published-events.md`](../published-events.md) | Small, Extensible |
 | Plugin views | Described as data, from components the runtime registers, laid out freely ([`contributions.md`](contributions.md)). A new component is a pull request to the runtime. No plugin code runs in the page | Safe, Small |
 | What a plugin's view may do | Show, in version 0. Actions are wanted and come as declared actions the host draws, checks and records, once a real plugin needs one | Safe, Extensible |
 | When a plugin runs | In its own process, started on demand for events, due jobs and declared actions, and gone afterwards. A long-lived plugin is not built and stays possible | Optimized, Robust |
