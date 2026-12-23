@@ -54,8 +54,9 @@ const Card = (props: { readonly live?: boolean }) => (
     }
     live={props.live}
   >
-    The task went as far as you asked at <code>{stop.sinceGate}</code>. Continue
-    it, or send a stage back with a note.
+    The task went as far as you asked at <code>{stop.sinceGate}</code>. The
+    change is implemented and <code>security-check</code> is clean. Continue it
+    to review, or send {stop.iterate} back with a note.
   </CheckpointCard>
 );
 
