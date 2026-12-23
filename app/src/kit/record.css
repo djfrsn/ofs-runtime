@@ -1,0 +1,471 @@
+@import "./kit.css";
+
+/*
+ * The two columns. What happened takes what is left, up to a most width; the facts have their own
+ * width. Where what happened would get narrower than its least, the facts go under it.
+ */
+.ofs-record {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  /* The frame's page begins a little lower than the design has the way back. */
+  margin: calc(-1 * var(--ofs-size-nudge)) 0 0;
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-body);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-space-8) var(--ofs-size-record-gap);
+}
+
+.ofs-record[data-over] {
+  margin: 0;
+}
+
+.ofs-record-main {
+  display: flex;
+  min-width: 0;
+  max-width: var(--ofs-size-record-main);
+  flex: 999 1 var(--ofs-size-record-main-least);
+  flex-direction: column;
+}
+
+.ofs-record-side {
+  display: flex;
+  min-width: 0;
+  max-width: var(--ofs-size-record-side-most);
+  flex: 1 1 var(--ofs-size-record-side);
+  flex-direction: column;
+  gap: var(--ofs-space-4);
+}
+
+.ofs-record-icon {
+  stroke-width: var(--ofs-size-icon-line-fine);
+}
+
+/* The way back, the name, its marks. */
+.ofs-record-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.ofs-record-back {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--ofs-radius-sm);
+  color: var(--ofs-ink-note);
+  cursor: pointer;
+  font: var(--ofs-text-secondary);
+  gap: calc(var(--ofs-space-2) - var(--ofs-border-width));
+  line-height: var(--ofs-line-single);
+  text-decoration: none;
+  transition: color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.ofs-record-back > .kit-icon {
+  width: var(--ofs-size-banner-icon);
+  height: var(--ofs-size-banner-icon);
+}
+
+.ofs-record-back:is(:hover, [data-force="hover"] *) {
+  color: var(--ofs-ink-900);
+}
+
+.ofs-record-back:is(:active, [data-force="pressed"] *) {
+  color: var(--ofs-ink-900);
+  transition: none;
+}
+
+.ofs-record-name {
+  display: flex;
+  max-width: 100%;
+  align-items: center;
+  margin: var(--ofs-size-record-name) 0 0;
+  gap: var(--ofs-space-2);
+}
+
+.ofs-record-name > h1 {
+  overflow: hidden;
+  min-width: 0;
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-section-title);
+  font-weight: var(--ofs-text-page-title-weight);
+  overflow-wrap: anywhere;
+}
+
+/* A control that is off: it has a place a hand can press, and answers with nothing. */
+.ofs-record-off {
+  display: inline-flex;
+  width: var(--ofs-size-hit);
+  height: var(--ofs-size-hit);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-md);
+  background: transparent;
+  color: var(--ofs-ink-disabled);
+  cursor: default;
+}
+
+.ofs-record-off > .kit-icon {
+  width: var(--ofs-size-banner-icon);
+  height: var(--ofs-size-banner-icon);
+}
+
+.ofs-record-marks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: var(--ofs-space-2) 0 0;
+  gap: var(--ofs-space-2);
+}
+
+/* The pills of a record: the design's, a little smaller in type and wider at their ends. */
+.ofs-record-marks > .kit-pill,
+.ofs-fact-row > dd > .kit-pill {
+  padding: 0 calc(var(--ofs-space-2) + var(--ofs-size-nudge));
+  font-size: var(--ofs-size-row-pill-type);
+}
+
+/* In a row of facts a pill is taller than the line, and the row keeps the line's height. */
+.ofs-fact-row > dd > .kit-pill {
+  margin: calc(var(--ofs-space-1) * -1 + var(--ofs-border-width)) 0;
+}
+
+.ofs-record-facts {
+  color: var(--ofs-ink-note);
+  font: var(--ofs-text-note);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-record-body {
+  display: flex;
+  flex-direction: column;
+  margin: var(--ofs-size-record-body) 0 0;
+  gap: var(--ofs-size-fact-gap);
+}
+
+.ofs-record-bubble {
+  max-width: min(100%, var(--ofs-size-record-bubble));
+  align-self: flex-end;
+  margin: 0;
+  padding: var(--ofs-pad-record-bubble);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-accent-bubble);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-body);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* The cards of the column of facts. */
+.ofs-side-card {
+  min-width: 0;
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+}
+
+.ofs-side-card[data-titled] {
+  padding: var(--ofs-pad-side-card);
+}
+
+.ofs-side-title {
+  margin: 0 0 var(--ofs-size-count-gap);
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-label);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-side-tabs {
+  display: flex;
+  padding: 0 var(--ofs-space-4);
+  border-bottom: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  gap: var(--ofs-space-4);
+}
+
+.ofs-side-tab {
+  margin: 0 0 calc(-1 * var(--ofs-border-width));
+  padding: var(--ofs-pad-side-tab);
+  border: 0;
+  border-bottom: var(--ofs-border-tab) solid transparent;
+  background: transparent;
+  color: var(--ofs-ink-note);
+  cursor: pointer;
+  font: var(--ofs-text-label);
+  line-height: var(--ofs-line-single);
+  transition: color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.ofs-side-tab[aria-selected="true"] {
+  border-bottom-color: var(--ofs-ink-900);
+  color: var(--ofs-ink-900);
+}
+
+.ofs-side-tab[aria-disabled="true"] {
+  color: var(--ofs-ink-disabled);
+  cursor: default;
+}
+
+.ofs-side-tab:not([aria-disabled="true"]):is(:hover, [data-force="hover"] *) {
+  color: var(--ofs-ink-900);
+}
+
+.ofs-fact-rows {
+  margin: 0;
+  padding: var(--ofs-pad-side-rows);
+}
+
+.ofs-fact-row {
+  display: flex;
+  padding: var(--ofs-space-2) 0;
+  border-bottom: var(--ofs-border-width) solid var(--ofs-line-quiet);
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-space-3);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-fact-row > dt {
+  width: var(--ofs-size-record-label);
+  flex: none;
+  color: var(--ofs-ink-note);
+}
+
+.ofs-fact-row > dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--ofs-ink-900);
+  overflow-wrap: anywhere;
+}
+
+.ofs-fact-code {
+  font: var(--ofs-text-mono-note);
+  font-size: var(--ofs-text-note-size);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-fact-note {
+  color: var(--ofs-ink-note);
+}
+
+/* A path: a dot for each step, and the step the record is at with a ring in its state's colour. */
+.ofs-path {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ofs-path > li {
+  display: flex;
+  align-items: center;
+  padding: var(--ofs-pad-path-row);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-note);
+  font-size: var(--ofs-text-note-size);
+  gap: var(--ofs-size-disclosure-gap);
+  line-height: var(--ofs-line-single);
+  overflow-wrap: anywhere;
+}
+
+.ofs-path > li[data-depth="1"] {
+  padding-inline-start: var(--ofs-space-4);
+}
+
+.ofs-path > li[data-depth="2"] {
+  padding-inline-start: var(--ofs-space-8);
+}
+
+.ofs-path > li[data-depth="3"] {
+  padding-inline-start: calc(3 * var(--ofs-space-4));
+}
+
+.ofs-path > li[data-state="ahead"] {
+  color: var(--ofs-ink-note);
+}
+
+.ofs-path-dot {
+  box-sizing: border-box;
+  width: var(--ofs-size-path-dot);
+  height: var(--ofs-size-path-dot);
+  flex: none;
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-status-ok);
+}
+
+[data-state="ahead"] > .ofs-path-dot {
+  border: var(--ofs-border-width) solid var(--ofs-line-group);
+  background: transparent;
+}
+
+[data-state="wait"] > .ofs-path-dot {
+  border-radius: var(--ofs-radius-2xs);
+  background: var(--ofs-status-warn);
+  box-shadow: 0 0 0 var(--ofs-size-ring) var(--ofs-status-warn-bg);
+}
+
+[data-state="run"] > .ofs-path-dot {
+  background: var(--ofs-status-run);
+  box-shadow: 0 0 0 var(--ofs-size-ring) var(--ofs-surface-muted);
+}
+
+[data-state="fail"] > .ofs-path-dot {
+  background: var(--ofs-status-fail-mark);
+  box-shadow: 0 0 0 var(--ofs-size-ring) var(--ofs-status-fail-bg);
+}
+
+[data-state="held"] > .ofs-path-dot {
+  border-radius: var(--ofs-radius-2xs);
+  background: var(--ofs-status-held);
+  box-shadow: 0 0 0 var(--ofs-size-ring) var(--ofs-status-held-tile);
+}
+
+/* What stops the record, over both columns. */
+.ofs-notice {
+  display: flex;
+  box-sizing: border-box;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  padding: var(--ofs-pad-notice);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-node);
+  gap: var(--ofs-size-disclosure-gap) var(--ofs-space-3);
+}
+
+.ofs-notice[data-tone="fail"] {
+  border-color: var(--ofs-status-fail-bg);
+  background: var(--ofs-status-fail-bg);
+}
+
+.ofs-notice-tile {
+  display: flex;
+  width: var(--ofs-size-notice-tile);
+  height: var(--ofs-size-notice-tile);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-500);
+}
+
+[data-tone="fail"] > .ofs-notice-tile {
+  color: var(--ofs-status-fail-mark);
+}
+
+.ofs-notice-words {
+  min-width: 0;
+  flex: 1 1 var(--ofs-size-pane-medium);
+}
+
+.ofs-notice-title {
+  margin: 0;
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-body);
+  font-weight: var(--ofs-text-card-title-weight);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-notice-text {
+  margin: var(--ofs-space-1) 0 0;
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-lead);
+  overflow-wrap: anywhere;
+}
+
+[data-tone="fail"] :is(.ofs-notice-title, .ofs-notice-text) {
+  color: var(--ofs-banner-fail-ink);
+}
+
+.ofs-notice code,
+.ofs-over-card code:not(.kit-command-text) {
+  font-family: var(--ofs-font-mono);
+  font-size: inherit;
+}
+
+.ofs-notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ofs-space-2);
+}
+
+/* A card over both columns, which opens under the notice. */
+.ofs-over-card {
+  display: flex;
+  box-sizing: border-box;
+  flex: 1 1 100%;
+  flex-direction: column;
+  padding: var(--ofs-pad-notice);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  animation: ofs-record-open var(--ofs-duration-panel) var(--ofs-ease);
+  background: var(--ofs-surface-card);
+  gap: var(--ofs-size-record-name);
+}
+
+@keyframes ofs-record-open {
+  from {
+    opacity: 0;
+    translate: 0 var(--ofs-space-2);
+  }
+}
+
+.ofs-over-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 calc(var(--ofs-space-1) - var(--ofs-size-record-name));
+  gap: var(--ofs-space-2);
+}
+
+/* What is typed is no wider than the column of what happened, less the card's own edge. */
+.ofs-over-card > .kit-field {
+  max-width: calc(
+    var(--ofs-size-record-main) -
+    var(--ofs-space-4) -
+    var(--ofs-space-1)
+  );
+}
+
+.ofs-over-card textarea.kit-input {
+  min-height: var(--ofs-size-over-text);
+}
+
+.ofs-over-card > .kit-command {
+  margin: var(--ofs-space-1) 0 0;
+}
+
+.ofs-over-card > .kit-command + * {
+  margin: calc(var(--ofs-space-2) - var(--ofs-size-record-name)) 0 0;
+}
+
+.ofs-over-head > h2 {
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-card-title);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-quiet-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-note);
+  gap: var(--ofs-size-locked-gap);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-quiet-mark > .kit-icon {
+  width: var(--ofs-size-mark-square);
+  height: var(--ofs-size-mark-square);
+}
+
+/* Everything of a record that can be clicked says so to the pointer. */
+.ofs-record button:not([aria-disabled="true"]) {
+  cursor: pointer;
+}

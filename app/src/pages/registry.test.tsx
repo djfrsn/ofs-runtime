@@ -118,7 +118,8 @@ test("a state is opened at its page, or deeper where it says so", () => {
 });
 
 test("each page that is built has one entry, and states on the workbench", () => {
-  const ids = BUILT_PAGES.map(({ id }) => id);
+  // The page of one task goes by that word: it has the id of its list.
+  const ids = BUILT_PAGES.map(({ id, of }) => of ?? id);
   expect(new Set(ids).size).toBe(ids.length);
   expect(Object.keys(benches).toSorted()).toEqual(ids.toSorted());
 });

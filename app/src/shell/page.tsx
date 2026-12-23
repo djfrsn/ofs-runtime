@@ -79,11 +79,11 @@ function BuiltPage(props: {
 }) {
   const { title, entry, at } = props;
   const { data, isError } = useQuery({
-    queryKey: ["page", entry.id],
+    queryKey: ["page", entry.id, entry.of ?? "list"],
     queryFn: entry.load,
   });
-  return (
-    <Titled title={title} page={data}>
+  const body = (
+    <>
       {data !== undefined && (
         <data.Page factory={at.factory} task={at.task} event={at.event} />
       )}
@@ -95,6 +95,13 @@ function BuiltPage(props: {
           action={<Command command="ofs ui --next" />}
         />
       )}
+    </>
+  );
+  // The page of one task names the task itself, under the way back to the list.
+  if (entry.of === "task") return body;
+  return (
+    <Titled title={title} page={data}>
+      {body}
     </Titled>
   );
 }
@@ -171,10 +178,19 @@ export function PageArea(props: {
   const { shown, pages } = props;
   const title = titleOf(shown);
   if (shown.kind === "page") {
-    const entry = pages.find(({ id }) => id === shown.page);
+    // A task has a page of its own where one is built, and else the page of its list.
+    const at = pages.filter(({ id }) => id === shown.page);
+    const entry =
+      (shown.task !== undefined && at.find(({ of }) => of !== undefined)) ||
+      at.find(({ of }) => of === undefined);
     if (entry !== undefined)
       return (
-        <BuiltPage key={entry.id} title={title} entry={entry} at={shown} />
+        <BuiltPage
+          key={`${entry.id}/${entry.of ?? "list"}`}
+          title={title}
+          entry={entry}
+          at={shown}
+        />
       );
   }
   return <Titled title={title}>{bodyOf(shown)}</Titled>;

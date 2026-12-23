@@ -496,4 +496,23 @@ export const SECTIONS: DrawnSection[] = [
       "Unavailable",
     ],
   },
+  {
+    id: "task",
+    surfaces: ["window"],
+    states: [
+      "Waiting at a gate",
+      "Running",
+      "Queued: nothing has happened",
+      "Held: the factory changed",
+      "Failed",
+      "Cancelled",
+      "Failed, and marked resolved",
+      "Completed",
+      "Long names",
+      "A server that does not say everything",
+      "No such task",
+      "Loading",
+      "Unavailable",
+    ],
+  },
 ];

@@ -111,7 +111,7 @@ function openGateView(store: Store, gate: GateSummary): InboxGateView {
  * event, which the factory's index folds (decision 90). The page decides from the three whether a
  * person answered; `answerer` is who answered in words (`foreman-bot (delegate)`, 333).
  */
-function answeredView(
+export function answeredView(
   ctx: UiContext,
   entry: RegisteredFactory,
   store: Store,

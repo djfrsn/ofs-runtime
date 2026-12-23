@@ -28,7 +28,8 @@ import type {
 import type { UiContext } from "../context.js";
 import { HttpError, intParam } from "../http.js";
 import type { Route } from "../routes.js";
-import { gateView } from "./overview.js";
+import { answeredView } from "./inbox.js";
+import { gateView, startOf } from "./overview.js";
 import { sendBlob, sendPage, SHA256 } from "./blobs.js";
 import { readEventBody } from "../event-body.js";
 import type { Json } from "../../../model/types.js";
@@ -106,6 +107,9 @@ function taskDetailView(ctx: UiContext, taskId: string): TaskResponse {
     visits: facts.visits,
     stageVisits: stageVisitViews(store, taskId),
     openGates: detail.openGates.map((g) => gateView(g, task.request)),
+    answeredGates: store
+      .listGates({ taskId, status: "answered" })
+      .map((gate) => answeredView(ctx, entry, store, gate)),
     finallyProblems: detail.finallyProblems,
     eventCount: store.countTaskEvents(taskId),
     documents: detail.documents.map((d) => {
@@ -132,6 +136,8 @@ function taskDetailView(ctx: UiContext, taskId: string): TaskResponse {
   if (detail.factorySource !== undefined)
     view.factorySource = { ...detail.factorySource };
   if (detail.createdBy !== undefined) view.createdBy = detail.createdBy;
+  const startedBy = startOf(facts);
+  if (startedBy !== undefined) view.startedBy = startedBy;
   if (detail.delivery !== undefined) {
     const d = detail.delivery;
     view.delivery = {

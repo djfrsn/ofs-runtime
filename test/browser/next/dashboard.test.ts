@@ -323,12 +323,9 @@ describe("over the fixture home", () => {
       const address = await tabToRow(page);
       await page.keyboard.press("Enter");
       await expect.poll(() => pathOf(page)).toBe(address);
-      await page
-        .getByRole("heading", {
-          level: 1,
-          name: `Task ${address.split("/")[3]}`,
-        })
-        .waitFor();
+      // The page of the task: its name is the heading, under the way back to the list.
+      await page.locator("main h1").waitFor();
+      await page.locator("main").getByRole("link", { name: "Tasks" }).waitFor();
     });
   });
 

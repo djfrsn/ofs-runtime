@@ -23,9 +23,15 @@ export interface PageModule {
 
 export interface PageEntry {
   readonly id: PageId;
+  /**
+   * The page of one task of the list (`/<factory>/tasks/<task>`), and not the list. Such a page
+   * draws its own heading: the name of the task, with the way back over it.
+   */
+  readonly of?: "task";
   readonly load: () => Promise<PageModule>;
 }
 
 export const BUILT_PAGES: readonly PageEntry[] = [
   { id: "dashboard", load: () => import("./dashboard/dashboard.tsx") },
+  { id: "tasks", of: "task", load: () => import("./task/task.tsx") },
 ];

@@ -1,0 +1,235 @@
+/** What the page of a task says, in the frame over its made-up server; its look: `test/browser/next/`. */
+import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { seededServer } from "../../shell/seed.ts";
+import { Shell } from "../../shell/shell.tsx";
+import { resolveCommand, shellWord } from "./commands.ts";
+import { notStarted, pathOf } from "./path.ts";
+import { readTaskAnswer } from "./reads.ts";
+import {
+  entriesOf,
+  gateRows,
+  type Observation,
+  observationRows,
+  visitRows,
+} from "./rows.ts";
+import { MAP, STATES, taskPath } from "./seed.ts";
+import { TASK_BENCH } from "./task.bench.ts";
+import { durationText } from "./words.ts";
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+const pass = (ms = 1000) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+async function open(state: string) {
+  const server = seededServer(`task/${state}`);
+  if (server === undefined) throw new Error(`no state ${state}`);
+  render(<Shell services={server.services} />);
+  // The page's own code is loaded in real time, which no fake timer passes.
+  await act(() => import("./task.tsx"));
+  await pass();
+  return server;
+}
+
+const main = () => screen.getByRole("main").textContent;
+
+/** The made-up task of a state, read as the page reads the server's answer. */
+function taskOf(state: keyof typeof STATES) {
+  const { at, answers } = STATES[state];
+  return readTaskAnswer(answers.get(taskPath(at.slice("tasks/".length))));
+}
+
+test.each([
+  ["waiting", "Human gateshipafter review"],
+  [
+    "waiting",
+    "The gate asksThe review found nothing that blocks. Ship this change?",
+  ],
+  ["running", "implementVisit 2 · Running for 8m"],
+  ["queued", "Queued"],
+  ["held", "unit-testsHeld before visit 1"],
+  ["held", "Factory digest 4be19c → a07d33"],
+  [
+    "failed",
+    "Failed at unit-testsThe check unit-tests failed 3 times. Commits stay on ofs/t-fail1.",
+  ],
+  [
+    "cancelled",
+    "Cancelled during implementThe work was stopped. Commits stay on ofs/t-stop1.",
+  ],
+  ["resolved", "Marked resolved by sam · 2m ago: Fixed by hand"],
+  ["complete", "Completed in 58m· 5 stages · 2 gates · 5 workers"],
+  ["long-names", "a-task-with-a-name-that-does-not-fit"],
+  ["fields-absent", "Not available: the factory's files cannot be read"],
+  ["no-such-task", "There is no task t-none."],
+  ["loading", "Loading the task"],
+])("%s says: %s", async (state, words) => {
+  await open(state);
+  expect(main()).toContain(words);
+});
+
+test("each state of the workbench is one of these, and the page says task and never run", async () => {
+  for (const state of TASK_BENCH.keys()) {
+    await open(state);
+    expect(main()).not.toMatch(/\bruns?\b(?! again)/);
+    cleanup();
+  }
+});
+
+test("the name of the task is the page's heading, under the way back to the tasks", async () => {
+  await open("waiting");
+  const name = screen.getByRole("heading", { level: 1, name: "search-index" });
+  expect(name.getAttribute("title")).toBe(
+    "search-index · X-search-index · t-wait1",
+  );
+  const back = within(screen.getByRole("main")).getByRole("link", {
+    name: "Tasks",
+  });
+  expect(back.getAttribute("href")).toBe("/storefront-00000001/tasks");
+});
+
+test("a gate that waits shows the command of the first answer, and one command for a gate of words", async () => {
+  await open("waiting");
+  const gate = screen.getByRole("region", { name: "Human gate: ship" });
+  expect(within(gate).getByRole("radio", { name: "approve" })).toHaveProperty(
+    "checked",
+    true,
+  );
+  expect(gate.textContent).toContain("ofs answer g-ship1 approve");
+  cleanup();
+  await open("fields-absent");
+  const plain = screen.getByRole("region", { name: "Human gate: ship" });
+  expect(within(plain).queryByRole("radiogroup")).toBeNull();
+  expect(plain.textContent).toContain("ofs answer g-ship1");
+});
+
+test("what is not built is drawn, switched off: no link, and it says so", async () => {
+  await open("complete");
+  const off = [
+    "Rename the task",
+    "Artifacts",
+    "Worked for 6m",
+    "Launched 1 worker",
+    "Send the reply",
+    "Add a file",
+  ];
+  for (const name of off) {
+    const [control] = screen.getAllByRole(
+      name === "Artifacts" ? "tab" : "button",
+      {
+        name: new RegExp(`^${name}`),
+      },
+    );
+    expect(control?.getAttribute("aria-disabled")).toBe("true");
+    expect(control?.closest("a")).toBeNull();
+  }
+  expect(main()).toContain("ScorersNot built yet");
+  expect(main()).toContain("SummaryNot built yet");
+});
+
+test("a failed task that is resolved has no way to resolve it again", async () => {
+  await open("failed");
+  expect(screen.getByRole("button", { name: "Mark resolved" })).toBeTruthy();
+  cleanup();
+  await open("resolved");
+  expect(screen.queryByRole("button", { name: "Mark resolved" })).toBeNull();
+  expect(main()).toContain("FailedResolvedManual");
+});
+
+test("what happened takes rows from more than one source, each at its own time", () => {
+  const { task, now } = taskOf("waiting");
+  const seen: Observation[] = [
+    {
+      id: "c1",
+      plugin: "ci-watch",
+      // Between the end of the plan and the start of the work.
+      at: new Date(Date.parse(task.createdAt) + 8 * 60_000).toISOString(),
+      tone: "bad",
+      text: "CI failed on main",
+    },
+  ];
+  const entries = entriesOf(
+    task,
+    now,
+    [visitRows, gateRows, observationRows(seen)],
+    [],
+  );
+  const order = entries.map((entry) =>
+    entry.kind === "stage" || entry.kind === "answered"
+      ? `${entry.kind} ${entry.name}`
+      : entry.kind === "event"
+        ? `event from ${entry.from}`
+        : entry.kind,
+  );
+  expect(order).toEqual([
+    "worked",
+    "stage plan",
+    "workers",
+    "answered approve-plan",
+    "event from ci-watch",
+    "worked",
+    "stage implement",
+    "workers",
+    "worked",
+    "stage unit-tests",
+    "workers",
+    "worked",
+    "stage review",
+    "workers",
+    "gate",
+  ]);
+  expect(new Set(entries.map(({ id }) => id)).size).toBe(entries.length);
+});
+
+test("the path is the blueprint in its order, with the task's place in it", () => {
+  const states = (state: keyof typeof STATES) =>
+    pathOf(taskOf(state).task, MAP.blueprint).map(
+      ({ name, depth, state: at }) => `${"  ".repeat(depth)}${name} ${at}`,
+    );
+  expect(states("waiting")).toEqual([
+    "Start done",
+    "plan done",
+    "approve-plan done",
+    "build done",
+    "  implement done",
+    "  unit-tests done",
+    "review done",
+    "ship wait",
+    "deliver ahead",
+    "End ahead",
+  ]);
+  expect(states("failed").slice(3, 6)).toEqual([
+    "build fail",
+    "  implement done",
+    "  unit-tests fail",
+  ]);
+  expect(states("running").slice(3, 5)).toEqual([
+    "build done",
+    "  implement run",
+  ]);
+  expect(states("complete").at(-1)).toBe("End done");
+  expect(notStarted(taskOf("held").task, MAP.blueprint)).toEqual([
+    "unit-tests",
+    "review",
+    "deliver",
+  ]);
+});
+
+test("a duration has its two largest parts, and no part that is nothing", () => {
+  expect(
+    [45_000, 242_000, 720_000, 4_320_000, 3_600_000, -5].map(durationText),
+  ).toEqual(["45s", "4m 2s", "12m", "1h 12m", "1h", "0s"]);
+});
+
+test("a command quotes what a shell would split", () => {
+  expect(shellWord("c41a9b2")).toBe("c41a9b2");
+  expect(shellWord("it's done")).toBe(`'it'\\''s done'`);
+  expect(resolveCommand("t-1", "", "")).toBe("ofs resolve t-1 --note '…'");
+  expect(resolveCommand("t-1", " merged by hand ", " abc ")).toBe(
+    "ofs resolve t-1 --commit abc --note 'merged by hand'",
+  );
+});

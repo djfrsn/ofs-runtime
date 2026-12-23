@@ -1,0 +1,365 @@
+/**
+ * What happened to a task, as the rows of one list, from more than one source
+ * (docs/design/contributions.md): the stage visits and the gates of the task's own log, and the
+ * observations of plugins, each placed by its own time and marked with the plugin it is from. No
+ * plugin host gives any yet; the list is built to take them.
+ */
+import type { StageEnd } from "../../kit/stage-list.tsx";
+import type {
+  AnsweredGateData,
+  HoldData,
+  OpenGateData,
+  TaskData,
+  VisitData,
+} from "./reads.ts";
+import { ago, between, costText, durationText } from "./words.ts";
+
+interface Worker {
+  readonly name: string;
+  readonly text: string;
+  readonly end: "done" | "fail" | "run";
+}
+
+/** One row of the list. */
+export type Entry =
+  | { readonly kind: "worked"; readonly id: string; readonly text: string }
+  | {
+      readonly kind: "stage";
+      readonly id: string;
+      readonly name: string;
+      readonly words: string;
+      readonly end: StageEnd;
+    }
+  | {
+      readonly kind: "workers";
+      readonly id: string;
+      readonly text: string;
+      readonly workers: readonly Worker[];
+    }
+  | {
+      readonly kind: "answered";
+      readonly id: string;
+      readonly name: string;
+      readonly answer: string;
+      readonly by: string;
+      readonly detail: string;
+    }
+  | { readonly kind: "gate"; readonly id: string; readonly gate: OpenGateData }
+  | { readonly kind: "hold"; readonly id: string; readonly hold: HoldData }
+  | {
+      readonly kind: "event";
+      readonly id: string;
+      readonly icon: "cross" | "check" | "info" | "clock";
+      readonly text: string;
+      readonly fail?: boolean;
+      /** The plugin it is from, when it is not the control room's own. */
+      readonly from?: string;
+    };
+
+/** Rows that belong together, with the time they are placed by. */
+export interface Timed {
+  readonly at: string;
+  readonly entries: readonly Entry[];
+}
+
+/** What a plugin recorded about a task (`contributions.md`, "observation"). */
+export interface Observation {
+  readonly id: string;
+  /** The plugin's id. */
+  readonly plugin: string;
+  /** The time the source gives. */
+  readonly at: string;
+  readonly tone: "neutral" | "good" | "warning" | "bad" | "pending";
+  readonly text: string;
+}
+
+/** Something that gives rows: the task's own log is two of them, each plugin one more. */
+export type Source = (task: TaskData, now: string) => readonly Timed[];
+
+const ENDED = new Set(["completed", "failed", "cancelled"]);
+
+/** What became of a visit, and in which words. */
+interface VisitEnd {
+  readonly end: StageEnd;
+  readonly words: string;
+}
+
+/** A visit the log has no end for, of the stage the task is at: the task's own state says which. */
+function openEnd(task: TaskData, took: string): VisitEnd | undefined {
+  if ((task.holds?.length ?? 0) > 0)
+    return { end: "held", words: `Held · ${took}` };
+  switch (task.status) {
+    case "waiting_gate":
+      return { end: "wait", words: `Waiting on you · ${took}` };
+    case "waiting_retry":
+      return { end: "run", words: "Waiting to run again" };
+    case "running":
+      return { end: "run", words: `Running for ${took}` };
+    default:
+      return undefined;
+  }
+}
+
+/** A visit says only when it began and ended: how it ended is the task's state, for its last one. */
+function visitEnd(
+  task: TaskData,
+  visit: VisitData,
+  last: boolean,
+  now: string,
+): VisitEnd {
+  const took = durationText(between(visit.startedAt, visit.endedAt ?? now));
+  const here = last && visit.stage === task.stage;
+  if (here && task.status === "failed")
+    return { end: "fail", words: `Failed after ${took}` };
+  if (here && task.status === "cancelled")
+    return { end: "stopped", words: `Cancelled after ${took}` };
+  if (visit.endedAt !== undefined)
+    return { end: "done", words: `Completed in ${took}` };
+  // The log has no end for it, and the task has moved on or stopped.
+  return (
+    (here ? openEnd(task, took) : undefined) ?? {
+      end: "stopped",
+      words: "Did not finish",
+    }
+  );
+}
+
+const plural = (count: number, one: string) =>
+  `${count.toLocaleString("en-US")} ${one}${count === 1 ? "" : "s"}`;
+
+/** One line about the worker of a visit: what it ran on, its turns, its checks and its cost. */
+function workerText(visit: VisitData): string {
+  const { adapter, model, reviewer, checks, turns, cost } = visit;
+  const on = [adapter, model].filter((part) => part !== undefined).join(" / ");
+  const failed = checks.filter(({ passed }) => !passed);
+  const checked =
+    checks.length === 0
+      ? undefined
+      : failed.length === 0
+        ? `${plural(checks.length, "check")} passed`
+        : `check ${failed.map(({ name }) => name).join(", ")} failed`;
+  return [
+    on === "" ? undefined : on,
+    reviewer && `reviewed by ${reviewer.adapter} / ${reviewer.model}`,
+    visit.reviewSkipped && `review skipped: ${visit.reviewSkipped}`,
+    turns > 0 ? plural(turns, "turn") : undefined,
+    checked,
+    costText(cost),
+  ]
+    .filter((part) => part !== undefined && part !== "")
+    .join(" · ");
+}
+
+/** The visits of the task's stages, each with the line over it and its worker under it. */
+export const visitRows: Source = (task, now) =>
+  task.stageVisits.map((visit, at, all) => {
+    const id = `${visit.stage}/${visit.visit}`;
+    const { end, words } = visitEnd(task, visit, at === all.length - 1, now);
+    const again = visit.visit > 1 ? `Visit ${visit.visit} · ` : "";
+    const entries: Entry[] = [];
+    if (visit.endedAt !== undefined)
+      entries.push({
+        kind: "worked",
+        id: `worked/${id}`,
+        text: `Worked for ${durationText(between(visit.startedAt, visit.endedAt))}`,
+      });
+    entries.push({
+      kind: "stage",
+      id: `stage/${id}`,
+      name: visit.stage,
+      words: again + words,
+      end,
+    });
+    if (visit.worker !== undefined)
+      entries.push({
+        kind: "workers",
+        id: `workers/${id}`,
+        text: "Launched 1 worker",
+        workers: [
+          {
+            name: visit.worker,
+            text: workerText(visit),
+            end: end === "fail" ? "fail" : end === "run" ? "run" : "done",
+          },
+        ],
+      });
+    return { at: visit.startedAt, entries };
+  });
+
+/** The first line of an answer, and no more of it than a row has room for. */
+function answerOf({ choice, text }: AnsweredGateData): string {
+  const [line = ""] = (text ?? "").trim().split("\n");
+  return choice ?? (line === "" ? "Answered" : line);
+}
+
+function answeredBy(gate: AnsweredGateData, now: string): string {
+  const who = gate.actor?.name ?? gate.answerer;
+  const waited =
+    gate.answeredAt === undefined
+      ? undefined
+      : `waited ${durationText(between(gate.openedAt, gate.answeredAt))}`;
+  return [
+    who === undefined ? undefined : `by ${who}`,
+    gate.answeredAt === undefined ? undefined : ago(gate.answeredAt, now),
+    waited,
+  ]
+    .filter((part) => part !== undefined)
+    .join(" · ");
+}
+
+/** The gates of the task: one that was answered is a row, one that waits is a card. */
+export const gateRows: Source = (task, now) => [
+  ...(task.answeredGates ?? []).map((gate) => ({
+    at: gate.openedAt,
+    entries: [
+      {
+        kind: "answered",
+        id: `answered/${gate.id}`,
+        name: gate.gate,
+        answer: answerOf(gate),
+        by: answeredBy(gate, now),
+        detail: [gate.choice, gate.text]
+          .filter((part) => part !== undefined && part !== "")
+          .join(": "),
+      } as const,
+    ],
+  })),
+  ...task.openGates.map((gate) => ({
+    at: gate.openedAt,
+    entries: [{ kind: "gate", id: `gate/${gate.id}`, gate } as const],
+  })),
+];
+
+const ICONS = {
+  neutral: "info",
+  good: "check",
+  warning: "info",
+  bad: "cross",
+  pending: "clock",
+} as const;
+
+/** The rows of plugins' observations, each marked with its plugin. */
+export const observationRows =
+  (observations: readonly Observation[]): Source =>
+  () =>
+    observations.map(({ id, plugin, at, tone, text }) => ({
+      at,
+      entries: [
+        {
+          kind: "event",
+          id: `observation/${plugin}/${id}`,
+          icon: ICONS[tone],
+          text,
+          fail: tone === "bad",
+          from: plugin,
+        } as const,
+      ],
+    }));
+
+/** The stage a held task stopped before: the one it is at, when no visit of it is under way. */
+function heldBefore(task: TaskData): string | undefined {
+  const { stage } = task.position;
+  if (ENDED.has(task.status) || (task.holds?.length ?? 0) === 0)
+    return undefined;
+  const last = task.stageVisits.at(-1);
+  return last?.stage === stage && last?.endedAt === undefined
+    ? undefined
+    : stage;
+}
+
+/** How the task ended or what holds it, after everything that has a time of its own. */
+function lastRows(task: TaskData, now: string): Entry[] {
+  const entries: Entry[] = [];
+  const since =
+    task.statusSince === undefined ? "" : ` · ${ago(task.statusSince, now)}`;
+  const before = heldBefore(task);
+  if (before !== undefined)
+    entries.push({
+      kind: "stage",
+      id: `held/${before}`,
+      name: before,
+      words: `Held before visit ${(task.visits[before] ?? 0) + 1}`,
+      end: "held",
+    });
+  if (!ENDED.has(task.status))
+    for (const [at, hold] of (task.holds ?? []).entries())
+      entries.push({ kind: "hold", id: `hold/${hold.kind}/${at}`, hold });
+  if (task.status === "cancelled")
+    entries.push({
+      kind: "event",
+      id: "cancelled",
+      icon: "cross",
+      text: `Cancelled${since}`,
+    });
+  if (task.status === "failed" && task.failureReason !== undefined)
+    entries.push({
+      kind: "event",
+      id: "failed",
+      icon: "cross",
+      text: task.failureReason,
+      fail: true,
+    });
+  if (task.resolved !== undefined) {
+    const { by, at, note, actor } = task.resolved;
+    entries.push({
+      kind: "event",
+      id: "resolved",
+      icon: "check",
+      text: `Marked resolved by ${actor?.name ?? by} · ${ago(at, now)}: ${note}`,
+    });
+  }
+  return entries;
+}
+
+/**
+ * The rows of every source in the order of their times, oldest first; rows of one time stay in the
+ * order of the sources. Then how the task ended, and the stages it has not started.
+ */
+export function entriesOf(
+  task: TaskData,
+  now: string,
+  sources: readonly Source[],
+  idle: readonly string[],
+): Entry[] {
+  const timed = sources
+    .flatMap((source, order) =>
+      source(task, now).map((group, place) => ({ ...group, order, place })),
+    )
+    .toSorted(
+      (a, b) =>
+        (Date.parse(a.at) || 0) - (Date.parse(b.at) || 0) ||
+        a.order - b.order ||
+        a.place - b.place,
+    );
+  return [
+    ...timed.flatMap(({ entries }) => entries),
+    ...lastRows(task, now),
+    ...idle
+      .filter((name) => name !== heldBefore(task))
+      .map(
+        (name): Entry => ({
+          kind: "stage",
+          id: `idle/${name}`,
+          name,
+          words: "Not started",
+          end: "idle",
+        }),
+      ),
+  ];
+}
+
+/** How many of each thing the task took, for the line over a task that completed. */
+export function tookWords(task: TaskData): string {
+  const stages = new Set(task.stageVisits.map(({ stage }) => stage)).size;
+  const gates = (task.answeredGates ?? []).length;
+  const workers = new Set(
+    task.stageVisits.flatMap(({ worker }) => (worker ? [worker] : [])),
+  ).size;
+  return [
+    plural(stages, "stage"),
+    plural(gates, "gate"),
+    plural(workers, "worker"),
+  ]
+    .map((part) => `· ${part}`)
+    .join(" ");
+}

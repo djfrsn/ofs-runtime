@@ -157,6 +157,66 @@
   --ofs-size-wide-gap: 20px;
   --ofs-size-mono-gap: 1ch;
 
+  /*
+   * The page of one record, as a task's. Its two columns: what happened, which is the wider and has
+   * a least and a most width, and the facts beside it. Under the least the facts go under it.
+   */
+  --ofs-size-record-main: 780px;
+  --ofs-size-record-main-least: 520px;
+  --ofs-size-record-side: 300px;
+  --ofs-size-record-side-most: 360px;
+  --ofs-size-record-gap: 28px;
+  /* What a record was asked for, as a bubble at the end of its line; the label of a fact. */
+  --ofs-size-record-bubble: 560px;
+  --ofs-pad-record-bubble: 11px 14px;
+  --ofs-size-record-label: 96px;
+  /* From the way back to the name, from the name to its marks, and from those to what happened. */
+  --ofs-size-record-name: 14px;
+  --ofs-size-record-body: 22px;
+  /* The card of the facts: its tabs, its rows, and a card with a heading of its own. */
+  --ofs-pad-side-tab: 12px 2px 10px;
+  --ofs-pad-side-rows: 6px 16px 10px;
+  --ofs-pad-side-card: 14px 16px;
+  --ofs-pad-path-row: 5px 0;
+  --ofs-size-path-dot: 10px;
+  /* What stops a record, over both columns: its tile, and the room in it. */
+  --ofs-pad-notice: 16px 20px;
+  --ofs-size-notice-tile: 28px;
+  /*
+   * What happened, stage by stage: the line that says how long the work took, the row of a stage
+   * with its tile, the line of its workers and the row of each under it, and a gate that was
+   * answered.
+   */
+  --ofs-pad-worked: 6px 0;
+  --ofs-pad-stage-row: 7px 0;
+  --ofs-size-stage-tile: 24px;
+  --ofs-pad-stage-workers: 4px 0 4px 2px;
+  --ofs-pad-stage-event: 6px 0 6px 2px;
+  --ofs-size-stage-rule: 11px;
+  --ofs-pad-stage-worker: 6px 0 6px 18px;
+  --ofs-size-stage-worker-gap: 9px;
+  --ofs-pad-gate-row: 8px 12px;
+  --ofs-pad-stage-strip: 8px 12px;
+  /* A gate that waits, as a card in what happened: its head, its tile and what it shows of a stage. */
+  --ofs-pad-gate-head: 12px 16px;
+  --ofs-size-gate-tile: 26px;
+  --ofs-radius-gate-tile: 7px;
+  --ofs-pad-gate-output: 12px 14px;
+  --ofs-shadow-gate: 0 4px 16px rgba(0, 0, 0, 0.06);
+  --ofs-size-gate-edge: 6px;
+  /* What the control room cannot do itself: the choices, switched off, and the command to copy. */
+  --ofs-size-segment: 30px;
+  --ofs-size-locked-button: 32px;
+  --ofs-pad-command-quiet: 8px 8px 8px 12px;
+  --ofs-size-command-copy: 24px;
+  --ofs-size-command-line: 20px;
+  --ofs-size-locked-gap: 5px;
+  /* The place of a reply, which nothing can be written in yet. */
+  --ofs-pad-composer: 10px 12px;
+  --ofs-radius-composer: 14px;
+  --ofs-size-composer-text: 41px;
+  --ofs-size-over-text: 57px;
+
   /* Line widths; the heavier ones are a selected card, the active tab and the ring that marks a run. */
   --ofs-border-width: 1px;
   --ofs-border-selected: 1.5px;

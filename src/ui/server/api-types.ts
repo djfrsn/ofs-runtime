@@ -481,6 +481,8 @@ export interface TaskDetailView extends TaskRowView {
   factorySource?: FactorySourceView;
   /** Who created the task. */
   createdBy?: ActorView;
+  /** How the task was started; absent when its log does not say that it was created. */
+  startedBy?: TaskStartView;
   request: string;
   failureReason?: string;
   position: { scopes: string[]; phase: string; stage?: string };
@@ -492,6 +494,11 @@ export interface TaskDetailView extends TaskRowView {
   /** One row per stage visit, in the order the task made them. */
   stageVisits: StageVisitView[];
   openGates: GateView[];
+  /**
+   * The gates of the task that were answered, in the order they were opened, each with its
+   * answer and who gave it. Absent from a server of a version that does not say.
+   */
+  answeredGates?: AnsweredGateView[];
   /** Steps of `x-ofs.finally` that did not succeed (empty when every one did, or there are none). */
   finallyProblems: FinallyProblemView[];
   eventCount: number;

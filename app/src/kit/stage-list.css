@@ -1,0 +1,312 @@
+@import "./kit.css";
+
+.ofs-stages {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ofs-stages .ofs-record-icon {
+  stroke-width: var(--ofs-size-icon-line-fine);
+}
+
+/* A line that will open what is under it: as a button that is off, in the look of its words. */
+:where(.ofs-stages button[aria-disabled="true"]) {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-sm);
+  background: transparent;
+  color: var(--ofs-ink-note);
+  cursor: default;
+  font: inherit;
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-stage-worked > button {
+  padding: var(--ofs-pad-worked);
+  font: var(--ofs-text-note);
+  line-height: var(--ofs-line-single);
+  gap: var(--ofs-space-1);
+}
+
+.ofs-stage-worked .kit-icon,
+.ofs-stage-workers > button > .kit-icon:last-of-type {
+  width: var(--ofs-size-hint-icon);
+  height: var(--ofs-size-hint-icon);
+}
+
+.ofs-stage-row {
+  display: flex;
+  align-items: center;
+  padding: var(--ofs-pad-stage-row);
+  font: var(--ofs-text-lead);
+  gap: var(--ofs-size-disclosure-gap);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-stage-tile {
+  display: flex;
+  width: var(--ofs-size-stage-tile);
+  height: var(--ofs-size-stage-tile);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ofs-radius-sm);
+  background: var(--ofs-surface-muted);
+  color: var(--ofs-stage-neutral);
+}
+
+.ofs-stage-tile > .kit-icon {
+  width: var(--ofs-size-banner-icon);
+  height: var(--ofs-size-banner-icon);
+}
+
+.ofs-stage-tile[data-tint="1"] {
+  background: var(--ofs-tile-1-wash);
+  color: var(--ofs-tile-1);
+}
+
+.ofs-stage-tile[data-tint="2"] {
+  background: var(--ofs-tile-2-wash);
+  color: var(--ofs-tile-2);
+}
+
+.ofs-stage-tile[data-tint="3"] {
+  background: var(--ofs-tile-3-wash);
+  color: var(--ofs-tile-3);
+}
+
+.ofs-stage-tile[data-tint="4"] {
+  background: var(--ofs-tile-4-wash);
+  color: var(--ofs-tile-4);
+}
+
+.ofs-stage-tile[data-tint="5"] {
+  background: var(--ofs-tile-5-wash);
+  color: var(--ofs-tile-5);
+}
+
+.ofs-stage-tile[data-tint="6"] {
+  background: var(--ofs-tile-6-wash);
+  color: var(--ofs-tile-6);
+}
+
+/* A name that does not fit is cut, and whole in its title: the words after it keep their line. */
+.ofs-stage-name {
+  overflow: hidden;
+  min-width: 0;
+  flex: 0 1 auto;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-id);
+  font-size: var(--ofs-text-lead-size);
+  line-height: var(--ofs-line-single);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-end="idle"] > .ofs-stage-name {
+  color: var(--ofs-ink-note);
+}
+
+.ofs-stage-words {
+  flex: none;
+  color: var(--ofs-ink-note);
+  white-space: nowrap;
+}
+
+[data-end="fail"] > .ofs-stage-words {
+  color: var(--ofs-status-fail-ink);
+}
+
+[data-end="held"] > .ofs-stage-words {
+  color: var(--ofs-status-held-ink);
+  font-weight: var(--ofs-text-label-weight);
+}
+
+[data-end="wait"] > .ofs-stage-words {
+  color: var(--ofs-status-warn-ink);
+  font-weight: var(--ofs-text-label-weight);
+}
+
+.ofs-stage-row > .kit-icon {
+  color: var(--ofs-status-ok);
+}
+
+[data-end="fail"] > .kit-icon {
+  color: var(--ofs-status-fail-mark);
+  stroke-width: var(--ofs-size-icon-line);
+}
+
+/* Something that runs now: the one mark that beats. */
+.ofs-stage-live {
+  width: var(--ofs-size-dot);
+  height: var(--ofs-size-dot);
+  flex: none;
+  border: var(--ofs-border-mark) solid var(--ofs-status-run);
+  border-radius: var(--ofs-radius-pill);
+  animation: var(--ofs-animation-pulse);
+}
+
+.ofs-stage-workers > button {
+  padding: var(--ofs-pad-stage-workers);
+  font: var(--ofs-text-secondary);
+  line-height: var(--ofs-line-single);
+  gap: var(--ofs-space-2);
+}
+
+.ofs-stage-workers > button > .kit-icon:first-of-type {
+  color: var(--ofs-ink-500);
+}
+
+.ofs-stage-workers > ul {
+  margin: 0 0 0 var(--ofs-size-stage-rule);
+  padding: 0;
+  border-inline-start: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  list-style: none;
+}
+
+.ofs-stage-worker {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  padding: var(--ofs-pad-stage-worker);
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-size-stage-worker-gap);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-stage-worker > .kit-icon {
+  width: var(--ofs-size-mark-square);
+  height: var(--ofs-size-mark-square);
+  color: var(--ofs-status-ok);
+  stroke-width: var(--ofs-size-icon-line-bold);
+}
+
+.ofs-stage-worker[data-end="fail"] > .kit-icon {
+  color: var(--ofs-status-fail-mark);
+}
+
+.ofs-stage-worker > code {
+  overflow: hidden;
+  min-width: 0;
+  flex: 0 1 auto;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-id);
+  line-height: var(--ofs-line-single);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-stage-worker-text {
+  overflow: hidden;
+  min-width: 0;
+  color: var(--ofs-ink-500);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-stage-gate {
+  display: flex;
+  align-items: center;
+  margin: var(--ofs-space-1) 0;
+  padding: var(--ofs-pad-gate-row);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-lg);
+  background: var(--ofs-surface-card);
+  font: var(--ofs-text-lead);
+  gap: var(--ofs-size-count-gap) var(--ofs-size-disclosure-gap);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-stage-answer {
+  overflow: hidden;
+  min-width: 0;
+  flex: 0 1 auto;
+  color: var(--ofs-ink-800);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-stage-by {
+  flex: none;
+  color: var(--ofs-ink-note);
+  white-space: nowrap;
+}
+
+.ofs-stage-end {
+  display: flex;
+  margin-inline-start: auto;
+  color: var(--ofs-status-ok);
+}
+
+.ofs-stage-event {
+  display: flex;
+  align-items: center;
+  padding: var(--ofs-pad-stage-event);
+  color: var(--ofs-ink-note);
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-space-2);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-stage-event[data-fail] {
+  padding: var(--ofs-pad-stage-row);
+  color: var(--ofs-status-fail-ink);
+  font: var(--ofs-text-lead);
+  gap: var(--ofs-size-disclosure-gap);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-stage-event[data-fail] > .ofs-stage-tile {
+  background: var(--ofs-status-fail-bg);
+  color: var(--ofs-status-fail-mark);
+}
+
+.ofs-stage-event-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ofs-stage-from {
+  flex: none;
+  padding: 0 var(--ofs-space-2);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-surface-muted);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-micro);
+}
+
+.ofs-stage-card {
+  min-width: 0;
+}
+
+.ofs-stage-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0;
+  padding: var(--ofs-pad-stage-strip);
+  border-radius: var(--ofs-radius-lg);
+  background: var(--ofs-surface-node);
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-lead);
+  gap: var(--ofs-space-2);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-stage-strip > .kit-icon {
+  color: var(--ofs-status-ok);
+  stroke-width: var(--ofs-size-icon-line-fine);
+}
+
+.ofs-stage-strip > b {
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.ofs-stage-strip > span {
+  color: var(--ofs-ink-note);
+}
