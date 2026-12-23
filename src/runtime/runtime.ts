@@ -475,6 +475,7 @@ export class Runtime {
       commands: { parent: this.env, pass: config.commands.env.pass },
       work: assembly.work(this.env, config, this.options.timing),
       identities: assembly.machineIdentities(config, this.env, this.forge),
+      defaultHarnessType: config.defaultHarness,
       leaseTtlMs: this.options.leaseTtlMs,
       cancelPollMs: this.pollMs,
     };

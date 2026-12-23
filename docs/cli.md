@@ -2136,6 +2136,28 @@ arrived.
 Every answer, cancel, retry, resolution and accept is in the event log with `by`, `channel`
 (`cli`) and `interactive` (whether it came from an interactive terminal).
 
+## The policy of a gate: `ofs autonomy`
+
+A gate may have a policy that says which changes need no person (`x-ofs.autonomy`,
+[`autonomy.md`](autonomy.md)). It is recorded, and the gate opens as before. Both commands take
+`--factory F` (default: the factory of the current directory), and exit 1 with a message when no
+gate of the factory has a policy.
+
+### `ofs autonomy replay [<task> ...] [--judge] [--factory F] [--json]`
+
+Prints, for each gate with a policy that a past task opened, what the policy **as it is now** would
+say and which rule decides. The tasks are named by id or ticket key; without any, every task of
+the factory. Without `--judge` no model is asked and nothing is written to a log, and a gate that
+`require` and `never` leave to the judge is `undecided`. With `--judge` the judge is asked again for
+tasks that have ended, which costs model turns; they are recorded in the task's log as judge turns.
+
+### `ofs autonomy record [--factory F] [--json]`
+
+Prints, for each gate with a policy, how its assessments compare with what a person answered at an
+interactive terminal: how many are labelled, the agreement, the misses (`no-person` where the
+person asked for changes) and their rate, whether the thresholds are met, and how many assessments
+are void because the policy was edited since.
+
 ## Writing to a running task
 
 ### `ofs say <task> [--to <worker>] <words> [--json]`

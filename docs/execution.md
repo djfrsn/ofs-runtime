@@ -1269,6 +1269,10 @@ outputs, the allowed answers and what the worker presented: the stage outputs,
 or the question). The task becomes `waiting_gate`; `run` returns. Calling `run`
 again while the gate is open does nothing and writes nothing.
 
+A gate may have a policy (`x-ofs.autonomy`, [autonomy.md](autonomy.md)). When such a
+gate is about to open, the runtime records what the policy would have done, for which
+it may ask a judge for some turns first; the gate then opens all the same.
+
 Two gates are the runtime's own and are declared by no factory: `visit-limit`, which
 opens when a stage reaches its limit
 ([The gate at a visit limit](#the-gate-at-a-visit-limit)), and `run-to`, which opens

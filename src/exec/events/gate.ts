@@ -14,7 +14,8 @@ export interface GatePayloadMap {
   "gate.evaluated": {
     gate: string;
     open: boolean;
-    how: "unconditional" | "openIf" | "model";
+    /** `autonomy`: it opens and has a policy, whose `autonomy.assessed` follows (docs/autonomy.md). */
+    how: "unconditional" | "openIf" | "model" | "autonomy";
     command?: string;
     exitCode?: number | null;
     reason?: string;

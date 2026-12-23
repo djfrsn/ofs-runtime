@@ -643,6 +643,83 @@
         "ui": {
           "$ref": "#/$defs/ui",
           "description": "The icon and the tint of the gate in the control room's Blueprint."
+        },
+        "autonomy": {
+          "$ref": "#/$defs/autonomy",
+          "description": "The policy that says which changes need no person at this gate (docs/autonomy.md). It is recorded and changes nothing: the gate opens as it would without it."
+        }
+      }
+    },
+    "autonomy": {
+      "type": "object",
+      "required": [
+        "judge"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "enum": [
+            "shadow"
+          ],
+          "description": "shadow (the default, and the only mode): record what the policy would have done."
+        },
+        "require": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "checks-passed-first-run",
+              "criteria-proven",
+              "review-approved",
+              "no-rework"
+            ]
+          },
+          "description": "Facts the runtime computes from the task's log. One that does not hold means a person, and no model is asked."
+        },
+        "never": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/neverRule"
+          },
+          "description": "Changes that always need a person: rules over the task's diff. A rule that matches means a person, and no model is asked."
+        },
+        "judge": {
+          "$ref": "#/$defs/nonEmptyString",
+          "description": "The scorer whose Markdown body is the policy, by folder name or name. Its labels are exactly no-person and person, and it has a model."
+        },
+        "votes": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "How many times the judge is asked, each in a conversation of its own (default 3). Every vote must be no-person."
+        }
+      }
+    },
+    "neverRule": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "description": "A rule matches when every condition it sets holds.",
+      "properties": {
+        "paths": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "description": "Globs; the rule matches when a changed path matches one."
+        },
+        "minDiffLines": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The rule matches when added plus removed lines reach this number."
+        },
+        "testFilesChanged": {
+          "type": "boolean",
+          "description": "true: matches when a test file changed; false: when none did (x-ofs.risk.testFiles says what a test file is)."
+        },
+        "dependencyChange": {
+          "type": "boolean",
+          "description": "true: matches when a manifest or a lock file of a package manager changed; false: when none did."
         }
       }
     },

@@ -5,6 +5,8 @@ import { actorSuffix } from "./actor.js";
 import { describeDeliverEvent } from "../deliver/log-text.js";
 import { describeEdgeChoice, insteadText } from "./edge-log.js";
 import { effortText } from "./effort.js";
+import { describeAutonomyEvent } from "../autonomy/text.js";
+import { describeGateEvent } from "./gate-log.js";
 import { describeGateNoteEvent } from "./gate-note.js";
 import { describeHoldEvent } from "./hold-log.js";
 import { describePostReviewEvent } from "../review/post-log.js";
@@ -283,35 +285,6 @@ function describeCommandEvent(
   }
 }
 
-/** Gate decisions and steps. */
-function describeGateEvent(
-  e: OfsEvent,
-  labels: EventLabels,
-): string | undefined {
-  const { worker } = labels;
-  switch (e.type) {
-    case "gate.evaluated": {
-      const how =
-        e.payload.how === "openIf"
-          ? `openIf exit ${e.payload.exitCode ?? "none"}`
-          : e.payload.how === "model"
-            ? `decided by ${worker}`
-            : "unconditional";
-      return `gate ${e.payload.gate} ${e.payload.open ? "opens" : "stays closed"} (${how})`;
-    }
-    case "gate.rejected":
-      return `gate decision rejected (attempt ${e.payload.attempt}): ${e.payload.reason}`;
-    case "gate.opened":
-      return `gate ${e.payload.gate} opened (${e.payload.mode})${e.payload.question ? `: ${quote(e.payload.question)}` : ""}${e.payload.answers ? ` [answers: ${e.payload.answers.join(", ")}]` : ""}`;
-    case "gate.resumed":
-      return `gate ${e.payload.gate} resumed`;
-    case "step.committed":
-      return `step ${e.payload.step} committed (${e.payload.status})`;
-    default:
-      return undefined;
-  }
-}
-
 /** What an answer says: its choice, its text and that it replaced the task's criteria. */
 function answerParts(p: {
   choice?: string;
@@ -422,6 +395,7 @@ const DESCRIBERS = [
   describeCommandEvent,
   describeStepEvent,
   describeGateEvent,
+  describeAutonomyEvent,
   describeAnswerEvent,
   describeGateNoteEvent,
   describeHoldEvent,

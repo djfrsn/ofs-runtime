@@ -187,11 +187,11 @@ import ${JSON.stringify(base.href)};
       },
       { args: ["list"], output: "2 queued", ceilings: [272, 227] },
       { args: ["inbox"], output: "no open gates", ceilings: [272, 227] },
-      { args: ["tasks"], output: "startup task 1", ceilings: [287, 243] },
+      { args: ["tasks"], output: "startup task 1", ceilings: [287, 242] },
       {
         args: ["log", task],
         output: "task created",
-        ceilings: [282, 237],
+        ceilings: [284, 238],
       },
       {
         args: ["evidence", task, "--no-open"],
@@ -201,22 +201,22 @@ import ${JSON.stringify(base.href)};
       {
         args: ["show", task],
         output: "startup task 1",
-        ceilings: [277, 232],
+        ceilings: [278, 232],
       },
       {
         args: ["validate", factory, "--json"],
         output: '"valid": true',
-        ceilings: [429, 383],
+        ceilings: [429, 382],
       },
       {
         args: ["resolve", factory],
         output: "startup-factory",
-        ceilings: [425, 379],
+        ceilings: [425, 378],
       },
       {
         args: ["doctor", "--offline"],
         output: "not checked (--offline)",
-        ceilings: [573, 529],
+        ceilings: [574, 529],
         statuses: [0, 1],
       },
     ] as const;
