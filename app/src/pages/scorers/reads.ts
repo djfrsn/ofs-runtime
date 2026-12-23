@@ -14,6 +14,8 @@ const Verdict = z.object({
   passed: z.boolean(),
   reason: z.string(),
   at: z.string(),
+  // The first line of the task's request, where the server looked the task up.
+  title: z.string().optional(),
 });
 
 const Agreement = z.object({
@@ -30,6 +32,8 @@ const Week = z.object({
   verdicts: z.number(),
   passed: z.number(),
   passRate: z.number().nullable(),
+  // How many tasks the verdicts are of. Absent from a server that does not count them.
+  tasks: z.number().optional(),
 });
 
 /** What the scorer's file says. A kind of target this page does not know is read as none. */
@@ -76,6 +80,10 @@ const Answer = z.object({
   scorers: z.array(Scorer),
   /** There when the factory's files were read. */
   suites: z.array(z.unknown()).optional(),
+  /** By week, how many tasks any scorer scored. */
+  tasksScored: z
+    .array(z.object({ from: z.string(), tasks: z.number() }))
+    .optional(),
 });
 
 export type ScorerData = z.infer<typeof Scorer>;
@@ -89,6 +97,8 @@ export interface ScorersData {
   readonly scorers: readonly ScorerData[];
   /** Whether the server read the factory's files: without them no scorer says how it scores. */
   readonly filesRead: boolean;
+  /** How many tasks were scored in the weeks the server gives; undefined when it does not say. */
+  readonly tasksScored: number | undefined;
 }
 
 export const measurePath = (factory: string) =>
@@ -101,11 +111,13 @@ export const scorersQuery = (ask: Ask, factory: string) =>
       const path = measurePath(factory);
       const reply = await ask(path);
       if (!reply.ok) throw new Error(`${path} answered ${reply.status}`);
-      const { now, scorers, suites } = Answer.parse(await reply.json());
+      const answer = Answer.parse(await reply.json());
+      const { now, scorers, suites, tasksScored } = answer;
       return {
         now,
         scorers: scorers.filter((scorer) => scorer.factory.id === factory),
         filesRead: suites !== undefined,
+        tasksScored: tasksScored?.reduce((sum, week) => sum + week.tasks, 0),
       };
     },
     meta: { follows: [{ factory, kind: "tasks" }] },

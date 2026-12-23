@@ -25,6 +25,14 @@ const state = (name: string, answer: object, run?: string): PageState => ({
 
 export const BENCHMARKS_BENCH: PageBench = new Map([
   ["runs", state("Runs", LIST)],
+  [
+    "second-suite",
+    {
+      name: "The second suite, never run",
+      at: "benchmarks?suite=smoke",
+      answers: new Map([[measurePath(SHOP.id, null), LIST]]),
+    },
+  ],
   ["no-run", state("No run", NO_RUN)],
   ["no-suite", state("No run and no suite", NO_SUITE)],
   ["many", state("Sixty runs", MANY)],

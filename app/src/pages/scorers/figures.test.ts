@@ -1,10 +1,13 @@
 /** What the Scorers page works out of what it read. */
 import { expect, test } from "vitest";
 import {
+  countedOf,
   ratesOf,
+  samplingWords,
+  scoredWords,
   targetWords,
   totalsOf,
-  trendOf,
+  unvalidatedWords,
   weeklyChart,
   weekName,
 } from "./figures.ts";
@@ -15,6 +18,7 @@ const week = (passed: number, verdicts: number, at = 0): WeekData => ({
   verdicts,
   passed,
   passRate: verdicts === 0 ? null : passed / verdicts,
+  tasks: verdicts,
 });
 
 const weeks = (counts: readonly (readonly [number, number])[]) =>
@@ -24,75 +28,104 @@ const scorer = (
   slug: string,
   weekly: WeekData[] | undefined,
   other: Partial<ScorerData> = {},
-): ScorerData => {
-  const verdicts = (weekly ?? []).reduce((sum, one) => sum + one.verdicts, 0);
-  const passed = (weekly ?? []).reduce((sum, one) => sum + one.passed, 0);
-  return {
-    factory: { id: "shop-1" },
-    slug,
-    name: slug,
-    validated: false,
-    state: "",
-    verdicts,
-    passed,
-    passRate: verdicts === 0 ? null : passed / verdicts,
-    last: [],
-    ...(weekly !== undefined && { weekly }),
-    ...other,
-  };
-};
-
-const EIGHT_UP = weeks([
-  [5, 10],
-  [5, 10],
-  [5, 10],
-  [5, 10],
-  [8, 10],
-  [8, 10],
-  [8, 10],
-  [8, 10],
-]);
-
-test("the trend is the last four weeks against the four before, in points", () => {
-  expect(trendOf(scorer("up", EIGHT_UP))).toBe(30);
-  expect(trendOf(scorer("down", EIGHT_UP.toReversed()))).toBe(-30);
+): ScorerData => ({
+  factory: { id: "shop-1" },
+  slug,
+  name: slug,
+  validated: false,
+  state: "",
+  // All time: more than the weeks hold.
+  verdicts: 1000,
+  passed: 100,
+  passRate: 0.1,
+  last: [],
+  ...(weekly !== undefined && { weekly }),
+  ...other,
 });
 
-test("no trend without weeks, with too few, or when a side has no verdict", () => {
-  expect(trendOf(scorer("none", undefined))).toBeUndefined();
-  expect(trendOf(scorer("few", EIGHT_UP.slice(0, 7)))).toBeUndefined();
-  const began = weeks([
-    [0, 0],
-    [0, 0],
-    [0, 0],
-    [0, 0],
-    [1, 2],
-    [1, 2],
-    [1, 2],
-    [1, 2],
-  ]);
-  expect(trendOf(scorer("began", began))).toBeUndefined();
+const data = (scorers: ScorerData[]) => ({
+  now: "",
+  scorers,
+  filesRead: true,
+  tasksScored: 0,
+});
+
+const CONFIG = {
+  samplingRate: 20,
+  target: { kind: "stages" as const, names: ["implement", "review"] },
+  passingScore: 0.75,
+  labels: [],
+  rubricDigest: "9f2c41d0",
+  minSamples: 20,
+  minAgreement: 0.8,
+};
+
+test("a scorer's numbers are of the weeks the server gives, not of all time", () => {
+  const counted = countedOf(
+    scorer(
+      "one",
+      weeks([
+        [5, 10],
+        [8, 10],
+      ]),
+    ),
+  );
+  expect(counted).toEqual({
+    verdicts: 20,
+    passed: 13,
+    passRate: 0.65,
+    tasks: 20,
+    over: "2 weeks",
+  });
+  expect(scoredWords(counted)).toBe("20 tasks scored in 2 weeks");
+});
+
+test("from a server that gives no weeks they are of all time, and say so", () => {
+  const counted = countedOf(scorer("old", undefined));
+  expect(counted).toMatchObject({ verdicts: 1000, passRate: 0.1 });
+  expect(counted.tasks).toBeUndefined();
+  expect(scoredWords(counted)).toBe("1,000 verdicts, all time");
+});
+
+test("weeks that do not count tasks: verdicts are said, not tasks", () => {
+  const bare = weeks([[1, 1]]).map(({ tasks: _, ...one }) => one);
+  const counted = countedOf(scorer("bare", bare));
+  expect(scoredWords(counted)).toBe("1 verdict in 1 weeks");
+});
+
+test("weeks without a verdict: no rate, which is not a rate of zero", () => {
+  expect(countedOf(scorer("silent", weeks([[0, 0]]))).passRate).toBeNull();
 });
 
 test("the totals weigh every verdict alike and name the lowest scorer with one", () => {
-  const totals = totalsOf([
-    scorer("up", EIGHT_UP, { validated: true }),
-    scorer("down", EIGHT_UP.toReversed().slice(0, 4)),
-    scorer("unrun", []),
+  const totals = totalsOf(
+    data([
+      scorer("high", weeks([[9, 10]]), { validated: true }),
+      scorer("low", weeks([[3, 10]]), {
+        agreement: {
+          n: 6,
+          agreement: 0.5,
+          kappa: null,
+          minSamples: 20,
+          minAgreement: 0.8,
+        },
+      }),
+      scorer("silent", weeks([[0, 0]])),
+    ]),
+  );
+  expect(totals.passRate).toBe(0.6);
+  expect(totals.verdicts).toBe(20);
+  expect(totals.lowest?.scorer.slug).toBe("low");
+  expect(totals.lowest?.rate).toBe(0.3);
+  expect([totals.validated, totals.labelled, totals.scorers]).toEqual([
+    1, 1, 3,
   ]);
-  expect(totals.verdicts).toBe(120);
-  expect(totals.passRate).toBeCloseTo(84 / 120);
-  expect(totals.validated).toBe(1);
-  expect(totals.lowest?.slug).toBe("up");
-  expect(totals.improving).toBe(1);
-  expect(totals.withTrend).toBe(1);
 });
 
 test("no scorer with a verdict: no rate, and no lowest", () => {
-  const totals = totalsOf([scorer("unrun", [])]);
+  const totals = totalsOf(data([scorer("silent", weeks([[0, 0]]))]));
   expect(totals.passRate).toBeNull();
   expect(totals.lowest).toBeUndefined();
-  expect(totalsOf([]).verdicts).toBe(0);
 });
 
 test("a week without a verdict is a gap in the line, not a zero", () => {
@@ -109,7 +142,13 @@ test("a week without a verdict is a gap in the line, not a zero", () => {
 
 test("the chart has a line for each scorer with a verdict in the weeks", () => {
   const chart = weeklyChart([
-    scorer("up", EIGHT_UP.slice(0, 2)),
+    scorer(
+      "up",
+      weeks([
+        [5, 10],
+        [5, 10],
+      ]),
+    ),
     scorer(
       "silent",
       weeks([
@@ -129,12 +168,36 @@ test("a week is named by its day; a text that is no time is left", () => {
   expect(weekName("soon")).toBe("soon");
 });
 
-test("what a scorer scores, in words", () => {
+test("what a scorer scores and samples, in words", () => {
   expect(targetWords({ kind: "task", names: [] })).toBe("the whole task");
   expect(targetWords({ kind: "workers", names: ["implementer"] })).toBe(
     "worker implementer",
   );
-  expect(targetWords({ kind: "stages", names: ["plan", "review"] })).toBe(
-    "stages plan, review",
+  expect(targetWords(CONFIG.target)).toBe("stages implement, review");
+  expect(samplingWords(CONFIG)).toBe("Samples 20%");
+  expect(samplingWords(CONFIG, true)).toBe(
+    "Samples 20% of tasks at implement and review",
   );
+  expect(
+    samplingWords({ ...CONFIG, target: { kind: "task", names: [] } }, true),
+  ).toBe("Samples 20% of tasks, each as a whole");
+});
+
+test("how far the labelling of an unvalidated scorer is", () => {
+  expect(unvalidatedWords(scorer("none", []))).toBe("Unvalidated");
+  const agreement = {
+    n: 14,
+    agreement: 0.7,
+    kappa: null,
+    minSamples: 20 as number | null,
+    minAgreement: 0.8,
+  };
+  expect(unvalidatedWords(scorer("some", [], { agreement }))).toBe(
+    "Unvalidated · 14 of 20 labelled",
+  );
+  expect(
+    unvalidatedWords(
+      scorer("some", [], { agreement: { ...agreement, minSamples: null } }),
+    ),
+  ).toBe("Unvalidated · 14 labelled");
 });

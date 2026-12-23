@@ -153,9 +153,21 @@ describe("GET /api/measure?factory=<id>", () => {
         target: "worker implementer",
         judgeModel: "fixture-judge",
         configurations: [
-          { name: "careful", overrides: "implementer: fixture-careful" },
-          { name: "thrifty", overrides: "implementer: fixture-thrifty" },
-          { name: "fast", overrides: "implementer: fixture-fast" },
+          {
+            name: "careful",
+            overrides: "implementer: fixture-careful",
+            parts: [{ worker: "implementer", model: "fixture-careful" }],
+          },
+          {
+            name: "thrifty",
+            overrides: "implementer: fixture-thrifty",
+            parts: [{ worker: "implementer", model: "fixture-thrifty" }],
+          },
+          {
+            name: "fast",
+            overrides: "implementer: fixture-fast",
+            parts: [{ worker: "implementer", model: "fixture-fast" }],
+          },
         ],
         tasks: [
           { slug: "hello", title: "Write a hello page", checks: 1, refs: [] },
@@ -230,6 +242,7 @@ describe("a run in the list", () => {
     const run = m.run;
     if (row === undefined || run === undefined) throw new Error("no run");
     expect(row.endedAt).toBe(run.endedAt);
+    expect(row.suiteSlug).toBe(run.suite.slug);
     const costs = run.configurations.flatMap(({ costUsd }) =>
       costUsd === null ? [] : [costUsd],
     );

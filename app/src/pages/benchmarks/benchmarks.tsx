@@ -1,34 +1,35 @@
 /**
- * Benchmarks: the runs of this factory's suites, and the suites as its files declare them.
- * `?run=<id>` opens what one run found. It reads and changes nothing: a run is started in a
- * terminal, and the page shows the command.
+ * Benchmarks: one suite of this factory at a time, with its runs, its tasks and its
+ * configurations. `?suite=<slug>` chooses the suite and `?run=<id>` opens what one run found. It
+ * reads and changes nothing: a run is started in a terminal, and the page shows the command.
  */
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button } from "../../kit/button.tsx";
-import { Section } from "../../kit/card.tsx";
+import { Card } from "../../kit/card.tsx";
 import { Command } from "../../kit/command.tsx";
 import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
-import { Fact, Facts } from "../../kit/facts.tsx";
-import { KeyValue } from "../../kit/key-value.tsx";
-import { Stack } from "../../kit/layout.tsx";
+import { Facts } from "../../kit/facts.tsx";
+import { Icon } from "../../kit/icon.tsx";
+import { Row, Stack } from "../../kit/layout.tsx";
+import { Menu } from "../../kit/menu.tsx";
 import { Popover } from "../../kit/overlay.tsx";
-import { CountPill } from "../../kit/pill.tsx";
 import type { Column, TableRow } from "../../kit/table-order.ts";
 import { Table } from "../../kit/table.tsx";
 import { Tabs } from "../../kit/tabs.tsx";
-import { Text } from "../../kit/text.tsx";
+import { Hint, Text } from "../../kit/text.tsx";
 import { useServices } from "../../shell/services.ts";
+import { Off } from "../measure/parts.tsx";
+import { placeOf, useFactory, useGo, useSearch } from "../measure/search.ts";
 import type { PageProps } from "../registry.ts";
-import { secondsBetween } from "./figures.ts";
+import { durationWords, trialsCsv } from "./figures.ts";
 import {
   type BenchmarksData,
   benchmarksQuery,
   type RunRowData,
   type SuiteData,
 } from "./reads.ts";
-import { RunResult } from "./run.tsx";
-import { placeOf, useSearch } from "./search.ts";
+import { download, RunResult } from "./run.tsx";
 
 /** Laid out and not shown while the real one loads, so that each part holds a place. */
 const PLACEHOLDER: BenchmarksData = {
@@ -37,6 +38,7 @@ const PLACEHOLDER: BenchmarksData = {
     factory: { id: "" },
     runId,
     suite: "suite",
+    suiteSlug: "suite",
     configurations: 0,
     tasks: 0,
     trials: 0,
@@ -48,22 +50,75 @@ const PLACEHOLDER: BenchmarksData = {
 
 /** The line under the page's title. */
 export const about =
-  "Suites that run every configuration against the same tasks, and what each run found.";
+  "Tasks pinned to commits, run through each configuration and decided by each task's own checks.";
 
-/** What stands beside the page's title. */
-export const Action = () => (
+const RunPopover = (props: {
+  readonly word: string;
+  readonly suite: string;
+}) => (
   <Popover
-    title="Run a suite"
+    title={props.word === "Run" ? "Run this suite" : "Run the suite again"}
     trigger={
       <Button look="primary" size="large">
-        Run a suite
+        {props.word}
       </Button>
     }
   >
-    <Text text="In your terminal, with the name of a suite. It runs each configuration on each task in a clean worktree, and appears here when it has ended." />
-    <Command command="ofs bench <suite>" />
+    <Text text="In your terminal. The run is listed here when it has ended." />
+    <Command command={`ofs bench ${props.suite}`} />
   </Popover>
 );
+
+/** Beside the title of a run's result: the file of its trials, and the way to run it again. */
+function ResultAction(props: {
+  readonly factory: string;
+  readonly asked: string;
+}) {
+  const { ask } = useServices();
+  const { data } = useQuery(benchmarksQuery(ask, props.factory, props.asked));
+  const run = data?.run;
+  return (
+    <Row gap="small">
+      <Button
+        look="ghost"
+        size="large"
+        disabled={run === undefined}
+        onClick={() =>
+          run !== undefined && download(`${run.runId}.csv`, trialsCsv(run))
+        }
+      >
+        <Icon name="outside" />
+        Export CSV
+      </Button>
+      <Off
+        text="Open trials"
+        about="opens the tasks of the trials"
+        size="large"
+        icon="outside"
+      />
+      <RunPopover word="Re-run" suite={run?.suite.slug ?? "<suite>"} />
+    </Row>
+  );
+}
+
+/** What stands beside the page's title. */
+export function Action() {
+  const factory = useFactory();
+  const search = useSearch();
+  const asked = search.get("run");
+  if (asked !== null) return <ResultAction factory={factory} asked={asked} />;
+  return (
+    <Row gap="small">
+      <Off
+        text="Edit suite"
+        about="opens the suite's file"
+        look="ghost"
+        size="large"
+      />
+      <RunPopover word="Run" suite={search.get("suite") ?? "<suite>"} />
+    </Row>
+  );
+}
 
 const number = (value: number | null | undefined, unit?: string) =>
   unit === undefined
@@ -72,22 +127,15 @@ const number = (value: number | null | undefined, unit?: string) =>
 
 const text = (words: string) => ({ type: "text", text: words }) as const;
 
-/**
- * Columns for the tasks and the configurations are left off: with them the table is wider than
- * the page at the width the design is drawn at. The result of a run counts both.
- */
 const RUNS: readonly Column[] = [
-  { id: "run", label: "Run", type: "link", size: "medium" },
-  { id: "suite", label: "Suite", type: "text" },
-  { id: "state", label: "Report", type: "status", size: "small" },
+  { id: "run", label: "Name", type: "link" },
+  { id: "status", label: "Status", type: "status", size: "medium" },
   { id: "started", label: "Started", type: "time", size: "medium" },
-  { id: "time", label: "Run time", type: "number", size: "small" },
+  { id: "tasks", label: "Tasks", type: "number", size: "small" },
+  { id: "configurations", label: "Configs", type: "number", size: "small" },
+  { id: "time", label: "Run time", type: "text", size: "small" },
   { id: "cost", label: "Cost", type: "number", size: "small" },
 ];
-
-/** Minutes to one decimal, of seconds. */
-const minutesOf = (seconds: number | null) =>
-  seconds === null ? null : Math.round(seconds / 6) / 10;
 
 const runRow = (factory: string, row: RunRowData): TableRow => ({
   id: row.runId,
@@ -97,17 +145,78 @@ const runRow = (factory: string, row: RunRowData): TableRow => ({
       text: row.runId,
       to: placeOf(factory, "benchmarks", { run: row.runId }),
     },
-    suite: text(row.suite),
-    // A run is listed once its report is written: one that is running or was stopped is not here.
-    state:
+    // A run is listed once its report is written: one that runs or was stopped is not here.
+    status:
       row.problem === undefined
-        ? { type: "status", tone: "good", word: "Written" }
-        : { type: "status", tone: "bad", word: "Broken" },
+        ? { type: "status", tone: "good", word: "Succeeded" }
+        : { type: "status", tone: "bad", word: "Failed" },
     started: { type: "time", at: row.startedAt ?? null },
-    time: number(minutesOf(secondsBetween(row.startedAt, row.endedAt)), "min"),
+    tasks: number(row.tasks),
+    configurations: number(row.configurations),
+    time: text(durationWords(row.startedAt, row.endedAt) ?? ""),
     cost: number(row.costUsd, "USD"),
   },
 });
+
+const TASKS: readonly Column[] = [
+  { id: "task", label: "Task", type: "text" },
+  { id: "slug", label: "Name", type: "text", size: "medium" },
+  { id: "pinned", label: "Pinned to", type: "text" },
+  { id: "proof", label: "Proof", type: "text", size: "medium" },
+];
+
+/** `owner/name @ 3f2a9c1`; a task with no repository starts from an empty folder. */
+const pinnedOf = (refs: SuiteData["tasks"][number]["refs"]) =>
+  refs.length === 0
+    ? "an empty folder"
+    : refs
+        .map(
+          ({ repository, commit }) => `${repository} @ ${commit.slice(0, 7)}`,
+        )
+        .join(", ");
+
+const CONFIGURATIONS: readonly Column[] = [
+  { id: "name", label: "Configuration", type: "text" },
+  { id: "harness", label: "Harness", type: "text", size: "medium" },
+  { id: "model", label: "Model", type: "text", size: "medium" },
+  { id: "worker", label: "Worker", type: "text", size: "medium" },
+];
+
+type Configuration = SuiteData["configurations"][number];
+
+/** Of each override of a configuration one thing, side by side; a dash where none names it. */
+const partsOf = (
+  { parts = [] }: Configuration,
+  of: "worker" | "harness" | "model",
+) => parts.flatMap((part) => part[of] ?? []).join(", ");
+
+/** A suite the page can show: one the files declare, or one only a run's report names. */
+interface Shown {
+  readonly slug: string;
+  readonly name: string;
+  readonly declared: SuiteData | undefined;
+}
+
+export function suitesOf({ suites = [], runs }: BenchmarksData): Shown[] {
+  const declared = suites.map((suite) => ({
+    slug: suite.slug,
+    name: suite.name,
+    declared: suite,
+  }));
+  const known = new Set(declared.map(({ slug }) => slug));
+  const only = new Map<string, Shown>();
+  for (const { suiteSlug, suite } of runs)
+    if (suiteSlug !== undefined && !known.has(suiteSlug))
+      only.set(suiteSlug, {
+        slug: suiteSlug,
+        name: suite,
+        declared: undefined,
+      });
+  return [...declared, ...only.values()];
+}
+
+const QUEUE =
+  "A benchmark is run from a terminal and listed here when it has ended. A cost is what the adapters reported: read it as a lower bound.";
 
 function Runs(props: {
   readonly factory: string;
@@ -117,148 +226,187 @@ function Runs(props: {
   if (runs.length === 0)
     return (
       <Empty
-        what="No benchmark has run in this factory yet."
-        next="A suite runs every configuration against the same tasks in a clean worktree, and each task's own checks decide a trial."
-        action={<Command command="ofs bench <suite>" />}
+        what="This suite has not been run yet."
+        next="A run takes every configuration through every task in a clean worktree, and each task's own checks decide a trial."
       />
     );
   return (
-    <Section
-      title="Runs"
-      look="list"
-      beside={<CountPill count={runs.length} label="runs" />}
-      action={<Facts look="note">newest first</Facts>}
-    >
+    <Card>
       <Table
         label="Benchmark runs"
         columns={RUNS}
         rows={runs.map((row) => runRow(factory, row))}
         pageSize={20}
       />
-    </Section>
+      <Hint
+        text="Succeeded: the run wrote its report. Failed: its report cannot be read."
+        detail="A run that is going on or was stopped is not listed: nothing records it."
+      />
+    </Card>
   );
 }
 
-const CONFIGURATIONS: readonly Column[] = [
-  { id: "name", label: "Configuration", type: "text", size: "medium" },
-  { id: "overrides", label: "What it overrides", type: "text" },
-];
-
-const TASKS: readonly Column[] = [
-  { id: "slug", label: "Task", type: "text", size: "medium" },
-  { id: "title", label: "What it asks", type: "text" },
-  { id: "checks", label: "Checks", type: "number", size: "small" },
-  { id: "from", label: "Starts from", type: "text" },
-];
-
-/** `owner/name @ 3f2a9c1`; a task with no repository starts from an empty folder. */
-const startOf = (refs: SuiteData["tasks"][number]["refs"]) =>
-  refs.length === 0
-    ? "an empty folder"
-    : refs
-        .map(({ repository, commit }) => `${repository} @ ${commit}`)
-        .join(", ");
-
-const Suite = ({ suite }: { readonly suite: SuiteData }) => (
-  <Section
-    title={suite.name}
-    look="thing"
-    under={
-      <Facts look="mono">
-        <Fact label={suite.slug} />
-        <Fact label={`measures ${suite.target}`} />
-      </Facts>
-    }
-  >
-    <Stack>
-      <Text text={suite.description ?? ""} />
-      <KeyValue
-        pairs={[
-          { label: "Judge's model", value: text(suite.judgeModel ?? "") },
-        ]}
-      />
+function Tasks({ suite }: { readonly suite: SuiteData | undefined }) {
+  if (suite === undefined) return <NoFiles />;
+  return (
+    <Card>
       <Table
-        label={`Configurations of ${suite.name}`}
-        columns={CONFIGURATIONS}
-        rows={suite.configurations.map(({ name, overrides }) => ({
-          id: name,
-          cells: { name: text(name), overrides: text(overrides) },
-        }))}
-        empty="This suite declares no configuration"
-      />
-      <Table
-        label={`Tasks of ${suite.name}`}
+        label="Tasks of the suite"
         columns={TASKS}
         rows={suite.tasks.map(({ slug, title, checks, refs }) => ({
           id: slug,
           cells: {
+            task: text(title),
             slug: text(slug),
-            title: text(title),
-            checks: number(checks),
-            from: text(startOf(refs)),
+            pinned: text(pinnedOf(refs)),
+            proof: text(
+              checks === 1 ? "1 check passes" : `${checks} checks pass`,
+            ),
           },
         }))}
         empty="This suite lists no task"
       />
-      <Command command={suite.command} />
-    </Stack>
-  </Section>
-);
+    </Card>
+  );
+}
 
-function Suites({ suites }: { readonly suites: BenchmarksData["suites"] }) {
-  if (suites === undefined)
-    return (
-      <Empty
-        what="The factory's files could not be read, so its suites are not shown."
-        next="The Blueprint says what is wrong with the files. The runs that ended are still listed."
-      />
-    );
-  if (suites.length === 0)
-    return (
-      <Empty
-        what="This factory declares no benchmark suite."
-        next="A suite is a folder of the factory, benchmarks/<name>/, with a suite.yaml and its tasks."
-      />
-    );
+function Config({ suite }: { readonly suite: SuiteData | undefined }) {
+  if (suite === undefined) return <NoFiles />;
   return (
-    <Stack>
-      {suites.map((suite) => (
-        <Suite key={suite.slug} suite={suite} />
-      ))}
+    <Stack gap="snug">
+      <Card>
+        <Table
+          label="Configurations of the suite"
+          columns={CONFIGURATIONS}
+          rows={suite.configurations.map((one) => ({
+            id: one.name,
+            cells: {
+              name: text(one.name),
+              harness: text(partsOf(one, "harness")),
+              model: text(partsOf(one, "model")),
+              worker: text(partsOf(one, "worker")),
+            },
+          }))}
+          empty="This suite declares no configuration: it runs the factory as it is"
+        />
+      </Card>
+      <Facts look="note">
+        Measures {suite.target}
+        {suite.judgeModel === undefined
+          ? ""
+          : `, judged by ${suite.judgeModel}`}
+        . Configurations live in benchmarks/{suite.slug}/suite.yaml.
+      </Facts>
     </Stack>
   );
 }
 
-function Lists(props: {
+const NoFiles = () => (
+  <Empty
+    what="The factory's files do not declare this suite, or could not be read."
+    next="The Blueprint says what is wrong with the files. The runs that ended are still listed."
+  />
+);
+
+function Chooser(props: {
+  readonly factory: string;
+  readonly suites: readonly Shown[];
+  readonly chosen: Shown;
+}) {
+  const { factory, suites, chosen } = props;
+  const go = useGo();
+  const at = suites.findIndex(({ slug }) => slug === chosen.slug) + 1;
+  return (
+    <Stack gap="small">
+      <Row gap="small">
+        <Facts look="note">Suite</Facts>
+        <Menu
+          label="Suite"
+          trigger={
+            <Button size="small">
+              {chosen.name}
+              <Icon name="open" />
+            </Button>
+          }
+          choices={suites.map(({ slug, name }) => ({
+            value: slug,
+            label: name,
+            detail: slug,
+          }))}
+          value={chosen.slug}
+          onChoose={(suite) => go(factory, "benchmarks", { suite })}
+        />
+        <Facts look="note">
+          {at} of {suites.length} {suites.length === 1 ? "suite" : "suites"}
+        </Facts>
+      </Row>
+      <Text look="lead" text={chosen.declared?.description ?? ""} />
+    </Stack>
+  );
+}
+
+function Suite(props: {
   readonly factory: string;
   readonly data: BenchmarksData;
+  readonly asked: string | null;
 }) {
-  const { factory, data } = props;
+  const { factory, data, asked } = props;
   const [tab, setTab] = useState("runs");
+  const suites = suitesOf(data);
+  const chosen = suites.find(({ slug }) => slug === asked) ?? suites[0];
+  if (chosen === undefined)
+    return (
+      <Empty
+        what="This factory declares no benchmark suite, and none has run."
+        next="A suite is a folder of the factory, benchmarks/<name>/, with a suite.yaml and its tasks."
+        action={<Command command="ofs bench <suite>" />}
+      />
+    );
+  // A report that cannot be read names no suite: it is listed with each, so that it is not lost.
+  const runs = data.runs.filter(
+    ({ suiteSlug }) => suiteSlug === undefined || suiteSlug === chosen.slug,
+  );
+  const suite = chosen.declared;
+  const counted = (word: string, count: number | undefined) =>
+    count === undefined ? word : `${word} ${count}`;
   return (
-    <Tabs
-      label="Parts of the benchmarks"
-      value={tab}
-      onChange={setTab}
-      items={[
-        {
-          value: "runs",
-          label: "Runs",
-          content: <Runs factory={factory} runs={data.runs} />,
-        },
-        {
-          value: "suites",
-          label: "Suites",
-          content: <Suites suites={data.suites} />,
-        },
-      ]}
-    />
+    <Stack>
+      <Chooser factory={factory} suites={suites} chosen={chosen} />
+      <Tabs
+        label="Parts of the suite"
+        value={tab}
+        onChange={setTab}
+        items={[
+          {
+            value: "runs",
+            label: counted("Runs", runs.length),
+            content: (
+              <Stack gap="snug">
+                <Hint text={QUEUE} />
+                <Runs factory={factory} runs={runs} />
+              </Stack>
+            ),
+          },
+          {
+            value: "tasks",
+            label: counted("Tasks", suite?.tasks.length),
+            content: <Tasks suite={suite} />,
+          },
+          {
+            value: "config",
+            label: counted("Config", suite?.configurations.length),
+            content: <Config suite={suite} />,
+          },
+        ]}
+      />
+    </Stack>
   );
 }
 
 export function Page({ factory }: PageProps) {
   const { ask } = useServices();
-  const asked = useSearch().get("run");
+  const search = useSearch();
+  const asked = search.get("run");
   const query = useQuery(benchmarksQuery(ask, factory, asked));
   const { data: known, isError, dataUpdatedAt } = query;
   if (known === undefined && isError)
@@ -272,7 +420,7 @@ export function Page({ factory }: PageProps) {
   if (known === undefined)
     return (
       <Content state={{ kind: "loading", label: "Loading the benchmarks" }}>
-        <Lists factory={factory} data={PLACEHOLDER} />
+        <Runs factory={factory} runs={PLACEHOLDER.runs} />
       </Content>
     );
   return (
@@ -284,7 +432,7 @@ export function Page({ factory }: PageProps) {
       }
     >
       {asked === null ? (
-        <Lists factory={factory} data={known} />
+        <Suite factory={factory} data={known} asked={search.get("suite")} />
       ) : (
         <RunResult factory={factory} asked={asked} data={known} />
       )}

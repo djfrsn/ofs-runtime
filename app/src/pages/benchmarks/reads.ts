@@ -14,6 +14,8 @@ const RunRow = z.object({
   factory: Factory,
   runId: z.string(),
   suite: z.string(),
+  // The suite's folder name. Absent from a server that does not say, and for a broken report.
+  suiteSlug: z.string().optional(),
   startedAt: z.string().optional(),
   configurations: z.number(),
   tasks: z.number(),
@@ -31,7 +33,20 @@ const Suite = z.object({
   target: z.string(),
   judgeModel: z.string().optional(),
   configurations: z.array(
-    z.object({ name: z.string(), overrides: z.string() }),
+    z.object({
+      name: z.string(),
+      overrides: z.string(),
+      // Each override apart. Absent from a server that gives the words only.
+      parts: z
+        .array(
+          z.object({
+            worker: z.string(),
+            harness: z.string().optional(),
+            model: z.string().optional(),
+          }),
+        )
+        .optional(),
+    }),
   ),
   tasks: z.array(
     z.object({
@@ -52,6 +67,8 @@ const Trial = z.object({
   durationMs: z.number().nullable(),
   costUsd: z.number().nullable(),
   judge: z.string().optional(),
+  // Whether the judge passed it; absent when it gave no verdict.
+  judgePassed: z.boolean().optional(),
 });
 
 const Configuration = z.object({

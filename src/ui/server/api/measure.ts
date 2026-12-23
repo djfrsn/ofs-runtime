@@ -308,6 +308,7 @@ function runRow(run: RunFile): BenchRunRowView {
     tasks: report.tasks.length,
     trials: report.trials.length,
   };
+  if (report.suite.slug !== undefined) row.suiteSlug = report.suite.slug;
   if (run.startedAt !== undefined) row.startedAt = run.startedAt;
   if (run.problem !== undefined) row.problem = run.problem;
   if (report.endedAt !== undefined) row.endedAt = report.endedAt;

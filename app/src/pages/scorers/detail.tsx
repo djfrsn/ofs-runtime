@@ -1,39 +1,40 @@
-/** One scorer: its numbers, its course, its agreement record, its latest verdicts, and its file. */
+/**
+ * One scorer, as the design's board has it: its numbers, its trend, its validation, the tasks it
+ * scored last and the proposals from them; and under Config what its file says.
+ */
 import { type ReactNode, useState } from "react";
-import { Button } from "../../kit/button.tsx";
-import { Card, Section } from "../../kit/card.tsx";
+import { Card, Divider, Section } from "../../kit/card.tsx";
 import { Chart } from "../../kit/chart.tsx";
-import { Command } from "../../kit/command.tsx";
 import { Empty } from "../../kit/data-state.tsx";
 import { Fact, Facts } from "../../kit/facts.tsx";
+import { timeText } from "../../kit/format.ts";
 import { Icon } from "../../kit/icon.tsx";
 import { KeyValue, type Pair } from "../../kit/key-value.tsx";
 import { Grid, Item, Row, Stack } from "../../kit/layout.tsx";
 import { Link } from "../../kit/link.tsx";
-import { Popover } from "../../kit/overlay.tsx";
-import { CountPill } from "../../kit/pill.tsx";
 import { Stat } from "../../kit/stat.tsx";
 import type { Column, TableRow } from "../../kit/table-order.ts";
 import { Table } from "../../kit/table.tsx";
 import { Tabs } from "../../kit/tabs.tsx";
-import { Text } from "../../kit/text.tsx";
+import { Hint, Text } from "../../kit/text.tsx";
 import { taskAddress } from "../../shell/address.ts";
+import { Off, percentOf } from "../measure/parts.tsx";
+import { placeOf, useNarrow } from "../measure/search.ts";
 import {
-  percentOf,
+  countedOf,
   ratesOf,
+  samplingWords,
+  scoredWords,
   targetWords,
-  TREND_WEEKS,
-  trendOf,
   weekName,
 } from "./figures.ts";
+import { Validation } from "./parts.tsx";
 import type {
   ConfigData,
   ScorerData,
   ScorersData,
   VerdictData,
 } from "./reads.ts";
-import { Validation } from "./parts.tsx";
-import { placeOf, useNarrow } from "./search.ts";
 
 const number = (value: number | null, unit?: string) =>
   unit === undefined
@@ -42,16 +43,14 @@ const number = (value: number | null, unit?: string) =>
 
 const text = (words: string) => ({ type: "text", text: words }) as const;
 
-const share = (value: number | null) =>
-  number(value === null ? null : percentOf(value), "%");
-
+/** The verdict has no score, time or cost of its own yet: those columns hold a dash. */
 const VERDICTS: readonly Column[] = [
-  { id: "task", label: "Task", type: "link", size: "small" },
+  { id: "task", label: "Task", type: "link" },
   { id: "result", label: "Result", type: "status", size: "small" },
-  { id: "label", label: "Label", type: "text", size: "small" },
-  { id: "target", label: "Scored", type: "text", size: "medium" },
-  { id: "reason", label: "The judge's reason", type: "text" },
-  { id: "at", label: "When", type: "time", size: "medium" },
+  { id: "score", label: "Score", type: "number", size: "small" },
+  { id: "label", label: "Classification", type: "text", size: "medium" },
+  { id: "time", label: "Run time", type: "number", size: "small" },
+  { id: "cost", label: "Cost", type: "number", size: "small" },
 ];
 
 const verdictRow = (factory: string, verdict: VerdictData): TableRow => ({
@@ -59,50 +58,51 @@ const verdictRow = (factory: string, verdict: VerdictData): TableRow => ({
   cells: {
     task: {
       type: "link",
-      text: verdict.taskId,
+      text: verdict.title ?? verdict.taskId,
       to: { kind: "inside", path: taskAddress(factory, verdict.taskId) },
     },
     result: verdict.passed
-      ? { type: "status", tone: "good", word: "Passed" }
-      : { type: "status", tone: "bad", word: "Failed" },
+      ? { type: "status", tone: "good", word: "Pass" }
+      : { type: "status", tone: "bad", word: "Fail" },
+    score: number(null),
     label: text(verdict.label),
-    target: text(verdict.target),
-    reason: text(verdict.reason),
-    at: { type: "time", at: verdict.at },
+    time: number(null),
+    cost: number(null),
   },
 });
 
 function Numbers({ scorer }: { readonly scorer: ScorerData }) {
   const narrow = useNarrow();
-  const { passRate, verdicts, passed, agreement } = scorer;
-  const trend = trendOf(scorer);
+  const { agreement } = scorer;
+  const counted = countedOf(scorer);
   return (
-    <Grid columns={narrow ? 2 : 4}>
+    <Grid columns={narrow ? 1 : 3}>
       <Item>
         <Card>
           <Stat
             label="Pass rate"
-            value={passRate === null ? null : percentOf(passRate)}
+            value={
+              counted.passRate === null ? null : percentOf(counted.passRate)
+            }
             unit="%"
-            {...(trend !== undefined && {
-              change: {
-                by: trend,
-                unit: "points",
-                against: `the ${TREND_WEEKS} weeks before`,
-              },
-            })}
+            note={scoredWords(counted)}
           />
         </Card>
       </Item>
       <Item>
         <Card>
-          <Stat label="Verdicts" value={verdicts} note={`${passed} passed`} />
+          <Stat
+            label="All-time scorer cost"
+            value={null}
+            notBuilt
+            note="What its observer cost is not counted yet"
+          />
         </Card>
       </Item>
       <Item>
         <Card>
           <Stat
-            label="Agreement with a person"
+            label="Agreement"
             value={
               agreement?.agreement == null
                 ? null
@@ -111,19 +111,9 @@ function Numbers({ scorer }: { readonly scorer: ScorerData }) {
             unit="%"
             note={
               agreement === undefined
-                ? "No agreement record yet"
-                : `Over ${agreement.n} labelled ${agreement.n === 1 ? "pair" : "pairs"}`
+                ? "No labels yet"
+                : `With you on ${agreement.n} labelled · ${scorer.validated ? "validated" : "unvalidated"}`
             }
-          />
-        </Card>
-      </Item>
-      <Item>
-        <Card>
-          <Stat
-            label="Scorer cost"
-            value={null}
-            notBuilt
-            note="What its judge cost is not counted yet"
           />
         </Card>
       </Item>
@@ -131,97 +121,192 @@ function Numbers({ scorer }: { readonly scorer: ScorerData }) {
   );
 }
 
-function Course({ scorer }: { readonly scorer: ScorerData }) {
+function Trend({ scorer }: { readonly scorer: ScorerData }) {
   const [shown, setShown] = useState("rate");
   const weekly = scorer.weekly ?? [];
   const drawn = weekly.some((week) => week.verdicts > 0);
   const chart = (
     <Chart
-      title="Pass rate by week"
+      title="Weekly pass rate"
       axis="Week from"
       unit="%"
       data={{
         kind: "line",
         categories: drawn ? weekly.map(({ from }) => weekName(from)) : [],
-        series: [{ label: scorer.slug, values: ratesOf(weekly) }],
+        series: [{ label: "Pass rate", values: ratesOf(weekly) }],
       }}
       empty="No verdict in the last 12 weeks"
     />
   );
   return (
-    <Card>
+    <Section
+      title="Trend"
+      look="list"
+      under={
+        <Facts look="note">
+          Weekly pass rate and the daily cost of running this scorer's observer
+        </Facts>
+      }
+    >
       <Tabs
-        label="What the chart shows"
+        label="What the trend is of"
         look="pill"
         value={shown}
         onChange={setShown}
         items={[
           { value: "rate", label: "Pass rate", content: chart },
-          // The cost of a judge's turns is not summed by scorer yet.
+          // The cost of an observer's turns is not summed by scorer yet.
           { value: "cost", label: "Daily cost", content: null, disabled: true },
         ]}
       />
-    </Card>
+    </Section>
   );
 }
 
-function agreementPairs({ agreement }: ScorerData): Pair[] {
+/** The record has one agreement over every label: these three of the design are not worked out. */
+const NOT_SPLIT = [
+  [
+    "On tasks it failed",
+    "The record does not tell failed tasks from passed ones",
+  ],
+  [
+    "On tasks it passed",
+    "The record does not tell passed tasks from failed ones",
+  ],
+  ["Same label twice", "No verdict is asked for a second time"],
+] as const;
+
+function recordFacts(scorer: ScorerData): string[] {
+  const { agreement, config } = scorer;
   if (agreement === undefined) return [];
-  const { n, minSamples, minAgreement, computedAt } = agreement;
+  const { n, kappa, minSamples, minAgreement, computedAt } = agreement;
   return [
-    { label: "Labelled pairs", value: number(n) },
-    { label: "Pairs it needs", value: number(minSamples) },
-    { label: "Agreement", value: share(agreement.agreement) },
-    { label: "Agreement it needs", value: share(minAgreement) },
-    { label: "Cohen's kappa", value: number(agreement.kappa) },
-    { label: "Computed", value: { type: "time", at: computedAt ?? null } },
-  ];
+    kappa === null ? "" : `Kappa ${kappa.toFixed(2)}`,
+    `${n} ${n === 1 ? "label" : "labels"}`,
+    minSamples === null || minAgreement === null
+      ? ""
+      : `Validated at ${minSamples} labels and ${percentOf(minAgreement)}% agreement`,
+    config === undefined
+      ? ""
+      : `Bound to rubric ${config.rubricDigest.slice(0, 6)}${config.model === undefined ? "" : ` and the judge model ${config.model}`}; changing either makes it stale`,
+    computedAt === undefined ? "" : `Computed ${timeText(computedAt)}`,
+  ].filter((fact) => fact !== "");
 }
 
-const validateCommand = (slug: string) =>
-  `ofs score agreement ${slug} --labels <file>`;
+function ValidationCard({ scorer }: { readonly scorer: ScorerData }) {
+  const narrow = useNarrow();
+  const { agreement } = scorer;
+  return (
+    <Section
+      title="Validation"
+      look="list"
+      action={
+        <Facts look="small">
+          <Fact
+            state={scorer.validated ? "ok" : "warn"}
+            label={scorer.validated ? "validated" : "unvalidated"}
+          />
+          {agreement?.agreement != null && (
+            <Fact label={`${percentOf(agreement.agreement)}% with you`} />
+          )}
+        </Facts>
+      }
+      under={
+        <Facts look="note">
+          Whether {scorer.slug} agrees with you, on the tasks you labelled
+          yourself.
+        </Facts>
+      }
+      foot={<Facts look="note">{scorer.state}</Facts>}
+      footLook="sentence"
+    >
+      <Stack gap="snug">
+        <Grid columns={narrow ? 1 : 3}>
+          {NOT_SPLIT.map(([label, why]) => (
+            <Item key={label}>
+              <Stat label={label} value={null} notBuilt note={why} />
+            </Item>
+          ))}
+        </Grid>
+        <Divider quiet />
+        {agreement === undefined ? (
+          <Facts look="note">No agreement record yet</Facts>
+        ) : (
+          <Facts look="note" between="wide">
+            {recordFacts(scorer).map((fact) => (
+              <Fact key={fact} label={fact} />
+            ))}
+          </Facts>
+        )}
+      </Stack>
+    </Section>
+  );
+}
 
-const Agreement = ({ scorer }: { readonly scorer: ScorerData }) => (
-  <Section
-    title="Agreement with a person's labels"
-    look="list"
-    beside={<Validation scorer={scorer} />}
-    action={
-      <Popover
-        title="Validate this scorer"
-        trigger={<Button size="small">How to validate</Button>}
-      >
-        <Text text="Label the tasks it scored yourself, in a file of task ids and labels. Then, in your terminal:" />
-        <Command command={validateCommand(scorer.slug)} />
-      </Popover>
-    }
-    foot={<Facts look="note">{scorer.state}</Facts>}
-    footLook="sentence"
-  >
-    <KeyValue
-      pairs={agreementPairs(scorer)}
-      empty="No agreement record yet: every verdict of this scorer is unvalidated."
-    />
-  </Section>
-);
-
-const Verdicts = (props: {
+function Scored(props: {
   readonly factory: string;
   readonly scorer: ScorerData;
-}) => (
-  <Section
-    title="Latest verdicts"
-    look="list"
-    beside={<CountPill count={props.scorer.last.length} label="shown" />}
-    action={<Facts look="note">the ten latest, newest first</Facts>}
-  >
+}) {
+  const { factory, scorer } = props;
+  const [shown, setShown] = useState("all");
+  const { last } = scorer;
+  const table = (verdicts: readonly VerdictData[]) => (
     <Table
-      label="Latest verdicts"
+      label="Scored tasks"
       columns={VERDICTS}
-      rows={props.scorer.last.map((verdict) =>
-        verdictRow(props.factory, verdict),
-      )}
-      empty="This scorer has given no verdict yet"
+      rows={verdicts.map((verdict) => verdictRow(factory, verdict))}
+      empty="This scorer has scored no such task yet"
+    />
+  );
+  const pass = last.filter((verdict) => verdict.passed);
+  const fail = last.filter((verdict) => !verdict.passed);
+  return (
+    <Section
+      title="Scored tasks"
+      look="list"
+      action={
+        <Off
+          text={`View all ${scorer.verdicts.toLocaleString("en-US")} (all time)`}
+          about="lists every task this scorer scored"
+        />
+      }
+      under={
+        <Facts look="note">
+          The {last.length} most recent verdicts of this scorer. Score, run time
+          and cost are not recorded with a verdict yet.
+        </Facts>
+      }
+    >
+      <Tabs
+        label="Which verdicts are shown"
+        look="pill"
+        value={shown}
+        onChange={setShown}
+        items={[
+          { value: "all", label: `All ${last.length}`, content: table(last) },
+          { value: "pass", label: `Pass ${pass.length}`, content: table(pass) },
+          { value: "fail", label: `Fail ${fail.length}`, content: table(fail) },
+          // No verdict says how sure its judge was.
+          { value: "flagged", label: "Flagged", content: null, disabled: true },
+        ]}
+      />
+    </Section>
+  );
+}
+
+const Proposals = ({ scorer }: { readonly scorer: ScorerData }) => (
+  <Section
+    title="Proposals from its failed tasks"
+    look="list"
+    under={
+      <Facts look="note">
+        What self-improvement proposed from the tasks {scorer.slug} failed.
+      </Facts>
+    }
+  >
+    <Hint
+      text="Not built yet"
+      detail="A proposal does not say which scorer's verdicts it came from."
     />
   </Section>
 );
@@ -236,16 +321,13 @@ const LABELS: readonly Column[] = [
 function configPairs(config: ConfigData): Pair[] {
   return [
     { label: "Scores", value: text(targetWords(config.target)) },
-    {
-      label: "Sampling",
-      value: text(`${config.samplingRate}% of the tasks that end`),
-    },
-    { label: "Judge's model", value: text(config.model ?? "") },
+    { label: "Sampling", value: text(`${config.samplingRate}% of tasks`) },
+    { label: "Observer's model", value: text(config.model ?? "") },
     { label: "Passes at a score of", value: number(config.passingScore) },
     {
       label: "Validated at",
       value: text(
-        `${config.minSamples} labelled pairs, ${percentOf(config.minAgreement)}% agreement`,
+        `${config.minSamples} labels, ${percentOf(config.minAgreement)}% agreement`,
       ),
     },
     { label: "Rubric digest", value: text(config.rubricDigest) },
@@ -253,10 +335,11 @@ function configPairs(config: ConfigData): Pair[] {
 }
 
 function Config(props: {
+  readonly slug: string;
   readonly config: ConfigData | undefined;
   readonly filesRead: boolean;
 }) {
-  const { config, filesRead } = props;
+  const { slug, config, filesRead } = props;
   if (config === undefined)
     return filesRead ? (
       <Empty
@@ -270,15 +353,30 @@ function Config(props: {
       />
     );
   return (
-    <Stack>
-      <Section title="How it scores" look="list">
+    <Section
+      title={`scorers/${slug}/scorer.md`}
+      look="list"
+      beside={
+        <Facts look="note">
+          <Fact label="Read-only" />
+        </Facts>
+      }
+      action={
+        <Off
+          text="Open in editor"
+          about="opens the scorer's file"
+          icon="outside"
+        />
+      }
+      under={
+        <Facts look="note">
+          What the file says, without its rubric: the text itself is not sent to
+          this page yet.
+        </Facts>
+      }
+    >
+      <Stack>
         <KeyValue pairs={configPairs(config)} />
-      </Section>
-      <Section
-        title="Labels"
-        look="list"
-        beside={<CountPill count={config.labels.length} label="labels" />}
-      >
         <Table
           label="Labels"
           columns={LABELS}
@@ -289,22 +387,38 @@ function Config(props: {
               score: number(score),
               passes:
                 score >= config.passingScore
-                  ? { type: "status", tone: "good", word: "Passed" }
-                  : { type: "status", tone: "bad", word: "Failed" },
+                  ? { type: "status", tone: "good", word: "Pass" }
+                  : { type: "status", tone: "bad", word: "Fail" },
               means: text(description),
             },
           }))}
         />
-      </Section>
-    </Stack>
+      </Stack>
+    </Section>
   );
 }
 
 const Back = ({ factory }: { readonly factory: string }): ReactNode => (
   <Row gap="small">
     <Icon name="previous" size="small" />
-    <Link text="All scorers" to={placeOf(factory, "scorers")} small />
+    <Link text="Scorers" to={placeOf(factory, "scorers")} small />
   </Row>
+);
+
+/** `scorers/quality/scorer.md · Observer <model> · Samples 20% of tasks at implement and review`. */
+const About = ({ scorer }: { readonly scorer: ScorerData }) => (
+  <Stack gap="small">
+    <Text text={scorer.config?.description ?? ""} />
+    <Facts look="mono">
+      <Fact label={`scorers/${scorer.slug}/scorer.md`} />
+      {scorer.config?.model !== undefined && (
+        <Fact label={`Observer ${scorer.config.model}`} />
+      )}
+      {scorer.config !== undefined && (
+        <Fact label={samplingWords(scorer.config, true)} />
+      )}
+    </Facts>
+  </Stack>
 );
 
 export function Detail(props: {
@@ -325,49 +439,52 @@ export function Detail(props: {
         />
       </Stack>
     );
-  const { config } = scorer;
   return (
     <Stack>
       <Back factory={factory} />
       <Section
-        title={scorer.name}
-        look="thing"
-        beside={<Validation scorer={scorer} />}
-        under={
-          <Facts look="mono">
-            <Fact label={scorer.slug} />
-            {config !== undefined && (
-              <Fact label={`scores ${targetWords(config.target)}`} />
-            )}
-          </Facts>
+        title={scorer.slug}
+        look="group"
+        beside={
+          <Row gap="small">
+            <Validation scorer={scorer} />
+            <Facts look="note">Custom</Facts>
+          </Row>
         }
+        under={<About scorer={scorer} />}
       >
-        <Text text={config?.description ?? ""} />
+        <Tabs
+          label="Parts of the scorer"
+          value={tab}
+          onChange={setTab}
+          items={[
+            {
+              value: "details",
+              label: "Details",
+              content: (
+                <Stack>
+                  <Numbers scorer={scorer} />
+                  <Trend scorer={scorer} />
+                  <ValidationCard scorer={scorer} />
+                  <Scored factory={factory} scorer={scorer} />
+                  <Proposals scorer={scorer} />
+                </Stack>
+              ),
+            },
+            {
+              value: "config",
+              label: "Config",
+              content: (
+                <Config
+                  slug={scorer.slug}
+                  config={scorer.config}
+                  filesRead={data.filesRead}
+                />
+              ),
+            },
+          ]}
+        />
       </Section>
-      <Numbers scorer={scorer} />
-      <Tabs
-        label="Parts of the scorer"
-        value={tab}
-        onChange={setTab}
-        items={[
-          {
-            value: "details",
-            label: "Details",
-            content: (
-              <Stack>
-                <Course scorer={scorer} />
-                <Agreement scorer={scorer} />
-                <Verdicts factory={factory} scorer={scorer} />
-              </Stack>
-            ),
-          },
-          {
-            value: "config",
-            label: "Config",
-            content: <Config config={config} filesRead={data.filesRead} />,
-          },
-        ]}
-      />
     </Stack>
   );
 }

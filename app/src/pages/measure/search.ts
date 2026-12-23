@@ -1,6 +1,9 @@
-/** What the address asks of the page after its path: `?run=<id>` opens one run. */
+/**
+ * What the Scorers and the Benchmarks pages share of the address: what it asks after its path
+ * (`?scorer=<slug>`, `?suite=<slug>`, `?run=<id>`), and the factory it is of.
+ */
 import { useMemo, useSyncExternalStore } from "react";
-import { type PageId, pageAddress } from "../../shell/address.ts";
+import { type PageId, pageAddress, readAddress } from "../../shell/address.ts";
 import { useServices } from "../../shell/services.ts";
 
 /** Stands for the control room's own origin while an address is read. */
@@ -38,3 +41,21 @@ function onResize(changed: () => void) {
 }
 
 export const useNarrow = () => useSyncExternalStore(onResize, isNarrow);
+
+/** The factory the address is of, for what stands beside the page's title; "" when it names none. */
+export function useFactory(): string {
+  const { addresses } = useServices();
+  const path = useSyncExternalStore(addresses.follow, addresses.current);
+  const place = readAddress(path);
+  return place.kind === "start" ? "" : (place.factory ?? "");
+}
+
+/** Goes to a page of the factory with something asked of it. */
+export function useGo() {
+  const { addresses } = useServices();
+  return (
+    factory: string,
+    page: PageId,
+    asked: Readonly<Record<string, string>>,
+  ) => addresses.go(placeOf(factory, page, asked).path);
+}

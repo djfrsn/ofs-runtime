@@ -63,6 +63,19 @@ function overridesText(
     .join("; ");
 }
 
+/** One override apart; a harness or a model it does not name is left out. */
+function partOf(
+  override: Suite["configurations"][number]["overrides"][number],
+) {
+  const { worker, model, harness } = override;
+  const part: { worker: string; harness?: string; model?: string } = { worker };
+  const type = harness?.["type"];
+  const of = model ?? harness?.["model"];
+  if (typeof type === "string") part.harness = type;
+  if (typeof of === "string") part.model = of;
+  return part;
+}
+
 function targetText(target: Suite["target"]): string {
   if (target.kind === "worker") return `worker ${target.worker}`;
   if (target.kind === "stage") return `stage ${target.stage}`;
@@ -77,6 +90,7 @@ function suiteView(suite: Suite): BenchSuiteView {
     configurations: suite.configurations.map(({ name, overrides }) => ({
       name,
       overrides: overridesText(overrides),
+      parts: overrides.map(partOf),
     })),
     tasks: suite.tasks.map(({ slug, title, checks, refs }) => ({
       slug,

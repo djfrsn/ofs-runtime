@@ -21,7 +21,12 @@ export const stepOf = (share: number) =>
 
 const percent = (share: number) => numberText(Math.round(share * 100), "%");
 
-function Cell(props: { readonly share: number | null }) {
+const decimal = (share: number) => share.toFixed(2);
+
+function Cell(props: {
+  readonly share: number | null;
+  readonly as: "percent" | "decimal";
+}) {
   const { share } = props;
   if (share === null)
     return (
@@ -32,7 +37,7 @@ function Cell(props: { readonly share: number | null }) {
     );
   return (
     <td className="ofs-heat-cell" data-step={stepOf(share)}>
-      {percent(share)}
+      {props.as === "decimal" ? decimal(share) : percent(share)}
     </td>
   );
 }
@@ -47,8 +52,10 @@ export function Heatmap(props: {
   readonly state?: DataState;
   /** Why there may be nothing to draw. */
   readonly empty?: string;
+  /** How a share is written: `84%`, or as a `decimal` of one, `0.84`. */
+  readonly as?: "percent" | "decimal";
 }) {
-  const { title, axis, columns, rows, state = READY } = props;
+  const { title, axis, columns, rows, state = READY, as = "percent" } = props;
   const ready = state.kind === "ready" && rows.length > 0 && columns.length > 0;
   return (
     <div className="ofs-heat" aria-busy={state.kind === "loading"}>
@@ -75,7 +82,7 @@ export function Heatmap(props: {
                     <span className="ofs-heat-name">{label}</span>
                   </th>
                   {columns.map((column, at) => (
-                    <Cell key={column} share={values[at] ?? null} />
+                    <Cell key={column} share={values[at] ?? null} as={as} />
                   ))}
                 </tr>
               ))}

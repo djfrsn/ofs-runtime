@@ -1185,6 +1185,8 @@ export interface BenchRunRowView {
   factory: FactoryRefView;
   runId: string;
   suite: string;
+  /** The suite's folder name, to tell a run of one suite from a run of another. */
+  suiteSlug?: string;
   startedAt?: string;
   configurations: number;
   tasks: number;
@@ -1204,7 +1206,12 @@ export interface BenchSuiteView {
   /** What it measures, in the words a run's `target` uses. */
   target: string;
   judgeModel?: string;
-  configurations: Array<{ name: string; overrides: string }>;
+  configurations: Array<{
+    name: string;
+    overrides: string;
+    /** Each override apart: the worker, and the harness and the model it gets, where it names one. */
+    parts?: Array<{ worker: string; harness?: string; model?: string }>;
+  }>;
   tasks: Array<{
     slug: string;
     title: string;

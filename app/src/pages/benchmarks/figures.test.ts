@@ -2,8 +2,11 @@
 import { expect, test } from "vitest";
 import {
   countsOf,
+  durationWords,
   heatRows,
+  judgeShare,
   passShare,
+  runsCsv,
   secondsBetween,
   trialsCsv,
 } from "./figures.ts";
@@ -176,4 +179,44 @@ test("why a report cannot be read is what the server said", () => {
   expect(benchmarksOf(answer, "shop-1", "b-one").runProblem).toBe(
     "the file is cut off",
   );
+});
+
+test("the judge's share counts only the trials it gave a verdict on", () => {
+  const judged = (judgePassed?: boolean) =>
+    trial(1, "pass", judgePassed === undefined ? {} : { judgePassed });
+  expect(judgeShare([judged(true), judged(false), judged()])).toBe(0.5);
+  expect(judgeShare([judged()])).toBeNull();
+  const cells = [
+    {
+      configuration: "careful",
+      task: "export",
+      trials: [judged(true), judged(true)],
+    },
+  ];
+  expect(heatRows(run({ cells }), judgeShare)).toEqual([
+    { label: "export", values: [1, null] },
+  ]);
+});
+
+test("how long a run took, in the words of a list", () => {
+  const from = "2026-01-01T00:00:00.000Z";
+  expect(durationWords(from, "2026-01-01T02:14:10.000Z")).toBe("2h 14m");
+  expect(durationWords(from, "2026-01-01T01:02:00.000Z")).toBe("1h 02m");
+  expect(durationWords(from, "2026-01-01T00:38:00.000Z")).toBe("38m");
+  expect(durationWords(from, "2026-01-01T00:00:12.000Z")).toBe("12s");
+  expect(durationWords(from, undefined)).toBeUndefined();
+  expect(durationWords("2026-01-02T00:00:00.000Z", from)).toBeUndefined();
+});
+
+test("the runs as a file: a broken report is failed, and what it lacks is empty", () => {
+  const rows = [
+    { ...row("shop-1", "b-one"), costUsd: 1.5, startedAt: "2026-01-01" },
+    { ...row("shop-1", "=b-two"), problem: "cut off", costUsd: null },
+  ];
+  expect(runsCsv(rows).split("\r\n")).toEqual([
+    "run,suite,status,started_at,ended_at,tasks,configurations,trials,cost_usd",
+    "b-one,Checkout,succeeded,2026-01-01,,1,1,1,1.5",
+    "'=b-two,Checkout,failed,,,1,1,1,",
+    "",
+  ]);
 });

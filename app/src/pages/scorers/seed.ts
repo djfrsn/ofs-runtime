@@ -23,6 +23,8 @@ const weeksOf = (
     verdicts,
     passed,
     passRate: verdicts === 0 ? null : passed / verdicts,
+    // A task in ten is scored twice: once for each of two workers.
+    tasks: verdicts - Math.floor(verdicts / 10),
   }));
 
 const RISING = weeksOf([
@@ -74,6 +76,14 @@ const FALLING = weeksOf([
 const sum = (weeks: readonly ScorerWeekView[], of: "verdicts" | "passed") =>
   weeks.reduce((total, week) => total + week[of], 0);
 
+const TITLES = [
+  "Keep the cart when the session ends",
+  "Checkout: raise the order limit for business accounts",
+  "Show the delivery estimate before payment",
+  "Gift message on the confirmation page",
+  "Retry a declined card once",
+];
+
 const verdict = (
   at: number,
   other: Partial<ScoreVerdictView> = {},
@@ -84,6 +94,7 @@ const verdict = (
   passed: true,
   reason: "The change does what the request asks, and its checks cover it.",
   at: minutesAgo(at * 95),
+  title: TITLES[at % TITLES.length] ?? "",
   ...other,
 });
 
@@ -199,6 +210,9 @@ const answer = (
   scorers: [...scorers, ELSEWHERE],
   runs: [],
   suites: [],
+  tasksScored: weeksOf(
+    RISING.map(() => [0, scorers.length === 0 ? 0 : 31]),
+  ).map(({ from, verdicts }) => ({ from, tasks: verdicts })),
   ...other,
 });
 
@@ -242,8 +256,10 @@ export const LONG_NAMES = answer([
 export const LONG_SLUG_ASKED = LONG_SLUG;
 
 /** A server of a version that says neither the weeks nor what the files say. */
-const bare = ({ weekly, config: _, ...row }: ScorerRowView): ScorerRowView =>
-  row;
+const bare = ({ weekly, config: _, ...row }: ScorerRowView): ScorerRowView => ({
+  ...row,
+  last: row.last.map(({ title: __, ...one }) => one),
+});
 
 export const FIELDS_ABSENT: MeasureResponse = {
   now: minutesAgo(0),

@@ -68,7 +68,9 @@ const trial = (
   ran: true,
   durationMs: ms + at * 7000,
   costUsd: cost,
-  judge: passed ? "pass, unvalidated" : "fail, unvalidated",
+  // The judge is harder to please than the checks on the last trial of a cell.
+  judge: passed && at < 2 ? "pass, unvalidated" : "fail, unvalidated",
+  judgePassed: passed && at < 2,
   ...(!passed && { reason: "the check unit-tests failed" }),
 });
 
@@ -151,6 +153,7 @@ const rowOf = (
   factory: run.factory,
   runId: run.runId,
   suite: run.suite.name,
+  suiteSlug: run.suite.slug,
   configurations: run.configurations.length,
   tasks: run.tasks.length,
   trials: run.cells.reduce((sum, cell) => sum + cell.trials.length, 0),
@@ -169,9 +172,16 @@ const SUITE: BenchSuiteView = {
     "Four changes to the checkout, each started from the commit before the change was made.",
   target: "worker implementer",
   judgeModel: "judge-large",
-  configurations: PLAN.map(({ name, model }) => ({
+  configurations: PLAN.map(({ name, model }, at) => ({
     name,
     overrides: `implementer: ${model}`,
+    parts: [
+      {
+        worker: "implementer",
+        model,
+        ...(at === 2 && { harness: "open-harness" }),
+      },
+    ],
   })),
   tasks: TASKS.map((task, at) => ({
     ...task,
@@ -341,7 +351,12 @@ const SEVEN_PLAN = Array.from({ length: 7 }, (_, at) => ({
 export const SEVEN = answer({ run: runOf("b-seven", SEVEN_PLAN) });
 
 /** A server of a version that says neither the suites nor when a run ended and what it cost. */
-const bareRow = ({ endedAt: _, costUsd: __, ...row }: BenchRunRowView) => row;
+const bareRow = ({
+  endedAt: _,
+  costUsd: __,
+  suiteSlug: ___,
+  ...row
+}: BenchRunRowView) => row;
 export const FIELDS_ABSENT: MeasureResponse = {
   now: minutesAgo(0),
   factories: [SHOP, DOCS],
