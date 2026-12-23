@@ -223,7 +223,7 @@ export const Action = () => (
   </Popover>
 );
 
-/** Under a factory's numbers: what each plugin's view of the factory says in one line. */
+/** In the line of a factory's costs, so the card is no higher for it: what each plugin's view of the factory says. */
 const summaryOf = (factory: string) => (
   <FactorySummaryPlace factory={factory} />
 );
@@ -271,7 +271,11 @@ export function Page() {
           }
         >
           <Awaited loading={loading} label="Loading the factories">
-            <FactoryCards data={data} hold={hold} under={summaryOf} />
+            <FactoryCards
+              data={data}
+              hold={hold}
+              {...(!loading && { under: summaryOf })}
+            />
           </Awaited>
         </Section>
       </Stack>

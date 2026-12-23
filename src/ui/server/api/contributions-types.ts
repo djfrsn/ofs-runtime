@@ -116,7 +116,7 @@ export const viewRow = z.strictObject({
   state: z.enum(["fresh", "stale", "unavailable", "refused"]),
   /** When its data was right, by the plugin's word. */
   at: time.exactOptional(),
-  view: z.custom<Checked>((given) => typeof given === "object").exactOptional(),
+  view: z.custom<Checked>().exactOptional(),
   /** Components it uses that this control room does not have. */
   missing: z.array(z.string()).exactOptional(),
   problems: z

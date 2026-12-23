@@ -10,23 +10,24 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { lazy, type ReactNode, Suspense, useMemo } from "react";
-import { numberText } from "../kit/format.ts";
-import { Chip } from "../kit/pill.tsx";
-import { Hint } from "../kit/text.tsx";
+import { numberText, timeText } from "../kit/format.ts";
+import { Row } from "../kit/layout.tsx";
+import { Badge, Chip, SourcePill } from "../kit/pill.tsx";
+import { StateWord } from "../kit/state-word.tsx";
+import { Hint, Text } from "../kit/text.tsx";
 import { useServices } from "../shell/services.ts";
 import {
   contributes,
   type ContributionsData,
   contributionsQuery,
+  lineOf,
   type Part,
   type SummaryData,
+  type ViewEntry,
 } from "./reads.ts";
 
 const Panels = lazy(async () => ({
   default: (await import("./slots.tsx")).Panels,
-}));
-const Summaries = lazy(async () => ({
-  default: (await import("./slots.tsx")).Summaries,
 }));
 const Observations = lazy(async () => ({
   default: (await import("./slots.tsx")).Observations,
@@ -73,6 +74,40 @@ const Unanswered = () => (
   />
 );
 
+/**
+ * What each view says in one line: its state in a word, its figures, and the plugin it is from. It
+ * is drawn with what every page has, so a place that shows only lines loads no renderer.
+ */
+export function Lines(props: { readonly views: readonly ViewEntry[] }) {
+  const lines = props.views.flatMap((entry) => {
+    const line = lineOf(entry);
+    return line === undefined ? [] : [{ entry, line }];
+  });
+  if (lines.length === 0) return null;
+  return (
+    <Row gap="medium">
+      {lines.map(({ entry, line }) => (
+        <Row key={entry.id} gap="small">
+          <StateWord tone={line.status.tone} word={line.status.word} />
+          {(line.statistics ?? []).map(({ label, value, unit }) => (
+            <Text
+              key={label}
+              text={`${label}: ${value === null ? "not recorded" : numberText(value, unit)}`}
+            />
+          ))}
+          {entry.state === "stale" && entry.at !== undefined && (
+            <>
+              <Badge text="Stale" />
+              <Text look="note" text={`as of ${timeText(entry.at)}`} />
+            </>
+          )}
+          <SourcePill source={entry.plugin} />
+        </Row>
+      ))}
+    </Row>
+  );
+}
+
 const of = (data: ContributionsData | undefined, attach: string) =>
   (data?.views ?? []).filter((view) => view.attach === attach);
 
@@ -83,12 +118,7 @@ export function TaskSummaryPlace(props: {
 }) {
   const { factory, task } = props;
   const views = of(usePart(factory, { kind: "task", task }).data, "task");
-  if (views.length === 0) return null;
-  return (
-    <Late>
-      <Summaries views={views} />
-    </Late>
-  );
+  return <Lines views={views} />;
 }
 
 /** Under what happened in a task: each of its views as a panel, then what plugins observed of it. */
@@ -115,12 +145,7 @@ export function TaskDetailPlace(props: {
 /** Where a factory is listed: what each of its views says in one line. */
 export function FactorySummaryPlace(props: { readonly factory: string }) {
   const views = of(useContributed(props.factory).data, "factory");
-  if (views.every(({ view }) => view === undefined)) return null;
-  return (
-    <Late>
-      <Summaries views={views} />
-    </Late>
-  );
+  return <Lines views={views} />;
 }
 
 /** In a factory's settings: each of its views as a panel. */

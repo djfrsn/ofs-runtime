@@ -125,7 +125,7 @@ export interface RecordFilter {
  * What a record is kept under, with its plugin and its kind, and the task it is about. A view is
  * kept once for each task it is of, and once when it is of none.
  */
-function placeOf(record: PluginRecord): { id: string; task: string } {
+function placeOf(record: PluginRecord) {
   if (record.record === "observation")
     return { id: record.id, task: record.task };
   const { view, task } = record;

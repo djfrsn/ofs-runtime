@@ -15,7 +15,7 @@ import { SourcePill } from "../kit/pill.tsx";
 import { Heading, Hint } from "../kit/text.tsx";
 import { Timeline, type TimelineRow } from "../kit/timeline.tsx";
 import type { ViewData } from "../view/types.ts";
-import { View, type ViewState, ViewSummary } from "../view/view.tsx";
+import { View, type ViewState } from "../view/view.tsx";
 import type { ObservationData, ViewEntry } from "./reads.ts";
 
 type Level = 2 | 3 | 4;
@@ -114,18 +114,6 @@ export function Panels(props: {
       })}
     </Stack>
   );
-}
-
-/** What each view says in one line. A view without a summary, or one that is not drawn, says nothing. */
-export function Summaries(props: { readonly views: readonly ViewEntry[] }) {
-  const lines = props.views.flatMap((entry) => {
-    const found = drawn(entry);
-    if (!("view" in found) || found.view.summary === undefined) return [];
-    // A summary is drawn with its view's body or without it: the server sends the line alone.
-    const view = { ...found.view, body: [{ type: "divider" as const }] };
-    return [<ViewSummary key={entry.id} view={view} state={found.state} />];
-  });
-  return lines.length === 0 ? null : <Row gap="medium">{lines}</Row>;
 }
 
 const WORD = {

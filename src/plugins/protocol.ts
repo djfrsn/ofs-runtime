@@ -91,7 +91,7 @@ export interface ViewRecord {
 }
 
 /** What `checkView` of `src/app/view.ts` accepts. Its components are checked there, not typed here. */
-export interface ViewBody extends ViewDeclaration {
+interface ViewBody extends ViewDeclaration {
   readonly summary?: unknown;
   readonly body: readonly unknown[];
 }

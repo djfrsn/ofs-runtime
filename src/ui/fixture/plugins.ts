@@ -36,7 +36,7 @@ import type { RegisteredFactory } from "../../registry/config.js";
 import { FIXTURE_NOW, MARKUP_IMAGE, MARKUP_SCRIPT } from "./manifest.js";
 
 /** The ids of the fixture's plugins and of the views a test opens. */
-export const FIXTURE_PLUGINS = {
+const FIXTURE_PLUGINS = {
   checks: "example.checks",
   quiet: "example.quiet",
   broken: "example.broken",

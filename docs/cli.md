@@ -1821,7 +1821,9 @@ it was uninstalled without `--purge`, still has records in this factory. `--task
 task; with both, a record has to match both.
 
 Each record is one line: its time, the plugin's id, the task's id, the kind, the status, the text
-and, when it has one, the link. In a terminal the text is cut to what the width leaves it, but never
+and, when it has one, the link. A [view](plugins.md#what-a-plugin-may-answer) a plugin supplied is a
+line too: its time, the plugin's id, the task's id or `-`, then `view <id> on a <attach>` and its
+title. In a terminal the text is cut to what the width leaves it, but never
 to less than 20 cells (a wide character takes two); the link is not cut. When the output is not a terminal nothing is cut.
 Text, kind and link are the plugin's words: white space in the text becomes single spaces, and every
 other control or format character is shown as `�`, so none reaches the terminal.

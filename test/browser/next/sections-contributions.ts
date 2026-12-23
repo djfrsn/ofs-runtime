@@ -17,7 +17,6 @@ export const SECTIONS: DrawnSection[] = [
       "Every view of a factory, by id",
       "A page of a plugin, under the frame's title",
       "The line of each view",
-      "Observed by plugins",
       "Observed by plugins, older ones left out",
     ],
   },

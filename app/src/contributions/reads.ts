@@ -105,6 +105,32 @@ const Observation = z.object({
     .optional(),
 });
 
+/** The one line of a view: read by itself, so that a place which draws only lines loads no renderer. */
+const Line = z.object({
+  summary: z
+    .object({
+      status: z.object({ tone: Tone, word: z.string() }),
+      statistics: z
+        .array(
+          z.object({
+            label: z.string(),
+            value: z.number().nullable(),
+            unit: z.string().optional(),
+          }),
+        )
+        .optional(),
+    })
+    .optional(),
+});
+
+/** What a view says in one line; nothing for one without a summary, or one that is not drawn. */
+export function lineOf(entry: ViewEntry) {
+  if (entry.state === "refused" || entry.state === "unavailable")
+    return undefined;
+  const read = Line.safeParse(entry.view);
+  return read.success ? read.data.summary : undefined;
+}
+
 /** As the server gives it; what a newer server adds is left unread. */
 const Contributions = z.object({
   version: z.number(),

@@ -7,14 +7,27 @@ import {
   madeUpContributions,
   TASK,
 } from "../contributions/seed.ts";
-import { Observations, Panels, Summaries } from "../contributions/slots.tsx";
+import { Lines } from "../contributions/places.tsx";
+import { Observations, Panels } from "../contributions/slots.tsx";
 import type { BenchSection, BenchState } from "../workbench/bench.tsx";
 
 const ANSWERS = new Map(madeUpContributions("storefront"));
 const OF_TASK = [...ANSWERS].find(([path]) => path.includes(TASK))?.[1];
 
-const only = (state: string) =>
-  FACTORY_VIEWS.filter((view) => view.state === state);
+/** The views in one state, each under a title of this state's own: a page has one region of a name. */
+const only = (state: string, of = "") =>
+  FACTORY_VIEWS.filter((view) => view.state === state).map((view) => {
+    const title = `${view.title}${of}`;
+    return {
+      ...view,
+      title,
+      ...(view.view !== undefined && { view: { ...view.view, title } }),
+    };
+  });
+
+const ALL = ["fresh", "stale", "unavailable", "refused"].flatMap((state) =>
+  only(state, ", among the others"),
+);
 
 const STATES: readonly BenchState[] = [
   { name: "A view, drawn", draw: () => <Panels views={only("fresh")} /> },
@@ -32,19 +45,15 @@ const STATES: readonly BenchState[] = [
   },
   {
     name: "Every view of a factory, by id",
-    draw: () => <Panels views={FACTORY_VIEWS} level={3} />,
+    draw: () => <Panels views={ALL} level={3} />,
   },
   {
     name: "A page of a plugin, under the frame's title",
-    draw: () => <Panels views={only("fresh")} titled={false} />,
+    draw: () => <Panels views={only("fresh", ", as a page")} titled={false} />,
   },
   {
     name: "The line of each view",
-    draw: () => <Summaries views={FACTORY_VIEWS} />,
-  },
-  {
-    name: "Observed by plugins",
-    draw: () => <Observations rows={OF_TASK?.observations ?? []} left={0} />,
+    draw: () => <Lines views={FACTORY_VIEWS} />,
   },
   {
     name: "Observed by plugins, older ones left out",

@@ -208,6 +208,51 @@ function askedOf(url: URL): Asked {
   return { task, bodies, summaries: summaries !== undefined };
 }
 
+/** Whether a view that attaches so is asked for. */
+const wantedBy = (asked: Asked) => (attach: string) =>
+  asked.task !== undefined
+    ? attach === "task"
+    : asked.bodies === undefined || attach === asked.bodies;
+
+/** The views a failing plugin declared and never supplied: the place says who does not answer. */
+function unanswered(
+  enabled: ReadonlyMap<string, ContributedPlugin>,
+  seen: ReadonlySet<string>,
+  wanted: (attach: string) => boolean,
+): ContributedView[] {
+  const entries: ContributedView[] = [];
+  for (const plugin of enabled.values()) {
+    if (!failing(plugin)) continue;
+    for (const { id, attach, title } of plugin.enabled?.declares ?? [])
+      if (!seen.has(id) && wanted(attach) && attach !== "task")
+        entries.push({
+          plugin: plugin.id,
+          id,
+          attach,
+          title: cut(title),
+          state: "unavailable",
+        });
+  }
+  return entries;
+}
+
+/** One stored row as the entry of an answer; nothing for one that is not asked for. */
+function entryOf(
+  { plugin, record }: StoredRecord,
+  enabled: ReadonlyMap<string, ContributedPlugin>,
+  asked: Asked,
+): { entry: ContributedView; empty: boolean } | undefined {
+  if (!isView(record) || !wantedBy(asked)(String(record.view.attach)))
+    return undefined;
+  const body = asked.task !== undefined || asked.bodies !== undefined;
+  const entry = viewRow.parse(
+    viewOf(plugin, record, failing(enabled.get(plugin)), body),
+  );
+  // Empty means absent: a view with nothing in it has no place, and neither has its summary.
+  const empty = entry.state !== "refused" && isEmptyBody(checkedBody(record));
+  return { entry, empty };
+}
+
 /** The views to show, by id, within the limits; those of plugins that are not enabled are left. */
 function viewsOf(
   store: ExtensionStore | undefined,
@@ -221,49 +266,30 @@ function viewsOf(
   const stored = (
     store?.records({ task: asked.task ?? "", record: "view" }) ?? []
   ).filter(({ plugin }) => enabled.has(plugin));
-  const wanted = (attach: string) =>
-    asked.task !== undefined
-      ? attach === "task"
-      : asked.bodies === undefined || attach === asked.bodies;
   const entries: ContributedView[] = [];
   const seen = new Set<string>();
   let bytes = 0;
-  const body = asked.task !== undefined || asked.bodies !== undefined;
-  for (const { plugin, record } of stored) {
-    let entry: ContributedView;
+  for (const row of stored) {
+    let found: ReturnType<typeof entryOf>;
     try {
-      if (!isView(record) || !wanted(String(record.view.attach))) continue;
-      const stale = failing(enabled.get(plugin));
-      entry = viewRow.parse(viewOf(plugin, record, stale, body));
+      found = entryOf(row, enabled, asked);
     } catch {
       // A row that is no view at all: the plugin is named, and its other views are drawn.
-      if (!answer.failed.includes(plugin)) answer.failed.push(plugin);
+      if (!answer.failed.includes(row.plugin)) answer.failed.push(row.plugin);
       continue;
     }
-    seen.add(entry.id);
-    // Empty means absent: a view with nothing in it has no place, and neither has its summary.
-    if (entry.state !== "refused" && isEmptyBody(checkedBody(record))) continue;
-    const size = body ? JSON.stringify(entry.view ?? null).length : 0;
+    if (found === undefined) continue;
+    seen.add(found.entry.id);
+    if (found.empty) continue;
+    const size = JSON.stringify(found.entry.view ?? null).length;
     if (entries.length >= LIMITS.views || bytes + size > LIMITS.viewBytes) {
       answer.left.views += 1;
       continue;
     }
     bytes += size;
-    entries.push(entry);
+    entries.push(found.entry);
   }
-  // Declared, never supplied, and the plugin's deliveries fail: the place says who does not answer.
-  for (const plugin of enabled.values()) {
-    if (!failing(plugin)) continue;
-    for (const { id, attach, title } of plugin.enabled?.declares ?? [])
-      if (!seen.has(id) && wanted(attach) && attach !== "task")
-        entries.push({
-          plugin: plugin.id,
-          id,
-          attach,
-          title: cut(title),
-          state: "unavailable",
-        });
-  }
+  entries.push(...unanswered(enabled, seen, wantedBy(asked)));
   answer.views = entries.toSorted((a, b) => (a.id < b.id ? -1 : 1));
 }
 

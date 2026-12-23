@@ -38,8 +38,16 @@ An address with a part the settings do not have says so, with a link back.
   its end are drawn off, and no PIN or lock is drawn; then the delegates the machine config
   declares, each with what it may answer and accept, and the command a gate is answered with.
   *Autonomy*: drawn, off. *Improvement*: the factory's two thresholds (`x-ofs.improve`).
-- **Integrations.** *Plugins*, *CI* and *Notifications*: drawn, off, with the commands that
-  install and enable a plugin.
+- **Integrations.** *Plugins*: a card for each plugin enabled for the factory, as
+  `ofs plugin list` has it: its name, id and version, how its deliveries stand (Up to date,
+  Behind · retrying, Paused, Never synced, or Not started when it asks for more than was granted),
+  the last delivery that worked, the failures since, when it is tried next, and what it adds; a
+  warning when events were left out for it, and the command that puts a paused one right. Under
+  the cards: what the plugins add for the factory (their views of it), the plugins of the machine
+  that are not enabled here, and the records kept of plugins that are no longer installed. "Sync
+  now", "Disable on this factory" and the way to the machine's plugins are drawn off; installing,
+  enabling and disabling are commands to copy. The board's "Coverage" line and "to settle" link
+  are not drawn: the runtime records neither. *CI* and *Notifications*: drawn, off.
 - **App.** *Appearance*: the colour theme and the colour mode (below). *Tour*: drawn, off.
   *About*: the runtime's version and the runner.
 
@@ -47,7 +55,8 @@ Every control that would change the machine is drawn where the board has it, swi
 the tooltip "Not built yet": it shows what is so now where the server knows it (the number of
 tasks at once, where the factory is read from) and nothing that is made up where it does not.
 Where a command does the same, the page shows it to copy: `ofs doctor`, `ofs register`,
-`ofs answer`, `ofs plugin install`, `ofs plugin enable`, `ofs mcp` and `ofs ui --next --theme`.
+`ofs answer`, `ofs plugin install`, `ofs plugin enable`, `ofs plugin disable`,
+`ofs plugin doctor`, `ofs mcp` and `ofs ui --next --theme`.
 
 A machine config that cannot be used is said in the sections that read it; what is known without
 it (the runner, the version, the home, the agents' programs) is still shown.
