@@ -97,7 +97,6 @@ const Proposal = z.object({
   events: z.array(z.object({ eventId: z.string(), taskId: z.string() })),
   diff: z.string().optional(),
   diffCommand: z.string().optional(),
-  diffIn: z.string().optional(),
   recordFolder: z.string().optional(),
   bench: z.object({
     commands: z.array(z.string()),

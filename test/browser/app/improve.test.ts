@@ -151,9 +151,9 @@ async function expectOpenProposal(w: Watched): Promise<void> {
     /^#\/task\/t-[a-z0-9]+\/e-e-[a-z0-9]+$/,
   );
   // The record holds no diff, so the command to read it is there instead — and never run here.
-  expect(text).toMatch(/git diff [0-9a-f]{40}\.\.\.ofs\/improve-/);
-  // The exact bench commands, and the command that dismisses it, each with a copy button.
-  expect(text).toContain("ofs bench smoke --factory ");
+  expect(text).toContain(`ofs improve diff ${im().proposals.open}`);
+  // The command that compares it, and the command that dismisses it, each with a copy button.
+  expect(text).toContain(`ofs improve compare ${im().proposals.open}`);
   expect(text).toContain(
     `ofs improve dismiss ${im().proposals.open} --factory docs-site`,
   );
@@ -169,7 +169,7 @@ async function expectOpenProposal(w: Watched): Promise<void> {
   ).toBe(1);
   expect(
     await panel(w)
-      .getByRole("button", { name: /^Copy: ofs bench smoke --factory / })
+      .getByRole("button", { name: /^Copy: ofs improve compare p-/ })
       .count(),
   ).toBeGreaterThan(0);
 }
@@ -194,7 +194,7 @@ async function proposals(): Promise<void> {
     expect(text).toContain("Nothing was kept");
     expect(text).toContain("There is no diff to read");
     expect(text).not.toContain("ofs improve dismiss");
-    expect(text).not.toContain("git diff");
+    expect(text).not.toContain("ofs improve diff");
     // The open proposal is in the address, so it can be linked to: it opens on a fresh load.
     await open(
       s,
