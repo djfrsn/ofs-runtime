@@ -23,6 +23,8 @@ const FORBIDDEN = [
   "exec/gate-note-write.ts",
   "exec/gates.ts",
   "exec/interventions.ts",
+  // Writing a person's message to a running task (`ofs say`); reading them back is not here.
+  "exec/message-send.ts",
   // Accepting a change of a factory's files for a task (decision 257).
   "exec/factory-accept.ts",
   "runtime/accept-change.ts",
@@ -93,6 +95,9 @@ describe("import graph of the MCP server", () => {
     expect(fromAnswer).toContain("runtime/delegate.ts");
     expect(reach([join(SRC, "cli/report-error.ts")])).toContain(
       "exec/gates.ts",
+    );
+    expect(reach([join(SRC, "cli/commands/say.ts")])).toContain(
+      "exec/message-send.ts",
     );
     const fromGate = reach([join(SRC, "cli/commands/gate.ts")]);
     expect(fromGate).toContain("runtime/gate-note.ts");

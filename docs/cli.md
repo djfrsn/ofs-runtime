@@ -2112,3 +2112,36 @@ arrived.
 
 Every answer, cancel, retry, resolution and accept is in the event log with `by`, `channel`
 (`cli`) and `interactive` (whether it came from an interactive terminal).
+
+## Writing to a running task
+
+### `ofs say <task> [--to <worker>] <words> [--json]`
+
+Sends your words to an agent of a task that has not ended. Quote them as one argument; they reach
+the agent exactly as you typed them.
+
+```sh
+ofs say t-x7cw2p "Keep the old flag as well."
+ofs say X-search --to reviewer "The slow query is known; look at the rest."
+```
+
+- `<task>` is a task id, or a ticket key of the factory the current directory chooses.
+- `--to <worker>` names the worker. Without it the message goes to the worker of the agent stage
+  the task entered last. Before any agent stage was entered, `--to` is needed.
+- The command logs the message (`message.sent`) and returns. It does not run the task and stops
+  nothing. The words go out with that worker's next prompt. When that worker is in a turn of its
+  stage, the turn ends first, and the runtime then asks one more turn in the same visit before it
+  accepts the stage's result ([`execution.md`](execution.md#a-persons-message-to-a-running-task)).
+- A message to a worker that gets no further turn before the task ends is never delivered.
+  `ofs show` says so.
+- `--json` prints `id` (of the `message.sent` event), `at`, `task`, `to` and `sessionKey`.
+
+Only a person sends one, by the rules of [`ofs answer`](#a-person-ofs-answer-gate-choice): the
+command is refused inside an agent session and inside a coding agent, and without an interactive
+terminal unless `OFS_HUMAN_NON_INTERACTIVE=1`. There is no delegate for it, and the MCP server has no tool for it.
+It is also refused for a task that has ended, for blank words and for a worker the factory does not
+have. Every refusal exits with 2 and logs nothing.
+
+`ofs show <task>` prints the thread of each conversation a person wrote into: the messages word for
+word, each with whether it was delivered, and one line per turn with the start of the agent's
+reply. `ofs show --json` has the same as `thread`, which a task without messages does not have.

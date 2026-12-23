@@ -1,8 +1,8 @@
 /**
- * Acts for the human: answer a gate, cancel a task, retry a failed task, accept a change of a
- * factory's files for a task, start or dismiss a factory proposal (`ofs improve`, which spends
- * the allowance). Marking a failed task as finished by hand (`ofs resolve`) acts for the human
- * too and lives in `resolve.ts`, which uses the guards below. Only the CLI and the acting folder
+ * Acts for the human: answer a gate, cancel a task, retry a failed task, write to a worker of a
+ * running task (`ofs say`), accept a change of a factory's files for a task, start or dismiss a
+ * factory proposal (`ofs improve`, which spends the allowance). Marking a failed task as finished
+ * by hand (`ofs resolve`) acts for the human too and lives in `resolve.ts`, which uses the guards below. Only the CLI and the acting folder
  * of the control room's server (`src/app/server/act/`) import this module; the read/start API
  * (`api.ts`) does not, so an agent-facing interface built on that API cannot reach these
  * functions.
@@ -28,6 +28,11 @@ import {
   retryTask as writeRetry,
   type Who,
 } from "../exec/interventions.js";
+import {
+  lastConversation,
+  writeMessage,
+  type WrittenMessage,
+} from "../exec/message-send.js";
 import { TERMINAL_STATUSES, type TaskRecord } from "../exec/store.js";
 import type { RegisteredFactory } from "../registry/config.js";
 import type { FinallyStep } from "../exec/finally-steps.js";
@@ -51,6 +56,7 @@ import {
   gateSummary,
   locateGate,
   locateTask,
+  LookupError,
   storedLabels,
   taskSummary,
   type GateSummary,
@@ -63,7 +69,7 @@ export { agentMarker, CODING_AGENT_MARKERS } from "./agent-marker.js";
 export class HumanOnlyError extends Error {
   constructor(action: string, why: string) {
     super(
-      `refusing to ${action}: ${why}. Only a person answers gates, cancels, retries or resolves tasks, accepts a changed factory, changes where one is read from or unregisters one with tasks, starts or dismisses factory proposals, and installs, links, enables, disables or uninstalls plugins; run the command in your own terminal.`,
+      `refusing to ${action}: ${why}. Only a person answers gates, cancels, retries or resolves tasks, writes to a running task, accepts a changed factory, changes where one is read from or unregisters one with tasks, starts or dismisses factory proposals, and installs, links, enables, disables or uninstalls plugins; run the command in your own terminal.`,
     );
   }
 }
@@ -186,6 +192,42 @@ export function retryTask(
   if (options.note !== undefined) who.note = options.note;
   writeRetry(store, taskId, who);
   return taskSummary(entry, store.getTask(taskId) ?? task, store);
+}
+
+/** A message sent to a task's worker, and the task. */
+export interface SentMessage extends WrittenMessage {
+  task: TaskSummary;
+}
+
+/**
+ * Sends a person's words to a worker of a running task (`ofs say`): `to`, or else the worker of
+ * the agent stage the task entered last. They go out with that worker's next prompt.
+ */
+export async function sendMessage(
+  runtime: Runtime,
+  named: string,
+  message: { to?: string; text: string },
+  who: HumanActor = {},
+): Promise<SentMessage> {
+  assertHuman(runtime, "write to a task");
+  const { entry, store, task } = locateTask(runtime, named);
+  const { to } = message;
+  // A worker that has not worked on the task yet is looked up in the factory's files, so that a
+  // misspelled name is refused instead of logged as a message nobody will ever get.
+  if (to !== undefined && lastConversation(store, task.id, to) === undefined) {
+    const source = await runtime.source(entry, task.id);
+    const { effective } = await runtime.prepare(entry, source);
+    const workers = Object.keys(effective.workers);
+    if (!workers.includes(to))
+      throw new LookupError(
+        `factory ${entry.name} has no worker ${JSON.stringify(to)}; its workers: ${workers.join(", ")}`,
+      );
+  }
+  const written = writeMessage(store, task.id, message, whoOf(runtime, who));
+  return {
+    ...written,
+    task: taskSummary(entry, store.getTask(task.id) ?? task, store),
+  };
 }
 
 /**
