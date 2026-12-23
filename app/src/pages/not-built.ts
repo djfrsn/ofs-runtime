@@ -17,6 +17,10 @@ export const NOT_BUILT = {
   inbox: present("Inbox"),
   tasks: present("Tasks"),
   blueprint: present("Map"),
+  automations: {
+    next: "The poll triggers of a factory are listed in your terminal.",
+    command: "ofs triggers",
+  },
   metrics: present("Numbers"),
   benchmarks: present("Measure"),
   scorers: present("Measure"),

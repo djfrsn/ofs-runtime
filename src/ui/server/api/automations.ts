@@ -235,10 +235,7 @@ function limitOf(text: string | null): number {
   if (text === null) return DEFAULT_LIMIT;
   const limit = Number(text);
   if (!/^\d+$/.test(text) || limit < 1 || limit > MOST_POLLS)
-    throw new HttpError(
-      400,
-      `limit is a whole number from 1 to ${MOST_POLLS}`,
-    );
+    throw new HttpError(400, `limit is a whole number from 1 to ${MOST_POLLS}`);
   return limit;
 }
 
@@ -251,8 +248,7 @@ async function one(
   const limit = limitOf(limitText);
   const { response, store, scrub } = await readAll(ctx, id);
   const automation = response.automations.find((a) => a.name === name);
-  if (automation === undefined)
-    throw new HttpError(404, "no such automation");
+  if (automation === undefined) throw new HttpError(404, "no such automation");
   const recent = store?.recentPolls(name, limit) ?? { polls: [], total: 0 };
   const { now, polling, factory, claimant } = response;
   const answer: AutomationPollsResponse = {

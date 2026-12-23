@@ -148,7 +148,9 @@ describe("GET /api/factory/<id>/automations", () => {
 
   it("is a 404 for a factory that is not registered", async () => {
     const { port } = await open();
-    expect((await http(port, "/api/factory/nope/automations")).status).toBe(404);
+    expect((await http(port, "/api/factory/nope/automations")).status).toBe(
+      404,
+    );
   });
 });
 
@@ -225,8 +227,12 @@ describe("GET /api/factory/<id>/automations/<name>", () => {
     expect(last?.reason).toHaveLength(1000);
     expect(last?.reason).toMatch(/^cannot read <factory>\/items\.jsonl x+…$/);
     expect(last?.output).toHaveLength(4000);
-    expect(last?.output).toMatch(/^…y+\nError: ENOENT <factory>\/items\.jsonl$/);
-    expect(last?.refused).toEqual([{ key: "a", reason: "no room in <factory>" }]);
+    expect(last?.output).toMatch(
+      /^…y+\nError: ENOENT <factory>\/items\.jsonl$/,
+    );
+    expect(last?.refused).toEqual([
+      { key: "a", reason: "no room in <factory>" },
+    ]);
     expect((await http(port, base)).body).not.toContain(dir);
   });
 });

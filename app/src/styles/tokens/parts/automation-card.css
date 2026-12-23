@@ -1,0 +1,15 @@
+/* Layer 3, for one part: what `kit/automation-card.css` alone uses. */
+:root {
+  --ofs-size-automation-tile: 40px;
+  --ofs-size-automation-tile-icon: 20px;
+  --ofs-size-automation-words: 360px;
+  --ofs-size-automation-rule: 24px;
+  --ofs-size-runner-line: 48px;
+  --ofs-size-runner-dot: 8px;
+  --ofs-size-runner-halo: 3px;
+  --ofs-size-runner-note: 200px;
+  --ofs-text-automation-name: 600 0.90625rem / 1.4 var(--ofs-font-sans); /* 14.5px */
+  --ofs-text-automation-fact: 400 0.78125rem / 1.5 var(--ofs-font-sans); /* 12.5px */
+  --ofs-text-automation-file: 400 0.75rem / 1.5 var(--ofs-font-mono);
+  --ofs-fade-automation-off: 0.86;
+}

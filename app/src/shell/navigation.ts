@@ -53,6 +53,7 @@ export const OWN_PAGES: readonly {
   { id: "inbox", label: "Inbox" },
   { id: "tasks", label: "Tasks" },
   { id: "blueprint", label: "Blueprint" },
+  { id: "automations", label: "Automations" },
   { id: "metrics", label: "Metrics" },
   { id: "benchmarks", label: "Benchmarks" },
   { id: "scorers", label: "Scorers" },
@@ -89,7 +90,12 @@ const BEFORE_VIEWS: readonly FactoryPage[] = [
   },
   { id: "blueprint", label: "Blueprint", icon: "blueprint", page: "blueprint" },
   { id: "workers", label: "Workers", icon: "workers" },
-  { id: "automations", label: "Automations", icon: "automations" },
+  {
+    id: "automations",
+    label: "Automations",
+    icon: "automations",
+    page: "automations",
+  },
   { id: "scorers", label: "Scorers", icon: "scorers", page: "scorers" },
   {
     id: "improvement",
