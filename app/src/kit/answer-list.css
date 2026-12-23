@@ -172,7 +172,10 @@
   white-space: pre-wrap;
 }
 
+/* As high and as wide as a finger needs, however short its words. */
 .ofs-answers-all {
+  min-width: var(--ofs-size-hit);
+  min-height: var(--ofs-size-hit);
   margin: 0;
   padding: var(--ofs-pad-answers-all);
   border: 0;
