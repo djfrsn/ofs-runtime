@@ -4,10 +4,11 @@ A plugin adds to the runtime from outside it: a program of its own, in its own p
 runtime starts when there is something for it and that is gone when it has answered. The design is
 [`design/plugins.md`](design/plugins.md); this document says what works today.
 
-**This is version 0 of the interface and its first part.** A plugin can be written, installed,
-enabled and checked. It is started by `ofs plugin doctor` and by nothing else: the host does not
-yet deliver events, run jobs or show views ([What is not built yet](#what-is-not-built-yet)). While
-the version is 0, any part of it may change.
+**This is version 0 of the interface and its first two parts.** A plugin can be written, installed,
+enabled and checked, it is [delivered the published events](#deliveries) it subscribed to, and the
+observations it answers with are kept. The host does not yet run jobs or show views
+([What is not built yet](#what-is-not-built-yet)). While the version is 0, any part of it may
+change.
 
 ## Trust
 
@@ -20,7 +21,9 @@ the version is 0, any part of it may change.
 - **A plugin is not sandboxed.** It runs as you, and can read and write what you can. Its permissions
   decide what it may declare to the host; they do not hold back the operating system. Enable only
   what you would run yourself.
-- No part of a task's path runs plugin code, so a plugin cannot slow, change or stop a task.
+- No part of a task's path runs plugin code, so a plugin cannot slow, change or stop a task. Events
+  reach a plugin after they are committed, from the runner and beside its tasks, and what a plugin
+  answers is a record the host keeps: there is no hook and no veto.
 
 ## Writing one
 
@@ -31,10 +34,14 @@ A plugin is a folder with a manifest, `ofs-plugin.json`, and a built entry point
 {
   "id": "example.hello",
   "name": "Hello",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "apiVersion": 0,
   "entrypoint": "./dist/index.mjs",
-  "permissions": ["tasks:delivery", "jobs:sync", "ui:contribute"]
+  "permissions": ["tasks:delivery", "storage:own", "jobs:sync", "ui:contribute"],
+  "events": [
+    { "type": "task.ended", "version": 1 },
+    { "type": "gate.opened", "version": 0, "experimental": true }
+  ]
 }
 ```
 
@@ -46,15 +53,43 @@ A plugin is a folder with a manifest, `ofs-plugin.json`, and a built entry point
 | `apiVersion` | The version of the interface it is written for: `0` |
 | `entrypoint` | A file inside the package, relative to the manifest |
 | `permissions` | A list from the table below; it may be empty |
+| `events` | Optional. The published events it subscribes to ([below](#subscribing-to-events)) |
 
-Every field is required and no other is accepted. A refusal names the field.
+Every field but `events` is required and no other is accepted. A refusal names the field.
 
 | Permission | Covers today |
 | --- | --- |
 | `tasks:delivery` | subscribing to events |
+| `storage:own` | answering a delivery with observations |
 | `jobs:sync` | declaring jobs |
 | `ui:contribute` | declaring views |
-| `storage:own`, `metrics:contribute`, `improve:contribute` | nothing yet |
+| `metrics:contribute`, `improve:contribute` | nothing yet |
+
+### Subscribing to events
+
+`events` names each [published event type](published-events.md) the plugin wants, with the version
+of its shape. Nothing else is ever delivered: not the runtime's own log, and no type or version
+the manifest does not name.
+
+| Field | Rule |
+| --- | --- |
+| `type` | A published type |
+| `version` | The version that type is published in now |
+| `experimental` | `true` for an [experimental](published-events.md#stability) type, and only for one |
+
+An experimental type may change or go in any release of `ofs`, with no new version and no notice.
+`"experimental": true` is the plugin's author saying that they know: the subscription is refused
+without it, and `install`, `enable` and `list` show it to the person who grants it.
+
+`install`, `link` and `enable` refuse, and say which line is wrong, when a type is not published,
+when its version is not the published one, when an experimental type lacks `"experimental": true`,
+when a stable one has it, when a type is named twice, and when `events` is not empty and
+`tasks:delivery` is not asked for. The same check runs before every start, so a plugin whose
+experimental type has changed or gone in a newer `ofs` is not started and
+[`doctor`](#finding-out-what-is-wrong) says why.
+
+What a person granted by `enable` is the subscription the manifest held then. A linked plugin whose
+manifest later names more is not started until it is enabled again.
 
 The entry point imports the SDK as `ofs-runtime/plugin-sdk`:
 
@@ -63,7 +98,15 @@ import { definePlugin } from "ofs-runtime/plugin-sdk";
 
 export default definePlugin({
   activate(ctx) {
-    ctx.events.subscribe("task.ended", (event) => console.error(event.type));
+    ctx.events.subscribe("task.ended", (event) => ({
+      record: "observation",
+      id: event.id,
+      task: event.task.id,
+      time: event.time,
+      kind: "hello.ended",
+      status: event.outcome === "completed" ? "good" : "warning",
+      text: `the task ${event.outcome}`,
+    }));
     ctx.jobs.register({ id: "greet", interval: "15m", run: () => {} });
     ctx.views.register({
       id: "example.hello/greeting",
@@ -77,14 +120,16 @@ export default definePlugin({
 
 - `activate` declares everything the plugin does, and may be `async`. `ctx.factory` is the factory it
   was started for (`id`, `name`) and `ctx.permissions` what was granted.
-- An event type is one of the [published events](published-events.md): `task.created`,
-  `task.delivered`, `task.ended` and `gate.answered`.
+- An event type is one the manifest's `events` name; another is refused when the plugin registers.
+  The handler gets the published event and may return an observation, a list of them, or nothing
+  ([What a plugin may answer](#what-a-plugin-may-answer)). It may be `async`. An event can be
+  delivered again, so a handler does the same when it sees one twice.
 - A job has an `id` and an `interval`: a whole number of minutes, hours or days (`15m`, `6h`, `1d`).
 - A view is declared with exactly four fields: `id`, which starts with the plugin's id and a `/`,
   `attach`, `title` and `components`. They mean what
   [`design/contributions.md`](design/contributions.md#a-view) says. Any other field, `summary` and
   the body included, is refused in this version.
-- The functions given for events and jobs are kept and not called yet.
+- The function given for a job is kept and not called yet.
 - Standard output belongs to the protocol. Write logs with `console.error`.
 
 **Bundle it into one file**, the SDK included, as the example's `build.mjs` does with esbuild
@@ -103,10 +148,10 @@ ofs plugin doctor example.hello
 | --- | --- |
 | `ofs plugin install <path>` | Copies the package into `$OFS_HOME/plugins` and records its manifest and a digest of its files. No script of the package is run. From a folder, `.git` and `node_modules` are left out; a link in it is refused. At most 10,000 files and 100 MiB. Nothing is fetched from a registry |
 | `ofs plugin link <folder>` | Uses the folder itself, for development: every start reads it as it then is. It is shown as a link and has no digest |
-| `ofs plugin list [--json]` | Every plugin: version, digest or linked folder, permissions, and the factories it is enabled for |
-| `ofs plugin enable <id> --factory <f>` | Lets the plugin run for one registered factory, on this machine, with the permissions its manifest asks for now. Running it again grants what the manifest then asks for |
+| `ofs plugin list [--json]` | Every plugin: version, digest or linked folder, permissions, the events it subscribes to, the factories it is enabled for, and for each how its deliveries stand |
+| `ofs plugin enable <id> --factory <f>` | Lets the plugin run for one registered factory, on this machine, with the permissions and the subscription its manifest asks for now. Running it again grants what the manifest then asks for, and lets a paused plugin be delivered events again |
 | `ofs plugin disable <id> --factory <f>` | Takes that back. The plugin stays installed |
-| `ofs plugin uninstall <id>` | Disables the plugin everywhere and removes the copy, or the link and not its folder. Data a plugin stored is kept; this version stores none yet |
+| `ofs plugin uninstall <id> [--purge]` | Disables the plugin everywhere and removes the copy, or the link and not its folder. The records it stored are kept, and so is how far it was delivered events, so installing it again goes on where it stopped. With `--purge` both are removed from every factory, for good; that also works for a plugin that was uninstalled before |
 
 An id is installed once: to put another version in place, uninstall the first and enable the new one
 again. A manifest for another `apiVersion` is refused.
@@ -122,12 +167,14 @@ for, one after the other, takes it through the three operations below and ends i
 
 ```console
 $ ofs plugin doctor
-example.hello 0.1.0  installed, digest matches
+example.hello 0.2.0  installed, digest matches
   work (work-1a2b3c4d): works
     started in: 48 ms
-    events: task.ended
+    events: task.ended, gate.opened
     jobs: greet every 15m
     views: example.hello/greeting on a task
+    deliveries: 12 events delivered, the last at 2026-12-22T09:30:00.412Z answered in 3 ms
+    waiting to be delivered: 0 events
 ```
 
 - `started in` is the time from starting the process to its declarations being accepted.
@@ -136,8 +183,105 @@ example.hello 0.1.0  installed, digest matches
 - A plugin is **not started**, and counts as failed, when the files of an installed copy have changed,
   when its manifest asks for more than was granted, or when the factory is no longer registered.
 - A plugin that is not enabled is listed and not started.
+- `deliveries` says how many events it was delivered, when the last delivery was answered and how
+  long the plugin took for it, and after a failure why and when the next try is. A plugin whose
+  deliveries are **paused** counts as failed. `waiting to be delivered` counts the events it
+  subscribed to that lie after its cursor, up to 1,000.
 
-Exit 0 when every enabled plugin works, 1 when one fails, 2 for an unknown id.
+Exit 0 when every enabled plugin works, 1 when one fails or is paused, 2 for an unknown id.
+
+## Deliveries
+
+A plugin is delivered the events it subscribed to by the runner (`ofs start`), for each factory it
+is enabled for. Without a runner nothing is delivered, and nothing is lost: the next runner goes on
+from where the last one stopped.
+
+- **After the commit, beside the task.** The runner looks at each factory's log between its own
+  steps, twice a second. When the log has grown it reads the published events that lie after the
+  plugin's cursor, starts the plugin, and hands them over with `events.deliver`. No task waits for
+  that: a task's steps and a delivery share nothing but the log, which the delivery only reads. A
+  task run by `ofs run` without a runner is delivered when a runner next starts.
+- **A plugin runs while there is something for it.** It is started for a delivery and ended when
+  nothing is left, so an event pays for a process start (see [What it costs](#what-it-costs)).
+- **In the order of the log.** Events come in the order of the factory's log, so those of one task
+  in the order they happened, at most 50 in one `events.deliver`, the next when the last was
+  answered.
+- **At least once.** The host keeps a cursor for each plugin and factory. It moves when the plugin
+  has answered and its records are stored, as one step. Whatever goes wrong before that (the plugin
+  crashes, the runner is stopped, the machine restarts) leaves the cursor where it was, and the
+  same events are delivered again. A plugin tells a repeat by the event's `id`.
+- **Nothing is held back in memory, and nothing is dropped.** What waits for a plugin is the log
+  itself. A plugin that was down, disabled or paused for a day or a year is caught up from its
+  cursor, 50 events at a time. A plugin enabled for the first time is delivered the factory's
+  events from the first.
+- **A failed delivery is tried again, and then paused.** A delivery fails when the plugin cannot
+  be started, does not answer within 10 seconds, ends, or answers with something that is not valid.
+  The same events are tried again after 1 second, then 2, 4 and 8, and after the fifth failure in a
+  row the plugin is **paused** for that factory: nothing more is delivered to it. The runner says
+  so once, and `ofs plugin list` and `doctor` say so for as long as it lasts, with the reason.
+  `ofs plugin enable <id> --factory <f>` lets it go on from its cursor. One plugin's failures hold
+  up no other plugin: each is delivered to by itself.
+- **A stopped runner ends the plugins it started.** What they had not answered stays due, and is
+  not counted as a failure.
+
+### What a plugin may answer
+
+A plugin answers `events.deliver` with `null`, `{}` or `{"records": [...]}`. Nothing else is
+accepted, and no answer changes a task. A record is one of the kinds of
+[the contribution contract](design/contributions.md#the-shape); **observations are the one kind
+built**.
+
+| Field of an observation | Rule |
+| --- | --- |
+| `record` | `"observation"` |
+| `id` | The plugin's own name for it, 1 to 200 characters. A record with the id of an earlier one of the same plugin replaces it, which is what makes a repeated delivery harmless |
+| `task` | The id of the task it is about: the task of an event of the same delivery |
+| `time` | When it happened at its source, ISO 8601 in UTC |
+| `kind` | A name in lower case, with dots and hyphens, at most 64 characters: `qa.returned` |
+| `status` | `neutral`, `good`, `warning`, `bad` or `pending` |
+| `text` | Plain text, at most 2,000 characters |
+| `link` | Optional. `{"kind": "outside", "url": …}` with an `http` or `https` address, or `{"kind": "inside", "path": …}` |
+
+At most 100 records in one answer, which is also held to the 1 MiB of a message. An observation
+needs the permission `storage:own`. An answer with one record that is not valid is refused whole
+and counts as a failed delivery, so the cursor never passes an answer the host did not keep.
+
+### The extension store
+
+What plugins answer is kept by the host in `$OFS_HOME/factories/<factory id>/extension.db`, beside
+the factory's task log and apart from it: no task reads it, and nothing a plugin hands over is
+written into a task's events. Every record carries the id of the plugin that supplied it and the
+time the host stored it. It is **record**, not working data: it is kept until a person removes it
+with `ofs plugin uninstall <id> --purge`.
+
+`readRecords(factoryId, { task, plugin })` in
+[`src/plugins/extension-store.ts`](../src/plugins/extension-store.ts) returns the records of a
+factory, of one task or of one plugin, by their own time. It starts no plugin, which is what a page
+needs: it shows what was stored also when the plugin is slow or gone. No command, route or page
+shows them yet.
+
+### What it costs
+
+Measured once on macOS (Node 24.18.1) at a load average of about 15, so read the differences and
+not the figures: the small factory of the tests, the scripted agent, a runner with a poll of 20 ms,
+9 tasks for each line, each line measured twice. Nothing in the gate rests on these numbers.
+
+| | A task, from the runner's first event to its gate (median) | `ofs start --drain`, whole (median) |
+| --- | --- | --- |
+| No plugin | 83 and 79 ms | 159 and 148 ms |
+| The example plugin, delivered 2 events | 83 and 78 ms | 199 and 180 ms |
+| A plugin that never answers, timeout set to 1 s | 67 and 78 ms | 1,054 and 1,055 ms |
+
+- **A task**: no difference that the measurement can show. Nothing of a delivery is on its path.
+- **The runner**: a look at a log that has not grown is one comparison (0.04 µs). When it has
+  grown, reading what is due for one plugin and finding nothing takes about 1.9 ms of the runner's
+  process, at most once for each poll of a factory. A delivery adds a process start, 30 to 40 ms
+  here, of which the example took 1 ms to answer; it runs beside the tasks.
+- **`ofs start --drain`** ends when the deliveries in flight have ended, so a plugin that does not
+  answer holds its end back by the timeout (10 seconds as shipped), once: a retry is not waited for.
+- **Disk**: one row for each plugin and factory, and one for each record a plugin answers with.
+- A runner on a machine without an enabled plugin loads nothing of the plugin host.
+
 
 ## The protocol
 
@@ -147,7 +291,8 @@ JSON-RPC 2.0 on standard input and output, one message in UTF-8 per line, withou
 | Operation | Direction | Parameters | Result |
 | --- | --- | --- | --- |
 | `initialize` | host to plugin | `apiVersion`; `factory` (`id`, `name`); `permissions`, those granted; `limits` (`messageBytes`, `requestMs`, `graceMs`) | `{"apiVersion": 0}` |
-| `register` | plugin to host, once, after `initialize` | `events`, a list of types; `jobs`, each with `id` and `interval`; `views`, each with `id`, `attach`, `title` and `components` | `null`, or an error that says what is wrong |
+| `register` | plugin to host, once, after `initialize` | `events`, a list of types, each one the manifest names; `jobs`, each with `id` and `interval`; `views`, each with `id`, `attach`, `title` and `components` | `null`, or an error that says what is wrong |
+| `events.deliver` | host to plugin, after `register` | `events`, a list of [published events](published-events.md) in the order of the log | `null`, or `records` ([above](#what-a-plugin-may-answer)) |
 | `shutdown` | host to plugin | none | anything; the plugin then exits with code 0 |
 
 The host starts the entry point with its own node, in the package's folder. An installed plugin must
@@ -186,14 +331,19 @@ $OFS_HOME/plugins/
   enabled/<id>/<factory id>.json       # one factory it is enabled for, and the permissions granted
   runs/<id>/<factory id>.json          # what it registered last, the time it took, its last error
   staging/                             # a plugin being installed or removed
+$OFS_HOME/factories/<factory id>/
+  extension.db                         # what plugins answered, and each plugin's cursor
 ```
 
-`ofs plugin uninstall` removes everything here that is the plugin's.
+`ofs plugin uninstall` removes everything under `plugins/` that is the plugin's, and with `--purge`
+its rows of every `extension.db`.
 
 ## What is not built yet
 
-- Delivering events: a subscription is checked and stored, and nothing is sent.
-- Running jobs, and storing what a plugin returns.
+- Measures and signals: the other two kinds of record of the contribution contract.
+- A command or a page that shows the records; `readRecords` is what they will read.
+- A plugin that stays running between deliveries.
+- Running jobs.
 - Showing views in the control room.
 - `update` and `rollback`, and installing from a registry.
 - Settings and credentials for a plugin, metrics, and signals for `ofs improve`.

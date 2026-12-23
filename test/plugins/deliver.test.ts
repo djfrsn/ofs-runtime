@@ -20,6 +20,9 @@ import { readRecords } from "../../src/plugins/extension-store.js";
 import { PUBLISHED_TYPES } from "../../src/published/events.js";
 import { readPublished } from "../../src/published/read.js";
 import { readConfig } from "../../src/registry/config.js";
+import { openRuntime } from "../../src/runtime/runtime.js";
+import { runStartLoop } from "../../src/runtime/start.js";
+import { gone, pidWritten } from "../helpers/pid-file.js";
 import {
   cli,
   fakeDrivers,
@@ -390,6 +393,57 @@ describe("deliveries", () => {
 /** Answers a delivery with one observation about its first event; `fields` replace its own. */
 const observation = (fields: string) =>
   `return { records: events.slice(0, 1).map((e) => ({ record: "observation", id: e.id, task: e.task.id, time: e.time, kind: "seen", status: "neutral", text: "seen", ${fields} })) };`;
+
+describe("a runner that is stopped", () => {
+  it("ends a plugin that has not answered, counts nothing against it and leaves the events due", async () => {
+    const at = await newHome();
+    const folder = temp("p");
+    const pid = join(folder, "pid");
+    // Never answers, and goes on when its input is closed: only a kill ends it.
+    const hangs = `writeFileSync(${JSON.stringify(pid)}, String(process.pid)); setInterval(() => undefined, 1000); return undefined;`;
+    writePlugin(folder, "example.hangs", plugin(hangs), FIELDS);
+    await at.ofs(["plugin", "link", folder]);
+    await at.ofs([
+      "plugin",
+      "enable",
+      "example.hangs",
+      "--factory",
+      "deliveries",
+    ]);
+    await at.ofs(["run", "some work", "--detach"]);
+
+    const runtime = openRuntime({
+      env: at.env,
+      pollMs: 10,
+      driverFactory: fakeDrivers().factory,
+    });
+    const stop = new AbortController();
+    const lines: string[] = [];
+    try {
+      const loop = runStartLoop(runtime, {
+        signal: stop.signal,
+        log: (line) => lines.push(line),
+        deliveries: { limits: { ...PLUGIN_LIMITS, graceMs: 200 } },
+      });
+      const started = await pidWritten(pid);
+      // The process's own signals stay the runner's: a plugin adds no handler to them.
+      expect(process.listenerCount("SIGINT")).toBe(0);
+      stop.abort();
+      await loop;
+      expect(await gone(started)).toBe(true);
+    } finally {
+      await runtime.close();
+    }
+    expect(lines.join("\n")).not.toContain("plugin");
+    expect((await deliveries(at))["example.hangs"]).toEqual({
+      delivered: 0,
+      failures: 0,
+    });
+    const doctor = await cli(["plugin", "doctor", "--json"], at);
+    // The task's creation, and its gate if the runner got that far.
+    expect(doctor.out).toMatch(/"waiting": [12]\b/);
+  });
+});
 
 describe("what a plugin answers", () => {
   const cases: [string, string, string[], string][] = [
