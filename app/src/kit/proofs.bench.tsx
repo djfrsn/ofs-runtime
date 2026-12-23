@@ -1,11 +1,12 @@
-import type { ReactNode } from "react";
 import type { BenchSection, BenchState } from "../workbench/bench.tsx";
 import {
-  DecisionRow,
-  EvidenceSection,
   IntegrityCard,
   IntegrityDifference,
   IntegrityFoot,
+} from "./integrity.tsx";
+import {
+  DecisionRow,
+  EvidenceSection,
   ProofFile,
   ProofFlag,
   ProofLine,
@@ -32,7 +33,9 @@ const runs = (
   </ProofRuns>
 );
 
-const foot = (count: string, children: ReactNode) => (
+type Listed = Parameters<typeof IntegrityFoot>[0]["children"];
+
+const foot = (count: string, children: Listed) => (
   <IntegrityFoot label="Last check:" count={count} command="ofs verify">
     {children}
   </IntegrityFoot>

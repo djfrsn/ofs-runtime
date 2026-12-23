@@ -8,7 +8,7 @@ import {
   IntegrityCard,
   IntegrityDifference,
   IntegrityFoot,
-} from "../../kit/proofs.tsx";
+} from "../../kit/integrity.tsx";
 import { useServices } from "../../shell/services.ts";
 import { verifyQuery } from "./evidence-reads.ts";
 import { integrityWords } from "./evidence-words.ts";

@@ -61,11 +61,26 @@ export function proofsNote(evidence: EvidenceData): string {
 const isBase = (run: ProofRunData) => run.label === "base";
 const isHead = (run: ProofRunData) => run.label === "head";
 
-/** A proof ran at the base and at the head: it shows the change made the difference. */
-export const redGreen = (evidence: EvidenceData) =>
-  provenOf(evidence).some(
-    ({ proof }) => proof.runs.some(isBase) && proof.runs.some(isHead),
+const passes = (run: ProofRunData) => run.exitCode === 0 && !run.timedOut;
+
+/**
+ * Every proof that ran at the base and at the head failed at the one and passes at the other, and
+ * there is such a proof: the change made the difference, and the card may say so of each.
+ */
+export function redGreen(evidence: EvidenceData): boolean {
+  const both = provenOf(evidence)
+    .map(({ proof }) => ({
+      base: proof.runs.find(isBase),
+      head: proof.runs.find(isHead),
+    }))
+    .flatMap(({ base, head }) =>
+      base === undefined || head === undefined ? [] : [{ base, head }],
+    );
+  return (
+    both.length > 0 &&
+    both.every(({ base, head }) => !passes(base) && passes(head))
   );
+}
 
 /** `38 ms` under a second, and then as every other time is said. */
 export const tookText = (ms: number) =>
@@ -84,7 +99,7 @@ interface RunWords {
 
 function endOf(run: ProofRunData): Pick<RunWords, "tone" | "word"> {
   if (run.timedOut) return { tone: "fail", word: "Timed out" };
-  if (run.exitCode === 0) return { tone: "ok", word: "Passes" };
+  if (passes(run)) return { tone: "ok", word: "Passes" };
   return { tone: "fail", word: "Fails" };
 }
 

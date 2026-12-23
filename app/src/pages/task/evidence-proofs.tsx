@@ -48,11 +48,13 @@ function Output(props: { readonly task: string; readonly run: ProofRunData }) {
     run.output.path,
     true,
   );
+  // A command that wrote nothing has no text to show, and the page says so.
+  const nothing = text === "";
   return (
     <ProofText
       label={`${run.label} · ${run.command}`}
-      text={text}
-      note={note}
+      text={nothing ? undefined : text}
+      note={nothing ? "It wrote nothing." : note}
     />
   );
 }
@@ -116,19 +118,21 @@ function Tamper(props: { readonly proof: ProofData }) {
   ));
 }
 
-const ICON = { screenshot: "eye", video: "play", human: "person" } as const;
-
-const iconOf = (type: string | null) =>
-  type === "screenshot" || type === "video" || type === "human"
-    ? ICON[type]
-    : "check";
+/** The mark of a row: how the proof stands, and for one that passed by a picture, what it is. */
+function iconOf({ status, type }: ProofData) {
+  if (status === "failed") return "cross";
+  if (status === "needs_human") return "person";
+  if (status !== "passed") return "clock";
+  if (type === "screenshot") return "eye";
+  return type === "video" ? "play" : "check";
+}
 
 function Proof(props: { readonly task: string; readonly one: Proven }) {
   const { task, one } = props;
   const { proof } = one;
   const status = statusWords(proof);
   return (
-    <ProofRow id={one.id} name={proofName(proof)} icon={iconOf(proof.type)}>
+    <ProofRow id={one.id} name={proofName(proof)} icon={iconOf(proof)}>
       <Runs task={task} one={one} />
       {status !== undefined && (
         <ProofLine tone={status.tone} pill={status.pill}>

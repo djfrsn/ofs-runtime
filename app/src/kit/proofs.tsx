@@ -1,8 +1,8 @@
 /**
  * The evidence of a task beyond its criteria: a section with its heading line, the card of the
  * proofs with a row for each (its runs, their output in place, a notice of a test that changed, a
- * file that was kept), a card of recorded decisions, and the card that says whether the task's
- * tables are what its log says.
+ * file that was kept), and a card of recorded decisions. The card that says whether the task's
+ * tables are what its log says is `integrity.tsx`.
  */
 import { type ReactNode, useId } from "react";
 import { Icon } from "./icon.tsx";
@@ -133,8 +133,10 @@ export const ProofText = (props: {
   <figure className="ofs-proofs-text">
     <figcaption>{props.label}</figcaption>
     {props.text !== undefined && (
-      // biome-ignore lint/a11y/noNoninteractiveTabindex: a long text scrolls, and the keyboard reaches it
-      <pre tabIndex={0}>{props.text}</pre>
+      // It scrolls by itself, so the keyboard reaches it.
+      <pre aria-label={props.label} tabIndex={0}>
+        {props.text}
+      </pre>
     )}
     {props.note !== undefined && <p>{props.note}</p>}
   </figure>
@@ -261,67 +263,5 @@ export const DecisionRow = (props: {
         </div>
       ))}
     </dl>
-  </li>
-);
-
-/**
- * Whether the task's tables are what its log says: a tile in the colour of the answer, the answer
- * with its pill, what was compared, and the button that compares again. `children` is its foot.
- */
-export const IntegrityCard = (props: {
-  readonly tone: ProofTone;
-  readonly title: string;
-  readonly pill?: string | undefined;
-  readonly text: string;
-  readonly action?: ReactNode;
-  readonly children?: ReactNode;
-}) => (
-  <div className="ofs-integrity" data-tone={props.tone}>
-    <div className="ofs-integrity-head">
-      <span className="ofs-integrity-tile">
-        <RecordIcon name={props.tone === "fail" ? "warning" : "security"} />
-      </span>
-      <div>
-        <p className="ofs-integrity-title">
-          <b>{props.title}</b>
-          {props.pill !== undefined && (
-            <ProofPill tone={props.tone} text={props.pill} />
-          )}
-        </p>
-        <p className="ofs-integrity-text">{props.text}</p>
-      </div>
-      {props.action}
-    </div>
-    {props.children}
-  </div>
-);
-
-/** The last comparison as a line that opens to what it found, and the command that does the same. */
-export const IntegrityFoot = (props: {
-  readonly label: string;
-  readonly count: string;
-  readonly command: string;
-  readonly children: ReactNode;
-}) => (
-  <details className="ofs-integrity-foot">
-    <summary>
-      <RecordIcon name="more" />
-      <span>
-        {props.label} <b>{props.count}</b>
-      </span>
-      <code>{props.command}</code>
-    </summary>
-    <div>{props.children}</div>
-  </details>
-);
-
-/** One difference the comparison found: its kind, and what differs. */
-export const IntegrityDifference = (props: {
-  readonly kind: string;
-  readonly text: string;
-}) => (
-  <li>
-    <code>{props.kind}</code>
-    {props.text}
   </li>
 );

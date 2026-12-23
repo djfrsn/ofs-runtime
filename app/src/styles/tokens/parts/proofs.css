@@ -15,6 +15,7 @@
   --ofs-pad-proofs-pill: 3px 9px;
   --ofs-size-proofs-dot: 6px;
   --ofs-pad-proofs-flag: 9px 12px 10px;
+  --ofs-pad-proofs-off: 0 10px;
   --ofs-pad-proofs-text: 10px 12px;
   --ofs-size-proofs-text-most: 240px;
   --ofs-size-proofs-tile: 262px;
@@ -23,14 +24,4 @@
   --ofs-pad-proofs-kind: 3px 9px;
   --ofs-pad-proofs-facts: 3px 0;
   --ofs-size-proofs-label: 96px;
-  --ofs-pad-integrity: 20px 16px;
-  --ofs-size-integrity-tile: 36px;
-  --ofs-radius-integrity-tile: 9px;
-  --ofs-size-integrity-icon: 18px;
-  --ofs-size-integrity-gap: 16px;
-  /* Two lines of what was compared: an answer of one line moves nothing. */
-  --ofs-size-integrity-text: 2lh;
-  --ofs-pad-integrity-foot: 8px 16px 10px;
-  --ofs-pad-integrity-list: 0 16px 14px 37px;
-  --ofs-size-integrity-chevron: 13px;
 }

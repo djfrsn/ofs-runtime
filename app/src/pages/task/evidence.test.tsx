@@ -115,6 +115,15 @@ test.each([
   expect(main()).toContain(words);
 });
 
+test("Red → green is said only where every test failed at the base and passes at the head", async () => {
+  await open("evidence-lacking");
+  // Its test passes at the base too.
+  expect(main()).not.toContain("Red → green");
+  cleanup();
+  await open("evidence-decisions");
+  expect(main()).not.toContain("Red → green");
+});
+
 test("a task under no proof plan says nothing of proofs, and one with no decision none of decisions", async () => {
   await open("evidence-decisions");
   expect(main()).not.toContain("Proofs");
