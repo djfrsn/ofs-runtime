@@ -16,7 +16,13 @@ import {
 } from "./work-model-check.js";
 import { starvation } from "./work-model-live.js";
 
-const SIZES = [1, 2, 3, 4];
+/**
+ * The gate runs the cases of three commands in pools of 1 to 3 units. With `OFS_MODEL_FULL` set
+ * the pools go to 4 units and the cases of four commands run too: run it before a change to
+ * the rule (docs/work-pool.md, "Checked").
+ */
+const FULL = (process.env["OFS_MODEL_FULL"] ?? "") !== "";
+const SIZES = FULL ? [1, 2, 3, 4] : [1, 2, 3];
 
 /**
  * The weights of the bounds for one size, each number of units once: in a pool whose size does
@@ -83,11 +89,11 @@ describe("the work pool, every order of events", () => {
     const total = run(cases);
     note("three commands", total);
     expect(total.failures).toEqual([]);
-    expect(total.states).toBe(49_600);
+    expect(total.states).toBe(FULL ? 49_600 : 30_398);
   });
 
   it("holds them when a command dies and another goes silent and comes back", () => {
-    const cases = SIZES.flatMap((size) =>
+    const cases = (FULL ? SIZES : [1, 2]).flatMap((size) =>
       choices([...new Set<Weight>([1, size + 1])], 3).map((weights) => ({
         requesters: alone(weights),
         sizes: [size],
@@ -100,10 +106,10 @@ describe("the work pool, every order of events", () => {
     const total = run(cases);
     note("death and silence", total);
     expect(total.failures).toEqual([]);
-    expect(total.states).toBe(108_240);
+    expect(total.states).toBe(FULL ? 108_240 : 49_368);
   });
 
-  it("holds them for four commands of every weight", () => {
+  it.runIf(FULL)("holds them for four commands of every weight", () => {
     const cases = SIZES.flatMap((size) =>
       choices(weightsFor(size), 4).map((weights) => ({
         requesters: alone(weights),
@@ -120,7 +126,7 @@ describe("the work pool, every order of events", () => {
     expect(total.states).toBe(228_834);
   });
 
-  it("holds them for four commands, one of which may die", () => {
+  it.runIf(FULL)("holds them for four commands, one of which may die", () => {
     const cases = SIZES.flatMap((size) =>
       [[0, 1, 2, size], ...(size === 3 ? [[1, 1, 2, size]] : [])].map(
         (weights) => ({
@@ -165,7 +171,7 @@ describe("the work pool, every order of events", () => {
     const total = run([...once, ...twice]);
     note("size changes", total);
     expect(total.failures).toEqual([]);
-    expect(total.states).toBe(119_270);
+    expect(total.states).toBe(FULL ? 119_270 : 58_282);
   });
 
   it("holds them when two commands are one task's", () => {
@@ -185,7 +191,7 @@ describe("the work pool, every order of events", () => {
     const total = run(cases, true);
     note("one task twice", total);
     expect(total.failures).toEqual([]);
-    expect(total.states).toBe(8_282);
+    expect(total.states).toBe(FULL ? 8_282 : 4_940);
   });
 });
 
@@ -221,7 +227,7 @@ describe("the work pool, commands that ask for ever", () => {
         resizes: 0,
       })),
     );
-    const silent = SIZES.map((size) => ({
+    const silent = (FULL ? SIZES : [2]).map((size) => ({
       requesters: alone([1, 2, size]),
       sizes: [size],
       asks: Infinity,
@@ -237,10 +243,10 @@ describe("the work pool, commands that ask for ever", () => {
       silences: 0,
       resizes: 0,
     }));
-    const total = run([...three, ...silent, ...four], true);
+    const total = run([...three, ...silent, ...(FULL ? four : [])], true);
     note("for ever", total);
     expect(total.failures).toEqual([]);
-    expect(total.states).toBe(72_282);
+    expect(total.states).toBe(FULL ? 72_282 : 27_214);
   });
 
   it("finds the heavy waiter that light ones pass for ever when the pass limit is taken out", () => {

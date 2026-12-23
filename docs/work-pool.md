@@ -125,15 +125,28 @@ This is exhaustive for the bounds in the table and randomised beyond them. It is
 for every size, and it does not cover the database: that each look is one transaction is taken
 as given.
 
-| Case (`test/runtime/work-model.test.ts`) | Bounds | States |
-| --- | --- | --- |
-| three commands | sizes 1 to 4; every choice of weights from 0, 1, 2 and the size; one ask each; one may die | 49,600 |
-| death and silence | sizes 1 to 4; three commands of weight 1 or more than the size; one may die, one may go silent | 108,240 |
-| four commands | sizes 1 to 4; every choice of weights from 0, 1, 2 and the size; one ask each | 228,834 |
-| four commands, a death | weights 0, 1, 2 and the size at sizes 1 to 4, and 1, 1, 2, 3 at size 3; one may die | 39,950 |
-| size changes | three commands and one change of size among 1 to 4; two commands, two changes and a death | 119,270 |
-| one task twice | three commands, two of one task, asking again for ever | 8,282 |
-| for ever | three commands of every weight asking again for ever, one may die; with a silence for weights 1, 2 and the size; four of weights 1, 1, 2 and the size | 72,282 |
+The suite runs the smaller bounds (the "gate" column: about a second, 170,202 states). The
+larger ones, 626,458 states in about four seconds on a fast machine and close to a minute on a
+slow one, run when asked. Run them before a change to the rule or to these functions:
+
+```sh
+OFS_MODEL_FULL=1 npx vitest run test/runtime/work-model.test.ts
+```
+
+| Case (`test/runtime/work-model.test.ts`) | Bounds, full | States, full | In the gate | States, gate |
+| --- | --- | --- | --- | --- |
+| three commands | sizes 1 to 4; every choice of weights from 0, 1, 2 and the size; one ask each; one may die | 49,600 | sizes 1 to 3 | 30,398 |
+| death and silence | sizes 1 to 4; three commands of weight 1 or more than the size; one may die, one may go silent | 108,240 | sizes 1 and 2 | 49,368 |
+| four commands | sizes 1 to 4; every choice of weights from 0, 1, 2 and the size; one ask each | 228,834 | not run | |
+| four commands, a death | weights 0, 1, 2 and the size at sizes 1 to 4, and 1, 1, 2, 3 at size 3; one may die | 39,950 | not run | |
+| size changes | three commands and one change of size among 1 to 4; two commands, two changes and a death | 119,270 | sizes 1 to 3 | 58,282 |
+| one task twice | three commands, two of one task, asking again for ever | 8,282 | sizes 1 to 3 | 4,940 |
+| for ever | three commands of every weight asking again for ever, one may die; with a silence for weights 1, 2 and the size; four of weights 1, 1, 2 and the size | 72,282 | sizes 1 to 3; the silence at size 2 only; no four commands | 27,214 |
+
+So the gate exhausts three commands in pools of up to 3 units, with a death, a silence (pools
+of up to 2), changes of size and the starvation check; only the full run exhausts four commands
+and pools of 4 units. Every fault the check found shows in the gate's bounds. The random walk
+and the learned-weight check below run in the gate in full.
 
 In a pool whose size does not change, the size, a weight above it and `all` are the same units;
 one case shows the three give the same states, and the others use one of them. A random walk
