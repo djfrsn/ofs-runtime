@@ -265,8 +265,15 @@ export const EVENTS: Listed[] = listed("implement", 0, [
 ]);
 
 /** Several hundred events of one visit: turns, requests and checks, over and over. */
+const LONG_FIRST: Made = [
+  "stage.started",
+  0,
+  { visit: 1, baseCommit: "9c41d07a55e1" },
+];
+const LONG_LAST: Made = ["stage.ended", 21 * MINUTE + 5, { visit: 1 }];
+
 export const LONG_EVENTS: Listed[] = listed("implement", 0, [
-  ["stage.started", 0, { visit: 1, baseCommit: "9c41d07a55e1" }] as Made,
+  LONG_FIRST,
   ...Array.from({ length: 86 }, (_, n): Made[] => [
     [
       "permission.decided",
@@ -297,5 +304,5 @@ export const LONG_EVENTS: Listed[] = listed("implement", 0, [
       },
     ],
   ]).flat(),
-  ["stage.ended", 21 * MINUTE + 5, { visit: 1 }] as Made,
+  LONG_LAST,
 ]);

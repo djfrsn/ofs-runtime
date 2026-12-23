@@ -12,6 +12,7 @@ import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { countAsked, kindsAsked } from "./activity.tsx";
 import type { ListedEventData } from "./depth-reads.ts";
+import type { Payload } from "./event-parts.ts";
 import {
   clockText,
   KNOWN_TYPES,
@@ -45,21 +46,26 @@ async function open(state: string) {
   return server;
 }
 
-const event = (type: string, payload: object = {}): ListedEventData =>
-  ({
-    id: "e-1",
-    seq: 1,
-    type,
-    time: "2026-01-15T09:46:10.000Z",
-    stage: "implement",
-    worker: "lifecycle-worker",
-    payload,
-  }) as ListedEventData;
+const event = (type: string, payload: Payload = {}): ListedEventData => ({
+  id: "e-1",
+  seq: 1,
+  type,
+  time: "2026-01-15T09:46:10.000Z",
+  stage: "implement",
+  worker: "lifecycle-worker",
+  kind: "other",
+  payload,
+});
+
+/** How many events are listed. */
+const rows = () =>
+  within(screen.getByRole("list", { name: /events/i })).getAllByRole("listitem")
+    .length;
 
 /** The words of a row as one text. */
-const said = (type: string, payload: object = {}) =>
+const said = (type: string, payload: Payload = {}) =>
   (rowOf(event(type, payload))?.words ?? [])
-    .map((word) => (typeof word === "string" ? word : Object.values(word)[0]))
+    .map((word) => Object.values(word)[0])
     .join(" ")
     .replace(/\s+/g, " ")
     .trim();
@@ -212,9 +218,8 @@ test("a visit in depth: its head, what it did, and every event of it", async () 
   expect(main.textContent).toContain("Passed after failing once");
   expect(main.textContent).toContain("1 denied · 23 allowed");
   expect(main.textContent).toContain("Session");
-  const rows = within(screen.getByRole("list", { name: /events/i }));
   const shown = EVENTS.filter(({ kind }) => kind !== "runtime");
-  expect(rows.getAllByRole("listitem")).toHaveLength(shown.length);
+  expect(rows()).toBe(shown.length);
   // The event of a kind nobody knows is a row like the others, with its type and what it carries.
   const unknown = document.getElementById("event-e-unknown1");
   expect(unknown?.textContent).toContain("x-review-bot.sampled");
@@ -270,10 +275,6 @@ test("a stage opened in place says what the task's own answer knows, then what t
 
 test("the events stay when the list is switched to all of the task's and back", async () => {
   await open("visit");
-  const rows = () =>
-    within(screen.getByRole("list", { name: /events/i })).getAllByRole(
-      "listitem",
-    ).length;
   const inVisit = rows();
   fireEvent.click(
     screen.getByRole("button", { name: "All events of this task" }),

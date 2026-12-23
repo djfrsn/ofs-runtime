@@ -1,6 +1,7 @@
 /** The words of the events of a task's course: the task, its factory and runner, stages, edges and gates. */
 import {
   type Say,
+  worded,
   failed,
   good,
   list,
@@ -23,7 +24,7 @@ const HOW = new Map([
   ["limit", "by a limit"],
 ]);
 
-export const SAYS_FLOW: Readonly<Record<string, Say>> = {
+export const SAYS_FLOW = {
   "task.created": (p) => ({
     ...plain(
       "play",
@@ -119,14 +120,13 @@ export const SAYS_FLOW: Readonly<Record<string, Say>> = {
       icon: look.icon,
       tone: "stage",
       hue: look.hue,
-      words: [
+      words: worded(
         "Stage ",
         stageOf(event),
         ` entered · visit ${num(p["visit"]) ?? 1}`,
-        ...(base === undefined
-          ? []
-          : [" · base ", { code: shortCommit(base) }]),
-      ],
+        base === undefined ? undefined : " · base ",
+        base === undefined ? undefined : { code: shortCommit(base) },
+      ),
     };
   },
   "stage.ended": (p, event) => {
@@ -251,4 +251,4 @@ export const SAYS_FLOW: Readonly<Record<string, Say>> = {
       { code: str(p["step"]) ?? "" },
       ` → ${str(p["status"]) ?? ""}`,
     ),
-};
+} satisfies Readonly<Record<string, Say>>;

@@ -15,7 +15,11 @@ import { VisitHead, VisitMain } from "../../kit/visit-head.tsx";
 import { useServices } from "../../shell/services.ts";
 import type { PageProps } from "../registry.ts";
 import { type Named, VisitActivity } from "./activity.tsx";
-import { visitOfQuery, visitQuery } from "./depth-reads.ts";
+import {
+  type VisitDepthData,
+  visitOfQuery,
+  visitQuery,
+} from "./depth-reads.ts";
 import { readTaskPlace, taskPlaceAddress, useTaskPlace } from "./place.ts";
 import { type BlueprintData, type TaskData, taskQuery } from "./reads.ts";
 import { stageLook } from "./stage-look.ts";
@@ -67,6 +71,84 @@ const BackToTask = ({ task }: { readonly task: TaskData }) => (
   />
 );
 
+type Depth = VisitDepthData | null | undefined;
+
+/** The head of a visit: its stage, how it ended, which visit it is, and what it took. */
+function HeadOfVisit(
+  props: Props & {
+    readonly visit: TaskData["stageVisits"][number];
+    readonly depth: Depth;
+    readonly end: StageEnd;
+  },
+) {
+  const { task, blueprint, now, visit, depth, end } = props;
+  const pill = PILL[end];
+  const stage = blueprint?.stages.find(({ name }) => name === visit.stage);
+  const most = depth?.maxVisits ?? stage?.maxVisits;
+  return (
+    <VisitHead
+      back={{
+        text: nameOf(task),
+        to: taskPlaceAddress(task.factory.id, task.id),
+      }}
+      name={visit.stage}
+      look={stageLook(visit.stage)}
+      state={
+        pill !== undefined && (
+          <StatusPill
+            state={pill[0]}
+            word={pill[1]}
+            mark="dot"
+            live={end === "run"}
+          />
+        )
+      }
+      of={`visit ${visitOf(visit.visit, most)}`}
+      summary={
+        visit.attempts?.findLast(({ summary }) => summary !== undefined)
+          ?.summary
+      }
+      worker={visit.worker}
+      facts={tookFacts(task, visit, now, end === "run")}
+    />
+  );
+}
+
+/** The head over the events of a task that are of no visit. */
+const HeadOfNone = ({ task }: { readonly task: TaskData }) => (
+  <VisitHead
+    back={{
+      text: nameOf(task),
+      to: taskPlaceAddress(task.factory.id, task.id),
+    }}
+    name="Before the first stage"
+    look={undefined}
+    state={false}
+    of="no visit"
+    summary={undefined}
+    worker={undefined}
+    facts={["The events of the task before any stage began"]}
+  />
+);
+
+/** What the visit did, or that this server does not say. Nothing while it is being read. */
+function Did(props: {
+  readonly factory: string;
+  readonly task: string;
+  readonly depth: Depth;
+}) {
+  if (props.depth === undefined) return null;
+  if (props.depth === null)
+    return (
+      <VisitCard label="What the visit did">
+        <VisitNote text="Not available: this server does not give a visit in depth. Its checks, requests, commits and turns are in the task's log." />
+      </VisitCard>
+    );
+  return (
+    <VisitDid factory={props.factory} task={props.task} depth={props.depth} />
+  );
+}
+
 /** The page of one visit; without `n`, of the events of the task that are of no visit. */
 function Visit(
   props: Props & {
@@ -96,8 +178,18 @@ function Visit(
   const depth = visit === undefined ? undefined : read.data;
   const end =
     n === undefined ? "idle" : (visitEnds(task, now)[n - 1] ?? "idle");
-  const pill = PILL[end];
-  const stage = blueprint?.stages.find(({ name }) => name === visit?.stage);
+  const activity = (
+    <VisitActivity
+      key={n ?? "none"}
+      factory={factory}
+      task={task.id}
+      n={n}
+      stage={visit?.stage}
+      depth={depth}
+      version={asked}
+      named={props.named}
+    />
+  );
   return (
     <Record
       side={
@@ -110,61 +202,25 @@ function Visit(
         />
       }
     >
-      <VisitMain>
-        <VisitHead
-          back={{
-            text: nameOf(task),
-            to: taskPlaceAddress(factory, task.id),
-          }}
-          name={visit?.stage ?? "Before the first stage"}
-          look={visit === undefined ? undefined : stageLook(visit.stage)}
-          state={
-            pill !== undefined && (
-              <StatusPill
-                state={pill[0]}
-                word={pill[1]}
-                mark="dot"
-                live={end === "run"}
-              />
-            )
-          }
-          of={
-            visit === undefined
-              ? "no visit"
-              : `visit ${visitOf(visit.visit, depth?.maxVisits ?? stage?.maxVisits)}`
-          }
-          summary={
-            visit?.attempts?.findLast(({ summary }) => summary !== undefined)
-              ?.summary
-          }
-          worker={visit?.worker}
-          facts={
-            visit === undefined
-              ? ["The events of the task before any stage began"]
-              : tookFacts(task, visit, now, end === "run")
-          }
-        />
-        {visit !== undefined && depth === null && (
-          <VisitCard label="What the visit did">
-            <VisitNote text="Not available: this server does not give a visit in depth. Its checks, requests, commits and turns are in the task's log." />
-          </VisitCard>
-        )}
-        {depth !== undefined && depth !== null && (
-          <VisitDid factory={factory} task={task.id} depth={depth} />
-        )}
-        {(visit === undefined || depth !== undefined) && (
-          <VisitActivity
-            key={n ?? "none"}
-            factory={factory}
-            task={task.id}
-            n={n}
-            stage={visit?.stage}
+      {visit === undefined ? (
+        <VisitMain>
+          <HeadOfNone task={task} />
+          {activity}
+        </VisitMain>
+      ) : (
+        <VisitMain>
+          <HeadOfVisit
+            task={task}
+            blueprint={blueprint}
+            now={now}
+            visit={visit}
             depth={depth}
-            version={asked}
-            named={props.named}
+            end={end}
           />
-        )}
-      </VisitMain>
+          <Did factory={factory} task={task.id} depth={depth} />
+          {depth !== undefined && activity}
+        </VisitMain>
+      )}
     </Record>
   );
 }

@@ -16,16 +16,17 @@ export {
   usageText,
 } from "./event-parts.ts";
 
-const SAYS: Readonly<Record<string, Say>> = { ...SAYS_FLOW, ...SAYS_WORK };
+const SAYS: ReadonlyMap<string, Say> = new Map(
+  Object.entries({ ...SAYS_FLOW, ...SAYS_WORK }),
+);
 
 /** The kinds of event the page has words for. */
-export const KNOWN_TYPES: readonly string[] = Object.keys(SAYS);
+export const KNOWN_TYPES: readonly string[] = [...SAYS.keys()];
 
 /** The row of an event, or nothing for an event of a kind the page does not know. */
 export function rowOf(event: ListedEventData): EventRow | undefined {
-  if (!Object.hasOwn(SAYS, event.type)) return undefined;
   try {
-    return SAYS[event.type]?.(obj(event.payload), event);
+    return SAYS.get(event.type)?.(obj(event.payload), event);
   } catch {
     // What it carries is not what its kind should: shown as sent, like a kind that is not known.
     return undefined;

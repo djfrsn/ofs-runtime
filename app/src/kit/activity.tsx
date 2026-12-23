@@ -103,7 +103,7 @@ export type ActivityTone = "plain" | "ok" | "fail" | "stage" | "unknown";
 
 /** A part of a row's words: an identifier, what stands out, what is said in passing. */
 export type Word =
-  | string
+  | { readonly text: string }
   | { readonly code: string }
   | { readonly strong: string }
   | { readonly quiet: string }
@@ -111,7 +111,7 @@ export type Word =
   | { readonly fail: string };
 
 const wordOf = (word: Word, at: number) => {
-  if (typeof word === "string") return word;
+  if ("text" in word) return word.text;
   if ("code" in word) return <code key={at}>{word.code}</code>;
   if ("strong" in word) return <b key={at}>{word.strong}</b>;
   if ("quiet" in word) return <q key={at}>{word.quiet}</q>;

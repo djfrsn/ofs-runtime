@@ -25,7 +25,7 @@ import { visitRows } from "./rows.ts";
 import { stageLook } from "./stage-look.ts";
 import { between, costText, durationText } from "./words.ts";
 
-const END: Readonly<Record<StageEnd, VisitEnd>> = {
+const END = {
   done: "done",
   fail: "fail",
   run: "run",
@@ -33,7 +33,7 @@ const END: Readonly<Record<StageEnd, VisitEnd>> = {
   held: "none",
   stopped: "none",
   idle: "none",
-};
+} satisfies Readonly<Record<StageEnd, VisitEnd>>;
 
 /** What became of each visit of the task, in their order. */
 export function visitEnds(task: TaskData, now: string): readonly StageEnd[] {
