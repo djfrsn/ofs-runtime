@@ -43,6 +43,23 @@ const GIT_IDENTITY = [
   "commit.gpgsign=false",
 ];
 
+/** What tests left open over a temporary folder, closed before any removal. */
+const holders: (() => Promise<void> | void)[] = [];
+
+/**
+ * Closes what a test left open over a temporary folder (a server, a store) before any such
+ * folder is removed, in whatever order the hooks of the test's files were registered: on Windows
+ * a folder cannot be removed while a file in it is open.
+ */
+export function closeBeforeRemoval(close: () => Promise<void> | void): void {
+  holders.push(close);
+}
+
+/** Closes everything given to `closeBeforeRemoval` since the last time; every removal does first. */
+export async function closeHolders(): Promise<void> {
+  for (const close of holders.splice(0)) await close();
+}
+
 /**
  * Temp directories removed after each test. Paths are real paths (macOS: /private/var/...).
  *
@@ -53,7 +70,8 @@ const GIT_IDENTITY = [
  */
 export function useTemp(): (prefix: string) => string {
   const made: string[] = [];
-  afterEach(() => {
+  afterEach(async () => {
+    await closeHolders();
     for (const dir of made.splice(0))
       rmSync(dir, {
         recursive: true,

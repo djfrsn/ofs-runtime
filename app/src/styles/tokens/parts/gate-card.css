@@ -15,6 +15,9 @@
   --ofs-pad-gate-answer: 0 18px;
   --ofs-pad-gate-back: 0 14px;
   --ofs-size-gate-back-gap: 7px;
+  /* A criterion as a row of the form: its room, and the column of its id. */
+  --ofs-pad-criterion: 8px 12px;
+  --ofs-size-criterion-id: 36px;
   /* The place of a reply, which nothing can be written in yet. */
   --ofs-pad-composer: 10px 12px;
   --ofs-radius-composer: 14px;

@@ -141,7 +141,7 @@ test("what is not built is drawn, switched off: no link, and it says so", async 
   expect(main()).toContain("SummaryNot built yet");
 });
 
-test("a cancelled task can be tried again, and is not marked resolved from its notice", async () => {
+test("a cancelled task has its board's retry, switched off, and is not marked resolved from its notice", async () => {
   await open("cancelled");
   expect(screen.getByRole("button", { name: /^Retry from/ })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Mark resolved" })).toBeNull();

@@ -55,12 +55,15 @@ const MEASURED = new Set([
   "layout.tsx",
   "long-rows.tsx",
   "metric-bars.tsx",
+  "metric-money.tsx",
+  "metric-table.tsx",
   "progress.tsx",
   "rows.tsx",
   "scatter.tsx",
   "table.tsx",
   "timeline.tsx",
   "trend.tsx",
+  "week-plot.tsx",
 ]);
 
 /** Each `var()` and each sum of them, from the inside out, as one word. */

@@ -4,13 +4,12 @@
  * proposal is shown as dismissed by that read and by nothing here.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Refused } from "../../../../src/app/act.ts";
 import {
   type DismissBody,
   DISMISS_PATH,
   Dismissed,
 } from "../../../../src/app/act-improve.ts";
-import { ActRefused, sessionQuery } from "../../data/acts.ts";
+import { ActRefused, sendAct, sessionQuery } from "../../data/acts.ts";
 import { useToast } from "../../kit/toast.tsx";
 import { useServices } from "../../shell/services.ts";
 import { shellWord } from "./words.ts";
@@ -39,14 +38,6 @@ export function dismissCommand(asked: {
   return words.join(" ");
 }
 
-async function refusalOf(reply: Response): Promise<ActRefused> {
-  const said = Refused.safeParse(await reply.json().catch(() => null));
-  const gone = reply.status === 404 || reply.status === 409;
-  return said.success
-    ? new ActRefused(said.data.error, said.data.command, gone)
-    : new ActRefused(`The server answered ${reply.status}.`);
-}
-
 export function useDismissal(factory: string, proposal: string): Dismissal {
   const { ask, send } = useServices();
   const client = useQueryClient();
@@ -58,25 +49,11 @@ export function useDismissal(factory: string, proposal: string): Dismissal {
       client.invalidateQueries({ queryKey: ["overview"] }),
     ]);
   const dismissal = useMutation({
-    mutationFn: async (body: DismissBody) => {
-      const post = (token: string) =>
-        send(DISMISS_PATH, token, body).catch(() => {
-          throw new ActRefused("The control room's server does not answer.");
-        });
-      const { token = "" } = await client.ensureQueryData(sessionQuery(ask));
-      let reply = await post(token);
-      // A server that was started again has another token: asked again, and sent once more.
-      if (reply.status === 403) {
-        const fresh = await client.fetchQuery({
-          ...sessionQuery(ask),
-          staleTime: 0,
-        });
-        if (fresh.token !== undefined && fresh.token !== token)
-          reply = await post(fresh.token);
-      }
-      if (!reply.ok) throw await refusalOf(reply);
-      return Dismissed.parse(await reply.json());
-    },
+    mutationFn: (body: DismissBody) =>
+      sendAct(
+        { ask, send, client },
+        { path: DISMISS_PATH, body, said: Dismissed },
+      ),
     // No event says that a proposal was dismissed: the page reads again itself.
     onSuccess: again,
     onError: (refused) => {

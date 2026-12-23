@@ -15,6 +15,12 @@ import {
   NotBuiltButton,
   OffButton,
 } from "../../kit/gate-card.tsx";
+import {
+  type CriteriaDraft,
+  CriteriaEdit,
+  changesIn,
+  NO_CHANGES,
+} from "../../kit/gate-criteria.tsx";
 import { QuietMark } from "../../kit/record.tsx";
 import { RecordIcon } from "../../kit/record-icon.tsx";
 import { type GateAnswer, useGateAnswer } from "./answer.ts";
@@ -65,6 +71,28 @@ function openOf({ rights }: GateAnswer, answers: readonly string[]) {
   return rights?.may === true ? (rights.choices ?? answers) : answers;
 }
 
+/**
+ * The criteria the chosen answer may change, as the server says (`GateRights.criteria`); undefined
+ * for an answer that may change none, and at a gate where no answer may.
+ */
+function criteriaWith({ rights }: GateAnswer, chosen: string) {
+  if (rights?.may !== true || rights.criteria === undefined) return undefined;
+  const { list, with: carrying } = rights.criteria;
+  return carrying === null || carrying.includes(chosen) ? list : undefined;
+}
+
+/** The single changes of a draft, as an answer carries them. */
+function editsOf(draft: CriteriaDraft) {
+  const changed = Object.entries(draft.changed)
+    .filter(([id]) => !draft.removed.includes(id))
+    .map(([id, text]) => ({ id, text }));
+  return {
+    ...(draft.removed.length > 0 && { removeCriteria: [...draft.removed] }),
+    ...(changed.length > 0 && { changeCriteria: changed }),
+    ...(draft.added.length > 0 && { addCriteria: [...draft.added] }),
+  };
+}
+
 export function AnswerForm(props: {
   readonly gate: OpenGateData;
   readonly task: TaskData;
@@ -78,6 +106,7 @@ export function AnswerForm(props: {
   const open = openOf(acting, answers);
   const [picked, setPicked] = useState("");
   const [note, setNote] = useState("");
+  const [draft, setDraft] = useState(NO_CHANGES);
   const chosen = open.includes(picked)
     ? picked
     : (answers.find((answer) => open.includes(answer)) ?? "");
@@ -86,10 +115,13 @@ export function AnswerForm(props: {
     answerCommands[Math.max(0, answers.indexOf(chosen))] ??
     `ofs answer ${gate.id}`;
   const cannot = rights?.may === false;
+  const criteria = criteriaWith(acting, chosen);
   const send = () =>
     acting.send({
       ...(answers.length > 0 && { choice: chosen }),
       ...(note.trim() !== "" && { text: note }),
+      // Changes made under one answer do not go with another that may carry none.
+      ...(criteria !== undefined && editsOf(draft)),
     });
   return (
     <>
@@ -115,6 +147,19 @@ export function AnswerForm(props: {
         placeholder="For example: ship it behind a flag."
         hint={cannot ? "It goes with the answer, as its text." : undefined}
       />
+      {criteria !== undefined && (
+        <CriteriaEdit
+          label="Acceptance criteria"
+          note={
+            changesIn(draft) === 0
+              ? `They stay as they are. A change goes with the answer ${chosen === "" ? "" : `${chosen} `}and is in force once it is taken.`
+              : `${changesIn(draft)} ${changesIn(draft) === 1 ? "change goes" : "changes go"} with the answer.`
+          }
+          list={criteria}
+          draft={draft}
+          onChange={setDraft}
+        />
+      )}
       <GateActions>
         <NotBuiltButton
           icon={<RecordIcon name="back" />}

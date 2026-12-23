@@ -15,11 +15,12 @@
 import { DELEGATE_BY } from "../exec/answerer.js";
 import type { Accepter } from "../exec/factory-accept.js";
 import type { RegisteredFactory } from "../registry/config.js";
-import { acceptRuleFor, type AcceptRule } from "../registry/delegates.js";
+import type { AcceptRule } from "../registry/delegates.js";
 import { acceptForTask, type AcceptedChange } from "./accept-change.js";
 import { delegateActor } from "./actor.js";
 import { agentMarker } from "./agent-marker.js";
 import { refuseInsideAgentSession, type DelegateActor } from "./delegate.js";
+import { acceptEntryOf } from "./delegate-rule.js";
 import { HumanOnlyError } from "./human.js";
 import { locateTask } from "./records.js";
 import type { Runtime } from "./runtime.js";
@@ -32,14 +33,9 @@ function allowingEntry(
   factory: RegisteredFactory,
   delegate: string,
 ): AcceptRule {
-  const mapping = runtime.config().delegates?.[delegate];
-  const rule = mapping && acceptRuleFor(mapping, factory);
-  if (rule !== undefined) return rule;
-  const name = JSON.stringify(delegate);
-  const missing =
-    mapping === undefined
-      ? `this machine declares no delegate ${name}`
-      : `delegate ${name} has no \`accept\` entry for factory ${factory.name}`;
+  const rule = acceptEntryOf(runtime, factory, delegate);
+  if (!("missing" in rule)) return rule;
+  const { missing } = rule;
   const marker = agentMarker(runtime.env);
   const where =
     marker === undefined
@@ -71,7 +67,7 @@ export async function acceptFactoryChangeAsDelegate(
     channel: actor.channel ?? "cli",
     delegate,
     rule: { factory: rule.factory },
-    actor: delegateActor(delegate),
+    actor: delegateActor(delegate, actor.via),
   };
   if (actor.interactive !== undefined) who.interactive = actor.interactive;
   return acceptForTask(runtime, found, who);

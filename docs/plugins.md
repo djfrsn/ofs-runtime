@@ -288,8 +288,8 @@ from where the last one stopped.
 
 A plugin answers `events.deliver` with `null`, `{}` or `{"records": [...]}`. Nothing else is
 accepted, and no answer changes a task. A record is one of the kinds of
-[the contribution contract](design/contributions.md#the-shape); **observations are the one kind
-built**.
+[the contribution contract](design/contributions.md#the-shape); **observations and views are the
+kinds built**.
 
 | Field of an observation | Rule |
 | --- | --- |
@@ -306,6 +306,20 @@ At most 100 records in one answer, which is also held to the 1 MiB of a message.
 needs the permission `storage:own`. An answer with one record that is not valid is refused whole
 and counts as a failed delivery, so the cursor never passes an answer the host did not keep.
 
+A view's body arrives the same way: as a record, in the answer to a delivery.
+
+| Field of a view record | Rule |
+| --- | --- |
+| `record` | `"view"` |
+| `view` | The whole view as [its schema](design/contributions.md#the-schema) has it: `id`, `attach`, `title`, `components`, an optional `summary`, and `body`. Its `id` and `attach` are those of a view the plugin declared in `plugin.register`. It is checked as `ofs view check` checks a file |
+| `task` | For a view that attaches to a task: the id of the task it is of, a task of an event of the same delivery. Not allowed on a view of a factory or a page |
+| `time` | When its data was right, ISO 8601 in UTC |
+
+It needs the permission `ui:contribute`. The host keeps one body for each view, and for a view of a
+task one for each task: a later one replaces it. An empty `body` is kept and shown nowhere, which
+is how a plugin takes a view back. The pages that show it never ask the plugin
+([What is built](design/contributions.md#what-is-built)).
+
 ### The extension store
 
 What plugins answer is kept by the host in `$OFS_HOME/factories/<factory id>/extension.db`, beside
@@ -317,8 +331,8 @@ with `ofs plugin uninstall <id> --purge`.
 `readRecords(factoryId, { task, plugin })` in
 [`src/plugins/extension-store.ts`](../src/plugins/extension-store.ts) returns the records of a
 factory, of one task or of one plugin, by their own time. It starts no plugin, which is what a page
-needs: it shows what was stored also when the plugin is slow or gone. No route or page shows
-them yet.
+needs: it shows what was stored also when the plugin is slow or gone. The control room reads them
+through `GET /api/contributions` ([What is built](design/contributions.md#what-is-built)).
 
 `ofs plugin records --factory <factory> [<plugin>] [--task <task>] [--limit <n>] [--json]` lists them,
 newest first, 50 unless `--limit` says otherwise ([`cli.md`](cli.md)). It starts no plugin and
@@ -410,9 +424,9 @@ its rows of every `extension.db`.
 ## What is not built yet
 
 - Measures and signals: the other two kinds of record of the contribution contract.
-- A page that shows the records; `readRecords` is what it will read.
 - A plugin that stays running between deliveries.
 - Running jobs.
-- Showing views in the control room.
+- A page of the plugins of the machine, and enabling, disabling or installing from the control
+  room: Factory settings lists them and shows the commands.
 - `update` and `rollback`, and installing from a registry.
 - Settings and credentials for a plugin, metrics, and signals for `ofs improve`.

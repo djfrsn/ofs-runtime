@@ -1,4 +1,6 @@
 /** The fixture's fixed times and markup strings, and the manifest it writes: which task and gate is which. */
+import type { FixturePlugins } from "./plugins.js";
+
 /** The fixture's clock: the last task runs on this day; "now" for the control room's tests. */
 export const FIXTURE_NOW = Date.parse("2026-03-08T15:00:00.000Z");
 export const DAY = 86_400_000;
@@ -71,6 +73,8 @@ export interface FixtureImprove {
 
 export interface FixtureManifest {
   home: string;
+  /** The ids of the synthetic plugins and of their views (`plugins.ts`). */
+  plugins: FixturePlugins;
   now: string;
   factories: Record<
     "storefront" | "docs" | "release",

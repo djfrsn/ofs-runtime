@@ -15,8 +15,8 @@ import {
 } from "./events.js";
 import {
   criteriaLimitRefusal,
+  criteriaRefusalAt,
   proposalAnswer,
-  reworkCriteriaRefusal,
 } from "./rework-criteria.js";
 import { ITERATE, RUN_TO_GATE, targetRefusal } from "./run-to.js";
 import { behindRefusal } from "./run-to-ahead.js";
@@ -142,10 +142,9 @@ function criteriaRule(
   const carries =
     input.criteria !== undefined || input.criteriaEdits !== undefined;
   const proposal = proposalAnswer(store, gate, choice, carries);
-  const refusal =
-    proposal === undefined && carries
-      ? reworkCriteriaRefusal(store, gate, choice)
-      : proposal?.refused;
+  const refusal = carries
+    ? criteriaRefusalAt(store, gate, choice)
+    : proposal?.refused;
   if (refusal !== undefined)
     throw new GateAnswerError("criteria-refused", refusal);
   return proposal?.approves?.criteria;

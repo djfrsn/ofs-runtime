@@ -1,0 +1,234 @@
+/**
+ * A person's commands for a task given by clicks, in a real browser on the real server over a
+ * scratch home: continuing and cancelling a held task, retrying and resolving a failed one, and a
+ * server that only reads. What was written is read from the task's log.
+ */
+import { join } from "node:path";
+import type { Page } from "playwright";
+import { chromium, type Browser } from "playwright";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { TASK_ACT_PATH } from "../../../src/app/act.js";
+import { AGENT, declare, PERSON, room } from "../../app/act-helpers.js";
+import { scratchTask, type Scratch } from "../../app/act-task-helpers.js";
+import { logOf } from "../../review/helpers.js";
+import { SHOTS } from "../helpers.js";
+
+/** The page as built (`npm run test:browser` builds first). */
+const PAGE = join(import.meta.dirname, "../../../dist/app/page");
+
+let browser: Browser;
+beforeAll(async () => {
+  const channel = process.env["OFS_UI_BROWSER"] ?? "chrome";
+  browser = await chromium.launch(channel === "chromium" ? {} : { channel });
+});
+afterAll(() => browser?.close());
+
+interface Opened {
+  page: Page;
+  /** Every request of the page that was not a GET: its method and path. */
+  changing: string[];
+  errors: string[];
+}
+
+/** The page of the task, on a control room a person started. */
+async function onTask(
+  s: Scratch,
+  body: (opened: Opened) => Promise<void>,
+  readOnly = false,
+  started: NodeJS.ProcessEnv = PERSON,
+): Promise<void> {
+  const r = await room(s.home, started, { webRoot: PAGE, readOnly });
+  const context = await browser.newContext({
+    viewport: { width: 1332, height: 1100 },
+  });
+  try {
+    const page = await context.newPage();
+    const changing: string[] = [];
+    const errors: string[] = [];
+    page.on("request", (request) => {
+      if (request.method() !== "GET")
+        changing.push(`${request.method()} ${new URL(request.url()).pathname}`);
+    });
+    page.on("console", (m) => {
+      if (m.type() === "error") errors.push(m.text());
+    });
+    page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+    await page.goto(`${r.origin}/#/task/${s.taskId}`);
+    await page.locator("main h1").waitFor();
+    await body({ page, changing, errors });
+  } finally {
+    await context.close();
+  }
+}
+
+/** A picture once what was coming in has come: a dialog, a card and a toast each fade in. */
+async function shot(page: Page, name: string) {
+  await page.evaluate(
+    "Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined))).then(() => true)",
+  );
+  await page.screenshot({ path: join(SHOTS, `next-act-task-${name}.png`) });
+}
+const main = (page: Page) => page.locator("main").innerText();
+const logged = async (s: Scratch, type: string) =>
+  (await logOf(s.home, s.taskId))
+    .filter((event) => event.type === type)
+    .map((event) => event.payload);
+const SAM = { kind: "person", name: "sam", via: "control-room" };
+const CONTINUE = "Continue on the new definition";
+
+describe("a person's commands for a task, by clicks", () => {
+  it("a held task goes on after one click, as the person who started the control room", async () => {
+    const s = await scratchTask("click-accept", "held");
+    await onTask(s, async ({ page, changing, errors }) => {
+      const go = page.getByRole("button", { name: CONTINUE });
+      await go.waitFor();
+      expect(await main(page)).not.toContain("ofs accept");
+      await shot(page, "held");
+      await go.click();
+      await go.waitFor({ state: "detached" });
+      expect(changing).toEqual([`POST ${TASK_ACT_PATH}/accept`]);
+      expect(errors).toEqual([]);
+      await shot(page, "accepted");
+    });
+    expect(await logged(s, "factory.accepted")).toEqual([
+      expect.objectContaining({ channel: "control-room", actor: SAM }),
+    ]);
+  });
+
+  it("cancelling asks first, and the task is cancelled only after the second click", async () => {
+    const s = await scratchTask("click-cancel", "held");
+    await onTask(s, async ({ page, changing }) => {
+      await page.getByRole("button", { name: "Cancel task" }).click();
+      const asked = page.getByRole("dialog", { name: "Cancel this task?" });
+      await asked.waitFor();
+      await shot(page, "cancel-asked");
+      expect(changing).toEqual([]);
+      await asked.getByRole("button", { name: "Cancel task" }).click();
+      await expect.poll(() => main(page)).toContain("Cancelled");
+      expect(changing).toEqual([`POST ${TASK_ACT_PATH}/cancel`]);
+      await shot(page, "cancelled");
+    });
+    expect(await logged(s, "task.cancelled")).toEqual([
+      expect.objectContaining({ channel: "control-room", actor: SAM }),
+    ]);
+  });
+
+  it("a task that waits at its gate is cancelled from the head of its page, after being asked", async () => {
+    const s = await scratchTask("click-cancel-gate", "gate");
+    await onTask(s, async ({ page, changing, errors }) => {
+      const cancel = page
+        .locator("main header")
+        .getByRole("button", { name: "Cancel task" });
+      await cancel.waitFor();
+      await shot(page, "head-cancel");
+      await cancel.click();
+      const asked = page.getByRole("dialog", { name: "Cancel this task?" });
+      await asked.waitFor();
+      expect(changing).toEqual([]);
+      await asked.getByRole("button", { name: "Cancel task" }).click();
+      await expect.poll(() => main(page)).toContain("Cancelled");
+      await cancel.waitFor({ state: "detached" });
+      expect(changing).toEqual([`POST ${TASK_ACT_PATH}/cancel`]);
+      expect(errors).toEqual([]);
+    });
+    expect(await logged(s, "task.cancelled")).toEqual([
+      expect.objectContaining({ channel: "control-room", actor: SAM }),
+    ]);
+  });
+
+  it("a delegate the config lets accept continues a held task by a click, and has the command where it may not cancel", async () => {
+    const s = await scratchTask("click-delegate", "held");
+    declare(s.home, { "foreman-bot": { accept: [{ factory: s.factory }] } });
+    await onTask(
+      s,
+      async ({ page, changing }) => {
+        await page.getByRole("button", { name: "Cancel task" }).click();
+        await expect
+          .poll(() => page.locator("body").innerText())
+          .toContain(`ofs cancel ${s.taskId}`);
+        expect(changing).toEqual([]);
+        await page.keyboard.press("Escape");
+        const go = page.getByRole("button", { name: CONTINUE });
+        await go.click();
+        await go.waitFor({ state: "detached" });
+        expect(changing).toEqual([`POST ${TASK_ACT_PATH}/accept`]);
+      },
+      false,
+      AGENT,
+    );
+    expect(await logged(s, "factory.accepted")).toEqual([
+      expect.objectContaining({
+        by: "delegate",
+        delegate: "foreman-bot",
+        actor: { kind: "delegate", name: "foreman-bot", via: "control-room" },
+      }),
+    ]);
+  });
+});
+
+describe("a failed task, and a server that only reads", () => {
+  it("a failed task is marked resolved with a note after being asked, and another is retried with one click", async () => {
+    const s = await scratchTask("click-resolve", "failed");
+    await onTask(s, async ({ page, changing, errors }) => {
+      await page.getByRole("button", { name: "Mark resolved" }).click();
+      const form = page.getByRole("region", { name: "Mark resolved" });
+      await form
+        .getByRole("textbox", { name: /^Note/ })
+        .fill("done by hand, on main");
+      await shot(page, "resolve-form");
+      await form.getByRole("button", { name: "Mark resolved" }).click();
+      const asked = page.getByRole("dialog", {
+        name: "Mark this task resolved?",
+      });
+      await asked.waitFor();
+      expect(changing).toEqual([]);
+      await asked.getByRole("button", { name: "Mark resolved" }).click();
+      await expect.poll(() => main(page)).toContain("Resolved");
+      await form.waitFor({ state: "detached" });
+      expect(changing).toEqual([`POST ${TASK_ACT_PATH}/resolve`]);
+      expect(errors).toEqual([]);
+      await shot(page, "resolved");
+    });
+    expect(await logged(s, "task.resolved")).toEqual([
+      expect.objectContaining({
+        note: "done by hand, on main",
+        channel: "control-room",
+        actor: SAM,
+      }),
+    ]);
+
+    const again = await scratchTask("click-retry", "failed");
+    await onTask(again, async ({ page, changing }) => {
+      const retry = page.getByRole("button", { name: /^Retry from/ });
+      await retry.click();
+      await retry.waitFor({ state: "detached" });
+      expect(changing).toEqual([`POST ${TASK_ACT_PATH}/retry`]);
+      // No runner is alive on the scratch home: the page says what starts one.
+      await expect
+        .poll(() => page.locator("body").innerText())
+        .toContain("No runner is alive");
+      await shot(page, "retried");
+    });
+    expect(await logged(again, "task.retried")).toEqual([
+      expect.objectContaining({ channel: "control-room", actor: SAM }),
+    ]);
+  });
+
+  it("a server that only reads shows the command, and sends nothing", async () => {
+    const s = await scratchTask("click-read-only", "held");
+    await onTask(
+      s,
+      async ({ page, changing }) => {
+        await page.getByRole("button", { name: CONTINUE }).click();
+        await expect
+          .poll(() => page.locator("body").innerText())
+          .toContain(`ofs accept ${s.taskId}`);
+        expect(await page.locator("body").innerText()).toContain("--read-only");
+        await shot(page, "read-only");
+        expect(changing).toEqual([]);
+      },
+      true,
+    );
+    expect(await logged(s, "factory.accepted")).toEqual([]);
+  });
+});

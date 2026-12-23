@@ -20,10 +20,12 @@ const NOT_BUILT = "Not built yet";
 /** A control that is off keeps the focus, so its tooltip is reached by the keyboard too. */
 const Off = (props: {
   readonly off: boolean;
+  /** Why, where it is off for another reason than that it is not built. */
+  readonly why?: string | undefined;
   readonly children: ReactElement;
 }) =>
   props.off ? (
-    <Tooltip text={NOT_BUILT}>{props.children}</Tooltip>
+    <Tooltip text={props.why ?? NOT_BUILT}>{props.children}</Tooltip>
   ) : (
     props.children
   );
@@ -163,15 +165,20 @@ export const RequestPick = (props: {
 export const RequestSend = (props: {
   readonly label: string;
   readonly off?: boolean;
+  /** Why it is off, in a few words; without it, that it is not built yet. */
+  readonly why?: string | undefined;
+  /** The request is being sent: it is off, and says so. */
+  readonly busy?: boolean;
   readonly onClick?: () => void;
 }) => (
-  <Off off={props.off ?? false}>
+  <Off off={props.off ?? false} why={props.why}>
     <button
       type="button"
       aria-label={props.label}
-      aria-disabled={props.off || undefined}
+      aria-disabled={props.off || props.busy || undefined}
+      aria-busy={props.busy || undefined}
       className="kit-request-send"
-      onClick={props.onClick}
+      onClick={props.off || props.busy ? undefined : props.onClick}
     >
       <Icon name="up" fine />
     </button>

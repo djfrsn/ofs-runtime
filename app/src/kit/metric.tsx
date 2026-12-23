@@ -77,6 +77,53 @@ const About = (props: { readonly label: string; readonly detail: string }) => (
   </Tooltip>
 );
 
+/** What a number leaves out, on a quiet chip; the whole of it is said on hover and on focus. */
+export interface Caveat {
+  readonly text: string;
+  readonly detail: string;
+}
+
+const CaveatChip = ({ text, detail }: Caveat) => (
+  <Tooltip text={detail}>
+    <button type="button" className="ofs-kpi-caveat">
+      <span className="ofs-kpi-caveat-chip">
+        <Icon name="info" size="small" />
+        <span>{text}</span>
+      </span>
+    </button>
+  </Tooltip>
+);
+
+/** The lines under a number, in the order they stand in. */
+const KPI_LINES = ["shift", "note", "caveat"] as const;
+type KpiLine = (typeof KPI_LINES)[number];
+
+/** The lines under a number; while it loads, the room of those that will come with it. */
+function KpiLines(props: {
+  readonly ready: boolean;
+  readonly holds: readonly KpiLine[];
+  readonly shift: Shift | undefined;
+  readonly note: string | undefined;
+  readonly caveat: Caveat | undefined;
+}) {
+  const { ready, holds, shift, note, caveat } = props;
+  if (!ready)
+    return KPI_LINES.filter((line) => holds.includes(line)).map((line) => (
+      <span key={line} className={`ofs-kpi-${line}`} />
+    ));
+  return (
+    <>
+      {shift !== undefined && <ShiftLine {...shift} />}
+      {note !== undefined && (
+        <span className="ofs-kpi-note" title={note}>
+          {note}
+        </span>
+      )}
+      {caveat !== undefined && <CaveatChip {...caveat} />}
+    </>
+  );
+}
+
 /**
  * One number a reader looks for first, on a card of its own. While it loads it holds the size it
  * will have: `holds` names the lines under the number that will come with it.
@@ -92,13 +139,14 @@ export function Kpi(props: {
   readonly shift?: Shift | undefined;
   /** One quiet line under it: what the number is made of. */
   readonly note?: string | undefined;
+  /** What the number leaves out, on a chip under it. */
+  readonly caveat?: Caveat | undefined;
   readonly state?: DataState;
-  readonly holds?: readonly ("shift" | "note")[];
+  readonly holds?: readonly KpiLine[];
 }) {
   const { label, detail = "", value, shift, note, state = READY } = props;
   const { holds = [] } = props;
   const ready = state.kind === "ready";
-  const awaited = (line: "shift" | "note") => !ready && holds.includes(line);
   return (
     <div
       className="ofs-kpi"
@@ -117,17 +165,30 @@ export function Kpi(props: {
           <InPlace state={state} empty="Not recorded" />
         )}
       </span>
-      {ready && shift !== undefined && <ShiftLine {...shift} />}
-      {awaited("shift") && <span className="ofs-kpi-shift" />}
-      {ready && note !== undefined && (
-        <span className="ofs-kpi-note" title={note}>
-          {note}
-        </span>
-      )}
-      {awaited("note") && <span className="ofs-kpi-note" />}
+      <KpiLines
+        ready={ready}
+        holds={holds}
+        shift={shift}
+        note={note}
+        caveat={props.caveat}
+      />
     </div>
   );
 }
+
+/**
+ * Two cards side by side as the design divides them: the first takes the wider share, and under
+ * the width that holds both, each takes a row.
+ */
+export const MetricPair = (props: {
+  readonly wide: ReactNode;
+  readonly narrow: ReactNode;
+}) => (
+  <div className="ofs-metric-pair">
+    <div>{props.wide}</div>
+    <div>{props.narrow}</div>
+  </div>
+);
 
 /** A card of a page of numbers: its heading, a line under it, and a quiet sentence at its foot. */
 export function MetricCard(props: {
