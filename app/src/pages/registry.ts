@@ -30,7 +30,9 @@ export interface PageModule {
   readonly Action?: ComponentType;
   /**
    * Where the reader is on a page that has places of its own: the steps after the factory's, in
-   * the top bar. Where it gives any, the frame draws no title, and the page draws its own.
+   * the top bar. Where it gives any, the frame draws no title, and the page draws its own. The
+   * frame calls it at every drawing of the page, in a component of the page's own, so it may read
+   * what the page reads (the name of a task), as a hook does: the same reads at every call.
    */
   readonly crumbs?: (props: PageProps) => readonly Crumb[];
   /**
@@ -42,6 +44,11 @@ export interface PageModule {
 
 export interface PageEntry {
   readonly id: PageId;
+  /**
+   * The page of one task of the list (`/<factory>/tasks/<task>`), and not the list. It gives the
+   * steps of where the reader is, and so draws its own heading.
+   */
+  readonly of?: "task";
   /** It has places of its own: further parts of its address name one (`rest`). */
   readonly places?: boolean;
   readonly load: () => Promise<PageModule>;
@@ -58,6 +65,7 @@ export const BUILT_PAGES: readonly PageEntry[] = [
     bare: true,
   },
   { id: "tasks", load: () => import("./tasks/tasks.tsx") },
+  { id: "tasks", of: "task", load: () => import("./task/task.tsx") },
   {
     id: "improvement",
     places: true,

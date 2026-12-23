@@ -53,6 +53,21 @@
   font-weight: var(--ofs-text-card-title-weight);
 }
 
+/* Where a page gives steps of its own, each is cut as it must be: its own name too. */
+.shell-crumb[data-own] {
+  flex: 0 1 auto;
+}
+
+.shell-crumb > a {
+  color: inherit;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.shell-crumb > a:hover {
+  color: var(--ofs-ink-900);
+}
+
 .shell-crumb + .shell-crumb::before {
   margin: 0 var(--ofs-space-2) 0 0;
   color: var(--ofs-ink-300);

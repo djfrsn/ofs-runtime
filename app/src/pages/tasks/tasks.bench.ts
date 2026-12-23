@@ -57,7 +57,6 @@ export const TASKS_BENCH: PageBench = new Map([
     "fields-absent",
     { name: "A server that does not say everything", answers: FIELDS_ABSENT },
   ],
-  ["one-task", { name: "The page of one task", at: "tasks/t-gate" }],
   ["loading", { name: "Loading", server: "not yet" }],
   ["unavailable", { name: "Unavailable", server: "no" }],
 ]);

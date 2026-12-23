@@ -13,12 +13,8 @@ import { join } from "node:path";
 import { taskLabels } from "../../../deliver/state.js";
 import { renderSheet } from "../../../proof/sheet.js";
 import { proofSummary } from "../../../proof/summary.js";
-import { noteActor } from "../../../exec/actor.js";
-import { answererText } from "../../../exec/answerer.js";
 import type { OfsEvent } from "../../../exec/events.js";
-import type { GateAnswerFact } from "../../../numbers/gates.js";
-import type { RegisteredFactory } from "../../../registry/config.js";
-import type { GateRecord, Store } from "../../../exec/store.js";
+import type { Store } from "../../../exec/store.js";
 import { gateNoteView } from "../../../exec/gate-note.js";
 import {
   answerableGates,
@@ -33,11 +29,12 @@ import type {
   InboxGateView,
   InboxResponse,
 } from "../api-types.js";
-import { titleOf, type UiContext } from "../context.js";
+import type { UiContext } from "../context.js";
 import { HttpError, intParam, sendSheet } from "../http.js";
 import { jsonNumber } from "../lenient.js";
 import type { Route } from "../routes.js";
 import { gateView } from "./overview.js";
+import { answeredView } from "./answered.js";
 import { findTask } from "./task.js";
 
 /** Answered gates sent in one page by default, and at most. */
@@ -103,71 +100,6 @@ function openGateView(store: Store, gate: GateSummary): InboxGateView {
               : "no evidence sheet yet: this task has a proof plan, but nobody has approved it",
         },
   };
-}
-
-/**
- * An answered gate: what was answered and who answered it. The gate table holds the answer, `by`,
- * the `delegate` when one answered, and `channel`; `interactive` is only in the `gate.answered`
- * event, which the factory's index folds (decision 90). The page decides from the three whether a
- * person answered; `answerer` is who answered in words (`foreman-bot (delegate)`, 333).
- */
-function answeredView(
-  ctx: UiContext,
-  entry: RegisteredFactory,
-  store: Store,
-  record: GateRecord,
-): AnsweredGateView {
-  const index = ctx.index(entry);
-  const gate = gateSummary(entry, record, ctx.now(), index.task(record.taskId));
-  const fact = index.gateAnswers.get(gate.id);
-  const view: AnsweredGateView = {
-    factory: gate.factory,
-    id: gate.id,
-    taskId: gate.taskId,
-    taskTitle: titleOf(store.getTask(gate.taskId)?.request ?? ""),
-    stage: gate.stage,
-    gate: gate.gate,
-    question: gate.question,
-    expectedOutputs: gate.expectedOutputs,
-    openedAt: gate.openedAt,
-  };
-  if (gate.ticket !== undefined) view.ticket = gate.ticket;
-  if (gate.name !== undefined) view.name = gate.name;
-  addAnswer(view, gate, record, fact);
-  return view;
-}
-
-/** The answer of `gate` and who gave it, from the gate table first and the log where it has none. */
-function addAnswer(
-  view: AnsweredGateView,
-  gate: GateSummary,
-  record: GateRecord,
-  fact: GateAnswerFact | undefined,
-): void {
-  if (gate.answers !== undefined) view.answers = gate.answers;
-  const answeredAt = gate.answeredAt ?? fact?.at;
-  if (answeredAt !== undefined) view.answeredAt = answeredAt;
-  if (gate.choice !== undefined) view.choice = gate.choice;
-  if (gate.text !== undefined) view.text = gate.text;
-  const channel = record.channel ?? fact?.channel;
-  if (channel !== undefined) view.channel = channel;
-  if (fact?.interactive !== undefined) view.interactive = fact.interactive;
-  addAnswerer(view, gate, fact);
-}
-
-/** Who answered: the kind, the delegate's name when one answered, and the two in words. */
-function addAnswerer(
-  view: AnsweredGateView,
-  gate: GateSummary,
-  fact: GateAnswerFact | undefined,
-): void {
-  const by = gate.answeredBy ?? fact?.by;
-  const delegate = gate.delegate ?? fact?.delegate;
-  if (delegate !== undefined) view.delegate = delegate;
-  noteActor(view, fact?.actor);
-  if (by === undefined) return;
-  view.by = by;
-  view.answerer = answererText(by, delegate);
 }
 
 function inbox(ctx: UiContext, url: URL): InboxResponse {

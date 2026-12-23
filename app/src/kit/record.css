@@ -1,0 +1,678 @@
+@import "./kit.css";
+
+/*
+ * The two columns. What happened takes what is left, up to a most width; the facts have their own
+ * width. Where what happened would get narrower than its least, the facts go under it.
+ */
+.ofs-record-page {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  /* The frame's page begins a little lower than the design has the way back. */
+  margin: calc(-1 * var(--ofs-size-nudge)) 0 0;
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-body);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-space-8) var(--ofs-size-record-columns);
+}
+
+/* As the design has a record that is not under way: a little lower, the columns further apart. */
+.ofs-record-page:not([data-close]) {
+  margin: 0;
+  column-gap: var(--ofs-space-8);
+}
+
+.ofs-record-page-main {
+  display: flex;
+  min-width: 0;
+  max-width: var(--ofs-size-record-main);
+  flex: 999 1 var(--ofs-size-record-main-least);
+  flex-direction: column;
+}
+
+.ofs-record-page-side {
+  display: flex;
+  min-width: 0;
+  max-width: var(--ofs-size-record-side-most);
+  flex: 1 1 var(--ofs-size-record-side);
+  flex-direction: column;
+  gap: var(--ofs-space-4);
+}
+
+.ofs-record-page-icon {
+  stroke-width: var(--ofs-size-icon-line-fine);
+}
+
+/* The way back, the name, its marks. */
+.ofs-record-page-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.ofs-record-page-back {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--ofs-radius-sm);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-secondary);
+  gap: calc(var(--ofs-space-2) - var(--ofs-border-width));
+  line-height: var(--ofs-line-single);
+  text-decoration: none;
+  transition: color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.ofs-record-page-back > .kit-icon {
+  width: var(--ofs-size-banner-icon);
+  height: var(--ofs-size-banner-icon);
+}
+
+.ofs-record-page-back:is(:hover, [data-force="hover"] *) {
+  color: var(--ofs-ink-900);
+}
+
+.ofs-record-page-back:is(:active, [data-force="pressed"] *) {
+  color: var(--ofs-ink-900);
+  transition: none;
+}
+
+.ofs-record-page-name {
+  display: flex;
+  max-width: 100%;
+  align-items: center;
+  margin: var(--ofs-size-record-name) 0 0;
+  gap: var(--ofs-space-2);
+}
+
+.ofs-record-page-name > h1 {
+  overflow: hidden;
+  min-width: 0;
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-section-title);
+  font-weight: var(--ofs-text-page-title-weight);
+  overflow-wrap: anywhere;
+}
+
+/* A control that is off: it has a place a hand can press, and answers with nothing. */
+.ofs-record-page-off {
+  display: inline-flex;
+  width: var(--ofs-size-hit);
+  height: var(--ofs-size-hit);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-md);
+  background: transparent;
+  color: var(--ofs-ink-disabled);
+  cursor: default;
+}
+
+.ofs-record-page-off > .kit-icon {
+  width: var(--ofs-size-banner-icon);
+  height: var(--ofs-size-banner-icon);
+}
+
+.ofs-record-page-marks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: var(--ofs-space-2) 0 0;
+  gap: var(--ofs-space-2);
+}
+
+/* The pills of a record: the design's, a little smaller in type and wider at their ends. */
+.ofs-record-page-marks > .kit-pill,
+.ofs-fact-row > dd > .kit-pill {
+  padding: 0 calc(var(--ofs-space-2) + var(--ofs-size-nudge));
+  font-size: var(--ofs-size-row-pill-type);
+}
+
+/* In a row of facts a pill is taller than the line, and the row keeps the line's height. */
+.ofs-fact-row > dd > .kit-pill {
+  margin: calc(var(--ofs-space-1) * -1 + var(--ofs-border-width)) 0;
+}
+
+.ofs-record-page-facts {
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-record-page-body {
+  display: flex;
+  flex-direction: column;
+  margin: var(--ofs-size-record-body) 0 0;
+  gap: var(--ofs-size-fact-gap);
+}
+
+.ofs-record-page-bubble {
+  max-width: min(100%, var(--ofs-size-record-bubble));
+  align-self: flex-end;
+  margin: 0;
+  padding: var(--ofs-pad-record-bubble);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-accent-bubble);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-body);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* The cards of the column of facts. */
+.ofs-side-card {
+  min-width: 0;
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+}
+
+.ofs-side-card[data-titled] {
+  padding: var(--ofs-pad-side-card);
+}
+
+.ofs-side-title {
+  margin: 0 0 var(--ofs-size-count-gap);
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-label);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-side-tabs {
+  display: flex;
+  padding: 0 var(--ofs-space-4);
+  border-bottom: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  gap: var(--ofs-space-4);
+}
+
+.ofs-side-tab {
+  margin: 0 0 calc(-1 * var(--ofs-border-width));
+  padding: var(--ofs-pad-side-tab);
+  border: 0;
+  border-bottom: var(--ofs-border-tab) solid transparent;
+  background: transparent;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-label);
+  line-height: var(--ofs-line-single);
+  transition: color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.ofs-side-tab[aria-selected="true"] {
+  border-bottom-color: var(--ofs-ink-900);
+  color: var(--ofs-ink-900);
+}
+
+.ofs-side-tab[aria-disabled="true"] {
+  color: var(--ofs-ink-disabled);
+  cursor: default;
+}
+
+.ofs-side-tab:not([aria-disabled="true"]):is(:hover, [data-force="hover"] *) {
+  color: var(--ofs-ink-900);
+}
+
+.ofs-fact-rows {
+  margin: 0;
+  padding: var(--ofs-pad-side-rows);
+}
+
+.ofs-fact-row {
+  display: flex;
+  padding: var(--ofs-space-2) 0;
+  border-bottom: var(--ofs-border-width) solid var(--ofs-line-quiet);
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-space-3);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-fact-row > dt {
+  width: var(--ofs-size-record-label);
+  flex: none;
+  color: var(--ofs-ink-quiet);
+}
+
+.ofs-fact-row > dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--ofs-ink-900);
+  overflow-wrap: anywhere;
+}
+
+.ofs-fact-code {
+  font: var(--ofs-text-mono-note);
+  font-size: var(--ofs-text-note-size);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-fact-note {
+  color: var(--ofs-ink-quiet);
+}
+
+/* A path: a dot for each step, and the step the record is at with a ring in its state's colour. */
+.ofs-path {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ofs-path > li {
+  display: flex;
+  align-items: center;
+  padding: var(--ofs-pad-path-row);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-note);
+  font-size: var(--ofs-text-note-size);
+  gap: var(--ofs-size-disclosure-gap);
+  line-height: var(--ofs-line-single);
+  overflow-wrap: anywhere;
+}
+
+.ofs-path > li[data-depth="1"] {
+  padding-inline-start: var(--ofs-space-4);
+}
+
+.ofs-path > li[data-depth="2"] {
+  padding-inline-start: var(--ofs-space-8);
+}
+
+.ofs-path > li[data-depth="3"] {
+  padding-inline-start: calc(3 * var(--ofs-space-4));
+}
+
+.ofs-path > li[data-state="ahead"] {
+  color: var(--ofs-ink-quiet);
+}
+
+.ofs-path-dot {
+  box-sizing: border-box;
+  width: var(--ofs-size-path-dot);
+  height: var(--ofs-size-path-dot);
+  flex: none;
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-status-ok);
+}
+
+[data-state="ahead"] > .ofs-path-dot {
+  border: var(--ofs-border-width) solid var(--ofs-line-group);
+  background: transparent;
+}
+
+[data-state="wait"] > .ofs-path-dot {
+  border-radius: var(--ofs-radius-2xs);
+  background: var(--ofs-status-warn);
+  box-shadow: 0 0 0 var(--ofs-size-ring) var(--ofs-status-warn-bg);
+}
+
+[data-state="run"] > .ofs-path-dot {
+  background: var(--ofs-status-run);
+  box-shadow: 0 0 0 var(--ofs-size-ring) var(--ofs-surface-muted);
+}
+
+[data-state="fail"] > .ofs-path-dot {
+  background: var(--ofs-status-fail-mark);
+  box-shadow: 0 0 0 var(--ofs-size-ring) var(--ofs-status-fail-bg);
+}
+
+[data-state="held"] > .ofs-path-dot {
+  border-radius: var(--ofs-radius-2xs);
+  background: var(--ofs-status-held);
+  box-shadow: 0 0 0 var(--ofs-size-ring) var(--ofs-status-held-tile);
+}
+
+/* What stops the record, over both columns. */
+.ofs-notice {
+  display: flex;
+  box-sizing: border-box;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  padding: var(--ofs-pad-notice);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-node);
+  gap: var(--ofs-size-disclosure-gap) var(--ofs-space-3);
+}
+
+.ofs-notice[data-tone="fail"] {
+  border-color: var(--ofs-notice-fail-line);
+  background: var(--ofs-status-fail-bg);
+}
+
+.ofs-notice-tile {
+  display: flex;
+  width: var(--ofs-size-notice-tile);
+  height: var(--ofs-size-notice-tile);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-500);
+}
+
+[data-tone="fail"] > .ofs-notice-tile {
+  color: var(--ofs-status-fail-mark);
+}
+
+.ofs-notice-words {
+  min-width: 0;
+  flex: 1 1 var(--ofs-size-pane-medium);
+}
+
+.ofs-notice-title {
+  margin: 0;
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-body);
+  font-weight: var(--ofs-text-card-title-weight);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-notice-text {
+  margin: var(--ofs-space-1) 0 0;
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-lead);
+  overflow-wrap: anywhere;
+}
+
+[data-tone="fail"] .ofs-notice-title {
+  color: var(--ofs-notice-fail-title);
+}
+
+[data-tone="fail"] .ofs-notice-text {
+  color: var(--ofs-notice-fail-text);
+}
+
+.ofs-notice[data-tone="done"] {
+  border-color: var(--ofs-line-node);
+  background: var(--ofs-surface-card);
+}
+
+[data-tone="done"] > .ofs-notice-tile {
+  background: var(--ofs-surface-muted);
+  color: var(--ofs-ink-700);
+  stroke-width: var(--ofs-size-icon-line);
+}
+
+.ofs-notice-title > span {
+  color: var(--ofs-ink-quiet);
+  font-weight: var(--ofs-text-body-weight);
+}
+
+.ofs-notice-foot {
+  margin: var(--ofs-size-gate-edge) 0 0;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-notice code,
+.ofs-over-card code:not(.kit-command-text) {
+  font-family: var(--ofs-font-mono);
+  font-size: inherit;
+}
+
+.ofs-notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ofs-space-2);
+}
+
+/* A card over both columns, which opens under the notice. */
+.ofs-over-card {
+  display: flex;
+  box-sizing: border-box;
+  flex: 1 1 100%;
+  flex-direction: column;
+  padding: var(--ofs-pad-notice);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  animation: ofs-record-page-open var(--ofs-duration-panel) var(--ofs-ease);
+  background: var(--ofs-surface-card);
+  gap: var(--ofs-size-record-name);
+}
+
+@keyframes ofs-record-page-open {
+  from {
+    opacity: 0;
+    translate: 0 var(--ofs-space-2);
+  }
+}
+
+.ofs-over-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 calc(var(--ofs-space-1) - var(--ofs-size-record-name));
+  gap: var(--ofs-space-2);
+}
+
+/* What is typed is no wider than the column of what happened, less the card's own edge. */
+.ofs-over-card > .kit-field {
+  max-width: calc(
+    var(--ofs-size-record-main) -
+    var(--ofs-space-4) -
+    var(--ofs-space-1)
+  );
+}
+
+.ofs-over-card textarea.kit-input {
+  min-height: var(--ofs-size-over-text);
+}
+
+.ofs-over-card > .kit-command {
+  margin: var(--ofs-space-1) 0 0;
+}
+
+.ofs-over-card > .kit-command + * {
+  margin: calc(var(--ofs-space-2) - var(--ofs-size-record-name)) 0 0;
+}
+
+.ofs-over-head > h2 {
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-card-title);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-quiet-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-note);
+  gap: var(--ofs-size-locked-gap);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-quiet-mark > .kit-icon {
+  width: var(--ofs-size-mark-square);
+  height: var(--ofs-size-mark-square);
+}
+
+/* Everything of a record that can be clicked says so to the pointer. */
+.ofs-record-page button:not([aria-disabled="true"]) {
+  cursor: pointer;
+}
+
+/* What something that is not a person asked for: a card, and over its words where it came from. */
+.ofs-record-page-request {
+  padding: var(--ofs-pad-record-request);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+}
+
+.ofs-record-page-request-from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0 0 var(--ofs-space-2);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  gap: var(--ofs-space-2);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-record-page-request-from > .kit-icon {
+  width: var(--ofs-size-banner-icon);
+  height: var(--ofs-size-banner-icon);
+  color: var(--ofs-ink-500);
+}
+
+.ofs-record-page-request-from > b {
+  color: var(--ofs-ink-800);
+  font-weight: var(--ofs-text-label-weight);
+}
+
+.ofs-record-page-request-from > code {
+  padding: var(--ofs-size-nudge) var(--ofs-pad-runner-gap);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-sm);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-mono-micro);
+  white-space: nowrap;
+}
+
+.ofs-record-page-request > p {
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-body);
+  overflow-wrap: anywhere;
+}
+
+/* A pill with an edge and no fill. */
+.ofs-plain-pill {
+  display: inline-flex;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: var(--ofs-size-pill);
+  align-items: center;
+  padding: 0 var(--ofs-pad-nav-recent);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-micro);
+  font-weight: var(--ofs-text-label-weight);
+  gap: var(--ofs-size-locked-gap);
+  white-space: nowrap;
+}
+
+.ofs-plain-pill > .kit-icon {
+  width: var(--ofs-size-icon-micro);
+  height: var(--ofs-size-icon-micro);
+  stroke-width: var(--ofs-size-icon-line);
+}
+
+/* With a mark it says what a person settled: a stronger edge and darker words. */
+.ofs-plain-pill:has(> .kit-icon) {
+  border-color: var(--ofs-line-group);
+  color: var(--ofs-ink-700);
+}
+
+.ofs-plain-pill > code {
+  font: var(--ofs-text-mono-micro);
+}
+
+/* Nothing has happened yet. */
+.ofs-record-page-nothing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--ofs-pad-record-nothing);
+  border: var(--ofs-border-width) dashed var(--ofs-line-node);
+  border-radius: var(--ofs-radius-xl);
+  gap: var(--ofs-space-2);
+  text-align: center;
+}
+
+.ofs-record-page-nothing > span {
+  display: flex;
+  box-sizing: border-box;
+  width: var(--ofs-size-record-nothing);
+  height: var(--ofs-size-record-nothing);
+  align-items: center;
+  justify-content: center;
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-lg);
+  background: var(--ofs-surface-node);
+  color: var(--ofs-ink-500);
+}
+
+.ofs-record-page-nothing .kit-icon {
+  width: var(--ofs-size-icon-source);
+  height: var(--ofs-size-icon-source);
+}
+
+.ofs-record-page-nothing > b {
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-body);
+  font-weight: var(--ofs-text-card-title-weight);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-record-page-nothing > p {
+  max-width: var(--ofs-size-record-nothing-text);
+  margin: 0;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+  line-height: var(--ofs-line-sentence);
+}
+
+.ofs-record-page-quiet {
+  margin: var(--ofs-space-6) 0 0;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-note);
+  line-height: var(--ofs-line-single);
+}
+
+/* Over everything, from one edge of the page to the other. */
+.ofs-record-page-strip {
+  display: flex;
+  box-sizing: border-box;
+  flex-wrap: wrap;
+  align-items: center;
+  /* Out to the edges of the frame's page, whose room is a line wider at its start. */
+  margin-top: calc(var(--ofs-space-6) * -1);
+  margin-right: calc(var(--ofs-border-width) - var(--ofs-space-8));
+  margin-bottom: var(--ofs-space-6);
+  margin-left: calc(-1 * var(--ofs-space-8) - var(--ofs-border-width));
+  padding: var(--ofs-space-3) var(--ofs-space-8);
+  border-bottom: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  background: var(--ofs-surface-muted);
+  gap: var(--ofs-space-3);
+}
+
+.ofs-record-page-strip-tile {
+  display: flex;
+  box-sizing: border-box;
+  width: var(--ofs-size-notice-tile);
+  height: var(--ofs-size-notice-tile);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-500);
+}
+
+.ofs-record-page-strip > p {
+  min-width: 0;
+  flex: 1 1 var(--ofs-size-pane-medium);
+  margin: 0;
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-lead);
+}
+
+.ofs-record-page-strip > p > b {
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+/* Under the row of a record's views the body stands at the room the row's panel gives. */
+.kit-tab-panel > .ofs-record-page-body {
+  margin-top: 0;
+}
