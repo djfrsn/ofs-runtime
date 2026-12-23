@@ -81,6 +81,7 @@ import { stoppedFor, watchRun, workStopped } from "./cancel-watch.js";
 import { runCommand, runShellCommand, type CommandResult } from "./commands.js";
 import {
   declaredWeight,
+  type PausableLimits,
   runPooled,
   unitsEnv,
   type WorkAsk,
@@ -2249,7 +2250,7 @@ export class Executor {
   }
 
   /** A turn's limits, not charged for the time the task's commands wait for the work pool. */
-  private pausedByPool(rs: RunState, limits: TurnLimits): TurnLimits {
+  private pausedByPool(rs: RunState, limits: TurnLimits): PausableLimits {
     const work = this.work;
     if (work === undefined) return limits;
     // The first call also makes the pool ready to be read, well before a limit is.

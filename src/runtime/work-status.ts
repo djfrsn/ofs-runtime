@@ -65,6 +65,11 @@ export interface PoolStatus {
   settings: WorkSettings;
   /** Why the size is what it is, in one sentence. */
   reason: string;
+  /**
+   * False on Windows: no processor time of a command is measured there, so no weight is
+   * learned and every command is charged what was declared, whatever `settings.weights` says.
+   */
+  cpuMeasured: boolean;
   inUse: number;
   holders: PoolCommand[];
   waiters: PoolCommand[];
@@ -113,14 +118,22 @@ function fixedReason(settings: WorkSettings): string {
 /** The pool of this home. `history`: with the measured commands. */
 export function readWorkPool(
   env: NodeJS.ProcessEnv = process.env,
-  options: { history?: boolean; staleMs?: number; now?: number } = {},
+  options: {
+    history?: boolean;
+    staleMs?: number;
+    now?: number;
+    /** The machine's platform, for a test. */
+    platform?: NodeJS.Platform;
+  } = {},
 ): PoolStatus {
   const settings = defaultWorkSettings();
+  const cpuMeasured = (options.platform ?? process.platform) !== "win32";
   const empty: PoolStatus = {
     present: false,
     size: settings.units,
     settings,
     reason: fixedReason(settings),
+    cpuMeasured,
     inUse: 0,
     holders: [],
     waiters: [],
@@ -153,6 +166,7 @@ export function readWorkPool(
       present: true,
       size: force.size,
       settings: force.settings,
+      cpuMeasured,
       reason:
         force.learner === undefined
           ? force.settings.size === "learn"

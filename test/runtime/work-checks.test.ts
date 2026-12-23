@@ -171,7 +171,7 @@ describe("a check under the work pool", () => {
 describe("the weight a check declares", () => {
   it("asks for the weight the factory declared and tells the check its units", async () => {
     const { home, opts } = await setup(
-      'run: test -f change.txt && test "$OFS_UNITS" = 2\n            weight: 2',
+      "run: test -f change.txt && node -e \"process.exit(process.env.OFS_UNITS==='2'?0:1)\"\n            weight: 2",
     );
     const run = await cli(["run", "Make the change."], opts);
     expect(run.code, run.out + run.err).toBe(0);
@@ -181,7 +181,7 @@ describe("the weight a check declares", () => {
 
   it("does not put a check of weight 0 through the pool", async () => {
     const { home, opts } = await setup(
-      'run: test -f change.txt && test -z "$OFS_UNITS"\n            weight: 0',
+      'run: test -f change.txt && node -e "process.exit(process.env.OFS_UNITS===undefined?0:1)"\n            weight: 0',
     );
     const pool = WorkPool.open({ OFS_HOME: home });
     const whole = await pool.enter({
@@ -213,6 +213,49 @@ describe("the weight a check declares", () => {
     const validated = await cli(["validate", factory], { home });
     expect(validated.code).not.toBe(0);
     expect(validated.out + validated.err).toContain("weight");
+  });
+});
+
+describe("a machine that measures no processor time", () => {
+  it("says so: the run is kept as not measured and weights stay as declared", async () => {
+    const home = temp("home");
+    const pool = WorkPool.open({ OFS_HOME: home });
+    for (let i = 0; i < 3; i += 1)
+      (
+        await pool.enter({
+          kind: "exec",
+          label: "the suite",
+          key: "exec - the suite",
+          weight: 2,
+        })
+      ).done({ wallMs: 4000, exitCode: 0 });
+    // Three runs without a processor time teach nothing: the declared weight stays.
+    const next = await pool.enter({
+      kind: "exec",
+      label: "the suite",
+      key: "exec - the suite",
+      weight: 2,
+    });
+    expect(next.units).toBe(2);
+    next.done();
+    pool.close();
+    const status = readWorkPool(
+      { OFS_HOME: home },
+      { history: true, platform: "win32" },
+    );
+    expect(status.cpuMeasured).toBe(false);
+    expect(status.history?.[0]).not.toHaveProperty("cpuMs");
+    expect(status.history?.[0]).not.toHaveProperty("width");
+    expect(
+      readWorkPool({ OFS_HOME: home }, { platform: "linux" }),
+    ).toMatchObject({ cpuMeasured: true });
+    const shown = await cli(["pool", "--history"], { home });
+    expect(shown.out).toContain("processor not measured, not learned yet");
+    expect(shown.out).toContain(
+      process.platform === "win32"
+        ? "weights: as declared (processor time is not measured on Windows)"
+        : "weights: learned from what commands measure",
+    );
   });
 });
 

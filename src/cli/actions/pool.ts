@@ -32,10 +32,18 @@ function keyLine(k: PoolKey): string {
   return `  ${k.key}\n    ${k.runs} run${k.runs === 1 ? "" : "s"}, wall ${seconds(k.wallMs)}, processor ${cpu}, ${width}, waited ${seconds(k.waitedMs)}${exit}\n`;
 }
 
+function weightsText(status: PoolStatus): string {
+  if (!status.cpuMeasured)
+    return "as declared (processor time is not measured on Windows)";
+  return status.settings.weights === "learn"
+    ? "learned from what commands measure"
+    : "as declared";
+}
+
 function formatPool(status: PoolStatus): string {
   const lines = [
     `work pool: ${status.inUse} of ${status.size} units in use\n`,
-    `  ${status.reason}; weights: ${status.settings.weights === "learn" ? "learned from what commands measure" : "as declared"}\n`,
+    `  ${status.reason}; weights: ${weightsText(status)}\n`,
   ];
   if (status.holders.length > 0) lines.push("holding:\n");
   for (const holder of status.holders) lines.push(commandLine(holder, "for"));

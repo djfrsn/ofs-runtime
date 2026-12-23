@@ -246,8 +246,11 @@ export interface TurnSettings {
   maxSeconds?: number;
 }
 
-import type { TurnLimits } from "./turn-limits.js";
-export type { TurnLimits };
+/** The same limits in milliseconds, as a driver enforces them on one turn. */
+export interface TurnLimits {
+  stallMs: number;
+  maxMs?: number;
+}
 
 /** The built-in limits: cut a turn that goes quiet, never one that is working. */
 export const DEFAULT_TURN_SETTINGS: TurnSettings = {

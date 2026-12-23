@@ -50,6 +50,7 @@ export const routes: Route[] = [
         inUse: status.inUse,
         reason: status.reason,
         settings: status.settings,
+        cpuMeasured: status.cpuMeasured,
         holders: status.holders.map(commandView),
         waiters: status.waiters.map(commandView),
       };

@@ -6,6 +6,7 @@
  */
 import { z } from "zod";
 import { isObject } from "../load/json.js";
+import type { TurnLimits } from "../model/types.js";
 import type { CommandResult } from "./commands.js";
 import { newEvent, type EventContext, type NewEvent } from "./events.js";
 
@@ -87,6 +88,18 @@ export function declaredWeight(ext: unknown, check?: number): Weight {
         ? checks[check]
         : undefined;
   return (isObject(entry) ? readWeight(entry["weight"]) : undefined) ?? 1;
+}
+
+/**
+ * A turn's limits from a caller that knows of time the turn must not be charged for. The
+ * executor hands these as a turn's `limits`; a driver passes them on as it got them.
+ */
+export interface PausableLimits extends TurnLimits {
+  /**
+   * Milliseconds since `since` that the turn must not be charged for: the time its task's
+   * commands waited for the machine's work pool (D-work-pool-5). Absent: none.
+   */
+  paused?: (since: number) => number;
 }
 
 /** The environment of a command that holds units. */

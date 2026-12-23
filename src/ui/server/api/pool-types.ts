@@ -42,6 +42,8 @@ export interface PoolResponse {
   inUse: number;
   /** Why the size is what it is, in one sentence. */
   reason: string;
+  /** False on Windows: no processor time is measured there, so weights stay as declared. */
+  cpuMeasured: boolean;
   /** `limits.work` as it is in force. */
   settings: {
     units: number;

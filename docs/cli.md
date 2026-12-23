@@ -2231,6 +2231,9 @@ the last 20 runs of each, nothing older than 14 days): the runs, and the medians
 processor time of the command's whole process tree and wait, the units it is charged once three
 runs are in, and the last exit code. `--json` prints the same record
 (`PoolStatus`, `src/runtime/work-status.ts`); the control room reads it from `GET /api/pool`.
+On Windows no processor time is measured: the first lines say
+`weights: as declared (processor time is not measured on Windows)`, the record has
+`cpuMeasured: false`, and each measured command reads `processor not measured`.
 It reads and changes nothing. A task that waits for the pool also says so in its `waiting`
 field (`ofs show`, `ofs tasks`):
 `waiting: for 10 work units to run check checkpoint (30 of 30 in use)`.

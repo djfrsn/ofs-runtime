@@ -9,7 +9,8 @@
  * command that hangs is noticed like any other silence.
  */
 import type { SessionUpdate } from "@agentclientprotocol/sdk";
-import { TurnCut, type TurnLimits } from "../model/types.js";
+import type { PausableLimits } from "../exec/work.js";
+import { TurnCut } from "../model/types.js";
 
 /** The last thing an agent sent in a turn. The process updates it in place; the watch reads it. */
 export interface Activity {
@@ -46,7 +47,10 @@ function cutOf(
  * Starts the clocks of one turn. The stall clock is checked against `activity`, so an agent that
  * keeps sending keeps the turn alive; the hard limit, when set, cuts the turn whatever it does.
  */
-export function watchTurn(limits: TurnLimits, activity: Activity): TurnWatch {
+export function watchTurn(
+  limits: PausableLimits,
+  activity: Activity,
+): TurnWatch {
   let stall: NodeJS.Timeout | undefined;
   let hard: NodeJS.Timeout | undefined;
   const cut = new Promise<TurnCut>((resolve) => {
