@@ -2,6 +2,9 @@
  * What the Metrics page added to the workbench: the section of its kit parts, and the page's
  * own states. Written out here and not read from the app, so a state that is lost there is missed.
  */
+import type { DrawnSection } from "./sections.js";
+import { withImprovement } from "./sections-improvement.js";
+
 const PARTS = {
   id: "metrics-parts",
   surfaces: ["window", "card"],
@@ -43,16 +46,16 @@ const PAGE = {
   ],
 };
 
-interface Listed {
-  id: string;
-  surfaces: string[];
-  states: string[];
-}
-
-/** The sections with those of Metrics: its parts before the views, as the workbench lists them, and its page last. */
-export function withMetrics<Section extends Listed>(
-  sections: Section[],
-): (Section | Listed)[] {
+/**
+ * The sections with those of the pages: the parts of Metrics before the views, as the workbench
+ * lists them, and the pages in the order of `pages/benches.ts`, Metrics before Self-improvement.
+ */
+export function withPages(sections: DrawnSection[]): DrawnSection[] {
   const at = sections.findIndex(({ id }) => id === "views");
-  return [...sections.slice(0, at), PARTS, ...sections.slice(at), PAGE];
+  return withImprovement([
+    ...sections.slice(0, at),
+    PARTS,
+    ...sections.slice(at),
+    PAGE,
+  ]);
 }

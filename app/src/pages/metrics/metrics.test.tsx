@@ -110,10 +110,10 @@ test("the cards are the board's, in its order", async () => {
         tab.getAttribute("aria-disabled") === "true",
       ]),
   ).toEqual([
-    ["Spend", true],
-    ["Efficiency", true],
-    ["Scorers", true],
-    ["Autonomy", true],
+    ["Spend: Not built yet", true],
+    ["Efficiency: Not built yet", true],
+    ["Scorers: Not built yet", true],
+    ["Autonomy: Not built yet", true],
     ["Reliability", false],
   ]);
 });

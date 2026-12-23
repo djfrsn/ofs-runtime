@@ -58,6 +58,8 @@ const PATHS = {
   filter: "M2 3.33h12L9.33 8.67v4L6.67 14V8.67z",
   clock:
     "M2.33 8a5.67 5.67 0 1 0 11.34 0 5.67 5.67 0 1 0-11.34 0M8 4.67V8l2.33 1.33",
+  pattern: "M2.5 4h4M9.5 4h4M2.5 8h4M9.5 8h4M2.5 12h4",
+  play: "M5 3.5v9l7-4.5z",
 };
 
 export type IconName = keyof typeof PATHS;

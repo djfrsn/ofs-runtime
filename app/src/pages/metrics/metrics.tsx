@@ -206,7 +206,7 @@ export function Page({ factory }: PageProps) {
           value: one.id,
           label: one.label,
           ...(one.rows === undefined
-            ? { content: null, notBuilt: true }
+            ? { content: null, disabled: true, hint: "Not built yet" }
             : {
                 content: <TabBody tab={one} shown={shown} address={address} />,
               }),

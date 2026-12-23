@@ -1,7 +1,7 @@
 import type { AnswerOptions } from "../actions/answer.js";
 import type { CliCommand } from "../context.js";
 
-/** `ofs answer <gate-id> [choice] [--text "..."] [--as <delegate>] [--no-run] [--json]` */
+/** `ofs answer <gate-id> [choice] [--text "..."] [--criteria <file>] [--as <delegate>] [--no-run] [--json]` */
 export const answerCommand: CliCommand = {
   register(program, context) {
     program
@@ -14,6 +14,10 @@ export const answerCommand: CliCommand = {
       .option(
         "--text <text>",
         "free text answer (or a note next to the choice)",
+      )
+      .option(
+        "--criteria <file>",
+        "with a choice that sends the task back to work: a text file with the acceptance criteria that replace the task’s, in the form ofs run --criteria takes",
       )
       .option(
         "--as <delegate>",

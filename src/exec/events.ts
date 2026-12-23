@@ -35,6 +35,7 @@ import type {
   RiskTier,
   ScoreTarget,
   TaskCriteriaPayload,
+  TaskCriterion,
   TaskResolvedPayload,
   TextRef,
   TurnCutPayload,
@@ -331,6 +332,8 @@ export interface PayloadMap extends ModulePayloads {
     delegate?: string;
     /** The rule of the machine config that allowed the delegate's answer, as declared. */
     rule?: DelegateRulePayload;
+    /** `ofs answer --criteria`: the task's criteria from this answer on, in place of the earlier ones. */
+    criteria?: TaskCriterion[];
     actor?: Actor;
   };
   /** A human answer that was refused (not one of `x-ofs.answers`, gate already answered, task closed). */

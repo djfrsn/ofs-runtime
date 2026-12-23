@@ -39,7 +39,8 @@ function Chosen(props: { readonly look?: "underline" | "pill" }) {
           value: "efficiency",
           label: "Efficiency",
           content: null,
-          notBuilt: true,
+          disabled: true,
+          hint: "Not built yet",
         },
         {
           value: "reliability",

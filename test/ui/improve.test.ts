@@ -141,6 +141,8 @@ describe("GET /api/improve", () => {
     });
     expect(open?.cost).toBe("$0.0463");
     expect(open?.createdAt).toBe("2026-03-07T16:40:00.000Z");
+    // How much stands behind it: the events its record names, and the tasks they are of.
+    expect(open?.evidence).toEqual({ signals: 3, tasks: 2 });
     // The agent's own words, markup and all, come through as the record holds them.
     expect(open?.summary).toContain(MARKUP_SCRIPT);
     expect(refused?.state).toBe("refused");

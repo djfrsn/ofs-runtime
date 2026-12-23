@@ -257,7 +257,7 @@ interface AnsweredGate {
 
 /** A task, what its status means, where it is and the gate it waits at. */
 interface AgentTaskState extends AgentTask {
-  /** The acceptance criteria given with the request (`start_task`'s `criteria`), when it has any. */
+  /** The criteria in force, when it has any: `start_task`'s `criteria`, or an answer's in their place. */
   criteria?: TaskDetail["criteria"];
   meaning: string;
   position: TaskDetail["position"];

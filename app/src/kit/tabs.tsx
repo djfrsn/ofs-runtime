@@ -1,16 +1,16 @@
 /** Views of one thing, one of them shown. The arrow keys move between the tabs and show each. */
 import { Tabs as Base } from "@base-ui/react/tabs";
 import { type ReactNode, useRef } from "react";
-import { Tooltip } from "./tooltip.tsx";
 import "./tabs.css";
+import { Tooltip } from "./tooltip.tsx";
 
 interface TabItem {
   readonly value: string;
   readonly label: string;
   readonly content: ReactNode;
   readonly disabled?: boolean;
-  /** A tab of the design for what is not built: off, in the order of the keyboard, and says so. */
-  readonly notBuilt?: boolean;
+  /** Why it is so, as its tooltip: for a tab that is off, why it cannot be opened. */
+  readonly hint?: string;
 }
 
 export function Tabs(props: {
@@ -19,7 +19,8 @@ export function Tabs(props: {
   readonly items: readonly TabItem[];
   readonly value: string;
   readonly onChange: (value: string) => void;
-  readonly look?: "underline" | "pill";
+  /** `chips` are small, each with an edge: the groups of a list, in the head of its card. */
+  readonly look?: "underline" | "pill" | "chips";
 }) {
   const { label, items, value, onChange, look = "underline" } = props;
   // A row of tabs holds tabs alone, so what one of them says is drawn beside the row.
@@ -44,19 +45,21 @@ export function Tabs(props: {
             <Base.Tab
               key={item.value}
               value={item.value}
-              disabled={item.disabled ?? item.notBuilt ?? false}
+              disabled={item.disabled ?? false}
               className="kit-tab"
-              title={item.notBuilt ? undefined : item.label}
+              title={item.hint === undefined ? item.label : undefined}
             >
               <span className="kit-tab-text">{item.label}</span>
+              {item.hint !== undefined && (
+                <span className="kit-spoken">: {item.hint}</span>
+              )}
             </Base.Tab>
           );
-          return item.notBuilt ? (
-            <Tooltip key={item.value} text="Not built yet" within={said}>
+          if (item.hint === undefined) return tab;
+          return (
+            <Tooltip key={item.value} text={item.hint} within={said}>
               {tab}
             </Tooltip>
-          ) : (
-            tab
           );
         })}
       </Base.List>
