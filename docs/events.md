@@ -305,7 +305,7 @@ accepted outputs are an ordinary `output.accepted`.
 | --- | --- | --- |
 | `command.started` | `visit`, `shell`, `command`, `cwd?` (`x-ofs.run.cwd` as written), `outputsFile` (the file of this run, relative to the factory folder), `run?` (which run of the visit it is, for a stage with `x-ofs.run.retry`) | right before the command starts |
 | `command.ended` | `visit`, `exitCode`, `timedOut`, `durationMs`, `result`, `output` (TextRef, always a blob), `reason?`, `run?` | the command ended, however it ended |
-| `command.retry_scheduled` | `visit`, `run` (the run that just ended), `exitCode`, `intervalSeconds`, `dueAt` (ISO time of the next run), `firstStartedAt` (ISO time of the first run of this visit), `maxRuns?`, `timeoutSeconds?` | a run ended with a code mapped to `retry` and the task waits |
+| `command.retry_scheduled` | `visit`, `run` (the run that just ended), `exitCode`, `intervalSeconds`, `dueAt` (ISO time of the next run), `firstStartedAt` (ISO time of the first run of this visit), `maxRuns?`, `timeoutSeconds?`, `note?` (what the command said it waits for, one line of at most 200 characters; D-land-1) | a run ended with a code mapped to `retry` and the task waits |
 
 `result` is `success`, `fail` (a code the stage maps to fail), `retry` (a code it
 maps to `retry`, see

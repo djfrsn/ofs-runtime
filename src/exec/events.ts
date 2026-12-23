@@ -279,8 +279,8 @@ export interface PayloadMap extends ModulePayloads {
     run?: number;
   };
   /**
-   * The run ended with a code mapped to `retry` and the task waits: the due time of the next
-   * run, which a process that starts in the middle of the wait reads from here.
+   * The run ended with a code mapped to `retry` and the task waits: the due time a process that
+   * starts in the middle of the wait reads, and what the command said it waits for (D-land-1).
    */
   "command.retry_scheduled": {
     visit: number;
@@ -294,6 +294,7 @@ export interface PayloadMap extends ModulePayloads {
     firstStartedAt: string;
     maxRuns?: number;
     timeoutSeconds?: number;
+    note?: string;
   };
   // --- gates -------------------------------------------------------------------
   "gate.evaluated": {

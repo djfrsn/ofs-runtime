@@ -378,6 +378,12 @@ export interface RunSpec {
   env: Record<string, string>;
   /** Set when the map holds `retry`; `ofs validate` refuses one without the other. */
   retry?: RetrySpec;
+  /**
+   * The factory says a run of this command the runtime did not see end may be run again
+   * (`x-ofs.run.rerun`, D-land-2): its command decides each run from what is there, so a second
+   * run does nothing twice. Absent, the crash rule holds and such a task fails (decision 244).
+   */
+  rerun?: true;
 }
 
 const RunEntry = z.looseObject({ shell: z.enum(RUN_SHELLS), command: Command });
@@ -424,6 +430,7 @@ export function runSettings(stage: Stage): RunSpec | undefined {
   if (cwd.success) spec.cwd = cwd.data;
   const retry = retrySettings(entry.data["retry"], where);
   if (retry) spec.retry = retry;
+  if (entry.data["rerun"] === true) spec.rerun = true;
   return spec;
 }
 

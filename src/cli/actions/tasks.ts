@@ -73,9 +73,18 @@ export function tasksAction(
       context.io.stdout(
         `${t.id}  ${labelColumn(t)}  ${status.padEnd(12)}  ${t.factory.name}  ${t.createdAt}  ${request.length > 60 ? `${request.slice(0, 59)}…` : request}\n`,
       );
-      for (const hold of t.holds ?? [])
-        context.io.stdout(`  held: ${hold.message}\n`);
+      context.io.stdout(underLines(t));
     }
     return EXIT.ok;
   });
+}
+
+/** The lines under a task's row: what a waiting command waits for, and what holds the task. */
+function underLines(t: {
+  waiting?: string;
+  holds?: { message: string }[];
+}): string {
+  const lines = (t.holds ?? []).map((hold) => `  held: ${hold.message}\n`);
+  if (t.waiting !== undefined) lines.unshift(`  waiting: ${t.waiting}\n`);
+  return lines.join("");
 }

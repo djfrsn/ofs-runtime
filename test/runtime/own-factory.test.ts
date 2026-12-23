@@ -37,6 +37,8 @@ import { readConfig } from "../../src/registry/config.js";
 import { openRuntime } from "../../src/runtime/runtime.js";
 import {
   factoryCopy,
+  LANDING_SEED,
+  landingGh,
   OWN_CRITERIA,
   ownCriteriaFile,
   ownFactoryRules,
@@ -58,6 +60,7 @@ const REPOSITORY = "gigabrain-os/ofs-runtime";
 /** What the seed repository holds: enough of the real layout for the gate's path list. */
 const SEED = {
   "README.md": "# ofs-runtime\n",
+  ...LANDING_SEED,
   "docs/dogfood.md": "# Dogfood record\n",
   "src/exec/keep.ts": "export const keep = 1;\n",
 };
@@ -108,7 +111,7 @@ async function setup(options: {
     { home },
   );
   expect(registered.code, registered.out + registered.err).toBe(0);
-  const gh = setupGh(temp("gh"), home, options.gh);
+  const gh = setupGh(temp("gh"), home, landingGh(options.gh));
   const script = ownFactoryRules(PR_URL, options.files);
   for (let visit = 1; visit <= (options.kickbacks ?? 0); visit++) {
     script.unshift({
@@ -341,7 +344,7 @@ describe("a task of factory/", () => {
     // The gate was evaluated and did not open, so no gate was opened and nobody was asked.
     expect(gateDecisions(events)).toEqual([{ how: "openIf", open: false }]);
     expect(events.some((e) => e.type === "gate.opened")).toBe(false);
-    // The change was delivered all the same.
+    expect(stagesOf(events).at(-1)).toBe("land"); // delivered, and landed, all the same
     expect(prCalls(s.gh.calls())).toEqual(["pr list", "pr create"]);
     expect(
       events.flatMap((e) =>

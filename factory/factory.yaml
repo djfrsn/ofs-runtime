@@ -4,8 +4,10 @@ description: >-
   The factory this repository uses for its own changes. An implementer makes the change, the
   runtime checks the change, and another model reviews the diff in a new session. The runtime
   runs a clean quality gate before opening or updating the pull request. A person
-  decides at the `ship` gate whether to merge it. Changes that touch only the control room and
-  the documents skip the human question (see docs/dogfood.md).
+  decides at the `ship` gate whether to merge it, and the runtime then lands it through the
+  merge queue: the task is completed when its change is on main. Changes that touch only the
+  control room and the documents skip the human question and are landed the same way
+  (see docs/dogfood.md).
 
 codeForges:
   - github
@@ -143,10 +145,23 @@ blueprint:
           # `implement` like a failed check (docs/delivery.md, decision 412).
           sync: true
           base: main
+          # Entered again from `land` with nothing new but main to take in, the stage keeps the
+          # words of its last delivery and makes no turn (docs/delivery.md, D-land-3).
+          reuse: true
           draft: false
           # The description ends with what the reviews found and what was fixed.
           review: true
-      to: ship
+      to:
+        # The landing found the pull request in conflict with main and sent it here to take main
+        # in. A person answered `ship` for this change already, so it goes back to the landing
+        # and not to the gate, also after a conflict the implementer resolved and the review
+        # approved (D-land-4).
+        - stage: land
+          when: The landing sent the task here to take in main.
+          x-ofs:
+            when: { output: result, of: land, equals: behind }
+        - stage: ship
+          when: Any other delivery.
 
     ship:
       worker: reporter
@@ -157,9 +172,11 @@ blueprint:
         ship:
           prompt: >-
             Read the note, the review and the pull request of this task. Answer 'ship' to accept
-            the change as it is — you merge the pull request yourself; the runtime never merges
-            and never pushes to the target branch — or 'rework' with what to change, which sends
-            the task back to `implement` and delivers again to the same pull request.
+            the change as it is: the runtime then waits for the pull request's checks and puts
+            it into the merge queue, and the task is completed when the change is on main. When
+            the note says the landing failed, 'ship' tries the landing again. Or answer 'rework'
+            with what to change, which sends the task back to `implement` and delivers again to
+            the same pull request.
           outputs: "'ship', or 'rework' with notes."
           x-ofs:
             answers: [ship, rework]
@@ -182,6 +199,90 @@ blueprint:
           when: The ship gate was answered 'rework'.
           x-ofs:
             when: { gate: ship, equals: rework }
-        # No condition: taken when the gate was answered 'ship' and when it did not open at all.
+        # Landing is on from here. To turn it off, write `end` for `land` in the next line: the
+        # task then ends at the answer with its pull request open, as before 2026-12-23.
+        - stage: land
+          when: The ship gate was answered 'ship'.
+          x-ofs:
+            when: { gate: ship, equals: ship }
+        # The gate did not open: this factory's own rule (`openIf` above) let the change through
+        # without a person, so it is landed like an accepted one and nobody has to merge it by
+        # hand (D-land-6). `end` for `land` here turns that off too.
+        - stage: land
+          when: The ship gate did not open.
+
+    # No agent turn and no cost: the runtime runs the command every minute until the pull request
+    # has merged (docs/delivery.md, "Landing"). The task waits as `waiting_retry`, holds no run
+    # slot, and `ofs show` says what it waits for.
+    land:
+      worker: reporter
+      prompt: >-
+        The runtime runs a command instead of an agent turn: it waits for the pull request's
+        checks, adds it to the merge queue, and asks every minute what became of it.
+      outputs: >-
+        { "result": "merged", "commit": "..." }, or { "result": "behind" | "failed" |
+        "delivered", ... } with the reason.
+      x-ofs:
+        # Past four landings of one task a person is asked: merge it yourself (`accept`), let
+        # the runtime try again, or stop.
+        maxVisits: 4
+        atVisitLimit:
+          gate: true
+          accept: merge
+        run:
+          shell: sh
+          command: node factory/land/queue.mjs
+          timeoutSeconds: 240
+          # Each run decides from the pull request on the forge: safe to run again after a stop.
+          rerun: true
+          env:
+            PULL_REQUEST: "{{outputs.deliver.pullRequest}}"
+            LAND_BY: queue
+            # `merged`: the task is completed when the change is on main. `delivered`: it is
+            # completed once the pull request is in the queue, and nothing waits.
+            LAND_COMPLETE: merged
+          exitCodes: { 0: success, 75: retry }
+          retry:
+            intervalSeconds: 60
+            timeoutSeconds: 14400
+      to:
+        # A conflict with main: the delivery takes main in, runs the gate again and pushes; a
+        # real conflict goes to `implement` through its `rework`.
+        - stage: deliver
+          when: The pull request conflicts with main.
+          x-ofs:
+            when: { output: result, equals: behind }
+        # Checks failed on the pull request, or the queue dropped it twice: a person decides,
+        # with the failed checks in the note.
+        - stage: ship
+          when: The pull request's checks failed, or the merge queue dropped it twice.
+          x-ofs:
+            when: { output: result, equals: failed }
         - stage: end
-          when: The ship gate was answered 'ship', or the ship gate did not open.
+          when: The pull request has merged.
+          x-ofs:
+            when: { output: result, in: [merged, delivered] }
+
+    # Reached only from the visit limit of `land`, when a person answers `accept` there to merge
+    # the pull request themselves: the task says "waiting: a person must merge" and is completed
+    # when somebody has, for up to a week.
+    merge:
+      worker: reporter
+      prompt: >-
+        The runtime runs a command instead of an agent turn: it asks every five minutes whether
+        a person has merged the pull request.
+      outputs: '{ "result": "merged", "commit": "..." }'
+      x-ofs:
+        run:
+          shell: sh
+          command: node factory/land/queue.mjs
+          timeoutSeconds: 240
+          rerun: true
+          env:
+            PULL_REQUEST: "{{outputs.deliver.pullRequest}}"
+            LAND_BY: person
+          exitCodes: { 0: success, 75: retry }
+          retry:
+            intervalSeconds: 300
+            timeoutSeconds: 604800
+      to: end

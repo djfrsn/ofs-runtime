@@ -357,4 +357,52 @@ describe("the crash rule of a waiting command stage", () => {
     expect(after.failureReason).toContain("ofs retry");
     store.close();
   });
+
+  it("runs a command again that started and has no end when its factory says it may (x-ofs.run.rerun), and records what a waiting run says", async () => {
+    const clock = fakeClock();
+    const effective = factory(ctx.home, {
+      ...WAIT,
+      rerun: true,
+      // A run that waits says what for; the note is one line, cut to 200.
+      command: countingCommand(3).replace(
+        "exit 75",
+        `printf '{"waiting":"the  build\\\\nof ${"x".repeat(300)}"}' > "$OFS_OUTPUTS_FILE"; exit 75`,
+      ),
+    });
+    const store = Store.open(effective, { now: () => clock.now });
+    const executor = newExecutor(effective, store);
+    const task = executor.createTask("Wait.");
+    expect((await executor.run(task.id)).status).toBe("waiting_retry");
+    const note = store
+      .events(task.id)
+      .flatMap((e) =>
+        e.type === "command.retry_scheduled" ? [e.payload.note] : [],
+      )[0];
+    expect(note).toMatch(/^the build of x+…$/);
+    expect(note).toHaveLength(200);
+    // What a process that died during the second run would leave: a start with no end.
+    store.append(
+      task.id,
+      [
+        {
+          type: "command.started",
+          payload: {
+            visit: 1,
+            run: 2,
+            shell: "sh",
+            command: "measure",
+            outputsFile: `commands/${task.id}/measure-1.json`,
+          },
+        },
+      ],
+      { runId: `${task.id}/root`, stage: "measure" },
+    );
+    clock.tick(30_000);
+    const after = await executor.run(task.id);
+    expect(after.failureReason).toBeUndefined();
+    expect(after.status).toBe("waiting_retry");
+    clock.tick(30_000);
+    expect((await executor.run(task.id)).status).toBe("completed");
+    store.close();
+  });
 });

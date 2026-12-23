@@ -39,7 +39,9 @@ import {
   makeOutputsFile,
   readOutputsFile,
   startedWithoutEnd,
+  lastWords,
   visitStartedAt,
+  waitingNote,
   type OutputsFile,
 } from "./command-stage.js";
 import { LiveTurnWriter } from "./live-turn.js";
@@ -49,7 +51,9 @@ import { commandTaskBase, withTaskBase } from "./task-base.js";
 import {
   capped,
   deliveryHead,
+  checksOf,
   inTheWayRepair,
+  keptWords,
   lastLookDue,
   syncDue,
   syncRepair,
@@ -516,6 +520,8 @@ interface RetryCommit {
   /** The events of this run, which the commit carries. */
   events: NewEvent[];
   ctx: EventContext;
+  /** What the run said it waits for (`waitingNote`). */
+  note: string | undefined;
 }
 
 /** A stage turn's reply that asks for a gate. */
@@ -1886,7 +1892,16 @@ export class Executor {
       next.phase = { kind: "command", stage: stage.name, visit: count };
       return { step: "stage.started", position: next, events };
     }
-    next.phase = {
+    // A delivering stage entered again at the commit it delivered last makes no turn: the words
+    // of that delivery are its outputs, and its checks and the delivery follow (D-land-3).
+    const kept = keptWords({
+      spec: settings.deliver,
+      repair: phase.repair,
+      events: this.store.events(taskId),
+      head: started.headCommit,
+      earlier: this.store.outputs(taskId)[stage.name]?.outputs,
+    });
+    const turn: TurnPhase = {
       kind: "turn",
       stage: stage.name,
       visit: count,
@@ -1894,37 +1909,45 @@ export class Executor {
       requested: [],
       ...defined({ repair: phase.repair }),
     };
-    if (settings.review) {
-      // A review stage: the risk tier decides between no reviewer turn and a reviewer chosen here.
-      const roles = this.roles.of(taskId);
-      const plan = await roles.review.plan({
-        factory: { ...this.factory, workers: roles.workers },
-        store: this.store,
-        taskId,
-        request: rs.task.request,
-        stage,
-        settings: settings.review,
-        visit: count,
-        maxVisits: settings.maxVisits,
-        workspace: rs.workspace,
-        protocol: stageProtocol(stage, settings.outputSchema, stage.gates),
-        context: ctx,
-      });
-      events.push(...plan.events);
-      next.phase =
-        plan.kind === "skip"
-          ? {
-              kind: "checks",
-              stage: stage.name,
-              visit: count,
-              attempt: 1,
-              requested: [],
-              index: 0,
-              outputs: plan.outputs,
-            }
-          : { ...next.phase, followUp: this.store.putText(plan.prompt) };
-    }
+    next.phase =
+      kept === undefined
+        ? await this.reviewOrTurn(rs, stage, turn, events, ctx)
+        : { ...checksOf(turn), outputs: kept };
     return { step: "stage.started", position: next, events };
+  }
+
+  /**
+   * The first phase of a stage an agent works: its turn, or for a review stage what the risk
+   * tier decides — no reviewer turn at all, or a reviewer chosen here. The plan's events are
+   * added to `events`.
+   */
+  private async reviewOrTurn(
+    rs: RunState,
+    stage: LeafStage,
+    turn: TurnPhase,
+    events: NewEvent[],
+    ctx: EventContext,
+  ): Promise<Position["phase"]> {
+    const settings = this.settings(stage);
+    if (!settings.review) return turn;
+    const roles = this.roles.of(rs.task.id);
+    const plan = await roles.review.plan({
+      factory: { ...this.factory, workers: roles.workers },
+      store: this.store,
+      taskId: rs.task.id,
+      request: rs.task.request,
+      stage,
+      settings: settings.review,
+      visit: turn.visit,
+      maxVisits: settings.maxVisits,
+      workspace: rs.workspace,
+      protocol: stageProtocol(stage, settings.outputSchema, stage.gates),
+      context: ctx,
+    });
+    events.push(...plan.events);
+    return plan.kind === "skip"
+      ? { ...checksOf(turn), outputs: plan.outputs }
+      : { ...turn, followUp: this.store.putText(plan.prompt) };
   }
 
   private async stepTurn(
@@ -2149,6 +2172,7 @@ export class Executor {
         runs: run ?? 1,
         events,
         ctx,
+        note: waitingNote(file.path),
       });
     }
     if (end.reason !== undefined)
@@ -2176,7 +2200,10 @@ export class Executor {
     ctx: EventContext,
   ): CommandStart | { failed: string; events?: NewEvent[] } {
     const log = this.store.events(rs.task.id);
-    const crashed = startedWithoutEnd(log, stage.name, phase.visit);
+    // A command its factory declares safe to run again (`x-ofs.run.rerun`) is: the log then
+    // holds two starts and one end for that run, which says what happened (D-land-2).
+    const crashed =
+      spec.rerun !== true && startedWithoutEnd(log, stage.name, phase.visit);
     if (crashed) {
       return {
         failed: `stage ${stage.name} was running its command when the runtime stopped. The command may have had effects, so the runtime does not run it again by itself: \`ofs retry\` runs it again.`,
@@ -2258,6 +2285,7 @@ export class Executor {
           firstStartedAt: new Date(startedAt).toISOString(),
           maxRuns: retry.maxRuns,
           timeoutSeconds: retry.timeoutSeconds,
+          note: ask.note,
         }),
         ctx,
       ),
@@ -2304,7 +2332,7 @@ export class Executor {
       return {
         result: exitCodeListed(spec, result.exitCode) ? "fail" : "unlisted",
         outputs: {},
-        reason: `the command ended with ${code}, ${how}; its output is in ${where}`,
+        reason: `the command ended with ${code}, ${how}${lastWords(result.output)}; its output is in ${where}`,
       };
     }
     const outputs = readOutputsFile(outputsFile);

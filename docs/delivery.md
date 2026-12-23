@@ -41,7 +41,7 @@ blueprint:
           review: false   # optional; default false: close with the factory's own review
           as: team-bot    # optional; default: this machine's own gh sign-in
           # rework: implement and sync: true (both optional): see "Delivery rework" and
-          # "Syncing with the target branch" below
+          # "Syncing with the target branch" below; reuse: true: see "Landing"
           artifacts:      # optional; default: nothing is published on the pull request
             evidence: true
             review: true
@@ -943,32 +943,63 @@ two branches can still carry the same placeholder, and the numbers are given at 
 (`node scripts/number-decisions.mjs`). It keeps both sides of any other edit to the same lines,
 too — a reworded row is kept twice — so only appending rows is safe there.
 
-## Landing through a merge queue
+## Landing
 
-A forge's merge queue checks a pull request together with what is ahead of it, and merges it only
-when that passes. A factory can put its task's pull request into that queue and send the task back
-to its implementer when the queue rejects it. This is not a setting of the runtime: it is a
-[command stage that is run again later](execution.md#running-a-command-again-later), an edge
-decided by its output, and a script, [`factory/land/queue.mjs`](../factory/land/queue.mjs)
-(D-merge-queue-1). This repository's own factory has the script and does not use it yet.
+A delivery opens a pull request; it does not put the change on the target branch. A factory that
+stops there ends its task as `completed` with the pull request open, and somebody else has to wait
+for its checks, merge it, and start again when the merge is refused. A factory can declare that
+its tasks **land**: after the gate, a stage waits for the pull request's checks, merges it by the
+way the factory names, watches what becomes of it, and ends the task only when that is known.
 
-**A factory that adds this stage lets the runtime put a pull request into the queue, and so merge
-it, on a person's gate answer. A task whose gate did not open must not reach it.** So the edge to
-the stage carries the accepting answer as its condition, and the edge without a condition, which is
-the one a gate that did not open falls to, goes somewhere else:
+This is not a setting of the runtime. It is a
+[command stage that is run again later](execution.md#running-a-command-again-later), edges
+decided by its output, the delivery's own [sync](#syncing-with-the-target-branch), and a script,
+[`factory/land/queue.mjs`](../factory/land/queue.mjs) (D-merge-queue-1, D-land-4). A factory
+with another forge writes another script; a factory with none declares no such stage, and
+behaves exactly as before. While a task lands it is `waiting_retry`: no agent session is open,
+nothing is paid for, it holds no run slot, and the due time of the next look is in the log.
+This repository's own factory lands its tasks this way since 2026-12-23.
+
+**What "completed" means is declared**, by `LAND_COMPLETE` in the stage's environment
+(D-land-5):
+
+| `LAND_COMPLETE` | The task is `completed` |
+| --- | --- |
+| `merged` (the default) | when the change is on the target branch; the stage's outputs are `{ "result": "merged", "commit": "<the commit there>" }` |
+| `delivered` | after one step, with the pull request open: `{ "result": "delivered", "landing": "<where it stood>" }`. Nothing waits. |
+
+A factory with no landing stage is completed where its graph ends, as it always was.
+
+**How it lands** is `LAND_BY`: `queue` (the default) adds the pull request to the forge's merge
+queue, `merge` merges it (`LAND_MERGE_METHOD`, default `SQUASH`) on a target without a queue, and
+`person` does neither: the task says `waiting: a person must merge <address>` and waits.
+
+**A factory that adds this stage lets the runtime merge a pull request on a person's gate answer.
+A task whose gate did not open must not reach a stage that merges.** So the edge to the stage
+carries the accepting answer as its condition, and the edge without a condition, which is the one
+a gate that did not open falls to, goes to a stage that only waits (`LAND_BY: person`) or to `end`.
+A factory whose own rule is what keeps the gate shut (`x-ofs.openIf`) may send that edge to the
+landing too, which is what this repository's factory does (D-land-6):
 
 ```yaml
-ship:
-  worker: reporter
-  prompt: Write a note for the person who decides whether this change is merged.
-  gates:
-    ship:
-      prompt: >-
-        Answer 'ship' to have the runtime put the pull request into the merge queue, or 'rework'
-        with what to change.
-      outputs: "'ship', or 'rework' with notes."
+deliver:
+  # ...
+  x-ofs:
+    deliver:
+      rework: implement
+      sync: true
+      reuse: true   # entered again from `land`, it keeps its words and makes no turn
+      base: main
+  to:
+    - stage: land
+      when: The landing sent the task here to take in its target.
       x-ofs:
-        answers: [ship, rework]
+        when: { output: result, of: land, equals: behind }
+    - stage: ship
+      when: Any other delivery.
+
+ship:
+  # ... the gate `ship`, with the answers ship and rework
   to:
     - stage: implement
       when: The ship gate was answered 'rework'.
@@ -985,29 +1016,38 @@ ship:
 land:
   worker: reporter
   prompt: >-
-    The runtime runs a command instead of an agent turn: it adds the pull request to the merge
-    queue and asks every minute what became of it.
-  outputs: '{ "result": "merged" }, or { "result": "rejected", "reason": "..." }.'
+    The runtime runs a command instead of an agent turn: it waits for the pull request's checks,
+    adds it to the merge queue and asks every minute what became of it.
+  outputs: '{ "result": "merged", "commit": "..." }, or behind, failed or delivered with the reason.'
   x-ofs:
+    maxVisits: 4
+    atVisitLimit: { gate: true, accept: end }
     run:
       shell: sh
       command: node factory/land/queue.mjs
       timeoutSeconds: 240
+      rerun: true
       env:
         PULL_REQUEST: "{{outputs.deliver.pullRequest}}"
+        LAND_BY: queue
+        LAND_COMPLETE: merged
       exitCodes: { 0: success, 75: retry }
       retry:
         intervalSeconds: 60
         timeoutSeconds: 14400
   to:
-    - stage: implement
-      when: The merge queue rejected the pull request.
+    - stage: deliver
+      when: The pull request conflicts with its target.
       x-ofs:
-        when: { output: result, equals: rejected }
+        when: { output: result, equals: behind }
+    - stage: ship
+      when: Its checks failed, or the queue dropped it twice.
+      x-ofs:
+        when: { output: result, equals: failed }
     - stage: end
       when: The pull request has merged.
       x-ofs:
-        when: { output: result, equals: merged }
+        when: { output: result, in: [merged, delivered] }
 ```
 
 `deliver` is the factory's delivering stage. The command runs in the task's worktree, so this path
@@ -1015,40 +1055,68 @@ is the script as the task's own branch holds it: the version the person accepted
 factory whose script is not in the repository it changes names it where it is on the machine.
 
 **One run is one step.** What to do is read from the pull request on the forge each time, never
-from a file, so a second run and a run after a crash do not add it twice:
+from a file, so a second run and a run after a crash do the same thing (`rerun: true` says so
+to the runtime, D-land-2). In order:
 
-| The pull request | What the run does |
-| --- | --- |
-| has merged | writes `{ "result": "merged" }`, exit 0 |
-| is in the queue | exit 75: run again later |
-| was not added in this visit | adds it (`enqueuePullRequest`), exit 75 |
-| was added in this visit and then removed without being merged | writes `{ "result": "rejected", "reason": ... }`, exit 0 |
-| was added in this visit, and the forge shows neither an entry nor a removal, or a removal as `merged` while the pull request still reads as open | exit 75: the forge has not caught up |
-| anything else: no `gh`, no sign-in, no pull request, a closed one, no queue on the target branch, a call that failed | exit 1 with a sentence that says what is wrong and what to do; the task fails, and `ofs retry` goes on from the pull request's state |
+| The pull request | What the run does | The task says (`waiting`) |
+| --- | --- | --- |
+| has merged, by the queue or by a person meanwhile | `{ "result": "merged", "commit" }`, exit 0 | |
+| was closed without being merged | exit 1 with a sentence; the task fails and its reason carries that sentence. `ofs retry` after reopening it goes on | |
+| `LAND_BY: person` | exit 75 | `waiting: a person must merge <address>` |
+| is in the queue, or was added and the forge shows neither an entry nor a removal yet | exit 75 | `landing: in the merge queue` |
+| conflicts with its target (`mergeable: CONFLICTING`), and the task's branch does not hold the target's head | `{ "result": "behind", "reason" }`, exit 0 | |
+| conflicts, and the branch holds the target's head already; or the forge has not worked out yet whether it merges | exit 75: the forge has not caught up | `landing: took in main, the forge is reading the branch again` |
+| was dropped by the queue twice in this visit | `{ "result": "failed", "reason" }` with the forge's reason and the failed checks, exit 0 | |
+| has failed checks on its newest commit | `{ "result": "failed", "reason" }` with their names, exit 0 | |
+| has checks still running | exit 75 | `landing: checks running`, or `landing: took in main, checks running again` when its newest commit is a merge |
+| is ready | adds it (`enqueuePullRequest`) or merges it; exit 75. A forge that refuses is `failed` with what it said, or asked again while no checks are reported yet | `landing: in the merge queue`; after a drop, `landing: in the merge queue again, after it dropped the pull request once (<reason>)` |
+| cannot be read for a moment (a call that failed) | exit 75 | `landing: the forge did not answer, asking again (...)` |
+| no `gh`, no sign-in, no pull request's address, no queue on the target with `LAND_BY: queue` | exit 1 with a sentence that says what is wrong and what to do; the task fails, and `ofs retry` goes on from the pull request's state | |
 
-"In this visit" compares the forge's times with `OFS_VISIT_STARTED_AT`
-([execution.md](execution.md#a-command-stage)), so a rejection of an earlier visit is never
-reported again after a rework. An add up to a minute before the start counts as this visit's,
-because the two times come from two clocks. A machine whose clock is ahead of the forge's by more
-than that does not recognise its own adds: it adds a rejected pull request again instead of
-reporting it, until the retry limit ends the visit.
+"In this visit" is everything from the first add the forge dates at or after
+`OFS_VISIT_STARTED_AT` ([execution.md](execution.md#a-command-stage)), less a minute for the two
+clocks; what the queue did before it was answered by an earlier visit.
 
-**What the implementer reads.** The `reason` is the forge's own, as it is, with the names of the
-failed checks of the commit the removal names when they can be read, as one line of at most 1000
-characters. It reaches the implementer like any earlier stage's output, in the context of its next
-turn ([execution.md](execution.md#context-of-a-stage-turn)), on a counted visit, so the
-implementer's visit limit bounds the rounds. The reworked change goes through the factory's review,
-its delivery and its gate again before it can reach the queue again.
+**When the queue drops it for a conflict.** `behind` goes to the delivering stage. Its sync
+fetches the target and merges it with git as this checkout is configured — a file that merges by
+`union` here is a conflict to the forge, which is how a clean merge reaches this path at all. A
+merge git can make is checked by the stage's checks and pushed, and the stage's first edge returns
+to the landing: no person is asked and, with `reuse: true` (D-land-3), no turn is made — the
+stage is at the commit it delivered last, so it delivers with the words of that delivery. A real
+conflict goes through `rework` to the implementer on a counted visit, then through the factory's
+review and the delivery (which writes its words again: the commit changed) and back to the
+landing. The person who answered `ship` is not asked again on this path; a factory that wants
+that leaves the first edge of `deliver` out.
+
+**When the queue's own run fails.** The first drop in a visit is followed by one more add, with
+the forge's reason and the failed checks in the task's `waiting` line and in the log: a queue's
+run fails for a slow machine or a flaky test more often than for the change. A second drop ends
+the visit as `failed`, and the factory's edge takes the task to its gate with the reason in the
+note: the person answers `ship` to land it again, with fresh limits, or `rework`. The script
+does not tell a test the change touched from one it did not; it names the failed checks, not the
+tests in them.
+
+**Every loop is bounded and in the log.** At most two adds in a visit; the stage's
+`retry.timeoutSeconds` for the waiting of one visit; `maxVisits` of the landing and of the
+delivery for the rounds, with `atVisitLimit` asking a person instead of failing. Every run is a
+`command.started` and a `command.ended` with its output, every wait a `command.retry_scheduled`
+with what was waited for, every round a `visit.counted`, and every merge a `deliver.synced`
+([`events.md`](events.md)).
+
+**A restart.** A runner that stops while the task waits changes nothing: the next one reads the
+due time from the log. One that stops in the middle of a run starts the command again
+(`rerun: true`). A pull request a person merged meanwhile reads as merged at the next run.
 
 **What it needs.** `gh` signed in for the pull request's host, in the environment of a command the
-runtime runs ([What a person sets up](#what-a-person-sets-up)), with the right to add to the queue.
-An identity of the delivering stage (`x-ofs.deliver.as`) does not reach this command. The pull
-request has to be ready for the queue by the forge's own rules when the gate is answered.
+runtime runs ([What a person sets up](#what-a-person-sets-up)), with the right to add to the queue
+or to merge. An identity of the delivering stage (`x-ofs.deliver.as`) does not reach this command.
 
 **What is left out.**
 
-- A person's removal of the pull request is not told apart from a failed merge group: both are
-  `rejected` with the forge's reason. The only reason seen on this repository so far is `merged`,
-  so what the forge writes for the others is not known here.
-- It has not run against a real queue. Whether the commit a removal names holds the merge group's
-  checks is not verified either; without them the reason stands alone.
+- A person's removal of the pull request from the queue is not told apart from a failed merge
+  group: it is a drop, and the next run adds it again once.
+- Failed checks of the pull request itself are not run again: the task asks a person, who starts
+  them again on the forge and answers `ship`.
+- It has run against a fake forge only. What the forge writes as a removal's reason, whether the
+  commit a removal names holds the merge group's checks, and how soon `mergeable` is right after
+  the target moved are not verified against a real queue.

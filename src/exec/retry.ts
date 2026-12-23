@@ -9,6 +9,7 @@
  */
 import type { RetrySpec } from "./config.js";
 import type { RetryState } from "./position.js";
+import type { Store, TaskRecord } from "./store.js";
 
 /** What the runtime knows when one run of the command ended with a code mapped to `retry`. */
 export interface RetryAsk {
@@ -83,3 +84,18 @@ export const RETRY_DUE_EVENTS: ReadonlySet<string> = new Set([
   "task.failed",
   "task.cancelled",
 ]);
+
+/**
+ * What a task that waits for the next run of its command stage waits for, in the command's own
+ * words ("landing: in the merge queue"): the note of its newest `command.retry_scheduled`
+ * (D-land-1). From the log, and only for a task that waits: one read of one event type.
+ * Undefined when the task does not wait or the command said nothing.
+ */
+export function waitingText(
+  store: Store,
+  task: TaskRecord,
+): string | undefined {
+  if (task.status !== "waiting_retry") return undefined;
+  return store.eventsOf(task.id, ["command.retry_scheduled"]).at(-1)?.payload
+    .note;
+}

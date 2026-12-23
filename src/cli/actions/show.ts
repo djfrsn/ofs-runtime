@@ -237,6 +237,7 @@ function printTask(io: CliIO, t: TaskDetail, asJson: boolean): number {
   );
   // A person finished this task's work by hand: the status is unchanged (335).
   if (t.resolved !== undefined) io.stdout(`  ${resolutionLine(t.resolved)}\n`);
+  if (t.waiting !== undefined) io.stdout(`  waiting: ${t.waiting}\n`);
   if (t.retryDueAt !== undefined)
     io.stdout(`  next run of its command stage: ${t.retryDueAt}\n`);
   // A failed cleanup is not silent: every `x-ofs.finally` step that did not succeed.

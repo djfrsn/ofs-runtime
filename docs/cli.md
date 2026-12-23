@@ -1292,7 +1292,10 @@ A task a person finished by hand shows a `resolved:` line under its status, with
 note, who recorded it and when (field `resolved`; `ofs resolve <task>`). The status itself is
 unchanged.
 
-A task that is `waiting_retry` also shows the time the next run of its command stage is due. A
+A task that is `waiting_retry` also shows the time the next run of its command stage is due,
+and, when the command said so, what it waits for: a line `waiting: landing: in the merge queue`
+(field `waiting`; [execution.md](execution.md#running-a-command-again-later)). `ofs tasks` prints
+the same line under such a task. A
 task whose `x-ofs.finally` steps did not all succeed shows one line per step with the end it
 followed, what happened (`fail`, `timeout`, `not-started`, `started` for a step the process
 died in, or `not-run` for one a stopped process left and changed factory files kept from running)

@@ -817,11 +817,10 @@ before the delivery checks the runtime fetches the target and merges it into the
 without touching the worktree; a clean merge is checked and pushed; a conflict goes back to the
 implementer with the files named and is reviewed again; nothing is force-pushed. A later review
 is shown the repair without the target's files (decision 423). O13 and O14 are decided
-(decisions 424 and 425). The part that sends a task back when the forge's merge queue rejects its
-pull request is built as a script a factory runs in a command stage
-([`delivery.md`](delivery.md#landing-through-a-merge-queue), D-merge-queue-1) and **not yet
-switched on**: this repository's factory does not declare the stage, a person adds it in a later
-change, and it has not run against the real queue. The real run with two tasks that met is in [`dogfood.md`](dogfood.md), batches 3 to 5: a clean
+(decisions 424 and 425). The part that lands a task's pull request through the forge's merge queue is a
+script a factory runs in a command stage ([`delivery.md`](delivery.md#landing), D-merge-queue-1,
+D-land-1 to D-land-6), **switched on** for this repository's factory on 2026-12-23; it has not
+run against the real queue yet. The real run with two tasks that met is in [`dogfood.md`](dogfood.md), batches 3 to 5: a clean
 merge by the runtime and a conflict resolved after a `rework`; the runtime's own conflict path
 has had no real run.
 

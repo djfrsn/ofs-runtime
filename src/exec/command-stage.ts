@@ -267,6 +267,42 @@ export function readOutputsFile(path: string): OutputsResult {
   return { outputs: object.data };
 }
 
+/**
+ * The last line a failed command printed, for the task's failure reason: `, saying "..."`, one
+ * line of at most 300 characters, or nothing when it printed none. A command that fails with a
+ * sentence (what is wrong, what to do) is then read where the task is read, not only in a blob.
+ */
+export function lastWords(output: string): string {
+  const line = output
+    .split("\n")
+    .map((l) => l.replace(/[\p{Cc}\p{Cf}\s]+/gu, " ").trim())
+    .findLast((l) => l !== "");
+  if (line === undefined) return "";
+  return `, saying ${JSON.stringify(line.length > 300 ? `${line.slice(0, 299)}…` : line)}`;
+}
+
+const Waiting = z.looseObject({ waiting: z.string() });
+
+/** The longest note of a waiting command, in characters. */
+const WAITING_NOTE_MAX = 200;
+
+/**
+ * What a run that asked to be run again says it waits for: the `waiting` text of its outputs
+ * file, as one line (docs/execution.md, D-land-1). The file is emptied before the next run, so
+ * this is the only thing ever read from it after such a run. Anything else there, and a file
+ * that is not one JSON object, gives no note: a wait never fails for what it says.
+ */
+export function waitingNote(path: string): string | undefined {
+  const file = readOutputsFile(path);
+  const said = Waiting.safeParse("outputs" in file ? file.outputs : undefined);
+  if (!said.success) return undefined;
+  const line = said.data.waiting.replace(/[\p{Cc}\p{Cf}\s]+/gu, " ").trim();
+  if (line === "") return undefined;
+  return line.length > WAITING_NOTE_MAX
+    ? `${line.slice(0, WAITING_NOTE_MAX - 1)}…`
+    : line;
+}
+
 function fileState(path: string): OutputsFileState {
   try {
     const stat = statSync(path);
