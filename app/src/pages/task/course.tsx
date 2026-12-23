@@ -2,7 +2,12 @@
  * What a visit did beyond its one line, as rows of what happened: a delivery with its steps and its
  * pull request, a review with its findings, a command with its runs and what it waits for.
  */
-import type { CourseData, CourseVisitData } from "./depth-reads.ts";
+import { RoundLine } from "../../kit/review-round.tsx";
+import { DeliveryBody } from "./course-delivery.tsx";
+import type { CoursePart } from "./course-fold.ts";
+import { ReviewBody } from "./course-review.tsx";
+import { CommandBody } from "./course-wait.tsx";
+import type { CourseData } from "./depth-reads.ts";
 import type { TaskData } from "./reads.ts";
 import type { Source } from "./rows.ts";
 
@@ -22,10 +27,31 @@ export const courseRows =
         entries: [{ kind: "course", id: `course/${visit.n}`, visit } as const],
       }));
 
-export function CourseBody(_props: {
-  readonly visit: CourseVisitData;
+export function CourseBody(props: {
+  readonly visit: CoursePart;
   readonly task: TaskData;
   readonly now: string;
 }) {
+  const { visit, task, now } = props;
+  if (visit.part === "round")
+    return (
+      <RoundLine
+        text={`Review round ${visit.review?.round ?? 1}`}
+        when={visit.when ?? ""}
+      />
+    );
+  if (visit.delivery !== undefined)
+    return <DeliveryBody visit={visit} delivery={visit.delivery} task={task} />;
+  if (visit.command !== undefined)
+    return (
+      <CommandBody
+        visit={visit}
+        command={visit.command}
+        task={task}
+        now={now}
+      />
+    );
+  if (visit.review !== undefined)
+    return <ReviewBody visit={visit} review={visit.review} task={task} />;
   return null;
 }

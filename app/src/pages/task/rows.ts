@@ -5,7 +5,7 @@
  * plugin host gives any yet; the list is built to take them.
  */
 import type { StageEnd } from "../../kit/stage-list.tsx";
-import type { CourseVisitData } from "./depth-reads.ts";
+import { type CoursePart, foldCourse } from "./course-fold.ts";
 import type {
   AnsweredGateData,
   AttemptData,
@@ -48,16 +48,14 @@ export type Entry =
   | {
       readonly kind: "stage";
       readonly id: string;
+      /** The visit it is of, from 1; a stage that has not begun has none. */
+      readonly n?: number;
       readonly name: string;
       readonly words: string;
       readonly end: StageEnd;
     }
-  /** What a visit did beyond its one line: its delivery, its review, its command. */
-  | {
-      readonly kind: "course";
-      readonly id: string;
-      readonly visit: CourseVisitData;
-    }
+  /** What a visit did beyond its one line (`course-fold.ts`). */
+  | { readonly kind: "course"; readonly id: string; readonly visit: CoursePart }
   | {
       readonly kind: "workers";
       readonly id: string;
@@ -288,6 +286,7 @@ export const visitRows: Source = (task, now) =>
     entries.push({
       kind: "stage",
       id: `stage/${id}`,
+      n: at + 1,
       name: visit.stage,
       words: again + words,
       end,
@@ -464,7 +463,11 @@ export function entriesOf(
         a.place - b.place,
     );
   return [
-    ...timed.flatMap(({ entries }) => entries),
+    ...foldCourse(
+      timed.flatMap(({ entries }) => entries),
+      task,
+      now,
+    ),
     ...lastRows(task, now),
     ...idle
       .filter((name) => name !== heldBefore(task))

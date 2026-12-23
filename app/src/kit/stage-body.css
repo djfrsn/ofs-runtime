@@ -1,0 +1,468 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/stage-body.css";
+
+/* The row of a stage the runtime worked: as the row of any stage, with the chip after its name. */
+.ofs-body-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  padding: var(--ofs-pad-body-row);
+  font: var(--ofs-text-lead);
+  gap: var(--ofs-size-disclosure-gap);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-body-tile {
+  display: flex;
+  width: var(--ofs-size-body-tile);
+  height: var(--ofs-size-body-tile);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ofs-radius-sm);
+  background: var(--ofs-status-held-bg);
+  color: var(--ofs-status-held-ink);
+}
+
+.ofs-body-tile[data-tile="command"],
+.ofs-body-tile[data-tile="wait"] {
+  background: var(--ofs-stage-neutral);
+  color: var(--ofs-ink-inverse);
+}
+
+.ofs-body-tile > .kit-icon {
+  width: var(--ofs-size-banner-icon);
+  height: var(--ofs-size-banner-icon);
+}
+
+.ofs-body-row .ofs-record-page-icon,
+.ofs-body-steps .ofs-record-page-icon,
+.ofs-body-note .ofs-record-page-icon,
+.ofs-body-aside .ofs-record-page-icon,
+.ofs-body-log .ofs-record-page-icon {
+  stroke-width: var(--ofs-size-icon-line-fine);
+}
+
+.ofs-body-name {
+  overflow: hidden;
+  min-width: 0;
+  flex: 0 1 auto;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-id);
+  font-size: var(--ofs-text-lead-size);
+  line-height: var(--ofs-line-single);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-body-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  padding: var(--ofs-pad-body-chip);
+  border: var(--ofs-border-width) solid var(--ofs-status-held-line);
+  border-radius: var(--ofs-radius-body-chip);
+  background: var(--ofs-status-held-bg);
+  color: var(--ofs-status-held-ink);
+  font-family: var(--ofs-font-mono);
+  font-size: var(--ofs-text-body-chip-size);
+  font-weight: var(--ofs-text-card-title-weight);
+  gap: var(--ofs-space-1);
+  letter-spacing: var(--ofs-text-body-chip-tracking);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-body-chip > .kit-icon {
+  width: var(--ofs-size-body-chip-icon);
+  height: var(--ofs-size-body-chip-icon);
+}
+
+.ofs-body-words {
+  overflow: hidden;
+  min-width: 0;
+  color: var(--ofs-ink-quiet);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-body-words code,
+.ofs-body-step-head code,
+.ofs-body-line code,
+.ofs-body-back-title code,
+.ofs-body-note code {
+  font-family: var(--ofs-font-mono);
+  font-size: var(--ofs-text-note-size);
+}
+
+[data-end="fail"] > .ofs-body-words {
+  color: var(--ofs-status-fail-ink);
+}
+
+[data-end="run"] > .ofs-body-words,
+[data-end="wait"] > .ofs-body-words {
+  color: var(--ofs-status-held-ink);
+}
+
+.ofs-body-row > .kit-icon {
+  flex: none;
+  color: var(--ofs-status-ok);
+}
+
+.ofs-body-row[data-end="fail"] > .kit-icon {
+  color: var(--ofs-status-fail-mark);
+  stroke-width: var(--ofs-size-icon-line);
+}
+
+/* The steps, on the rule that goes down from the stage's tile. */
+.ofs-body-steps > ol {
+  margin: 0 0 0 var(--ofs-size-body-rule);
+  padding: var(--ofs-pad-body-steps);
+  border-inline-start: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  list-style: none;
+}
+
+.ofs-body-step {
+  position: relative;
+  display: flex;
+  padding: var(--ofs-pad-body-step);
+  gap: var(--ofs-size-body-step-gap);
+}
+
+/* From a step's mark down to the next one. */
+.ofs-body-step:not(:last-child)::after {
+  position: absolute;
+  top: var(--ofs-size-body-rule-top);
+  bottom: var(--ofs-size-body-rule-end);
+  left: var(--ofs-size-body-rule-at);
+  width: var(--ofs-border-width);
+  background: var(--ofs-line-hairline);
+  content: "";
+}
+
+.ofs-body-mark {
+  display: flex;
+  width: var(--ofs-size-body-mark);
+  height: var(--ofs-size-body-mark);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-status-ok-bg);
+  color: var(--ofs-status-ok-ink);
+}
+
+.ofs-body-mark > .kit-icon {
+  width: var(--ofs-size-body-mark-glyph);
+  height: var(--ofs-size-body-mark-glyph);
+  stroke-width: var(--ofs-size-body-mark-line);
+}
+
+[data-end="fail"] > .ofs-body-mark {
+  background: var(--ofs-status-fail-bg);
+  color: var(--ofs-status-fail-ink);
+}
+
+[data-end="live"] > .ofs-body-mark,
+[data-end="skip"] > .ofs-body-mark {
+  background: var(--ofs-status-held-bg);
+  color: var(--ofs-status-held-ink);
+}
+
+[data-end="live"] > .ofs-body-mark > .kit-icon {
+  stroke-width: var(--ofs-size-icon-line-fine);
+}
+
+.ofs-body-step-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.ofs-body-step-head {
+  display: flex;
+  align-items: center;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-lead);
+  gap: var(--ofs-space-2);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-body-step-head > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ofs-body-step-head b {
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.ofs-body-took {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  line-height: var(--ofs-line-single);
+  white-space: nowrap;
+}
+
+[data-end="live"] .ofs-body-took {
+  color: var(--ofs-status-run-ink);
+}
+
+.ofs-body-line {
+  margin: var(--ofs-size-nudge) 0 0;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  overflow-wrap: anywhere;
+}
+
+.ofs-body-line b {
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-label-weight);
+}
+
+/* More about a step, which opens in place. */
+.ofs-body-more {
+  padding: var(--ofs-pad-body-more);
+}
+
+.ofs-body-more > summary {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--ofs-radius-sm);
+  color: var(--ofs-accent);
+  cursor: pointer;
+  font: var(--ofs-text-note);
+  font-weight: var(--ofs-text-label-weight);
+  gap: var(--ofs-space-1);
+  line-height: var(--ofs-line-single);
+  list-style: none;
+}
+
+.ofs-body-more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.ofs-body-more > summary > .kit-icon,
+.ofs-body-off > .kit-icon {
+  width: var(--ofs-size-body-mark-glyph);
+  height: var(--ofs-size-body-mark-glyph);
+  transition: transform var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.ofs-body-more[open] > summary > .kit-icon {
+  transform: rotate(180deg);
+}
+
+.ofs-body-more > ul {
+  margin: 0;
+  padding: var(--ofs-pad-body-runs);
+  animation: ofs-body-open var(--ofs-duration-popup) var(--ofs-ease);
+  list-style: none;
+}
+
+@keyframes ofs-body-open {
+  from {
+    opacity: 0;
+    transform: translateY(var(--ofs-space-2));
+  }
+}
+
+.ofs-body-more > ul > li {
+  display: flex;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-space-2);
+}
+
+.ofs-body-more > ul > li > b {
+  flex: none;
+  color: var(--ofs-ink-800);
+  font-weight: var(--ofs-text-label-weight);
+}
+
+.ofs-body-more > ul > li[data-fail] > span {
+  color: var(--ofs-status-fail-ink);
+}
+
+/* What is not built yet, in the look of what will stand there. */
+.ofs-body-off {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-sm);
+  background: transparent;
+  color: var(--ofs-ink-disabled);
+  cursor: default;
+  font: var(--ofs-text-note);
+  font-weight: var(--ofs-text-label-weight);
+  gap: var(--ofs-space-1);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-body-off[data-look="pill"] {
+  padding: var(--ofs-pad-body-aside-pill);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-surface-card);
+  font-weight: var(--ofs-text-note-weight);
+  gap: var(--ofs-size-count-gap);
+}
+
+.ofs-body-aside {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: var(--ofs-pad-body-aside);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+  gap: var(--ofs-space-2);
+  line-height: var(--ofs-line-single);
+}
+
+/* A note after the body. */
+.ofs-body-note {
+  display: flex;
+  align-items: flex-start;
+  margin-block-start: var(--ofs-size-body-note-gap);
+  padding: var(--ofs-pad-body-note);
+  border-radius: var(--ofs-radius-lg);
+  background: var(--ofs-surface-sidebar);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-note);
+  gap: var(--ofs-space-2);
+  overflow-wrap: anywhere;
+}
+
+.ofs-body-note > .kit-icon {
+  width: var(--ofs-size-body-note-icon);
+  height: var(--ofs-size-body-note-icon);
+  flex: none;
+  margin-block-start: var(--ofs-size-nudge);
+  color: var(--ofs-ink-500);
+}
+
+.ofs-body-note > span {
+  min-width: 0;
+}
+
+.ofs-body-note[data-fail] {
+  background: var(--ofs-status-fail-bg);
+  color: var(--ofs-notice-fail-text);
+}
+
+.ofs-body-note[data-fail] > .kit-icon {
+  color: var(--ofs-status-fail-mark);
+}
+
+.ofs-body-note b {
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+/* Work that was sent back. */
+.ofs-body-back {
+  display: flex;
+  margin: var(--ofs-space-1) 0;
+  padding: var(--ofs-pad-body-back);
+  border: var(--ofs-border-width) solid var(--ofs-status-fix-bg);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-banner-fix-bg);
+  gap: var(--ofs-space-3);
+}
+
+.ofs-body-back > .kit-icon {
+  width: var(--ofs-size-body-back-icon);
+  height: var(--ofs-size-body-back-icon);
+  flex: none;
+  margin-block-start: var(--ofs-size-nudge);
+  color: var(--ofs-status-fix);
+  stroke-width: var(--ofs-size-body-back-line);
+}
+
+.ofs-body-back > div {
+  min-width: 0;
+  flex: 1;
+}
+
+.ofs-body-back p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ofs-body-back-title {
+  color: var(--ofs-banner-fix-ink);
+  font: var(--ofs-text-lead);
+  font-weight: var(--ofs-text-card-title-weight);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-body-back-title code {
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.ofs-body-back p.ofs-body-back-text {
+  margin-block-start: var(--ofs-space-1);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-lead);
+}
+
+.ofs-body-back ul {
+  display: flex;
+  flex-wrap: wrap;
+  margin: var(--ofs-space-2) 0 0;
+  padding: 0;
+  gap: var(--ofs-size-count-gap);
+  list-style: none;
+}
+
+.ofs-body-back ul > li {
+  overflow: hidden;
+  max-width: 100%;
+  padding: var(--ofs-pad-body-file);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-surface-node);
+  color: var(--ofs-ink-700);
+  font-family: var(--ofs-font-mono);
+  font-size: var(--ofs-size-row-pill-type);
+  font-weight: var(--ofs-text-label-weight);
+  line-height: var(--ofs-line-sentence);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* What a command left in the log. */
+.ofs-body-log {
+  margin-inline-start: var(--ofs-size-body-rule);
+  padding: var(--ofs-pad-body-log);
+  border-inline-start: var(--ofs-border-width) solid var(--ofs-line-hairline);
+}
+
+.ofs-body-log > p {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  margin: 0;
+  padding: var(--ofs-pad-body-log-line);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  gap: var(--ofs-space-1);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-body-log > p > .kit-icon {
+  width: var(--ofs-size-hint-icon);
+  height: var(--ofs-size-hint-icon);
+  flex: none;
+  color: var(--ofs-ink-500);
+}
+
+.ofs-body-log > p > span:last-child {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
