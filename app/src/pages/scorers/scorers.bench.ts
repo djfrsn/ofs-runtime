@@ -21,7 +21,7 @@ const state = (
   name,
   answers: new Map([[measurePath(SHOP.id), answer]]),
   ...(scorer !== undefined && {
-    at: `scorers?scorer=${encodeURIComponent(scorer)}`,
+    at: `scorers/${encodeURIComponent(scorer)}`,
   }),
 });
 

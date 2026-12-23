@@ -1,243 +1,209 @@
 /**
- * Things by two numbers of each: where one stands against the others. As a `Chart`, it always has a
- * sentence and a table with the same numbers. Five are drawn, each in a colour and a shape of its
- * own; the table has all of them.
+ * Things by two numbers of each: where one stands against the others. Each is a dot in its colour
+ * with its name and its two numbers beside it, over a grid; across is from nothing to a little past
+ * the most, up is from a little under the least to the top of the scale. A table that is not drawn
+ * holds the same numbers. Six are drawn; the table has all of them.
  */
-import { useState } from "react";
-import { colourOf, MOST_SERIES } from "./chart-marks.tsx";
 import { type DataState, InPlace, READY } from "./data-state.tsx";
-import { numberText } from "./format.ts";
-import type { Column, TableRow } from "./table-order.ts";
-import { Table } from "./table.tsx";
-import "./chart.css";
 import "./scatter.css";
 
 export interface ScatterPoint {
   readonly label: string;
   readonly x: number;
   readonly y: number;
+  /** Its colour, by its place among the things of the page; without it, by its place here. */
+  readonly series?: number;
 }
 
-/** One of the two numbers: what it is, and its unit. */
+/** One of the two numbers: what it is, and how it is written. */
 export interface ScatterAxis {
   readonly label: string;
-  readonly unit?: string;
-  /** Where the axis ends when no point is beyond it: 100 for a share in percent. */
-  readonly most?: number;
+  readonly write: (value: number) => string;
 }
 
-const ROWS_A_PAGE = 10;
+const MOST = 6;
+const PARTS = 4;
 
-/** The next of 1, 2 and 5 times a power of ten: where an axis ends. */
-export function endOf(most: number): number {
-  if (!(most > 0)) return 1;
-  const power = 10 ** Math.floor(Math.log10(most));
-  const step = [1, 2, 5, 10].find((times) => times * power >= most) ?? 10;
-  // A product of two floats has digits that a sum of them has not.
-  return Number((step * power).toPrecision(12));
+/** A step across: a quarter of a little more than the most, with one digit that counts. */
+export function stepOf(most: number): number {
+  if (!(most > 0)) return 0.25;
+  const raw = (most * 1.15) / PARTS;
+  const power = 10 ** Math.floor(Math.log10(raw));
+  return Number((Math.ceil(raw / power - 1e-9) * power).toPrecision(12));
 }
 
-const endOfAxis = (axis: ScatterAxis, values: readonly number[]) =>
-  Math.max(axis.most ?? 0, endOf(Math.max(0, ...values)));
+/** Where up begins and in what steps it goes to the top: tenths, or more when the least is far down. */
+export function upOf(least: number, top: number): number[] {
+  const tenth = top / 10;
+  const floor = Math.max(0, Math.floor((least - tenth / 2) / tenth) * tenth);
+  const span = top - floor;
+  const step =
+    span > 6 * tenth ? 2.5 * tenth : span > 4 * tenth ? 2 * tenth : tenth;
+  const ticks: number[] = [];
+  for (let tick = top; tick >= floor - 1e-9; tick -= step)
+    ticks.push(Number(tick.toPrecision(12)));
+  return ticks;
+}
 
-/** How far along its axis a value is, in percent. */
-const along = (value: number, end: number) =>
-  `${Math.min(100, Math.max(0, (value / end) * 100))}%`;
+const share = (value: number, from: number, to: number) =>
+  `${Math.min(100, Math.max(0, ((value - from) / (to - from)) * 100))}%`;
 
 const wordsOf = (point: ScatterPoint, x: ScatterAxis, y: ScatterAxis) =>
-  `${point.label}: ${y.label.toLowerCase()} ${numberText(point.y, y.unit)}, ${x.label.toLowerCase()} ${numberText(point.x, x.unit)}`;
-
-const columnsOf = (
-  named: string,
-  x: ScatterAxis,
-  y: ScatterAxis,
-): readonly Column[] => [
-  { id: "label", label: named, type: "text" },
-  { id: "y", label: y.label, type: "number" },
-  { id: "x", label: x.label, type: "number" },
-];
-
-const numberCell = (value: number, unit?: string) =>
-  unit === undefined
-    ? ({ type: "number", value } as const)
-    : ({ type: "number", value, unit } as const);
-
-const rowsOf = (
-  points: readonly ScatterPoint[],
-  x: ScatterAxis,
-  y: ScatterAxis,
-): readonly TableRow[] =>
-  points.map((point) => ({
-    id: point.label,
-    cells: {
-      label: { type: "text", text: point.label },
-      y: numberCell(point.y, y.unit),
-      x: numberCell(point.x, x.unit),
-    },
-  }));
-
-/** The lines across, at each quarter of the height. */
-const LINES = ["0%", "25%", "50%", "75%", "100%"];
-
-/** The mark of the series at `index`: its shape is drawn by the stylesheet, around the point. */
-const Mark = (props: { readonly index: number }) => (
-  <g
-    className="ofs-scatter-mark"
-    data-series={props.index + 1}
-    fill={colourOf(props.index)}
-    stroke={colourOf(props.index)}
-  >
-    {props.index % 3 === 0 ? <circle /> : <rect />}
-  </g>
-);
+  `${point.label}: ${y.label.toLowerCase()} ${y.write(point.y)}, ${x.label.toLowerCase()} ${x.write(point.x)}`;
 
 function Drawing(props: {
   readonly name: string;
   readonly points: readonly ScatterPoint[];
   readonly x: ScatterAxis;
   readonly y: ScatterAxis;
+  readonly top: number;
 }) {
-  const { name, points, x, y } = props;
-  const [at, setAt] = useState<number | null>(null);
-  const drawn = points.slice(0, MOST_SERIES);
-  const xEnd = endOfAxis(
-    x,
-    drawn.map((point) => point.x),
+  const { name, points, x, y, top } = props;
+  const drawn = points.slice(0, MOST);
+  const step = stepOf(Math.max(...drawn.map((point) => point.x)));
+  const across = Array.from({ length: PARTS + 1 }, (_, at) =>
+    Number((at * step).toPrecision(12)),
   );
-  const yEnd = endOfAxis(
-    y,
-    drawn.map((point) => point.y),
-  );
-  const shown = at === null ? undefined : drawn[at];
+  const xEnd = step * PARTS;
+  const up = upOf(Math.min(...drawn.map((point) => point.y)), top);
+  const floor = up.at(-1) ?? 0;
   return (
     <div className="ofs-scatter">
-      <span className="ofs-scatter-up">{y.label}</span>
+      <span className="ofs-scatter-up" aria-hidden="true">
+        {y.label}
+      </span>
       <div className="ofs-scatter-ticks" data-axis="y" aria-hidden="true">
-        <span>{numberText(yEnd, y.unit)}</span>
-        <span>{numberText(0, y.unit)}</span>
+        {up.map((tick) => (
+          <span key={tick} style={{ top: share(top - tick, 0, top - floor) }}>
+            {y.write(tick)}
+          </span>
+        ))}
       </div>
-      <div className="ofs-scatter-field">
-        <svg className="ofs-scatter-drawing" role="group" aria-label={name}>
-          {LINES.map((line) => (
+      <div className="ofs-scatter-field" role="group" aria-label={name}>
+        <svg className="ofs-scatter-grid" aria-hidden="true">
+          {up.map((tick) => (
             <line
-              key={line}
-              className="ofs-scatter-line"
+              key={tick}
               x1="0"
               x2="100%"
-              y1={line}
-              y2={line}
+              y1={share(top - tick, 0, top - floor)}
+              y2={share(top - tick, 0, top - floor)}
             />
           ))}
-          {drawn.map((point, index) => (
-            <svg
-              key={point.label}
-              className="ofs-scatter-point"
-              x={along(point.x, xEnd)}
-              y={along(yEnd - point.y, yEnd)}
-              role="img"
-              aria-label={wordsOf(point, x, y)}
-              tabIndex={0}
-              onPointerEnter={() => setAt(index)}
-              onPointerLeave={() => setAt(null)}
-              onFocus={() => setAt(index)}
-              onBlur={() => setAt(null)}
-            >
-              <Mark index={index} />
-            </svg>
+          {across.map((tick) => (
+            <line
+              key={tick}
+              y1="0"
+              y2="100%"
+              x1={share(tick, 0, xEnd)}
+              x2={share(tick, 0, xEnd)}
+            />
           ))}
         </svg>
-        {shown !== undefined && (
-          <div className="ofs-chart-values ofs-scatter-values">
-            <strong>{shown.label}</strong>
-            <span>
-              {y.label}: {numberText(shown.y, y.unit)}
-            </span>
-            <span>
-              {x.label}: {numberText(shown.x, x.unit)}
-            </span>
-          </div>
-        )}
+        {drawn.map((point, index) => {
+          const before = point.x > xEnd / 2;
+          return (
+            <div
+              key={point.label}
+              className="ofs-scatter-point"
+              data-series={point.series ?? index + 1}
+              data-side={before ? "before" : "after"}
+              style={{
+                left: share(point.x, 0, xEnd),
+                top: share(top - point.y, 0, top - floor),
+              }}
+              role="img"
+              aria-label={wordsOf(point, x, y)}
+            >
+              <span className="ofs-scatter-dot" />
+              <span className="ofs-scatter-name" aria-hidden="true">
+                <strong>{point.label}</strong>
+                <span>
+                  {y.write(point.y)} · {x.write(point.x)}
+                </span>
+              </span>
+            </div>
+          );
+        })}
       </div>
       <div className="ofs-scatter-ticks" data-axis="x" aria-hidden="true">
-        <span>{numberText(0, x.unit)}</span>
-        <span>{x.label}</span>
-        <span>{numberText(xEnd, x.unit)}</span>
+        {across.map((tick) => (
+          <span key={tick} style={{ left: share(tick, 0, xEnd) }}>
+            {x.write(tick)}
+          </span>
+        ))}
       </div>
+      <span className="ofs-scatter-across" aria-hidden="true">
+        {x.label}
+      </span>
     </div>
   );
 }
 
-/** Names each thing that is drawn beside its mark, and sends a reader to the table for the others. */
-function Legend(props: { readonly labels: readonly string[] }) {
-  const { labels } = props;
-  const undrawn = labels.length - MOST_SERIES;
-  return (
-    <ul className="ofs-chart-legend">
-      {labels.slice(0, MOST_SERIES).map((label, index) => (
-        <li key={label}>
-          <svg className="ofs-scatter-swatch" aria-hidden="true">
-            <svg x="50%" y="50%" className="ofs-scatter-point">
-              <Mark index={index} />
-            </svg>
-          </svg>
-          <span className="ofs-chart-label" title={label}>
-            {label}
-          </span>
-        </li>
+const Numbers = (props: {
+  readonly title: string;
+  readonly named: string;
+  readonly points: readonly ScatterPoint[];
+  readonly x: ScatterAxis;
+  readonly y: ScatterAxis;
+}) => (
+  <table className="kit-spoken">
+    <caption>{props.title}: the numbers</caption>
+    <thead>
+      <tr>
+        <th scope="col">{props.named}</th>
+        <th scope="col">{props.y.label}</th>
+        <th scope="col">{props.x.label}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {props.points.map((point) => (
+        <tr key={point.label}>
+          <th scope="row">{point.label}</th>
+          <td>{props.y.write(point.y)}</td>
+          <td>{props.x.write(point.x)}</td>
+        </tr>
       ))}
-      {undrawn > 0 && <li>{undrawn} more, not drawn: see the table</li>}
-    </ul>
-  );
-}
+    </tbody>
+  </table>
+);
 
 export function Scatter(props: {
+  /** What is drawn: the accessible name of the field and of its table. */
   readonly title: string;
   /** What the things are, the heading of their column in the table: `Configuration`. */
   readonly named: string;
   /** Across, and up. */
   readonly x: ScatterAxis;
   readonly y: ScatterAxis;
+  /** Where up ends: 1 for a score. */
+  readonly top: number;
   readonly points: readonly ScatterPoint[];
   readonly state?: DataState;
   /** Why there may be nothing to draw. */
   readonly empty?: string;
-  /** The table is open from the start. */
-  readonly firstOpen?: boolean;
 }) {
-  const { title, named, x, y, points, state = READY } = props;
-  const summary = points.map((point) => `${wordsOf(point, x, y)}.`).join(" ");
+  const { title, named, x, y, top, points, state = READY } = props;
   const ready = state.kind === "ready" && points.length > 0;
+  const undrawn = points.length - MOST;
   return (
-    <figure className="ofs-chart" aria-busy={state.kind === "loading"}>
-      <figcaption>{title}</figcaption>
-      <div className="ofs-chart-body">
-        {ready && (
-          <p className="ofs-chart-summary" title={summary}>
-            {summary}
-          </p>
-        )}
-        <div className="ofs-chart-plot">
-          {ready ? (
-            <Drawing name={title} points={points} x={x} y={y} />
-          ) : (
-            <InPlace state={state} empty={props.empty ?? "Nothing recorded"} />
+    <div className="ofs-scatter-box" aria-busy={state.kind === "loading"}>
+      {ready ? (
+        <>
+          <Drawing name={title} points={points} x={x} y={y} top={top} />
+          {undrawn > 0 && (
+            <p className="ofs-scatter-more">
+              {undrawn} more, not drawn: the configurations are all in the table
+              beside this.
+            </p>
           )}
+          <Numbers title={title} named={named} points={points} x={x} y={y} />
+        </>
+      ) : (
+        <div className="ofs-scatter-none">
+          <InPlace state={state} empty={props.empty ?? "Nothing recorded"} />
         </div>
-        {ready && <Legend labels={points.map(({ label }) => label)} />}
-      </div>
-      <div className="ofs-chart-numbers">
-        {ready && (
-          <details open={props.firstOpen}>
-            <summary>The numbers as a table</summary>
-            <Table
-              label={`${title}: the numbers`}
-              columns={columnsOf(named, x, y)}
-              rows={rowsOf(points, x, y)}
-              {...(points.length > ROWS_A_PAGE && { pageSize: ROWS_A_PAGE })}
-            />
-          </details>
-        )}
-      </div>
-    </figure>
+      )}
+    </div>
   );
 }

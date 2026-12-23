@@ -1,0 +1,91 @@
+@import "./kit.css";
+
+.ofs-link-card {
+  display: flex;
+  height: 100%;
+  box-sizing: border-box;
+  flex-direction: column;
+  padding: var(--ofs-pad-card-link);
+  border-color: var(--ofs-line-edge);
+  color: var(--ofs-ink-700);
+  cursor: pointer;
+  gap: var(--ofs-space-3);
+  text-decoration: none;
+  transition: border-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.ofs-link-card:is(:hover, [data-force="hover"] *) {
+  border-color: var(--ofs-line-group);
+}
+
+.ofs-link-card:focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
+}
+
+.ofs-link-card-head {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ofs-space-2);
+}
+
+.ofs-link-card-name {
+  overflow: hidden;
+  min-width: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-card-name);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-link-card-value {
+  flex: none;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-rate);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.ofs-link-card-words {
+  display: -webkit-box;
+  overflow: hidden;
+  min-height: calc(2 * var(--ofs-size-line-words));
+  margin-top: calc(-1 * var(--ofs-space-1));
+  -webkit-box-orient: vertical;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+  -webkit-line-clamp: 2;
+  line-height: var(--ofs-size-line-words);
+}
+
+.ofs-link-card-note {
+  overflow: hidden;
+  min-width: 0;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The line of the card's end stands at its bottom, however much is over it. */
+.ofs-link-card-foot {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: var(--ofs-space-3);
+  border-top: var(--ofs-border-width) solid var(--ofs-line-quiet);
+  margin-top: auto;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+  gap: var(--ofs-space-2);
+}
+
+.ofs-link-card-foot > :last-child:not(:first-child) {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

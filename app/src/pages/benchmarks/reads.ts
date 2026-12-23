@@ -69,6 +69,8 @@ const Trial = z.object({
   judge: z.string().optional(),
   // Whether the judge passed it; absent when it gave no verdict.
   judgePassed: z.boolean().optional(),
+  // True when a check of the trial ran into its time limit.
+  timedOut: z.boolean().optional(),
 });
 
 const Configuration = z.object({

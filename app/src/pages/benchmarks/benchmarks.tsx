@@ -1,35 +1,57 @@
 /**
  * Benchmarks: one suite of this factory at a time, with its runs, its tasks and its
- * configurations. `?suite=<slug>` chooses the suite and `?run=<id>` opens what one run found. It
- * reads and changes nothing: a run is started in a terminal, and the page shows the command.
+ * configurations. `/<factory>/benchmarks/<suite>` chooses the suite and
+ * `/<factory>/benchmarks/<suite>/<run>` opens what one run found. It reads and changes nothing: a
+ * run is started in a terminal, and the page shows the command.
  */
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Button } from "../../kit/button.tsx";
-import { Card } from "../../kit/card.tsx";
 import { Command } from "../../kit/command.tsx";
 import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
 import { Facts } from "../../kit/facts.tsx";
 import { Icon } from "../../kit/icon.tsx";
 import { Row, Stack } from "../../kit/layout.tsx";
 import { Menu } from "../../kit/menu.tsx";
-import { Popover } from "../../kit/overlay.tsx";
-import type { Column, TableRow } from "../../kit/table-order.ts";
-import { Table } from "../../kit/table.tsx";
+import { Notice } from "../../kit/notice.tsx";
+import { Rows, type RowsColumn, type RowsRow } from "../../kit/rows.tsx";
 import { Tabs } from "../../kit/tabs.tsx";
-import { Hint, Text } from "../../kit/text.tsx";
+import { ThingHead } from "../../kit/thing-head.tsx";
 import { useServices } from "../../shell/services.ts";
 import { Off } from "../measure/parts.tsx";
-import { placeOf, useFactory, useGo, useSearch } from "../measure/search.ts";
-import type { PageProps } from "../registry.ts";
-import { durationWords, trialsCsv } from "./figures.ts";
+import { placeOf, useGo } from "../measure/search.ts";
+import { atLeastWords, dateWords } from "../measure/words.ts";
+import type { Crumb, PageProps } from "../registry.ts";
+import { durationWords } from "./figures.ts";
 import {
   type BenchmarksData,
   benchmarksQuery,
   type RunRowData,
   type SuiteData,
 } from "./reads.ts";
-import { download, RunResult } from "./run.tsx";
+import { RunPopover } from "./run-popover.tsx";
+import { RunResult } from "./run.tsx";
+
+const TITLE = "Benchmarks";
+
+/** No part after the page in the address: the first suite. */
+const HERE: readonly string[] = [];
+
+/**
+ * Where the reader is: the page, the suite and the run. The suite is named by its folder, as the
+ * address has it; on the page's own address, which shows the first suite, there is no such step.
+ */
+export function crumbs({ factory, rest = HERE }: PageProps): readonly Crumb[] {
+  const [suite, run] = rest;
+  const page = placeOf(factory, "benchmarks");
+  if (suite === undefined) return [{ label: TITLE }];
+  if (run === undefined) return [{ label: TITLE, to: page }, { label: suite }];
+  return [
+    { label: TITLE, to: page },
+    { label: suite, to: placeOf(factory, "benchmarks", suite) },
+    { label: run },
+  ];
+}
 
 /** Laid out and not shown while the real one loads, so that each part holds a place. */
 const PLACEHOLDER: BenchmarksData = {
@@ -48,133 +70,46 @@ const PLACEHOLDER: BenchmarksData = {
   runProblem: undefined,
 };
 
-/** The line under the page's title. */
-export const about =
-  "Tasks pinned to commits, run through each configuration and decided by each task's own checks.";
-
-const RunPopover = (props: {
-  readonly word: string;
-  readonly suite: string;
-}) => (
-  <Popover
-    title={props.word === "Run" ? "Run this suite" : "Run the suite again"}
-    trigger={
-      <Button look="primary" size="large">
-        <Icon name="play" />
-        {props.word}
-      </Button>
-    }
-  >
-    <Text text="In your terminal. The run is listed here when it has ended." />
-    <Command command={`ofs bench ${props.suite}`} />
-  </Popover>
-);
-
-/** Beside the title of a run's result: the file of its trials, and the way to run it again. */
-function ResultAction(props: {
-  readonly factory: string;
-  readonly asked: string;
-}) {
-  const { ask } = useServices();
-  const { data } = useQuery(benchmarksQuery(ask, props.factory, props.asked));
-  const run = data?.run;
-  return (
-    <Row gap="small">
-      <Button
-        look="ghost"
-        size="large"
-        disabled={run === undefined}
-        onClick={() =>
-          run !== undefined && download(`${run.runId}.csv`, trialsCsv(run))
-        }
-      >
-        <Icon name="outside" />
-        Export CSV
-      </Button>
-      <Off
-        text="Open trials"
-        about="opens the tasks of the trials"
-        size="large"
-        icon="outside"
-      />
-      <RunPopover word="Re-run" suite={run?.suite.slug ?? "<suite>"} />
-    </Row>
-  );
-}
-
-/** What stands beside the page's title. */
-export function Action() {
-  const factory = useFactory();
-  const search = useSearch();
-  const asked = search.get("run");
-  if (asked !== null) return <ResultAction factory={factory} asked={asked} />;
-  return <SuiteAction factory={factory} asked={search.get("suite")} />;
-}
-
-/** Beside the title of a suite: the command names the suite the page shows. */
-function SuiteAction(props: {
-  readonly factory: string;
-  readonly asked: string | null;
-}) {
-  const { ask } = useServices();
-  const { data } = useQuery(benchmarksQuery(ask, props.factory, null));
-  const shown = data === undefined ? undefined : chosenOf(data, props.asked);
-  return (
-    <Row gap="small">
-      <Off
-        text="Edit suite"
-        about="opens the suite's file"
-        look="ghost"
-        size="large"
-      />
-      <RunPopover word="Run" suite={shown?.slug ?? "<suite>"} />
-    </Row>
-  );
-}
-
-const number = (value: number | null | undefined, unit?: string) =>
-  unit === undefined
-    ? ({ type: "number", value: value ?? null } as const)
-    : ({ type: "number", value: value ?? null, unit } as const);
-
-const text = (words: string) => ({ type: "text", text: words }) as const;
-
-const RUNS: readonly Column[] = [
-  { id: "run", label: "Name", type: "link" },
-  { id: "status", label: "Status", type: "status", size: "medium" },
-  { id: "started", label: "Started", type: "time", size: "medium" },
-  { id: "tasks", label: "Tasks", type: "number", size: "small" },
-  { id: "configurations", label: "Configs", type: "number", size: "small" },
-  { id: "time", label: "Run time", type: "text", size: "small" },
-  { id: "cost", label: "Cost", type: "number", size: "small" },
+const RUNS: readonly RowsColumn[] = [
+  { id: "run", label: "Name", share: 22.3 },
+  { id: "status", label: "Status", share: 19 },
+  { id: "started", label: "Started", share: 15.6 },
+  { id: "tasks", label: "Tasks", share: 9.1, end: true },
+  { id: "configurations", label: "Configs", share: 9.9, end: true },
+  { id: "time", label: "Run time", share: 11.5, end: true },
+  { id: "cost", label: "Cost", end: true },
 ];
 
-const runRow = (factory: string, row: RunRowData): TableRow => ({
+/** The part of the address for a suite no file and no report names: the runs whose report is broken. */
+const NO_SUITE = "-";
+
+const runRow = (factory: string, suite: string, row: RunRowData): RowsRow => ({
   id: row.runId,
+  to: placeOf(factory, "benchmarks", suite, row.runId),
   cells: {
-    run: {
-      type: "link",
-      text: row.runId,
-      to: placeOf(factory, "benchmarks", { run: row.runId }),
-    },
+    run: { text: row.runId, mono: true, strong: true },
     // A run is listed once its report is written: one that runs or was stopped is not here.
     status:
       row.problem === undefined
-        ? { type: "status", tone: "good", word: "Succeeded" }
-        : { type: "status", tone: "bad", word: "Failed" },
-    started: { type: "time", at: row.startedAt ?? null },
-    tasks: number(row.tasks),
-    configurations: number(row.configurations),
-    time: text(durationWords(row.startedAt, row.endedAt) ?? ""),
-    cost: number(row.costUsd, "USD"),
+        ? { text: "Succeeded", state: "ok", why: "The run wrote its report" }
+        : { text: "Failed", state: "fail", why: row.problem },
+    started: {
+      text: row.startedAt === undefined ? undefined : dateWords(row.startedAt),
+    },
+    tasks: { text: String(row.tasks) },
+    configurations: { text: String(row.configurations) },
+    time: { text: durationWords(row.startedAt, row.endedAt) },
+    cost: {
+      text: row.costUsd == null ? undefined : atLeastWords(row.costUsd),
+      why: "No trial reported a cost",
+    },
   },
 });
 
-const TASKS: readonly Column[] = [
-  { id: "task", label: "Task", type: "text" },
-  { id: "slug", label: "Name", type: "text", size: "medium" },
-  { id: "pinned", label: "Pinned to", type: "text" },
-  { id: "proof", label: "Proof", type: "text", size: "medium" },
+const TASKS: readonly RowsColumn[] = [
+  { id: "task", label: "Task", share: 33.9 },
+  { id: "pinned", label: "Pinned to", share: 30.2 },
+  { id: "proof", label: "Proof" },
 ];
 
 /** `owner/name @ 3f2a9c1`; a task with no repository starts from an empty folder. */
@@ -187,11 +122,11 @@ const pinnedOf = (refs: SuiteData["tasks"][number]["refs"]) =>
         )
         .join(", ");
 
-const CONFIGURATIONS: readonly Column[] = [
-  { id: "name", label: "Configuration", type: "text" },
-  { id: "harness", label: "Harness", type: "text", size: "medium" },
-  { id: "model", label: "Model", type: "text", size: "medium" },
-  { id: "worker", label: "Worker", type: "text", size: "medium" },
+const CONFIGURATIONS: readonly RowsColumn[] = [
+  { id: "name", label: "Configuration", share: 33 },
+  { id: "harness", label: "Harness", share: 18.7 },
+  { id: "model", label: "Model", share: 18.7 },
+  { id: "worker", label: "Worker" },
 ];
 
 type Configuration = SuiteData["configurations"][number];
@@ -233,7 +168,7 @@ const slugOf = ({ suiteSlug, suite, problem }: RunRowData) =>
   suiteSlug ?? (problem === undefined && suite !== "" ? suite : undefined);
 
 /** The suite the page shows: the one the address names, else the first. */
-function chosenOf(data: BenchmarksData, asked: string | null) {
+function chosenOf(data: BenchmarksData, asked: string | undefined) {
   const suites = suitesOf(data);
   return suites.find(({ slug }) => slug === asked) ?? suites[0];
 }
@@ -241,11 +176,18 @@ function chosenOf(data: BenchmarksData, asked: string | null) {
 const QUEUE =
   "A benchmark is run from a terminal and listed here when it has ended. A cost is what the adapters reported: read it as a lower bound.";
 
+/** What a cell of an override is when none names it: the factory's own. */
+const part = (words: string) =>
+  words === ""
+    ? { text: undefined, why: "As the factory has it" }
+    : { text: words, mono: true };
+
 function Runs(props: {
   readonly factory: string;
+  readonly suite: string;
   readonly runs: readonly RunRowData[];
 }) {
-  const { factory, runs } = props;
+  const { factory, suite, runs } = props;
   if (runs.length === 0)
     return (
       <Empty
@@ -254,42 +196,40 @@ function Runs(props: {
       />
     );
   return (
-    <Card>
-      <Table
+    <Stack gap="snug">
+      <Rows
         label="Benchmark runs"
+        look="wide"
         columns={RUNS}
-        rows={runs.map((row) => runRow(factory, row))}
-        pageSize={20}
+        rows={runs.map((row) => runRow(factory, suite, row))}
       />
-      <Hint
-        text="Succeeded: the run wrote its report. Failed: its report cannot be read."
-        detail="A run that is going on or was stopped is not listed: nothing records it."
-      />
-    </Card>
+      <Facts look="note">
+        Succeeded: the run wrote its report. Failed: its report cannot be read.
+        A run that is going on or was stopped is not listed.
+      </Facts>
+    </Stack>
   );
 }
 
 function Tasks({ suite }: { readonly suite: SuiteData | undefined }) {
   if (suite === undefined) return <NoFiles />;
   return (
-    <Card>
-      <Table
-        label="Tasks of the suite"
-        columns={TASKS}
-        rows={suite.tasks.map(({ slug, title, checks, refs }) => ({
-          id: slug,
-          cells: {
-            task: text(title),
-            slug: text(slug),
-            pinned: text(pinnedOf(refs)),
-            proof: text(
-              checks === 1 ? "1 check passes" : `${checks} checks pass`,
-            ),
+    <Rows
+      label="Tasks of the suite"
+      look="wide"
+      columns={TASKS}
+      rows={suite.tasks.map(({ slug, title, checks, refs }) => ({
+        id: slug,
+        cells: {
+          task: { text: title, under: { text: slug, mono: true } },
+          pinned: { text: pinnedOf(refs), mono: true },
+          proof: {
+            text: checks === 1 ? "1 check passes" : `${checks} checks pass`,
           },
-        }))}
-        empty="This suite lists no task"
-      />
-    </Card>
+        },
+      }))}
+      empty="This suite lists no task"
+    />
   );
 }
 
@@ -297,22 +237,21 @@ function Config({ suite }: { readonly suite: SuiteData | undefined }) {
   if (suite === undefined) return <NoFiles />;
   return (
     <Stack gap="snug">
-      <Card>
-        <Table
-          label="Configurations of the suite"
-          columns={CONFIGURATIONS}
-          rows={suite.configurations.map((one) => ({
-            id: one.name,
-            cells: {
-              name: text(one.name),
-              harness: text(partsOf(one, "harness")),
-              model: text(partsOf(one, "model")),
-              worker: text(partsOf(one, "worker")),
-            },
-          }))}
-          empty="This suite declares no configuration: it runs the factory as it is"
-        />
-      </Card>
+      <Rows
+        label="Configurations of the suite"
+        look="wide"
+        columns={CONFIGURATIONS}
+        rows={suite.configurations.map((one) => ({
+          id: one.name,
+          cells: {
+            name: { text: one.name, mono: true, strong: true },
+            harness: part(partsOf(one, "harness")),
+            model: part(partsOf(one, "model")),
+            worker: part(partsOf(one, "worker")),
+          },
+        }))}
+        empty="This suite declares no configuration: it runs the factory as it is"
+      />
       <Facts look="note">
         Measures {suite.target}
         {suite.judgeModel === undefined
@@ -340,57 +279,85 @@ function Chooser(props: {
   const go = useGo();
   const at = suites.findIndex(({ slug }) => slug === chosen.slug) + 1;
   return (
-    <Stack gap="small">
-      <Row gap="small">
-        <Facts look="note">Suite</Facts>
-        <Menu
-          label="Suite"
-          trigger={
-            <Button size="small">
-              {chosen.name}
-              <Icon name="open" />
-            </Button>
-          }
-          choices={suites.map(({ slug, name }) => ({
-            value: slug,
-            label: name,
-            detail: slug,
-          }))}
-          value={chosen.slug}
-          onChoose={(suite) => go(factory, "benchmarks", { suite })}
-        />
-        <Facts look="note">
-          {at} of {suites.length} {suites.length === 1 ? "suite" : "suites"}
-        </Facts>
-      </Row>
-      <Text look="lead" text={chosen.declared?.description ?? ""} />
-    </Stack>
+    <Row gap="small">
+      <Facts look="note">Suite</Facts>
+      <Menu
+        label="Suite"
+        trigger={
+          <Button size="small">
+            {chosen.name}
+            <Icon name="open" />
+          </Button>
+        }
+        choices={suites.map(({ slug, name }) => ({
+          value: slug,
+          label: name,
+          detail: slug,
+        }))}
+        value={chosen.slug}
+        onChoose={(suite) => go(factory, "benchmarks", suite)}
+      />
+      <Facts look="note">
+        {at} of {suites.length} {suites.length === 1 ? "suite" : "suites"}
+      </Facts>
+    </Row>
   );
 }
 
-/** The name of a tab with how many are under it, where that is known. */
-const counted = (word: string, count: number | undefined) =>
-  count === undefined ? word : `${word} ${count}`;
+const EditSuite = () => (
+  <Off
+    text="Edit suite"
+    about="opens the suite's file"
+    look="ghost"
+    size="large"
+    icon="pencil"
+  />
+);
+
+const ABOUT =
+  "Tasks pinned to commits, run through each configuration and decided by each task's own checks.";
+
+/** With the notice of how a run is started and what a cost is, as every tab of the board has it. */
+const Noted = (props: { readonly children: ReactNode }) => (
+  <Stack>
+    <Notice text={QUEUE} />
+    {props.children}
+  </Stack>
+);
 
 function Suite(props: {
   readonly factory: string;
   readonly data: BenchmarksData;
-  readonly asked: string | null;
+  readonly asked: string | undefined;
 }) {
   const { factory, data, asked } = props;
   const [tab, setTab] = useState("runs");
   const suites = suitesOf(data);
   const chosen = chosenOf(data, asked);
   if (chosen === undefined)
-    return data.runs.length === 0 ? (
-      <Empty
-        what="This factory declares no benchmark suite, and none has run."
-        next="A suite is a folder of the factory, benchmarks/<name>/, with a suite.yaml and its tasks."
-        action={<Command command="ofs bench <suite>" />}
-      />
-    ) : (
-      // Only reports that cannot be read: they are listed, so that none is lost.
-      <Runs factory={factory} runs={data.runs} />
+    return (
+      <Stack gap="large">
+        <ThingHead
+          title={TITLE}
+          about={ABOUT}
+          action={
+            <>
+              <EditSuite />
+              <RunPopover word="Run" suite="<suite>" />
+            </>
+          }
+        />
+        {data.runs.length === 0 ? (
+          <Empty
+            what="This factory declares no benchmark suite, and none has run."
+            next="A suite is a folder of the factory, benchmarks/<name>/, with a suite.yaml and its tasks."
+            action={<Command command="ofs bench <suite>" />}
+          />
+        ) : (
+          // Only reports that cannot be read: they are listed, so that none is lost.
+          <Runs factory={factory} suite={NO_SUITE} runs={data.runs} />
+        )}
+      </Stack>
     );
   // A report that cannot be read names no suite: it is listed with each, so that it is not lost.
   const runs = data.runs.filter((run) => {
@@ -399,8 +366,18 @@ function Suite(props: {
   });
   const suite = chosen.declared;
   return (
-    <Stack>
-      <Chooser factory={factory} suites={suites} chosen={chosen} />
+    <Stack gap="large">
+      <ThingHead
+        over={<Chooser factory={factory} suites={suites} chosen={chosen} />}
+        title={chosen.name}
+        about={suite?.description ?? ABOUT}
+        action={
+          <>
+            <EditSuite />
+            <RunPopover word="Run" suite={chosen.slug} />
+          </>
+        }
+      />
       <Tabs
         label="Parts of the suite"
         value={tab}
@@ -408,23 +385,33 @@ function Suite(props: {
         items={[
           {
             value: "runs",
-            label: counted("Runs", runs.length),
+            label: "Runs",
+            count: runs.length,
             content: (
-              <Stack gap="snug">
-                <Hint text={QUEUE} />
-                <Runs factory={factory} runs={runs} />
-              </Stack>
+              <Noted>
+                <Runs factory={factory} suite={chosen.slug} runs={runs} />
+              </Noted>
             ),
           },
           {
             value: "tasks",
-            label: counted("Tasks", suite?.tasks.length),
-            content: <Tasks suite={suite} />,
+            label: "Tasks",
+            count: suite?.tasks.length,
+            content: (
+              <Noted>
+                <Tasks suite={suite} />
+              </Noted>
+            ),
           },
           {
             value: "config",
-            label: counted("Config", suite?.configurations.length),
-            content: <Config suite={suite} />,
+            label: "Config",
+            count: suite?.configurations.length,
+            content: (
+              <Noted>
+                <Config suite={suite} />
+              </Noted>
+            ),
           },
         ]}
       />
@@ -432,24 +419,29 @@ function Suite(props: {
   );
 }
 
-export function Page({ factory }: PageProps) {
+export function Page({ factory, rest = HERE }: PageProps) {
   const { ask } = useServices();
-  const search = useSearch();
-  const asked = search.get("run");
-  const query = useQuery(benchmarksQuery(ask, factory, asked));
+  const [suite, run] = rest;
+  const query = useQuery(benchmarksQuery(ask, factory, run ?? null));
   const { data: known, isError, dataUpdatedAt } = query;
   if (known === undefined && isError)
     return (
-      <Unavailable
-        what="The server's answer about the benchmarks cannot be read."
-        next="The page and the server may be of two versions. Stop the control room and start it again."
-        action={<Command command="ofs ui --next" />}
-      />
+      <Stack gap="large">
+        <ThingHead title={TITLE} about={ABOUT} />
+        <Unavailable
+          what="The server's answer about the benchmarks cannot be read."
+          next="The page and the server may be of two versions. Stop the control room and start it again."
+          action={<Command command="ofs ui --next" />}
+        />
+      </Stack>
     );
   if (known === undefined)
     return (
       <Content state={{ kind: "loading", label: "Loading the benchmarks" }}>
-        <Runs factory={factory} runs={PLACEHOLDER.runs} />
+        <Stack gap="large">
+          <ThingHead title={TITLE} about={ABOUT} />
+          <Runs factory={factory} suite={NO_SUITE} runs={PLACEHOLDER.runs} />
+        </Stack>
       </Content>
     );
   return (
@@ -460,10 +452,10 @@ export function Page({ factory }: PageProps) {
           : { kind: "ready" }
       }
     >
-      {asked === null ? (
-        <Suite factory={factory} data={known} asked={search.get("suite")} />
+      {run === undefined || suite === undefined ? (
+        <Suite factory={factory} data={known} asked={suite} />
       ) : (
-        <RunResult factory={factory} asked={asked} data={known} />
+        <RunResult factory={factory} suite={suite} asked={run} data={known} />
       )}
     </Content>
   );

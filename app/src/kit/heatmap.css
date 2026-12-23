@@ -85,3 +85,39 @@
   background: var(--ofs-heat-5);
   color: var(--ofs-ink-inverse);
 }
+
+.ofs-heat-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-micro);
+  gap: var(--ofs-space-2) var(--ofs-space-6);
+}
+
+.ofs-heat-legend > ol {
+  display: flex;
+  padding: 0;
+  margin: 0;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-tick);
+  gap: var(--ofs-size-under-gap);
+  list-style: none;
+}
+
+.ofs-heat-legend li {
+  display: grid;
+  width: var(--ofs-size-ramp);
+  gap: var(--ofs-space-1);
+}
+
+.ofs-heat-legend .ofs-heat-cell {
+  height: var(--ofs-size-ramp-bar);
+  padding: 0;
+  border: var(--ofs-border-width) solid var(--ofs-line-quiet);
+  border-radius: 0;
+}
+
+.ofs-heat-legend > p {
+  margin: 0;
+}

@@ -56,6 +56,9 @@ const Config = z.object({
   rubricDigest: z.string(),
   minSamples: z.number(),
   minAgreement: z.number(),
+  // The scorer's file by its name in the factory's folder, and its rubric. Absent from an older server.
+  file: z.string().optional(),
+  rubric: z.string().optional(),
 });
 
 const Scorer = z.object({

@@ -1,0 +1,116 @@
+@import "./kit.css";
+
+.ofs-choices {
+  display: inline-flex;
+  max-width: 100%;
+  flex: none;
+  flex-wrap: wrap;
+  gap: var(--ofs-space-2);
+}
+
+.ofs-choice {
+  display: inline-flex;
+  box-sizing: border-box;
+  height: var(--ofs-size-hit);
+  align-items: center;
+  padding: 0 var(--ofs-space-3);
+  border: var(--ofs-border-width) solid var(--ofs-line-edge);
+  border-radius: var(--ofs-radius-pill);
+  margin: 0;
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-800);
+  cursor: pointer;
+  font: var(--ofs-text-figure-label);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-space-2);
+  transition:
+    background-color var(--ofs-duration-hover) var(--ofs-ease),
+    color var(--ofs-duration-hover) var(--ofs-ease);
+  white-space: nowrap;
+}
+
+.ofs-choice-count {
+  color: var(--ofs-ink-quiet);
+}
+
+.ofs-choice:not([aria-disabled="true"], [aria-pressed="true"]):is(
+  :hover,
+  [data-force="hover"] *
+) {
+  background: var(--ofs-surface-hover);
+}
+
+.ofs-choice[aria-pressed="true"] {
+  border-color: var(--ofs-surface-ink);
+  background: var(--ofs-surface-ink);
+  color: var(--ofs-ink-inverse);
+}
+
+.ofs-choice[aria-pressed="true"] .ofs-choice-count {
+  color: var(--ofs-line-group);
+}
+
+.ofs-choice[aria-disabled="true"] {
+  color: var(--ofs-ink-disabled);
+  cursor: default;
+}
+
+.ofs-choice[aria-disabled="true"] .ofs-choice-count {
+  color: inherit;
+}
+
+.ofs-choice:focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
+}
+
+/* On a quiet fill, the pressed one a card on it. */
+.ofs-choices[data-look="segments"] {
+  padding: var(--ofs-space-1);
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-muted);
+  gap: 0;
+}
+
+.ofs-choices[data-look="segments"] .ofs-choice {
+  border: 0;
+  border-radius: var(--ofs-radius-sm);
+  background: transparent;
+  color: var(--ofs-ink-500);
+}
+
+.ofs-choices[data-look="segments"] .ofs-choice[aria-pressed="true"] {
+  background: var(--ofs-surface-card);
+  box-shadow: var(--ofs-shadow-segment);
+  color: var(--ofs-ink-900);
+}
+
+.ofs-choices[data-look="segments"] .ofs-choice[aria-disabled="true"] {
+  color: var(--ofs-ink-disabled);
+}
+
+.ofs-off-filter {
+  display: inline-flex;
+  box-sizing: border-box;
+  height: var(--ofs-size-button);
+  align-items: center;
+  padding: 0 var(--ofs-space-3);
+  border: var(--ofs-border-width) solid var(--ofs-line-edge);
+  border-radius: var(--ofs-radius-pill);
+  margin: 0;
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-disabled);
+  cursor: default;
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-space-2);
+  white-space: nowrap;
+}
+
+.ofs-off-filter > strong {
+  font-weight: var(--ofs-text-label-weight);
+}
+
+.ofs-off-filter:focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
+}

@@ -2,43 +2,49 @@ import type { BenchState } from "../workbench/bench.tsx";
 import { UNBROKEN } from "./samples.ts";
 import { Scatter, type ScatterPoint } from "./scatter.tsx";
 
-const COST = { label: "Cost", unit: "USD" };
-const RATE = { label: "Pass rate", unit: "%", most: 100 };
+const COST = {
+  label: "Average cost per trial",
+  write: (usd: number) => `USD ${usd.toFixed(2)}`,
+};
+const SCORE = {
+  label: "Task correctness",
+  write: (score: number) => score.toFixed(2),
+};
 
-/** Five, so that every colour and every shape is on the page. */
+/** Five, so that five of the colours are on the page. */
 const FIVE: readonly ScatterPoint[] = [
-  { label: "careful", x: 0.31, y: 87 },
-  { label: "balanced", x: 0.2, y: 82 },
-  { label: "fast", x: 0.12, y: 74 },
-  { label: "thrifty", x: 0.05, y: 40 },
-  { label: "default", x: 0.44, y: 100 },
+  { label: "careful", x: 0.31, y: 0.87 },
+  { label: "balanced", x: 0.2, y: 0.82 },
+  { label: "fast", x: 0.12, y: 0.74 },
+  { label: "thrifty", x: 0.05, y: 0.4 },
+  { label: "default", x: 0.44, y: 1 },
 ];
 
-const SEVEN = [
+const EIGHT = [
   ...FIVE,
-  { label: "sixth", x: 0.1, y: 10 },
-  { label: "seventh", x: 0.2, y: 20 },
+  { label: "sixth", x: 0.1, y: 0.1 },
+  { label: "seventh", x: 0.2, y: 0.2 },
+  { label: "eighth", x: 0.3, y: 0.3 },
 ];
 
-const drawn =
-  (points: readonly ScatterPoint[], firstOpen = false) =>
-  () => (
-    <Scatter
-      title="Pass rate against cost"
-      named="Configuration"
-      x={COST}
-      y={RATE}
-      points={points}
-      firstOpen={firstOpen}
-    />
-  );
+const drawn = (points: readonly ScatterPoint[]) => () => (
+  <Scatter
+    title="Task correctness against cost"
+    named="Configuration"
+    x={COST}
+    y={SCORE}
+    top={1}
+    points={points}
+  />
+);
 
 const without = (state: "loading" | "error" | "ready") => () => (
   <Scatter
-    title="Pass rate against cost"
+    title="Task correctness against cost"
     named="Configuration"
     x={COST}
-    y={RATE}
+    y={SCORE}
+    top={1}
     points={[]}
     empty="No configuration reported a cost"
     state={
@@ -56,20 +62,18 @@ export const SCATTER_STATES: readonly BenchState[] = [
     name: "At the ends of both axes",
     draw: drawn([
       { label: "nothing", x: 0, y: 0 },
-      { label: "everything", x: 1, y: 100 },
+      { label: "everything", x: 1, y: 1 },
     ]),
   },
-  { name: "More than five", draw: drawn(SEVEN) },
-  { name: "With its table", draw: drawn(FIVE, true) },
-  { name: "Focus", force: "focus", draw: drawn(FIVE.slice(0, 2)) },
+  { name: "More than six", draw: drawn(EIGHT) },
   { name: "Loading", draw: without("loading") },
   { name: "Empty", draw: without("ready") },
   { name: "Error", draw: without("error") },
   {
     name: "Long text",
     draw: drawn([
-      { label: UNBROKEN, x: 0.2, y: 50 },
-      { label: "fast", x: 0.1, y: 70 },
+      { label: UNBROKEN, x: 0.2, y: 0.5 },
+      { label: "fast", x: 0.1, y: 0.7 },
     ]),
   },
 ];

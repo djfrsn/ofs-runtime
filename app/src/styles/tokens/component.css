@@ -270,4 +270,56 @@
   /* The focus ring, the same on everything that takes the focus. */
   --ofs-focus-ring: 2px solid var(--ofs-accent);
   --ofs-focus-offset: 2px;
+
+  /*
+   * The Scorers and the Benchmarks pages, to their boards: the head of one thing, the numbers over
+   * a list, the weekly lines, a card that is a link, rows of two lines and the card of a run.
+   */
+  --ofs-text-thing-title: 600 1.375rem / 1.25 var(--ofs-font-mono); /* 22px */
+  --ofs-text-figure: 650 1.6875rem / 1.2 var(--ofs-font-sans); /* 27px */
+  --ofs-text-figure-tracking: -0.4px;
+  --ofs-text-figure-unit: 600 0.9375rem / 1.25 var(--ofs-font-sans); /* 15px */
+  --ofs-text-figure-label:
+    500 0.78125rem / 1.2 var(--ofs-font-sans); /* 12.5px */
+  --ofs-text-rate: 650 1.25rem / 1.2 var(--ofs-font-sans); /* 20px */
+  --ofs-text-card-name: 600 0.84375rem / 1.3 var(--ofs-font-mono); /* 13.5px */
+  --ofs-text-overall: 700 2.5rem / 1.1 var(--ofs-font-sans); /* 40px */
+  --ofs-text-overall-tracking: -0.8px;
+  --ofs-text-tick: 400 0.6875rem / 1.25 var(--ofs-font-sans); /* 11px */
+  --ofs-text-tick-mono: 400 0.6875rem / 1.25 var(--ofs-font-mono);
+  --ofs-text-tick-strong: 600 0.6875rem / 1.25 var(--ofs-font-sans);
+  --ofs-text-row-title: 500 0.8125rem / 1.3 var(--ofs-font-sans); /* 13px */
+  --ofs-text-strong-micro: 600 0.75rem / 1.25 var(--ofs-font-sans); /* 12px */
+  --ofs-size-info: 13px;
+  --ofs-size-series-box: 14px;
+  --ofs-size-series-swatch: 8px;
+  --ofs-size-trend: 240px;
+  --ofs-size-trend-small: 200px;
+  --ofs-size-trend-ticks: 40px;
+  --ofs-size-trend-ends: 160px;
+  --ofs-size-trend-dash: 5 4;
+  --ofs-size-trend-line: 1.6px;
+  --ofs-size-trend-values: 150px;
+  --ofs-size-spark-area: 40px;
+  --ofs-size-spark-dot: 5px;
+  --ofs-opacity-spark-area: 0.12;
+  --ofs-size-row-34: 34px;
+  --ofs-size-row-two: 52px;
+  --ofs-size-row-dot: 8px;
+  --ofs-size-overall: 184px;
+  --ofs-size-plot: 180px;
+  --ofs-size-plot-ticks: 34px;
+  --ofs-size-ramp: 44px;
+  --ofs-size-ramp-bar: 8px;
+  --ofs-size-fact-gap: 6px;
+  --ofs-pad-card-link: 16px;
+  --ofs-pad-notice: 10px 14px;
+  --ofs-pad-file: 16px 20px;
+  --ofs-size-line-words: 20px;
+  --ofs-size-under-gap: 2px;
+  --ofs-line-file: 1.65;
+  --ofs-text-run-name: 600 1.125rem / 1.25 var(--ofs-font-mono); /* 18px */
+  --ofs-size-run-dot: 10px;
+  --ofs-size-row-47: 47px;
+  --ofs-size-trend-at-dash: 3 3;
 }

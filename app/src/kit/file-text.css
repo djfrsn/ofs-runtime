@@ -1,0 +1,51 @@
+@import "./kit.css";
+
+.ofs-file {
+  padding: 0;
+}
+
+.ofs-file-head {
+  display: flex;
+  min-width: 0;
+  min-height: var(--ofs-size-button);
+  flex-wrap: wrap;
+  align-items: center;
+  padding: var(--ofs-space-3) var(--ofs-space-4);
+  border-bottom: var(--ofs-border-width) solid var(--ofs-line-quiet);
+  color: var(--ofs-ink-500);
+  gap: var(--ofs-space-2);
+}
+
+.ofs-file-name {
+  min-width: 0;
+  flex: 1;
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-code);
+  font-size: var(--ofs-text-note-size);
+  overflow-wrap: anywhere;
+}
+
+.ofs-file-note {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+  gap: var(--ofs-space-1);
+}
+
+.ofs-file-text {
+  overflow: auto;
+  padding: var(--ofs-pad-file);
+  margin: 0;
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-mono-code);
+  font-size: var(--ofs-text-note-size);
+  line-height: var(--ofs-line-file);
+  tab-size: 2;
+}
+
+.ofs-file-text:focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}

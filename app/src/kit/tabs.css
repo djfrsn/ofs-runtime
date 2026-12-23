@@ -201,3 +201,16 @@
 .kit-tab:not([aria-disabled="true"]) {
   cursor: pointer;
 }
+
+/* How many are under a tab: a small number after its label. */
+.kit-tab-count {
+  margin-left: var(--ofs-size-fact-gap);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-nav-count);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.kit-tab:has(.kit-tab-count) {
+  display: inline-flex;
+  align-items: center;
+}

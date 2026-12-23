@@ -8,6 +8,8 @@ interface TabItem {
   readonly value: string;
   readonly label: string;
   readonly content: ReactNode;
+  /** How many are under it, a small number after its label. */
+  readonly count?: number | undefined;
   readonly disabled?: boolean;
   /** Why it is so, as its tooltip: for a tab that is off, why it cannot be opened. */
   readonly hint?: string;
@@ -48,6 +50,11 @@ export function Tabs(props: {
               title={item.hint === undefined ? item.label : undefined}
             >
               <span className="kit-tab-text">{item.label}</span>
+              {item.count !== undefined && (
+                <span className="kit-tab-count">
+                  {item.count.toLocaleString("en-US")}
+                </span>
+              )}
               {item.hint !== undefined && (
                 <span className="kit-spoken">: {item.hint}</span>
               )}

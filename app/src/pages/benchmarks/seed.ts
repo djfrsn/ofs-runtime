@@ -72,6 +72,8 @@ const trial = (
   judge: passed && at < 2 ? "pass, unvalidated" : "fail, unvalidated",
   judgePassed: passed && at < 2,
   ...(!passed && { reason: "the check unit-tests failed" }),
+  // The last trial of a cell that failed ran into the time limit of its check.
+  ...(!passed && at === 2 && { timedOut: true }),
 });
 
 const cellsOf = (plan: typeof PLAN): BenchCellView[] =>

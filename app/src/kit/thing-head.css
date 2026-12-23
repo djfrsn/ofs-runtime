@@ -1,0 +1,80 @@
+@import "./kit.css";
+
+.ofs-thing-head {
+  display: grid;
+  min-width: 0;
+  justify-items: start;
+  gap: var(--ofs-space-3);
+}
+
+.ofs-thing-back {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ofs-ink-quiet);
+  cursor: pointer;
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-space-2);
+  text-decoration: none;
+}
+
+.ofs-thing-back:is(:hover, [data-force="hover"] *) {
+  color: var(--ofs-ink-900);
+}
+
+.ofs-thing-back:focus-visible {
+  border-radius: var(--ofs-radius-xs);
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
+}
+
+.ofs-thing-top {
+  display: flex;
+  width: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ofs-space-3) var(--ofs-space-4);
+}
+
+.ofs-thing-words {
+  display: grid;
+  min-width: 0;
+  gap: var(--ofs-space-2);
+}
+
+.ofs-thing-line {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ofs-space-1) var(--ofs-space-3);
+}
+
+.ofs-thing-title {
+  min-width: 0;
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-page-title);
+  letter-spacing: var(--ofs-text-page-title-tracking);
+  overflow-wrap: anywhere;
+}
+
+.ofs-thing-title[data-mono] {
+  font: var(--ofs-text-thing-title);
+  letter-spacing: 0;
+}
+
+.ofs-thing-about {
+  margin: 0;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-lead);
+  overflow-wrap: anywhere;
+}
+
+.ofs-thing-action {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ofs-space-2);
+}

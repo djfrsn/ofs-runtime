@@ -109,6 +109,18 @@ const TEN = Array.from({ length: 10 }, (_, at) =>
     : verdict(at),
 );
 
+/** The body of a scorer's file: made up, as every answer here. */
+const RUBRIC = `# Rubric
+
+Read the request, then the change.
+
+- **solid**: the change does what the request asks, and nothing else.
+- **weak**: it does it, with something missing a reviewer would ask for.
+- **wrong**: it does not do what was asked.
+
+Say which line of the request each finding is about.
+`;
+
 const config = (other: Partial<ScorerConfigView> = {}): ScorerConfigView => ({
   description:
     "Scores every finished change for fidelity to its request, test coverage and review readiness.",
@@ -128,6 +140,8 @@ const config = (other: Partial<ScorerConfigView> = {}): ScorerConfigView => ({
   rubricDigest: "9f2c41d07ab35e6618c0f4d2b7a9e3c5",
   minSamples: 20,
   minAgreement: 0.8,
+  file: "scorers/pr-quality/scorer.md",
+  rubric: RUBRIC,
   ...other,
 });
 

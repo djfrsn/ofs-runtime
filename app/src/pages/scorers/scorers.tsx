@@ -1,34 +1,40 @@
 /**
  * Scorers: the rubrics that grade a sample of this factory's tasks, how often a task passes each,
- * and whether a person's labels agree with it. `?scorer=<slug>` opens one. It reads and changes
- * nothing: what the design has and the control room cannot do yet is drawn off.
+ * and whether a person's labels agree with it. `/<factory>/scorers/<slug>` opens one. It reads and
+ * changes nothing: what the design has and the control room cannot do yet is drawn off.
  */
 import { useQuery } from "@tanstack/react-query";
 import { Card, Section } from "../../kit/card.tsx";
-import { Chart } from "../../kit/chart.tsx";
+import { OffFilter } from "../../kit/choices.tsx";
 import { Command } from "../../kit/command.tsx";
 import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
 import { Facts } from "../../kit/facts.tsx";
+import { Icon } from "../../kit/icon.tsx";
+import { Kpi } from "../../kit/kpi.tsx";
 import { Grid, Item, Row, Stack } from "../../kit/layout.tsx";
-import { Link } from "../../kit/link.tsx";
+import { CardNote, CardWords, LinkCard } from "../../kit/link-card.tsx";
 import { Sparkline } from "../../kit/sparkline.tsx";
-import { Stat } from "../../kit/stat.tsx";
 import { Hint, Text } from "../../kit/text.tsx";
+import { ThingHead } from "../../kit/thing-head.tsx";
+import { Trend } from "../../kit/trend.tsx";
 import { useServices } from "../../shell/services.ts";
-import { Off, percentOf } from "../measure/parts.tsx";
-import { placeOf, useNarrow, useSearch } from "../measure/search.ts";
-import type { PageProps } from "../registry.ts";
+import { Off, Split } from "../measure/parts.tsx";
+import { placeOf, useNarrow } from "../measure/search.ts";
+import { percentWords } from "../measure/words.ts";
+import type { Crumb, PageProps } from "../registry.ts";
 import { Detail } from "./detail.tsx";
-import { Validation } from "./parts.tsx";
 import {
   countedOf,
   ratesOf,
   samplingWords,
   scoredWords,
   totalsOf,
-  weeklyChart,
+  weeklyTrend,
 } from "./figures.ts";
+import { Validation } from "./parts.tsx";
 import { type ScorerData, type ScorersData, scorersQuery } from "./reads.ts";
+
+const TITLE = "Scorers";
 
 /** Laid out and not shown while the real ones load, so that each part holds a place. */
 const PLACEHOLDER: ScorersData = {
@@ -48,42 +54,34 @@ const PLACEHOLDER: ScorersData = {
   })),
 };
 
-/** The line under the page's title. */
-export const about = "Rubrics that grade a sample of tasks.";
+const ABOUT = "Rubrics that grade a sample of tasks.";
 
-/** What stands beside the page's title: the list's button, or the one of a scorer that is open. */
-export function Action() {
-  const open = useSearch().get("scorer") !== null;
-  return open ? (
-    <Off
-      text="Open in editor"
-      about="opens the scorer's file"
-      size="large"
-      icon="outside"
-    />
-  ) : (
-    <Off
-      text="New scorer"
-      about="writes a scorer's file"
-      look="primary"
-      size="large"
-      icon="add"
-    />
-  );
+/** No part after the page in the address: the list. */
+const HERE: readonly string[] = [];
+
+/** Where the reader is: the page, and the scorer that is open on it. */
+export function crumbs({ factory, rest = HERE }: PageProps): readonly Crumb[] {
+  const [slug] = rest;
+  if (slug === undefined) return [{ label: TITLE }];
+  return [{ label: TITLE, to: placeOf(factory, "scorers") }, { label: slug }];
 }
 
 /** The design filters by these; the read has one factory and no filter. */
 const Filters = () => (
   <Row apart>
     <Row gap="small">
-      <Off text="Repo · All" about="filters by repository" icon="open" />
-      <Off text="Automation · All" about="filters by automation" icon="open" />
-      <Off text="Worker · All" about="filters by worker" icon="open" />
+      <Facts look="note">
+        <Icon name="funnel" />
+      </Facts>
+      <OffFilter name="Repo" value="All" about="filters by repository" />
+      <OffFilter name="Automation" value="All" about="filters by automation" />
+      <OffFilter name="Worker" value="All" about="filters by worker" />
     </Row>
     <Off
       text="Last 12 weeks"
       about="chooses the time the numbers are of"
-      icon="open"
+      icon="clock"
+      after="open"
     />
   </Row>
 );
@@ -93,33 +91,39 @@ function Totals({ data }: { readonly data: ScorersData }) {
   const totals = totalsOf(data);
   const { lowest, passRate, validated, labelled, scorers } = totals;
   const of = scorers === 1 ? "1 scorer" : `${scorers} scorers`;
+  const scored = data.tasksScored;
   return (
     <Grid columns={narrow ? 2 : 4}>
       <Item>
         <Card>
-          <Stat
+          <Kpi
             label="Overall pass rate"
-            value={passRate === null ? null : percentOf(passRate)}
-            unit="%"
-            note={`Across ${totals.verdicts.toLocaleString("en-US")} verdicts of ${of}`}
+            info="The share of all verdicts of the last 12 weeks that passed, over every scorer."
+            value={passRate === null ? null : percentWords(passRate)}
+            note={
+              scored === undefined
+                ? `Across ${of}`
+                : `Across ${scored.toLocaleString("en-US")} scored ${scored === 1 ? "task" : "tasks"}; ${of}`
+            }
           />
         </Card>
       </Item>
       <Item>
         <Card>
-          <Stat
+          <Kpi
             label="Tasks evaluated"
-            value={data.tasksScored ?? null}
+            info="How many tasks any scorer scored in the last 12 weeks."
+            value={scored === undefined ? null : scored.toLocaleString("en-US")}
             note="Scored by any scorer in 12 weeks"
           />
         </Card>
       </Item>
       <Item>
         <Card>
-          <Stat
+          <Kpi
             label="Lowest pass rate"
-            value={lowest === undefined ? null : percentOf(lowest.rate)}
-            unit="%"
+            info="The scorer that passed the smallest share of what it scored."
+            value={lowest === undefined ? null : percentWords(lowest.rate)}
             note={
               lowest === undefined
                 ? "No scorer has a verdict yet"
@@ -130,9 +134,10 @@ function Totals({ data }: { readonly data: ScorersData }) {
       </Item>
       <Item>
         <Card>
-          <Stat
+          <Kpi
             label="Validated"
-            value={validated}
+            info="A scorer is validated when its verdicts agree with a person's labels often enough."
+            value={String(validated)}
             unit={`of ${scorers}`}
             note={
               labelled === 0
@@ -149,57 +154,75 @@ function Totals({ data }: { readonly data: ScorersData }) {
 function ScorerCard(props: {
   readonly factory: string;
   readonly scorer: ScorerData;
+  /** Its place among the scorers: its colour, here as in the chart. */
+  readonly series: number;
 }) {
-  const { factory, scorer } = props;
+  const { factory, scorer, series } = props;
   const { slug, weekly, config } = scorer;
   const counted = countedOf(scorer);
   const drawn = weekly?.some((week) => week.verdicts > 0) === true;
   return (
-    <Section
-      title={slug}
-      level={3}
-      look="thing"
-      beside={
-        <Link
-          text="Open"
-          to={placeOf(factory, "scorers", { scorer: slug })}
-          small
-        />
-      }
-      action={
-        <Facts look="lead">
-          {counted.passRate === null ? "–" : `${percentOf(counted.passRate)}%`}
-        </Facts>
-      }
+    <LinkCard
+      to={placeOf(factory, "scorers", slug)}
+      name={slug}
+      value={counted.passRate === null ? null : percentWords(counted.passRate)}
+      valueName="pass rate"
       foot={
-        <Row apart gap="small">
+        <>
           <Validation scorer={scorer} />
-          <Facts look="note">
-            {config === undefined ? "" : samplingWords(config)}
-          </Facts>
-        </Row>
+          <span>{config === undefined ? "" : samplingWords(config)}</span>
+        </>
       }
     >
-      <Stack gap="snug">
-        <Text text={config?.description ?? scorer.name} />
-        {drawn && weekly !== undefined ? (
-          <Sparkline values={ratesOf(weekly)} />
-        ) : (
-          <Facts look="note">
-            {weekly === undefined
+      <CardWords text={config?.description ?? scorer.name} />
+      {drawn && weekly !== undefined ? (
+        <Sparkline values={ratesOf(weekly)} series={series} dashed />
+      ) : (
+        <CardNote
+          text={
+            weekly === undefined
               ? "The server does not give the weeks"
-              : "No verdict in the last 12 weeks"}
-          </Facts>
-        )}
-        <Facts look="note">{scoredWords(counted)}</Facts>
-      </Stack>
-    </Section>
+              : "No verdict in the last 12 weeks"
+          }
+        />
+      )}
+      <CardNote text={scoredWords(counted)} />
+    </LinkCard>
   );
 }
 
 const Aside = ({ text }: { readonly text: string }) => (
   <Facts look="note">{text}</Facts>
 );
+
+function PassRates({ data }: { readonly data: ScorersData }) {
+  const { times, series } = weeklyTrend(data.scorers);
+  return (
+    <Section
+      title="Pass rate by scorer"
+      look="list"
+      under={
+        <Facts look="note">
+          Weekly. Built-in scorers are solid lines, custom scorers dashed.
+        </Facts>
+      }
+      action={<Facts look="note">Last 12 weeks</Facts>}
+    >
+      <Trend
+        title="Pass rate by scorer"
+        named="Week of"
+        times={times}
+        series={series}
+        several
+        empty={
+          data.scorers.some(({ weekly }) => weekly !== undefined)
+            ? "No scorer gave a verdict in the last 12 weeks"
+            : "The server does not give the weeks"
+        }
+      />
+    </Section>
+  );
+}
 
 function List(props: { readonly factory: string; readonly data: ScorersData }) {
   const { factory, data } = props;
@@ -208,20 +231,7 @@ function List(props: { readonly factory: string; readonly data: ScorersData }) {
     <Stack>
       <Filters />
       <Totals data={data} />
-      <Card>
-        <Chart
-          title="Pass rate by scorer"
-          axis="Week from"
-          unit="%"
-          data={weeklyChart(data.scorers)}
-          empty={
-            data.scorers.some(({ weekly }) => weekly !== undefined)
-              ? "No scorer gave a verdict in the last 12 weeks"
-              : "The server does not give the weeks"
-          }
-        />
-        <Text look="note" text="Weekly, over the last 12 weeks." />
-      </Card>
+      <PassRates data={data} />
       <Section
         title="Built-in"
         look="group"
@@ -238,9 +248,13 @@ function List(props: { readonly factory: string; readonly data: ScorersData }) {
         beside={<Aside text="Defined in this factory's repository" />}
       >
         <Grid columns={narrow ? 1 : 3}>
-          {data.scorers.map((scorer) => (
+          {data.scorers.map((scorer, index) => (
             <Item key={scorer.slug}>
-              <ScorerCard factory={factory} scorer={scorer} />
+              <ScorerCard
+                factory={factory}
+                scorer={scorer}
+                series={index + 1}
+              />
             </Item>
           ))}
         </Grid>
@@ -258,7 +272,10 @@ function List(props: { readonly factory: string; readonly data: ScorersData }) {
         />
       </Section>
       <Card look="line">
-        <Row apart>
+        <Split>
+          <Facts look="note">
+            <Icon name="file" />
+          </Facts>
           <Text
             look="note"
             text="Scorer definitions live in scorers/<slug>/scorer.md in the factory's repository. They are read-only here; change them in your editor and the next sampled task uses the new rubric."
@@ -267,12 +284,23 @@ function List(props: { readonly factory: string; readonly data: ScorersData }) {
             text="Open scorers/ in editor"
             about="opens the folder of the scorers"
             icon="outside"
+            size="large"
           />
-        </Row>
+        </Split>
       </Card>
     </Stack>
   );
 }
+
+const NewScorer = () => (
+  <Off
+    text="New scorer"
+    about="writes a scorer's file"
+    look="primary"
+    size="large"
+    icon="add"
+  />
+);
 
 const NoScorer = () => (
   <Empty
@@ -285,32 +313,43 @@ const NoScorer = () => (
 function Shown(props: {
   readonly factory: string;
   readonly data: ScorersData;
-  readonly slug: string | null;
+  readonly slug: string | undefined;
 }) {
   const { factory, data, slug } = props;
-  if (slug !== null)
+  if (slug !== undefined)
     return <Detail factory={factory} data={data} slug={slug} />;
-  if (data.scorers.length === 0) return <NoScorer />;
-  return <List factory={factory} data={data} />;
+  return (
+    <Stack gap="large">
+      <ThingHead title={TITLE} about={ABOUT} action={<NewScorer />} />
+      {data.scorers.length === 0 ? (
+        <NoScorer />
+      ) : (
+        <List factory={factory} data={data} />
+      )}
+    </Stack>
+  );
 }
 
-export function Page({ factory }: PageProps) {
+export function Page({ factory, rest = HERE }: PageProps) {
   const { ask } = useServices();
   const query = useQuery(scorersQuery(ask, factory));
-  const slug = useSearch().get("scorer");
+  const [slug] = rest;
   const { data: known, isError, dataUpdatedAt } = query;
   if (known === undefined && isError)
     return (
-      <Unavailable
-        what="The server's answer about the scorers cannot be read."
-        next="The page and the server may be of two versions. Stop the control room and start it again."
-        action={<Command command="ofs ui --next" />}
-      />
+      <Stack gap="large">
+        <ThingHead title={TITLE} about={ABOUT} action={<NewScorer />} />
+        <Unavailable
+          what="The server's answer about the scorers cannot be read."
+          next="The page and the server may be of two versions. Stop the control room and start it again."
+          action={<Command command="ofs ui --next" />}
+        />
+      </Stack>
     );
   if (known === undefined)
     return (
       <Content state={{ kind: "loading", label: "Loading the scorers" }}>
-        <Shown factory={factory} data={PLACEHOLDER} slug={null} />
+        <Shown factory={factory} data={PLACEHOLDER} slug={undefined} />
       </Content>
     );
   return (

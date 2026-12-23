@@ -2,9 +2,14 @@
  * What the Scorers page works out of what it read: nothing the server's numbers do not hold. The
  * numbers are of the weeks the server gives (twelve); from a server that gives none, of all time.
  */
-import type { ChartData } from "../../kit/chart-data.ts";
-import { percentOf } from "../measure/parts.tsx";
-import type { ScorerData, ScorersData, WeekData } from "./reads.ts";
+import type { TrendSeries } from "../../kit/trend.tsx";
+import { dayWords } from "../measure/words.ts";
+import type {
+  ScorerData,
+  ScorersData,
+  VerdictData,
+  WeekData,
+} from "./reads.ts";
 
 export interface Counted {
   readonly verdicts: number;
@@ -85,35 +90,28 @@ export function totalsOf({ scorers }: ScorersData): Totals {
   };
 }
 
-const DAY = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-});
-
-/** `Dec 1`, where the reader is; a text that is no time, as it was given. */
-export function weekName(from: string): string {
-  const time = new Date(from);
-  return Number.isNaN(time.getTime()) ? from : DAY.format(time);
-}
-
 /** The pass rate of a scorer week by week, in percent; a week without a verdict is a gap. */
 export const ratesOf = (weekly: readonly WeekData[]) =>
   weekly.map(({ passRate }) =>
-    passRate === null ? null : percentOf(passRate),
+    passRate === null ? null : Math.round(passRate * 100),
   );
 
-/** The pass rate of each scorer by week, as a chart of lines. The weeks are those of the first. */
-export function weeklyChart(scorers: readonly ScorerData[]): ChartData {
-  const withWeeks = scorers.filter(
-    (scorer) => scorer.weekly?.some((week) => week.verdicts > 0) === true,
-  );
-  const weeks = withWeeks[0]?.weekly ?? [];
+/**
+ * The pass rate of each scorer by week, a line each, in the order of the scorers so that one has
+ * the same colour here as on its card. The weeks are those of the first that has any. Every scorer
+ * is a file of the factory, which the design calls custom: its line is dashed.
+ */
+export function weeklyTrend(scorers: readonly ScorerData[]): {
+  readonly times: readonly string[];
+  readonly series: readonly TrendSeries[];
+} {
+  const weeks = scorers.find(({ weekly }) => weekly !== undefined)?.weekly;
   return {
-    kind: "line",
-    categories: weeks.map(({ from }) => weekName(from)),
-    series: withWeeks.map(({ slug, weekly = [] }) => ({
+    times: (weeks ?? []).map(({ from }) => dayWords(from)),
+    series: scorers.map(({ slug, weekly = [] }) => ({
       label: slug,
       values: ratesOf(weekly),
+      dashed: true,
     })),
   };
 }
@@ -148,4 +146,16 @@ export function unvalidatedWords({ agreement }: ScorerData): string {
   return needs === null
     ? `Unvalidated · ${agreement.n} labelled`
     : `Unvalidated · ${agreement.n} of ${needs} labelled`;
+}
+
+/** The line under a scored task's title: the worker or the stage the verdict is of, else the task's id. */
+export function underOf({ target, taskId }: VerdictData) {
+  const [kind, ...name] = target.split(" ");
+  if (name.length === 0 || (kind !== "worker" && kind !== "stage"))
+    return { text: taskId, mono: true };
+  return {
+    label: kind === "worker" ? "Worker:" : "Stage:",
+    text: name.join(" "),
+    mono: true,
+  };
 }

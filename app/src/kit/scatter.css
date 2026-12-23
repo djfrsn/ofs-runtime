@@ -1,101 +1,123 @@
-/* The field of a scatter, with the ends of its two axes beside and under it. */
+@import "./series-colour.css";
+
+.ofs-scatter-box {
+  min-width: 0;
+}
+
+/* The name of what goes up, its scale, the field; under the field its scale and its name. */
 .ofs-scatter {
   display: grid;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  gap: var(--ofs-space-1) var(--ofs-space-2);
-  grid-template-columns: auto minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  color: var(--ofs-ink-500);
-  font: var(--ofs-text-micro);
+  min-width: 0;
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-tick);
   font-variant-numeric: var(--ofs-numeric-in-place);
+  grid-template-columns: var(--ofs-size-icon) var(--ofs-size-plot-ticks) minmax(
+      0,
+      1fr
+    );
+  /* A dot at the field's edge and the scale's first and last words are whole. */
+  padding: var(--ofs-space-2) var(--ofs-space-4) 0 0;
 }
 
 .ofs-scatter-up {
-  grid-column: 1 / -1;
+  align-self: center;
+  justify-self: center;
+  transform: rotate(180deg);
+  white-space: nowrap;
+  writing-mode: vertical-rl;
 }
 
 .ofs-scatter-ticks {
-  display: flex;
-  justify-content: space-between;
+  position: relative;
 }
 
-.ofs-scatter-ticks[data-axis="y"] {
-  flex-direction: column;
-  text-align: end;
+.ofs-scatter-ticks > span {
+  position: absolute;
+  white-space: nowrap;
+}
+
+.ofs-scatter-ticks[data-axis="y"] > span {
+  right: var(--ofs-space-2);
+  transform: translateY(-50%);
 }
 
 .ofs-scatter-ticks[data-axis="x"] {
-  grid-column: 2;
+  height: var(--ofs-space-6);
+  grid-column: 3;
 }
 
-/* A mark at the edge of the field is whole: half of it stands outside. */
+.ofs-scatter-ticks[data-axis="x"] > span {
+  top: var(--ofs-space-2);
+  transform: translateX(-50%);
+}
+
+.ofs-scatter-across {
+  grid-column: 3;
+  justify-self: center;
+}
+
 .ofs-scatter-field {
   position: relative;
-  min-height: 0;
-  margin: calc(var(--ofs-size-chart-mark) / 2);
+  height: var(--ofs-size-plot);
 }
 
-.ofs-scatter-drawing {
+.ofs-scatter-grid {
   display: block;
   overflow: visible;
   width: 100%;
   height: 100%;
 }
 
-.ofs-scatter-line {
+.ofs-scatter-grid line {
   shape-rendering: crispedges;
-  stroke: var(--ofs-line-hairline);
+  stroke: var(--ofs-line-quiet);
 }
 
 .ofs-scatter-point {
-  overflow: visible;
-  cursor: default;
-  outline: none;
+  position: absolute;
+  width: 0;
+  height: 0;
 }
 
-/* The shapes, each around the point: a dot, a square, a diamond, a ring, a hollow square. */
-.ofs-scatter-mark circle {
-  r: calc(var(--ofs-size-chart-mark) / 2);
-}
-
-.ofs-scatter-mark rect {
-  x: calc(var(--ofs-size-chart-mark) / -2);
-  y: calc(var(--ofs-size-chart-mark) / -2);
+.ofs-scatter-dot {
+  position: absolute;
   width: var(--ofs-size-chart-mark);
   height: var(--ofs-size-chart-mark);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--series);
+  transform: translate(-50%, -50%);
 }
 
-.ofs-scatter-mark[data-series="3"] rect {
-  transform: rotate(45deg) scale(0.8);
-}
-
-.ofs-scatter-mark :is(circle, rect) {
-  stroke-width: var(--ofs-size-chart-line);
-  paint-order: stroke;
-}
-
-.ofs-scatter-mark:is([data-series="4"], [data-series="5"]) :is(circle, rect) {
-  fill: var(--ofs-surface-card);
-}
-
-.ofs-scatter-point:focus-visible .ofs-scatter-mark :is(circle, rect),
-[data-force="focus"] .ofs-scatter-point .ofs-scatter-mark :is(circle, rect) {
-  outline: var(--ofs-focus-ring);
-  outline-offset: var(--ofs-focus-offset);
-}
-
-/* The values of the mark under the pointer, at a corner of the field, where they cover no axis. */
-.ofs-scatter-values {
+.ofs-scatter-name {
   position: absolute;
   top: 0;
-  left: 0;
-  pointer-events: none;
+  left: var(--ofs-space-3);
+  display: grid;
+  transform: translateY(-50%);
+  white-space: nowrap;
 }
 
-.ofs-scatter-swatch {
-  flex: none;
-  width: var(--ofs-size-icon);
-  height: var(--ofs-size-icon);
+.ofs-scatter-point[data-side="before"] .ofs-scatter-name {
+  right: var(--ofs-space-3);
+  left: auto;
+  justify-items: end;
+}
+
+.ofs-scatter-name > strong {
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-tick-strong);
+  font-size: var(--ofs-size-row-pill-type);
+}
+
+.ofs-scatter-more {
+  margin: var(--ofs-space-2) 0 0;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-micro);
+}
+
+.ofs-scatter-none {
+  display: flex;
+  height: var(--ofs-size-plot);
+  align-items: center;
+  justify-content: center;
 }

@@ -4,43 +4,45 @@
  * each configuration. What the runtime does not work out (a recommendation, an overall score, a
  * summary) is drawn where the board has it, off.
  */
-import type { ReactNode } from "react";
+import { Button } from "../../kit/button.tsx";
 import { Card, Section } from "../../kit/card.tsx";
 import { Empty, ErrorNotice } from "../../kit/data-state.tsx";
 import { Fact, Facts } from "../../kit/facts.tsx";
-import { moneyText, timeText } from "../../kit/format.ts";
-import { Heatmap } from "../../kit/heatmap.tsx";
+import { HeatLegend, Heatmap } from "../../kit/heatmap.tsx";
 import { Icon } from "../../kit/icon.tsx";
 import { KeyValue } from "../../kit/key-value.tsx";
 import { Grid, Item, Row, Stack } from "../../kit/layout.tsx";
-import { Link } from "../../kit/link.tsx";
 import { StatusPill } from "../../kit/pill.tsx";
+import {
+  RowFact,
+  RowFacts,
+  Rows,
+  type RowsColumn,
+  type RowsRow,
+} from "../../kit/rows.tsx";
+import { RunCard, type RunFact } from "../../kit/run-card.tsx";
 import { Scatter } from "../../kit/scatter.tsx";
-import { Stat } from "../../kit/stat.tsx";
-import type { Column, TableRow } from "../../kit/table-order.ts";
-import { Table } from "../../kit/table.tsx";
 import { Hint, Text } from "../../kit/text.tsx";
-import { Figure } from "../measure/parts.tsx";
+import { ThingHead } from "../../kit/thing-head.tsx";
+import { Off } from "../measure/parts.tsx";
 import { placeOf, useNarrow } from "../measure/search.ts";
+import {
+  atLeastWords,
+  dateWords,
+  moneyWords,
+  scoreWords,
+} from "../measure/words.ts";
+import { RunPopover } from "./run-popover.tsx";
 import {
   countsOf,
   durationWords,
   heatRows,
   judgeShare,
+  timedOutOf,
+  trialsCsv,
   trialsOf,
 } from "./figures.ts";
 import type { BenchmarksData, ConfigurationData, RunData } from "./reads.ts";
-
-const number = (value: number | null, unit?: string) =>
-  unit === undefined
-    ? ({ type: "number", value } as const)
-    : ({ type: "number", value, unit } as const);
-
-const text = (words: string) => ({ type: "text", text: words }) as const;
-
-/** Two decimals of a share or of dollars; null stays null. */
-const hundredths = (value: number | null) =>
-  value === null ? null : Math.round(value * 100) / 100;
 
 /** Hands the reader a file made in the page: no request is sent for it. */
 export function download(name: string, content: string): void {
@@ -63,93 +65,55 @@ function costWords(run: RunData): string | undefined {
   if (costUsd === null) return undefined;
   const by =
     costReported === ran ? "" : ` · reported by ${costReported} of ${ran}`;
-  return `≥ ${moneyText(costUsd)}${by}`;
+  return `${atLeastWords(costUsd)}${by}`;
 }
 
 function completedWords(run: RunData): string | undefined {
   if (run.endedAt === undefined) return undefined;
   const took = durationWords(run.startedAt, run.endedAt);
-  return `${timeText(run.endedAt)}${took === undefined ? "" : ` · ${took}`}`;
+  return `${dateWords(run.endedAt)}${took === undefined ? "" : ` · ${took}`}`;
+}
+
+/** `31 / 36 · 5 timed out`, and how many did not run at all. */
+function trialsWords(run: RunData): string {
+  const { trials, ran } = countsOf(run);
+  const timedOut = timedOutOf(run.cells.flatMap((cell) => cell.trials));
+  return [
+    `${ran} / ${trials}`,
+    timedOut === 0 ? "" : `${timedOut} timed out`,
+    ran === trials ? "" : `${trials - ran} did not run`,
+  ]
+    .filter((words) => words !== "")
+    .join(" · ");
 }
 
 const NOT_BUILT = "Not built yet";
 
-function Facts9({ run }: { readonly run: RunData }) {
-  const narrow = useNarrow();
-  const { trials, ran } = countsOf(run);
-  const started =
-    run.startedAt === undefined ? undefined : timeText(run.startedAt);
-  return (
-    <Grid columns={narrow ? 1 : 3}>
-      <Item>
-        <Figure label="Target evaluated" value={run.target} />
-      </Item>
-      <Item>
-        <Figure label="Started by" value={undefined} why={NOT_BUILT} />
-      </Item>
-      <Item>
-        <Figure label="Started" value={started} />
-      </Item>
-      <Item>
-        <Figure label="Completed" value={completedWords(run)} />
-      </Item>
-      <Item>
-        <Figure label="Factory commit" value={undefined} why={NOT_BUILT} />
-      </Item>
-      <Item>
-        <Figure
-          label="Completed trials"
-          value={`${ran} / ${trials}${ran === trials ? "" : ` · ${trials - ran} did not run`}`}
-        />
-      </Item>
-      <Item>
-        <Figure
-          label="Total cost"
-          value={costWords(run)}
-          why="No trial reported a cost"
-        />
-      </Item>
-      <Item>
-        <Figure label="Suite" value={run.suite.name} />
-      </Item>
-      <Item>
-        <Figure label="Trials per task" value={String(run.trialsPerTask)} />
-      </Item>
-    </Grid>
-  );
-}
-
-const Hero = ({ run }: { readonly run: RunData }) => (
-  <Card>
-    <Grid columns={4}>
-      <Item span={3}>
-        <Stack>
-          <Stat
-            label="Overall recommendation"
-            value={null}
-            notBuilt
-            note="No configuration is recommended yet: the numbers below are what was measured"
-          />
-          <Facts9 run={run} />
-        </Stack>
-      </Item>
-      <Item>
-        <Stat
-          label="Overall"
-          value={null}
-          notBuilt
-          note="No overall score is worked out"
-        />
-      </Item>
-    </Grid>
-  </Card>
-);
+/** The nine facts of a run, three abreast, in the order of the board. */
+const factsOf = (run: RunData): RunFact[] => [
+  { label: "Target evaluated", value: run.target, mono: true },
+  { label: "Started by", value: undefined, why: NOT_BUILT },
+  {
+    label: "Started",
+    value: run.startedAt === undefined ? undefined : dateWords(run.startedAt),
+  },
+  { label: "Completed", value: completedWords(run) },
+  { label: "Factory commit", value: undefined, why: NOT_BUILT },
+  { label: "Completed trials", value: trialsWords(run) },
+  {
+    label: "Total cost",
+    value: costWords(run),
+    why: "No trial reported a cost",
+  },
+  { label: "Suite", value: run.suite.name },
+  { label: "Trials per task", value: String(run.trialsPerTask) },
+];
 
 const Words = () => {
   const narrow = useNarrow();
   return (
-    <Grid columns={narrow ? 1 : 3}>
-      <Item span={narrow ? 1 : 2}>
+    <Grid columns={narrow ? 1 : 8}>
+      <Item span={narrow ? 1 : 5}>
         <Section title="Summary" look="list">
           <Hint
             text={NOT_BUILT}
@@ -157,12 +121,18 @@ const Words = () => {
           />
         </Section>
       </Item>
-      <Item>
+      <Item span={narrow ? 1 : 3}>
         <Section title="Additional recommendations" look="list">
           <KeyValue
             pairs={[
-              { label: "Most efficient", value: number(null) },
-              { label: "Lowest cost option", value: number(null) },
+              {
+                label: "Most efficient",
+                value: { type: "number", value: null },
+              },
+              {
+                label: "Lowest cost option",
+                value: { type: "number", value: null },
+              },
             ]}
           />
         </Section>
@@ -171,29 +141,66 @@ const Words = () => {
   );
 };
 
-const CONFIGURATIONS: readonly Column[] = [
-  { id: "name", label: "Configuration", type: "text" },
-  { id: "correct", label: "Correctness", type: "number", size: "small" },
-  { id: "judge", label: "Judge", type: "number", size: "small" },
-  { id: "overall", label: "Overall", type: "number", size: "small" },
-  { id: "cost", label: "Avg cost", type: "number", size: "small" },
+/** The colour of a configuration by its place in the run: as the board has the first three. */
+const SERIES = [1, 3, 4, 2, 5, 6];
+
+const seriesOf = (run: RunData, name: string) =>
+  SERIES[run.configurations.findIndex((one) => one.name === name)] ?? 6;
+
+const CONFIGURATIONS: readonly RowsColumn[] = [
+  { id: "name", label: "Configuration" },
+  { id: "correct", label: "Correctness", share: 16, end: true, sorted: true },
+  { id: "judge", label: "Judge", share: 11, end: true },
+  { id: "overall", label: "Overall", share: 12, end: true },
+  { id: "cost", label: "Avg cost", share: 14, end: true },
 ];
 
-const configurationRow = (run: RunData, one: ConfigurationData): TableRow => ({
-  id: one.name,
-  cells: {
-    name: text(
-      one.notRunReason === undefined
-        ? one.name
-        : `${one.name} (did not run: ${one.notRunReason})`,
+const score = (value: number | null, why: string) =>
+  value === null ? { text: undefined, why } : { text: scoreWords(value) };
+
+function configurationRow(run: RunData, one: ConfigurationData): RowsRow {
+  const trials = trialsOf(run, one.name);
+  const cost = averageCost(one);
+  return {
+    id: one.name,
+    cells: {
+      name: {
+        text: one.name,
+        mono: true,
+        strong: true,
+        series: seriesOf(run, one.name),
+      },
+      correct: score(one.codePassRate, "No check decided a trial"),
+      judge: score(judgeShare(trials), "The judge gave no verdict"),
+      // No overall score is worked out of the two.
+      overall: { text: undefined, why: NOT_BUILT },
+      cost:
+        cost === null
+          ? { text: undefined, why: "No trial reported a cost" }
+          : { text: moneyWords(cost) },
+    },
+    more: (
+      <RowFacts>
+        <RowFact label="Trials" value={`${one.ran} / ${one.trials}`} />
+        <RowFact label="Timed out" value={String(timedOutOf(trials))} />
+        <RowFact
+          label="Overrides"
+          value={one.overrides === "" ? undefined : one.overrides}
+          mono
+          why="None: the factory as it is"
+        />
+        {one.notRunReason !== undefined && (
+          <RowFact label="Did not run:" value={one.notRunReason} />
+        )}
+        <Off
+          text="Open trials"
+          about="opens the tasks of this configuration's trials"
+          look="ghost"
+        />
+      </RowFacts>
     ),
-    correct: number(hundredths(one.codePassRate)),
-    judge: number(hundredths(judgeShare(trialsOf(run, one.name)))),
-    // No overall score is worked out of the two.
-    overall: number(null),
-    cost: number(hundredths(averageCost(one)), "USD"),
-  },
-});
+  };
+}
 
 /** A configuration with both a cost and a share of trials its checks passed. */
 const pointsOf = (run: RunData) =>
@@ -201,7 +208,14 @@ const pointsOf = (run: RunData) =>
     const cost = averageCost(one);
     return cost === null || one.codePassRate === null
       ? []
-      : [{ label: one.name, x: cost, y: hundredths(one.codePassRate) ?? 0 }];
+      : [
+          {
+            label: one.name,
+            x: cost,
+            y: one.codePassRate,
+            series: seriesOf(run, one.name),
+          },
+        ];
   });
 
 const omittedWords = ({ chart }: RunData) =>
@@ -213,28 +227,35 @@ const omittedWords = ({ chart }: RunData) =>
 
 function Compared({ run }: { readonly run: RunData }) {
   const narrow = useNarrow();
+  const ordered = run.configurations.toSorted(
+    (a, b) => (b.codePassRate ?? -1) - (a.codePassRate ?? -1),
+  );
   return (
-    <Grid columns={narrow ? 1 : 5}>
-      <Item span={narrow ? 1 : 2}>
-        <Card>
+    <Grid columns={narrow ? 1 : 2}>
+      <Item>
+        <Section title="Task correctness vs average cost" look="list">
           <Scatter
             title="Task correctness vs average cost"
             named="Configuration"
-            x={{ label: "Average cost per trial", unit: "USD" }}
-            y={{ label: "Task correctness", most: 1 }}
+            x={{
+              label: "Average cost per trial (local estimate)",
+              write: moneyWords,
+            }}
+            y={{ label: "Task correctness", write: scoreWords }}
+            top={1}
             points={pointsOf(run)}
             empty="No configuration has both a cost and a trial its checks decided"
           />
           <Text look="note" text={omittedWords(run)} />
-        </Card>
+        </Section>
       </Item>
-      <Item span={narrow ? 1 : 3}>
+      <Item>
         <Section title="Configurations" look="list">
-          <Table
+          <Rows
             label="Configurations"
             columns={CONFIGURATIONS}
-            rows={run.configurations.map((one) => configurationRow(run, one))}
-            firstSort={{ column: "correct", direction: "descending" }}
+            rows={ordered.map((one) => configurationRow(run, one))}
+            firstOpen={ordered.slice(0, 1).map((one) => one.name)}
             empty="The report names no configuration"
           />
         </Section>
@@ -248,6 +269,7 @@ function ByScorer({ run }: { readonly run: RunData }) {
   const columns = run.configurations.map(({ name }) => name);
   const trials =
     run.trialsPerTask === 1 ? "1 trial" : `${run.trialsPerTask} trials`;
+  const timedOut = timedOutOf(run.cells.flatMap((cell) => cell.trials)) > 0;
   return (
     <Section
       title="By scorer"
@@ -256,105 +278,129 @@ function ByScorer({ run }: { readonly run: RunData }) {
         <Facts look="note">Mean of {trials} per task and configuration</Facts>
       }
     >
-      <Grid columns={narrow ? 1 : 3}>
-        <Item>
-          <Card>
-            <Heatmap
-              title="Task correctness"
-              axis="Task"
-              as="decimal"
-              columns={columns}
-              rows={heatRows(run)}
-              empty="This run has no task or no configuration"
-            />
-            <Text
-              look="note"
-              text="The share of trials the task's own checks passed. A dash: no check decided one."
-            />
-          </Card>
-        </Item>
-        <Item>
-          <Card>
-            <Heatmap
-              title="Judge"
-              axis="Task"
-              as="decimal"
-              columns={columns}
-              rows={heatRows(run, judgeShare)}
-              empty="This run has no task or no configuration"
-            />
-            <Text
-              look="note"
-              text={`The share of trials the judge${run.judgeModel === undefined ? "" : ` (${run.judgeModel})`} passed. Its verdicts are unvalidated. A dash: it gave none.`}
-            />
-          </Card>
-        </Item>
-      </Grid>
+      <Stack>
+        <Grid columns={narrow ? 1 : 3}>
+          <Item>
+            <Card>
+              <Heatmap
+                title="Task correctness"
+                axis="Task"
+                as="decimal"
+                columns={columns}
+                rows={heatRows(run)}
+                empty="This run has no task or no configuration"
+              />
+            </Card>
+          </Item>
+          {/* The judge is the one scorer of a run: a card for a second is drawn when there is one. */}
+          <Item>
+            <Card>
+              <Heatmap
+                title="Judge"
+                axis="Task"
+                as="decimal"
+                columns={columns}
+                rows={heatRows(run, judgeShare)}
+                empty="This run has no task or no configuration"
+              />
+            </Card>
+          </Item>
+        </Grid>
+        <HeatLegend
+          {...(timedOut && {
+            note: "At least one trial had a check that ran into its time limit.",
+          })}
+        />
+        <Text
+          look="note"
+          text={`Task correctness is the share of trials the task's own checks passed; Judge, the share the judge${run.judgeModel === undefined ? "" : ` (${run.judgeModel})`} passed, whose verdicts are unvalidated. A dash: nothing decided the trials.`}
+        />
+      </Stack>
     </Section>
   );
 }
 
-const Back = (props: {
-  readonly factory: string;
-  readonly run: RunData | undefined;
-}): ReactNode => (
-  <Row gap="small">
-    <Icon name="previous" size="small" />
-    <Link
-      text={props.run?.suite.name ?? "Benchmarks"}
-      to={placeOf(
-        props.factory,
-        "benchmarks",
-        props.run === undefined ? {} : { suite: props.run.suite.slug },
-      )}
-      small
+/** Beside the run's id: the file of its trials, and the way to run the suite again. */
+const Actions = ({ run }: { readonly run: RunData | undefined }) => (
+  <>
+    <Button
+      look="ghost"
+      size="large"
+      disabled={run === undefined}
+      onClick={() =>
+        run !== undefined && download(`${run.runId}.csv`, trialsCsv(run))
+      }
+    >
+      <Icon name="outside" />
+      Export CSV
+    </Button>
+    <Off
+      text="Open trials"
+      about="opens the tasks of the trials"
+      size="large"
+      icon="outside"
     />
-  </Row>
+    <RunPopover word="Re-run" suite={run?.suite.slug ?? "<suite>"} />
+  </>
 );
 
 const Result = ({ run }: { readonly run: RunData }) => (
   <>
-    <Section
-      title={run.runId}
-      look="group"
-      under={
-        <Row gap="small">
-          <StatusPill
-            state="ok"
-            word="Succeeded"
-            detail="The run wrote its report"
-          />
-          <Facts look="small">
-            <Fact value={String(run.tasks.length)} unit="tasks" />
-            <Fact
-              value={String(run.configurations.length)}
-              unit="configurations"
-            />
-            <Fact value={String(run.trialsPerTask)} unit="trials each" />
-          </Facts>
-        </Row>
-      }
-    >
-      <Stack>
-        <Hero run={run} />
-        <Words />
-        <Compared run={run} />
-      </Stack>
-    </Section>
+    <RunCard
+      lead="Overall recommendation"
+      name={undefined}
+      why="No configuration is recommended yet: the numbers below are what was measured"
+      facts={factsOf(run)}
+      overall={{
+        label: "Overall",
+        value: undefined,
+        note: "No overall score is worked out yet",
+      }}
+    />
+    <Words />
+    <Compared run={run} />
     <ByScorer run={run} />
   </>
 );
 
 export function RunResult(props: {
   readonly factory: string;
+  /** The suite the address names: where the way back leads. */
+  readonly suite: string;
   readonly asked: string;
   readonly data: BenchmarksData;
 }) {
-  const { factory, asked, data } = props;
+  const { factory, suite, asked, data } = props;
   const { run, runProblem } = data;
   return (
-    <Stack>
-      <Back factory={factory} run={run} />
+    <Stack gap="large">
+      <ThingHead
+        back={{
+          text: run?.suite.name ?? suite,
+          to: placeOf(factory, "benchmarks", run?.suite.slug ?? suite),
+        }}
+        title={run?.runId ?? asked}
+        mono
+        action={<Actions run={run} />}
+      >
+        {run !== undefined && (
+          <Row gap="small">
+            <StatusPill
+              state="ok"
+              word="Succeeded"
+              detail="The run wrote its report"
+            />
+            <Facts look="small">
+              <Fact value={String(run.tasks.length)} unit="tasks" />
+              <Fact
+                value={String(run.configurations.length)}
+                unit="configurations"
+              />
+              <Fact value={String(run.trialsPerTask)} unit="trials each" />
+            </Facts>
+          </Row>
+        )}
+      </ThingHead>
       {run !== undefined && <Result run={run} />}
       {run === undefined && runProblem !== undefined && (
         <ErrorNotice

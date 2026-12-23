@@ -25,7 +25,9 @@ const state = (
 ): PageState => ({
   name,
   answers: new Map([[measurePath(SHOP.id, run ?? null), answer]]),
-  ...(run !== undefined && { at: `benchmarks?run=${run}` }),
+  ...(run !== undefined && {
+    at: `benchmarks/${encodeURIComponent(answer.run?.suite.slug ?? "checkout")}/${run}`,
+  }),
 });
 
 export const BENCHMARKS_BENCH: PageBench = new Map([
@@ -34,7 +36,7 @@ export const BENCHMARKS_BENCH: PageBench = new Map([
     "second-suite",
     {
       name: "The second suite, never run",
-      at: "benchmarks?suite=smoke",
+      at: "benchmarks/smoke",
       answers: new Map([[measurePath(SHOP.id, null), LIST]]),
     },
   ],

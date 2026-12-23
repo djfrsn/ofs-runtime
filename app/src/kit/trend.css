@@ -1,0 +1,239 @@
+@import "./series-colour.css";
+
+.ofs-trend {
+  display: grid;
+  min-width: 0;
+  gap: var(--ofs-space-3);
+}
+
+.ofs-trend-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ofs-space-2);
+}
+
+.ofs-trend-chip {
+  display: inline-flex;
+  box-sizing: border-box;
+  height: var(--ofs-size-hit);
+  align-items: center;
+  padding: 0 var(--ofs-space-3) 0 var(--ofs-space-2);
+  border: var(--ofs-border-width) solid var(--ofs-line-edge);
+  border-radius: var(--ofs-radius-pill);
+  margin: 0;
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-900);
+  cursor: pointer;
+  font: var(--ofs-text-mono-note);
+  gap: var(--ofs-space-2);
+  white-space: nowrap;
+}
+
+.ofs-trend-chip:is(:hover, [data-force="hover"] *) {
+  background: var(--ofs-surface-hover);
+}
+
+.ofs-trend-chip:focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
+}
+
+.ofs-trend-chip[aria-pressed="false"] {
+  color: var(--ofs-ink-500);
+}
+
+.ofs-trend-box {
+  display: inline-flex;
+  width: var(--ofs-size-series-box);
+  height: var(--ofs-size-series-box);
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  border: var(--ofs-border-selected) solid var(--series);
+  border-radius: var(--ofs-radius-xs);
+  background: var(--series);
+  color: var(--ofs-surface-card);
+}
+
+.ofs-trend-box > .kit-icon {
+  width: var(--ofs-size-row-dot);
+  height: var(--ofs-size-row-dot);
+  stroke-width: var(--ofs-border-mark);
+}
+
+.ofs-trend-chip[aria-pressed="false"] .ofs-trend-box {
+  background: transparent;
+  color: transparent;
+}
+
+/* The scale, the field of the lines with the names at their ends, and the times under the field. */
+.ofs-trend-plot {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: var(--ofs-size-trend-ticks) minmax(0, 1fr);
+  row-gap: var(--ofs-space-2);
+}
+
+.ofs-trend-plot[data-ends] {
+  padding-right: var(--ofs-size-trend-ends);
+}
+
+.ofs-trend-ticks,
+.ofs-trend-field {
+  position: relative;
+  height: var(--ofs-size-trend-small);
+}
+
+.ofs-trend-plot[data-ends] :is(.ofs-trend-ticks, .ofs-trend-field) {
+  height: var(--ofs-size-trend);
+}
+
+.ofs-trend-ticks > span {
+  position: absolute;
+  right: var(--ofs-space-2);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-tick);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  transform: translateY(-50%);
+}
+
+.ofs-trend-field:focus-visible {
+  border-radius: var(--ofs-radius-xs);
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
+}
+
+.ofs-trend-lines {
+  display: block;
+  overflow: visible;
+  width: 100%;
+  height: 100%;
+  fill: none;
+}
+
+.ofs-trend-lines path {
+  vector-effect: non-scaling-stroke;
+}
+
+.ofs-trend-grid {
+  stroke: var(--ofs-line-quiet);
+  stroke-width: var(--ofs-border-width);
+}
+
+.ofs-trend-at {
+  stroke: var(--ofs-line-group);
+  stroke-dasharray: var(--ofs-size-trend-at-dash);
+  stroke-width: var(--ofs-border-width);
+}
+
+.ofs-trend-line {
+  stroke: var(--series);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: var(--ofs-size-trend-line);
+}
+
+.ofs-trend-line[data-dashed] {
+  stroke-dasharray: var(--ofs-size-trend-dash);
+}
+
+.ofs-trend-dot {
+  stroke: var(--series);
+  stroke-linecap: round;
+  stroke-width: var(--ofs-size-spark-dot);
+}
+
+.ofs-trend-end {
+  position: absolute;
+  left: calc(100% + var(--ofs-space-2));
+  overflow: hidden;
+  max-width: calc(var(--ofs-size-trend-ends) - var(--ofs-space-2));
+  color: var(--series);
+  font: var(--ofs-text-tick-mono);
+  text-overflow: ellipsis;
+  transform: translateY(-50%);
+  white-space: nowrap;
+}
+
+.ofs-trend-values {
+  position: absolute;
+  z-index: 1;
+  top: var(--ofs-space-6);
+  display: grid;
+  width: var(--ofs-size-trend-values);
+  padding: var(--ofs-space-2) var(--ofs-space-3);
+  border: var(--ofs-border-width) solid var(--ofs-line-edge);
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-card);
+  box-shadow: var(--ofs-shadow-toast);
+  gap: var(--ofs-space-1);
+  pointer-events: none;
+  transform: translateX(var(--ofs-space-3));
+}
+
+.ofs-trend-values[data-side="before"] {
+  transform: translateX(calc(-100% - var(--ofs-space-3)));
+}
+
+.ofs-trend-time {
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-tick-strong);
+}
+
+.ofs-trend-value {
+  display: flex;
+  align-items: center;
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-micro);
+  gap: var(--ofs-space-2);
+}
+
+.ofs-trend-value-name {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.ofs-trend-value > strong {
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-strong-micro);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.ofs-trend-swatch {
+  width: var(--ofs-size-series-swatch);
+  height: var(--ofs-size-series-swatch);
+  flex: none;
+  border-radius: var(--ofs-radius-3xs);
+  background: var(--series, var(--ofs-line-group));
+}
+
+.ofs-trend-times {
+  position: relative;
+  height: var(--ofs-size-series-box);
+  grid-column: 2;
+}
+
+.ofs-trend-times > span {
+  position: absolute;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-tick);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.ofs-trend-times > span[data-at="first"] {
+  transform: none;
+}
+
+.ofs-trend-times > span[data-at="last"] {
+  transform: translateX(-100%);
+}
+
+.ofs-trend-none {
+  display: flex;
+  height: var(--ofs-size-trend-small);
+  align-items: center;
+  justify-content: center;
+}

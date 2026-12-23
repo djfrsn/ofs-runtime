@@ -28,17 +28,23 @@ export function judgeShare(trials: readonly TrialData[]): number | null {
 type Share = (trials: readonly TrialData[]) => number | null;
 
 /** A row for each task, a column for each configuration: a share of the cell's trials. */
-export const heatRows = (run: RunData, share: Share = passShare): HeatRow[] =>
-  run.tasks.map(({ slug }) => ({
+export function heatRows(run: RunData, share: Share = passShare): HeatRow[] {
+  const trialsAt = (name: string, slug: string) =>
+    run.cells.find((cell) => cell.configuration === name && cell.task === slug)
+      ?.trials ?? [];
+  return run.tasks.map(({ slug }) => ({
     label: slug,
-    values: run.configurations.map(({ name }) =>
-      share(
-        run.cells.find(
-          (cell) => cell.configuration === name && cell.task === slug,
-        )?.trials ?? [],
-      ),
+    values: run.configurations.map(({ name }) => share(trialsAt(name, slug))),
+    // A trial whose check ran into its time limit: the number of its cell has the mark of that.
+    marked: run.configurations.map(({ name }) =>
+      trialsAt(name, slug).some((trial) => trial.timedOut === true),
     ),
   }));
+}
+
+/** How many trials had a check that ran into its time limit. */
+export const timedOutOf = (trials: readonly TrialData[]) =>
+  trials.filter((trial) => trial.timedOut === true).length;
 
 /** Every trial of a configuration. */
 export const trialsOf = (run: RunData, configuration: string) =>
@@ -105,6 +111,7 @@ const TRIAL_COLUMNS = [
   "duration_ms",
   "cost_usd",
   "judge",
+  "timed_out",
 ];
 
 /**
@@ -125,6 +132,7 @@ export function trialsCsv(run: RunData): string {
       trial.durationMs,
       trial.costUsd,
       trial.judge,
+      trial.timedOut === true ? true : undefined,
     ]),
   );
   return [TRIAL_COLUMNS, ...lines]

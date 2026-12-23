@@ -61,6 +61,9 @@ const PATHS = {
   list: "M6 4h7.33M6 8h7.33M6 12h7.33M3 4h.01M3 8h.01M3 12h.01",
   pattern: "M2.5 4h4M9.5 4h4M2.5 8h4M9.5 8h4M2.5 12h4",
   play: "M5 3.5v9l7-4.5z",
+  funnel: "M2.67 3.33h10.66l-4 5v4.34l-2.66 1V8.33z",
+  pencil: "M2.67 13.33l.66-2.66 7.34-7.34 2 2-7.34 7.34zM9.33 4.67l2 2",
+  file: "M4 1.67h5l3 3v9.66H4zM9 1.67v3h3",
 };
 
 export type IconName = keyof typeof PATHS;

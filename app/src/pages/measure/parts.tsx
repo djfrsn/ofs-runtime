@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Button } from "../../kit/button.tsx";
 import { Facts } from "../../kit/facts.tsx";
 import { Icon } from "../../kit/icon.tsx";
-import { Stack } from "../../kit/layout.tsx";
+import { Row, Stack } from "../../kit/layout.tsx";
 import { Text } from "../../kit/text.tsx";
 import { Tooltip } from "../../kit/tooltip.tsx";
 
@@ -17,7 +17,10 @@ export const Off = (props: {
   readonly about: string;
   readonly look?: "primary" | "secondary" | "ghost";
   readonly size?: "small" | "large";
-  readonly icon?: "add" | "outside" | "open";
+  /** Before the text. */
+  readonly icon?: "add" | "outside" | "clock" | "pencil";
+  /** After the text: it would open a list. */
+  readonly after?: "open";
 }) => (
   <Tooltip text="Not built yet">
     <Button
@@ -25,14 +28,19 @@ export const Off = (props: {
       size={props.size ?? "small"}
       aria-disabled
     >
-      {props.icon !== undefined && props.icon !== "open" && (
-        <Icon name={props.icon} />
-      )}
+      {props.icon !== undefined && <Icon name={props.icon} />}
       {props.text}
-      {props.icon === "open" && <Icon name="open" />}
+      {props.after !== undefined && <Icon name={props.after} />}
       <span className="kit-spoken">: {props.about}</span>
     </Button>
   </Tooltip>
+);
+
+/** An icon, words that take the room there is, and a control at the end, on one line. */
+export const Split = (props: { readonly children: ReactNode }) => (
+  <Row apart gap="snug">
+    {props.children}
+  </Row>
 );
 
 /** A small name over what is so: one of several in a grid. A dash where nothing is known. */
