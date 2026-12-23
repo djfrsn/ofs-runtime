@@ -60,6 +60,10 @@
   align-items: center;
   justify-content: center;
   border-radius: var(--ofs-radius-sm);
+}
+
+/* One with no tint: a gate's, an event's. */
+.ofs-stage-tile:not([data-tint]) {
   background: var(--ofs-surface-muted);
   color: var(--ofs-stage-neutral);
 }
