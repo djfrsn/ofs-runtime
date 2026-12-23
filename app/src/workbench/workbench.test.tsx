@@ -53,7 +53,7 @@ test("each other group is drawn", () => {
   const counts = ["Type", "Space", "Radius", "Shadow", "Size", "Motion"].map(
     (region) => tokensIn(region).length,
   );
-  expect(counts).toEqual([26, 6, 5, 4, 8, 6]);
+  expect(counts).toEqual([26, 6, 6, 6, 8, 6]);
 });
 
 /** The addresses the navigation marks as this page. */

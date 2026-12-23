@@ -87,6 +87,10 @@ const PATHS = {
   input: "M2 8h8M7 5l3 3-3 3M13 3v10",
   output: "M14 8H6M9 5L6 8l3 3M3 3v10",
   panel: "M2 3h12v10H2zM10 3v10",
+  // A sheet with its corner folded, and a folder with its tab: what the request box of New task
+  // names a file and a repository with.
+  document: "M4 2h5.33L12 4.67V14H4zM9.33 2v2.67H12",
+  folder: "M2.33 4.33h4L7.67 6h6v6.67H2.33z",
 };
 
 export type IconName = keyof typeof PATHS;

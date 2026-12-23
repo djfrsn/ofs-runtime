@@ -89,6 +89,8 @@ function BuiltPage(props: {
         <data.Page factory={at.factory} task={at.task} event={at.event} />
       </div>
     );
+  if (entry.bare && data !== undefined)
+    return <data.Page factory={at.factory} task={at.task} event={at.event} />;
   return (
     <Titled title={title} page={data}>
       {data !== undefined && (
