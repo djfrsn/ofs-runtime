@@ -156,6 +156,30 @@ describe("what an update changes on a live session", () => {
     expect(session.reasoning).toEqual({ level: "low", source: "selected" });
   });
 
+  // The agent lists no reasoning option for a model its list does not know (D-level-env-1).
+  it("keeps the worker's level over an update without the option when it is in the environment", () => {
+    const viaEnv = mockAdapter("unused", {
+      reasoningVia: { configOptions: ["effort"], env: "MOCK_LEVEL_FROM_ENV" },
+    });
+    const update: SessionUpdate = {
+      sessionUpdate: "config_option_update",
+      configOptions: [select("model", "mock-new")],
+    };
+    const session = live("mock-new", "low");
+    noteConfigUpdate(session, update, viaEnv, true);
+    expect(session.reasoning).toEqual({ level: "low", source: "selected" });
+
+    const agents: SessionSettings = {
+      reasoning: { level: "low", source: "default" },
+    };
+    noteConfigUpdate(agents, update, viaEnv, true);
+    expect(agents).not.toHaveProperty("reasoning");
+
+    const optionOnly = live("mock-new", "low");
+    noteConfigUpdate(optionOnly, update, adapter, true);
+    expect(optionOnly).not.toHaveProperty("reasoning");
+  });
+
   it("ignores any other update", () => {
     const session = live("mock-small", "low");
     const text: SessionUpdate = {

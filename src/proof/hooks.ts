@@ -3,7 +3,11 @@
  * events) for a factory without proof settings, so such a factory runs exactly as before.
  */
 import { noteActor } from "../exec/actor.js";
-import { gateAnswerActor } from "../exec/answerer.js";
+import {
+  criteriaChangeText,
+  gateAnswerActor,
+  type CriteriaChange,
+} from "../exec/answerer.js";
 import type { CommandEnvRule } from "../exec/command-env.js";
 import { taskWorkspacePath } from "../exec/home.js";
 import {
@@ -42,6 +46,7 @@ import {
   proofPlanSettings,
   usesProof,
 } from "./settings.js";
+import { criteriaSincePlan } from "./summary.js";
 
 function repositories(factory: EffectiveFactory): string[] {
   return factory.repositories
@@ -236,6 +241,19 @@ export function evidenceStartRefusal(
   return undefined;
 }
 
+/** What the runtime does with the plan when an evidence stage's turn ends. */
+const PROOF_RUNS =
+  "When your turn ends and the checks pass, the runtime commits your work and then proves each criterion of the approved plan itself, in a clean checkout of the final commit (untracked and ignored files, such as installed dependencies, are not there). Results or evidence you report are ignored.";
+
+/**
+ * What a worker is told about a plan that is older than the criteria in force: the plan's
+ * criteria are the earlier ones, its proofs still run and still reject (changing what is proven
+ * takes a new plan a person approves), and the list in force is what the change is judged by.
+ */
+function stalePlanNote(change: CriteriaChange): string {
+  return `This plan was approved before the criteria were ${criteriaChangeText(change)}. The criteria it lists are the earlier ones, not the ones in force: those are the list under "Acceptance criteria", which a review judges, and the plan has no proof for them. The runtime still runs the plan's proofs, and one that fails still rejects your result, because changing what is proven takes a new plan that a person approves. Build to the criteria in force. If a proof of the plan cannot pass while they hold, do not give up a criterion in force to make it pass: say which proof no longer fits and why.`;
+}
+
 /** Extra prompt text for plan and evidence stages (empty for other stages). */
 export function proofPrompt(
   factory: EffectiveFactory,
@@ -246,13 +264,16 @@ export function proofPrompt(
   const plan = proofPlanSettings(stage);
   if (plan) return `\n\n${planInstructions(factory, plan.gate)}`;
   if (collectsEvidence(stage)) {
-    const { recorded } = planState(events());
+    const log = events();
+    const { recorded } = planState(log);
     if (!recorded) return "";
+    const change = criteriaSincePlan(log)?.criteriaChange;
     return [
       "",
       "",
       "## Proof",
-      "When your turn ends and the checks pass, the runtime commits your work and then proves each criterion of the approved plan itself, in a clean checkout of the final commit (untracked and ignored files, such as installed dependencies, are not there). Results or evidence you report are ignored.",
+      PROOF_RUNS,
+      ...(change === undefined ? [] : ["", stalePlanNote(change)]),
       "",
       renderPlanText(recorded.plan, planTextOptions(factory, recorded)),
     ].join("\n");
