@@ -102,6 +102,8 @@
   --ofs-pad-box: 16px 18px;
   /* A box that ends with rows, whose own room is under the last of them. */
   --ofs-pad-box-list: 16px 18px 10px;
+  --ofs-pad-box-rows: 16px 16px 8px;
+  --ofs-pad-box-even: 16px;
   /* The row that opens what is under it: its arrow stands close to the edge. */
   --ofs-pad-disclosure: 8px 14px 8px 8px;
   --ofs-size-disclosure-gap: 10px;
@@ -290,6 +292,7 @@
 
   /* A page of cases: its head, the rows of a card, and the cards beside them. */
   --ofs-size-about: 640px;
+  --ofs-size-about-lead: 600px;
   --ofs-size-aside: 300px;
   --ofs-size-aside-stacks: 900px;
   --ofs-pad-case: 14px 16px;

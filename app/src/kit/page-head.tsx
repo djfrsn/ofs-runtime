@@ -39,6 +39,8 @@ export function PageHead(props: {
   readonly title: string;
   /** What the page is about, in a sentence or two. */
   readonly about?: string;
+  /** The sentence as the boards of a list have it: a step smaller, and broken sooner. */
+  readonly lead?: boolean;
   /** Lines under the title: what is so of it. */
   readonly children?: ReactNode;
   /** What stands beside the title. */
@@ -56,7 +58,11 @@ export function PageHead(props: {
       <div className="kit-page-head-top">
         <div className="kit-page-head-words">
           <h1 className="kit-page-title">{title}</h1>
-          {about !== undefined && <p className="kit-page-about">{about}</p>}
+          {about !== undefined && (
+            <p className="kit-page-about" data-lead={props.lead}>
+              {about}
+            </p>
+          )}
         </div>
         {action !== undefined && (
           <div className="kit-page-head-action">{action}</div>

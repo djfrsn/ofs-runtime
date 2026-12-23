@@ -29,6 +29,8 @@ import {
 import { agoText } from "../../kit/format.ts";
 import { Icon } from "../../kit/icon.tsx";
 import { Stack } from "../../kit/layout.tsx";
+import { PageHead } from "../../kit/page-head.tsx";
+import type { Crumb } from "../registry.ts";
 import { Text } from "../../kit/text.tsx";
 import { Tooltip } from "../../kit/tooltip.tsx";
 import { useServices } from "../../shell/services.ts";
@@ -41,7 +43,8 @@ import {
   Refused,
 } from "./reads.ts";
 
-export const about =
+const TITLE = "Factory definition";
+const ABOUT =
   "The files in your repository that define this factory: blueprint, workers, scorers, automations and benchmarks.";
 const NOTE =
   "The repository is the source of truth. Edits happen in your editor; this page reads the files again when it is opened.";
@@ -65,7 +68,7 @@ const PLACEHOLDER: FilesData = {
   })),
 };
 
-export const Action = () => (
+const Action = () => (
   <Tooltip text="Not built yet">
     <Button look="primary" size="large" aria-disabled>
       Open in editor
@@ -248,6 +251,13 @@ function Diagnostics(props: {
   );
 }
 
+/** Where the reader is: the page alone, which draws its own head. */
+export const crumbs = (): readonly Crumb[] => [{ label: TITLE }];
+
+const Head = () => (
+  <PageHead title={TITLE} about={ABOUT} lead action={<Action />} />
+);
+
 export function Page({ factory }: { readonly factory: string }) {
   const { ask, addresses } = useServices();
   const address = useSyncExternalStore(addresses.follow, addresses.current);
@@ -260,6 +270,7 @@ export function Page({ factory }: { readonly factory: string }) {
   if (known === undefined && isError)
     return (
       <Stack gap="large">
+        <Head />
         <Unavailable
           what="The server's answer about this factory's files cannot be read."
           next="The page and the server may be of two versions. Stop the control room and start it again."
@@ -269,6 +280,7 @@ export function Page({ factory }: { readonly factory: string }) {
   if (known?.problem !== undefined)
     return (
       <Stack gap="large">
+        <Head />
         <Unavailable
           what="The folder of this factory cannot be read, so there are no files to show."
           next={known.problem}
@@ -290,7 +302,8 @@ export function Page({ factory }: { readonly factory: string }) {
     addresses.replace(`${page}?file=${encodeURIComponent(name)}`);
   };
   return (
-    <Stack gap="large">
+    <Stack gap="medium">
+      <Head />
       <Content state={state}>
         <Stack gap="large">
           <Stack gap="medium">

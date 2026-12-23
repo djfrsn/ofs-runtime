@@ -9,7 +9,6 @@ import {
   type ConfigRow,
   ConfigRows,
   Figures,
-  PlainOff,
   RuleLine,
   RuleLines,
   StaffedRows,
@@ -17,7 +16,8 @@ import {
   WorkerColumns,
   WorkerTasks,
   WorkerWritten,
-} from "../../kit/worker-parts.tsx";
+} from "../../kit/worker-card.tsx";
+import { PlainOff } from "../../kit/worker-parts.tsx";
 import { Markdown } from "../../markdown.tsx";
 import { pageAddress } from "../../shell/address.ts";
 import { useServices } from "../../shell/services.ts";
@@ -242,6 +242,7 @@ export function Overview(props: {
       <Section
         title="Recent tasks"
         look="list"
+        inset="rows"
         beside={
           <Text look="note" text="Standing at a stage this worker staffs" />
         }
