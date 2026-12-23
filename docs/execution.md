@@ -17,6 +17,7 @@ choice the spec does not make is marked **Choice**.
 | `interventions.ts` | `cancelTask`, `retryTask` |
 | `gate-check.ts` | A task leaves a gate only when its log holds the answer (decision 254) |
 | `factory-digest.ts`, `factory-accept.ts` | The digest of the factory a task runs under, the check before a run, and `ofs accept` (decisions 256 to 260) |
+| `closing.ts`, `factory-copy.ts` | Whether a task has only closing work left, and the runtime's copy of the files a task started with, which that work runs under ([below](#when-only-closing-work-is-left)) |
 | `hold-types.ts`, `hold-log.ts` | The events that hold a task until a person acts, and their lines in the text log |
 | `commands.ts`, `shells.ts`, `command-stage.ts` | Running a command: checks and `openIf` through this machine's shell, a command stage through the shell its factory names |
 | `retry.ts` | When the next run of a command stage is due and which limit ends the waiting (`x-ofs.run.retry`) |
@@ -160,7 +161,7 @@ under (decisions 256 to 260, roadmap E7):
   (validated, no driver) before anything is logged; see "A build older than the
   files" below.
 - When the files as they are now differ from the task's digest, the task does not
-  continue. `factory.changed` (`from`, `to`,
+  continue, unless [only closing work is left](#when-only-closing-work-is-left). `factory.changed` (`from`, `to`,
   `reason`) is logged, once per new digest, and the run stops with
   `FactoryChangedError`: `ofs run`, `ofs resume` and `ofs answer` print its message
   and exit 1, and `ofs start` logs it and looks at the task again after its retry
@@ -169,13 +170,55 @@ under (decisions 256 to 260, roadmap E7):
   until the task has taken a step under its own digest again (the files were
   changed back).
 - A person accepts with `ofs accept <task>` or `ofs accept --all`
-  ([`cli.md`](cli.md)), a human-only command: it reads and validates the factory's
+  ([`cli.md`](cli.md)), and a delegate they declared for this factory with
+  `ofs accept <task> --as <delegate>`: the command reads and validates the factory's
   files as they are now and logs `factory.accepted` with that digest, who and the channel. The
   task's next run continues under the new files. The task is named by its id or by a ticket key of
   the factory the current directory chooses; `--factory` belongs to `--all`, so giving it together
   with a task is a usage error ([`cli.md`](cli.md#naming-a-task-by-its-ticket-key)).
 - A task created before 0.2.3 has no digest. Its first run records the digest it
   sees in `factory.digest_recorded` (`late: true`) and continues.
+
+### When only closing work is left
+
+A change of the files does not hold a task that has nothing left to decide. The
+task goes on **under the files it started with** (or the ones last accepted for it), and one
+`factory.continued` event records both digests and that it went on, once per new digest.
+
+**Where the line is.** Before a run on changed files the runtime follows the task's own blueprint
+from its position (`onlyClosingLeft` in `closing.ts`). Only closing work is left when all of this
+holds:
+
+- the task is past the work, the checks and every gate of its current stage: it stands at the
+  stage's edges, or at the stage's last gate and the log holds the answer;
+- every edge from there to the end of the task is one the runtime follows by itself: a list of one
+  edge, or a list with conditions on outputs or on a gate's answer;
+- those edges enter no stage. The end of a nested scope goes on at the edges of the stage that
+  holds it, and a gate of that stage counts as ahead.
+
+What is left then is leaving the gate, the edges to the end and the steps of `x-ofs.finally`. At a
+`visit-limit` gate the answer `stop` is closing work, `accept` is when its target leads to the end
+in the same way, and `again` is not.
+
+**Anything else is held as before**: a stage ahead of any kind, a check still to run, a gate not
+answered or not yet evaluated (one with a condition or an `openIf` too), an answer that sends the
+work back, and an edge list a worker has to choose from. A **command stage** ahead counts as a
+stage, so a task whose gate was answered and whose next stage lands the change through a merge
+queue is held: what it runs reaches a remote.
+
+A finished task that still owes steps of `x-ofs.finally` has only closing work left too: see [the
+steps of an end](#steps-that-run-when-the-task-ends-x-ofsfinally).
+
+**The files it started with** come from a copy. Each time the runtime builds a factory, and each
+time a change is accepted, it keeps the resolved factory (the text its digest is taken of) as
+`blobs/<digest>` in the factory's state: one file for each version of the files, shared by all its
+tasks. It is part of the record, kept as the other blobs there are. It holds what the digest
+covers and nothing of the machine config. A task whose files no process of this version built has
+no copy, and is held as before. Scripts that a step names by path are not in the copy, as they are
+not in the digest: the step runs them as they are now.
+
+Files that do not validate are not a change this rule looks at: no process can build the factory
+from them, so every run of its tasks is refused until they are fixed.
 
 ### Where the files come from
 
@@ -1008,18 +1051,19 @@ a `finally.started` and no `finally.ended`: that one is **not** run again, and
 
 **An end owes the steps of the factory the task ran under, and no others.** The steps are
 commands of the factory's files, so the rule of [the factory a task runs
-under](#the-factory-a-task-runs-under) holds for them too. A process completes the steps of an
-end only when the factory's files are the ones the task ran under (the digest in its log). When
-they are not — a step was declared or changed after the task ended, the files were edited and
-not accepted, or the task is from before digests — nothing is run for that end: a factory that
-gains a step does not run it for every task it ever finished, and logs nothing on those tasks.
-Steps that were owed and are left behind this way are not silent: when a process stopped before
-it started them and the files changed since, the next process that looks at the factory logs one
-`finally.not_run` with their names and the reason, and `ofs show` prints it. In two cases none is
-logged: while the changed files do not validate, because no process can look at the task under
-them until they are fixed; and when the process that ran the task died after the end was logged
-and before `finally.owed` was, because the log then does not hold the names of the steps (nor does
-it for an end from before that event existed).
+under](#the-factory-a-task-runs-under) holds for them too: a step declared or changed after the
+task ended is never run for it, so a factory that gains a step does not run it for every task it
+ever finished, and logs nothing on those tasks. When a process stopped before it started steps the
+end owed and the files changed since, the next process that looks at the factory runs them **as
+the files the task ran under declare them**, from the runtime's copy, and logs `factory.continued`
+([When only closing work is left](#when-only-closing-work-is-left)). Without a copy it runs none
+and logs one `finally.not_run` with their names and the reason, and `ofs show` prints it. In two
+cases the steps are not run and nothing is logged: while the changed files do not validate, because
+no process can look at the task under them until they are fixed; and when the process that ran the
+task died after the end was logged and before `finally.owed` was, because the log then does not
+hold the names of the steps (nor does it for an end from before that event existed). A task that
+had already gone on past the change is still completed in the second case, as long as the changed
+files declare a step of `x-ofs.finally` that the end has not run.
 `ofs cancel` follows the same rule when it runs the steps itself: a task cancelled
 while the factory's files are changed and not accepted is cancelled, and its steps are not run
 (decision 282).

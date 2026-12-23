@@ -112,7 +112,7 @@
 /* As wide as the longest of them, so the icons before it stand in one column. */
 .ofs-record-at {
   min-width: var(--ofs-size-record-at);
-  color: var(--ofs-ink-note);
+  color: var(--ofs-ink-quiet);
   font: var(--ofs-text-micro);
   font-variant-numeric: var(--ofs-numeric-in-place);
   line-height: var(--ofs-line-single);
@@ -122,7 +122,7 @@
 
 .ofs-record-arrow {
   display: inline-flex;
-  color: var(--ofs-ink-700);
+  color: var(--ofs-ink-chevron);
   transition: rotate var(--ofs-duration-hover) var(--ofs-ease);
 }
 

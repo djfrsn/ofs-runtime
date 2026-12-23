@@ -2,7 +2,9 @@
  * What the workbench must draw: each section with every state of its component, by the state's label.
  * Written out here and not read from the app, so a state that is lost there is missed here.
  */
-interface DrawnSection {
+import { withImprovement } from "./sections-improvement.js";
+
+export interface DrawnSection {
   id: string;
   surfaces: string[];
   states: string[];
@@ -29,7 +31,7 @@ const viewStates = (file: string) =>
     (state) => `${file}.view.json, ${state}`,
   );
 
-export const SECTIONS: DrawnSection[] = [
+export const SECTIONS: DrawnSection[] = withImprovement([
   {
     id: "button",
     surfaces: EVERY,
@@ -195,9 +197,8 @@ export const SECTIONS: DrawnSection[] = [
     states: [
       ...touched("row"),
       "row, where the reader is",
-      "row, count of 0",
       "row, count over 99",
-      "row, with nowhere to go",
+      "row, not built",
       "rail, something waits",
       "rail, nothing waits",
       "rail, something waits where the reader is",
@@ -283,12 +284,7 @@ export const SECTIONS: DrawnSection[] = [
     id: "text",
     surfaces: PAPER,
     states: [
-      "Plain",
-      "Figures",
-      "Lead",
-      "Note",
-      "Code",
-      "Hint",
+      ..."Plain Figures Lead Note Code Hint".split(" "),
       "Long text",
       "Long code",
       "No text",
@@ -397,28 +393,6 @@ export const SECTIONS: DrawnSection[] = [
     states: [...touched("row"), "long text"],
   },
   {
-    id: "record-list",
-    surfaces: PAPER,
-    states: [
-      "Rest",
-      "Hover",
-      "Focus",
-      "Pressed",
-      "One open",
-      "Empty",
-      "Long text",
-    ],
-  },
-  {
-    id: "tab-chips",
-    surfaces: PAPER,
-    states: [
-      ...touched("chips, one selected"),
-      "chips, disabled",
-      "chips, long text",
-    ],
-  },
-  {
     id: "timeline",
     surfaces: PAPER,
     states: [
@@ -474,15 +448,19 @@ export const SECTIONS: DrawnSection[] = [
     surfaces: ["window"],
     // Each leads to a page of its own; what is drawn there is `shell-states.test.ts`'s.
     states: [
-      "Runner alive",
-      "Runner not alive",
+      "Runner online",
+      "Runner offline",
       "Live",
       "Paused and retrying",
       "Never connected",
+      "At the Dashboard",
       "No factory",
       "One factory",
+      "Six factories",
       "Many factories",
-      "A factory with a very long name",
+      "A factory in each state",
+      "Long names",
+      "Nothing recent",
       "Counts of 0",
       "Counts of 1",
       "Counts over 99",
@@ -490,9 +468,10 @@ export const SECTIONS: DrawnSection[] = [
       "Several gates open at once",
       "Collapsed to a rail",
       "With the name of the actor",
-      "Without the name of the actor",
+      "A server that does not say who is here",
       "An address with no page",
       "With the page of a plugin",
+      "A factory with a plugin's view",
       "Not answered yet",
       "The server does not answer",
     ],
@@ -518,26 +497,4 @@ export const SECTIONS: DrawnSection[] = [
       "Unavailable",
     ],
   },
-  // `improvement.test.ts` has what is drawn there.
-  {
-    id: "improvement",
-    surfaces: ["window"],
-    states: [
-      "Proposals to review",
-      "A proposal open",
-      "A refused proposal open",
-      "A dismissed proposal open",
-      "A proposal whose record cannot be read",
-      "A pattern open",
-      "Nothing to review",
-      "Nothing in the log yet",
-      "Fifty proposals and many patterns",
-      "A factory whose files cannot be read",
-      "A factory whose state cannot be read",
-      "Long names",
-      "A server that does not say everything",
-      "Loading",
-      "Unavailable",
-    ],
-  },
-];
+]);

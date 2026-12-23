@@ -6,13 +6,12 @@
  *
  * Over stdio, stdout carries protocol messages only; logs go to stderr.
  */
-import { readFileSync } from "node:fs";
 import type { Readable, Writable } from "node:stream";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { z } from "zod";
 import type { Runtime } from "../runtime/runtime.js";
+import { packageVersion } from "../runtime/version.js";
 import type { AutoStartOptions } from "./autostart.js";
 import { errorText, isExpectedError } from "./errors.js";
 import {
@@ -170,24 +169,6 @@ export function createMcpServer(options: McpServerOptions): McpServer {
     (args) => call("get_task_log", () => getTaskLogTool(ctx, args)),
   );
   return server;
-}
-
-/** The part of `package.json` the server reads. */
-const PackageVersion = z.object({ version: z.string() });
-
-/** This package's version (`package.json` two folders up, in the source tree and in the built package). */
-function packageVersion(): string {
-  try {
-    const pkg = PackageVersion.safeParse(
-      JSON.parse(
-        readFileSync(new URL("../../package.json", import.meta.url), "utf8"),
-      ),
-    );
-    if (pkg.success) return pkg.data.version;
-  } catch {
-    // fall through
-  }
-  return "0.0.0";
 }
 
 /** The server's options, and the streams to serve on (the process's own by default). */
