@@ -67,11 +67,16 @@ export interface Policy extends AutonomySettings {
 }
 
 /**
- * Everything that decides a result: the scorer's text, labels and model, the lists and the number
- * of votes. The mode is left out, because it says what is done with a result, not what it is.
+ * Everything that decides a result or its label: the scorer's text, labels and model, the lists,
+ * the number of votes, and the gate's answers with those that ask for changes. The mode is left
+ * out, because it says what is done with a result, not what it is.
  */
-function policyDigest(policy: Omit<Policy, "digest">): string {
+function policyDigest(policy: Omit<Policy, "digest">, gate: Gate): string {
+  const x = gate.ext["x-ofs"];
+  const { answers = null, rework = null } = isObject(x) ? x : {};
   const canonical = JSON.stringify({
+    answers,
+    rework,
     rubric: policy.scorer?.rubricDigest ?? null,
     model: policy.scorer?.model ?? null,
     require: policy.require,
@@ -106,5 +111,5 @@ export function gatePolicy(
     testFiles: riskConfig(factory).testFiles,
   };
   if (scorer !== undefined) policy.scorer = scorer;
-  return { ...policy, digest: policyDigest(policy) };
+  return { ...policy, digest: policyDigest(policy, gate) };
 }

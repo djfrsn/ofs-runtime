@@ -66,7 +66,9 @@ Its labels must be exactly `no-person` and `person`, and it must have a model.
 The gate must say in `x-ofs.rework` which of its answers ask for changes
 ([`execution.md`](execution.md#gates)): that is how a person's answer is compared with the policy.
 List each answer that does not take the change as it is, one that rejects it and ends the task
-too.
+too. The declaration has its own effect on the gate, with or without a policy: such an answer may
+carry new criteria, and the edge after it is a kickback unless it leads to `end`. It changes
+neither when the gate opens nor which edge is taken.
 
 `ofs validate` checks that the labels, the model and `x-ofs.rework` are there
 ([`validation.md`](validation.md)), and refuses a policy on a gate that approves a proof plan or
@@ -139,7 +141,7 @@ The control room does not show it yet.
 in `x-ofs.rework`, `no-person` when it is another of the gate's answers. Where the task went after
 it does not count, so an approval given twice, because a later step failed in between, is an
 approval both times. An answer given without an interactive terminal, from the control room's page,
-or by a delegate is no label, and neither is one the gate no longer has.
+or by a delegate is no label.
 
 **A miss** is a `no-person` where the person asked for changes. Agreement and misses are reported
 apart, because a policy that sends everything to a person can agree often and is useless:
@@ -151,8 +153,8 @@ apart, because a policy that sends everything to a person can agree often and is
 | thresholds | at least the scorer's `validation.minSamples` labelled assessments (20 when it sets none) and a miss rate of at most 5 %. Nothing acts on it yet |
 
 The record is computed from the log each time. Only assessments made under the policy **as it is
-now** count: editing the scorer's text, labels or model, `require`, `never`, or `votes` gives the
-policy another digest, so the old assessments are void and a new record starts. `ofs score
+now** count: editing the scorer's text, labels or model, `require`, `never`, `votes`, or the gate's
+`answers` or `rework` gives the policy another digest, so the old assessments are void and a new record starts. `ofs score
 agreement` is not used for a policy: it compares scores, and a vote is not one.
 
 ## Trying a policy on past tasks
@@ -169,8 +171,9 @@ judge turns, and no assessment is written, so a replay never counts in the recor
 
 A diff needs the commits: when a task's worktree is gone, they are read from the checkout this
 machine maps for the repository ([`config.md`](config.md)). When they are in neither, the result
-is `person` with the rule `no-diff`. So it is for a task with several repositories whose gate was
-not assessed when it opened: the log then does not name the head of each.
+is `person` with the rule `no-diff`. So it is for a task with several repositories when the log
+does not name the head of each: its gate was not assessed when it opened, or a required fact
+decided before the diff was read.
 
 ## What it is not
 

@@ -74,19 +74,20 @@ export function policyGates(factory: EffectiveFactory): PolicyGate[] {
     );
 }
 
-/** Whether the gate lists the answer under `x-ofs.answers` or `x-ofs.rework`. */
-function lists(gate: Gate, key: "answers" | "rework", choice: string): boolean {
+/** Whether the gate declares the answer as one that asks for changes (`x-ofs.rework`). */
+function asksForChanges(gate: Gate, choice: string): boolean {
   const x = gate.ext["x-ofs"];
-  const listed = isObject(x) ? x[key] : undefined;
+  const listed = isObject(x) ? x["rework"] : undefined;
   return Array.isArray(listed) && listed.includes(choice);
 }
 
 /**
  * The label a person's answer gives an assessed gate: `person` for an answer the gate declares in
  * `x-ofs.rework`, `no-person` for any other of its answers. Where the task then went says nothing:
- * an approval can lead to a stage entered before, and a rework to one that never was. Undefined
- * when nobody answered at an interactive terminal (an answer from the control room's page is
- * recorded as not interactive), and for an answer the gate no longer has.
+ * an approval can lead to a stage entered before, and a rework to one that never was. The gate's
+ * answers are those it had then, as they are part of the policy's digest. Undefined when nobody
+ * answered at an interactive terminal (an answer from the control room's page is recorded as not
+ * interactive).
  */
 function answerLabel(
   events: readonly RecordEvent[],
@@ -99,8 +100,8 @@ function answerLabel(
   if (answer?.type !== "gate.answered" || !isPersonAction(answer.payload))
     return undefined;
   const { choice } = answer.payload;
-  if (choice === undefined || !lists(gate, "answers", choice)) return undefined;
-  return lists(gate, "rework", choice) ? "person" : "no-person";
+  if (choice === undefined) return undefined;
+  return asksForChanges(gate, choice) ? "person" : "no-person";
 }
 
 /** The gate's assessments of every task: those with a label, and how many have none or are void. */

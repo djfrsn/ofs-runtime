@@ -3,7 +3,10 @@
  * misses apart, an edited policy starts a new record, and a run that stops between two votes
  * loses none and asks none twice.
  */
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { parseDocument } from "yaml";
 import type { AutonomyRecord } from "../../src/autonomy/record.js";
 import { reply } from "../../src/exec/fake-agent.js";
 import { cli, useTemp } from "../runtime/helpers.js";
@@ -120,17 +123,13 @@ describe("labels and the record (AC7, AC8)", () => {
       expect(out.code, out.err).toBe(0);
     };
 
-    // Approved, the landing failed, approved again: the second edge into `land` is a kickback.
+    // Approved, the landing failed, approved again: the second time into a stage it was in.
     const { taskId, gateId } = await runToGate(setup, by);
     await answer(gateId, "ship");
     const again = ofType(await logEvents(home, taskId), "gate.opened").at(-1);
     await answer(again?.payload.gateId ?? "", "ship");
     const edges = ofType(await logEvents(home, taskId), "edge.chosen");
-    expect(
-      edges
-        .filter((e) => e.payload.to === "land")
-        .map((e) => e.payload.kickback),
-    ).toEqual([false, true]);
+    expect(edges.filter((e) => e.payload.to === "land")).toHaveLength(2);
     expect(await records(setup)).toMatchObject({
       n: 2,
       noPerson: 2,
@@ -162,6 +161,17 @@ describe("labels and the record (AC7, AC8)", () => {
       void: 1,
     });
     expect(after.policyDigest).not.toBe(before.policyDigest);
+  });
+
+  it("changing which answers ask for changes voids the record, and relabels nothing", async () => {
+    const setup = await setUp(temp);
+    await answered(setup, "no-person", "ship");
+    const file = join(setup.factory, "factory.yaml");
+    const doc = parseDocument(readFileSync(file, "utf8"));
+    const rework = "blueprint.stages.review.gates.ship.x-ofs.rework";
+    doc.setIn(rework.split("."), ["rework", "ship"]);
+    writeFileSync(file, doc.toString());
+    expect(await records(setup)).toMatchObject({ n: 0, misses: 0, void: 1 });
   });
 
   it("an answer without an interactive terminal is not a label", async () => {
