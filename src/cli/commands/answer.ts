@@ -1,7 +1,10 @@
 import type { AnswerOptions } from "../actions/answer.js";
 import type { CliCommand } from "../context.js";
 
-/** `ofs answer <gate-id> [choice] [--text "..."] [--criteria <file>] [--as <delegate>] [--no-run] [--json]` */
+/** Collects a flag that may be given more than once. */
+const each = (value: string, all: string[] = []): string[] => [...all, value];
+
+/** `ofs answer <gate-id> [choice] [--text "..."] [--criteria <file>] [--add-criterion <text>] [--remove-criterion <id>] [--change-criterion <id>=<text>] [--as <delegate>] [--no-run] [--json]` */
 export const answerCommand: CliCommand = {
   register(program, context) {
     program
@@ -18,6 +21,21 @@ export const answerCommand: CliCommand = {
       .option(
         "--criteria <file>",
         "with a choice that sends the task back to work: a text file with the acceptance criteria that replace the task’s, in the form ofs run --criteria takes",
+      )
+      .option(
+        "--add-criterion <text>",
+        "with such a choice: add one acceptance criterion to the task’s, which keeps the others (repeatable)",
+        each,
+      )
+      .option(
+        "--remove-criterion <id>",
+        "with such a choice: remove the criterion with this id, as ofs show lists it (repeatable)",
+        each,
+      )
+      .option(
+        "--change-criterion <id=text>",
+        "with such a choice: give the criterion with this id a new text; it keeps its id (repeatable)",
+        each,
       )
       .option(
         "--as <delegate>",

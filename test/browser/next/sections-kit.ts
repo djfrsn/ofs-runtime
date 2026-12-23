@@ -39,6 +39,7 @@ export const SECTIONS: DrawnSection[] = [
       "large",
       ...touched("a link"),
       "not built yet",
+      "primary, off and still focusable",
       "on until the next press",
       "turns to loading and back",
       "long text",

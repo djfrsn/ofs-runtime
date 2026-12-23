@@ -91,6 +91,14 @@ const BUTTON_STATES: readonly BenchState[] = [
     name: "not built yet",
     draw: () => <NotBuiltYet text="Review gate" about="checkout-limits" />,
   },
+  {
+    name: "primary, off and still focusable",
+    draw: () => (
+      <Button look="primary" aria-disabled>
+        Open in editor
+      </Button>
+    ),
+  },
   { name: "on until the next press", draw: () => <Toggles /> },
   { name: "turns to loading and back", draw: () => <Saves /> },
   { name: "long text", draw: () => <Button>{LONG}</Button> },

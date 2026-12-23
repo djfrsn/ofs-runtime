@@ -103,20 +103,25 @@ export const Fold = (props: {
   readonly title: string;
   readonly count?: number | undefined;
   readonly open?: boolean;
+  /** Before the chevron: a few quiet words on what it holds. */
+  readonly note?: string | undefined;
   /** At the end of its line: a small control that belongs to it. */
   readonly beside?: ReactNode;
   readonly children: ReactNode;
 }) => (
   <details className="kit-fold" open={props.open ?? false}>
     <summary className="kit-fold-row">
-      <Icon name="next" />
       <span className="kit-fold-title">{props.title}</span>
       {props.count !== undefined && (
         <span className="kit-fold-count">{props.count}</span>
       )}
-      {props.beside !== undefined && (
-        <span className="kit-fold-beside">{props.beside}</span>
-      )}
+      <span className="kit-fold-end">
+        {props.note !== undefined && (
+          <span className="kit-fold-note">{props.note}</span>
+        )}
+        {props.beside}
+      </span>
+      <Icon name="next" />
     </summary>
     <div className="kit-fold-body">{props.children}</div>
   </details>
@@ -132,8 +137,9 @@ export const FoldLater = (props: { readonly title: string }) => (
         aria-disabled
         aria-label={`${props.title}: not built yet`}
       >
-        <Icon name="next" />
         <span className="kit-fold-title">{props.title}</span>
+        <span className="kit-fold-end" />
+        <Icon name="next" />
       </button>
     </Tooltip>
   </div>
@@ -150,6 +156,12 @@ export function PickRow(props: {
   readonly note?: string | undefined;
   /** At the end: a word about it, such as "Viewing". */
   readonly tag?: string | undefined;
+  /** At the end, quiet: how many, with the word for it ("12 tasks"). */
+  readonly count?: string | undefined;
+  /** What stands there now: a task that runs, or one that waits on a person. */
+  readonly mark?: "run" | "warn" | undefined;
+  /** At the end: a chip, or words in the colour of what they say. */
+  readonly end?: ReactNode;
   /** It holds more, which choosing it shows. */
   readonly leads?: boolean;
   readonly current?: boolean;
@@ -160,9 +172,13 @@ export function PickRow(props: {
   const { name, note, tag, depth = 0, onPick, href } = props;
   const inside = (
     <>
-      <span className="kit-pick-icon" data-hue={props.hue ?? "none"}>
-        <Icon name={props.icon} />
-      </span>
+      {props.hue === undefined ? (
+        <span className="kit-pick-icon">
+          <Icon name={props.icon} />
+        </span>
+      ) : (
+        <StageTile icon={props.icon} hue={props.hue} small />
+      )}
       <span className="kit-pick-words">
         <span className="kit-pick-name" title={name}>
           {name}
@@ -174,6 +190,13 @@ export function PickRow(props: {
         )}
       </span>
       {tag !== undefined && <span className="kit-pick-tag">{tag}</span>}
+      {props.end}
+      {props.count !== undefined && (
+        <span className="kit-pick-count">{props.count}</span>
+      )}
+      {props.mark !== undefined && (
+        <span className="kit-pick-mark" data-mark={props.mark} />
+      )}
       {props.leads === true && (
         <span className="kit-pick-go">
           <Icon name="outside" />

@@ -97,7 +97,11 @@ import type { BeforePush } from "../deliver/fresh.js";
 import type { TaskOnto } from "../deliver/stack-types.js";
 import { factoryTracker } from "../deliver/tracker.js";
 import { chooseByCondition } from "./edge-output.js";
-import { GATE_CHOICE_EVENTS, lastGateChoices } from "./edge-gate.js";
+import {
+  declaredRework,
+  GATE_CHOICE_EVENTS,
+  lastGateChoices,
+} from "./edge-gate.js";
 import { edgeCondition } from "./edge-when.js";
 import {
   checkFactoryDigest,
@@ -197,6 +201,7 @@ import {
   planRecorded,
   proofPrompt,
   refuseGateRequest,
+  stageToPlanAgain,
   stageEvidence,
 } from "../proof/hooks.js";
 
@@ -376,6 +381,12 @@ function edgeAt(edges: readonly Edge[], number: number, from: string): Edge {
   const edge = edges[number - 1];
   if (!edge) throw new Error(`edge ${number} of ${from} is not listed`);
   return edge;
+}
+
+/** Where an edge leads, and what `edge.chosen` says when that is not the stage it names. */
+interface EdgeRoute {
+  target: string;
+  mark: Pick<EdgeChoice, "insteadOf">;
 }
 
 /** How an edge was chosen, the options it was chosen from, and the turn that chose it. */
@@ -638,6 +649,8 @@ export class Executor {
       criteria?: readonly TaskCriterion[];
       /** The poll trigger that started the task: its automation and the item's key. */
       trigger?: TaskTrigger;
+      /** The branch of a task for a claimed item (`claimedBranchName`); absent: the usual name. */
+      branch?: string;
       /**
        * The task this one starts on top of, with that task's branch: checked and resolved from
        * the parent's own log before this is called (docs/delivery.md).
@@ -683,7 +696,7 @@ export class Executor {
         factoryDigest: this.digest,
         // The name of the task's branch is decided here, so a task created before this version
         // keeps `ofs/<task id>` however long after the change it is first run (404).
-        branch: taskBranchName(taskId, options.ticket),
+        branch: options.branch ?? taskBranchName(taskId, options.ticket),
       };
       if (options.entryStage !== undefined)
         created.entryStage = options.entryStage;
@@ -1498,14 +1511,66 @@ export class Executor {
     });
   }
 
+  /**
+   * Whether an edge after a gate's answer sends the work back: into a stage the task has been
+   * in, or after an answer the gate declares as a rework (`x-ofs.rework`), wherever it leads.
+   */
+  private sentBack(rs: RunState, pos: Position, target: string): boolean {
+    if (this.store.visitCount(rs.task.id, target) > 0) return true;
+    const from = pos.phase.kind === "edges" ? pos.phase.from : undefined;
+    if (from === undefined) return false;
+    const stage = this.graph.stage(from);
+    const visit = top(pos).results[from]?.visit;
+    return Object.values(top(pos).gateAnswers).some(
+      (a) =>
+        a.stage === from &&
+        a.visit === visit &&
+        declaredRework(stage, a.gate, a.choice),
+    );
+  }
+
+  /**
+   * Where an edge that names `asked` leads: there, or, for an edge after a gate's answer, to the
+   * stage that makes the task's proof plan when an answer changed the criteria since that plan
+   * (`stageToPlanAgain`). `mark` is what `edge.chosen` then says of the stage the edge names.
+   */
+  private route(
+    rs: RunState,
+    pos: Position,
+    asked: string,
+    decision: EdgeDecision,
+  ): EdgeRoute {
+    const from = pos.phase.kind === "edges" ? pos.phase.from : undefined;
+    const frame = top(pos);
+    const visit = from === undefined ? undefined : frame.results[from]?.visit;
+    const answered = Object.values(frame.gateAnswers).some(
+      (a) => a.stage === from && a.visit === visit,
+    );
+    // An edge the visit-limit gate let through keeps its stage: the extra visit is that stage's.
+    if (!answered || asked === "end" || decision.atLimit !== undefined)
+      return { target: asked, mark: {} };
+    const plan = stageToPlanAgain(
+      this.factory,
+      this.store.events(rs.task.id),
+      this.graph.siblingsOf(asked),
+      asked,
+    );
+    return plan === undefined
+      ? { target: asked, mark: {} }
+      : { target: plan, mark: { insteadOf: asked } };
+  }
+
   /** Takes an edge to `target` (a sibling stage, or `end` of the current scope). */
   private async follow(
     rs: RunState,
     pos: Position,
-    target: string,
+    asked: string,
     decision: EdgeDecision,
   ): Promise<Commit> {
     const { choice, options, turnEvents, turn } = decision;
+    // Criteria changed since the proof plan: the plan stage first. It is entered like any stage,
+    // so it counts as a visit of it and its own visit limit holds.
+    const { target, mark } = this.route(rs, pos, asked, decision);
     // A stage that reached its limit and asks for a gate holds the edge until a person answers.
     const held = this.openVisitLimitGate(rs, pos, target, decision);
     if (held) return held;
@@ -1521,7 +1586,7 @@ export class Executor {
     const kickback =
       afterGates.length > 0 &&
       target !== "end" &&
-      this.store.visitCount(rs.task.id, target) > 0;
+      this.sentBack(rs, pos, target);
     const chosen: PayloadMap["edge.chosen"] = {
       scope: frame.scope,
       from: from ?? "start",
@@ -1529,6 +1594,7 @@ export class Executor {
       ...choice,
       options,
       kickback,
+      ...mark,
     };
     if (afterGates.length > 0) chosen.afterGates = afterGates;
     if (decision.atLimit !== undefined) chosen.atVisitLimit = decision.atLimit;

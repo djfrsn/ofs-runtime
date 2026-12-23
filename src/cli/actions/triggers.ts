@@ -22,6 +22,7 @@ import {
 import type { CliContext, CliIO } from "../context.js";
 import { EXIT } from "../exit.js";
 import { json } from "../shared.js";
+import { claimsText, skippedText } from "../../runtime/work-source.js";
 import { cutToWidth } from "../text-width.js";
 
 export interface TriggersFlags {
@@ -38,7 +39,10 @@ const NONE_FAILED = "no trigger's last poll failed";
 
 /** The counts of a poll, as `ofs start` names them. */
 function counts(poll: PollRecord): string {
-  return `${poll.items} item${poll.items === 1 ? "" : "s"}, ${poll.new} new, ${poll.started.length} started, ${poll.held.length} held, ${poll.refused.length} refused`;
+  // Only a trigger with a claim skips: the line of every other trigger reads as it did.
+  const skipped =
+    poll.skipped === undefined ? "" : `, ${poll.skipped.length} skipped`;
+  return `${poll.items} item${poll.items === 1 ? "" : "s"}, ${poll.new} new, ${poll.started.length} started, ${poll.held.length} held, ${poll.refused.length} refused${skipped}`;
 }
 
 /** A poll on one line: its time, its result and its counts. */
@@ -58,6 +62,9 @@ function pollItems(poll: PollRecord, indent: string): string[] {
   if (poll.held.length > 0) out.push(`${indent}held ${poll.held.join(", ")}`);
   for (const r of poll.refused)
     out.push(`${indent}refused ${r.key}: ${r.reason}`);
+  for (const s of poll.skipped ?? [])
+    out.push(`${indent}skipped ${skippedText(s)}`);
+  for (const line of claimsText(poll.claims)) out.push(`${indent}${line}`);
   return out;
 }
 
@@ -97,7 +104,7 @@ function triggerLine(
   const parts = [
     `${factory}/${trigger.automation}`,
     `schedule ${trigger.schedule.join(", ")}`,
-    `(run: ${trigger.run}; maxItems ${trigger.maxItems}${stage})`,
+    `(run: ${trigger.run}; ${trigger.claim === undefined ? "" : `claim: ${trigger.claim}; `}maxItems ${trigger.maxItems}${stage})`,
     `last poll: ${lastPollText(trigger.lastPoll)}`,
   ];
   if (trigger.failedInRow > 0) parts.push(failedText(trigger));

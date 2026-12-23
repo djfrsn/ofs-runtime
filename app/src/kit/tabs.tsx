@@ -1,6 +1,6 @@
 /** Views of one thing, one of them shown. The arrow keys move between the tabs and show each. */
 import { Tabs as Base } from "@base-ui/react/tabs";
-import type { ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
 import "./tabs.css";
 import { Tooltip } from "./tooltip.tsx";
 
@@ -8,6 +8,8 @@ interface TabItem {
   readonly value: string;
   readonly label: string;
   readonly content: ReactNode;
+  /** How many it holds, quiet after its name. */
+  readonly count?: number | undefined;
   readonly disabled?: boolean;
   /** Why it is so, as its tooltip: for a tab that is off, why it cannot be opened. */
   readonly hint?: string;
@@ -25,6 +27,8 @@ export function Tabs(props: {
   readonly look?: "underline" | "pill" | "segments";
 }) {
   const { label, items, value, onChange, look = "underline" } = props;
+  // A row of tabs holds tabs alone, so what one of them says is drawn beside the row.
+  const said = useRef<HTMLSpanElement>(null);
   return (
     <Base.Root
       className="kit-tabs-root"
@@ -49,7 +53,15 @@ export function Tabs(props: {
               className="kit-tab"
               title={item.hint === undefined ? item.label : undefined}
             >
-              <span className="kit-tab-text">{item.label}</span>
+              <span className="kit-tab-text">
+                {item.label}
+                {item.count !== undefined && (
+                  <>
+                    {" "}
+                    <span className="kit-tab-count">{item.count}</span>
+                  </>
+                )}
+              </span>
               {item.hint !== undefined && (
                 <span className="kit-spoken">: {item.hint}</span>
               )}
@@ -57,12 +69,13 @@ export function Tabs(props: {
           );
           if (item.hint === undefined) return tab;
           return (
-            <Tooltip key={item.value} text={item.hint}>
+            <Tooltip key={item.value} text={item.hint} within={said}>
               {tab}
             </Tooltip>
           );
         })}
       </Base.List>
+      <span ref={said} className="kit-tooltip-place" />
       {items.map((item) => (
         <Base.Panel
           key={item.value}

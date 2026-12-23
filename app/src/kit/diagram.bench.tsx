@@ -18,10 +18,11 @@ const NODES: readonly DiagramNode[] = [
     name: "Start",
     what: "Start",
     icon: "start",
-    x: 48,
+    note: "Orchestrated by foreman",
+    x: 124,
     y: 8,
     w: 264,
-    h: 34,
+    h: 52,
   },
   {
     id: "triage",
@@ -30,23 +31,25 @@ const NODES: readonly DiagramNode[] = [
     icon: "triage",
     hue: "triage",
     counted: true,
-    count: "12 visits",
+    count: "12 tasks",
     mark: "warn",
     markWords: "1 task here, 1 waiting on a person",
-    x: 48,
-    y: 102,
-    w: 264,
-    h: 34,
+    x: 140,
+    y: 124,
+    w: 232,
+    h: 36,
   },
   {
     id: "scoping",
     name: "scoping",
     what: "Gate",
     icon: "gate",
-    x: 48,
-    y: 164,
-    w: 264,
-    h: 34,
+    hue: "gate",
+    drawn: "pill",
+    x: 164,
+    y: 188,
+    w: 184,
+    h: 28,
   },
   {
     id: "implement",
@@ -55,13 +58,24 @@ const NODES: readonly DiagramNode[] = [
     icon: "implement",
     hue: "implement",
     counted: true,
-    count: "9 visits",
+    count: "9 tasks",
     mark: "run",
     markWords: "2 tasks here",
-    x: 48,
-    y: 226,
-    w: 264,
-    h: 34,
+    x: 140,
+    y: 244,
+    w: 232,
+    h: 36,
+  },
+  {
+    id: "end",
+    name: "End",
+    what: "End",
+    icon: "end",
+    hue: "ok",
+    x: 172,
+    y: 308,
+    w: 168,
+    h: 36,
   },
 ];
 
@@ -73,9 +87,9 @@ const CARD: DiagramCard = {
   foot: "Orchestrated by task-worker",
   active: false,
   x: 16,
-  y: 58,
-  w: 364,
-  h: 230,
+  y: 88,
+  w: 480,
+  h: 282,
 };
 
 const LINES: readonly DiagramLine[] = [
@@ -83,16 +97,16 @@ const LINES: readonly DiagramLine[] = [
     id: "a",
     name: "start → work",
     points: [
-      { x: 180, y: 42 },
-      { x: 180, y: 58 },
+      { x: 256, y: 60 },
+      { x: 256, y: 88 },
     ],
   },
   {
     id: "b",
     name: "start → triage",
     points: [
-      { x: 180, y: 58 },
-      { x: 180, y: 102 },
+      { x: 256, y: 88 },
+      { x: 256, y: 124 },
     ],
   },
   {
@@ -100,26 +114,26 @@ const LINES: readonly DiagramLine[] = [
     name: "triage opens its gate scoping",
     fixed: true,
     points: [
-      { x: 180, y: 136 },
-      { x: 180, y: 164 },
+      { x: 256, y: 160 },
+      { x: 256, y: 188 },
     ],
   },
   {
     id: "d",
     name: "triage → implement",
     points: [
-      { x: 180, y: 198 },
-      { x: 180, y: 226 },
+      { x: 256, y: 216 },
+      { x: 256, y: 244 },
     ],
   },
   {
     id: "e",
     name: "implement → triage",
     points: [
-      { x: 312, y: 243 },
-      { x: 338, y: 243 },
-      { x: 338, y: 119 },
-      { x: 312, y: 119 },
+      { x: 372, y: 262 },
+      { x: 398, y: 262 },
+      { x: 398, y: 142 },
+      { x: 372, y: 142 },
     ],
   },
 ];
@@ -128,23 +142,28 @@ function Drawn(props: {
   readonly chosen?: string;
   readonly nodes?: readonly DiagramNode[];
   readonly card?: DiagramCard;
+  readonly lines?: readonly DiagramLine[];
 }) {
   const [chosen, setChosen] = useHeld(props.chosen);
   return (
     <div className="bench-stage" data-size="large">
       <Diagram
         label="A made-up blueprint"
-        width={396}
-        height={300}
+        width={512}
+        height={386}
         cards={[props.card ?? CARD]}
         nodes={props.nodes ?? NODES}
-        lines={LINES}
+        lines={props.lines ?? LINES}
         selected={chosen}
         onSelect={setChosen}
       />
     </div>
   );
 }
+
+/** The boxes on the way of the transition that the state chooses. */
+const WAY = new Set(["triage", "scoping", "implement"]);
+const WAY_LINES = new Set(["c", "d"]);
 
 const DIAGRAM_STATES: readonly BenchState[] = [
   ...touched("drawing", () => <Drawn />),
@@ -153,6 +172,24 @@ const DIAGRAM_STATES: readonly BenchState[] = [
   {
     name: "a scope chosen",
     draw: () => <Drawn chosen="work" card={{ ...CARD, active: true }} />,
+  },
+  {
+    name: "the way of a transition, the rest fainter",
+    draw: () => (
+      <Drawn
+        chosen="d"
+        nodes={NODES.map((node) => ({
+          ...node,
+          faded: !WAY.has(node.id),
+        }))}
+        lines={LINES.map((line) => ({
+          ...line,
+          lit: WAY_LINES.has(line.id),
+          faded: !WAY_LINES.has(line.id),
+        }))}
+        card={{ ...CARD, active: true }}
+      />
+    ),
   },
   {
     name: "counts not known yet",
@@ -173,7 +210,7 @@ const DIAGRAM_STATES: readonly BenchState[] = [
         nodes={NODES.map((node) => ({
           ...node,
           name: UNBROKEN,
-          count: node.counted === true ? "12.3k visits" : undefined,
+          count: node.counted === true ? "12.3k tasks" : undefined,
         }))}
         card={{ ...CARD, name: UNBROKEN, foot: `Orchestrated by ${UNBROKEN}` }}
       />

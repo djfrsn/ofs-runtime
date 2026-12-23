@@ -45,7 +45,7 @@ ofs ui --next          # the new page, on the same port and with the same rules
 ```
 
 A new page is being built beside this one, slice by slice ([the plan](design/ui-transition.md)).
-So far it has the frame, a sidebar and a top bar, and the first page, the Dashboard. A toast names
+So far it has the frame, a sidebar and a top bar, the Dashboard, and the Metrics of a factory. A toast names
 the task of a gate that opens, or says how many opened together. The other pages are empty: each says
 where `ofs ui` has what will be there, and Factory settings, which `ofs ui` does not have, that a
 factory's settings are in its files. It changes nothing; to start the runner it shows the command.
@@ -410,7 +410,7 @@ run (a checkout that is gone, a rename) keeps its graph and says so beside it.
 Three controls sit above the numbers, and all three are in the address
 (`#/numbers?range=30d&factory=<id>&split=model`):
 
-- **Range**: today, 7 days, 30 days, all.
+- **Range**: today, 7 days, 30 days, 90 days, all.
   *A task counts in a range by the time of its last terminal event: the event that set its final status of completed, failed or cancelled.*
   A task that failed and was retried counts by whatever finished it in the end; a task still
   running counts in no range. **All** has no start of its own, so it never prints `1970-01-01`: it
@@ -448,7 +448,13 @@ shows under the number):
 | Gate answers | gate.answered events of the tasks in the range; the mean is that count divided by the tasks in the range. |
 | …by a person | Gate answers recorded as typed by a person in an interactive terminal. |
 | …not a person | Gate answers recorded as non-interactive, or from a script, test, CI or bot channel or operator: counted apart and never as a person’s. |
-| Kickbacks | edge.chosen events marked kickback: an edge that followed a gate answer and sent the work back to a stage the task had already passed. |
+| Criteria given | Acceptance criteria given with the request (the criteria of task.created), summed over the tasks in the range; the mean is that sum divided by the tasks in the range, a task given none included. |
+| Criteria in force | Acceptance criteria in force when the task finished: those of the last gate.answered that carries criteria, else those given with the request. |
+| Answers that changed criteria | gate.answered events that carry criteria: answers at a gate that changed what the task is asked for. |
+| …criteria added | Single criteria such answers added (criteriaOps with op add). An answer in a log written before criteriaOps existed counts every criterion it carries as added. |
+| …criteria removed | Single criteria such answers removed (criteriaOps with op remove). An answer in a log written before criteriaOps existed counts every criterion in force before it as removed. |
+| …criteria changed | Single criteria such answers gave a new text and left their id (criteriaOps with op change). |
+| Kickbacks | edge.chosen events marked kickback: an edge that followed a gate answer and sent the work back, to a stage the task had already passed or after an answer its gate declares as a rework. |
 | Retries | task.retried events: a person made a failed task runnable again. |
 | Cancels | task.cancelled events: a person stopped a task. |
 | No intervention but a required gate answer | The share of the completed tasks in the range with no kickback, no retry, no cancel and no answer to a gate the worker asked for mid-work. |
@@ -569,14 +575,12 @@ and when it was started. Opening one (`?proposal=<id>`, so it can be linked to) 
   session ran on;
 - each **change**: the file, what changed, what it is expected to prevent, and the pattern and the
   event ids behind it — each event id a link to that task's timeline at that event;
-- the **diff**: the text when the record holds one, otherwise the command that reads it
-  (`git diff <base>...<branch>`, run in the repository's folder, or `cat proposal.patch`, run in
-  the folder of the proposal's record) with a copy button. The server never runs git for a diff;
-- the **`ofs bench`** commands that compare the current factory with the proposed one, each
-  with a copy button, as they are run in the folder of the proposal's record, which is named by
-  its path from the runtime's home (`factories/<factory>/improve/<proposal>`): the factory by its
-  registered name, the proposed one and the reports by their paths from that folder. Or the
-  record's note that the factory has no suite;
+- the **diff**: the text when the record holds one, otherwise the command that prints it
+  (`ofs improve diff <id>`, from any folder) with a copy button. The server never runs git for a
+  diff;
+- the command that compares the current factory with the proposed one on its benchmark
+  (`ofs improve compare <id>`, from any folder) with a copy button, or the record's note that the
+  factory has no suite;
 - for an open proposal, `ofs improve dismiss <id> --factory <name>`, with the note that **only a
   person runs it**;
 - for a refused one, every reason the runtime gave, turn by turn, and that nothing was kept.
@@ -752,11 +756,15 @@ The control room is a read-only window for the person at this computer. What it 
   diffs are never run, only shown as a command to copy. A proposal record holds paths of this
   machine (the repository, the worktree, the patch file, the commands of its benchmark); the
   answers hold none of them: the repository and the patch file go by their names, the commands
-  are made again to be run in the repository's folder or in the folder of the proposal's record,
-  and that folder is named from the runtime's home. The answer about one task
-  (`GET /api/task/<id>`) is the one that names folders of this machine, the task's workspace and
-  the worktree of each of its repositories; `test/ui/no-paths.test.ts` asks every route and holds
-  it to that.
+  name the proposal alone (`ofs improve diff`, `ofs improve compare`), and the folder of the
+  record is named from the runtime's home. The answer about one task
+  (`GET /api/task/<id>`) of `ofs ui` is the one that names folders of this machine, the task's
+  workspace (`workspace`) and the worktree of each of its repositories (`repositories[].path`).
+  `ofs ui --next` names them from the runtime's home: `workspace` is `folder`
+  (`factories/<factory>/workspaces/<task>`) and `present`, whether it exists, and a repository has
+  `folder` in place of `path`. `test/ui/no-paths.test.ts` holds both servers to that over a
+  fixture home. Text a task's log holds, such as its request or the reason it failed, is sent as
+  it was written.
 - **No CORS header**, and these on every response: `Content-Security-Policy: default-src 'self';
   script-src 'self'; style-src 'self'; ... frame-src 'self'; frame-ancestors 'none'` (no inline
   script or style; the only thing it may frame is a document of its own), `X-Content-Type-Options:

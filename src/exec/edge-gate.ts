@@ -8,6 +8,8 @@
  * the one that is running, so a gate that did not open in this visit gives no value, exactly as
  * an output a stage did not write gives none.
  */
+import { isObject } from "../load/json.js";
+import type { Stage } from "../model/types.js";
 import type { EventType, OfsEvent } from "./events.js";
 
 /** The event types `lastGateChoices` reads; `store.eventsOf` is given this list. */
@@ -54,4 +56,18 @@ export function lastGateChoices(events: readonly OfsEvent[]): GateChoices {
     }
   }
   return choices;
+}
+
+/**
+ * Whether the gate's stage declares `choice` as an answer that sends the task back to work
+ * (`x-ofs.rework` on the gate, docs/execution.md), wherever its edge leads.
+ */
+export function declaredRework(
+  stage: Stage,
+  gate: string,
+  choice: string | undefined,
+): boolean {
+  const x = stage.gates.find((g) => g.name === gate)?.ext["x-ofs"];
+  const rework = isObject(x) ? x["rework"] : undefined;
+  return Array.isArray(rework) && rework.includes(choice ?? null);
 }

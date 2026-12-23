@@ -208,6 +208,13 @@ export const FACTORY_CODES = {
     summary:
       "An automation with `x-ofs.poll` has a schedule `cron` this runtime cannot read: not five fields of numbers, `*`, lists, ranges and steps, and not `@hourly`, `@daily` or `@weekly`; or one no date matches.",
   },
+  "automations/poll-claim-not-command": {
+    section: "§5.4",
+    by: "code",
+    severity: "error",
+    summary:
+      "`x-ofs.poll.claim` is not a command or `{ run, leaseSeconds }`: the command is blank or missing, or `leaseSeconds` is not a whole number of at least 60.",
+  },
   "automations/poll-without-command": {
     section: "§5.4",
     by: "code",

@@ -67,19 +67,14 @@ test("an opened proposal shows its facts, its changes with links into the timeli
   expect(
     inside.getByText("Changed files: factory.yaml, workers/reviewer/worker.md"),
   ).toBeTruthy();
-  expect(
-    inside.getByText("git diff fdf22cf...ofs/improve-p-limit-2"),
-  ).toBeTruthy();
+  expect(inside.getByText("ofs improve diff p-limit-2")).toBeTruthy();
   expect(inside.getByText(/This page never runs git/)).toBeTruthy();
-  // The repository by its name, the diff in its folder, the bench in the folder of the record.
+  // The repository by its name; the two commands name the proposal alone, and no folder.
   expect(inside.getByText("docs-site", { selector: "span" })).toBeTruthy();
-  expect(inside.getByText("in the repository's folder")).toBeTruthy();
-  expect(
-    inside.getByText("factories/docs-site-00000002/improve/p-limit-2"),
-  ).toBeTruthy();
+  expect(panel.textContent).not.toContain("folder of the proposal's record");
   expect(
     inside.getByRole("button", {
-      name: "Copy: ofs bench smoke --factory docs-site --out bench-current-smoke.md (benchmark of proposal p-limit-2)",
+      name: "Copy: ofs improve compare p-limit-2 (benchmark of proposal p-limit-2)",
     }),
   ).toBeTruthy();
   expect(
@@ -141,7 +136,7 @@ test("a diff held by the record is shown as text, its added and removed lines to
     `+  note: ${MARKUP}`,
     "",
   ].join("\n");
-  const { diffCommand: _c, diffIn: _i, ...rest } = openProposal();
+  const { diffCommand: _c, ...rest } = openProposal();
   show("#/improve?factory=f-2&proposal=p-limit-2", [
     [DOCS, json(report())],
     [OPEN, json({ ...rest, diff })],
@@ -184,10 +179,12 @@ test("a dismissed proposal says when, by whom and why; a patch is read with cat"
         ...rest,
         proposal: row,
         interactive: true,
-        diffCommand: "cat proposal.patch",
-        diffIn: "record",
+        diffCommand: "ofs improve diff p-plan-1",
         recordFolder: "factories/docs-site-00000002/improve/p-plan-1",
-        bench: { commands: ["ofs bench smoke"], note: "the suite is small" },
+        bench: {
+          commands: ["ofs improve compare p-plan-1"],
+          note: "the suite is small",
+        },
         events: [],
         dismissed: { at: "not a time", by: "human", reason: "applied by hand" },
       }),
@@ -204,10 +201,7 @@ test("a dismissed proposal says when, by whom and why; a patch is read with cat"
   expect(
     inside.getByText("human via cli, in an interactive terminal"),
   ).toBeTruthy();
-  expect(inside.getByText("cat proposal.patch")).toBeTruthy();
-  expect(
-    inside.getAllByText("factories/docs-site-00000002/improve/p-plan-1"),
-  ).toHaveLength(2);
+  expect(inside.getByText("ofs improve diff p-plan-1")).toBeTruthy();
   expect(inside.getByText("the suite is small")).toBeTruthy();
   expect(inside.getByText("not reported")).toBeTruthy();
   expect(inside.getByText("the record names no event")).toBeTruthy();

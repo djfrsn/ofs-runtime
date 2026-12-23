@@ -105,7 +105,7 @@ const lastPart = (path: string): string =>
   path.split(/[\\/]/).findLast((part) => part !== "") ?? "";
 
 /** A path as it is from a folder, with `/` between its parts; nothing when it is not inside it. */
-function inside(folder: string, path: string): string | undefined {
+export function inside(folder: string, path: string): string | undefined {
   const from = relative(folder, path);
   if (from === "" || from.startsWith("..") || isAbsolute(from))
     return undefined;
@@ -217,50 +217,43 @@ function eventsOf(fields: ProposalRecordFields): ImproveEventRefView[] {
   }));
 }
 
-/** Where to read the proposal's change: the diff the record holds, or the command that shows it. */
+/** Where to read the proposal's change: the diff the record holds, or the command that prints it. */
 function setDiff(
   response: ImproveProposalResponse,
   fields: ProposalRecordFields,
-  where: ImproveWhereView,
+  row: ImproveProposalRowView,
 ): void {
   // The diff as the record holds it; no version of the runtime writes one yet, so the page gets
-  // the command to read it instead. The server never runs git for a diff.
+  // the command that prints it, from any folder. The server never runs git for a diff.
   // A refused proposal kept no commit: its branch and worktree are gone, so there is no diff to
   // read and no command that would read one.
+  const { where } = row;
   if (fields.diff !== undefined && fields.diff !== "")
     response.diff = fields.diff;
-  else if (where.kind === "branch" && where.commit !== undefined) {
-    response.diffCommand = `git diff ${where.base}...${where.branch}`;
-    response.diffIn = "repository";
-  } else if (where.kind === "patch") {
-    response.diffCommand = `cat ${quote(where.file)}`;
-    response.diffIn = "record";
-  }
+  else if (
+    (where.kind === "branch" && where.commit !== undefined) ||
+    where.kind === "patch"
+  )
+    response.diffCommand = `ofs improve diff ${row.id}`;
 }
 
 /**
- * The commands that compare the factory as it is with the proposed one, as a person runs them in
- * the folder of the proposal's record. The record holds them with whole paths, for the terminal
- * `ofs improve` printed them in; here they are made again from what the record says, with the
- * factory by its registered name and everything else by its path from that folder.
+ * The command that compares the factory as it is with the proposed one (`ofs improve compare`,
+ * which finds both from the proposal's record), or the record's note that there is nothing to
+ * compare. A record of an older version holds `ofs bench` commands with whole paths: they are
+ * never sent, the one command is made again from the record's suites.
  */
 function benchOf(
   fields: ProposalRecordFields,
-  factoryName: string,
-  folder: string,
+  id: string,
 ): ImproveProposalResponse["bench"] {
   const { suites, commands, note } = fields.bench;
   const bench: ImproveProposalResponse["bench"] = { commands: [] };
   if (note !== undefined) bench.note = note;
-  if (commands.length === 0) return bench;
   const proposed = fields.git.proposedFactory ?? fields.patch.copy;
-  const from = proposed === undefined ? undefined : inside(folder, proposed);
-  if (from === undefined || suites.length === 0) {
-    bench.note =
-      "The record's commands name folders outside the folder of the proposal's record, so they are not shown here: `ofs improve list --json` prints them.";
+  if (commands.length === 0 || suites.length === 0 || proposed === undefined)
     return bench;
-  }
-  bench.commands = benchCommands(factoryName, from, suites, "").commands;
+  bench.commands = benchCommands(id, suites).commands;
   return bench;
 }
 
@@ -277,7 +270,7 @@ function improveProposal(
   const row = rowOf(record);
   const fields = readProposalRecord(record);
   const folder = proposalFolder(entry, ctx.home.env, id);
-  const bench = benchOf(fields, entry.name, folder);
+  const bench = benchOf(fields, id);
   const response: ImproveProposalResponse = {
     now: ctx.nowIso(),
     factory: { id: entry.id, name: entry.name },
@@ -300,7 +293,7 @@ function improveProposal(
       })),
     ),
   };
-  setDiff(response, fields, row.where);
+  setDiff(response, fields, row);
   if (row.state === "open")
     response.dismissCommand = `ofs improve dismiss ${row.id} --factory ${quote(entry.name)}`;
   if (fields.dismissed !== undefined) {

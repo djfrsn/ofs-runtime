@@ -17,7 +17,9 @@
   display: grid;
   overflow: auto;
   padding: var(--ofs-pad-canvas);
-  inset: 0;
+  padding-bottom: var(--ofs-space-6);
+  /* The drawing ends over the controls at the canvas's foot: nothing drawn lies under them. */
+  inset: 0 0 var(--ofs-size-canvas-foot);
   place-items: start center;
 }
 
@@ -144,7 +146,7 @@
 }
 
 .kit-diagram-mark[data-mark="run"] {
-  fill: var(--ofs-chart-purple);
+  fill: var(--ofs-status-run);
 }
 
 .kit-diagram-mark[data-mark="warn"] {
@@ -197,7 +199,7 @@
 
 .kit-diagram-wire {
   fill: none;
-  stroke: var(--ofs-line-edge);
+  stroke: var(--ofs-line-wire);
   stroke-width: var(--ofs-size-icon-line);
 }
 
@@ -359,4 +361,119 @@
   font: var(--ofs-text-micro);
   font-variant-numeric: var(--ofs-numeric-in-place);
   text-align: center;
+}
+
+/* The tile under a box's icon, in the wash of its hue; a gate's is round and white. */
+.kit-diagram-tile {
+  fill: var(--ofs-surface-muted);
+}
+
+.kit-diagram-node[data-hue="triage"] .kit-diagram-tile {
+  fill: var(--ofs-stage-triage-wash);
+}
+
+.kit-diagram-node[data-hue="spec"] .kit-diagram-tile {
+  fill: var(--ofs-stage-spec-wash);
+}
+
+.kit-diagram-node[data-hue="implement"] .kit-diagram-tile {
+  fill: var(--ofs-stage-implement-wash);
+}
+
+.kit-diagram-node[data-hue="security"] .kit-diagram-tile {
+  fill: var(--ofs-stage-security-wash);
+}
+
+.kit-diagram-node[data-hue="tile-teal"] .kit-diagram-tile {
+  fill: var(--ofs-tile-teal-wash);
+}
+
+.kit-diagram-node[data-hue="tile-sand"] .kit-diagram-tile {
+  fill: var(--ofs-tile-sand-wash);
+}
+
+.kit-diagram-node[data-hue="tile-plum"] .kit-diagram-tile {
+  fill: var(--ofs-tile-plum-wash);
+}
+
+.kit-diagram-node[data-hue="tile-slate"] .kit-diagram-tile {
+  fill: var(--ofs-tile-slate-wash);
+}
+
+.kit-diagram-node[data-hue="tile-blue"] .kit-diagram-tile {
+  fill: var(--ofs-tile-blue-wash);
+}
+
+.kit-diagram-node[data-hue="tile-rose"] .kit-diagram-tile {
+  fill: var(--ofs-tile-rose-wash);
+}
+
+/* A human gate: a pill in the yellow of what waits on a person, with a dashed line. */
+.kit-diagram-node[data-drawn="pill"] .kit-diagram-box {
+  fill: var(--ofs-status-warn-bg);
+  stroke: var(--ofs-line-gate);
+  stroke-dasharray: var(--ofs-diagram-gate-dash);
+}
+
+.kit-diagram-node[data-drawn="pill"] .kit-diagram-tile {
+  fill: var(--ofs-surface-card);
+}
+
+.kit-diagram-node[data-drawn="pill"] .kit-diagram-name {
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.kit-diagram-kind {
+  fill: var(--ofs-status-warn-ink);
+  font: var(--ofs-text-micro);
+  font-size: var(--ofs-text-overline-size);
+  text-anchor: end;
+}
+
+.kit-diagram-note {
+  fill: var(--ofs-ink-400);
+  font: var(--ofs-text-micro);
+  font-size: var(--ofs-text-overline-size);
+}
+
+.kit-diagram-card .kit-diagram-small {
+  color: var(--ofs-ink-400);
+}
+
+/* The line is in the icon's own grid, so a smaller icon has a thinner one. */
+.kit-diagram-small .kit-icon {
+  stroke-width: var(--ofs-size-icon-line-fine);
+}
+
+.kit-diagram-node[data-hue="ok"] .kit-icon {
+  color: var(--ofs-status-ok);
+}
+
+.kit-diagram-node[data-hue="ok"] .kit-diagram-tile {
+  fill: var(--ofs-status-ok-bg);
+}
+
+/* Off the way that is chosen. Nothing moves into this: it is so at once. */
+.kit-diagram-drawing [data-faded="true"] {
+  opacity: var(--ofs-diagram-faded-opacity);
+}
+
+.kit-diagram-line[data-lit="true"] .kit-diagram-wire {
+  stroke: var(--ofs-accent);
+}
+
+.kit-diagram-float[data-at="foot"] {
+  inset: auto auto var(--ofs-space-4) var(--ofs-space-4);
+}
+
+/* What the page says of the whole drawing: a quiet pill. */
+.kit-diagram-said {
+  height: var(--ofs-size-chip);
+  margin: 0;
+  padding: 0 var(--ofs-space-3);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-400);
+  font: var(--ofs-text-micro);
 }

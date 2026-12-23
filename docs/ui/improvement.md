@@ -41,16 +41,16 @@ Under its title are its state, its kind, who started it and how (at a terminal o
 and what it is made from. In the wide column: **What it found** (for a refused proposal, what the
 runtime refused, turn by turn), **Changes** (each file with why and what it is expected to
 prevent), **Signals** (each leads to its event in the timeline of its task), **Diff** (the text
-when the record has it, else the command that shows it) and **Compare on the benchmark** (the
-commands, which are the reader's to start). Beside them **Your answer**, which is read only: for
-an open proposal **Approve** says that the runtime merges nothing and names the branch to merge with git, **Send back** is off, and **Reject** gives the command that
+when the record has it, else one line and the command that prints it, `ofs improve diff`) and
+**Compare on the benchmark** (one line and the command `ofs improve compare`, which is the
+reader's to start). Beside them **Your answer**, which is read only: for
+an open proposal **Approve** says that the runtime merges nothing and names `ofs improve diff` and the branch to merge with git, **Send back** is off, and **Reject** gives the command that
 dismisses it; a proposal that is answered says what became of it. Under it is what the record
 says: the proposal, its pattern, the worker and model of its session, its branch and repository
 or its patch file, when it was started and what it cost. What an agent wrote is drawn as text.
 No folder of the machine the runtime is on is shown, and the server sends none: the repository
-goes by its name and the diff is read "in the repository's folder"; a patch file goes by its name,
-and it and the commands of the benchmark are run in the folder of the proposal's record, which is
-named by its path from the runtime's home (`factories/<factory>/improve/<proposal>`).
+and a patch file go by their names, and both commands name the proposal alone and work from any
+folder.
 
 While the pointer or the keyboard is in a list, rows that come or go wait until it leaves, and the
 page says how many changes wait. A number that changes moves nothing. At 1440 wide the cards

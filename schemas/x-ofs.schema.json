@@ -501,6 +501,15 @@
           },
           "description": "Allowed answers. `ofs answer` rejects anything else."
         },
+        "rework": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "description": "The answers, among `answers`, that send the task back to work, wherever their edge leads: such an answer may carry new criteria (`ofs answer --criteria`) and its edge is a kickback even into a stage the task has not been in yet. Left out: an answer sends the task back when its edge leads to a stage the task has been in."
+        },
         "openIf": {
           "$ref": "#/$defs/openIf",
           "description": "A mechanical condition used instead of `when`."
@@ -732,6 +741,12 @@
                 "required"
               ],
               "description": "optional (default): a task may be started with or without acceptance criteria. required: a task without acceptance criteria (ofs run --criteria, start_task's criteria) is refused before it exists."
+            },
+            "maxCriteria": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "description": "The most acceptance criteria a task may have in force. A request with more is refused before the task exists, and so is an answer at a gate that would leave more (ofs answer --criteria, --add-criterion). Left out (default): only the runtime's own limit of 50 applies."
             }
           }
         },
@@ -886,6 +901,32 @@
         "maxItems": {
           "$ref": "#/$defs/positiveInteger",
           "description": "Most tasks one poll starts; the other new items are held for a later poll. Default 20."
+        },
+        "claim": {
+          "description": "Optional: the claim on one item in the place the items come from, so that several runtimes polling it start one task between them (docs/execution.md, \"Work sources and the claim\"). A command, or `{ run, leaseSeconds }`. The command is run like `run` with OFS_CLAIM_ACTION set: `claim` once for each new item before its task is created and again at each poll while that task has not ended (it then extends the lease), `end` once when the task has ended. Without it no item is claimed.",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "run"
+              ],
+              "properties": {
+                "run": {
+                  "type": "string",
+                  "description": "The claim command."
+                },
+                "leaseSeconds": {
+                  "type": "integer",
+                  "minimum": 60,
+                  "description": "How long a claim stands after it was last made or renewed; after that another runtime may take the item. Default 86400 (24 hours)."
+                }
+              }
+            }
+          ]
         }
       }
     },

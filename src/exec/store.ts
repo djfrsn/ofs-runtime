@@ -55,6 +55,15 @@ export const TERMINAL_STATUSES: readonly TaskStatus[] = [
   "cancelled",
 ];
 
+/** A task a poll started for an item it claimed (`Store.claimedTasks`). */
+export interface ClaimedTask {
+  taskId: string;
+  key: string;
+  claimant: string;
+  ticket: string;
+  branch: string;
+}
+
 export interface TaskRecord {
   id: string;
   request: string;
@@ -350,6 +359,13 @@ const POLL_TABLES = `
   CREATE TRIGGER IF NOT EXISTS trigger_polls_no_update BEFORE UPDATE ON trigger_polls
     BEGIN SELECT RAISE(ABORT, 'a poll record is never changed'); END;
   DROP TRIGGER IF EXISTS trigger_polls_no_delete;
+  CREATE TABLE IF NOT EXISTS trigger_claim_ends (
+    task_id TEXT PRIMARY KEY,
+    seq INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS trigger_claimant (
+    id TEXT NOT NULL
+  );
   CREATE TABLE IF NOT EXISTS trigger_refusals (
     automation TEXT NOT NULL,
     key TEXT NOT NULL,
@@ -1253,6 +1269,81 @@ export class Store {
       for (const [automation, said] of last)
         this.writeRefusals(automation, said, []);
     });
+  }
+
+  /**
+   * What tells this runtime's claims from another's with the same person's name: a random word
+   * made the first time a claim is asked for and kept with the factory's state (the record).
+   */
+  claimantId(): string {
+    this.assertWritable();
+    return this.transaction(() => {
+      const read = () =>
+        this.db.prepare("SELECT id FROM trigger_claimant LIMIT 1").get();
+      const held = read();
+      if (held !== undefined) return str(held["id"]);
+      this.db
+        .prepare("INSERT INTO trigger_claimant (id) VALUES (?)")
+        .run(shortId("r"));
+      return str(read()?.["id"]);
+    });
+  }
+
+  /**
+   * The tasks `automation`'s poll trigger started for an item it claimed, oldest first, read from
+   * the event log as `triggerKeys` reads it.
+   */
+  claimedTasks(automation: string): ClaimedTask[] {
+    const out: ClaimedTask[] = [];
+    for (const row of this.db
+      .prepare(
+        "SELECT body FROM events WHERE type = 'task.created' AND body LIKE '%\"claimant\":%' ORDER BY seq",
+      )
+      .all()) {
+      const event = parse<OfsEvent>(row["body"]);
+      if (event.type !== "task.created") continue;
+      const { trigger, ticket, branch } = event.payload;
+      if (trigger?.automation !== automation) continue;
+      if (trigger.claimant === undefined || ticket === undefined) continue;
+      out.push({
+        taskId: event.taskId,
+        key: trigger.key,
+        claimant: trigger.claimant,
+        ticket,
+        branch: branch ?? "",
+      });
+    }
+    return out;
+  }
+
+  /**
+   * The end of the task its source has not been told yet: the sequence number of its last
+   * `task.completed`, `task.failed`, `task.cancelled` or `task.resolved`, when that is newer than
+   * the one `noteClaimEnd` kept. Undefined for a task that has no end or whose end was told.
+   */
+  claimEndOwed(taskId: string): number | undefined {
+    const last = this.eventsOf(taskId, [
+      "task.completed",
+      "task.failed",
+      "task.cancelled",
+      "task.resolved",
+    ]).at(-1)?.seq;
+    if (last === undefined) return undefined;
+    const told = this.db
+      .prepare("SELECT seq FROM trigger_claim_ends WHERE task_id = ?")
+      .get(taskId);
+    return told !== undefined && Number(told["seq"]) >= last ? undefined : last;
+  }
+
+  /** Keeps that the task's end at `seq` was written back to its source (the record). */
+  noteClaimEnd(taskId: string, seq: number): void {
+    this.assertWritable();
+    this.db
+      .prepare(
+        `INSERT INTO trigger_claim_ends (task_id, seq) VALUES (?, ?)
+           ON CONFLICT (task_id) DO UPDATE SET seq = excluded.seq`,
+      )
+      .run(taskId, seq);
   }
 
   /**

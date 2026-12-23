@@ -27,14 +27,14 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
  */
 export const PAGE_ROOT = join(ROOT, "test/ui/page");
 
+/** Whether the server under test is the one of `ofs ui --next`. */
+export const NEXT_SERVER = process.env["OFS_TEST_UI_SERVER"] === "next";
+
 /**
  * Starts the server under test. `vitest.config.ts` runs these files twice: against the server of
  * `ofs ui` and, in the project `next-server`, against the one of `ofs ui --next`.
  */
-export const startUiServer =
-  process.env["OFS_TEST_UI_SERVER"] === "next"
-    ? startAppServer
-    : startClassicServer;
+export const startUiServer = NEXT_SERVER ? startAppServer : startClassicServer;
 
 export interface Fixture {
   dir: string;

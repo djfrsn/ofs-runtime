@@ -14,6 +14,7 @@ import {
   NUMBER_DEFINITIONS,
   numbersReport,
   percentile,
+  previousRangeOf,
   rangeOf,
   splitKeyOf,
   taskNumbers,
@@ -89,16 +90,43 @@ describe("numbers of the report: unit", () => {
     expect(iso(rangeOf("today", now, 0).from)).toBe("2026-03-08T00:00:00.000Z");
     expect(iso(rangeOf("7d", now, 0).from)).toBe("2026-03-02T00:00:00.000Z");
     expect(iso(rangeOf("30d", now, 0).from)).toBe("2026-02-07T00:00:00.000Z");
+    expect(iso(rangeOf("90d", now, 0).from)).toBe("2025-12-09T00:00:00.000Z");
     expect(rangeOf("all", now, 0).from).toBe(0);
-    for (const kind of ["today", "7d", "30d", "all"] as const)
+    for (const kind of ["today", "7d", "30d", "90d", "all"] as const)
       expect(rangeOf(kind, now, 0).to).toBe(now + 1);
     expect(iso(rangeOf("today", now, 120).from)).toBe(
       "2026-03-07T22:00:00.000Z",
     );
     expect(isRangeKind("7d")).toBe(true);
+    expect(isRangeKind("90d")).toBe(true);
     expect(isRangeKind("week")).toBe(false);
     expect(isSplitKind("model")).toBe(true);
     expect(isSplitKind("stage")).toBe(false);
+  });
+
+  it("the period before a range: as many whole days, ending where the range starts; none before all time", () => {
+    const now = Date.parse("2026-03-08T15:00:00Z");
+    const before = (kind: "today" | "7d" | "30d" | "90d") => {
+      const range = previousRangeOf(kind, now, 0);
+      return range && [iso(range.from), iso(range.to)];
+    };
+    expect(before("today")).toEqual([
+      "2026-03-07T00:00:00.000Z",
+      "2026-03-08T00:00:00.000Z",
+    ]);
+    expect(before("7d")).toEqual([
+      "2026-02-23T00:00:00.000Z",
+      "2026-03-02T00:00:00.000Z",
+    ]);
+    expect(before("90d")).toEqual([
+      "2025-09-10T00:00:00.000Z",
+      "2025-12-09T00:00:00.000Z",
+    ]);
+    // It ends where the range starts, so no task is in both, and it follows the same midnight.
+    expect(previousRangeOf("30d", now, 120)?.to).toBe(
+      rangeOf("30d", now, 120).from,
+    );
+    expect(previousRangeOf("all", now, 0)).toBeUndefined();
   });
 
   it("an answer a script or a test operator gave is never counted as a person’s", () => {

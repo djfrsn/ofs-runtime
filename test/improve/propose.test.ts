@@ -9,20 +9,10 @@
  * - the runtime's commits carry no text from the log.
  */
 import { execFileSync } from "node:child_process";
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import {
-  reply,
-  type FakeReply,
-  type FakeRule,
-} from "../../src/exec/fake-agent.js";
+import type { FakeRule } from "../../src/exec/fake-agent.js";
 import type { TurnRequest } from "../../src/model/types.js";
 import type { FactoryImproveReport } from "../../src/improve/read.js";
 import type {
@@ -31,153 +21,29 @@ import type {
 } from "../../src/improve/records.js";
 import { improveFactory, HumanOnlyError } from "../../src/runtime/human.js";
 import { openRuntime } from "../../src/runtime/runtime.js";
-import { copyGitFixture } from "../helpers/repo-template.js";
+import {
+  GOOD,
+  GOOD_PROMPT,
+  MARKER,
+  NAME,
+  proposalReply,
+  setupIn,
+  WORK,
+  writeE2EFactory,
+  type Setup,
+} from "./propose-helpers.js";
 import {
   cli,
   fakeDrivers,
   gateIdFrom,
   gitIn,
   personEnv,
-  taskIdFrom,
   useTemp,
-  writeFactory,
 } from "../runtime/helpers.js";
 
 const temp = useTemp();
-const NAME = "imp-factory";
-const MARKER = "ZEBRA-MARKER-7f3k";
-
-function writeE2EFactory(
-  dir: string,
-  options: { suite?: boolean; maxTurns?: number } = {},
-): string {
-  writeFactory(dir, {
-    name: NAME,
-    repositories: [],
-    factoryExtra: `x-ofs:\n  improve:\n    minSignals: 3\n    minTasks: 2\n${options.maxTurns !== undefined ? `    maxTurns: ${options.maxTurns}\n` : ""}`,
-  });
-  const write = (rel: string, text: string) => {
-    mkdirSync(join(dir, rel, ".."), { recursive: true });
-    writeFileSync(join(dir, rel), text);
-  };
-  write("checks/extra.sh", "test -f change.txt\n");
-  write(
-    "scorers/quality/scorer.md",
-    "---\nname: Quality\nworkers: [implementer]\nlabels:\n  - {value: good, score: 1}\n  - {value: bad, score: 0}\npassingScore: 0.5\nx-improve: true\n---\nIs the change good?\n",
-  );
-  if (options.suite !== false) {
-    write(
-      "benchmarks/core/suite.yaml",
-      "name: Core\nworker: implementer\ntasks: [write-file]\n",
-    );
-    write(
-      "benchmarks/core/tasks/write-file.yaml",
-      "title: Write the file\nprompt: Write change.txt.\nsuccessCriteria: change.txt exists.\nx-ofs:\n  checks:\n    - name: file\n      run: test -f change.txt\n",
-    );
-  }
-  return dir;
-}
-
-/** The work: `implement` fails its check on the first attempt (no change.txt), then passes. */
-const WORK: FakeRule[] = [
-  {
-    kind: "stage",
-    stage: "implement",
-    attempt: 1,
-    reply: reply.done(
-      { summary: "first try" },
-      { text: `I worked on it. ${MARKER}` },
-    ),
-  },
-  {
-    kind: "stage",
-    stage: "implement",
-    reply: reply.done(
-      { summary: "wrote change.txt" },
-      { files: { "change.txt": "ready\n" } },
-    ),
-  },
-  { kind: "stage", stage: "report", reply: reply.done({ report: "done" }) },
-  {
-    kind: "stage",
-    stage: "benchmark",
-    reply: reply.done(
-      { summary: "wrote it" },
-      { files: { "change.txt": "ready\n" } },
-    ),
-  },
-];
-
-const GOOD_PROMPT =
-  "---\ndescription: Implements changes.\n---\nYou implement changes. Before you finish, write change.txt and check that it exists.\n";
-
-function proposalReply(extra: Omit<FakeReply, "result"> = {}): FakeReply {
-  return reply.done(
-    {
-      summary: "Tell the implementer to write change.txt before finishing.",
-      changes: [
-        {
-          file: "workers/implementer/worker.md",
-          why: "the prompt asks for the file",
-          prevents: "the change-file check failing on the first attempt",
-        },
-      ],
-    },
-    extra,
-  );
-}
-
-const GOOD: FakeRule = {
-  kind: "stage",
-  stage: "improve",
-  reply: proposalReply({
-    files: { "workers/implementer/worker.md": GOOD_PROMPT },
-    usage: { costUsd: 0.0125, inputTokens: 100, outputTokens: 20 },
-  }),
-};
-
-interface Setup {
-  home: string;
-  repo?: string;
-  factory: string;
-  tasks: string[];
-}
-
-/** A registered factory (in `repo/factory`, committed, or a plain folder) and three tasks with a failed check each. */
-async function setup(
-  options: { git?: boolean; suite?: boolean; maxTurns?: number } = {},
-): Promise<Setup> {
-  const home = temp("home");
-  let repo: string | undefined;
-  let factory: string;
-  if (options.git !== false) {
-    const scenario = `improve-propose/${options.suite !== false}/${options.maxTurns ?? "default"}`;
-    repo = copyGitFixture(temp("repo"), scenario, (seed) => {
-      gitIn(seed, "init", "-q", "-b", "main");
-      writeE2EFactory(join(seed, "factory"), options);
-      mkdirSync(join(seed, "src"), { recursive: true });
-      writeFileSync(join(seed, "src/app.txt"), "product code\n");
-      gitIn(seed, "add", ".");
-      gitIn(seed, "commit", "-q", "-m", "initial");
-    });
-    factory = join(repo, "factory");
-  } else {
-    factory = writeE2EFactory(temp("plain"), options);
-  }
-  expect((await cli(["register", factory], { home })).code).toBe(0);
-  const tasks: string[] = [];
-  for (const i of [1, 2, 3]) {
-    const run = await cli(
-      ["run", `request ${i} ${MARKER}`, "--factory", NAME],
-      { home, driverFactory: fakeDrivers(WORK).factory },
-    );
-    expect(run.code, run.err).toBe(0);
-    tasks.push(taskIdFrom(run.out));
-  }
-  const s: Setup = { home, factory, tasks };
-  if (repo !== undefined) s.repo = repo;
-  return s;
-}
+const setup = (options: Parameters<typeof setupIn>[1] = {}) =>
+  setupIn(temp, options);
 
 async function report(
   s: Setup,
@@ -188,6 +54,7 @@ async function report(
     { home: s.home },
   );
   expect(r.code, r.err).toBe(0);
+  // SAFETY: `ofs improve --report --json` prints one report, and the command exited 0.
   return JSON.parse(r.out) as FactoryImproveReport;
 }
 
@@ -210,6 +77,7 @@ async function improve(
     home: s.home,
     driverFactory: drivers.factory,
   });
+  // SAFETY: `ofs improve --json` prints `{ proposal }`, a record or null, and nothing else.
   const parsed =
     r.out.trim() !== ""
       ? (JSON.parse(r.out) as { proposal: ProposalRecord | null })
@@ -307,35 +175,11 @@ describe("ofs improve: a proposal", () => {
         readFileSync(join(s.factory, "workers/implementer/worker.md"), "utf8"),
       ).not.toContain("Before you finish");
 
-      // The bench commands compare the current and the proposed factory; they run as written.
-      expect(record.bench.suites).toEqual(["core"]);
-      expect(record.bench.commands).toEqual([
-        `ofs bench core --factory ${s.factory} --out ${join(s.home, "factories", r.factory.id, "improve", record.id, "bench-current-core.md")}`,
-        `ofs register ${g.proposedFactory}`,
-        `ofs bench core --factory ${g.proposedFactory} --out ${join(s.home, "factories", r.factory.id, "improve", record.id, "bench-proposed-core.md")}`,
-        `ofs unregister ${g.proposedFactory}`,
-      ]);
-      for (const command of record.bench.commands) {
-        const args = command.split(" ").slice(1);
-        const done = await cli(args, {
-          home: s.home,
-          driverFactory: fakeDrivers(WORK).factory,
-        });
-        expect(done.code, `${command}\n${done.err}`).toBe(0);
-      }
-      expect(
-        readFileSync(
-          join(
-            s.home,
-            "factories",
-            r.factory.id,
-            "improve",
-            record.id,
-            "bench-proposed-core.md",
-          ),
-          "utf8",
-        ),
-      ).toContain("pass");
+      // The one command that compares the two (`compare.test.ts` runs it).
+      expect(record.bench).toEqual({
+        suites: ["core"],
+        commands: [`ofs improve compare ${record.id}`],
+      });
 
       // The text output, for a person.
       const views = await list(s);
@@ -410,9 +254,9 @@ describe("ofs improve: a proposal", () => {
       execFileSync("git", ["apply", "--check", record.patch!.file], {
         cwd: s.factory,
       });
-      expect(record.bench.commands[1]).toBe(
-        `ofs register ${record.patch?.copy}`,
-      );
+      expect(record.bench.commands).toEqual([
+        `ofs improve compare ${record.id}`,
+      ]);
       expect(existsSync(join(record.patch!.copy, "factory.yaml"))).toBe(true);
     },
   );

@@ -131,6 +131,13 @@ a.kit-button {
   color: var(--ofs-ink-disabled);
 }
 
+/* The main action, off: its fill would say it can be pressed, so it has the fill of one that is disabled. */
+.kit-button[data-look="primary"][aria-disabled="true"]:not([aria-busy="true"]) {
+  background: var(--ofs-surface-muted);
+  cursor: not-allowed;
+  transition: none;
+}
+
 /* One that holds a popover or a dialog open stays filled; a tooltip leaves its control as it is. */
 .kit-button:not(:disabled, [aria-disabled="true"]):is(
   :hover,
