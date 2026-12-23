@@ -889,6 +889,31 @@ drops a pull request recorded here. A change of the control room or the document
 skips the gate, and is landed by the queue like an accepted one (D-land-6): the factory's own
 rule let it through, so nobody merges it by hand.
 
+**Read against the real forge, 2026-12-23, before any task depended on it.** The landing script
+was run by hand with `LAND_BY=person`, which reads and changes nothing: against a merged pull
+request (145) it answered `merged` with the commit, and against an open one (139) it waited
+with exit 75. What GitHub wrote that night as the reason of a removal from the queue, read from
+the timelines of 135, 139 and 145: `merge_conflict` (3), `failed_checks` (1) and `merged` (2).
+The script takes `merged` as no drop, and decides a conflict from the pull request's own
+`mergeable`, not from the reason, so the three values need no rule of their own. Not measured:
+the cost of a look in the forge's hourly limit (the counter did not move within the two looks).
+
+### One file at its line limit stopped four merges, 2026-12-23
+
+`src/exec/events.ts` stands at its 500-line limit on `main`. Four branches of one night each
+added a line or two (the chosen harness, proposed criteria, recorded decisions, a waiting
+command's note); each passed its own checks and failed the pins once `main` was merged in, one
+of them only in the merge queue's run. Each was fixed by shortening a comment or moving a
+payload out. A file at its limit is a list every branch meets in, like the pages' shared lists
+were. Fix owed: split the events by area so that a branch adds to its own part.
+
+### Tests that read the clock or the zone, 2026-12-23
+
+Two failures of that night were tests, not changes: a page test that asserted an hour as this
+machine's zone writes it (CI runs in UTC), and six date-range tests of the numbers that failed
+in a whole run a few minutes before local midnight and passed after it. Fix owed: the tests'
+setup pins the zone and the clock, so a test cannot read either from the machine.
+
 ## Failed tasks: cause and fix
 
 Every task that ended as failed gets a row here, with the cause found by reading the task and
