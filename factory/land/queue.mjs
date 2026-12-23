@@ -35,6 +35,14 @@ export const REASON_LIMIT = 1000;
  * two visits takes far longer.
  */
 const CLOCK_ALLOWANCE_MS = 60_000;
+/**
+ * How long after a failed run ended, or after the visit started if that is later, a rerun the
+ * forge refuses is asked for again. Just after a rerun the forge's list of runs can still show
+ * the old attempt as ended, so the next look asks once more and is refused (`gh` says "run <id>
+ * cannot be rerun; ..." with the forge's own words, which are not documented): that is this
+ * script's own rerun under way, not a failure. A refusal that lasts longer than this is one.
+ */
+const RERUN_SETTLES_MS = 10 * 60_000;
 const FAILED = new Set([
   "ACTION_REQUIRED",
   "CANCELLED",
@@ -251,7 +259,16 @@ function failedChecks(at, names) {
     try {
       gh(at.host, rerunCall(at.host, at.repo, run.id), "");
     } catch (error) {
-      return unless(error, "the forge did not run them again");
+      const refused = unless(error, "the forge did not run them again");
+      const since = Math.max(Date.parse(run.updated_at ?? "") || 0, at.started);
+      if (refused.waiting !== undefined || Date.now() - since > RERUN_SETTLES_MS)
+        return refused;
+      return {
+        waiting: plain(
+          `landing: checks failed once on ${plain(names, 60)}; the forge does not run them again yet, asking again (${error.message})`,
+          200,
+        ),
+      };
     }
   }
   return { waiting: once };
@@ -353,7 +370,7 @@ function step(env) {
   const rollup = commit?.statusCheckRollup;
   if (rollup?.state === "FAILURE" || rollup?.state === "ERROR")
     return failedChecks(
-      { url, host, repo, head: pull.headRefOid, rerun },
+      { url, host, repo, head: pull.headRefOid, rerun, started },
       failedNames(rollup.contexts?.nodes).join(", ") || "the forge named none",
     );
   if (rollup?.state === "PENDING" || rollup?.state === "EXPECTED")

@@ -208,6 +208,37 @@ describe("factory/land/queue.mjs, when the checks of the pull request failed", (
     });
   });
 
+  it("waits when the forge refuses a rerun shortly after the run ended or the visit started: its list may not show this script's own rerun yet", () => {
+    // What `gh run rerun` prints for the forge's 403, with the forge's own words after it.
+    const refuses = {
+      ...reruns(5),
+      stderr: "run 5 cannot be rerun; the forge's own words\n",
+      exitCode: 1,
+    };
+    const waits = {
+      waiting: `landing: checks failed once on ${NAMES}; the forge does not run them again yet, asking again (run 5 cannot be rerun; the forge's own words)`,
+    };
+    const now = new Date().toISOString();
+    const old = runs([{ id: 5, conclusion: "failure" }]);
+    // The run failed long ago and the visit has just started: the look before this one ran it again.
+    const early = look([FAILED, old, refuses], { OFS_VISIT_STARTED_AT: now });
+    expect(early.code).toBe(75);
+    expect(early.calls).toEqual(["read", "runs", "rerun 5"]);
+    expect(early.outputs).toEqual(waits);
+    // The visit is old and the run has just ended.
+    const fresh = runs([{ id: 5, conclusion: "failure", updatedAt: now }]);
+    const late = look([FAILED, fresh, refuses]);
+    expect(late.code).toBe(75);
+    expect(late.outputs).toEqual(waits);
+    // Neither: the forge has had its time, and the refusal is the answer.
+    const settled = look([FAILED, old, refuses]);
+    expect(settled.code).toBe(0);
+    expect(settled.outputs).toMatchObject({
+      result: "failed",
+      reason: expect.stringMatching(/the forge did not run them again: run 5/),
+    });
+  });
+
   it("gives the second failure without the first when the forge does not say what failed then", () => {
     const r = look([
       FAILED,

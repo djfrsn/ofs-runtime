@@ -134,6 +134,8 @@ export interface RunIs {
   attempt?: number;
   /** Left out: the run has not ended. */
   conclusion?: "success" | "failure" | "cancelled";
+  /** When it ended; left out, long ago. */
+  updatedAt?: string;
 }
 
 /** The workflow runs of the commit `head`. */
@@ -144,6 +146,7 @@ export function runs(list: RunIs[], head: string = HEAD): GhReply {
       run_attempt: run.attempt ?? 1,
       status: run.conclusion === undefined ? "in_progress" : "completed",
       conclusion: run.conclusion ?? null,
+      updated_at: run.updatedAt ?? "2026-01-01T00:00:00Z",
     })),
   };
   return {

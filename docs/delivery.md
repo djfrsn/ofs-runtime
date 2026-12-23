@@ -1118,7 +1118,11 @@ twice on <address>: <names>; the first time, before they were run again: <names>
 factory's edge takes the task to its gate, as before. The same end, at the first failure, when
 `LAND_RERUN` is `never`, when the failed check is not a workflow run's (a status another service
 reports, which this script cannot run again), and when the forge refuses (the reason carries what
-it said). A rate limit or a 5xx answer is waited out like any other. The script still does not
+it said). One refusal is waited out: just after a rerun the forge's list of runs can still show
+the old attempt as ended, so the next look asks once more and is refused (`gh` prints `run <id>
+cannot be rerun; ...`). For ten minutes after the failed run ended, or after the visit started
+if that is later, a refusal is therefore a wait (`landing: checks failed once on <names>; the
+forge does not run them again yet, asking again (...)`); one that lasts longer is `failed`. A rate limit or a 5xx answer is waited out like any other. The script still does not
 tell a test the change touched from one it did not.
 
 **When the queue's own run fails.** The first drop in a visit is followed by one more add, with
@@ -1185,5 +1189,6 @@ or to merge, and to run a workflow's jobs again unless `LAND_RERUN` is `never`. 
 - It has run against a fake forge only. What the forge writes as a removal's reason, whether the
   commit a removal names holds the merge group's checks, how soon `mergeable` is right after
   the target moved, and how soon the list of runs shows a rerun are not verified against a real
-  queue. The two reads the rerun decides from (the runs of a commit with `run_attempt`, the jobs
+  queue. What the forge itself says when it refuses a rerun that is under way is not documented,
+  so the wait above goes by the time and not by the words. The two reads the rerun decides from (the runs of a commit with `run_attempt`, the jobs
   of an earlier attempt) were read from GitHub once, 2026-12-23; the rerun itself was not sent.
