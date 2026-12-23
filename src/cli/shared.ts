@@ -80,7 +80,8 @@ export function formatGate(
   const task = taskName(gate.taskId, gate.ticket, gate.name);
   const out = [
     `gate ${gate.id}  ${gate.factory.name} / ${task} / stage ${gate.stage} / gate ${gate.gate}  (open ${age(gate.ageSeconds)})`,
-    `  question: ${gate.question.trim()}`,
+    // A question of several lines (a proof plan, a task's open decisions) stays under its label.
+    `  question: ${gate.question.trim().split("\n").join("\n    ")}`,
   ];
   if (gate.note !== undefined) out.push(noteLine(gate.note));
   if (options.presented !== false && gate.presented.trim() !== "") {

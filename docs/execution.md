@@ -659,7 +659,8 @@ stages:
 
 - **The output.** The stage's outputs then hold a list `decisions`, which the runtime adds to
   the stage's output schema as a required output (to `x-ofs.outputSchema` when the stage
-  declares one, whose `additionalProperties` must then allow it): at most 20 entries a visit,
+  declares one; a property `decisions` of that schema is replaced by the runtime's): at most 20
+  entries a visit,
   each `{ unclear, chosen, alternative, where?, changes? }`, texts of at most 600 characters
   (`where` 200). An empty list is valid and is the usual case. A list of another shape, a
   missing one, and a `changes` that names no open decision of the task are rejected like any
@@ -676,8 +677,10 @@ stages:
 - **The record.** When the outputs are accepted, each entry has an id: `D1`, `D2`, ... in the
   order recorded, counted over the whole task and never given twice. The ids are in
   `outputs.decisions` of the stage's `output.accepted`, which carries `decisions: true`; who
-  decided is that event's `worker`, `adapter` and `model` ([`events.md`](events.md)). No other
-  event is written, and an attempt that is rejected uses up no id.
+  decided is that event's `worker`, `adapter` and `model` ([`events.md`](events.md)): the
+  worker as this task runs it and the model it is configured with. A model name the agent
+  itself reported is on the visit's `turn.completed`. No other event is written, and an attempt
+  that is rejected uses up no id.
 - **A decision that is changed.** A later visit records only new decisions. One that replaces
   an earlier decision names it: `"changes": "D2"`. `D2` is then no longer open, and both stay
   in the task's list (`changedBy` on the old one, `changes` on the new one). Nothing else

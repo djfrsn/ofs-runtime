@@ -290,7 +290,11 @@ export interface TaskDecision extends z.infer<typeof Recorded> {
   stage: string;
   visit: number;
   at?: string;
-  /** Who decided: the worker, adapter and model of the `output.accepted` that holds it. */
+  /**
+   * Who decided: the worker, adapter and model of the `output.accepted` that holds it, which is
+   * the worker as the task runs it and the model it is configured with. A model name the agent
+   * itself reported is on the visit's `turn.completed`.
+   */
   worker?: string;
   adapter?: string;
   model?: string;

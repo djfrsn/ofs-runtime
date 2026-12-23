@@ -13,7 +13,8 @@ import type { Json } from "../../src/model/types.js";
 import { agentTaskDetail } from "../../src/mcp/records.js";
 import { getTask, ReadHome } from "../../src/runtime/read.js";
 import { logOf } from "../review/helpers.js";
-import { json, PAGE_ROOT, startUiServer } from "../ui/helpers.js";
+import { startUiServer } from "../../src/ui/server/server.js";
+import { json, PAGE_ROOT } from "../ui/helpers.js";
 import { gateIdFrom, parseJson, present } from "./helpers.js";
 import { waiting, type Waiting } from "./rework-helpers.js";
 
@@ -113,7 +114,9 @@ describe("a stage that declares x-ofs.decisions", () => {
     expect(text).toContain(
       `  decisions:\n  ${LINE_1}\n      by implementer/${event?.adapter}/${event?.model} in stage implement visit 1\n  ${LINE_2}\n`,
     );
-    expect((await w.run(["gates"])).out).toContain(`\n${LINE_2}\n`);
+    expect((await w.run(["gates"])).out).toContain(
+      `  question: Ship it?\n    \n    Decisions the request did not settle, as the agents of this task made them. To have one changed, name its id in the text of an answer that sends the task back:\n    ${LINE_1}\n    ${LINE_2}\n  answers: ship, rework\n`,
+    );
 
     const decisions = [
       {
