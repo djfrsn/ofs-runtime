@@ -6,6 +6,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { AnsweredGateView } from "../../src/ui/server/api-types.js";
 import {
+  answerDirection,
+  type DirectionEvent,
   historyQuery,
   inHistory,
   whoAnswered,
@@ -108,6 +110,73 @@ describe("who answered a gate", () => {
     ["a log that says nothing", {}, { kind: "unrecorded" }],
   ] as const)("%s", (_, said, who) => {
     expect(whoAnswered({ ...GATE, ...said })).toEqual(who);
+  });
+});
+
+const GATE_AT = { id: "g-1", stage: "review", gate: "ship" };
+const AFTER = ["review/ship"];
+
+const answeredAt = (seq: number): DirectionEvent => ({
+  type: "gate.answered",
+  seq,
+  payload: { gateId: "g-1" },
+});
+const edgeAt = (
+  seq: number,
+  from: string,
+  kickback: boolean,
+  afterGates?: string[],
+): DirectionEvent => ({
+  type: "edge.chosen",
+  seq,
+  payload:
+    afterGates === undefined
+      ? { from, kickback }
+      : { from, kickback, afterGates },
+});
+
+describe("where an answer sent its task", () => {
+  it("is what the first edge out of the gate's stage after the answer says", () => {
+    expect(
+      answerDirection(
+        [answeredAt(1), edgeAt(2, "review", false, AFTER)],
+        GATE_AT,
+      ),
+    ).toBe("on");
+    expect(
+      answerDirection(
+        [answeredAt(1), edgeAt(2, "review", true, AFTER)],
+        GATE_AT,
+      ),
+    ).toBe("back");
+    // An edge of another stage between the two, and an earlier edge of this one, say nothing.
+    expect(
+      answerDirection(
+        [
+          edgeAt(1, "review", true, AFTER),
+          answeredAt(2),
+          edgeAt(3, "build", true),
+          edgeAt(4, "review", false, AFTER),
+        ],
+        GATE_AT,
+      ),
+    ).toBe("on");
+  });
+
+  it("is not said where the log has no edge that follows the answer", () => {
+    expect(answerDirection([answeredAt(1)], GATE_AT)).toBeUndefined();
+    expect(
+      answerDirection([edgeAt(1, "review", true, AFTER)], GATE_AT),
+    ).toBeUndefined();
+    expect(
+      answerDirection([answeredAt(1), edgeAt(2, "review", true)], GATE_AT),
+    ).toBeUndefined();
+    expect(
+      answerDirection(
+        [answeredAt(1), edgeAt(2, "review", true, ["review/other"])],
+        GATE_AT,
+      ),
+    ).toBeUndefined();
   });
 });
 
@@ -220,6 +289,14 @@ describe("GET /api/inbox, narrowed", () => {
     expect(
       answered.every(({ startedBy }) => startedBy?.kind === "manual"),
     ).toBe(true);
+  });
+
+  it("says where each answer sent its task, as the runtime recorded it", async () => {
+    const { answered } = await history("?answered=200");
+    expect(answered.length).toBeGreaterThan(0);
+    for (const { choice, direction } of answered)
+      expect(direction, choice).toBe(choice === "reject" ? "back" : "on");
+    expect(answered.some(({ direction }) => direction === "back")).toBe(true);
   });
 
   it("has the gates of one factory alone, open and answered, and each factory's make up the whole", async () => {

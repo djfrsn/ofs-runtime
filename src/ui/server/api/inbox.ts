@@ -42,6 +42,8 @@ import type {
   InboxHistoryResponse,
 } from "./inbox-history-types.js";
 import {
+  answerDirection,
+  DIRECTION_EVENTS,
   historyChoices,
   historyQuery,
   inHistory,
@@ -130,6 +132,21 @@ function historyView(
   return row;
 }
 
+/**
+ * What only the gates of the page asked for are given, since each is read from its task's log:
+ * where the answer sent the task, and who started the task.
+ */
+function addFromLog(store: Store, gate: HistoryGateView): void {
+  const direction = answerDirection(
+    store.eventsOf(gate.taskId, DIRECTION_EVENTS),
+    gate,
+  );
+  if (direction !== undefined) gate.direction = direction;
+  const [created] = store.eventsOf(gate.taskId, ["task.created"]);
+  if (created?.payload.actor !== undefined)
+    gate.createdBy = created.payload.actor;
+}
+
 function inbox(ctx: UiContext, url: URL): InboxHistoryResponse {
   const limit = intParam(url, "answered", ANSWERED_PAGE, MAX_ANSWERED_PAGE);
   const offset = intParam(url, "offset", 0);
@@ -145,9 +162,11 @@ function inbox(ctx: UiContext, url: URL): InboxHistoryResponse {
   const stale = () => noteStaleMinutes(ctx.home);
   const open: InboxGateView[] = [];
   const all: HistoryGateView[] = [];
+  const stores = new Map<string, Store>();
   for (const entry of ctx.home.factories()) {
     if (factory !== undefined && entry.id !== factory) continue;
     const store = ctx.home.store(entry);
+    stores.set(entry.id, store);
     const index = ctx.index(entry);
     const startedBy = ({ taskId }: { taskId: string }) =>
       startOf(index.task(taskId));
@@ -177,6 +196,10 @@ function inbox(ctx: UiContext, url: URL): InboxHistoryResponse {
     (b.answeredAt ?? "").localeCompare(a.answeredAt ?? ""),
   );
   const page = answered.slice(offset, offset + limit);
+  for (const gate of page) {
+    const store = stores.get(gate.factory.id);
+    if (store !== undefined) addFromLog(store, gate);
+  }
   const response: InboxHistoryResponse = {
     now: ctx.nowIso(),
     open,

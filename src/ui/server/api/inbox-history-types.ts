@@ -33,11 +33,22 @@ export interface AnswererView {
   via?: ActorView["via"];
 }
 
+/**
+ * Where an answer sent its task: `on`, or `back` to work. It is the runtime's own word, the
+ * `kickback` of the edge it chose after the answer (`edge.chosen`): back is a stage the task had
+ * been in, or an answer the gate declares as a rework (`x-ofs.rework`).
+ */
+export type AnswerDirection = "on" | "back";
+
 /** An answered gate of the history: who answered, in one word, and how its task was started. */
 export interface HistoryGateView extends AnsweredGateView {
   who: AnswererView;
   /** Absent for a task whose start the index does not hold. */
   startedBy?: TaskStartView;
+  /** Absent in a list that is not the page asked for, and where the log has no edge after the answer. */
+  direction?: AnswerDirection;
+  /** Who started the task, as its `task.created` records them; absent where the log has none. */
+  createdBy?: ActorView;
 }
 
 /** `InboxResponse`, with what the history has more. The totals are of what the query leaves. */

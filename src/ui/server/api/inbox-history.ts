@@ -10,6 +10,7 @@ import { isPersonAction } from "../../../numbers/gates.js";
 import type { AnsweredGateView, TaskStartView } from "../api-types.js";
 import { HttpError, intParam } from "../http.js";
 import type {
+  AnswerDirection,
   AnswererKind,
   AnswererView,
   HistoryGateView,
@@ -135,4 +136,43 @@ export function historyChoices(all: readonly HistoryGateView[]) {
       ),
     ),
   };
+}
+
+/** The events of a task that say where an answer sent it. */
+export const DIRECTION_EVENTS = ["gate.answered", "edge.chosen"] as const;
+
+/** What is read of those events: the stored ones fit it. */
+export type DirectionEvent =
+  | { type: "gate.answered"; seq: number; payload: { gateId: string } }
+  | {
+      type: "edge.chosen";
+      seq: number;
+      payload: { from: string; kickback: boolean; afterGates?: string[] };
+    };
+
+/**
+ * Where the answer of `gate` sent its task, as the runtime recorded it: the first edge it chose
+ * out of the gate's stage after the answer says whether it was a kickback. Undefined where the log
+ * has no such edge: a gate a stage asked for in the middle of its work, a task that was cancelled
+ * before it went on, a log from before the answer was recorded.
+ */
+export function answerDirection(
+  events: readonly DirectionEvent[],
+  gate: { id: string; stage: string; gate: string },
+): AnswerDirection | undefined {
+  const answered = events.find(
+    (event) =>
+      event.type === "gate.answered" && event.payload.gateId === gate.id,
+  );
+  if (answered === undefined) return undefined;
+  const after = `${gate.stage}/${gate.gate}`;
+  for (const event of events) {
+    if (event.type !== "edge.chosen" || event.seq < answered.seq) continue;
+    const { from, afterGates, kickback } = event.payload;
+    if (from !== gate.stage) continue;
+    // The first edge out of the stage is the answer's, if it says it follows this gate.
+    if (afterGates?.includes(after) !== true) return undefined;
+    return kickback ? "back" : "on";
+  }
+  return undefined;
 }
