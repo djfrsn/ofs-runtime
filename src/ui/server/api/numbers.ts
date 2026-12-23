@@ -121,6 +121,35 @@ function rangeViewOf(
   return rangeView;
 }
 
+/** The period before, for the comparison beside each number: one more pass over what is folded. */
+function previousOf(
+  tasks: TaskNumbers[],
+  kind: RangeKind,
+  now: number,
+  offsetMinutes: number,
+): NumbersResponse["previous"] {
+  const before = previousRangeOf(kind, now, offsetMinutes);
+  if (before === undefined) return undefined;
+  const previous = numbersReport(tasks, { range: before });
+  return {
+    from: new Date(before.from).toISOString(),
+    to: new Date(before.to - 1).toISOString(),
+    tasks: previous.tasks,
+    total: previous.total,
+    denials: previous.denials,
+  };
+}
+
+/** The tasks of the factory asked for, or of every factory. */
+function scopeOf(ctx: UiContext, factoryId: string | null): TaskNumbers[] {
+  const scope: TaskNumbers[] = [];
+  for (const entry of ctx.home.factories()) {
+    if (factoryId !== null && entry.id !== factoryId) continue;
+    for (const task of ctx.numbers(entry).tasks.values()) scope.push(task);
+  }
+  return scope;
+}
+
 function numbers(ctx: UiContext, url: URL): NumbersResponse {
   const kind = rangeParam(url);
   const split = splitParam(url);
@@ -128,11 +157,7 @@ function numbers(ctx: UiContext, url: URL): NumbersResponse {
   const now = ctx.now();
   const range = rangeOf(kind, now, ctx.offsetMinutes());
 
-  const scope: TaskNumbers[] = [];
-  for (const entry of ctx.home.factories()) {
-    if (factoryId !== null && entry.id !== factoryId) continue;
-    for (const task of ctx.numbers(entry).tasks.values()) scope.push(task);
-  }
+  const scope = scopeOf(ctx, factoryId);
   // Narrowed to one worker's tasks, everything below is of those: the period before as well.
   const worker = url.searchParams.get("worker") ?? "";
   const tasks =
@@ -154,18 +179,8 @@ function numbers(ctx: UiContext, url: URL): NumbersResponse {
     workers: workersOf(scope),
   };
   if (worker !== "") response.worker = worker;
-  // The period before, for the comparison beside each number: one more pass over what is folded.
-  const before = previousRangeOf(kind, now, ctx.offsetMinutes());
-  if (before !== undefined) {
-    const previous = numbersReport(tasks, { range: before });
-    response.previous = {
-      from: new Date(before.from).toISOString(),
-      to: new Date(before.to - 1).toISOString(),
-      tasks: previous.tasks,
-      total: previous.total,
-      denials: previous.denials,
-    };
-  }
+  const previous = previousOf(tasks, kind, now, ctx.offsetMinutes());
+  if (previous !== undefined) response.previous = previous;
   const span = finishedSpan(tasks);
   if (span !== undefined) response.finished = span;
   if (report.tasks === 0) {

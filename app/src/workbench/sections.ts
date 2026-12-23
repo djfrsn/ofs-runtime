@@ -133,6 +133,8 @@ export const SECTIONS: readonly BenchSection[] = [
     id: "metrics-parts",
     title: "Metrics: cards, bars, filters",
     states: METRICS_PARTS_STATES,
+    // Cards of a page: none of them stands in a card.
+    on: ["window"],
   },
   // Not a component: views as data, each drawn from its file.
   { id: "views", title: "Views", states: VIEW_STATES, on: ["window"] },

@@ -7,7 +7,7 @@ import { withImprovement } from "./sections-improvement.js";
 
 const PARTS = {
   id: "metrics-parts",
-  surfaces: ["window", "card"],
+  surfaces: ["window"],
   states: [
     "Kpi, a change for the better and for the worse",
     "Kpi, loading, not recorded and long",
@@ -48,14 +48,10 @@ const PAGE = {
 
 /**
  * The sections with those of the pages: the parts of Metrics before the views, as the workbench
- * lists them, and the pages in the order of `pages/benches.ts`, Metrics before Self-improvement.
+ * lists them, and the pages by their ids in order, as the workbench lists them: Metrics after Self-improvement.
  */
 export function withPages(sections: DrawnSection[]): DrawnSection[] {
   const at = sections.findIndex(({ id }) => id === "views");
-  return withImprovement([
-    ...sections.slice(0, at),
-    PARTS,
-    ...sections.slice(at),
-    PAGE,
-  ]);
+  const parts = [...sections.slice(0, at), PARTS, ...sections.slice(at)];
+  return [...withImprovement(parts), PAGE];
 }

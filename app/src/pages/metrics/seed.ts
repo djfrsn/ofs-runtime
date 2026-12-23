@@ -335,7 +335,8 @@ export const LONG_NAMES = answersOf((range, split) => {
     ...base,
     total: {
       ...base.total,
-      completed: count(1_234_567),
+      // A large number, with few made-up tasks behind it: the list is built when the page loads.
+      completed: of(1_234_567, 1204),
       timeToCompletion: {
         median: of(987_654_321, 39),
         p90: of(9_876_543_210, 39),
