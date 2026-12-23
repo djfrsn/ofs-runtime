@@ -152,16 +152,19 @@ import {
   type TurnCutPayload,
 } from "./events.js";
 import { BlueprintIndex } from "./graph.js";
-import { rootRunId } from "./ids.js";
+import { rootRunId, visitSessionKey, workerSessionKey } from "./ids.js";
+import { pendingMessages } from "./message-log.js";
 import type { Frame, GateAnswer, Phase, Position } from "./position.js";
 import {
   afterGatePrompt,
   edgePrompt,
   gateDecisionPrompt,
+  messageTurnPrompt,
   replayContext,
   retryPrompt,
   stageProtocol,
   stagePrompt,
+  withMessages,
 } from "./prompts.js";
 import {
   acceptReviewOutputs,
@@ -463,6 +466,12 @@ interface Rejection {
   details?: string | undefined;
   events: NewEvent[];
   turn?: NewTurn | undefined;
+}
+
+/** What a stage visit has done when the runtime looks for a message before accepting its result. */
+interface MessageLook extends Omit<Rejection, "reason" | "details"> {
+  /** What else the agent has to know of its last turn. */
+  note?: string | undefined;
 }
 
 /** The outputs a stage's visit ended with, accepted, and the events that led to them. */
@@ -2049,10 +2058,8 @@ export class Executor {
     const refused = { phase, stage, settings, events: asked.events };
     const reject = (reason: string): Commit | Promise<Commit> =>
       this.refuse(rs, pos, { ...refused, reason, turn: asked.turn });
-    // A review, a delivery or a read-only stage that changed files is rejected like a failed
-    // check; its changes were undone (decisions 285 to 287).
-    if (asked.undone !== undefined)
-      return reject(stageUndoneReason(settings, asked.undone));
+    const unread = this.unreadResult(rs, pos, { ...refused, ...asked });
+    if (unread !== undefined) return unread;
     const parsed = parseStageReply(asked.result.text);
     if (!parsed.ok) return reject(parsed.error);
 
@@ -2117,6 +2124,74 @@ export class Executor {
       events: turnEvents,
     });
     return { ...done, turn: asked.turn };
+  }
+
+  /**
+   * What follows a stage turn whose result is not even read: a person wrote during it, and is
+   * heard first, or it changed files it may not change. Undefined when the result is to be read.
+   */
+  private unreadResult(
+    rs: RunState,
+    pos: Position,
+    asked: Omit<MessageLook, "note"> & Pick<AskedTurn, "undone">,
+  ): Commit | Promise<Commit> | undefined {
+    const { phase, stage, settings, events, turn, undone } = asked;
+    const ended = { phase, stage, settings, events, turn };
+    if (undone === undefined) return this.messageTurn(rs, pos, ended);
+    // A review, a delivery or a read-only stage that changed files is rejected like a failed
+    // check; its changes were undone (decisions 285 to 287).
+    const reason = stageUndoneReason(settings, undone);
+    return (
+      this.messageTurn(rs, pos, { ...ended, note: reason }) ??
+      this.refuse(rs, pos, { ...ended, reason })
+    );
+  }
+
+  /**
+   * One more turn in the same visit when a person wrote to the stage's worker and its result is
+   * not accepted yet; undefined when no message waits. It uses no attempt, and `turn` puts the
+   * words in front of its prompt. A visit in which no agent took a turn (a review the risk tier
+   * skipped, a delivery that keeps its words) gets none: the message waits for the worker's next.
+   */
+  private messageTurn(
+    rs: RunState,
+    pos: Position,
+    look: MessageLook,
+  ): Commit | undefined {
+    const { phase, stage, settings, events, turn } = look;
+    const taskId = rs.task.id;
+    const waiting = pendingMessages(this.store, taskId, stage.worker, events);
+    if (waiting.length === 0) return undefined;
+    const tookTurn = () =>
+      this.store
+        .eventsOf(taskId, ["turn.completed"])
+        .some(
+          (e) =>
+            e.payload.kind === "stage" &&
+            e.stage === stage.name &&
+            e.payload.visit === phase.visit,
+        );
+    if (turn === undefined && !tookTurn()) return undefined;
+    const prompt = messageTurnPrompt({
+      stage,
+      note: look.note,
+      outputSchema: settings.outputSchema,
+      requestable: stage.gates.filter((g) => !phase.requested.includes(g.name)),
+    });
+    const commit: Commit = {
+      step: "message",
+      position: withPhase(pos, {
+        kind: "turn",
+        stage: stage.name,
+        visit: phase.visit,
+        attempt: phase.attempt,
+        requested: phase.requested,
+        followUp: this.store.putText(prompt),
+      }),
+      events,
+    };
+    if (turn) commit.turn = turn;
+    return commit;
   }
 
   /** Why a proposing stage's list is not one the task can take (`proposal.ts`); else undefined. */
@@ -2776,6 +2851,10 @@ export class Executor {
   ): Promise<Commit> {
     const stage = this.leaf(phase.stage);
     const settings = this.settings(stage);
+    const look = { phase, stage, settings };
+    // Before a check runs on work a person's message may change.
+    const again = this.messageTurn(rs, pos, { ...look, events: [] });
+    if (again !== undefined) return again;
     const check = settings.checks[phase.index];
     if (!check)
       return this.completeStage(rs, pos, {
@@ -2845,6 +2924,9 @@ export class Executor {
         events: [ran],
       };
     }
+    // Written while the last check ran: the last look before the result is accepted.
+    const written = this.messageTurn(rs, pos, { ...look, events: [ran] });
+    if (written !== undefined) return written;
     return this.completeStage(rs, pos, {
       stage,
       visit: phase.visit,
@@ -3367,7 +3449,13 @@ export class Executor {
     return request;
   }
 
-  private async turn(rs: RunState, ask: TurnAsk): Promise<AskedTurn> {
+  private async turn(rs: RunState, asking: TurnAsk): Promise<AskedTurn> {
+    // What a person wrote to this worker since its last prompt goes in front of this one. It
+    // counts as delivered with the step's commit: a turn that is asked again carries it again.
+    const { id } = asking.worker;
+    const messages = pendingMessages(this.store, rs.task.id, id);
+    const words = messages.map((m) => m.payload.text);
+    const ask = { ...asking, prompt: withMessages(words, asking.prompt) };
     const { kind, sessionKey, prompt, context, meta } = ask;
     const cleanMeta: TurnRequest["meta"] = defined(meta);
     const earlier = this.store.turns(rs.task.id, sessionKey);
@@ -3467,6 +3555,10 @@ export class Executor {
       ...toolTime(result.toolCalls),
     });
     events.push(newEvent("turn.completed", completed, ctx));
+    if (messages.length > 0) {
+      const delivered = { messages: messages.map((m) => m.id), sessionKey };
+      events.push(newEvent("message.delivered", delivered, ctx));
+    }
     events.push(...permissionEvents(result, ctx));
     return { result, turn, events, undone };
   }
@@ -3525,7 +3617,7 @@ export class Executor {
 
   /** One conversation per task and worker. */
   private workerKey(taskId: string, worker: string): string {
-    return `${taskId}:${worker}`;
+    return workerSessionKey(taskId, worker);
   }
 
   /** `x-ofs.session: fresh` gives each visit of the stage its own conversation. */
@@ -3535,10 +3627,9 @@ export class Executor {
     visit: number,
     settings: StageSettings,
   ): string {
-    const base = this.workerKey(taskId, stage.worker);
     return settings.session === "fresh"
-      ? `${base}:${stage.name}@${visit}`
-      : base;
+      ? visitSessionKey(taskId, stage.worker, { stage: stage.name, visit })
+      : this.workerKey(taskId, stage.worker);
   }
 
   // -------------------------------------------------------------------------

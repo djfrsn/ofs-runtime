@@ -177,6 +177,8 @@ describe("import graph of the control room", () => {
       "exec/errors: UnknownTaskError",
       "exec/gates: GateAnswerError",
       "exec/interventions: InterventionError",
+      // Dismissing a proposal (`act/improve.ts`): the loop's error, and the one function.
+      "improve/record-write: ImproveError",
       "runtime/api: startTask",
       "runtime/delegate-accept: acceptFactoryChangeAsDelegate",
       "runtime/delegate: DelegateError",
@@ -185,6 +187,7 @@ describe("import graph of the control room", () => {
       "runtime/human: acceptFactoryChange",
       "runtime/human: answerGate",
       "runtime/human: cancelTask",
+      "runtime/human: dismissImprovement",
       "runtime/human: retryTask",
       "runtime/records: LookupError",
       "runtime/resolve: resolveTask",
