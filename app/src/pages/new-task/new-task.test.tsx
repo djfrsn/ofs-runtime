@@ -8,6 +8,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { pageAddress, readAddress } from "../../shell/address.ts";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { repositoryWords } from "./new-task.tsx";
@@ -134,9 +135,10 @@ test("what the control room cannot do yet is drawn off, and does nothing", async
     expect(control.getAttribute("aria-disabled"), name).toBe("true");
     expect(control.closest("a"), name).toBeNull();
   }
-  const before = main().innerHTML;
+  const before = main().textContent;
   for (const name of off) fireEvent.click(button(name));
-  expect(main().innerHTML).toBe(before);
+  expect(main().textContent).toBe(before);
+  expect(screen.queryByRole("dialog")).toBeNull();
   // The button that will start the task is off however much is written.
   expect(button("Start task").getAttribute("aria-disabled")).toBe("true");
 });
@@ -171,4 +173,17 @@ test("while the server does not answer, the frame says so and the page is not dr
   expect(main().textContent).toContain(
     "The control room's server does not answer",
   );
+});
+
+test("the page has an address of its own under its factory", () => {
+  expect(pageAddress("storefront-00000001", "new-task")).toBe(
+    "/storefront-00000001/new-task",
+  );
+  expect(readAddress("/storefront-00000001/new-task")).toEqual({
+    kind: "page",
+    factory: "storefront-00000001",
+    page: "new-task",
+  });
+  // Nothing is deeper than it.
+  expect(readAddress("/storefront-00000001/new-task/t-1").kind).toBe("unknown");
 });

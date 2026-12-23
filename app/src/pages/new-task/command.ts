@@ -62,7 +62,7 @@ const NOT_ONE_LINE = new RegExp(
 export function nameProblem(name: string): string | undefined {
   if (name === "") return undefined;
   if (NOT_ONE_LINE.test(name)) return "A name is one line of plain text.";
-  const { length } = [...name];
+  const { length } = Array.from(name);
   if (length > NAME_MAX)
     return `A name is at most ${NAME_MAX} characters; this one has ${length}.`;
   return undefined;
@@ -84,7 +84,7 @@ export function attachProblem(
 }
 
 /** Each field as it goes into the command: without the space around it. */
-export function trimmed(entered: Entered): Entered {
+function trimmed(entered: Entered): Entered {
   return {
     factory: entered.factory,
     request: entered.request.trim(),
@@ -106,7 +106,7 @@ export function problemsOf(entered: Entered): Problems {
 }
 
 /** The arguments `ofs run` is given, in the order of the command. */
-export function argumentsOf(entered: Entered): string[] {
+function argumentsOf(entered: Entered): string[] {
   const { factory, request, ticket, name, criteria, attach } = trimmed(entered);
   const flags = [
     option("--factory", factory),

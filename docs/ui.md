@@ -50,7 +50,7 @@ top bar that says where you are, whether a runner is alive and whether the page 
 names the task of a gate that opens, or says how many opened together. It changes nothing; to start the
 runner it shows the command.
 
-The first page that is built is the **Dashboard**. From top to bottom it has:
+The first page that is built is the **Dashboard**; [New task](#new-task) is built too. From top to bottom it has:
 
 - **Its title**, with a button **Add a factory** that shows the command to register one.
 - **The runner**: whether one is alive (a green dot with a faint ring while it is), a pip for each slot
@@ -130,6 +130,60 @@ Four things of the design are not there, or not as the design has them:
   overview says how many tasks of each factory wait to be run again (`waiting_retry`), which is what
   holds no slot, and not what each waits for. The line says that, and is absent when there are none.
 - A link from each count of a factory's card to its tasks in that state. The Tasks page is not built.
+
+### New task
+
+**New task** (`/<factory>/new-task`) is where a person writes what a task of that factory should do.
+The control room starts nothing yet, so what comes of the page is the command to copy: `ofs run`
+with what was entered, written again at every keystroke. It asks the server for nothing of its own;
+the repository in its box is from the overview the frame already has.
+
+In the middle of the page, under the title "Start a new factory task", stands a box for the
+request, and under it a row of small controls:
+
+- **+** attaches a document. A page cannot learn where a file a person chooses is on the disk, so
+  the path is typed, as the terminal would find it. Only `.html`, `.htm`, `.md` and `.txt` are
+  taken, as `--attach` takes them, and each path once. An attached file is a mark over the text of
+  the request, with a cross that takes it away.
+- At the end, "Runs on this machine", and the button that will start the task.
+
+Under the box are three fields the design does not have, each a flag of `ofs run`: **Ticket**
+(`--ticket`), **Name** (`--name`) and **Criteria file** (`--criteria`, a path, typed for the same
+reason). A key or a name that `ofs run` would refuse is marked where it is typed, in the runtime's own
+rules ([`cli.md`](cli.md)); the page cannot know whether a file exists. Under the fields is the
+command, with a button that copies it. While there is no request, or a field is marked, there is no
+command, and a line says what is missing.
+
+The command names the factory by its id (`--factory`), and leaves out every flag whose field is
+empty. Each argument is quoted for a POSIX shell (sh, bash, zsh): a plain word stands as it is, and
+anything else in single quotes, so nothing in a request is expanded or run. A value that begins
+with a dash is joined to its flag (`--name='-x'`), and a request that begins with one stands last,
+after `--`. The space around a field is left out. The flags the design shows nothing for
+(`--stage`, `--risk`, `--effort`, `--onto`, `--detach`, `--json`) are not on the page: add them to
+the command by hand.
+
+At 1332 pixels wide the title is 120 under the top bar, the box is 680 wide and 144 high in the
+middle of the page area, its controls are 32 high, the suggestions are 16 under it and 32 high, and
+the drawing of a factory, 416 by 240, stands on the foot of the window. Nothing scrolls until the
+command is longer than a line or two.
+
+Drawn where the design has it, switched off, with the tooltip "Not built yet":
+
+| Control | Where | What it will do |
+| --- | --- | --- |
+| **Start task** (the arrow) | The end of the box | Start the task from the page. It is off however much is written; the command under the fields is what starts the task |
+| **Templates** (the T) | The row of controls | List the factory's templates. A factory has no templates, and `ofs run` no flag for one |
+| **Fix a bug**, **Add a setting**, **Write docs** | Under the box | The design's examples of a template: none of them exists in any factory |
+| The repository | The row of controls | Choose the repository the task works on. `ofs run` has no flag for it. It shows the factory's first repository and how many more there are, "not known" when the factory names none, and "loading" until the server has answered |
+
+Not there, or not as the design has it:
+
+- The list of templates that opens from the T, and the mark "Template: …" in the box: with no
+  templates there is nothing to open or to mark. The mark's look is the one an attached file has.
+- A plan by the foreman before the task starts. The runtime has none.
+- The **+** opens a place to type a path and not the system's file chooser.
+- A factory that cannot run, or whose files do not validate, has the same page: `ofs run` refuses
+  such a factory itself, with the reason.
 
 The other pages are not built yet: each says where `ofs ui` has what will be there, and Settings, which
 `ofs ui` does not have, that a factory's settings are in its files.
