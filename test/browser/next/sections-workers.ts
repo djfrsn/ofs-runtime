@@ -40,6 +40,7 @@ const PAGE: DrawnSection = {
     "One worker, its file",
     "One worker, its tasks",
     "A worker whose file has a warning",
+    "A worker none of whose tasks was completed with a cost",
     "A shared worker, which has no file here",
     "A worker on no stage, whose file is not shown",
     "One worker, long names",
