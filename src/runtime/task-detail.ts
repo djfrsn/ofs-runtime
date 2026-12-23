@@ -10,8 +10,10 @@ import {
   CRITERIA_EVENTS,
   criteriaHistory,
   criteriaInForce,
+  criteriaProposal,
   gateAnswerActor,
   type CriteriaChange,
+  type CriteriaProposal,
   type CriterionHistory,
 } from "../exec/answerer.js";
 import type { TaskCriterion } from "../exec/events.js";
@@ -87,9 +89,16 @@ export interface TaskDetail extends TaskSummary {
   criteriaChange?: CriteriaChange;
   /**
    * Every criterion the task has had, removed ones too, with when, at which gate and by whom
-   * each was added, changed or removed. Absent while no answer changed the criteria.
+   * each was proposed, approved, added, changed or removed. Absent while no answer changed the
+   * criteria and none were proposed.
    */
   criteriaHistory?: CriterionHistory[];
+  /**
+   * The latest list of criteria a worker proposed for the task (docs/review.md): the list, who
+   * proposed it (role or worker, adapter, model), the gate that approves it and whether it still
+   * waits there. Absent for a task nothing was proposed for.
+   */
+  criteriaProposal?: CriteriaProposal & { waiting: boolean };
   /** The task's workspace folder. */
   workspace: string;
   /** The task's git worktrees: repository, branch, worktree path, base and head commits. */
@@ -239,10 +248,11 @@ export function taskDetail(
   const criteriaEvents = store.eventsOf(task.id, CRITERIA_EVENTS);
   const { criteria, change } = criteriaInForce(criteriaEvents);
   if (criteria.length > 0) detail.criteria = criteria;
-  if (change !== undefined) {
-    detail.criteriaChange = change;
+  const proposal = criteriaProposal(criteriaEvents);
+  if (change !== undefined) detail.criteriaChange = change;
+  if (proposal !== undefined) detail.criteriaProposal = proposal;
+  if (change !== undefined || proposal !== undefined)
     detail.criteriaHistory = criteriaHistory(criteriaEvents);
-  }
   if (options.reportedEffort !== false)
     detail.reportedEffort = turnEfforts(
       store.eventsOf(task.id, ["turn.completed"]),

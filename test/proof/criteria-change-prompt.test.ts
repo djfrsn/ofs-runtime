@@ -54,6 +54,21 @@ function replacing(events: OfsEvent[]): OfsEvent {
   };
 }
 
+describe("the prompt of a plan stage", () => {
+  it("names no earlier plan when criteria were approved before the first one", async () => {
+    const h = setup(PLAN);
+    const { events } = await runTask(h);
+    const plan = BlueprintIndex.of(h.factory).stage("plan");
+    // Criteria put in force by an answer (an approved proposal, docs/review.md), and no plan yet.
+    const approved = [replacing(events)];
+    const first = proofPrompt(h.factory, plan, () => approved);
+    expect(first).not.toContain("no longer stands");
+    // After a plan, the same answer does make that plan stale.
+    const stale = proofPrompt(h.factory, plan, () => [...events, ...approved]);
+    expect(stale).toContain("no longer stands");
+  });
+});
+
 describe("the proof part of an evidence stage's prompt", () => {
   it("says that the plan is older than the criteria in force, and what still runs", async () => {
     const { events, prompt } = await proven();

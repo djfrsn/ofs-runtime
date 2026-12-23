@@ -17,6 +17,7 @@ import {
   criteriaChangeText,
   criteriaHistory,
   criteriaInForce,
+  criteriaOnTable,
   type CriteriaInForce,
 } from "./answerer.js";
 import type { CriterionOp, TaskCriterion } from "./events.js";
@@ -105,6 +106,19 @@ function criteriaRequired(factory: Pick<EffectiveFactory, "ext">): boolean {
   return isObject(request) && request["criteria"] === "required";
 }
 
+/** The factory's own limit of a task's criteria (`x-ofs.request.maxCriteria`); undefined unless set. */
+function declaredLimit(ext: EffectiveFactory["ext"]): number | undefined {
+  const x = ext["x-ofs"];
+  const request = isObject(x) ? x["request"] : undefined;
+  const max = isObject(request) ? request["maxCriteria"] : undefined;
+  return Number.isInteger(max) ? Number(max) : undefined;
+}
+
+/** The most criteria a task of this factory may have: the factory's limit, else the runtime's. */
+export function criteriaLimit(ext: EffectiveFactory["ext"]): number {
+  return Math.min(declaredLimit(ext) ?? MAX_CRITERIA, MAX_CRITERIA);
+}
+
 /**
  * Why a task of this factory may not have `count` criteria in force: the factory sets a limit
  * below it (`x-ofs.request.maxCriteria`, off unless set). Undefined otherwise.
@@ -113,10 +127,8 @@ export function overCriteriaLimit(
   ext: EffectiveFactory["ext"],
   count: number,
 ): string | undefined {
-  const x = ext["x-ofs"];
-  const request = isObject(x) ? x["request"] : undefined;
-  const max = isObject(request) ? request["maxCriteria"] : undefined;
-  if (!Number.isInteger(max) || count <= Number(max)) return undefined;
+  const max = declaredLimit(ext);
+  if (max === undefined || count <= max) return undefined;
   return `${count} acceptance criteria are more than a task of this factory may have (x-ofs.request.maxCriteria: ${Number(max)} in its factory.yaml): give at most ${Number(max)}, or split the work into more tasks`;
 }
 
@@ -189,7 +201,8 @@ function highestNumber(events: Parameters<typeof criteriaHistory>[0]): number {
  * A list given whole at a gate (`ofs answer --criteria`), as the answer records it: the list with
  * the ids it has in this task, and the changes that lead to it from the list in force.
  *
- * A given text that equals one in force keeps that criterion's id (equal texts pair up in
+ * The list in force is the one an answer changes: a proposal that waits at its gate, else the
+ * criteria in force (`criteriaOnTable`). A given text that equals one in force keeps that criterion's id (equal texts pair up in
  * order, first with first). Any other is new and takes the number after the highest the task's
  * log has used, so no id is given twice. A criterion in force that no given text equals is
  * removed. The order is the given one. `events` are the task's `CRITERIA_EVENTS`.
@@ -198,7 +211,7 @@ export function criteriaAfter(
   events: Parameters<typeof criteriaHistory>[0],
   given: readonly TaskCriterion[],
 ): CriteriaAfter {
-  const before = criteriaInForce(events).criteria;
+  const before = criteriaOnTable(events);
   const left = [...before];
   let last = highestNumber(events);
   const added: CriterionOp[] = [];
@@ -226,7 +239,7 @@ export function criteriaEdited(
   events: Parameters<typeof criteriaHistory>[0],
   edits: readonly CriterionEdit[],
 ): CriteriaAfter | { problem: string } {
-  const before = criteriaInForce(events).criteria;
+  const before = criteriaOnTable(events);
   const criteria = [...before];
   const ops: CriterionOp[] = [];
   const named = new Set<string>();

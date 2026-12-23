@@ -45,8 +45,7 @@ import type {
   WorkspacePreparedPayload,
 } from "./event-payloads.js";
 
-// The pieces the payloads below are built from live next door, and every reader of the log takes
-// them from here.
+// The pieces the payloads below are built from live next door; every reader takes them from here.
 export * from "./event-payloads.js";
 
 /**

@@ -408,7 +408,11 @@ $ ofs run "Add greet to src/greet.js" --criteria criteria.txt
 A factory can **require** them: with `x-ofs.request.criteria: required` in its `factory.yaml`, a
 request without criteria is refused before the task exists (exit 2), in the same words for
 `ofs run` and for the MCP tool `start_task`, naming the setting and `--criteria`
-(decision 419). A factory can also **limit** them: `x-ofs.request.maxCriteria: <n>` (1 to 50, off
+(decision 419). Or it can have them **proposed**: with `x-ofs.request.criteria: proposed`, a
+request without criteria starts at the factory's proposing stage, where its foreman proposes
+them and a person approves or changes them at a gate before any work starts
+([`review.md`](review.md#criteria-the-factory-proposes)); `--stage` naming another stage is then
+refused (exit 2) for a request without criteria. A factory can also **limit** them: `x-ofs.request.maxCriteria: <n>` (1 to 50, off
 unless set) refuses a request with more than `n` criteria in the same way, and an answer at a
 gate that would leave the task with more (`ofs answer --criteria`, `--add-criterion`), with
 nothing logged. The message names the setting and says to split the work. A long list of
@@ -873,7 +877,8 @@ its last review did to single criteria ("`AC1` removed; `AC2` changed; `AC3` add
 beside `criteria` ([`mcp.md`](mcp.md)).
 
 `ofs show` prints, under the criteria in force, a line for each criterion an answer added,
-changed or removed, with the gate, the answerer and the time (`criteria changes:`). With
+changed or removed, with the gate, the answerer and the time (`criteria changes:`), and for a
+criterion the factory proposed, who proposed it and who approved it. With
 `--json` the field `criteriaHistory` holds every criterion the task has had, removed ones too,
 each with its steps (`what`: `added`, `changed` or `removed`; `text`, `at`, `by`, `gate`). The
 field is absent while no answer changed the criteria. It is read from the task's log alone
@@ -892,6 +897,13 @@ follows an edge ([`execution.md`](execution.md)) to a stage the task has already
 the gate declares as a rework (`x-ofs.rework`, [`execution.md`](execution.md#gates)), wherever
 its edge leads. The
 answer is refused (exit 2), the gate stays open and nothing is logged:
+
+One other answer takes criteria: the one that **approves criteria the factory proposed**
+([`review.md`](review.md#criteria-the-factory-proposes)). At that gate the approving answer with
+no flag puts the proposed list in force as it is, and with `--criteria` or the single flags it
+puts the changed list in force; the ids are those of the proposal. An answer that does not
+approve is refused with criteria, and an approval is refused while nothing is proposed and the
+answer gives none.
 
 - with any other choice, or none; the message names the choices of the gate that do send it back;
 - with a choice whose edge leads to a stage the task has not been in yet. That includes a

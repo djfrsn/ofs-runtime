@@ -330,6 +330,9 @@ export function criteriaSincePlan(
   events: readonly LooseEvent[],
 ): Pick<ProofSummary, "criteria" | "criteriaChange"> | undefined {
   const plan = events.findLastIndex((e) => e.type === "proof.plan.recorded");
+  // Without a plan nothing is older than the criteria: an answer before the first plan (one
+  // that approved proposed criteria, say) is what that plan is made from.
+  if (plan < 0) return undefined;
   const { criteria, change } = criteriaInForce(events.slice(plan + 1));
   if (change === undefined) return undefined;
   return {
@@ -338,7 +341,7 @@ export function criteriaSincePlan(
       ...c,
       type: null,
       status: "unproven",
-      reason: `the criteria were changed at gate ${change.gate} after the proof plan was recorded, and the plan has no proof for them`,
+      reason: `the criteria were ${change.gate === undefined ? "proposed" : `changed at gate ${change.gate}`} after the proof plan was recorded, and the plan has no proof for them`,
     })),
   };
 }
