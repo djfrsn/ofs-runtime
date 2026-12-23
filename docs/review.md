@@ -161,7 +161,9 @@ worker must have a role. The runtime then:
     criteria replaced since. They also stand in place of a proof plan recorded before that
     answer. The plan itself stays what a person approved: a stage that collects evidence still
     proves it, and the runtime shows the new criteria as unproven until a new plan is
-    recorded;
+    recorded. That stage's worker is told so in the "Proof" part of its prompt: the plan was approved before the criteria were changed (gate, answerer,
+    time), its criteria are the earlier ones, its proofs still run and still reject, and the
+    list in force is what the review judges ([`proof.md`](proof.md));
   - the change. In the first review: the diff of the task's committed changes (`base..HEAD` of
     each repository), cut at `maxDiffBytes` (default 60000) on a whole line, with a note and the
     full list of changed files when cut. **From the second review on, the repair first**
