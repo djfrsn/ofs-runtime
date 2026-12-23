@@ -9,6 +9,7 @@ import type {
   Scope,
   Stage,
 } from "../model/types.js";
+import { checkAutonomySettings } from "../autonomy/check.js";
 import { diag } from "../load/codes.js";
 import { isString, pointer } from "../load/json.js";
 import { checkTurnSettings } from "../load/turn-settings.js";
@@ -473,5 +474,6 @@ export function checkEffective(effective: EffectiveFactory): Diagnostic[] {
     ...checkProofSettings(effective),
     ...checkProposalSettings(effective),
     ...checkTurnSettings(effective),
+    ...checkAutonomySettings(effective),
   ];
 }

@@ -212,6 +212,15 @@ describe("numbers: unit", () => {
       completed("2026-03-01T10:10:00Z", "t-1:score:x"),
     ]);
     expect(other.openTurn?.sessionKey).toBe("t-1:implementer");
+    // A judge turn of a gate's policy that failed has a vote and no turn.completed.
+    const voted = taskFacts("t-1", [
+      ev("task.created", "2026-03-01T10:00:00Z"),
+      started("2026-03-01T10:00:05Z", "t-1:autonomy:p:1"),
+      ev("autonomy.voted", "2026-03-01T10:01:00Z", {
+        payload: { sessionKey: "t-1:autonomy:p:1" },
+      }),
+    ]);
+    expect(voted.openTurn).toBeUndefined();
     // A turn that died, then a turn of another conversation that answered (a retry on another
     // worker): nothing is in flight. The dead one must not come back as "running" for ever — a
     // task's turns are asked one at a time, so an older announcement is never one still running.

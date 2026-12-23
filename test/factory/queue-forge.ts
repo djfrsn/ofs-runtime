@@ -59,8 +59,13 @@ export interface PullIs {
   head?: string;
   /** Its newest commit is a merge (of the target, by a delivery that took it in). */
   merge?: boolean;
-  /** The head of the target branch, and the commit the pull request merged as. */
+  /**
+   * The head of the target branch when the pull request's branch was last pushed, and the
+   * commit the pull request merged as.
+   */
   base?: string;
+  /** The head of the target branch now; `base` when the target has not moved since. */
+  target?: string;
   commit?: string;
   /** Answer with this once (`GhReply.once`). */
   once?: boolean;
@@ -75,6 +80,7 @@ export function pull(is: PullIs = {}): GhReply {
       mergeable: is.mergeable ?? "MERGEABLE",
       baseRefName: "main",
       baseRefOid: is.base ?? "b".repeat(40),
+      baseRef: { target: { oid: is.target ?? is.base ?? "b".repeat(40) } },
       headRefOid: is.head ?? HEAD,
       mergeCommit: is.commit === undefined ? null : { oid: is.commit },
       mergeQueue: is.queue === false ? null : { id: "MQ_1" },

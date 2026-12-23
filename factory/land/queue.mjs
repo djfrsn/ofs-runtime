@@ -58,7 +58,8 @@ const FAILED = new Set([
  */
 export const READ =
   "query($url: URI!) { resource(url: $url) { ... on PullRequest { " +
-  "id state mergeable baseRefName baseRefOid headRefOid mergeCommit { oid } " +
+  "id state mergeable baseRefName baseRefOid baseRef { target { oid } } headRefOid " +
+  "mergeCommit { oid } " +
   "mergeQueue { id } mergeQueueEntry { state } " +
   "commits(last: 1) { nodes { commit { parents { totalCount } statusCheckRollup { state " +
   "contexts(first: 100) { nodes { __typename ... on CheckRun { name conclusion } " +
@@ -350,11 +351,15 @@ function step(env) {
 
   const base = pull.baseRefName;
   if (pull.mergeable === "CONFLICTING") {
-    if (holds(pull.baseRefOid))
+    // The target as it is now. `baseRefOid` is the target when the branch was last pushed: a
+    // branch that took that in still conflicts with what has merged since, and would wait here
+    // for a forge that has nothing more to read.
+    const target = pull.baseRef?.target?.oid ?? pull.baseRefOid;
+    if (holds(target))
       return { waiting: `landing: took in ${base}, the forge is reading the branch again` };
     return {
       result: "behind",
-      reason: `${url} conflicts with ${base} at ${plain(pull.baseRefOid, 64)}`,
+      reason: `${url} conflicts with ${base} at ${plain(target, 64)}`,
     };
   }
   if (pull.mergeable !== "MERGEABLE")
