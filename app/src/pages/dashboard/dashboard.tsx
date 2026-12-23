@@ -3,6 +3,7 @@
  * doing. It reads and changes nothing. Where a person would act it shows the command, or a button
  * that is off until the control room can do it.
  */
+import { FactorySummaryPlace } from "../../contributions/places.tsx";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useMemo } from "react";
 import { Button } from "../../kit/button.tsx";
@@ -228,6 +229,11 @@ export const Action = () => (
   </Popover>
 );
 
+/** In the line of a factory's costs, so the card is no higher for it: what each plugin's view of the factory says. */
+const summaryOf = (factory: string) => (
+  <FactorySummaryPlace factory={factory} />
+);
+
 export function Page() {
   const { ask } = useServices();
   const { data: known, isError, dataUpdatedAt } = useQuery(dashboardQuery(ask));
@@ -271,7 +277,11 @@ export function Page() {
           }
         >
           <Awaited loading={loading} label="Loading the factories">
-            <FactoryCards data={data} hold={hold} />
+            <FactoryCards
+              data={data}
+              hold={hold}
+              {...(!loading && { under: summaryOf })}
+            />
           </Awaited>
         </Section>
       </Stack>

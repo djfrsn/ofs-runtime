@@ -216,9 +216,20 @@ function movePaths(template: string, dir: string, layout: Layout): void {
   }
   // Indexed paths still name the original factory folders until this pass is complete.
   repath(template, root, swaps);
-  for (const [oldId, id] of swaps.slice(1))
+  for (const [oldId, id] of swaps.slice(1)) {
     renameSync(join(home, "factories", oldId), join(home, "factories", id));
+    // A plugin's binding and its last start are files named by the factory's id.
+    for (const area of ["enabled", "runs"])
+      for (const plugin of namesIn(join(home, "plugins", area))) {
+        const folder = join(home, "plugins", area, plugin);
+        if (existsSync(join(folder, `${oldId}.json`)))
+          renameSync(join(folder, `${oldId}.json`), join(folder, `${id}.json`));
+      }
+  }
 }
+
+const namesIn = (folder: string): string[] =>
+  existsSync(folder) ? readdirSync(folder) : [];
 
 /** A fixture home of its own, made by copying the run's template. */
 export async function copyFixture(

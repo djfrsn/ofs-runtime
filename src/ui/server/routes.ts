@@ -21,6 +21,7 @@ import { routes as doctorRoutes } from "./api/doctor.js";
 import { routes as evidenceRoutes } from "./api/evidence.js";
 import { routes as courseRoutes } from "./api/course.js";
 import { routes as visitRoutes } from "./api/visit.js";
+import { routes as contributionRoutes } from "./api/contributions.js";
 import { routes as automationsRoutes } from "./api/automations.js";
 
 interface RouteRequest {
@@ -64,6 +65,7 @@ const ROUTES: readonly Route[] = [
   ...evidenceRoutes,
   ...courseRoutes,
   ...visitRoutes,
+  ...contributionRoutes,
   ...automationsRoutes,
 ];
 

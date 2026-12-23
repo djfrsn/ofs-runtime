@@ -285,7 +285,7 @@ function Whole(props: {
   readonly now: string;
 }) {
   const { task, blueprint, course, evidence, now } = props;
-  const views = taskViews();
+  const views = taskViews(task);
   const shown = useViews(task, evidence, now);
   const queued = task.status === "queued";
   const ended = task.status === "failed" || task.status === "cancelled";

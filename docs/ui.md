@@ -1141,6 +1141,36 @@ role to its task and gate ids. Counts, costs and texts are the same on every run
 SHAs differ. The fixture's clock ends on 2026-03-08; ages on the page are measured against the real
 clock unless a test passes the fixture's.
 
+The first factory also has **plugins**, five synthetic ones written to the raw protocol and run
+through the host's own delivery (`src/ui/fixture/plugins.ts`), one for each state a page must draw:
+`example.checks` works and adds to every place (a view of each task with a summary, a view of the
+factory, a page of its own, observations, one of them holding the same markup), and one event was
+skipped for it; `example.quiet` is enabled for `docs-site` alone and answers nothing;
+`example.broken` supplied a view the control room refuses; the deliveries of `example.slow` failed
+until it was paused, so one of its views is stale and its page was never supplied; and
+`example.gone` was uninstalled with its records kept. `fixture.json` names them under `plugins`.
+
+### What a plugin adds to a page's load
+
+Measured on the fixture home on 2026-12-23, against the same home with its plugins taken away
+(`ofs ui --next` on the loopback, Chrome, the median of seven loads of each page; the machine was
+busy, with a load of 36, so the times say only that the difference is within their noise):
+
+| | Without a plugin | With the fixture's plugins |
+| --- | --- | --- |
+| `GET /api/contributions?factory=…`, the list | 208 bytes, 2 to 4 ms | 4,516 bytes, 3 to 9 ms |
+| …`&task=<id>` / `&summaries=tasks` / `&bodies=factory` / `&bodies=page` | not asked | 1,464 / 2,411 / 1,803 / 3,029 bytes, 3 to 9 ms each |
+| Dashboard (three factories) | 3 requests more than before, 624 bytes; no code | the same 3 requests, 8.4 KB (4,516 bytes for the factory with plugins; the others list the machine's plugins); no code |
+| Tasks | 1 request more, 208 bytes; no code | 2 requests, 6.9 KB; no code |
+| A task's page | 1 request more, 208 bytes; no code | 2 requests, 6.0 KB, and the renderer: 522 KB of JavaScript in 7 files |
+| Factory settings, Integrations | 1 request more, 208 bytes; no code | 2 requests, 6.3 KB, and the renderer |
+| Time until the network is idle | 772 to 830 ms | 807 to 1,059 ms |
+
+Sizes are of what is sent: this server compresses nothing. Each request is made a second time when
+the live stream opens, as every read of a page is. The renderer is what `/workbench?section=views`
+loads too: the schema, the table, the chart and the timeline; it is loaded once, by the first place
+that has a view's body to draw, and a view's one line and a task's chip need none of it.
+
 ## Browser tests
 
 ```sh

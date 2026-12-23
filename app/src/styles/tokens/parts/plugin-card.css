@@ -1,0 +1,14 @@
+/* Layer 3, for one part: what `kit/plugin-card.css` alone uses, the card of one plugin of a factory. */
+:root {
+  --ofs-pad-plugin-card: 14px 16px;
+  --ofs-size-plugin-card-gap: 10px;
+  --ofs-size-plugin-card-row-gap: 12px;
+  --ofs-size-plugin-fact-gap: 14px;
+  --ofs-size-plugin-fact-least: 120px;
+  --ofs-size-plugin-fact-under: 2px;
+  --ofs-text-plugin-name: 600 14px / 17px var(--ofs-font-sans);
+  --ofs-text-plugin-label: 400 11.5px / 14px var(--ofs-font-sans);
+  --ofs-text-plugin-value: 400 13px / 16px var(--ofs-font-sans);
+  --ofs-text-plugin-line: 400 12.5px / 15px var(--ofs-font-sans);
+  --ofs-weight-plugin-count: 600;
+}
