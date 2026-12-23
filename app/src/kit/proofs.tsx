@@ -19,13 +19,13 @@ export function EvidenceSection(props: {
 }) {
   const id = useId();
   return (
-    <section className="ofs-proofs-section" aria-labelledby={id}>
+    <div className="ofs-proofs-section" role="group" aria-labelledby={id}>
       <div className="ofs-proofs-heading">
         <h2 id={id}>{props.title}</h2>
         {props.note !== undefined && <span>{props.note}</span>}
       </div>
       {props.children}
-    </section>
+    </div>
   );
 }
 

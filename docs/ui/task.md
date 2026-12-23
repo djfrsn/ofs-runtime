@@ -189,6 +189,30 @@ source, on a second line where it does not fit (the first row then starts 20 pix
 at the end of a row is on the first row only, in the timeline's card, and leads to the Evidence view.
 On the board the documents also stand under the evidence; the page has them in their own tab only.
 
+## The evidence
+
+The **Evidence** view (`?view=evidence`) is, from the top:
+
+- **Proofs**, only where the task runs under a proof plan (docs/proof.md): one row per proof,
+  named by its criterion, its kind and its command, with the run at the base and the run at the
+  head, how each ended, and its output, read as text when it is opened. A proof that did not pass
+  says why (failed, not proven, needs a person, not collected yet). A test file that changed after
+  its proof is flagged with the file and what happened to it. A kept file (a screenshot) is a tile
+  with its path, viewport, size and media type: the picture is not drawn in the page, and "Open the
+  evidence sheet" opens the sheet that holds it in a new tab.
+- **The acceptance criteria**, the card described above.
+- **Decisions**, only where one is recorded (`x-ofs.decisions`): the id and what was chosen, what
+  was unclear, the alternative, where and at which stage it was recorded, what replaced it, and the
+  gates that named it.
+- **Integrity**: whether the log verifies, from `GET /api/task/<id>/verify`, asked when the view
+  opens. The card is drawn before the answer at its final height; "Verify again" asks once more. A
+  server without the route says that it does not compare.
+
+Drawn switched off ("Not built yet"): "View change" in the flag of a changed file, and "Open full
+size" on a kept file. What differs from the board: a row has no test name (the answer has none);
+the screenshot has no picture and no "Matches"; the flag says the file and the base commit, not
+how long after the proof it changed.
+
 ## The documents
 
 The **Documents** tab lists the documents attached to the task (`documents` of the task's answer;

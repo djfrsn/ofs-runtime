@@ -150,9 +150,6 @@ describe("the criteria of a task", () => {
       expect(await card.locator('[data-mark="removed"]').innerText()).toMatch(
         /AC3[\s\S]*Removed at gate ship by sam/,
       );
-      // The tab that is not built is drawn, and switched off.
-      const documents = page.getByRole("tab", { name: "Documents" });
-      expect(await documents.getAttribute("aria-disabled")).toBe("true");
       await page.getByRole("tab", { name: "Timeline" }).click();
       await expect.poll(() => card.count()).toBe(0);
       await page.locator(".ofs-stages").first().waitFor();

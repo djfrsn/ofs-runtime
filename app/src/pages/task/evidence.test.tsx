@@ -179,7 +179,7 @@ test("what the evidence does not serve is switched off, and the sheet opens in a
 
 test("Verify again asks the server once more, and the card stays as it is meanwhile", async () => {
   await open("evidence-differs");
-  const card = screen.getByRole("region", { name: "Integrity" });
+  const card = screen.getByRole("group", { name: "Integrity" });
   const again = within(card).getByRole("button", { name: /Verify again/ });
   expect(card.textContent).toContain("Log differs");
   fireEvent.click(again);

@@ -385,6 +385,9 @@
 
 .ofs-activity-more {
   margin: 0;
+  /* What a hand must hit is at least the hit size; the line it stands in keeps its height. */
+  min-height: var(--ofs-size-hit);
+  margin-block: var(--ofs-size-activity-hit-lift);
   padding: 0;
   border: 0;
   border-radius: var(--ofs-radius-xs);

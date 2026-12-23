@@ -37,4 +37,7 @@
   --ofs-size-body-aside-icon: 12px;
   --ofs-pad-body-log: 2px 0 4px 21px;
   --ofs-pad-body-log-line: 4px 0;
+
+  /* A control lower than the hit size is given that size and drawn back by this, so its line keeps its height. */
+  --ofs-size-body-hit-lift: min(0px, calc((1lh - var(--ofs-size-hit)) / 2));
 }

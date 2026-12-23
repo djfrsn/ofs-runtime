@@ -310,6 +310,11 @@
   font-weight: var(--ofs-text-label-weight);
   gap: var(--ofs-space-1);
   line-height: var(--ofs-line-single);
+
+  /* What a hand must hit is at least the hit size; the line it stands in keeps its height. */
+  min-width: var(--ofs-size-hit);
+  min-height: var(--ofs-size-hit);
+  margin-block: var(--ofs-size-body-hit-lift);
 }
 
 .ofs-body-off[data-look="pill"] {

@@ -28,4 +28,7 @@
   --ofs-pad-visit-text: 8px 12px;
   --ofs-size-visit-text-most: 320px;
   --ofs-size-visit-text-line: 1.6;
+
+  /* A control lower than the hit size is given that size and drawn back by this, so its line keeps its height. */
+  --ofs-size-visit-hit-lift: min(0px, calc((1lh - var(--ofs-size-hit)) / 2));
 }

@@ -25,4 +25,10 @@
   --ofs-pad-round-seen-tab: 4px 10px;
   --ofs-pad-round-seen-body: 12px 14px;
   --ofs-shadow-round-tab: 0 1px 2px rgba(0, 0, 0, 0.08);
+
+  /* A control lower than the hit size is given that size and drawn back by this, so its line keeps its height. */
+  --ofs-size-round-hit-lift: min(
+    0px,
+    calc((1lh - var(--ofs-size-hit)) / 2 + var(--ofs-space-1))
+  );
 }

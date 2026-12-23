@@ -185,7 +185,10 @@
 .ofs-pull-off {
   display: flex;
   align-items: center;
-  margin: var(--ofs-space-3) 0 0;
+
+  /* What a hand must hit is at least the hit size; what stands around it keeps its place. */
+  min-height: var(--ofs-size-hit);
+  margin: var(--ofs-pad-pull-off);
   padding: 0;
   border: 0;
   border-radius: var(--ofs-radius-sm);

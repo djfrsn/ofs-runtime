@@ -319,7 +319,9 @@
 }
 
 .ofs-round-seen-tabs > button {
-  margin: 0;
+  /* What a hand must hit is at least the hit size; the switch keeps its height. */
+  min-height: var(--ofs-size-hit);
+  margin: var(--ofs-size-round-hit-lift) 0;
   padding: var(--ofs-pad-round-seen-tab);
   border: 0;
   border-radius: var(--ofs-radius-sm);
