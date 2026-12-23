@@ -92,20 +92,20 @@
   min-height: var(--ofs-size-pill);
 }
 
-.kit-fact-line > .kit-icon {
-  flex: none;
+/* The icon and the point stand in the words of their fact, so neither is left alone on a line. */
+.kit-fact > .kit-icon {
+  margin-inline-end: var(--ofs-size-count-gap);
   color: var(--ofs-ink-400);
+  vertical-align: text-bottom;
 }
 
 .kit-fact {
-  display: inline-flex;
   min-width: 0;
-  align-items: center;
-  gap: var(--ofs-size-count-gap);
   overflow-wrap: anywhere;
 }
 
 .kit-fact + .kit-fact::before {
+  margin-inline-end: var(--ofs-size-count-gap);
   color: var(--ofs-ink-quiet);
   content: "·" / "";
 }

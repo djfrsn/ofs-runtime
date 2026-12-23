@@ -213,10 +213,9 @@ function Approve({ data }: { readonly data: ProposalData }) {
       <Text text="Its change is a patch file in the folder of the proposal's record. The runtime merges nothing: apply it to the factory's files by hand." />
     );
   return (
-    <Stack gap="small">
-      <Text text="The runtime merges nothing. Read the diff, then merge the branch yourself, in the repository's folder. Once its commit is in the current branch, this page says Merged." />
-      <Command command={`git merge ${where.branch}`} />
-    </Stack>
+    <Text
+      text={`The runtime merges nothing. Read the diff, then merge branch ${where.branch} with git, in the repository's folder. Once its commit is in the current branch, this page says Merged; after a squash or a rebase, dismiss the proposal.`}
+    />
   );
 }
 

@@ -130,7 +130,7 @@ describe("over the fixture home", () => {
       );
       const text = await page.locator("main").innerText();
       expect(text).toMatch(/workers\/reviewer\/worker\.md/);
-      expect(text).toMatch(/git merge ofs\/improve-p-/);
+      expect(text).toMatch(/merge branch ofs\/improve-p-\S+ with git/);
       expect(text).toMatch(/git diff \S+\.\.\.ofs\/improve-p-/);
       // Neither the server's answer nor the page names a folder of the machine.
       expect(text).toMatch(/Repository\s+[\w.-]+\n/);

@@ -95,11 +95,7 @@ export function RunNow({
   readonly data: ImprovementData | undefined;
 }) {
   if (data === undefined || data.unreadable !== undefined)
-    return (
-      <Button look="primary" aria-disabled>
-        {WORDS}
-      </Button>
-    );
+    return <Button aria-disabled>{WORDS}</Button>;
   return (
     <Dialog
       title="Start a proposal"
@@ -111,8 +107,9 @@ export function RunNow({
             <Button>Cancel</Button>
           </DialogClose>
           <Tooltip text="Not built yet">
-            <Button look="primary" aria-disabled>
+            <Button aria-disabled>
               Start the proposal
+              <span className="kit-spoken">: from this page</span>
             </Button>
           </Tooltip>
         </>

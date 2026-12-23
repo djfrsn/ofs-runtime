@@ -15,13 +15,17 @@ export const FactLine = (props: {
 }) => (
   <div className="kit-fact-line">
     {props.before}
-    {props.icon !== undefined && <Icon name={props.icon} size="small" />}
     {Children.map(
       props.facts.filter(
         (fact) => fact !== "" && fact !== false && fact != null,
       ),
-      (fact) => (
-        <span className="kit-fact">{fact}</span>
+      (fact, at) => (
+        <span className="kit-fact">
+          {at === 0 && props.icon !== undefined && (
+            <Icon name={props.icon} size="small" />
+          )}
+          {fact}
+        </span>
       ),
     )}
   </div>

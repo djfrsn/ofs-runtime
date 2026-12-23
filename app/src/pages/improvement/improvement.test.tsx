@@ -284,7 +284,7 @@ test("a proposal has a page of its own: where it is, the way back, and what its 
   );
 });
 
-test("the answer to an open proposal is a command: merge it yourself, or dismiss it", async () => {
+test("the answer to an open proposal: merge it yourself with git, or the command that dismisses it", async () => {
   await open("proposal-open");
   const answer = card("Your answer");
   expect(answer.textContent).toContain("Read only");
@@ -295,7 +295,9 @@ test("the answer to an open proposal is a command: merge it yourself, or dismiss
     "Reject",
   ]);
   expect(tabs.map(off)).toEqual(["false", "true", "false"]);
-  expect(answer.textContent).toContain("git merge ofs/improve-p-1a2b3c4d-1");
+  expect(answer.textContent).toContain(
+    "merge branch ofs/improve-p-1a2b3c4d-1 with git",
+  );
   fireEvent.click(within(answer).getByRole("tab", { name: "Reject" }));
   await pass();
   expect(answer.textContent).toContain(

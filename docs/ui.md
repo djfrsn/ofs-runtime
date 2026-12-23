@@ -210,8 +210,7 @@ runtime refused, turn by turn), **Changes** (each file with why and what it is e
 prevent), **Signals** (each leads to its event in the timeline of its task), **Diff** (the text
 when the record has it, else the command that shows it) and **Compare on the benchmark** (the
 commands, which are the reader's to start). Beside them **Your answer**, which is read only: for
-an open proposal **Approve** says that the runtime merges nothing and gives `git merge <branch>`
-to run in the repository's folder, **Send back** is off, and **Reject** gives the command that
+an open proposal **Approve** says that the runtime merges nothing and names the branch to merge with git, **Send back** is off, and **Reject** gives the command that
 dismisses it; a proposal that is answered says what became of it. Under it is what the record
 says: the proposal, its pattern, the worker and model of its session, its branch and repository
 or its patch file, when it was started and what it cost. What an agent wrote is drawn as text.
