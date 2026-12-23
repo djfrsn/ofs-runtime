@@ -315,6 +315,20 @@ function describeGateEvent(
   }
 }
 
+/** What an answer says: its choice, its text and that it replaced the task's criteria. */
+function answerParts(p: {
+  choice?: string;
+  text?: string;
+  criteria?: readonly unknown[];
+}): string {
+  const parts: string[] = [];
+  if (p.choice !== undefined) parts.push(`choice ${quote(p.choice)}`);
+  if (p.text !== undefined) parts.push(`text ${quote(p.text)}`);
+  if (p.criteria !== undefined)
+    parts.push(`acceptance criteria replaced (${p.criteria.length})`);
+  return parts.join(", ");
+}
+
 /** Answers to gates, given or refused. */
 function describeAnswerEvent(
   e: OfsEvent,
@@ -322,25 +336,11 @@ function describeAnswerEvent(
 ): string | undefined {
   switch (e.type) {
     case "gate.answered": {
-      const parts = [
-        e.payload.choice !== undefined
-          ? `choice ${quote(e.payload.choice)}`
-          : "",
-        e.payload.text !== undefined ? `text ${quote(e.payload.text)}` : "",
-      ]
-        .filter(Boolean)
-        .join(", ");
+      const parts = answerParts(e.payload);
       return `gate ${e.payload.gate} answered by ${answererText(e.payload.by, e.payload.delegate)} via ${e.payload.channel}: ${parts}`;
     }
     case "gate.answer_rejected": {
-      const parts = [
-        e.payload.choice !== undefined
-          ? `choice ${quote(e.payload.choice)}`
-          : "",
-        e.payload.text !== undefined ? `text ${quote(e.payload.text)}` : "",
-      ]
-        .filter(Boolean)
-        .join(", ");
+      const parts = answerParts(e.payload);
       return `gate ${e.payload.gate} answer refused (${parts || "empty"}) from ${answererText(e.payload.by, e.payload.delegate)} via ${e.payload.channel}: ${e.payload.reason}`;
     }
     default:

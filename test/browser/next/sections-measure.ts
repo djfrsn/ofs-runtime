@@ -3,11 +3,10 @@
  * for them, written out as `sections.ts` writes the others. In a file of its own because that one
  * is as long as a file may be; `withMeasure` puts each where the workbench has it.
  */
-interface Drawn {
-  id: string;
-  surfaces: string[];
-  states: string[];
-}
+import { withImprovement } from "./sections-improvement.js";
+import type { DrawnSection } from "./sections.js";
+
+type Drawn = DrawnSection;
 
 const PAPER = ["window", "card"];
 const NO_DATA = ["Loading", "Empty", "Error"];
@@ -96,9 +95,7 @@ const PAGES: Drawn[] = [
 ];
 
 /** The sections with these among them: the kit parts after the chart, the pages at the end. */
-export function withMeasure<Section extends { id: string }>(
-  sections: (Section | Drawn)[],
-): (Section | Drawn)[] {
+function withMeasure(sections: DrawnSection[]): DrawnSection[] {
   const chart = sections.findIndex(({ id }) => id === "chart") + 1;
   return [
     ...sections.slice(0, chart),
@@ -107,3 +104,10 @@ export function withMeasure<Section extends { id: string }>(
     ...PAGES,
   ];
 }
+
+/**
+ * The sections with those of every page that has a file of its own. `sections.ts` is as long as a
+ * file may be, so the pages are put together here and it calls this once.
+ */
+export const withPages = (sections: DrawnSection[]): DrawnSection[] =>
+  withMeasure(withImprovement(sections));

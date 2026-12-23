@@ -1332,6 +1332,8 @@ export interface ImproveProposalRowView {
   cost: string;
   /** The first line of the agent's summary (empty for a refused proposal). */
   summary: string;
+  /** What the record holds behind it: the signals of its pattern, and the tasks they are of. */
+  evidence?: { signals: number; tasks: number };
 }
 
 export interface ImproveResponse {

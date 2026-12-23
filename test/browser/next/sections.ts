@@ -2,8 +2,9 @@
  * What the workbench must draw: each section with every state of its component, by the state's label.
  * Written out here and not read from the app, so a state that is lost there is missed here.
  */
-import { withMeasure } from "./sections-measure.js";
-interface DrawnSection {
+import { withPages } from "./sections-measure.js";
+
+export interface DrawnSection {
   id: string;
   surfaces: string[];
   states: string[];
@@ -30,7 +31,7 @@ const viewStates = (file: string) =>
     (state) => `${file}.view.json, ${state}`,
   );
 
-export const SECTIONS: DrawnSection[] = withMeasure<DrawnSection>([
+export const SECTIONS: DrawnSection[] = withPages([
   {
     id: "button",
     surfaces: EVERY,

@@ -18,7 +18,10 @@
  * Only the CLI imports this module: neither `api.ts` nor `src/mcp` reaches it (tests check both),
  * so no agent-facing interface can answer a gate as a delegate either.
  */
-import { answerGate as writeAnswer } from "../exec/gates.js";
+import {
+  answerGate as writeAnswer,
+  type GateAnswerInput,
+} from "../exec/gates.js";
 import { DELEGATE_BY } from "../exec/answerer.js";
 import type { DelegateRulePayload } from "../exec/events.js";
 import type { GateRecord, Store } from "../exec/store.js";
@@ -164,7 +167,7 @@ export function refuseInsideAgentSession(
 export function answerGateAsDelegate(
   runtime: Runtime,
   gateId: string,
-  answer: { choice?: string; text?: string },
+  answer: Pick<GateAnswerInput, "choice" | "text" | "criteria">,
   actor: DelegateActor,
 ): GateSummary {
   refuseInsideAgentSession(runtime, actor.delegate);
@@ -189,6 +192,7 @@ export function answerGateAsDelegate(
   if (actor.interactive !== undefined) input.interactive = actor.interactive;
   if (answer.choice !== undefined) input.choice = answer.choice;
   if (answer.text !== undefined) input.text = answer.text;
+  if (answer.criteria !== undefined) input.criteria = answer.criteria;
   const answered = writeAnswer(store, gateId, input, DELEGATE_BY);
   // The answer names the task's ticket key beside its id, as every other reader does (403).
   return gateSummary(
