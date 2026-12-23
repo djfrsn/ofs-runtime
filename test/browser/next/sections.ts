@@ -3,7 +3,6 @@
  * Written out here and not read from the app, so a state that is lost there is missed here.
  */
 import { NEW_TASK_SECTIONS } from "./sections-new-task.js";
-
 export interface DrawnSection {
   id: string;
   surfaces: string[];
