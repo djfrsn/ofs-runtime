@@ -201,6 +201,10 @@ itself uses), with the `gh auth login` command when it is not
 started with `ofs run --onto` gets a line `<factory> stacks` as well: whether the `gh stack`
 extension a stacked delivery needs is installed, with the `gh extension install github/gh-stack`
 command when it is not ([`delivery.md`](delivery.md#the-stack)).
+While a runner started with `ofs start --serve` is running there is a line `control room`: where
+it is served and by which process, how often the runner started it again, and when and why it last
+stopped. It is a warning while the server is down and the runner is waiting to start it again;
+the tasks go on meanwhile.
 
 For each **identity** a factory names — a delivering stage's `x-ofs.deliver.as`
 ([`delivery.md`](delivery.md#the-identity-a-delivery-acts-as)) and a review stage's
@@ -592,7 +596,7 @@ task t-k3m9qa in web-factory stopped with this error and is queued; its state an
   or drop it with: ofs cancel t-k3m9qa
 ```
 
-### `ofs start [--drain]`
+### `ofs start [--drain] [--serve [--port <n>] [--host <address>]]`
 
 The runner: one long-running process for every registered factory. It picks up queued tasks, tasks
 whose gate has been answered, tasks left running by a process that died (once their lease
@@ -641,6 +645,49 @@ runner stopped: 2 runs, 0 with errors
 
 What is armed and what it did: [`ofs triggers`](#ofs-triggers-automation---factory-f---limit-n---failed---json).
 
+**`--serve`** also serves the new control room ([`ofs ui --next`](#ofs-ui---port-n---no-open---theme-filecss---next---host-address)),
+so that one command runs the tasks and shows them
+([`ui.md`](ui.md#one-command-and-a-hosted-one)). It listens on `127.0.0.1` (and `[::1]`) at port
+7419, or at `--port <n>` (`0` picks a free one), prints the address and opens no browser. The
+server is started first: a port in use or an option that is refused ends the command with exit
+code 2 and no runner. It reads `$OFS_HOME` as `ofs ui` does, read-only, and answers until the
+runner has stopped: after Ctrl-C or `ofs stop` the page stays up while the running steps end.
+`--port` and `--host` without `--serve` are refused.
+
+The server runs in a process of its own, which the runner starts and watches
+([`ofs control-room`](#ofs-control-room---port-n---host-address)). Whatever ends that process, the
+runner and its tasks go on, and the runner starts the server again on the same port: after 1
+second, then 2, 4, 8, 16, and every 30 seconds from then on, for as long as the runner lives. A
+server that has served for 30 seconds starts the waits over. Each stop is a line of the runner's
+output, and [`ofs doctor`](#ofs-doctor---no-sessions---offline---json) says how often the server
+was started again and why it last stopped. The server's process ends when the runner stops, and
+by itself when the runner is gone (killed, for one): it does not stay
+behind holding the port.
+
+`--host <address>` names the one address or host name other machines reach the server by. With
+this machine's own (`127.0.0.1`, `::1`, `localhost`) nothing changes. With any other, the server
+listens there and not on loopback, answers only requests whose `Host` is that name with its port,
+and **does not start** unless `OFS_ACCESS_TOKEN_SHA256` is set: the SHA-256 of an access token, as
+64 hexadecimal characters. Every request must then carry `Authorization: Bearer <token>`, on
+loopback too when the variable is set. `0.0.0.0` and `::` are refused: the server must know its
+name. The runtime is never given the token itself.
+
+```console
+$ ofs start --serve
+control room: http://127.0.0.1:7419/
+runner started: 2 factories, up to 2 tasks at a time
+control room stopped (ended by SIGKILL); the runner goes on, and starts it again in 1 s (restart 1)
+control room: http://127.0.0.1:7419/ (back after restart 1)
+
+$ ofs start --serve --host 10.0.0.5
+error: --host 10.0.0.5: a control room that other machines can reach does not start without access control; set OFS_ACCESS_TOKEN_SHA256 to the SHA-256 of an access token (docs/ui.md, "One command, and a hosted one")
+
+$ token=$(openssl rand -hex 32)      # keep it; give it to the people who may read
+$ OFS_ACCESS_TOKEN_SHA256=$(printf %s "$token" | shasum -a 256 | cut -d' ' -f1) ofs start --serve --host 10.0.0.5
+control room: http://10.0.0.5:7419/ (answers only with the access token)
+runner started: 2 factories, up to 2 tasks at a time
+```
+
 ### `ofs stop [--now]`
 
 Asks the runner of this `$OFS_HOME` (`ofs start`, also one the MCP server started) to
@@ -683,12 +730,16 @@ its own turn. A command the runtime runs (a command stage, a check, a setup or `
 not refused: do not run `ofs stop` or `ofs restart` there, because it waits for its own step until
 that step's time limit.
 
-### `ofs restart [--drain]`
+### `ofs restart [--drain] [--serve [--port <n>] [--host <address>]]`
 
-`ofs stop`, and then this command becomes the runner, as [`ofs start`](#ofs-start---drain)
+`ofs stop`, and then this command becomes the runner, as [`ofs start`](#ofs-start---drain---serve---port-n---host-address)
 with the same options. It is the one command to run after the runtime itself was updated: the
 running steps end on the old version and the tasks go on with the new one. Like `ofs start` it
 keeps running, so a script or an agent runs it in the background. When nothing ran it just starts.
+
+With `--serve` the new process serves the control room too; a `--serve` that would be refused is
+refused before the running process is asked to stop. A port that another program holds is found
+only after the old process has stopped: the command then ends with exit code 2 and no runner.
 
 When the stop does not finish, it starts nothing, says why and exits 1. An invalid machine config
 is refused (exit code 2) before the running process is asked to stop, because no new process could
@@ -1664,8 +1715,9 @@ larger than 256 KiB is an error that names `--theme` (exit 2).
 `--next` serves the new control room instead, which is being built beside this one
 ([`ui.md`](ui.md#the-new-control-room---next)). `--host <address>`
 goes with `--next` only and accepts this machine's own addresses (`127.0.0.1`, `::1`,
-`localhost`), which it listens on anyway. Any other address is an error (exit 2): serving the
-control room on a network needs sign-in, which is not built.
+`localhost`), which it listens on anyway. Any other address is an error (exit 2): `ofs ui` has no
+access control. [`ofs start --serve --host`](#ofs-start---drain---serve---port-n---host-address)
+serves the control room on a network, behind an access token.
 
 With `--next`, a `--theme` file sets colours only, and the page shows it without a switcher. It
 holds comments and rules for `:root[data-theme="custom"]`, and in them only colour tokens
@@ -1687,7 +1739,7 @@ ofs control room: http://127.0.0.1:7419/
   read-only; Ctrl-C stops it
 
 $ ofs ui --next --host 0.0.0.0
-error: --host 0.0.0.0: the control room listens only on this machine (127.0.0.1 and ::1); serving it on a network needs sign-in, which is not built
+error: --host 0.0.0.0: ofs ui listens only on this machine (127.0.0.1 and ::1); ofs start --serve --host serves it on a network, behind an access token
 
 $ ofs ui --theme missing.css
 error: --theme missing.css: cannot be read
@@ -1695,6 +1747,16 @@ error: --theme missing.css: cannot be read
 $ ofs ui --next --theme square.css
 error: --theme square.css: line 3: --ofs-radius-md is not a colour token; a theme sets colours only
 ```
+
+### `ofs control-room [--port <n>] [--host <address>]`
+
+Not a command to run by hand, and not listed by `ofs --help`: the control room's server as the
+process that [`ofs start --serve`](#ofs-start---drain---serve---port-n---host-address) starts and
+supervises. It checks its options as `ofs start --serve` does (a `--host` that other machines
+reach is refused without `OFS_ACCESS_TOKEN_SHA256`), prints its address once it listens, and serves
+until its standard input closes, which is how the runner stops it and how it learns that the
+runner is gone. Under a runner Ctrl-C does not end it; started by hand in a terminal it does. Exit
+code 2 when it cannot start.
 
 ### `ofs view check <file> [--json]`
 

@@ -31,7 +31,7 @@ import { resumeCommand } from "./resume.js";
 import { cleanCommand } from "./clean.js";
 import { mcpCommand } from "./mcp.js";
 import { evidenceCommand } from "./evidence.js";
-import { uiCommand } from "./ui.js";
+import { controlRoomCommand, uiCommand } from "./ui.js";
 import { improveCommand } from "./improve.js";
 import { verifyCommand } from "./verify.js";
 import { viewCommand } from "./view.js";
@@ -72,6 +72,7 @@ export const commands: readonly CliCommand[] = [
   benchReviewersCommand,
   evidenceCommand,
   uiCommand,
+  controlRoomCommand,
   viewCommand,
   pluginCommand,
   improveCommand,

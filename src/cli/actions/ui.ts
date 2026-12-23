@@ -60,7 +60,7 @@ function checkNext(opts: UiOptions): void {
   }
   if (opts.host !== undefined && !LOOPBACK.has(opts.host))
     throw new Error(
-      `--host ${opts.host}: the control room listens only on this machine (127.0.0.1 and ::1); serving it on a network needs sign-in, which is not built`,
+      `--host ${opts.host}: ofs ui listens only on this machine (127.0.0.1 and ::1); ofs start --serve --host serves it on a network, behind an access token`,
     );
 }
 
