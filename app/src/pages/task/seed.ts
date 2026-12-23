@@ -20,12 +20,26 @@ const SHOP = { id: madeUpId("storefront", 0), name: "storefront" };
 const MAP_PATH = `/api/factory/${SHOP.id}`;
 export const taskPath = (id: string) => `/api/task/${id}`;
 
+/** What each made-up stage is for, as its factory's file would say. */
+const ABOUT = new Map(
+  Object.entries({
+    plan: "Reads the request and writes the plan",
+    implement: "Changes the code as the plan says",
+    "unit-tests": "Runs the tests of what changed",
+    review: "Reads the change against the plan",
+    deliver: "Opens the pull request",
+  }),
+);
+
 const stage = (
   name: string,
   gates: string[] = [],
   kind: "leaf" | "scope" = "leaf",
 ) => ({
   name,
+  description: ABOUT.get(name),
+  worker: `${name}-worker`,
+  model: "sonnet",
   kind,
   maxVisits: 3,
   maxAttempts: 3,
@@ -36,7 +50,11 @@ const stage = (
 export const MAP = {
   blueprint: {
     scopes: [
-      { name: "root", stages: ["plan", "build", "review", "deliver"] },
+      {
+        name: "root",
+        stages: ["plan", "build", "review", "deliver"],
+        start: [{ to: "plan" }],
+      },
       { name: "build", stages: ["implement", "unit-tests"] },
     ],
     stages: [
@@ -51,7 +69,7 @@ export const MAP = {
 } satisfies MapData;
 
 /** A visit that began and ended that many minutes ago. */
-function visit(
+export function visit(
   name: string,
   from: number,
   to: number | undefined,
@@ -80,7 +98,10 @@ const check = (name: string, passed: boolean) => ({
   failedBefore: false,
 });
 
-const task = (id: string, other: Partial<TaskDetailView>): TaskDetailView => ({
+export const task = (
+  id: string,
+  other: Partial<TaskDetailView>,
+): TaskDetailView => ({
   factory: SHOP,
   id,
   ticket: "X-search-index",
@@ -148,7 +169,7 @@ const shipGate = (id: string, other: Partial<GateView> = {}): GateView =>
     ...other,
   });
 
-const planGate: AnsweredGateView = {
+export const planGate: AnsweredGateView = {
   id: "g-plan1",
   factory: SHOP,
   taskId: "t-wait1",
@@ -164,8 +185,18 @@ const planGate: AnsweredGateView = {
   actor: { kind: "person", name: "sam", via: "cli" },
 };
 
-const DONE_VISITS = [
-  visit("plan", 61, 55),
+export const DONE_VISITS = [
+  visit("plan", 61, 55, {
+    attempts: [
+      {
+        attempt: 1,
+        startedAt: minutesAgo(61),
+        endedAt: minutesAgo(55),
+        outcome: "accepted",
+        summary: "Planned a nightly job and a swap of the two indexes",
+      },
+    ],
+  }),
   visit("implement", 52, 31, {
     checks: [check("typecheck", true), check("unit-tests", true)],
     turns: 5,
@@ -214,6 +245,13 @@ const RUNNING = task("t-run1", {
 
 const QUEUED = task("t-queue1", {
   status: "queued",
+  runtimeAlive: false,
+  startedBy: {
+    kind: "trigger",
+    automation: "nightly-issues",
+    key: "issue 214",
+  },
+  createdBy: { kind: "runtime", name: "nightly-issues", via: "poll" },
   createdAt: minutesAgo(3),
   statusSince: minutesAgo(3),
   position: { scopes: [], phase: "stage" },
@@ -240,6 +278,8 @@ const HELD = task("t-held1", {
   ],
 });
 
+const TESTS = { name: "unit-tests", command: "npm test -- test/index" };
+
 const FAILED = task("t-fail1", {
   status: "failed",
   stage: "unit-tests",
@@ -254,6 +294,33 @@ const FAILED = task("t-fail1", {
       checks: [check("unit-tests", false)],
       turns: 3,
       cost: madeUpCost(0.31, { notReported: 1 }),
+      attempts: [
+        {
+          attempt: 1,
+          startedAt: minutesAgo(31),
+          endedAt: minutesAgo(27),
+          outcome: "check-failed",
+          check: { ...TESTS, exitCode: 1, timedOut: false },
+        },
+        {
+          attempt: 2,
+          startedAt: minutesAgo(27),
+          endedAt: minutesAgo(22),
+          outcome: "cut",
+          cut: {
+            limit: "stall",
+            limitSeconds: 120,
+            lastActivity: "running npm test -- test/index",
+          },
+        },
+        {
+          attempt: 3,
+          startedAt: minutesAgo(22),
+          endedAt: minutesAgo(9),
+          outcome: "check-failed",
+          check: { ...TESTS, exitCode: 1, timedOut: false },
+        },
+      ],
     }),
   ],
   cost: madeUpCost(1.69, { notReported: 1 }),
@@ -398,7 +465,7 @@ interface Made {
 }
 
 /** What the made-up server answers for a task: the task, and the map of its factory. */
-const made = (view: TaskDetailView, map: MapData = MAP): Made => ({
+export const made = (view: TaskDetailView, map: MapData = MAP): Made => ({
   at: `tasks/${view.id}`,
   answers: new Map<string, object>([
     [taskPath(view.id), answer(view)],

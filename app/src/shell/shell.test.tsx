@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { OpenGate } from "../data/reads.ts";
+import type { PageProps } from "../pages/registry.ts";
 import { gateNews } from "./gate-news.ts";
 import { type SeededServer, SEEDS, seededServer } from "./seed.ts";
 import { SeededShell } from "./seeded.tsx";
@@ -107,6 +108,28 @@ test.each([
     expect(document.querySelector(".shell-live")?.textContent).toBe(words);
   },
 );
+
+const crumbs = ({ factory, task }: PageProps) => [
+  { label: "Tasks", to: `/${factory}/tasks` },
+  { label: `Fix ${task}` },
+];
+const load = async () => ({ Page: () => null, crumbs });
+
+test("a page may give the steps after the factory: a way back, and the name of what it shows", async () => {
+  const server = seededServer("live");
+  if (server === undefined) throw new Error("no state live");
+  server.services.addresses.replace("/storefront-00000001/tasks/t-1");
+  render(<Shell services={server.services} pages={[{ id: "tasks", load }]} />);
+  // Until the page's code is there, the frame's own name for it.
+  expect(where()).toEqual(["Task t-1"]);
+  await pass();
+  expect(where()).toEqual(["storefront", "Tasks", "Fix t-1"]);
+  const bar = screen.getByRole("navigation", { name: "Where you are" });
+  const back = within(bar).getByRole("link", { name: "Tasks" });
+  expect(back.getAttribute("href")).toBe("/storefront-00000001/tasks");
+  const [, , last] = within(bar).getAllByRole("listitem");
+  expect(last?.getAttribute("aria-current")).toBe("page");
+});
 
 test("the top bar says where the reader is: the factory and the page, or the page alone", async () => {
   await open("live");

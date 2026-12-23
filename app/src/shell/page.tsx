@@ -71,6 +71,25 @@ const Titled = (props: {
   );
 };
 
+/** The code of a page that is built: asked for once, by whichever part of the frame is first. */
+export const pageCode = (entry: PageEntry) => ({
+  queryKey: ["page", entry.id, entry.of ?? "list"],
+  queryFn: entry.load,
+});
+
+/** The page that is built for what is shown; a task has one of its own, and else its list's. */
+export function entryOf(
+  shown: Shown,
+  pages: readonly PageEntry[],
+): PageEntry | undefined {
+  if (shown.kind !== "page") return undefined;
+  const at = pages.filter(({ id }) => id === shown.page);
+  return (
+    (shown.task !== undefined && at.find(({ of }) => of !== undefined)) ||
+    at.find(({ of }) => of === undefined)
+  );
+}
+
 /** A page that is built. Its code comes from the server when it is first opened, and is kept. */
 function BuiltPage(props: {
   readonly title: string;
@@ -78,10 +97,7 @@ function BuiltPage(props: {
   readonly at: PageProps;
 }) {
   const { title, entry, at } = props;
-  const { data, isError } = useQuery({
-    queryKey: ["page", entry.id, entry.of ?? "list"],
-    queryFn: entry.load,
-  });
+  const { data, isError } = useQuery(pageCode(entry));
   const body = (
     <>
       {data !== undefined && (
@@ -177,21 +193,15 @@ export function PageArea(props: {
 }) {
   const { shown, pages } = props;
   const title = titleOf(shown);
-  if (shown.kind === "page") {
-    // A task has a page of its own where one is built, and else the page of its list.
-    const at = pages.filter(({ id }) => id === shown.page);
-    const entry =
-      (shown.task !== undefined && at.find(({ of }) => of !== undefined)) ||
-      at.find(({ of }) => of === undefined);
-    if (entry !== undefined)
-      return (
-        <BuiltPage
-          key={`${entry.id}/${entry.of ?? "list"}`}
-          title={title}
-          entry={entry}
-          at={shown}
-        />
-      );
-  }
+  const entry = entryOf(shown, pages);
+  if (shown.kind === "page" && entry !== undefined)
+    return (
+      <BuiltPage
+        key={`${entry.id}/${entry.of ?? "list"}`}
+        title={title}
+        entry={entry}
+        at={shown}
+      />
+    );
   return <Titled title={title}>{bodyOf(shown)}</Titled>;
 }

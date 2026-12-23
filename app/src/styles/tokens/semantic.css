@@ -118,6 +118,13 @@
   --ofs-banner-fail-bg: light-dark(var(--ofs-red-40), var(--ofs-red-950));
   --ofs-banner-fail-ink: light-dark(var(--ofs-red-800), var(--ofs-red-400));
   --ofs-banner-fail-link: light-dark(var(--ofs-blue-610), var(--ofs-blue-400));
+  /*
+   * A notice over a record that failed: what is so, and the sentence under it. And the stage a
+   * gate follows, beside the gate's name on the fill of what waits.
+   */
+  --ofs-notice-fail-title: light-dark(var(--ofs-red-850), var(--ofs-red-400));
+  --ofs-notice-fail-text: light-dark(var(--ofs-red-900), var(--ofs-red-400));
+  --ofs-gate-after: light-dark(var(--ofs-yellow-800), var(--ofs-yellow-300));
 
   /* The small squares before the counts of a thing by state, where a state's own colour is not the one. */
   --ofs-count-line: light-dark(var(--ofs-grey-400), var(--ofs-night-200));

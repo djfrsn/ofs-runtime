@@ -62,6 +62,34 @@ const AnsweredGate = z.object({
   actor: Actor.optional(),
 });
 
+/** One attempt of a visit; a way of ending this page does not know is read as none. */
+const Attempt = z.object({
+  attempt: z.number(),
+  startedAt: z.string(),
+  endedAt: z.string().optional(),
+  outcome: z
+    .enum(["accepted", "check-failed", "rejected", "cut"])
+    .optional()
+    .catch(undefined),
+  reason: z.string().optional(),
+  check: z
+    .object({
+      name: z.string(),
+      command: z.string(),
+      exitCode: z.number().nullable(),
+      timedOut: z.boolean(),
+    })
+    .optional(),
+  cut: z
+    .object({
+      limit: z.string(),
+      limitSeconds: z.number(),
+      lastActivity: z.string().optional(),
+    })
+    .optional(),
+  summary: z.string().optional(),
+});
+
 const Visit = z.object({
   stage: z.string(),
   visit: z.number(),
@@ -75,6 +103,7 @@ const Visit = z.object({
   checks: z.array(z.object({ name: z.string(), passed: z.boolean() })),
   cost: Cost,
   turns: z.number(),
+  attempts: z.array(Attempt).optional(),
 });
 
 const Hold = z.object({
@@ -160,6 +189,7 @@ export type TaskData = z.infer<typeof Task>;
 /** The server's answer about a task, read as this page reads it. */
 export const readTaskAnswer = (answer: unknown) => TaskAnswer.parse(answer);
 export type VisitData = z.infer<typeof Visit>;
+export type AttemptData = z.infer<typeof Attempt>;
 export type OpenGateData = z.infer<typeof OpenGate>;
 export type AnsweredGateData = z.infer<typeof AnsweredGate>;
 export type HoldData = z.infer<typeof Hold>;
@@ -167,6 +197,9 @@ export type CostData = z.infer<typeof Cost>;
 
 const Stage = z.object({
   name: z.string(),
+  description: z.string().optional(),
+  worker: z.string().optional(),
+  model: z.string().optional(),
   kind: z.enum(["leaf", "scope"]),
   maxVisits: z.number(),
   maxAttempts: z.number(),
@@ -174,7 +207,16 @@ const Stage = z.object({
 });
 
 const Blueprint = z.object({
-  scopes: z.array(z.object({ name: z.string(), stages: z.array(z.string()) })),
+  scopes: z.array(
+    z.object({
+      name: z.string(),
+      stages: z.array(z.string()),
+      start: z
+        .array(z.object({ to: z.string() }))
+        .optional()
+        .catch(undefined),
+    }),
+  ),
   stages: z.array(Stage),
 });
 

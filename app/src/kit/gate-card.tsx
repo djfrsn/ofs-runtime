@@ -28,7 +28,7 @@ export function GateCard(props: {
     >
       <div className="ofs-gate-head">
         <span className="ofs-gate-tile">
-          <RecordIcon name="person" />
+          <RecordIcon name="hand" />
         </span>
         <h2 className="ofs-gate-title">
           <span className="ofs-gate-kind">Human gate</span>
@@ -105,6 +105,60 @@ export function LockedForm(props: {
   );
 }
 
+/** Under a command to copy: why the page shows it, and does not do it itself. */
+export const LockedNote = (props: { readonly text: string }) => (
+  <p className="ofs-locked-note">{props.text}</p>
+);
+
+export interface AnswerChoice {
+  readonly value: string;
+  readonly label: string;
+  /** What follows from it, in a line under its name. */
+  readonly hint?: string | undefined;
+}
+
+/** The answers a gate takes, one card each: the one chosen is the one the command gives. */
+export function AnswerCards(props: {
+  readonly label: string;
+  /** At the end of the label's line: that the page only reads. */
+  readonly beside?: ReactNode;
+  readonly choices: readonly AnswerChoice[];
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+}) {
+  const { label, beside, choices, value, onChange } = props;
+  const name = useId();
+  return (
+    <fieldset className="ofs-answers">
+      <legend>
+        {label}
+        {beside}
+      </legend>
+      {choices.map((choice) => (
+        <label key={choice.value} className="ofs-answer kit-ringed">
+          <input
+            type="radio"
+            name={name}
+            value={choice.value}
+            checked={choice.value === value}
+            onChange={() => onChange(choice.value)}
+          />
+          <span className="ofs-answer-radio" />
+          <span className="ofs-answer-words">
+            <b title={choice.label}>{choice.label}</b>
+            {choice.hint !== undefined && <span>{choice.hint}</span>}
+          </span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+/** The row at the end of a gate's form, under a faint rule: what can be done with the answer. */
+export const GateActions = (props: { readonly children: ReactNode }) => (
+  <div className="ofs-gate-actions">{props.children}</div>
+);
+
 /** One of a few answers, all of them seen: the one chosen is the one the command under it gives. */
 export function Segments(props: {
   readonly label: string;
@@ -173,9 +227,10 @@ export const NotBuiltButton = (props: {
   /** What it is about, read to who does not see where it stands. */
   readonly about: string;
   readonly icon?: ReactNode;
+  readonly look?: "primary" | "secondary" | "ghost";
 }) => (
   <Tooltip text="Not built yet">
-    <Button aria-disabled>
+    <Button aria-disabled look={props.look ?? "secondary"}>
       {props.icon}
       {props.text}
       <span className="kit-spoken">: {props.about}</span>

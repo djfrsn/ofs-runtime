@@ -511,3 +511,109 @@
 :is(.ofs-gate-output-head, .ofs-hold-line) > :last-child {
   margin-inline-start: auto;
 }
+
+/* The answers a gate takes, one card each, the chosen one with the stronger edge. */
+.ofs-answers {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  gap: var(--ofs-space-2);
+}
+
+.ofs-answers > legend {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 var(--ofs-space-2);
+  padding: 0;
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-secondary);
+  font-weight: var(--ofs-text-label-weight);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-answer {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  padding: var(--ofs-pad-answer);
+  border-radius: var(--ofs-radius-lg);
+  background: var(--ofs-surface-card);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  cursor: pointer;
+  gap: var(--ofs-space-3);
+  transition: border-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+/* The heavier edge takes its room from outside the card, so nothing in it moves. */
+.ofs-answer:has(:checked) {
+  margin: calc(var(--ofs-border-width) - var(--ofs-border-selected));
+  border: var(--ofs-border-selected) solid var(--ofs-line-strong);
+}
+
+.ofs-answer > input {
+  position: absolute;
+  margin: 0;
+  cursor: pointer;
+  inset: 0;
+  opacity: 0;
+}
+
+.ofs-answer-radio {
+  box-sizing: border-box;
+  width: var(--ofs-size-answer-radio);
+  height: var(--ofs-size-answer-radio);
+  flex: none;
+  margin: var(--ofs-border-width) 0 0;
+  border: var(--ofs-border-selected) solid var(--ofs-line-group);
+  border-radius: var(--ofs-radius-pill);
+}
+
+:checked + .ofs-answer-radio {
+  border: var(--ofs-size-answer-dot) solid var(--ofs-line-strong);
+}
+
+.ofs-answer-words {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--ofs-size-nudge);
+}
+
+.ofs-answer-words > b {
+  overflow: hidden;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-body);
+  font-weight: var(--ofs-text-card-title-weight);
+  line-height: var(--ofs-line-single);
+  text-overflow: ellipsis;
+}
+
+.ofs-answer-words > span {
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+  line-height: var(--ofs-line-sentence);
+}
+
+/* The row at the end of the form, under a faint rule; the command to copy stands under it. */
+.ofs-gate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  padding: var(--ofs-pad-gate-actions);
+  border-top: var(--ofs-border-width) solid var(--ofs-line-row);
+  gap: var(--ofs-space-2);
+}
+
+.ofs-gate-body > .kit-command {
+  margin: calc(var(--ofs-space-1) * -1) 0 0;
+}
+
+.ofs-gate-body > .ofs-locked-note {
+  margin: calc(var(--ofs-space-2) * -1) 0 0;
+}

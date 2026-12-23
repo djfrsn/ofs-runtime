@@ -12,9 +12,15 @@ import { Tooltip } from "./tooltip.tsx";
 export const Record = (props: {
   readonly over?: ReactNode;
   readonly side: ReactNode;
+  /** The design sets a record that is under way a little closer than one that is not. */
+  readonly close?: boolean;
   readonly children: ReactNode;
 }) => (
-  <div className="ofs-record" data-over={props.over ? true : undefined}>
+  <div
+    className="ofs-record"
+    data-over={props.over ? true : undefined}
+    data-close={props.close === true ? true : undefined}
+  >
     {props.over}
     <div className="ofs-record-main">{props.children}</div>
     <aside className="ofs-record-side">{props.side}</aside>
@@ -89,6 +95,79 @@ export const RequestBubble = (props: {
     <span className="kit-spoken">{props.label}: </span>
     {props.text}
   </p>
+);
+
+/** What was asked for by something that is not a person: where it came from, over its words. */
+export const RequestCard = (props: {
+  /** `Request from the trigger`, and after it the name of what asked. */
+  readonly from: string;
+  readonly name: string;
+  /** What it asked about, said in passing. */
+  readonly about?: string | undefined;
+  readonly text: string;
+}) => (
+  <div className="ofs-record-request">
+    <div className="ofs-record-request-from">
+      <RecordIcon name="trigger" />
+      <b>{props.from}</b>
+      <code>{props.name}</code>
+      {props.about !== undefined && <span>{props.about}</span>}
+    </div>
+    <p>{props.text}</p>
+  </div>
+);
+
+/** A state or a fact as a pill with an edge and no fill: queued, cancelled, resolved. */
+export const PlainPill = (props: {
+  readonly text: string;
+  /** An identifier after the word, as a commit. */
+  readonly code?: string | undefined;
+  readonly icon?: RecordIconName;
+  readonly detail?: string;
+}) => (
+  <span className="ofs-plain-pill" title={props.detail ?? props.text}>
+    {props.icon !== undefined && <RecordIcon name={props.icon} />}
+    {props.text}
+    {props.code !== undefined && <code>{props.code}</code>}
+  </span>
+);
+
+/** In the place of what happened, while nothing has: a mark, what is so, and what comes next. */
+export const NothingYet = (props: {
+  readonly title: string;
+  readonly text: string;
+}) => (
+  <div className="ofs-record-nothing">
+    <span>
+      <RecordIcon name="clock" />
+    </span>
+    <b>{props.title}</b>
+    <p>{props.text}</p>
+  </div>
+);
+
+/** One quiet line under what happened, as where a reply will be once there is whom to reply to. */
+export const QuietLine = (props: { readonly text: string }) => (
+  <p className="ofs-record-quiet">{props.text}</p>
+);
+
+/** Something of the machine that keeps the record from moving, in a strip over everything. */
+export const Strip = (props: {
+  readonly label: string;
+  /** What is so, in a few strong words, and the rest of the sentence. */
+  readonly title: string;
+  readonly text: string;
+  readonly action?: ReactNode;
+}) => (
+  <section className="ofs-record-strip" aria-label={props.label}>
+    <span className="ofs-record-strip-tile">
+      <RecordIcon name="power" />
+    </span>
+    <p>
+      <b>{props.title}</b> {props.text}
+    </p>
+    {props.action}
+  </section>
 );
 
 /** A card of the column beside what happened. With `title` it has a heading and room of its own. */
@@ -233,24 +312,39 @@ export const PathList = (props: { readonly steps: readonly PathStep[] }) => (
  * What stops a record, or how it ended, over both columns: what is so, more of it in a sentence,
  * and at its end what a person can do. `fail` for something wrong, `quiet` for an end a person chose.
  */
+const NOTICE_ICON = {
+  fail: "warning",
+  quiet: "cross",
+  done: "check",
+} satisfies { [tone: string]: RecordIconName };
+
 export function Notice(props: {
-  readonly tone: "fail" | "quiet";
+  /** `done` for what a person settled afterwards: on the card's own surface. */
+  readonly tone: "fail" | "quiet" | "done";
   readonly label: string;
   readonly title: ReactNode;
+  /** After the title, said in passing: when. */
+  readonly when?: string | undefined;
   readonly children?: ReactNode;
+  /** One smaller line under the sentence. */
+  readonly foot?: string | undefined;
   readonly actions?: ReactNode;
 }) {
-  const { tone, label, title, children, actions } = props;
+  const { tone, label, title, when, children, foot, actions } = props;
   return (
     <section className="ofs-notice" data-tone={tone} aria-label={label}>
       <span className="ofs-notice-tile">
-        <RecordIcon name={tone === "fail" ? "warning" : "cross"} />
+        <RecordIcon name={NOTICE_ICON[tone]} />
       </span>
       <div className="ofs-notice-words">
-        <h2 className="ofs-notice-title">{title}</h2>
+        <h2 className="ofs-notice-title">
+          {title}
+          {when !== undefined && <span> · {when}</span>}
+        </h2>
         {children !== undefined && (
           <p className="ofs-notice-text">{children}</p>
         )}
+        {foot !== undefined && <p className="ofs-notice-foot">{foot}</p>}
       </div>
       {actions !== undefined && (
         <div className="ofs-notice-actions">{actions}</div>

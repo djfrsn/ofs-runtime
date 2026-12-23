@@ -1,11 +1,51 @@
 /** The top bar: where the reader is, whether the runner is alive, and the runtime's version. */
+import { useQuery } from "@tanstack/react-query";
 import type { LiveState } from "../data/live.ts";
 import type { OverviewData } from "../data/reads.ts";
 import { Command } from "../kit/command.tsx";
 import { Popover } from "../kit/overlay.tsx";
 import { StateMark } from "../kit/state-mark.tsx";
 import { Text } from "../kit/text.tsx";
+import type { PageEntry, PageModule, PageProps } from "../pages/registry.ts";
+import { pageCode } from "./page.tsx";
 import "./top-bar.css";
+
+/** The page's own steps, the last of them where the reader is. */
+function OwnCrumbs(props: {
+  readonly crumbs: NonNullable<PageModule["crumbs"]>;
+  readonly at: PageProps;
+}) {
+  const crumbs = props.crumbs(props.at);
+  return crumbs.map(({ label, to }, place) => (
+    <li
+      key={to ?? "here"}
+      className="shell-crumb"
+      data-own
+      aria-current={place === crumbs.length - 1 ? "page" : undefined}
+      title={label}
+    >
+      {to === undefined ? label : <a href={to}>{label}</a>}
+    </li>
+  ));
+}
+
+/** After the factory: the steps the page gives, or else the name the frame has for it. */
+function PageCrumbs(props: {
+  readonly page: string;
+  readonly entry: PageEntry;
+  readonly at: PageProps;
+}) {
+  const { data } = useQuery(pageCode(props.entry));
+  if (data?.crumbs !== undefined)
+    return <OwnCrumbs crumbs={data.crumbs} at={props.at} />;
+  return <NamedCrumb page={props.page} />;
+}
+
+const NamedCrumb = ({ page }: { readonly page: string }) => (
+  <li className="shell-crumb" aria-current="page" title={page}>
+    {page}
+  </li>
+);
 
 /** What the server last said of the runner. */
 type Runner = "loading" | "unavailable" | "online" | "offline";
@@ -104,8 +144,12 @@ export function TopBar(props: {
   readonly version: string | undefined;
   /** Whether the page hears of changes; undefined while it still connects. */
   readonly live: LiveState | undefined;
+  /** The page that is built for the address, and where it is: it may give steps of its own. */
+  readonly built?:
+    | { readonly entry: PageEntry; readonly at: PageProps }
+    | undefined;
 }) {
-  const { factory, page, data, failed, version, live } = props;
+  const { factory, page, data, failed, version, live, built } = props;
   return (
     <header className="shell-top">
       <nav aria-label="Where you are" className="shell-where">
@@ -115,9 +159,16 @@ export function TopBar(props: {
               {factory}
             </li>
           )}
-          <li className="shell-crumb" aria-current="page" title={page}>
-            {page}
-          </li>
+          {built === undefined ? (
+            <NamedCrumb page={page} />
+          ) : (
+            <PageCrumbs
+              key={`${built.entry.id}/${built.entry.of ?? "list"}`}
+              page={page}
+              entry={built.entry}
+              at={built.at}
+            />
+          )}
         </ol>
       </nav>
       <NotLive live={live} />

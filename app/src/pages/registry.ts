@@ -12,6 +12,12 @@ export interface PageProps {
   readonly event?: string | undefined;
 }
 
+/** One step of where the reader is, in the top bar; with `to` it is the way there. */
+export interface Crumb {
+  readonly label: string;
+  readonly to?: string;
+}
+
 /** What the module of a page exports. The frame draws the title, and these two with it. */
 export interface PageModule {
   readonly Page: ComponentType<PageProps>;
@@ -19,6 +25,11 @@ export interface PageModule {
   readonly about?: string;
   /** What stands beside the title. */
   readonly Action?: ComponentType;
+  /**
+   * Where the reader is, after the factory, in place of the name the frame has for the page. The
+   * top bar calls it while it draws, so it may read what the page reads.
+   */
+  readonly crumbs?: (props: PageProps) => readonly Crumb[];
 }
 
 export interface PageEntry {

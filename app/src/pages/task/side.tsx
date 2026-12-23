@@ -12,7 +12,7 @@ import {
   SideTabs,
 } from "../../kit/record.tsx";
 import { Text } from "../../kit/text.tsx";
-import { pathOf } from "./path.ts";
+import { firstStage, isStarting, pathOf } from "./path.ts";
 import type { BlueprintData, TaskData } from "./reads.ts";
 import { short, StatePill } from "./state.tsx";
 import {
@@ -23,10 +23,28 @@ import {
   startedByWords,
 } from "./words.ts";
 
+/** How often the stage was tried: of the turn under way, or else of its last visit. */
+function attemptFact(
+  task: TaskData,
+  stage: string,
+  most: number | undefined,
+): FactRow | undefined {
+  const of = most === undefined ? "" : ` of ${most}`;
+  const turn = task.turnInProgress;
+  if (turn !== undefined)
+    return { label: "Attempt", value: `${turn.attempt}${of}` };
+  const last = task.stageVisits.findLast((visit) => visit.stage === stage);
+  const tried = last?.attempts?.length ?? 0;
+  return tried === 0
+    ? undefined
+    : { label: "Attempts", value: `${tried}${of}` };
+}
+
 /** Where the task is: its stage under the scopes around it, and how often it tried and came there. */
 function placeFacts(task: TaskData, blueprint: BlueprintData | null) {
   const { scopes, stage } = task.position;
-  if (stage === undefined) return [];
+  if (isStarting(task)) return [{ label: "Stage", value: "Start" }];
+  if (stage === undefined || task.status === "queued") return [];
   const rows: FactRow[] = [
     {
       label: "Stage",
@@ -34,15 +52,8 @@ function placeFacts(task: TaskData, blueprint: BlueprintData | null) {
     },
   ];
   const limits = blueprint?.stages.find(({ name }) => name === stage);
-  const turn = task.turnInProgress;
-  if (turn !== undefined)
-    rows.push({
-      label: "Attempt",
-      value:
-        limits === undefined
-          ? String(turn.attempt)
-          : `${turn.attempt} of ${limits.maxAttempts}`,
-    });
+  const attempt = attemptFact(task, stage, limits?.maxAttempts);
+  if (attempt !== undefined) rows.push(attempt);
   const visits = task.visits[stage];
   if (visits !== undefined)
     rows.push({
@@ -57,17 +68,90 @@ function placeFacts(task: TaskData, blueprint: BlueprintData | null) {
   return rows;
 }
 
-/** Who works on it and where the work is: the last worker and its model, the branch, the pull request. */
-function workFacts(task: TaskData) {
+/** A task that waits for a runner: its place among those that wait is not read yet. */
+function queueFacts(task: TaskData): FactRow[] {
+  if (task.status !== "queued") return [];
+  return [
+    { label: "Queue", value: <FactNote text="Not built yet" /> },
+    {
+      label: "Runner",
+      value: `This machine · ${task.runtimeAlive ? "online" : "offline"}`,
+    },
+  ];
+}
+
+/** The gates a person answered, while the task still goes on. */
+function gateFacts(task: TaskData): FactRow[] {
+  const gates = task.answeredGates ?? [];
+  if (task.finishedAt !== undefined || gates.length === 0) return [];
+  return [
+    {
+      label: "Gate answers",
+      value: gates.map((gate, at) => (
+        <span key={gate.id}>
+          {at > 0 && ", "}
+          <FactCode text={gate.gate} />
+          {gate.choice === undefined ? "" : ` · ${gate.choice}`}
+          {` by ${gate.actor?.name ?? gate.answerer ?? "someone"}`}
+        </span>
+      )),
+    },
+  ];
+}
+
+/** Who marked it resolved, and the commit they named. */
+function resolvedFacts(task: TaskData, now: string): FactRow[] {
+  const { resolved } = task;
+  if (resolved === undefined) return [];
+  const repo = task.repositories[0]?.repository;
+  const rows: FactRow[] = [
+    {
+      label: "Resolved",
+      value: `by ${resolved.actor?.name ?? resolved.by} · ${ago(resolved.at, now)}`,
+    },
+  ];
+  if (resolved.commit !== undefined)
+    rows.push({
+      label: "Commit",
+      value: (
+        <>
+          <FactCode text={resolved.commit.slice(0, 7)} />
+          {repo === undefined ? "" : ` in ${repo}`}
+        </>
+      ),
+    });
+  return rows;
+}
+
+/** The worker and its model: of the last visit, or of the first stage before any has begun. */
+function workerFacts(task: TaskData, blueprint: BlueprintData | null) {
   const rows: FactRow[] = [];
-  const last = task.stageVisits.findLast(({ worker }) => worker !== undefined);
+  const last =
+    task.stageVisits.findLast(({ worker }) => worker !== undefined) ??
+    (task.stageVisits.length === 0 ? firstStage(blueprint) : undefined);
   if (last?.worker !== undefined)
     rows.push({ label: "Worker", value: <FactCode text={last.worker} /> });
-  if (last?.model !== undefined)
+  if (last?.model !== undefined && task.status !== "queued")
     rows.push({ label: "Model", value: <FactCode text={last.model} /> });
-  const [first, ...others] = task.repositories;
-  if (first !== undefined)
-    rows.push({ label: "Branch", value: <FactCode text={first.branch} /> });
+  return rows;
+}
+
+/** The branch the work is on; a task that has not begun has none yet. */
+function branchFacts(task: TaskData, blueprint: BlueprintData | null) {
+  const [repo, ...others] = task.repositories;
+  if (repo === undefined || task.status === "queued") return [];
+  const first = firstStage(blueprint);
+  const rows: FactRow[] = [
+    {
+      label: "Branch",
+      value:
+        isStarting(task) && first !== undefined ? (
+          <FactNote text={`Created when ${first.name} starts`} />
+        ) : (
+          <FactCode text={repo.branch} />
+        ),
+    },
+  ];
   if (others.length > 0)
     rows.push({
       label: "Repos",
@@ -77,6 +161,21 @@ function workFacts(task: TaskData) {
         />
       ),
     });
+  return rows;
+}
+
+/** Who works on it and where the work is: the worker, the repository, the branch, the pull request. */
+function workFacts(task: TaskData, blueprint: BlueprintData | null) {
+  const [repo] = task.repositories;
+  const where: FactRow[] =
+    repo !== undefined && task.stageVisits.length === 0
+      ? [{ label: "Repository", value: repo.repository }]
+      : [];
+  const who = workerFacts(task, blueprint);
+  // As the design has them: a task that waits says where it will work before who will.
+  const rows =
+    task.status === "queued" ? [...where, ...who] : [...who, ...where];
+  rows.push(...branchFacts(task, blueprint));
   const { delivery } = task;
   if (delivery !== undefined)
     rows.push({
@@ -126,7 +225,7 @@ function costFacts(task: TaskData) {
 function timeFacts(task: TaskData, now: string) {
   const rows: FactRow[] = [
     {
-      label: "Started",
+      label: task.status === "queued" ? "Queued" : "Started",
       value: (
         <span title={timeText(task.createdAt)}>{ago(task.createdAt, now)}</span>
       ),
@@ -154,10 +253,13 @@ function factsOf(
   return [
     { label: "Status", value: <StatePill task={task} /> },
     ...(who === undefined ? [] : [{ label: "Started by", value: who }]),
+    ...queueFacts(task),
     ...placeFacts(task, blueprint),
-    ...workFacts(task),
+    ...gateFacts(task),
+    ...workFacts(task, blueprint),
     ...costFacts(task),
     ...timeFacts(task, now),
+    ...resolvedFacts(task, now),
   ];
 }
 

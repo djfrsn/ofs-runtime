@@ -55,13 +55,22 @@ test.each([
   ["held", "Factory digest 4be19c → a07d33"],
   [
     "failed",
-    "Failed at unit-testsThe check unit-tests failed 3 times. Commits stay on ofs/t-fail1.",
+    "Failed at unit-tests after 3 of 3 attemptsThe check unit-tests failed 3 times. Commits stay on ofs/t-fail1.",
   ],
   [
     "cancelled",
     "Cancelled during implementThe work was stopped. Commits stay on ofs/t-stop1.",
   ],
-  ["resolved", "Marked resolved by sam · 2m ago: Fixed by hand"],
+  [
+    "resolved",
+    "Resolved by sam · 2m agoThe work is in example-org/storefront as c41a9b2. Fixed by hand",
+  ],
+  ["starting", "Starting at plan, the first stage of the storefront blueprint"],
+  ["resumed", "implementRunning for 1m"],
+  [
+    "queued",
+    "The local runner is offline. Queued tasks start as soon as it is back.",
+  ],
   ["complete", "Completed in 58m· 5 stages · 2 gates · 5 workers"],
   ["long-names", "a-task-with-a-name-that-does-not-fit"],
   ["fields-absent", "Not available: the factory's files cannot be read"],
@@ -75,7 +84,8 @@ test.each([
 test("each state of the workbench is one of these, and the page says task and never run", async () => {
   for (const state of TASK_BENCH.keys()) {
     await open(state);
-    expect(main()).not.toMatch(/\bruns?\b(?! again)/);
+    // A stage runs, and a task is never called a run.
+    expect(main()).not.toMatch(/\b(?<!has )runs?\b(?! again)/);
     cleanup();
   }
 });

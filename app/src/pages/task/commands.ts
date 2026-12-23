@@ -18,3 +18,10 @@ export function resolveCommand(task: string, note: string, commit: string) {
   words.push("--note", note.trim() === "" ? "'…'" : shellWord(note.trim()));
   return words.join(" ");
 }
+export const START_COMMAND = "ofs start";
+
+/** `ofs answer`: the command the server gives for the answer, and the note as its text. */
+export function answerCommand(command: string, note: string) {
+  const text = note.trim();
+  return text === "" ? command : `${command} --text ${shellWord(text)}`;
+}

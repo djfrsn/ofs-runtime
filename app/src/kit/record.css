@@ -16,8 +16,10 @@
   gap: var(--ofs-space-8) var(--ofs-size-record-gap);
 }
 
-.ofs-record[data-over] {
+/* As the design has a record that is not under way: a little lower, the columns further apart. */
+.ofs-record:not([data-close]) {
   margin: 0;
+  column-gap: var(--ofs-space-8);
 }
 
 .ofs-record-main {
@@ -374,8 +376,35 @@
   overflow-wrap: anywhere;
 }
 
-[data-tone="fail"] :is(.ofs-notice-title, .ofs-notice-text) {
-  color: var(--ofs-banner-fail-ink);
+[data-tone="fail"] .ofs-notice-title {
+  color: var(--ofs-notice-fail-title);
+}
+
+[data-tone="fail"] .ofs-notice-text {
+  color: var(--ofs-notice-fail-text);
+}
+
+.ofs-notice[data-tone="done"] {
+  border-color: var(--ofs-line-node);
+  background: var(--ofs-surface-card);
+}
+
+[data-tone="done"] > .ofs-notice-tile {
+  background: var(--ofs-surface-muted);
+  color: var(--ofs-ink-700);
+  stroke-width: var(--ofs-size-icon-line);
+}
+
+.ofs-notice-title > span {
+  color: var(--ofs-ink-quiet);
+  font-weight: var(--ofs-text-body-weight);
+}
+
+.ofs-notice-foot {
+  margin: var(--ofs-size-gate-edge) 0 0;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  line-height: var(--ofs-line-single);
 }
 
 .ofs-notice code,
@@ -466,4 +495,179 @@
 /* Everything of a record that can be clicked says so to the pointer. */
 .ofs-record button:not([aria-disabled="true"]) {
   cursor: pointer;
+}
+
+/* What something that is not a person asked for: a card, and over its words where it came from. */
+.ofs-record-request {
+  padding: var(--ofs-pad-record-request);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+}
+
+.ofs-record-request-from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0 0 var(--ofs-space-2);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  gap: var(--ofs-space-2);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-record-request-from > .kit-icon {
+  width: var(--ofs-size-banner-icon);
+  height: var(--ofs-size-banner-icon);
+  color: var(--ofs-ink-500);
+}
+
+.ofs-record-request-from > b {
+  color: var(--ofs-ink-800);
+  font-weight: var(--ofs-text-label-weight);
+}
+
+.ofs-record-request-from > code {
+  padding: var(--ofs-size-nudge) var(--ofs-pad-runner-gap);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-sm);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-mono-micro);
+  white-space: nowrap;
+}
+
+.ofs-record-request > p {
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-body);
+  overflow-wrap: anywhere;
+}
+
+/* A pill with an edge and no fill. */
+.ofs-plain-pill {
+  display: inline-flex;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: var(--ofs-size-pill);
+  align-items: center;
+  padding: 0 var(--ofs-pad-nav-recent);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-micro);
+  font-weight: var(--ofs-text-label-weight);
+  gap: var(--ofs-size-locked-gap);
+  white-space: nowrap;
+}
+
+.ofs-plain-pill > .kit-icon {
+  width: var(--ofs-size-icon-micro);
+  height: var(--ofs-size-icon-micro);
+  stroke-width: var(--ofs-size-icon-line);
+}
+
+/* With a mark it says what a person settled: a stronger edge and darker words. */
+.ofs-plain-pill:has(> .kit-icon) {
+  border-color: var(--ofs-line-group);
+  color: var(--ofs-ink-700);
+}
+
+.ofs-plain-pill > code {
+  font: var(--ofs-text-mono-micro);
+}
+
+/* Nothing has happened yet. */
+.ofs-record-nothing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--ofs-pad-record-nothing);
+  border: var(--ofs-border-width) dashed var(--ofs-line-node);
+  border-radius: var(--ofs-radius-xl);
+  gap: var(--ofs-space-2);
+  text-align: center;
+}
+
+.ofs-record-nothing > span {
+  display: flex;
+  box-sizing: border-box;
+  width: var(--ofs-size-record-nothing);
+  height: var(--ofs-size-record-nothing);
+  align-items: center;
+  justify-content: center;
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-lg);
+  background: var(--ofs-surface-node);
+  color: var(--ofs-ink-500);
+}
+
+.ofs-record-nothing .kit-icon {
+  width: var(--ofs-size-icon-source);
+  height: var(--ofs-size-icon-source);
+}
+
+.ofs-record-nothing > b {
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-body);
+  font-weight: var(--ofs-text-card-title-weight);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-record-nothing > p {
+  max-width: var(--ofs-size-record-nothing-text);
+  margin: 0;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+  line-height: var(--ofs-line-sentence);
+}
+
+.ofs-record-quiet {
+  margin: var(--ofs-space-6) 0 0;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-note);
+  line-height: var(--ofs-line-single);
+}
+
+/* Over everything, from one edge of the page to the other. */
+.ofs-record-strip {
+  display: flex;
+  box-sizing: border-box;
+  flex-wrap: wrap;
+  align-items: center;
+  /* Out to the edges of the frame's page, whose room is a line wider at its start. */
+  margin-top: calc(var(--ofs-space-6) * -1);
+  margin-right: calc(var(--ofs-border-width) - var(--ofs-space-8));
+  margin-bottom: var(--ofs-space-6);
+  margin-left: calc(-1 * var(--ofs-space-8) - var(--ofs-border-width));
+  padding: var(--ofs-space-3) var(--ofs-space-8);
+  border-bottom: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  background: var(--ofs-surface-muted);
+  gap: var(--ofs-space-3);
+}
+
+.ofs-record-strip-tile {
+  display: flex;
+  box-sizing: border-box;
+  width: var(--ofs-size-notice-tile);
+  height: var(--ofs-size-notice-tile);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-500);
+}
+
+.ofs-record-strip > p {
+  min-width: 0;
+  flex: 1 1 var(--ofs-size-pane-medium);
+  margin: 0;
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-lead);
+}
+
+.ofs-record-strip > p > b {
+  font-weight: var(--ofs-text-card-title-weight);
 }

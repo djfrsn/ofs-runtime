@@ -3,9 +3,11 @@ import type { ReactNode } from "react";
 import { Button } from "../../kit/button.tsx";
 import { Command } from "../../kit/command.tsx";
 import { Popover } from "../../kit/overlay.tsx";
-import { Chip, StatusPill } from "../../kit/pill.tsx";
+import { StatusPill } from "../../kit/pill.tsx";
+import { PlainPill } from "../../kit/record.tsx";
 import type { State } from "../../kit/state-mark.tsx";
 import { Text } from "../../kit/text.tsx";
+import { isStarting } from "./path.ts";
 import type { TaskData } from "./reads.ts";
 
 /** The mark of a state and its word; `none` is a state that has no mark. */
@@ -24,6 +26,7 @@ export const READ_ONLY =
 export function pillOf(task: TaskData): PillWords {
   if ((task.holds?.length ?? 0) > 0 && !task.finishedAt)
     return { state: "held", word: "Held" };
+  if (isStarting(task)) return { state: "run", word: "Starting" };
   switch (task.status) {
     case "waiting_gate":
       return { state: "warn", word: "Waiting on you" };
@@ -44,7 +47,7 @@ export function pillOf(task: TaskData): PillWords {
 
 export function StatePill({ task }: { readonly task: TaskData }) {
   const { state, word } = pillOf(task);
-  if (state === "none") return <Chip text={word} />;
+  if (state === "none") return <PlainPill text={word} />;
   return (
     <StatusPill
       state={state}

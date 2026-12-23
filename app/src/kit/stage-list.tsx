@@ -4,7 +4,6 @@
  * room, each of which names the plugin it is from. A row that arrives is added at its time.
  */
 import type { ReactNode } from "react";
-import { tintOf } from "./icon.tsx";
 import { StateMark } from "./state-mark.tsx";
 import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
 import "./stage-list.css";
@@ -56,19 +55,35 @@ const END_WORD = {
   idle: "not started",
 } satisfies Record<StageEnd, string>;
 
-/** A stage: its tile, tinted by its name, its name, and in words what became of it. */
+/** The hue of a stage's tile: it tells kinds of stage apart, and says nothing by itself. */
+export type StageHue = "triage" | "spec" | "implement" | "security" | "neutral";
+
+/** How a stage is drawn before its name: its icon, and the hue of its tile. */
+export interface StageLook {
+  readonly icon: RecordIconName;
+  readonly hue: StageHue;
+}
+
+/** A stage's tile alone, as before its name in a list of the stages to come. */
+export const StageTile = (props: { readonly look?: StageLook | undefined }) => (
+  <span className="ofs-stage-tile" data-hue={props.look?.hue ?? "neutral"}>
+    <RecordIcon name={props.look?.icon ?? "stage"} />
+  </span>
+);
+
+/** A stage: its tile, its name, and in words what became of it. */
 export const StageRow = (props: {
   readonly name: string;
   readonly words: string;
   readonly end: StageEnd;
+  /** Without it the stage has the cube of any stage on a neutral tile. */
+  readonly look?: StageLook | undefined;
 }) => {
   const { name, words, end } = props;
   const icon = endIcon(end);
   return (
     <li className="ofs-stage-row" data-end={end}>
-      <span className="kit-tile ofs-stage-tile" data-tint={tintOf(name)}>
-        <RecordIcon name="stage" />
-      </span>
+      <StageTile look={props.look} />
       <code className="ofs-stage-name" title={name}>
         {name}
       </code>
@@ -103,6 +118,8 @@ export const WorkerLine = (props: {
   readonly name: string;
   readonly text: string;
   readonly end: "done" | "fail" | "run";
+  /** More about it than the line says, as its title. */
+  readonly detail?: string | undefined;
 }) => (
   <li className="ofs-stage-worker" data-end={props.end}>
     {props.end === "run" ? (
@@ -111,9 +128,56 @@ export const WorkerLine = (props: {
       <RecordIcon name={props.end === "done" ? "check" : "cross"} />
     )}
     <code>{props.name}</code>
-    <span className="ofs-stage-worker-text" title={props.text}>
+    <span className="ofs-stage-worker-text" title={props.detail ?? props.text}>
       {props.text}
     </span>
+  </li>
+);
+
+/**
+ * One attempt of a stage: its number, how it ended and how long it took, and under that what the
+ * log says of its end. The way to its output is not built yet.
+ */
+export const AttemptLine = (props: {
+  readonly attempt: number;
+  readonly end: "done" | "fail" | "run";
+  /** How it ended, in two or three words. */
+  readonly words: string;
+  readonly took?: string | undefined;
+  /** A command or an identifier the detail begins with. */
+  readonly code?: string | undefined;
+  readonly detail?: string | undefined;
+  /** The words of the way to its output; without them it has none. */
+  readonly output?: string | undefined;
+}) => (
+  <li className="ofs-stage-attempt" data-end={props.end}>
+    <div className="ofs-stage-attempt-head">
+      {props.end === "run" ? (
+        <span className="ofs-stage-live" />
+      ) : (
+        <RecordIcon name={props.end === "done" ? "check" : "cross"} />
+      )}
+      <b>Attempt {props.attempt}</b>
+      <span className="ofs-stage-attempt-words">{props.words}</span>
+      {props.took !== undefined && (
+        <span className="ofs-stage-attempt-took">{props.took}</span>
+      )}
+    </div>
+    {(props.code !== undefined || props.detail !== undefined) && (
+      <p className="ofs-stage-attempt-detail">
+        {props.code !== undefined && <code>{props.code}</code>}
+        {props.detail}
+      </p>
+    )}
+    {props.output !== undefined && (
+      <Tooltip text="Not built yet">
+        <button type="button" aria-disabled="true">
+          {props.output}
+          <RecordIcon name="unfold" />
+          <span className="kit-spoken"> of attempt {props.attempt}</span>
+        </button>
+      </Tooltip>
+    )}
   </li>
 );
 
@@ -130,7 +194,7 @@ export const GateLine = (props: {
     title={[props.name, props.detail].filter(Boolean).join(" · ")}
   >
     <span className="ofs-stage-tile">
-      <RecordIcon name="person" />
+      <RecordIcon name="hand" />
     </span>
     <code className="ofs-stage-name">{props.name}</code>
     <span className="ofs-stage-answer">{props.answer}</span>
@@ -181,4 +245,78 @@ export const StageStrip = (props: {
     <b>{props.text}</b>
     <span>{props.more}</span>
   </p>
+);
+
+/**
+ * What a person settled after the record ended, as a card among the rows: who (the first letter of
+ * the name, as a mark), what, and the words they left.
+ */
+export const SettledLine = (props: {
+  readonly what: string;
+  /** The state it gave the record, as a pill: `PlainPill`. */
+  readonly pill: ReactNode;
+  readonly who: string;
+  readonly by: string;
+  readonly note: string;
+}) => (
+  <li className="ofs-stage-settled">
+    <span className="ofs-stage-avatar" aria-hidden="true">
+      {props.who.slice(0, 1).toUpperCase()}
+    </span>
+    <div>
+      <div className="ofs-stage-settled-head">
+        <b>{props.what}</b>
+        {props.pill}
+        <span>{props.by}</span>
+      </div>
+      <p>{props.note}</p>
+    </div>
+  </li>
+);
+
+interface Ahead {
+  readonly name: string;
+  readonly look?: StageLook | undefined;
+  readonly text?: string | undefined;
+}
+
+/** Before the first stage has begun: where the record starts, and the stages ahead of it. */
+export const StartingCard = (props: {
+  readonly title: ReactNode;
+  readonly label: string;
+  readonly stages: readonly Ahead[];
+  readonly foot?: string | undefined;
+}) => (
+  <li className="ofs-stage-starting">
+    <p className="ofs-stage-starting-title">{props.title}</p>
+    {props.stages.length > 0 && (
+      <>
+        <p className="ofs-stage-starting-label">{props.label}</p>
+        <ol>
+          {props.stages.map((stage) => (
+            <li key={stage.name}>
+              <StageTile look={stage.look} />
+              <code className="ofs-stage-name" title={stage.name}>
+                {stage.name}
+              </code>
+              {stage.text !== undefined && (
+                <span title={stage.text}>{stage.text}</span>
+              )}
+            </li>
+          ))}
+        </ol>
+      </>
+    )}
+    {props.foot !== undefined && (
+      <p className="ofs-stage-starting-foot">{props.foot}</p>
+    )}
+  </li>
+);
+
+/** One line while something begins: a mark that beats, and what begins. */
+export const StartingLine = (props: { readonly text: string }) => (
+  <li className="ofs-stage-starting-line">
+    <span className="ofs-stage-live" />
+    {props.text}
+  </li>
 );

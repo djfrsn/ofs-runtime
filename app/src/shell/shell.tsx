@@ -22,7 +22,7 @@ import { useOpenGroup } from "./groups.ts";
 import { useKnown } from "./known.ts";
 import { LiveProvider } from "./live-words.tsx";
 import { itemOf } from "./navigation.ts";
-import { PageArea, titleOf } from "./page.tsx";
+import { entryOf, PageArea, titleOf } from "./page.tsx";
 import { useRail } from "./rail.ts";
 import {
   followInside,
@@ -104,6 +104,7 @@ function Frame({ pages }: { readonly pages: readonly PageEntry[] }) {
   const [rail, turnRail] = useRail(openStorage);
   const area = useRef<HTMLElement>(null);
   const title = titleOf(shown);
+  const entry = entryOf(shown, pages);
   const home = factory?.id ?? all[0]?.id;
   const [opened, turnGroup] = useOpenGroup(openSession, viewed?.id, home);
 
@@ -144,6 +145,11 @@ function Frame({ pages }: { readonly pages: readonly PageEntry[] }) {
         failed={failed}
         version={frame?.version}
         live={live}
+        built={
+          shown.kind === "page" && entry !== undefined
+            ? { entry, at: shown }
+            : undefined
+        }
       />
       <main id="page" ref={area} tabIndex={-1} className="shell-page">
         <LiveProvider value={live}>

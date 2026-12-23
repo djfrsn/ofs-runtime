@@ -4,6 +4,18 @@ import type { BlueprintData, TaskData } from "./reads.ts";
 
 const ENDED = new Set(["completed", "failed", "cancelled"]);
 
+/** A task a runner has taken, of which no stage has begun. */
+export const isStarting = (task: TaskData) =>
+  task.status === "running" && task.stageVisits.length === 0;
+
+/** The stage a task begins at: the one the blueprint's first edge leads to, or else its first. */
+export function firstStage(blueprint: BlueprintData | null) {
+  if (blueprint === null) return undefined;
+  const root = blueprint.scopes.find(({ name }) => name === "root");
+  const name = root?.start?.[0]?.to ?? root?.stages[0];
+  return blueprint.stages.find((stage) => stage.name === name);
+}
+
 /** How the stage the task is at is drawn, by the task's status. */
 function hereState(task: TaskData): PathState {
   if (
@@ -39,7 +51,10 @@ export function pathOf(task: TaskData, blueprint: BlueprintData): PathStep[] {
   const answered = new Set(
     (task.answeredGates ?? []).map((g) => `${g.stage}/${g.gate}`),
   );
-  const at = task.status === "completed" ? undefined : task.position.stage;
+  // A task that has ended well is at no stage, and neither is one of which none has begun.
+  const before =
+    task.status === "completed" || task.status === "queued" || isStarting(task);
+  const at = before ? undefined : task.position.stage;
   const here = hereState(task);
   const inside = new Set(
     task.status === "completed" ? [] : task.position.scopes,
@@ -80,8 +95,13 @@ export function pathOf(task: TaskData, blueprint: BlueprintData): PathStep[] {
     }
   }
   walk("root", 0);
+  const start = isStarting(task)
+    ? "run"
+    : task.status === "queued"
+      ? "ahead"
+      : "done";
   return [
-    { id: "start", name: "Start", depth: 0, state: "done" },
+    { id: "start", name: "Start", depth: 0, state: start },
     ...steps,
     {
       id: "end",

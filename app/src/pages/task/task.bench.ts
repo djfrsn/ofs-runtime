@@ -1,11 +1,17 @@
 /** The states of the page of a task, each at `/workbench/shell?state=task/<id>`. */
 import type { PageBench } from "../bench.ts";
 import { STATES } from "./seed.ts";
+import { EARLY_STATES } from "./seed-early.ts";
 
 export const TASK_BENCH: PageBench = new Map([
   ["waiting", { name: "Waiting at a gate", ...STATES.waiting }],
   ["running", { name: "Running", ...STATES.running }],
-  ["queued", { name: "Queued: nothing has happened", ...STATES.queued }],
+  ["resumed", { name: "Running on, after a gate", ...EARLY_STATES.resumed }],
+  ["queued", { name: "Queued: the runner is offline", ...STATES.queued }],
+  [
+    "starting",
+    { name: "Starting: no stage has begun", ...EARLY_STATES.starting },
+  ],
   ["held", { name: "Held: the factory changed", ...STATES.held }],
   ["failed", { name: "Failed", ...STATES.failed }],
   ["cancelled", { name: "Cancelled", ...STATES.cancelled }],

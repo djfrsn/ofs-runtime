@@ -167,6 +167,11 @@
   --ofs-size-record-bubble: 560px;
   --ofs-pad-record-bubble: 11px 14px;
   --ofs-size-record-label: 96px;
+  /* What a trigger asked for, as a card; and the place of what happened while nothing has. */
+  --ofs-pad-record-request: 14px 20px 16px;
+  --ofs-pad-record-nothing: 32px 24px;
+  --ofs-size-record-nothing: 36px;
+  --ofs-size-record-nothing-text: 420px;
   /* From the way back to the name, from the name to its marks, and from those to what happened. */
   --ofs-size-record-name: 14px;
   --ofs-size-record-body: 22px;
@@ -194,6 +199,10 @@
   --ofs-size-stage-worker-gap: 9px;
   --ofs-pad-gate-row: 8px 12px;
   --ofs-pad-stage-strip: 8px 12px;
+  /* An attempt of a stage under its workers, and how far what the log says of it stands in. */
+  --ofs-pad-stage-attempt: 8px 0 8px 18px;
+  --ofs-size-stage-attempt-indent: 22px;
+  --ofs-pad-stage-settled: 10px 12px;
   /* A gate that waits, as a card in what happened: its head, its tile and what it shows of a stage. */
   --ofs-pad-gate-head: 12px 16px;
   --ofs-size-gate-tile: 26px;
@@ -207,6 +216,11 @@
   --ofs-pad-command-quiet: 8px 8px 8px 12px;
   --ofs-size-command-line: 20px;
   --ofs-size-locked-gap: 5px;
+  /* An answer of a gate as a card: its room, its radio, and the dot of the one chosen. */
+  --ofs-pad-answer: 12px 14px;
+  --ofs-size-answer-radio: 18px;
+  --ofs-size-answer-dot: 5px;
+  --ofs-pad-gate-actions: 14px 0 0;
   /* The place of a reply, which nothing can be written in yet. */
   --ofs-pad-composer: 10px 12px;
   --ofs-radius-composer: 14px;

@@ -7,6 +7,7 @@
 import type { StageEnd } from "../../kit/stage-list.tsx";
 import type {
   AnsweredGateData,
+  AttemptData,
   HoldData,
   OpenGateData,
   TaskData,
@@ -18,6 +19,20 @@ interface Worker {
   readonly name: string;
   readonly text: string;
   readonly end: "done" | "fail" | "run";
+  /** The facts about it, where the line says what it did instead. */
+  readonly detail?: string | undefined;
+}
+
+/** One attempt of a visit, as its line says it. */
+export interface AttemptRow {
+  readonly attempt: number;
+  readonly end: "done" | "fail" | "run";
+  readonly words: string;
+  readonly took?: string | undefined;
+  readonly code?: string | undefined;
+  readonly detail?: string | undefined;
+  /** Its output is kept, and the way to it is not built yet. */
+  readonly output: boolean;
 }
 
 /** One row of the list. */
@@ -35,6 +50,15 @@ export type Entry =
       readonly id: string;
       readonly text: string;
       readonly workers: readonly Worker[];
+      readonly attempts: readonly AttemptRow[];
+    }
+  | {
+      readonly kind: "resolved";
+      readonly id: string;
+      readonly by: string;
+      readonly when: string;
+      readonly note: string;
+      readonly commit?: string | undefined;
     }
   | {
       readonly kind: "answered";
@@ -100,6 +124,75 @@ function openEnd(task: TaskData, took: string): VisitEnd | undefined {
   }
 }
 
+/** How an attempt ended, in the words of its line, and what the log says of that end. */
+function attemptEnd(
+  one: AttemptData,
+): Pick<AttemptRow, "end" | "words" | "code" | "detail"> {
+  switch (one.outcome) {
+    case "accepted":
+      return { end: "done", words: "Accepted" };
+    case "check-failed": {
+      const { command, exitCode, timedOut } = one.check ?? {};
+      const how = timedOut
+        ? "timed out"
+        : exitCode === null || exitCode === undefined
+          ? "did not pass"
+          : `exited ${exitCode}`;
+      return { end: "fail", words: "Check failed", code: command, detail: how };
+    }
+    case "rejected":
+      return { end: "fail", words: "Output rejected", detail: one.reason };
+    case "cut": {
+      const { limit, limitSeconds = 0, lastActivity } = one.cut ?? {};
+      const after = durationText(limitSeconds * 1000);
+      const what =
+        limit === "stall"
+          ? `Stalled for ${after}`
+          : `Cut at the ${limit ?? "time"} limit of ${after}`;
+      const last =
+        lastActivity === undefined ? "" : ` · last activity: ${lastActivity}`;
+      return { end: "fail", words: "Turn cut", detail: what + last };
+    }
+    default:
+      return one.endedAt === undefined
+        ? { end: "fail", words: "Did not finish" }
+        : { end: "done", words: "Ended" };
+  }
+}
+
+/**
+ * The attempts of a visit, where there is more to say than its one line does: more than one, or
+ * one that did not end well. The last of a visit that is under way is running.
+ */
+function attemptRows(visit: VisitData, running: boolean): AttemptRow[] {
+  const all = visit.attempts ?? [];
+  if (all.length < 2 && all.every(({ outcome }) => outcome === "accepted"))
+    return [];
+  if (all.length < 2 && all.every(({ outcome }) => outcome === undefined))
+    return [];
+  return all.map((one, at) => {
+    const open = one.endedAt === undefined && one.outcome === undefined;
+    const live = running && open && at === all.length - 1;
+    const ended = live
+      ? ({ end: "run", words: "Running" } as const)
+      : attemptEnd(one);
+    return {
+      attempt: one.attempt,
+      ...ended,
+      took:
+        one.endedAt === undefined
+          ? undefined
+          : durationText(between(one.startedAt, one.endedAt)),
+      output: ended.end === "fail" && one.outcome !== undefined,
+    };
+  });
+}
+
+/** What the worker of a visit said it did: the summary of the attempt that was accepted. */
+const summaryOf = (visit: VisitData) =>
+  (visit.attempts ?? []).findLast(({ summary }) => summary !== undefined)
+    ?.summary;
+
 /** A visit says only when it began and ended: how it ended is the task's state, for its last one. */
 function visitEnd(
   task: TaskData,
@@ -111,8 +204,15 @@ function visitEnd(
     between(visit.startedAt, visit.endedAt ?? task.finishedAt ?? now),
   );
   const here = last && visit.stage === task.stage;
+  const tried = visit.attempts?.length ?? 0;
   if (here && task.status === "failed")
-    return { end: "fail", words: `Failed after ${took}` };
+    return {
+      end: "fail",
+      words:
+        tried > 1
+          ? `Failed after ${tried} attempts · ${took}`
+          : `Failed after ${took}`,
+    };
   if (here && task.status === "cancelled")
     return { end: "stopped", words: `Cancelled after ${took}` };
   if (visit.endedAt !== undefined)
@@ -174,19 +274,25 @@ export const visitRows: Source = (task, now) =>
       words: again + words,
       end,
     });
-    if (visit.worker !== undefined)
+    if (visit.worker !== undefined) {
+      const attempts = attemptRows(visit, end === "run");
+      const facts = workerText(visit);
+      const summary = summaryOf(visit);
       entries.push({
         kind: "workers",
         id: `workers/${id}`,
-        text: "Launched 1 worker",
+        text: `Launched ${plural(Math.max(1, attempts.length), "worker")}`,
         workers: [
           {
             name: visit.worker,
-            text: workerText(visit),
+            text: summary ?? facts,
+            detail: summary === undefined ? undefined : facts,
             end: end === "fail" ? "fail" : end === "run" ? "run" : "done",
           },
         ],
+        attempts,
       });
+    }
     return { at: visit.startedAt, entries };
   });
 
@@ -306,10 +412,12 @@ function lastRows(task: TaskData, now: string): Entry[] {
   if (task.resolved !== undefined) {
     const { by, at, note, actor } = task.resolved;
     entries.push({
-      kind: "event",
+      kind: "resolved",
       id: "resolved",
-      icon: "check",
-      text: `Marked resolved by ${actor?.name ?? by} · ${ago(at, now)}: ${note}`,
+      by: actor?.name ?? by,
+      when: ago(at, now),
+      note,
+      commit: task.resolved.commit,
     });
   }
   return entries;
