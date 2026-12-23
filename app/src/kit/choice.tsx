@@ -1,7 +1,6 @@
 /** Controls that are on or off, or one of a few: switch, checkbox, radio buttons, option cards. */
 import { type ComponentPropsWithRef, useId } from "react";
 import "./choice.css";
-import { Swap } from "./swap.tsx";
 
 type NativeInput = Omit<
   ComponentPropsWithRef<"input">,
@@ -12,22 +11,13 @@ interface LabelledInput extends NativeInput {
   readonly label: string;
 }
 
-/** Takes effect at once. The word beside it is for the eye; the switch itself says it aloud. */
+/** Takes effect at once. Green when it is on, as the design draws it; the switch itself says its state aloud. */
 export function Switch(props: LabelledInput & { readonly checked: boolean }) {
   const { label, ...rest } = props;
   return (
     <label className="kit-choice">
       <input {...rest} type="checkbox" role="switch" className="kit-switch" />
       <span className="kit-choice-label">{label}</span>
-      <span className="kit-switch-word" aria-hidden="true">
-        <Swap
-          shown={rest.checked ? "on" : "off"}
-          choices={[
-            { id: "on", label: "On" },
-            { id: "off", label: "Off" },
-          ]}
-        />
-      </span>
     </label>
   );
 }

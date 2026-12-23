@@ -23,21 +23,45 @@ beforeEach(() => {
   // The test DOM lays nothing out: the page is given a height here, and each row its own.
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(900);
   vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(47);
+  // It has no style sheet either. The list reads the height of a row it has not drawn from this
+  // token: without it every row is no height at all, all of them are in view, and all are drawn.
+  document.documentElement.style.setProperty("--ofs-size-long-row", "47px");
+  document.documentElement.style.setProperty("--ofs-size-long-row-gap", "2px");
 });
-afterEach(() => {
+
+/** The steps of a case that have not ended yet. */
+const underWay = new Set<Promise<unknown>>();
+
+/**
+ * One step of a case, in React's `act`. React counts the steps under way in one place for the whole
+ * file, so a step that ends after its case was given up (a case that ran out of time is still in
+ * one) would end inside the next case, whose own steps then never draw. `afterEach` waits for it.
+ */
+function step<Result>(work: () => Promise<Result>): Promise<Result> {
+  const done = Promise.resolve(act(work));
+  const ended = () => void underWay.delete(done);
+  underWay.add(done);
+  done.then(ended, ended);
+  return done;
+}
+
+afterEach(async () => {
+  // A case that was given up goes on to its next step when one ends: until none is left.
+  while (underWay.size > 0) await Promise.allSettled(underWay);
   cleanup();
+  document.documentElement.removeAttribute("style");
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
-const pass = (ms = 1000) => act(() => vi.advanceTimersByTimeAsync(ms));
+const pass = (ms = 1000) => step(() => vi.advanceTimersByTimeAsync(ms));
 
 async function open(state: string, pages?: Parameters<typeof seededServer>[1]) {
   const server = seededServer(`tasks/${state}`, pages);
   if (server === undefined) throw new Error(`no state ${state}`);
   render(<Shell services={server.services} />);
   // The page's own code is loaded in real time, which no fake timer passes.
-  await act(() => import("./tasks.tsx"));
+  await step(() => import("./tasks.tsx"));
   await pass();
   return server;
 }
@@ -303,12 +327,16 @@ test("a factory with no task has the first-use picture, the command to start one
   );
 });
 
-test("only the rows near what is seen are in the document, of five thousand", async () => {
+test("only the rows near what is seen are in the document, of five thousand, and no other was ever drawn", async () => {
+  const made = vi.spyOn(document, "createElement");
   await open("five-thousand");
   const list = screen.getByRole("list", { name: "Tasks" });
   const drawn = within(list).getAllByRole("listitem");
   expect(drawn.length).toBeGreaterThan(10);
   expect(drawn.length).toBeLessThan(60);
+  // Not all of them first and most taken away again: that is the page standing still for a moment.
+  const everDrawn = made.mock.calls.filter(([name]) => name === "li");
+  expect(everDrawn.length).toBeLessThan(60);
   expect(drawn[0]?.getAttribute("aria-setsize")).toBe("5000");
   expect(tab(/^Failed/).textContent).toBe("Failed714");
   fireEvent.change(search(), { target: { value: "task-4999" } });

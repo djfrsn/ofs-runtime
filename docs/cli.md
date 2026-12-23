@@ -284,7 +284,10 @@ It starts the agent over ACP exactly as a run does: the same environment handlin
 adapter's `stripEnv` and `env`), and no credential of its own — the runtime signs nobody in.
 It opens one session in an empty temporary directory, reads the model options the agent
 reports for that session, and closes the session and the process again. It sends no prompt,
-so it spends nothing, and the temporary directory is removed.
+so it spends nothing, and the temporary directory is removed. A directory that something still
+holds two seconds after the agent was closed (on Windows, a process the agent started) is left
+in the system's temporary directory, and the command's answer is the agent's all the same
+(D-models-folder-1).
 
 The shape of the output (which ids an agent offers depends on the agent and the account, so
 this is an example, not a list of ids to copy):
