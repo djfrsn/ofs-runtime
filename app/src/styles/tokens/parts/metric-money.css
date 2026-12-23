@@ -1,0 +1,31 @@
+/* Layer 3, for one part: what `kit/metric-money.css` alone uses, amounts of money by name. */
+:root {
+  --ofs-size-amount-row: 32px;
+  --ofs-size-amount-name: 34%;
+  --ofs-size-amount-value: 64px;
+  --ofs-size-amount-hatch: 4px;
+  --ofs-size-amount-hatch-step: 8px;
+  /* A legend's hit area is higher than its mark: it takes no more room than the mark. */
+  --ofs-space-parts-legend: calc(
+      (var(--ofs-size-mark) - var(--ofs-size-hit)) /
+      2
+    )
+    0;
+  --ofs-space-parts-bar: calc(
+      (var(--ofs-size-progress) - var(--ofs-size-hit)) /
+      2
+    )
+    0;
+  /* Stripes: over a bar of an estimated amount, and as the track of one that was not reported. */
+  --ofs-mask-amount-hatch: repeating-linear-gradient(
+    135deg,
+    black 0 var(--ofs-size-amount-hatch),
+    transparent var(--ofs-size-amount-hatch) var(--ofs-size-amount-hatch-step)
+  );
+  --ofs-fill-amount-none: repeating-linear-gradient(
+    135deg,
+    var(--ofs-line-hairline) 0 var(--ofs-size-amount-hatch),
+    var(--ofs-surface-muted) var(--ofs-size-amount-hatch)
+      var(--ofs-size-amount-hatch-step)
+  );
+}

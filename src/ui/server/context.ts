@@ -8,11 +8,13 @@ import type { ReadHome } from "../../runtime/read.js";
 import { FactoryIndex } from "./index-cache.js";
 import { ScoresIndex } from "./measure-index.js";
 import { NumbersIndex } from "./numbers-index.js";
+import { SpendIndex } from "./spend-index.js";
 
 export class UiContext {
   private readonly indexes = new Map<string, FactoryIndex>();
   private readonly numberIndexes = new Map<string, NumbersIndex>();
   private readonly scoreIndexes = new Map<string, ScoresIndex>();
+  private readonly spendIndexes = new Map<string, SpendIndex>();
 
   readonly home: ReadHome;
   /** Clock in ms (ages, "today"). */
@@ -62,6 +64,17 @@ export class UiContext {
     if (!index) {
       index = new ScoresIndex(this.home.store(entry));
       this.scoreIndexes.set(entry.id, index);
+    }
+    index.refresh();
+    return index;
+  }
+
+  /** The turns, pull requests and merges of a factory whose store is readable, refreshed likewise. */
+  spend(entry: RegisteredFactory): SpendIndex {
+    let index = this.spendIndexes.get(entry.id);
+    if (!index) {
+      index = new SpendIndex(this.home.store(entry));
+      this.spendIndexes.set(entry.id, index);
     }
     index.refresh();
     return index;

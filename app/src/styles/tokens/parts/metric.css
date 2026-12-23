@@ -5,6 +5,16 @@
 :root {
   --ofs-pad-metric-card: 24px;
   --ofs-pad-metric-kpi: 16px;
+  --ofs-pad-metric-caveat: 1px 8px;
+  --ofs-size-metric-caveat: 22px;
+  /* 8 under the line above, less the 3 the control is higher than its chip on each side. */
+  --ofs-space-metric-caveat: 5px 0 -3px;
+  --ofs-size-metric-table-fixed: 820px;
+  --ofs-size-metric-lead: 50%;
+  --ofs-size-metric-pair-wide: 520px;
+  --ofs-size-metric-pair-narrow: 360px;
+  --ofs-size-metric-head-fixed: 34px;
+  --ofs-size-metric-row-fixed: 48px;
   --ofs-pad-metric-cell: 0 12px;
   --ofs-pad-metric-filter: 0 12px;
   --ofs-pad-metric-segments: 3px;

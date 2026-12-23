@@ -145,6 +145,7 @@ describe("no answer names a folder of this machine", () => {
       found.push(...(await pathsIn(`/api/factory/${id}`)));
       found.push(...(await pathsIn(`/api/numbers?factory=${id}`)));
       found.push(...(await pathsIn(`/api/measure?factory=${id}`)));
+      found.push(...(await pathsIn(`/api/spend?factory=${id}&range=all`)));
       found.push(
         ...(await pathsIn(`/api/inbox?factory=${id}&answered=200&days=3660`)),
       );

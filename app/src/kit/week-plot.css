@@ -1,0 +1,68 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/week-plot.css";
+
+/* An amount week by week, on the scale, the field and the times of the trend's plot. */
+.ofs-week-plot[data-kind="columns"] :is(.ofs-trend-ticks, .ofs-trend-field) {
+  height: var(--ofs-size-week-columns);
+}
+
+/* Under the card's heading, as far as the board has it. */
+.ofs-week-plot {
+  margin-top: var(--ofs-space-1);
+}
+
+/* Columns end at the field's edge, so the plot leaves no room after it. */
+.ofs-week-plot[data-kind="columns"] {
+  padding-right: 0;
+}
+
+/* The line the amounts stand on is a step darker than the lines above it. */
+.ofs-week-plot .ofs-trend-grid[data-base] {
+  stroke: var(--ofs-line-hairline);
+}
+
+.ofs-week-line {
+  stroke: var(--ofs-chart-purple);
+  stroke-linejoin: round;
+  stroke-width: var(--ofs-size-week-line);
+}
+
+.ofs-week-halo {
+  stroke: var(--ofs-surface-card);
+  stroke-linecap: round;
+  stroke-width: var(--ofs-size-week-halo);
+}
+
+.ofs-week-dot {
+  stroke: var(--ofs-chart-purple);
+  stroke-linecap: round;
+  stroke-width: var(--ofs-size-week-dot);
+}
+
+.ofs-week-column {
+  fill: var(--ofs-chart-purple);
+}
+
+/* The week that is still running: its colour at half its strength. */
+.ofs-week-column[data-running] {
+  fill-opacity: 0.5;
+}
+
+.ofs-week-column[data-at] {
+  stroke: var(--ofs-ink-900);
+  stroke-width: var(--ofs-border-width);
+  vector-effect: non-scaling-stroke;
+}
+
+/* While it loads, or with nothing to draw, it keeps the room of the plot. */
+.ofs-week-none {
+  display: flex;
+  min-height: var(--ofs-size-week-held-line);
+  align-items: center;
+  justify-content: center;
+  margin-top: var(--ofs-space-1);
+}
+
+.ofs-week-none[data-kind="columns"] {
+  min-height: var(--ofs-size-week-held-columns);
+}
