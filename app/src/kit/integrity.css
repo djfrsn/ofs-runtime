@@ -68,6 +68,7 @@
 
 .ofs-integrity-title {
   display: flex;
+  min-height: var(--ofs-size-integrity-title);
   flex-wrap: wrap;
   align-items: center;
   gap: var(--ofs-space-1) var(--ofs-space-2);

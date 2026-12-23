@@ -247,6 +247,10 @@ test("the words of a run, a file and the comparison", () => {
     integrityWords({ ...verify, checkedAt: "2026-01-01T00:11:00Z" }, now).text,
   ).toContain("checked just now");
   expect(integrityWords(undefined, now).title).toBe("Comparing the log");
+  expect(integrityWords("failed", now)).toMatchObject({
+    title: "The comparison could not be read",
+    pill: undefined,
+  });
   expect(integrityWords(null, now)).toMatchObject({
     title: "This server does not compare",
     count: "none",

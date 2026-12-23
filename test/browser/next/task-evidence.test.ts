@@ -199,6 +199,32 @@ describe("the comparison of the log", () => {
 });
 
 describe("over the fixture home", () => {
+  it("the card of the comparison is drawn before the server answers, and the answer moves no box", async () => {
+    const id = taskId(served(), "proof");
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    await on(
+      `/${factory("docs-site")}/tasks/${id}?view=evidence`,
+      async (page) => {
+        await opened(page, /Comparing the log[\s\S]*Last check: not yet/);
+        const before = await boxesOf(page, PARTS);
+        expect(before.length).toBeGreaterThan(5);
+        answer();
+        await opened(page, /Log verified[\s\S]*Last check: 0 differences/);
+        expect(await boxesOf(page, PARTS)).toEqual(before);
+      },
+      {
+        before: (page) =>
+          page.route(`**/api/task/${id}/verify`, async (route) => {
+            await held;
+            await route.continue();
+          }),
+      },
+    );
+  });
+
   it("the task with proofs: the server compares its log, the output of a proof is read through the text route, and the sheet is linked", async () => {
     const id = taskId(served(), "proof");
     await on(

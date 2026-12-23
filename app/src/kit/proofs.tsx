@@ -214,7 +214,8 @@ export const ProofFile = (props: {
 
 /**
  * A link under the card to something the server serves on a page of its own, under that page's own
- * policy: it opens in a new tab that cannot reach back to this one.
+ * policy: it opens in a new tab that cannot reach back to this one. `Link` opens a new tab only for
+ * an address outside, and this one is the server's own.
  */
 export const ProofsWay = (props: {
   readonly text: string;

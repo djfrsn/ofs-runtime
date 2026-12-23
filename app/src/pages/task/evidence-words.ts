@@ -221,9 +221,17 @@ const checked = (at: string, now: string) =>
  * and while the first answer is on its way (`undefined`).
  */
 export function integrityWords(
-  verify: VerifyData | null | undefined,
+  verify: VerifyData | null | undefined | "failed",
   now: string,
 ): IntegrityWords {
+  if (verify === "failed")
+    return {
+      tone: "plain",
+      title: "The comparison could not be read",
+      pill: undefined,
+      text: "The server did not answer with a comparison. Verify again asks once more; the command does the same in a terminal.",
+      count: "none",
+    };
   if (verify === undefined)
     return {
       tone: "plain",

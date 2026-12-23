@@ -5,6 +5,8 @@
   --ofs-radius-integrity-tile: 9px;
   --ofs-size-integrity-icon: 18px;
   --ofs-size-integrity-gap: 16px;
+  /* As high as the pill, so the pill that comes with the answer moves nothing. */
+  --ofs-size-integrity-title: 20px;
   /* Two lines of what was compared: an answer of one line moves nothing. */
   --ofs-size-integrity-text: 2lh;
   /* Narrower than this, the words go under the tile and the button under the words. */

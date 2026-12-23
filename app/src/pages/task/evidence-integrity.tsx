@@ -21,12 +21,12 @@ export function Integrity(props: {
   const { ask } = useServices();
   const read = useQuery(verifyQuery(ask, props.task.id));
   const failed = read.isError && read.data === undefined;
-  const words = integrityWords(failed ? null : read.data, props.now);
+  const words = integrityWords(failed ? "failed" : read.data, props.now);
   const differences = read.data?.differences ?? [];
   return (
     <IntegrityCard
       tone={words.tone}
-      title={failed ? "The comparison could not be read" : words.title}
+      title={words.title}
       pill={words.pill}
       text={words.text}
       action={
