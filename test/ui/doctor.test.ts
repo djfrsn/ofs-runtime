@@ -1,6 +1,6 @@
 /**
  * `GET /api/doctor`: what this machine is set up as, for the Settings page. It is held to four
- * rules over a home written for it, which has what would break each: it starts no process, it
+ * rules over a home written for it, which has what would break each: it starts no agent and no `gh`, it
  * holds no value of a variable and no credential, it names no folder of this machine, and it
  * changes nothing of the home.
  */
@@ -313,7 +313,7 @@ describe("what GET /api/doctor does not say and does not do", () => {
     expect(body).not.toMatch(/"(?:\/|~[\\/]|[A-Za-z]:[\\/])/);
   });
 
-  it("starts no program: no agent, no gh and no git", async () => {
+  it("starts no program of this environment: no agent and no gh", async () => {
     await ask();
     // Each of them is on the PATH and would have left a file.
     for (const name of PROGRAMS)

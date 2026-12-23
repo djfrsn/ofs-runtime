@@ -1,0 +1,202 @@
+/**
+ * The command of the time budget (see time-budget.ts and docs/quality.md, "Time is pinned").
+ *
+ *   node quality/time.ts report <report.json>              what the files took; fails nothing on time
+ *   node quality/time.ts check <suite> <report.json>       fails when a file or the suite is over its pin
+ *   node quality/time.ts lower <suite> <report.json>...    lowers the suite's pins; never raises
+ *
+ * A report is what Vitest's JSON reporter writes. The suites are gate-linux, gate-windows and
+ * browser; their pins are measurements of CI's runners, so only CI checks them.
+ */
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  type FileSpan,
+  fileSpans,
+  isSuite,
+  LOWER_NEEDS,
+  lowerPin,
+  measure,
+  overBudget,
+  parsePins,
+  parseReport,
+  type Report,
+  SUITE_NAMES,
+  type Suite,
+  type SuitePin,
+  slowest,
+  type TimePins,
+  wrongSuite,
+  wrongSystem,
+} from "./time-budget.ts";
+
+const PIN_FILE = join("quality", "pins", "time.json");
+const USAGE =
+  "usage: node quality/time.ts report <report.json> | check <suite> <report.json> | lower <suite> <report.json>...";
+
+function readReport(path: string): Report {
+  let text: string;
+  try {
+    text = readFileSync(path, "utf8");
+  } catch {
+    throw new Error(`no report at ${path}: the tests wrote none`);
+  }
+  return parseReport(text);
+}
+
+function readPins(): TimePins {
+  return parsePins(readFileSync(PIN_FILE, "utf8"));
+}
+
+function suiteOf(name: string | undefined): Suite {
+  if (name === undefined || !isSuite(name)) {
+    throw new Error(
+      `unknown suite ${name ?? ""}; the suites are ${SUITE_NAMES.join(", ")}`,
+    );
+  }
+  return name;
+}
+
+/** A file name as text for a log line or a Markdown code span: no control character, no backtick. */
+function plain(name: string): string {
+  return [...name]
+    .map((character) => {
+      const code = character.codePointAt(0) ?? 0;
+      const control = code < 0x20 || (code >= 0x7f && code <= 0x9f);
+      return control || character === "`" ? " " : character;
+    })
+    .join("");
+}
+
+function pinned(seconds: number | undefined): string {
+  return seconds === undefined ? "" : `, pinned ${seconds} s`;
+}
+
+function describe(spans: readonly FileSpan[], pin?: SuitePin): string[] {
+  const { files, fileSeconds, totalSeconds } = measure(spans);
+  return [
+    `Files that ran a test: ${files}`,
+    `Longest file: ${fileSeconds.toFixed(1)} s${pinned(pin?.fileSeconds)}`,
+    `All files added up: ${totalSeconds.toFixed(1)} s${pinned(pin?.totalSeconds)}`,
+  ];
+}
+
+function slowestLines(spans: readonly FileSpan[]): string[] {
+  return slowest(spans).map(
+    ({ name, seconds }) =>
+      `${seconds.toFixed(1).padStart(7)} s  ${plain(name)}`,
+  );
+}
+
+function print(
+  title: string,
+  spans: readonly FileSpan[],
+  pin?: SuitePin,
+): void {
+  console.log(title);
+  for (const line of describe(spans, pin)) console.log(`  ${line}`);
+  console.log("  Slowest files, first test start to last test end:");
+  for (const line of slowestLines(spans)) console.log(`  ${line}`);
+}
+
+function summarize(
+  title: string,
+  spans: readonly FileSpan[],
+  pin: SuitePin,
+  over: readonly string[],
+): void {
+  const path = process.env["GITHUB_STEP_SUMMARY"];
+  if (path === undefined || path === "") return;
+  const lines = [
+    `## ${title}`,
+    "",
+    over.length > 0 ? "**Over the time budget.**" : "Inside the time budget.",
+    "",
+    ...describe(spans, pin).map((line) => `- ${line}`),
+    "",
+    "Slowest files, first test start to last test end:",
+    "",
+    "```text",
+    ...slowestLines(spans),
+    "```",
+    "",
+  ];
+  appendFileSync(path, `${lines.join("\n")}\n`);
+}
+
+function report(path: string | undefined): number {
+  if (path === undefined) throw new Error(USAGE);
+  print(`Test time of ${path}`, fileSpans(readReport(path), process.cwd()));
+  return 0;
+}
+
+function suiteReport(suite: Suite, path: string): Report {
+  const read = readReport(path);
+  const wrong = wrongSuite(suite, read);
+  if (wrong !== undefined) {
+    throw new Error(`${path} is not a report of ${suite}: ${wrong}`);
+  }
+  return read;
+}
+
+function check(name: string | undefined, path: string | undefined): number {
+  const suite = suiteOf(name);
+  if (path === undefined) throw new Error(USAGE);
+  const pin = readPins().suites[suite];
+  const spans = fileSpans(suiteReport(suite, path), process.cwd());
+  const over = overBudget(spans, pin);
+  const title = `Test time, ${suite}`;
+  print(title, spans, pin);
+  summarize(title, spans, pin, over);
+  if (over.length === 0) return 0;
+  console.error(
+    `\n${suite} is over its time budget. A time pin rises only by the owner's decision: make the test faster, or move what it covers down a level (docs/quality.md, "Time is pinned").\n`,
+  );
+  for (const line of over) console.error(plain(line));
+  return 1;
+}
+
+function lower(name: string | undefined, paths: readonly string[]): number {
+  const suite = suiteOf(name);
+  if (paths.length < LOWER_NEEDS) {
+    throw new Error(
+      `lower needs the reports of at least ${LOWER_NEEDS} runs of ${suite} on CI, and got ${paths.length}: one fast run would pin what the next cannot meet`,
+    );
+  }
+  const pins = readPins();
+  const before = pins.suites[suite];
+  const runs = paths.map((path) => {
+    const read = suiteReport(suite, path);
+    const wrong = wrongSystem(suite, read);
+    if (wrong !== undefined) {
+      throw new Error(`${path} cannot lower the pins of ${suite}: ${wrong}`);
+    }
+    return measure(fileSpans(read, process.cwd()));
+  });
+  const after = lowerPin(before, runs);
+  const next: TimePins = {
+    ...pins,
+    suites: { ...pins.suites, [suite]: after },
+  };
+  writeFileSync(PIN_FILE, `${JSON.stringify(next, null, 2)}\n`);
+  console.log(
+    `${suite}: one file ${before.fileSeconds} s -> ${after.fileSeconds} s, all files ${before.totalSeconds} s -> ${after.totalSeconds} s`,
+  );
+  return 0;
+}
+
+function main(args: readonly string[]): number {
+  const [command, first, ...rest] = args;
+  try {
+    if (command === "report") return report(first);
+    if (command === "check") return check(first, rest[0]);
+    if (command === "lower") return lower(first, rest);
+    console.error(USAGE);
+    return 2;
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    return 2;
+  }
+}
+
+process.exitCode = main(process.argv.slice(2));

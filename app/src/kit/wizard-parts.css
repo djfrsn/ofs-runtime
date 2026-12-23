@@ -247,8 +247,24 @@
   padding: 0 var(--ofs-space-4) var(--ofs-space-4);
 }
 
-.kit-wparts-under-act {
-  margin: var(--ofs-space-2) 0 0;
+.kit-wparts-under-row {
+  display: flex;
+  align-items: stretch;
+  gap: var(--ofs-space-2);
+}
+
+.kit-wparts-under-row > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.kit-wparts-under-row > :not(:first-child) {
+  display: flex;
+  flex: none;
+}
+
+.kit-wparts-under-row .kit-button:not(.kit-command .kit-button) {
+  align-self: stretch;
 }
 
 .kit-wparts-note {

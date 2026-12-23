@@ -15,7 +15,7 @@ import {
   WizardNote,
   WizardSwitchOff,
   WizardUnder,
-  WizardUnderAct,
+  WizardUnderRow,
 } from "../kit/wizard-parts.tsx";
 import {
   Wizard,
@@ -196,10 +196,10 @@ export function Ready(props: {
           {!alive && (
             <WizardUnder>
               <WizardHint text="The runner is the process that runs tasks. Start it here, or in your terminal:" />
-              <Command command="ofs start" look="quiet" />
-              <WizardUnderAct>
+              <WizardUnderRow>
+                <Command command="ofs start" look="quiet" />
                 <StartRunner look="secondary" size="small" />
-              </WizardUnderAct>
+              </WizardUnderRow>
             </WizardUnder>
           )}
         </WizardBox>

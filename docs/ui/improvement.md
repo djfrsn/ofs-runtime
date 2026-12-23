@@ -72,9 +72,11 @@ Beside them:
   button is the command that does the same, with the reason as typed, which works from any
   folder. Whoever may not dismiss (a delegate, an agent's session, a control room started with
   `--read-only`, a server that cannot act) sees **Locked**, the reason, the button off and the
-  command. An answer the server did not take is said in place, and can be sent again; when
-  somebody else dismissed it first, the page shows it dismissed and a toast gives the server's
-  words. A proposal that is answered says what became of it.
+  command. Until the server has said who the page acts as, the button is off and the form says
+  neither that it rejects as the reader nor that it is locked. An answer the server did not take
+  is said in place, and can be sent again; when somebody else dismissed it first, the page shows
+  it dismissed and a toast gives the server's words. A proposal that is answered says what became
+  of it.
 - **History**, newest first, from the record: dismissed (who, when, why), merged (git says so;
   who and when is not recorded), refused, proposed (the worker, in how many turns, how many of
   them refused), started (who, at a terminal or not, when).

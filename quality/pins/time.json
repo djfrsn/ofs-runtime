@@ -1,0 +1,39 @@
+{
+  "jobs": {
+    "test": {
+      "minutes": 11,
+      "testsMinutes": 10
+    },
+    "browser-tests": {
+      "minutes": 29,
+      "testsMinutes": 28
+    },
+    "windows-tests": {
+      "minutes": 18,
+      "testsMinutes": 15
+    },
+    "test-windows": {
+      "minutes": 1
+    }
+  },
+  "suites": {
+    "gate-linux": {
+      "job": "test",
+      "margin": 0.25,
+      "fileSeconds": 32,
+      "totalSeconds": 1206
+    },
+    "gate-windows": {
+      "job": "windows-tests",
+      "margin": 0.5,
+      "fileSeconds": 179,
+      "totalSeconds": 3262
+    },
+    "browser": {
+      "job": "browser-tests",
+      "margin": 0.25,
+      "fileSeconds": 360,
+      "totalSeconds": 1602
+    }
+  }
+}

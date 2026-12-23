@@ -58,8 +58,12 @@ export function groupsOf(props: {
   readonly viewed: string | undefined;
   readonly proposals: number | undefined;
   readonly pluginPages: readonly PluginPage[];
+  /** The pages plugins add to one factory: those of the factory of the address. */
+  readonly added?:
+    | { factory: string; pages: readonly PluginPage[] }
+    | undefined;
 }): FactoryGroup[] {
-  const { data, states, viewed, proposals, pluginPages } = props;
+  const { data, states, viewed, proposals, pluginPages, added } = props;
   const hidden = new Set(data.problems.map(({ id }) => id));
   // The overview lists those it cannot read last; the states are in the registry's order.
   const place = (id: string) => states?.findIndex((one) => one.id === id) ?? 0;
@@ -82,7 +86,10 @@ export function groupsOf(props: {
           waiting: waitingIn(data.gates, id),
           proposals: id === viewed ? proposals : undefined,
         },
-        pluginPages,
+        pluginPages:
+          id === added?.factory
+            ? [...pluginPages, ...added.pages]
+            : pluginPages,
       }),
     };
   });

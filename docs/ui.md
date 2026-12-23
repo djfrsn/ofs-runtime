@@ -91,9 +91,38 @@ factory it took 108 ms the first time and 17 to 21 ms after. The page asks for i
 when its stream connects or a factory becomes readable, and otherwise every five minutes.
 
 The Factory settings page reads `GET /api/doctor`: what this machine is set up as, from the machine
-config, the names of the environment's variables and the files of the home. It starts no program
-and asks nothing of the network, and its answer holds no value of a variable, no credential and no
-folder of this machine ([`ui/settings.md`](ui/settings.md#what-the-server-says)).
+config, the names of the environment's variables and the files of the home. Its answer holds no
+value of a variable, no credential and no folder of this machine
+([`ui/settings.md`](ui/settings.md#what-the-server-says)).
+
+The same read gives the checks of [`ofs doctor`](cli.md#ofs-doctor---no-sessions---offline---json),
+in the order the command prints them (`checks`): the `name` of each, its `state` (`ok`, `warn` or
+`fail`), a `message` of one line, and the `fix` where the doctor says what to do.
+
+- **`GET /api/doctor`** makes the checks that reach nothing outside this machine, as
+  `ofs doctor --offline` does. It runs `git` on this machine and starts no agent, no `gh` and no
+  program that prints a token; the line of each check it left out says what was not done and
+  "(no ?probe=1)", with the state `ok`, as the command has it.
+- **`GET /api/doctor?probe=1`** makes those too: it opens a session with each agent that is used,
+  with no prompt, asks `gh auth status`, and asks each identity a factory names for its token.
+  The line `default branch checks` asks the forge (`gh api graphql`), so its answer is given only
+  with the probe; without one it is "not checked (no ?probe=1)".
+  `probed` says which of the two an answer is. The page of another site cannot ask for a probe
+  (403, by the browser's `Sec-Fetch-Site`). No page asks for one yet.
+- **Checks are kept for 30 seconds** (`checkedAt` says when they were made), each of the two apart,
+  and requests that come while they are made share them. An edit of the machine config ends them.
+  What the machine is set up as is read on every request. With six registered copies of this
+  repository's own factory an answer without a probe took 30 to 53 ms when the checks were made
+  and 2 ms when they were kept.
+- **Folders and credentials are taken out** of every line: the home is `$OFS_HOME`, any other
+  absolute path is `<path>` with all that is under it, and a value that a variable's name or its
+  own form says is a credential is `<credential>`. A path may hold spaces, so the words between
+  one and a later slash of the same clause may go with it.
+- **The answer is bounded**: at most 200 entries of each list and 400 characters of each text.
+  Failed checks are kept before warnings, and warnings before the rest; `leftOut` counts what was
+  left out.
+- **It writes nothing**, so a factory is checked from its files as they are here: a branch is not
+  fetched, and one whose commit is not copied yet is a warning that says so.
 
 **Mode and theme** are the reader's own and are chosen on the Factory settings page: light, dark
 or the system's, and one of the built-in themes ([`ui/settings.md`](ui/settings.md#the-look-of-the-page)
@@ -771,7 +800,7 @@ The control room is a window for the person at this computer. `ofs ui` only read
   slug or run id that could leave it is refused. The same reports give what earlier trials of a suite
   took (`GET /api/bench-estimate`), for the form that plans a run
   ([`ui/benchmarks.md`](ui/benchmarks.md#planning-a-run)).
-- **Reads a factory's files only to draw its map**, with the loader and resolver a run uses, and
+- **Reads a factory's files only to draw its map and to check it**, with the loader and resolver a run uses, and
   **offline**: a git component source is read from its cache or reported, never fetched, and
   nothing is written. No absolute path of this machine is ever in a response.
 - **Sends a factory's own files as text, by the names of a listing**
@@ -1228,6 +1257,36 @@ person's at a terminal, so a reader can tell the two apart. `fixture.json` maps 
 role to its task and gate ids. Counts, costs and texts are the same on every run; ids and commit
 SHAs differ. The fixture's clock ends on 2026-03-08; ages on the page are measured against the real
 clock unless a test passes the fixture's.
+
+The first factory also has **plugins**, five synthetic ones written to the raw protocol and run
+through the host's own delivery (`src/ui/fixture/plugins.ts`), one for each state a page must draw:
+`example.checks` works and adds to every place (a view of each task with a summary, a view of the
+factory, a page of its own, observations, one of them holding the same markup), and one event was
+skipped for it; `example.quiet` is enabled for `docs-site` alone and answers nothing;
+`example.broken` supplied a view the control room refuses; the deliveries of `example.slow` failed
+until it was paused, so one of its views is stale and its page was never supplied; and
+`example.gone` was uninstalled with its records kept. `fixture.json` names them under `plugins`.
+
+### What a plugin adds to a page's load
+
+Measured on the fixture home on 2026-12-23, against the same home with its plugins taken away
+(`ofs ui --next` on the loopback, Chrome, the median of seven loads of each page; the machine was
+busy, with a load of 36, so the times say only that the difference is within their noise):
+
+| | Without a plugin | With the fixture's plugins |
+| --- | --- | --- |
+| `GET /api/contributions?factory=…`, the list | 208 bytes, 2 to 4 ms | 4,516 bytes, 3 to 9 ms |
+| …`&task=<id>` / `&summaries=tasks` / `&bodies=factory` / `&bodies=page` | not asked | 1,464 / 2,411 / 1,803 / 3,029 bytes, 3 to 9 ms each |
+| Dashboard (three factories) | 3 requests more than before, 624 bytes; no code | the same 3 requests, 8.4 KB (4,516 bytes for the factory with plugins; the others list the machine's plugins); no code |
+| Tasks | 1 request more, 208 bytes; no code | 2 requests, 6.9 KB; no code |
+| A task's page | 1 request more, 208 bytes; no code | 2 requests, 6.0 KB, and the renderer: 522 KB of JavaScript in 7 files |
+| Factory settings, Integrations | 1 request more, 208 bytes; no code | 2 requests, 6.3 KB, and the renderer |
+| Time until the network is idle | 772 to 830 ms | 807 to 1,059 ms |
+
+Sizes are of what is sent: this server compresses nothing. Each request is made a second time when
+the live stream opens, as every read of a page is. The renderer is what `/workbench?section=views`
+loads too: the schema, the table, the chart and the timeline; it is loaded once, by the first place
+that has a view's body to draw, and a view's one line and a task's chip need none of it.
 
 ## Browser tests
 

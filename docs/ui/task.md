@@ -194,10 +194,12 @@ Owed to the design, and not built yet:
 - **The history of a criterion** (when it was added, changed or removed, at which gate and by
   whom): the task's record has it (`criteriaHistory`), and no board draws it yet.
 
-Three places take what a plugin gives (docs/design/contributions.md), and are empty until a plugin
-host gives something: rows of what happened (a plugin's observation is a row at its own time, marked
-with the plugin's name), one line under the task's state for each view's summary, and a panel under
-what happened for each view. Views are drawn by the one renderer of views.
+Three places take what a plugin gives (`docs/design/contributions.md`, "What is built"),
+and are absent for a factory without a plugin: one line under the task's state for each view's
+summary, a panel under what happened for each view, and under those "Observed by plugins", the
+rows of what plugins observed of the task at their own time, each marked with the plugin's name.
+They are read with one request of their own (`/api/contributions?factory=<id>&task=<id>`), after
+the page: the page never waits for it. Views are drawn by the one renderer of views.
 
 For this page the task's answer says two things more, both optional, so that an older server's answer
 is still read: `answeredGates` (the gates that were answered, in the order they opened, as the Inbox

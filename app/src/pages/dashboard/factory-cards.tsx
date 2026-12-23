@@ -111,9 +111,14 @@ interface CardProps {
   readonly title: string;
   readonly hold: Hold;
   readonly waiting: Waiting;
+  readonly under?: ((factory: string) => ReactNode) | undefined;
 }
 
-function CostLine({ card, hold }: Pick<CardProps, "card" | "hold">) {
+function CostLine({
+  card,
+  hold,
+  under,
+}: Pick<CardProps, "card" | "hold" | "under">) {
   const { today, week } = card.cost;
   return (
     <Row apart>
@@ -127,6 +132,7 @@ function CostLine({ card, hold }: Pick<CardProps, "card" | "hold">) {
           />
         )}
       </Facts>
+      {under?.(card.id)}
       <div {...hold}>
         <Row gap="none">
           <Link small text="Metrics" to={placeOf(card.id, "metrics")} />
@@ -138,7 +144,7 @@ function CostLine({ card, hold }: Pick<CardProps, "card" | "hold">) {
 
 /** What a card says of a factory that can work: its tasks by state, and their cost. */
 const Numbers = (props: Omit<CardProps, "title">) => {
-  const { card, hold, waiting } = props;
+  const { card, hold, waiting, under } = props;
   return (
     <div>
       <StateCounts counts={stateCounts(card, waiting)} />
@@ -146,12 +152,12 @@ const Numbers = (props: Omit<CardProps, "title">) => {
         <Text key={words} look="note" text={words} />
       ))}
       <Divider quiet />
-      <CostLine card={card} hold={hold} />
+      <CostLine card={card} hold={hold} under={under} />
     </div>
   );
 };
 
-function WideCard({ card, title, hold, waiting }: CardProps) {
+function WideCard({ card, title, hold, waiting, under }: CardProps) {
   return (
     <Section
       title={title}
@@ -178,7 +184,7 @@ function WideCard({ card, title, hold, waiting }: CardProps) {
         </div>
       }
     >
-      <Numbers card={card} hold={hold} waiting={waiting} />
+      <Numbers card={card} hold={hold} waiting={waiting} under={under} />
     </Section>
   );
 }
@@ -293,8 +299,10 @@ export function FactoryCards(props: {
   readonly hold: Hold;
   /** What a factory lacks to run here, row by row, under the line that counts it. */
   readonly fixes?: FixesOf;
+  /** What stands under the numbers of a factory that can work: what plugins say of it. */
+  readonly under?: (factory: string) => ReactNode;
 }) {
-  const { data, hold } = props;
+  const { data, hold, under } = props;
   const { factories, problems, gates, held, now } = data;
   const all = [...factories, ...problems];
   /** Two checkouts of one factory have one name. */
@@ -332,6 +340,7 @@ export function FactoryCards(props: {
             title={titleOf(card)}
             hold={hold}
             waiting={waitingOf(card.id)}
+            under={under}
           />
         ),
       )}

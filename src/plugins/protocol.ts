@@ -74,8 +74,30 @@ export interface Observation {
     | { readonly kind: "inside"; readonly path: string };
 }
 
-/** What a plugin may hand the host to keep. Observations today; a new kind is a new member. */
-export type PluginRecord = Observation;
+/**
+ * A view with its body: what the control room draws where the view attaches
+ * (docs/design/contributions.md, "A view"). The view is one the plugin declared with `register`.
+ * The same view again, for the same task, replaces what was kept; so the newest body is the one
+ * shown, and a repeated delivery is harmless.
+ */
+export interface ViewRecord {
+  readonly record: "view";
+  /** The view as data: `id`, `attach`, `title`, `components`, `body` and, if any, `summary`. */
+  readonly view: ViewBody;
+  /** For a view that attaches to a task: the task it is of, a task of the same delivery. */
+  readonly task?: string;
+  /** When the data it shows was right, ISO 8601 in UTC. */
+  readonly time: string;
+}
+
+/** What `checkView` of `src/app/view.ts` accepts. Its components are checked there, not typed here. */
+interface ViewBody extends ViewDeclaration {
+  readonly summary?: unknown;
+  readonly body: readonly unknown[];
+}
+
+/** What a plugin may hand the host to keep. A new kind is a new member. */
+export type PluginRecord = Observation | ViewRecord;
 
 /**
  * The answer to `events.deliver`, whose one parameter is `events`: published events of one

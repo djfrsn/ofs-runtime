@@ -1,45 +1,14 @@
 /** Integrations: plugins, the checks of the repositories, and what the page tells the reader of. */
-import { Command } from "../../kit/command.tsx";
-import { Off } from "../../kit/off.tsx";
 import {
   OffSwitch,
   Setting,
-  SettingBlock,
   SettingsSection,
   SettingValue,
 } from "../../kit/settings.tsx";
-import { Hint } from "../../kit/text.tsx";
-import type { GroupPart, Shown } from "./parts.ts";
+import type { GroupPart } from "./parts.ts";
+import { Plugins } from "./plugins.tsx";
 
 const NOT_BUILT = <SettingValue text="Not built yet" look="quiet" />;
-
-const Plugins = ({ name }: Shown) => (
-  <SettingsSection
-    title="Plugins"
-    lead="Plugins enabled on this factory and how their sync is doing. Plugins are installed per machine from a terminal."
-  >
-    <SettingBlock>
-      <Hint
-        text="Not built yet"
-        detail="The server does not list the plugins of a factory."
-      />
-      <span>
-        <Off
-          size="setting"
-          text="Plugins"
-          about="opens the plugins of this machine"
-        />
-      </span>
-    </SettingBlock>
-    <SettingBlock label="To add a plugin to this factory, install it, then enable it">
-      <Command look="quiet" command="ofs plugin install <path>" />
-      <Command
-        look="quiet"
-        command={`ofs plugin enable <id> --factory ${name}`}
-      />
-    </SettingBlock>
-  </SettingsSection>
-);
 
 const Ci = () => (
   <SettingsSection
