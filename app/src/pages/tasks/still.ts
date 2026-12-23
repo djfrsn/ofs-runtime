@@ -2,7 +2,7 @@
 import { type FocusEvent, useEffect, useState } from "react";
 
 /** For an element: while the reader is at it, no row comes or goes. */
-export interface Hold {
+interface Hold {
   readonly onPointerEnter: () => void;
   readonly onPointerLeave: () => void;
   readonly onFocus: (event: FocusEvent) => void;
