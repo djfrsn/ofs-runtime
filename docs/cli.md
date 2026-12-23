@@ -188,7 +188,7 @@ waiting at a gate, tasks waiting to run a command again
 Its first line is the folder this machine's state is in and how that was chosen: the `OFS_HOME`
 variable, or the default (`~/.ofs`; see [`config.md`](config.md)). Then it checks the Node
 version, that `git` runs, that each adapter's command is installed (a missing
-adapter that no factory uses is a warning), that each registered factory is still valid and
+adapter that no factory uses is a warning: one signed-in agent is enough), that each registered factory is still valid and
 runnable here, and that each of its repositories has a checkout that is a git work tree.
 A factory that declares a delivery (`x-ofs.deliver`) gets one line more, `<factory> delivery`:
 whether `gh` is on the PATH of the commands the runtime runs and signed in for the host of the
@@ -237,7 +237,9 @@ factory's workers or this machine's role mapping would use. Each opens one sessi
 `signed in and usable (<n> models offered)` or the agent's own error, shortened to one line.
 Each adapter has the setup request timeout of the harness (120 s) and one adapter's failure
 does not stop the others; an adapter whose program was not found is left out, because the check
-above it already says so. `--no-sessions` skips the whole check, for a machine with no network.
+above it already says so. When the adapter that fails is the default harness and another agent's
+program is installed here, the line adds that one signed-in agent is enough and the line of the
+machine config that makes that agent the default (`defaultHarness`). `--no-sessions` skips the whole check, for a machine with no network.
 `--offline` skips it too, and with it every other check that leaves this machine (the table
 above).
 
@@ -690,7 +692,9 @@ listed with the reason.
 Without an automation it lists every poll trigger of every registered factory (of the one
 `--factory` names), **one line per trigger**: `<factory>/<automation>`, its schedule (each `cron`
 as written), its command and `maxItems`, the time and result of its **last poll** with its counts
-(items listed, new, started, held, refused), or `never`, and when it is **next due**. A failed
+(items listed, new, started, held, refused, and for a trigger with a claim the items skipped
+because another runtime holds them), or `never`, and when it is **next due**. A trigger with a
+claim names its claim command beside its list command (`claim: node source/claim.mjs`). A failed
 poll's reason is on the line, cut to 60 terminal columns with `…` when it is wider; `--json`
 and `ofs triggers <automation>` give it whole. A factory without a poll trigger says it has none on
 a line of its own; the exit code is 0, also when a trigger's last poll failed. Every line of
@@ -747,6 +751,18 @@ last 2 of 14 polls, newest first:
     refused issue-13: web-factory requires acceptance criteria
   2026-03-04T10:00:00.000Z  failed: the command exited with code 3; 0 items, 0 new, 0 started, 0 held, 0 refused
 ```
+
+A poll of a trigger with a claim ([`execution.md`](execution.md#work-sources-and-the-claim))
+counts what it skipped and names who holds each item, as the source said it:
+
+```console
+  2026-03-04T10:15:00.000Z  ok; 2 items, 2 new, 1 started, 0 held, 0 refused, 1 skipped
+    started t-p4n8vd (issue-12)
+    skipped issue-13 (claimed by sam-gh (sam/r-x7cw2p) since 2026-03-04T10:14:51Z)
+```
+
+With `--json` a poll then has `skipped[]` (`key`, `by`, `since?`) and the trigger `claim`; both
+are absent for a trigger without a claim.
 
 Times are ISO 8601 on the runtime's clock, as `ofs tasks` prints them.
 
@@ -963,7 +979,8 @@ control room's API); who created it (`created by: alex (person) via cli`, field 
 `--json`, in the MCP task record and in the control room's API; absent for a task from before it was
 recorded, [`events.md`](events.md#who-caused-an-event)); for a task a poll trigger started, the automation and the item's key it
 came from (`started by: automation issues, item "issue-12"`, field `trigger` with `--json`:
-`{ automation, key }`; [`execution.md`](execution.md#poll-triggers)); status, position (scope and phase), the digest of the factory the task runs
+`{ automation, key }`; [`execution.md`](execution.md#poll-triggers)), followed by
+`, claimed as alex/r-k3m9qa` (`trigger.claimant`) when its item was claimed first; status, position (scope and phase), the digest of the factory the task runs
 under (short; field
 `factoryDigest` with `--json`) and whether a change of the factory's files waits to be accepted,
 where the factory was read from in one line (`factory read from: branch origin/main at

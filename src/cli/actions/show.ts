@@ -158,7 +158,7 @@ function reportedEffortLines(t: TaskDetail): string {
 function triggerLine(t: TaskDetail): string {
   return t.trigger === undefined
     ? ""
-    : `  started by: automation ${t.trigger.automation}, item ${JSON.stringify(t.trigger.key)}\n`;
+    : `  started by: automation ${t.trigger.automation}, item ${JSON.stringify(t.trigger.key)}${t.trigger.claimant === undefined ? "" : `, claimed as ${t.trigger.claimant}`}\n`;
 }
 
 /** Who created the task (docs/events.md); nothing for a log that does not say. */

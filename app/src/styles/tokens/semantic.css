@@ -215,6 +215,13 @@
   /* The triangle before a task under way in a long list, which the design draws orange. */
   --ofs-mark-running: light-dark(var(--ofs-orange-500), var(--ofs-orange-400));
 
+  /* What a change is made to, on its tile and its badge: the factory's own files. */
+  --ofs-kind-factory: light-dark(var(--ofs-violet-800), var(--ofs-violet-200));
+  --ofs-kind-factory-wash: light-dark(
+    var(--ofs-violet-50),
+    var(--ofs-violet-950)
+  );
+
   /* Chart series, also told apart by shape; the heat ramp, with a number in each cell. */
   --ofs-chart-purple: light-dark(var(--ofs-violet-500), var(--ofs-violet-420));
   --ofs-chart-green: light-dark(var(--ofs-green-550), var(--ofs-green-400));

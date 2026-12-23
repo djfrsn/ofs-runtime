@@ -115,6 +115,15 @@ export function pollProblems(data: JsonObject, file: string): Diagnostic[] {
         { file, pointer: "/x-ofs/poll" },
       ),
     );
+  const claim = poll["claim"];
+  if (claim !== undefined && (!isString(claim) || claim.trim() === ""))
+    out.push(
+      diag(
+        "automations/poll-claim-not-command",
+        "x-ofs.poll.claim must be a command: the one that claims an item before its task starts",
+        { file, pointer: "/x-ofs/poll/claim" },
+      ),
+    );
   const crons = scheduleCrons(data);
   if (crons.length === 0)
     out.push(

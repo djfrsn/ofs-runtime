@@ -1,0 +1,23 @@
+@import "./kit.css";
+
+.kit-with-aside {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--ofs-space-4) var(--ofs-space-6);
+}
+
+/* It takes all the room the cards beside it leave, and a line of its own when that is too little. */
+.kit-with-aside-main {
+  display: grid;
+  min-width: 0;
+  flex: 999 1 calc(var(--ofs-size-aside-stacks) - var(--ofs-size-aside));
+  gap: var(--ofs-space-4);
+}
+
+.kit-with-aside-side {
+  display: grid;
+  min-width: 0;
+  flex: 1 1 var(--ofs-size-aside);
+  gap: var(--ofs-space-4);
+}

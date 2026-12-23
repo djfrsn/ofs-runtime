@@ -14,7 +14,7 @@ lean on.
 
 | Shape | What it is | Status |
 | --- | --- | --- |
-| A runtime of one's own | Each developer runs their own runtime and factory on their own machine, against a repository the team shares. No server has to be running for it | Works today; the places where two runtimes can collide are listed below |
+| A runtime of one's own | Each developer runs their own runtime and factory on their own machine, against a repository the team shares. No server has to be running for it | Works today; the places where two runtimes can collide are listed below, and the first of them, two runtimes starting one item, has a claim a factory can turn on |
 | A hosted instance | One runtime that is always on, on a server, with its control room reached remotely by the team. Its first use is a validation factory that gates pull requests | To be built |
 | One factory shared by everybody | Every person's agents run in one factory, each in a sandbox elsewhere | Not planned. It must stay possible |
 
@@ -85,8 +85,26 @@ shared state, and no service of ours is required. *Proposed* mechanics:
 the claim above the second. A hosted instance that hands out work under a lease would be a
 third, added without changing how a task runs.
 
-Not tested: none of this section is built, and whether a tracker's API can itself refuse a
-claim that lost the race has not been checked.
+**Built** ([`execution.md`](../execution.md#work-sources-and-the-claim)), off unless a factory
+turns it on: a work source is commands of the factory's files (list, claim), a poll claims an
+item before it creates the task, an item another runtime holds is skipped with who holds it, and
+a claimed task is on `ofs/<ticket>` on every machine. It differs from the mechanics above in
+three places, each for the owner to confirm:
+
+- **The branch is not pushed before the task starts.** Two runtimes that push the same commit
+  are both accepted, so that push decides nothing. The branch guards at the delivery, where the
+  commits differ: the second push is refused, never forced.
+- **GitHub's issues API cannot refuse a claim that lost the race** (read in its documentation,
+  not tried): assignees, labels and comments are all added whoever came first, and no write is
+  conditional. The claim on issues is a comment decided by its order, which holds as long as
+  every reader sees the earlier comment; the branch is the guard that does not depend on that.
+  The forge's "Create a reference" can refuse, and is the stronger first guard if one is wanted
+  ([`examples/claim-factory/README.md`](../../examples/claim-factory/README.md)).
+- **No claim is taken over by a timer.** A person removes a dead runtime's claim in the tracker.
+
+Not built: writing the outcome back to the item, a claim under a named identity, and a hosted
+instance that hands out work under a lease. Not run: two accounts on the scratch repository; the
+steps are in the example's README.
 
 ## The validation factory
 

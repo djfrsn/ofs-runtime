@@ -11,6 +11,7 @@ import {
 import { DELIVER_PERMISSIONS } from "../../deliver/identity.js";
 import {
   locateAdapter,
+  otherAgentHint,
   resolveAdapters,
   type AdapterConfig,
 } from "../../harness/adapters.js";
@@ -21,6 +22,7 @@ import { identitiesUsed } from "../../identity/uses.js";
 import { describeError } from "../../harness/errors.js";
 import { listAdapterModels } from "../../harness/models.js";
 import { roleAdapters } from "../../review/roles.js";
+import { configPath } from "../../registry/config.js";
 import { findCheckout } from "../../registry/registry.js";
 import { git, workTreeRoot } from "../../registry/git.js";
 import { repoLabel } from "../../registry/remote.js";
@@ -332,9 +334,10 @@ async function checkOneSession(
   runtime: Runtime,
   type: string,
   adapter: AdapterConfig,
-  used: boolean,
+  at: { used: boolean; hint: string },
   add: AddCheck,
 ): Promise<SessionCheck> {
+  const { used } = at;
   const label = `sign-in ${type}`;
   try {
     const found = await listAdapterModels(type, adapter, { env: runtime.env });
@@ -350,7 +353,7 @@ async function checkOneSession(
     add(
       used ? "fail" : "warn",
       label,
-      `${text}${used ? "" : " (no registered factory uses it)"}`,
+      `${text}${used ? at.hint : " (no registered factory uses it)"}`,
     );
     return { adapter: type, ok: false, error: text, used };
   }
@@ -369,12 +372,25 @@ async function checkSessions(
 ): Promise<SessionCheck[]> {
   const { adapters } = resolveAdapters(config.adapters);
   const wanted = new Set([...used, ...roleAdapters(config.roles ?? {})]);
+  const at = { env: runtime.env, configFile: configPath(runtime.env) };
   const results: SessionCheck[] = [];
   for (const type of [...wanted].toSorted((a, b) => a.localeCompare(b))) {
     const adapter = adapters[type];
     if (!adapter || !locateAdapter(adapter, runtime.env).found) continue;
     results.push(
-      await checkOneSession(runtime, type, adapter, used.has(type), add),
+      await checkOneSession(
+        runtime,
+        type,
+        adapter,
+        {
+          used: used.has(type),
+          hint:
+            type === config.defaultHarness
+              ? otherAgentHint(type, adapters, at)
+              : "",
+        },
+        add,
+      ),
     );
   }
   return results;

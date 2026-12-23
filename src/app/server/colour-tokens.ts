@@ -102,6 +102,8 @@ export const COLOUR_TOKENS = [
   "mark-blocked",
   "mark-error",
   "mark-running",
+  "kind-factory",
+  "kind-factory-wash",
   "chart-purple",
   "chart-green",
   "chart-blue",
