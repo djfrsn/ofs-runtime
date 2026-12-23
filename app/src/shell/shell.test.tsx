@@ -284,17 +284,19 @@ test("an address of no factory is not found, and leads on to one there is", asyn
   expect(heading()).toBe("Dashboard");
 });
 
+/** A page with places of its own: it says which one the address names. */
+const Places = ({ rest }: PageProps) => (
+  <h1>{rest?.length ? `One: ${rest.join(", ")}` : "All of them"}</h1>
+);
+
 test("a page with places of its own gives the steps of the top bar and draws its own title", async () => {
   const server = seededServer("live");
   if (server === undefined) throw new Error("no such state");
   const SHOP = "storefront-00000001";
-  const Page = ({ rest = [] }: PageProps) => (
-    <h1>{rest.length === 0 ? "All of them" : `One: ${rest.join(", ")}`}</h1>
-  );
   const entry: PageEntry = {
     id: "improvement",
     load: async () => ({
-      Page,
+      Page: Places,
       crumbs: ({ factory, rest = [] }) =>
         rest.length === 0
           ? []
