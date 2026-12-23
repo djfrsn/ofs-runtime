@@ -1,4 +1,5 @@
 /** Made-up answers of the server for the Benchmarks page, one for each state. Every name is made up. */
+import type { BenchEstimateResponse } from "../../../../src/ui/server/api/bench-estimate-types.ts";
 import type {
   BenchCellView,
   BenchConfigurationView,
@@ -366,3 +367,38 @@ export const FIELDS_ABSENT: MeasureResponse = {
   scorers: [],
   runs: ROWS.map(bareRow),
 };
+
+/** What earlier trials of the first suite took: every task under every configuration, at the plan's cost. */
+export const EARLIER: BenchEstimateResponse = {
+  factory: SHOP,
+  suite: SUITE.slug,
+  runs: 2,
+  cells: PLAN.flatMap(({ name, cost, ms }) =>
+    TASKS.map(({ slug }) => ({
+      configuration: name,
+      task: slug,
+      trials: 6,
+      durationMs: ms,
+      costReported: cost === null ? 0 : 6,
+      costUsd: cost,
+    })),
+  ),
+};
+
+/** Earlier trials of one configuration only, and without a cost. */
+export const EARLIER_PARTLY: BenchEstimateResponse = {
+  ...EARLIER,
+  runs: 1,
+  cells: EARLIER.cells
+    .filter(({ configuration }) => configuration === PLAN[0]?.name)
+    .map((cell, at) => (at === 0 ? cell : { ...cell, costUsd: null })),
+};
+
+export const EARLIER_NONE: BenchEstimateResponse = {
+  ...EARLIER,
+  runs: 0,
+  cells: [],
+};
+
+/** The slug of the suite the plans are of. */
+export const PLANNED = SUITE.slug;

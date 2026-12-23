@@ -766,7 +766,9 @@ The control room is a window for the person at this computer. `ofs ui` only read
   scorer and the `report.json` of each benchmark run, under that factory's folder in `$OFS_HOME`.
   They are opened for reading, parsed defensively and shown as text; a file it cannot read is
   reported with its run, never guessed at. Nothing outside the factory's folder is opened: a scorer
-  slug or run id that could leave it is refused.
+  slug or run id that could leave it is refused. The same reports give what earlier trials of a suite
+  took (`GET /api/bench-estimate`), for the form that plans a run
+  ([`ui/benchmarks.md`](ui/benchmarks.md#planning-a-run)).
 - **Reads a factory's files only to draw its map**, with the loader and resolver a run uses, and
   **offline**: a git component source is read from its cache or reported, never fetched, and
   nothing is written. No absolute path of this machine is ever in a response.

@@ -103,11 +103,12 @@ test("another suite is another address: its own runs, tasks and configurations",
   expect(rowsOf("Tasks of the suite")[0]).toContain("an empty folder");
 });
 
-test("starting a run is a command with the suite's name; editing a suite is off", async () => {
+test("Run leads to the form that plans a run of the suite; editing a suite is off", async () => {
   await open("second-suite");
-  fireEvent.click(screen.getByRole("button", { name: "Run" }));
-  await pass();
-  expect(document.body.textContent).toContain("ofs bench smoke");
+  expect(screen.getByRole("link", { name: "Run" })).toHaveProperty(
+    "pathname",
+    "/storefront-00000001/benchmarks/smoke/new",
+  );
   expect(
     screen
       .getByRole("button", { name: /Edit suite/ })

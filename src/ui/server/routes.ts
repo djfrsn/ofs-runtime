@@ -17,6 +17,7 @@ import { routes as measureRoutes } from "./api/measure.js";
 import { routes as improveRoutes } from "./api/improve.js";
 import { routes as frameRoutes } from "./api/frame.js";
 import { routes as doctorRoutes } from "./api/doctor.js";
+import { routes as benchEstimateRoutes } from "./api/bench-estimate.js";
 import { routes as labelWalkRoutes } from "./api/label-walk.js";
 
 interface RouteRequest {
@@ -56,6 +57,7 @@ const ROUTES: readonly Route[] = [
   ...improveRoutes,
   ...frameRoutes,
   ...doctorRoutes,
+  ...benchEstimateRoutes,
   ...labelWalkRoutes,
 ];
 

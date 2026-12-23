@@ -5,9 +5,9 @@ A page of the new control room ([`ui.md`](../ui.md#the-new-control-room---next))
 
 The page of one factory at `/<factory>/benchmarks/<suite>` (without a suite, the first), built to
 the boards `Benchmarks` and `BenchResult`. The head has the suite, chosen from a menu over the
-title, its description, **Edit suite** (off) and **Run**, which shows the command to copy
-(`ofs bench <suite>`): a run cannot be queued from the page, and the board's page for configuring
-one is not built. Three tabs, each with its count: **Runs** lists the runs of the suite that ended:
+title, its description, **Edit suite** (off) and **Run**, which leads to
+[the form that plans a run](#planning-a-run) (for a suite the factory's files do not declare it
+shows the command, `ofs bench <suite>`). Three tabs, each with its count: **Runs** lists the runs of the suite that ended:
 name, status, start, tasks, configurations, time and cost; the row is the link. A run is listed
 once its report is written: **Succeeded** means that, **Failed** that the report cannot be read (it
 is listed with every suite, since it names none, and its tasks and configurations are a dash). A run
@@ -39,6 +39,38 @@ known), and the path in the top bar ends with the suite and the run. From top to
 **Export CSV** hands out the trials of the run as a file made in the browser (`<run>.csv`), with a
 column `timed_out`; a cell of text that starts with `=`, `+`, `-` or `@` and is no number is written
 with a `'` before it.
+
+## Planning a run
+
+`/<factory>/benchmarks/<suite>/new` is built to the board `BenchNew`. It reads the suite from the
+page's own read and `GET /api/bench-estimate?factory=<id>&suite=<slug>`, and sends nothing.
+
+- **Tasks**: each task of the suite with a box, how many checks prove it and the commits it starts
+  from; all are taken at first, and **Clear** or **Select all** takes none or all.
+- **Configurations**: each configuration the suite declares, with what it overrides.
+- **Scorers**: what decides a trial (its task's checks) and what reads it (the built-in judge).
+- **Trials per task**: 1 to 20, a step at a time.
+- **Estimate**: the trials the plan comes to, the formula, and what earlier trials say of it. The
+  read gives, for each task under each configuration that ran in an earlier run of the suite, the
+  mean time of a trial and the mean of the costs its trials reported. The page multiplies those by
+  the trials and sums them: a cost is the sum over the pairs that reported one, written as a lower
+  bound with how many pairs it leaves out; a time is given only when every pair ran before. Where
+  there is nothing to go by it says **No estimate**. The runtime's price list says what a token
+  costs, and nothing says how many a trial will use, so no figure is worked out from it.
+- **Queue benchmark run** is off, and under the card is the command that runs the plan as it
+  stands (`ofs bench <suite> --factory <id>`, with `--configuration`, `--task` and `--trials` for
+  what narrows it), to copy. **Cancel** leads back to the suite.
+
+Why the page queues nothing: a benchmark runs agents, the control room's server runs no step of a
+task ([`ui.md`](../ui.md#security-model)), and the runner, the one process that could take a
+queued benchmark between tasks, has no queue for one. The board's "Queues behind 1 interactive
+run" and its **Running** rows need that queue and a record of a run that has not ended
+([`D-acting-elsewhere-8`](../decisions/acting-elsewhere.md)).
+
+Drawn switched off, with "Not built yet": **Run name** (a run is named `b-…` when it starts),
+**Factory commit** (a run reads the factory's files as they are on this machine), **Add
+configuration** and the board's harness, model and worker of a configuration (a configuration is
+declared in the suite's file), **Add a scorer**, and **Queue benchmark run**.
 
 Where the page differs from its boards:
 

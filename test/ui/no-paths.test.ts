@@ -143,9 +143,16 @@ describe("no answer names a folder of this machine", () => {
         ...(await pathsIn(`/api/inbox?factory=${id}&answered=200&days=3660`)),
       );
     }
-    // The label walk of each scorer of the factory that has scorers: a sample is evidence a judge read.
     const docs = factories().find(({ name }) => name === "docs-site");
     expect(docs).toBeDefined();
+    // What the earlier trials of a suite took, for a suite that ran and one that did not.
+    for (const suite of ["smoke", "never-run"])
+      found.push(
+        ...(await pathsIn(
+          `/api/bench-estimate?factory=${docs?.id}&suite=${suite}`,
+        )),
+      );
+    // The label walk of each scorer of the factory that has scorers: a sample is evidence a judge read.
     for (const scorer of ["docs-quality", "clarity"]) {
       const walk = `/api/label-walk?factory=${docs?.id}&scorer=${scorer}`;
       found.push(...(await pathsIn(walk)));

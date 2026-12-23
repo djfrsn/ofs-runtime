@@ -58,6 +58,15 @@ const STATES: [page: string, state: string, words: RegExp][] = [
   ["benchmarks", "result-long-names", /Completed trials\s+36 \/ 36/],
   ["benchmarks", "result-unreadable", /Run b-x4hn8s cannot be shown/],
   ["benchmarks", "result-elsewhere", /No benchmark run of this factory/],
+  [
+    "benchmarks",
+    "new-run",
+    /≥ \$2\.52 local estimate[\s\S]*ofs bench checkout/,
+  ],
+  ["benchmarks", "new-run-partly", /leaves out 11 of 12 pairs/],
+  ["benchmarks", "new-run-no-estimate", /Cost\s+No estimate/],
+  ["benchmarks", "new-run-long-names", /New benchmark run/],
+  ["benchmarks", "new-run-no-suite", /declares no suite checkout/],
   ["benchmarks", "cannot-be-read", /about the benchmarks cannot be read/],
   ["benchmarks", "loading", /Loading the benchmarks/],
   ["benchmarks", "unavailable", /server does not answer/],
@@ -105,9 +114,7 @@ describe("every state of the Benchmarks and the Scorers pages", () => {
 
 /** What is behind a button of the pages: a popover, by its title, and the command in it. */
 const POPOVERS = [
-  ["benchmarks", "runs", "Run", "Run this suite", "ofs bench checkout"],
   ["benchmarks", "no-suite", "Run", "Run this suite", "ofs bench <suite>"],
-  ["benchmarks", "second-suite", "Run", "Run this suite", "ofs bench smoke"],
   [
     "benchmarks",
     "result",

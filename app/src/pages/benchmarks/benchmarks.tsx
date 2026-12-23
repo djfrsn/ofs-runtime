@@ -29,6 +29,7 @@ import {
   type RunRowData,
   type SuiteData,
 } from "./reads.ts";
+import { NEW, NewRun, PlanLink } from "./new-run.tsx";
 import { RunPopover } from "./run-popover.tsx";
 import { suiteName, useSuiteNames } from "./suite-names.ts";
 import { RunResult } from "./run.tsx";
@@ -49,6 +50,12 @@ export function crumbs({ factory, rest = HERE }: PageProps): readonly Crumb[] {
   if (suite === undefined) return [{ label: TITLE }];
   const name = suiteName(factory, suite);
   if (run === undefined) return [{ label: TITLE, to: page }, { label: name }];
+  if (run === NEW)
+    return [
+      { label: TITLE, to: page },
+      { label: name, to: placeOf(factory, "benchmarks", suite) },
+      { label: "New run" },
+    ];
   return [
     { label: TITLE, to: page },
     { label: name, to: placeOf(factory, "benchmarks", suite) },
@@ -381,7 +388,11 @@ function Suite(props: {
         action={
           <>
             <EditSuite />
-            <RunPopover word="Run" suite={chosen.slug} />
+            {suite === undefined ? (
+              <RunPopover word="Run" suite={chosen.slug} />
+            ) : (
+              <PlanLink factory={factory} suite={chosen.slug} />
+            )}
           </>
         }
       />
@@ -430,7 +441,13 @@ function Suite(props: {
 export function Page({ factory, rest = HERE }: PageProps) {
   const { ask } = useServices();
   const [suite, run] = rest;
-  const query = useQuery(benchmarksQuery(ask, factory, run ?? null));
+  const query = useQuery(
+    benchmarksQuery(
+      ask,
+      factory,
+      run === undefined || run === NEW ? null : run,
+    ),
+  );
   const { data: known, isError, dataUpdatedAt } = query;
   useSuiteNames(factory, known?.suites ?? NO_SUITES);
   if (known === undefined && isError)
@@ -463,6 +480,12 @@ export function Page({ factory, rest = HERE }: PageProps) {
     >
       {run === undefined || suite === undefined ? (
         <Suite factory={factory} data={known} asked={suite} />
+      ) : run === NEW ? (
+        <NewRun
+          factory={factory}
+          asked={suite}
+          suite={known.suites?.find(({ slug }) => slug === suite)}
+        />
       ) : (
         <RunResult factory={factory} suite={suite} asked={run} data={known} />
       )}
