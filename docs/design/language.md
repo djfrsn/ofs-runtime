@@ -43,7 +43,7 @@ Every name begins with `--ofs-`. The roles:
 | Lines | `line-hairline`, `-node`, `-edge`, `-group`, `-row`, `-quiet` (over the last line of a card, fainter than any other and never the only thing that parts two groups); `line-strong` is the dark rule |
 | Accent | `accent` (what a person can act on, and the focus ring), `accent-ring` (a selected node), `accent-wash`, `accent-bubble` |
 | Tour | `tour-bg`, `-head`, `-body`, `-button` |
-| States | `status-ok`, `-fail`, `-run`, `-warn` (needs a person), `-merge`, `-held`, `-fix` (something of this machine to put right); `status-ok-bg`, `-fail-bg`, `-warn-bg`, `-held-bg`, `-fix-bg`; `status-ok-ink`, `-warn-ink` and `-fail-ink` for text on them, and for a mark where the state's own colour is too light; `status-ok-ring`, the faint ring around the mark of something alive; for the mark at the start of a row, `status-fail-mark` (the cross) and `status-held-tile`, `-held-line` and `-held-ink` (the tile, its edge and the lock on it) |
+| States | `status-ok`, `-fail`, `-run`, `-warn` (needs a person), `-merge`, `-held`, `-fix` (something of this machine to put right); `status-ok-bg`, `-fail-bg`, `-warn-bg`, `-held-bg`, `-fix-bg`, `-run-bg`; `status-ok-ink`, `-warn-ink`, `-fail-ink` and `-run-ink` for text on them, and for a mark where the state's own colour is too light; `status-ok-ring`, the faint ring around the mark of something alive; for the mark at the start of a row, `status-fail-mark` (the cross) and `status-held-tile`, `-held-line` and `-held-ink` (the tile, its edge and the lock on it) |
 | Banners | `banner-fix-bg` and `-ink`, and `banner-fail-bg`, `-ink` and `-link`: the fill of a `Banner`, its words, and the link at the end of one that says something is wrong. Its icon is `mark-blocked` or `mark-error` |
 | Counts | `count-line` (the edge of the hollow square of what is queued) and `count-held`: the squares of `StateCounts` that have no colour of their own elsewhere; what is blocked and what failed have `mark-blocked` and `mark-error`. Beside a label, never alone |
 | Tiles and marks | `tile-teal`, `-sand`, `-plum`, `-slate`, `-blue`, `-rose`, each with a `-wash`: the figure and the ground of a factory's icon, and the icon and the fill of a `Tile` before a thing's name. Decorative: a hue tells one thing from the next and says nothing by itself. `mark-blocked` (a factory this machine cannot run, tasks that are blocked) and `mark-error` (errors in its files, a task that failed), for the marks of the sidebar, the icon of a `Banner` and the squares of `StateCounts` |
@@ -103,7 +103,9 @@ What holds for all of them:
 - **A state has one mark and always its word.** The mark differs by shape as well as by colour: ok is
   a dot, fail a square, run a ring, warn a triangle, merge a diamond, held two bars, and a thin ring
   stands for no state. `StatusPill`, `Toast`, `ErrorNotice`, and a state in a cell or a line all use
-  it. Only the mark of a run that is live pulses. In `StateCounts` the marks are small squares that
+  it. What runs is blue, as the design has it: `status-run` has the accent's value, and the pill of a
+  run has `status-run-ink` on `status-run-bg`. The one running mark that is not blue is the triangle
+  before a task under way in a long list, in `mark-running`, which the design draws orange. Only the mark of a run that is live pulses. In `StateCounts` the marks are small squares that
   differ by colour alone, because each stands right before its label.
 - **At the start of a row the mark has one place**, and the three states that wait for a person have
   a larger form there: warn a filled square, held a lock on a tile, fail a cross. The state's pill in
