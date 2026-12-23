@@ -44,6 +44,8 @@ export const OPEN: InboxGateView[] = [
     stage: "scoping",
     gate: "scope",
     question: "Is this the right scope for the change?",
+    answers: ["approve", "reject"],
+    answerCommands: ["ofs answer g-open0 approve", "ofs answer g-open0 reject"],
   }),
   open("open1", 3 * HOUR, {
     name: "gift-message",
@@ -70,7 +72,7 @@ type Unsaid =
   | "direction"
   | "createdBy";
 
-const answered = (
+export const answered = (
   task: string,
   minutes: number,
   other: Partial<HistoryGateView> = {},

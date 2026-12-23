@@ -1,0 +1,24 @@
+/** The answer of `GET /api/runner`: the runner of this machine, for the page that starts and stops it. */
+export interface RunnerResponse {
+  /** The server's clock when it answered. */
+  now: string;
+  /** Whether a runner holds this home's lock and its heartbeat is fresh. */
+  alive: boolean;
+  /** Its process, and since when it runs; absent without a live one. */
+  pid?: number;
+  startedAt?: string;
+  /**
+   * What a live runner was asked: `after-steps` to end after the steps that run (`ofs stop`),
+   * `now` to quit at once (`ofs stop --now`). Absent when nothing was asked of it.
+   */
+  stopping?: "after-steps" | "now";
+  /** The tasks it runs now: the run slots its process holds. */
+  running: number;
+  /** How many tasks may run at once (`limits.parallelRuns`); absent while the machine's config is invalid. */
+  limit?: number;
+  /**
+   * True when the live runner is the one that serves this control room (`ofs start --serve`): the
+   * server's process ends when that runner has stopped, and the page with it.
+   */
+  serves: boolean;
+}

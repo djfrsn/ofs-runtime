@@ -153,3 +153,60 @@
 .shell-live:empty {
   display: none;
 }
+
+/* What the runner's pill shows when pressed: as wide as a popover may be, its facts a row each. */
+.shell-runner-detail {
+  display: grid;
+  /* The popover's own width, less what it has around what is in it. */
+  width: calc(
+    var(--ofs-size-popup) -
+    2 *
+    var(--ofs-space-4) -
+    2 *
+    var(--ofs-border-width)
+  );
+  max-width: 100%;
+  justify-items: start;
+  gap: var(--ofs-space-2);
+  white-space: normal;
+}
+
+.shell-runner-detail > :not(.kit-pill) {
+  justify-self: stretch;
+}
+
+.shell-runner-rows {
+  margin: 0;
+}
+
+.shell-runner-rows > div {
+  display: grid;
+  box-sizing: border-box;
+  min-height: var(--ofs-size-hit);
+  grid-template-columns: var(--ofs-size-column-small) minmax(0, 1fr);
+  align-items: center;
+  padding: var(--ofs-space-2) 0;
+  border-bottom: var(--ofs-border-width) solid var(--ofs-line-quiet);
+  gap: var(--ofs-space-3);
+}
+
+.shell-runner-rows > div:last-child {
+  border-bottom: 0;
+}
+
+.shell-runner-rows dt {
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+}
+
+.shell-runner-rows dd {
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-secondary);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  overflow-wrap: anywhere;
+}
+
+.shell-runner-rows dd[data-code] {
+  font: var(--ofs-text-mono-note);
+}

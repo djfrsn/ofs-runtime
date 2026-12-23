@@ -181,16 +181,17 @@ describe("the answered gates", () => {
 });
 
 describe("the gates that wait", () => {
-  it("are cards of the design's sizes in a window 1440 wide, each one link", async () => {
+  it("are cards of the design's sizes in a window 1440 wide, each with one link and a button beside it", async () => {
     await on("/workbench/shell?state=inbox/waiting", async (page) => {
       await page.setViewportSize({ width: 1440, height: 1220 });
-      await page.locator(".ofs-waits-one").first().waitFor();
+      await page.locator(".ofs-waits-card").first().waitFor();
       await settled(page);
-      const [first, second] = await boxesOf(page, ".ofs-waits-one");
+      const [first, second] = await boxesOf(page, ".ofs-waits-card");
       const [filter] = await boxesOf(page, ".ofs-filter-button");
       const [go] = await boxesOf(page, ".ofs-waits-go");
+      const [answer] = await boxesOf(page, ".ofs-waits-row > .kit-button");
       const [mark] = await boxesOf(page, ".ofs-waits-mark");
-      if (!first || !second || !filter || !go || !mark)
+      if (!first || !second || !filter || !go || !mark || !answer)
         throw new Error("a card is not drawn");
       expect(first.height).toBe(75);
       expect(Math.round(first.x + first.width)).toBe(1440 - 31);
@@ -198,11 +199,17 @@ describe("the gates that wait", () => {
       expect(Math.round(second.y - (first.y + first.height))).toBe(8);
       expect([mark.width, mark.height]).toEqual([14, 14]);
       expect(go.height).toBe(32);
-      expect(Math.round(first.x + first.width - (go.x + go.width))).toBe(17);
+      // The button that shows the form is where the design has the link's: 17 from the card's
+      // edge; the link's own is 8 before it.
+      expect(answer.height).toBe(32);
+      expect(
+        Math.round(first.x + first.width - (answer.x + answer.width)),
+      ).toBe(17);
+      expect(Math.round(answer.x - (go.x + go.width))).toBe(8);
     });
   });
 
-  it("each leads to its task, and nothing on the page answers one", async () => {
+  it("each leads to its task, and no form is shown until one is asked for", async () => {
     await on("/workbench/shell?state=inbox/waiting", async (page) => {
       const list = page.getByRole("list", { name: "What waits on you" });
       await list.waitFor();
@@ -213,6 +220,33 @@ describe("the gates that wait", () => {
       for (const address of addresses)
         expect(address).toMatch(/^\/[^/]+\/tasks\/t-[^/]+$/);
       expect(await page.locator("main form, main textarea").count()).toBe(0);
+    });
+  });
+
+  it("the form of a gate opens inside its card, as wide as the card, and the card keeps its line", async () => {
+    await on("/workbench/shell?state=inbox/answer", async (page) => {
+      await page.setViewportSize({ width: 1440, height: 1220 });
+      await page.locator(".ofs-waits-form").waitFor();
+      await settled(page);
+      const [card] = await boxesOf(page, ".ofs-waits-card");
+      const [row] = await boxesOf(page, ".ofs-waits-row");
+      const [form] = await boxesOf(page, ".ofs-waits-form");
+      const [choice] = await boxesOf(page, ".ofs-answer");
+      if (!card || !row || !form || !choice)
+        throw new Error("the form is not drawn");
+      expect(row.height).toBe(73);
+      expect(Math.round(form.y - (row.y + row.height))).toBe(0);
+      expect(form.width).toBe(card.width - 2);
+      // The form's parts are 16 inside it, under the line that parts it from the card's own.
+      expect(Math.round(choice.x - form.x)).toBe(16);
+      expect(await page.locator(".ofs-waits-form").count()).toBe(1);
+      expect(
+        await page
+          .locator(".ofs-waits-card")
+          .first()
+          .getByRole("link")
+          .getAttribute("href"),
+      ).toMatch(/\/tasks\/t-open0$/);
     });
   });
 });
