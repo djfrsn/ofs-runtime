@@ -262,8 +262,10 @@ These things of the design are not there, or not as the design has them:
   changes in place, so a count of 1 is 2.8 pixels wider than the design draws it. A count that comes,
   goes or gets another digit moves the tabs after it; while the pointer or the keyboard is at the
   tabs or at the list, the counts wait with the rows.
-- The line under the title is drawn by the frame in one line, where the design wraps it at 560 pixels
-  into two; everything under it stands 19 pixels higher than in the design.
+- The line under the title is "Tasks executed on this machine by the local runner." alone. The
+  design goes on "Other machines keep their own history." and wraps into two lines; the owner
+  decided against the second sentence, so the line is one, and everything under it stands 19 pixels
+  higher than in the design.
 - The same line stands under the title of one task too, whose page is not built here: the frame takes
   one line and one `Action` from the page's module for both addresses.
 

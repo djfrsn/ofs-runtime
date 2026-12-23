@@ -87,7 +87,7 @@ test("the page is named Tasks, says whose tasks it lists, and has what a person 
   await open("one-of-each");
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Tasks");
   expect(main().textContent).toContain(
-    "Tasks executed on this machine by the local runner.",
+    "Tasks executed on this machine by the local runner.Gate history",
   );
   const history = screen.getByRole("button", { name: "Gate history" });
   expect(history.getAttribute("aria-disabled")).toBe("true");

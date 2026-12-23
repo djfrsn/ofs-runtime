@@ -455,8 +455,7 @@ const TaskNotBuilt = () => (
 );
 
 /** The line under the page's title. */
-export const about =
-  "Tasks executed on this machine by the local runner. Other machines keep their own history.";
+export const about = "Tasks executed on this machine by the local runner.";
 
 /** What stands beside the page's title: nothing over one task, and nothing while there is none. */
 export function Action() {

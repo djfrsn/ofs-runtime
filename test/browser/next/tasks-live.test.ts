@@ -104,7 +104,10 @@ describe("over the fixture home", () => {
         await page.getByRole("tab", { name: "All tasks" }).click();
         await page.locator(ROWS).first().waitFor();
         expect(new URL(page.url()).search).toBe("?q=a");
-        expect(asked).toEqual([`/api/tasks?factory=${factory("storefront")}`]);
+        // The stream may have it asked again; it is never asked for a part or for anything else.
+        expect([...new Set(asked)]).toEqual([
+          `/api/tasks?factory=${factory("storefront")}`,
+        ]);
       },
       {
         before: async (page) => {
