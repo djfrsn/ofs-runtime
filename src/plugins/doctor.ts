@@ -1,5 +1,5 @@
 /** `ofs plugin doctor`: starts each enabled plugin once for each of its factories, and says how it went. */
-import { readPublished } from "../published/read.js";
+import { readDeliverable } from "../published/read.js";
 import { readConfig } from "../registry/config.js";
 import { PLUGIN_LIMITS, type PluginLimits } from "./connection.js";
 import { readDelivery, type DeliveryState } from "./extension-store.js";
@@ -31,7 +31,10 @@ interface FactoryReport {
   readonly diagnostics?: string;
   /** The newest failure on record, this start's or an earlier one's. */
   readonly lastError?: { readonly at: string; readonly message: string };
-  /** How deliveries of events to it stand, once one was tried. A paused one counts as failed. */
+  /**
+   * How deliveries of events to it stand, once one was tried. A paused one counts as failed;
+   * skipped events are a warning and do not.
+   */
   readonly delivery?: DeliveryState;
   /** Events it subscribed to that are not delivered yet; `WAITING_SHOWN` stands for that many or more. */
   readonly waiting?: number;
@@ -56,7 +59,7 @@ function deliveryOf(
   };
   const after = delivery?.cursor;
   try {
-    const waiting = readPublished(
+    const waiting = readDeliverable(
       registered,
       after === undefined ? read : { ...read, after },
     ).length;

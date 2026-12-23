@@ -10,7 +10,7 @@ choice the spec does not make is marked **Choice**.
 | --- | --- |
 | `home.ts` | `$OFS_HOME` (default `~/.ofs`), factory id (`<slug>-<8 hex of sha256(abs root)>`), paths |
 | `store.ts` | One SQLite database per factory (`node:sqlite`, WAL, busy timeout, migrations) |
-| `events.ts` (with `event-payloads.ts`), `rebuild.ts`, `log.ts` | The event log, rebuilding state from it, renderers (`renderTrace` is the deterministic text view of a task's log). See [`events.md`](events.md) |
+| `events.ts` (with `event-payloads.ts` and the payloads by area in `events/`), `rebuild.ts`, `log.ts` | The event log, rebuilding state from it, renderers (`renderTrace` is the deterministic text view of a task's log). See [`events.md`](events.md) |
 | `verify.ts` | A task's rows compared with the state its events lead to (`ofs verify`) |
 | `executor.ts` | The step machine: `createTask`, `run` |
 | `gates.ts` | `answerGate`, the only writer of gate answers |
@@ -646,6 +646,68 @@ the evidence and the documents because it is the one step of a stage that reache
 machine: everything that can still reject the attempt has happened by then. The stage's own turn
 supplies only the words of the description and may not change files, so what is delivered is the
 commit the review saw; no agent pushes or runs `gh`.
+
+### Recorded decisions
+
+An agent that meets something the request does not settle decides and goes on. Said in prose,
+the decision is lost: the runtime reads only the result block. A leaf stage can declare that
+its outputs carry those decisions:
+
+```yaml
+stages:
+  implement:
+    worker: implementer
+    x-ofs:
+      decisions: true
+```
+
+- **The output.** The stage's outputs then hold a list `decisions`, which the runtime adds to
+  the stage's output schema as a required output (to `x-ofs.outputSchema` when the stage
+  declares one; a property `decisions` of that schema is replaced by the runtime's): at most 20
+  entries a visit,
+  each `{ unclear, chosen, alternative, where?, changes? }`, texts of at most 600 characters
+  (`where` 200). An empty list is valid and is the usual case. A list of another shape, a
+  missing one, and a `changes` that names no open decision of the task are rejected like any
+  invalid output, and the stage is asked again.
+- **The prompt.** The stage's prompt gets one section before the result protocol, "Decisions
+  the request did not settle". It says what belongs in the list (what the request and the
+  criteria do not settle, where another reasonable person might choose differently and the
+  choice changes behaviour or scope), what does not (ordinary implementation choices; what a
+  criterion settles; questions: a decision is made, not asked), and that a turn never ends with
+  an offer or a question in prose. From the second recording visit on it lists the task's open
+  decisions with their ids, one line each. The section is 770 characters and the list's schema
+  in the result protocol 1,430: about 2,200 characters more in the stage's prompt, and the
+  schema again in each re-ask.
+- **The record.** When the outputs are accepted, each entry has an id: `D1`, `D2`, ... in the
+  order recorded, counted over the whole task and never given twice. The ids are in
+  `outputs.decisions` of the stage's `output.accepted`, which carries `decisions: true`; who
+  decided is that event's `worker`, `adapter` and `model` ([`events.md`](events.md)): the
+  worker as this task runs it and the model it is configured with. A model name the agent
+  itself reported is on the visit's `turn.completed`. No other event is written, and an attempt
+  that is rejected uses up no id.
+- **A decision that is changed.** A later visit records only new decisions. One that replaces
+  an earlier decision names it: `"changes": "D2"`. `D2` is then no longer open, and both stay
+  in the task's list (`changedBy` on the old one, `changes` on the new one). Nothing else
+  closes a decision.
+- **Shown.** The task's open decisions are listed to the reviewer ([`review.md`](review.md)),
+  under the question of every gate a finished stage opens after them (in the `prompt` of its
+  `gate.opened`, so `ofs gates`, `ofs show`, the MCP records and the control room show them
+  with no field of their own; a gate a worker asks for mid-work and the gate at a visit limit
+  keep their own question), and whole in the task's record: `decisions` of `ofs show --json`,
+  of `get_task` and of the control room's task read, every one with its stage, visit, time and
+  who decided. `ofs show` prints them.
+- **A person's answer.** There is no answer kind for a decision. A person who wants one changed
+  names its id in the text of an answer that sends the task back
+  (`ofs answer <gate> rework --text "D2: retry takes the flag too"`); the next visit is given
+  that text and the list. The record notes the gates whose answer named a decision (`namedIn`).
+
+The numbers report counts them per task and per group: decisions recorded, and how many an
+answer named ([`ui.md`](ui.md), "Numbers").
+
+A stage that does not declare the setting is as it was: its prompt, its outputs and its events
+are unchanged, and an output it happens to call `decisions` is no record. The setting is refused
+on a stage that holds nested stages and beside `x-ofs.run`, `x-ofs.review` and `x-ofs.deliver`
+(`x-ofs/decisions-misplaced`): none of them has a turn with outputs of its own.
 
 ### A command stage
 

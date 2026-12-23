@@ -1,0 +1,5 @@
+/* Layer 3, for one part: what `kit/list-bar.css` alone uses. */
+:root {
+  /* A head of the page's own (`ListPage head`) begins this far under where the frame's would. */
+  --ofs-size-list-head-drop: 2px;
+}

@@ -233,6 +233,19 @@ To count the launches of a run: `OFS_SPAWN_LOG=/tmp/spawns.tsv npx vitest run [p
 says whether `src/` or the test asked). `test/helpers/count-spawns.ts` sees the launches of the
 test process only, not what a launched program starts in turn.
 
+## The clock and the time zone
+
+A test reads neither the machine's zone nor its present day. Every Vitest configuration of the
+deterministic and browser tests sets the zone to UTC, and a test in each project fails when it is
+not; a test that needs another zone on purpose sets it itself and says why (in `ui/` and `app/` by
+naming the zone in the call, because `TZ` set inside a worker thread has no effect). A test whose
+result depends on the present gives the code a fixed `now` that fits its fixture's dates
+(`FIXTURE_NOW` for the fixture home), or sets the time of Vitest's fake clock first;
+`test/quality/clock.test.ts` fails when a file under `test/numbers/` reads the machine's present
+instead. The same file runs the date-range tests at 23:58 and at 00:01. To run any file of the root
+suite at a chosen time: `OFS_TEST_NOW=2026-12-23T23:58:00 npx vitest run test/ui/numbers.test.ts`.
+It moves `Date` in the test process only, not in a program the test starts.
+
 ## The page's package
 
 [`ui/`](../ui) is the control room's page: React and Tailwind, its own `package.json` and

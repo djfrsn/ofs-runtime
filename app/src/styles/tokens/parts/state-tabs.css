@@ -1,0 +1,4 @@
+/* The tabs that begin where the title over them does (`StateTabs flush`). */
+:root {
+  --ofs-pad-state-tab-flush: 0 12px;
+}

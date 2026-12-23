@@ -20,13 +20,13 @@ test("the pages come in the order of the design; one that is not built has no ad
     ["New task", `/${FACTORY}/new-task`],
     ["Tasks", `/${FACTORY}/tasks`],
     ["Blueprint", `/${FACTORY}/blueprint`],
-    ["Workers", undefined],
+    ["Workers", `/${FACTORY}/workers`],
     ["Automations", undefined],
-    ["Scorers", undefined],
+    ["Scorers", `/${FACTORY}/scorers`],
     ["Self-improvement", `/${FACTORY}/improvement`],
     ["Benchmarks", `/${FACTORY}/benchmarks`],
     ["Metrics", `/${FACTORY}/metrics`],
-    ["Factory definition", undefined],
+    ["Factory definition", `/${FACTORY}/definition`],
     ["Factory settings", `/${FACTORY}/settings`],
   ]);
 });
@@ -67,8 +67,8 @@ test("a plugin's view comes before the factory's definition, by id, with an addr
     expect(itemOf(readAddress(address))).toBe(id);
 });
 
-test("the Inbox is under the Dashboard, and an address of no page under nothing", () => {
-  expect(itemOf(readAddress(`/${FACTORY}/inbox`))).toBe("dashboard");
+test("the Inbox is under Tasks, and an address of no page under nothing", () => {
+  expect(itemOf(readAddress(`/${FACTORY}/inbox`))).toBe("tasks");
   expect(itemOf(readAddress(`/${FACTORY}/tasks/t-1`))).toBe("tasks");
   expect(itemOf(readAddress("/"))).toBeUndefined();
 });

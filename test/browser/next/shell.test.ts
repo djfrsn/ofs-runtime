@@ -18,13 +18,13 @@ const PAGES: [label: string, page: string | undefined][] = [
   ["New task", "new-task"],
   ["Tasks", "tasks"],
   ["Blueprint", "blueprint"],
-  ["Workers", undefined],
+  ["Workers", "workers"],
   ["Automations", undefined],
-  ["Scorers", undefined],
+  ["Scorers", "scorers"],
   ["Self-improvement", "improvement"],
   ["Benchmarks", "benchmarks"],
   ["Metrics", "metrics"],
-  ["Factory definition", undefined],
+  ["Factory definition", "definition"],
   ["Factory settings", "settings"],
 ];
 

@@ -1,6 +1,10 @@
 import { availableParallelism } from "node:os";
 import { defineConfig } from "vitest/config";
 
+// The tests run in UTC on every machine. Set here, in the process that starts the workers, which
+// inherit it.
+process.env["TZ"] = "UTC";
+
 // The control room in a real browser (`npm run test:browser`, which builds first: the page is
 // served from dist/ui/app). Not part of `npm test`. The browser: OFS_UI_BROWSER, default
 // `chrome` (the installed Google Chrome); CI sets `chromium` (Playwright's own build).

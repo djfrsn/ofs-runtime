@@ -1,0 +1,5 @@
+/* Layer 3, for one part: what `kit/sparkline.css` alone uses. */
+:root {
+  --ofs-size-spark-area: 40px;
+  --ofs-opacity-spark-area: 0.12;
+}

@@ -7,10 +7,11 @@
  * For each plugin the host keeps a cursor in the extension store. A pass reads what lies after it,
  * starts the plugin, hands it the events in the order of the log, some at a time, and moves the
  * cursor when the plugin has answered and its records are stored, in one step. So an event is
- * delivered at least once, and again after anything that went wrong before that step.
+ * delivered at least once, and again after anything that went wrong before that step. An event
+ * that cannot be published is left out, and counted as skipped in the step that passes it.
  */
 import { z } from "zod";
-import { readPublished } from "../published/read.js";
+import { readDeliverable } from "../published/read.js";
 import type { RegisteredFactory } from "../registry/config.js";
 import type { PluginConnection, PluginLimits } from "./connection.js";
 import { notStarted } from "./doctor.js";
@@ -60,34 +61,50 @@ interface Pass {
   readonly options: DeliverOptions;
   /** Whether a person's binding for the factory is still there. */
   enabled(): boolean;
+  /** The package, read and checked; throws when the plugin may not be started. */
+  package(): PluginPackage;
 }
 
-/** The published events after the plugin's cursor, at most `limit`. */
-function due(
-  { id, types, factory, store, options }: Omit<Pass, "enabled">,
-  limit: number,
-) {
-  const read = { limit, types, env: options.env };
-  const { cursor } = store.delivery(id);
-  return readPublished(
+/**
+ * What lies after the plugin's cursor, at most one batch: the events to deliver, those that cannot
+ * be published, and the cursor past them all. Undefined when there is nothing.
+ */
+function due({ id, types, factory, store, options }: Pass) {
+  const read = { limit: options.rule.batch, types, env: options.env };
+  const { cursor: after } = store.delivery(id);
+  const entries = readDeliverable(
     factory,
-    cursor === undefined ? read : { ...read, after: cursor },
+    after === undefined ? read : { ...read, after },
   );
+  const last = entries.at(-1);
+  if (last === undefined) return undefined;
+  return {
+    cursor: last.cursor,
+    batch: entries.flatMap((e) => ("event" in e ? [e.event] : [])),
+    skipped: entries.flatMap((e) => ("skipped" in e ? [e.skipped] : [])),
+  };
 }
 
 /** Hands the plugin what lies after its cursor, a batch at a time, until nothing is left. */
-async function deliverTo(pass: Pass, plugin: PluginPackage): Promise<void> {
+async function deliverTo(pass: Pass): Promise<void> {
   const { id, factory, store, options } = pass;
   const { env, limits, rule, signal } = options;
+  let plugin: PluginPackage | undefined;
   let connection: PluginConnection | undefined;
   const end = () => void connection?.close();
   signal.addEventListener("abort", end);
   try {
     // Disabled meanwhile: the delivery in flight was its last.
     while (!signal.aborted && pass.enabled()) {
-      const entries = due(pass, rule.batch);
-      const last = entries.at(-1);
-      if (last === undefined) break;
+      const next = due(pass);
+      if (next === undefined) break;
+      const { cursor, batch, skipped } = next;
+      if (batch.length === 0) {
+        store.skip(id, cursor, skipped);
+        continue;
+      }
+      // Read, and its files checked against their digest, only when there is an event for it.
+      plugin ??= pass.package();
       connection ??= (
         await openPlugin(
           plugin,
@@ -98,7 +115,6 @@ async function deliverTo(pass: Pass, plugin: PluginPackage): Promise<void> {
           },
         )
       ).connection;
-      const batch = entries.map((entry) => entry.event);
       const from = performance.now();
       const answer = await connection.request(
         "events.deliver",
@@ -109,11 +125,7 @@ async function deliverTo(pass: Pass, plugin: PluginPackage): Promise<void> {
       );
       const ms = Math.round(performance.now() - from);
       const records = checkAnswer(answer, plugin.manifest, batch);
-      store.commit(
-        id,
-        { cursor: last.cursor, events: batch.length, ms },
-        records,
-      );
+      store.commit(id, { cursor, events: batch.length, ms, skipped }, records);
     }
     if (!signal.aborted) await connection?.shutdown();
   } finally {
@@ -136,14 +148,17 @@ async function passFor(
     if (before.pausedAt !== undefined) return undefined;
     if ((before.retryAt ?? 0) > Date.now()) return before.retryAt;
     try {
-      // What was granted says which types to look for; the package is read, and its files
-      // checked against their digest, only when something is due.
-      const types = binding.events.map((key) => key.replace(/@\d+$/, ""));
-      const enabled = () =>
-        bindingsOf(id, options.env).some((b) => b.factory.id === factory.id);
-      const pass: Pass = { id, types, factory, store, options, enabled };
-      if (due(pass, 1).length > 0)
-        await deliverTo(pass, startable(record, binding, options.env));
+      await deliverTo({
+        id,
+        // What was granted says which types to look for.
+        types: binding.events.map((key) => key.replace(/@\d+$/, "")),
+        factory,
+        store,
+        options,
+        enabled: () =>
+          bindingsOf(id, options.env).some((b) => b.factory.id === factory.id),
+        package: () => startable(record, binding, options.env),
+      });
       return undefined;
     } catch (error) {
       // The runner ended it: nothing the plugin did.

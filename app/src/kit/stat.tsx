@@ -54,6 +54,54 @@ function Below(props: {
   return <span className={`ofs-stat-${line}`}>{children}</span>;
 }
 
+/** A number of the design that nothing counts yet: a dash, off, at its place. */
+const NotBuilt = (props: {
+  readonly label: string;
+  readonly note: string | undefined;
+}) => (
+  <div
+    className="ofs-stat"
+    role="group"
+    aria-label={props.label}
+    aria-disabled
+    data-off
+    title="Not built yet"
+  >
+    <span className="ofs-stat-label">{props.label}</span>
+    <span className="ofs-stat-value">
+      <span aria-hidden="true">–</span>
+      <span className="kit-spoken">not built yet</span>
+    </span>
+    {props.note !== undefined && (
+      <span className="ofs-stat-note">{props.note}</span>
+    )}
+  </div>
+);
+
+/** The value itself: a name, a number with its unit, or what stands in place of one. */
+function Value(props: {
+  readonly name: string | undefined;
+  readonly value: number | null;
+  readonly unit: string | undefined;
+  readonly state: DataState;
+}) {
+  const { name, value, unit, state } = props;
+  if (state.kind !== "ready" || (name === undefined && value === null))
+    return <InPlace state={state} empty="Not recorded" />;
+  if (name !== undefined)
+    return (
+      <span className="ofs-stat-name" title={name}>
+        {name}
+      </span>
+    );
+  return (
+    <>
+      <span>{numberText(value ?? 0)}</span>
+      {unit !== undefined && <span className="ofs-stat-unit"> {unit}</span>}
+    </>
+  );
+}
+
 /**
  * One number a reader looks for first. While it loads it holds the size it will have: `holds`
  * names the lines below the value that will come with it.
@@ -62,13 +110,20 @@ export function Stat(props: {
   readonly label: string;
   readonly value: number | null;
   readonly unit?: string;
+  /** In place of a number: the identifier of one thing among several, as of the lowest of them. */
+  readonly name?: string;
+  /** One line of words under the value: what it is counted over. */
+  readonly note?: string;
+  /** A number of the design that nothing counts yet: a dash, off, at its place. */
+  readonly notBuilt?: boolean;
   readonly change?: Change;
   readonly tasks?: Tasks;
   readonly state?: DataState;
   readonly holds?: readonly ("change" | "tasks")[];
 }) {
   const { label, value, unit, change, tasks, state = READY } = props;
-  const { holds = [] } = props;
+  const { holds = [], name, note, notBuilt = false } = props;
+  if (notBuilt) return <NotBuilt label={label} note={note} />;
   const ready = state.kind === "ready";
   const loading = state.kind === "loading";
   return (
@@ -80,17 +135,9 @@ export function Stat(props: {
     >
       <span className="ofs-stat-label">{label}</span>
       <span className="ofs-stat-value">
-        {ready && value !== null ? (
-          <>
-            <span>{numberText(value)}</span>
-            {unit !== undefined && (
-              <span className="ofs-stat-unit"> {unit}</span>
-            )}
-          </>
-        ) : (
-          <InPlace state={state} empty="Not recorded" />
-        )}
+        <Value name={name} value={value} unit={unit} state={state} />
       </span>
+      {note !== undefined && <span className="ofs-stat-note">{note}</span>}
       <Below line="change" awaited={loading && holds.includes("change")}>
         {ready && change ? changeLine(change) : undefined}
       </Below>

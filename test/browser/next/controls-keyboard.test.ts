@@ -5,7 +5,7 @@
 import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import { SECTIONS } from "./sections.js";
-import { colour, servedSections, state } from "./support.js";
+import { colour, servedSections, settled, state } from "./support.js";
 
 const onSection = servedSections();
 
@@ -67,6 +67,9 @@ describe("each control", () => {
   it("of any section is at least 28 pixels", async () => {
     for (const { id } of SECTIONS)
       await onSection(id, async (page) => {
+        // What rises into place is moved by a transform, and the box of what is moved is a
+        // fraction of a pixel off its size (27.99994 for 28) until it has come to rest.
+        await settled(page);
         const small = await page.evaluate<string[]>(
           `[...document.querySelectorAll('.bench-component :is(button, input:not([aria-hidden=true]), textarea, [role=option])')]
             .map((e) => ({ e, box: (e.closest('label') ?? e).getBoundingClientRect() }))

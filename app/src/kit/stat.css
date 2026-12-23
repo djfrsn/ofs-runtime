@@ -55,3 +55,38 @@
 .ofs-stat-tasks {
   min-height: var(--ofs-size-hit);
 }
+
+/* An identifier in place of the number: one line, cut when it is long, as high as the number. */
+.ofs-stat-name {
+  display: block;
+  overflow: hidden;
+  min-width: 0;
+  font: var(--ofs-text-mono-title);
+  letter-spacing: var(--ofs-text-mono-title-tracking);
+  line-height: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The one column is as wide as the number's place, not as the name: a long name is cut short. */
+.ofs-stat:has(.ofs-stat-name) {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: stretch;
+}
+
+.ofs-stat:has(.ofs-stat-name) .ofs-stat-value {
+  display: block;
+  min-width: 0;
+}
+
+.ofs-stat-note {
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  overflow-wrap: anywhere;
+}
+
+/* A number that nothing counts yet. */
+.ofs-stat[data-off] :is(.ofs-stat-label, .ofs-stat-value, .ofs-stat-note) {
+  color: var(--ofs-ink-disabled);
+}

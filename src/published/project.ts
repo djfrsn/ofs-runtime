@@ -43,11 +43,17 @@ export const PROJECTION_READS: readonly EventType[] = [
  * A stored event of a known type that cannot be published: written by a newer runtime, or without
  * what the published event needs. It is an error and not a gap, so no reader passes it unaware.
  */
-class UnpublishableEventError extends Error {
+export class UnpublishableEventError extends Error {
+  readonly event: OfsEvent;
+  /** The reason alone; the message also names the event. */
+  readonly why: string;
+
   constructor(event: OfsEvent, why: string) {
     super(
       `event ${event.id} (${event.type}, number ${event.seq} of the log) of task ${event.taskId} cannot be published: ${why}`,
     );
+    this.event = event;
+    this.why = why;
   }
 }
 
@@ -220,34 +226,60 @@ function publish(event: OfsEvent, soFar: SoFar): PublishedEvent | undefined {
   }
 }
 
+/** What one stored event publishes, checked; throws an `UnpublishableEventError` when it cannot. */
+function project(source: OfsEvent, soFar: SoFar): PublishedEvent | undefined {
+  if (source.schemaVersion > EVENT_SCHEMA_VERSION)
+    throw new UnpublishableEventError(
+      source,
+      "a newer runtime wrote it; upgrade ofs-runtime to read it",
+    );
+  const event = publish(source, soFar);
+  if (event === undefined) return undefined;
+  const checked = publishedEventSchema.safeParse(event);
+  if (!checked.success)
+    throw new UnpublishableEventError(
+      source,
+      checked.error.issues
+        .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
+        .join("; "),
+    );
+  return checked.data;
+}
+
+/**
+ * After an event that was passed over: the repository or the outcome it would have replaced is no
+ * longer known, so a later event that needs it cannot be published either, and never carries the
+ * value from before.
+ */
+function forget({ type }: OfsEvent, soFar: SoFar): void {
+  if (type === "deliver.started") delete soFar.repository;
+  if (PUBLISHED_FROM["task.ended"].some((end) => end === type))
+    delete soFar.outcome;
+}
+
 /**
  * The published events of one task, in log order. `events` is the task's log from its first event,
- * whole or cut anywhere; a type the projection does not read publishes nothing.
+ * whole or cut anywhere; a type the projection does not read publishes nothing. An event that
+ * cannot be published is thrown, unless `passOver` takes it: the events after it then follow.
  */
 export function projectTask(
   factory: PublishedEvent["factory"],
   events: readonly OfsEvent[],
+  passOver?: (error: UnpublishableEventError) => void,
 ): Projected[] {
   const soFar: SoFar = { factory, deliveries: new Map(), answers: new Map() };
   const out: Projected[] = [];
   for (const source of events) {
     if (!PROJECTION_READS.includes(source.type)) continue;
-    if (source.schemaVersion > EVENT_SCHEMA_VERSION)
-      throw new UnpublishableEventError(
-        source,
-        "a newer runtime wrote it; upgrade ofs-runtime to read it",
-      );
-    const event = publish(source, soFar);
-    if (event === undefined) continue;
-    const checked = publishedEventSchema.safeParse(event);
-    if (!checked.success)
-      throw new UnpublishableEventError(
-        source,
-        checked.error.issues
-          .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
-          .join("; "),
-      );
-    out.push({ source, event: checked.data });
+    try {
+      const event = project(source, soFar);
+      if (event !== undefined) out.push({ source, event });
+    } catch (error) {
+      if (passOver === undefined || !(error instanceof UnpublishableEventError))
+        throw error;
+      forget(source, soFar);
+      passOver(error);
+    }
   }
   return out;
 }

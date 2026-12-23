@@ -1,0 +1,13 @@
+/* Layer 3, for one part: what `kit/trend.css` alone uses. */
+:root {
+  --ofs-text-tick-mono: 400 0.6875rem / 1.25 var(--ofs-font-mono);
+  --ofs-size-series-box: 14px;
+  --ofs-size-series-swatch: 8px;
+  --ofs-size-trend: 240px;
+  --ofs-size-trend-small: 200px;
+  --ofs-size-trend-ends: 152px;
+  --ofs-size-trend-values: 150px;
+  --ofs-size-trend-at-dash: 3 3;
+  --ofs-size-trend-end: 4px;
+  --ofs-size-tick-line: 13px;
+}

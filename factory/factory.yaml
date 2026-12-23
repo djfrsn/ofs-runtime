@@ -21,9 +21,10 @@ workerDefaults:
 
 x-ofs:
   # A request names its acceptance criteria (`ofs run --criteria`): the implementer builds them
-  # and the reviewer checks them, one by one. A request without them is refused.
+  # and the reviewer checks them, one by one. A request without them has them proposed by the
+  # stage `criteria` and approved at its gate before any work starts (docs/review.md).
   request:
-    criteria: required
+    criteria: proposed
   defaults:
     maxAttempts: 3
     # Six, since 2026-12-19: three tasks on what keeps people in control each ended at four with
@@ -78,6 +79,41 @@ blueprint:
   start:
     to: implement
   stages:
+    # Entered only by a task that was started without criteria: one turn that reads and changes
+    # nothing, on the model this machine gives the role `foreman`. Nothing is in force until the
+    # gate is answered; `approve` may carry changes to single criteria (`ofs answer
+    # --add-criterion`, `--remove-criterion`, `--change-criterion`). To turn this off, write
+    # `required` for `x-ofs.request.criteria` above.
+    criteria:
+      worker: foreman
+      prompt:
+        file: stages/criteria.md
+      outputs: The acceptance criteria, as a list of given/when/then sentences.
+      x-ofs:
+        proposeCriteria:
+          gate: criteria
+        # Proposed at most three times: twice more after a rejection.
+        maxVisits: 3
+        turn:
+          stallSeconds: 300
+          maxSeconds: 600
+      gates:
+        criteria:
+          prompt: >-
+            Read the proposed acceptance criteria of this task against its request. Answer
+            'approve' to put them in force as they are, or with changes to single criteria.
+            Answer 'reject' with a note saying what is wrong, and they are proposed again.
+          outputs: "'approve', or 'reject' with what is wrong."
+          x-ofs:
+            answers: [approve, reject]
+      to:
+        - stage: criteria
+          when: The proposal was rejected.
+          x-ofs:
+            when: { gate: criteria, equals: reject }
+        - stage: implement
+          when: The criteria were approved.
+
     implement:
       worker: implementer
       prompt:
