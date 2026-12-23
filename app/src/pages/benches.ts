@@ -4,9 +4,6 @@
  */
 export { DASHBOARD_BENCH as dashboard } from "./dashboard/dashboard.bench.ts";
 export { IMPROVEMENT_BENCH as improvement } from "./improvement/improvement.bench.ts";
-<<<<<<< HEAD
 export { BENCHMARKS_BENCH as benchmarks } from "./benchmarks/benchmarks.bench.ts";
 export { SCORERS_BENCH as scorers } from "./scorers/scorers.bench.ts";
-=======
 export { TASKS_BENCH as tasks } from "./tasks/tasks.bench.ts";
->>>>>>> origin/main
