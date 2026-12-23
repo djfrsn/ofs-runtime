@@ -59,7 +59,7 @@ function keptText({ where }: RowData): string {
 }
 
 /** The address of a proposal's own page. */
-export const proposalAddress = (factory: string, id: string) =>
+const proposalAddress = (factory: string, id: string) =>
   pageAddress(factory, "improvement", id);
 
 /** A proposal as a row of a card. */
@@ -152,7 +152,9 @@ export function meterOf(
 }
 
 /** What was left out of the count, or nothing. */
-export function leftOut({ excluded }: ImprovementData): string {
+export function leftOut({
+  excluded,
+}: Pick<ImprovementData, "excluded">): string {
   const parts = [
     excluded.used > 0 &&
       `${many(excluded.used, "signal")} used by a merged or dismissed proposal`,

@@ -96,6 +96,8 @@ export const COLOUR_TOKENS = [
   "tile-rose-wash",
   "mark-blocked",
   "mark-error",
+  "kind-factory",
+  "kind-factory-wash",
   "chart-purple",
   "chart-green",
   "chart-blue",
