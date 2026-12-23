@@ -55,6 +55,10 @@ const PATHS = {
   settings: `${ring(8, 8, 2.13)}M8 1.87V3.6M8 12.4v1.73M1.87 8H3.6M12.4 8h1.73M3.67 3.67l1.26 1.26M11.07 11.07l1.26 1.26M12.33 3.67l-1.26 1.26M4.93 11.07l-1.26 1.26`,
   plugin:
     "M6 1.67v3M10 1.67v3M4.33 4.67h7.34v2.66a3.67 3.67 0 0 1-7.34 0zM8 11v3.33",
+  // A sheet with its corner folded, and a folder with its tab: what the request box of New task
+  // names a file and a repository with.
+  document: "M4 2h5.33L12 4.67V14H4zM9.33 2v2.67H12",
+  folder: "M2.33 4.33h4L7.67 6h6v6.67H2.33z",
 };
 
 export type IconName = keyof typeof PATHS;

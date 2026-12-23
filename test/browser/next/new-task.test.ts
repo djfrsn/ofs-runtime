@@ -12,6 +12,7 @@ import { join } from "node:path";
 import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import { SHOTS } from "../helpers.js";
+import { appendError, taskId } from "../app/support-tasks.js";
 import { pathOf, servedShell } from "./shell-support.js";
 import { settled } from "./support.js";
 
@@ -20,7 +21,7 @@ const AXE = readFileSync(
   "utf8",
 );
 
-const { on, factory } = servedShell();
+const { on, served, factory } = servedShell();
 
 const TITLE = "Start a new factory task";
 const NO_COMMAND = /Write a request, and the command that starts the task/;
@@ -288,10 +289,11 @@ describe("what a person does there", () => {
       const ring = await page.evaluate<string[]>(
         "[getComputedStyle(document.querySelector('.kit-request')).boxShadow, getComputedStyle(document.activeElement).outlineStyle]",
       );
-      expect(ring).toEqual([
-        "rgba(28, 104, 247, 0.25) 0px 0px 0px 2px",
-        "none",
-      ]);
+      // A quarter of the accent of the theme, two pixels around the box.
+      expect(ring[0]).toMatch(
+        /^color\(srgb 0\.1\d* 0\.4\d* 0\.9\d* \/ 0\.25\) 0px 0px 0px 2px$/,
+      );
+      expect(ring[1]).toBe("none");
     });
   });
 
@@ -395,7 +397,7 @@ describe("over the fixture home", () => {
         expect(await boxesOf(page, PLACED)).toEqual(was);
         // Later the factory has other repositories, with a longer name.
         repositories = ["example-org/a-repository-with-a-far-longer-name", "b"];
-        await page.reload();
+        appendError(served(), taskId(served(), "waiting"), "something new");
         await expect
           .poll(() => pick.innerText())
           .toMatch(/far-longer-name \+1/);

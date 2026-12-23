@@ -11,33 +11,8 @@ import {
 } from "react";
 import "./composer.css";
 import { Heading } from "./text.tsx";
+import { Icon } from "./icon.tsx";
 import { Tooltip } from "./tooltip.tsx";
-
-/** The small icons of the box, each drawn on a grid of 24 as the design draws them. */
-const MARKS = {
-  add: "M12 5v14M5 12h14",
-  document: "M6 3h8l4 4v14H6zM14 3v4h4",
-  folder: "M3.5 6.5h6l2 2.5h9V19h-17z",
-  open: "M6 9.5l6 6 6-6",
-  remove: "M6 6l12 12M18 6L6 18",
-  send: "M12 19V5M6 11l6-6 6 6",
-};
-
-type MarkName = keyof typeof MARKS;
-
-const Mark = (props: {
-  readonly name: MarkName;
-  readonly size?: "pick" | "chip" | "drop";
-}) => (
-  <svg
-    className="kit-request-icon"
-    data-size={props.size}
-    viewBox="0 0 24 24"
-    aria-hidden="true"
-  >
-    <path d={MARKS[props.name]} />
-  </svg>
-);
 
 /** What says that a control is drawn where it will be and does nothing yet. */
 const NOT_BUILT = "Not built yet";
@@ -151,7 +126,7 @@ export function RequestTool(
         className="kit-request-tool"
       >
         {mark === "add" ? (
-          <Mark name="add" />
+          <Icon name="add" fine />
         ) : (
           <span className="kit-request-letter" aria-hidden="true">
             {mark.letter}
@@ -177,10 +152,10 @@ export const RequestPick = (props: {
       className="kit-request-pick"
       title={props.text}
     >
-      <Mark name="folder" size="pick" />
+      <Icon name="folder" size="small" fine />
       <span className="kit-spoken">{props.label}: </span>
       <span className="kit-request-pick-text">{props.text ?? "not known"}</span>
-      <Mark name="open" size="drop" />
+      <Icon name="open" size="micro" fine />
     </button>
   </Off>
 );
@@ -199,7 +174,7 @@ export const RequestSend = (props: {
       className="kit-request-send"
       onClick={props.onClick}
     >
-      <Mark name="send" />
+      <Icon name="up" fine />
     </button>
   </Off>
 );
@@ -212,7 +187,7 @@ export const RequestMark = (props: {
   readonly onRemove: () => void;
 }) => (
   <span className="kit-request-mark" title={props.text}>
-    <Mark name="document" size="chip" />
+    <Icon name="document" fine />
     <span className="kit-request-mark-text">{props.text}</span>
     <button
       type="button"
@@ -220,7 +195,7 @@ export const RequestMark = (props: {
       className="kit-request-drop"
       onClick={props.onRemove}
     >
-      <Mark name="remove" size="drop" />
+      <Icon name="close" size="micro" fine />
     </button>
   </span>
 );
@@ -251,7 +226,7 @@ export const Suggestion = (props: {
       className="kit-suggestion"
       onClick={props.onClick}
     >
-      <Mark name="document" size="pick" />
+      <Icon name="document" size="small" fine />
       {props.text}
     </button>
   </Off>

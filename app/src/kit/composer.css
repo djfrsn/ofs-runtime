@@ -102,32 +102,6 @@
   font: var(--ofs-text-micro);
 }
 
-.kit-request-icon {
-  flex: none;
-  width: var(--ofs-size-icon);
-  height: var(--ofs-size-icon);
-  fill: none;
-  stroke: currentcolor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: var(--ofs-size-icon-line-grid);
-}
-
-.kit-request-icon[data-size="pick"] {
-  width: var(--ofs-size-icon-pick);
-  height: var(--ofs-size-icon-pick);
-}
-
-.kit-request-icon[data-size="chip"] {
-  width: var(--ofs-size-icon-chip);
-  height: var(--ofs-size-icon-chip);
-}
-
-.kit-request-icon[data-size="drop"] {
-  width: var(--ofs-size-icon-drop);
-  height: var(--ofs-size-icon-drop);
-}
-
 /* What a hand presses in the box. Each names its fill at rest and under the pointer. */
 .kit-request-tool,
 .kit-request-pick,
@@ -184,8 +158,7 @@
   cursor: default;
 }
 
-:is(.kit-request-pick, .kit-suggestion)[aria-disabled="true"]
-  .kit-request-icon {
+:is(.kit-request-pick, .kit-suggestion)[aria-disabled="true"] .kit-icon {
   color: inherit;
 }
 
@@ -223,7 +196,7 @@
   font: var(--ofs-text-mono-note);
 }
 
-.kit-request-pick .kit-request-icon {
+.kit-request-pick .kit-icon {
   color: var(--ofs-ink-500);
 }
 
@@ -266,7 +239,10 @@
   font: var(--ofs-text-note);
 }
 
-.kit-request-mark > .kit-request-icon {
+/* Between the kit's small icon and its smallest, as the design draws it. */
+.kit-request-mark > .kit-icon {
+  width: var(--ofs-size-icon-chip);
+  height: var(--ofs-size-icon-chip);
   color: var(--ofs-ink-500);
 }
 
@@ -293,7 +269,7 @@
   transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
 }
 
-.kit-request-drop > .kit-request-icon {
+.kit-request-drop > .kit-icon {
   position: relative;
 }
 
@@ -326,7 +302,7 @@
   font: var(--ofs-text-secondary);
 }
 
-.kit-suggestion > .kit-request-icon {
+.kit-suggestion > .kit-icon {
   color: var(--ofs-ink-500);
 }
 
