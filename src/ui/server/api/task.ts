@@ -14,7 +14,11 @@ import {
 import { z } from "zod";
 import { noteActor } from "../../../exec/actor.js";
 import { TERMINAL_STATUSES, type Store } from "../../../exec/store.js";
-import { getTask, readTaskEventsPage } from "../../../runtime/read.js";
+import {
+  getTask,
+  withTaskDecisions,
+  readTaskEventsPage,
+} from "../../../runtime/read.js";
 import { locateTask, LookupError } from "../../../runtime/records.js";
 import type {
   EventsPageResponse,
@@ -84,16 +88,20 @@ function stageVisitViews(store: Store, taskId: string): StageVisitView[] {
   );
 }
 
-function taskDetailView(ctx: UiContext, taskId: string): TaskResponse {
+async function taskDetailView(
+  ctx: UiContext,
+  taskId: string,
+): Promise<TaskResponse> {
   const { entry, store, task } = findTask(ctx, taskId);
   const now = ctx.now();
   // This server's clock, so a gate's note is as stale here as it is in the inbox and the overview.
   // The effort of each turn is on its event (the events endpoint), so the header reads none.
-  const detail = getTask(ctx.home, taskId, {
+  const plain = getTask(ctx.home, taskId, {
     transcriptCost: false,
     reportedEffort: false,
     now,
   });
+  const detail = await withTaskDecisions(ctx.home, plain);
   const facts = ctx.index(entry).task(taskId);
   const end =
     TERMINAL_STATUSES.some((status) => status === task.status) &&
@@ -151,6 +159,7 @@ function taskDetailView(ctx: UiContext, taskId: string): TaskResponse {
   if (detail.factorySource !== undefined)
     view.factorySource = { ...detail.factorySource };
   if (detail.createdBy !== undefined) view.createdBy = detail.createdBy;
+  view.decisions = detail.decisions;
   const startedBy = startOf(facts);
   if (startedBy !== undefined) view.startedBy = startedBy;
   if (detail.delivery !== undefined) {

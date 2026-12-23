@@ -1,0 +1,11 @@
+/* Layer 3, for one part: what `kit/heatmap.css` alone uses. */
+:root {
+  --ofs-size-ramp: 48px;
+  --ofs-size-ramp-bar: 12px;
+  --ofs-text-heat-title: 600 13.5px / 20px var(--ofs-font-sans);
+  --ofs-pad-heat-title: 3px 3px 9px;
+  --ofs-size-heat-gap: 3px;
+  --ofs-size-heat-cell: 32px;
+  --ofs-size-heat-head: 20px;
+  --ofs-size-heat-axis: 107px;
+}

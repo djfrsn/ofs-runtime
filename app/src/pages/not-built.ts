@@ -20,6 +20,7 @@ export const NOT_BUILT = {
   workers: present("Map, under Workers"),
   metrics: present("Numbers"),
   benchmarks: present("Measure"),
+  scorers: present("Measure"),
   improvement: present("Improve"),
   definition: {
     next: "The definition of a factory is in its files.",

@@ -1,0 +1,6 @@
+/* Layer 3, for one part: what `kit/scatter.css` alone uses. */
+:root {
+  --ofs-size-chart-mark: 12px;
+  --ofs-size-plot: 180px;
+  --ofs-size-scatter-top: 13px;
+}

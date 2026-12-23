@@ -62,6 +62,9 @@ const PATHS = {
   list: "M6 4h7.33M6 8h7.33M6 12h7.33M3 4h.01M3 8h.01M3 12h.01",
   pattern: "M2.5 4h4M9.5 4h4M2.5 8h4M9.5 8h4M2.5 12h4",
   play: "M5 3.5v9l7-4.5z",
+  funnel: "M2.67 3.33h10.66l-4 5v4.34l-2.66 1V8.33z",
+  pencil: "M2.67 13.33l.66-2.66 7.34-7.34 2 2-7.34 7.34zM9.33 4.67l2 2",
+  file: "M4 1.67h5l3 3v9.66H4zM9 1.67v3h3",
   // The Blueprint: what a node is, and the controls of its canvas.
   start: "M8 2l5 2.75v6.5L8 14l-5-2.75v-6.5zM8 6v4M6 8h4",
   end: "M2.3 8a5.7 5.7 0 1 0 11.4 0 5.7 5.7 0 1 0-11.4 0M5.5 8.2l1.8 1.8 3.4-3.6",

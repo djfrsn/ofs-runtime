@@ -4,6 +4,8 @@
  * the factory's folder in `$OFS_HOME`.
  *
  *   ?run=<run-id>   the run to show (default: the newest whose report file reads)
+ *   ?factory=<id>   also read that factory's files: how each of its scorers scores (`config`),
+ *                   the scorers it declares that have no verdict yet, and its suites (`suites`)
  *
  * Everything here is read, never written: the score verdicts come from the per-factory scores
  * index over the read-only store, the agreement records and the run reports from files that are
@@ -23,6 +25,7 @@ import {
 import {
   costAgainstPassRate,
   emptyScorerTally,
+  startOfDay,
   readAgreementNumbers,
   scorerState,
   type CostPassRow,
@@ -50,6 +53,9 @@ import {
   type BenchReportTrial,
 } from "../bench-report.js";
 import type { UiContext } from "../context.js";
+import { measureFiles, type MeasureFiles } from "../measure-files.js";
+import { weeklyOf } from "../measure-index.js";
+import { tasksScored, titled } from "./measure-tasks.js";
 import { HttpError } from "../http.js";
 import type { Json } from "../../../model/types.js";
 import type { Route } from "../routes.js";
@@ -150,23 +156,55 @@ function scorerRow(dir: FactoryDir, tally: ScorerTally): ScorerRowView {
   return row;
 }
 
-/** One row per scorer of every factory: the ones with verdicts and the ones with a record only. */
+/** The factory whose files were read for this answer, and what they say. */
+interface Asked {
+  id: string;
+  files: MeasureFiles | undefined;
+}
+
+/** Every scorer of a factory by name: with a verdict, with a folder, or declared in its files. */
+const slugsOf = (
+  dir: FactoryDir,
+  tallies: ReadonlyMap<string, ScorerTally>,
+  declared: ReadonlyMap<string, unknown> | undefined,
+) =>
+  [
+    ...new Set([
+      ...tallies.keys(),
+      ...scorerFolders(dir.paths),
+      ...(declared?.keys() ?? []),
+    ]),
+  ].toSorted();
+
+/**
+ * One row per scorer of every factory: the ones with verdicts and the ones with a record only;
+ * and, of the factory whose files were read, the ones its files declare, scored or not.
+ */
 function scorerRows(
   ctx: UiContext,
   dirs: readonly FactoryDir[],
+  asked: Asked | undefined,
 ): ScorerRowView[] {
   const rows: ScorerRowView[] = [];
+  const today = startOfDay(ctx.now(), ctx.offsetMinutes());
   for (const dir of dirs) {
     // A factory registered but never run has no store and so no verdict; its folder may still hold
     // an agreement record, which is a scorer worth a row.
-    const tallies = ctx.home.tryStore(dir.entry)
-      ? ctx.scores(dir.entry).scorers
-      : new Map<string, ScorerTally>();
-    const slugs = [
-      ...new Set([...tallies.keys(), ...scorerFolders(dir.paths)]),
-    ].toSorted();
-    for (const slug of slugs)
-      rows.push(scorerRow(dir, tallies.get(slug) ?? emptyScorerTally(slug)));
+    const index = ctx.home.tryStore(dir.entry)
+      ? ctx.scores(dir.entry)
+      : undefined;
+    const tallies = index?.scorers ?? new Map<string, ScorerTally>();
+    const own = asked?.id === dir.entry.id;
+    const declared = own ? asked.files?.scorers : undefined;
+    const slugs = slugsOf(dir, tallies, declared);
+    for (const slug of slugs) {
+      const row = scorerRow(dir, tallies.get(slug) ?? emptyScorerTally(slug));
+      row.weekly = weeklyOf(index?.history.get(slug) ?? [], today);
+      const config = declared?.get(slug);
+      if (config !== undefined) row.config = config;
+      if (own) titled(ctx, dir.entry, row);
+      rows.push(row);
+    }
   }
   return rows;
 }
@@ -244,6 +282,13 @@ function runFiles(dirs: readonly FactoryDir[]): RunFile[] {
   );
 }
 
+/** What the configurations of a run cost together; null when no trial of any reported a cost. */
+function reportedCost(report: BenchReport): number | null {
+  const reported = report.summary.filter(({ cost }) => cost.reported > 0);
+  if (reported.length === 0) return null;
+  return reported.reduce((sum, { cost }) => sum + (cost.usd ?? 0), 0);
+}
+
 function runRow(run: RunFile): BenchRunRowView {
   const report = run.report ?? EMPTY_REPORT;
   const row: BenchRunRowView = {
@@ -254,8 +299,11 @@ function runRow(run: RunFile): BenchRunRowView {
     tasks: report.tasks.length,
     trials: report.trials.length,
   };
+  if (report.suite.slug !== undefined) row.suiteSlug = report.suite.slug;
   if (run.startedAt !== undefined) row.startedAt = run.startedAt;
   if (run.problem !== undefined) row.problem = run.problem;
+  if (report.endedAt !== undefined) row.endedAt = report.endedAt;
+  if (run.report !== undefined) row.costUsd = reportedCost(run.report);
   return row;
 }
 
@@ -293,6 +341,9 @@ function trialView(trial: BenchReportTrial): BenchTrialView {
   };
   if (trial.reason !== undefined) view.reason = trial.reason;
   if (judge !== undefined) view.judge = judge;
+  if (trial.judge.label !== undefined)
+    view.judgePassed = trial.judge.label === "pass";
+  if (trial.checks.some((check) => check.timedOut)) view.timedOut = true;
   return view;
 }
 
@@ -386,21 +437,34 @@ function runDetail(run: RunFile): BenchRunView {
 // The route
 // ---------------------------------------------------------------------------
 
-function measure(ctx: UiContext, url: URL): MeasureResponse {
+/** The files of the factory `?factory=` names; undefined without it, or for one that is not registered. */
+async function askedOf(ctx: UiContext, url: URL): Promise<Asked | undefined> {
+  const id = url.searchParams.get("factory");
+  const entry = ctx.home.registered().find((one) => one.id === id);
+  if (entry === undefined) return undefined;
+  const files = await measureFiles(ctx, entry).catch(() => undefined);
+  return { id: entry.id, files };
+}
+
+async function measure(ctx: UiContext, url: URL): Promise<MeasureResponse> {
   const asked = url.searchParams.get("run");
   if (asked !== null && asked !== "" && !isBenchRunId(asked))
     throw new HttpError(
       400,
       `not a benchmark run id: ${JSON.stringify(asked)}`,
     );
+  const files = await askedOf(ctx, url);
   const dirs = factoryDirs(ctx);
   const runs = runFiles(dirs);
   const response: MeasureResponse = {
     now: ctx.nowIso(),
     factories: ctx.home.registered().map((e) => ({ id: e.id, name: e.name })),
-    scorers: scorerRows(ctx, dirs),
+    scorers: scorerRows(ctx, dirs, files),
     runs: runs.map(runRow),
   };
+  if (files?.files !== undefined) response.suites = files.files.suites;
+  const scored = tasksScored(ctx, files?.id);
+  if (scored !== undefined) response.tasksScored = scored;
   let shown: RunFile | undefined;
   if (asked !== null && asked !== "") {
     const found = runs.find((r) => r.runId === asked);

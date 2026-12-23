@@ -101,6 +101,8 @@ export function stagePrompt(input: {
   documents?: string;
   /** The "Acceptance criteria" section, or "" (`criteria.ts`): the criteria given with the request. */
   criteria?: string;
+  /** The "Decisions the request did not settle" section of a stage that declares them (`decisions.ts`). */
+  decisions?: string | false | undefined;
 }): string {
   const { stage } = input;
   const title = stage.displayName
@@ -128,6 +130,7 @@ export function stagePrompt(input: {
     ...heading("Delivery verification", input.repair),
     ...heading("Instructions", stage.prompt),
     ...heading("Expected outputs", stage.outputs),
+    ...(input.decisions ? [input.decisions, ""] : []),
     stageProtocol(stage, input.outputSchema, input.requestable),
   ].join("\n");
 }

@@ -15,6 +15,7 @@ export const PAGES = [
   "workers",
   "metrics",
   "benchmarks",
+  "scorers",
   "improvement",
   "definition",
   "settings",

@@ -1,0 +1,48 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/notice.css";
+
+.ofs-notice {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  padding: var(--ofs-pad-notice);
+  /* A line of nothing, for the height the board's has with its edge. */
+  border: var(--ofs-border-width) solid transparent;
+  border-radius: var(--ofs-radius-md);
+  margin: 0;
+  background: var(--ofs-surface-muted);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-space-2);
+  overflow-wrap: anywhere;
+}
+
+.ofs-notice > .kit-icon {
+  width: var(--ofs-size-banner-icon);
+  height: var(--ofs-size-banner-icon);
+  flex: none;
+  margin-top: var(--ofs-size-under-gap);
+  color: var(--ofs-ink-500);
+}
+
+.ofs-foot-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: var(--ofs-pad-foot-card);
+  background: var(--ofs-surface-row);
+  color: var(--ofs-ink-500);
+  gap: var(--ofs-space-3);
+}
+
+.ofs-foot-card > .kit-icon {
+  flex: none;
+}
+
+.ofs-foot-card > p {
+  min-width: 0;
+  flex: 1 1 var(--ofs-size-foot-words);
+  margin: 0;
+  font: var(--ofs-text-secondary);
+  line-height: var(--ofs-size-line-said);
+}
