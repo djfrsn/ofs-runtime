@@ -45,7 +45,7 @@
   --ofs-ink-500: light-dark(var(--ofs-grey-700), var(--ofs-night-700));
   --ofs-ink-400: light-dark(var(--ofs-grey-620), var(--ofs-night-620));
   --ofs-ink-300: light-dark(var(--ofs-grey-600), var(--ofs-night-600));
-  /* The quiet words of the sidebar. Text on the sidebar only: it is too light on a pressed row. */
+  /* What is said in passing, and the quiet words of the sidebar. Too light on a pressed row. */
   --ofs-ink-quiet: light-dark(var(--ofs-grey-600), var(--ofs-night-600));
   --ofs-ink-chevron: light-dark(var(--ofs-grey-550), var(--ofs-night-500));
   --ofs-ink-disabled: light-dark(var(--ofs-grey-400), var(--ofs-night-200));

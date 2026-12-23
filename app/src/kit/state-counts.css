@@ -37,6 +37,7 @@
 .ofs-counts[data-columns="true"] {
   display: grid;
   margin: 0;
+  clip-path: none;
   gap: var(--ofs-space-1) var(--ofs-space-3);
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
