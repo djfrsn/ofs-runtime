@@ -214,7 +214,8 @@ describe("what closes", () => {
             return {
               fading: part.checkVisibility(),
               landed: landedOn instanceof Element && landedOn !== document.documentElement,
-              onWhatCloses: around.contains(landedOn) || landedOn?.getAttribute('role') === 'presentation',
+              // A backdrop the workbench holds open in a state is a part of the page under it.
+              onWhatCloses: around.contains(landedOn) || (landedOn?.getAttribute('role') === 'presentation' && landedOn.closest('.bench-stage') === null),
             };
           })()`),
         ).toEqual({ fading: true, landed: true, onWhatCloses: false });
