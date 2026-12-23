@@ -62,6 +62,7 @@
 }
 
 .ofs-gate-after {
+  color: var(--ofs-gate-after);
   font: var(--ofs-text-note);
   line-height: var(--ofs-line-single);
 }
@@ -209,105 +210,12 @@
   color: var(--ofs-accent);
 }
 
-/* A form the page cannot send. */
-.ofs-locked {
-  min-width: 0;
-}
-
-.ofs-locked-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--ofs-space-2);
-}
-
-.ofs-locked-head > h3 {
-  margin: 0;
-  color: var(--ofs-ink-900);
-  font: var(--ofs-text-body);
-  font-weight: var(--ofs-text-card-title-weight);
-  line-height: var(--ofs-line-single);
-}
-
-.ofs-locked-mark {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  color: var(--ofs-ink-500);
-  font: var(--ofs-text-note);
-  gap: var(--ofs-size-locked-gap);
-  line-height: var(--ofs-line-single);
-}
-
-.ofs-locked-mark > .kit-icon {
-  width: var(--ofs-size-mark-square);
-  height: var(--ofs-size-mark-square);
-}
-
+/* Under a command to copy: why the page shows it and does not do it itself. */
 .ofs-locked-note {
   margin: var(--ofs-space-1) 0 0;
   color: var(--ofs-ink-quiet);
   font: var(--ofs-text-note);
   line-height: var(--ofs-size-mark-place);
-}
-
-.ofs-locked > :is(.ofs-segments, .ofs-locked-buttons) {
-  margin: var(--ofs-space-3) 0 0;
-}
-
-.ofs-locked > .kit-command {
-  margin: var(--ofs-size-disclosure-gap) 0 0;
-}
-
-.ofs-segments {
-  display: flex;
-  padding: var(--ofs-space-1);
-  border-radius: var(--ofs-radius-md);
-  background: var(--ofs-surface-muted);
-  gap: var(--ofs-space-1);
-}
-
-.ofs-segment {
-  position: relative;
-  display: flex;
-  overflow: hidden;
-  min-width: 0;
-  height: var(--ofs-size-segment);
-  flex: 1;
-  align-items: center;
-  justify-content: center;
-  padding: 0 var(--ofs-space-2);
-  border-radius: var(--ofs-radius-sm);
-  color: var(--ofs-ink-500);
-  cursor: pointer;
-  font: var(--ofs-text-label);
-  line-height: var(--ofs-line-single);
-  transition:
-    background-color var(--ofs-duration-hover) var(--ofs-ease),
-    color var(--ofs-duration-hover) var(--ofs-ease);
-}
-
-.ofs-segment > input {
-  position: absolute;
-  margin: 0;
-  cursor: pointer;
-  inset: 0;
-  opacity: 0;
-}
-
-.ofs-segment > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ofs-segment:has(:checked) {
-  background: var(--ofs-surface-card);
-  color: var(--ofs-ink-900);
-}
-
-.ofs-segment:not(:has(:checked)):is(:hover, [data-force="hover"] *) {
-  color: var(--ofs-ink-900);
 }
 
 /* What holds a record. */
@@ -616,4 +524,8 @@
 
 .ofs-gate-body > .ofs-locked-note {
   margin: calc(var(--ofs-space-2) * -1) 0 0;
+}
+
+.ofs-gate-body textarea.kit-input {
+  min-height: var(--ofs-size-over-text);
 }

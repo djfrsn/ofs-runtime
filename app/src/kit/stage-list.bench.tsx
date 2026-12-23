@@ -1,12 +1,17 @@
 import type { BenchState } from "../workbench/bench.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
+import { PlainPill } from "./record.tsx";
 import {
+  AttemptLine,
   EventLine,
   GateLine,
+  SettledLine,
   StageList,
   StageRow,
   StageStrip,
   StageWorkers,
+  StartingCard,
+  StartingLine,
   WorkedFor,
   WorkerLine,
 } from "./stage-list.tsx";
@@ -41,6 +46,71 @@ export const STAGE_LIST_STATES: readonly BenchState[] = [
         <EventLine icon="cross" text="the check failed 3 times" fail />
         <EventLine icon="check" text="Marked resolved by sam" />
         <StageRow name="deliver" words="Not started" end="idle" />
+      </StageList>
+    ),
+  },
+  {
+    name: "attempts, and what a person settled",
+    draw: (surface) => (
+      <StageList label={`Attempts, on ${surface}`}>
+        <StageRow
+          name="security-check"
+          words="Failed after 2 attempts · 9m"
+          end="fail"
+          look={{ icon: "security", hue: "security" }}
+        />
+        <StageWorkers text="Launched 2 workers">
+          <AttemptLine
+            attempt={1}
+            end="fail"
+            words="Check failed"
+            took="4m"
+            code="npm test"
+            detail="exited 1"
+            output="Show output"
+          />
+          <AttemptLine attempt={2} end="done" words="Accepted" took="5m" />
+          <AttemptLine attempt={3} end="run" words="Running" />
+        </StageWorkers>
+        <SettledLine
+          what="Marked resolved"
+          pill={<PlainPill icon="check" text="Resolved ·" code="c41a9b2" />}
+          who="sam"
+          by="by sam · 2m ago"
+          note="Fixed by hand."
+        />
+      </StageList>
+    ),
+  },
+  {
+    name: "starting",
+    draw: (surface) => (
+      <StageList label={`Starting, on ${surface}`}>
+        <StartingLine text="Starting task…" />
+        <StartingCard
+          title={
+            <>
+              Starting at <code>plan</code>
+            </>
+          }
+          look={{ icon: "spec", hue: "spec" }}
+          label="Path through the blueprint"
+          stages={[
+            {
+              name: "plan",
+              look: { icon: "spec", hue: "spec" },
+              text: "Writes the plan",
+            },
+            {
+              name: "implement",
+              look: { icon: "implement", hue: "implement" },
+              text: LONG,
+            },
+            { name: "triage", look: { icon: "triage", hue: "triage" } },
+            { name: UNBROKEN },
+          ]}
+          foot="Runner: this machine"
+        />
       </StageList>
     ),
   },

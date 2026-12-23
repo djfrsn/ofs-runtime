@@ -283,12 +283,17 @@ interface Ahead {
 /** Before the first stage has begun: where the record starts, and the stages ahead of it. */
 export const StartingCard = (props: {
   readonly title: ReactNode;
+  /** The look of the stage it starts at. */
+  readonly look?: StageLook | undefined;
   readonly label: string;
   readonly stages: readonly Ahead[];
   readonly foot?: string | undefined;
 }) => (
   <li className="ofs-stage-starting">
-    <p className="ofs-stage-starting-title">{props.title}</p>
+    <p className="ofs-stage-starting-title">
+      <StageTile look={props.look} />
+      <span>{props.title}</span>
+    </p>
     {props.stages.length > 0 && (
       <>
         <p className="ofs-stage-starting-label">{props.label}</p>

@@ -80,31 +80,6 @@ export const GateOutput = (props: {
   </div>
 );
 
-/**
- * A form the control room cannot send: its name, that the page only reads, one line that says what
- * to do instead, and under it the choices and the command.
- */
-export function LockedForm(props: {
-  readonly title: string;
-  readonly note: string;
-  readonly children: ReactNode;
-}) {
-  const id = useId();
-  return (
-    <div className="ofs-locked" role="group" aria-labelledby={id}>
-      <div className="ofs-locked-head">
-        <h3 id={id}>{props.title}</h3>
-        <span className="ofs-locked-mark">
-          <RecordIcon name="eye" />
-          Read only
-        </span>
-      </div>
-      <p className="ofs-locked-note">{props.note}</p>
-      {props.children}
-    </div>
-  );
-}
-
 /** Under a command to copy: why the page shows it, and does not do it itself. */
 export const LockedNote = (props: { readonly text: string }) => (
   <p className="ofs-locked-note">{props.text}</p>
@@ -158,33 +133,6 @@ export function AnswerCards(props: {
 export const GateActions = (props: { readonly children: ReactNode }) => (
   <div className="ofs-gate-actions">{props.children}</div>
 );
-
-/** One of a few answers, all of them seen: the one chosen is the one the command under it gives. */
-export function Segments(props: {
-  readonly label: string;
-  readonly options: readonly string[];
-  readonly value: string;
-  readonly onChange: (value: string) => void;
-}) {
-  const { label, options, value, onChange } = props;
-  const name = useId();
-  return (
-    <div className="ofs-segments" role="radiogroup" aria-label={label}>
-      {options.map((option) => (
-        <label key={option} className="ofs-segment kit-ringed">
-          <input
-            type="radio"
-            name={name}
-            value={option}
-            checked={option === value}
-            onChange={() => onChange(option)}
-          />
-          <span title={option}>{option}</span>
-        </label>
-      ))}
-    </div>
-  );
-}
 
 /** What holds a record until a person acts: what happened, when, and what a person can do. */
 export function HoldCard(props: {

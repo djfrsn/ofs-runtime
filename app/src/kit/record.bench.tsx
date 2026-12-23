@@ -6,7 +6,12 @@ import {
   Notice,
   OverCard,
   PathList,
+  NothingYet,
+  PlainPill,
+  QuietLine,
   QuietMark,
+  RequestCard,
+  Strip,
   RecordHead,
   RequestBubble,
   SideCard,
@@ -123,6 +128,41 @@ export const RECORD_STATES: readonly BenchState[] = [
       <Notice tone="quiet" label={`Cancelled, on ${surface}`} title="Cancelled">
         The work was stopped.
       </Notice>
+    ),
+  },
+  {
+    name: "notice: settled",
+    draw: (surface) => (
+      <Notice
+        tone="done"
+        label={`Resolved, on ${surface}`}
+        title="Resolved by sam"
+        when="2m ago"
+        foot="This task failed. That stays in its log."
+      >
+        Fixed by hand.
+      </Notice>
+    ),
+  },
+  {
+    name: "before anything happened",
+    draw: (surface) => (
+      <>
+        <Strip
+          label={`The runner is offline, on ${surface}`}
+          title="The runner is offline."
+          text="Queued tasks start when it is back."
+        />
+        <RequestCard
+          from="Request from the automation"
+          name="nightly-issues"
+          about="issue 214"
+          text={LONG}
+        />
+        <NothingYet title="Nothing has happened yet" text={LONG} />
+        <QuietLine text="A reply can be written once a stage starts." />
+        <PlainPill text="Queued" /> <PlainPill icon="check" text="Resolved" />
+      </>
     ),
   },
   {

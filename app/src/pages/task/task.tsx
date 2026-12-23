@@ -204,6 +204,7 @@ function Starting(props: {
             </>
           )
         }
+        look={first === undefined ? undefined : stageLook(first.name)}
         label="Path through the blueprint"
         stages={ahead.map((name) => ({
           name,
@@ -234,7 +235,7 @@ function Request({ task }: { readonly task: TaskData }) {
 
 /** Under what happened: where a reply will be written, once a stage has begun. */
 function Reply({ task }: { readonly task: TaskData }) {
-  if (task.status === "queued")
+  if (task.status === "queued" || isStarting(task))
     return (
       <QuietLine text="You can message the task once its first stage starts." />
     );

@@ -31,7 +31,9 @@ const STATES: [state: string, words: RegExp][] = [
   ["held", /The factory changed after this task started/],
   ["failed", /Failed at\s+unit-tests/],
   ["cancelled", /Cancelled during\s+implement/],
-  ["resolved", /Marked resolved by sam/],
+  ["resolved", /Resolved by sam · 2m ago/],
+  ["starting", /Starting at plan, the first stage/],
+  ["resumed", /Running for 1m/],
   ["complete", /Completed in 58m/],
   ["long-names", /a-task-with-a-name-that-does-not-fit/],
   ["fields-absent", /Not available: the factory's files cannot be read/],
@@ -72,9 +74,9 @@ describe("every state of a task's page", () => {
               "[document.documentElement, ...document.querySelectorAll('main, .ofs-record, .ofs-stages')].map((e) => e.scrollWidth - e.clientWidth)",
             );
             expect(wider.filter((width) => width > 0)).toEqual([]);
-            // Nothing says "run" for a task.
+            // Nothing says "run" for a task; a stage runs.
             expect(await page.locator("main").innerText()).not.toMatch(
-              /\bruns?\b(?! again)/,
+              /\b(?<!has )runs?\b(?! again)/,
             );
           },
           { colorScheme },
@@ -159,21 +161,31 @@ describe("the design's sizes, in a window 1332 wide", () => {
     });
   });
 
-  it("waiting: the gate's card, its head 50 high, and the command under the choices", async () => {
+  it("waiting: the gate's card, its head 50 high, the answers as cards and the command under the form's end", async () => {
     await at1332("waiting", async (page) => {
       const find = (selector: string) => boxesOf(page, selector);
-      const [gate, head, segments, command, copy] = await Promise.all([
+      const [gate, head, actions, command, copy] = await Promise.all([
         firstOf(find(".ofs-gate")),
         firstOf(find(".ofs-gate-head")),
-        firstOf(find(".ofs-segments")),
+        firstOf(find(".ofs-gate-actions")),
         firstOf(find(".ofs-gate .kit-command")),
         firstOf(find(".ofs-gate .kit-command button")),
       ]);
       expect(Math.round(gate.width)).toBe(667);
       expect(head.height).toBe(50);
-      expect(segments.height).toBe(38);
-      expect(command.y - endOf(segments)).toBe(10);
+      const cards = await find(".ofs-answer");
+      // One card for each answer, as high as the design's, the chosen one or not.
+      expect(cards.map(({ height }) => Math.round(height))).toEqual([45, 45]);
+      const buttons = await find(".ofs-gate-actions .kit-button");
+      expect(buttons.map(({ height }) => height)).toEqual([36, 36]);
+      expect(command.y).toBeGreaterThan(endOf(actions));
       expect([command.height, copy.height]).toEqual([38, 28]);
+      // The answer that is chosen and the note make the command.
+      await page.getByRole("radio", { name: "reject" }).check({ force: true });
+      await page.getByRole("textbox", { name: /Note to/ }).fill("not yet");
+      expect(
+        await page.locator(".ofs-gate .kit-command-text").innerText(),
+      ).toBe("ofs answer g-ship1 reject --text 'not yet'");
     });
   });
 
@@ -192,7 +204,18 @@ describe("the design's sizes, in a window 1332 wide", () => {
       );
       expect(Math.round(back.y - endOf(notice))).toBe(32);
       const buttons = await find(".ofs-notice-actions .kit-button");
-      expect(buttons.map(({ height }) => height)).toEqual([36, 36, 36]);
+      expect(buttons.map(({ height }) => height)).toEqual([36, 36, 36, 36]);
+      // The design's order: what ends it, what sends it back, what settles it, what tries again.
+      expect(
+        await page.locator(".ofs-notice-actions .kit-button").allInnerTexts(),
+      ).toEqual([
+        expect.stringContaining("Cancel task"),
+        expect.stringContaining("Send back to implement"),
+        "Mark resolved",
+        "Retry from unit-tests",
+      ]);
+      // One line for each attempt of the stage that failed.
+      expect(await page.locator(".ofs-stage-attempt").count()).toBe(3);
     });
   });
 });

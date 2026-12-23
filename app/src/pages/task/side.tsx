@@ -8,6 +8,7 @@ import {
   type FactRow,
   FactRows,
   PathList,
+  PlainPill,
   SideCard,
   SideTabs,
 } from "../../kit/record.tsx";
@@ -83,7 +84,7 @@ function queueFacts(task: TaskData): FactRow[] {
 /** The gates a person answered, while the task still goes on. */
 function gateFacts(task: TaskData): FactRow[] {
   const gates = task.answeredGates ?? [];
-  if (task.finishedAt !== undefined || gates.length === 0) return [];
+  if (task.status !== "running" || gates.length === 0) return [];
   return [
     {
       label: "Gate answers",
@@ -251,13 +252,26 @@ function factsOf(
 ): FactRow[] {
   const who = startedByWords(task);
   return [
-    { label: "Status", value: <StatePill task={task} /> },
+    {
+      label: "Status",
+      value: (
+        <>
+          <StatePill task={task} />
+          {task.resolved !== undefined && (
+            <>
+              {" "}
+              <PlainPill icon="check" text="Resolved" />
+            </>
+          )}
+        </>
+      ),
+    },
     ...(who === undefined ? [] : [{ label: "Started by", value: who }]),
     ...queueFacts(task),
     ...placeFacts(task, blueprint),
-    ...gateFacts(task),
     ...workFacts(task, blueprint),
     ...costFacts(task),
+    ...gateFacts(task),
     ...timeFacts(task, now),
     ...resolvedFacts(task, now),
   ];

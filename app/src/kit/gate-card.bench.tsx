@@ -2,7 +2,9 @@ import { type BenchState, useHeld } from "../workbench/bench.tsx";
 import { Button } from "./button.tsx";
 import { Command } from "./command.tsx";
 import {
+  AnswerCards,
   Composer,
+  GateActions,
   GateCard,
   GateOutput,
   GateText,
@@ -10,26 +12,34 @@ import {
   HoldCard,
   HoldLine,
   HoldText,
-  LockedForm,
+  LockedNote,
   NotBuiltButton,
   NotBuiltLink,
-  Segments,
 } from "./gate-card.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
 
-/** The choices, with the one that is chosen kept as a page keeps it. */
+/** The answers, with the one that is chosen kept as a page keeps it, and the form's end. */
 function Choice({ options }: { readonly options: readonly string[] }) {
   const [value, setValue] = useHeld(options[0] ?? "");
   return (
-    <LockedForm title="Your answer" note="This page only reads.">
-      <Segments
+    <>
+      <AnswerCards
         label="Your answer"
-        options={options}
+        choices={options.map((one, at) => ({
+          value: one,
+          label: one,
+          hint: at === 0 ? "The next stage starts." : undefined,
+        }))}
         value={value}
         onChange={setValue}
       />
+      <GateActions>
+        <NotBuiltButton text="Send back to…" about="send the task back" />
+        <NotBuiltButton look="primary" text="Answer" about="answer the gate" />
+      </GateActions>
       <Command look="quiet" command={`ofs answer g-1 ${value}`} />
-    </LockedForm>
+      <LockedNote text="This page only reads." />
+    </>
   );
 }
 

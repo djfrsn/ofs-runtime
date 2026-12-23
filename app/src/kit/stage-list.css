@@ -326,8 +326,14 @@
   color: var(--ofs-status-fail-mark);
 }
 
-.ofs-stage-attempt-head > .ofs-stage-live {
+/* The mark of what is under way now. */
+.ofs-stage-live {
+  width: var(--ofs-space-2);
+  height: var(--ofs-space-2);
+  flex: none;
   margin: 0 var(--ofs-radius-2xs);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-status-run);
 }
 
 .ofs-stage-attempt-head > b {
@@ -445,8 +451,13 @@
   padding: var(--ofs-pad-worked);
   color: var(--ofs-ink-500);
   font: var(--ofs-text-secondary);
-  gap: var(--ofs-space-2);
+  font-weight: var(--ofs-text-label-weight);
+  gap: var(--ofs-space-1);
   line-height: var(--ofs-line-single);
+}
+
+.ofs-stage-starting-line > .ofs-stage-live {
+  margin-inline-start: 0;
 }
 
 .ofs-stage-starting {
@@ -460,15 +471,22 @@
   margin: 0;
 }
 
-.ofs-stage-starting-title {
-  color: var(--ofs-ink-900);
+.ofs-stage-starting > .ofs-stage-starting-title {
+  display: flex;
+  align-items: center;
+  padding: 0 0 var(--ofs-space-3);
+  border-bottom: var(--ofs-border-width) solid var(--ofs-line-row);
+  color: var(--ofs-ink-800);
   font: var(--ofs-text-body);
-  font-weight: var(--ofs-text-card-title-weight);
+  gap: var(--ofs-size-disclosure-gap);
+  line-height: var(--ofs-line-single);
 }
 
-.ofs-stage-starting-title > code {
+.ofs-stage-starting-title code {
+  color: var(--ofs-ink-900);
   font-family: var(--ofs-font-mono);
-  font-size: inherit;
+  font-size: var(--ofs-text-lead-size);
+  font-weight: var(--ofs-text-card-title-weight);
 }
 
 .ofs-stage-starting > .ofs-stage-starting-label {
@@ -484,27 +502,26 @@
   list-style: none;
 }
 
+/* The names in one column, what each stage is for in the next. */
 .ofs-stage-starting > ol > li {
-  display: flex;
+  display: grid;
   align-items: center;
-  padding: var(--ofs-pad-stage-row);
-  font: var(--ofs-text-secondary);
+  padding: var(--ofs-space-1) 0;
+  font: var(--ofs-text-lead);
   gap: var(--ofs-size-disclosure-gap);
+  grid-template-columns: auto var(--ofs-size-column-small) minmax(0, 1fr);
   line-height: var(--ofs-line-single);
 }
 
 .ofs-stage-starting > ol > li > span:last-child {
   overflow: hidden;
-  min-width: 0;
-  color: var(--ofs-ink-quiet);
+  color: var(--ofs-ink-700);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .ofs-stage-starting > .ofs-stage-starting-foot {
-  margin: var(--ofs-space-3) 0 0;
-  padding: var(--ofs-space-3) 0 0;
-  border-top: var(--ofs-border-width) solid var(--ofs-line-row);
+  margin: var(--ofs-space-2) 0 0;
   color: var(--ofs-ink-quiet);
   font: var(--ofs-text-note);
 }
