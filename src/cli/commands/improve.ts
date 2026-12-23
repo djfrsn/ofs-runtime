@@ -4,11 +4,17 @@ import type {
   ImproveFlags,
   ImproveListFlags,
 } from "../actions/improve.js";
+import type {
+  ImproveCompareFlags,
+  ImproveDiffFlags,
+} from "../actions/improve-compare.js";
 import type { CliCommand } from "../context.js";
+import { lazyRuntimeMeasureDeps } from "../measure-deps.js";
 
 /**
  * `ofs improve [--report] [--factory F] [--pattern <id>] [--task <task>] [--since <time>] [--include-unvalidated] [--json]`,
  * `ofs improve list [--factory F] [--json]`, `ofs improve dismiss <proposal-id> [--reason "..."] [--factory F] [--json]`.
+ * `ofs improve compare <proposal-id> [--suite <slug>] [--factory F]`, `ofs improve diff <proposal-id> [--factory F]`.
  */
 export const improveCommand: CliCommand = {
   register(program, context) {
@@ -83,6 +89,54 @@ export const improveCommand: CliCommand = {
         const opts = command.optsWithGlobals<ImproveDismissFlags>();
         const { improveDismissAction } = await import("../actions/improve.js");
         await improveDismissAction(context, id, opts);
+      });
+
+    improve
+      .command("compare")
+      .description(
+        "Run the benchmark on the factory as it is and as a proposal would make it, from any folder; the reports are written beside the proposal's record (runs agents; a person runs it)",
+      )
+      .argument(
+        "<proposal-id>",
+        "the proposal id, as ofs improve list shows it",
+      )
+      .option("--suite <slug>", "only this suite (default: every suite)")
+      .option(
+        "--factory <name-or-dir>",
+        "the factory, when two registered factories have a proposal of this id",
+      )
+      .action(async (id: string, _own: unknown, command: Command) => {
+        const opts = command.optsWithGlobals<ImproveCompareFlags>();
+        const { improveCompareAction } = await import(
+          "../actions/improve-compare.js"
+        );
+        await improveCompareAction(
+          context,
+          lazyRuntimeMeasureDeps(context),
+          id,
+          opts,
+        );
+      });
+
+    improve
+      .command("diff")
+      .description(
+        "Print a proposal's change as a diff, from any folder (reads only)",
+      )
+      .argument(
+        "<proposal-id>",
+        "the proposal id, as ofs improve list shows it",
+      )
+      .option(
+        "--factory <name-or-dir>",
+        "the factory, when two registered factories have a proposal of this id",
+      )
+      .action(async (id: string, _own: unknown, command: Command) => {
+        const opts = command.optsWithGlobals<ImproveDiffFlags>();
+        const { improveDiffAction } = await import(
+          "../actions/improve-compare.js"
+        );
+        await improveDiffAction(context, id, opts);
       });
   },
 };

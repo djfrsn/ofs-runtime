@@ -78,13 +78,14 @@
   padding: 0 var(--ofs-space-3);
 }
 
-/* The same on a page of one factory, as low as a button of a bar. */
-.kit-button[data-size="medium"] {
-  min-height: var(--ofs-size-button-dense);
+/* At the end of a row of a card: as high as an icon button, with the words of a label. */
+.kit-button[data-size="row"] {
+  min-height: var(--ofs-size-icon-button);
   padding: 0 var(--ofs-pad-button-medium);
+  font: var(--ofs-text-label);
 }
 
-.kit-button:is([data-size="large"], [data-size="medium"]) > .kit-icon {
+.kit-button[data-size="large"] > .kit-icon {
   width: var(--ofs-size-banner-icon);
   height: var(--ofs-size-banner-icon);
   stroke-width: var(--ofs-size-icon-line-fine);
@@ -128,6 +129,13 @@ a.kit-button {
 /* One that is off and keeps the focus; one that works is refused too, and keeps its look. */
 .kit-button[aria-disabled="true"]:not([aria-busy="true"]) {
   color: var(--ofs-ink-disabled);
+}
+
+/* The main action, off: its fill would say it can be pressed, so it has the fill of one that is disabled. */
+.kit-button[data-look="primary"][aria-disabled="true"]:not([aria-busy="true"]) {
+  background: var(--ofs-surface-muted);
+  cursor: not-allowed;
+  transition: none;
 }
 
 /* One that holds a popover or a dialog open stays filled; a tooltip leaves its control as it is. */

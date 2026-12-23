@@ -5,9 +5,10 @@
  * Every number comes from `src/numbers/report.ts`; this route only chooses the range, the scope
  * and the split, and sends the definitions along so the page words none of its own.
  *
- *   ?range=today|7d|30d|all   (default 7d)
+ *   ?range=today|7d|30d|90d|all   (default 7d)
  *   ?factory=<id>             (default: every registered factory together)
  *   ?split=none|worker|model|adapter   (default none)
+ *   ?worker=<name>            (default: the tasks of every worker)
  */
 import {
   finishedCount,
@@ -16,6 +17,7 @@ import {
   isSplitKind,
   NUMBER_DEFINITIONS,
   numbersReport,
+  previousRangeOf,
   rangeOf,
   RANGE_KINDS,
   RANGE_LABEL,
@@ -97,6 +99,13 @@ function factoryParam(ctx: UiContext, url: URL): string | null {
   return factoryId;
 }
 
+/** The workers the tasks of the scope ran on, by name, whatever the range and the filter. */
+function workersOf(tasks: readonly TaskNumbers[]): string[] {
+  const names = new Set<string>();
+  for (const { worker } of tasks) if (worker !== undefined) names.add(worker);
+  return [...names].toSorted();
+}
+
 function rangeViewOf(
   kind: RangeKind,
   range: { from: number; to: number },
@@ -112,6 +121,35 @@ function rangeViewOf(
   return rangeView;
 }
 
+/** The period before, for the comparison beside each number: one more pass over what is folded. */
+function previousOf(
+  tasks: TaskNumbers[],
+  kind: RangeKind,
+  now: number,
+  offsetMinutes: number,
+): NumbersResponse["previous"] {
+  const before = previousRangeOf(kind, now, offsetMinutes);
+  if (before === undefined) return undefined;
+  const previous = numbersReport(tasks, { range: before });
+  return {
+    from: new Date(before.from).toISOString(),
+    to: new Date(before.to - 1).toISOString(),
+    tasks: previous.tasks,
+    total: previous.total,
+    denials: previous.denials,
+  };
+}
+
+/** The tasks of the factory asked for, or of every factory. */
+function scopeOf(ctx: UiContext, factoryId: string | null): TaskNumbers[] {
+  const scope: TaskNumbers[] = [];
+  for (const entry of ctx.home.factories()) {
+    if (factoryId !== null && entry.id !== factoryId) continue;
+    for (const task of ctx.numbers(entry).tasks.values()) scope.push(task);
+  }
+  return scope;
+}
+
 function numbers(ctx: UiContext, url: URL): NumbersResponse {
   const kind = rangeParam(url);
   const split = splitParam(url);
@@ -119,11 +157,11 @@ function numbers(ctx: UiContext, url: URL): NumbersResponse {
   const now = ctx.now();
   const range = rangeOf(kind, now, ctx.offsetMinutes());
 
-  const tasks: TaskNumbers[] = [];
-  for (const entry of ctx.home.factories()) {
-    if (factoryId !== null && entry.id !== factoryId) continue;
-    for (const task of ctx.numbers(entry).tasks.values()) tasks.push(task);
-  }
+  const scope = scopeOf(ctx, factoryId);
+  // Narrowed to one worker's tasks, everything below is of those: the period before as well.
+  const worker = url.searchParams.get("worker") ?? "";
+  const tasks =
+    worker === "" ? scope : scope.filter((task) => task.worker === worker);
   const report = numbersReport(tasks, { range, split });
 
   const response: NumbersResponse = {
@@ -138,7 +176,11 @@ function numbers(ctx: UiContext, url: URL): NumbersResponse {
     groups: report.groups,
     denials: report.denials,
     definitions: { ...NUMBER_DEFINITIONS },
+    workers: workersOf(scope),
   };
+  if (worker !== "") response.worker = worker;
+  const previous = previousOf(tasks, kind, now, ctx.offsetMinutes());
+  if (previous !== undefined) response.previous = previous;
   const span = finishedSpan(tasks);
   if (span !== undefined) response.finished = span;
   if (report.tasks === 0) {

@@ -74,6 +74,16 @@ task itself.
 
 - **Design against the principles.** [`docs/principles.md`](docs/principles.md) says what the
   project is (a small core others build on), how it behaves and who it is for. A change that gives one up says so in `docs/decisions.md`.
+- **One signed-in agent is enough.** A person who is signed in to one supported agent (Claude
+  Code, Codex or OpenCode) and to nothing else must be able to register a factory, start the
+  runner and take a task from the request to its end, review included, with the defaults. A
+  second agent, another provider's key, `gh`, a GitHub sign-in or App and anything fetched from
+  a network may be used when a factory or the machine config names it; no default needs one,
+  and `ofs doctor` calls none a failure when it is absent and unused. So a default names no
+  harness: it leaves that to the machine. `test/runtime/one-harness.test.ts` holds this, and
+  `one-harness-defaults.test.ts` beside it lists the files under `examples/` that do name one. It holds for Claude Code as shipped; with
+  Codex or OpenCode alone a person still writes `defaultHarness` and a model that agent offers
+  (decision `D-one-harness-1` says what is open).
 - **Know the direction.** [`docs/design/direction.md`](docs/design/direction.md) holds the
   decided direction and words; a page of the control room or a plugin's view follows
   [`docs/design/language.md`](docs/design/language.md).

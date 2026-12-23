@@ -941,6 +941,32 @@
         "maxItems": {
           "$ref": "#/$defs/positiveInteger",
           "description": "Most tasks one poll starts; the other new items are held for a later poll. Default 20."
+        },
+        "claim": {
+          "description": "Optional: the claim on one item in the place the items come from, so that several runtimes polling it start one task between them (docs/execution.md, \"Work sources and the claim\"). A command, or `{ run, leaseSeconds }`. The command is run like `run` with OFS_CLAIM_ACTION set: `claim` once for each new item before its task is created and again at each poll while that task has not ended (it then extends the lease), `end` once when the task has ended. Without it no item is claimed.",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "run"
+              ],
+              "properties": {
+                "run": {
+                  "type": "string",
+                  "description": "The claim command."
+                },
+                "leaseSeconds": {
+                  "type": "integer",
+                  "minimum": 60,
+                  "description": "How long a claim stands after it was last made or renewed; after that another runtime may take the item. Default 86400 (24 hours)."
+                }
+              }
+            }
+          ]
         }
       }
     },

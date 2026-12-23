@@ -188,7 +188,7 @@ waiting at a gate, tasks waiting to run a command again
 Its first line is the folder this machine's state is in and how that was chosen: the `OFS_HOME`
 variable, or the default (`~/.ofs`; see [`config.md`](config.md)). Then it checks the Node
 version, that `git` runs, that each adapter's command is installed (a missing
-adapter that no factory uses is a warning), that each registered factory is still valid and
+adapter that no factory uses is a warning: one signed-in agent is enough), that each registered factory is still valid and
 runnable here, and that each of its repositories has a checkout that is a git work tree.
 A factory that declares a delivery (`x-ofs.deliver`) gets one line more, `<factory> delivery`:
 whether `gh` is on the PATH of the commands the runtime runs and signed in for the host of the
@@ -237,7 +237,9 @@ factory's workers or this machine's role mapping would use. Each opens one sessi
 `signed in and usable (<n> models offered)` or the agent's own error, shortened to one line.
 Each adapter has the setup request timeout of the harness (120 s) and one adapter's failure
 does not stop the others; an adapter whose program was not found is left out, because the check
-above it already says so. `--no-sessions` skips the whole check, for a machine with no network.
+above it already says so. When the adapter that fails is the default harness and another agent's
+program is installed here, the line adds that one signed-in agent is enough and the line of the
+machine config that makes that agent the default (`defaultHarness`). `--no-sessions` skips the whole check, for a machine with no network.
 `--offline` skips it too, and with it every other check that leaves this machine (the table
 above).
 
@@ -699,7 +701,9 @@ listed with the reason.
 Without an automation it lists every poll trigger of every registered factory (of the one
 `--factory` names), **one line per trigger**: `<factory>/<automation>`, its schedule (each `cron`
 as written), its command and `maxItems`, the time and result of its **last poll** with its counts
-(items listed, new, started, held, refused), or `never`, and when it is **next due**. A failed
+(items listed, new, started, held, refused, and for a trigger with a claim the items skipped
+because another runtime holds them), or `never`, and when it is **next due**. A trigger with a
+claim names its claim command beside its list command (`claim: node source/claim.mjs`). A failed
 poll's reason is on the line, cut to 60 terminal columns with `…` when it is wider; `--json`
 and `ofs triggers <automation>` give it whole. A factory without a poll trigger says it has none on
 a line of its own; the exit code is 0, also when a trigger's last poll failed. Every line of
@@ -756,6 +760,23 @@ last 2 of 14 polls, newest first:
     refused issue-13: web-factory requires acceptance criteria
   2026-03-04T10:00:00.000Z  failed: the command exited with code 3; 0 items, 0 new, 0 started, 0 held, 0 refused
 ```
+
+A poll of a trigger with a claim ([`execution.md`](execution.md#work-sources-and-the-claim))
+counts what it skipped and names who holds each item, as the source said it:
+
+```console
+  2026-03-04T10:15:00.000Z  ok; 2 items, 2 new, 1 started, 0 held, 0 refused, 1 skipped
+    started t-p4n8vd (issue-12)
+    skipped issue-13 (claimed by sam-gh (sam/r-x7cw2p) since 2026-03-04T10:14:51Z)
+```
+
+A poll also says what it did for the claims of this runtime's own tasks, a line each: `renewed
+the claim of issue-12`, `told the source t-p4n8vd (issue-12) completed`, `lost the claim of
+issue-9 to …: cancelled t-x7cw2p`, and a claim it could not look after, with why.
+
+With `--json` a poll then has `skipped[]` (`key`, `by`, `since?`) and `claims` (`renewed[]`,
+`ended[]`, `lost[]`, `problems[]`), and the trigger `claim` and `leaseSeconds`; all are absent
+for a trigger without a claim.
 
 Times are ISO 8601 on the runtime's clock, as `ofs tasks` prints them.
 
@@ -1038,7 +1059,9 @@ control room's API); who created it (`created by: alex (person) via cli`, field 
 `--json`, in the MCP task record and in the control room's API; absent for a task from before it was
 recorded, [`events.md`](events.md#who-caused-an-event)); for a task a poll trigger started, the automation and the item's key it
 came from (`started by: automation issues, item "issue-12"`, field `trigger` with `--json`:
-`{ automation, key }`; [`execution.md`](execution.md#poll-triggers)); status, position (scope and phase), the digest of the factory the task runs
+`{ automation, key }`; [`execution.md`](execution.md#poll-triggers)), followed by
+`, claimed as alex/r-k3m9qa` (`trigger.claimant`) when its item was claimed first, and by
+`, taken over from …, whose claim ran out …` (`trigger.after`) when another runtime held it before; status, position (scope and phase), the digest of the factory the task runs
 under (short; field
 `factoryDigest` with `--json`) and whether a change of the factory's files waits to be accepted,
 where the factory was read from in one line (`factory read from: branch origin/main at
@@ -1079,7 +1102,8 @@ conversation, `#80 judge score:quality:task:j-1a2b, attempt 1: …`). Each level
 agent reported for the session the turn ran in and who decided it — `selected` when it is
 the level the runtime selected (the worker's, its role's or the task's `--effort`), `default`
 for any other, the agent's own — or `not reported` for an agent that
-offers no level and for a turn logged before the runtime recorded it
+offers no level and for a turn logged before the runtime recorded it; a level the adapter
+passed in the agent's environment for a model without a reasoning option reads `selected`
 ([`harness.md`](harness.md), [`events.md`](events.md)). It is not the `effort:` line, which is
 what the task asked for. With `--json` the field `reportedEffort` lists every completed turn in
 log order (`event`, `seq`, `kind`, `stage?`, `visit?`, `gate?`, `session` (the conversation key
@@ -1743,8 +1767,8 @@ permission, scorer, review, proof, risk or improve setting; checked on the resol
 see [`improve.md`](improve.md#what-a-proposal-can-change-and-how-that-is-checked)), and an
 invalid factory, and tells the agent why. The result is one commit (its message holds ids
 only) and a record in `$OFS_HOME` with each change, the pattern and event ids behind it, what
-it should prevent, the cost, and the exact `ofs bench` commands that compare the current and
-the proposed factory (or a note that the factory has no suite). It merges nothing, pushes
+it should prevent, the cost, and the command that compares the current and the proposed factory
+on its benchmark (`ofs improve compare <proposal-id>`, or a note that the factory has no suite). It merges nothing, pushes
 nothing and opens no pull request. Exit 0 when a proposal is open or there is nothing to
 propose, 1 when every turn was refused (nothing is kept), 2 on a usage error. Human only: see
 [Who can answer a gate](#who-can-answer-a-gate); it spends the allowance.
@@ -1758,11 +1782,10 @@ proposal p-1a2b3c4d-1: working on branch ofs/improve-p-1a2b3c4d-1 in /path/to/.o
   turn 1 of 3
 proposal p-1a2b3c4d-1 is open: Tell the implementer to run the tests before it finishes.
   branch ofs/improve-p-1a2b3c4d-1 in /path/to/web (commit 4be1c0d2a9f1)
-  read the diff: git -C /path/to/web diff 1f0a9c3e2b7d..ofs/improve-p-1a2b3c4d-1
+  read the diff: ofs improve diff p-1a2b3c4d-1
   ...
   compare it with the current factory on its benchmark (runs agents and spends allowance; your call):
-    ofs bench core --factory /path/to/web/factory --out .../bench-current-core.md
-    ...
+    ofs improve compare p-1a2b3c4d-1
 ```
 
 ### `ofs improve list [--factory F] [--json]`
@@ -1775,7 +1798,56 @@ may run it.
 
 Marks an open proposal dismissed, so its signals are not counted again. The branch and the
 worktree are kept (the command prints how to remove them). After applying a patch proposal by
-hand, dismiss it with `--reason applied`. Human only.
+hand, dismiss it with `--reason applied`. Human only. Without `--factory` the proposal is found
+as `compare` finds it, and when that names no single factory, in the factory of the current
+directory.
+
+### `ofs improve compare <proposal-id> [--suite <slug>] [--factory F]`
+
+Runs the benchmark on the factory as it is and on the factory as the proposal would make it, on
+every suite the proposal's record names or on `--suite` alone. It works from any folder: the
+proposal is looked for in every registered factory, and the factory, the proposed factory (the
+worktree's folder, or the copy of a patch proposal) and the folder of the record are read from
+the record. An id that two registered factories have is an error that names both; `--factory`
+chooses. Each suite's two reports are written beside the record, as
+`bench-current-<suite>.md` and `bench-proposed-<suite>.md` in
+`$OFS_HOME/factories/<id>/improve/<proposal-id>`, and printed; the record itself is not changed.
+The reports of an earlier compare of that suite are removed first. When the run on the factory as
+it is does not complete, the proposed one is not run for that suite: there would be nothing to
+compare it with.
+
+`ofs bench` selects a registered factory, so the proposed factory is registered for the run and
+unregistered when it ends, also when it fails. While it is registered, a file
+`compare-registered` in the folder of the record holds its id; the next `compare` of that
+proposal removes a registration a killed run left behind, and only one that file names. A
+proposed factory a person registered is used as it is and stays registered. It has the name of
+the current factory and is told apart by its path, under the proposal's record.
+
+A known limit: while a compare runs, and after a killed one until the next compare of that
+proposal, two registered factories have the same name. `--factory <name>` then names neither
+(the error lists both); use the id or the path, or wait for the run to end.
+
+It runs agents and spends the allowance, as `ofs bench` does. Human only: see
+[Who can answer a gate](#who-can-answer-a-gate). Exit 0 when every run completed, 1 when a
+configuration did not run, 2 on a usage error (no such proposal, a refused one, no such suite,
+a factory without a suite).
+
+```console
+$ ofs improve compare p-1a2b3c4d-1
+core: the factory as it is (web-factory)
+...
+written: /path/to/.ofs/factories/web-factory-3f9a1c2e/improve/p-1a2b3c4d-1/bench-current-core.md
+core: the factory as proposed (p-1a2b3c4d-1)
+...
+written: /path/to/.ofs/factories/web-factory-3f9a1c2e/improve/p-1a2b3c4d-1/bench-proposed-core.md
+```
+
+### `ofs improve diff <proposal-id> [--factory F]`
+
+Prints the proposal's change, from any folder: the diff of its one commit against the commit its
+branch was cut from, read with git in the repository the record names, or the patch file of a
+proposal whose factory is not in git. The proposal is found as `compare` finds it. Read-only;
+anyone may run it. Exit 2 when there is no such proposal or it kept no change (a refused one).
 
 ## Who can answer a gate
 
@@ -1783,13 +1855,13 @@ A gate is answered by **a person**, or by **a delegate of a person**: an agent t
 them under a name they declared. The two are different paths of `ofs answer` and different records
 in the log. A delegate may also accept a changed factory for a task, when you declare that
 ([below](#a-delegate-that-accepts-a-changed-factory-ofs-accept-task---as-delegate)). `cancel`,
-`retry`, `resolve <task>`, `accept --all`, `improve` (without `--report`) and `improve dismiss`
-have no delegate: they stay a person's.
+`retry`, `resolve <task>`, `accept --all`, `improve` (without `--report`), `improve dismiss` and
+`improve compare` have no delegate: they stay a person's.
 
 ### A person: `ofs answer <gate> <choice>`
 
-`ofs answer` and `ofs accept` without `--as`, and `cancel`, `retry`, `resolve <task>`, `improve`
-and `improve dismiss`, refuse (exit 2):
+`ofs answer` and `ofs accept` without `--as`, and `cancel`, `retry`, `resolve <task>`, `improve`,
+`improve dismiss` and `improve compare`, refuse (exit 2):
 
 - inside an agent session the runtime started (`OFS_AGENT_SESSION` is set);
 - inside a coding agent's shell: when one of the variables those agents set for the commands
@@ -1896,8 +1968,8 @@ writes one: no MCP tool and no other agent-facing interface can.
 
 Other commands and the limits of both paths:
 
-`ofs verify`, `ofs document`, `ofs improve --report` and `ofs improve list` read and change
-nothing, so they go through neither path and anyone may run them, inside an agent session or not.
+`ofs verify`, `ofs document`, `ofs improve --report`, `ofs improve list` and `ofs improve diff`
+read and change nothing, so they go through neither path and anyone may run them, inside an agent session or not.
 
 These guards stop a well-behaved agent and accidents. They are **not** a security boundary: a
 process that runs as your OS user can remove the variables, fake a terminal, claim a delegate's

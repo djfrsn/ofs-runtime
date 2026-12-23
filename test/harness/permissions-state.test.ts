@@ -87,6 +87,7 @@ describe("the ordinary work of an agent in a workspace inside the home", () => {
       "ofs improve --report",
       "npx ofs improve --report --json",
       "ofs improve list",
+      "ofs improve diff p-1a2b3c4d-1",
       "ofs show t-abc123",
       "npx ofs validate",
       "node dist/cli/main.js verify t-abc123",
@@ -162,6 +163,8 @@ describe("the human-only commands", () => {
       "npx ofs improve --task t-abc123",
       "node dist/cli/main.js improve dismiss p-1a2b3c4d-1",
       "ofs improve dismiss p-1a2b3c4d-1 --report",
+      "ofs improve compare p-1a2b3c4d-1",
+      "ofs improve compare p-1a2b3c4d-1 --report",
       'ofs improve dismiss p-1a2b3c4d-1 --reason " --report"',
       '"ofs" "improve"',
     ];

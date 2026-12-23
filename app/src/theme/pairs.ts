@@ -199,6 +199,8 @@ export const PAIR_RULES: readonly PairRule[] = [
     on: ["surface-sidebar", "surface-hover", "surface-active"],
   },
   // The figure of a factory's tile, or the icon of a tile before a thing's name, on the ground of its hue.
+  // The kind of a case: its word in a badge, and its icon on a tile.
+  { use: "text", colours: ["kind-factory"], on: ["kind-factory-wash"] },
   { use: "mark", colours: ["tile-teal"], on: ["tile-teal-wash"] },
   { use: "mark", colours: ["tile-sand"], on: ["tile-sand-wash"] },
   { use: "mark", colours: ["tile-plum"], on: ["tile-plum-wash"] },
@@ -245,6 +247,8 @@ export const NEVER_ALONE: readonly ColourToken[] = [
   "count-line",
   "count-held",
   "mark-running",
+  "line-wire",
+  "line-gate",
   "status-warn",
   "status-ok-ring",
   "status-held-line",

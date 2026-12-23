@@ -251,7 +251,8 @@ decision 440). When the agent offers the option, nothing changes: the level is s
 checked as above, and a word the option does not list is still refused. When it offers none, or refuses a level its own list still showed (it takes the option away a
 moment after the model changes), the
 turn runs with the level from the environment, the `config` event says `via: "env"`, and the
-turn reports no level, because the agent confirmed none: a mistyped level is not caught for such
+turn reports the worker's level as `selected` (decision D-level-env-1): it is the level the
+runtime passed, which the agent does not confirm, so a mistyped level is not caught for such
 a model. An adapter without `reasoningVia.env` refuses the turn as before.
 
 Once the session is configured, the driver **reads the level back** from the same option the
@@ -260,9 +261,11 @@ whether or not it selected anything: `TurnResult.reasoning` is `{ level, source 
 the agent reports for the session, `selected` when that level is the worker's `reasoningLevel`
 (compared without case) and `default` for any other level, the agent's own. An agent that
 offers no such option, or reports no value for it, has none: the field is absent, nothing is
-guessed, and every reader says "not reported". A session the driver keeps follows the agent's
+guessed, and every reader says "not reported" — but for a level that went by the environment
+(above), which is recorded as passed. A session the driver keeps follows the agent's
 `config_option_update` notifications, during a turn and between turns, so the next turn
-reports the level the agent last announced; a session it loads again (`session/load`) is read
+reports the level the agent last announced (a level that went by the environment stays when an
+update lists no reasoning option); a session it loads again (`session/load`) is read
 again, so a level that changed between two turns of one session shows on the second. The
 options of a load are the answer's `configOptions`, or, when the answer leaves that optional
 field out, the last `config_option_update` the agent sent while it loaded. While the session is
@@ -457,8 +460,9 @@ that look like paths (absolute, `~`, `..`). The default policy:
   (decision 249);
 - deny the other human-only commands (decision 240): `ofs cancel`, `ofs retry`, `ofs accept`
   (decision 257),
-  `ofs improve` and `ofs improve dismiss` (`dismiss` whatever follows it); `ofs improve
-  --report` and `ofs improve list` only read and stay allowed. `ofs` (or `ofs-runtime`) must be
+  `ofs improve`, `ofs improve dismiss` and `ofs improve compare` (`dismiss` and `compare`
+  whatever follows them); `ofs improve --report`, `ofs improve list` and `ofs improve diff` only
+  read and stay allowed. `ofs` (or `ofs-runtime`) must be
   a word of its own followed by the subcommand, so a path such as
   `ofs-runtime/src/cli/commands/retry.ts` or `~/.ofs/…` does not match. Covered: `ofs cancel`,
   `npx [--yes] ofs cancel`, `npx ofs-runtime[@version] cancel`, `npm exec ofs -- cancel`,

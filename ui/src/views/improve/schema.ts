@@ -117,7 +117,6 @@ export const improveProposalSchema: z.ZodType<ImproveProposalResponse> =
     events: z.array(eventRef),
     diff: z.string().exactOptional(),
     diffCommand: z.string().exactOptional(),
-    diffIn: z.enum(["repository", "record"]).exactOptional(),
     bench: z.object({
       commands: z.array(z.string()),
       note: z.string().exactOptional(),

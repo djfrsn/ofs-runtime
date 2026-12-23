@@ -156,9 +156,16 @@ function reportedEffortLines(t: TaskDetail): string {
 
 /** The poll trigger that started the task: its automation and the item's key (docs/execution.md). */
 function triggerLine(t: TaskDetail): string {
-  return t.trigger === undefined
-    ? ""
-    : `  started by: automation ${t.trigger.automation}, item ${JSON.stringify(t.trigger.key)}\n`;
+  if (t.trigger === undefined) return "";
+  const { automation, key, claimant, after } = t.trigger;
+  const claimed = claimant === undefined ? "" : `, claimed as ${claimant}`;
+  const expired =
+    after?.expired === undefined
+      ? ""
+      : `, whose claim ran out ${after.expired}`;
+  const taken =
+    after === undefined ? "" : `, taken over from ${after.by}${expired}`;
+  return `  started by: automation ${automation}, item ${JSON.stringify(key)}${claimed}${taken}\n`;
 }
 
 /** Who created the task (docs/events.md); nothing for a log that does not say. */

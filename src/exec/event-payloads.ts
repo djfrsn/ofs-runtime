@@ -64,6 +64,13 @@ export interface TaskCriteriaPayload {
 export interface TaskTrigger {
   automation: string;
   key: string;
+  /** Who claimed the item in its source before the task was created; absent: nothing was claimed. */
+  claimant?: string;
+  /**
+   * The claim was taken over: who held the item before, and when that claim had run out, as the
+   * source said both. Absent for an item nobody held.
+   */
+  after?: { by: string; expired?: string };
 }
 
 export interface EdgeOption {

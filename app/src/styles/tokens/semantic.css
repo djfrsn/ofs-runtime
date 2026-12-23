@@ -60,6 +60,10 @@
   /* The line over the last line of a card. */
   --ofs-line-quiet: light-dark(var(--ofs-grey-40), var(--ofs-night-70));
   --ofs-line-strong: light-dark(var(--ofs-grey-960), var(--ofs-night-930));
+  /* A transition in the blueprint: darker than a box's line, so that the way reads first. */
+  --ofs-line-wire: light-dark(var(--ofs-grey-300), var(--ofs-night-500));
+  /* The dashed line of a human gate in the blueprint. */
+  --ofs-line-gate: light-dark(var(--ofs-yellow-500), var(--ofs-yellow-400));
 
   /* What a person can act on, the focus ring and the selection. */
   --ofs-accent: light-dark(var(--ofs-blue-600), var(--ofs-blue-400));
@@ -210,6 +214,13 @@
   --ofs-mark-error: light-dark(var(--ofs-red-550), var(--ofs-red-420));
   /* The triangle before a task under way in a long list, which the design draws orange. */
   --ofs-mark-running: light-dark(var(--ofs-orange-500), var(--ofs-orange-400));
+
+  /* What a change is made to, on its tile and its badge: the factory's own files. */
+  --ofs-kind-factory: light-dark(var(--ofs-violet-800), var(--ofs-violet-200));
+  --ofs-kind-factory-wash: light-dark(
+    var(--ofs-violet-50),
+    var(--ofs-violet-950)
+  );
 
   /* Chart series, also told apart by shape; the heat ramp, with a number in each cell. */
   --ofs-chart-purple: light-dark(var(--ofs-violet-500), var(--ofs-violet-420));

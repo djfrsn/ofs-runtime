@@ -101,6 +101,28 @@ export function scheduleCrons(data: JsonObject): Array<[string, number]> {
   return out;
 }
 
+/** How long a claim stands when `leaseSeconds` is not given: a day. */
+const DEFAULT_LEASE_SECONDS = 86_400;
+/** The shortest lease: a claim is renewed only at a poll, and a cron counts minutes. */
+const MIN_LEASE_SECONDS = 60;
+
+/** The claim of a poll: its command and how long a claim stands. Undefined for none, or one not valid. */
+export function claimOf(
+  poll: JsonObject,
+): { run: string; leaseSeconds: number } | undefined {
+  const claim = poll["claim"];
+  const run = isObject(claim) ? claim["run"] : claim;
+  const given = isObject(claim) ? claim["leaseSeconds"] : undefined;
+  const leaseSeconds = given ?? DEFAULT_LEASE_SECONDS;
+  if (!isString(run) || run.trim() === "") return undefined;
+  if (
+    !Number.isInteger(leaseSeconds) ||
+    Number(leaseSeconds) < MIN_LEASE_SECONDS
+  )
+    return undefined;
+  return { run, leaseSeconds: Number(leaseSeconds) };
+}
+
 /** What keeps an automation's `x-ofs.poll` from being run; empty when it has none. */
 export function pollProblems(data: JsonObject, file: string): Diagnostic[] {
   const poll = pollOf(data);
@@ -113,6 +135,14 @@ export function pollProblems(data: JsonObject, file: string): Diagnostic[] {
         "automations/poll-without-command",
         "x-ofs.poll needs `run`: the command that lists the items",
         { file, pointer: "/x-ofs/poll" },
+      ),
+    );
+  if (poll["claim"] !== undefined && claimOf(poll) === undefined)
+    out.push(
+      diag(
+        "automations/poll-claim-not-command",
+        `x-ofs.poll.claim must be a command, or { run, leaseSeconds } with a command and a whole number of at least ${MIN_LEASE_SECONDS} seconds`,
+        { file, pointer: "/x-ofs/poll/claim" },
       ),
     );
   const crons = scheduleCrons(data);

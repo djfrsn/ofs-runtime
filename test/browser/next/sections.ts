@@ -2,8 +2,8 @@
  * What the workbench must draw: each section with every state of its component, by the state's label.
  * Written out here and not read from the app, so a state that is lost there is missed here.
  */
+import { withPages } from "./metrics-sections.js";
 import { BLUEPRINT_PAGE, withBlueprint } from "./sections-blueprint.js";
-import { withImprovement } from "./sections-improvement.js";
 import { NEW_TASK_SECTION, PAGE_SECTIONS } from "./sections-pages.js";
 import { TASKS_SECTIONS } from "./sections-tasks.js";
 export interface DrawnSection {
@@ -31,7 +31,7 @@ const viewStates = (file: string) =>
   ["ready", "loading", "empty", "stale", "unavailable", "error"].map(
     (state) => `${file}.view.json, ${state}`,
   );
-export const SECTIONS: DrawnSection[] = withImprovement([
+export const SECTIONS: DrawnSection[] = withPages([
   {
     id: "button",
     surfaces: EVERY,
@@ -47,6 +47,7 @@ export const SECTIONS: DrawnSection[] = withImprovement([
       "large",
       ...touched("a link"),
       "not built yet",
+      "primary, off and still focusable",
       "on until the next press",
       "turns to loading and back",
       "long text",

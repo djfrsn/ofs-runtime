@@ -665,6 +665,8 @@ export class Executor {
       criteria?: readonly TaskCriterion[];
       /** The poll trigger that started the task: its automation and the item's key. */
       trigger?: TaskTrigger;
+      /** The branch of a task for a claimed item (`claimedBranchName`); absent: the usual name. */
+      branch?: string;
       /**
        * The task this one starts on top of, with that task's branch: checked and resolved from
        * the parent's own log before this is called (docs/delivery.md).
@@ -710,7 +712,7 @@ export class Executor {
         factoryDigest: this.digest,
         // The name of the task's branch is decided here, so a task created before this version
         // keeps `ofs/<task id>` however long after the change it is first run (404).
-        branch: taskBranchName(taskId, options.ticket),
+        branch: options.branch ?? taskBranchName(taskId, options.ticket),
       };
       if (options.entryStage !== undefined)
         created.entryStage = options.entryStage;
