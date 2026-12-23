@@ -1,5 +1,4 @@
-import { useState } from "react";
-import type { BenchState } from "../workbench/bench.tsx";
+import { type BenchState, useHeld } from "../workbench/bench.tsx";
 import { Button } from "./button.tsx";
 import { Command } from "./command.tsx";
 import {
@@ -20,7 +19,7 @@ import { LONG, UNBROKEN } from "./samples.ts";
 
 /** The choices, with the one that is chosen kept as a page keeps it. */
 function Choice({ options }: { readonly options: readonly string[] }) {
-  const [value, setValue] = useState(options[0] ?? "");
+  const [value, setValue] = useHeld(options[0] ?? "");
   return (
     <LockedForm title="Your answer" note="This page only reads.">
       <Segments

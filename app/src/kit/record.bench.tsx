@@ -1,5 +1,4 @@
-import { useState } from "react";
-import type { BenchState } from "../workbench/bench.tsx";
+import { type BenchState, useHeld } from "../workbench/bench.tsx";
 import { Chip, StatusPill } from "./pill.tsx";
 import {
   FactCode,
@@ -31,7 +30,7 @@ const facts = (
 
 /** The tabs of a side card, with the one that is chosen kept as a page keeps it. */
 function Tabs({ name }: { readonly name: string }) {
-  const [shown, setShown] = useState("facts");
+  const [shown, setShown] = useHeld("facts");
   return (
     <SideCard>
       <SideTabs
