@@ -1,0 +1,142 @@
+/**
+ * Made-up answers for a gate that is answered from the page: who the page acts as, what that
+ * session may do at the gate, and what the server does with the answer. Every name is made up.
+ */
+import {
+  type Answered,
+  GATE_RIGHTS_PATH,
+  type GateRights,
+  type Refused,
+  type Session,
+  SESSION_PATH,
+} from "../../../../src/app/act.ts";
+import { minutesAgo } from "../../data/made-up.ts";
+import type { MadeUpAct } from "../bench.ts";
+import {
+  answer,
+  type Made,
+  planGate,
+  STATES,
+  taskPath,
+  visit,
+  WAITING,
+} from "./seed.ts";
+
+const [gate] = WAITING.openGates;
+const GATE = gate?.id ?? "";
+const RIGHTS_PATH = `${GATE_RIGHTS_PATH}/${GATE}`;
+
+const PERSON: Session = {
+  acts: { kind: "person", name: "sam" },
+  token: "made-up",
+};
+
+const DELEGATE: Session = {
+  acts: { kind: "delegate", name: "foreman-bot" },
+  token: "made-up",
+};
+
+const READ_ONLY =
+  "this control room was started with --read-only: it changes nothing. Run the command in a terminal on this machine";
+
+/** The task that waits at its gate, on a server that says who the page acts as there. */
+const acting = (
+  session: Session,
+  rights: GateRights,
+  act?: MadeUpAct,
+): Made & { readonly act?: MadeUpAct } => ({
+  at: STATES.waiting.at,
+  answers: new Map<string, object>([
+    ...STATES.waiting.answers,
+    [SESSION_PATH, session],
+    [RIGHTS_PATH, rights],
+  ]),
+  ...(act !== undefined && { act }),
+});
+
+const EVERY_ANSWER: GateRights = { may: true, choices: gate?.answers ?? null };
+
+/** The same task once its gate is answered: it goes on at the stage after it. */
+const ANSWERED = answer({
+  ...WAITING,
+  status: "running",
+  statusSince: minutesAgo(0),
+  openGates: [],
+  answeredGates: [
+    planGate,
+    {
+      ...planGate,
+      id: GATE,
+      stage: "review",
+      gate: "ship",
+      question: gate?.question ?? "",
+      openedAt: minutesAgo(12),
+      answeredAt: minutesAgo(0),
+      choice: "approve",
+      actor: { kind: "person", name: "sam", via: "control-room" },
+    },
+  ],
+  stageVisits: [
+    ...WAITING.stageVisits,
+    visit("deliver", 0, undefined, { turns: 1 }),
+  ],
+  stage: "deliver",
+  position: { scopes: [], phase: "stage", stage: "deliver" },
+  visits: { ...WAITING.visits, deliver: 1 },
+});
+
+const TAKEN: Answered = {
+  gate: { id: GATE, taskId: WAITING.id },
+  runnerAlive: true,
+};
+
+const REFUSED: Refused = {
+  error: "the answer could not be recorded; the command says why in a terminal",
+  command: `ofs answer ${GATE} approve`,
+};
+
+/** Somebody else answered first: the server says so, and from then on that the gate is answered. */
+const TOO_LATE: Refused = {
+  error: `gate ${GATE} was already answered`,
+  command: `ofs answer ${GATE} approve`,
+};
+
+export const ACTING_STATES = {
+  waiting: acting(PERSON, EVERY_ANSWER),
+  readOnly: acting(
+    { acts: { kind: "none", reason: READ_ONLY } },
+    { may: false, reason: READ_ONLY },
+  ),
+  delegate: acting(DELEGATE, { may: true, choices: ["approve"] }),
+  answering: acting(PERSON, EVERY_ANSWER, { status: "never" }),
+  refused: acting(PERSON, EVERY_ANSWER, { status: 500, says: REFUSED }),
+  tooLate: acting(PERSON, EVERY_ANSWER, {
+    status: 409,
+    says: TOO_LATE,
+    after: {
+      task: WAITING.id,
+      answers: new Map([[taskPath(WAITING.id), ANSWERED]]),
+    },
+  }),
+  answers: acting(PERSON, EVERY_ANSWER, {
+    status: 200,
+    says: TAKEN,
+    after: {
+      task: WAITING.id,
+      answers: new Map([[taskPath(WAITING.id), ANSWERED]]),
+    },
+  }),
+  noRunner: acting(PERSON, EVERY_ANSWER, {
+    status: 200,
+    says: { ...TAKEN, runnerAlive: false },
+    after: {
+      task: WAITING.id,
+      answers: new Map([
+        [
+          taskPath(WAITING.id),
+          answer({ ...ANSWERED.task, stageVisits: WAITING.stageVisits }),
+        ],
+      ]),
+    },
+  }),
+} as const;

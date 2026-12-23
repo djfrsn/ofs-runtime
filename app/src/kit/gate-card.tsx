@@ -1,12 +1,14 @@
 /**
  * The cards that stand among what happened to a record: a gate that waits for a person, with what
- * it asks and what the stage before it gave; and what holds the record. And the parts of a form the
- * control room cannot send itself: the choices, and the command that does the same from a terminal.
+ * it asks and what the stage before it gave; and what holds the record. And the parts of the form
+ * that answers a gate: the choices, what the server said of an answer it did not take, and for a
+ * form the control room cannot send itself the command that does the same from a terminal.
  */
 import { type ReactNode, useId } from "react";
 import "./gate-card.css";
 import { Button } from "./button.tsx";
-import { NotBuiltMark } from "./record.tsx";
+import { Command } from "./command.tsx";
+import { NotBuiltMark, Notice } from "./record.tsx";
 import { RecordIcon } from "./record-icon.tsx";
 import { Tooltip } from "./tooltip.tsx";
 
@@ -90,6 +92,8 @@ interface AnswerChoice {
   readonly label: string;
   /** What follows from it, in a line under its name. */
   readonly hint?: string | undefined;
+  /** An answer the gate takes and whoever is at the page may not give: it cannot be chosen. */
+  readonly off?: boolean | undefined;
 }
 
 /** The answers a gate takes, one card each: the one chosen is the one the command gives. */
@@ -110,12 +114,17 @@ export function AnswerCards(props: {
         {beside}
       </legend>
       {choices.map((choice) => (
-        <label key={choice.value} className="ofs-answer kit-ringed">
+        <label
+          key={choice.value}
+          className="ofs-answer kit-ringed"
+          data-off={choice.off === true}
+        >
           <input
             type="radio"
             name={name}
             value={choice.value}
             checked={choice.value === value}
+            disabled={choice.off === true}
             onChange={() => onChange(choice.value)}
           />
           <span className="ofs-answer-radio" />
@@ -132,6 +141,30 @@ export function AnswerCards(props: {
 /** The row at the end of a gate's form, under a faint rule: what can be done with the answer. */
 export const GateActions = (props: { readonly children: ReactNode }) => (
   <div className="ofs-gate-actions">{props.children}</div>
+);
+
+/**
+ * An answer the server did not take: its reason, said at once to who does not see it, and the
+ * command that gives the same answer from a terminal.
+ */
+export const AnswerRefused = (props: {
+  /** The gate it is of: a page may show more than one. */
+  readonly gate: string;
+  readonly reason: string;
+  readonly command?: string | undefined;
+}) => (
+  <div className="ofs-answer-refused" role="alert">
+    <Notice
+      tone="fail"
+      label={`The answer to ${props.gate} was not recorded`}
+      title="The answer was not recorded"
+    >
+      {props.reason}
+    </Notice>
+    {props.command !== undefined && (
+      <Command look="quiet" command={props.command} />
+    )}
+  </div>
 );
 
 /** What holds a record until a person acts: what happened, when, and what a person can do. */
@@ -182,6 +215,23 @@ export const NotBuiltButton = (props: {
       {props.icon}
       {props.text}
       <span className="kit-spoken">: {props.about}</span>
+    </Button>
+  </Tooltip>
+);
+
+/**
+ * A button of a form for what whoever is at the page may not do: off, and it says why to the
+ * pointer and the keyboard. Without a reason it is off for a moment, and says nothing.
+ */
+export const OffButton = (props: {
+  readonly text: string;
+  readonly why: string;
+  readonly look?: "primary" | "secondary";
+}) => (
+  <Tooltip text={props.why}>
+    <Button aria-disabled look={props.look ?? "secondary"}>
+      {props.text}
+      {props.why !== "" && <span className="kit-spoken">: {props.why}</span>}
     </Button>
   </Tooltip>
 );

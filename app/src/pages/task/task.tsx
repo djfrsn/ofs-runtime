@@ -132,7 +132,9 @@ function Row(props: {
       return (
         <StageCard>
           <OpenGate
+            key={entry.gate.id}
             gate={entry.gate}
+            task={task}
             worker={
               task.stageVisits.findLast(
                 ({ stage }) => stage === entry.gate.stage,

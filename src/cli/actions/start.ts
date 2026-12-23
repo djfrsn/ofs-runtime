@@ -27,7 +27,8 @@ export async function servePlan(
   context: CliContext,
   opts: StartFlags,
 ): Promise<ServePlan | undefined | null> {
-  if (opts.serve !== true && opts.port === undefined && opts.host === undefined)
+  const { serve, port, host, readOnly } = opts;
+  if (serve !== true && [port, host, readOnly].every((o) => o === undefined))
     return undefined;
   try {
     const { planServe } = await import("./serve.js");
@@ -54,7 +55,7 @@ async function controlRoom(
       supervision: context.options.serve,
     });
     context.io.stdout(
-      `control room: ${room.url}${plan.access === undefined ? "" : " (answers only with the access token)"}\n`,
+      `control room: ${room.url}${plan.access === undefined ? "" : " (answers only with the access token)"}${plan.readOnly === true ? " (read-only)" : ""}\n`,
     );
     return room;
   } catch (error) {

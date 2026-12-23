@@ -1,10 +1,12 @@
 /**
- * The work of `ofs ui`: the control room, a local read-only web page over every registered
- * factory (docs/ui.md). `src/cli/commands/ui.ts` declares the command.
+ * The work of `ofs ui`: the control room, a local web page over every registered factory
+ * (docs/ui.md). `src/cli/commands/ui.ts` declares the command.
  *
  * Like `mcp.ts`, this module imports neither `../shared.js` nor `../exit.js` (they reach the
- * human-only module): the server opens `$OFS_HOME` read-only through `ReadHome` and cannot answer
- * a gate, cancel, retry or run a task. `test/ui/imports.test.ts` checks the import graph.
+ * human-only module): the server reads `$OFS_HOME` through `ReadHome`, opened read-only, and
+ * cannot cancel, retry or run a task. The server of `--next` answers a gate through its acting
+ * folder alone (`src/app/server/act/`), and not at all with `--read-only`.
+ * `test/ui/imports.test.ts` checks the import graph.
  */
 import { resolve } from "node:path";
 import { openFile } from "../../proof/open.js";
@@ -13,9 +15,10 @@ import {
   DEFAULT_UI_PORT,
   pageRoot,
   startUiServer,
-  type UiServerOptions,
 } from "../../ui/server/server.js";
 import { readThemeFile } from "../../ui/server/theme.js";
+import type { Acts } from "../../app/act.js";
+import type { AppServerOptions } from "../../app/server/server.js";
 import type { CliContext } from "../context.js";
 
 export interface UiOptions {
@@ -25,6 +28,8 @@ export interface UiOptions {
   /** Start the new control room (`src/app/server`, the page of `app/`) and not this one. */
   next?: boolean;
   host?: string;
+  /** With `--next`: the acting routes are off. */
+  readOnly?: boolean;
 }
 
 /** The addresses the control room listens on, by each name a person may give them. */
@@ -71,12 +76,16 @@ async function startControlRoom(opts: UiOptions, home: ReadHome) {
   if (opts.next === true) {
     const { startAppServer } = await import("../../app/server/server.js");
     const { readColourTheme } = await import("../../app/server/theme.js");
-    const options: UiServerOptions = { home, port };
+    const { whoStarted } = await import("../../app/server/started-by.js");
+    const { actsOf } = await import("../../app/server/session.js");
+    const readOnly = opts.readOnly === true;
+    const options: AppServerOptions = { home, port, readOnly };
     if (opts.theme !== undefined)
       options.themeFile = checkTheme(opts.theme, readColourTheme);
-    return startAppServer(options);
+    const server = await startAppServer(options);
+    return { server, acts: actsOf(whoStarted(home), readOnly) };
   }
-  return startUiServer({
+  const server = await startUiServer({
     home,
     port,
     webRoot: pageRoot(),
@@ -84,6 +93,13 @@ async function startControlRoom(opts: UiOptions, home: ReadHome) {
       themeFile: checkTheme(opts.theme, readThemeFile),
     }),
   });
+  return { server, acts: undefined };
+}
+
+/** The second line of the command's output: whether the page acts, and as whom. */
+function actsLine(acts: Acts | undefined): string {
+  if (acts === undefined || acts.kind === "none") return "read-only";
+  return `answers gates as ${acts.name}${acts.kind === "delegate" ? " (delegate)" : ""}`;
 }
 
 /** Waits for Ctrl-C (SIGINT) or SIGTERM. */
@@ -107,9 +123,11 @@ export async function uiAction(
   const env = context.options.env ?? process.env;
   const home = openReadHome({ env });
   try {
-    const server = await startControlRoom(opts, home);
+    const { server, acts } = await startControlRoom(opts, home);
     const name = opts.next === true ? "control room (next)" : "control room";
-    io.stdout(`ofs ${name}: ${server.url}\n  read-only; Ctrl-C stops it\n`);
+    io.stdout(
+      `ofs ${name}: ${server.url}\n  ${actsLine(acts)}; Ctrl-C stops it\n`,
+    );
     if (opts.open !== false) openFile(server.url, env);
     await stopped();
     await server.close();

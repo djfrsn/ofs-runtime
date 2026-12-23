@@ -1,10 +1,42 @@
 /** The states of the page of a task, each at `/workbench/shell?state=task/<id>`. */
 import type { PageBench } from "../bench.ts";
 import { STATES } from "./seed.ts";
+import { ACTING_STATES } from "./seed-acting.ts";
 import { EARLY_STATES } from "./seed-early.ts";
 
 export const BENCH: PageBench = new Map([
-  ["waiting", { name: "Waiting at a gate", ...STATES.waiting }],
+  ["waiting", { name: "Waiting at a gate", ...ACTING_STATES.waiting }],
+  [
+    "waiting-read-only",
+    { name: "Waiting at a gate: read only", ...ACTING_STATES.readOnly },
+  ],
+  [
+    "waiting-delegate",
+    { name: "Waiting at a gate: as a delegate", ...ACTING_STATES.delegate },
+  ],
+  [
+    "answering",
+    {
+      name: "An answer the server has not taken yet",
+      ...ACTING_STATES.answering,
+    },
+  ],
+  [
+    "answer-refused",
+    { name: "An answer the server refuses", ...ACTING_STATES.refused },
+  ],
+  [
+    "answer-too-late",
+    { name: "An answer that comes too late", ...ACTING_STATES.tooLate },
+  ],
+  [
+    "answer-taken",
+    { name: "An answer the server takes", ...ACTING_STATES.answers },
+  ],
+  [
+    "answer-no-runner",
+    { name: "An answer with no runner alive", ...ACTING_STATES.noRunner },
+  ],
   ["running", { name: "Running", ...STATES.running }],
   ["resumed", { name: "Running on, after a gate", ...EARLY_STATES.resumed }],
   ["queued", { name: "Queued: the runner is offline", ...STATES.queued }],

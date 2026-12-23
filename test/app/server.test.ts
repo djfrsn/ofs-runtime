@@ -124,10 +124,13 @@ describe("the server of ofs ui --next", () => {
 
 describe("the stores of a factory", () => {
   it("are known to stores.ts alone", () => {
-    const knows = readdirSync(SERVER).filter((name) =>
-      /^import (?!type )[^;]*(?:\/context|\/live|\/routes|\/read|\/store|-index|index-cache)\.js"/m.test(
-        readFileSync(join(SERVER, name), "utf8"),
-      ),
+    // The files of the server itself: its acting folder reads no store (`test/ui/imports.test.ts`).
+    const knows = readdirSync(SERVER).filter(
+      (name) =>
+        name.endsWith(".ts") &&
+        /^import (?!type )[^;]*(?:\/context|\/live|\/routes|\/read|\/store|-index|index-cache)\.js"/m.test(
+          readFileSync(join(SERVER, name), "utf8"),
+        ),
     );
     expect(knows).toEqual(["stores.ts"]);
   });

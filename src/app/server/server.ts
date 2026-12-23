@@ -6,9 +6,11 @@
  *   an access that is not the open one (`network.ts`, which refuses anything else).
  * - Every rule of `policy.ts` runs before any route, and then `identified` of `access.ts`: the
  *   one place that says who sent a request.
- * - Every read goes through `stores.ts`. Nothing here reaches a module that answers a gate,
- *   cancels, retries or runs a task; `test/ui/imports.test.ts` checks that.
- * - It serves the page's own built files by name, and writes nothing to disk.
+ * - Every read goes through `stores.ts`. No read reaches a module that answers a gate, cancels,
+ *   retries or runs a task; `test/ui/imports.test.ts` checks that.
+ * - It acts through one folder, `act/`, which this module loads unless the server is read-only,
+ *   and which nothing else reaches (the same test). An act takes who sent it from `identified`.
+ * - It serves the page's own built files by name. A read writes nothing to disk.
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { dirname, resolve } from "node:path";
@@ -25,7 +27,8 @@ import {
 } from "../../ui/server/page-file.js";
 import { DEFAULT_UI_PORT } from "../../ui/server/port.js";
 import type { UiServer, UiServerOptions } from "../../ui/server/server.js";
-import { type Access, identified, LOCAL_ACCESS } from "./access.js";
+import { GATE_RIGHTS_PATH, SESSION_PATH } from "../act.js";
+import { type Access, identified } from "./access.js";
 import { listenOnNetwork, namedHostOnly, networkUrl } from "./network.js";
 import {
   type AppEnv,
@@ -35,6 +38,14 @@ import {
   refuse,
   securityHeaders,
 } from "./policy.js";
+import {
+  actsOf,
+  gateRights,
+  newActToken,
+  READ_ONLY,
+  sessionOf,
+} from "./session.js";
+import { startedBy } from "./started-by.js";
 import { FactoryStores } from "./stores.js";
 import { colourThemes, readColourTheme } from "./theme.js";
 
@@ -109,29 +120,61 @@ function sendPageFile(c: Context<AppEnv>, webRoot: string): Response {
 }
 
 export interface AppServerOptions extends UiServerOptions {
-  /** Who may read. Default: the person at this machine, which only loopback may be served with. */
+  /**
+   * Who sends a request. Default: whoever started the server (`started-by.ts`), which only loopback
+   * may be served with.
+   */
   access?: Access;
+  /** Turns the acting routes off, whoever started the server: they answer 403 and are not loaded. */
+  readOnly?: boolean;
   /** The one address or host name to listen on in place of loopback; it needs `access`. */
   host?: string;
 }
 
-function createApp(
+/** Every address of an act. `act/mount.ts` answers them; a read-only server refuses them here. */
+const ACT_ROUTES = "/api/act/*";
+
+async function createApp(
   options: AppServerOptions,
   stores: FactoryStores,
   port: () => number,
-): Hono<AppEnv> {
-  const { themeFile, webRoot = appPageRoot() } = options;
+): Promise<Hono<AppEnv>> {
+  const { themeFile, webRoot = appPageRoot(), readOnly = false } = options;
   const app = new Hono<AppEnv>({
     // The path as it was sent: a handler decodes its own parameters, once.
     getPath: (request) => new URL(request.url).pathname,
   });
   app.onError(failed);
-  const { host, access = LOCAL_ACCESS } = options;
+  const { host, access = startedBy(stores.machine) } = options;
   app.use(
     securityHeaders,
     host === undefined ? ownHostOnly(port) : namedHostOnly(host, port),
     identified(access),
-    getOnly,
+  );
+  // The one place that reaches the acting folder, and only for a server that may act.
+  const token = readOnly ? undefined : newActToken();
+  if (token === undefined)
+    app.all(ACT_ROUTES, () => {
+      throw new HttpError(403, `forbidden: ${READ_ONLY}`);
+    });
+  else {
+    const { mountAct } = await import("./act/mount.js");
+    mountAct(app, { env: stores.machine.env, token });
+  }
+  app.use(getOnly);
+  app.get(SESSION_PATH, (c) =>
+    sendJson(c, sessionOf(actsOf(c.get("identity"), readOnly), token)),
+  );
+  app.get(`${GATE_RIGHTS_PATH}/:gate`, (c) =>
+    sendJson(
+      c,
+      gateRights(
+        stores,
+        stores.machine,
+        actsOf(c.get("identity"), readOnly),
+        c.req.param("gate"),
+      ),
+    ),
   );
   app.get("/api/live", (c) => {
     stores.follow(c.env.outgoing);
@@ -160,7 +203,7 @@ export async function startAppServer(
 ): Promise<UiServer> {
   const stores = new FactoryStores(options);
   let port = 0;
-  const app = createApp(options, stores, () => port);
+  const app = await createApp(options, stores, () => port);
   const answer = getRequestListener(app.fetch, {
     // Only so that a request without a `Host` reaches the check that refuses it.
     hostname: "127.0.0.1",

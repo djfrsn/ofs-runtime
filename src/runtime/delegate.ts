@@ -15,8 +15,10 @@
  * The record is what they produce: `gate.answered` says `by: "delegate"`, the delegate's name and
  * the rule that allowed it, so the log says who answered instead of only free text.
  *
- * Only the CLI imports this module: neither `api.ts` nor `src/mcp` reaches it (tests check both),
- * so no agent-facing interface can answer a gate as a delegate either.
+ * Only the CLI and the acting folder of the control room's server (`src/app/server/act/`) import
+ * this module: neither `api.ts` nor `src/mcp` reaches it (tests check both), so no agent-facing
+ * interface can answer a gate as a delegate either. The checks themselves are in
+ * `delegate-rule.ts`, which a reader may ask too.
  */
 import {
   answerGate as writeAnswer,
@@ -25,17 +27,14 @@ import {
   type GateAnswerInput,
 } from "../exec/gates.js";
 import { DELEGATE_BY } from "../exec/answerer.js";
-import type { DelegateRulePayload } from "../exec/events.js";
-import type { GateRecord, Store } from "../exec/store.js";
-import { AGENT_SESSION_MARKER } from "../harness/env.js";
-import type { RegisteredFactory } from "../registry/config.js";
-import {
-  coveringRule,
-  placeText,
-  type DelegateRule,
-  type GatePlace,
-} from "../registry/delegates.js";
+import type { Actor } from "../exec/actor.js";
 import { delegateActor } from "./actor.js";
+import {
+  allowedChoice,
+  delegateRuleAt,
+  placeOf,
+  ruleRecord,
+} from "./delegate-rule.js";
 import {
   gateSummary,
   locateGate,
@@ -44,122 +43,23 @@ import {
 } from "./records.js";
 import type { Runtime } from "./runtime.js";
 
-/** A delegate's answer that is refused, with the one sentence that says why. Exit code 2. */
-export class DelegateError extends Error {}
-
-/** Whether an environment variable is present and not empty. */
-const isSet = (value: string | undefined): boolean =>
-  value !== undefined && value !== "";
+export {
+  coveringRuleOf,
+  DelegateError,
+  placeOf,
+  refuseInsideAgentSession,
+  ruleRecord,
+} from "./delegate-rule.js";
 
 /** Who answered, as the CLI knows it: the delegate's name and the terminal the command ran in. */
 export interface DelegateActor {
   delegate: string;
   /** Where from. Default `cli`. */
   channel?: string;
+  /** The way in the event's actor names. Default `cli`; the control room's server gives its own. */
+  via?: Actor["via"];
   /** Whether the command ran in an interactive terminal; recorded in the event. */
   interactive?: boolean;
-}
-
-/**
- * Whether the gate declares `x-ofs.answeredBy: person`. Read from the `gate.opened` event of the
- * task's log, which carries the gate as it was declared when it opened: a gate answered today is
- * the gate the worker presented, whatever the factory's files say now.
- */
-function personOnly(store: Store, gate: GateRecord): boolean {
-  return store
-    .eventsOf(gate.taskId, ["gate.opened"])
-    .some(
-      (event) =>
-        event.payload.gateId === gate.id &&
-        event.payload.answeredBy === "person",
-    );
-}
-
-/**
- * The rule of `delegate` that covers this gate, or the sentence that refuses it. `action` is what
- * the delegate was asked to do, for the refusal (`answer a gate`, `note a gate`). What the rule's
- * `answers` allow is not looked at here: an answer is checked against them, a note is not
- * (decision 392).
- */
-export function coveringRuleOf(
-  runtime: Runtime,
-  place: GatePlace,
-  delegate: string,
-  action: string,
-): DelegateRule {
-  const mapping = runtime.config().delegates?.[delegate];
-  if (mapping === undefined) {
-    throw new DelegateError(
-      `refusing to ${action} as ${delegate}: this machine declares no delegate ${JSON.stringify(delegate)} (declare it under \`delegates\` in config.yaml, see docs/config.md).`,
-    );
-  }
-  const rule = coveringRule(mapping, place);
-  if (rule === undefined) {
-    throw new DelegateError(
-      `refusing to ${action} as ${delegate}: no rule of this delegate covers ${placeText(place)}.`,
-    );
-  }
-  return rule;
-}
-
-/** The rule of `delegate` that allows `choice` at this gate, or the sentence that refuses it. */
-function allowingRule(
-  runtime: Runtime,
-  place: GatePlace,
-  actor: DelegateActor,
-  choice: string | undefined,
-): DelegateRule {
-  const { delegate } = actor;
-  const rule = coveringRuleOf(runtime, place, delegate, "answer a gate");
-  if (
-    rule.answers !== undefined &&
-    (choice === undefined || !rule.answers.includes(choice))
-  ) {
-    throw new DelegateError(
-      `refusing to answer a gate as ${delegate}: its rule for ${placeText(place)} allows only ${rule.answers.join(", ")}${choice === undefined ? "" : ` (got ${JSON.stringify(choice)})`}.`,
-    );
-  }
-  return rule;
-}
-
-/** The rule as it is written into the event: the fields the person declared, and no others. */
-export function ruleRecord(rule: DelegateRule): DelegateRulePayload {
-  const out: DelegateRulePayload = { factory: rule.factory, gate: rule.gate };
-  if (rule.stage !== undefined) out.stage = rule.stage;
-  if (rule.answers !== undefined) out.answers = [...rule.answers];
-  return out;
-}
-
-/** Where the gate is, by the names a rule may use. */
-export function placeOf(entry: RegisteredFactory, gate: GateRecord): GatePlace {
-  return {
-    factoryId: entry.id,
-    factoryName: entry.name,
-    stage: gate.stage,
-    gate: gate.gate,
-  };
-}
-
-/**
- * A worker of a task never answers a gate and never notes one, delegate or not: the runtime marks
- * every agent process it starts, and a command of such a process is refused whether the marker
- * reaches this command through the runtime's environment or through this process's own. `action`
- * is what was asked, and `why` the half-sentence that says what a worker never does.
- */
-export function refuseInsideAgentSession(
-  runtime: Runtime,
-  delegate: string,
-  action = "answer a gate",
-  why = "a worker of a task never answers a gate",
-): void {
-  if (
-    !isSet(process.env[AGENT_SESSION_MARKER]) &&
-    !isSet(runtime.env[AGENT_SESSION_MARKER])
-  )
-    return;
-  throw new DelegateError(
-    `refusing to ${action} as ${delegate}: this command runs inside an agent session (${AGENT_SESSION_MARKER} is set), and ${why}.`,
-  );
 }
 
 /**
@@ -172,24 +72,19 @@ export function answerGateAsDelegate(
   answer: Pick<GateAnswerInput, "choice" | "text"> & AnswerCriteria,
   actor: DelegateActor,
 ): GateSummary {
-  refuseInsideAgentSession(runtime, actor.delegate);
-  const { entry, gate, store } = locateGate(runtime, gateId);
-  if (personOnly(store, gate)) {
-    throw new DelegateError(
-      `refusing to answer a gate as ${actor.delegate}: gate ${gate.gate} of stage ${gate.stage} declares \`x-ofs.answeredBy: person\`, so only a person may answer it.`,
-    );
-  }
-  const rule = allowingRule(
-    runtime,
+  const at = locateGate(runtime, gateId);
+  const { entry, gate, store } = at;
+  const rule = allowedChoice(
+    delegateRuleAt(runtime, at, actor.delegate),
     placeOf(entry, gate),
-    actor,
+    actor.delegate,
     answer.choice?.trim() || undefined,
   );
   const input: Parameters<typeof writeAnswer>[2] = {
     channel: actor.channel ?? "cli",
     delegate: actor.delegate,
     rule: ruleRecord(rule),
-    actor: delegateActor(actor.delegate),
+    actor: delegateActor(actor.delegate, actor.via),
   };
   if (actor.interactive !== undefined) input.interactive = actor.interactive;
   if (answer.choice !== undefined) input.choice = answer.choice;

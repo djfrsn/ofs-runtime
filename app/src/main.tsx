@@ -38,10 +38,12 @@ async function pageAt(path: string): Promise<ReactNode> {
   }
   const { Shell } = await import("./shell/shell.tsx");
   const { browserAddresses } = await import("./shell/services.ts");
+  const { browserSend } = await import("./data/acts.ts");
   return (
     <Shell
       services={{
         ask: (address) => fetch(address, { cache: "no-store" }),
+        send: browserSend,
         openStream,
         openStorage,
         openSession: () => window.sessionStorage,

@@ -19,7 +19,13 @@ afterEach(() => {
 function scratchEnv(): NodeJS.ProcessEnv {
   const dir = mkdtempSync(join(tmpdir(), "ofs-ui-cli-"));
   dirs.push(dir);
-  return { ...process.env, OFS_HOME: join(dir, "home"), OFS_NO_OPEN: "1" };
+  return {
+    ...process.env,
+    OFS_HOME: join(dir, "home"),
+    OFS_NO_OPEN: "1",
+    // The person of these tests: the name of no user of the machine they run on.
+    OFS_ACTOR: "sam",
+  };
 }
 
 async function ui(
@@ -108,8 +114,30 @@ describe("ofs ui --next", () => {
       );
       expect(result.code).toBe(0);
       expect(result.out).toMatch(
-        /^ofs control room \(next\): http:\/\/127\.0\.0\.1:\d+\/\n {2}read-only; Ctrl-C stops it\n/,
+        /^ofs control room \(next\): http:\/\/127\.0\.0\.1:\d+\/\n {2}answers gates as sam; Ctrl-C stops it\n/,
       );
+    }
+  });
+
+  it("says as whom it answers gates, and with --read-only that it answers none", async () => {
+    const next = ["--next", "--port", "0", "--no-open"];
+    const agent = { ...scratchEnv(), CLAUDECODE: "1", OFS_ACTOR: "" };
+    for (const [args, env, line, acts] of [
+      [next, agent, "read-only", { kind: "none" }],
+      [
+        next,
+        { ...agent, OFS_ACTOR: "foreman-bot" },
+        "answers gates as foreman-bot (delegate)",
+        { kind: "delegate", name: "foreman-bot" },
+      ],
+      [[...next, "--read-only"], scratchEnv(), "read-only", { kind: "none" }],
+    ] as const) {
+      const result = await ui([...args], env, async (url) => {
+        const reply = await http(Number(new URL(url).port), "/api/session");
+        expect(JSON.parse(reply.body)).toMatchObject({ acts });
+      });
+      expect(result.code, line).toBe(0);
+      expect(result.out).toContain(`\n  ${line}; Ctrl-C stops it\n`);
     }
   });
 

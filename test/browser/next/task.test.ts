@@ -26,6 +26,13 @@ const { on, served, factory } = servedShell();
 /** Written out here and not read from the app, so a state that is lost there is missed here. */
 const STATES: [state: string, words: RegExp][] = [
   ["waiting", /Human gate\s+ship\s+after\s+review/],
+  ["waiting-read-only", /was started with --read-only/],
+  ["waiting-delegate", /As foreman-bot, a delegate/],
+  ["answering", /Your answer/],
+  ["answer-refused", /Your answer/],
+  ["answer-too-late", /Your answer/],
+  ["answer-taken", /Your answer/],
+  ["answer-no-runner", /Your answer/],
   ["running", /Visit 2 · Running for 8m/],
   ["queued", /Queued/],
   ["held", /The factory changed after this task started/],
@@ -161,8 +168,8 @@ describe("the design's sizes, in a window 1332 wide", () => {
     });
   });
 
-  it("waiting: the gate's card, its head 50 high, the answers as cards and the command under the form's end", async () => {
-    await at1332("waiting", async (page) => {
+  it("waiting, read only: the gate's card, its head 50 high, the answers as cards and the command under the form's end", async () => {
+    await at1332("waiting-read-only", async (page) => {
       const find = (selector: string) => boxesOf(page, selector);
       const [gate, head, actions, command, copy] = await Promise.all([
         firstOf(find(".ofs-gate")),
@@ -274,7 +281,7 @@ describe.each(["light", "dark"] as const)("opened in place (%s)", (scheme) => {
 
   it("an answer that is chosen changes the command, and what is not built says so", async () => {
     await on(
-      "/workbench/shell?state=task/waiting",
+      "/workbench/shell?state=task/waiting-read-only",
       async (page) => {
         const command = page.locator(".ofs-gate .kit-command-text");
         await command.waitFor();

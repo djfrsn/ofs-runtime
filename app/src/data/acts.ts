@@ -1,0 +1,132 @@
+/**
+ * How the page acts: who it acts as (`/api/session`), what that session may do at a gate, and the
+ * one act there is, answering a gate. What is sent and what comes back are read by the schema the
+ * server reads them by (`src/app/act.ts`). An act is a POST with the session's token; every other
+ * request of the page is a GET (`reads.ts`).
+ */
+import { type QueryClient, queryOptions } from "@tanstack/react-query";
+import {
+  ACT_TOKEN_HEADER,
+  ANSWER_PATH,
+  type AnswerBody,
+  Answered,
+  GATE_RIGHTS_PATH,
+  GateRights,
+  Refused,
+  Session,
+  SESSION_PATH,
+} from "../../../src/app/act.ts";
+import type { Ask } from "./reads.ts";
+
+export type { AnswerBody, GateRights };
+
+/** How the page sends an act to its server: the path, the session's token, and the body as JSON. */
+export type Send = (
+  path: string,
+  token: string,
+  body: unknown,
+) => Promise<Response>;
+
+/** `fetch` in the browser, which adds the page's own `Origin`. */
+export const browserSend: Send = (path, token, body) =>
+  fetch(path, {
+    method: "POST",
+    cache: "no-store",
+    headers: { "Content-Type": "application/json", [ACT_TOKEN_HEADER]: token },
+    body: JSON.stringify(body),
+  });
+
+/** What the page says of a server that does not say who it acts as: an older one. */
+const NO_ACTS = "This control room's server cannot act.";
+const CANNOT_ACT: Session = { acts: { kind: "none", reason: NO_ACTS } };
+
+/** Who the page acts as. Asked once; asked again when an act is refused. */
+export const sessionQuery = (ask: Ask) =>
+  queryOptions({
+    queryKey: ["session"],
+    queryFn: async () => {
+      const reply = await ask(SESSION_PATH);
+      if (reply.status === 404) return CANNOT_ACT;
+      if (!reply.ok)
+        throw new Error(`${SESSION_PATH} answered ${reply.status}`);
+      return Session.parse(await reply.json());
+    },
+  });
+
+/** What the session may do at one gate. Every event of the gate's task makes it stale. */
+export const gateRightsQuery = (
+  ask: Ask,
+  factory: string,
+  task: string,
+  gate: string,
+) =>
+  queryOptions({
+    queryKey: ["gate-rights", gate],
+    queryFn: async (): Promise<GateRights> => {
+      const reply = await ask(
+        `${GATE_RIGHTS_PATH}/${encodeURIComponent(gate)}`,
+      );
+      if (reply.status === 404) return { may: false, reason: NO_ACTS };
+      if (!reply.ok)
+        throw new Error(`the gate's rights answered ${reply.status}`);
+      return GateRights.parse(await reply.json());
+    },
+    meta: { follows: [{ factory, kind: `task:${task}` }] },
+  });
+
+/** An act the server refused, or could not be asked: its reason, and the command that does the same. */
+export class ActRefused extends Error {
+  readonly command: string | undefined;
+  /** True when the server says the thing to act on is not there to act on any more. */
+  readonly gone: boolean;
+  constructor(reason: string, command?: string, gone = false) {
+    super(reason);
+    this.command = command;
+    this.gone = gone;
+  }
+}
+
+async function refusalOf(reply: Response): Promise<ActRefused> {
+  const said = Refused.safeParse(await reply.json().catch(() => null));
+  // 404 and 409: no such gate, or one that was answered or whose task ended meanwhile.
+  const gone = reply.status === 404 || reply.status === 409;
+  return said.success
+    ? new ActRefused(said.data.error, said.data.command, gone)
+    : new ActRefused(`The server answered ${reply.status}.`);
+}
+
+interface Acting {
+  readonly ask: Ask;
+  readonly send: Send;
+  readonly client: QueryClient;
+}
+
+/**
+ * Sends an answer to a gate. A server that was started again has another token, so an answer it
+ * refuses is sent once more when the session, asked again, gives another one. Throws `ActRefused`
+ * with the server's reason.
+ */
+export async function sendAnswer(
+  { ask, send, client }: Acting,
+  body: AnswerBody,
+): Promise<Answered> {
+  const post = async (token: string) => {
+    try {
+      return await send(ANSWER_PATH, token, body);
+    } catch {
+      throw new ActRefused("The control room's server does not answer.");
+    }
+  };
+  const { token = "" } = await client.ensureQueryData(sessionQuery(ask));
+  let reply = await post(token);
+  if (reply.status === 403) {
+    const again = await client.fetchQuery({
+      ...sessionQuery(ask),
+      staleTime: 0,
+    });
+    if (again.token !== undefined && again.token !== token)
+      reply = await post(again.token);
+  }
+  if (!reply.ok) throw await refusalOf(reply);
+  return Answered.parse(await reply.json());
+}
