@@ -282,6 +282,28 @@
   --ofs-focus-ring: 2px solid var(--ofs-accent);
   --ofs-focus-offset: 2px;
 
+  /* A page of cases: its head, the rows of a card, and the cards beside them. */
+  --ofs-size-about: 640px;
+  --ofs-size-aside: 300px;
+  --ofs-size-aside-stacks: 900px;
+  --ofs-pad-case: 14px 16px;
+  --ofs-pad-case-head: 14px 16px 12px;
+  --ofs-pad-case-foot: 10px 16px 12px;
+  --ofs-pad-meter: 12px 16px;
+  --ofs-pad-amount: 8px 16px;
+  --ofs-pad-kind: 0 8px;
+  --ofs-pad-status: 2px 10px 2px 8px;
+  --ofs-size-kind-gap: 5px;
+  --ofs-size-meter: 6px;
+  --ofs-size-head-gap: 10px;
+  --ofs-size-line-row: 20px;
+  --ofs-size-line-title: 24px;
+  --ofs-size-line-page-title: 32px;
+  --ofs-size-line-note: 18px;
+  --ofs-pad-pair-rows: 6px 16px 8px;
+  --ofs-pad-case-head-words: 16px 16px 4px;
+  --ofs-pad-case-words: 0 16px 16px;
+  --ofs-size-line-words: 22px;
   /*
    * The Scorers and the Benchmarks pages, to their boards: the head of one thing, the numbers over
    * a list, the weekly lines, a card that is a link, rows of two lines and the card of a run.
@@ -326,7 +348,7 @@
   --ofs-pad-card-link: 16px;
   --ofs-pad-notice: 8px 12px;
   --ofs-pad-file: 16px;
-  --ofs-size-line-words: 20px;
+  --ofs-size-line-said: 20px;
   --ofs-size-under-gap: 2px;
   --ofs-line-file: 1.65;
   --ofs-text-run-name: 600 1.125rem / 1.25 var(--ofs-font-mono); /* 18px */

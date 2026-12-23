@@ -50,13 +50,13 @@
 .ofs-link-card-words {
   display: -webkit-box;
   overflow: hidden;
-  min-height: calc(2 * var(--ofs-size-line-words));
+  min-height: calc(2 * var(--ofs-size-line-said));
   margin-top: calc(-1 * var(--ofs-space-1));
   -webkit-box-orient: vertical;
   color: var(--ofs-ink-500);
   font: var(--ofs-text-secondary);
   -webkit-line-clamp: 2;
-  line-height: var(--ofs-size-line-words);
+  line-height: var(--ofs-size-line-said);
 }
 
 .ofs-link-card-note {

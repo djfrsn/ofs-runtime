@@ -33,7 +33,7 @@ interface RowsCell {
   readonly strong?: boolean;
   /** One of several things: a dot in its colour before the text. */
   readonly series?: number;
-  /** In place of plain text: its state in a pill; `bare`, without the state's mark. */
+  /** In place of plain text: its state in a pill with a dot; `bare`, without the dot. */
   readonly state?: State;
   readonly bare?: boolean;
   /** A quieter line under the text: `Worker:` and an identifier. */
@@ -77,6 +77,7 @@ function Cell({ cell, to }: { readonly cell: RowsCell; readonly to?: string }) {
         state={state}
         word={text}
         detail={why ?? text}
+        mark="dot"
         {...(bare === true && { bare })}
       />
     );

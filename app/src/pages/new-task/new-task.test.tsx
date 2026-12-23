@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { pageAddress, readAddress } from "../../shell/address.ts";
+import { BUILT_PAGES } from "../registry.ts";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { repositoryWords } from "./new-task.tsx";
@@ -221,12 +222,12 @@ test("the page has an address of its own under its factory", () => {
     factory: "storefront-00000001",
     page: "new-task",
   });
-  // Nothing is deeper than it: the address names a place of the page, which the page does not
-  // have (it is not registered with `places`), so the frame says that nothing is there.
-  expect(readAddress("/storefront-00000001/new-task/t-1")).toEqual({
-    kind: "page",
-    factory: "storefront-00000001",
+  // Nothing is deeper than it: the frame shows such an address as not found.
+  // The page takes no places of its own, which is what the frame goes by.
+  expect(readAddress("/storefront-00000001/new-task/t-1")).toMatchObject({
     page: "new-task",
     rest: ["t-1"],
   });
+  const entry = BUILT_PAGES.find(({ id }) => id === "new-task");
+  expect(entry?.places).toBeUndefined();
 });

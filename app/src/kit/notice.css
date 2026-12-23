@@ -43,5 +43,5 @@
   flex: 1 1 var(--ofs-size-first-picture);
   margin: 0;
   font: var(--ofs-text-secondary);
-  line-height: var(--ofs-size-line-words);
+  line-height: var(--ofs-size-line-said);
 }

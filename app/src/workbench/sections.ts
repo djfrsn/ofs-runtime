@@ -19,8 +19,12 @@ import { FIELD_STATES } from "../kit/field.bench.tsx";
 import { HEATMAP_STATES } from "../kit/heatmap.bench.tsx";
 import { MEASURE_PARTS_STATES } from "../kit/measure-parts.bench.tsx";
 import { FILTER_STATES } from "../kit/filter.bench.tsx";
+import {
+  CASE_LIST_STATES,
+  PAGE_HEAD_STATES,
+  SIDE_LISTS_STATES,
+} from "../kit/case-parts.bench.tsx";
 import { FIRST_USE_STATES } from "../kit/first-use.bench.tsx";
-import { IMPROVEMENT_PARTS_STATES } from "../kit/improvement-parts.bench.tsx";
 import { INSPECTOR_STATES } from "../kit/inspector.bench.tsx";
 import { KEY_VALUE_STATES } from "../kit/key-value.bench.tsx";
 import {
@@ -39,14 +43,13 @@ import { DIALOG_STATES, POPOVER_STATES } from "../kit/overlay.bench.tsx";
 import { PILL_STATES } from "../kit/pill.bench.tsx";
 import { PROGRESS_STATES } from "../kit/progress.bench.tsx";
 import { SCATTER_STATES } from "../kit/scatter.bench.tsx";
-import { RECORD_LIST_STATES } from "../kit/record-list.bench.tsx";
 import { SELECT_STATES } from "../kit/select.bench.tsx";
 import { STAT_STATES } from "../kit/stat.bench.tsx";
 import { STAT_WORDS_STATES } from "../kit/stat-words.bench.tsx";
 import { STATE_COUNTS_STATES } from "../kit/state-counts.bench.tsx";
 import { STATE_TABS_STATES } from "../kit/state-tabs.bench.tsx";
 import { TABLE_STATES } from "../kit/table.bench.tsx";
-import { TAB_CHIPS_STATES, TABS_STATES } from "../kit/tabs.bench.tsx";
+import { TABS_STATES } from "../kit/tabs.bench.tsx";
 import { HEADING_STATES, TEXT_STATES } from "../kit/text.bench.tsx";
 import { TIMELINE_STATES } from "../kit/timeline.bench.tsx";
 import { TOAST_STATES } from "../kit/toast.bench.tsx";
@@ -129,14 +132,9 @@ export const SECTIONS: readonly BenchSection[] = [
   { id: "facts", title: "Facts", states: FACTS_STATES },
   { id: "banner", title: "Banner", states: BANNER_STATES },
   { id: "disclosure", title: "Disclosure", states: DISCLOSURE_STATES },
-  { id: "record-list", title: "RecordList", states: RECORD_LIST_STATES },
-  { id: "tab-chips", title: "Tabs as chips", states: TAB_CHIPS_STATES },
-  {
-    id: "improvement-parts",
-    title: "Medium button, larger list head",
-    states: IMPROVEMENT_PARTS_STATES,
-    on: ["window"],
-  },
+  { id: "page-head", title: "Page head", states: PAGE_HEAD_STATES },
+  { id: "case-list", title: "CaseList", states: CASE_LIST_STATES },
+  { id: "side-lists", title: "Lists beside", states: SIDE_LISTS_STATES },
   { id: "timeline", title: "Timeline", states: TIMELINE_STATES },
   { id: "chart", title: "Chart", states: CHART_STATES },
   { id: "scatter", title: "Scatter", states: SCATTER_STATES },

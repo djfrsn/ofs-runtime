@@ -30,25 +30,28 @@ import {
   type SuiteData,
 } from "./reads.ts";
 import { RunPopover } from "./run-popover.tsx";
+import { suiteName, useSuiteNames } from "./suite-names.ts";
 import { RunResult } from "./run.tsx";
 
 const TITLE = "Benchmarks";
 
 /** No part after the page in the address: the first suite. */
 const HERE: readonly string[] = [];
+const NO_SUITES: readonly SuiteData[] = [];
 
 /**
- * Where the reader is: the page, the suite and the run. The suite is named by its folder, as the
- * address has it; on the page's own address, which shows the first suite, there is no such step.
+ * Where the reader is: the page, the suite and the run. The suite has its name once the page has
+ * read it, and its folder, as the address has it, until then; on the page's own address, which shows the first suite, there is no such step.
  */
 export function crumbs({ factory, rest = HERE }: PageProps): readonly Crumb[] {
   const [suite, run] = rest;
   const page = placeOf(factory, "benchmarks");
   if (suite === undefined) return [{ label: TITLE }];
-  if (run === undefined) return [{ label: TITLE, to: page }, { label: suite }];
+  const name = suiteName(factory, suite);
+  if (run === undefined) return [{ label: TITLE, to: page }, { label: name }];
   return [
     { label: TITLE, to: page },
-    { label: suite, to: placeOf(factory, "benchmarks", suite) },
+    { label: name, to: placeOf(factory, "benchmarks", suite) },
     { label: run },
   ];
 }
@@ -429,6 +432,7 @@ export function Page({ factory, rest = HERE }: PageProps) {
   const [suite, run] = rest;
   const query = useQuery(benchmarksQuery(ask, factory, run ?? null));
   const { data: known, isError, dataUpdatedAt } = query;
+  useSuiteNames(factory, known?.suites ?? NO_SUITES);
   if (known === undefined && isError)
     return (
       <Stack gap="large">

@@ -117,6 +117,93 @@
   padding: var(--ofs-space-4) 0 0;
 }
 
+/* Segments: a few choices of one width on one track, the chosen one a raised card. */
+.kit-tabs[data-look="segments"] {
+  padding: var(--ofs-space-1);
+  border: 0;
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-muted);
+  gap: var(--ofs-space-1);
+}
+
+.kit-tabs[data-look="segments"] .kit-tab {
+  min-width: 0;
+  max-width: none;
+  min-height: var(--ofs-size-button-small);
+  flex: 1;
+  font: var(--ofs-text-label);
+}
+
+.kit-tabs[data-look="segments"] .kit-tab::after {
+  content: none;
+}
+
+.kit-tabs[data-look="segments"] .kit-tab:not([aria-disabled="true"]) {
+  cursor: pointer;
+}
+
+.kit-tabs[data-look="segments"] .kit-tab[aria-selected="true"] {
+  background: var(--ofs-surface-card);
+  box-shadow: var(--ofs-shadow-float);
+}
+
+.kit-tabs[data-look="segments"] + .kit-tab-panel {
+  padding: var(--ofs-space-3) 0 0;
+}
+
+/* A tab that can be chosen says so to the pointer; one that is off does not. */
+.kit-tab:not([aria-disabled="true"]) {
+  cursor: pointer;
+}
+
+/* How many are under a tab: a small number after its label. */
+.kit-tab-count {
+  margin-left: var(--ofs-size-fact-close);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-nav-count);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.kit-tab:has(.kit-tab-count) {
+  display: inline-flex;
+  align-items: center;
+}
+
+/*
+ * The tabs of a page under its head, as the boards of the Scorers and the Benchmarks pages have
+ * them: begun at the page's edge, further apart, and the line of the shown one on the line under
+ * them all.
+ */
+.kit-tabs[data-look="page"] {
+  padding: 0;
+  gap: var(--ofs-space-6);
+}
+
+.kit-tabs[data-look="page"] .kit-tab {
+  min-width: 0;
+  min-height: var(--ofs-size-tab-page);
+  padding: var(--ofs-pad-tab-page);
+  border-radius: 0;
+}
+
+.kit-tabs[data-look="page"] .kit-tab::after {
+  inset: auto 0 0;
+}
+
+.kit-tabs[data-look="page"] .kit-tab:focus-visible {
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+/* The tabs of one thing: a step lower and smaller than a page's. */
+.kit-tabs[data-look="page"][data-of="thing"] .kit-tab {
+  min-height: var(--ofs-size-tab-thing);
+  font: var(--ofs-text-tab-thing);
+}
+
+.kit-tabs[data-look="page"]:not([data-of]) {
+  margin-top: var(--ofs-size-tab-page-over);
+}
+
 /*
  * Chips: the groups of a list. Each has an edge and no track under them; the one shown is filled. A
  * chip is lower than a hand needs, so the tab that takes the press is higher than what is drawn.
@@ -198,54 +285,3 @@
 }
 
 /* A tab that can be chosen says so to the pointer; one that is off does not. */
-.kit-tab:not([aria-disabled="true"]) {
-  cursor: pointer;
-}
-
-/* How many are under a tab: a small number after its label. */
-.kit-tab-count {
-  margin-left: var(--ofs-size-fact-close);
-  color: var(--ofs-ink-quiet);
-  font: var(--ofs-text-nav-count);
-  font-variant-numeric: var(--ofs-numeric-in-place);
-}
-
-.kit-tab:has(.kit-tab-count) {
-  display: inline-flex;
-  align-items: center;
-}
-
-/*
- * The tabs of a page under its head, as the boards of the Scorers and the Benchmarks pages have
- * them: begun at the page's edge, further apart, and the line of the shown one on the line under
- * them all.
- */
-.kit-tabs[data-look="page"] {
-  padding: 0;
-  gap: var(--ofs-space-6);
-}
-
-.kit-tabs[data-look="page"] .kit-tab {
-  min-width: 0;
-  min-height: var(--ofs-size-tab-page);
-  padding: var(--ofs-pad-tab-page);
-  border-radius: 0;
-}
-
-.kit-tabs[data-look="page"] .kit-tab::after {
-  inset: auto 0 0;
-}
-
-.kit-tabs[data-look="page"] .kit-tab:focus-visible {
-  outline-offset: calc(-1 * var(--ofs-focus-offset));
-}
-
-/* The tabs of one thing: a step lower and smaller than a page's. */
-.kit-tabs[data-look="page"][data-of="thing"] .kit-tab {
-  min-height: var(--ofs-size-tab-thing);
-  font: var(--ofs-text-tab-thing);
-}
-
-.kit-tabs[data-look="page"]:not([data-of]) {
-  margin-top: var(--ofs-size-tab-page-over);
-}

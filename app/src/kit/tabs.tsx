@@ -21,8 +21,11 @@ export function Tabs(props: {
   readonly items: readonly TabItem[];
   readonly value: string;
   readonly onChange: (value: string) => void;
-  /** `chips` are small, each with an edge: the groups of a list, in the head of its card. */
-  readonly look?: "underline" | "pill" | "chips" | "page";
+  /**
+   * `chips` are small, each with an edge: the kinds of what a list under them shows.
+   * `segments` are a few choices of one width that fill their place, the chosen one raised.
+   */
+  readonly look?: "underline" | "pill" | "segments" | "page" | "chips";
   /** With `page`: the tabs of one thing of a page, a step lower and smaller. */
   readonly of?: "thing";
 }) {
