@@ -845,8 +845,9 @@ What it does **not** protect against:
 
 ### Acting from the page (`ofs ui --next`, `ofs start --serve`)
 
-The new control room answers a gate, starts a task, and gives a person's commands for one task:
-cancel, retry, resolve and accept. Those are the things it changes, and what follows holds them. `ofs ui` without `--next` still changes nothing.
+The new control room answers a gate, starts a task, gives a person's commands for one task
+(cancel, retry, resolve and accept), and starts and stops the runner of the machine. Those are the
+things it changes, and what follows holds them. `ofs ui` without `--next` still changes nothing.
 
 **Who the page acts as** is whoever started its server, with exactly the rights the command line
 would give that process, and nothing the reader of the page types changes it:
@@ -942,13 +943,55 @@ files declare, run with the environment the machine config lets commands have, a
 takes as long as they do. A task a runner is working on is stopped by that runner, which runs the
 steps itself. The page asks once before it cancels, and before it marks a task resolved.
 
+**A person's commands for the runner** are `POST /api/act/runner/start`, `.../drain` and
+`.../stop`, behind the same checks, with an empty body (`{}`). They are a person's only: a delegate
+and a session that is nobody are answered 403 with the command for a terminal (`ofs start`,
+`ofs stop`, `ofs stop --now`), and the page shows that command in the button's place.
+
+- **start** launches `ofs start` as a process of its own, as a terminal would: detached, in a
+  session of its own, with no pipe to the server, in `$OFS_HOME`, with the server's environment. What
+  it prints is appended to `$OFS_HOME/runner.log`. The server does not become the runner and runs no
+  task; the runner goes on when the request ends, when the page is closed and when the server
+  stops, and `ofs stop` in a terminal stops it. The route answers once `runtime.db` says who holds
+  the home: `started` with the new process's id, or `running` with the id of the runner that already
+  did (also when a terminal's `ofs start`, or a second click, took the lock first: the process that
+  lost it exits, as a second `ofs start` does). One start runs at a time; a second request joins it.
+  It is refused 409 while the runner is stopping, 422 in the config's own words where
+  `config.yaml` is invalid, and 500 where the process exited before it held the home or did not
+  hold it within 20 seconds.
+- **drain** is `ofs stop`: the request is written where the runner looks (`runtime.db`), and the
+  runner starts no new step, lets its running steps end, and exits. **stop** is `ofs stop --now`:
+  it quits at once, and the next runner runs the cut steps again. Either works on whatever runner
+  holds the home, wherever it was started. The route answers at once, `asked` with the runner's
+  process and how many steps it ran then, or `none` where there was no runner to ask; it never
+  waits for the runner to exit, which can take as long as an agent's turn. A runner whose heartbeat
+  stopped, or one of a version that does not look for the request, is refused 409 in the words
+  `ofs stop` uses.
+
+The page reads `GET /api/runner` meanwhile (types in `src/ui/server/api/runner-types.ts`):
+`alive`, `pid` and `startedAt` of the process that holds the home, `stopping` (`after-steps` or
+`now`) once it was asked, `running` (the slots that process holds), `limit`, and `serves`: true when
+that runner is the one that serves this control room (`ofs start --serve`: the runner's own record,
+`control-room.json`, names this server's process). It reads `runtime.db` read-only and names no
+folder. **Stopping the runner that serves the page stops the page**: the server ends when that
+runner has exited. The page says so in the question it asks before it stops such a runner, and
+again in a note that stays when the server is gone; start both again with `ofs start --serve`. A
+start is refused while such a runner is stopping.
+
+**Parallel tasks is not changed from the page.** `limits.parallelRuns` is a line of
+`$OFS_HOME/config.yaml`, a person's file; there is no `ofs config`, and the one function that
+writes that file (`updateConfig`) writes it anew without its comments. **Change** still shows how
+to open the file.
+
 **What the server does with an answer.** It opens the factory's store for writing, writes the
 answer through the function `ofs answer` calls, and closes the store again; between answers it
 holds every store read-only, as before. It does not run the task: a runner that is alive sees the
 answer and goes on, and the route says whether one is (`runnerAlive`). The code that can do this is
 one folder, `src/app/server/act/`, the only place of the server that may import the runtime's
 human-only modules, and it takes from the runtime only the names its acts call, which
-`test/ui/imports.test.ts` lists one by one.
+`test/ui/imports.test.ts` lists one by one. Starting the runner adds one thing to what that
+folder may do: it starts a process, `ofs start` of the same build and nothing else, with no word
+of the request in its arguments or its environment.
 
 **What this does not protect against.** The checks stop another site's page, a form, and a
 well-behaved agent. They are no boundary against a process that runs as the same user: it can

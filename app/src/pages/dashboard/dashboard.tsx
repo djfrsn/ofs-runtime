@@ -17,6 +17,7 @@ import { Popover } from "../../kit/overlay.tsx";
 import { CountPill } from "../../kit/pill.tsx";
 import { Text } from "../../kit/text.tsx";
 import { LiveFact } from "../../shell/live-words.tsx";
+import { StartRunner, StopRunner } from "../../shell/runner-acts.tsx";
 import { useServices } from "../../shell/services.ts";
 import { FactoryCards } from "./factory-cards.tsx";
 import { useNarrow } from "./narrow.ts";
@@ -88,13 +89,7 @@ const NotRunning = () => (
   <Facts look="note">
     <Row gap="small">
       No runner is alive, so queued tasks wait.
-      <Popover
-        title="Start the runner"
-        trigger={<Button look="link">How to start it</Button>}
-      >
-        <Text text="In your terminal:" />
-        <Command command="ofs start" />
-      </Popover>
+      <StartRunner look="link" />
     </Row>
   </Facts>
 );
@@ -141,6 +136,7 @@ function Runner({ data }: { readonly data: DashboardData }) {
               <Text text="How many tasks run at once is limits.parallelRuns in the machine's config file:" />
               <Command command={OPEN_CONFIG} />
             </Popover>
+            {alive && <StopRunner look="link" />}
           </Facts>
         </Row>
         <Row apart gap="none">

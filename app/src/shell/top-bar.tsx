@@ -1,11 +1,11 @@
 /** The top bar: where the reader is, whether the runner is alive, and the runtime's version. */
 import type { LiveState } from "../data/live.ts";
 import type { OverviewData } from "../data/reads.ts";
-import { Command } from "../kit/command.tsx";
 import { Popover } from "../kit/overlay.tsx";
 import { StateMark } from "../kit/state-mark.tsx";
 import { Text } from "../kit/text.tsx";
 import type { Crumb } from "../pages/registry.ts";
+import { RunnerProcess, StartRunner, StopRunner } from "./runner-acts.tsx";
 import "./top-bar.css";
 
 /** What the server last said of the runner. */
@@ -29,12 +29,18 @@ function RunnerDetail(props: {
 }) {
   const { runner, slots } = props;
   if (runner === "online")
-    return <Text text={`It works on the queued tasks: ${slots} are in use.`} />;
+    return (
+      <>
+        <Text text={`It works on the queued tasks: ${slots} are in use.`} />
+        <RunnerProcess />
+        <StopRunner size="small" />
+      </>
+    );
   if (runner === "offline")
     return (
       <>
-        <Text text="No runner is alive, so queued tasks wait. This page does not start one: use the command in your terminal." />
-        <Command command="ofs start" />
+        <Text text="No runner is alive, so queued tasks wait." />
+        <StartRunner size="small" />
       </>
     );
   return (

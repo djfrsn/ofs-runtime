@@ -20,6 +20,16 @@ export const TASK_RIGHTS_PATH = "/api/session/task";
 export const TASK_ACT_PATH = "/api/act/task";
 /** What `ofs cancel`, `ofs retry`, `ofs resolve` and `ofs accept` do. */
 export const TASK_ACTS = ["cancel", "retry", "resolve", "accept"] as const;
+/** Where the page reads the runner of this machine (`src/ui/server/api/runner-types.ts`). */
+export const RUNNER_PATH = "/api/runner";
+/** Where a person's commands for the runner are sent: this, a slash and one of `RUNNER_ACTS`. */
+export const RUNNER_ACT_PATH = "/api/act/runner";
+/**
+ * `start` is `ofs start`. `drain` is `ofs stop`: the runner starts no new step, lets the steps
+ * that run end, and exits. `stop` is `ofs stop --now`: it quits at once and cuts them.
+ */
+export const RUNNER_ACTS = ["start", "drain", "stop"] as const;
+export type RunnerAct = (typeof RUNNER_ACTS)[number];
 /** The header that carries the session's token with every act. */
 export const ACT_TOKEN_HEADER = "x-ofs-act-token";
 /** The most bytes the body of an act may have. */
@@ -184,6 +194,24 @@ export const Acted = z.object({
   runnerAlive: z.boolean(),
 });
 export type Acted = z.infer<typeof Acted>;
+
+/** The body of an act on the runner: the address says all of it. */
+export const RunnerBody = z.strictObject({});
+
+/**
+ * What the server says of an act on the runner it took. Of a start: `started` once the new
+ * process holds the home's lock, `running` when one already did. Of a drain or a stop: `asked`
+ * once the request is written where the runner looks, with the steps it ran then, and `none` when
+ * no runner was there to ask. The server never waits for a runner to stop: the page reads
+ * `RUNNER_PATH` until it has.
+ */
+export const RunnerActed = z.object({
+  act: z.enum(RUNNER_ACTS),
+  outcome: z.enum(["started", "running", "asked", "none"]),
+  pid: z.number().optional(),
+  steps: z.number().optional(),
+});
+export type RunnerActed = z.infer<typeof RunnerActed>;
 
 /** What the server says of an act it refused: the reason, and the command that does the same. */
 export const Refused = z.object({

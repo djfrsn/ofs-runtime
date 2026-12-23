@@ -696,7 +696,8 @@ runner started: 2 factories, up to 2 tasks at a time
 
 ### `ofs stop [--now]`
 
-Asks the runner of this `$OFS_HOME` (`ofs start`, also one the MCP server started) to
+Asks the runner of this `$OFS_HOME` (`ofs start`, also one the MCP server or the control room's
+page started) to
 stop, and returns when that process has exited. The process starts no new step, lets each running
 step end and commit (an agent's turn, a check, a command stage), and exits; every task goes on from
 there at the next start, and no turn is paid for twice. A turn can take long, and the command waits

@@ -9,6 +9,9 @@ import { z } from "zod";
 import {
   AnswerBody,
   ANSWER_PATH,
+  RUNNER_ACT_PATH,
+  RUNNER_ACTS,
+  RunnerBody,
   StartBody,
   START_PATH,
   TASK_ACT_PATH,
@@ -22,6 +25,7 @@ import { actsOf, starterOf } from "../session.js";
 import { recordAnswer } from "./answer.js";
 import { ownPageOnly, smallBodyOnly } from "./guard.js";
 import { ActRefused, refusal } from "./refused.js";
+import { actOnRunner, type RunnerStart } from "./runner.js";
 import { startFor } from "./start.js";
 import { actOnTask } from "./task.js";
 
@@ -33,6 +37,8 @@ interface Acting {
   env: NodeJS.ProcessEnv;
   /** The token of this server's start. */
   token: string;
+  /** How a runner is started from the page; this build's own command without it. */
+  runner?: RunnerStart | undefined;
 }
 
 /** What a body holds, read by the act's schema; 400 for one that is no JSON, or not that act. */
@@ -67,7 +73,10 @@ function withAct(text: string, kind: string): string {
 }
 
 /** Adds the acting routes to `app`, before the rule that every other route answers only GET. */
-export function mountAct(app: Hono<AppEnv>, { env, token }: Acting): void {
+export function mountAct(
+  app: Hono<AppEnv>,
+  { env, token, runner }: Acting,
+): void {
   app.use(ACT_ROUTES, ownPageOnly(token), smallBodyOnly);
   /** One act: its address, the schema of its body, and what does it for whoever sent it. */
   const act = <Body>(
@@ -103,6 +112,11 @@ export function mountAct(app: Hono<AppEnv>, { env, token }: Acting): void {
         throw error;
       }
     });
+  // The runner's commands take nothing but their address.
+  for (const kind of RUNNER_ACTS)
+    act(`${RUNNER_ACT_PATH}/${kind}`, RunnerBody, (identity) =>
+      actOnRunner(env, actsOf(identity, false), kind, runner),
+    );
   app.all(ACT_ROUTES, () => {
     throw new HttpError(404, "no such act");
   });

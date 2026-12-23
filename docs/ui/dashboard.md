@@ -11,7 +11,8 @@ The **Dashboard** is the first page of the control room. From top to bottom it h
   tasks are queued. **Change** shows how to open the config file, where
   `limits.parallelRuns` sets how many tasks run at once. A second line says how many tasks wait to be
   run again and hold no slot ("2 more tasks wait to be run again and hold no slot."), when there are
-  any, or, when no runner is alive, how to start it; at its end it says whether the page is live
+  any, or, when no runner is alive, **Start runner**; while one is alive **Stop runner** stands
+  after **Change** ([Starting and stopping the runner](#starting-and-stopping-the-runner)); at its end it says whether the page is live
   ("Live · updated just now"), which the top bar says only while it is not.
 - **Inbox**, with how many wait, across every factory: a row for each open gate, failed task and held
   task, newest first. A row begins with the mark of its state: a yellow square for a task that waits
@@ -84,3 +85,30 @@ Four things of the design are not there, or not as the design has them:
   overview says how many tasks of each factory wait to be run again (`waiting_retry`), which is what
   holds no slot, and not what each waits for. The line says that, and is absent when there are none.
 - A link from each count of a factory's card to its tasks in that state.
+
+## Starting and stopping the runner
+
+**Start runner** and **Stop runner** are in the runner's card, in the top bar's **Runner** (which
+also says which process the runner is and since when), in **Local runner** of the Factory settings,
+and **Start runner** on the page of a queued task while no runner is alive. They are one part,
+`app/src/shell/runner-acts.tsx`, and send `POST /api/act/runner/start`, `.../drain` and `.../stop`
+([Acting from the page](../ui.md#acting-from-the-page-ofs-ui---next-ofs-start---serve)).
+
+| The session | The buttons |
+| --- | --- |
+| acts as a person | **Start runner** starts one and shows that it works until the server says the new process holds the machine. **Stop runner** asks first: the question says which process the runner is, since when, and how many tasks it runs, and has **Stop after running steps** (it starts no new step, lets those that run end, and exits), **Stop at once** (it cuts them; the next runner runs them again) and **Not now** |
+| acts as a delegate, or is nobody (`--read-only`, an access token) | The same buttons show the server's reason and the command to copy: `ofs start`, or `ofs stop` and `ofs stop --now` |
+
+While the runner ends its running steps the button reads **Stopping after steps**, the card still
+says that the runner runs, and the button asks whether to stop it at once. Nothing is drawn as
+started or stopped before the server says so: the page reads `GET /api/runner` every ten seconds,
+every second while a runner stops, and every page reads again when a runner started or stopped. A
+command the server refuses is said in a note with its reason and the command for a terminal.
+
+Where the runner is the one that serves the page (`ofs start --serve`), the question says that the
+page stops with it and how to start both again, before anything is sent; once it is asked a note
+that stays says the same, and when the server is gone the top bar says that the page is paused.
+
+**Change**, of the parallel tasks, still shows how to open the config file: the page does not write
+it. The states are on the workbench: `/workbench/shell?state=dashboard/runner-start` and the eight
+after it, and the question in each wording at `/workbench?section=runner-stop`.

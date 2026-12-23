@@ -1,6 +1,7 @@
 /** Machine: the runner, where the factory is read from, the limits of a turn, schedules, history. */
 import { Command } from "../../kit/command.tsx";
 import { Off } from "../../kit/off.tsx";
+import { RunnerButton } from "../../shell/runner-acts.tsx";
 import {
   OffOptions,
   OffSelect,
@@ -51,10 +52,7 @@ function LocalMachine({ doctor }: Shown) {
               : "Not running"
           }
         />
-        <Off
-          text={runner.alive ? "Stop runner" : "Start runner"}
-          about="starts or stops the runner of this machine"
-        />
+        <RunnerButton alive={runner.alive} size="small" />
       </Setting>
       <Setting
         label="Data directory"
