@@ -103,7 +103,8 @@ const Visit = z.object({
   checks: z.array(z.object({ name: z.string(), passed: z.boolean() })),
   cost: Cost,
   turns: z.number(),
-  attempts: z.array(Attempt).optional(),
+  // A server that says them another way is read as one that does not say them.
+  attempts: z.array(Attempt).optional().catch(undefined),
 });
 
 const Hold = z.object({

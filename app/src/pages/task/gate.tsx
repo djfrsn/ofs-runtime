@@ -72,6 +72,7 @@ export function OpenGate(props: {
         rows={2}
         value={note}
         onChange={(event) => setNote(event.target.value)}
+        placeholder="For example: ship it behind a flag."
         hint="It goes with the answer, as its text."
       />
       <GateActions>

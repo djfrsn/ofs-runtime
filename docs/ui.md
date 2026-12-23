@@ -174,7 +174,8 @@ Four things of the design are not there, or not as the design has them:
 its heading. It reads the task (`/api/task/<id>`) and the map of the task's factory
 (`/api/factory/<id>`), is drawn when both have answered, and is read again at every event of the
 task; what arrives moves nothing. It has two columns, the left one 667 wide and the right one 300 in a
-window of 1332, 28 apart.
+window of 1332, 28 apart while the task runs or waits at a gate and 32 apart otherwise, as the
+design's boards have them.
 
 On the left, from top to bottom:
 

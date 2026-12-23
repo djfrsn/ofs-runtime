@@ -56,7 +56,7 @@ const END_WORD = {
 } satisfies Record<StageEnd, string>;
 
 /** The hue of a stage's tile: it tells kinds of stage apart, and says nothing by itself. */
-export type StageHue = "triage" | "spec" | "implement" | "security" | "neutral";
+type StageHue = "triage" | "spec" | "implement" | "security" | "neutral";
 
 /** How a stage is drawn before its name: its icon, and the hue of its tile. */
 export interface StageLook {
@@ -65,7 +65,7 @@ export interface StageLook {
 }
 
 /** A stage's tile alone, as before its name in a list of the stages to come. */
-export const StageTile = (props: { readonly look?: StageLook | undefined }) => (
+const StageTile = (props: { readonly look?: StageLook | undefined }) => (
   <span className="ofs-stage-tile" data-hue={props.look?.hue ?? "neutral"}>
     <RecordIcon name={props.look?.icon ?? "stage"} />
   </span>

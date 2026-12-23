@@ -230,6 +230,7 @@ export const NEVER_ALONE: readonly ColourToken[] = [
   "status-warn",
   "status-ok-ring",
   "status-held-line",
+  "notice-fail-line",
   "stage-triage",
   "chart-orange",
 ];

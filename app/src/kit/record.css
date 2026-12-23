@@ -336,7 +336,7 @@
 }
 
 .ofs-notice[data-tone="fail"] {
-  border-color: var(--ofs-status-fail-bg);
+  border-color: var(--ofs-notice-fail-line);
   background: var(--ofs-status-fail-bg);
 }
 

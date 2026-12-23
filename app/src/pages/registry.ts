@@ -13,7 +13,7 @@ export interface PageProps {
 }
 
 /** One step of where the reader is, in the top bar; with `to` it is the way there. */
-export interface Crumb {
+interface Crumb {
   readonly label: string;
   readonly to?: string;
 }

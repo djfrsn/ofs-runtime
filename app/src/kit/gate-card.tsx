@@ -85,7 +85,7 @@ export const LockedNote = (props: { readonly text: string }) => (
   <p className="ofs-locked-note">{props.text}</p>
 );
 
-export interface AnswerChoice {
+interface AnswerChoice {
   readonly value: string;
   readonly label: string;
   /** What follows from it, in a line under its name. */

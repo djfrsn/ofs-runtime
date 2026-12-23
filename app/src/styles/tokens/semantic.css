@@ -124,6 +124,7 @@
    */
   --ofs-notice-fail-title: light-dark(var(--ofs-red-850), var(--ofs-red-400));
   --ofs-notice-fail-text: light-dark(var(--ofs-red-900), var(--ofs-red-400));
+  --ofs-notice-fail-line: light-dark(var(--ofs-red-100), var(--ofs-red-800));
   --ofs-gate-after: light-dark(var(--ofs-yellow-800), var(--ofs-yellow-300));
 
   /* The small squares before the counts of a thing by state, where a state's own colour is not the one. */

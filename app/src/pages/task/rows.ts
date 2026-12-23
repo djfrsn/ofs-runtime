@@ -24,7 +24,7 @@ interface Worker {
 }
 
 /** One attempt of a visit, as its line says it. */
-export interface AttemptRow {
+interface AttemptRow {
   readonly attempt: number;
   readonly end: "done" | "fail" | "run";
   readonly words: string;
@@ -183,7 +183,8 @@ function attemptRows(visit: VisitData, running: boolean): AttemptRow[] {
         one.endedAt === undefined
           ? undefined
           : durationText(between(one.startedAt, one.endedAt)),
-      output: ended.end === "fail" && one.outcome !== undefined,
+      // The design has the way to the output under a check that failed.
+      output: one.outcome === "check-failed",
     };
   });
 }

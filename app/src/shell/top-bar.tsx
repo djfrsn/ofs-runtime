@@ -18,7 +18,7 @@ function OwnCrumbs(props: {
   const crumbs = props.crumbs(props.at);
   return crumbs.map(({ label, to }, place) => (
     <li
-      key={to ?? "here"}
+      key={`${label}/${to ?? ""}`}
       className="shell-crumb"
       data-own
       aria-current={place === crumbs.length - 1 ? "page" : undefined}

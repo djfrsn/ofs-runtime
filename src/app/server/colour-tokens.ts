@@ -73,6 +73,7 @@ export const COLOUR_TOKENS = [
   "banner-fail-link",
   "notice-fail-title",
   "notice-fail-text",
+  "notice-fail-line",
   "gate-after",
   "count-line",
   "count-held",
