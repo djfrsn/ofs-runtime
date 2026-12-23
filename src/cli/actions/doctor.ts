@@ -11,6 +11,7 @@ import {
 import { DELIVER_PERMISSIONS } from "../../deliver/identity.js";
 import {
   locateAdapter,
+  otherAgentHint,
   resolveAdapters,
   type AdapterConfig,
 } from "../../harness/adapters.js";
@@ -21,6 +22,7 @@ import { identitiesUsed } from "../../identity/uses.js";
 import { describeError } from "../../harness/errors.js";
 import { listAdapterModels } from "../../harness/models.js";
 import { roleAdapters } from "../../review/roles.js";
+import { configPath } from "../../registry/config.js";
 import { findCheckout } from "../../registry/registry.js";
 import { git, workTreeRoot } from "../../registry/git.js";
 import { repoLabel } from "../../registry/remote.js";
@@ -29,7 +31,6 @@ import {
   type Runtime,
 } from "../../runtime/runtime.js";
 import type { CliContext, CliIO } from "../context.js";
-import { otherAgentHint } from "./doctor-hint.js";
 import { EXIT } from "../exit.js";
 import { formatDiagnostic } from "../format.js";
 import { json, withRuntime } from "../shared.js";
@@ -371,6 +372,7 @@ async function checkSessions(
 ): Promise<SessionCheck[]> {
   const { adapters } = resolveAdapters(config.adapters);
   const wanted = new Set([...used, ...roleAdapters(config.roles ?? {})]);
+  const at = { env: runtime.env, configFile: configPath(runtime.env) };
   const results: SessionCheck[] = [];
   for (const type of [...wanted].toSorted((a, b) => a.localeCompare(b))) {
     const adapter = adapters[type];
@@ -384,7 +386,7 @@ async function checkSessions(
           used: used.has(type),
           hint:
             type === config.defaultHarness
-              ? otherAgentHint(type, adapters, runtime.env)
+              ? otherAgentHint(type, adapters, at)
               : "",
         },
         add,
