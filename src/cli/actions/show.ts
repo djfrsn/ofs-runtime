@@ -1,10 +1,11 @@
 /** The work of `ofs show`; `src/cli/commands/show.ts` declares the command. */
 import { assessmentText, voteText } from "../../autonomy/text.js";
 import { actorText } from "../../exec/actor.js";
-import { criteriaChangeText } from "../../exec/answerer.js";
+import { approvalText, criteriaChangeText } from "../../exec/answerer.js";
 import { effortText } from "../../exec/effort.js";
 import { shortDigest } from "../../exec/factory-digest.js";
 import { factorySourceText } from "../../exec/factory-source-types.js";
+import { targetText } from "../../exec/run-to.js";
 import { TERMINAL_STATUSES } from "../../exec/store.js";
 import {
   costTotalsText,
@@ -132,8 +133,15 @@ type Shown = TaskDetail & { decisionsText: string };
 async function shown(
   runtime: Parameters<typeof getTask>[0],
   named: string,
+  home: string,
 ): Promise<Shown> {
   const task = await withTaskDecisions(runtime, getTask(runtime, named));
+  // A running task may wait for the machine's work pool; read only for one that runs.
+  if (task.status === "running" && task.waiting === undefined) {
+    const { poolWaits } = await import("../../runtime/work-status.js");
+    const waiting = poolWaits(home).get(task.id);
+    if (waiting !== undefined) task.waiting = waiting;
+  }
   if (task.decisions === undefined) return { ...task, decisionsText: "" };
   const { shownDecisions } = await import("../../exec/decisions.js");
   return { ...task, decisionsText: shownDecisions(task.decisions) };
@@ -150,7 +158,11 @@ export function showAction(
     const named = await taskIdOf(runtime, taskId, runtime);
     return opts.times
       ? printTimes(io, readTaskTimes(runtime, named), opts)
-      : printTask(io, await shown(runtime, named), opts.json === true);
+      : printTask(
+          io,
+          await shown(runtime, named, runtime.home),
+          opts.json === true,
+        );
   });
 }
 
@@ -251,6 +263,26 @@ function firstLine(text: string): string {
 function labelLines(t: TaskDetail): string {
   const name = t.name === undefined ? "" : `  name: ${t.name}\n`;
   return t.ticket === undefined ? name : `${name}  ticket: ${t.ticket}\n`;
+}
+
+/**
+ * How far the task runs (`ofs answer --to`), who said so, whether it is stopped there, and the
+ * gates that answer gave on the way: none of those was a person's own answer at that gate.
+ */
+function runToLines(t: TaskDetail): string {
+  const { runTo } = t;
+  if (runTo === undefined) return "";
+  const { to, approval, by, at, stopped, answered } = runTo;
+  const who = runTo.actor === undefined ? by : actorText(runTo.actor);
+  const now =
+    stopped === undefined
+      ? ""
+      : `; stopped at ${targetText(stopped.at)}, after stage ${stopped.stage}`;
+  const lines = answered.map(
+    (g) =>
+      `    gate ${g.gate} of stage ${g.stage} (${g.gateId}) answered ${g.choice ?? ""} by ${approvalText(approval)}\n`,
+  );
+  return `  runs to: ${targetText(to)} (said at gate ${approval.gate} by ${who} at ${at})${now}\n${lines.join("")}`;
 }
 
 /** Whether a person's message was delivered, for the line under it. */
@@ -356,6 +388,7 @@ function printTask(io: CliIO, record: Shown, asJson: boolean): number {
   io.stdout(
     `  position: ${t.position.scopes.join(" > ")}: ${t.position.phase}${t.position.stage ? ` ${t.position.stage}` : ""}\n`,
   );
+  io.stdout(runToLines(t));
   io.stdout(`  factory digest: ${factoryLine(t)}\n`);
   io.stdout(`  factory read from: ${factorySourceText(t.factorySource)}\n`);
   io.stdout(effortLine(t));

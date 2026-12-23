@@ -1,0 +1,311 @@
+/**
+ * `ofs exec` and the work pool across real processes: the process boundary is what is tested
+ * here (waiting on another process, a holder that is killed, signals, the exit code).
+ */
+import { spawn } from "node:child_process";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { z } from "zod";
+import { taskOfFolder } from "../../src/cli/actions/exec.js";
+import { useBuiltCli } from "../helpers/built-cli.js";
+import { parseJson, personEnv, present, useTemp } from "./helpers.js";
+
+const { entry: main } = useBuiltCli("modules");
+const temp = useTemp();
+const POSIX = process.platform !== "win32";
+
+/** A running `ofs` process: what it printed on each stream, and its exit. */
+class Ofs {
+  out = "";
+  err = "";
+  readonly pid: number;
+  readonly exited: Promise<number | null>;
+  /** Resolves when the process itself is gone, whoever still holds its output open. */
+  readonly gone: Promise<void>;
+  private readonly child;
+
+  constructor(args: string[], home: string, env: NodeJS.ProcessEnv = {}) {
+    this.child = spawn(process.execPath, [main(), ...args], {
+      env: personEnv({ OFS_HOME: home, ...env }),
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    this.pid = present(this.child.pid, "the pid");
+    this.child.stdout.on(
+      "data",
+      (text: Buffer) => (this.out += text.toString()),
+    );
+    this.child.stderr.on(
+      "data",
+      (text: Buffer) => (this.err += text.toString()),
+    );
+    this.exited = new Promise((resolve) => this.child.on("close", resolve));
+    this.gone = new Promise((resolve) =>
+      this.child.on("exit", () => resolve()),
+    );
+  }
+
+  get running(): boolean {
+    return this.child.exitCode === null && this.child.signalCode === null;
+  }
+
+  /** Resolves once the process printed `text` on either stream; rejects when it exits without. */
+  async said(text: string): Promise<void> {
+    for (;;) {
+      if (`${this.out}${this.err}`.includes(text)) return;
+      if (!this.running)
+        throw new Error(
+          `exited without saying "${text}":\n${this.out}${this.err}`,
+        );
+      await new Promise((r) => setTimeout(r, 10));
+    }
+  }
+
+  signal(signal: NodeJS.Signals): void {
+    this.child.kill(signal);
+  }
+}
+
+/** A program that prints `started` and ends once `file` exists. */
+const untilFile = (file: string): string[] => [
+  "node",
+  "-e",
+  "console.log('started');const fs=require('fs');const t=setInterval(()=>{if(fs.existsSync(process.argv[1]))clearInterval(t)},10)",
+  file,
+];
+
+const poolSchema = z.object({
+  inUse: z.number(),
+  holders: z.array(z.object({ label: z.string(), units: z.number() })),
+  waiters: z.array(z.object({ label: z.string() })),
+  history: z
+    .array(
+      z.object({
+        key: z.string(),
+        runs: z.number(),
+        cpuMs: z.number().optional(),
+        lastExitCode: z.number().optional(),
+      }),
+    )
+    .optional(),
+});
+
+async function pool(home: string, ...flags: string[]) {
+  const run = new Ofs(["pool", "--json", ...flags], home);
+  expect(await run.exited).toBe(0);
+  return parseJson(poolSchema, run.out);
+}
+
+describe("ofs exec", () => {
+  it("hands on the command's output and exit code, and tells it its units", async () => {
+    const home = temp("exec");
+    const run = new Ofs(
+      [
+        "exec",
+        "--weight",
+        "3",
+        "--",
+        "node",
+        "-e",
+        "console.log('units ' + process.env.OFS_UNITS); process.exit(7)",
+      ],
+      home,
+    );
+    expect(await run.exited).toBe(7);
+    expect(run.out).toBe("units 3\n");
+    expect(run.err).toBe("");
+    const measured = (await pool(home, "--history")).history ?? [];
+    expect(measured).toHaveLength(1);
+    expect(measured[0]).toMatchObject({ runs: 1, lastExitCode: 7 });
+    expect(measured[0]?.key).toMatch(/^exec - node -e /);
+    // The processor time of the tree is known where a shell can report it.
+    expect(measured[0]?.cpuMs === undefined).toBe(!POSIX);
+  });
+
+  it("reports a program that does not exist as a shell does", async () => {
+    const run = new Ofs(["exec", "--", "no-such-program-here"], temp("exec"));
+    expect(await run.exited).not.toBe(0);
+  });
+
+  it("refuses a weight that is not a number or all", async () => {
+    const run = new Ofs(
+      ["exec", "--weight", "many", "--", "node", "-e", "0"],
+      temp("exec"),
+    );
+    expect(await run.exited).toBe(2);
+    expect(run.err).toContain("--weight is a whole number, or all");
+  });
+
+  it("waits for a command of another process, says so once, and runs when it ends", async () => {
+    const home = temp("exec");
+    const release = join(home, "release");
+    const first = new Ofs(
+      [
+        "exec",
+        "--weight",
+        "all",
+        "--name",
+        "the suite",
+        "--",
+        ...untilFile(release),
+      ],
+      home,
+    );
+    await first.said("started");
+    const second = new Ofs(
+      ["exec", "--", "node", "-e", "console.log('second ran')"],
+      home,
+    );
+    await second.said("ofs exec: waiting for the machine's work pool");
+    expect(second.err).toMatch(/\d+ of \d+ units in use: the suite, \d+\)/);
+    expect(second.out).toBe("");
+    const seen = await pool(home);
+    expect(seen.holders).toMatchObject([{ label: "the suite" }]);
+    expect(seen.inUse).toBe(seen.holders[0]?.units);
+    expect(seen.waiters).toHaveLength(1);
+    writeFileSync(release, "");
+    expect(await first.exited).toBe(0);
+    expect(await second.exited).toBe(0);
+    expect(second.out).toBe("second ran\n");
+    expect(second.err.match(/ofs exec: /g)).toHaveLength(2);
+    expect(second.err).toMatch(/ofs exec: waited [\d.]+ s, running now/);
+  });
+});
+
+describe("ofs exec when its holder or it is stopped", () => {
+  it("takes the units of a holder that was killed", async () => {
+    const home = temp("exec");
+    const release = join(home, "release");
+    const first = new Ofs(
+      ["exec", "--weight", "all", "--", ...untilFile(release)],
+      home,
+    );
+    await first.said("started");
+    const second = new Ofs(
+      ["exec", "--", "node", "-e", "console.log('second ran')"],
+      home,
+    );
+    await second.said("waiting for the machine's work pool");
+    first.signal("SIGKILL");
+    await first.gone;
+    expect(await second.exited).toBe(0);
+    expect(second.out).toBe("second ran\n");
+    // The killed holder's command was orphaned, not killed: it ends now.
+    writeFileSync(release, "");
+    expect((await pool(home)).holders).toEqual([]);
+  });
+
+  it("runs at once under a command that holds units already", async () => {
+    const home = temp("exec");
+    const release = join(home, "release");
+    const first = new Ofs(
+      ["exec", "--weight", "all", "--", ...untilFile(release)],
+      home,
+    );
+    await first.said("started");
+    const nested = new Ofs(
+      [
+        "exec",
+        "--weight",
+        "all",
+        "--",
+        "node",
+        "-e",
+        "console.log('nested ran')",
+      ],
+      home,
+      {
+        OFS_UNITS: "4",
+      },
+    );
+    expect(await nested.exited).toBe(0);
+    expect(nested.out).toBe("nested ran\n");
+    expect(nested.err).toBe("");
+    writeFileSync(release, "");
+    expect(await first.exited).toBe(0);
+  });
+
+  it.skipIf(!POSIX)(
+    "leaves the pool when it is cancelled while it waits",
+    async () => {
+      const home = temp("exec");
+      const release = join(home, "release");
+      const first = new Ofs(
+        ["exec", "--weight", "all", "--", ...untilFile(release)],
+        home,
+      );
+      await first.said("started");
+      const second = new Ofs(
+        ["exec", "--", "node", "-e", "console.log('second ran')"],
+        home,
+      );
+      await second.said("waiting for the machine's work pool");
+      second.signal("SIGTERM");
+      expect(await second.exited).toBe(143);
+      expect(second.out).toBe("");
+      expect((await pool(home)).waiters).toEqual([]);
+      writeFileSync(release, "");
+      expect(await first.exited).toBe(0);
+    },
+  );
+
+  it.skipIf(!POSIX)(
+    "hands a signal on to the command and reports its end",
+    async () => {
+      const home = temp("exec");
+      const trapped = new Ofs(
+        [
+          "exec",
+          "--",
+          "node",
+          "-e",
+          "process.on('SIGTERM',()=>{console.log('told');process.exit(42)});console.log('started');setInterval(()=>{},1000)",
+        ],
+        home,
+      );
+      await trapped.said("started");
+      trapped.signal("SIGTERM");
+      expect(await trapped.exited).toBe(42);
+      expect(trapped.out).toContain("told");
+      const killed = new Ofs(
+        [
+          "exec",
+          "--",
+          "node",
+          "-e",
+          "console.log('started');setInterval(()=>{},1000)",
+        ],
+        home,
+      );
+      await killed.said("started");
+      killed.signal("SIGTERM");
+      expect(await killed.exited).toBe(143);
+      expect((await pool(home)).holders).toEqual([]);
+    },
+  );
+});
+
+describe("the task a folder belongs to", () => {
+  it("is read from a workspace path under the home", () => {
+    const home = temp("exec");
+    const inside = join(
+      home,
+      "factories",
+      "demo-1a2b",
+      "workspaces",
+      "t-abc123",
+      "repo",
+      "src",
+    );
+    mkdirSync(inside, { recursive: true });
+    expect(existsSync(inside)).toBe(true);
+    expect(taskOfFolder(inside, home)).toEqual({
+      factoryId: "demo-1a2b",
+      taskId: "t-abc123",
+    });
+    expect(taskOfFolder(join(home, "factories", "demo-1a2b"), home)).toBe(
+      undefined,
+    );
+    expect(taskOfFolder(temp("elsewhere"), home)).toBe(undefined);
+  });
+});

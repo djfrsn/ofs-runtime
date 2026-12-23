@@ -72,7 +72,12 @@ export function buildAgentEnv(
   parent: NodeJS.ProcessEnv | Record<string, string | undefined>,
   options: AgentEnvOptions,
 ): Record<string, string> {
-  const remove = new Set<string>([...options.strip, ...NESTED_SESSION_MARKERS]);
+  const remove = new Set<string>([
+    ...options.strip,
+    ...NESTED_SESSION_MARKERS,
+    // An agent holds no units of the work pool, whatever started the runtime (D-work-pool-7).
+    "OFS_UNITS",
+  ]);
   // The pairs this build takes apart: the strip list names a half the parent holds, whichever
   // of the two it names, so the other half goes with it.
   const broken = CREDENTIAL_PAIRS.filter((pair) =>

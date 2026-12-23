@@ -634,6 +634,12 @@ output of its one `gh` process goes through the runtime's credential scrub first
 There is no cache column for a posting, so `rebuildTaskState` and `ofs verify` have nothing new to
 compare: the log is the only place it is written.
 
+### The work pool
+
+| Type | Payload | When |
+| --- | --- | --- |
+| `work.waited` | `visit`, `kind` (`check` / `command`), `name` (`check <name>` or `stage <name>`), `units` (granted), `size` (the pool's then), `waitedMs`, `behind` (what held the pool when the wait began, at most five: `label`, `units`, `taskId?`) | a check or a command stage's command had to wait for units of the machine's work pool before it started ([`work-pool.md`](work-pool.md)). Written with the step of that command, before its `check.ran` or `command.ended`, and only when it waited; the wait is in neither `durationMs` nor the timeout |
+
 ### Checkpoint
 
 | Type | Payload | When |
@@ -728,3 +734,24 @@ What the runtime does with them is in [`execution.md`](execution.md#a-persons-me
 | `message.delivered` | `messages` (the ids of the `message.sent` events, in the order the prompt held them), `sessionKey` (the conversation that got them). Written with the `turn.completed` of the turn whose prompt carried them, in the same commit: a turn that did not complete delivered nothing |
 
 A `message.sent` that no `message.delivered` names still waits, or its task ended first.
+
+## How far a task runs
+
+An answer can say how far its task runs ([`execution.md`](execution.md#running-to-a-checkpoint)).
+No event type is new for it; two [gate events](#gates) carry more fields:
+
+| Type | Field | Meaning |
+| --- | --- | --- |
+| `gate.opened` | `targets?` | The targets the factory has for `ofs answer --to`: `next`, its checkpoints, and `pull-request` when a stage delivers. An answer is refused one that is no longer ahead of the gate. A gate opened before this field existed has none, and takes no `--to` |
+| `gate.opened` | `reached?` | Only on the runtime's own gate `run-to`, where a task stopped: `target` (what the answer asked for), `at` (what was reached: the target, or the next checkpoint when the route did not pass it) and `approvalGateId` (the gate of that answer) |
+| `gate.answered` | `to?` | How far the task runs from this answer on |
+| `gate.answered` | `approval?` | On an answer that no one gave at this gate: the approval that gave it (`gateId`, `gate`, `stage`, `to`) |
+
+An answer with `approval` has `by: approval`, `channel: runtime`, `interactive: false` and the actor
+`{ "kind": "runtime", "name": "approval at gate <gate>", "via": "runtime" }`, and is written in the
+same step as the `gate.opened` it answers. `ofs log` prints it as `answered by the approval at gate
+<gate> (<gate id>)`. The `run-to` gate has `mode: completion` and the answers `continue` and
+`iterate`.
+
+The target that stands is read from the log alone: the last `gate.answered` with `to`, until the
+`run-to` gate that stopped the task there is answered `continue`.

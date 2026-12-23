@@ -312,6 +312,23 @@ test("an address set from outside (a link, the back button) sets the filters aga
   expect(rowIds()).toEqual(["t-4"]);
 });
 
+test("text still waiting to be applied does not overwrite an address set from outside", async () => {
+  show("#/tasks");
+  await screen.findByText("5 of 5 tasks");
+  const input = screen.getByRole("searchbox");
+  vi.useFakeTimers();
+  fireEvent.change(input, { target: { value: "rename" } });
+  // The typing timer runs out after the address changed and before the page is drawn again.
+  act(() => {
+    window.location.hash = "#/tasks?status=queued";
+    window.dispatchEvent(new Event("hashchange"));
+    vi.advanceTimersByTime(80);
+  });
+  expect(window.location.hash).toBe("#/tasks?status=queued");
+  expect(valueOf(input)).toBe("");
+  expect(rowIds()).toEqual(["t-4"]);
+});
+
 test("ids from another view narrow the list to exactly those tasks, and a button drops them", async () => {
   show("#/tasks?ids=t-1,t-3");
   await screen.findByText("2 of 5 tasks");

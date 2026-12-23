@@ -31,6 +31,18 @@
         "timeoutSeconds": {
           "$ref": "#/$defs/positiveInteger",
           "description": "Kill the command after this many seconds."
+        },
+        "weight": {
+          "description": "Units of the machine's work pool this command takes while it runs (docs/execution.md): a whole number, `all` for the whole pool, or 0 for a command that does not wait for the pool. Default 1. Once the runtime has measured the command a few times it charges what it measured; `all` and 0 are kept.",
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "const": "all"
+            }
+          ]
         }
       }
     },
@@ -111,6 +123,18 @@
         "rerun": {
           "type": "boolean",
           "description": "A run of the command that the runtime did not see end (a crash, a stop) is run again by itself when the task continues, instead of failing the task until `ofs retry`. For a command that decides each run from what is there, so a second run does nothing twice (default false; docs/execution.md)."
+        },
+        "weight": {
+          "description": "Units of the machine's work pool this command takes while it runs (docs/execution.md): a whole number, `all` for the whole pool, or 0 for a command that does not wait for the pool. Default 1. Once the runtime has measured the command a few times it charges what it measured; `all` and 0 are kept.",
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "const": "all"
+            }
+          ]
         }
       }
     },
@@ -295,6 +319,28 @@
             "$ref": "#/$defs/finallyStep"
           },
           "description": "Steps the runtime runs once per task, in order, after it prepared the task's workspace and before the first stage; declared as the steps of finally are. A step that fails ends the setup and fails the task (docs/execution.md)."
+        },
+        "checkpoints": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "stage"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "$ref": "#/$defs/nonEmptyString",
+                "description": "What `ofs answer --to` names. Not `next` or `pull-request`."
+              },
+              "stage": {
+                "$ref": "#/$defs/nonEmptyString",
+                "description": "A stage of the blueprint, at any depth. The task stops when this stage ended and its own gates are answered."
+              }
+            }
+          },
+          "description": "The places an answer may let a task run to (`ofs answer --to`), in the order a task reaches them. A task whose route does not pass the one it was told to run to stops at the next one of this list it reaches (docs/execution.md)."
         }
       }
     },
@@ -589,6 +635,10 @@
             "person"
           ],
           "description": "`person`: only a person may answer this gate, never a delegate the machine config declares. Left out: anyone the machine allows."
+        },
+        "preApprovable": {
+          "$ref": "#/$defs/nonEmptyString",
+          "description": "The answer, among `answers` and not among `rework`, that an approval given earlier with `ofs answer --to` gives here while the task runs to its target. Left out: the gate always stops the task (docs/execution.md)."
         },
         "ui": {
           "$ref": "#/$defs/ui",

@@ -14,6 +14,13 @@ import { decidedTarget } from "./edge-output.js";
 import { reopenUnverifiedGate } from "./gate-check.js";
 import { BlueprintIndex } from "./graph.js";
 import type { Phase, Position } from "./position.js";
+import {
+  ITERATE,
+  RUN_TO_EVENTS,
+  RUN_TO_GATE,
+  standingRunTo,
+} from "./run-to.js";
+import { checkpointsOf, reachedAt } from "./run-to-stop.js";
 import type { Store } from "./store.js";
 import { visitLimitAction } from "./visit-limit.js";
 
@@ -49,6 +56,8 @@ function leaving(
   if (reopenUnverifiedGate(walk.store, walk.taskId, gate, position))
     return undefined;
   if (phase.mode === "limit") return afterLimit(phase, gate.choice);
+  // `iterate` where the task had run as far as it was told to: the stage runs again.
+  if (phase.gate === RUN_TO_GATE && gate.choice === ITERATE) return undefined;
   // A gate the stage asked for in the middle of its work: its agent goes on after the answer.
   if (phase.mode === "requested" || !walk.graph.hasStage(phase.stage))
     return undefined;
@@ -81,9 +90,16 @@ export function onlyClosingLeft(
   const position = store.getPosition(taskId);
   let at = leaving(walk, position);
   if (at === "stopped") return true;
+  let runTo = standingRunTo(store.eventsOf(taskId, RUN_TO_EVENTS));
+  const checkpoints = checkpointsOf(factory);
   // From the innermost scope outwards: the end of a scope ends the stage that holds it.
   for (const frame of position.stack.toReversed()) {
     if (at === undefined) return false;
+    // Where the task stops because it has run as far as it was told to, a person decides.
+    if (at.to === undefined && walk.graph.hasStage(at.from)) {
+      const left = walk.graph.stage(at.from);
+      if (reachedAt(runTo, left, checkpoints) !== undefined) return false;
+    }
     const target =
       at.to ??
       (walk.graph.hasStage(at.from)
@@ -96,6 +112,7 @@ export function onlyClosingLeft(
     if (target !== "end") return false;
     if (frame.wrapperVisit === undefined) return true;
     const holder = walk.graph.stage(frame.scope);
+    runTo = runTo && { ...runTo, ended: [...runTo.ended, holder.name] };
     at = holder.gates.length > 0 ? undefined : { from: holder.name };
   }
   return false;

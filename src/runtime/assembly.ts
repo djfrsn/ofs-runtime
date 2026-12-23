@@ -1,9 +1,72 @@
 /** Dependencies loaded when the runtime assembles a validated factory. */
+import type { WorkGate } from "../exec/work.js";
+import type { ForgeFetch } from "../identity/forge.js";
+import type { Identities } from "../identity/tokens.js";
+import { machineIdentities } from "../identity/machine.js";
+import type { MachineConfig } from "../registry/config.js";
+import type { WorkTiming } from "./work-pool.js";
+
 export { factoryDefaults } from "../exec/config.js";
 export { AcpAgentDriver } from "../harness/driver.js";
 export { previousCostIn } from "../harness/turn-usage.js";
-export { machineIdentities } from "../identity/machine.js";
 export { GitWorktreeWorkspaces } from "../registry/worktrees.js";
 export { reviewPolicyFor } from "../review/policy.js";
 export { rolesReader } from "./live-roles.js";
 export { checkOnMachine } from "./machine-check.js";
+
+/** `limits.work` as the machine's config has it; `units` left out is one a core. */
+interface ConfiguredWork {
+  limits: {
+    work: {
+      units?: number | undefined;
+      size: "fixed" | "learn";
+      weights: "learn" | "declared";
+    };
+  };
+}
+
+/**
+ * The machine's work pool as a runtime hands it to its executors, loaded when it is first used:
+ * a command that assembles a factory and runs nothing (`ofs doctor`) loads none of the pool.
+ */
+function work(
+  env: NodeJS.ProcessEnv,
+  config: ConfiguredWork,
+  timing: WorkTiming = {},
+): WorkGate {
+  let loaded: WorkGate | undefined;
+  const load = async (): Promise<WorkGate> => {
+    const { machineWork } = await import("./work-gate.js");
+    const { settingsOf } = await import("./work-settings.js");
+    loaded ??= machineWork(env, settingsOf(config.limits.work), timing);
+    return loaded;
+  };
+  return {
+    enter: async (ask, signal) => (await load()).enter(ask, signal),
+    // Before the pool is loaded the first call starts loading it and reports no wait: the
+    // executor makes that call when a turn starts, long before a limit of the turn is read.
+    waitedSince(taskId, since) {
+      if (loaded !== undefined) return loaded.waitedSince(taskId, since);
+      void load().catch(() => undefined);
+      return 0;
+    },
+  };
+}
+
+/** What a factory's runtime takes from the machine itself: its identities and its work pool. */
+interface MachineParts {
+  identities: Identities;
+  work: WorkGate;
+}
+
+export function ofMachine(
+  config: MachineConfig,
+  env: NodeJS.ProcessEnv,
+  forge: ForgeFetch | undefined,
+  timing: WorkTiming | undefined,
+): MachineParts {
+  return {
+    identities: machineIdentities(config, env, forge),
+    work: work(env, config, timing),
+  };
+}

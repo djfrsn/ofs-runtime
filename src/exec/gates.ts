@@ -18,6 +18,8 @@ import {
   criteriaRefusalAt,
   proposalAnswer,
 } from "./rework-criteria.js";
+import { ITERATE, RUN_TO_GATE, targetRefusal } from "./run-to.js";
+import { behindRefusal } from "./run-to-ahead.js";
 import { TERMINAL_STATUSES, type GateRecord, type Store } from "./store.js";
 
 type GateAnswerErrorCode =
@@ -26,7 +28,15 @@ type GateAnswerErrorCode =
   | "invalid-choice"
   | "empty-answer"
   | "task-closed"
-  | "criteria-refused";
+  | "criteria-refused"
+  | "target-refused";
+
+/** Mistakes in the command, like an invalid file: no answer was refused, so none is logged. */
+const NOT_LOGGED: readonly GateAnswerErrorCode[] = [
+  "unknown-gate",
+  "criteria-refused",
+  "target-refused",
+];
 
 export class GateAnswerError extends Error {
   readonly code: GateAnswerErrorCode;
@@ -57,6 +67,8 @@ export interface GateAnswerInput {
   onCriteria?: (after: CriteriaAfter) => void;
   /** Who answers, as the event records them beside `answeredBy`. */
   actor?: Actor | undefined;
+  /** How far the task runs from this answer on: one of the `targets` the gate was opened with. */
+  to?: string;
 }
 
 /**
@@ -74,12 +86,7 @@ export function answerGate(
     return writeAnswer(store, gateId, input, answeredBy);
   } catch (error) {
     // A refused answer is still a human intervention: log it (outside the rolled-back transaction).
-    // Criteria where none may be given are a mistake in the command, like an invalid file: not logged.
-    if (
-      error instanceof GateAnswerError &&
-      error.code !== "unknown-gate" &&
-      error.code !== "criteria-refused"
-    )
+    if (error instanceof GateAnswerError && !NOT_LOGGED.includes(error.code))
       logRejection(store, gateId, input, answeredBy, error);
     throw error;
   }
@@ -190,6 +197,11 @@ function validAnswer(
   } else if (choice === undefined && text === undefined) {
     throw new GateAnswerError("empty-answer", `gate ${gateId} needs an answer`);
   }
+  if (gate.gate === RUN_TO_GATE && choice === ITERATE && text === undefined)
+    throw new GateAnswerError(
+      "empty-answer",
+      `${ITERATE} needs a note that says what to change: --text "<your note>"`,
+    );
   return approved === undefined
     ? { gate, choice, text }
     : { gate, choice, text, approved };
@@ -261,6 +273,15 @@ function writeAnswer(
     if (text !== undefined) payload.text = text;
     if (input.delegate !== undefined) payload.delegate = input.delegate;
     if (input.rule !== undefined) payload.rule = input.rule;
+    const { to } = input;
+    if (to !== undefined) {
+      const refusal =
+        targetRefusal(store, gate, { to, choice, by: answeredBy }) ??
+        behindRefusal(store, gate, { to, choice });
+      if (refusal !== undefined)
+        throw new GateAnswerError("target-refused", refusal);
+      payload.to = to;
+    }
     const after = criteriaOfAnswer(store, gate, input, approved);
     if (after !== undefined) {
       payload.criteria = after.criteria;
