@@ -95,7 +95,8 @@ and asks nothing of the network, and its answer holds no value of a variable, no
 folder of this machine ([`ui/settings.md`](ui/settings.md#what-the-server-says)).
 
 **Mode and theme** are the reader's own and are chosen on the Factory settings page: light, dark
-or the system's, and the page's own colours or those of a file given with `--theme`. The browser
+or the system's, and one of the built-in themes ([`ui/settings.md`](ui/settings.md#the-look-of-the-page)
+names each and whose palette it is) or the colours of a file given with `--theme`. The browser
 keeps both (`localStorage`), nothing of them is sent to the server, and a small script of the
 page's own origin (`/first-paint.js`, no inline script: the policy is as it was) puts them on the
 root before the first frame, so a page that is opened again never shows in other colours first.

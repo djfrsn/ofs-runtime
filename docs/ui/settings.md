@@ -54,11 +54,37 @@ it (the runner, the version, the home, the agents' programs) is still shown.
 
 ## The look of the page
 
-**Colour mode** is System, Light or Dark. **Colour theme** is a card for each: **Default**, the
-page's own colours, drawn in light and in dark; **Harbor**, which the design names and the tokens
-do not have, drawn off without colours of its own; and the theme of a file given with
+**Colour mode** is System, Light or Dark. **Colour theme** is a card for each theme, drawn small in
+its own colours, in light and in dark: **Default**, the page's own; **Harbor**, the design's second
+theme; ten palettes many editors have (the table below); and the theme of a file given with
 `ofs ui --next --theme <file.css>`, under the name its first line gives, which can be chosen only
-while the server has one. A theme sets colours only.
+while the server has one. A theme sets colours only, and every theme has a light and a dark mode.
+
+| Theme | Light, dark | Whose, and where its values were read | Licence |
+| --- | --- | --- | --- |
+| Harbor | both | this project's own, from the design's board | this project's |
+| Solarized | Solarized Light, Solarized Dark | Ethan Schoonover, `github.com/altercation/solarized` | MIT |
+| Dracula | Alucard, Dracula | Dracula Theme, `github.com/dracula/dracula-theme` and its specification | MIT |
+| Nord | Snow Storm, Polar Night | Sven Greb, `github.com/nordtheme/nord` | MIT |
+| Catppuccin | Latte, Mocha | Catppuccin, `github.com/catppuccin/palette` | MIT |
+| Tokyo Night | Tokyo Night Light, Tokyo Night | Enkia, `github.com/tokyo-night/tokyo-night-vscode-theme` | MIT |
+| Gruvbox | light, dark | Pavel Pertsev, `github.com/morhetz/gruvbox` | MIT/X11 |
+| One | One Light, One Dark | GitHub (Atom), `github.com/atom/one-light-syntax`, `one-dark-syntax` | MIT |
+| GitHub | light, dark | GitHub, the base colours of `github.com/primer/primitives` | MIT |
+| Rosé Pine | Dawn, Rosé Pine | the Rosé Pine project, `github.com/rose-pine/palette` | MIT |
+
+Each palette is a file of `app/src/styles/tokens/themes/`, with its colours by the part each plays
+here (the grounds, the text, the accent, and the hues of what failed, is done, waits and runs).
+`derive.ts` there makes every colour token from them, and `themes.css` is what it made; after a
+change, `UPDATE_THEMES=1 npx vitest run src/styles/tokens/themes` (in `app/`) writes it again, and
+a test holds the file to the palettes. The contrast rules of the default theme hold for each
+(`src/theme/pairs.ts`): where a palette's colour does not reach a pair's ratio it is made darker
+in light, or lighter in dark, with its hue kept, and the comment over each theme in `themes.css`
+lists every token that moved. A palette's quiet text and its hues read as text are what moves
+most. Where a palette lacks a hue its file says what stands in: Dracula has no blue (what runs is
+its cyan), Rosé Pine no green (what is done is its foam, what runs its pine), and Nord, Gruvbox,
+One and Tokyo Night no pink. A test also holds a chart's five series, and the four states, apart
+from each other in every theme.
 
 Both are chosen with one click and shown at once. The browser keeps them in its `localStorage`
 (`ofs-app-mode`, `ofs-app-theme`, and `ofs-app-theme-shown` for the theme shown last); nothing is
