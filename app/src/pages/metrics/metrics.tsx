@@ -10,16 +10,16 @@ import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
 import { Icon } from "../../kit/icon.tsx";
 import { Row, Stack } from "../../kit/layout.tsx";
 import { MetricNote } from "../../kit/metric.tsx";
-import { FilterPill, FilterRow } from "../../kit/metric-filter.tsx";
-import { Tabs } from "../../kit/tabs.tsx";
 import { Tooltip } from "../../kit/tooltip.tsx";
 import { useServices } from "../../shell/services.ts";
 import type { PageProps } from "../registry.ts";
 import { RANGES, useChoices, withChoice } from "./choices.ts";
-import { type Tab, TABS } from "./measures.ts";
+import { Filters, TabRow } from "./head.tsx";
+import { FIRST_TAB, isBuilt, type Tab, TABS } from "./measures.ts";
 import { Cards, Headlines, type Shown } from "./parts.tsx";
 import { PLACEHOLDER } from "./placeholder.ts";
 import { metricsQuery, type NumbersData } from "./reads.ts";
+import { SpendTabs } from "./spend-tabs.tsx";
 
 /** Beside the page's title: what the numbers are, and the design's control that arranges the cards. */
 export function Action() {
@@ -35,56 +35,6 @@ export function Action() {
         </Button>
       </Tooltip>
     </Row>
-  );
-}
-
-const noChoice = () => undefined;
-
-/** What the numbers are narrowed by, and at the end of the row the range they are of. */
-function Filters(props: { readonly workers: readonly string[] | undefined }) {
-  const { range, worker, set } = useChoices();
-  const all = [{ value: "", label: "All" }];
-  const workers = [
-    ...all,
-    ...(props.workers ?? []).map((name) => ({ value: name, label: name })),
-  ];
-  return (
-    <FilterRow
-      end={
-        <FilterPill
-          label="Range"
-          icon="clock"
-          choices={RANGES.map(({ value, label }) => ({ value, label }))}
-          value={range}
-          onChoose={(next) => {
-            const chosen = RANGES.find(({ value }) => value === next);
-            if (chosen !== undefined) set({ range: chosen.value });
-          }}
-        />
-      }
-    >
-      <FilterPill
-        label="Repo"
-        choices={all}
-        value=""
-        onChoose={noChoice}
-        notBuilt
-      />
-      <FilterPill
-        label="Automation"
-        choices={all}
-        value=""
-        onChoose={noChoice}
-        notBuilt
-      />
-      <FilterPill
-        label="Worker"
-        choices={workers}
-        value={worker}
-        onChoose={(next) => set({ worker: next })}
-        notBuilt={props.workers === undefined}
-      />
-    </FilterRow>
   );
 }
 
@@ -161,9 +111,11 @@ function TabBody(props: {
   );
 }
 
-export function Page({ factory }: PageProps) {
+/** A tab of the numbers of how the tasks ended (`/api/numbers`). */
+function NumbersTabs(props: { readonly factory: string; readonly open: Tab }) {
+  const { factory, open } = props;
   const { ask } = useServices();
-  const { tab, range, split, worker, address, set } = useChoices();
+  const { range, split, worker, address, set } = useChoices();
   const answer = useQuery({
     ...metricsQuery(ask, factory, { range, split, worker }),
     // The numbers of the range before stay in place until those of the new one are here.
@@ -188,8 +140,6 @@ export function Page({ factory }: PageProps) {
     onSplit: (next) => set({ split: next }),
     loading: known === undefined || isPlaceholderData,
   };
-  const built = TABS.filter(({ rows }) => rows !== undefined);
-  const open = built.find(({ id }) => id === tab) ?? built[0];
   return (
     <Content
       state={
@@ -198,20 +148,23 @@ export function Page({ factory }: PageProps) {
           : { kind: "ready" }
       }
     >
-      <Tabs
-        label="Kinds of measures"
-        value={open?.id ?? ""}
-        onChange={(next) => set({ tab: next === built[0]?.id ? "" : next })}
-        items={TABS.map((one) => ({
-          value: one.id,
-          label: one.label,
-          ...(one.rows === undefined
-            ? { content: null, disabled: true, hint: "Not built yet" }
-            : {
-                content: <TabBody tab={one} shown={shown} address={address} />,
-              }),
-        }))}
-      />
+      <TabRow open={open}>
+        <TabBody tab={open} shown={shown} address={address} />
+      </TabRow>
     </Content>
+  );
+}
+
+export function Page({ factory }: PageProps) {
+  const { tab } = useChoices();
+  const built = TABS.filter(isBuilt);
+  const open =
+    built.find(({ id }) => id === tab) ??
+    built.find(({ id }) => id === FIRST_TAB);
+  if (open === undefined) return null;
+  return open.spend === true ? (
+    <SpendTabs factory={factory} open={open} />
+  ) : (
+    <NumbersTabs factory={factory} open={open} />
   );
 }

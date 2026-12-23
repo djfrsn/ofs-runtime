@@ -14,6 +14,7 @@ import { routes as inboxRoutes } from "./api/inbox.js";
 import { routes as factoryRoutes } from "./api/factory.js";
 import { routes as numbersRoutes } from "./api/numbers.js";
 import { routes as measureRoutes } from "./api/measure.js";
+import { routes as spendRoutes } from "./api/spend.js";
 import { routes as improveRoutes } from "./api/improve.js";
 import { routes as frameRoutes } from "./api/frame.js";
 import { routes as doctorRoutes } from "./api/doctor.js";
@@ -56,6 +57,7 @@ const ROUTES: readonly Route[] = [
   ...factoryRoutes,
   ...numbersRoutes,
   ...measureRoutes,
+  ...spendRoutes,
   ...improveRoutes,
   ...frameRoutes,
   ...doctorRoutes,

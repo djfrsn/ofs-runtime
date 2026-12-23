@@ -73,7 +73,10 @@ test.each(STATES)(
 );
 
 test("no state of the workbench is missing from the test above", () => {
-  expect(STATES.map(([state]) => state)).toEqual([...BENCH.keys()]);
+  // The states of the Spend and the Efficiency tabs are in `spend.test.tsx`.
+  expect(STATES.map(([state]) => state)).toEqual(
+    [...BENCH.keys()].filter((state) => !/^(?:spend|efficiency)/.test(state)),
+  );
 });
 
 test("the cards are the board's, in its order", async () => {
@@ -110,8 +113,8 @@ test("the cards are the board's, in its order", async () => {
         tab.getAttribute("aria-disabled") === "true",
       ]),
   ).toEqual([
-    ["Spend: Not built yet", true],
-    ["Efficiency: Not built yet", true],
+    ["Spend", false],
+    ["Efficiency", false],
     ["Scorers: Not built yet", true],
     ["Autonomy: Not built yet", true],
     ["Reliability", false],
