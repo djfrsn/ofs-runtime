@@ -19,6 +19,8 @@ export function Choices(props: {
   /** What is chosen: the accessible name of the group. */
   readonly label: string;
   readonly look: "segments" | "chips";
+  /** With `segments`: `tall` at the end of a setting's row. */
+  readonly size?: "tall";
   readonly items: readonly Choice[];
   readonly value: string;
   readonly onChange: (value: string) => void;
@@ -30,6 +32,7 @@ export function Choices(props: {
       aria-label={label}
       className="ofs-choices"
       data-look={look}
+      data-size={props.size}
     >
       {items.map(({ value: id, label: text, count, notBuilt = false }) => {
         const button = (

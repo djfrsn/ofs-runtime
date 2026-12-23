@@ -3,7 +3,8 @@
 Each factory has one append-only event log, in its state store
 (`$OFS_HOME/factories/<id>/state.db`, table `events`). It is the source of
 truth of every run. The other tables are caches of it, written in the same
-transaction. Types: [`src/exec/events.ts`](../src/exec/events.ts), which joins the payloads of each area.
+transaction. Types: [`src/exec/events.ts`](../src/exec/events.ts), which joins the payloads of each area
+from [`src/exec/events/`](../src/exec/events) and a few feature modules.
 This log is private to the runtime; a plugin or any other outside reader gets the [published events](published-events.md).
 
 ## Guarantees
@@ -161,9 +162,14 @@ the message:
 | `edge.rejected` | `scope`, `from`, `attempt`, `reason`, `options` | the worker's edge answer was not a valid index |
 
 `kickback` is true when a human answered a gate of `from` in this visit
-(`afterGates` lists them) and `to` was visited before, or one of those answers
-is declared as a rework by its gate (`x-ofs.rework`,
-[execution.md](execution.md#gates)): a human sent the work back.
+(`afterGates` lists them) and `to` is a stage the task entered no later than
+`from`, or one of those answers is declared as a rework by its gate
+(`x-ofs.rework`, [execution.md](execution.md#gates)): a human sent the work
+back to be done again. An edge to a stage first entered after `from` is the
+next step taken once more (a failed landing tried again) and is not marked.
+A log written by runtime 0.2.8 or an earlier one marks that edge too, since
+back was then any stage the task had been in (D-real-data-faults-1); it is read
+as it is.
 
 `how` says who decided: `code` (the only edge), `model` (the scope worker chose
 `choice` of `options`), or `output` (a condition on a stage's output or on the
@@ -691,3 +697,15 @@ task, and the event log is per task. The record holds the pattern's task and eve
 excerpts the session saw, each change, the cost and the `ofs bench` commands. These files stay
 on the machine; the commit the runtime makes carries ids only. Fields and states:
 [`improve.md`](improve.md#records).
+
+## Messages to a running task
+
+A person's words to a worker of a task that has not ended (`ofs say`, [`cli.md`](cli.md#writing-to-a-running-task)).
+What the runtime does with them is in [`execution.md`](execution.md#a-persons-message-to-a-running-task).
+
+| Type | Payload |
+| --- | --- |
+| `message.sent` | `to` (the worker), `sessionKey` (the conversation it had, or would have next, when the message was sent), `text` (the exact words), `by`, `channel`, `interactive?` (whether a terminal was attached), `actor?` (who sent it, as under [Who caused an event](#who-caused-an-event)). The event's `id` names the message |
+| `message.delivered` | `messages` (the ids of the `message.sent` events, in the order the prompt held them), `sessionKey` (the conversation that got them). Written with the `turn.completed` of the turn whose prompt carried them, in the same commit: a turn that did not complete delivered nothing |
+
+A `message.sent` that no `message.delivered` names still waits, or its task ended first.

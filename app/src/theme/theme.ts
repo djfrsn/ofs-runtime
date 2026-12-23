@@ -1,7 +1,8 @@
 /**
- * The theme is `data-theme` on the root: `default`, the values of the token files, or `custom`,
- * the person's own file (`ofs ui --next --theme`), which the server checks and serves at
- * `/theme.css`. A theme sets colours only (docs/design/language.md).
+ * The theme is `data-theme` on the root: `default`, the values of the token files; another of the
+ * built-in themes, each a rule of `styles/tokens/themes.css`; or `custom`, the person's own file
+ * (`ofs ui --next --theme`), which the server checks and serves at `/theme.css`. A theme sets
+ * colours only (docs/design/language.md).
  *
  * Which one is shown: the one the reader chose on the Settings page, which this browser
  * remembers, when the server still has it; else the one the server names. The browser also keeps
@@ -15,7 +16,36 @@ import "../no-eval.ts";
 import { z } from "zod";
 import type { OpenStorage } from "./mode.ts";
 
-export const THEME_IDS = ["default", "custom"] as const;
+/**
+ * The themes the page has by itself, in the order they are offered: the default, the design's
+ * second one, and palettes many editors have (`styles/tokens/themes/` names the source of each).
+ */
+export const BUILT_IN_THEMES = [
+  { id: "default", name: "Default", note: "Quiet greys, black accent" },
+  { id: "harbor", name: "Harbor", note: "Blue-grey surfaces, blue accent" },
+  { id: "solarized", name: "Solarized", note: "Solarized Light and Dark" },
+  { id: "dracula", name: "Dracula", note: "Alucard in light" },
+  { id: "nord", name: "Nord", note: "Snow Storm and Polar Night" },
+  {
+    id: "catppuccin",
+    name: "Catppuccin",
+    note: "Latte in light, Mocha in dark",
+  },
+  {
+    id: "tokyo-night",
+    name: "Tokyo Night",
+    note: "Tokyo Night Light in light",
+  },
+  { id: "gruvbox", name: "Gruvbox", note: "Gruvbox Light and Dark" },
+  { id: "one", name: "One", note: "One Light and One Dark" },
+  { id: "github", name: "GitHub", note: "GitHub Light and Dark" },
+  { id: "rose-pine", name: "Rosé Pine", note: "Dawn in light" },
+] as const;
+
+export const THEME_IDS = [
+  ...BUILT_IN_THEMES.map(({ id }) => id),
+  "custom",
+] as const;
 
 export type ThemeId = (typeof THEME_IDS)[number];
 
@@ -73,9 +103,11 @@ export function themeToShow(
   served: ServedThemes,
   chosen: ThemeId | undefined,
 ): ThemeId {
-  if (chosen === "default") return chosen;
-  if (chosen === "custom" && served.custom !== undefined) return chosen;
-  return served.default;
+  if (chosen === undefined) return served.default;
+  // A built-in theme is always there; the person's file only while the server has it.
+  return chosen === "custom" && served.custom === undefined
+    ? served.default
+    : chosen;
 }
 
 /** Puts `theme` on the root, and keeps it for the first frame of the next time. */

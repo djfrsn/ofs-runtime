@@ -34,8 +34,8 @@
   border-width: 0;
 
   --kit-fill: var(--ofs-surface-ink);
-  --kit-fill-hover: var(--ofs-ink-800);
-  --kit-fill-pressed: var(--ofs-ink-700);
+  --kit-fill-hover: var(--ofs-surface-ink-hover);
+  --kit-fill-pressed: var(--ofs-surface-ink-pressed);
   --kit-text: var(--ofs-ink-inverse);
   --kit-text-hover: var(--ofs-ink-inverse);
 }
@@ -70,6 +70,13 @@
 
 .kit-button[data-size="small"] {
   min-height: var(--ofs-size-button-small);
+  padding: 0 var(--ofs-space-3);
+  font: var(--ofs-text-label);
+}
+
+/* At the end of a setting's row: as high as `row`, with the ends of `small`. */
+.kit-button[data-size="setting"] {
+  min-height: var(--ofs-size-icon-button);
   padding: 0 var(--ofs-space-3);
   font: var(--ofs-text-label);
 }

@@ -15,13 +15,15 @@
 .ofs-theme {
   display: flex;
   min-width: 0;
+  min-height: var(--ofs-size-theme-card-height);
+  box-sizing: border-box;
   flex: 1 1 var(--ofs-size-theme-card);
   flex-direction: column;
   padding: var(--ofs-pad-theme-card);
   border: var(--ofs-border-width) solid var(--ofs-line-hairline);
   border-radius: var(--ofs-radius-lg);
   background: var(--ofs-surface-card);
-  gap: var(--ofs-space-2);
+  gap: var(--ofs-size-theme-words-over);
 }
 
 .ofs-theme:not([data-off="true"]) {
@@ -112,7 +114,29 @@
   background: var(--ofs-theme-own-surface-ink);
 }
 
-/* A theme with no drawing: a file of the person's, or one that is not made yet. */
+/*
+ * A half that shows another built-in theme: that theme's rule (`styles/tokens/themes.css`) sets
+ * the colour tokens on the half itself, by its `data-theme`, and the drawing takes those.
+ */
+.ofs-theme-half[data-theme] {
+  background: var(--ofs-surface-sidebar);
+}
+
+.ofs-theme-half[data-theme] .ofs-theme-sample {
+  border-color: var(--ofs-line-hairline);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-900);
+}
+
+.ofs-theme-half[data-theme] .ofs-theme-bar {
+  background: var(--ofs-line-hairline);
+}
+
+.ofs-theme-half[data-theme] .ofs-theme-pill {
+  background: var(--ofs-surface-ink);
+}
+
+/* A theme with no drawing: a file of the person's. */
 .ofs-theme-preview[data-look="file"] {
   align-items: center;
   justify-content: center;

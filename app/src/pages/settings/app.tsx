@@ -24,6 +24,7 @@ import {
   rememberedMode,
 } from "../../theme/mode.ts";
 import {
+  BUILT_IN_THEMES,
   chooseTheme,
   rememberedTheme,
   type ServedThemes,
@@ -64,19 +65,12 @@ const NO_FILE = "The server was started without a theme file";
 
 function cardsOf(served: ServedThemes): ThemeCard[] {
   return [
-    {
-      id: "default",
-      name: "Default",
-      note: "Quiet greys, black accent",
-      preview: "own",
-    },
-    {
-      id: "harbor",
-      name: "Harbor",
-      note: "Blue-grey surfaces, blue accent",
-      preview: { file: "Not made yet" },
-      off: "Not built yet",
-    },
+    ...BUILT_IN_THEMES.map(({ id, name, note }) => ({
+      id,
+      name,
+      note,
+      preview: id === "default" ? ("own" as const) : { theme: id },
+    })),
     served.custom === undefined
       ? {
           id: "custom",
@@ -136,6 +130,7 @@ function Appearance() {
         <Choices
           label="Colour mode"
           look="segments"
+          size="tall"
           items={MODES.map((value) => ({ value, label: MODE_LABELS[value] }))}
           value={mode}
           onChange={(value) => {
@@ -173,6 +168,7 @@ const Tour = () => (
       under="Five steps over the blueprint canvas."
     >
       <Off
+        size="setting"
         text="Replay blueprint tour"
         about="shows the tour of the Blueprint page again"
       />
@@ -198,6 +194,7 @@ function About({ doctor }: Shown) {
       <SettingBlock>
         <span>
           <Off
+            size="setting"
             text="Check for updates"
             look="ghost"
             about="looks for a newer version of the runtime"

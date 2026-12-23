@@ -7,7 +7,8 @@
  * reports are read, and the session and the process are closed again. No prompt is sent, so
  * nothing is spent.
  */
-import { mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { mkdtempSync, realpathSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { SessionConfigOption } from "@agentclientprotocol/sdk";
@@ -165,7 +166,33 @@ export async function listAdapterModels(
     }
   } finally {
     await agent?.close();
-    rmSync(cwd, { recursive: true, force: true });
+    await removeSessionFolder(cwd);
+  }
+}
+
+/**
+ * Removes the session's temporary folder once the agent has been closed. `close()` has waited for
+ * the agent's exit, and that is not yet the folder being free: Windows reports a process as ended
+ * a moment before it lets go of the folder the process stood in, a process the agent started may
+ * still stand there (on Windows `close()` reaches the agent alone), and an agent that outlived
+ * every signal still does. Nothing says when the folder is free, so it is asked again: `rm` tries
+ * once more, each time 100 ms later than the last, on exactly the errors a held folder gives
+ * (`EBUSY`, `EPERM`, `ENOTEMPTY`), for about two seconds in all.
+ *
+ * A folder that is still held then is left to the system's own clearing of its temporary
+ * directory. It never throws: the folder is working data, and failing to remove it must not
+ * replace what the agent answered, or the error it gave, with one about a folder.
+ */
+async function removeSessionFolder(path: string): Promise<void> {
+  try {
+    await rm(path, {
+      recursive: true,
+      force: true,
+      maxRetries: 6,
+      retryDelay: 100,
+    });
+  } catch {
+    // Left where it is, as said above.
   }
 }
 

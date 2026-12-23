@@ -69,7 +69,7 @@ const Bars = () => (
 );
 
 /** The mark has one place, whatever its form. Two of the forms are the kit's own for a row. */
-function Mark({ mark }: { readonly mark: RowMark }) {
+export function RowStateMark({ mark }: { readonly mark: RowMark }) {
   if (mark === "waiting") return <StateMark state="warn" row />;
   if (mark === "failed") return <StateMark state="fail" row />;
   return (
@@ -110,7 +110,7 @@ const RowLink = (props: { readonly row: LongRow; readonly now: string }) => {
   const { cost, at } = props.row;
   return (
     <a className="ofs-long-link" href={addressOf(to)} data-mark={mark}>
-      <Mark mark={mark} />
+      <RowStateMark mark={mark} />
       <span className="ofs-long-text" title={title ?? text}>
         {text}
         <span className="kit-spoken">, {state}</span>

@@ -12,7 +12,13 @@ import { readAddress } from "../../shell/address.ts";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { FACTORY } from "./seed.ts";
-import { bodyOf, ruleText, sessionText, workerAddress } from "./words.ts";
+import {
+  bodyOf,
+  costOf,
+  ruleText,
+  sessionText,
+  workerAddress,
+} from "./words.ts";
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
@@ -274,4 +280,44 @@ test("the words: a rule, a session, the body of a file", () => {
   ).toBe("Differs by stage");
   expect(bodyOf("---\na: b\n---\n\nText\n")).toBe("Text");
   expect(bodyOf("No head\n")).toBe("No head");
+});
+
+/** The last cell of a worker's row in the list: its words, and what they are of. */
+function cost(worker: string) {
+  const row = within(screen.getByRole("table"))
+    .getAllByRole("row")
+    .find((one) => one.textContent.startsWith(worker));
+  const cell = row?.querySelector("td:last-child span[title]");
+  return [cell?.textContent, cell?.getAttribute("title")];
+}
+
+test("the cost of a worker's tasks says one true thing: no median without a cost, a lower bound where turns report none", async () => {
+  await open("worker-no-cost");
+  // Twelve tasks ended and none was completed with a cost: no "Median" over "No data".
+  const none = card("Scorer results").textContent;
+  expect(none).toContain(
+    "CostNo dataNone of 12 tasks in 30 days was completed with a reported cost",
+  );
+  expect(none).not.toContain("Median");
+  cleanup();
+  await open("worker-warned");
+  expect(card("Scorer results").textContent).toContain(
+    "Cost≥ $0.42per taskMedian, 96 tasks in 30 days. A lower bound: some turns report no cost",
+  );
+  cleanup();
+  await open("list");
+  expect(cost("triage")).toEqual([
+    "No data",
+    "None of 12 tasks in 30 days was completed with a reported cost",
+  ]);
+  expect(cost("reviewer")).toEqual([
+    "≥ $0.42",
+    "Median, 96 tasks in 30 days. A lower bound: some turns report no cost",
+  ]);
+  // The median is of the tasks behind it, and says so where others ended without one.
+  expect(cost("planner")).toEqual([
+    "$0.37",
+    "Median, 38 of 41 tasks in 30 days",
+  ]);
+  expect(costOf(undefined)).toEqual({ note: "No task in 30 days" });
 });

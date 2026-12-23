@@ -222,6 +222,7 @@ All of these runs were on macOS. The table says what was run, not what should wo
 | `ofs gates` | The open gates of every factory (`ofs inbox` is its older name). |
 | `ofs answer <gate> [choice]` | Answers a gate. Human only. |
 | `ofs gate note <gate> --text "..."` | Says on an open gate who is looking at it and what they are doing. It answers nothing and stops nobody from answering. |
+| `ofs say <task> "..."` | Writes to an agent of a running task. It gets your words with its next prompt; a turn that runs now ends first. Human only. |
 | `ofs tasks`, `show <task>`, `log <task>` | What is running, a task's state, and its full event log. |
 | `ofs verify <task>`, `verify --all` | Rebuilds a task from its events and reports where the state rows the runtime reads no longer agree with them. Reads only. |
 | `ofs cancel`, `retry`, `resume`, `clean` | Stop a task (human only), retry a failed one (human only), continue one, remove finished worktrees. |
@@ -239,8 +240,8 @@ find the factory that drives that repository. Full reference: [`docs/cli.md`](do
 ## Use it from Claude Code (MCP plugin)
 
 The plugin lets the Claude Code session you are working in hand work to your factory and check
-on it. It can start tasks and read tasks, gates and logs. It cannot answer a gate, cancel, retry
-or resolve: those stay with you.
+on it. It can start tasks and read tasks, gates and logs. It cannot answer a gate, cancel, retry,
+resolve or write to a running task: those stay with you.
 
 ```sh
 claude plugin marketplace add gigabrain-os/ofs-runtime

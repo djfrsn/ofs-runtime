@@ -30,7 +30,7 @@ import {
 } from "./reads.ts";
 import {
   chipsOf,
-  costText,
+  costOf,
   countsOf,
   drivesTask,
   groupOf,
@@ -82,7 +82,7 @@ function rowOf(
 ): PlainRow {
   const chips = chipsOf(worker, map);
   const group = groupOf(worker.id, numbers);
-  const cost = costText(group?.cost.median.value);
+  const cost = costOf(group);
   return {
     id: worker.id,
     cells: [
@@ -108,11 +108,13 @@ function rowOf(
         group.tasks
       ),
       <PlainOff key="quality" about={`Quality of ${worker.id}`} />,
-      cost === undefined ? (
-        <PlainQuiet key="cost" text="No data" />
+      cost.text === undefined ? (
+        <span key="cost" title={cost.note}>
+          <PlainQuiet text="No data" />
+        </span>
       ) : (
-        <span key="cost" title="The median cost of a task, as reported">
-          {cost}
+        <span key="cost" title={cost.note}>
+          {cost.text}
         </span>
       ),
     ],
@@ -136,7 +138,7 @@ const Facts = ({ workers }: { readonly workers: readonly WorkerData[] }) => {
 };
 
 const StageOrWorker = () => (
-  <Section title="Stage or worker?" look="list">
+  <Section title="Stage or worker?" look="list" inset="even">
     <Explain>
       <ExplainCard
         icon="blueprint"
@@ -187,7 +189,7 @@ export function ListPage(props: {
   // The numbers are beside the point of the page: without them the columns say "No data".
   const { data: numbers } = useQuery(numbersQuery(ask, factory));
   const head = (
-    <PageHead title={props.title} about={ABOUT} action={<NewWorker />} />
+    <PageHead title={props.title} about={ABOUT} lead action={<NewWorker />} />
   );
   if (known === undefined && isError)
     return (
@@ -207,7 +209,7 @@ export function ListPage(props: {
       ? ({ kind: "stale", lastGood: new Date(dataUpdatedAt) } as const)
       : ({ kind: "ready" } as const);
   return (
-    <Stack gap="snug">
+    <Stack gap="medium">
       {head}
       <Content state={state}>
         <Stack gap="large">

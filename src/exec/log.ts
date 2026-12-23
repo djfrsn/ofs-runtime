@@ -9,6 +9,7 @@ import { effortText } from "./effort.js";
 import { describeGateNoteEvent } from "./gate-note.js";
 import { describeHoldEvent } from "./hold-log.js";
 import { describePostReviewEvent } from "../review/post-log.js";
+import { describeMessageEvent } from "./message-log.js";
 import { resolvedLogText } from "./resolution.js";
 import { describeStepEvent, quote, stepDurationSuffix } from "./finally-log.js";
 import type { Store } from "./store.js";
@@ -52,11 +53,6 @@ const RUNTIME_ONLY = new Set([
   "session.configured",
 ]);
 
-/** The prefix of a session key that names its task (`<taskId>:`). */
-function sessionKeyPrefix(taskId: string): string {
-  return `${taskId}:`;
-}
-
 /** Human-readable rendering, one line per event, indented by scope depth. */
 export function renderLogText(
   events: readonly OfsEvent[],
@@ -67,7 +63,8 @@ export function renderLogText(
   for (const event of events) {
     if (event.type === "scope.left") depth = Math.max(0, depth - 1);
     if (options.deterministic && RUNTIME_ONLY.has(event.type)) continue;
-    const text = describe(event, sessionKeyPrefix(event.taskId));
+    // The second argument is the prefix of a session key that names its task.
+    const text = describe(event, `${event.taskId}:`);
     if (text === undefined) continue;
     const prefix = options.deterministic ? "" : `${event.time} #${event.seq} `;
     const cost = options.deterministic
@@ -434,6 +431,7 @@ const DESCRIBERS = [
   describePostReviewEvent,
   describeProofEvent,
   describeSessionConfigured,
+  describeMessageEvent,
 ];
 
 const targetText = (t: { kind: string; name?: string }): string =>

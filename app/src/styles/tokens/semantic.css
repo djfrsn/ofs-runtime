@@ -19,6 +19,14 @@
   --ofs-surface-active: light-dark(var(--ofs-grey-110), var(--ofs-night-90));
   --ofs-surface-muted: light-dark(var(--ofs-grey-40), var(--ofs-night-50));
   --ofs-surface-ink: light-dark(var(--ofs-grey-1000), var(--ofs-night-950));
+  --ofs-surface-ink-hover: light-dark(
+    var(--ofs-grey-900),
+    var(--ofs-night-900)
+  );
+  --ofs-surface-ink-pressed: light-dark(
+    var(--ofs-grey-800),
+    var(--ofs-night-800)
+  );
   --ofs-surface-wizard-blue: light-dark(
     var(--ofs-blue-30),
     var(--ofs-blue-940)

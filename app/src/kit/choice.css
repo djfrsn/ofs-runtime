@@ -47,11 +47,6 @@
   font: var(--ofs-text-label);
 }
 
-.kit-switch-word {
-  color: var(--ofs-ink-500);
-  font: var(--ofs-text-secondary);
-}
-
 .kit-check,
 .kit-radio,
 .kit-switch {
@@ -73,11 +68,14 @@
   border-radius: var(--ofs-radius-pill);
 }
 
+/* The switch has no edge: its track is grey when off and green when on, and its knob is white. */
 .kit-switch {
   width: var(--ofs-size-switch);
   height: var(--ofs-size-switch-height);
   padding: 0 var(--ofs-size-switch-gap);
+  border: 0;
   border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-surface-switch-off);
   justify-items: start;
 }
 
@@ -105,17 +103,19 @@
   width: var(--ofs-size-switch-knob);
   height: var(--ofs-size-switch-knob);
   border-radius: var(--ofs-radius-pill);
-  background: var(--ofs-ink-300);
+  background: var(--ofs-surface-switch-knob);
+  box-shadow: var(--ofs-shadow-switch-knob);
   content: "";
-  transition:
-    translate var(--ofs-duration-hover) var(--ofs-ease),
-    background-color var(--ofs-duration-hover) var(--ofs-ease);
+  transition: translate var(--ofs-duration-hover) var(--ofs-ease);
 }
 
-.kit-check:checked,
-.kit-switch:checked {
+.kit-check:checked {
   border-color: var(--ofs-surface-ink);
   background: var(--ofs-surface-ink);
+}
+
+.kit-switch:checked {
+  background: var(--ofs-status-ok);
 }
 
 .kit-radio:checked {
@@ -129,39 +129,51 @@
 
 /* The way is the length of the track less its height: the knob ends as far from its end. */
 .kit-switch:checked::before {
-  background: var(--ofs-ink-inverse);
   translate: calc(var(--ofs-size-switch) - var(--ofs-size-switch-height));
 }
 
+/* Under the pointer and pressed, the track is a step darker; the knob stays. */
+.kit-choice:is(:hover, [data-force="hover"] *) .kit-switch:not(:disabled) {
+  filter: brightness(var(--ofs-fade-switch-hover));
+}
+
+.kit-choice:is(:active, [data-force="pressed"] *) .kit-switch:not(:disabled) {
+  filter: brightness(var(--ofs-fade-switch-pressed));
+}
+
 :is(.kit-choice, .kit-card):is(:hover, [data-force="hover"] *)
-  :is(.kit-check, .kit-radio, .kit-switch):not(:disabled, :checked) {
+  :is(.kit-check, .kit-radio):not(:disabled, :checked) {
   background: var(--ofs-surface-hover);
 }
 
 :is(.kit-choice, .kit-card):is(:hover, [data-force="hover"] *)
-  :is(.kit-check, .kit-switch):checked:not(:disabled) {
-  background: var(--ofs-ink-800);
+  .kit-check:checked:not(:disabled) {
+  background: var(--ofs-surface-ink-hover);
 }
 
 :is(.kit-choice, .kit-card):is(:active, [data-force="pressed"] *)
-  :is(.kit-check, .kit-radio, .kit-switch):not(:disabled, :checked) {
+  :is(.kit-check, .kit-radio):not(:disabled, :checked) {
   background: var(--ofs-surface-active);
   transition: none;
 }
 
 :is(.kit-choice, .kit-card):is(:active, [data-force="pressed"] *)
-  :is(.kit-check, .kit-switch):checked:not(:disabled) {
-  background: var(--ofs-ink-700);
+  .kit-check:checked:not(:disabled) {
+  background: var(--ofs-surface-ink-pressed);
   transition: none;
 }
 
-:is(.kit-check, .kit-radio, .kit-switch):disabled {
+:is(.kit-check, .kit-radio):disabled {
   border-color: var(--ofs-ink-disabled);
   background: var(--ofs-surface-muted);
 }
 
-:is(.kit-check, .kit-radio, .kit-switch):disabled::before {
+:is(.kit-check, .kit-radio):disabled::before {
   background: var(--ofs-ink-disabled);
+}
+
+.kit-switch:disabled {
+  opacity: var(--ofs-fade-switch-off);
 }
 
 /* A card. Its heavier edge when it is chosen is drawn over the first one, so nothing inside moves. */

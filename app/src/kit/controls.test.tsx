@@ -122,18 +122,14 @@ function Turns() {
   return <Switch label="Notify me" checked={on} onChange={() => setOn(!on)} />;
 }
 
-/** The word that is shown beside the switch. */
-const word = () =>
-  document.querySelector('.kit-swap > [aria-hidden="false"]')?.textContent;
-
-test("a switch says its state in a word, and is turned", () => {
+test("a switch is turned by its label, and says its state itself", () => {
   render(<Turns />);
   const control = screen.getByRole<HTMLInputElement>("switch", {
     name: "Notify me",
   });
-  expect([control.checked, word()]).toEqual([false, "Off"]);
+  expect(control.checked).toBe(false);
   fireEvent.click(screen.getByText("Notify me"));
-  expect([control.checked, word()]).toEqual([true, "On"]);
+  expect(control.checked).toBe(true);
 });
 
 test("a checkbox is ticked by its label", () => {
