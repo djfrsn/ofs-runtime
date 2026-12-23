@@ -182,7 +182,11 @@ describe("what the work pool learns", () => {
       size: "learn",
       weights: "declared",
     };
-    const pool = open(home, quick, learn);
+    // The pool's clock is the test's: how full the pool was beside a run is read from when
+    // runs were granted and ended, and on a slow machine the real milliseconds between two
+    // grants are as long as the time the commands here run beside each other.
+    let now = Date.now();
+    const pool = open(home, { pollMs: 5, now: () => now }, learn);
     // A machine with 4 real cores: a run takes its best time times the crowding past 4.
     const runAt = async (): Promise<void> => {
       const size = readWorkPool({ OFS_HOME: home }).size;
@@ -191,9 +195,10 @@ describe("what the work pool learns", () => {
       );
       const wallMs =
         2000 * Math.max(1, size / 4) * (1 + 0.05 * Math.max(0, size - 4));
-      // They run beside each other for a while, as real commands do.
-      await new Promise((r) => setTimeout(r, 30));
+      // They run beside each other for all of their time, and end together.
+      now += wallMs;
       for (const h of held) h.done({ wallMs, cpuMs: 2000, exitCode: 0 });
+      now += 1000;
     };
     // A first round alone, so the command's best time is known.
     (await pool.enter(ask("job", 1))).done({
@@ -201,6 +206,7 @@ describe("what the work pool learns", () => {
       cpuMs: 2000,
       exitCode: 0,
     });
+    now += 1000;
     for (let round = 0; round < 40; round += 1) await runAt();
     pool.close();
     const status = readWorkPool({ OFS_HOME: home });
