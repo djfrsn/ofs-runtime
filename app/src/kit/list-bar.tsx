@@ -1,0 +1,166 @@
+/**
+ * The bar over a long list: its search, what narrows it, how it is ordered, and the ways to look at
+ * it. And the buttons that stand beside the title of the page it is on.
+ */
+import type { ReactNode } from "react";
+import { Icon, type IconName } from "./icon.tsx";
+import "./list-bar.css";
+import { Menu, type MenuChoice } from "./menu.tsx";
+import { Tooltip } from "./tooltip.tsx";
+
+/**
+ * Its parts in one line, which wraps when they do not fit. What is at its `end` stands at the far
+ * side, and between the two is room for a `note`, which moves nothing when it comes or goes.
+ */
+export function ListBar(props: {
+  readonly children: ReactNode;
+  /** Said in passing about the list, and read out when it changes. */
+  readonly note?: string;
+  readonly end?: ReactNode;
+}) {
+  return (
+    <div className="ofs-list-bar">
+      {props.children}
+      <span className="ofs-list-bar-note" role="status">
+        {props.note}
+      </span>
+      {props.end}
+    </div>
+  );
+}
+
+/** A text the list is searched for, as it is typed. Its label is its name and its placeholder. */
+export function SearchField(props: {
+  readonly label: string;
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+}) {
+  const { label, value, onChange } = props;
+  return (
+    <label className="kit-ringed ofs-search">
+      <Icon name="search" />
+      <input
+        type="search"
+        className="ofs-search-input"
+        aria-label={label}
+        placeholder={label}
+        value={value}
+        onChange={(event) => onChange(event.currentTarget.value)}
+      />
+    </label>
+  );
+}
+
+/**
+ * One of a few values the list is narrowed or ordered by, behind a button that names what it is and
+ * says the value it has now. One that is `notBuilt` is off, and its tooltip says so.
+ */
+export function FilterMenu(props: {
+  /** What is chosen: "Stage". */
+  readonly label: string;
+  readonly choices: readonly MenuChoice[];
+  readonly value: string;
+  readonly onChoose: (value: string) => void;
+  readonly notBuilt?: boolean;
+}) {
+  const { label, choices, value, onChoose, notBuilt = false } = props;
+  const chosen = choices.find((choice) => choice.value === value);
+  const words = (
+    <>
+      <span className="ofs-filter-name">{label}</span>
+      <span className="ofs-filter-value">{chosen?.label ?? value}</span>
+      <Icon name="open" />
+    </>
+  );
+  if (notBuilt)
+    return (
+      <Tooltip text="Not built yet">
+        <button type="button" className="ofs-filter-button" aria-disabled>
+          {words}
+        </button>
+      </Tooltip>
+    );
+  return (
+    <Menu
+      label={label}
+      choices={choices}
+      value={value}
+      onChoose={onChoose}
+      trigger={
+        <button type="button" className="ofs-filter-button">
+          {words}
+        </button>
+      }
+    />
+  );
+}
+
+interface Segment {
+  readonly value: string;
+  readonly label: string;
+  readonly icon: IconName;
+  /** The control room cannot show the list this way yet. */
+  readonly notBuilt?: boolean;
+}
+
+/** The ways to look at one list, side by side; the one it is shown in is pressed. */
+export function Segments(props: {
+  /** What is chosen: "View". */
+  readonly label: string;
+  readonly items: readonly Segment[];
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+}) {
+  const { label, items, value, onChange } = props;
+  return (
+    <div role="group" aria-label={label} className="ofs-segments">
+      {items.map(({ value: id, label: text, icon, notBuilt = false }) => {
+        const button = (
+          <button
+            key={id}
+            type="button"
+            className="ofs-segment"
+            aria-pressed={id === value}
+            aria-disabled={notBuilt || undefined}
+            onClick={() => {
+              if (!notBuilt) onChange(id);
+            }}
+          >
+            <Icon name={icon} />
+            {text}
+          </button>
+        );
+        return notBuilt ? (
+          <Tooltip key={id} text="Not built yet">
+            {button}
+          </Tooltip>
+        ) : (
+          button
+        );
+      })}
+    </div>
+  );
+}
+
+/** The buttons beside the title of a page with a list, the main one last. */
+export const PageActions = (props: { readonly children: ReactNode }) => (
+  <div className="ofs-page-actions">{props.children}</div>
+);
+
+/**
+ * A page that is one long list: the tabs by state under the page's title, the bar under them where
+ * there is one, and the list. The distances between them are the page's, not those of a stack.
+ */
+export const ListPage = (props: {
+  readonly tabs: ReactNode;
+  readonly bar?: ReactNode;
+  readonly children: ReactNode;
+}) => (
+  <div className="ofs-list-page">
+    {props.tabs}
+    {props.bar !== undefined && (
+      <div className="ofs-list-page-bar">{props.bar}</div>
+    )}
+    <div className="ofs-list-page-rows">{props.children}</div>
+  </div>
+);

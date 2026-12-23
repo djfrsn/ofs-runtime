@@ -1,0 +1,152 @@
+@import "./kit.css";
+
+/* The fill of a row reaches past what stands over the list, so that its mark stands level with it. */
+.ofs-long {
+  position: relative;
+  padding: 0;
+  margin: 0 calc(-1 * var(--ofs-size-long-row-reach));
+  list-style: none;
+}
+
+.ofs-long-one {
+  position: absolute;
+  width: 100%;
+  inset: 0 auto auto 0;
+}
+
+.ofs-long-link {
+  display: flex;
+  box-sizing: border-box;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: var(--ofs-space-3);
+  border-radius: var(--ofs-radius-lg);
+  color: var(--ofs-ink-note);
+  cursor: pointer;
+  font: var(--ofs-text-micro);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-space-3);
+  text-decoration: none;
+  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+/* What waits on a person is seen before it is read. */
+.ofs-long-link[data-mark="waiting"] {
+  background: var(--ofs-status-warn-row);
+}
+
+.ofs-long-text {
+  overflow: hidden;
+  min-width: 0;
+  flex: 1 1 var(--ofs-size-long-name);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-body);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-long-mark[data-mark="queued"],
+.ofs-long-mark[data-mark="ended"] {
+  color: var(--ofs-ink-400);
+}
+
+.ofs-long-mark[data-mark="queued"] > .kit-icon {
+  stroke-width: var(--ofs-size-icon-line-fine);
+}
+
+.ofs-long-mark[data-mark="done"] {
+  color: var(--ofs-status-ok);
+}
+
+.ofs-long-mark:is([data-mark="done"], [data-mark="ended"]) > .kit-icon {
+  stroke-width: var(--ofs-size-icon-line-bold);
+}
+
+.ofs-long-play {
+  width: var(--ofs-size-long-play);
+  height: var(--ofs-size-long-play);
+  fill: var(--ofs-status-run);
+}
+
+.ofs-long-bars {
+  width: var(--ofs-size-mark);
+  height: var(--ofs-size-mark);
+  fill: var(--ofs-status-held-ink);
+}
+
+.ofs-long-facts {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  flex: none;
+  align-items: center;
+  gap: var(--ofs-size-long-fact-gap);
+}
+
+.ofs-long-facts > :is(.kit-pill, .kit-chip) {
+  max-width: var(--ofs-size-column-large);
+}
+
+/* The state in words, where the mark is at the start of the row. */
+.ofs-long-facts > .kit-pill:not([data-mono="true"]) {
+  padding: var(--ofs-pad-row-pill);
+  font-size: var(--ofs-size-row-pill-type);
+}
+
+/* A word that is no state of its own colour: on the card's fill, with an edge. */
+.ofs-long-facts > .ofs-long-plain {
+  padding: var(--ofs-pad-row-stage);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-500);
+}
+
+/* Where it stands: an identifier on a quiet fill with an edge, apart from the state before it. */
+.ofs-long-facts > .kit-pill[data-mono="true"] {
+  min-height: var(--ofs-size-row-stage);
+  padding: var(--ofs-pad-row-stage);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  background: var(--ofs-surface-node);
+  font-size: var(--ofs-size-row-pill-type);
+  font-weight: var(--ofs-text-label-weight);
+}
+
+.ofs-long-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ofs-space-1);
+  white-space: nowrap;
+}
+
+.ofs-long-back > .kit-icon {
+  width: var(--ofs-size-filter-icon);
+  height: var(--ofs-size-filter-icon);
+  color: var(--ofs-ink-400);
+  stroke-width: var(--ofs-size-icon-line-fine);
+}
+
+/* Each at one place in every row, so the eye goes down a column. */
+.ofs-long-cost {
+  width: var(--ofs-size-long-cost);
+  flex: none;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.ofs-long-age {
+  width: var(--ofs-size-long-age);
+  flex: none;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.ofs-long-link:not([data-mark="waiting"]):is(:hover, [data-force="hover"] *) {
+  background: var(--ofs-surface-row);
+}
+
+.ofs-long-link:is(:active, [data-force="pressed"] *) {
+  background: var(--ofs-surface-active);
+  color: var(--ofs-ink-400);
+  transition: none;
+}

@@ -86,6 +86,12 @@ export const PAIR_RULES: readonly PairRule[] = [
   { use: "text", colours: ["status-fail"], on: ["status-fail-bg"] },
   { use: "text", colours: ["status-fail-ink"], on: ["status-fail-bg"] },
   { use: "text", colours: ["status-held-ink"], on: ["status-held-tile"] },
+  // A row of a long list that waits on a person: its name and what is said in passing beside it.
+  {
+    use: "text",
+    colours: ["ink-900", "ink-note"],
+    on: ["status-warn-row"],
+  },
   // What is said in passing, on every surface but a pressed one, where `ink-400` takes its place.
   {
     use: "text",

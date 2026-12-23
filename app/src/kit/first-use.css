@@ -1,0 +1,108 @@
+@import "./kit.css";
+
+.ofs-first {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--ofs-size-first-top) 0 0;
+  text-align: center;
+}
+
+.ofs-first-picture {
+  overflow: hidden;
+  width: var(--ofs-size-first-picture);
+  max-width: 100%;
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+  box-shadow: var(--ofs-shadow-picture);
+}
+
+.ofs-first-row {
+  display: flex;
+  align-items: center;
+  padding: var(--ofs-pad-first-row);
+  gap: var(--ofs-space-3);
+}
+
+.ofs-first-row + .ofs-first-row {
+  border-top: var(--ofs-border-width) solid var(--ofs-line-quiet);
+}
+
+.ofs-first-box {
+  box-sizing: content-box;
+  width: var(--ofs-size-mark-square);
+  height: var(--ofs-size-mark-square);
+  flex: none;
+  border: var(--ofs-border-selected) solid var(--ofs-line-node);
+  border-radius: var(--ofs-radius-xs);
+}
+
+/* The name of a row that is not there: each of another length. */
+.ofs-first-bar {
+  height: var(--ofs-size-first-bar);
+  border-radius: var(--ofs-radius-xs);
+  margin-inline-end: auto;
+  background: var(--ofs-line-row);
+}
+
+.ofs-first-bar[data-row="1"] {
+  width: var(--ofs-size-first-bar-1);
+}
+
+.ofs-first-bar[data-row="2"] {
+  width: var(--ofs-size-first-bar-2);
+}
+
+.ofs-first-bar[data-row="3"] {
+  width: var(--ofs-size-first-bar-3);
+}
+
+.ofs-first-end {
+  width: var(--ofs-size-first-end);
+  height: var(--ofs-size-first-bar);
+  flex: none;
+  border-radius: var(--ofs-radius-xs);
+  background: var(--ofs-surface-muted);
+}
+
+.ofs-first-title {
+  margin: var(--ofs-space-8) 0 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-card-title);
+  font-size: var(--ofs-size-first-title-type);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-first-text {
+  max-width: var(--ofs-size-first-text);
+  margin: var(--ofs-space-2) 0 0;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-body);
+  line-height: var(--ofs-line-first);
+}
+
+.ofs-first-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin: var(--ofs-space-6) 0 0;
+  gap: var(--ofs-space-2);
+}
+
+.ofs-first-actions > .kit-button {
+  min-height: var(--ofs-size-button);
+}
+
+.ofs-first-actions > .kit-button:not([aria-disabled="true"]) {
+  cursor: pointer;
+}
+
+.ofs-first-foot {
+  display: flex;
+  align-items: center;
+  margin: var(--ofs-space-8) 0 0;
+  color: var(--ofs-ink-note);
+  font: var(--ofs-text-note);
+  gap: var(--ofs-space-2);
+}

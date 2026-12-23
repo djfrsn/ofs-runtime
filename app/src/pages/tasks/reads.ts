@@ -1,0 +1,95 @@
+/**
+ * What the Tasks page reads: the tasks of one factory (`/api/tasks?factory=<id>`), all of them in
+ * one answer. The page counts, narrows and orders them itself, so a tab or a filter asks for nothing.
+ */
+import { queryOptions } from "@tanstack/react-query";
+import { z } from "zod";
+import type { Ask } from "../../data/reads.ts";
+
+/** How a task was started; a kind this page does not know is read as none. */
+const StartedBy = z
+  .discriminatedUnion("kind", [
+    z.object({ kind: z.literal("manual") }),
+    z.object({
+      kind: z.literal("trigger"),
+      automation: z.string(),
+      key: z.string(),
+    }),
+  ])
+  .optional()
+  .catch(undefined);
+
+const Cost = z.object({
+  usd: z.number().nullable(),
+  estimatedUsd: z.number().nullable(),
+  /** Turns with a cost that was reported, that was estimated, and with neither. */
+  reported: z.number(),
+  estimated: z.number(),
+  notReported: z.number(),
+});
+
+const Task = z.object({
+  id: z.string(),
+  ticket: z.string().optional(),
+  name: z.string().optional(),
+  /** The first line of its request. */
+  title: z.string(),
+  /** A status this page does not know is shown by its own word. */
+  status: z.string(),
+  stage: z.string().optional(),
+  createdAt: z.string(),
+  retryDueAt: z.string().optional(),
+  finishedAt: z.string().optional(),
+  cost: Cost,
+  rework: z.number(),
+  holds: z
+    .array(z.object({ kind: z.string(), message: z.string() }))
+    .optional(),
+  resolved: z
+    .object({
+      commit: z.string().optional(),
+      note: z.string(),
+      by: z.string(),
+    })
+    .optional(),
+  // Absent where the server is of a version that does not say.
+  startedBy: StartedBy,
+  failureReason: z.string().optional(),
+});
+
+const Tasks = z.object({
+  /** The server's clock when it answered. */
+  now: z.string(),
+  tasks: z.array(Task),
+  factories: z.array(z.object({ id: z.string(), name: z.string() })),
+  /** Every stage a listed task stands at or stood at last. */
+  stages: z.array(z.string()),
+  runtimeAlive: z.boolean(),
+  definitions: z.object({ rework: z.string() }),
+});
+
+export type TasksData = z.infer<typeof Tasks>;
+export type TaskData = z.infer<typeof Task>;
+export type CostData = z.infer<typeof Cost>;
+
+/** Where the tasks of a factory are asked for. */
+export const tasksPath = (factory: string) =>
+  `/api/tasks?factory=${encodeURIComponent(factory)}`;
+
+export const tasksQuery = (ask: Ask, factory: string) =>
+  queryOptions({
+    queryKey: ["tasks", factory],
+    queryFn: async () => {
+      const path = tasksPath(factory);
+      const reply = await ask(path);
+      if (!reply.ok) throw new Error(`${path} answered ${reply.status}`);
+      return Tasks.parse(await reply.json());
+    },
+    // A gate that opens or is answered changes the state of its task.
+    meta: {
+      follows: [
+        { factory, kind: "tasks" },
+        { factory, kind: "gates" },
+      ],
+    },
+  });
