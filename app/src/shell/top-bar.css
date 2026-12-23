@@ -36,6 +36,9 @@
   font: var(--ofs-text-card-title);
   font-weight: var(--ofs-text-body-weight);
   text-overflow: ellipsis;
+  white-space: nowrap;
+  /* The ones before the last give way long before it does. */
+  flex-shrink: 99;
 }
 
 .shell-crumb a {
@@ -48,7 +51,8 @@
 }
 
 .shell-crumb[aria-current="page"] {
-  flex: none;
+  /* The name of a thing a page opened may be longer than the bar: then it is cut too. */
+  flex: 0 1 auto;
   color: var(--ofs-ink-900);
   font-weight: var(--ofs-text-card-title-weight);
 }

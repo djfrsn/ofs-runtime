@@ -339,36 +339,42 @@ of the page is not drawn: the list of what is to review is first on the page ins
 ### Scorers
 
 The page of one factory at `/<factory>/scorers`: the rubrics that grade a sample of its tasks. It
-reads `GET /api/measure?factory=<id>` and changes nothing. Its numbers are of the twelve weeks the
-server gives, not of the design's ninety days, and say so; from a server that gives no weeks they
-are of all time and say that. From top to bottom:
+reads `GET /api/measure?factory=<id>` and changes nothing. It is built to the owner's boards
+`Scorers` and `ScorerDetail`, card for card. Its numbers are of the twelve weeks the server gives,
+not of the board's ninety days, and say so; from a server that gives no weeks they are of all time
+and say that. From top to bottom:
 
-- The filters and the range, drawn off.
-- Four numbers: **Overall pass rate** over every verdict, **Tasks evaluated** (tasks any scorer
-  scored), **Lowest pass rate** with its scorer, and **Validated**, how many of the scorers are.
-- **Pass rate by scorer**, a line for each scorer by week.
+- The head: the title, what the page is, and **New scorer** (off).
+- The filters with their funnel, and the range, drawn off.
+- Four numbers, each with an "i" that says what it counts: **Overall pass rate**, **Tasks
+  evaluated**, **Lowest pass rate** with its scorer, and **Validated**, how many of the scorers are.
+- **Pass rate by scorer**: a line for each scorer by week, a chip with a box for each that takes its
+  line away, the scale from the ten under the lowest value to 100%, each line's name at its end in
+  its colour, and under the pointer (or the arrow keys) "Week of" with every line's value. The
+  numbers are also a table that is not drawn, for a screen reader.
 - **Built-in**, **Custom** and **Judges**. Every scorer of the runtime is a file of the factory, so
-  all are under Custom: a card with the scorer's name, its pass rate, what it scores, its weeks as a
-  small line, how many tasks it scored, whether it is validated (or how many of the labels it needs
-  it has) and how much it samples. **Open** on the card leads to the scorer. The other two groups
-  each say that nothing is there yet.
-- Where the definitions live, with a button that is off.
+  all are under Custom, their lines dashed. A scorer's card is one link: its name, its pass rate,
+  what it scores, its weeks as a small line with the area under it, how many tasks it scored, and
+  under a line whether it is validated and how much it samples. The other two groups each say that
+  nothing is there yet.
+- A card at the foot: where the definitions live, with a button that is off.
 
-`?scorer=<slug>` opens one scorer, under **Details** and **Config**. Details has its pass rate, its
-cost (off) and its agreement; **Trend**, the pass rate by week (the daily cost is off);
-**Validation**, with the agreement record as it is (kappa, labels, thresholds, the rubric and the
-model it is bound to); **Scored tasks**, the last verdicts, filtered by Pass and Fail, each task by
-the first line of its request and leading to the task; and **Proposals from its failed tasks**,
-which is not built. Config has what the scorer's file says: what it scores, its sampling, its model,
-its thresholds and its labels.
+`/<factory>/scorers/<slug>` is one scorer, and the path in the top bar ends with its name. Its head
+has the way back, the name, whether it is validated and what it scores; then **Details** and
+**Config**. Details has three numbers (pass rate, all-time cost, off, and agreement); **Trend**, the
+pass rate by week (**Daily cost** is off); **Validation**, with the agreement record as it is;
+**Scored tasks**, the last verdicts, narrowed by **Pass** and **Fail** with their counts, each task
+by the first line of its request over the worker the verdict is of, leading to the task; and
+**Proposals from its failed tasks**, which is not built. Config has the text of the scorer's file
+as it is written, named by its path in the factory.
 
 Drawn switched off, with "Not built yet":
 
 | Control | Where | Why |
 | --- | --- | --- |
-| **New scorer** | Beside the title | The control room writes no file |
+| **New scorer** | The head | The control room writes no file; the board's page for it is not built |
 | **Repo**, **Automation**, **Worker**, the range | Over the numbers | The read has one factory, no filter and twelve weeks |
-| **Open scorers/ in editor**, **Open in editor** | The foot of the list; a scorer | The page opens nothing on the reader's machine |
+| **Open scorers/ in editor**, **Open in editor** | The foot of the list; a scorer; its file | The page opens nothing on the reader's machine |
 | **All-time scorer cost**, **Daily cost** | A scorer | The cost of an observer's turns is not summed by scorer |
 | **On tasks it failed**, **On tasks it passed**, **Same label twice** | Validation | The record has one agreement over every label, and no verdict is asked for twice |
 | **Flagged** | Scored tasks | No verdict says how sure its judge was |
@@ -376,43 +382,82 @@ Drawn switched off, with "Not built yet":
 | **Proposals from its failed tasks** | A scorer | A proposal does not say which scorer's verdicts it came from |
 
 As a dash in its column: a verdict's **Score**, **Run time** and **Cost**, which are not recorded
-with it. Not there, because the kit cannot draw it yet: the small "i" beside a number, the boxes
-that hide a line of the chart and the names at its end, a card that is a link as a whole (it has
-**Open**), a second line in a cell of a table (the worker under a task), and the raw text of the
-scorer's file under Config (the server sends its fields, not its text). The board's own title of a
-scorer and the third part of the path over it are drawn by the frame, which names the page.
+with it.
+
+Where the page differs from its boards:
+
+- By the owner's word, two labels of the board are left off: the line under the chart's title
+  ("Weekly. Built-in scorers are solid lines, custom scorers dashed.") and the aside of the Custom
+  group ("Defined in this factory's repository"). A built-in scorer has a solid line and a custom
+  one a dashed line, in the chart and on its card; the page does not say so in words.
+- "Last 12 weeks" and "12 weeks" where the board has ninety days.
+- **Built-in** and **Judges** are a line each that says nothing is there, not cards: the runtime has
+  no scorer of either kind.
+- Config shows the body of the scorer's file. Where the file has fields before its text, the server
+  sends the text after them, and the fields are not drawn as the board draws them.
 
 ### Benchmarks
 
-The page of one factory at `/<factory>/benchmarks`: one suite at a time, chosen from a menu
-(`?suite=<slug>`), with its description and three tabs. **Runs** lists the runs of the suite that
-ended: name, status, start, tasks, configurations, time and cost. A run is listed once its report
-is written: **Succeeded** means that, **Failed** that the report cannot be read (it is listed with
-every suite, since it names none). A run that is going on or was cancelled is recorded nowhere, so
-the design's "Running" and "Cancelled" never appear. **Tasks** has each task of the suite, the
-commit it starts from and how many checks prove it; **Config** has each configuration with the
-harness, model and worker it overrides. **Run** shows the command to copy (`ofs bench <suite>`): a
-run cannot be queued from the page. **Edit suite** is off.
+The page of one factory at `/<factory>/benchmarks/<suite>` (without a suite, the first), built to
+the boards `Benchmarks` and `BenchResult`. The head has the suite, chosen from a menu over the
+title, its description, **Edit suite** (off) and **Run**, which shows the command to copy
+(`ofs bench <suite>`): a run cannot be queued from the page, and the board's page for configuring
+one is not built. Three tabs, each with its count: **Runs** lists the runs of the suite that ended:
+name, status, start, tasks, configurations, time and cost; the row is the link. A run is listed
+once its report is written: **Succeeded** means that, **Failed** that the report cannot be read (it
+is listed with every suite, since it names none, and its tasks and configurations are a dash). A run
+that is going on or was cancelled is recorded nowhere, so the board's "Running" and "Cancelled"
+never appear. **Tasks** has each task of the suite, the commit it starts from and how many checks
+prove it; **Config** has each configuration with the harness, model and worker it overrides. Each
+tab begins with a line that says where what it lists comes from.
 
-`?run=<id>` opens what a run found: its status and counts; a card with the recommendation and the
-overall score (both off: the runtime works out neither) and nine facts of the run, of which
-**Started by** and **Factory commit** are a dash; **Summary** and **Additional recommendations**
-(not built); **Task correctness vs average cost**, a point for each configuration; the table of
-**Configurations** with the share of trials the checks passed, the share the judge passed, and the
-average cost of a trial; and **By scorer**, a heatmap of task by configuration for the checks and
-one for the judge, whose verdicts are unvalidated. **Export CSV** beside the title hands out the
-trials of the run as a file made in the browser (`<run>.csv`); a cell of text that starts with `=`, `+`,
-`-` or `@` and is no number is written with a `'` before it. **Open trials** is off; **Re-run** shows the command.
+`/<factory>/benchmarks/<suite>/<run>` is what a run found (`-` stands for a suite that is not
+known), and the path in the top bar ends with the suite and the run. From top to bottom:
 
-Not there: a heatmap for each scorer (a run has the checks and one judge), the rows of
-Configurations that open, the mark for a trial that timed out and the scale under the heatmaps, and
-the names beside the points. No event says that a benchmark run ended, so the page is read again
-when a task of the factory changes, and on return to the window.
+- The head: the way back to the suite, the run, its status and its counts; **Export CSV**,
+  **Open trials** (off) and **Re-run**, which shows the command.
+- A card with the **Overall recommendation** and at its end the **Overall** score (both a dash: the
+  runtime works out neither), and nine facts of the run, of which **Started by** and **Factory
+  commit** are a dash. **Completed trials** says how many ran, how many ran into a time limit and
+  how many did not run.
+- **Summary** and **Additional recommendations** (not built: a dash for each line).
+- **Task correctness vs average cost**: a point for each configuration with its name and its two
+  numbers beside it, on a grid whose scales come from the numbers. At most six are drawn; the rest
+  are named under it, and all are in a table that is not drawn.
+- **Configurations**: the share of trials the checks passed, the share the judge passed, the overall
+  score (a dash) and the average cost of a trial. A row opens to its trials, how many timed out and
+  what it overrides; **Open trials** in it is off. The first is open.
+- **By scorer**: a heatmap of task by configuration for the checks and one for the judge, whose
+  verdicts are unvalidated; a cell with `*` had a trial whose check ran into its time limit. Under
+  them the five steps of the scale and what `*` means.
+
+**Export CSV** hands out the trials of the run as a file made in the browser (`<run>.csv`), with a
+column `timed_out`; a cell of text that starts with `=`, `+`, `-` or `@` and is no number is written
+with a `'` before it.
+
+Where the page differs from its boards:
+
+- The suite's place in the path is its slug, not its name: the path is known before the answer.
+- The table of configurations is sorted by **Correctness**, since **Overall** is not worked out.
+- The mark "Highest quality" beside a configuration is not drawn: nothing is recommended.
+- Two heatmaps, not three: a run has its checks and one judge. A third is drawn when a run has
+  another scorer, which none has yet.
+- A trial "timed out" when one of its checks ran into its time limit: the runtime has no time limit
+  for a trial as a whole, so the board's "counts as 0 for that trial" is not said.
+
+Both pages write a share as `81%`, money as `$2.40` (a lower bound as `≥ $41.20`), a time as
+`Dec 18, 09:12` and a length of time as `2h 14m`, as their boards do
+(`app/src/pages/measure/words.ts`). The Tasks page and the Dashboard write them with the kit's own
+(`kit/format.ts`) and were not changed.
+
+No event says that a benchmark run ended, so the page is read again when a task of the factory
+changes, and on return to the window.
 
 `GET /api/measure` has, all optional: per scorer `weekly` (each week with `tasks`) and, with
-`?factory=<id>`, `config`; per verdict `title`; `tasksScored` by week; per run row `endedAt`,
-`costUsd`, `suiteSlug`; per trial `judgePassed`; and with `?factory=<id>` `suites`, each with its
-tasks and its configurations, whose `parts` give each override apart.
+`?factory=<id>`, `config`, with the relative name of the scorer's `file` and its `rubric`, the text
+of that file; per verdict `title`; `tasksScored` by week; per run row `endedAt`, `costUsd`,
+`suiteSlug`; per trial `judgePassed` and `timedOut`; and with `?factory=<id>` `suites`, each with
+its tasks and its configurations, whose `parts` give each override apart.
 
 Its addresses are `/<factory>/<page>`, where `<factory>` is the factory's id, and deeper:
 `/<factory>/tasks/<task>` and `/<factory>/tasks/<task>/events/<event>`. An address of the page

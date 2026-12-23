@@ -369,7 +369,7 @@ function Suite(props: {
   });
   const suite = chosen.declared;
   return (
-    <Stack gap="large">
+    <Stack gap="none">
       <ThingHead
         over={<Chooser factory={factory} suites={suites} chosen={chosen} />}
         title={chosen.name}

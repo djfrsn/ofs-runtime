@@ -92,7 +92,6 @@ const Answer = z.object({
 export type ScorerData = z.infer<typeof Scorer>;
 export type VerdictData = z.infer<typeof Verdict>;
 export type WeekData = z.infer<typeof Week>;
-export type ConfigData = z.infer<typeof Config>;
 
 export interface ScorersData {
   readonly now: string;

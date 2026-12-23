@@ -8,6 +8,7 @@
 
 .ofs-trend-chips {
   display: flex;
+  min-width: 0;
   flex-wrap: wrap;
   gap: var(--ofs-space-2);
 }
@@ -24,9 +25,22 @@
   background: var(--ofs-surface-card);
   color: var(--ofs-ink-900);
   cursor: pointer;
+  overflow: hidden;
+  max-width: 100%;
   font: var(--ofs-text-mono-note);
   gap: var(--ofs-space-2);
   white-space: nowrap;
+}
+
+.ofs-trend-chip-name {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-trend-box {
+  flex: none;
 }
 
 .ofs-trend-chip:is(:hover, [data-force="hover"] *) {

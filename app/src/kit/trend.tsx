@@ -26,7 +26,7 @@ export interface TrendCount {
 const STEP = 10;
 
 /** Where the scale begins: the ten under the lowest value, and a ten more when that is close. */
-export function floorOf(series: readonly TrendSeries[]): number {
+function floorOf(series: readonly TrendSeries[]): number {
   const known = series.flatMap(({ values }) =>
     values.filter((value) => value !== null),
   );
@@ -147,33 +147,37 @@ const Numbers = (props: {
   readonly series: readonly TrendSeries[];
   readonly count: TrendCount | undefined;
 }) => (
-  <table className="kit-spoken">
-    <caption>{props.title}: the numbers</caption>
-    <thead>
-      <tr>
-        <th scope="col">{props.named}</th>
-        {props.series.map(({ label }) => (
-          <th key={label} scope="col">
-            {label}
-          </th>
-        ))}
-        {props.count !== undefined && <th scope="col">{props.count.label}</th>}
-      </tr>
-    </thead>
-    <tbody>
-      {props.times.map((time, index) => (
-        <tr key={time}>
-          <th scope="row">{time}</th>
-          {props.series.map(({ label, values }) => (
-            <td key={label}>{percent(values[index] ?? null)}</td>
+  <div className="kit-spoken">
+    <table>
+      <caption>{props.title}: the numbers</caption>
+      <thead>
+        <tr>
+          <th scope="col">{props.named}</th>
+          {props.series.map(({ label }) => (
+            <th key={label} scope="col">
+              {label}
+            </th>
           ))}
           {props.count !== undefined && (
-            <td>{props.count.values[index] ?? "–"}</td>
+            <th scope="col">{props.count.label}</th>
           )}
         </tr>
-      ))}
-    </tbody>
-  </table>
+      </thead>
+      <tbody>
+        {props.times.map((time, index) => (
+          <tr key={time}>
+            <th scope="row">{time}</th>
+            {props.series.map(({ label, values }) => (
+              <td key={label}>{percent(values[index] ?? null)}</td>
+            ))}
+            {props.count !== undefined && (
+              <td>{props.count.values[index] ?? "–"}</td>
+            )}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
 );
 
 /** Every other time is named under the plot when they are many; the first and the last always. */
@@ -183,6 +187,77 @@ const namedTimes = (times: readonly string[]) => {
     index % every === 0 ? [{ time, index }] : [],
   );
 };
+
+interface Shown extends TrendSeries {
+  /** Its place among all the series, hidden ones too: its colour. */
+  readonly at: number;
+}
+
+/** The grid, a line for each series shown, and the dots: on every time, or on the one pointed at. */
+function Lines(props: {
+  readonly shown: readonly Shown[];
+  readonly floor: number;
+  readonly at: number | null;
+  readonly each: boolean;
+}) {
+  const { shown, floor, at, each } = props;
+  const length = shown[0]?.values.length ?? 0;
+  const along = at === null ? 0 : alongOf(at, length);
+  return (
+    <svg
+      className="ofs-trend-lines"
+      viewBox="0 0 100 100"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      {ticksOf(floor).map((tick) => (
+        <path
+          key={tick}
+          className="ofs-trend-grid"
+          d={`M0 ${downOf(tick, floor)}H100`}
+        />
+      ))}
+      {at !== null && <path className="ofs-trend-at" d={`M${along} 0V100`} />}
+      {shown.map(({ label, values, dashed = false, at: place }) => (
+        <path
+          key={label}
+          className="ofs-trend-line"
+          data-series={place + 1}
+          data-dashed={dashed || undefined}
+          d={pathOf(values, floor)}
+        />
+      ))}
+      {each &&
+        shown.map(({ label, values, at: place }) => (
+          <path
+            key={label}
+            className="ofs-trend-dot"
+            data-series={place + 1}
+            data-each
+            d={values
+              .map((value, index) =>
+                value === null
+                  ? ""
+                  : `M${alongOf(index, values.length)} ${downOf(value, floor)}h0`,
+              )
+              .join("")}
+          />
+        ))}
+      {at !== null &&
+        shown.map(({ label, values, at: place }) => {
+          const value = values[at] ?? null;
+          return value === null ? null : (
+            <path
+              key={label}
+              className="ofs-trend-dot"
+              data-series={place + 1}
+              d={`M${along} ${downOf(value, floor)}h0`}
+            />
+          );
+        })}
+    </svg>
+  );
+}
 
 function Plot(props: {
   readonly title: string;
@@ -196,7 +271,7 @@ function Plot(props: {
   const { title, named, times, series, hidden, count, ends } = props;
   const [at, setAt] = useState<number | null>(null);
   const floor = floorOf(series);
-  const shown = series
+  const shown: readonly Shown[] = series
     .map((one, index) => ({ ...one, at: index }))
     .filter(({ label }) => !hidden.has(label));
   const names = endsOf(
@@ -240,60 +315,7 @@ function Plot(props: {
         onKeyDown={step}
         onBlur={() => setAt(null)}
       >
-        <svg
-          className="ofs-trend-lines"
-          viewBox="0 0 100 100"
-          preserveAspectRatio="none"
-          aria-hidden="true"
-        >
-          {ticksOf(floor).map((tick) => (
-            <path
-              key={tick}
-              className="ofs-trend-grid"
-              d={`M0 ${downOf(tick, floor)}H100`}
-            />
-          ))}
-          {at !== null && (
-            <path className="ofs-trend-at" d={`M${along} 0V100`} />
-          )}
-          {shown.map(({ label, values, dashed = false, at: place }) => (
-            <path
-              key={label}
-              className="ofs-trend-line"
-              data-series={place + 1}
-              data-dashed={dashed || undefined}
-              d={pathOf(values, floor)}
-            />
-          ))}
-          {!ends &&
-            shown.map(({ label, values, at: place }) => (
-              <path
-                key={label}
-                className="ofs-trend-dot"
-                data-series={place + 1}
-                data-each
-                d={values
-                  .map((value, index) =>
-                    value === null
-                      ? ""
-                      : `M${alongOf(index, values.length)} ${downOf(value, floor)}h0`,
-                  )
-                  .join("")}
-              />
-            ))}
-          {at !== null &&
-            shown.map(({ label, values, at: place }) => {
-              const value = values[at] ?? null;
-              return value === null ? null : (
-                <path
-                  key={label}
-                  className="ofs-trend-dot"
-                  data-series={place + 1}
-                  d={`M${along} ${downOf(value, floor)}h0`}
-                />
-              );
-            })}
-        </svg>
+        <Lines shown={shown} floor={floor} at={at} each={!ends} />
         {ends &&
           shown.map(({ label, at: place }) => {
             const down = names.get(place);
@@ -396,6 +418,7 @@ export function Trend(props: {
               key={label}
               type="button"
               className="ofs-trend-chip"
+              title={label}
               aria-pressed={!hidden.has(label)}
               data-series={index + 1}
               onClick={() => toggle(label)}
@@ -403,7 +426,7 @@ export function Trend(props: {
               <span className="ofs-trend-box">
                 <Icon name="check" size="micro" />
               </span>
-              {label}
+              <span className="ofs-trend-chip-name">{label}</span>
             </button>
           ))}
         </div>

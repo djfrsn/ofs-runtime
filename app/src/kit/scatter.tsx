@@ -147,25 +147,27 @@ const Numbers = (props: {
   readonly x: ScatterAxis;
   readonly y: ScatterAxis;
 }) => (
-  <table className="kit-spoken">
-    <caption>{props.title}: the numbers</caption>
-    <thead>
-      <tr>
-        <th scope="col">{props.named}</th>
-        <th scope="col">{props.y.label}</th>
-        <th scope="col">{props.x.label}</th>
-      </tr>
-    </thead>
-    <tbody>
-      {props.points.map((point) => (
-        <tr key={point.label}>
-          <th scope="row">{point.label}</th>
-          <td>{props.y.write(point.y)}</td>
-          <td>{props.x.write(point.x)}</td>
+  <div className="kit-spoken">
+    <table>
+      <caption>{props.title}: the numbers</caption>
+      <thead>
+        <tr>
+          <th scope="col">{props.named}</th>
+          <th scope="col">{props.y.label}</th>
+          <th scope="col">{props.x.label}</th>
         </tr>
-      ))}
-    </tbody>
-  </table>
+      </thead>
+      <tbody>
+        {props.points.map((point) => (
+          <tr key={point.label}>
+            <th scope="row">{point.label}</th>
+            <td>{props.y.write(point.y)}</td>
+            <td>{props.x.write(point.x)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
 );
 
 export function Scatter(props: {

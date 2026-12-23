@@ -99,15 +99,18 @@ export const ratesOf = (weekly: readonly WeekData[]) =>
     passRate === null ? null : Math.round(passRate * 100),
   );
 
+/** The weeks of a trend, named, and a line for each scorer over them. */
+export interface WeeklyTrend {
+  readonly times: readonly string[];
+  readonly series: readonly TrendSeries[];
+}
+
 /**
  * The pass rate of each scorer by week, a line each, in the order of the scorers so that one has
  * the same colour here as on its card. The weeks are those of the first that has any. Every scorer
  * is a file of the factory, which the design calls custom: its line is dashed.
  */
-export function weeklyTrend(scorers: readonly ScorerData[]): {
-  readonly times: readonly string[];
-  readonly series: readonly TrendSeries[];
-} {
+export function weeklyTrend(scorers: readonly ScorerData[]): WeeklyTrend {
   const weeks = scorers.find(({ weekly }) => weekly !== undefined)?.weekly;
   return {
     times: (weeks ?? []).map(({ from }) => dayWords(from)),

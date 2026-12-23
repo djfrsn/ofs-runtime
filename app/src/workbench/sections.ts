@@ -15,6 +15,7 @@ import { DISCLOSURE_STATES } from "../kit/disclosure.bench.tsx";
 import { FACTS_STATES } from "../kit/facts.bench.tsx";
 import { FIELD_STATES } from "../kit/field.bench.tsx";
 import { HEATMAP_STATES } from "../kit/heatmap.bench.tsx";
+import { MEASURE_PARTS_STATES } from "../kit/measure-parts.bench.tsx";
 import { FILTER_STATES } from "../kit/filter.bench.tsx";
 import { FIRST_USE_STATES } from "../kit/first-use.bench.tsx";
 import { IMPROVEMENT_PARTS_STATES } from "../kit/improvement-parts.bench.tsx";
@@ -138,6 +139,11 @@ export const SECTIONS: readonly BenchSection[] = [
   { id: "scatter", title: "Scatter", states: SCATTER_STATES },
   { id: "heatmap", title: "Heatmap", states: HEATMAP_STATES },
   { id: "stat-words", title: "Stat with words", states: STAT_WORDS_STATES },
+  {
+    id: "measure-parts",
+    title: "Parts of Scorers and Benchmarks",
+    states: MEASURE_PARTS_STATES,
+  },
   // Not a component: views as data, each drawn from its file.
   { id: "views", title: "Views", states: VIEW_STATES, on: ["window"] },
   // Not a component either: the frame around every page, each state on a page of its own.

@@ -22,7 +22,7 @@ export interface RowsColumn {
   readonly sorted?: boolean;
 }
 
-export interface RowsCell {
+interface RowsCell {
   /** What stands there; undefined where nothing is recorded, which is a dash. */
   readonly text: string | undefined;
   /** Why there is a dash, as its title. */

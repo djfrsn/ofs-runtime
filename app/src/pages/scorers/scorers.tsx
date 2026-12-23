@@ -197,12 +197,7 @@ function ScorerCard(props: {
 function PassRates({ data }: { readonly data: ScorersData }) {
   const { times, series } = weeklyTrend(data.scorers);
   return (
-    <Panel
-      title="Pass rate by scorer"
-      under="Weekly. Built-in scorers are solid lines, custom scorers dashed."
-      action="Last 12 weeks"
-      close
-    >
+    <Panel title="Pass rate by scorer" action="Last 12 weeks" close>
       <Trend
         title="Pass rate by scorer"
         named="Week of"
@@ -242,7 +237,7 @@ function Groups(props: {
           detail="Not built yet: every scorer is a file of the factory."
         />
       </Group>
-      <Group title="Custom" note="Defined in this factory's repository">
+      <Group title="Custom">
         <Grid columns={narrow ? 1 : 3}>
           {data.scorers.map((scorer, index) => (
             <Item key={scorer.slug}>

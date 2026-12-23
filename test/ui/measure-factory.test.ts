@@ -4,7 +4,10 @@
  * scorer scores, the suites with their tasks and commits); and on a run's row when it ended and
  * what it cost. All of it is optional: without `?factory=` the answer has what it had.
  */
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { z } from "zod";
 import type { MeasureResponse } from "../../src/ui/server/api-types.js";
 import { readBenchReport } from "../../src/ui/server/bench-report.js";
 import {
@@ -255,6 +258,42 @@ describe("a run in the list", () => {
       costs.reduce((sum, cost) => sum + cost, 0),
       10,
     );
+  });
+
+  it("the answer marks the trial of a report whose check ran into its time limit, and no other", async () => {
+    const before = await measure();
+    const runId = before.run?.runId;
+    if (runId === undefined) throw new Error("no run");
+    expect(JSON.stringify(before.run)).not.toContain("timedOut");
+    // The fixture's own report, with a check of its first trial said to have timed out.
+    const [file] = readdirSync(fixture.manifest.home, { recursive: true })
+      .map(String)
+      .filter((name) => name.endsWith(join(runId, "report.json")));
+    if (file === undefined) throw new Error("no report of the run");
+    const path = join(fixture.manifest.home, file);
+    const was = readFileSync(path, "utf8");
+    const report: unknown = JSON.parse(was);
+    const trials = z
+      .object({ trials: z.array(z.looseObject({})) })
+      .parse(report);
+    const [first, ...rest] = trials.trials;
+    writeFileSync(
+      path,
+      JSON.stringify({
+        ...trials,
+        ...z.looseObject({}).parse(report),
+        trials: [{ ...first, checks: [{ timedOut: true }] }, ...rest],
+      }),
+    );
+    try {
+      const { run } = await measure(`?run=${runId}`);
+      const marked = (run?.cells ?? [])
+        .flatMap((cell) => cell.trials)
+        .filter((trial) => trial.timedOut !== undefined);
+      expect(marked.map((trial) => trial.timedOut)).toEqual([true]);
+    } finally {
+      writeFileSync(path, was);
+    }
   });
 
   it("a trial whose check ran into its time limit says so; a report without checks says nothing", () => {

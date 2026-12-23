@@ -45,7 +45,7 @@ import {
 import type { BenchmarksData, ConfigurationData, RunData } from "./reads.ts";
 
 /** Hands the reader a file made in the page: no request is sent for it. */
-export function download(name: string, content: string): void {
+function download(name: string, content: string): void {
   const file = new Blob([content], { type: "text/csv;charset=utf-8" });
   const address = URL.createObjectURL(file);
   const link = document.createElement("a");
