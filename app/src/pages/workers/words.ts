@@ -53,10 +53,18 @@ export function staffedBy(worker: WorkerData, map: MapData): StageData[] {
 export const groupOf = (worker: string, numbers: NumbersData | undefined) =>
   numbers?.groups.find((group) => group.key === worker);
 
-export const costText = (usd: number | null | undefined) =>
+const costText = (usd: number | null | undefined) =>
   usd === null || usd === undefined ? undefined : moneyText(usd);
 
 const LOWER_BOUND = "A lower bound: some turns report no cost";
+
+/** The cost of a task of a worker, in words. */
+export interface CostWords {
+  /** Undefined where there is no cost to show. */
+  readonly text?: string;
+  /** What the figure is of, under it. */
+  readonly note: string;
+}
 
 /**
  * The cost of a task of a worker, as one true thing. The numbers count every task of the worker
@@ -64,12 +72,9 @@ const LOWER_BOUND = "A lower bound: some turns report no cost";
  * there is no median, and the words say that of the tasks, not "median". Where some turns of
  * those tasks reported none, the median is a lower bound and is marked as one.
  */
-export function costOf(group: NumbersData["groups"][number] | undefined): {
-  /** Undefined where there is no cost to show. */
-  readonly text?: string;
-  /** What the figure is of, under it. */
-  readonly note: string;
-} {
+export function costOf(
+  group: NumbersData["groups"][number] | undefined,
+): CostWords {
   if (group === undefined) return { note: "No task in 30 days" };
   const { median, turnsNotReported } = group.cost;
   if (median.value === null)
