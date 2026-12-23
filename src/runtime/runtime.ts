@@ -473,8 +473,7 @@ export class Runtime {
       // The commands the runtime runs for this factory see the fixed list and the names this
       // machine passes through, and nothing else of the runtime's environment (docs/config.md).
       commands: { parent: this.env, pass: config.commands.env.pass },
-      work: assembly.work(this.env, config, this.options.timing),
-      identities: assembly.machineIdentities(config, this.env, this.forge),
+      ...assembly.ofMachine(config, this.env, this.forge, this.options.timing),
       defaultHarnessType: config.defaultHarness,
       leaseTtlMs: this.options.leaseTtlMs,
       cancelPollMs: this.pollMs,

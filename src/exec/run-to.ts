@@ -161,10 +161,24 @@ export function gateApproval(
 }
 
 /** What a command that gives `answer` at `gate` needs besides: `iterate` is refused without a note. */
-export function noteFlag(gate: string, answer: string): string {
+function noteFlag(gate: string, answer: string): string {
   return gate === RUN_TO_GATE && answer === ITERATE
     ? ' --text "<your note>"'
     : "";
+}
+
+/** An argument quoted for a POSIX shell, unless it needs no quoting. */
+function quote(s: string): string {
+  return /^[A-Za-z0-9_.:-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`;
+}
+
+/** `ofs answer` commands for a gate. Arguments are quoted for a POSIX shell when needed. */
+export function answerCommands({ id, gate, answers }: GateRecord): string[] {
+  if (answers && answers.length > 0)
+    return answers.map(
+      (a) => `ofs answer ${id} ${quote(a)}${noteFlag(gate, a)}`,
+    );
+  return [`ofs answer ${id} --text "<your answer>"`];
 }
 
 /** Who an answer in the log is from, in words: a person, a delegate, or the approval that gave it. */

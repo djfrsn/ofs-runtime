@@ -31,7 +31,7 @@ import { waitingText } from "../exec/retry.js";
 import type { TaskHold } from "../exec/hold-types.js";
 import { GATE_ID_PATTERN, TASK_ID_PATTERN } from "../exec/ids.js";
 import type { TaskResolution } from "../exec/resolution.js";
-import { noteFlag, type RunTo } from "../exec/run-to.js";
+import { answerCommands, type RunTo } from "../exec/run-to.js";
 import type { GateMode, OfsEvent, TaskTrigger } from "../exec/events.js";
 import {
   TERMINAL_STATUSES,
@@ -293,20 +293,6 @@ export function taskHolds(
     ...gateHolds(store, task.id),
     ...factoryHolds(state ?? factoryState(store, task.id)),
   ];
-}
-
-/** An argument quoted for a POSIX shell, unless it needs no quoting. */
-function quote(s: string): string {
-  return /^[A-Za-z0-9_.:-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`;
-}
-
-/** `ofs answer` commands for a gate. Arguments are quoted for a POSIX shell when needed. */
-function answerCommands({ id, gate, answers }: GateRecord): string[] {
-  if (answers && answers.length > 0)
-    return answers.map(
-      (a) => `ofs answer ${id} ${quote(a)}${noteFlag(gate, a)}`,
-    );
-  return [`ofs answer ${id} --text "<your answer>"`];
 }
 
 /** The ticket key of a task, read from its `task.created`; undefined when it carries none. */

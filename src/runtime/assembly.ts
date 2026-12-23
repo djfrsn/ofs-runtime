@@ -1,5 +1,9 @@
 /** Dependencies loaded when the runtime assembles a validated factory. */
 import type { WorkGate } from "../exec/work.js";
+import type { ForgeFetch } from "../identity/forge.js";
+import type { Identities } from "../identity/tokens.js";
+import { machineIdentities } from "../identity/machine.js";
+import type { MachineConfig } from "../registry/config.js";
 import type { WorkTiming } from "./work-pool.js";
 
 export { factoryDefaults } from "../exec/config.js";
@@ -8,7 +12,6 @@ export { checkCapabilities } from "../harness/capabilities.js";
 export { AcpAgentDriver } from "../harness/driver.js";
 export { factoryPermissionPolicy } from "../harness/factory-policy.js";
 export { previousCostIn } from "../harness/turn-usage.js";
-export { machineIdentities } from "../identity/machine.js";
 export { GitWorktreeWorkspaces } from "../registry/worktrees.js";
 export { reviewPolicyFor } from "../review/policy.js";
 export { machineRoles } from "../review/roles.js";
@@ -29,7 +32,7 @@ interface ConfiguredWork {
  * The machine's work pool as a runtime hands it to its executors, loaded when it is first used:
  * a command that assembles a factory and runs nothing (`ofs doctor`) loads none of the pool.
  */
-export function work(
+function work(
   env: NodeJS.ProcessEnv,
   config: ConfiguredWork,
   timing: WorkTiming = {},
@@ -50,5 +53,23 @@ export function work(
       void load().catch(() => undefined);
       return 0;
     },
+  };
+}
+
+/** What a factory's runtime takes from the machine itself: its identities and its work pool. */
+interface MachineParts {
+  identities: Identities;
+  work: WorkGate;
+}
+
+export function ofMachine(
+  config: MachineConfig,
+  env: NodeJS.ProcessEnv,
+  forge: ForgeFetch | undefined,
+  timing: WorkTiming | undefined,
+): MachineParts {
+  return {
+    identities: machineIdentities(config, env, forge),
+    work: work(env, config, timing),
   };
 }
