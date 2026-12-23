@@ -169,7 +169,7 @@ test("a proposal the address names is open, in the group it is in", async () => 
 
 test("a pattern says what it is to the loop, and a candidate has the command that starts a proposal", async () => {
   await open("to-review");
-  expect(card("Patterns").textContent).toContain("2 candidates");
+  expect(card("Patterns").textContent).toContain("3 patterns");
   expect(card("Patterns").textContent).toContain("11 signals counted");
   expect(card("Patterns").textContent).toContain(
     "Left out: 3 signals used by a merged or dismissed proposal.",

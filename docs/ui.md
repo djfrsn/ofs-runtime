@@ -152,7 +152,7 @@ top to bottom the page has:
   task), and the commands of its benchmarks. Under **Your answer** an open proposal has the command
   that dismisses it; merging is done where the branch is. What an agent wrote is drawn as text.
   Ten rows of a group are shown, and a button shows all of them.
-- **Patterns**, with how many are candidates and how many signals were counted: a row for each,
+- **Patterns**, with how many there are and how many signals were counted: a row for each,
   candidates first, with its label, its signals and tasks, its stage and worker, and one of
   **Candidate**, **Proposal open** and **Under the threshold**. A row opens to its counts against the
   thresholds (as bars while it is under them), its first and last signal, the members of a roll-up,

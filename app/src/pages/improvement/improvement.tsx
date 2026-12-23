@@ -213,7 +213,6 @@ function Patterns(props: {
 }) {
   const { loading, data, opened, hold } = props;
   const { patterns } = data;
-  const candidates = patterns.filter(({ candidate }) => candidate).length;
   const { shown, more } = useFirst(
     patterns,
     FIRST_PATTERNS,
@@ -228,7 +227,7 @@ function Patterns(props: {
       look="list"
       beside={
         <>
-          {!loading && <CountPill count={candidates} label="candidates" />}
+          {!loading && <CountPill count={patterns.length} label="patterns" />}
           <div role="status">
             <Facts look="note">
               {loading ? "" : changesNote(props.waiting)}
