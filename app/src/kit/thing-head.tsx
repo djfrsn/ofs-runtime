@@ -15,6 +15,8 @@ export function ThingHead(props: {
   readonly title: string;
   /** The title is an identifier: set in the type of identifiers, a step smaller. */
   readonly mono?: boolean;
+  /** The identifier of what the title's words are about, in the title after them (`Label <scorer>`). */
+  readonly subject?: string;
   /** Right after the title: its state, its kind. */
   readonly beside?: ReactNode;
   /** What it is about, in a sentence. */
@@ -54,6 +56,12 @@ export function ThingHead(props: {
           <div className="ofs-thing-line">
             <h1 className="ofs-thing-title" data-mono={mono || undefined}>
               {title}
+              {props.subject !== undefined && (
+                <>
+                  {" "}
+                  <span className="ofs-thing-subject">{props.subject}</span>
+                </>
+              )}
             </h1>
             {beside}
           </div>

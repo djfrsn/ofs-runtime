@@ -4,7 +4,8 @@ A page of the new control room ([`ui.md`](../ui.md#the-new-control-room---next))
 [`app/src/pages/scorers/`](../../app/src/pages/scorers).
 
 The page of one factory at `/<factory>/scorers`: the rubrics that grade a sample of its tasks. It
-reads `GET /api/measure?factory=<id>` and changes nothing. It is built to the owner's boards
+reads `GET /api/measure?factory=<id>`, and changes one thing: a person's labels, in
+[the label walk](#the-label-walk). It is built to the owner's boards
 `Scorers` and `ScorerDetail`, card for card. Its numbers are of the twelve weeks the server gives,
 not of the board's ninety days, and say so; from a server that gives no weeks they are of all time
 and say that. From top to bottom:
@@ -32,6 +33,39 @@ pass rate by week (**Daily cost** is off); **Validation**, with the agreement re
 by the first line of its request over the worker the verdict is of, leading to the task; and
 **Proposals from its failed tasks**, which is not built. Config has the text of the scorer's file
 as it is written, named by its path in the factory.
+
+## The label walk
+
+`/<factory>/scorers/<slug>/label`, reached by **Label its tasks** in a scorer's Validation card, is
+built to the board `LabelWalk`. It reads `GET /api/label-walk` and sends `POST /api/act/label`
+([`ui.md`](../ui.md#acting-from-the-page-ofs-ui---next-ofs-start---serve)); what is written and
+which samples make a walk is in [`measure.md`](../measure.md#labelling-one-sample-at-a-time).
+
+- The head: the way back, "Label" and the scorer's name, and why the person answers first. Under
+  it how many of the walk are labelled with a bar, the state the scorer is in (`validating` until
+  there is an agreement record, then `validated` or `unvalidated`), and how many of the labelled
+  ones the judge failed and passed.
+- The sample: which of the walk it is, the first line of the task's request, the checks the judge
+  was told of with their results, and under **Everything the judge read** the whole evidence as
+  text. The board's table of files with their coverage is of one made-up scorer; the page shows
+  what this scorer's judge was sent.
+- The question: the scorer's description as the question, and its labels, each with what the
+  scorer's file says it means and the key that chooses it. The digits 1 to 9 answer from anywhere
+  on the page but a field; a click does too. Until the answer, a note says that the verdict and
+  the link to the task come after it, and **Skip** leads to the next sample that waits.
+- After the answer: **The judge said**, its label, score and reason, whether you agree, **Next
+  task** (which has the focus, so Enter goes on) and **Open the task**, and under it how the label
+  was saved, with the name of who the control room acts as.
+- When nothing waits: that every sample has a label and what the agreement record says; or that
+  the scorer has fewer verdicts than its validation needs, or none, with the command that scores
+  a task.
+
+A label is sent at the key press and is not taken back on the page; the walk goes on from the
+labels the server holds, so it resumes in any window. A control room that acts as a delegate or as
+nobody shows the sample with its labels switched off, the reason, and `ofs score agreement` to
+copy. Two things differ from the board, both so that the page does not say a verdict early: the
+counts by verdict are of the labelled samples only, without "of 10", and the page does not say
+which half of the walk the sample at hand is from.
 
 Drawn switched off, with "Not built yet":
 

@@ -942,6 +942,22 @@ files declare, run with the environment the machine config lets commands have, a
 takes as long as they do. A task a runner is working on is stopped by that runner, which runs the
 steps itself. The page asks once before it cancels, and before it marks a task resolved.
 
+**A label for a scorer's sample** is `POST /api/act/label`, behind the same checks: `factory`,
+`scorer` (its slug), `key` (the sample, `<task>/<target>`) and `label` (one the scorer defines).
+Only a person labels: a delegate and a session that is nobody are answered 403, since the labels
+are what says whether a judge agrees with a person. It goes through `labelSample`
+(`src/runtime/label.ts`), which writes the label with the person's name, `channel:
+"control-room"` and the time into the scorer's `labels.json`, and, once the scorer's `minSamples`
+are labelled, writes the agreement record through the function `ofs score agreement` calls
+([`measure.md`](measure.md#labelling-one-sample-at-a-time)). The answer is the first place the
+judge's verdict of that sample is said: its label, score and reason, whether the two agree, how
+many are labelled and the record if one was written. The read beside it,
+`GET /api/label-walk?factory=<id>&scorer=<slug>[&key=<sample>]`, gives the scorer's labels, how far
+the walk is, the samples that wait and one of them with what the judge was shown, and never the
+verdict of a sample the person has not labelled. A sample that is not there is 404, a label the
+scorer does not define 422; the command of a refusal is `ofs score agreement`, which takes the
+same labels from a file.
+
 **What the server does with an answer.** It opens the factory's store for writing, writes the
 answer through the function `ofs answer` calls, and closes the store again; between answers it
 holds every store read-only, as before. It does not run the task: a runner that is alive sees the

@@ -6,6 +6,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
+import type { LabelWalkResponse } from "../../src/ui/server/api/label-walk-types.js";
 import type {
   ImproveProposalResponse,
   ImproveResponse,
@@ -141,6 +142,19 @@ describe("no answer names a folder of this machine", () => {
       found.push(
         ...(await pathsIn(`/api/inbox?factory=${id}&answered=200&days=3660`)),
       );
+    }
+    // The label walk of each scorer of the factory that has scorers: a sample is evidence a judge read.
+    const docs = factories().find(({ name }) => name === "docs-site");
+    expect(docs).toBeDefined();
+    for (const scorer of ["docs-quality", "clarity"]) {
+      const walk = `/api/label-walk?factory=${docs?.id}&scorer=${scorer}`;
+      found.push(...(await pathsIn(walk)));
+      const { todo } = await json<LabelWalkResponse>(port, walk);
+      expect(todo.length, walk).toBeGreaterThan(0);
+      for (const key of todo)
+        found.push(
+          ...(await pathsIn(`${walk}&key=${encodeURIComponent(key)}`)),
+        );
     }
     expect(found).toEqual([]);
   });

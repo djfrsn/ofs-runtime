@@ -186,6 +186,7 @@ describe("import graph of the control room", () => {
       "runtime/human: answerGate",
       "runtime/human: cancelTask",
       "runtime/human: retryTask",
+      "runtime/label: labelSample",
       "runtime/records: LookupError",
       "runtime/resolve: resolveTask",
       "runtime/runtime: FactoryNotRunnableError",

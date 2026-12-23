@@ -24,6 +24,7 @@ import { placeOf, useNarrow } from "../../shell/places.ts";
 import { percentWords } from "../../kit/board-words.ts";
 import type { Crumb, PageProps } from "../registry.ts";
 import { Detail } from "./detail.tsx";
+import { LabelWalk } from "./label.tsx";
 import {
   countedOf,
   ratesOf,
@@ -57,14 +58,23 @@ const PLACEHOLDER: ScorersData = {
 
 const ABOUT = "Rubrics that grade a sample of tasks.";
 
+/** The part of the address after a scorer's name that opens its label walk. */
+const LABEL = "label";
+
 /** No part after the page in the address: the list. */
 const HERE: readonly string[] = [];
 
 /** Where the reader is: the page, and the scorer that is open on it. */
 export function crumbs({ factory, rest = HERE }: PageProps): readonly Crumb[] {
-  const [slug] = rest;
+  const [slug, part] = rest;
   if (slug === undefined) return [{ label: TITLE }];
-  return [{ label: TITLE, to: placeOf(factory, "scorers") }, { label: slug }];
+  const list = { label: TITLE, to: placeOf(factory, "scorers") };
+  if (part !== LABEL) return [list, { label: slug }];
+  return [
+    list,
+    { label: slug, to: placeOf(factory, "scorers", slug) },
+    { label: "Label" },
+  ];
 }
 
 /** The design filters by these; the read has one factory and no filter. */
@@ -322,9 +332,19 @@ function Shown(props: {
 }
 
 export function Page({ factory, rest = HERE }: PageProps) {
+  const [slug, part] = rest;
+  if (slug !== undefined && part === LABEL)
+    return <LabelWalk factory={factory} slug={slug} />;
+  return <Scorers factory={factory} slug={slug} />;
+}
+
+function Scorers(props: {
+  readonly factory: string;
+  readonly slug: string | undefined;
+}) {
+  const { factory, slug } = props;
   const { ask } = useServices();
   const query = useQuery(scorersQuery(ask, factory));
-  const [slug] = rest;
   const { data: known, isError, dataUpdatedAt } = query;
   if (known === undefined && isError)
     return (

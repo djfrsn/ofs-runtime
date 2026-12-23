@@ -15,12 +15,14 @@ import {
   TASK_ACTS,
   TaskAct,
 } from "../../act.js";
+import { LABEL_PATH, LabelBody } from "../../act-label.js";
 import { HttpError } from "../../../ui/server/http.js";
 import type { Identity } from "../access.js";
 import type { AppEnv } from "../policy.js";
 import { actsOf, starterOf } from "../session.js";
 import { recordAnswer } from "./answer.js";
 import { ownPageOnly, smallBodyOnly } from "./guard.js";
+import { labelFor } from "./label.js";
 import { ActRefused, refusal } from "./refused.js";
 import { startFor } from "./start.js";
 import { actOnTask } from "./task.js";
@@ -89,6 +91,9 @@ export function mountAct(app: Hono<AppEnv>, { env, token }: Acting): void {
   );
   act(START_PATH, StartBody, (identity, body) =>
     startFor(env, starterOf(identity, false), body),
+  );
+  act(LABEL_PATH, LabelBody, (identity, body) =>
+    labelFor(env, actsOf(identity, false), body),
   );
   // The act is named by the address, so a request is to one command and its body cannot say another.
   for (const kind of TASK_ACTS)

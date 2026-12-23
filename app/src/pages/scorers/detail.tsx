@@ -13,6 +13,7 @@ import { Panel } from "../../kit/panel.tsx";
 import { Grid, Item, Stack } from "../../kit/layout.tsx";
 import { Rows, type RowsColumn, type RowsRow } from "../../kit/rows.tsx";
 import { Tabs } from "../../kit/tabs.tsx";
+import { Link } from "../../kit/link.tsx";
 import { Hint } from "../../kit/text.tsx";
 import { ThingHead } from "../../kit/thing-head.tsx";
 import { Trend as TrendChart } from "../../kit/trend.tsx";
@@ -185,7 +186,11 @@ function recordFacts(scorer: ScorerData): string[] {
   ].filter((fact) => fact !== "");
 }
 
-function ValidationCard({ scorer }: { readonly scorer: ScorerData }) {
+function ValidationCard(props: {
+  readonly factory: string;
+  readonly scorer: ScorerData;
+}) {
+  const { factory, scorer } = props;
   const narrow = useNarrow();
   const { agreement } = scorer;
   return (
@@ -200,6 +205,14 @@ function ValidationCard({ scorer }: { readonly scorer: ScorerData }) {
           {agreement?.agreement != null && (
             <Fact label={`${percentWords(agreement.agreement)} with you`} />
           )}
+          <Link
+            text="Label its tasks"
+            to={{
+              kind: "inside",
+              path: placeOf(factory, "scorers", scorer.slug, "label"),
+            }}
+            small
+          />
         </Facts>
       }
       under={`Whether ${scorer.slug} agrees with you, on the tasks you labelled yourself.`}
@@ -391,7 +404,7 @@ export function Detail(props: {
               <Stack>
                 <Numbers scorer={scorer} />
                 <Trend scorer={scorer} />
-                <ValidationCard scorer={scorer} />
+                <ValidationCard factory={factory} scorer={scorer} />
                 <Scored factory={factory} scorer={scorer} />
                 <Proposals scorer={scorer} />
               </Stack>

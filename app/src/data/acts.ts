@@ -120,7 +120,7 @@ async function refusalOf(reply: Response): Promise<ActRefused> {
     : new ActRefused(`The server answered ${reply.status}.`);
 }
 
-interface Acting {
+export interface Acting {
   readonly ask: Ask;
   readonly send: Send;
   readonly client: QueryClient;
@@ -131,7 +131,7 @@ interface Acting {
  * another token, so an act it refuses is sent once more when the session, asked again, gives
  * another one. Throws `ActRefused` with the server's reason.
  */
-async function sendAct<Said>(
+export async function sendAct<Said>(
   { ask, send, client }: Acting,
   act: {
     readonly path: string;

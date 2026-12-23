@@ -1,0 +1,19 @@
+/* Layer 3, for one part: what `kit/label-walk.css` alone uses. */
+:root {
+  --ofs-size-walk-option: 40px;
+  --ofs-size-walk-key: 20px;
+  --ofs-size-walk-side: 320px;
+  --ofs-size-walk-main: 520px;
+  --ofs-size-walk-meter: 6px;
+  --ofs-size-walk-meter-width: 454px;
+  --ofs-size-walk-evidence: 420px;
+  --ofs-pad-walk-card: 18px;
+  --ofs-pad-walk-option: 0 12px;
+  --ofs-pad-walk-request: 12px 16px;
+  --ofs-pad-walk-row: 7px 0;
+  --ofs-pad-walk-chip: 2px 8px;
+  --ofs-size-walk-gap: 10px;
+  --ofs-size-walk-rise: 14px;
+  --ofs-size-walk-title-line: 24px;
+  --ofs-text-walk-key: 600 0.71875rem / 1 var(--ofs-font-sans); /* 11.5px */
+}
