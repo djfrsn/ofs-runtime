@@ -36,6 +36,7 @@ import {
 } from "./manifest.js";
 import { copyPackage, packageDigest } from "./package-files.js";
 import { PERMISSIONS, type FactoryIdentity } from "./protocol.js";
+import { subscribedKey } from "./subscription.js";
 import { unpackTarball } from "./tarball.js";
 
 const recordSchema = z.discriminatedUnion("kind", [
@@ -60,6 +61,8 @@ const bindingSchema = z.object({
   factory: z.object({ id: z.string(), name: z.string() }),
   /** What the person granted by enabling it. */
   permissions: z.array(z.enum(PERMISSIONS)),
+  /** The events it subscribed to then, each as `type@version`. */
+  events: z.array(z.string()).default([]),
   at: z.string(),
 });
 
@@ -318,6 +321,7 @@ export function enablePlugin(
   const binding: PluginBinding = {
     factory: { id: factory.id, name: factory.name },
     permissions: state.package.manifest.permissions,
+    events: state.package.manifest.events.map(subscribedKey),
     at: new Date().toISOString(),
   };
   writeWhole(factoryFile(placeOf(env, "enabled", id), factory.id), binding);

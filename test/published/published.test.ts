@@ -343,7 +343,11 @@ describe("the fixture home", () => {
         const factories = readConfig(env).factories;
         const read = factories.map((factory) =>
           // Every type, the experimental ones too: a read that names none gets the stable ones.
-          readPublished(factory, { limit: 10_000, env, types: PUBLISHED_TYPES }),
+          readPublished(factory, {
+            limit: 10_000,
+            env,
+            types: PUBLISHED_TYPES,
+          }),
         );
         const events = read.flat().map((e) => e.event);
         for (const event of events)

@@ -30,11 +30,16 @@ export const PUBLISHED = {
 
 export type PublishedType = keyof typeof PUBLISHED;
 
+/** The version of a type's shape, as its own type: `1` for `task.ended`. */
+export const versionOf = <T extends PublishedType>(
+  type: T,
+): (typeof PUBLISHED)[T]["version"] => PUBLISHED[type].version;
+
 /** What every published event carries. */
 const envelope = <T extends PublishedType>(type: T) => ({
   id: z.string(),
   type: z.literal(type),
-  version: z.literal(PUBLISHED[type].version),
+  version: z.literal<(typeof PUBLISHED)[T]["version"]>(PUBLISHED[type].version),
   time: z.iso.datetime(),
   factory: z.object({ id: z.string(), name: z.string() }),
   task: z.object({

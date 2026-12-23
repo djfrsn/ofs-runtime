@@ -10,8 +10,8 @@ import {
   type OfsEvent,
 } from "../exec/events.js";
 import {
-  PUBLISHED,
   publishedEventSchema,
+  versionOf,
   type PublishedEvent,
   type PublishedOf,
   type PublishedType,
@@ -78,7 +78,7 @@ function need<T>(value: T | undefined, event: OfsEvent, what: string): T {
 
 /** Stable, because the private event is never changed, and one per type and version. */
 const publishedId = (type: PublishedType, event: OfsEvent) =>
-  `${type}/${PUBLISHED[type].version}/${event.id}`;
+  `${type}/${versionOf(type)}/${event.id}`;
 
 function envelope<T extends PublishedType>(
   type: T,
@@ -88,7 +88,7 @@ function envelope<T extends PublishedType>(
   return {
     id: publishedId(type, event),
     type,
-    version: PUBLISHED[type].version,
+    version: versionOf(type),
     time: event.time,
     factory: soFar.factory,
     task: need(soFar.task, event, "the task's creation before it"),

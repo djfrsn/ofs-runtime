@@ -28,6 +28,7 @@ import { SettledEnds } from "./settled-ends.js";
 import { sleep } from "./sleep.js";
 import { aborted, stepCount, watchStop } from "./stop.js";
 import { PollScheduler } from "./triggers.js";
+import { DeliveryPump, type PumpOptions } from "../plugins/pump.js";
 
 export class RuntimeBusyError extends Error {
   readonly pid: number;
@@ -45,6 +46,8 @@ export interface StartLoopOptions {
   log?: (line: string) => void;
   /** Aborted (Ctrl-C): no new step starts, and the loop ends after the running ones. */
   signal?: AbortSignal;
+  /** Other limits for deliveries to plugins than a person's (tests). */
+  deliveries?: Pick<PumpOptions, "limits" | "rule">;
   /** After a run error, wait this long before trying the task again. Default 60 s. With `drain`, never. */
   retryDelayMs?: number;
 }
@@ -256,6 +259,14 @@ async function endWork(
   return true;
 }
 
+/** Published events go to plugins from the runner, beside the tasks and never in one (docs/plugins.md). */
+const pumpFor = (
+  runtime: Runtime,
+  options: StartLoopOptions,
+  log: (line: string) => void,
+  wake: () => void,
+) => new DeliveryPump({ ...options.deliveries, env: runtime.env, log, wake });
+
 export async function runStartLoop(
   runtime: Runtime,
   options: StartLoopOptions = {},
@@ -286,8 +297,9 @@ export async function runStartLoop(
   const block = (key: string) => blockedUntil.set(key, Date.now() + holdMs);
   const failures: FailureContext = { runtime, log, broken, result, block };
   const polls = new PollScheduler(runtime, log, () => wake?.());
+  const deliveries = pumpFor(runtime, options, log, () => wake?.());
   const idle = (pending: number) =>
-    inFlight.size === 0 && pending === 0 && polls.busy === 0;
+    inFlight.size + pending + polls.busy + deliveries.busy === 0;
 
   const launch = (
     entry: RegisteredFactory,
@@ -351,6 +363,7 @@ export async function runStartLoop(
         `triggers of ${entry.name}: ${error instanceof Error ? error.message : String(error)}`,
       );
     });
+    deliveries.look(entry, store.maxSeq());
     const share =
       config.limits.factories[entry.id] ?? config.limits.factories[entry.name];
     let pending = 0;
@@ -397,6 +410,7 @@ export async function runStartLoop(
       .then(() => Promise.allSettled(inFlight.values()));
     result.quit = await endWork(runtime, ended, watch.quit);
   } finally {
+    await deliveries.end();
     watch.end();
     lock.held.release();
   }

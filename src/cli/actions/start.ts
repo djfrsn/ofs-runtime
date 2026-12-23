@@ -30,7 +30,9 @@ export function startAction(
         io.stdout(
           `runner started: ${config.factories.length} factor${config.factories.length === 1 ? "y" : "ies"}, up to ${config.limits.parallelRuns} tasks at a time${opts.drain ? " (drain)" : ""}\n`,
         );
+        const { pluginLimits: limits } = context.options;
         const result = await runStartLoop(runtime, {
+          deliveries: { limits, rule: context.options.deliveryRule },
           drain: opts.drain === true,
           log: (line) => io.stdout(`${line}\n`),
           signal: controller.signal,
