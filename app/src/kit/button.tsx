@@ -8,7 +8,7 @@ import { Tooltip } from "./tooltip.tsx";
 
 type NativeButton = Omit<ComponentPropsWithRef<"button">, "className">;
 
-type ButtonSize = "small" | "medium" | "large";
+type ButtonSize = "small" | "large" | "row";
 
 interface ButtonProps extends NativeButton {
   /** `link` looks like a link and stands in a line of text. */
@@ -16,8 +16,8 @@ interface ButtonProps extends NativeButton {
   /** The lower height, for a bar. */
   readonly dense?: boolean;
   /**
-   * `small` in a card or a row, `large` beside the title of a page, `medium` beside the title of a
-   * page of one factory, where the design has it lower.
+   * `small` in a card or a row, `large` beside the title of a page, `row` at the end of a row of
+   * a card.
    */
   readonly size?: ButtonSize;
   /**

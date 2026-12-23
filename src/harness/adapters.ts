@@ -235,6 +235,31 @@ export function locateAdapter(
   return { found: true, what: `${adapter.command} found` };
 }
 
+/**
+ * What a person whose only agent is another one reads when the default harness is not signed in:
+ * one signed-in agent is enough (decision D-one-harness-1), and workers that name no harness run
+ * on `defaultHarness`. A line for `ofs doctor`. Names the agents installed here as programs; empty when there is none.
+ */
+export function otherAgentHint(
+  failed: string,
+  adapters: Readonly<Record<string, AdapterConfig>>,
+  at: { env: NodeJS.ProcessEnv; configFile: string },
+): string {
+  const installed = Object.entries(adapters)
+    .filter(
+      ([type, adapter]) =>
+        type !== failed &&
+        // Claude Code's adapter is part of this package: being there says nothing of a sign-in.
+        adapter.args[0] !== claudeAdapterEntry() &&
+        locateAdapter(adapter, at.env).found,
+    )
+    .map(([type]) => type)
+    .toSorted((a, b) => a.localeCompare(b));
+  const first = installed[0];
+  if (first === undefined) return "";
+  return `\n  one signed-in agent is enough, and ${installed.join(" and ")} ${installed.length === 1 ? "is" : "are"} installed here: to run the workers that name no harness on ${installed.length === 1 ? "it" : first}, set \`defaultHarness: ${first}\` in ${at.configFile} and give the factory a model it offers (ofs models ${first})`;
+}
+
 // ---------------------------------------------------------------------------
 // Machine-config overrides
 // ---------------------------------------------------------------------------

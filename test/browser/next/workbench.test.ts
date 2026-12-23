@@ -18,11 +18,11 @@ const AXE = readFileSync(
 
 /** How many tokens each group draws; which ones is the page's own unit test. */
 const GROUPS = [
-  { region: "Colours", tokens: 111 },
+  { region: "Colours", tokens: 116 },
   { region: "Type", tokens: 26 },
   { region: "Space", tokens: 6 },
-  { region: "Radius", tokens: 5 },
-  { region: "Shadow", tokens: 4 },
+  { region: "Radius", tokens: 6 },
+  { region: "Shadow", tokens: 6 },
   { region: "Size", tokens: 8 },
   { region: "Motion", tokens: 6 },
 ];

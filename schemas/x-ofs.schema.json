@@ -467,6 +467,10 @@
             "collect"
           ],
           "description": "collect: after the stage's checks pass and its work is committed, the runtime proves every criterion of the approved proof plan in clean checkouts and records the evidence. The stage refuses to start without an approved plan."
+        },
+        "ui": {
+          "$ref": "#/$defs/ui",
+          "description": "The icon and the tint of the stage in the control room's Blueprint; on a stage that holds nested stages, of its card's entry in the lists."
         }
       }
     },
@@ -506,6 +510,10 @@
             "person"
           ],
           "description": "`person`: only a person may answer this gate, never a delegate the machine config declares. Left out: anyone the machine allows."
+        },
+        "ui": {
+          "$ref": "#/$defs/ui",
+          "description": "The icon and the tint of the gate in the control room's Blueprint."
         }
       }
     },
@@ -949,6 +957,21 @@
           "type": "integer",
           "minimum": 0,
           "description": "How many times the judge is asked again after an answer that is not one of the labels (default: the factory's maxAttempts)."
+        }
+      }
+    },
+    "ui": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "How the control room draws this in the Blueprint. It changes nothing a task does.",
+      "properties": {
+        "icon": {
+          "$ref": "#/$defs/nonEmptyString",
+          "description": "The name of an icon of the control room (docs/architecture.md lists them). A name it does not know is a warning, and the icon is then chosen as without this key."
+        },
+        "tint": {
+          "$ref": "#/$defs/nonEmptyString",
+          "description": "The name of a tint: teal, sand, plum, slate, blue, rose or neutral. A name the control room does not know is a warning."
         }
       }
     }

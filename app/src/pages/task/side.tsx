@@ -14,7 +14,7 @@ import {
 } from "../../kit/record.tsx";
 import { Text } from "../../kit/text.tsx";
 import { firstStage, isStarting, pathOf } from "./path.ts";
-import type { BlueprintData, TaskData } from "./reads.ts";
+import { type BlueprintData, criteriaOf, type TaskData } from "./reads.ts";
 import { short, StatePill } from "./state.tsx";
 import {
   ago,
@@ -273,6 +273,9 @@ function factsOf(
     ...workFacts(task, blueprint),
     ...costFacts(task),
     ...gateFacts(task),
+    ...(criteriaOf(task).length === 0
+      ? []
+      : [{ label: "Criteria", value: `${criteriaOf(task).length} in force` }]),
     ...timeFacts(task, now),
     ...resolvedFacts(task, now),
   ];

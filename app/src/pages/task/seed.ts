@@ -3,9 +3,8 @@ import type {
   AnsweredGateView,
   GateView,
   StageVisitView,
-  TaskDetailView,
-  TaskResponse,
 } from "../../../../src/ui/server/api-types.ts";
+import type { TaskDetailView, TaskResponse } from "./seed-types.ts";
 import {
   madeUpCost,
   madeUpGate,
@@ -97,7 +96,6 @@ const check = (name: string, passed: boolean) => ({
   runs: 1,
   failedBefore: false,
 });
-
 export const task = (
   id: string,
   other: Partial<TaskDetailView>,
@@ -118,11 +116,14 @@ export const task = (
   request:
     "Build the search index at night instead of on every save, and keep the old index until the new one is whole.",
   position: { scopes: [], phase: "stage", stage: "plan" },
-  workspace: "/made-up/workspace",
+  workspace: {
+    folder: `factories/${SHOP}/workspaces/${id}`,
+    present: true,
+  },
   repositories: [
     {
       repository: "example-org/storefront",
-      path: "/made-up/workspace/storefront",
+      folder: `factories/${SHOP}/workspaces/${id}/storefront`,
       present: true,
       branch: `ofs/${id}`,
       baseCommit: "1a2b3c4d5e6f70",
@@ -351,7 +352,7 @@ const RESOLVED = task("t-fixed1", {
   },
 });
 
-const COMPLETE = task("t-done1", {
+export const COMPLETE = task("t-done1", {
   status: "completed",
   statusSince: minutesAgo(4),
   finishedAt: minutesAgo(4),
@@ -410,7 +411,7 @@ const LONG_NAMES = task("t-long1", {
   repositories: [
     {
       repository: `example-org/${LONG}`,
-      path: `/made-up/workspace/${LONG}`,
+      folder: `factories/${SHOP}/workspaces/${LONG}/${LONG}`,
       present: true,
       branch: `ofs/${LONG}`,
       baseCommit: "1a2b3c4d5e6f70",

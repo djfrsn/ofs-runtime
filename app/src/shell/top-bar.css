@@ -38,6 +38,15 @@
   text-overflow: ellipsis;
 }
 
+.shell-crumb a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.shell-crumb a:hover {
+  color: var(--ofs-ink-900);
+}
+
 .shell-crumb[aria-current="page"] {
   flex: none;
   color: var(--ofs-ink-900);

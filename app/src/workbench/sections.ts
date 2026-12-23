@@ -12,14 +12,21 @@ import { CARD_STATES } from "../kit/card.bench.tsx";
 import { CHART_STATES } from "../kit/chart.bench.tsx";
 import { CHOICE_STATES } from "../kit/choice.bench.tsx";
 import { COMMAND_STATES } from "../kit/command.bench.tsx";
+import { COMPOSER_STATES } from "../kit/composer.bench.tsx";
 import { COMMAND_LIST_STATES } from "../kit/command-list.bench.tsx";
 import { DATA_STATES } from "../kit/data-state.bench.tsx";
+import { DIAGRAM_STATES } from "../kit/diagram.bench.tsx";
 import { DISCLOSURE_STATES } from "../kit/disclosure.bench.tsx";
 import { FACTS_STATES } from "../kit/facts.bench.tsx";
 import { FIELD_STATES } from "../kit/field.bench.tsx";
 import { FILTER_STATES } from "../kit/filter.bench.tsx";
+import {
+  CASE_LIST_STATES,
+  PAGE_HEAD_STATES,
+  SIDE_LISTS_STATES,
+} from "../kit/case-parts.bench.tsx";
 import { FIRST_USE_STATES } from "../kit/first-use.bench.tsx";
-import { IMPROVEMENT_PARTS_STATES } from "../kit/improvement-parts.bench.tsx";
+import { INSPECTOR_STATES } from "../kit/inspector.bench.tsx";
 import { KEY_VALUE_STATES } from "../kit/key-value.bench.tsx";
 import {
   GRID_STATES,
@@ -36,13 +43,12 @@ import { NAV_STATES } from "../kit/nav.bench.tsx";
 import { DIALOG_STATES, POPOVER_STATES } from "../kit/overlay.bench.tsx";
 import { PILL_STATES } from "../kit/pill.bench.tsx";
 import { PROGRESS_STATES } from "../kit/progress.bench.tsx";
-import { RECORD_LIST_STATES } from "../kit/record-list.bench.tsx";
 import { SELECT_STATES } from "../kit/select.bench.tsx";
 import { STAT_STATES } from "../kit/stat.bench.tsx";
 import { STATE_COUNTS_STATES } from "../kit/state-counts.bench.tsx";
 import { STATE_TABS_STATES } from "../kit/state-tabs.bench.tsx";
 import { TABLE_STATES } from "../kit/table.bench.tsx";
-import { TAB_CHIPS_STATES, TABS_STATES } from "../kit/tabs.bench.tsx";
+import { TABS_STATES } from "../kit/tabs.bench.tsx";
 import { HEADING_STATES, TEXT_STATES } from "../kit/text.bench.tsx";
 import { TIMELINE_STATES } from "../kit/timeline.bench.tsx";
 import { TOAST_STATES } from "../kit/toast.bench.tsx";
@@ -125,19 +131,15 @@ export const SECTIONS: readonly BenchSection[] = [
   { id: "facts", title: "Facts", states: FACTS_STATES },
   { id: "banner", title: "Banner", states: BANNER_STATES },
   { id: "disclosure", title: "Disclosure", states: DISCLOSURE_STATES },
-  { id: "record-list", title: "RecordList", states: RECORD_LIST_STATES },
-  { id: "tab-chips", title: "Tabs as chips", states: TAB_CHIPS_STATES },
-  {
-    id: "improvement-parts",
-    title: "Medium button, larger list head",
-    states: IMPROVEMENT_PARTS_STATES,
-    on: ["window"],
-  },
+  { id: "page-head", title: "Page head", states: PAGE_HEAD_STATES },
+  { id: "case-list", title: "CaseList", states: CASE_LIST_STATES },
+  { id: "side-lists", title: "Lists beside", states: SIDE_LISTS_STATES },
   { id: "timeline", title: "Timeline", states: TIMELINE_STATES },
   { id: "chart", title: "Chart", states: CHART_STATES },
   { id: "record", title: "Record", states: RECORD_STATES },
   { id: "stage-list", title: "StageList", states: STAGE_LIST_STATES },
   { id: "gate-card", title: "GateCard", states: GATE_CARD_STATES },
+  { id: "composer", title: "Composer", states: COMPOSER_STATES },
   // Not a component: views as data, each drawn from its file.
   { id: "views", title: "Views", states: VIEW_STATES, on: ["window"] },
   // Not a component either: the frame around every page, each state on a page of its own.
@@ -149,4 +151,12 @@ export const SECTIONS: readonly BenchSection[] = [
   { id: "list-bar", title: "ListBar", states: LIST_BAR_STATES },
   { id: "long-rows", title: "LongRows", states: LONG_ROWS_STATES },
   { id: "first-use", title: "FirstUse", states: FIRST_USE_STATES },
+  // The drawing of a blueprint and the panel beside it, which the Blueprint page brought.
+  { id: "diagram", title: "Diagram", states: DIAGRAM_STATES, on: ["canvas"] },
+  {
+    id: "inspector",
+    title: "Inspector",
+    states: INSPECTOR_STATES,
+    on: ["card", "canvas"],
+  },
 ];

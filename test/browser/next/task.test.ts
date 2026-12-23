@@ -13,7 +13,7 @@ import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import { appendError, taskId } from "../app/support-tasks.js";
 import { SHOTS } from "../helpers.js";
-import { servedShell } from "./shell-support.js";
+import { pathOf, servedShell } from "./shell-support.js";
 import { settled } from "./support.js";
 
 const AXE = readFileSync(
@@ -35,6 +35,7 @@ const STATES: [state: string, words: RegExp][] = [
   ["starting", /Starting at plan, the first stage/],
   ["resumed", /Running for 1m/],
   ["complete", /Completed in 58m/],
+  ["criteria", /AC4\s*A night without changes builds nothing/],
   ["long-names", /a-task-with-a-name-that-does-not-fit/],
   ["fields-absent", /Not available: the factory's files cannot be read/],
   ["no-such-task", /There is no task t-none/],
@@ -337,6 +338,9 @@ it("every thing of the page that can be clicked has the pointer of a hand", asyn
   });
 });
 
+/** The steps of the top bar, as they are written. */
+const steps = (page: Page) => page.locator(".shell-crumb").allInnerTexts();
+
 describe("over the fixture home", () => {
   it("the page of a task that waits is drawn from the server's answers, and an event of the task moves nothing", async () => {
     const id = taskId(served(), "waiting");
@@ -368,6 +372,44 @@ describe("over the fixture home", () => {
       await settled(page);
       expect(await boxes()).toEqual(was);
       await page.screenshot({ path: join(SHOTS, "next-task-fixture.png") });
+    });
+  });
+  it("a row of the Tasks list opens the page of its task, with the steps and the window's title of that task; so does its address, opened first", async () => {
+    const id = taskId(served(), "waiting");
+    const shop = factory("storefront");
+    /** What the page of the task says of where it is: the address, the steps, the title, the heading. */
+    const where = async (page: Page) => ({
+      path: pathOf(page),
+      steps: await steps(page),
+      window: await page.title(),
+      heading: await page.locator("main h1").innerText(),
+      gate: await page.locator(".ofs-gate").count(),
+    });
+    let clicked: Awaited<ReturnType<typeof where>> | undefined;
+    await on(`/${shop}/tasks`, async (page) => {
+      await page.locator(`.ofs-long-link[href$="/tasks/${id}"]`).click();
+      await page.locator(".ofs-gate").first().waitFor();
+      clicked = await where(page);
+      // The step before the last leads back to the list.
+      await page.locator(".shell-crumb a").click();
+      await page.locator(".ofs-long-link").first().waitFor();
+      expect(pathOf(page)).toBe(`/${shop}/tasks`);
+      expect(await steps(page)).toEqual(["storefront", "Tasks"]);
+      expect(await page.title()).toBe("Tasks · storefront · ofs control room");
+    });
+    const name = clicked?.heading ?? "";
+    expect(clicked).toEqual({
+      path: `/${shop}/tasks/${id}`,
+      steps: ["storefront", "Tasks", name],
+      window: `${name} · storefront · ofs control room`,
+      heading: name,
+      gate: 1,
+    });
+    expect(name).not.toBe("");
+    // The task's own address, before any code of a page is in the browser.
+    await on(`/${shop}/tasks/${id}`, async (page) => {
+      await page.locator(".ofs-gate").first().waitFor();
+      expect(await where(page)).toEqual(clicked);
     });
   });
 });

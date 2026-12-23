@@ -14,6 +14,7 @@ import {
   visitRows,
 } from "./rows.ts";
 import { MAP, STATES, taskPath } from "./seed.ts";
+import { EARLY_STATES } from "./seed-early.ts";
 import { TASK_BENCH } from "./task.bench.ts";
 import { durationText } from "./words.ts";
 
@@ -256,4 +257,40 @@ test("a command quotes what a shell would split", () => {
   expect(resolveCommand("t-1", " merged by hand ", " abc ")).toBe(
     "ofs resolve t-1 --commit abc --note 'merged by hand'",
   );
+});
+
+test("the acceptance criteria in force are listed with their ids; one that was removed is not, and a task without any has no card", async () => {
+  await open("criteria");
+  const list = screen.getByRole("list", { name: "Acceptance criteria" });
+  expect(
+    within(list)
+      .getAllByRole("listitem")
+      .map((row) => row.textContent),
+  ).toEqual([
+    "AC1The index is built at night, not on a save.",
+    "AC2The old index answers until the new one is whole.",
+    "AC4A night without changes builds nothing.",
+  ]);
+  expect(main()).toContain("Criteria3 in force");
+  cleanup();
+  await open("complete");
+  expect(
+    screen.queryByRole("list", { name: "Acceptance criteria" }),
+  ).toBeNull();
+  expect(main()).not.toContain("Criteria");
+});
+
+test("criteria said in a way this page does not know leave the page whole, without the card", () => {
+  const answer = EARLY_STATES.criteria.answers.get(taskPath("t-crit1"));
+  const read = readTaskAnswer({
+    ...answer,
+    task: { ...Object(answer).task, criteriaHistory: "another shape" },
+  });
+  expect(read.task.criteriaHistory).toBeUndefined();
+  // The list in force alone is enough.
+  expect(read.task.criteria?.map(({ id }) => id)).toEqual([
+    "AC1",
+    "AC2",
+    "AC4",
+  ]);
 });

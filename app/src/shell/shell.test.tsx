@@ -7,9 +7,11 @@ import {
   screen,
   within,
 } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { OpenGate } from "../data/reads.ts";
-import type { PageProps } from "../pages/registry.ts";
+import type { PageEntry, PageProps } from "../pages/registry.ts";
+import { pageAddress } from "./address.ts";
 import { gateNews } from "./gate-news.ts";
 import { type SeededServer, SEEDS, seededServer } from "./seed.ts";
 import { SeededShell } from "./seeded.tsx";
@@ -108,29 +110,6 @@ test.each([
     expect(document.querySelector(".shell-live")?.textContent).toBe(words);
   },
 );
-
-const crumbs = ({ factory, task }: PageProps) => [
-  { label: "Tasks", to: `/${factory}/tasks` },
-  { label: `Fix ${task}` },
-];
-const load = async () => ({ Page: () => null, crumbs });
-
-test("a page may give the steps after the factory: a way back, and the name of what it shows", async () => {
-  const server = seededServer("live");
-  if (server === undefined) throw new Error("no state live");
-  server.services.addresses.replace("/storefront-00000001/tasks/t-1");
-  render(<Shell services={server.services} pages={[{ id: "tasks", load }]} />);
-  // Until the page's code is there, the frame's own name for it.
-  expect(where()).toEqual(["Task t-1"]);
-  await pass();
-  expect(where()).toEqual(["storefront", "Tasks", "Fix t-1"]);
-  expect(document.title).toBe("Fix t-1 · storefront · ofs control room");
-  const bar = screen.getByRole("navigation", { name: "Where you are" });
-  const back = within(bar).getByRole("link", { name: "Tasks" });
-  expect(back.getAttribute("href")).toBe("/storefront-00000001/tasks");
-  const [, , last] = within(bar).getAllByRole("listitem");
-  expect(last?.getAttribute("aria-current")).toBe("page");
-});
 
 test("the top bar says where the reader is: the factory and the page, or the page alone", async () => {
   await open("live");
@@ -304,4 +283,115 @@ test("an address of no factory is not found, and leads on to one there is", asyn
   expect(screen.getByRole("navigation", { name: "storefront" })).toBeTruthy();
   fireEvent.click(screen.getByRole("link", { name: "Open the dashboard" }));
   expect(heading()).toBe("Dashboard");
+});
+
+/** A page with places of its own: it says which one the address names. */
+const Places = ({ rest }: PageProps) => (
+  <h1>{rest?.length ? `One: ${rest.join(", ")}` : "All of them"}</h1>
+);
+
+test("a page with places of its own gives the steps of the top bar and draws its own title", async () => {
+  const server = seededServer("live");
+  if (server === undefined) throw new Error("no such state");
+  const SHOP = "storefront-00000001";
+  const entry: PageEntry = {
+    id: "improvement",
+    places: true,
+    load: async () => ({
+      Page: Places,
+      crumbs: ({ factory, rest = [] }) =>
+        rest.length === 0
+          ? []
+          : [
+              {
+                label: "Self-improvement",
+                to: pageAddress(factory, "improvement"),
+              },
+              { label: rest.join("/") },
+            ],
+    }),
+  };
+  server.services.addresses.replace(pageAddress(SHOP, "improvement", "p-1"));
+  render(<Shell services={server.services} pages={[entry]} />);
+  await pass();
+  // The steps come after the factory's; the last is where the reader is, and the frame's own
+  // title is not drawn over the page's.
+  expect(where()).toEqual(["storefront", "Self-improvement", "p-1"]);
+  expect(
+    document.querySelector(".shell-crumb[aria-current]")?.textContent,
+  ).toBe("p-1");
+  expect(heading()).toBe("One: p-1");
+  // A step with an address leads there, and the page with no part has the frame's title again.
+  fireEvent.click(
+    within(screen.getByRole("navigation", { name: "Where you are" })).getByRole(
+      "link",
+      { name: "Self-improvement" },
+    ),
+  );
+  await pass();
+  expect(at(server)).toBe(pageAddress(SHOP, "improvement"));
+  expect(where()).toEqual(["storefront", "Self-improvement"]);
+  expect(
+    screen.getAllByRole("heading", { level: 1 }).map((one) => one.textContent),
+  ).toEqual(["Self-improvement", "All of them"]);
+});
+
+test("further parts of an address name nothing on a page that has no places of its own", async () => {
+  const server = seededServer("live");
+  if (server === undefined) throw new Error("no such state");
+  const entry: PageEntry = {
+    id: "improvement",
+    load: async () => ({ Page: Places }),
+  };
+  server.services.addresses.replace(
+    pageAddress("storefront-00000001", "improvement", "p-1"),
+  );
+  render(<Shell services={server.services} pages={[entry]} />);
+  await pass();
+  expect(heading()).toBe("Not found");
+  expect(where().at(-1)).toBe("Not found");
+});
+
+/** Steps that read as a hook does, as the page of a task reads its name. */
+const useTaskSteps = ({ factory, task }: PageProps) => {
+  const [name] = useState(`Fix ${task}`);
+  return [{ label: "Tasks", to: `/${factory}/tasks` }, { label: name }];
+};
+const taskPages: PageEntry[] = [
+  { id: "tasks", load: async () => ({ Page: () => <p>The list</p> }) },
+  {
+    id: "tasks",
+    of: "task",
+    load: async () => ({ Page: () => <p>One task</p>, crumbs: useTaskSteps }),
+  },
+];
+
+test("the page of one task is another than its list's, and its steps, which may read as a hook does, name the window", async () => {
+  const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+  const server = seededServer("live");
+  if (server === undefined) throw new Error("no state live");
+  const { addresses } = server.services;
+  // Opened at the task's own address, before any code of a page is here.
+  addresses.replace("/storefront-00000001/tasks/t-1");
+  render(<Shell services={server.services} pages={taskPages} />);
+  expect(where()).toEqual(["Task t-1"]);
+  await pass();
+  expect(where()).toEqual(["storefront", "Tasks", "Fix t-1"]);
+  expect(document.title).toBe("Fix t-1 · storefront · ofs control room");
+  expect(screen.getByText("One task")).toBeTruthy();
+  const bar = screen.getByRole("navigation", { name: "Where you are" });
+  const back = within(bar).getByRole("link", { name: "Tasks" });
+  expect(back.getAttribute("href")).toBe("/storefront-00000001/tasks");
+  // To the list, which gives no steps and has the frame's title, and to the task again.
+  fireEvent.click(back);
+  await pass();
+  expect(where()).toEqual(["storefront", "Tasks"]);
+  expect(document.title).toBe("Tasks · storefront · ofs control room");
+  expect(screen.getByText("The list")).toBeTruthy();
+  expect(heading()).toBe("Tasks");
+  act(() => addresses.replace("/storefront-00000001/tasks/t-1"));
+  await pass();
+  expect(where()).toEqual(["storefront", "Tasks", "Fix t-1"]);
+  expect(errors.mock.calls).toEqual([]);
+  errors.mockRestore();
 });

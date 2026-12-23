@@ -1,7 +1,12 @@
-// What the workbench must draw: each section with every state of its component, by the state's label.
-// Written out here and not read from the app, so a state that is lost there is missed here.
+/**
+ * What the workbench must draw: each section with every state of its component, by the state's label.
+ * Written out here and not read from the app, so a state that is lost there is missed here.
+ */
+import { BLUEPRINT_PAGE, withBlueprint } from "./sections-blueprint.js";
 import { withImprovement } from "./sections-improvement.js";
+import { NEW_TASK_SECTION, PAGE_SECTIONS } from "./sections-pages.js";
 import * as mine from "./sections-task.js";
+import { TASKS_SECTIONS } from "./sections-tasks.js";
 export interface DrawnSection {
   id: string;
   surfaces: string[];
@@ -11,7 +16,6 @@ export interface DrawnSection {
   /** What comes after the page itself, and how many of it: a test that reads the page waits for it. */
   late?: { part: string; count: number };
 }
-
 const EVERY = ["window", "card", "sidebar", "canvas"];
 const PAPER = ["window", "card"];
 
@@ -28,7 +32,6 @@ const viewStates = (file: string) =>
   ["ready", "loading", "empty", "stale", "unavailable", "error"].map(
     (state) => `${file}.view.json, ${state}`,
   );
-
 export const SECTIONS: DrawnSection[] = withImprovement([
   {
     id: "button",
@@ -427,6 +430,20 @@ export const SECTIONS: DrawnSection[] = withImprovement([
   },
   ...mine.RECORD_SECTIONS,
   {
+    id: "composer",
+    surfaces: PAPER,
+    states: [
+      ...touched("box"),
+      "box, empty",
+      "box, with what is not built drawn off",
+      "box, with files",
+      "box, long text",
+      "pick, not known",
+      ...touched("suggestions"),
+      "suggestions, off",
+    ],
+  },
+  {
     id: "views",
     surfaces: ["window"],
     // By file name, as the page lists them.
@@ -476,25 +493,7 @@ export const SECTIONS: DrawnSection[] = withImprovement([
       "The server does not answer",
     ],
   },
-  // Each page that is built, its states as links too: `dashboard.test.ts` has what is drawn there.
-  {
-    id: "dashboard",
-    surfaces: ["window"],
-    states: [
-      "Nothing waiting",
-      "One of each kind waiting",
-      "Fifty waiting",
-      "No factory",
-      "One factory",
-      "Six factories",
-      "A factory that cannot run",
-      "A factory whose files do not validate",
-      "A factory that cannot be shown",
-      "Runner not running",
-      "Long names",
-      "A server that does not say everything",
-      "Loading",
-      "Unavailable",
-    ],
-  },
-]).concat(mine.AFTER);
+  // Each page that is built, its states as links too.
+  BLUEPRINT_PAGE,
+  ...PAGE_SECTIONS,
+]).concat(NEW_TASK_SECTION, mine.TASK_SECTION, withBlueprint(TASKS_SECTIONS));

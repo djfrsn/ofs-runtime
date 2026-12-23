@@ -115,6 +115,9 @@ const Hold = z.object({
   to: z.string().optional(),
 });
 
+/** One acceptance criterion: its id, which names it for the whole task, and its words. */
+const Criterion = z.object({ id: z.string(), text: z.string() });
+
 const Task = z.object({
   factory: z.object({ id: z.string(), name: z.string() }),
   id: z.string(),
@@ -181,11 +184,25 @@ const Task = z.object({
     .object({ url: z.string(), number: z.number(), draft: z.boolean() })
     .optional(),
   runtimeAlive: z.boolean(),
+  // The acceptance criteria: the list in force, and what happened to each one the task has had,
+  // which is there once an answer changed them. A server that says neither, or says them in a way
+  // this page does not know, leaves the page without the card.
+  criteria: z.array(Criterion).optional().catch(undefined),
+  criteriaHistory: z
+    .array(Criterion.extend({ removed: z.boolean() }))
+    .optional()
+    .catch(undefined),
 });
 
 const TaskAnswer = z.object({ now: z.string(), task: Task });
 
 export type TaskData = z.infer<typeof Task>;
+
+/** The criteria in force, each with the id it keeps for the whole task; none where none are said. */
+export const criteriaOf = (task: TaskData) =>
+  task.criteriaHistory?.filter(({ removed }) => !removed) ??
+  task.criteria ??
+  [];
 
 /** The server's answer about a task, read as this page reads it. */
 export const readTaskAnswer = (answer: unknown) => TaskAnswer.parse(answer);

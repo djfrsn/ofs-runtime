@@ -75,8 +75,8 @@ runner is online, which opens what that means and the command that starts one; t
 version. While the page does not hear of changes it says so there ("Paused since 10:42 · retrying").
 
 **Drawn and not built yet.** These are where the design has them, greyed, with the tooltip "Not
-built yet", and lead nowhere: the search beside the Dashboard, and in every factory New task,
-Workers, Automations, Scorers and Factory definition.
+built yet", and lead nowhere: the search beside the Dashboard, and in every factory Workers,
+Automations, Scorers and Factory definition.
 
 The frame reads two routes of its own besides `/api/overview`, both only after the overview has
 answered, so nothing new is asked before the frame is drawn: `GET /api/frame` (the version, the
@@ -86,7 +86,7 @@ it). The second loads every factory's files: with six registered copies of this 
 factory it took 108 ms the first time and 17 to 21 ms after. The page asks for it when it opens,
 when its stream connects or a factory becomes readable, and otherwise every five minutes.
 
-The first page that is built is the **Dashboard**. From top to bottom it has:
+The first page that is built is the **Dashboard**; [New task](#new-task) is built too. From top to bottom it has:
 
 - **Its title**, with a button **Add a factory** that shows the command to register one.
 - **The runner**: whether one is alive (a green dot with a faint ring while it is), a pip for each slot
@@ -266,8 +266,6 @@ These things of the design are not there, or not as the design has them:
   design goes on "Other machines keep their own history." and wraps into two lines; the owner
   decided against the second sentence, so the line is one, and everything under it stands 19 pixels
   higher than in the design.
-- The same line stands under the title of one task too, whose page is not built here: the frame takes
-  one line and one `Action` from the page's module for both addresses.
 
 The address of the old page's board (`view=board`) and its filter by factory (`factory=`) are read as
 the list of the factory in the address.
@@ -337,7 +335,19 @@ its log.
 
 In the top bar the page says where the reader is: the factory, **Tasks** (the way back), and the
 task's name. The window's title begins with the task's name too. A row of the Tasks list opens this
-page.
+page. It is a page of its own in `registry.ts` (`of: "task"` beside the list's entry), and gives
+the steps through `crumbs`, as the page of a proposal does; the frame asks for them at every
+drawing of the page, so they may read the task's name.
+
+**Acceptance criteria.** Under what happened stands a card of the criteria in force, each with its
+id (`AC2`), and among the facts "Criteria: 3 in force". They are read from `criteriaHistory` of
+the answer (every criterion that is not removed), and from `criteria` where there is no history;
+a task without any has neither the card nor the fact. `GET /api/task/<id>` does not carry either
+field yet, so until it does the card is seen in the workbench only
+(`/workbench/shell?state=task/criteria`).
+
+The page reads neither the task's `workspace` nor a repository's folder, so it is the same over
+the answer that names them by whole paths and the one that names them from the runtime's home.
 
 **The page changes nothing.** Where the design has a form that is sent, a PIN or an unlock step, the
 page has the command to copy instead (the owner dropped the PIN):
@@ -393,9 +403,10 @@ Owed to the design, and not built yet:
   columns stand, and where the window has no room for both the right one goes under the left one.
 - **The sizes of the form that marks a task resolved** (the board `ResolveReadOnly`): the form has
   the board's fields and order, and not yet its measures.
-- **Blue for what runs.** The design's task boards draw a running state blue; the kit's pill and
-  dot of a running thing are the ones of the Dashboard. Which of the two the whole kit takes is a
-  question for the owner.
+- **The Evidence view** (the board `RunEvidence`): the proofs, which criterion each proves, the
+  links to the evidence and "3 of 3 proven". The page lists the criteria in force and no more.
+- **The history of a criterion** (when it was added, changed or removed, at which gate and by
+  whom): the task's record has it (`criteriaHistory`), and no board draws it yet.
 
 Three places take what a plugin gives (docs/design/contributions.md), and are empty until a plugin
 host gives something: rows of what happened (a plugin's observation is a row at its own time, marked
@@ -411,70 +422,232 @@ limit and the last activity, the summary of the accepted output).
 
 ### Self-improvement
 
-The page of one factory at `/<factory>/improvement`: what repeats in its log, and the changes proposed
-from it. It reads what **Improve** of `ofs ui` reads (`GET /api/improve` and, for an open record,
-`GET /api/improve/proposal/<id>`) and changes nothing. Beside its title is **Run now**, which shows
-the command that starts a proposal for the first candidate nobody has proposed on yet
-(`ofs improve --pattern <id> --factory <name>`); without such a candidate it is off and says so. From
-top to bottom the page has:
+The page of one factory at `/<factory>/improvement`, built to the owner's boards: what waits for an
+answer, what is done, and what repeats in the factory's log. It reads what **Improve** of `ofs ui`
+reads (`GET /api/improve` and, for one proposal, `GET /api/improve/proposal/<id>`) and changes
+nothing. The page draws its own head: its title, what the loop does today, and under that a line
+of what is so of it (a person starts each proposal; how many signals were counted). Beside the
+title are **Settings**, which is off, and **Run now**, which opens a dialog: the patterns that are
+candidates without a proposal, a checkbox for `--include-unvalidated`, a field for one task
+(`--task`), and the command that starts a proposal as chosen
+(`ofs improve --pattern <id> --factory <name>`). The dialog starts nothing itself.
 
-- **Proposals**, with how many are to review, in three groups: **To review** (a proposal a person has
-  not merged or dismissed), **In flight** (switched off) and **Done** (merged, dismissed and refused),
-  newest first. A row has the first sentence of what the proposal says (its pattern's label when it
-  said nothing), and under it, in italics, its id, how many signals of how many tasks stand behind it
-  and its pattern; then its state in words, an icon when it is kept as a branch, and how long ago it
-  was started. A row opens in place to its record, and the address then names it
-  (`?proposal=<id>`), so it can be sent to somebody: what it says, where it is kept, its cost, who
-  started it, what the runtime's check refused, each change with what it is expected to prevent, the
-  command that shows the diff, the signals behind it (each leads to its event in the timeline of its
-  task), and where the commands of its benchmarks are. Under **Your answer** an open proposal has the command
-  that dismisses it; merging is done where the branch is. What an agent wrote is drawn as text.
-  The page shows no folder of the machine the runtime is on, though the server's answer names some:
-  the repository goes by its name, the diff is read "in the repository's folder", a patch file goes
-  by its name, and the commands of the benchmark, which are made of such folders, are in the record,
-  which `ofs improve list --json` prints.
-  Ten rows of a group are shown, and a button shows all of them.
-- **Patterns**, with how many there are and how many signals were counted: a row for each,
-  candidates first, with its label, its signals and tasks, its stage and worker, and one of
-  **Candidate**, **Proposal open** and **Under the threshold**. A row opens to its counts against the
-  thresholds (as bars while it is under them), its first and last signal, the members of a roll-up,
-  the proposals open on it (each opens above) and, for a candidate without one, the command that
-  starts a proposal (`?pattern=<id>`). Five are shown, and a button shows all. Under them is the
-  rule that makes a pattern a candidate, and how many signals were left out and why.
-- **Cost of the loop**, which is not summed anywhere yet: it says that each proposal's record has its
-  own cost.
-- **Settings**: `minSignals` and `minTasks` as the factory's `x-ofs.improve` has them, to read.
+In the wide column:
+
+- **To review**, with how many: the proposals a person has not merged or dismissed, newest first.
+  A row has a tile for its kind, the first sentence of what the proposal says (its pattern's label
+  when it said nothing) as the link to its page, its state in words, under it the kind (**Factory**:
+  a change to the factory's files, the one kind there is), how many signals of how many tasks stand
+  behind it and its pattern, then where its change is kept and how long ago it was started; at the
+  end **Review** leads to its page. Ten rows are shown, and a button shows all of them.
+- **In flight**, which is off: the runtime starts no task for a proposal, so none is under way.
+- **Done**, closed until it is opened: the proposals that are merged, dismissed or refused.
+
+Beside them:
+
+- **Next proposals**: each pattern of the log with where it was seen, its kind, a bar of its
+  signals against the threshold, the tasks against theirs, and what follows from it (a candidate
+  that Run now starts; nothing to start because a proposal waits; under the threshold). Over the
+  rows is the rule that makes a pattern a candidate, under them what was not counted and why. Five
+  are shown, and a button shows all.
+- **What the loop costs**: the costs the records of this factory's proposals report, added up; a
+  record without a cost makes the sum a lower bound, and the row says so. Reading the log costs
+  nothing. The cost of benchmarks is recorded nowhere, and its row is off.
+
+A proposal has a page of its own at `/<factory>/improvement/<proposal>`, so it can be sent to
+somebody; the top bar names the page and the proposal, and the page begins with the way back.
+Under its title are its state, its kind, who started it and how (at a terminal or not) and when,
+and what it is made from. In the wide column: **What it found** (for a refused proposal, what the
+runtime refused, turn by turn), **Changes** (each file with why and what it is expected to
+prevent), **Signals** (each leads to its event in the timeline of its task), **Diff** (the text
+when the record has it, else the command that shows it) and **Compare on the benchmark** (the
+commands, which are the reader's to start). Beside them **Your answer**, which is read only: for
+an open proposal **Approve** says that the runtime merges nothing and names the branch to merge with git, **Send back** is off, and **Reject** gives the command that
+dismisses it; a proposal that is answered says what became of it. Under it is what the record
+says: the proposal, its pattern, the worker and model of its session, its branch and repository
+or its patch file, when it was started and what it cost. What an agent wrote is drawn as text.
+No folder of the machine the runtime is on is shown, and the server sends none: the repository
+goes by its name and the diff is read "in the repository's folder"; a patch file goes by its name,
+and it and the commands of the benchmark are run in the folder of the proposal's record, which is
+named by its path from the runtime's home (`factories/<factory>/improve/<proposal>`).
 
 While the pointer or the keyboard is in a list, rows that come or go wait until it leaves, and the
-card says how many changes wait. A number that changes moves nothing. A row is 67 pixels from the
-next, its tile 30 square, and the cards are 16 apart; the buttons beside the title are 34 high, the
-title of a card is 15 pixels, and a chip of the groups 20.6 high.
+page says how many changes wait. A number that changes moves nothing. At 1440 wide the cards
+begin 24 under the head, the wide column and the cards beside it are 24 apart and those are 300
+wide; a row is 98 from the next with a tile of 32 and a button of 32, the title of a card is 15
+pixels, and the choices of an answer are 30 high on a track of 38.
 
-Drawn switched off, with the tooltip "Not built yet":
+Drawn switched off, with the tooltip "Not built yet" or the words "Not built yet":
 
 | Control | Where | What it will do |
 | --- | --- | --- |
-| **Configure** | Beside the title | Change the thresholds and the schedule of the loop |
-| **Search** | Proposals, when a group has more than ten | Find a proposal by its words |
-| **In flight** | The groups of Proposals | The changes that are being tested against past tasks before a person sees them |
-| **Approve** | An open proposal, under "Your answer" | Merge the proposal from the page |
-| **Send back** | The same | Return it to the loop with a reason |
-| **Show cost** | Cost of the loop | What the loop has spent, by day |
-| **Open in editor** | Settings | Change the thresholds from the page |
+| **Settings** | Beside the title | Change the thresholds and the schedule of the loop |
+| **Schedule** | The line under what the page is about | Say when the loop checks by itself: the runtime has no schedule, a person starts each proposal |
+| **Start the proposal** | The dialog of Run now | Start it from the page; today the dialog gives the command |
+| **In flight**, **Open the task** | The wide column | The task that makes a proposal's change: the runtime starts none |
+| **Benchmarks** | What the loop costs | What comparing proposals on the benchmark has cost |
+| **Send back** | A proposal, under "Your answer" | Return it to the loop with a note |
 
-A row of Proposals has one field more than `ofs ui` reads: `evidence`, `{ signals, tasks }`, how many
-events and how many different tasks the proposal's changes name. It is optional, so an older server's
-answer is still read; without it the line has the id and the pattern alone.
+A row of `GET /api/improve` has one field more than `ofs ui` reads: `evidence`,
+`{ signals, tasks }`, how many events and how many different tasks the proposal's changes name. It
+is optional, so an older server's answer is still read; without it the line has the pattern alone.
 
-Not there, because the runtime does not have it yet: the comparison of a proposal against past tasks
-(and so the preview of what applying it would do, a judge's verdict and the mark of thin evidence);
-proposals of other kinds than a change to the factory's files (a request to the product, a note about
-the machine); the sums of what the loop cost; and a link from a pattern to
-its tasks, since the Tasks page is not built. The design's bar that asks for an approval across the top
-of the page is not drawn: the list of what is to review is first on the page instead.
+Not there, because the runtime does not have it. From the board of the page: a schedule, with its
+last check and how many tasks it started today, and the state of the page while the runner is
+stopped (a proposal's session does not go through the runner, so the board's sentence would not
+be true); proposals of other kinds than a change to the factory's files (the local machine, the
+code of a repository); a scorer's verdict on each failed task, whether a scorer is validated, and
+the mark of thin evidence; a task that carries out a proposal, and so its stage and the link to
+it; the costs of judging and of improvement tasks over thirty days. From the boards of a
+proposal: approving in the page, with or without a PIN (the page only reads, and says so where
+the board has a lock); the request for a task that an approval would start; the comparison on
+past tasks, applying a change and what was applied; a request to the product and a note about the
+machine. What the page shows in their place is said above. Removed with this page's earlier form:
+the Patterns card with a row that opened to a pattern's counts and the members of a roll-up (the
+patterns are the meters beside the page now), the Settings card (the thresholds are in the rule
+over the meters), and a proposal opened in place (`?proposal=`, `?pattern=`).
+
+### Blueprint
+
+The second page is the **Blueprint** of one factory (`/<factory>/blueprint`): the factory's stages
+as a drawing, and beside it a panel about what is chosen. It reads the factory's files as the runtime
+reads them (`GET /api/factory/<id>`) and changes nothing.
+
+- **The drawing** fills the page area, on the canvas. A task goes from top to bottom: **Start**, each
+  stage as a box with its name, **End**. A stage that holds other stages (a scope) is a card around
+  them, with its name and how many stages it holds on its upper edge and the worker that orchestrates
+  it on its lower one. A human gate is a box under its stage, joined to it by a line that cannot be
+  chosen; what leaves the stage leaves from its last gate. A transition is a line with an arrow. One
+  that leads back (a rework loop) runs up the right side, and one that skips stages down the left
+  side, each in a lane of its own. A stage's icon and its tint are the ones its factory's file names
+  (`x-ofs.ui: { icon, tint }` on the stage, and on a gate; the names are in
+  [architecture.md](architecture.md#stage-icons-and-tints)), each key by itself. What the file
+  leaves out follows the stage's name (triage and review, spec, implement, security; any other is a
+  plain cube), and so does a name the control room does not have, with `ofs validate`'s warning
+  among the panel's **Problems**. The tint says nothing by itself. Long names are cut, with the
+  whole name as the title.
+- **Where the tasks are** is asked for after the drawing is there (`/api/factory/<id>/live`): each
+  stage then says how many times a task entered it ("12 visits"), and has a small square at its
+  corner while a task is at it, yellow when one waits on a person there. The places are reserved, so
+  nothing moves when the answer comes. If it cannot be read, the boxes stay without a count.
+- **Choosing**: a press on a box, a card or a line, or Enter or Space on a box that has the focus,
+  chooses it; the address then ends in `?at=<what>`, so Back returns to what was chosen before and a
+  link can be sent. Escape, or a press on the canvas, lets go of it. A transition is chosen by the
+  keyboard from the lists of the panel.
+- **The panel** is 439 pixels wide, a card at the right. With nothing chosen it is about the whole
+  blueprint: the lists **Stages** (in the order a task meets them, what a scope holds set in) and
+  **Transitions**, **Problems** when the files have warnings, **To fix on this machine** when it
+  cannot run the factory (a role its config does not map, an adapter it lacks, a repository with no
+  checkout and the command that maps one), and under **Tasks** every task of the
+  factory that is under way, each a link. For a **stage** it has three views: **Overview** (the
+  prompt, as it reads and on request as it was written, the transitions in the order they are tried,
+  the outputs, the human gates), **Config** (the worker, what it runs on, the session, the limits, the
+  checks, inputs and outputs; first the **Icon**: the icon on its tint, their names, and whether
+  the file chose them) and **Tasks** (those at the stage now, and those that entered it last).
+  For a **scope** it says who orchestrates it and what it holds; for a **gate**, of which stage it
+  is, when it opens, its prompt, its outputs and the answers it takes, with the way back to its stage;
+  for a **transition**, where it starts, where it ends, its rule, and its place among the transitions
+  of its stage, the one shown marked "Viewing"; for **Start** and **End**, the transitions that leave
+  and arrive. The panel can be closed, and a button at the canvas's upper right opens it again. What it shows
+  rises into place in the time of a panel (180 ms), and it goes in 120 ms; with reduced motion both
+  happen at once.
+- **The size**: 100% at first, made larger and smaller in steps from 25% to 200%; **Fit** brings the
+  whole drawing into the window. A large blueprint scrolls in the canvas; the page does not.
+- **Files that do not validate**: there is no blueprint to draw, so in its place the page lists what
+  is wrong (error or warning, its code, the sentence, the file and the place in it) and the command
+  that checks the files, `ofs validate .`, to be run in the factory's folder (the page does not know
+  where that is). What the machine lacks is listed under it. Warnings beside a valid blueprint are the panel's **Problems**.
+
+A box is 264 by 34. The same blueprint is always drawn the same way: the layout
+(`app/src/pages/blueprint/layout/`) is tested on made-up blueprints of 3 and of 20 stages and on this
+repository's `factory/` and every example under `examples/` (no box over another, every stage inside
+its scope's card, no line through a box, every transition drawn).
+
+What the design has there and the control room cannot do yet is drawn where it belongs, switched off,
+with the tooltip "Not built yet":
+
+| Control | Where | What it will do |
+| --- | --- | --- |
+| **Map** | Over the canvas, upper left | A small map of a large drawing |
+| **Tour** | Beside it | The tour of the Blueprint |
+| **Code** | The switch over the canvas | The factory's files as text |
+| **Permissions**, **Reviewers**, **Components** | The panel of the whole blueprint, and of a stage | What the factory may do, who reviews, what it is built from |
+| **Entry conditions**, **Exit conditions** | The panel of a stage | What a blueprint cannot declare yet |
+| **Change** | The Icon of a stage, under Config | Choosing the icon and the tint from the page: it comes with editing a factory's files. Until then they are set in the file |
+| **Who may answer**, **Answered so far** | The panel of a gate | The gate's owners, and its history |
+| **Times taken** | The panel of a transition | How often a task went that way, and when last |
+
+Not there, because nothing says it: how long a stage takes and how often it sends a task back; the
+line of the file a transition is declared at; a condition written on a line of the drawing (the rule
+is in the panel); the orchestrating worker under a box's name (it is in the panel); the panel as a
+sheet in a narrow window. Nothing was added to the API for this page.
+
+### New task
+
+**New task** (`/<factory>/new-task`) is where a person writes what a task of that factory should do.
+The control room starts nothing yet, so what comes of the page is the command to copy: `ofs run`
+with what was entered, written again at every keystroke. It asks the server for nothing of its own;
+the repository in its box is from the overview the frame already has.
+
+In the middle of the page, under the title "Start a new factory task", stands a box for the
+request, and under it a row of small controls:
+
+- **+** attaches a document. A page cannot learn where a file a person chooses is on the disk, so
+  the path is typed, as the terminal would find it. Only `.html`, `.htm`, `.md` and `.txt` are
+  taken, as `--attach` takes them, and each path once. An attached file is a mark over the text of
+  the request, with a cross that takes it away.
+- At the end, the button that will start the task. The design has the words "Runs on this machine"
+  before it; they are left out, and nothing stands in their place.
+
+While nothing is written the page is the design's alone: the title, the box, the suggestions and
+the drawing. With the first word of a request, three fields the design does not have come under the
+suggestions, each a flag of `ofs run`: **Ticket** (`--ticket`), **Name** (`--name`) and **Criteria
+file** (`--criteria`, a path, typed for the same reason), and under them the command, with a button
+that copies it. Nothing the design has moves when they come; they come at once, with no animation. They go again when
+the request is emptied and no field holds a value; a field that holds one keeps them. A key or a
+name that `ofs run` would refuse is marked where it is typed, in the runtime's own rules
+([`cli.md`](cli.md)); the page cannot know whether a file exists. While there is no request, or a
+field is marked, there is no command, and a line says what is missing. The keyboard goes from the
+request through the box's controls and the suggestions to the fields, and then to the button that
+copies.
+
+The command names the factory by its id (`--factory`), and leaves out every flag whose field is
+empty. Each argument is quoted for a POSIX shell (sh, bash, zsh): a plain word stands as it is, and
+anything else in single quotes, so nothing in a request is expanded or run. A value that begins
+with a dash is joined to its flag (`--name='-x'`), and a request that begins with one stands last,
+after `--`. The space around a field is left out. The flags the design shows nothing for
+(`--stage`, `--risk`, `--effort`, `--onto`, `--detach`, `--json`) are not on the page: add them to
+the command by hand.
+
+At 1332 pixels wide the title is 120 under the top bar, the box is 680 wide and 144.5 high in the
+middle of the page area, its controls are 32 high, the suggestions are 16 under it and 32 high, and
+the drawing of a factory, 416 by 240, stands on the foot of the window. The fields and a command of
+one line end over the drawing; a longer command pushes it down, and the page scrolls.
+
+Drawn where the design has it, switched off, with the tooltip "Not built yet":
+
+| Control | Where | What it will do |
+| --- | --- | --- |
+| **Start task** (the arrow) | The end of the box | Start the task from the page. It is off however much is written; the command under the fields is what starts the task |
+| **Templates** (the T) | The row of controls | List the factory's templates. A factory has no templates, and `ofs run` no flag for one |
+| **Fix a bug**, **Add a setting**, **Write docs** | Under the box | The design's examples of a template: none of them exists in any factory |
+| The repository | The row of controls | Choose the repository the task works on. `ofs run` has no flag for it. It shows the short name of the factory's first repository (the last part of `org/name`) and how many more there are, with every whole name as its title; "not known" when the factory names none, and "loading" until the server has answered |
+
+Not there, or not as the design has it:
+
+- The list of templates that opens from the T, and the mark "Template: …" in the box: with no
+  templates there is nothing to open or to mark. The mark's look is the one an attached file has.
+- A plan by the foreman before the task starts. The runtime has none.
+- The **+** opens a place to type a path and not the system's file chooser.
+- A factory that cannot run, or whose files do not validate, has the same page: `ofs run` refuses
+  such a factory itself, with the reason.
+
+The other pages are not built yet: each says where `ofs ui` has what will be there, and Settings, which
+`ofs ui` does not have, that a factory's settings are in its files.
 
 Its addresses are `/<factory>/<page>`, where `<factory>` is the factory's id, and deeper:
-`/<factory>/tasks/<task>` and `/<factory>/tasks/<task>/events/<event>`. An address of the page
+`/<factory>/tasks/<task>` and `/<factory>/tasks/<task>/events/<event>`, and for a page that has
+places of its own `/<factory>/<page>/<part>` (a proposal: `/<factory>/improvement/<proposal>`). An address of the page
 described here (`/#/task/<id>` and every other form) leads to the new one. [The
 frame](design/language.md#the-frame) says how it is laid out, and [Adding a
 page](design/language.md#adding-a-page) how a page is added to it.
@@ -929,10 +1102,13 @@ and when it was started. Opening one (`?proposal=<id>`, so it can be linked to) 
 - each **change**: the file, what changed, what it is expected to prevent, and the pattern and the
   event ids behind it — each event id a link to that task's timeline at that event;
 - the **diff**: the text when the record holds one, otherwise the command that reads it
-  (`git diff <base>...<branch>`, or `cat <patch file>`) with a copy button. The server never runs
-  git for a diff;
-- the exact **`ofs bench`** commands that compare the current factory with the proposed one, each
-  with a copy button — or the record's note that the factory has no suite;
+  (`git diff <base>...<branch>`, run in the repository's folder, or `cat proposal.patch`, run in
+  the folder of the proposal's record) with a copy button. The server never runs git for a diff;
+- the **`ofs bench`** commands that compare the current factory with the proposed one, each
+  with a copy button, as they are run in the folder of the proposal's record, which is named by
+  its path from the runtime's home (`factories/<factory>/improve/<proposal>`): the factory by its
+  registered name, the proposed one and the reports by their paths from that folder. Or the
+  record's note that the factory has no suite;
 - for an open proposal, `ofs improve dismiss <id> --factory <name>`, with the note that **only a
   person runs it**;
 - for a refused one, every reason the runtime gave, turn by turn, and that nothing was kept.
@@ -1106,8 +1282,13 @@ The control room is a read-only window for the person at this computer. What it 
   writes a record (the import test checks this). The one git command it runs is the read-only
   `git merge-base` that says whether a proposal's commit is in the repository's current branch;
   diffs are never run, only shown as a command to copy. A proposal record holds paths of this
-  machine (the repository, the worktree, the patch file) and the view shows them, as the task view
-  shows a workspace path.
+  machine (the repository, the worktree, the patch file, the commands of its benchmark); the
+  answers hold none of them: the repository and the patch file go by their names, the commands
+  are made again to be run in the repository's folder or in the folder of the proposal's record,
+  and that folder is named from the runtime's home. The answer about one task
+  (`GET /api/task/<id>`) is the one that names folders of this machine, the task's workspace and
+  the worktree of each of its repositories; `test/ui/no-paths.test.ts` asks every route and holds
+  it to that.
 - **No CORS header**, and these on every response: `Content-Security-Policy: default-src 'self';
   script-src 'self'; style-src 'self'; ... frame-src 'self'; frame-ancestors 'none'` (no inline
   script or style; the only thing it may frame is a document of its own), `X-Content-Type-Options:

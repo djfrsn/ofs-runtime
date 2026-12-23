@@ -322,9 +322,11 @@ function criterionSummary(
 
 /**
  * The criteria an answer at a gate put in place of the plan's after the plan was recorded, and
- * that answer. Empty when none did: a plan recorded after such an answer is made from them.
+ * that answer. Empty when none did: a plan recorded after such an answer is made from them. The
+ * one reader of "the plan is older than the criteria in force": the summary, the review's brief
+ * and the prompt of a stage that collects evidence (`hooks.ts`) ask it.
  */
-function criteriaSincePlan(
+export function criteriaSincePlan(
   events: readonly LooseEvent[],
 ): Pick<ProofSummary, "criteria" | "criteriaChange"> | undefined {
   const plan = events.findLastIndex((e) => e.type === "proof.plan.recorded");

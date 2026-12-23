@@ -117,11 +117,12 @@ export const improveProposalSchema: z.ZodType<ImproveProposalResponse> =
     events: z.array(eventRef),
     diff: z.string().exactOptional(),
     diffCommand: z.string().exactOptional(),
-    diffIn: z.string().exactOptional(),
+    diffIn: z.enum(["repository", "record"]).exactOptional(),
     bench: z.object({
       commands: z.array(z.string()),
       note: z.string().exactOptional(),
     }),
+    recordFolder: z.string(),
     dismissCommand: z.string().exactOptional(),
     refusals: z.array(
       z.object({ turn: z.number(), rule: z.string(), message: z.string() }),

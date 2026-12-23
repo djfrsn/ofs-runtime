@@ -60,7 +60,7 @@ function row(
     createdAt: minutesAgo(12),
     where: {
       kind: "branch",
-      repository: "/work/storefront",
+      repository: "storefront",
       branch: `ofs/improve-${id}`,
       base: "1f0a9c3e2b7d",
       commit: "4be1c0d2a9f1",
@@ -122,7 +122,7 @@ const DISMISSED = row("p-6a6b6c6d-1", {
   state: "dismissed",
   pattern: { id: "p-6a6b6c6d", label: "cancelled" },
   createdAt: minutesAgo(5 * DAY),
-  where: { kind: "patch", file: "/work/proposals/p-6a6b6c6d-1.patch" },
+  where: { kind: "patch", file: "proposal.patch" },
   summary: "Name the owner of a cancelled task in the triage prompt.",
   cost: "not reported",
 });
@@ -183,9 +183,13 @@ function proposal(
     ],
     bench: {
       commands: [
-        "ofs bench core --factory /work/storefront/factory --out bench-current-core.md",
+        "ofs bench core --factory storefront --out bench-current-core.md",
+        "ofs register worktree/factory",
+        "ofs bench core --factory worktree/factory --out bench-proposed-core.md",
+        "ofs unregister worktree/factory",
       ],
     },
+    recordFolder: `factories/${FACTORY.id}/improve/${of.id}`,
     refusals: [],
     ...other,
   };
@@ -194,7 +198,7 @@ function proposal(
 /** How its diff is read, for a proposal on a branch. */
 const onBranch = (of: ImproveProposalRowView) => ({
   diffCommand: `git diff 1f0a9c3e2b7d...ofs/improve-${of.id}`,
-  diffIn: "/work/storefront",
+  diffIn: "repository" as const,
 });
 
 /** How it is turned down, for one that is open. */
@@ -227,7 +231,8 @@ const RECORDS: [string, ImproveProposalResponse][] = [
   [
     proposalPath(DISMISSED.id),
     proposal(DISMISSED, {
-      diffCommand: "cat /work/proposals/p-6a6b6c6d-1.patch",
+      diffCommand: "cat proposal.patch",
+      diffIn: "record",
       dismissed: {
         at: minutesAgo(4 * DAY),
         by: "release-desk",
@@ -308,7 +313,7 @@ const long = report({
       pattern: { id: "p-1a2b3c4d", label: `check failed: ${LONG}` },
       where: {
         kind: "branch",
-        repository: `/work/${LONG}`,
+        repository: LONG,
         branch: `ofs/improve-${LONG}`,
         base: "1f0a9c3e2b7d",
         commit: "4be1c0d2a9f1",
@@ -331,22 +336,22 @@ function fieldsAbsent() {
 
 export const IMPROVEMENT_STATES = {
   "to-review": state("Proposals to review", report()),
-  "proposal-open": state("A proposal open", report(), {
-    at: `improvement?proposal=${OPEN.id}`,
+  "proposal-open": state("A proposal waiting for an answer", report(), {
+    at: `improvement/${OPEN.id}`,
   }),
   "proposal-refused": state("A refused proposal open", report(), {
-    at: `improvement?proposal=${REFUSED.id}`,
+    at: `improvement/${REFUSED.id}`,
   }),
   "proposal-dismissed": state("A dismissed proposal open", report(), {
-    at: `improvement?proposal=${DISMISSED.id}`,
+    at: `improvement/${DISMISSED.id}`,
   }),
   "proposal-missing": state(
     "A proposal whose record cannot be read",
     report({ proposals: [row("p-0a0b0c0d-1"), ...report().proposals] }),
-    { at: "improvement?proposal=p-0a0b0c0d-1" },
+    { at: "improvement/p-0a0b0c0d-1" },
   ),
-  "pattern-open": state("A pattern open", report(), {
-    at: `improvement?pattern=${ROLLUP.id}`,
+  "proposal-merged": state("A merged proposal open", report(), {
+    at: `improvement/${MERGED.id}`,
   }),
   "nothing-to-review": state(
     "Nothing to review",

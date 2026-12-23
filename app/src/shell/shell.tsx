@@ -22,7 +22,7 @@ import { useOpenGroup } from "./groups.ts";
 import { useKnown } from "./known.ts";
 import { LiveProvider } from "./live-words.tsx";
 import { itemOf } from "./navigation.ts";
-import { entryOf, PageArea, titleOf } from "./page.tsx";
+import { namedBy, PageArea, placed, titleOf, useGivenCrumbs } from "./page.tsx";
 import { useRail } from "./rail.ts";
 import {
   followInside,
@@ -88,16 +88,25 @@ function useLinks(): void {
   }, [addresses]);
 }
 
+function useWindowTitle(page: string, factory: string | undefined): void {
+  useEffect(() => {
+    const names = [page, factory, "ofs control room"];
+    document.title = names.filter((name) => name !== undefined).join(" · ");
+  }, [page, factory]);
+}
+
 function Frame({ pages }: { readonly pages: readonly PageEntry[] }) {
   const { addresses, openStorage, openSession } = useServices();
   const address = useSyncExternalStore(addresses.follow, addresses.current);
   const place = readAddress(address);
-  const { data, failed, factory, all, groups, frame, viewed, shown } =
+  const { data, failed, factory, all, groups, frame, viewed, ...known } =
     useKnown(place);
+  const shown = placed(known.shown, pages, all[0]?.id);
   const [rail, turnRail] = useRail(openStorage);
   const area = useRef<HTMLElement>(null);
   const title = titleOf(shown);
-  const entry = entryOf(shown, pages);
+  // The steps the page that is drawn gives for where the reader is; the last names the window.
+  const [crumbs, setCrumbs] = useGivenCrumbs();
   const home = factory?.id ?? all[0]?.id;
   const [opened, turnGroup] = useOpenGroup(openSession, viewed?.id, home);
 
@@ -105,6 +114,7 @@ function Frame({ pages }: { readonly pages: readonly PageEntry[] }) {
   useLinks();
   useNewPage(area, address.replace(/[?#].*$/s, ""));
   useGateNews(data?.gates, factory?.id);
+  useWindowTitle(namedBy(crumbs, title), viewed?.name);
 
   return (
     <div className="shell-window">
@@ -133,19 +143,15 @@ function Frame({ pages }: { readonly pages: readonly PageEntry[] }) {
       <TopBar
         factory={viewed?.name}
         page={title}
+        crumbs={crumbs}
         data={data}
         failed={failed}
         version={frame?.version}
         live={live}
-        built={
-          shown.kind === "page" && entry !== undefined
-            ? { entry, at: shown }
-            : undefined
-        }
       />
       <main id="page" ref={area} tabIndex={-1} className="shell-page">
         <LiveProvider value={live}>
-          <PageArea shown={shown} pages={pages} />
+          <PageArea shown={shown} pages={pages} onCrumbs={setCrumbs} />
         </LiveProvider>
       </main>
     </div>

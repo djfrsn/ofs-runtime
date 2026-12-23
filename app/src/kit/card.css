@@ -120,12 +120,6 @@
   line-height: var(--ofs-line-single);
 }
 
-.kit-section[data-look="list"][data-head="larger"] .kit-section-title {
-  font: var(--ofs-text-card-title);
-  font-variant-numeric: var(--ofs-numeric-in-place);
-  line-height: var(--ofs-line-single);
-}
-
 .kit-divider {
   width: 100%;
   margin: var(--ofs-space-4) 0;
@@ -140,4 +134,52 @@
 .kit-divider[data-quiet="true"] {
   margin: var(--ofs-size-fact-gap) 0 var(--ofs-space-3);
   border-top-color: var(--ofs-line-quiet);
+}
+
+/* A card of rows: nothing of it has room at the sides but what each row gives itself. */
+.kit-box.kit-section[data-look="rows"] {
+  padding: 0;
+}
+
+.kit-section[data-look="rows"] > .kit-section-head {
+  align-items: flex-start;
+  margin: 0;
+  padding: var(--ofs-pad-case-head);
+}
+
+.kit-section[data-look="rows"] .kit-section-title {
+  line-height: var(--ofs-size-line-title);
+}
+
+.kit-section[data-look="rows"] .kit-section-line + * {
+  margin-top: var(--ofs-size-nudge);
+}
+
+.kit-section[data-look="rows"] > .kit-section-head ~ * {
+  border-top: var(--ofs-border-width) solid var(--ofs-line-quiet);
+}
+
+.kit-section[data-look="rows"] > .kit-section-foot {
+  margin: 0;
+  padding: var(--ofs-pad-case-foot);
+}
+
+.kit-section-words {
+  display: grid;
+  padding: var(--ofs-pad-case);
+  gap: var(--ofs-space-3);
+}
+
+/* Under a head that says what they are, the words stand close to it and no line parts them. */
+.kit-section[data-look="rows"] > .kit-section-head:has(+ .kit-section-words) {
+  padding: var(--ofs-pad-case-head-words);
+}
+
+.kit-section[data-look="rows"] > .kit-section-head + .kit-section-words {
+  padding: var(--ofs-pad-case-words);
+  border-top: 0;
+}
+
+.kit-section-words > .ofs-text:not([data-look]) {
+  line-height: var(--ofs-size-line-words);
 }

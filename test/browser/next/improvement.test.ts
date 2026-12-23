@@ -1,21 +1,17 @@
 /**
  * The Self-improvement page in a real browser: each state of it over the made-up server
- * (`/workbench/shell?state=improvement/<id>`), in light and in dark, where axe finds nothing; a row
- * that opens its record in place, with the motion of what opens; the sizes of the design; and over
- * the fixture home, a proposal read to its commands, and what the live stream changes, which moves
- * nothing. Every test ends by checking that the policy was not violated and that every request was
- * a GET (`shell-support.ts`). Each state is also written as a picture to
- * `test-output/ui-screenshots`, for a person to look at.
+ * (`/workbench/shell?state=improvement/<id>`), in light and in dark, where axe finds nothing; the
+ * dialog of Run now and the card of what is done, with the motion of what opens; the sizes of the
+ * owner's boards at 1440. Over the fixture home: `improvement-live.test.ts`. Every test ends by
+ * checking that the policy was not violated and that every request was a GET
+ * (`shell-support.ts`). Each state is also written as a picture to `test-output/ui-screenshots`,
+ * for a person to look at.
  */
 import { mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
-import type { ImproveResponse } from "../../../src/ui/server/api-types.js";
-import { rootRunId } from "../../../src/exec/ids.js";
-import { Store } from "../../../src/exec/store.js";
-import { taskId } from "../app/support-tasks.js";
 import { SHOTS } from "../helpers.js";
 import { servedShell } from "./shell-support.js";
 import { movesOf, settled } from "./support.js";
@@ -25,16 +21,16 @@ const AXE = readFileSync(
   "utf8",
 );
 
-const { on, served, factory } = servedShell();
+const { on } = servedShell();
 
 /** Written out here and not read from the app, so a state that is lost there is missed here. */
 const STATES: [state: string, words: RegExp][] = [
   ["to-review", /Tell the implementer to run the tests before it finishes\./],
-  ["proposal-open", /Only a person answers a proposal/],
+  ["proposal-open", /This page only reads\./],
   ["proposal-refused", /the change would allow git push for every worker/],
-  ["proposal-dismissed", /by release-desk: applied/],
+  ["proposal-dismissed", /Dismissed by release-desk: applied/],
   ["proposal-missing", /The record of this proposal cannot be read\./],
-  ["pattern-open", /ofs improve --pattern p-5e6f7a8b --factory storefront/],
+  ["proposal-merged", /its commit is in the repository's current branch/],
   ["nothing-to-review", /Nothing to review/],
   ["empty", /No proposal has been started in this factory yet/],
   ["many", /Show all 23 patterns/],
@@ -78,7 +74,7 @@ describe("every state of the Self-improvement page", () => {
             expect(await axeFinds(page)).toEqual([]);
             // The window, the page area and the lists are no wider than they are seen.
             const wider = await page.evaluate<number[]>(
-              "[document.documentElement, ...document.querySelectorAll('main, .ofs-records')].map((e) => e.scrollWidth - e.clientWidth)",
+              "[document.documentElement, ...document.querySelectorAll('main, .kit-cases, .kit-meters, .kit-entries')].map((e) => e.scrollWidth - e.clientWidth)",
             );
             expect(wider.filter((width) => width > 0)).toEqual([]);
           },
@@ -99,98 +95,92 @@ const boxesOf = (page: Page, selector: string) =>
     })`,
   );
 
-/** Every heading, card and row of the page, and what is in a row. */
-const boxes = (page: Page) =>
-  boxesOf(
-    page,
-    "main h2, main section, .kit-tab, .ofs-record, .ofs-record-row, .ofs-record-tile, .ofs-record-at, .ofs-pair",
-  );
-
 async function firstOf(found: Promise<Box[]>): Promise<Box> {
   const [box] = await found;
   if (box === undefined) throw new Error("it is not drawn");
   return box;
 }
 
-const ROW = ".ofs-record-row";
-const RECORD = ".ofs-record-body";
+const ROW = ".kit-case";
+const DONE = ".kit-cases-done";
 
 const opacityOf = (page: Page, selector: string) =>
   page.evaluate<string>(
     `getComputedStyle(document.querySelector('${selector}')).opacity`,
   );
 
-describe.each(["light", "dark"] as const)("opened in place (%s)", (scheme) => {
-  it("a row opens its record under it, the address names it, and axe finds nothing", async () => {
+describe.each(["light", "dark"] as const)("what opens (%s)", (scheme) => {
+  it("Run now opens a dialog with the command for what is chosen, and axe finds nothing", async () => {
     await on(
       stateAt("to-review"),
       async (page) => {
-        const row = page.getByRole("button", { name: /^Tell the implementer/ });
-        await row.click();
-        await page.getByText("Only a person answers a proposal").waitFor();
-        await expect.poll(() => opacityOf(page, RECORD)).toBe("1");
+        await page.getByRole("button", { name: "Run now" }).click();
+        const dialog = page.getByRole("dialog", { name: "Start a proposal" });
+        await dialog.waitFor();
+        await expect.poll(() => opacityOf(page, ".kit-dialog")).toBe("1");
         await settled(page);
-        expect(await row.getAttribute("aria-expanded")).toBe("true");
+        expect(await dialog.innerText()).toContain(
+          "ofs improve --pattern p-5e6f7a8b --factory storefront",
+        );
+        await dialog.getByRole("textbox").fill("X-checkout");
+        await expect
+          .poll(() => dialog.innerText())
+          .toContain("ofs improve --task X-checkout --factory storefront");
         await page.screenshot({
-          path: join(SHOTS, `next-improvement-opened-${scheme}.png`),
+          path: join(SHOTS, `next-improvement-run-now-${scheme}.png`),
         });
         expect(await axeFinds(page)).toEqual([]);
-        // By keyboard too: the row has the focus after the click, and Enter closes it.
-        await page.keyboard.press("Enter");
-        await expect.poll(() => page.locator(RECORD).count()).toBe(0);
-        expect(await row.getAttribute("aria-expanded")).toBe("false");
+        await page.keyboard.press("Escape");
+        await expect.poll(() => dialog.count()).toBe(0);
       },
       { colorScheme: scheme },
     );
   });
 
-  it("Run now opens a popover with the command, and axe finds nothing", async () => {
+  it("Done opens to its rows by pointer and by keyboard, and axe finds nothing", async () => {
     await on(
       stateAt("to-review"),
       async (page) => {
-        await page.getByRole("button", { name: "Run now" }).click();
-        await page.getByRole("dialog", { name: "Run now" }).waitFor();
-        await expect.poll(() => opacityOf(page, ".kit-popover")).toBe("1");
+        const done = page.locator(DONE);
+        await done.locator("summary").click();
+        await expect.poll(() => done.getAttribute("open")).toBe("");
+        await settled(page);
+        expect(await done.innerText()).toMatch(/Merged[\s\S]*Refused/);
         await page.screenshot({
-          path: join(SHOTS, `next-improvement-run-now-${scheme}.png`),
+          path: join(SHOTS, `next-improvement-done-${scheme}.png`),
         });
         expect(await axeFinds(page)).toEqual([]);
+        // The summary has the focus after the click, and Enter closes it.
+        await page.keyboard.press("Enter");
+        await expect.poll(() => done.getAttribute("open")).toBeNull();
       },
       { colorScheme: scheme },
     );
   });
 });
 
-describe("the motion of a record", () => {
-  const press = `document.querySelector('${ROW}').click()`;
+describe("the motion of what opens", () => {
+  const press = `document.querySelector('${DONE} > summary').click()`;
 
-  it("it rises into place over 160 ms, and fades out where it stands over 120 ms", async () => {
+  it("the rows of Done rise into place over 160 ms", async () => {
     await on(stateAt("to-review"), async (page) => {
       await page.locator(ROW).first().waitFor();
       await settled(page);
       const opening = await movesOf(page, press);
-      const body = opening.filter(({ part }) => part === "ofs-record-body");
-      expect(body.map(({ what }) => what).toSorted()).toEqual([
+      const rows = opening.filter(({ part }) => part === "kit-cases");
+      expect(rows.map(({ what }) => what).toSorted()).toEqual([
         "opacity",
         "translate",
       ]);
-      for (const move of body) {
+      for (const move of rows) {
         expect(move.duration).toBe(160);
         expect(move.easing).toBe("cubic-bezier(0.2, 0.7, 0.2, 1)");
         expect(move.ended).toBe(true);
       }
-      // It starts 8 pixels under its place.
-      await settled(page);
-      const closing = await movesOf(page, press);
-      const leaving = closing.filter(({ part }) => part === "ofs-record-body");
-      expect(leaving.map(({ what, duration }) => [what, duration])).toEqual([
-        ["opacity", 120],
-      ]);
-      await expect.poll(() => page.locator(RECORD).count()).toBe(0);
     });
   });
 
-  it("with reduced motion it is there in one frame", async () => {
+  it("with reduced motion they are there in one frame", async () => {
     await on(
       stateAt("to-review"),
       async (page) => {
@@ -198,244 +188,180 @@ describe("the motion of a record", () => {
         await settled(page);
         const moves = await movesOf(page, press);
         expect(moves.filter(({ duration }) => duration > 0)).toEqual([]);
-        expect(await opacityOf(page, RECORD)).toBe("1");
+        expect(await opacityOf(page, `${DONE} > .kit-cases`)).toBe("1");
       },
       { reducedMotion: "reduce" },
     );
   });
 
-  it("everything that can be pressed has the pointer of a hand", async () => {
-    await on(stateAt("proposal-open"), async (page) => {
-      await page.getByText("Only a person answers a proposal").waitFor();
-      const cursors = await page.evaluate<string[]>(
-        `[...document.querySelectorAll('main button:not([aria-disabled="true"]), main a[href], main [role="tab"]:not([aria-disabled="true"])')].map((e) => getComputedStyle(e).cursor)`,
-      );
-      expect(cursors.length).toBeGreaterThan(8);
-      expect(new Set(cursors)).toEqual(new Set(["pointer"]));
-    });
-  });
+  it.each(["to-review", "proposal-open"])(
+    "everything that can be pressed in %s has the pointer of a hand",
+    async (state) => {
+      await on(stateAt(state), async (page) => {
+        await page.locator("main h1").waitFor();
+        await page.locator("main section").first().waitFor();
+        await settled(page);
+        const cursors = await page.evaluate<string[]>(
+          `[...document.querySelectorAll('main button:not([aria-disabled="true"]), main a[href], main summary, main [role="tab"]:not([aria-disabled="true"])')].map((e) => getComputedStyle(e).cursor)`,
+        );
+        expect(cursors.length).toBeGreaterThan(6);
+        expect(new Set(cursors)).toEqual(new Set(["pointer"]));
+      });
+    },
+  );
 });
 
-describe("the design's sizes, in a window 1332 by 836", () => {
-  it("the cards stand 34 from the sidebar and are 995 wide; a row is 67 from the next, with a tile of 30 and the title 41 from its edge", async () => {
+/** Rounded to the pixel, as the boards are read. */
+const near = ({ x, y, width, height }: Box) =>
+  [x, y, width, height].map(Math.round);
+
+const styleOf = (page: Page, selector: string, property: string) =>
+  page.evaluate<string>(
+    `getComputedStyle(document.querySelector('${selector}')).${property}`,
+  );
+
+describe("the boards' sizes, in a window 1440 wide", () => {
+  it("the page: its head, the two columns, a row of a card and the cards beside", async () => {
     await on(stateAt("to-review"), async (page) => {
-      await page.setViewportSize({ width: 1332, height: 836 });
+      await page.setViewportSize({ width: 1440, height: 1220 });
       await page.locator(ROW).first().waitFor();
       await settled(page);
       await page.screenshot({
-        path: join(SHOTS, "next-improvement-to-review-1332.png"),
+        path: join(SHOTS, "next-improvement-to-review-1440.png"),
       });
       const find = (selector: string) => boxesOf(page, selector);
-      const sidebar = await firstOf(find(".shell-sidebar"));
-      const cards = await find('main section[data-look="list"]');
-      expect(cards).toHaveLength(4);
-      for (const { x, width } of cards) {
-        expect(x - sidebar.width).toBe(34);
-        expect(width).toBe(995);
-      }
+      const top = await firstOf(find(".kit-page-head"));
+      const from = ({ x, y, width, height }: Box) =>
+        [x - top.x, y - top.y, width, height].map(Math.round);
+      // The title is 24 pixels in a line of 32; what it is about stands 4 under it, 640 wide.
+      const title = await firstOf(find(".kit-page-title"));
+      expect(from(title).slice(1)).toEqual(
+        [0, title.width, 32].map(Math.round),
+      );
+      expect(await styleOf(page, ".kit-page-title", "fontSize")).toBe("24px");
+      const about = await firstOf(find(".kit-page-about"));
+      expect([about.y - title.y - title.height, about.width]).toEqual([4, 640]);
+      // The buttons beside it are 36 high; the line of facts stands 10 under the words.
+      const buttons = await find(".kit-page-head-action .kit-button");
+      expect(buttons.map(({ height }) => height)).toEqual([36, 36]);
+      const facts = await firstOf(find(".kit-page-head > .kit-fact-line"));
+      expect(facts.y - about.y - about.height).toBe(10);
+      // The cards begin 24 under the head: the wide column, 24 of room, and 300 beside.
+      const main = await firstOf(find(".kit-with-aside-main"));
+      const side = await firstOf(find(".kit-with-aside-side"));
+      expect(Math.round(main.y - top.y - top.height)).toBe(24);
+      expect(Math.round(side.x - main.x - main.width)).toBe(24);
+      expect(Math.round(side.width)).toBe(300);
+      const cards = await find(".kit-with-aside-main > *");
+      expect(cards).toHaveLength(3);
       for (const [at, card] of cards.entries()) {
         const next = cards[at + 1];
-        if (next !== undefined) expect(next.y - card.y - card.height).toBe(16);
+        if (next !== undefined)
+          expect(Math.round(next.y - card.y - card.height)).toBe(16);
       }
-      const [first, second] = await find(".ofs-record");
-      if (!first || !second) throw new Error("there are two rows");
-      expect(second.y - first.y).toBe(67);
-      const row = await firstOf(find(ROW));
-      const tile = await firstOf(find(".ofs-record-tile"));
-      const title = await firstOf(find(".ofs-record-title"));
-      expect([tile.width, tile.height]).toEqual([30, 30]);
-      expect(tile.y - row.y).toBe(13);
-      expect(title.x - tile.x).toBe(41);
-      // The second line begins 33 under the row's top, and "Open" 17, as the design has them.
-      const line = await firstOf(find(".ofs-record-line"));
-      const opens = await firstOf(find(".ofs-record-opens"));
-      expect([line.y - row.y, opens.y - row.y]).toEqual([33, 17]);
-      expect(row.height).toBe(66);
-      // The tile stands level with the title of the card, 18 from its edge.
+      // A card's title is 15 pixels, 17 from the card's edge and 15 from its top, in a line of 24.
       const [card] = cards;
-      expect(tile.x - (card?.x ?? 0)).toBe(19);
-      // What stands at the end of the rows stands in columns.
-      const ends = (await find(".ofs-record-at")).map(({ x, width }) =>
-        Math.round(x + width),
-      );
-      expect(new Set(ends).size).toBe(1);
-      // A chip is 20.6 high, in a tab of 28 that takes the press.
-      const chips = await find(".kit-tab-text");
-      expect(chips.map(({ height }) => Math.round(height * 10))).toEqual([
-        206, 206, 206,
+      if (card === undefined) throw new Error("there is a card");
+      const heading = await firstOf(find("main .kit-section-title"));
+      expect([heading.x - card.x, heading.y - card.y, heading.height]).toEqual([
+        17, 15, 24,
       ]);
-      // Beside the title a button is 34 high, and the title of a card is 15 pixels.
-      const buttons = await find(
-        ".shell-page-head .kit-button[data-size=medium]",
+      expect(await styleOf(page, "main .kit-section-title", "fontSize")).toBe(
+        "15px",
       );
-      expect(buttons.map(({ height }) => height)).toEqual([34, 34]);
+      // A row: 98 from the next, a tile of 32 at 16 and 14, the title 44 further, a button of 32.
+      const [first, second] = await find(ROW);
+      if (!first || !second) throw new Error("there are two rows");
+      expect(Math.round(second.y - first.y)).toBe(98);
+      const tile = await firstOf(find(".kit-case-tile"));
+      expect([tile.x - first.x, tile.y - first.y]).toEqual([16, 14]);
+      expect([tile.width, tile.height]).toEqual([32, 32]);
+      const name = await firstOf(find(".kit-case-title"));
       expect(
-        await page.evaluate<string>(
-          "getComputedStyle(document.querySelector('main .kit-section-title')).fontSize",
-        ),
-      ).toBe("15px");
-      const tabs = await find(".kit-tab");
-      expect(tabs.map(({ height }) => height)).toEqual([28, 28, 28]);
-    });
-  });
-});
-
-/** Ends a task of the fixture's docs-site once more: the page reads its report again when a task ends. */
-function appendToDocs(): void {
-  const entry = served()
-    .home.factories()
-    .find(({ name }) => name === "docs-site");
-  if (entry === undefined) throw new Error("the fixture has no docs-site");
-  const task = taskId(served(), "proof");
-  const writer = Store.open(
-    { name: entry.name, root: entry.path },
-    { env: served().env },
-  );
-  try {
-    writer.append(
-      task,
-      [
-        {
-          type: "task.failed",
-          payload: { reason: "a browser test", step: "proof" },
-        },
-      ],
-      { runId: rootRunId(task) },
-    );
-  } finally {
-    writer.close();
-  }
-}
-
-/** The page over the fixture home, whose report `change` alters once `now` was called. */
-async function onChanging(
-  change: (report: ImproveResponse) => void,
-  body: (page: Page, now: () => void) => Promise<void>,
-): Promise<void> {
-  let changed = false;
-  let known: string[] = [];
-  let streaming: Promise<unknown> = Promise.resolve();
-  await on(
-    `/${factory("docs-site")}/improvement`,
-    async (page) => {
-      await page.locator(ROW).first().waitFor();
-      // The top bar says nothing while the page is live: the stream has answered by then.
-      await streaming;
-      await expect.poll(() => page.locator(".shell-live").innerText()).toBe("");
-      await settled(page);
-      await body(page, () => {
-        changed = true;
-        appendToDocs();
-      });
-    },
-    {
-      before: async (page) => {
-        streaming = page.waitForResponse("**/api/live");
-        await page.route("**/api/improve?*", async (route) => {
-          const response = await route.fetch();
-          const report: ImproveResponse = await response.json();
-          // The event written to wake the page is a signal itself: only `change` alters the report.
-          if (!changed) known = report.patterns.map(({ id }) => id);
-          report.patterns = report.patterns.filter(({ id }) =>
-            known.includes(id),
-          );
-          if (changed) change(report);
-          await route.fulfill({ response, json: report });
-        });
-      },
-    },
-  );
-}
-
-/** A pattern that was not there before. */
-function patternComes(report: ImproveResponse): void {
-  const [pattern] = report.patterns;
-  if (pattern === undefined) throw new Error("the fixture has no pattern");
-  report.patterns.unshift({
-    ...pattern,
-    id: "p-00000new",
-    label: "a pattern that came",
-  });
-}
-
-describe("over the fixture home", () => {
-  it("a proposal of the fixture opens to its record: its changes, the events behind it and its commands", async () => {
-    await on(`/${factory("docs-site")}/improvement`, async (page) => {
-      await page.locator(ROW).first().waitFor();
-      const open = page
-        .getByRole("list", { name: "Proposals to review" })
-        .getByRole("button");
-      expect(await open.count()).toBe(1);
-      await open.focus();
-      await page.keyboard.press("Enter");
-      await page.getByText("Only a person answers a proposal").waitFor();
-      const record = page.locator(RECORD);
-      const text = await record.innerText();
-      expect(text).toMatch(/workers\/reviewer\/worker\.md/);
-      expect(text).toMatch(/ofs improve dismiss p-\S+ --factory docs-site/);
-      expect(text).toMatch(/git diff \S+\.\.\.ofs\/improve-p-/);
-      // The server's answer names folders of its machine; the page shows none of them.
-      expect(text).toMatch(/Repository\s+[\w.-]+\n/);
-      expect(text).toContain("ofs improve list --factory docs-site --json");
-      expect(text).not.toContain(served().dir);
-      expect(text).not.toMatch(/(^|\s)\/(Users|home|private|tmp|var)\//);
-      // What the agent wrote is drawn as text: its markup is on the page as letters.
-      expect(text).toContain("<script>");
-      const links = record.getByRole("link");
-      expect(await links.count()).toBe(3);
-      expect(await links.first().getAttribute("href")).toMatch(
-        new RegExp(`^/${factory("docs-site")}/tasks/t-[^/]+/events/e-`),
+        [name.x - tile.x, name.y - first.y, name.height].map(Math.round),
+      ).toEqual([44, 14, 20]);
+      const review = await firstOf(find(".kit-case-end .kit-button"));
+      expect([review.height, Math.round(review.y - first.y)]).toEqual([32, 16]);
+      expect(Math.round(first.x + first.width - review.x - review.width)).toBe(
+        16,
       );
-      expect(new URL(page.url()).search).toMatch(/^\?proposal=p-/);
-      await page.getByRole("tab", { name: "Done" }).click();
-      const done = page.getByRole("list", {
-        name: "Proposals that are merged, dismissed or refused",
-      });
-      expect(await done.getByRole("button").count()).toBe(2);
-      expect(await done.innerText()).toMatch(/Refused[\s\S]*Dismissed/);
-      expect(new URL(page.url()).search).toBe("");
+      // The state beside the name is 20 high, and the kind under it 22.
+      const pill = await firstOf(find(".kit-case-line > .kit-pill"));
+      const kind = await firstOf(find(".kit-case .kit-kind"));
+      expect([pill.height, kind.height]).toEqual([20, 22]);
+      expect(Math.round(kind.y - name.y - name.height)).toBe(4);
+      // Done, closed: a row of 41 with its name in 14 pixels.
+      const done = await firstOf(find(`${DONE} > summary`));
+      expect(Math.round(done.height)).toBe(41);
+      // Beside: a bar of 6 under the name of a meter, and an amount in a row of 33.
+      const bar = await firstOf(find(".kit-meter-track"));
+      const meter = await firstOf(find(".kit-meter"));
+      expect([bar.height, Math.round(bar.x - meter.x)]).toEqual([6, 16]);
+      const amounts = await find(".kit-amount");
+      expect(amounts.map(({ height }) => Math.round(height))).toContain(33);
     });
   });
 
-  it("a count that changes over the live stream moves no row and no card", async () => {
-    await onChanging(
-      (report) => {
-        report.signals += 1_000;
-        for (const pattern of report.patterns) {
-          pattern.signals += 100;
-          pattern.tasks += 10;
-        }
-      },
-      async (page, now) => {
-        const was = await boxes(page);
-        // The headings, the cards, the tabs and a row, at the least.
-        expect(was.length).toBeGreaterThan(12);
-        const text = await page.locator("main").innerText();
-        now();
-        await expect
-          .poll(() => page.locator("main").innerText())
-          .toMatch(/1,\d{3} signals counted/);
-        expect(await page.locator("main").innerText()).not.toBe(text);
-        expect(await boxes(page)).toEqual(was);
-      },
-    );
+  it("what is not built says so in a tooltip: the schedule and the benchmarks' cost", async () => {
+    await on(stateAt("to-review"), async (page) => {
+      await page.getByText("Schedule: not built yet").hover();
+      await page.getByRole("tooltip", { name: "Not built yet" }).waitFor();
+      await page.mouse.move(0, 0);
+      await page.getByRole("tooltip").waitFor({ state: "detached" });
+      await page.locator(".kit-amount-off").focus();
+      await page.getByRole("tooltip", { name: "Not built yet" }).waitFor();
+    });
   });
 
-  it("a row that arrives moves nothing while the pointer is at a row, and is shown when it leaves", async () => {
-    await onChanging(patternComes, async (page, now) => {
-      const row = page
-        .getByRole("list", { name: "What repeats in this factory's log" })
-        .locator(ROW)
-        .first();
-      const pointed = await row.innerText();
-      const was = await boxes(page);
-      await row.hover();
-      now();
-      await page.getByText("1 change is shown when you move away").waitFor();
-      expect(await row.innerText()).toBe(pointed);
-      expect(await boxes(page)).toEqual(was);
-      await page.mouse.move(0, 0);
-      await expect.poll(() => row.innerText()).toMatch(/a pattern that came/);
+  it("a proposal: the way back, the title, its two lines, and the answer beside", async () => {
+    await on(stateAt("proposal-open"), async (page) => {
+      await page.setViewportSize({ width: 1440, height: 1100 });
+      await page.getByText("This page only reads.").waitFor();
+      await settled(page);
+      await page.screenshot({
+        path: join(SHOTS, "next-improvement-proposal-1440.png"),
+      });
+      const find = (selector: string) => boxesOf(page, selector);
+      const top = await firstOf(find(".kit-page-head"));
+      const back = await firstOf(find(".kit-page-back"));
+      const title = await firstOf(find(".kit-page-title"));
+      // The way back is a line of 20, and the title begins 12 under it.
+      expect([back.y - top.y, back.height]).toEqual([0, 20]);
+      expect(title.y - back.y - back.height).toBe(12);
+      expect(near(title)[3]).toBe(32);
+      const lines = await find(".kit-page-head > .kit-fact-line");
+      expect(lines).toHaveLength(2);
+      const [state, made] = lines;
+      if (!state || !made) throw new Error("there are two lines");
+      expect(Math.round(state.y - title.y - title.height)).toBe(8);
+      expect(Math.round(made.y - state.y - state.height)).toBe(8);
+      expect(Math.round(made.height)).toBe(24);
+      // The state has a round dot of 6 in the colour of its mark, not of its word.
+      expect(
+        await page.evaluate(
+          `(() => {
+            const dot = document.querySelector(".kit-page-head .kit-pill-dot");
+            const { width, height, borderRadius, backgroundColor } = getComputedStyle(dot);
+            const probe = document.createElement("i");
+            probe.style.color = "var(--ofs-status-warn)";
+            dot.append(probe);
+            const wanted = getComputedStyle(probe).color;
+            probe.remove();
+            return [width, height, borderRadius !== "0px", backgroundColor === wanted];
+          })()`,
+        ),
+      ).toEqual(["6px", "6px", true, true]);
+      // The answer: three choices of one width, 30 high, on a track of 38.
+      const track = await firstOf(find('.kit-tabs[data-look="segments"]'));
+      const tabs = await find('.kit-tabs[data-look="segments"] .kit-tab');
+      expect(Math.round(track.height)).toBe(38);
+      expect(tabs.map(({ height }) => height)).toEqual([30, 30, 30]);
+      expect(new Set(tabs.map(({ width }) => Math.round(width))).size).toBe(1);
+      // What the record says: a label of 96 before each value.
+      const label = await firstOf(find(".kit-pair-row > dt"));
+      expect(label.width).toBe(96);
+      const side = await firstOf(find(".kit-with-aside-side"));
+      expect(Math.round(side.width)).toBe(300);
     });
   });
 });

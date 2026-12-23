@@ -43,9 +43,10 @@ const proposalRecord = lenientObject(
         branch: optionalText,
         base: orEmpty,
         commit: optionalText,
+        proposedFactory: optionalText,
       }),
     ),
-    patch: lenientObject(z.object({ file: optionalText })),
+    patch: lenientObject(z.object({ file: optionalText, copy: optionalText })),
     pattern: lenientObject(
       z.object({
         id: orEmpty,
@@ -81,7 +82,9 @@ const proposalRecord = lenientObject(
       }),
     ),
     files: texts,
-    bench: lenientObject(z.object({ commands: texts, note: optionalText })),
+    bench: lenientObject(
+      z.object({ suites: texts, commands: texts, note: optionalText }),
+    ),
     diff: optionalText,
     // Any value that is set stands for a dismissal, whatever it holds.
     dismissed: z

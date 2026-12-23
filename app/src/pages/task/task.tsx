@@ -6,11 +6,13 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
+import { Section } from "../../kit/card.tsx";
 import { Command } from "../../kit/command.tsx";
 import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
 import { Composer } from "../../kit/gate-card.tsx";
+import { EntryList } from "../../kit/entry-list.tsx";
 import { Link } from "../../kit/link.tsx";
-import { Chip } from "../../kit/pill.tsx";
+import { Chip, CountPill } from "../../kit/pill.tsx";
 import {
   NothingYet,
   PlainPill,
@@ -51,6 +53,7 @@ import {
   blueprintQuery,
   type TaskData,
   taskQuery,
+  criteriaOf,
 } from "./reads.ts";
 import {
   type Entry,
@@ -249,6 +252,36 @@ function Reply({ task }: { readonly task: TaskData }) {
   );
 }
 
+/** The acceptance criteria in force, each with its id; nothing where the server says none. */
+function Criteria({ task }: { readonly task: TaskData }) {
+  const criteria = criteriaOf(task);
+  if (criteria.length === 0) return null;
+  return (
+    <Section
+      title="Acceptance criteria"
+      look="rows"
+      beside={<CountPill count={criteria.length} label="criteria in force" />}
+      under={
+        <Text
+          look="note"
+          text="Those in force. Whether each is proven is not shown here yet."
+        />
+      }
+    >
+      <EntryList
+        label="Acceptance criteria"
+        empty=""
+        entries={criteria.map(({ id, text }) => ({
+          id,
+          title: id,
+          mono: true,
+          lines: [{ text }],
+        }))}
+      />
+    </Section>
+  );
+}
+
 function Happened(props: {
   readonly task: TaskData;
   readonly blueprint: BlueprintData | null;
@@ -373,6 +406,7 @@ function Whole(props: {
             />
           )}
           <Happened task={task} blueprint={blueprint} now={now} />
+          <Criteria task={task} />
           {task.status === "completed" && (
             <SideCard title="Summary">
               <Text

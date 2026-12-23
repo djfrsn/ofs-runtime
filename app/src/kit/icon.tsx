@@ -61,6 +61,36 @@ const PATHS = {
   list: "M6 4h7.33M6 8h7.33M6 12h7.33M3 4h.01M3 8h.01M3 12h.01",
   pattern: "M2.5 4h4M9.5 4h4M2.5 8h4M9.5 8h4M2.5 12h4",
   play: "M5 3.5v9l7-4.5z",
+  // The Blueprint: what a node is, and the controls of its canvas.
+  start: "M3 3h10v10H3zM8 5.5v5M5.5 8h5",
+  end: "M2.3 8a5.7 5.7 0 1 0 11.4 0 5.7 5.7 0 1 0-11.4 0M5.5 8.2l1.8 1.8 3.4-3.6",
+  stage: "M8 2l5 2.75v6.5L8 14l-5-2.75v-6.5zM3 4.75l5 2.75 5-2.75M8 7.5V14",
+  triage:
+    "M5.5 8a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4",
+  spec: "M8 8c0-3 1-5.5 3-5.5s2 3.5-3 5.5M8 8c3 0 5.5 1 5.5 3s-3.5 2-5.5-3M8 8c0 3-1 5.5-3 5.5S3 10 8 8M8 8c-3 0-5.5-1-5.5-3S6 3 8 8",
+  implement:
+    "M2 8a6 2.5 0 1 0 12 0 6 2.5 0 1 0-12 0M8 2a2.5 6 0 1 0 0 12A2.5 6 0 1 0 8 2",
+  security:
+    "M8 2l5 1.8v3.7c0 3-2 5.2-5 6.5-3-1.3-5-3.5-5-6.5V3.8zM6 8l1.5 1.5 2.7-2.9",
+  review:
+    "M1.5 8c1.6-2.8 3.8-4.2 6.5-4.2S12.9 5.2 14.5 8c-1.6 2.8-3.8 4.2-6.5 4.2S3.1 10.8 1.5 8M6 8a2 2 0 1 0 4 0 2 2 0 1 0-4 0",
+  gate: "M5.5 8.5v-5a1 1 0 0 1 2 0V7M7.5 4V2.8a1 1 0 0 1 2 0V7M9.5 4a1 1 0 0 1 2 0v5.5c0 2.5-1.5 4-3.75 4-1.8 0-2.9-.8-3.9-2.5L2.7 9.3a1 1 0 0 1 1.7-1l1.1 1.4",
+  transition: "M14 2L2 7l4.5 2zM14 2L9 14 6.5 9",
+  worker:
+    "M3.5 6h9v6.5h-9zM8 6V3.5M8 3.3h.01M6 9h.01M10 9h.01M1.5 8.5v2M14.5 8.5v2",
+  map: "M2 4l4-1.5 4 1.5 4-1.5V12l-4 1.5L6 12l-4 1.5zM6 2.5V12M10 4v9.5",
+  code: "M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5",
+  pointer: "M3.5 2.5l9 4-3.8 1.4-1.4 3.8z",
+  less: "M3.33 8h9.34",
+  fit: "M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10",
+  help: "M2.33 8a5.67 5.67 0 1 0 11.34 0 5.67 5.67 0 1 0-11.34 0M6.3 6.3a1.8 1.8 0 1 1 2.6 1.6c-.6.3-.9.7-.9 1.3M8 11.3h.01",
+  input: "M2 8h8M7 5l3 3-3 3M13 3v10",
+  output: "M14 8H6M9 5L6 8l3 3M3 3v10",
+  panel: "M2 3h12v10H2zM10 3v10",
+  // A sheet with its corner folded, and a folder with its tab: what the request box of New task
+  // names a file and a repository with.
+  document: "M4 2h5.33L12 4.67V14H4zM9.33 2v2.67H12",
+  folder: "M2.33 4.33h4L7.67 6h6v6.67H2.33z",
 };
 
 export type IconName = keyof typeof PATHS;
@@ -114,3 +144,22 @@ export function Icon(props: {
     </svg>
   );
 }
+
+/** An icon at a place in a drawing: inside an `svg`, where a size in CSS would not place it. */
+export const IconAt = (props: {
+  readonly name: IconName;
+  readonly x: number;
+  readonly y: number;
+}) => (
+  <svg
+    className="kit-icon"
+    x={props.x}
+    y={props.y}
+    width="16"
+    height="16"
+    viewBox="0 0 16 16"
+    aria-hidden="true"
+  >
+    <path d={PATHS[props.name]} />
+  </svg>
+);

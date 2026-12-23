@@ -1,0 +1,79 @@
+@import "./kit.css";
+
+.kit-entries {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kit-entries-none {
+  margin: 0;
+  padding: var(--ofs-pad-case);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+}
+
+.kit-entry {
+  display: grid;
+  padding: var(--ofs-space-3) var(--ofs-space-4);
+  gap: var(--ofs-space-1);
+}
+
+.kit-entry + .kit-entry {
+  border-top: var(--ofs-border-width) solid var(--ofs-line-quiet);
+}
+
+.kit-entry-head {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--ofs-space-3);
+}
+
+.kit-entry-title {
+  min-width: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-lead);
+  font-weight: var(--ofs-text-card-title-weight);
+  line-height: var(--ofs-size-line-row);
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.kit-entry-title[data-mono="true"] {
+  font: var(--ofs-text-mono-id);
+  line-height: var(--ofs-size-line-row);
+}
+
+a.kit-entry-title:is(:hover, [data-force="hover"] *) {
+  text-decoration: underline;
+  text-underline-offset: var(--ofs-space-1);
+}
+
+.kit-entry-end {
+  min-width: 0;
+  flex: 0 1 auto;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-mono-note);
+  overflow-wrap: anywhere;
+}
+
+.kit-entry-facts {
+  display: flex;
+  flex-wrap: wrap;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-mono-note);
+  gap: var(--ofs-space-1) var(--ofs-space-2);
+}
+
+.kit-entry-text {
+  margin: 0;
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-secondary);
+  line-height: var(--ofs-size-line-row);
+}
+
+.kit-entry-label {
+  color: var(--ofs-ink-quiet);
+}

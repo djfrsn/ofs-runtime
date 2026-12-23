@@ -121,6 +121,10 @@
   font-weight: var(--ofs-text-label-weight);
 }
 
+[data-end="run"] > .ofs-stage-words {
+  color: var(--ofs-status-run-ink);
+}
+
 [data-end="wait"] > .ofs-stage-words {
   color: var(--ofs-status-warn-ink);
   font-weight: var(--ofs-text-label-weight);
@@ -449,7 +453,7 @@
   display: flex;
   align-items: center;
   padding: var(--ofs-pad-worked);
-  color: var(--ofs-ink-500);
+  color: var(--ofs-status-run-ink);
   font: var(--ofs-text-secondary);
   font-weight: var(--ofs-text-label-weight);
   gap: var(--ofs-space-1);

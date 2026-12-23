@@ -1,5 +1,6 @@
 /**
- * The addresses of the control room: `/<factory>/<page>`, and deeper for a task and its event.
+ * The addresses of the control room: `/<factory>/<page>`, and deeper for a task and its event, or
+ * for what a page names of its own (`/<factory>/<page>/<part>…`).
  * And those of the page before it, which were hashes (`#/task/<id>`), each with the address that has
  * taken its place.
  */
@@ -15,6 +16,7 @@ export const PAGES = [
   "benchmarks",
   "improvement",
   "settings",
+  "new-task",
 ] as const;
 
 export type PageId = (typeof PAGES)[number];
@@ -25,6 +27,8 @@ interface PagePlace {
   readonly page: PageId;
   readonly task?: string;
   readonly event?: string;
+  /** The parts after the page's own, for a page that reads them; never with a task. */
+  readonly rest?: readonly string[];
 }
 
 /** What an address names. */
@@ -52,8 +56,11 @@ function decoded(name: string): string {
 const pathOf = (...names: readonly string[]) =>
   `/${names.map(encodeURIComponent).join("/")}`;
 
-export const pageAddress = (factory: string, page: PageId) =>
-  pathOf(factory, page);
+export const pageAddress = (
+  factory: string,
+  page: PageId,
+  ...rest: readonly string[]
+) => pathOf(factory, page, ...rest);
 
 /** Where a factory is entered. */
 export const homeAddress = (factory: string) =>
@@ -90,7 +97,8 @@ function placeIn(factory: string, rest: readonly string[]): Place {
   const page = PAGES.find((id) => id === name);
   if (page === undefined) return unknown;
   if (deeper.length === 0) return { kind: "page", factory, page };
-  return (page === "tasks" && taskPlace(factory, deeper)) || unknown;
+  if (page === "tasks") return taskPlace(factory, deeper) ?? unknown;
+  return { kind: "page", factory, page, rest: deeper };
 }
 
 /** What `address` names: a path, with its search and its hash. */

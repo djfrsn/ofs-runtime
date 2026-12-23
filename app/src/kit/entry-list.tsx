@@ -1,0 +1,76 @@
+/**
+ * What stands behind a thing, a row each in a card of rows: its name, which may lead on, what it
+ * is by an identifier, and a sentence or two about it.
+ */
+import "./entry-list.css";
+
+export interface Entry {
+  readonly id: string;
+  readonly title: string;
+  /** The title is an identifier, such as a file's path. */
+  readonly mono?: boolean;
+  /** The address the title leads to. */
+  readonly to?: string | undefined;
+  /** At the end of the title's line: an identifier, or when. */
+  readonly end?: string | undefined;
+  /** What it is, in a word or an identifier, before the sentences. */
+  readonly facts?: readonly string[];
+  /** Sentences about it, each with what it says of: `Expected to prevent`, and the words. */
+  readonly lines: readonly {
+    readonly label?: string;
+    readonly text: string;
+  }[];
+}
+
+function EntryRow({ entry }: { readonly entry: Entry }) {
+  const { title, mono, to, end, facts = [], lines } = entry;
+  return (
+    <li className="kit-entry">
+      <div className="kit-entry-head">
+        {to === undefined ? (
+          <span className="kit-entry-title" data-mono={mono}>
+            {title}
+          </span>
+        ) : (
+          <a className="kit-entry-title" data-mono={mono} href={to}>
+            {title}
+          </a>
+        )}
+        {end !== undefined && <span className="kit-entry-end">{end}</span>}
+      </div>
+      {facts.length > 0 && (
+        <div className="kit-entry-facts">
+          {facts.map((fact) => (
+            <span key={fact}>{fact}</span>
+          ))}
+        </div>
+      )}
+      {lines
+        .filter(({ text }) => text.trim() !== "")
+        .map(({ label, text }) => (
+          <p key={`${label}: ${text}`} className="kit-entry-text">
+            {label !== undefined && (
+              <span className="kit-entry-label">{label}: </span>
+            )}
+            {text}
+          </p>
+        ))}
+    </li>
+  );
+}
+
+export function EntryList(props: {
+  readonly label: string;
+  readonly entries: readonly Entry[];
+  readonly empty: string;
+}) {
+  const { label, entries, empty } = props;
+  if (entries.length === 0) return <p className="kit-entries-none">{empty}</p>;
+  return (
+    <ul className="kit-entries" aria-label={label}>
+      {entries.map((entry) => (
+        <EntryRow key={entry.id} entry={entry} />
+      ))}
+    </ul>
+  );
+}

@@ -3,14 +3,19 @@
  * (`pages/registry.ts`), or where to find in `ofs ui` what will be here. It names no page itself.
  */
 import { useQuery } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { type ReactNode, useCallback, useLayoutEffect, useState } from "react";
 import { Command } from "../kit/command.tsx";
 import { Empty, LoadingWord, Unavailable } from "../kit/data-state.tsx";
 import { Stack } from "../kit/layout.tsx";
 import { Link } from "../kit/link.tsx";
 import { Heading, Text } from "../kit/text.tsx";
 import { NOT_BUILT } from "../pages/not-built.ts";
-import type { PageEntry, PageModule, PageProps } from "../pages/registry.ts";
+import type {
+  Crumb,
+  PageEntry,
+  PageModule,
+  PageProps,
+} from "../pages/registry.ts";
 import { homeAddress, type PageId } from "./address.ts";
 import { OWN_PAGES, type PluginPage } from "./navigation.ts";
 
@@ -44,6 +49,20 @@ export function titleOf(shown: Shown): string {
   }
 }
 
+/**
+ * Further parts of an address name a place only on a page that has places of its own: on any
+ * other page there is nothing at such an address.
+ */
+export function placed(
+  shown: Shown,
+  pages: readonly PageEntry[],
+  home: string | undefined,
+): Shown {
+  if (shown.kind !== "page" || (shown.rest ?? []).length === 0) return shown;
+  const takes = pages.some(({ id, places }) => id === shown.page && places);
+  return takes ? shown : { kind: "not-found", home };
+}
+
 const Awaited = (props: { readonly label: string }) => (
   <div role="status">
     <LoadingWord label={props.label} />
@@ -71,17 +90,19 @@ const Titled = (props: {
   );
 };
 
-/** The code of a page that is built: asked for once, by whichever part of the frame is first. */
-export const pageCode = (entry: PageEntry) => ({
-  queryKey: ["page", entry.id, entry.of ?? "list"],
+/** The code of a built page, which comes from the server when it is first opened, and is kept. */
+const moduleQuery = (entry: PageEntry) => ({
+  queryKey: ["page", entry.id, entry.of ?? "whole"],
   queryFn: entry.load,
 });
 
+/** No steps: the frame names the page itself. */
+const NO_CRUMBS: readonly Crumb[] = [];
+
+const NO_STEPS = () => NO_CRUMBS;
+
 /** The page that is built for what is shown; a task has one of its own, and else its list's. */
-export function entryOf(
-  shown: Shown,
-  pages: readonly PageEntry[],
-): PageEntry | undefined {
+function entryOf(shown: Shown, pages: readonly PageEntry[]) {
   if (shown.kind !== "page") return undefined;
   const at = pages.filter(({ id }) => id === shown.page);
   return (
@@ -90,34 +111,98 @@ export function entryOf(
   );
 }
 
-/** A page that is built. Its code comes from the server when it is first opened, and is kept. */
+/** What the frame takes from a page: the steps of where the reader is, at each drawing of it. */
+type GiveCrumbs = (crumbs: readonly Crumb[]) => void;
+
+const sameSteps = (a: readonly Crumb[], b: readonly Crumb[]) =>
+  a.length === b.length &&
+  a.every((step, at) => step.label === b[at]?.label && step.to === b[at]?.to);
+
+/**
+ * The steps the page that is drawn gives, and where it gives them. Steps that say what the last
+ * ones said change nothing, so a page may make them anew at every drawing.
+ */
+export function useGivenCrumbs(): [readonly Crumb[], GiveCrumbs] {
+  const [crumbs, setCrumbs] = useState(NO_CRUMBS);
+  const give = useCallback<GiveCrumbs>(
+    (next) => setCrumbs((last) => (sameSteps(last, next) ? last : next)),
+    [],
+  );
+  return [crumbs, give];
+}
+
+/** The name of the window: the last step of a page that gives steps, and else the page's name. */
+export const namedBy = (crumbs: readonly Crumb[], title: string) =>
+  crumbs.at(-1)?.label ?? title;
+
+/**
+ * A page whose code is here. Its steps are asked for at every drawing and never under a condition,
+ * so a page may read for them what it reads for itself; they go to the frame before anything is
+ * painted. With steps of its own the page draws its own title, and the frame none.
+ */
+function LoadedPage(props: {
+  readonly title: string;
+  readonly entry: PageEntry;
+  readonly module: PageModule;
+  readonly at: PageProps;
+  readonly give: GiveCrumbs;
+}) {
+  const { title, entry, module, at, give } = props;
+  const steps = (module.crumbs ?? NO_STEPS)(at);
+  useLayoutEffect(() => give(steps));
+  useLayoutEffect(() => () => give(NO_CRUMBS), [give]);
+  const page = (
+    <module.Page
+      factory={at.factory}
+      task={at.task}
+      event={at.event}
+      rest={at.rest}
+    />
+  );
+  if (module.fill === true)
+    return (
+      <div className="shell-fill">
+        <h1 className="shell-fill-title">{title}</h1>
+        {page}
+      </div>
+    );
+  if (entry.bare || steps.length > 0) return page;
+  return (
+    <Titled title={title} page={module}>
+      {page}
+    </Titled>
+  );
+}
+
+/** A page that is built: its code is fetched, and then it is drawn. */
 function BuiltPage(props: {
   readonly title: string;
   readonly entry: PageEntry;
   readonly at: PageProps;
+  readonly give: GiveCrumbs;
 }) {
-  const { title, entry, at } = props;
-  const { data, isError } = useQuery(pageCode(entry));
-  const body = (
-    <>
-      {data !== undefined && (
-        <data.Page factory={at.factory} task={at.task} event={at.event} />
-      )}
-      {data === undefined && !isError && <Awaited label="Loading the page" />}
-      {data === undefined && isError && (
+  const { title, entry, at, give } = props;
+  const { data, isError } = useQuery(moduleQuery(entry));
+  if (data !== undefined)
+    return (
+      <LoadedPage
+        title={title}
+        entry={entry}
+        module={data}
+        at={at}
+        give={give}
+      />
+    );
+  return (
+    <Titled title={title}>
+      {!isError && <Awaited label="Loading the page" />}
+      {isError && (
         <Unavailable
           what="This page could not be loaded."
           next="Reload it in the browser. If the server has stopped, start it again first."
           action={<Command command="ofs ui --next" />}
         />
       )}
-    </>
-  );
-  // The page of one task names the task itself, under the way back to the list.
-  if (entry.of === "task") return body;
-  return (
-    <Titled title={title} page={data}>
-      {body}
     </Titled>
   );
 }
@@ -190,17 +275,20 @@ function bodyOf(shown: Shown): ReactNode {
 export function PageArea(props: {
   readonly shown: Shown;
   readonly pages: readonly PageEntry[];
+  /** Takes the steps a built page gives for where the reader is; none when it gives none. */
+  readonly onCrumbs: GiveCrumbs;
 }) {
-  const { shown, pages } = props;
+  const { shown, pages, onCrumbs } = props;
   const title = titleOf(shown);
   const entry = entryOf(shown, pages);
   if (shown.kind === "page" && entry !== undefined)
     return (
       <BuiltPage
-        key={`${entry.id}/${entry.of ?? "list"}`}
+        key={`${entry.id}/${entry.of ?? "whole"}`}
         title={title}
         entry={entry}
         at={shown}
+        give={onCrumbs}
       />
     );
   return <Titled title={title}>{bodyOf(shown)}</Titled>;
