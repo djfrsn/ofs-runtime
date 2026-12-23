@@ -43,23 +43,23 @@ export function CriterionRow(props: {
   const { mark, under, flag } = props;
   const icon = MARK_ICON[mark];
   return (
-    <li className="ofs-criteria-row" data-mark={mark}>
+    <li className="ofs-acceptance-row" data-mark={mark}>
       {icon === undefined ? (
-        <span className="ofs-criteria-open-mark" />
+        <span className="ofs-acceptance-open-mark" />
       ) : (
         <RecordIcon name={icon} />
       )}
-      <p className="ofs-criteria-text">
+      <p className="ofs-acceptance-text">
         <code>{props.id}</code>
         {props.text}
         <span className="kit-spoken">: {MARK_WORD[mark]}</span>
       </p>
-      <span className="ofs-criteria-end">{props.end}</span>
+      <span className="ofs-acceptance-end">{props.end}</span>
       {(under !== undefined || flag !== undefined) && (
-        <p className="ofs-criteria-under">
+        <p className="ofs-acceptance-under">
           {under}
           {flag !== undefined && (
-            <span className="ofs-criteria-flag">{flag}</span>
+            <span className="ofs-acceptance-flag">{flag}</span>
           )}
         </p>
       )}
@@ -84,24 +84,24 @@ export function CriteriaCard(props: {
   const { title = "Acceptance criteria", tally, source, none } = props;
   const Heading = `h${props.level ?? 3}` as const;
   return (
-    <div className="ofs-criteria">
-      <div className="ofs-criteria-head">
-        <Heading className="ofs-criteria-title">{title}</Heading>
+    <div className="ofs-acceptance">
+      <div className="ofs-acceptance-head">
+        <Heading className="ofs-acceptance-title">{title}</Heading>
         {tally !== undefined && (
-          <span className="ofs-criteria-tally" data-tone={props.tone}>
+          <span className="ofs-acceptance-tally" data-tone={props.tone}>
             {tally}
           </span>
         )}
         {source !== undefined && (
-          <span className="ofs-criteria-source" title={source}>
+          <span className="ofs-acceptance-source" title={source}>
             {source}
           </span>
         )}
       </div>
       {none === undefined ? (
-        <ul className="ofs-criteria-rows">{props.children}</ul>
+        <ul className="ofs-acceptance-rows">{props.children}</ul>
       ) : (
-        <p className="ofs-criteria-none">{none}</p>
+        <p className="ofs-acceptance-none">{none}</p>
       )}
     </div>
   );
@@ -130,7 +130,7 @@ function Leaving(props: {
   return (
     <div
       ref={body}
-      className="ofs-criteria-opened"
+      className="ofs-acceptance-opened"
       data-leaving={leaving || undefined}
       onAnimationEnd={() => setLeaving(false)}
     >
@@ -152,7 +152,7 @@ export function CriteriaOpener(props: {
   const id = useId();
   const { open } = props;
   return (
-    <li className="ofs-criteria-opener">
+    <li className="ofs-acceptance-opener">
       <button
         type="button"
         aria-expanded={open}

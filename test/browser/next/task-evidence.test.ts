@@ -49,7 +49,7 @@ async function axeFinds(page: Page): Promise<string[]> {
 
 /** The parts of the kit the view is made of. */
 const PARTS =
-  ".ofs-proofs-heading, .ofs-proofs, .ofs-proofs-row, .ofs-criteria, .ofs-integrity, .ofs-integrity-head, .ofs-integrity-head button, .ofs-integrity-foot, .ofs-composer";
+  ".ofs-proofs-heading, .ofs-proofs, .ofs-proofs-row, .ofs-acceptance, .ofs-integrity, .ofs-integrity-head, .ofs-integrity-head button, .ofs-integrity-foot, .ofs-composer";
 
 type Box = Record<"x" | "y" | "width" | "height", number>;
 

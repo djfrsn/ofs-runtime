@@ -1,7 +1,7 @@
 @import "./kit.css";
 @import "../styles/tokens/parts/criteria.css";
 
-.ofs-criteria {
+.ofs-acceptance {
   overflow: hidden;
   min-width: 0;
   border: var(--ofs-border-width) solid var(--ofs-line-hairline);
@@ -12,7 +12,7 @@
   overflow-wrap: anywhere;
 }
 
-.ofs-criteria-head {
+.ofs-acceptance-head {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -22,7 +22,7 @@
   line-height: var(--ofs-line-single);
 }
 
-.ofs-criteria-title {
+.ofs-acceptance-title {
   flex: none;
   margin: 0;
   color: var(--ofs-ink-800);
@@ -31,27 +31,27 @@
   line-height: var(--ofs-line-single);
 }
 
-.ofs-criteria-tally {
+.ofs-acceptance-tally {
   flex: none;
   color: var(--ofs-ink-quiet);
   font-variant-numeric: var(--ofs-numeric-in-place);
   font-weight: var(--ofs-text-label-weight);
 }
 
-.ofs-criteria-tally[data-tone="ok"] {
+.ofs-acceptance-tally[data-tone="ok"] {
   color: var(--ofs-status-ok-ink);
 }
 
-.ofs-criteria-tally[data-tone="fail"] {
+.ofs-acceptance-tally[data-tone="fail"] {
   color: var(--ofs-status-fail-ink);
 }
 
-.ofs-criteria-tally[data-tone="wait"] {
+.ofs-acceptance-tally[data-tone="wait"] {
   color: var(--ofs-status-warn-ink);
 }
 
 /* Where the list is from: at the end of the line, or on a line of its own when it is long. */
-.ofs-criteria-source {
+.ofs-acceptance-source {
   overflow: hidden;
   max-width: 100%;
   flex: 1 0 auto;
@@ -63,13 +63,13 @@
   white-space: nowrap;
 }
 
-.ofs-criteria-rows {
+.ofs-acceptance-rows {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.ofs-criteria-row {
+.ofs-acceptance-row {
   display: grid;
   align-items: start;
   padding: var(--ofs-pad-criteria-row);
@@ -79,67 +79,67 @@
   row-gap: var(--ofs-space-1);
 }
 
-.ofs-criteria-row > .kit-icon,
-.ofs-criteria-open-mark {
+.ofs-acceptance-row > .kit-icon,
+.ofs-acceptance-open-mark {
   width: var(--ofs-size-criteria-mark);
   height: var(--ofs-size-criteria-mark);
   margin-block-start: var(--ofs-size-criteria-drop);
   stroke-width: var(--ofs-size-icon-line-fine);
 }
 
-.ofs-criteria-row[data-mark="met"] > .kit-icon {
+.ofs-acceptance-row[data-mark="met"] > .kit-icon {
   color: var(--ofs-status-ok);
 }
 
-.ofs-criteria-row[data-mark="unmet"] > .kit-icon {
+.ofs-acceptance-row[data-mark="unmet"] > .kit-icon {
   color: var(--ofs-status-fail);
 }
 
-.ofs-criteria-row[data-mark="proposed"] > .kit-icon {
+.ofs-acceptance-row[data-mark="proposed"] > .kit-icon {
   color: var(--ofs-status-warn-ink);
 }
 
-.ofs-criteria-row:is([data-mark="removed"], [data-mark="open"]) > .kit-icon {
+.ofs-acceptance-row:is([data-mark="removed"], [data-mark="open"]) > .kit-icon {
   color: var(--ofs-ink-chevron);
 }
 
 /* One nothing has judged yet: a ring, as a stage the record has not started. */
-.ofs-criteria-open-mark {
+.ofs-acceptance-open-mark {
   box-sizing: border-box;
   border: var(--ofs-border-width) solid var(--ofs-line-wire);
   border-radius: var(--ofs-radius-pill);
   scale: 0.75;
 }
 
-.ofs-criteria-text {
+.ofs-acceptance-text {
   min-width: 0;
   margin: 0;
   color: var(--ofs-ink-900);
   line-height: var(--ofs-line-single);
 }
 
-.ofs-criteria-text > code {
+.ofs-acceptance-text > code {
   margin-inline-end: var(--ofs-space-2);
   color: var(--ofs-ink-quiet);
   font: var(--ofs-text-mono-micro);
 }
 
-.ofs-criteria-row[data-mark="removed"] .ofs-criteria-text {
+.ofs-acceptance-row[data-mark="removed"] .ofs-acceptance-text {
   color: var(--ofs-ink-quiet);
   text-decoration: line-through;
 }
 
-.ofs-criteria-row[data-mark="removed"] .ofs-criteria-text > code {
+.ofs-acceptance-row[data-mark="removed"] .ofs-acceptance-text > code {
   text-decoration: none;
 }
 
-.ofs-criteria-end {
+.ofs-acceptance-end {
   font: var(--ofs-text-note);
   line-height: var(--ofs-line-single);
   white-space: nowrap;
 }
 
-.ofs-criteria-under {
+.ofs-acceptance-under {
   display: flex;
   min-width: 0;
   flex-wrap: wrap;
@@ -153,12 +153,12 @@
   row-gap: var(--ofs-space-1);
 }
 
-.ofs-criteria-under code {
+.ofs-acceptance-under code {
   color: var(--ofs-ink-800);
   font: var(--ofs-text-mono-id);
 }
 
-.ofs-criteria-flag {
+.ofs-acceptance-flag {
   display: inline-flex;
   align-items: center;
   padding: var(--ofs-pad-criteria-flag);
@@ -170,7 +170,7 @@
   white-space: nowrap;
 }
 
-.ofs-criteria-none {
+.ofs-acceptance-none {
   margin: 0;
   padding: var(--ofs-pad-criteria-row);
   border-block-start: var(--ofs-border-width) solid var(--ofs-line-hairline);
@@ -179,7 +179,7 @@
 }
 
 /* In what happened: a line under a stage or a gate that opens to the list. */
-.ofs-criteria-opener > button {
+.ofs-acceptance-opener > button {
   display: flex;
   min-height: var(--ofs-size-hit);
   align-items: center;
@@ -196,52 +196,52 @@
   transition: color var(--ofs-duration-hover) var(--ofs-ease);
 }
 
-.ofs-criteria-opener > button:is(:hover, [data-force="hover"] *) {
+.ofs-acceptance-opener > button:is(:hover, [data-force="hover"] *) {
   color: var(--ofs-ink-900);
 }
 
-.ofs-criteria-opener > button:focus-visible {
+.ofs-acceptance-opener > button:focus-visible {
   outline: var(--ofs-focus-ring);
   outline-offset: var(--ofs-focus-offset);
 }
 
-.ofs-criteria-opener > button > .kit-icon {
+.ofs-acceptance-opener > button > .kit-icon {
   stroke-width: var(--ofs-size-icon-line-fine);
 }
 
-.ofs-criteria-opener > button > .kit-icon:first-of-type {
+.ofs-acceptance-opener > button > .kit-icon:first-of-type {
   color: var(--ofs-ink-500);
 }
 
-.ofs-criteria-opener > button > .kit-icon:last-of-type {
+.ofs-acceptance-opener > button > .kit-icon:last-of-type {
   width: var(--ofs-size-hint-icon);
   height: var(--ofs-size-hint-icon);
   transition: rotate var(--ofs-duration-popup) var(--ofs-ease);
 }
 
-.ofs-criteria-opener > button[aria-expanded="true"] > .kit-icon:last-of-type {
+.ofs-acceptance-opener > button[aria-expanded="true"] > .kit-icon:last-of-type {
   rotate: 180deg;
 }
 
 /* The list rises into place under its line, and leaves faster than it came. */
-.ofs-criteria-opened {
+.ofs-acceptance-opened {
   padding: var(--ofs-pad-criteria-opened);
-  animation: ofs-criteria-in var(--ofs-duration-popup) var(--ofs-ease);
+  animation: ofs-acceptance-in var(--ofs-duration-popup) var(--ofs-ease);
 }
 
-.ofs-criteria-opened[data-leaving] {
-  animation: ofs-criteria-out var(--ofs-duration-hover) var(--ofs-ease);
+.ofs-acceptance-opened[data-leaving] {
+  animation: ofs-acceptance-out var(--ofs-duration-hover) var(--ofs-ease);
   animation-fill-mode: forwards;
 }
 
-@keyframes ofs-criteria-in {
+@keyframes ofs-acceptance-in {
   from {
     opacity: 0;
     translate: 0 var(--ofs-space-2);
   }
 }
 
-@keyframes ofs-criteria-out {
+@keyframes ofs-acceptance-out {
   to {
     opacity: 0;
   }

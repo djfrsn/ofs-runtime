@@ -72,7 +72,7 @@ describe("the criteria of a task", () => {
             await settled(page);
             // In what happened, every line of the criteria is opened, so the list is checked too.
             for (const line of await page
-              .locator(".ofs-criteria-opener > button")
+              .locator(".ofs-acceptance-opener > button")
               .all())
               await line.click();
             await settled(page);
@@ -82,7 +82,7 @@ describe("the criteria of a task", () => {
             });
             expect(await axeFinds(page)).toEqual([]);
             const wider = await page.evaluate<number[]>(
-              "[document.documentElement, ...document.querySelectorAll('main, .ofs-record-page, .ofs-stages, .ofs-criteria')].map((e) => e.scrollWidth - e.clientWidth)",
+              "[document.documentElement, ...document.querySelectorAll('main, .ofs-record-page, .ofs-stages, .ofs-acceptance')].map((e) => e.scrollWidth - e.clientWidth)",
             );
             expect(wider.filter((width) => width > 0)).toEqual([]);
             expect(await page.locator("main").innerText()).not.toMatch(
@@ -97,28 +97,28 @@ describe("the criteria of a task", () => {
   it("a line of what happened opens to the list in place, and closes again: nothing over it moves", async () => {
     await on("/workbench/shell?state=task/criteria-in-force", async (page) => {
       await page.setViewportSize({ width: 1332, height: 1900 });
-      const line = page.locator(".ofs-criteria-opener > button").last();
+      const line = page.locator(".ofs-acceptance-opener > button").last();
       await line.waitFor();
       await settled(page);
-      const before = await boxOf(page, ".ofs-criteria-opener > button", 1);
+      const before = await boxOf(page, ".ofs-acceptance-opener > button", 1);
       const stage = await boxOf(page, ".ofs-stage-row");
-      expect(await page.locator(".ofs-criteria").count()).toBe(0);
+      expect(await page.locator(".ofs-acceptance").count()).toBe(0);
       await line.click();
       // It comes with a movement of its own, and is the whole list at its end.
-      const card = page.locator(".ofs-criteria");
+      const card = page.locator(".ofs-acceptance");
       await card.waitFor();
       expect(
         await page.evaluate(
-          "getComputedStyle(document.querySelector('.ofs-criteria-opened')).animationName",
+          "getComputedStyle(document.querySelector('.ofs-acceptance-opened')).animationName",
         ),
-      ).toBe("ofs-criteria-in");
+      ).toBe("ofs-acceptance-in");
       await settled(page);
       expect(await line.getAttribute("aria-expanded")).toBe("true");
-      expect(await card.locator(".ofs-criteria-row").count()).toBe(3);
+      expect(await card.locator(".ofs-acceptance-row").count()).toBe(3);
       await expect
         .poll(() => card.innerText())
         .toMatch(/approved at gate criteria by sam/);
-      expect(await boxOf(page, ".ofs-criteria-opener > button", 1)).toEqual(
+      expect(await boxOf(page, ".ofs-acceptance-opener > button", 1)).toEqual(
         before,
       );
       expect(await boxOf(page, ".ofs-stage-row")).toEqual(stage);
@@ -136,17 +136,17 @@ describe("the criteria of a task", () => {
     await on("/workbench/shell?state=task/criteria-reviewed", async (page) => {
       await page.setViewportSize({ width: 1332, height: 1900 });
       await page.getByRole("tab", { name: "Evidence" }).click();
-      const card = page.locator(".ofs-criteria");
+      const card = page.locator(".ofs-acceptance");
       await card.waitFor();
       await settled(page);
       // As the board: the mark 16 from the card's edge, the words 42, and each a row of its own.
-      const box = await boxOf(page, ".ofs-criteria");
-      const mark = await boxOf(page, ".ofs-criteria-row > .kit-icon");
-      const text = await boxOf(page, ".ofs-criteria-text");
+      const box = await boxOf(page, ".ofs-acceptance");
+      const mark = await boxOf(page, ".ofs-acceptance-row > .kit-icon");
+      const text = await boxOf(page, ".ofs-acceptance-text");
       expect(Math.round(mark.x - box.x)).toBe(17);
       expect(mark.width).toBe(16);
       expect(Math.round(text.x - box.x)).toBe(43);
-      expect(await card.locator(".ofs-criteria-row").count()).toBe(4);
+      expect(await card.locator(".ofs-acceptance-row").count()).toBe(4);
       expect(await card.locator('[data-mark="removed"]').innerText()).toMatch(
         /AC3[\s\S]*Removed at gate ship by sam/,
       );
