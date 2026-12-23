@@ -19,7 +19,10 @@ function sentence(text: string): string {
   return /[.!?]$/.test(start) ? start : `${start}.`;
 }
 
-/** The form that marks a failed or cancelled task resolved: it builds the command, and sends nothing. */
+/**
+ * The form that marks a task resolved: it builds the command, and sends nothing. The notice of a failed
+ * task opens it; a cancelled task is resolved from a terminal, as its board has no such button.
+ */
 function ResolveForm({ task }: { readonly task: TaskData }) {
   const [commit, setCommit] = useState("");
   const [note, setNote] = useState("");
