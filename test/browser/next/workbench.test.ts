@@ -21,8 +21,8 @@ const GROUPS = [
   { region: "Colours", tokens: 109 },
   { region: "Type", tokens: 26 },
   { region: "Space", tokens: 6 },
-  { region: "Radius", tokens: 5 },
-  { region: "Shadow", tokens: 4 },
+  { region: "Radius", tokens: 6 },
+  { region: "Shadow", tokens: 6 },
   { region: "Size", tokens: 8 },
   { region: "Motion", tokens: 6 },
 ];

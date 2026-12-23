@@ -57,6 +57,7 @@ export const OWN_PAGES: readonly {
   { id: "benchmarks", label: "Benchmarks" },
   { id: "improvement", label: "Self-improvement" },
   { id: "settings", label: "Factory settings" },
+  { id: "new-task", label: "New task" },
 ];
 
 interface Counts {
@@ -77,7 +78,7 @@ interface FactoryPage {
 
 /** The pages of a factory before the views of plugins, and those after them. */
 const BEFORE_VIEWS: readonly FactoryPage[] = [
-  { id: "new-task", label: "New task", icon: "new-task" },
+  { id: "new-task", label: "New task", icon: "new-task", page: "new-task" },
   {
     id: "tasks",
     label: "Tasks",
