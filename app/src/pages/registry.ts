@@ -28,5 +28,8 @@ export interface PageEntry {
 
 export const BUILT_PAGES: readonly PageEntry[] = [
   { id: "dashboard", load: () => import("./dashboard/dashboard.tsx") },
+<<<<<<< HEAD
   { id: "tasks", load: () => import("./tasks/tasks.tsx") },
+=======
+>>>>>>> origin/main
 ];

@@ -88,12 +88,15 @@ export const PAIR_RULES: readonly PairRule[] = [
   { use: "text", colours: ["status-fail"], on: ["status-fail-bg"] },
   { use: "text", colours: ["status-fail-ink"], on: ["status-fail-bg"] },
   { use: "text", colours: ["status-held-ink"], on: ["status-held-tile"] },
+<<<<<<< HEAD
   // A row of a long list that waits on a person: its name and what is said in passing beside it.
   {
     use: "text",
     colours: ["ink-900", "ink-quiet"],
     on: ["status-warn-row"],
   },
+=======
+>>>>>>> origin/main
   // What is said in passing (the quiet words of the sidebar too: a page that is not the one shown, a
   // label, a note), on every surface but a pressed one, where `ink-400` takes its place.
   {

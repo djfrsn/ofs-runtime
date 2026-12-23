@@ -190,6 +190,7 @@
   --ofs-pad-runner-pill: 0 12px;
   --ofs-pad-runner-gap: 7px;
   --ofs-pad-version: 4px 10px;
+<<<<<<< HEAD
 
   /*
    * The list of a page (the Tasks page): the tabs by state over it, the bar of its search and
@@ -242,6 +243,8 @@
   --ofs-shadow-picture: 0 4px 16px rgba(0, 0, 0, 0.05);
   --ofs-size-first-title-type: 1.125rem; /* 18px */
   --ofs-line-first: 1.55;
+=======
+>>>>>>> origin/main
 
   /* Line widths; the heavier ones are a selected card, the active tab and the ring that marks a run. */
   --ofs-border-width: 1px;

@@ -25,8 +25,11 @@ import {
 } from "../kit/layout.bench.tsx";
 import { LINK_STATES } from "../kit/link.bench.tsx";
 import { LINK_LIST_STATES } from "../kit/link-list.bench.tsx";
+<<<<<<< HEAD
 import { LIST_BAR_STATES } from "../kit/list-bar.bench.tsx";
 import { LONG_ROWS_STATES } from "../kit/long-rows.bench.tsx";
+=======
+>>>>>>> origin/main
 import { MENU_STATES } from "../kit/menu.bench.tsx";
 import { NAV_STATES } from "../kit/nav.bench.tsx";
 import { DIALOG_STATES, POPOVER_STATES } from "../kit/overlay.bench.tsx";
@@ -35,7 +38,10 @@ import { PROGRESS_STATES } from "../kit/progress.bench.tsx";
 import { SELECT_STATES } from "../kit/select.bench.tsx";
 import { STAT_STATES } from "../kit/stat.bench.tsx";
 import { STATE_COUNTS_STATES } from "../kit/state-counts.bench.tsx";
+<<<<<<< HEAD
 import { STATE_TABS_STATES } from "../kit/state-tabs.bench.tsx";
+=======
+>>>>>>> origin/main
 import { TABLE_STATES } from "../kit/table.bench.tsx";
 import { TABS_STATES } from "../kit/tabs.bench.tsx";
 import { HEADING_STATES, TEXT_STATES } from "../kit/text.bench.tsx";
@@ -128,9 +134,12 @@ export const SECTIONS: readonly BenchSection[] = [
   { id: "shell", title: "Shell", states: SHELL_STATES, on: ["window"] },
   // Each page that is built, in the frame.
   ...PAGE_SECTIONS,
+<<<<<<< HEAD
   // The parts of a page that is one long list, which the Tasks page brought.
   { id: "state-tabs", title: "StateTabs", states: STATE_TABS_STATES },
   { id: "list-bar", title: "ListBar", states: LIST_BAR_STATES },
   { id: "long-rows", title: "LongRows", states: LONG_ROWS_STATES },
   { id: "first-use", title: "FirstUse", states: FIRST_USE_STATES },
+=======
+>>>>>>> origin/main
 ];
