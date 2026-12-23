@@ -408,12 +408,17 @@ describe("AcpAgentDriver failures", () => {
       cancelGraceMs: 200,
       sessions: table,
     });
-    const pid = Number((await driver.runTurn(turn(work.dir, "@pid"))).text);
+    // Only the hanging turn runs against the 0.3 s stall limit: the two that must answer would
+    // race it, and the second starts a process first.
+    const unhurried = { limits: { stallMs: 60_000 } };
+    const pid = Number(
+      (await driver.runTurn(turn(work.dir, "@pid", unhurried))).text,
+    );
     const error = await rejection(driver.runTurn(turn(work.dir, "@hang")));
     expect(error.code).toBe("timeout");
     expect(alive(pid)).toBe(false);
     // The next turn starts a new process and loads the recorded session.
-    const next = await driver.runTurn(turn(work.dir, "@pid"));
+    const next = await driver.runTurn(turn(work.dir, "@pid", unhurried));
     expect(Number(next.text)).not.toBe(pid);
     expect(next.resumed).toBe(true);
   });
