@@ -144,7 +144,9 @@ describe("factory/land/queue.mjs, when the checks of the pull request failed", (
     });
     expect(calls).toEqual(["read", "runs", "jobs", "read", "runs", "rerun 9"]);
   });
+});
 
+describe("factory/land/queue.mjs, when the forge is not ready to run the checks again", () => {
   it("waits while a run of the commit has not ended: before the first failure can be run again, and while it is", () => {
     // One job failed and the run goes on: the forge runs nothing again until it has ended.
     const early = look([FAILED, runs([{ id: 5 }]), reruns(5)]);
