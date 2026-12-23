@@ -81,6 +81,11 @@ test.each([
   ["landing", "Runs again in1m 1"],
   ["landing", "No agent is running. Waiting costs nothing."],
   ["command-ran", "unit-testsruntimeexit 0 · success · 38s"],
+  // Beside what happened: the facts the course gives.
+  ["delivered", "Target branchmain @ b0b4634CINot built yet"],
+  ["conflict", "MergeConflict resolved"],
+  ["review-loop", "Review round3"],
+  ["landing", "Times outin 1h 3"],
   ["landing-failed", "the gate ship was opened again"],
   ["landing-failed", "The landing failed: the merge queue dropped"],
 ])("%s: the page says “%s”", async (state, words) => {

@@ -47,7 +47,7 @@ const MINUTE = 60 * SECOND;
  * The server's time, carried on by this machine's clock since the answer came: a time that counts
  * down goes on between two answers. Each second it is read again.
  */
-function useClock(now: string): number {
+export function useClock(now: string): number {
   const from = useMemo(
     () => ({ server: Date.parse(now) || Date.now(), here: Date.now() }),
     [now],
@@ -105,7 +105,7 @@ export function commandWords(
 }
 
 /** A time left, to the second under an hour; what is past is due. */
-const left = (ms: number) => (ms <= 0 ? "now" : durationText(ms));
+export const left = (ms: number) => (ms <= 0 ? "now" : durationText(ms));
 
 /** How long it has waited: to the minute, so that it changes once a minute. */
 const waited = (ms: number) =>
