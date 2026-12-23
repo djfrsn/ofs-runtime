@@ -8,6 +8,8 @@ interface TabItem {
   readonly label: string;
   readonly content: ReactNode;
   readonly disabled?: boolean;
+  /** Why it is so, as its title: for a tab that is off, why it cannot be opened. */
+  readonly hint?: string;
 }
 
 export function Tabs(props: {
@@ -16,7 +18,8 @@ export function Tabs(props: {
   readonly items: readonly TabItem[];
   readonly value: string;
   readonly onChange: (value: string) => void;
-  readonly look?: "underline" | "pill";
+  /** `chips` are small, each with an edge: the groups of a list, in the head of its card. */
+  readonly look?: "underline" | "pill" | "chips";
 }) {
   const { label, items, value, onChange, look = "underline" } = props;
   return (
@@ -40,9 +43,12 @@ export function Tabs(props: {
             value={item.value}
             disabled={item.disabled ?? false}
             className="kit-tab"
-            title={item.label}
+            title={item.hint ?? item.label}
           >
             <span className="kit-tab-text">{item.label}</span>
+            {item.hint !== undefined && (
+              <span className="kit-spoken">: {item.hint}</span>
+            )}
           </Base.Tab>
         ))}
       </Base.List>

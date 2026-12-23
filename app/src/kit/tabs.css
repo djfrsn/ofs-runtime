@@ -116,3 +116,49 @@
 .kit-tab-panel {
   padding: var(--ofs-space-4) 0 0;
 }
+
+/*
+ * Chips: the groups of a list. Each has an edge and no track under them; the one shown is filled. A
+ * chip is lower than a hand needs, so what takes the press reaches past it.
+ */
+.kit-tabs[data-look="chips"] {
+  padding: var(--ofs-space-1);
+  margin: calc(-1 * var(--ofs-space-1));
+  border: 0;
+  gap: var(--ofs-size-count-gap);
+}
+
+.kit-tabs[data-look="chips"] .kit-tab {
+  min-height: var(--ofs-size-pill);
+  padding: 0 var(--ofs-pad-chip-tab);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-surface-card);
+  font: var(--ofs-text-label);
+  font-size: var(--ofs-size-row-pill-type);
+}
+
+.kit-tabs[data-look="chips"] .kit-tab::after {
+  background: none;
+  inset: calc(-1 * var(--ofs-size-pip-gap)) 0;
+}
+
+.kit-tabs[data-look="chips"] .kit-tab:not([aria-disabled="true"]) {
+  cursor: pointer;
+}
+
+.kit-tabs[data-look="chips"] .kit-tab[aria-selected="true"] {
+  background: var(--ofs-surface-active);
+}
+
+.kit-tabs[data-look="chips"]
+  .kit-tab:not([aria-disabled="true"], [aria-selected="true"]):is(
+    :hover,
+    [data-force="hover"] *
+  ) {
+  background: var(--ofs-surface-hover);
+}
+
+.kit-tabs[data-look="chips"] + .kit-tab-panel {
+  padding: var(--ofs-space-2) 0 0;
+}

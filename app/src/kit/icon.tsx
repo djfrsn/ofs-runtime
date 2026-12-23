@@ -31,6 +31,10 @@ const PATHS = {
   settings:
     "M2 5h6M12 5h2M2 11h2M8 11h6M8 5a2 2 0 1 0 4 0 2 2 0 1 0-4 0M4 11a2 2 0 1 0 4 0 2 2 0 1 0-4 0",
   plugin: "M6 2v3M10 2v3M4 5h8v3a4 4 0 0 1-8 0zM8 12v2",
+  branch:
+    "M4.5 5.5v5M3 4a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0M3 12a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0M10 5a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0M11.5 6.5c0 2.5-3 2.5-5.5 3.2",
+  pattern: "M2.5 4h4M9.5 4h4M2.5 8h4M9.5 8h4M2.5 12h4",
+  play: "M5 3.5v9l7-4.5z",
 };
 
 export type IconName = keyof typeof PATHS;

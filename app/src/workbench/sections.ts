@@ -29,6 +29,7 @@ import { NAV_STATES } from "../kit/nav.bench.tsx";
 import { DIALOG_STATES, POPOVER_STATES } from "../kit/overlay.bench.tsx";
 import { PILL_STATES } from "../kit/pill.bench.tsx";
 import { PROGRESS_STATES } from "../kit/progress.bench.tsx";
+import { RECORD_LIST_STATES } from "../kit/record-list.bench.tsx";
 import { SELECT_STATES } from "../kit/select.bench.tsx";
 import { STAT_STATES } from "../kit/stat.bench.tsx";
 import { STATE_COUNTS_STATES } from "../kit/state-counts.bench.tsx";
@@ -116,6 +117,7 @@ export const SECTIONS: readonly BenchSection[] = [
   { id: "facts", title: "Facts", states: FACTS_STATES },
   { id: "banner", title: "Banner", states: BANNER_STATES },
   { id: "disclosure", title: "Disclosure", states: DISCLOSURE_STATES },
+  { id: "record-list", title: "RecordList", states: RECORD_LIST_STATES },
   { id: "timeline", title: "Timeline", states: TIMELINE_STATES },
   { id: "chart", title: "Chart", states: CHART_STATES },
   // Not a component: views as data, each drawn from its file.

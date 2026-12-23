@@ -3,3 +3,4 @@
  * `registry.ts`, so that the control room people use loads no made-up answer.
  */
 export { DASHBOARD_BENCH as dashboard } from "./dashboard/dashboard.bench.ts";
+export { IMPROVEMENT_BENCH as improvement } from "./improvement/improvement.bench.ts";

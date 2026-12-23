@@ -156,6 +156,14 @@
   /* Facts with no dot between them, further apart; and the dot between two identifiers. */
   --ofs-size-wide-gap: 20px;
   --ofs-size-mono-gap: 1ch;
+  /* A row of a record that opens in place: its room, its smaller tile, and the gap after the tile. */
+  --ofs-pad-record: 13px 6px;
+  --ofs-size-tile-small: 30px;
+  --ofs-size-record-gap: 11px;
+  /* How long ago, in such a row: as wide as the longest of them. */
+  --ofs-size-record-at: 56px;
+  /* At each end of a chip that is a tab. */
+  --ofs-pad-chip-tab: 9px;
 
   /* Line widths; the heavier ones are a selected card, the active tab and the ring that marks a run. */
   --ofs-border-width: 1px;
