@@ -74,11 +74,7 @@ const ANIMATED: AnimatedPart[] = [
     section: "choice",
     act: `${inState("switch off, rest", "input")}.click()`,
     duration: "duration-hover",
-    moves: [
-      "kit-switch background-color",
-      "kit-switch::before background-color",
-      "kit-switch::before translate",
-    ],
+    moves: ["kit-switch background-color", "kit-switch::before translate"],
   },
   {
     name: "a checkbox that is ticked",

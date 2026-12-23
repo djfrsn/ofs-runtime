@@ -387,7 +387,8 @@
   outline-offset: var(--ofs-focus-offset);
 }
 
-/* The button is as high as a control must be to be hit; the track is drawn inside it. */
+/* The button is as high as a control must be to be hit; the track is drawn inside it, in the
+   colours of the kit's switch (`choice.css`): green when on, grey when off, a white knob. */
 .ofs-set-switch {
   display: inline-flex;
   width: var(--ofs-size-switch);
@@ -402,7 +403,7 @@
   height: var(--ofs-size-switch-height);
   flex: none;
   border-radius: var(--ofs-radius-pill);
-  background: var(--ofs-line-node);
+  background: var(--ofs-surface-switch-off);
   content: "";
 }
 
@@ -412,12 +413,13 @@
   flex: none;
   margin-left: calc(var(--ofs-size-switch-gap) - var(--ofs-size-switch));
   border-radius: var(--ofs-radius-pill);
-  background: var(--ofs-surface-card);
+  background: var(--ofs-surface-switch-knob);
+  box-shadow: var(--ofs-shadow-switch-knob);
   content: "";
 }
 
 .ofs-set-switch[aria-checked="true"]::before {
-  background: var(--ofs-ink-disabled);
+  background: var(--ofs-status-ok);
 }
 
 .ofs-set-switch[aria-checked="true"]::after {
