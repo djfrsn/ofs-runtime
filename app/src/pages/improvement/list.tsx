@@ -212,7 +212,12 @@ function Next({ loading, data }: Part) {
     [data],
   );
   const { shown, more } = useFirst(meters, FIRST_PATTERNS, "patterns");
-  const foot = [leftOut(data), data.problem ?? ""].filter((part) => part);
+  const foot = [
+    leftOut(data),
+    data.problem === undefined
+      ? ""
+      : `The factory's files cannot be read, so the runtime's defaults are shown: ${data.problem}`,
+  ].filter((part) => part);
   return (
     <Section
       title="Next proposals"

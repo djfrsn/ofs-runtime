@@ -182,7 +182,7 @@ export function sessionsCost(rows: readonly RowData[]): Amount {
   if (reported.length === 0)
     return { label, value: rows.length === 0 ? "$0" : "not reported" };
   const sum = reported.reduce((all, cost) => all + cost, 0);
-  const text = `$${sum.toFixed(sum < 1 ? 4 : 2)}`;
+  const text = `$${sum.toFixed(2)}`;
   return reported.length === costs.length
     ? { label, value: text }
     : { label, value: `≥ ${text}`, note: "lower bound" };

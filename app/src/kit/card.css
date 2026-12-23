@@ -177,7 +177,15 @@
 }
 
 /* Under a head that says what they are, the words stand close to it and no line parts them. */
+.kit-section[data-look="rows"] > .kit-section-head:has(+ .kit-section-words) {
+  padding: var(--ofs-pad-case-head-words);
+}
+
 .kit-section[data-look="rows"] > .kit-section-head + .kit-section-words {
-  padding-top: 0;
+  padding: var(--ofs-pad-case-words);
   border-top: 0;
+}
+
+.kit-section-words > .ofs-text:not([data-look]) {
+  line-height: var(--ofs-size-line-words);
 }

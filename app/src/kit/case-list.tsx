@@ -68,8 +68,8 @@ export interface CaseRow {
   readonly kind: CaseKind;
   readonly title: string;
   readonly state: CaseState;
-  /** What it is made of, after its kind; one of them may be an identifier. */
-  readonly facts: readonly (string | { readonly mono: string })[];
+  /** What it is made of, after its kind. */
+  readonly facts: readonly string[];
   /** How it came to be, before how long ago. */
   readonly start: string;
   /** Since when; null where nobody recorded it. */
@@ -92,16 +92,7 @@ function Case({ row, now }: { readonly row: CaseRow; readonly now: string }) {
           </a>
           <CaseStatus {...state} />
         </div>
-        <FactLine
-          before={<KindBadge kind={kind} />}
-          facts={facts.map((fact) =>
-            typeof fact === "string" ? (
-              fact
-            ) : (
-              <span className="kit-case-mono">{fact.mono}</span>
-            ),
-          )}
-        />
+        <FactLine before={<KindBadge kind={kind} />} facts={facts} />
         <FactLine
           icon="clock"
           facts={[start, <Ago key="at" at={at} now={now} />]}

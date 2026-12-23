@@ -3,6 +3,11 @@
 .kit-page-head {
   display: grid;
   min-width: 0;
+  gap: var(--ofs-space-2);
+}
+
+/* Under what a page is about, the line of what is so stands a little further off. */
+.kit-page-head:has(.kit-page-about) {
   gap: var(--ofs-size-head-gap);
 }
 
@@ -21,9 +26,9 @@
   color: var(--ofs-ink-900);
 }
 
-/* The title stands closer to the way back than the lines under it stand to the title. */
+/* The way back stands a little further from the title than the lines under it do. */
 .kit-page-back + .kit-page-head-top {
-  margin-top: calc(-1 * var(--ofs-space-1));
+  margin-top: var(--ofs-space-1);
 }
 
 .kit-page-head-top {

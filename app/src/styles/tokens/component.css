@@ -236,5 +236,8 @@
   --ofs-size-line-title: 24px;
   --ofs-size-line-page-title: 32px;
   --ofs-size-line-note: 18px;
-  --ofs-pad-quote: 14px 16px;
+  --ofs-pad-pair-rows: 6px 16px 8px;
+  --ofs-pad-case-head-words: 16px 16px 4px;
+  --ofs-pad-case-words: 0 16px 16px;
+  --ofs-size-line-words: 22px;
 }

@@ -4,19 +4,19 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Card, Section, Words } from "../../kit/card.tsx";
+import { Section, Words } from "../../kit/card.tsx";
 import { Ago, CaseStatus, KindBadge } from "../../kit/case-list.tsx";
 import { Command } from "../../kit/command.tsx";
 import { ErrorNotice, LoadingWord } from "../../kit/data-state.tsx";
 import { type Entry, EntryList } from "../../kit/entry-list.tsx";
+import { timeText } from "../../kit/format.ts";
 import { Icon } from "../../kit/icon.tsx";
-import { KeyValue, type Pair } from "../../kit/key-value.tsx";
 import { Stack } from "../../kit/layout.tsx";
+import { PairList, type PairRow } from "../../kit/meter-list.tsx";
 import { FactLine, PageHead } from "../../kit/page-head.tsx";
 import { CountPill } from "../../kit/pill.tsx";
 import { Tabs } from "../../kit/tabs.tsx";
 import { Text } from "../../kit/text.tsx";
-import type { Value } from "../../kit/value.tsx";
 import { WithAside } from "../../kit/with-aside.tsx";
 import { pageAddress, taskAddress } from "../../shell/address.ts";
 import { useServices } from "../../shell/services.ts";
@@ -31,8 +31,6 @@ import {
   titleOf,
 } from "./words.ts";
 
-const text = (value: string): Value => ({ type: "text", text: value });
-
 /** Who started it, as the record says: a person at a terminal, or something that is not one. */
 function startedBy({ by, channel, interactive }: ProposalData): string {
   const who = by || "someone not recorded";
@@ -43,8 +41,13 @@ function startedBy({ by, channel, interactive }: ProposalData): string {
 }
 
 function Found({ data }: { readonly data: ProposalData }) {
-  const { summary, refusals, proposal } = data;
+  const { refusals, proposal } = data;
   const refused = proposal.state === "refused";
+  // The first line of what the agent said is the page's title; the rest stands here.
+  const [first = "", ...rest] = data.summary.trim().split("\n");
+  const more = rest.join("\n").trim();
+  const summary =
+    first === titleOf(proposal) && more !== "" ? more : data.summary;
   return (
     <Section
       title={refused ? "Why it was refused" : "What it found"}
@@ -224,7 +227,7 @@ function OpenAnswer({ data }: { readonly data: ProposalData }) {
   return (
     <Tabs
       label="Your answer"
-      look="pill"
+      look="segments"
       value={chosen}
       onChange={setChosen}
       items={[
@@ -292,34 +295,30 @@ function Answer({ data }: { readonly data: ProposalData }) {
   );
 }
 
-function factsOf(data: ProposalData): Pair[] {
+const when = (at: string) => (at === "" ? "not recorded" : timeText(at));
+
+function factsOf(data: ProposalData): PairRow[] {
   const { proposal, session, dismissed } = data;
   const { where } = proposal;
-  const pairs: Pair[] = [
-    { label: "Proposal", value: text(proposal.id) },
-    { label: "Pattern", value: text(proposal.pattern.id) },
-    { label: "Worker", value: text(session.worker) },
-    { label: "Model", value: text(`${session.adapter} · ${session.model}`) },
+  const pairs: PairRow[] = [
+    { label: "Proposal", value: proposal.id, mono: true },
+    { label: "Pattern", value: proposal.pattern.id, mono: true },
+    { label: "Worker", value: session.worker, mono: true },
+    { label: "Model", value: session.model, note: `on ${session.adapter}` },
   ];
   if (where.kind === "branch")
     pairs.push(
-      { label: "Branch", value: text(where.branch) },
-      { label: "Repository", value: text(nameOf(where.repository)) },
+      { label: "Branch", value: where.branch, mono: true },
+      { label: "Repository", value: nameOf(where.repository) },
     );
   if (where.kind === "patch")
-    pairs.push({ label: "Patch file", value: text(nameOf(where.file)) });
+    pairs.push({ label: "Patch file", value: nameOf(where.file), mono: true });
   pairs.push(
-    {
-      label: "Started",
-      value: { type: "time", at: proposal.createdAt || null },
-    },
-    { label: "Cost", value: text(proposal.cost) },
+    { label: "Started", value: when(proposal.createdAt) },
+    { label: "Cost", value: proposal.cost },
   );
   if (dismissed !== undefined)
-    pairs.push({
-      label: "Dismissed",
-      value: { type: "time", at: dismissed.at || null },
-    });
+    pairs.push({ label: "Dismissed", value: when(dismissed.at) });
   return pairs;
 }
 
@@ -397,9 +396,7 @@ export function ProposalPage(props: {
         aside={
           <>
             <Answer data={data} />
-            <Card>
-              <KeyValue pairs={factsOf(data)} />
-            </Card>
+            <PairList pairs={factsOf(data)} />
           </>
         }
       >

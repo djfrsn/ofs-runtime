@@ -36,18 +36,11 @@ function MeterRow({ meter }: { readonly meter: Meter }) {
       </div>
       {bar !== undefined && (
         <>
-          <div
+          <progress
             className="kit-meter-track"
-            role="img"
             aria-label={`${bar.start}, ${bar.end}`}
-          >
-            <div
-              className="kit-meter-fill"
-              style={{
-                inlineSize: `${Math.min(1, Math.max(0, share)) * 100}%`,
-              }}
-            />
-          </div>
+            value={Math.min(share, 1)}
+          />
           <div className="kit-meter-ends" aria-hidden="true">
             <span>{bar.start}</span>
             <span>{bar.end}</span>
@@ -111,6 +104,32 @@ export const AmountList = (props: {
           )}
           {note !== undefined && (
             <span className="kit-amount-note">{note}</span>
+          )}
+        </dd>
+      </div>
+    ))}
+  </dl>
+);
+
+export interface PairRow {
+  readonly label: string;
+  readonly value: string;
+  /** The value is an identifier. */
+  readonly mono?: boolean;
+  /** More of it, quieter, after the value. */
+  readonly note?: string | undefined;
+}
+
+/** What a record says of a thing, a line each: narrow enough for a card beside the page's own. */
+export const PairList = (props: { readonly pairs: readonly PairRow[] }) => (
+  <dl className="kit-pair-rows">
+    {props.pairs.map(({ label, value, mono, note }) => (
+      <div key={label} className="kit-pair-row">
+        <dt>{label}</dt>
+        <dd>
+          <span data-mono={mono}>{value}</span>
+          {note !== undefined && (
+            <span className="kit-amount-note"> {note}</span>
           )}
         </dd>
       </div>

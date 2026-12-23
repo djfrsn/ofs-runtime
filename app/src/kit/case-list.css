@@ -109,10 +109,6 @@
   white-space: nowrap;
 }
 
-.kit-case-mono {
-  font-family: var(--ofs-font-mono);
-}
-
 .kit-case-end {
   display: flex;
   flex: none;

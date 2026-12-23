@@ -2,7 +2,7 @@
  * The head of a page that draws its own: the way back, the title, what the page is about or what
  * is so of the one thing it shows, and what stands beside the title.
  */
-import type { ReactNode } from "react";
+import { Children, type ReactNode } from "react";
 import { Icon } from "./icon.tsx";
 import "./page-head.css";
 
@@ -16,15 +16,14 @@ export const FactLine = (props: {
   <div className="kit-fact-line">
     {props.before}
     {props.icon !== undefined && <Icon name={props.icon} size="small" />}
-    {props.facts
-      .filter((fact) => fact !== "" && fact !== false && fact != null)
-      .map((fact, at) => (
-        // The facts of a line are in a fixed order, so the place of each names it.
-        // oxlint-disable-next-line react/no-array-index-key
-        <span key={at} className="kit-fact">
-          {fact}
-        </span>
-      ))}
+    {Children.map(
+      props.facts.filter(
+        (fact) => fact !== "" && fact !== false && fact != null,
+      ),
+      (fact) => (
+        <span className="kit-fact">{fact}</span>
+      ),
+    )}
   </div>
 );
 
@@ -41,7 +40,7 @@ export function PageHead(props: {
 }) {
   const { back, title, about, action } = props;
   return (
-    <header className="kit-page-head">
+    <div className="kit-page-head">
       {back !== undefined && (
         <a className="kit-page-back" href={back.to}>
           <Icon name="back" size="small" />
@@ -58,6 +57,6 @@ export function PageHead(props: {
         )}
       </div>
       {props.children}
-    </header>
+    </div>
   );
 }

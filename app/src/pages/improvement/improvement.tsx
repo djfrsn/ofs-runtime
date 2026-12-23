@@ -11,8 +11,11 @@ import { pageAddress } from "../../shell/address.ts";
 
 const TITLE = "Self-improvement";
 
+/** No part after the page in the address: the page itself. */
+const HERE: readonly string[] = [];
+
 /** Where the reader is: the page, and the proposal that is open on it. */
-export function crumbs({ factory, rest = [] }: PageProps): readonly Crumb[] {
+export function crumbs({ factory, rest = HERE }: PageProps): readonly Crumb[] {
   const [proposal] = rest;
   if (proposal === undefined) return [{ label: TITLE }];
   return [
@@ -21,7 +24,7 @@ export function crumbs({ factory, rest = [] }: PageProps): readonly Crumb[] {
   ];
 }
 
-export function Page({ factory, rest = [] }: PageProps) {
+export function Page({ factory, rest = HERE }: PageProps) {
   const [proposal] = rest;
   return proposal === undefined ? (
     <ListPage factory={factory} title={TITLE} />

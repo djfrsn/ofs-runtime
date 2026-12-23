@@ -42,16 +42,29 @@
   white-space: nowrap;
 }
 
+/* The browser's own bar, drawn as the kit's: each engine names its track and its fill itself. */
 .kit-meter-track {
+  display: block;
   overflow: hidden;
+  width: 100%;
   height: var(--ofs-size-meter);
   margin: var(--ofs-size-head-gap) 0 0;
+  border: 0;
   border-radius: var(--ofs-radius-pill);
+  appearance: none;
   background: var(--ofs-surface-muted);
 }
 
-.kit-meter-fill {
-  height: 100%;
+.kit-meter-track::-webkit-progress-bar {
+  background: var(--ofs-surface-muted);
+}
+
+.kit-meter-track::-webkit-progress-value {
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-surface-ink);
+}
+
+.kit-meter-track::-moz-progress-bar {
   border-radius: var(--ofs-radius-pill);
   background: var(--ofs-surface-ink);
 }
@@ -117,4 +130,43 @@
 
 .kit-amount[aria-disabled="true"] {
   color: var(--ofs-ink-disabled);
+}
+
+.kit-pair-rows {
+  margin: 0;
+  padding: var(--ofs-pad-pair-rows);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+}
+
+.kit-pair-row {
+  display: flex;
+  padding: var(--ofs-space-2) 0;
+  font: var(--ofs-text-secondary);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-space-3);
+  line-height: var(--ofs-size-line-note);
+}
+
+.kit-pair-row + .kit-pair-row {
+  border-top: var(--ofs-border-width) solid var(--ofs-line-quiet);
+}
+
+.kit-pair-row > dt {
+  width: var(--ofs-size-column-small);
+  flex: none;
+  color: var(--ofs-ink-quiet);
+}
+
+.kit-pair-row > dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--ofs-ink-900);
+  overflow-wrap: anywhere;
+}
+
+.kit-pair-row [data-mono="true"] {
+  font-family: var(--ofs-font-mono);
+  font-size: var(--ofs-text-note-size);
 }
