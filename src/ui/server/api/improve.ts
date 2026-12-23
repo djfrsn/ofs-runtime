@@ -4,6 +4,8 @@
  *   GET /api/improve?factory=<id>                 the report (signals, patterns, candidates) and
  *                                                 the factory's proposals
  *   GET /api/improve/proposal/<id>?factory=<id>    one proposal in full
+ *   GET /api/improve/proposal/<id>/detail?factory=<id>   its change as lines, its signals and
+ *                                                 its comparison (`improve-detail.ts`)
  *
  * Both read through `src/improve/read.ts` (`improveReport`, `listProposals`), which reads the
  * event log through the read-only home, the factory's files (parsed, not resolved) and the
@@ -40,6 +42,7 @@ import {
   type ProposalRecordFields,
 } from "../proposal-record.js";
 import type { Route } from "../routes.js";
+import { improveDetail } from "./improve-detail.js";
 
 /** Quotes a word for a POSIX shell when it needs it, so a copied command is the command. */
 function quote(s: string): string {
@@ -257,16 +260,22 @@ function benchOf(
   return bench;
 }
 
-function improveProposal(
-  ctx: UiContext,
-  url: URL,
-  id: string,
-): ImproveProposalResponse {
+/** The proposal an address names, with its factory; 404 for one that is not there. */
+function found(ctx: UiContext, url: URL, id: string) {
   const entry = pick(ctx, url);
   if (!entry) throw new HttpError(404, "no factory is registered");
   if (!PROPOSAL_ID.test(id)) throw new HttpError(404, "not a proposal id");
   const record = listProposals(entry, ctx.home.env).find((p) => p.id === id);
   if (!record) throw new HttpError(404, "no such proposal");
+  return { entry, record };
+}
+
+function improveProposal(
+  ctx: UiContext,
+  url: URL,
+  id: string,
+): ImproveProposalResponse {
+  const { entry, record } = found(ctx, url, id);
   const row = rowOf(record);
   const fields = readProposalRecord(record);
   const folder = proposalFolder(entry, ctx.home.env, id);
@@ -314,5 +323,12 @@ export const routes: Route[] = [
     pattern: /^\/api\/improve\/proposal\/(?<id>[^/]+)$/,
     handle: ({ ctx, url, params }) =>
       improveProposal(ctx, url, params["id"] ?? ""),
+  },
+  {
+    pattern: /^\/api\/improve\/proposal\/(?<id>[^/]+)\/detail$/,
+    handle: ({ ctx, url, params }) => {
+      const { entry, record } = found(ctx, url, params["id"] ?? "");
+      return improveDetail(ctx, entry, record);
+    },
   },
 ];
