@@ -10,7 +10,12 @@ import { Stack } from "../kit/layout.tsx";
 import { Link } from "../kit/link.tsx";
 import { Heading, Text } from "../kit/text.tsx";
 import { NOT_BUILT } from "../pages/not-built.ts";
-import type { PageEntry, PageModule, PageProps } from "../pages/registry.ts";
+import type {
+  Crumb,
+  PageEntry,
+  PageModule,
+  PageProps,
+} from "../pages/registry.ts";
 import { homeAddress, type PageId } from "./address.ts";
 import { OWN_PAGES, type PluginPage } from "./navigation.ts";
 
@@ -44,6 +49,20 @@ export function titleOf(shown: Shown): string {
   }
 }
 
+/**
+ * Further parts of an address name a place only on a page that has places of its own: on any
+ * other page there is nothing at such an address.
+ */
+export function placed(
+  shown: Shown,
+  pages: readonly PageEntry[],
+  home: string | undefined,
+): Shown {
+  if (shown.kind !== "page" || (shown.rest ?? []).length === 0) return shown;
+  const takes = pages.some(({ id, places }) => id === shown.page && places);
+  return takes ? shown : { kind: "not-found", home };
+}
+
 const Awaited = (props: { readonly label: string }) => (
   <div role="status">
     <LoadingWord label={props.label} />
@@ -71,31 +90,60 @@ const Titled = (props: {
   );
 };
 
-/** A page that is built. Its code comes from the server when it is first opened, and is kept. */
+/** The code of a built page, which comes from the server when it is first opened, and is kept. */
+const moduleQuery = (entry: PageEntry) => ({
+  queryKey: ["page", entry.id],
+  queryFn: entry.load,
+});
+
+const NO_CRUMBS: readonly Crumb[] = [];
+
+/** The steps a built page gives for where the reader is; none for a page that has one place. */
+export function useCrumbs(
+  shown: Shown,
+  pages: readonly PageEntry[],
+): readonly Crumb[] {
+  const entry =
+    shown.kind === "page"
+      ? pages.find(({ id }) => id === shown.page)
+      : undefined;
+  const { data } = useQuery({
+    queryKey: ["page", entry?.id],
+    queryFn: () => entry?.load() ?? null,
+    enabled: entry !== undefined,
+  });
+  if (shown.kind !== "page") return NO_CRUMBS;
+  return data?.crumbs?.(shown) ?? NO_CRUMBS;
+}
+
+/** A page that is built. With steps of its own it draws its own title, and the frame none. */
 function BuiltPage(props: {
   readonly title: string;
   readonly entry: PageEntry;
   readonly at: PageProps;
 }) {
   const { title, entry, at } = props;
-  const { data, isError } = useQuery({
-    queryKey: ["page", entry.id],
-    queryFn: entry.load,
-  });
+  const { data, isError } = useQuery(moduleQuery(entry));
+  const page = data !== undefined && (
+    <data.Page
+      factory={at.factory}
+      task={at.task}
+      event={at.event}
+      rest={at.rest}
+    />
+  );
   if (data?.fill === true)
     return (
       <div className="shell-fill">
         <h1 className="shell-fill-title">{title}</h1>
-        <data.Page factory={at.factory} task={at.task} event={at.event} />
+        {page}
       </div>
     );
-  if (entry.bare && data !== undefined)
-    return <data.Page factory={at.factory} task={at.task} event={at.event} />;
+  if (entry.bare && data !== undefined) return page;
+  if (data?.crumbs !== undefined && data.crumbs(at).length > 0) return page;
   return (
     <Titled title={title} page={data}>
-      {data !== undefined && (
-        <data.Page factory={at.factory} task={at.task} event={at.event} />
-      )}
+      {page}
       {data === undefined && !isError && <Awaited label="Loading the page" />}
       {data === undefined && isError && (
         <Unavailable

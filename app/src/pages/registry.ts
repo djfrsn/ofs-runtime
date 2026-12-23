@@ -10,6 +10,15 @@ export interface PageProps {
   readonly factory: string;
   readonly task?: string | undefined;
   readonly event?: string | undefined;
+  /** The parts of the address after the page's own (`/<factory>/<page>/<part>…`). */
+  readonly rest?: readonly string[] | undefined;
+}
+
+/** One step of where the reader is, after the factory; the last one is where they are. */
+export interface Crumb {
+  readonly label: string;
+  /** The address it leads to. */
+  readonly to?: string;
 }
 
 /** What the module of a page exports. The frame draws the title, and these two with it. */
@@ -20,6 +29,11 @@ export interface PageModule {
   /** What stands beside the title. */
   readonly Action?: ComponentType;
   /**
+   * Where the reader is on a page that has places of its own: the steps after the factory's, in
+   * the top bar. Where it gives any, the frame draws no title, and the page draws its own.
+   */
+  readonly crumbs?: (props: PageProps) => readonly Crumb[];
+  /**
    * The page takes the whole page area, to its edges, and scrolls what is in it by itself: a
    * drawing with a panel beside it. Its title is then read from the top bar, and is not drawn.
    */
@@ -28,6 +42,8 @@ export interface PageModule {
 
 export interface PageEntry {
   readonly id: PageId;
+  /** It has places of its own: further parts of its address name one (`rest`). */
+  readonly places?: boolean;
   readonly load: () => Promise<PageModule>;
   /** The page draws its own title, so the frame draws none over it. */
   readonly bare?: true;
@@ -42,6 +58,10 @@ export const BUILT_PAGES: readonly PageEntry[] = [
     bare: true,
   },
   { id: "tasks", load: () => import("./tasks/tasks.tsx") },
-  { id: "improvement", load: () => import("./improvement/improvement.tsx") },
+  {
+    id: "improvement",
+    places: true,
+    load: () => import("./improvement/improvement.tsx"),
+  },
   { id: "blueprint", load: () => import("./blueprint/blueprint.tsx") },
 ];

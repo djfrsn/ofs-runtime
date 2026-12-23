@@ -1,0 +1,195 @@
+@import "./kit.css";
+
+.kit-cases {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kit-cases-none,
+.kit-cases-more {
+  margin: 0;
+  padding: var(--ofs-pad-case);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+}
+
+.kit-case {
+  display: flex;
+  align-items: flex-start;
+  padding: var(--ofs-pad-case);
+  gap: var(--ofs-space-3);
+}
+
+:is(.kit-case, .kit-cases-more) + :is(.kit-case, .kit-cases-more) {
+  border-top: var(--ofs-border-width) solid var(--ofs-line-quiet);
+}
+
+.kit-case-tile {
+  display: flex;
+  width: var(--ofs-size-tile);
+  height: var(--ofs-size-tile);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ofs-radius-md);
+}
+
+.kit-case-tile[data-kind="factory"],
+.kit-kind[data-kind="factory"] {
+  background: var(--ofs-kind-factory-wash);
+  color: var(--ofs-kind-factory);
+}
+
+.kit-case-words {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: var(--ofs-space-1);
+}
+
+.kit-case-line {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ofs-space-1) var(--ofs-space-2);
+}
+
+.kit-case-title {
+  min-width: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-body);
+  font-weight: var(--ofs-text-card-title-weight);
+  line-height: var(--ofs-size-line-row);
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.kit-case-title:is(:hover, [data-force="hover"] *) {
+  text-decoration: underline;
+  text-underline-offset: var(--ofs-space-1);
+}
+
+/* The state beside a name: as low as its line, with the room the design gives its mark. */
+.kit-case-line > .kit-pill,
+.kit-page-head .kit-fact-line > .kit-pill {
+  height: var(--ofs-size-line-row);
+  min-height: 0;
+  padding: var(--ofs-pad-status);
+  gap: var(--ofs-size-count-gap);
+}
+
+/* What a case is made of is said in the ink of words, not of a note. */
+.kit-case .kit-fact-line:has(> .kit-kind) {
+  color: var(--ofs-ink-700);
+  gap: var(--ofs-space-1) var(--ofs-space-2);
+}
+
+.kit-case .kit-fact-line:has(> .kit-kind) .kit-fact {
+  gap: var(--ofs-space-2);
+}
+
+.kit-kind {
+  display: inline-flex;
+  height: var(--ofs-size-pill);
+  flex: none;
+  align-items: center;
+  padding: var(--ofs-pad-kind);
+  border-radius: var(--ofs-radius-sm);
+  font: var(--ofs-text-micro);
+  font-weight: var(--ofs-text-label-weight);
+  gap: var(--ofs-size-kind-gap);
+  line-height: var(--ofs-line-single);
+  white-space: nowrap;
+}
+
+.kit-case-end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding: var(--ofs-size-nudge) 0 0;
+  gap: var(--ofs-space-2);
+}
+
+.kit-cases-done {
+  min-width: 0;
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+}
+
+.kit-cases-done-row {
+  display: flex;
+  align-items: center;
+  padding: var(--ofs-space-3) var(--ofs-space-4);
+  border-radius: var(--ofs-radius-xl);
+  cursor: pointer;
+  gap: var(--ofs-space-2);
+  list-style: none;
+}
+
+.kit-cases-done-row::-webkit-details-marker {
+  display: none;
+}
+
+.kit-cases-done-turn {
+  display: flex;
+  flex: none;
+  color: var(--ofs-ink-500);
+  transition: rotate var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.kit-cases-done[open] > .kit-cases-done-row > .kit-cases-done-turn {
+  rotate: 90deg;
+}
+
+.kit-cases-done-title {
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-body);
+  font-weight: var(--ofs-text-card-title-weight);
+  line-height: var(--ofs-line-single);
+}
+
+.kit-cases-done-count {
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-micro);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  line-height: var(--ofs-line-single);
+}
+
+.kit-cases-done-beside {
+  overflow: hidden;
+  min-width: 0;
+  flex: 1;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  line-height: var(--ofs-line-single);
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kit-cases-done[open] > .kit-cases-done-row {
+  border-bottom: var(--ofs-border-width) solid var(--ofs-line-quiet);
+  border-end-end-radius: 0;
+  border-end-start-radius: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kit-cases-done-row > .kit-icon {
+    transition: none;
+  }
+}
+
+/* What opens rises into its place; it closes in one frame, as the browser closes it. */
+.kit-cases-done[open] > :not(summary) {
+  transition:
+    opacity var(--ofs-duration-popup) var(--ofs-ease),
+    translate var(--ofs-duration-popup) var(--ofs-ease);
+
+  @starting-style {
+    opacity: 0;
+    translate: 0 var(--ofs-space-2);
+  }
+}

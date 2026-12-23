@@ -128,14 +128,11 @@ an author a starting shape that matches the control room's own pages.
   and records who did what through which plugin. No plugin code runs in the page for it. Until
   then a view changes nothing, and a command to copy is text.
 - **Plain text.** Text from a plugin is evidence from outside and is drawn as written.
-- **Marked.** Every view, row, card and chart from a plugin shows which plugin supplied it.
-
-  *Open point for the owner.* The code does not meet this rule in full. Marked today: a view, beside
-  its title and in each of its states; a summary, at the end of its line; each row of a timeline. Not
-  marked today: a card, a chart, a section and a row of a table inside a view, which stand under the
-  view's own mark. A mark on each of them would repeat one name many times in a frame that already
-  has it. To decide: the mark of the view is enough for what is inside it, or each of them gets its
-  own.
+- **Marked.** What a plugin supplies shows which plugin supplied it, once, where it meets what the
+  runtime draws itself: a view, beside its title and in each of its states; a summary, at the end of
+  its line; each row a plugin adds to a timeline. A card, a chart, a section and a row of a table
+  inside a view stand under the view's mark and carry none of their own (the owner's decision of
+  22 December 2026: one name in a frame that already has it is enough).
 - **Bounded.** 64 KB a view (as JSON without white space), 200 components, 8 levels deep, 200 rows a
   table, 366 points a series, 2,000 characters a text. The rows are one page of data from the
   plugin; the control room shows them ten at a time. A view over a limit is refused whole, and the
