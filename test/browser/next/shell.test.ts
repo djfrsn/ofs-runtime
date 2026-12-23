@@ -19,7 +19,7 @@ const PAGES: [label: string, page: string | undefined][] = [
   ["Tasks", "tasks"],
   ["Blueprint", "blueprint"],
   ["Workers", "workers"],
-  ["Automations", undefined],
+  ["Automations", "automations"],
   ["Scorers", "scorers"],
   ["Self-improvement", "improvement"],
   ["Benchmarks", "benchmarks"],

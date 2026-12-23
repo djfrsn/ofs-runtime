@@ -1,4 +1,5 @@
 @import "./kit.css";
+@import "../styles/tokens/parts/choices.css";
 
 .ofs-choices {
   display: inline-flex;
@@ -87,6 +88,18 @@
 
 .ofs-choices[data-look="segments"] .ofs-choice[aria-disabled="true"] {
   color: var(--ofs-ink-disabled);
+}
+
+/* Segments at the end of a setting's row: higher, closer together, in the type of a label. */
+.ofs-choices[data-look="segments"][data-size="tall"] {
+  padding: var(--ofs-pad-choices-tall);
+  gap: var(--ofs-pad-choices-tall);
+}
+
+.ofs-choices[data-look="segments"][data-size="tall"] .ofs-choice {
+  height: var(--ofs-size-choice-tall);
+  padding: var(--ofs-pad-choice-tall);
+  font: var(--ofs-text-label);
 }
 
 .ofs-off-filter {

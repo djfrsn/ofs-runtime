@@ -1,0 +1,46 @@
+/* Layer 3, for one part: what `kit/automation-card.css` alone uses. */
+:root {
+  --ofs-size-automation-tile: 40px;
+  --ofs-size-automation-tile-icon: 20px;
+  --ofs-size-automation-words: 360px;
+  --ofs-size-automation-rule: 24px;
+  --ofs-size-runner-line: 66px;
+  --ofs-size-runner-dot: 8px;
+  --ofs-size-runner-halo: 3px;
+  --ofs-size-runner-note: 200px;
+  --ofs-text-automation-name:
+    600 0.90625rem / 1.4 var(--ofs-font-sans); /* 14.5px */
+  --ofs-text-automation-about:
+    400 0.8125rem / 1.3077 var(--ofs-font-sans); /* 13px on 17px */
+  --ofs-text-automation-fact:
+    400 0.78125rem / 1.2 var(--ofs-font-sans); /* 12.5px on 15px */
+  --ofs-text-automation-file:
+    400 0.75rem / 1.3334 var(--ofs-font-mono); /* 12px on 16px */
+  --ofs-fade-automation-off: 0.86;
+  --ofs-pad-automation-run: 0 11px 0 9px;
+  --ofs-surface-automation-sun: light-dark(
+    var(--ofs-orange-50),
+    var(--ofs-orange-950)
+  );
+  --ofs-ink-automation-sun: light-dark(
+    var(--ofs-orange-550),
+    var(--ofs-orange-400)
+  );
+  --ofs-surface-automation-bars: var(--ofs-surface-muted);
+  --ofs-ink-automation-bars: var(--ofs-ink-800);
+  --ofs-surface-automation-trophy: light-dark(
+    var(--ofs-violet-50),
+    var(--ofs-violet-950)
+  );
+  --ofs-ink-automation-trophy: light-dark(
+    var(--ofs-violet-600),
+    var(--ofs-violet-400)
+  );
+  --ofs-surface-automation-hook: var(--ofs-status-run-bg);
+  --ofs-ink-automation-hook: light-dark(
+    var(--ofs-blue-500),
+    var(--ofs-blue-400)
+  );
+  --ofs-surface-automation-poll: var(--ofs-status-ok-bg);
+  --ofs-ink-automation-poll: var(--ofs-status-ok-ink);
+}

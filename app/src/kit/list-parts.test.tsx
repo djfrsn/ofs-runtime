@@ -158,7 +158,13 @@ beforeEach(() => {
   // The test DOM lays nothing out: what scrolls is given a height here, and each row its own.
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400);
   vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(40);
-  return () => vi.restoreAllMocks();
+  // It has no style sheet either. The list reads the height of a row it has not drawn from this
+  // token: without it every row is no height at all, all of them are in view, and all are drawn.
+  document.documentElement.style.setProperty("--ofs-size-long-row", "40px");
+  return () => {
+    document.documentElement.removeAttribute("style");
+    vi.restoreAllMocks();
+  };
 });
 
 const row = (id: string, other: Partial<LongRow> = {}): LongRow => ({
@@ -230,8 +236,9 @@ test.each([
   },
 );
 
-test("of a long list only the rows near what is seen are in the document, each with its place of all", () => {
+test("of a long list only the rows near what is seen are in the document, each with its place of all, and no other was ever drawn", () => {
   const rows = Array.from({ length: 3000 }, (_, at) => row(String(at)));
+  const made = vi.spyOn(document, "createElement");
   render(
     <div style={{ overflowY: "auto" }}>
       <LongRows label="Tasks" now={NOW} rows={rows} />
@@ -240,6 +247,8 @@ test("of a long list only the rows near what is seen are in the document, each w
   const drawn = screen.getAllByRole("listitem");
   expect(drawn.length).toBeGreaterThan(8);
   expect(drawn.length).toBeLessThan(40);
+  const everDrawn = made.mock.calls.filter(([name]) => name === "li");
+  expect(everDrawn.length).toBeLessThan(40);
   expect(drawn[2]?.getAttribute("aria-posinset")).toBe("3");
   expect(drawn[2]?.getAttribute("aria-setsize")).toBe("3000");
 });
