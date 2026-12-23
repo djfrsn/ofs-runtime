@@ -277,6 +277,12 @@ const NO_FOLLOWER: LogFollower = {
   end: () => Promise.resolve(),
 };
 
+const followerOf = (
+  options: StartLoopOptions,
+  log: (line: string) => void,
+  wake: () => void,
+): LogFollower => options.deliveries?.(log, wake) ?? NO_FOLLOWER;
+
 export async function runStartLoop(
   runtime: Runtime,
   options: StartLoopOptions = {},
@@ -306,8 +312,9 @@ export async function runStartLoop(
   /** Holds a task back: until the next look after the delay, or for good under `--drain`. */
   const block = (key: string) => blockedUntil.set(key, Date.now() + holdMs);
   const failures: FailureContext = { runtime, log, broken, result, block };
-  const polls = new PollScheduler(runtime, log, () => wake?.());
-  const deliveries = options.deliveries?.(log, () => wake?.()) ?? NO_FOLLOWER;
+  const wakeLoop = () => wake?.();
+  const polls = new PollScheduler(runtime, log, wakeLoop);
+  const deliveries = followerOf(options, log, wakeLoop);
   const idle = (pending: number) =>
     inFlight.size + pending + polls.busy + deliveries.busy === 0;
 

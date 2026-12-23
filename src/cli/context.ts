@@ -1,6 +1,6 @@
 import type { Command } from "commander";
 import type { PluginLimits } from "../plugins/connection.js";
-import type { DeliveryRule } from "../plugins/deliver.js";
+import type { DeliveryRule } from "../plugins/extension-store.js";
 import type { RuntimeOptions } from "../runtime/runtime.js";
 
 export interface CliIO {

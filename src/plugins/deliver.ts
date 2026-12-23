@@ -15,7 +15,7 @@ import type { RegisteredFactory } from "../registry/config.js";
 import type { PluginConnection, PluginLimits } from "./connection.js";
 import { notStarted } from "./doctor.js";
 import { messageOf, plain, PluginError } from "./errors.js";
-import { ExtensionStore, type RetryRule } from "./extension-store.js";
+import { ExtensionStore, type DeliveryRule } from "./extension-store.js";
 import type { PluginPackage } from "./manifest.js";
 import { checkAnswer } from "./records.js";
 import { openPlugin } from "./run.js";
@@ -26,21 +26,6 @@ import {
   type PluginBinding,
   type PluginRecord,
 } from "./store.js";
-
-/** How deliveries are bounded and followed up. */
-export interface DeliveryRule extends RetryRule {
-  /** The most events of one `events.deliver`. */
-  readonly batch: number;
-  /** How long the plugin may take to answer one. */
-  readonly answerMs: number;
-}
-
-export const DELIVERY_RULE: DeliveryRule = {
-  batch: 50,
-  answerMs: 10_000,
-  backoffMs: 1000,
-  failures: 5,
-};
 
 export interface DeliverOptions {
   readonly env: NodeJS.ProcessEnv;

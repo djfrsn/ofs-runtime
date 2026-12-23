@@ -10,7 +10,7 @@ import { ofsHome } from "../exec/home.js";
 import type { RegisteredFactory } from "../registry/config.js";
 import type { LogFollower } from "../runtime/start.js";
 import type { PluginLimits } from "./connection.js";
-import type { DeliveryRule } from "./deliver.js";
+import type { DeliveryRule } from "./extension-store.js";
 
 interface PumpOptions {
   readonly env: NodeJS.ProcessEnv;
@@ -75,8 +75,12 @@ export class DeliveryPump implements LogFollower {
 
   private async pass(factory: RegisteredFactory): Promise<void> {
     const { env, log, limits, rule } = this.options;
-    const [{ deliverPending, DELIVERY_RULE }, { PLUGIN_LIMITS }] =
-      await Promise.all([import("./deliver.js"), import("./connection.js")]);
+    const [{ deliverPending }, { DELIVERY_RULE }, { PLUGIN_LIMITS }] =
+      await Promise.all([
+        import("./deliver.js"),
+        import("./extension-store.js"),
+        import("./connection.js"),
+      ]);
     const retryAt = await deliverPending(factory, {
       env,
       log,

@@ -7,7 +7,10 @@ import { z } from "zod";
 import { runCli } from "../../src/cli/program.js";
 import type { Json } from "../../src/model/types.js";
 import { PLUGIN_LIMITS } from "../../src/plugins/connection.js";
-import { DELIVERY_RULE, type DeliveryRule } from "../../src/plugins/deliver.js";
+import {
+  DELIVERY_RULE,
+  type DeliveryRule,
+} from "../../src/plugins/extension-store.js";
 import { PUBLISHED_TYPES } from "../../src/published/events.js";
 import { readPublished } from "../../src/published/read.js";
 import { readConfig } from "../../src/registry/config.js";

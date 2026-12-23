@@ -95,6 +95,21 @@ export interface RetryRule {
   readonly failures: number;
 }
 
+/** How deliveries are bounded and followed up. */
+export interface DeliveryRule extends RetryRule {
+  /** The most events of one `events.deliver`. */
+  readonly batch: number;
+  /** How long the plugin may take to answer one. */
+  readonly answerMs: number;
+}
+
+export const DELIVERY_RULE: DeliveryRule = {
+  batch: 50,
+  answerMs: 10_000,
+  backoffMs: 1000,
+  failures: 5,
+};
+
 const fileOf = (factoryId: string, env: NodeJS.ProcessEnv) =>
   join(ofsHome(env), "factories", factoryId, "extension.db");
 
