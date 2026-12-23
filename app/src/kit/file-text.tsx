@@ -24,7 +24,7 @@ export const FileText = (props: {
       </span>
       {props.action}
     </div>
-    {/* biome-ignore lint/a11y/noNoninteractiveTabindex: what scrolls is reached by keyboard */}
+    {/* What scrolls is reached by keyboard. */}
     <pre className="ofs-file-text" tabIndex={0}>
       {props.text}
     </pre>

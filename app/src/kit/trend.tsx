@@ -304,7 +304,7 @@ function Plot(props: {
           </span>
         ))}
       </div>
-      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard's way to the weeks of the plot */}
+      {/* It takes the focus: the keyboard's way to the weeks of the plot. */}
       <div
         className="ofs-trend-field"
         role="group"
