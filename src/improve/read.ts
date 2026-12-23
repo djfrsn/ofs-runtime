@@ -16,6 +16,7 @@ import {
   type ReportOptions,
 } from "./patterns.js";
 import {
+  proposalDir,
   readProposals,
   usedEventIds,
   viewProposal,
@@ -155,6 +156,15 @@ export async function improveReport(
 /** `$OFS_HOME/factories/<id>` of a registered factory. */
 function stateDir(entry: RegisteredFactory, env: NodeJS.ProcessEnv): string {
   return factoryPaths({ name: entry.name, root: entry.path }, env).dir;
+}
+
+/** The folder of one proposal's record: `$OFS_HOME/factories/<id>/improve/<proposal>`. */
+export function proposalFolder(
+  entry: RegisteredFactory,
+  env: NodeJS.ProcessEnv,
+  id: string,
+): string {
+  return proposalDir(stateDir(entry, env), id);
 }
 
 /** The proposals of one factory with their state (open, merged, dismissed, refused), oldest first. */

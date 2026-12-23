@@ -14,13 +14,14 @@ import { IMPROVEMENT_BENCH } from "./improvement.bench.ts";
 import { FACTORY } from "./seed.ts";
 import {
   addressWith,
+  inRecord,
+  inRepository,
   leftOut,
   nameOf,
   namesPath,
   openedIn,
   patternRow,
   proposalRow,
-  recordsCommand,
   stateOf,
 } from "./words.ts";
 
@@ -152,14 +153,18 @@ test("a row opens its record in place, the address names it, and a second click 
   expect(record.textContent).toContain(
     "release-desk, typed at a terminal (cli)",
   );
-  // No place on the server's machine: the repository by its name, the diff in its folder, and the
-  // benchmark's commands, which are made of such places, in the record.
+  // The repository by its name, the diff in its folder, and the benchmark's commands in the
+  // folder of the proposal's record, which goes by its path from the runtime's home.
   expect(record.textContent).toContain("Repositorystorefront");
-  expect(record.textContent).toContain("in the repository's folder:");
   expect(record.textContent).toContain(
-    "The record holds 1 command for running the benchmark",
+    "Read it in your terminal, in the repository's folder:",
   );
-  expect(record.textContent).not.toContain("/work/");
+  expect(record.textContent).toContain(
+    `yours to start, in the folder of the proposal's record (factories/${FACTORY.id}/improve/p-1a2b3c4d-1 under the runtime's home):`,
+  );
+  expect(record.textContent).toContain(
+    "ofs bench core --factory worktree/factory --out bench-proposed-core.md",
+  );
   // The pill of a row has its words alone.
   expect(card("Proposals").querySelector(".kit-pill .kit-mark")).toBeNull();
   fireEvent.click(firstRow());
@@ -173,14 +178,12 @@ test("a proposal the address names is open, in the group it is in", async () => 
   expect(
     screen.getByRole("tab", { name: "Done" }).getAttribute("aria-selected"),
   ).toBe("true");
-  // The server's answer names the patch by its place on its machine: the page has its name alone.
+  // A patch goes by its name, and is read in the folder of the record.
+  expect(card("Proposals").textContent).toContain("Patch fileproposal.patch");
   expect(card("Proposals").textContent).toContain(
-    "Patch filep-6a6b6c6d-1.patch",
+    `Read it in your terminal, in the folder of the proposal's record (factories/${FACTORY.id}/improve/p-6a6b6c6d-1 under the runtime's home):`,
   );
-  expect(card("Proposals").textContent).toContain(
-    "ofs improve list --factory storefront --json",
-  );
-  expect(card("Proposals").textContent).not.toContain("/work/");
+  expect(card("Proposals").textContent).toContain("cat proposal.patch");
   // It is answered: there is nothing to answer it by.
   expect(card("Proposals").textContent).not.toContain("Your answer");
 });
@@ -336,10 +339,8 @@ test("a command that names a place on the server's machine is known, and a place
   expect(nameOf("/work/storefront/")).toBe("storefront");
   expect(nameOf("C:\\work\\shop")).toBe("shop");
   expect(nameOf("shop")).toBe("shop");
-  expect(recordsCommand("docs-site")).toBe(
-    "ofs improve list --factory docs-site --json",
-  );
-  expect(recordsCommand("my shop; rm")).toBe("ofs improve list --json");
+  expect(inRepository(undefined)).toBe("");
+  expect(inRecord({})).toBe(", in the folder of the proposal's record");
 });
 
 test("the address keeps what else it has, and names one record at most", () => {
