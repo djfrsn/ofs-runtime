@@ -1397,23 +1397,26 @@ blueprint:
 **The target has to be ahead.** `ofs answer` follows the blueprint from the gate, in the runtime's
 copy of the factory the task runs under, and refuses a target the task would not stop at:
 
-- no way from the gate leads to it with this answer;
-- the task has already been there, and there is a way to the end of the task that does not pass it
-  again. It is taken all the same when the answer sends the work back: one the gate lists in
-  `x-ofs.rework`, or one whose edge the runtime follows itself to a stage the task has been in.
+- **The task has not been there.** The target is taken when a way leads to it with this answer, or
+  to a checkpoint listed after it, where the task then stops.
+- **The task has been there** (its stage has ended before). A way has to lead to it again, and one
+  of these has to hold: every way does; or the task goes back to a stage it first came to before
+  the target's. The target's own stage, at its own gate, also needs the answer to be in the gate's
+  `x-ofs.rework` for the second. Where a worker chooses the edge, an answer in `x-ofs.rework` is
+  enough, and so is a target whose stage the task first came to after the gate's.
 
-So `yes` at the gate `looks_right` above does not take `--to built`: stage `implement` has ended by
-then. Where a worker chooses the edge and the gate declares no rework, the runtime cannot tell that
-an answer leads back; `--to next` stops after the stage that comes next, whichever it is. `next`
-itself is refused only when no stage can come any more.
+A stage that asks in the middle of its work has still to end, so it is ahead of that gate.
+
+So `yes` at the gate `looks_right` above does not take `--to built`, in the first round or a later
+one: stage `implement` has ended by then. `--to next` stops after the stage that comes next,
+whichever it is; it is refused only when no stage can come any more.
 
 **The stop.** At the end of the target's stage, after that stage's own checks and gates and before
 its edges, the runtime opens a gate of its own named **`run-to`** on that stage. No turn is made to
 open it. It shows the stage's outputs, the approval that brought the task there and the gates that
-approval answered on the way. When an answer at one of the stage's own gates sends the work back (the
-gate lists it in `x-ofs.rework`, or the condition on that answer leads to a stage the task has been
-in), the task does not stop yet: the edge is followed, the target stands, and the task stops when it
-comes there again. Its answers:
+approval answered on the way. It opens also when an answer at the stage's own gate sends the work
+back, before that edge is followed: `continue --to` the same checkpoint then does the rework and
+stops there again. Its answers:
 
 | Answer | What the task does |
 | --- | --- |

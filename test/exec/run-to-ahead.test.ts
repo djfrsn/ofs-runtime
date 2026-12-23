@@ -1,7 +1,7 @@
 /**
  * A target of `ofs answer --to` has to be ahead of the gate (docs/execution.md, "Running to a
- * checkpoint"): one the task has been at is refused, unless the answer leads back to it, and an
- * answer that sends the work back is followed before the task stops.
+ * checkpoint"): one the task has been at is refused, unless the answer leads back to it. The task
+ * stops at a target that was taken, in the first round of a loop as in a later one.
  */
 import { describe, expect, it } from "vitest";
 import { Executor } from "../../src/exec/executor.js";
@@ -22,8 +22,16 @@ const ctx = useTempHome();
 const YES_NO = { answers: ["yes", "no"] };
 const asks = (x: JsonObject) => ({ prompt: "Go on?", outputs: "yes", x });
 
-/** A stage whose gate `<name>_ok` leads on with `yes` and to `back` with `no`. */
-const gated = (name: string, on: string, back: string): StageSpec => ({
+/**
+ * A stage whose gate `<name>_ok` leads to `on` with `yes` and to `back` with `no`. The edge to
+ * `on` carries a condition of its own only with `both`.
+ */
+const gated = (
+  name: string,
+  on: string,
+  back: string,
+  both = false,
+): StageSpec => ({
   worker: "builder",
   outputs: "A note.",
   gates: { [`${name}_ok`]: asks(YES_NO) },
@@ -33,13 +41,34 @@ const gated = (name: string, on: string, back: string): StageSpec => ({
       when: "No.",
       x: { when: { gate: `${name}_ok`, equals: "no" } },
     },
-    { to: on, when: "Yes." },
+    {
+      to: on,
+      when: "Yes.",
+      ...(both && { x: { when: { gate: `${name}_ok`, equals: "yes" } } }),
+    },
   ],
 });
 
+/** A worker that has to choose an edge takes the first. */
+const FIRST_EDGE: FakeScript = (turn) =>
+  turn.kind === "edge" ? reply.edge(1) : reply.done({ note: "done" });
+
+/** The stage plan asks plan_ok in the middle of its work, once. */
+const planAsks = (): FakeScript => {
+  let asked = false;
+  return ({ meta }) => {
+    if (asked || meta.stage !== "plan")
+      return reply.done({ note: "done", size: "big" });
+    asked = true;
+    return reply.needsGate("plan_ok", "Go on so?");
+  };
+};
+
 interface Options {
-  /** Replaces the stage build. */
+  /** Each of these replaces the stage of its name. */
+  plan?: StageSpec;
   build?: StageSpec;
+  review?: StageSpec;
   /** Replaces the checkpoints planned and built. */
   checkpoints?: { name: string; stage: string }[];
   /** What a turn replies with; without it every stage is done at once. */
@@ -59,9 +88,9 @@ async function taskOf(options: Options = {}) {
       worker: "foreman",
       start: "plan",
       stages: {
-        plan: gated("plan", "build", "plan"),
+        plan: options.plan ?? gated("plan", "build", "plan"),
         build: options.build ?? gated("build", "review", "plan"),
-        review: gated("review", "ship", "build"),
+        review: options.review ?? gated("review", "ship", "build"),
         ship: { worker: "builder", outputs: "A note.", to: "end" },
       },
     },
@@ -174,6 +203,41 @@ describe("the gates that are not a finished stage's own", () => {
     expect(task.open()).toMatchObject({ gate: "run-to", stage: "build" });
   });
 
+  it("a question in the middle of the work is refused what its answer already leaves out", async () => {
+    const task = await taskOf({
+      plan: gated("plan", "ship", "build", true),
+      script: planAsks(),
+    });
+    expect(task.open().mode).toBe("requested");
+    expect(() => task.give("plan_ok", { choice: "yes", to: "built" })).toThrow(
+      "does not come to checkpoint built any more",
+    );
+    await task.answer("plan_ok", { choice: "no", to: "built" });
+    expect(task.open()).toMatchObject({ gate: "build_ok", stage: "build" });
+  });
+
+  it("a question in the middle of the work is not judged by outputs still to come", async () => {
+    const task = await taskOf({
+      plan: {
+        worker: "builder",
+        outputs: "A note, and a size: 'big' or 'small'.",
+        gates: { plan_ok: asks(YES_NO) },
+        to: [
+          {
+            to: "build",
+            when: "Big.",
+            x: { when: { output: "size", equals: "big" } },
+          },
+          { to: "ship", when: "Small." },
+        ],
+      },
+      script: planAsks(),
+    });
+    await task.answer("plan_ok", { choice: "yes", to: "built" });
+    await task.answer("build_ok", { choice: "yes" });
+    expect(task.open()).toMatchObject({ gate: "run-to", stage: "build" });
+  });
+
   it("the gate at a visit limit is judged by the stage its answer enters", async () => {
     const limited = gated("build", "review", "plan");
     limited.x = {
@@ -193,32 +257,102 @@ describe("the gates that are not a finished stage's own", () => {
   });
 });
 
+describe("after a round of a loop, when every stage has been visited", () => {
+  // Each edge carries a condition, as in the example factories.
+  const everyEdge = () => ({
+    build: gated("build", "review", "plan", true),
+    review: gated("review", "ship", "build", true),
+  });
+
+  it("an approval that leads on does not lose the stop", async () => {
+    const task = await taskOf(everyEdge());
+    await task.answer("plan_ok", { choice: "yes" });
+    await task.answer("build_ok", { choice: "yes" });
+    await task.answer("review_ok", { choice: "no", to: "built" });
+    await task.answer("build_ok", { choice: "yes" });
+    expect(task.open()).toMatchObject({ gate: "run-to", stage: "build" });
+    expect(task.stages()).toEqual(["plan", "build", "review", "build"]);
+  });
+
+  it("the checkpoint of the gate's own stage is refused as in the first round", async () => {
+    const task = await taskOf(everyEdge());
+    await task.answer("plan_ok", { choice: "yes" });
+    await task.answer("build_ok", { choice: "yes" });
+    await task.answer("review_ok", { choice: "no" });
+    expect(() => task.give("build_ok", { choice: "yes", to: "built" })).toThrow(
+      "has already been at checkpoint built",
+    );
+  });
+});
+
+describe("a checkpoint the answer's route leaves out", () => {
+  it("is taken when a later one is ahead, and the task stops there", async () => {
+    // `yes` at plan leads to review, past build.
+    const task = await taskOf({
+      plan: gated("plan", "review", "build", true),
+      checkpoints: [
+        { name: "built", stage: "build" },
+        { name: "shipped", stage: "ship" },
+      ],
+    });
+    await task.answer("plan_ok", { choice: "yes", to: "built" });
+    await task.answer("review_ok", { choice: "yes" });
+    const gate = task.open();
+    expect(gate).toMatchObject({ gate: "run-to", stage: "ship" });
+    expect(gate.prompt).toContain("its route did not pass it");
+    expect(task.stages()).toEqual(["plan", "review", "ship"]);
+  });
+
+  it("is refused when no checkpoint listed after it is ahead either", async () => {
+    const task = await taskOf({ plan: gated("plan", "ship", "build", true) });
+    expect(() => task.give("plan_ok", { choice: "yes", to: "built" })).toThrow(
+      "does not come to checkpoint built any more",
+    );
+  });
+});
+
 describe("a rework at the stage the task was to run to", () => {
-  it("is done before the task stops there", async () => {
+  it("does not lose the stop, and going on to the same target does the rework first", async () => {
     const task = await taskOf();
     await task.answer("plan_ok", { choice: "yes", to: "built" });
     await task.answer("build_ok", { choice: "no" });
-    // Not the runtime's gate: the work goes back first, and the target stands.
+    expect(task.open()).toMatchObject({ gate: "run-to", stage: "build" });
+    await task.answer("run-to", { choice: "continue", to: "built" });
     expect(task.open()).toMatchObject({ gate: "plan_ok", stage: "plan" });
-    expect(taskRunTo(task.store, task.taskId)?.to).toBe("built");
     await task.answer("plan_ok", { choice: "yes" });
     await task.answer("build_ok", { choice: "yes" });
     expect(task.open()).toMatchObject({ gate: "run-to", stage: "build" });
     expect(task.stages()).toEqual(["plan", "build", "plan", "build"]);
   });
 
-  it("is known by the gate's x-ofs.rework too, wherever the edge leads", async () => {
-    const task = await taskOf({
-      build: {
-        worker: "builder",
-        outputs: "A note.",
-        gates: { build_ok: asks({ ...YES_NO, rework: ["no"] }) },
-        to: "review",
-      },
+  it("is taken where a worker chooses the edge only when the gate declares it", async () => {
+    const chosen = (x: JsonObject): StageSpec => ({
+      worker: "builder",
+      outputs: "A note.",
+      gates: { build_ok: asks({ ...YES_NO, ...x }) },
+      to: [
+        { to: "build", when: "It has to be done again." },
+        { to: "review", when: "It is right." },
+      ],
     });
-    await task.answer("plan_ok", { choice: "yes", to: "built" });
-    await task.answer("build_ok", { choice: "no" });
-    expect(task.open()).toMatchObject({ gate: "review_ok", stage: "review" });
+    const script = FIRST_EDGE;
+    const declared = await taskOf({
+      build: chosen({ rework: ["no"] }),
+      script,
+    });
+    await declared.answer("plan_ok", { choice: "yes" });
+    await declared.answer("build_ok", { choice: "no", to: "built" });
+    await declared.answer("build_ok", { choice: "no" });
+    expect(declared.open()).toMatchObject({ gate: "run-to", stage: "build" });
+    // The answer before the stop still says that the edge leads back.
+    await declared.answer("run-to", { choice: "continue", to: "built" });
+    expect(declared.stages()).toEqual(["plan", "build", "build", "build"]);
+
+    const silent = await taskOf({ build: chosen({}), script });
+    await silent.answer("plan_ok", { choice: "yes" });
+    expect(() =>
+      silent.give("build_ok", { choice: "no", to: "built" }),
+    ).toThrow("has already been at checkpoint built");
   });
 });
 

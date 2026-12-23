@@ -2137,6 +2137,7 @@ line with the target, who gave it and at which gate, whether the task is stopped
 gates it answered.
 
 A target the factory does not have is an error that lists the ones it has. So is one that is no
-longer ahead: no way leads to it from here, or the task has been there and the factory does not say
-that this answer leads back. The message says which, the gate stays open and nothing is recorded. `--to` does not go with `--as`: only a person says how far a task runs. All of the
-rules: [`execution.md`](execution.md#running-to-a-checkpoint).
+longer ahead: no way leads from here to it (or, for a checkpoint the task has not been at, to one
+listed after it), or the task has been there and the factory does not say that this answer leads
+back. The message says which, the gate stays open and nothing is recorded. `--to` does not go with
+`--as`: only a person says how far a task runs. All of the rules: [`execution.md`](execution.md#running-to-a-checkpoint).

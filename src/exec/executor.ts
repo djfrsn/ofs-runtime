@@ -130,7 +130,6 @@ import {
 import {
   approvalAnswer,
   checkpointsOf,
-  answerSendsBack,
   reachedAt,
   runTargets,
   runToGate,
@@ -1866,10 +1865,6 @@ export class Executor {
     const runTo = this.runTo(rs.task.id);
     const at = reachedAt(runTo, stage, this.checkpoints);
     if (runTo === undefined || at === undefined) return undefined;
-    const answers = answersOf(top(pos), from);
-    // A rework is done first; the task stops when the stage has ended again.
-    if (answerSendsBack(this.store, rs.task.id, stage, answers))
-      return undefined;
     const result = top(pos).results[from];
     const opened = runToGate(this.store.newGateId(), stage, runTo, {
       at,
