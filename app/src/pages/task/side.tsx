@@ -84,7 +84,8 @@ function queueFacts(task: TaskData): FactRow[] {
 /** The gates a person answered, while the task still goes on. */
 function gateFacts(task: TaskData): FactRow[] {
   const gates = task.answeredGates ?? [];
-  if (task.status !== "running" || gates.length === 0) return [];
+  const held = (task.holds?.length ?? 0) > 0;
+  if (task.status !== "running" || held || gates.length === 0) return [];
   return [
     {
       label: "Gate answers",
