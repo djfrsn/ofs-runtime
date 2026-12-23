@@ -127,7 +127,9 @@ describe("the design's sizes, in a window 1332 by 836", () => {
       const canvas = await boxOf(page, ".kit-diagram");
       const panel = await boxOf(page, ".kit-inspector");
       const node = await boxOf(page, ".kit-diagram-box");
-      expect(canvas.x).toBe(sidebar.width);
+      // The hairline at the page area's start is the frame's.
+      expect(canvas.x).toBe(main.x + 1);
+      expect(main.x).toBe(sidebar.width);
       expect(canvas.y).toBe(top.y + top.height);
       expect(canvas.y + canvas.height).toBe(836);
       expect(panel.width).toBe(439);
