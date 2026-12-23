@@ -7,7 +7,10 @@
  */
 import type { JsonObject } from "../../../src/model/types.js";
 import type { Fixture } from "../../helpers/fixture.js";
-import { F, CHECK, type Case } from "./support.js";
+import { F, CHECK, STAGES, type Case } from "./support.js";
+
+/** The `x-ofs` of a leaf stage of the root scope, for the stage that proposes criteria. */
+const PROPOSE = [...STAGES, "wrapup", "x-ofs"];
 
 /** Covers both answers of `signoff`, so only the condition under test differs. */
 const BOTH = { gate: "signoff", in: ["yes", "no"] };
@@ -57,6 +60,49 @@ export const EDGE_GATE_CASES: Case[] = [
     base: "full",
     mutate: (f) => f.set(F, ["x-ofs", "request"], { maxCriteria: 8 }),
     expect: [],
+  },
+  {
+    name: "request: criteria proposed with a stage that proposes them is valid",
+    base: "full",
+    mutate: (f) => {
+      f.set(F, ["x-ofs", "request"], { criteria: "proposed" });
+      f.set(F, [...PROPOSE, "proposeCriteria"], { approval: "none" });
+    },
+    expect: [],
+  },
+  {
+    name: "request: criteria proposed and no stage proposes them",
+    base: "full",
+    mutate: (f) => f.set(F, ["x-ofs", "request"], { criteria: "proposed" }),
+    expect: [["x-ofs/invalid-propose-criteria", F]],
+  },
+  {
+    name: "proposeCriteria: in a factory that does not have criteria proposed",
+    base: "full",
+    mutate: (f) =>
+      f.set(F, [...PROPOSE, "proposeCriteria"], { approval: "none" }),
+    expect: [["x-ofs/invalid-propose-criteria", F]],
+  },
+  {
+    name: "proposeCriteria: a gate the stage does not declare",
+    base: "full",
+    mutate: (f) => {
+      f.set(F, ["x-ofs", "request"], { criteria: "proposed" });
+      f.set(F, [...PROPOSE, "proposeCriteria"], { gate: "approve" });
+    },
+    expect: [["x-ofs/invalid-propose-criteria", F]],
+  },
+  {
+    name: "proposeCriteria: neither a gate nor approval none",
+    base: "full",
+    mutate: (f) => {
+      f.set(F, ["x-ofs", "request"], { criteria: "proposed" });
+      f.set(F, [...PROPOSE, "proposeCriteria"], {});
+    },
+    expect: [
+      ["schema/one-of", F],
+      ["x-ofs/invalid-propose-criteria", F],
+    ],
   },
   {
     name: "gate: conditions on a gate's answer on every edge of a list are valid",

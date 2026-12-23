@@ -13,6 +13,7 @@ import type { PostReviewPayloadMap } from "../review/post-types.js";
 import type { SessionConfigPayloadMap } from "./session-config-types.js";
 import type { StepPayloadMap } from "./step-types.js";
 import type { Position } from "./position.js";
+import type { ProposalPayloadMap } from "./proposal-types.js";
 import type {
   ProofAgentEvidenceIgnoredPayload,
   ProofEvidenceCollectedPayload,
@@ -45,8 +46,7 @@ import type {
   WorkspacePreparedPayload,
 } from "./event-payloads.js";
 
-// The pieces the payloads below are built from live next door, and every reader of the log takes
-// them from here.
+// The pieces the payloads below are built from live next door; every reader takes them from here.
 export * from "./event-payloads.js";
 
 /**
@@ -76,6 +76,7 @@ type ModulePayloads = HoldPayloadMap &
   PostReviewPayloadMap &
   SessionConfigPayloadMap &
   GateNotePayloadMap &
+  ProposalPayloadMap &
   StepPayloadMap;
 
 export interface PayloadMap extends ModulePayloads {

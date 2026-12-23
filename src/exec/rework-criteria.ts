@@ -1,5 +1,7 @@
 /**
- * Whether an answer may replace a task's acceptance criteria (`ofs answer --criteria`,
+ * Whether an answer may carry acceptance criteria: one that approves criteria the factory
+ * proposed (docs/review.md, at the end of this file), and otherwise only one that replaces a
+ * task's acceptance criteria (`ofs answer --criteria`,
  * docs/cli.md): only one that sends the task back to work. That is read from the blueprint the
  * task runs under (the runtime's copy of it) and the task's log: with this choice the runtime
  * itself follows an edge from the gate's stage to a stage the task has already been in.
@@ -9,6 +11,11 @@ import {
   GATE_CHOICE_EVENTS,
   lastGateChoices,
 } from "./edge-gate.js";
+import {
+  CRITERIA_EVENTS,
+  criteriaProposal,
+  type CriteriaProposal,
+} from "./answerer.js";
 import { decidedTarget } from "./edge-output.js";
 import { overCriteriaLimit } from "./criteria.js";
 import { factoryCopy } from "./factory-copy.js";
@@ -136,4 +143,46 @@ export function reworkCriteriaRefusal(
     : "no declared answer of this gate does, by an edge the runtime follows itself";
   const which = back.length === 0 ? none : `only ${back.join(", ")} does`;
   return `criteria can be given only with a choice that sends the task back to work, and ${given} at gate ${gate.id} (${gate.gate}) does not${where}: ${which}`;
+}
+
+/** The proposal that waits for an answer at this open gate; undefined at any other gate. */
+function proposalAt(
+  store: Store,
+  gate: GateRecord,
+): CriteriaProposal | undefined {
+  if (gate.mode !== "completion") return undefined;
+  const offer = criteriaProposal(store.eventsOf(gate.taskId, CRITERIA_EVENTS));
+  return offer?.waiting === true &&
+    offer.stage === gate.stage &&
+    offer.gate === gate.gate
+    ? offer
+    : undefined;
+}
+
+/**
+ * What an answer at a gate that approves a proposal does to the criteria. `approves` is the
+ * proposal when `choice` approves it: the answer then puts the list in force, as it is or with
+ * the changes the answer carries. `refused` is why the answer cannot be taken: criteria with an
+ * answer that does not approve, or an approval of nothing. Undefined at any other gate.
+ */
+export function proposalAnswer(
+  store: Store,
+  gate: GateRecord,
+  choice: string | undefined,
+  carries: boolean,
+): { approves?: CriteriaProposal; refused?: string } | undefined {
+  const offer = proposalAt(store, gate);
+  if (offer === undefined) return undefined;
+  const approve = offer.approve ?? [];
+  if (choice === undefined || !approve.includes(choice))
+    return carries
+      ? {
+          refused: `gate ${gate.id} (${gate.gate}) takes criteria only with an answer that approves the proposal (${approve.join(", ")})`,
+        }
+      : {};
+  if (!carries && offer.criteria.length === 0)
+    return {
+      refused: `nothing is proposed at gate ${gate.id} (${gate.gate}), so ${choice} needs the criteria: give them with --criteria <file> or --add-criterion <text>`,
+    };
+  return { approves: offer };
 }

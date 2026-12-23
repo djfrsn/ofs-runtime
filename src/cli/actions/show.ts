@@ -171,7 +171,7 @@ function createdByLine(t: TaskDetail): string {
 /** The acceptance criteria in force, one per line under their id, and the answer that changed them. */
 function criteriaLines(t: TaskDetail): string {
   const criteria = t.criteria ?? [];
-  if (criteria.length === 0) return "";
+  if (criteria.length === 0) return proposalLines(t);
   const each = criteria.map(
     (c) => `    ${c.id}: ${c.text.split("\n").join("\n      ")}\n`,
   );
@@ -182,17 +182,30 @@ function criteriaLines(t: TaskDetail): string {
   return `  acceptance criteria${changed}:\n${each.join("")}${criteriaChanges(t)}`;
 }
 
-/** What answers at gates did to single criteria, oldest first: one line per change. */
+/** The criteria a worker proposed that wait at their gate, or that it could not propose. */
+function proposalLines(t: TaskDetail): string {
+  const offer = t.criteriaProposal;
+  if (offer?.waiting !== true) return "";
+  const each = offer.criteria.map((c) => `    ${c.id}: ${firstLine(c.text)}\n`);
+  const none =
+    offer.problem === undefined
+      ? ""
+      : `    none: ${firstLine(offer.problem)}\n`;
+  return `  proposed criteria (by ${offer.by}, not in force until gate ${offer.gate} is answered):\n${each.join("")}${none}${criteriaChanges(t)}`;
+}
+
+/** What proposals and answers at gates did to single criteria, oldest first: one line per change. */
 function criteriaChanges(t: TaskDetail): string {
   const lines = (t.criteriaHistory ?? []).flatMap((c) =>
     c.steps
-      .filter((step) => step.gate !== undefined)
+      .filter((step) => step.by !== undefined)
       .map((step) => {
         const at = step.at === undefined ? "" : ` at ${step.at}`;
         const was = step.what === "removed" ? `: ${firstLine(c.text)}` : "";
+        const gate = step.gate === undefined ? "" : ` at gate ${step.gate}`;
         return {
           at: step.at ?? "",
-          line: `    ${c.id} ${step.what} at gate ${step.gate} by ${step.by}${at}${was}\n`,
+          line: `    ${c.id} ${step.what}${gate} by ${step.by}${at}${was}\n`,
         };
       }),
   );

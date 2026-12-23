@@ -171,9 +171,16 @@ export async function waiting(
     request?: JsonObject;
     reject?: number;
     extra?: FakeRule[];
+    /** The role the foreman's worker declares (`x-role`); left out, it declares none. */
+    foremanRole?: string;
   } = {},
 ): Promise<Waiting> {
-  const { home, repo, factory } = await registered(temp, ANTHROPIC_ONLY);
+  const { foremanRole } = spec;
+  const { home, repo, factory } = await registered(
+    temp,
+    ANTHROPIC_ONLY,
+    foremanRole === undefined ? {} : { foremanRole },
+  );
   writeShipFactory(
     factory,
     spec.ship ?? SHIP,
