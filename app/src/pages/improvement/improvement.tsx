@@ -13,7 +13,7 @@ import { Content, Unavailable } from "../../kit/data-state.tsx";
 import { Facts } from "../../kit/facts.tsx";
 import { Icon } from "../../kit/icon.tsx";
 import { KeyValue } from "../../kit/key-value.tsx";
-import { Stack } from "../../kit/layout.tsx";
+import { Row, Stack } from "../../kit/layout.tsx";
 import { Popover } from "../../kit/overlay.tsx";
 import { CountPill } from "../../kit/pill.tsx";
 import { RecordList } from "../../kit/record-list.tsx";
@@ -23,7 +23,11 @@ import { Tooltip } from "../../kit/tooltip.tsx";
 import { readAddress } from "../../shell/address.ts";
 import { useServices } from "../../shell/services.ts";
 import type { PageProps } from "../registry.ts";
-import { type ImprovementData, improvementQuery } from "./reads.ts";
+import {
+  type ImprovementData,
+  improvementQuery,
+  type PatternData,
+} from "./reads.ts";
 import { PatternRecord, ProposalRecord } from "./record.tsx";
 import { type Hold, useStill } from "./still.ts";
 import {
@@ -119,10 +123,11 @@ function Proposals(props: {
   const { rows, waiting, hold } = useStill(data.proposals);
   const review = useMemo(() => rows.filter(toReview), [rows]);
   const done = useMemo(() => rows.filter((row) => !toReview(row)), [rows]);
-  const [chosen, setChosen] = useState<string>();
-  // A proposal the address names is shown, whichever group it is in.
-  const named = done.some(({ id }) => id === opened.proposal);
-  const tab = chosen ?? (named ? "done" : "review");
+  const [chosen, setChosen] = useState("review");
+  // A proposal the address names is shown, whichever group it is in and whichever was chosen.
+  const named = rows.find(({ id }) => id === opened.proposal);
+  const tab =
+    named === undefined ? chosen : toReview(named) ? "review" : "done";
   const first = {
     review: useFirst(review, FIRST_PROPOSALS, opened.proposal, "to review"),
     done: useFirst(done, FIRST_PROPOSALS, opened.proposal, "that are done"),
@@ -159,7 +164,14 @@ function Proposals(props: {
           </div>
         </>
       }
-      action={<Facts look="note">newest first</Facts>}
+      action={
+        <>
+          {rows.length > FIRST_PROPOSALS && (
+            <NotBuiltYet text="Search" about="the proposals" />
+          )}
+          <Facts look="note">newest first</Facts>
+        </>
+      }
     >
       <Awaited loading={loading} label="Loading the proposals">
         <Tabs
@@ -344,6 +356,20 @@ export function Action() {
   const factory = place.kind === "page" ? place.factory : "";
   const { data } = useQuery(improvementQuery(ask, factory));
   const first = data?.patterns.find((one) => one.proposeCommand !== undefined);
+  return (
+    <Row>
+      <Tooltip text="Not built yet">
+        <Button size="large" aria-disabled>
+          Configure
+          <span className="kit-spoken">: the thresholds of the loop</span>
+        </Button>
+      </Tooltip>
+      <RunNow first={first} />
+    </Row>
+  );
+}
+
+function RunNow({ first }: { readonly first: PatternData | undefined }) {
   if (first?.proposeCommand === undefined)
     return (
       <Tooltip text="No pattern is a candidate without a proposal">

@@ -2,13 +2,14 @@
 import { Tabs as Base } from "@base-ui/react/tabs";
 import type { ReactNode } from "react";
 import "./tabs.css";
+import { Tooltip } from "./tooltip.tsx";
 
 interface TabItem {
   readonly value: string;
   readonly label: string;
   readonly content: ReactNode;
   readonly disabled?: boolean;
-  /** Why it is so, as its title: for a tab that is off, why it cannot be opened. */
+  /** Why it is so, as its tooltip: for a tab that is off, why it cannot be opened. */
   readonly hint?: string;
 }
 
@@ -37,20 +38,28 @@ export function Tabs(props: {
         className="kit-tabs"
         data-look={look}
       >
-        {items.map((item) => (
-          <Base.Tab
-            key={item.value}
-            value={item.value}
-            disabled={item.disabled ?? false}
-            className="kit-tab"
-            title={item.hint ?? item.label}
-          >
-            <span className="kit-tab-text">{item.label}</span>
-            {item.hint !== undefined && (
-              <span className="kit-spoken">: {item.hint}</span>
-            )}
-          </Base.Tab>
-        ))}
+        {items.map((item) => {
+          const tab = (
+            <Base.Tab
+              key={item.value}
+              value={item.value}
+              disabled={item.disabled ?? false}
+              className="kit-tab"
+              title={item.hint === undefined ? item.label : undefined}
+            >
+              <span className="kit-tab-text">{item.label}</span>
+              {item.hint !== undefined && (
+                <span className="kit-spoken">: {item.hint}</span>
+              )}
+            </Base.Tab>
+          );
+          if (item.hint === undefined) return tab;
+          return (
+            <Tooltip key={item.value} text={item.hint}>
+              {tab}
+            </Tooltip>
+          );
+        })}
       </Base.List>
       {items.map((item) => (
         <Base.Panel

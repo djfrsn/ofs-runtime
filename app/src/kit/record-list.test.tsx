@@ -1,6 +1,6 @@
 /** What a list of records does and says, without a browser. Its look and motion: `test/browser/next/`. */
-import { fireEvent, render, screen } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { RecordList, type RecordRow } from "./record-list.tsx";
 import { Tabs } from "./tabs.tsx";
 
@@ -99,6 +99,8 @@ test("without a row it says why there is none", () => {
 });
 
 test("a tab that is off says why, to who hovers and to who listens", () => {
+  vi.useFakeTimers();
+  onTestFinished(() => void vi.useRealTimers());
   render(
     <Tabs
       label="Groups"
@@ -119,7 +121,11 @@ test("a tab that is off says why, to who hovers and to who listens", () => {
   );
   const off = screen.getByRole("tab", { name: "In flight : Not built yet" });
   expect(off.getAttribute("aria-disabled")).toBe("true");
-  expect(off.title).toBe("Not built yet");
+  expect(off.title).toBe("");
+  fireEvent.mouseEnter(off);
+  fireEvent.mouseMove(off);
+  act(() => void vi.advanceTimersByTime(1000));
+  expect(screen.getByRole("tooltip").textContent).toBe("Not built yet");
   expect(screen.getByRole("tab", { name: "To review" }).title).toBe(
     "To review",
   );

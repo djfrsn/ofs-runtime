@@ -215,9 +215,43 @@ test("Run now gives the command of the first candidate nobody proposed on, and i
   ).toBe("true");
 });
 
+test("a proposal opened from its pattern is shown, whichever group was chosen", async () => {
+  await open("to-review");
+  fireEvent.click(screen.getByRole("tab", { name: "Done" }));
+  await pass();
+  fireEvent.click(screen.getByRole("button", { name: /^check failed: tests/ }));
+  await pass();
+  fireEvent.click(screen.getByRole("button", { name: "p-1a2b3c4d-1" }));
+  await pass();
+  expect(
+    screen
+      .getByRole("tab", { name: "To review" })
+      .getAttribute("aria-selected"),
+  ).toBe("true");
+  expect(card("Proposals").textContent).toContain("Your answer");
+});
+
+test("a long list of proposals has its first ten, and the search that is not built yet", async () => {
+  await open("many");
+  expect(rowsOf("Proposals to review")).toHaveLength(10);
+  expect(
+    within(card("Proposals"))
+      .getByRole("button", { name: /^Search/ })
+      .getAttribute("aria-disabled"),
+  ).toBe("true");
+  fireEvent.click(
+    screen.getByRole("button", { name: "Show all 12 to review" }),
+  );
+  await pass();
+  expect(rowsOf("Proposals to review")).toHaveLength(12);
+});
+
 test("what is not built yet is drawn off", async () => {
   await open("to-review");
-  for (const name of [/^Show cost/, /^Open in editor/])
+  expect(
+    within(card("Proposals")).queryByRole("button", { name: /^Search/ }),
+  ).toBeNull();
+  for (const name of [/^Configure/, /^Show cost/, /^Open in editor/])
     expect(
       screen.getByRole("button", { name }).getAttribute("aria-disabled"),
     ).toBe("true");

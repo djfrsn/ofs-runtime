@@ -119,7 +119,7 @@
 
 /*
  * Chips: the groups of a list. Each has an edge and no track under them; the one shown is filled. A
- * chip is lower than a hand needs, so what takes the press reaches past it.
+ * chip is lower than a hand needs, so the tab that takes the press is higher than what is drawn.
  */
 .kit-tabs[data-look="chips"] {
   padding: var(--ofs-space-1);
@@ -129,25 +129,32 @@
 }
 
 .kit-tabs[data-look="chips"] .kit-tab {
-  min-height: var(--ofs-size-pill);
-  padding: 0 var(--ofs-pad-chip-tab);
-  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  min-height: var(--ofs-size-hit);
+  padding: 0;
   border-radius: var(--ofs-radius-pill);
-  background: var(--ofs-surface-card);
+  background: transparent;
   font: var(--ofs-text-label);
   font-size: var(--ofs-size-row-pill-type);
 }
 
 .kit-tabs[data-look="chips"] .kit-tab::after {
-  background: none;
-  inset: calc(-1 * var(--ofs-size-pip-gap)) 0;
+  content: none;
+}
+
+.kit-tabs[data-look="chips"] .kit-tab-text {
+  padding: 0 var(--ofs-pad-chip-tab);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-surface-card);
+  line-height: calc(var(--ofs-size-pill) - 2 * var(--ofs-border-width));
+  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
 }
 
 .kit-tabs[data-look="chips"] .kit-tab:not([aria-disabled="true"]) {
   cursor: pointer;
 }
 
-.kit-tabs[data-look="chips"] .kit-tab[aria-selected="true"] {
+.kit-tabs[data-look="chips"] .kit-tab[aria-selected="true"] .kit-tab-text {
   background: var(--ofs-surface-active);
 }
 
@@ -156,9 +163,36 @@
     :hover,
     [data-force="hover"] *
   ) {
+  background: transparent;
+}
+
+.kit-tabs[data-look="chips"]
+  .kit-tab:not([aria-disabled="true"], [aria-selected="true"]):is(
+    :hover,
+    [data-force="hover"] *
+  )
+  .kit-tab-text {
   background: var(--ofs-surface-hover);
 }
 
+.kit-tabs[data-look="chips"]
+  .kit-tab:not([aria-disabled="true"], [aria-selected="true"]):is(
+    :active,
+    [data-force="pressed"] *
+  ) {
+  background: transparent;
+}
+
+.kit-tabs[data-look="chips"]
+  .kit-tab:not([aria-disabled="true"], [aria-selected="true"]):is(
+    :active,
+    [data-force="pressed"] *
+  )
+  .kit-tab-text {
+  background: var(--ofs-surface-active);
+  transition: none;
+}
+
 .kit-tabs[data-look="chips"] + .kit-tab-panel {
-  padding: var(--ofs-space-2) 0 0;
+  padding: var(--ofs-space-1) 0 0;
 }

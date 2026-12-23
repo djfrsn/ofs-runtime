@@ -171,6 +171,8 @@ Drawn switched off, with the tooltip "Not built yet":
 
 | Control | Where | What it will do |
 | --- | --- | --- |
+| **Configure** | Beside the title | Change the thresholds and the schedule of the loop |
+| **Search** | Proposals, when a group has more than ten | Find a proposal by its words |
 | **In flight** | The groups of Proposals | The changes that are being tested against past tasks before a person sees them |
 | **Approve** | An open proposal, under "Your answer" | Merge the proposal from the page |
 | **Send back** | The same | Return it to the loop with a reason |
@@ -184,7 +186,7 @@ answer is still read; without it the line has the id and the pattern alone.
 Not there, because the runtime does not have it yet: the comparison of a proposal against past tasks
 (and so the preview of what applying it would do, a judge's verdict and the mark of thin evidence);
 proposals of other kinds than a change to the factory's files (a request to the product, a note about
-the machine); the search over proposals; the sums of what the loop cost; and a link from a pattern to
+the machine); the sums of what the loop cost; and a link from a pattern to
 its tasks, since the Tasks page is not built. The design's bar that asks for an approval across the top
 of the page is not drawn: the list of what is to review is first on the page instead.
 

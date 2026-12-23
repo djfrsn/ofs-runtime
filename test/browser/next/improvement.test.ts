@@ -254,8 +254,11 @@ describe("the design's sizes, in a window 1332 by 836", () => {
         Math.round(x + width),
       );
       expect(new Set(ends).size).toBe(1);
+      // A chip is 22 high, in a tab of 28 that takes the press.
+      const chips = await find(".kit-tab-text");
+      expect(chips.map(({ height }) => height)).toEqual([22, 22, 22]);
       const tabs = await find(".kit-tab");
-      expect(tabs.map(({ height }) => height)).toEqual([22, 22, 22]);
+      expect(tabs.map(({ height }) => height)).toEqual([28, 28, 28]);
     });
   });
 });
