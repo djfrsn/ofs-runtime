@@ -914,6 +914,45 @@ machine's zone writes it (CI runs in UTC), and six date-range tests of the numbe
 in a whole run a few minutes before local midnight and passed after it. Fix owed: the tests'
 setup pins the zone and the clock, so a test cannot read either from the machine.
 
+### Fifty-two leftover processes held the machine for two hours, 2026-12-23
+
+An agent working outside the factory had reproduced a test that fails under load by starting
+busy loops, 24 and then 28 of them, and its command was cut off before the line that stops them.
+They ran for almost two hours at a load of about 90 on 30 cores. In that time every local check
+was slow, one test of the plugin doctor failed in whole runs and passed alone, and the memory
+figures of the hosted proof were taken. The foreman read "load 75 to 86" in three reports and
+took it for the work in flight. Found by listing the busiest processes; stopped; the load fell
+to 5 within three minutes, and the next factory task reached its gate in 10 minutes.
+
+| Defect | Cause | Fix | Where it acts |
+| --- | --- | --- | --- |
+| The machine was loaded far beyond what the work explained, and nobody asked why. | A load generator outlived the command that started it; the foreman read the load as a number, not as a question. | A load the running work does not explain is looked into at once: the busiest processes and who started them. An agent's brief says to stop every process it starts, load generators included. | The foreman's procedure (`CLAUDE.md`, step 3); the briefs for agents |
+
+### The criteria a foreman model proposes, tried before turning it on here, 2026-12-23
+
+Before this repository's factory was set to propose criteria (`x-ofs.request.criteria:
+proposed`), the proposals of the model this machine gives the role `foreman` (`gpt-6.1-terra` on
+Codex, default effort) were read for four real requests of this project: one whose criteria
+the foreman had also written by hand, and three that were waiting to be started. A scratch
+factory with only the proposing stage and its gate ran them on a scratch home; nothing went on
+past the gate. Three rounds, twelve proposals, about 24 cents in all by the price table (Codex
+reports no cost), 16 to 47 seconds a proposal.
+
+| Round | The stage's prompt | Criteria per request | What was read |
+| --- | --- | --- | --- |
+| 1 | One sentence ("Propose the acceptance criteria of this request.") | 13, 8, 8, 10 | Every list usable as written: given/when/then, nothing invented, nothing of the request left out. For the request with a hand-written list of 9, its 13 covered all 9. Some items were about the implementer's report or the files changed. |
+| 2 | A brief: what a criterion is, "one condition a criterion", five to twelve | 20, 12, 13, 13 | Easier to judge one by one, and too many: the default and a given limit, the text and `--json` of one behaviour each became an item. |
+| 3 | The same brief with "one behaviour a criterion, variants together" and "at most twelve" | 13, 7, 8, 10 | Kept: `factory/stages/criteria.md`. One list still had 13. |
+
+What it does not do, in any round: question the request. The hand-written request refused a
+plugin id that is not installed, which was a fault (an uninstalled plugin keeps its records);
+every proposal carried the fault as a criterion, and it was found at the `ship` gate instead.
+A proposer writes down what was asked. The person at the criteria gate still has to read the
+request as well as the list.
+
+**Not run.** No task has gone through the proposing stage of this factory yet. Whether proposed
+criteria change review rounds, time or cost against hand-written ones is not measured.
+
 ## Failed tasks: cause and fix
 
 Every task that ended as failed gets a row here, with the cause found by reading the task and
