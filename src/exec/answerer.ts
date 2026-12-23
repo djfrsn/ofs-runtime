@@ -383,3 +383,18 @@ export function decisionLines(list: readonly TaskDecision[]): string[] {
     return `- \`${d.id}\`${where} ${d.unclear} Chosen: ${d.chosen} Alternative: ${d.alternative}`;
   });
 }
+
+/** A gate's question with the task's open decisions listed under it; unchanged when there is none. */
+export function withOpenDecisions(
+  prompt: string,
+  known: readonly TaskDecision[],
+): string {
+  const open = openDecisions(known);
+  if (open.length === 0) return prompt;
+  return [
+    prompt.trimEnd(),
+    "",
+    "Decisions the request did not settle, as the agents of this task made them. To have one changed, name its id in the text of an answer that sends the task back:",
+    ...decisionLines(open),
+  ].join("\n");
+}

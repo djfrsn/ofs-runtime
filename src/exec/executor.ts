@@ -46,15 +46,12 @@ import { LiveTurnWriter } from "./live-turn.js";
 import {
   DECISION_EVENTS,
   taskDecisions,
+  withOpenDecisions,
   type TaskDecision,
 } from "./answerer.js";
+import { isObject } from "../load/json.js";
 import { storedCriteriaSection } from "./criteria.js";
-import {
-  decisionsSection,
-  stampDecisions,
-  withDecisions,
-  withOpenDecisions,
-} from "./decisions.js";
+import type * as Recording from "./decisions.js";
 import { taskEffort, withTaskEffort, type TaskEffort } from "./effort.js";
 import { commandTaskBase, withTaskBase } from "./task-base.js";
 import {
@@ -606,6 +603,10 @@ export class Executor {
   private readonly ajv = new Ajv({ allErrors: true, strict: false });
   private runs = 0;
   private steps = 0;
+
+  /** Whether a stage of the factory declares `x-ofs.decisions`, and `decisions.ts` when one does. */
+  private declares?: boolean;
+  private recording?: typeof Recording;
 
   constructor(options: ExecutorOptions) {
     this.options = options;
@@ -1329,6 +1330,7 @@ export class Executor {
   private async step(rs: RunState, pos: Position): Promise<Commit | undefined> {
     try {
       const phase = pos.phase;
+      await this.loadRecording();
       this.roles.beforeStep(rs.task.id, phase.kind);
       switch (phase.kind) {
         case "edges":
@@ -3583,9 +3585,31 @@ export class Executor {
     return taskDecisions(this.store.eventsOf(taskId, DECISION_EVENTS));
   }
 
+  /**
+   * Loads `decisions.ts` before the first step of a factory with a stage that declares
+   * `x-ofs.decisions`, and never for any other factory: most record none.
+   */
+  private async loadRecording(): Promise<void> {
+    this.declares ??= this.graph.allStages().some((stage) => {
+      const x = stage.ext["x-ofs"];
+      return isObject(x) && x["decisions"] === true;
+    });
+    if (this.declares) this.recording ??= await import("./decisions.js");
+  }
+
+  /** `decisions.ts` for a stage that declares decisions; `step` loaded it. */
+  private get recorder(): typeof Recording {
+    if (this.recording === undefined)
+      throw new Error("internal: decisions.ts is not loaded");
+    return this.recording;
+  }
+
   /** The decisions section of a declaring stage's prompt; nothing for any other stage. */
   private decisionsPrompt(taskId: string, settings: StageSettings) {
-    return settings.decisions && decisionsSection(this.decisions(taskId));
+    return (
+      settings.decisions &&
+      this.recorder.decisionsSection(this.decisions(taskId))
+    );
   }
 
   /**
@@ -3600,7 +3624,7 @@ export class Executor {
     outputs: JsonObject,
   ) {
     if (settings.decisions)
-      return stampDecisions(outputs, this.decisions(rs.task.id));
+      return this.recorder.stampDecisions(outputs, this.decisions(rs.task.id));
     return acceptReviewOutputs({
       review: settings.review !== undefined,
       outputs,
@@ -3610,7 +3634,8 @@ export class Executor {
   }
 
   private settings(stage: Stage): StageSettings {
-    return withDecisions(stageSettings(stage, this.defaults()));
+    const settings = stageSettings(stage, this.defaults());
+    return this.recording?.withDecisions(settings) ?? settings;
   }
 
   private leaf(name: string): LeafStage {
