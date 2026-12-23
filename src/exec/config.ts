@@ -284,22 +284,8 @@ export function stageSettings(stage: Stage, defaults: Defaults): StageSettings {
   // A stage that proposes the task's criteria reads and writes no file (`proposal.ts`).
   const readOnly = proposesCriteria(stage) ? true : x["readOnly"];
   if (readOnlyStage(readOnly, where, settings)) settings.readOnly = true;
-  if (recordsDecisions(x, settings)) settings.decisions = true;
+  if (x["decisions"] === true) settings.decisions = true;
   return settings;
-}
-
-/**
- * `x-ofs.decisions`: the outputs of a review and of a delivery are the runtime's own and a
- * command stage runs no turn, so none of them records decisions (`ofs validate` refuses the
- * setting beside them).
- */
-function recordsDecisions(x: JsonObject, settings: StageSettings): boolean {
-  return (
-    x["decisions"] === true &&
-    !settings.review &&
-    !settings.deliver &&
-    !x["run"]
-  );
 }
 
 /**
@@ -380,7 +366,18 @@ export interface RetrySpec {
   maxRuns?: number;
   /** Counted from the first start of the command in this visit of the stage. */
   timeoutSeconds?: number;
+  /**
+   * The interval grows: after run `n` of a visit the wait is `intervalSeconds * factor^(n-1)`
+   * seconds, at most `maxSeconds` (`x-ofs.run.retry.backoff`, D-land-7). Absent: every wait is
+   * `intervalSeconds`.
+   */
+  backoff?: { factor: number; maxSeconds: number };
 }
+
+const Backoff = z.strictObject({
+  factor: z.number().gt(1).max(10),
+  maxSeconds: z.number().int().positive(),
+});
 
 /** `x-ofs.run`: the command a leaf stage runs instead of an agent turn (docs/execution.md). */
 export interface RunSpec {
@@ -398,6 +395,12 @@ export interface RunSpec {
   env: Record<string, string>;
   /** Set when the map holds `retry`; `ofs validate` refuses one without the other. */
   retry?: RetrySpec;
+  /**
+   * The factory says a run of this command the runtime did not see end may be run again
+   * (`x-ofs.run.rerun`, D-land-2): its command decides each run from what is there, so a second
+   * run does nothing twice. Absent, the crash rule holds and such a task fails (decision 244).
+   */
+  rerun?: true;
 }
 
 const RunEntry = z.looseObject({ shell: z.enum(RUN_SHELLS), command: Command });
@@ -444,6 +447,7 @@ export function runSettings(stage: Stage): RunSpec | undefined {
   if (cwd.success) spec.cwd = cwd.data;
   const retry = retrySettings(entry.data["retry"], where);
   if (retry) spec.retry = retry;
+  if (entry.data["rerun"] === true) spec.rerun = true;
   return spec;
 }
 
@@ -477,6 +481,14 @@ function retrySettings(value: unknown, where: string): RetrySpec | undefined {
       `${at}.timeoutSeconds`,
       1,
     );
+  if (r["backoff"] !== undefined && r["backoff"] !== null) {
+    const backoff = Backoff.safeParse(r["backoff"]);
+    if (!backoff.success || backoff.data.maxSeconds < spec.intervalSeconds)
+      throw new ConfigError(
+        `${at}.backoff needs a factor above 1 and at most 10, and a maxSeconds that is a whole number of seconds not under intervalSeconds`,
+      );
+    spec.backoff = backoff.data;
+  }
   return spec;
 }
 

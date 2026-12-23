@@ -9,6 +9,7 @@
  */
 import type { RetrySpec } from "./config.js";
 import type { RetryState } from "./position.js";
+import type { Store, TaskRecord } from "./store.js";
 
 /** What the runtime knows when one run of the command ended with a code mapped to `retry`. */
 export interface RetryAsk {
@@ -48,7 +49,7 @@ export function retryDecision(ask: RetryAsk): RetryDecision {
       failed: `stopped waiting after ${over}: x-ofs.run.retry.maxRuns ${spec.maxRuns} is reached; the last run ended with ${codeText(exitCode)}`,
     };
   }
-  const dueAt = now + spec.intervalSeconds * 1000;
+  const dueAt = now + retryInterval(spec, runs) * 1000;
   if (
     spec.timeoutSeconds !== undefined &&
     dueAt - firstStartedAt > spec.timeoutSeconds * 1000
@@ -58,6 +59,17 @@ export function retryDecision(ask: RetryAsk): RetryDecision {
     };
   }
   return { wait: { dueAt, runs } };
+}
+
+/**
+ * Seconds from the end of run `runs` of a visit to the next one: `intervalSeconds`, grown by
+ * `backoff.factor` with every run and held at `backoff.maxSeconds` (whole seconds).
+ */
+export function retryInterval(spec: RetrySpec, runs: number): number {
+  const { backoff, intervalSeconds } = spec;
+  if (backoff === undefined) return intervalSeconds;
+  const grown = intervalSeconds * backoff.factor ** Math.max(0, runs - 1);
+  return Math.min(backoff.maxSeconds, Math.round(grown));
 }
 
 /** The due time the task waits for, when it has not come yet. */
@@ -83,3 +95,18 @@ export const RETRY_DUE_EVENTS: ReadonlySet<string> = new Set([
   "task.failed",
   "task.cancelled",
 ]);
+
+/**
+ * What a task that waits for the next run of its command stage waits for, in the command's own
+ * words ("landing: in the merge queue"): the note of its newest `command.retry_scheduled`
+ * (D-land-1). From the log, and only for a task that waits: one read of one event type.
+ * Undefined when the task does not wait or the command said nothing.
+ */
+export function waitingText(
+  store: Store,
+  task: TaskRecord,
+): string | undefined {
+  if (task.status !== "waiting_retry") return undefined;
+  return store.eventsOf(task.id, ["command.retry_scheduled"]).at(-1)?.payload
+    .note;
+}

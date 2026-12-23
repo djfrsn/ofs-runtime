@@ -122,7 +122,7 @@ describe("ofs ui --next", () => {
       expect(result.code, host).toBe(2);
       expect(result.err, host).toContain(`--host ${host}`);
       expect(result.err, host).toContain(
-        "serving it on a network needs sign-in, which is not built",
+        "ofs start --serve --host serves it on a network, behind an access token",
       );
       expect(result.out, host).toBe("");
     }

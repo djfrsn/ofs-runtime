@@ -1,4 +1,5 @@
 /** The work of `ofs stop` and `ofs restart`; `src/cli/commands/start.ts` declares them. */
+import { controlRoomGone } from "../../runtime/control-room-state.js";
 import { AGENT_SESSION_MARKER } from "../../harness/env.js";
 import type { Runtime } from "../../runtime/runtime.js";
 import {
@@ -9,7 +10,7 @@ import {
 import type { CliContext, CliIO } from "../context.js";
 import { EXIT } from "../exit.js";
 import { withRuntime } from "../shared.js";
-import { startAction, type StartFlags } from "./start.js";
+import { servePlan, startAction, type StartFlags } from "./start.js";
 
 export interface StopFlags {
   now?: boolean;
@@ -101,6 +102,8 @@ export async function restartAction(
   opts: StartFlags,
 ): Promise<void> {
   if (refusedInAgent(context)) return;
+  // A --serve that is refused is refused while the old process still runs.
+  if ((await servePlan(context, opts)) === null) return;
   let stopped = false;
   await withRuntime(context, async (runtime) => {
     // An invalid config is refused while the old process still runs: a new one could not start.
@@ -109,5 +112,9 @@ export async function restartAction(
     if (!stopped) context.io.stderr("nothing was started\n");
     return stopped ? EXIT.ok : EXIT.failed;
   });
-  if (stopped) await startAction(context, opts);
+  if (!stopped) return;
+  // The old runner stops its server after itself: its port is free once its state is gone.
+  if (opts.serve === true)
+    await controlRoomGone(context.options.env ?? process.env);
+  await startAction(context, opts);
 }

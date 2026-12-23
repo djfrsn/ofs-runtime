@@ -8,11 +8,15 @@
  * the event repeats the fetch and the merge, which changed nothing yet; a restart after it repeats
  * the move, which is done again or is nothing, and the checks.
  */
+import { PULL_REQUEST_OUTPUT } from "../deliver/outputs.js";
 import type { DeliverSpec } from "../deliver/settings.js";
+import { taskDelivery } from "../deliver/state.js";
 import type { DeliverProblem } from "../deliver/target.js";
 import { expectedCandidate, syncRecorded } from "../deliver/sync-log.js";
 import type { SyncResult } from "../deliver/sync.js";
 import type { DeliverSyncedPayload } from "../deliver/sync-types.js";
+import { z } from "zod";
+import type { Json, JsonObject } from "../model/types.js";
 import type { OfsEvent } from "./events.js";
 
 /**
@@ -234,5 +238,45 @@ export function syncRepair(
   return {
     reason: `The target branch ${base} is at ${target}, and merging it into the task's branch conflicts in ${n} ${n === 1 ? "file" : "files"}, listed below as JSON strings. ${how} and resolve the conflicts; ${conclude}. ${keep}`,
     details: result.conflicts.map((f) => JSON.stringify(f)).join("\n"),
+  };
+}
+
+/**
+ * The words a delivering stage delivers with again (`x-ofs.deliver.reuse`, docs/delivery.md):
+ * its outputs of the visit before, without the pull request's address the runtime added, when the
+ * worktree is at the commit the task's last delivery published. Then nothing of the change is new
+ * to describe — what follows is at most a merge of the target — and no turn is made. Undefined
+ * when the setting is off, nothing was delivered yet, or the commit is another one.
+ */
+export function keptWords(ask: {
+  spec: DeliverSpec | undefined;
+  /** A visit that repairs something describes it: its words are written again. */
+  repair: unknown;
+  events: readonly OfsEvent[];
+  head: string | null;
+  earlier: Json | undefined;
+}): JsonObject | undefined {
+  const { spec, head } = ask;
+  if (spec?.reuse !== true || head === null || ask.repair !== undefined)
+    return undefined;
+  if (taskDelivery(ask.events)?.commit !== head) return undefined;
+  const words = Words.safeParse(ask.earlier);
+  if (!words.success) return undefined;
+  const { [PULL_REQUEST_OUTPUT]: _address, ...kept } = words.data;
+  return kept;
+}
+
+const Words = z.record(z.string(), z.json());
+
+/** The checks phase of a stage that makes no turn, from the turn it would have made. */
+export function checksOf(turn: { stage: string; visit: number }) {
+  const requested: string[] = [];
+  return {
+    kind: "checks" as const,
+    stage: turn.stage,
+    visit: turn.visit,
+    attempt: 1,
+    requested,
+    index: 0,
   };
 }

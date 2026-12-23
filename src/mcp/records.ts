@@ -153,6 +153,8 @@ export interface AgentTask {
   name?: string;
   /** `waiting_retry`: when the next run of the waiting command stage is due. */
   retryDueAt?: string;
+  /** `waiting_retry`: what the waiting command stage says it waits for, in its own words. */
+  waiting?: string;
   /**
    * What a person recorded when they finished this failed or cancelled task by hand
    * (`ofs resolve`, 335). The status is unchanged: the factory did not finish it.
@@ -197,6 +199,7 @@ export function agentTask(task: TaskSummary, requestMax = 300): AgentTask {
   if (task.name !== undefined) out.name = task.name;
   // A waiting task needs nothing done to it; the time says when it goes on by itself.
   if (task.retryDueAt !== undefined) out.retryDueAt = task.retryDueAt;
+  if (task.waiting !== undefined) out.waiting = task.waiting;
   if (task.resolved !== undefined) {
     out.resolved = { ...task.resolved, note: cut(task.resolved.note, 2000) };
   }

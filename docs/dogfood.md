@@ -870,6 +870,25 @@ Eight tasks, never more than two at once, reviewer `claude-sonnet-5-6` at xhigh,
   pattern matched the wrong path). CI was green and the change verified; the gate was answered
   after, and the script repaired.
 
+### A task ended completed while its pull request was out of the queue, 2026-12-22
+
+**The defect.** `t-xcytws` ended as `completed` at its `ship` answer. Its pull request (135) had
+been dropped from the merge queue for a conflict in a decisions file, and nothing in the factory
+knew: the task's record said the work was done, and the change was not on `main`. That night six
+pull requests each needed three or four rounds by hand: wait for the checks, add to the queue
+(`enqueuePullRequest`), find it dropped, merge `main` into the branch, push, add again. The
+foreman did all of it, for every task; a person with only the factory, on a phone, could not have.
+
+| Defect | Cause | Fix | Where it acts | Seen again after the fix |
+| --- | --- | --- | --- | --- |
+| A task said `completed` while its change was not on `main`, and a drop from the queue was told to nobody. | The factory's graph ended at the gate's answer. Merging was a separate act of the foreman's, and no step of the task watched the pull request after it. | The task lands its own pull request: a command stage `land` after the `ship` answer waits for the checks, adds the pull request to the queue and ends the task when it has merged; a conflict goes through the delivery's sync and, when git cannot merge it, to the implementer; a failed run of the queue is added once more, and a second one asks a person. While it lands the task says where it stands (`ofs show`: `waiting: landing: in the merge queue`). Decisions D-land-1 to D-land-6. | `factory/factory.yaml` (the stages `land` and `merge`, the edges of `deliver` and `ship`), `factory/land/queue.mjs`; in the runtime, the waiting line of a command stage, `x-ofs.run.rerun` and `x-ofs.deliver.reuse`. | Not run yet: no task has landed through the real queue under it. |
+
+**Not run.** The landing has run against a fake forge in the tests and against no real queue.
+The first tasks under it are to be watched to the merge, and what the forge writes when it
+drops a pull request recorded here. A change of the control room or the documents alone still
+skips the gate, and is landed by the queue like an accepted one (D-land-6): the factory's own
+rule let it through, so nobody merges it by hand.
+
 ## Failed tasks: cause and fix
 
 Every task that ended as failed gets a row here, with the cause found by reading the task and

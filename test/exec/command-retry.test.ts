@@ -6,7 +6,10 @@
  * Deterministic: the commands are `sh` one-liners in a scratch `OFS_HOME`, and time comes from a
  * fake clock the store is opened with. Nothing sleeps.
  */
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { waitingNote } from "../../src/exec/command-stage.js";
 import { Executor } from "../../src/exec/executor.js";
 import { FakeAgent, reply, scriptTable } from "../../src/exec/fake-agent.js";
 import { retryTask } from "../../src/exec/interventions.js";
@@ -320,6 +323,88 @@ describe("the limit that ends the waiting", () => {
   });
 });
 
+describe("a wait whose interval grows (x-ofs.run.retry.backoff)", () => {
+  it("waits longer after every run of a visit, up to the cap, and records each interval", async () => {
+    const clock = fakeClock();
+    const effective = factory(ctx.home, {
+      ...WAIT,
+      retry: {
+        intervalSeconds: 30,
+        timeoutSeconds: 7200,
+        backoff: { factor: 1.5, maxSeconds: 100 },
+      },
+      command: countingCommand(6),
+    });
+    const store = Store.open(effective, { now: () => clock.now });
+    const executor = newExecutor(effective, store);
+    const task = executor.createTask("Wait.");
+    const waits: number[] = [];
+    for (let run = 1; run < 6; run += 1) {
+      const before = clock.now;
+      expect((await executor.run(task.id)).status).toBe("waiting_retry");
+      const due = store.getTask(task.id)?.retryDueAt ?? 0;
+      waits.push((due - before) / 1000);
+      // A second before the due time nothing runs; at it, the next run does.
+      clock.now = due - 1000;
+      expect((await executor.run(task.id)).status).toBe("waiting_retry");
+      expect(store.getTask(task.id)?.retryDueAt).toBe(due);
+      clock.now = due;
+    }
+    expect(waits).toEqual([30, 45, 68, 100, 100]);
+    expect(
+      store
+        .events(task.id)
+        .flatMap((e) =>
+          e.type === "command.retry_scheduled"
+            ? [e.payload.intervalSeconds]
+            : [],
+        ),
+    ).toEqual(waits);
+    expect((await executor.run(task.id)).status).toBe("completed");
+    store.close();
+  });
+
+  it("refuses a factor that does not grow and a cap under the interval", async () => {
+    for (const backoff of [
+      { factor: 1, maxSeconds: 300 },
+      { factor: 2, maxSeconds: 10 },
+    ]) {
+      const effective = factory(ctx.home, {
+        ...WAIT,
+        retry: { intervalSeconds: 30, maxRuns: 5, backoff },
+        command: "true",
+      });
+      const store = Store.open(effective);
+      const run = async () => {
+        const executor = newExecutor(effective, store);
+        return executor.run(executor.createTask("Wait.").id);
+      };
+      const ended = await run();
+      expect(ended.status).toBe("failed");
+      expect(ended.failureReason).toMatch(/backoff needs a factor above 1/);
+      store.close();
+    }
+  });
+});
+
+describe("what a waiting run says (waitingNote)", () => {
+  it("is one line whatever the file's text holds, and nothing when the file says nothing", () => {
+    const file = join(ctx.home, "outputs.json");
+    const said = (text: string) => {
+      writeFileSync(file, text);
+      return waitingNote(file);
+    };
+    expect(said(JSON.stringify({ waiting: "in the\nqueue\u001b\t now" }))).toBe(
+      "in the queue now",
+    );
+    expect(said(JSON.stringify({ waiting: "  " }))).toBeUndefined();
+    expect(said(JSON.stringify({ waiting: 3 }))).toBeUndefined();
+    expect(said(JSON.stringify({ result: "merged" }))).toBeUndefined();
+    expect(said('{"waiting":"a raw\nnew line"}')).toBeUndefined();
+    expect(said("")).toBeUndefined();
+  });
+});
+
 describe("the crash rule of a waiting command stage", () => {
   it("does not run a command again that started and has no end, but continues a recorded wait", async () => {
     const clock = fakeClock();
@@ -355,6 +440,55 @@ describe("the crash rule of a waiting command stage", () => {
     expect(after.status).toBe("failed");
     expect(after.failureReason).toContain("may have had effects");
     expect(after.failureReason).toContain("ofs retry");
+    store.close();
+  });
+
+  it("runs a command again that started and has no end when its factory says it may (x-ofs.run.rerun), and records what a waiting run says", async () => {
+    const clock = fakeClock();
+    const effective = factory(ctx.home, {
+      ...WAIT,
+      rerun: true,
+      // A run that waits says what for; the note is cut to 200. No backslash in the command:
+      // how one reaches `printf` differs between the shells this runs under.
+      command: countingCommand(3).replace(
+        "exit 75",
+        `printf '{"waiting":"the  build of ${"x".repeat(300)}"}' > "$OFS_OUTPUTS_FILE"; exit 75`,
+      ),
+    });
+    const store = Store.open(effective, { now: () => clock.now });
+    const executor = newExecutor(effective, store);
+    const task = executor.createTask("Wait.");
+    expect((await executor.run(task.id)).status).toBe("waiting_retry");
+    const note = store
+      .events(task.id)
+      .flatMap((e) =>
+        e.type === "command.retry_scheduled" ? [e.payload.note] : [],
+      )[0];
+    expect(note).toMatch(/^the build of x+…$/);
+    expect(note).toHaveLength(200);
+    // What a process that died during the second run would leave: a start with no end.
+    store.append(
+      task.id,
+      [
+        {
+          type: "command.started",
+          payload: {
+            visit: 1,
+            run: 2,
+            shell: "sh",
+            command: "measure",
+            outputsFile: `commands/${task.id}/measure-1.json`,
+          },
+        },
+      ],
+      { runId: `${task.id}/root`, stage: "measure" },
+    );
+    clock.tick(30_000);
+    const after = await executor.run(task.id);
+    expect(after.failureReason).toBeUndefined();
+    expect(after.status).toBe("waiting_retry");
+    clock.tick(30_000);
+    expect((await executor.run(task.id)).status).toBe("completed");
     store.close();
   });
 });

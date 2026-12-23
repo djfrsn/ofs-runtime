@@ -56,9 +56,15 @@ const LIST_SCHEMA: JsonObject = {
  * every reader of a factory load.
  */
 export function withDecisions(settings: StageSettings): StageSettings {
-  return settings.decisions
-    ? { ...settings, outputSchema: withDecisionsSchema(settings.outputSchema) }
-    : settings;
+  if (!settings.decisions) return settings;
+  // A review's and a delivery's outputs are the runtime's own: `ofs validate` refuses the
+  // setting beside them and beside `x-ofs.run`, and a factory run all the same records none.
+  const { decisions: _declared, ...plain } = settings;
+  if (settings.review || settings.deliver) return plain;
+  return {
+    ...settings,
+    outputSchema: withDecisionsSchema(settings.outputSchema),
+  };
 }
 
 function withDecisionsSchema(schema: JsonObject | undefined): JsonObject {

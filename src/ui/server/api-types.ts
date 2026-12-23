@@ -314,6 +314,8 @@ export interface TaskRowView {
   statusSince?: string;
   /** `waiting_retry`: when the next run of the waiting command stage is due (from the log). */
   retryDueAt?: string;
+  /** `waiting_retry`: what the command stage says it waits for ("landing: in the merge queue"). */
+  waiting?: string;
   /** Time of the task's terminal event; absent while it has not finished. */
   finishedAt?: string;
   cost: CostView;

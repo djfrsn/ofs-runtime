@@ -107,6 +107,10 @@
         "retry": {
           "$ref": "#/$defs/runRetry",
           "description": "How a code mapped to `retry` is run again: the interval, and the limit that ends the waiting. Required when the map holds `retry`, and refused without it."
+        },
+        "rerun": {
+          "type": "boolean",
+          "description": "A run of the command that the runtime did not see end (a crash, a stop) is run again by itself when the task continues, instead of failing the task until `ofs retry`. For a command that decides each run from what is there, so a second run does nothing twice (default false; docs/execution.md)."
         }
       }
     },
@@ -129,6 +133,25 @@
         "timeoutSeconds": {
           "$ref": "#/$defs/positiveInteger",
           "description": "Counted from the first start of the command in this visit: when the next run would start after it, the stage fails instead."
+        },
+        "backoff": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "factor",
+            "maxSeconds"
+          ],
+          "description": "The interval grows with the runs of a visit: after run n the wait is intervalSeconds * factor^(n-1) seconds, at most maxSeconds. For a wait that should look often at first and seldom later, such as one that asks a remote service. Default: none, every wait is intervalSeconds.",
+          "properties": {
+            "factor": {
+              "type": "number",
+              "exclusiveMinimum": 1,
+              "maximum": 10
+            },
+            "maxSeconds": {
+              "$ref": "#/$defs/positiveInteger"
+            }
+          }
         }
       }
     },
@@ -153,6 +176,10 @@
             "sync": {
               "type": "boolean",
               "description": "Before the stage's checks run, fetch the pull request's target branch and, when the task's branch does not hold its head, merge it into the task's branch (a merge commit, never a rebase), so the checks run on what will land and the push is pinned to that merge. The merge is made without the worktree, with no hook and no merge driver of the checkout's own configuration (a filter there stops the delivery), and the branch is moved to it, never over a file git does not track; just before the push the target is looked at again, on the base the delivery asks for, and when it moved it is merged and checked again first. A conflict changes nothing and is sent back through `rework` with the conflicted files; a fetch that fails is recorded and the delivery goes on. Only beside `rework` (default false; docs/delivery.md)."
+            },
+            "reuse": {
+              "type": "boolean",
+              "description": "Entered again at the commit it delivered last, the stage makes no turn: it delivers with the title and the words of that delivery, so a delivery that only takes in its target branch (`sync`) costs no model turn. A commit that changed since is described by a turn as before (default false; docs/delivery.md)."
             },
             "draft": {
               "type": "boolean",

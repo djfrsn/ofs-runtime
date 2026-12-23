@@ -731,8 +731,10 @@ in its section above; these are the ones the other views show.
 
 The control room is a read-only window for the person at this computer. What it does:
 
-- **Listens on loopback only**: `127.0.0.1`, and `[::1]` when the machine has it. There is no
+- **Listens on loopback only**: `127.0.0.1`, and `[::1]` when the machine has it. `ofs ui` has no
   option to listen on another address: `ofs ui --next --host <address>` refuses every other one.
+  The one way to another address is `ofs start --serve --host`, which does not start without
+  access control ([One command, and a hosted one](#one-command-and-a-hosted-one)).
 - **Refuses any other Host** with 403: only `127.0.0.1:<port>`, `localhost:<port>` and
   `[::1]:<port>` are served. This blocks DNS-rebinding pages from reading it.
 - **Answers only GET.** Any other method gets 405 with `Allow: GET`. No route changes state; the
@@ -816,6 +818,120 @@ What it does **not** protect against:
   open, this one included.
 - **Secrets in the log.** The page shows what the log holds. If an agent printed a secret, it is
   on the page.
+
+## One command, and a hosted one
+
+```sh
+ofs start --serve                      # the runner and the new control room, one command, on 127.0.0.1
+ofs start --serve --host 10.0.0.5      # refused unless OFS_ACCESS_TOKEN_SHA256 is set
+```
+
+`ofs start --serve` runs the runner and the server of `ofs ui --next` with one command, one lock
+and one stop ([`cli.md`](cli.md#ofs-start---drain---serve---port-n---host-address)). It is the
+proof of two rows of [the direction](design/direction.md#decisions): the runner and the server
+together, and a hosted mode that refuses to start open (decisions D-hosted-proof-1 to
+D-hosted-proof-4). Sign-in and roles are not built.
+
+**Two processes, one of them in charge.** The server runs in a process of its own
+(`ofs control-room`), which the runner starts and supervises (`src/cli/actions/supervise.ts`):
+
+- **Nothing in the server can end the runner or a task.** The runner loads none of the server's
+  code. When the server's process ends, for any reason, the runner writes a line, goes on with its
+  tasks and starts the server again on the same port: after 1 second, then 2, 4, 8, 16, and every
+  30 seconds from then on. It never gives up while it lives. A page that was open loses its event
+  stream and reconnects.
+- **The runner says what happened.** Each stop is a line of its output with the reason (the
+  server's own error, or how its process ended), and `ofs doctor` has a line `control room`: where
+  it is served, how often it was started again, and when and why it last stopped; a warning while
+  it is down. The runner keeps this in `$OFS_HOME/control-room.json` while it runs. It is working
+  data, not a record: no event is written for a restart.
+- **The server ends with the runner.** One signal, or `ofs stop`, ends both: the runner after its
+  running steps, the server after the runner, so the page shows the steps ending. The runner stops
+  the server by closing its input, and the server also ends by itself when the runner is gone,
+  however it went: no server is left holding the port.
+- **The server cannot act, twice over.** Its import graph reaches nothing that runs a task or
+  answers a gate (`test/ui/imports.test.ts`), and now its process holds no runner either: the
+  rule is a process boundary as well as a rule about imports. It still opens `$OFS_HOME`
+  read-only.
+
+What the second process costs in memory is in
+[Results of the proof](design/proof-results.md#one-command-two-processes). The owner chose it:
+the first build put both in one process, where an error in the server ended the runner, and that
+trade of reliability for memory was refused.
+
+**A server other machines reach** is one started with `--host <address>` where the address is not
+this machine's own. Three things then hold, each in the server itself and not only in the command:
+
+- **It does not start open.** Without `OFS_ACCESS_TOKEN_SHA256` the command is refused before a
+  store, a port or the runner's lock is opened (exit 2).
+- **Every request passes one check before any route**, the page's own files and the event stream
+  included (`src/app/server/access.ts`): it must carry `Authorization: Bearer <token>`, and the
+  SHA-256 of what it carries is compared with the configured one in constant time. Anything else
+  is a 401 with the same headers as every answer and no word of a factory. The token is read from
+  that header alone, never from an address or a cookie. When the variable is set, the check holds
+  on loopback too.
+- **It answers only to its name.** It listens on the one address given and not on loopback, and a
+  request whose `Host` is not that address or name with the port is a 403. `0.0.0.0` and `::` are
+  refused, because the server could not tell its name.
+
+The runtime is given the digest when it starts, never the token: nothing in its environment, its
+files or its output is a credential, and an agent that reads them learns nothing it can send. It
+does read the token from each request's header, to hash it, and keeps neither. That is where the
+rule "the runtime never reads a credential value" ([`CONTRIBUTING.md`](../CONTRIBUTING.md)) is
+bent, and it is the owner's to accept (decision D-hosted-proof-4). So
+the token must be one that cannot be guessed from its digest: make it with
+`openssl rand -hex 32`, and never choose it by hand.
+
+**What this does not give yet.** The page itself cannot be opened in a browser against a server
+that asks for the token: a browser sends no `Authorization` header for a page or an event stream.
+Until sign-in is built, a hosted server is read with a client that sends the header (`curl`, an
+agent), or through a proxy of your own that adds it. The connection is plain HTTP: on a network the
+token and everything read travel in the clear unless something in front of the server speaks TLS.
+One token is one identity: it names no person and has no role.
+
+### The rules, and what holds each
+
+The server that `ofs start --serve` supervises is the one function `ofs ui --next` starts
+(`startAppServer`), so a rule held for one is held for both. Every file of `test/ui/` runs
+against that server (the `next-server` project of `vitest.config.ts`);
+`test/runtime/serve.test.ts` asks the server of a running `ofs start --serve` once more, with a
+task in flight.
+
+| Rule | Written in | Held by |
+| --- | --- | --- |
+| Listens on loopback only, unless told one address and given access control | [Security model](#security-model); [`ui-transition.md`](design/ui-transition.md), section 10 | `test/ui/server.test.ts` ("binding"); `test/runtime/serve-host.test.ts` ("stays on loopback…", "starts on another address…") |
+| Answers only to its own `Host` | the same | `test/ui/server.test.ts` ("refuses with 403 any Host…"); `serve.test.ts` ("keeps every rule…"); `test/app/access.test.ts` ("answers only to the name…") |
+| One policy on every response, errors included; no CORS header; no cookie | the same | `test/ui/server.test.ts` ("sends the security headers…"); `test/app/server.test.ts`; `serve.test.ts` ("keeps every rule…"); `access.test.ts` (the 401 and the 403) |
+| Two narrower policies for framed content | the same | `test/ui/documents.test.ts`, `test/ui/inbox.test.ts` |
+| Serves only its own built files, by name | the same | `test/ui/server.test.ts` ("serves the page and its files…"); `test/app/server.test.ts` |
+| Reads only: every store opened read-only | the same | `test/ui/readonly.test.ts` |
+| Cannot act: its import graph reaches nothing that runs a task or answers a gate | the same | `test/ui/imports.test.ts`, which also starts from `src/cli/actions/serve.ts` and `control-room.ts`, all that the server's process runs. Under `ofs start --serve` it is a process boundary too: the server's process holds no runner (`test/runtime/serve-supervised.test.ts`) |
+| No path of this machine in an answer, but for the one about a task | the same | `test/ui/no-paths.test.ts` |
+| GET only. Nothing is written, so there is no body to limit and no write to hold to its origin: both arrive with the first acting route | the same | `test/ui/server.test.ts` ("answers only GET…"); `serve.test.ts` ("keeps every rule…") |
+| Text of a log is never markup | the same | the page's own check (`app/quality/source-rules.ts`, `app/src/page-source.test.ts`) |
+| Every library of the page runs under the policy | [`proof-results.md`](design/proof-results.md) | `test/browser/next/proof.test.ts` (`npm run test:browser`), on the same server function; by hand once on `ofs start --serve` |
+| The runtime never stores or logs a credential value, and reads one only from a request, to hash it | [`CONTRIBUTING.md`](../CONTRIBUTING.md), bent as said above | `serve-host.test.ts` ("…keeps the token nowhere"); `access.test.ts` ("refuses a value that is not a digest, without repeating it") |
+| A hosted server refuses to start open | [`direction.md`](design/direction.md#decisions), "Serving" | `serve-host.test.ts` ("refuses to start open, before anything is opened"; `ofs restart` the same); `access.test.ts` ("does not start open…"); `serve-supervised.test.ts` (the server's process, started by hand, refuses as the runner does) |
+| Nothing in the server ends the runner or a task; the server ends with the runner | this section | `serve-supervised.test.ts` (killed in a request; failing at every start; a home that cannot be written; the runner's stop); `test/runtime/stop-process.test.ts` (a runner that is killed takes its server with it) |
+| A plugin runs in its own process, with a short list of variables | [`plugins.md`](plugins.md) | `test/plugins/`. Neither process of `ofs start --serve` starts a plugin: only `ofs plugin` does today |
+
+Rules a server on a network needs that are written nowhere yet. They are **proposed, not built**:
+
+- **TLS.** Refuse a hosted start that is not behind TLS, or speak it; and send
+  `Strict-Transport-Security` then.
+- **A limit on open event streams** and on connections from one client. Each stream is held open,
+  and nothing bounds their number.
+- **Time limits on a request** chosen for a network. The server has Node's defaults: 60 s for the
+  headers, 300 s for a request.
+- **A limit on failed tokens** from one address. A token made as said above cannot be guessed, so
+  this guards a weak one.
+- **No machine path to a remote reader.** `GET /api/task/<id>` names the task's folders on the
+  server's disk, which a person at that machine may see and a remote reader need not.
+- **A public name** that differs from the address listened on (a proxy that keeps the `Host` it
+  was asked for), as a list the person who starts the server gives.
+- **Requests from another site.** A browser that holds a session will send it with requests from
+  any page; sign-in brings a cookie, and with it the `Origin` check and the `SameSite` rule that
+  section 10 of the plan already names for the acting routes.
 
 ## The fixture home
 

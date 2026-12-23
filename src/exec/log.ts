@@ -280,7 +280,7 @@ function describeCommandEvent(
       return `command ended: ${e.payload.result}${e.payload.result === "success" ? "" : ` (exit ${e.payload.exitCode ?? "none"})`}`;
     // The due time itself is left out: a trace holds no times, and the interval says the same.
     case "command.retry_scheduled":
-      return `command asks to run again in ${e.payload.intervalSeconds}s (run ${e.payload.run}${e.payload.maxRuns === undefined ? "" : ` of ${e.payload.maxRuns}`})`;
+      return `command asks to run again in ${e.payload.intervalSeconds}s (run ${e.payload.run}${e.payload.maxRuns === undefined ? "" : ` of ${e.payload.maxRuns}`})${e.payload.note === undefined ? "" : `: ${quote(e.payload.note)}`}`;
     default:
       return undefined;
   }

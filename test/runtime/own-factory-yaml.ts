@@ -9,6 +9,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect } from "vitest";
 import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
+import { pull, QUEUE_SCRIPT } from "../factory/queue-forge.js";
+import type { GhReply } from "../helpers/fake-gh.js";
 import { present } from "./helpers.js";
 import { parse, stringify } from "yaml";
 import { z } from "zod";
@@ -191,4 +193,21 @@ export function ownCriteriaFile(dir: string): string {
   const file = join(dir, "criteria.txt");
   writeFileSync(file, `1. ${OWN_CRITERIA[0]?.text}\n`);
   return file;
+}
+
+/**
+ * What the repository of a task of this factory holds for the landing: the script, as the task's
+ * own branch holds it here (`node factory/land/queue.mjs` runs in the task's worktree).
+ */
+export const LANDING_SEED = {
+  "factory/land/queue.mjs": readFileSync(QUEUE_SCRIPT, "utf8"),
+};
+
+/**
+ * The forge's replies with the landing's read after them: the pull request reads as merged
+ * already, so a task that reaches `land` or `merge` ends there. What the queue does on the way
+ * is in `landing.test.ts`.
+ */
+export function landingGh(replies: readonly GhReply[]): GhReply[] {
+  return [...replies, pull({ state: "MERGED", commit: "d".repeat(40) })];
 }

@@ -1,7 +1,7 @@
 /**
  * `factory/land/queue.mjs` as the command stage of a scripted factory, as docs/delivery.md
  * ("Landing through a merge queue") declares it: an implement stage with the gate, the command
- * stage, and the edge back on "rejected". A fake `gh`, a fake clock and a scratch `OFS_HOME`.
+ * stage, and the edge back on "failed". A fake `gh`, a fake clock and a scratch `OFS_HOME`.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -27,7 +27,7 @@ import {
 const ctx = useTempHome();
 const MINUTE = 60_000;
 
-/** implement (with the gate `ship`) -> land -> implement on "rejected", end on "merged". */
+/** implement (with the gate `ship`) -> land -> implement on "failed", end on "merged". */
 function landingFactory(run: JsonObject) {
   return makeFactory({
     name: "landing",
@@ -69,8 +69,8 @@ function landingFactory(run: JsonObject) {
           to: [
             {
               to: "implement",
-              when: "The queue rejected the pull request.",
-              x: { when: { output: "result", equals: "rejected" } },
+              when: "The queue dropped the pull request twice.",
+              x: { when: { output: "result", equals: "failed" } },
             },
             {
               to: "end",
@@ -140,12 +140,36 @@ describe("a factory that lands through a merge queue", () => {
     expect(waiting.outcome.status).toBe("waiting_retry");
     expect(callsOf(gh)).toEqual(["read", "add"]);
 
-    // The queue rejects it: the task is at the implementer's gate again, on a second visit.
-    const old = [added(at(0)), removed(at(4), "the merge group failed")];
-    gh.script([
-      pull({ events: old }),
-      checks([{ __typename: "CheckRun", name: "test", conclusion: "FAILURE" }]),
+    const notes = () =>
+      store
+        .events(taskId)
+        .flatMap((e) =>
+          e.type === "command.retry_scheduled" ? [e.payload.note] : [],
+        );
+    expect(notes()).toEqual(["landing: in the merge queue"]);
+
+    // The queue drops it once: it is added again, with no person and no turn, and the log says so.
+    const once = [added(at(0)), removed(at(4), "the merge group failed")];
+    const failedTest = checks([
+      { __typename: "CheckRun", name: "test", conclusion: "FAILURE" },
     ]);
+    gh.script([pull({ events: once }), failedTest, adds()]);
+    clock.now += 5 * MINUTE;
+    const readded = await executor.run(taskId);
+    expect(readded.status, readded.failureReason).toBe("waiting_retry");
+    expect(callsOf(gh).slice(-3)).toEqual(["read", "checks", "add"]);
+    expect(notes().at(-1)).toBe(
+      "landing: in the merge queue again, after it dropped the pull request once (the merge group failed; failed checks: test)",
+    );
+    expect(agent.calls).toHaveLength(1);
+
+    // It drops it a second time: the task is at the implementer's gate again, on a second visit.
+    const old = [
+      ...once,
+      added(at(5)),
+      removed(at(9), "the merge group failed"),
+    ];
+    gh.script([pull({ events: old }), failedTest]);
     clock.now += 5 * MINUTE;
     const rejected = await executor.run(taskId);
     expect(rejected.status, rejected.failureReason).toBe("waiting_gate");
@@ -159,7 +183,7 @@ describe("a factory that lands through a merge queue", () => {
     expect(turns[0]?.prompt).not.toContain("merge group");
     expect(turns[1]?.prompt).toContain("Outputs of stage `land` (visit 1)");
     expect(turns[1]?.prompt).toContain(
-      "the merge group failed; failed checks: test",
+      "twice in a row; the last time: the merge group failed; failed checks: test",
     );
 
     // The rework took a while; the next visit adds it again, and then it merges.
@@ -168,10 +192,14 @@ describe("a factory that lands through a merge queue", () => {
     const again = await drive(executor, taskId, SHIP);
     expect(again.outcome.status).toBe("waiting_retry");
     expect(callsOf(gh).slice(-2)).toEqual(["read", "add"]);
-    gh.script([pull({ state: "MERGED" })]);
+    gh.script([pull({ state: "MERGED", commit: "d".repeat(40) })]);
     clock.now += 5 * MINUTE;
     const done = await executor.run(taskId);
     expect(done.status, done.failureReason).toBe("completed");
+    expect(store.outputs(taskId)["land"]?.outputs).toEqual({
+      result: "merged",
+      commit: "d".repeat(40),
+    });
     expect(visits(store.events(taskId)).slice(-2)).toEqual([
       "implement 2",
       "land 2",
@@ -180,12 +208,12 @@ describe("a factory that lands through a merge queue", () => {
 
   it("gives every run of a visit the time that visit started, whatever the stage's env says", async () => {
     const log = join(ctx.home, "started.log");
-    // Each run notes the time it was given; the second run of a visit ends it as "rejected".
+    // Each run notes the time it was given; the second run of a visit ends it as "failed".
     const { clock, store, executor, taskId } = setup({
       shell: "sh",
       command:
         'echo "$OFS_VISIT_STARTED_AT" >> "$LOG"; if [ -f again ]; then rm again; ' +
-        'printf \'{"result":"rejected"}\' > "$OFS_OUTPUTS_FILE"; else touch again; exit 75; fi',
+        'printf \'{"result":"failed"}\' > "$OFS_OUTPUTS_FILE"; else touch again; exit 75; fi',
       exitCodes: { 0: "success", 75: "retry" },
       retry: { intervalSeconds: 60, maxRuns: 10 },
       env: { LOG: log, OFS_VISIT_STARTED_AT: "2000-01-01T00:00:00Z" },

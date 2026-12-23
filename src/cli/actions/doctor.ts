@@ -446,6 +446,8 @@ export function doctorAction(
       "config",
       `factories: ${config.factories.length}, checkouts: ${Object.keys(config.checkouts).length}, parallel runs: ${config.limits.parallelRuns}, harness: ${harnessText(config.harness, known)}`,
     );
+    if (existsSync(`${runtime.home}/control-room.json`))
+      (await import("./doctor-control-room.js")).addTo(checks, runtime.env);
     const { keepDays, keepPolls } = config.triggers;
     add(
       "ok",

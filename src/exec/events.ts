@@ -268,10 +268,7 @@ export interface PayloadMap extends ModulePayloads {
     /** Which run of this visit it was (1-based); absent for a stage without `x-ofs.run.retry`. */
     run?: number;
   };
-  /**
-   * The run ended with a code mapped to `retry` and the task waits: the due time of the next
-   * run, which a process that starts in the middle of the wait reads from here.
-   */
+  /** A run ended with a code mapped to `retry`: the due time and what it waits for (D-land-1). */
   "command.retry_scheduled": {
     visit: number;
     /** The run that just ended (1-based). */
@@ -284,6 +281,7 @@ export interface PayloadMap extends ModulePayloads {
     firstStartedAt: string;
     maxRuns?: number;
     timeoutSeconds?: number;
+    note?: string;
   };
   // --- gates -------------------------------------------------------------------
   "gate.evaluated": {

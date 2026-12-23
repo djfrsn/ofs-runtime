@@ -13,9 +13,12 @@ import {
   HttpError,
   SECURITY_HEADERS,
 } from "../../ui/server/http.js";
+import type { Identity } from "./access.js";
 
 export interface AppEnv {
   Bindings: HttpBindings;
+  /** Who sent the request, once `identified` of `access.ts` has let it pass. */
+  Variables: { identity: Identity };
 }
 
 /**
