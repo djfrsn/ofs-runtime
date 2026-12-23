@@ -216,10 +216,16 @@ export class ExtensionStore {
     const file = fileOf(factoryId, env);
     if (!existsSync(file)) return undefined;
     const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 });
-    const tables = db
-      .prepare("SELECT count(*) AS n FROM sqlite_master WHERE type = 'table'")
-      .get();
-    if (tables?.["n"] === 2) return new ExtensionStore(db);
+    try {
+      const tables = db
+        .prepare("SELECT count(*) AS n FROM sqlite_master WHERE type = 'table'")
+        .get();
+      if (tables?.["n"] === 2) return new ExtensionStore(db);
+    } catch (error) {
+      // A file that is no database stays open until it is closed: nobody could remove it.
+      db.close();
+      throw error;
+    }
     db.close();
     return undefined;
   }
