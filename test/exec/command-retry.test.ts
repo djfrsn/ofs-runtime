@@ -6,7 +6,10 @@
  * Deterministic: the commands are `sh` one-liners in a scratch `OFS_HOME`, and time comes from a
  * fake clock the store is opened with. Nothing sleeps.
  */
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { waitingNote } from "../../src/exec/command-stage.js";
 import { Executor } from "../../src/exec/executor.js";
 import { FakeAgent, reply, scriptTable } from "../../src/exec/fake-agent.js";
 import { retryTask } from "../../src/exec/interventions.js";
@@ -384,6 +387,24 @@ describe("a wait whose interval grows (x-ofs.run.retry.backoff)", () => {
   });
 });
 
+describe("what a waiting run says (waitingNote)", () => {
+  it("is one line whatever the file's text holds, and nothing when the file says nothing", () => {
+    const file = join(ctx.home, "outputs.json");
+    const said = (text: string) => {
+      writeFileSync(file, text);
+      return waitingNote(file);
+    };
+    expect(said(JSON.stringify({ waiting: "in the\nqueue\u001b\t now" }))).toBe(
+      "in the queue now",
+    );
+    expect(said(JSON.stringify({ waiting: "  " }))).toBeUndefined();
+    expect(said(JSON.stringify({ waiting: 3 }))).toBeUndefined();
+    expect(said(JSON.stringify({ result: "merged" }))).toBeUndefined();
+    expect(said('{"waiting":"a raw\nnew line"}')).toBeUndefined();
+    expect(said("")).toBeUndefined();
+  });
+});
+
 describe("the crash rule of a waiting command stage", () => {
   it("does not run a command again that started and has no end, but continues a recorded wait", async () => {
     const clock = fakeClock();
@@ -427,10 +448,11 @@ describe("the crash rule of a waiting command stage", () => {
     const effective = factory(ctx.home, {
       ...WAIT,
       rerun: true,
-      // A run that waits says what for; the note is one line, cut to 200.
+      // A run that waits says what for; the note is cut to 200. No backslash in the command:
+      // how one reaches `printf` differs between the shells this runs under.
       command: countingCommand(3).replace(
         "exit 75",
-        `printf '{"waiting":"the  build\\\\nof ${"x".repeat(300)}"}' > "$OFS_OUTPUTS_FILE"; exit 75`,
+        `printf '{"waiting":"the  build of ${"x".repeat(300)}"}' > "$OFS_OUTPUTS_FILE"; exit 75`,
       ),
     });
     const store = Store.open(effective, { now: () => clock.now });
