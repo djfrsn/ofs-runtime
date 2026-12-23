@@ -1,0 +1,38 @@
+/*
+ * Layer 3, for one part: what `kit/answer-list.css` alone uses, the card of the gates that were
+ * answered, a row each: the gate and its task, then the answer and who gave it, then the words.
+ */
+:root {
+  --ofs-pad-answers: 2px 16px 4px;
+  --ofs-pad-answers-row: 14px 4px;
+  --ofs-pad-answers-foot: 12px 4px;
+  /* What a row has least beside the time, before the time goes under it. */
+  --ofs-size-answers-main: 420px;
+  --ofs-size-answers-gap: 10px;
+  /* The second line and the words stand under the gate's name, past its icon. */
+  --ofs-size-answers-indent: 22px;
+  --ofs-pad-answers-given: 3px 9px;
+  --ofs-size-answers-who: 20px;
+  --ofs-size-answers-who-gap: 7px;
+  --ofs-size-answers-initial: 0.625rem; /* 10px */
+  --ofs-size-answers-mono: 0.78125rem; /* 12.5px */
+  --ofs-pad-answers-time: 2px 0 0;
+  /* The button under words that were cut reaches as far as a hand needs and takes no more room. */
+  --ofs-pad-answers-all: 2px 0;
+  /* The mark before an answer that sent the task on or back, and the gap after it. */
+  --ofs-size-answers-sent: 13px;
+  --ofs-size-answers-sent-line: 2.2px;
+  --ofs-size-answers-sent-gap: 5px;
+  --ofs-answers-back-bg: light-dark(
+    var(--ofs-orange-40),
+    var(--ofs-orange-950)
+  );
+  --ofs-answers-back-ink: light-dark(
+    var(--ofs-orange-700),
+    var(--ofs-orange-430)
+  );
+  /* A gate's name beside its task: 23 high with its line. */
+  --ofs-pad-gate-name: 3px 9px;
+  --ofs-size-gate-name: 0.71875rem; /* 11.5px */
+  --ofs-size-gate-name-line: 15px;
+}

@@ -1,0 +1,115 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/open-gates.css";
+
+.ofs-waits {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  gap: var(--ofs-space-2);
+  list-style: none;
+}
+
+.ofs-waits > li {
+  min-width: 0;
+}
+
+.ofs-waits-empty {
+  margin: 0;
+  padding: var(--ofs-pad-waits);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+}
+
+/* The whole card leads to the task, and the button on it says so. */
+.ofs-waits-one {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: var(--ofs-pad-waits);
+  border: var(--ofs-border-width) solid var(--ofs-waits-line);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-status-warn-row);
+  color: var(--ofs-ink-900);
+  gap: var(--ofs-size-waits-gap) var(--ofs-space-4);
+  text-decoration: none;
+  transition: border-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.ofs-waits-one:is(:hover, [data-force="hover"] *) {
+  border-color: var(--ofs-waits-line-hover);
+}
+
+.ofs-waits-one:is(:focus-visible, [data-force="focus"] *) {
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
+}
+
+.ofs-waits-mark {
+  width: var(--ofs-size-waits-mark);
+  height: var(--ofs-size-waits-mark);
+  flex: none;
+  border-radius: var(--ofs-radius-xs);
+  background: var(--ofs-status-warn);
+}
+
+.ofs-waits-main {
+  min-width: 0;
+  flex: 1 1 var(--ofs-size-waits-main);
+}
+
+.ofs-waits-head {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ofs-space-2);
+}
+
+.ofs-waits-name {
+  overflow: hidden;
+  min-width: 0;
+  font: var(--ofs-text-nav);
+  line-height: var(--ofs-line-single);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* What the gate asks, in two lines at most: all of it is on the page the card leads to. */
+.ofs-waits-about {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: var(--ofs-size-waits-about-gap) 0 0;
+  -webkit-box-orient: vertical;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-label);
+  font-weight: var(--ofs-text-lead-weight);
+  -webkit-line-clamp: 2;
+  line-height: var(--ofs-size-waits-about-line);
+  overflow-wrap: anywhere;
+}
+
+.ofs-waits-go {
+  display: inline-flex;
+  box-sizing: border-box;
+  min-height: var(--ofs-size-icon-button);
+  flex: none;
+  align-items: center;
+  padding: 0 var(--ofs-pad-button-medium);
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-ink);
+  color: var(--ofs-ink-inverse);
+  font: var(--ofs-text-label);
+}
+
+.ofs-waits-one:is(:hover, [data-force="hover"] *) .ofs-waits-go {
+  background: var(--ofs-ink-800);
+}
+
+.ofs-waits-one:is(:active, [data-force="pressed"] *) .ofs-waits-go {
+  background: var(--ofs-ink-700);
+}

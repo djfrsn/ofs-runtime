@@ -5,7 +5,7 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState, useSyncExternalStore } from "react";
-import { Button } from "../../kit/button.tsx";
+import { Button, ButtonLink } from "../../kit/button.tsx";
 import { Command } from "../../kit/command.tsx";
 import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
 import { FirstUse } from "../../kit/first-use.tsx";
@@ -457,12 +457,14 @@ export function Action() {
   if (!listed || data?.tasks.length === 0) return null;
   return (
     <PageActions>
-      <Tooltip text="Not built yet">
-        <Button aria-disabled>
-          <Icon name="clock" />
-          Gate history
-        </Button>
-      </Tooltip>
+      <ButtonLink
+        icon={<Icon name="clock" />}
+        text="Gate history"
+        to={{
+          kind: "inside",
+          path: `${pageAddress(factory, "inbox")}?tab=answered`,
+        }}
+      />
       <NewTask label="New task" command={startCommand(data, factory)} />
     </PageActions>
   );

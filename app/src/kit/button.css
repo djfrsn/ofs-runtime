@@ -1,3 +1,5 @@
+@import "../styles/tokens/parts/button.css";
+
 /* Each look names its colours at rest, under the pointer and pressed; the rules are the same. */
 .kit-button {
   --kit-fill: transparent;
@@ -169,4 +171,16 @@ a.kit-button {
 /* What can be pressed says so to the pointer; a button that is off does not. */
 .kit-button:not(:disabled, [aria-disabled="true"]) {
   cursor: pointer;
+}
+
+/* The way back beside a page's title: an arrow, and the words in the size of the line under the title. */
+.kit-button[data-back="true"] {
+  padding: var(--ofs-pad-button-back);
+  font-size: var(--ofs-text-lead-size);
+  gap: var(--ofs-size-button-back-gap);
+}
+
+.kit-button[data-back="true"] > .kit-icon {
+  width: var(--ofs-size-button-back-icon);
+  height: var(--ofs-size-button-back-icon);
 }
