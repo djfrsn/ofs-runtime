@@ -45,7 +45,7 @@ ofs ui --next          # the new page, on the same port and with the same rules
 ```
 
 A new page is being built beside this one, slice by slice ([the plan](design/ui-transition.md)).
-So far it has the frame, a sidebar and a top bar, and the first page, the Dashboard. A toast names
+So far it has the frame, a sidebar and a top bar, the Dashboard, and the Metrics of a factory. A toast names
 the task of a gate that opens, or says how many opened together. The other pages are empty: each says
 where `ofs ui` has what will be there, and Factory settings, which `ofs ui` does not have, that a
 factory's settings are in its files. It changes nothing; to start the runner it shows the command.
@@ -167,6 +167,67 @@ Four things of the design are not there, or not as the design has them:
   overview says how many tasks of each factory wait to be run again (`waiting_retry`), which is what
   holds no slot, and not what each waits for. The line says that, and is absent when there are none.
 - A link from each count of a factory's card to its tasks in that state. The Tasks page is not built.
+
+### Metrics
+
+**Metrics** of a factory (`/<factory>/metrics`) has the tab **Reliability**: what today's Numbers view
+shows, for that one factory. It reads `GET /api/numbers` once, and every number on it is the server's.
+
+- **Beside the title** is the range, behind a button: Today, Last 7 days, Last 30 days, Last 90 days
+  (where the page opens), All time. The range, the split and the tab are kept in the address
+  (`?range=30d&split=model`), so a reload, a link and Back keep them.
+- **The tabs** are Reliability and Efficiency. Efficiency is drawn switched off, with the tooltip "Not
+  built yet". The design's third tab, Productivity, will be a plugin's and is not drawn.
+- **One line** says which days the numbers are of and which they are compared with ("Tasks that
+  finished from 2025-10-18 to 2026-01-15. Before: the 90 days before, from 2025-07-20 to 2025-10-17."),
+  and at its end whether the page is live.
+- **Six numbers**, each on a card, three to a row: Completed, Failed, Cancelled, Completed with no
+  extra help, and the time to completion as its median and its 90th percentile. Under each stands the
+  value of the period before as it was, with an arrow and the words "up from", "down from" or "as
+  before"; "not recorded" where that period has none, which is not a zero; and nothing for all time,
+  which has no period before it. Under that is the number of tasks behind the value, a link to the
+  factory's Tasks page narrowed to exactly those (`/<factory>/tasks?ids=…`). A small icon after the
+  label says what the number means, on hover and on focus.
+- **Tables**, one under the other, each row with its value, the value before and the link to its
+  tasks: Interventions (gate answers, those by a person and those not, kickbacks, retries, cancels, each
+  with its mean for each task, and the failed tasks resolved by hand), Rework by stage, Failed checks
+  and rejected outputs, and Permission denials, with up to three requests of each class as they were
+  asked behind a row that opens.
+- **Split**: by worker, model or adapter, from a button. It draws the groups as stacked bars by how
+  their tasks ended, and lists them in a table whose rows lead to the tasks of the group.
+- **Cost of the completed tasks**: the five cost numbers of Numbers, in a table. They are here until
+  the Efficiency tab is built.
+- **What each number means**: every definition, in the server's words, behind a row that opens.
+
+A range in which nothing finished shows no number: it says so, how many tasks have finished in the
+factory in all, and offers the next wider range that has one as a button. A factory in which nothing
+has finished shows the command that starts a task, and one whose state cannot be read says why.
+
+The previous period is as many whole calendar days as the range, ending where the range starts: for
+Today the day before, for the last 90 days the 90 days before those. The range ends now, so its last
+day is not over while the period before is made of whole days. `GET /api/numbers` sends it as an
+optional `previous` (`from`, `to`, `tasks`, `total`, `denials`), absent for all time; the page of a
+server that does not send it has no line and no column for it. The range `90d` is new too.
+
+The measures and the tabs come from a registry in the page ([`measures.ts`](../app/src/pages/metrics/measures.ts)):
+a measure has an id, a label, a unit and where its value is read, and a tab is a list of parts, so a
+second tab is one more entry. A tab without parts is drawn as not built.
+
+Drawn and not built yet, or not as the design has them:
+
+| What | Why |
+| --- | --- |
+| **Efficiency** tab | Spend by week and by model, the cost of scorers and "per merged pull request" need series and records the runtime does not have. The tab is drawn switched off |
+| Productivity tab | It will come from a plugin; with none enabled the design has no such tab |
+| "↑ 12% vs previous 90 days" | The page shows the value of the period before and the direction, not a percentage: no view computes a number, and a percentage of a count of three says little |
+| A link from a number with a great many tasks | An address longer than 6,000 characters is not written, since a reload of it would be refused; the count then stands without a link |
+| A link from each number of a split's group | The row of a group leads to all tasks of the group, not each of its numbers to its own |
+| Numbers by day, a trend in the split's table | The numbers endpoint has no series over time |
+| The numbers of every factory together | The design's Metrics is of one factory; `ofs ui` still has the scope of all |
+
+No board of the Metrics page was at hand, so its layout follows the design's written specification, its
+tokens and the KPI cards of its mock-up, and the Dashboard's widths: at 1332 pixels wide the content
+is 995 wide and starts 34 from the sidebar, and the cards of the numbers are 12 apart.
 
 Its addresses are `/<factory>/<page>`, where `<factory>` is the factory's id, and deeper:
 `/<factory>/tasks/<task>` and `/<factory>/tasks/<task>/events/<event>`. An address of the page

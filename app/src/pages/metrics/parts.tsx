@@ -285,7 +285,6 @@ function Split(props: {
           label={`Tasks by ${chosen.by}`}
           columns={columns}
           rows={rows}
-          uncut
           {...(loading && { state: { kind: "loading" } })}
           holds={Math.max(1, groups.length)}
           empty="No task finished in this range."

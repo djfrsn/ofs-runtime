@@ -51,6 +51,12 @@ export function Action() {
   );
 }
 
+/** `on 2026-01-15` for one day, `from 2026-01-09 to 2026-01-15` for more. */
+function spanText(from: string, to: string): string {
+  const [first, last] = [dayText(from), dayText(to)];
+  return first === last ? `on ${first}` : `from ${first} to ${last}`;
+}
+
 /** The days the numbers are of, and those they are compared with. */
 function daysWords(data: NumbersData, before: string): string {
   const { range, finished, previous } = data;
@@ -58,10 +64,10 @@ function daysWords(data: NumbersData, before: string): string {
     return finished === undefined
       ? "Every task that has finished."
       : `Every task that has finished: the first on ${dayText(finished.first)}, the last on ${dayText(finished.last)}.`;
-  const days = `Tasks that finished from ${dayText(range.from)} to ${dayText(range.to)}.`;
+  const days = `Tasks that finished ${spanText(range.from, range.to)}.`;
   return previous === undefined || before === ""
     ? days
-    : `${days} Before: ${before}, from ${dayText(previous.from)} to ${dayText(previous.to)}.`;
+    : `${days} Before: ${before}, ${spanText(previous.from, previous.to)}.`;
 }
 
 /** What each number of the parts means, in the words the server sent. */
