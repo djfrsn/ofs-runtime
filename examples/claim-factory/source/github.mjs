@@ -293,6 +293,8 @@ export async function end(api, ask) {
     claimBody(`Finished by the runtime of ${claimant}${where}.`, {
       claimant,
       done: true,
+      // Kept: the claim this one took over must stay taken over.
+      after: held.after,
     }),
   );
 }

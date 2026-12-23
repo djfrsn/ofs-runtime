@@ -3,6 +3,8 @@
  * runtime is gone, it is renewed while its task has not ended, and the end of the task is told to
  * the source. Two runtimes on the fake tracker, whose clock the test sets; no test waits.
  */
+import { rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { reply } from "../../src/exec/fake-agent.js";
 import { cli, useTemp } from "./helpers.js";
@@ -202,5 +204,60 @@ describe("the end of a claimed task", () => {
     await t.sam.poll();
     expect(t.sam.tasks()).toHaveLength(1);
     expect(t.holder("i-1")).toBe(t.sam.claimant());
+  });
+});
+
+describe("the end of a claimed task, later", () => {
+  it("tells a failed task a person resolved, and the source marks the item done", async () => {
+    const t = await two({
+      leaseSeconds: 600,
+      rules: [
+        {
+          kind: "stage",
+          stage: "implement",
+          reply: reply.done({ summary: "wrote nothing" }),
+        },
+      ],
+    });
+    t.items("i-1");
+    t.at("10:05");
+    await t.alex.poll();
+    t.at("10:10");
+    await t.alex.poll();
+    const [task] = t.alex.tasks();
+    const resolved = await cli(
+      ["resolve", task?.id ?? "", "--note", "done by hand"],
+      { home: t.alex.home, env: { OFS_ACTOR: "alex" } },
+    );
+    expect(resolved.code, resolved.err).toBe(0);
+    t.at("10:12");
+    await t.alex.poll();
+    expect(t.outcomes().map((o) => o.status)).toEqual(["failed", "resolved"]);
+    expect(t.claimFile("i-1")).toEqual({ by: t.alex.claimant(), done: true });
+  });
+
+  it("notes a renewal that could not be made, and makes it at the next poll", async () => {
+    const t = await two({ leaseSeconds: 600 });
+    t.items("i-1");
+    t.at("10:05");
+    await t.alex.poll();
+    writeFileSync(join(t.tracker, "claim-exit.txt"), "3");
+    t.at("10:10");
+    await t.alex.poll();
+    expect(t.alex.lastPoll()?.claims).toEqual({
+      renewed: [],
+      ended: [],
+      lost: [],
+      problems: [
+        { key: "i-1", reason: "the claim command exited with code 3" },
+      ],
+    });
+    expect(t.claimFile("i-1").until).toBe(Date.parse("2026-03-04T10:15:00Z"));
+    expect(t.alex.tasks()[0]?.status).toBe("waiting_gate");
+    rmSync(join(t.tracker, "claim-exit.txt"));
+    t.at("10:12");
+    await t.alex.poll();
+    expect(t.alex.lastPoll()?.claims?.renewed).toEqual(["i-1"]);
+    expect(t.claimFile("i-1").until).toBe(Date.parse("2026-03-04T10:22:00Z"));
   });
 });
