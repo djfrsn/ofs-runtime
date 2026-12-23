@@ -1,10 +1,17 @@
 /**
  * The Inbox of one factory: the gates that wait on a person, and the history of those that were
- * answered, with who answered each and how. It reads and changes nothing: a gate is answered on
- * the page of its task, where each row leads.
+ * answered, with who answered each and how. A gate that waits is answered in its card
+ * (`answer-row.tsx`), or on the page of its task, where each card leads; nothing else here changes
+ * anything.
  */
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { type ReactNode, useMemo, useState, useSyncExternalStore } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { AnswerList } from "../../kit/answer-list.tsx";
 import { Button, ButtonLink } from "../../kit/button.tsx";
 import { Command } from "../../kit/command.tsx";
@@ -17,6 +24,7 @@ import { overviewQuery } from "../../data/reads.ts";
 import { pageAddress } from "../../shell/address.ts";
 import { useServices } from "../../shell/services.ts";
 import type { Crumb, PageProps } from "../registry.ts";
+import { RowAnswerForm } from "./answer-row.tsx";
 import {
   BYS,
   type By,
@@ -77,7 +85,12 @@ function useFilters(factory: string) {
     addresses.go(
       pageAddress(factory, "inbox") + filtersSearch({ ...filters, ...change }),
     );
-  return { filters, search, set };
+  /** Which gate's form is shown: no step of the way back, since it leads nowhere else. */
+  const show = (answer: string) =>
+    addresses.replace(
+      pageAddress(factory, "inbox") + filtersSearch({ ...filters, answer }),
+    );
+  return { filters, set, show };
 }
 
 /** What narrows the answered gates, at the far end of the tabs' line. */
@@ -208,7 +221,10 @@ function Head(props: {
         ]}
         value={filters.tab}
         onChange={(tab) =>
-          set({ tab: TABS.find((id) => id === tab) ?? NO_FILTERS.tab })
+          set({
+            tab: TABS.find((id) => id === tab) ?? NO_FILTERS.tab,
+            answer: "",
+          })
         }
       />
     </ListBar>
@@ -260,19 +276,35 @@ function Listing(props: {
   /** What was asked for and has come: the address, and whether its answer is here. */
   readonly asked: string;
   readonly set: (change: Partial<Filters>) => void;
+  /** Shows the form of one gate in its card, or with an empty id none. */
+  readonly show: (gate: string) => void;
   readonly head: ReactNode;
   readonly more: ReactNode;
 }) {
-  const { pages, first, filters, set, head, more } = props;
+  const { pages, first, filters, set, show, head, more } = props;
   const { gate, started } = filters;
   const open = useMemo(
     () => openRows(first.open, { gate, started }),
     [first.open, gate, started],
   );
   const answered = useMemo(() => answeredRows(pages), [pages]);
+  const waiting = useMemo(
+    () => new Map(first.open.map((one) => [one.id, one])),
+    [first.open],
+  );
+  // The gates answered from here that the server still lists. A card that goes because its gate
+  // was answered here is what the reader asked for: it is not held back while they are at it.
+  const [sent, setSent] = useState<readonly string[]>([]);
+  const leaving = sent.filter((id) => waiting.has(id)).length;
+  // The form of a gate that no longer waits is no part of the address.
+  const shown = waiting.get(filters.answer);
+  const gone = filters.answer !== "" && shown === undefined;
+  useEffect(() => {
+    if (gone) show("");
+  });
   // More of the rows is something the reader asked for, as another tab or filter is.
   const held = {
-    asked: `${props.asked} ${pages.length}`,
+    asked: `${props.asked} ${pages.length} ${leaving}`,
     first,
     filters,
     set,
@@ -299,6 +331,17 @@ function Listing(props: {
               now={first.now}
               action="Review gate"
               empty="Nothing waiting on you"
+              answering={{
+                open: shown?.id,
+                onOpen: (id) => show(id ?? ""),
+                form: shown && (
+                  <RowAnswerForm
+                    key={shown.id}
+                    gate={shown}
+                    onAnswered={(id) => setSent((before) => [...before, id])}
+                  />
+                ),
+              }}
             />
           )
         }
@@ -344,7 +387,7 @@ function Gates({ factory }: { readonly factory: string }) {
       }
     />
   );
-  const { filters, search, set } = useFilters(factory);
+  const { filters, set, show } = useFilters(factory);
   const { gate, by, started, range } = filters;
   const asked = useMemo(
     () => ({ gate, by, started, range }),
@@ -402,8 +445,10 @@ function Gates({ factory }: { readonly factory: string }) {
         first={first}
         filters={filters}
         // The list of another filter stays until its own has come, and that is shown at once.
-        asked={`${search} ${query.isPlaceholderData}`}
+        // Which form is shown asks for no other list.
+        asked={`${filtersSearch({ ...filters, answer: "" })} ${query.isPlaceholderData}`}
         set={set}
+        show={show}
         head={head}
         more={
           hasNextPage && (

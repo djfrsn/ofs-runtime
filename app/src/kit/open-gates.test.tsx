@@ -69,3 +69,41 @@ test("how long a gate has waited is said in words at both ends", () => {
   );
   expect(waitingText("2026-03-01T12:00:00.000Z", NOW)).toBe("waiting 7d");
 });
+
+test("a card whose gate is answered where it is listed has a button beside its link, and the form of the one shown under it", () => {
+  const asked: (string | undefined)[] = [];
+  render(
+    <OpenGates
+      label="Gates that wait"
+      gates={[gate(), gate({ id: "g-2", text: "gift-message" })]}
+      now={NOW}
+      action="Review gate"
+      empty="Nothing waiting on you"
+      answering={{
+        open: "g-2",
+        onOpen: (id) => asked.push(id),
+        form: <p>The form</p>,
+      }}
+    />,
+  );
+  const [first, second] = screen.getAllByRole("listitem");
+  if (first === undefined || second === undefined) throw new Error("no cards");
+  // The link is as it is without a form, and the button is no part of it.
+  expect(within(first).getByRole("link").getAttribute("href")).toBe(
+    "/storefront/tasks/t-1",
+  );
+  const [show] = within(first).getAllByRole("button");
+  expect(show?.closest("a")).toBeNull();
+  expect(show?.getAttribute("aria-expanded")).toBe("false");
+  expect(within(first).queryByRole("group")).toBeNull();
+  const [hide] = within(second).getAllByRole("button");
+  expect(hide?.getAttribute("aria-expanded")).toBe("true");
+  const form = within(second).getByRole("group", {
+    name: "Answer the gate scope of gift-message",
+  });
+  expect(form.textContent).toBe("The form");
+  expect(hide?.getAttribute("aria-controls")).toBe(form.id);
+  show?.click();
+  hide?.click();
+  expect(asked).toEqual(["g-1", undefined]);
+});

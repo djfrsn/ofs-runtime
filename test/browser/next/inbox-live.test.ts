@@ -211,7 +211,8 @@ describe("the ways to and from the Inbox", () => {
       const card = page.locator(OPEN).first();
       await card.waitFor();
       expect(await card.innerText()).toMatch(/waiting .+\n?Review gate/);
-      expect(await page.locator("main .ofs-waits button").count()).toBe(0);
+      // The one button of a card shows its form, and is no part of the link.
+      expect(await card.locator("button").count()).toBe(0);
       const address = await card.getAttribute("href");
       expect(address).toMatch(/^\/[^/]+\/tasks\/t-[^/]+$/);
       await card.focus();

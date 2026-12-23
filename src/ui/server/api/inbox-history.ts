@@ -87,7 +87,10 @@ export function whoAnswered(gate: AnsweredGateView): AnswererView {
   if (actor !== undefined) {
     const { name, via } = actor;
     if (actor.kind !== "person") return { kind: actor.kind, name, via };
-    return { kind: scripted ? "script" : "person", name, via };
+    // A click on the control room's page is no typed answer, and it is a person's: the server
+    // records one only for a session that acts as a person (docs/ui.md, "Acting from the page").
+    const clicked = via === "control-room" && gate.channel === "control-room";
+    return { kind: scripted && !clicked ? "script" : "person", name, via };
   }
   if (delegate !== undefined || by === "delegate")
     return delegate === undefined

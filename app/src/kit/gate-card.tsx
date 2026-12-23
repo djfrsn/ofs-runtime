@@ -49,6 +49,11 @@ export function GateCard(props: {
   );
 }
 
+/** The form of a gate where its card is not: the same parts, at the same distances. */
+export const GateForm = (props: { readonly children: ReactNode }) => (
+  <div className="ofs-gate-body">{props.children}</div>
+);
+
 /** What the gate asks, or another short text of it under a small label. */
 export const GateText = (props: {
   readonly label: string;
@@ -108,7 +113,7 @@ export function AnswerCards(props: {
   const { label, beside, choices, value, onChange } = props;
   const name = useId();
   return (
-    <fieldset className="ofs-answers">
+    <fieldset className="ofs-answer-cards">
       <legend>
         {label}
         {beside}
