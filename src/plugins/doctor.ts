@@ -77,6 +77,8 @@ export interface PluginReport {
   readonly digest?: "matches" | "differs";
   /** Why the package may not be started. */
   readonly problem?: string;
+  /** What its manifest subscribes to now. */
+  readonly events: PluginManifest["events"];
   /** False when the plugin failed for a factory it is enabled for. */
   readonly ok: boolean;
   readonly factories: readonly FactoryReport[];
@@ -168,9 +170,11 @@ async function checkPlugin(
     const report = { factory, ok, ...run, ...deliveries };
     factories.push(lastError === undefined ? report : { ...report, lastError });
   }
-  const { version } = state.ok ? state.package.manifest : record.manifest;
+  const { version, events } = state.ok
+    ? state.package.manifest
+    : record.manifest;
   const ok = factories.every((factory) => factory.ok);
-  const about = { id, version, kind: record.kind, ok, factories };
+  const about = { id, version, kind: record.kind, events, ok, factories };
   const shown = state.ok ? about : { ...about, problem: state.problem };
   if (record.kind === "link") return { ...shown, path: record.path };
   const changed = !state.ok && state.changed;

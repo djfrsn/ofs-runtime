@@ -110,6 +110,13 @@ describe("the example plugin", () => {
     );
     expect(readRecords(at.factory.id, {}, at.env)).toEqual([]);
     expect(readRecords("no-such-factory", {}, at.env)).toEqual([]);
+    // An id that is neither installed nor remembered is unknown, as before.
+    const typo = await cli(
+      ["plugin", "uninstall", "example.helo", "--purge"],
+      at,
+    );
+    expect(typo.code).toBe(2);
+    expect(typo.err).toContain("no plugin with the id example.helo");
   });
 });
 
@@ -182,7 +189,11 @@ describe("deliveries", () => {
       "example.c-works",
       plugin(`${records(file)} return {};`),
     );
-    const { taskId, out } = await runTask(at, { failures: 2, backoffMs: 0 });
+    const { taskId, out } = await runTask(at, {
+      failures: 2,
+      backoffMs: 0,
+      answerMs: 1500,
+    });
     expect(logOf(at)).toEqual(logOf(plain));
 
     // The task ended while neither had answered one event; the plugin beside them got them all.
@@ -191,7 +202,7 @@ describe("deliveries", () => {
       delivered: 0,
       failures: 2,
       pausedAt: expect.any(String),
-      lastError: "did not answer events.deliver within 400 ms",
+      lastError: "did not answer events.deliver within 1500 ms",
     });
     expect(state["example.b-crashes"]).toMatchObject({
       delivered: 0,
@@ -204,7 +215,7 @@ describe("deliveries", () => {
     });
     // Said once by the runner, and by list and doctor for as long as it lasts.
     expect(out).toContain(
-      `plugin example.a-hangs is paused for deliveries after 2 failed deliveries: did not answer events.deliver within 400 ms; see: ofs plugin doctor example.a-hangs; resume with: ofs plugin enable example.a-hangs --factory ${at.factory.id}`,
+      `plugin example.a-hangs is paused for deliveries after 2 failed deliveries: did not answer events.deliver within 1500 ms; see: ofs plugin doctor example.a-hangs; resume with: ofs plugin enable example.a-hangs --factory ${at.factory.id}`,
     );
     expect(out.indexOf(`deliveries ${taskId} waiting_gate`)).toBeLessThan(
       out.indexOf("plugin example.a-hangs is paused"),
@@ -228,7 +239,7 @@ describe("deliveries", () => {
     ]);
     expect((await deliveries(at))["example.a-hangs"]).toMatchObject({
       failures: 0,
-      lastError: "did not answer events.deliver within 400 ms",
+      lastError: "did not answer events.deliver within 1500 ms",
     });
     expect((await deliveries(at))["example.a-hangs"]?.pausedAt).toBeUndefined();
   });

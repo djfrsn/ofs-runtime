@@ -181,6 +181,13 @@ describe("the projection", () => {
     expect(choiceOf(opened())).toBeUndefined();
   });
 
+  it("publishes nothing for an opening without a stage, and still reads its answers", () => {
+    const { stage: _stage, ...bare } = opened(["approve"]);
+    const all = publishedOf(created(), bare, answer({ choice: "approve" }));
+    expect(all.map((e) => e.type)).toEqual(["task.created", "gate.answered"]);
+    expect(all.at(-1)).toMatchObject({ choice: "approve" });
+  });
+
   it("names who answered from an old log too, and invents no name", () => {
     const by = (payload: Partial<PayloadMap["gate.answered"]>) => {
       const last = publishedOf(created(), opened(), answer(payload)).at(-1);

@@ -73,7 +73,7 @@ const absolute = ({ options }: CliContext, path: string) =>
 const listed = (names: readonly string[]) =>
   names.length === 0 ? "none" : names.join(", ");
 
-const subscribes = ({ events }: PluginManifest) =>
+const subscribes = ({ events }: Pick<PluginManifest, "events">) =>
   `subscribes to: ${listed(events.map(subscribedText))}`;
 
 /** How deliveries to a plugin for one factory stand, in a line. */
@@ -179,11 +179,14 @@ export function uninstallAction(
     // What an uninstalled plugin left behind can still be purged.
     const installed = listPlugins(env).some((p) => p.manifest.id === id);
     if (installed || !purge) uninstallPlugin(id, env);
+    const purged = purge ? purgePlugin(id, env) : 0;
+    // Neither installed nor remembered: an id nobody knows, refused as one.
+    if (!installed && purged === 0) readPlugin(id, env);
     const done = installed
       ? `uninstalled ${id} and disabled it everywhere`
       : `${id} is not installed`;
     return purge
-      ? `${done}; removed the ${purgePlugin(id, env)} records it stored, and how far it was delivered events`
+      ? `${done}; removed the ${purged} records it stored, and how far it was delivered events`
       : `${done}; the records it stored are kept, and so is how far it was delivered events; remove them with: ofs plugin uninstall ${id} --purge`;
   });
 }
@@ -304,6 +307,7 @@ function reportText(report: PluginReport): string {
       ? `link to ${report.path ?? ""}, no digest to check`
       : `installed, digest ${report.digest ?? ""}`;
   const lines = [`${id} ${version}  ${from}`];
+  lines.push(`  ${subscribes(report)}`);
   if (report.problem !== undefined)
     lines.push(`  problem: ${plain(report.problem)}`);
   if (factories.length === 0) lines.push("  not enabled, so not started");

@@ -31,10 +31,13 @@ import {
 export interface DeliveryRule extends RetryRule {
   /** The most events of one `events.deliver`. */
   readonly batch: number;
+  /** How long the plugin may take to answer one. */
+  readonly answerMs: number;
 }
 
 export const DELIVERY_RULE: DeliveryRule = {
   batch: 50,
+  answerMs: 10_000,
   backoffMs: 1000,
   failures: 5,
 };
@@ -64,29 +67,34 @@ function startable(
 
 /** What one pass for one plugin needs. */
 interface Pass {
-  readonly plugin: PluginPackage;
+  readonly id: string;
+  /** The types it is delivered. */
+  readonly types: readonly string[];
   readonly factory: RegisteredFactory;
   readonly store: ExtensionStore;
   readonly options: DeliverOptions;
 }
 
+/** The published events after the plugin's cursor, at most `limit`. */
+function due({ id, types, factory, store, options }: Pass, limit: number) {
+  const read = { limit, types, env: options.env };
+  const { cursor } = store.delivery(id);
+  return readPublished(
+    factory,
+    cursor === undefined ? read : { ...read, after: cursor },
+  );
+}
+
 /** Hands the plugin what lies after its cursor, a batch at a time, until nothing is left. */
-async function deliverTo(pass: Pass): Promise<void> {
-  const { plugin, factory, store, options } = pass;
+async function deliverTo(pass: Pass, plugin: PluginPackage): Promise<void> {
+  const { id, factory, store, options } = pass;
   const { env, limits, rule, signal } = options;
-  const { id, events } = plugin.manifest;
-  const types = events.map((event) => event.type);
   let connection: PluginConnection | undefined;
   const end = () => void connection?.close();
   signal.addEventListener("abort", end);
   try {
     while (!signal.aborted) {
-      const read = { limit: rule.batch, types, env };
-      const { cursor } = store.delivery(id);
-      const entries = readPublished(
-        factory,
-        cursor === undefined ? read : { ...read, after: cursor },
-      );
+      const entries = due(pass, rule.batch);
       const last = entries.at(-1);
       if (last === undefined) break;
       connection ??= (
@@ -106,6 +114,7 @@ async function deliverTo(pass: Pass): Promise<void> {
         // As JSON: an optional field that is not set is left out.
         { events: z.array(z.json()).parse(batch) },
         z.json(),
+        rule.answerMs,
       );
       const ms = Math.round(performance.now() - from);
       const records = checkAnswer(answer, plugin.manifest, batch);
@@ -136,8 +145,12 @@ async function passFor(
     if (before.pausedAt !== undefined) return undefined;
     if ((before.retryAt ?? 0) > Date.now()) return before.retryAt;
     try {
-      const plugin = startable(record, binding, options.env);
-      await deliverTo({ plugin, factory, store, options });
+      // What was granted says which types to look for; the package is read, and its files
+      // checked against their digest, only when something is due.
+      const types = binding.events.map((key) => key.replace(/@\d+$/, ""));
+      const pass: Pass = { id, types, factory, store, options };
+      if (due(pass, 1).length > 0)
+        await deliverTo(pass, startable(record, binding, options.env));
       return undefined;
     } catch (error) {
       // The runner ended it: nothing the plugin did.
@@ -165,11 +178,10 @@ export async function deliverPending(
 ): Promise<number | undefined> {
   const passes: Promise<number | undefined>[] = [];
   for (const record of listPlugins(options.env)) {
-    if (record.manifest.events.length === 0) continue;
     const binding = bindingsOf(record.manifest.id, options.env).find(
       (bound) => bound.factory.id === factory.id,
     );
-    if (binding !== undefined)
+    if (binding !== undefined && binding.events.length > 0)
       passes.push(passFor(record, binding, factory, options));
   }
   const waits = (await Promise.all(passes)).filter((at) => at !== undefined);

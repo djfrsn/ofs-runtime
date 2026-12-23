@@ -168,6 +168,7 @@ for, one after the other, takes it through the three operations below and ends i
 ```console
 $ ofs plugin doctor
 example.hello 0.2.0  installed, digest matches
+  subscribes to: task.ended@1, gate.opened@0 (experimental: may change or go in any release)
   work (work-1a2b3c4d): works
     started in: 48 ms
     events: task.ended, gate.opened
@@ -276,13 +277,17 @@ not the figures: the small factory of the tests, the scripted agent, a runner wi
 
 - **A task**: no difference that the measurement can show. Nothing of a delivery is on its path.
 - **The runner**: a look at a log that has not grown is one comparison (0.04 µs). When it has
-  grown, reading what is due for one plugin and finding nothing takes about 1.9 ms of the runner's
-  process, at most once for each poll of a factory. A delivery adds a process start, 30 to 40 ms
+  grown, reading what is due for one plugin and finding nothing takes 2 to 3 ms of the runner's
+  process (2.9 to 3.4 ms over 300 passes at a load average of 53), at most once for each poll of a
+  factory. A delivery adds a process start, 30 to 40 ms
   here, of which the example took 1 ms to answer; it runs beside the tasks.
 - **`ofs start --drain`** ends when the deliveries in flight have ended, so a plugin that does not
   answer holds its end back by the timeout (10 seconds as shipped), once: a retry is not waited for.
 - **Disk**: one row for each plugin and factory, and one for each record a plugin answers with.
-- A runner on a machine without an enabled plugin loads nothing of the plugin host.
+- A runner on a machine without an enabled plugin loads one small module of the plugin host and
+  starts nothing.
+- The files of an installed plugin are checked against their digest when something is due for it,
+  not at every look.
 
 
 ## The protocol

@@ -105,7 +105,8 @@ export async function newHome(temp: Temp): Promise<Home> {
         cwd: repo,
         interactive: true,
         runtime: { pollMs: 20, driverFactory: drivers.factory },
-        pluginLimits: { ...PLUGIN_LIMITS, requestMs: 400, graceMs: 400 },
+        // A person's deadlines: only a test of a plugin that does not answer shortens one.
+        pluginLimits: PLUGIN_LIMITS,
         // One try in a runner's life, unless a test asks for more.
         deliveryRule: { ...DELIVERY_RULE, backoffMs: 600_000, ...rule },
       },

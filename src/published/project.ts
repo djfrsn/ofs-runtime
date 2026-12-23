@@ -179,15 +179,20 @@ function answered(
   return out;
 }
 
+/**
+ * Experimental, so it may never stand in the way of a stable type: an opening whose log does not
+ * say the stage publishes nothing, where a stable type would be an error.
+ */
 function opened(
   event: EventOf<"gate.opened">,
   soFar: SoFar,
-): PublishedOf<"gate.opened"> {
+): PublishedOf<"gate.opened"> | undefined {
   soFar.answers.set(event.payload.gateId, event.payload.answers ?? []);
+  if (event.stage === undefined) return undefined;
   return {
     ...envelope("gate.opened", event, soFar),
     gate: event.payload.gate,
-    stage: need(event.stage, event, "the gate's stage"),
+    stage: event.stage,
   };
 }
 

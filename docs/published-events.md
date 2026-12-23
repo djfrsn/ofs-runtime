@@ -76,7 +76,8 @@ A gate of the task was answered.
 
 ## `gate.opened`, version 0 (experimental)
 
-A gate of the task opened and waits for an answer. A gate that is asked again opens again.
+A gate of the task opened and waits for an answer. A gate that is asked again opens again. An
+opening whose log does not say the stage is not published.
 
 | Field | Meaning |
 | --- | --- |
