@@ -61,7 +61,7 @@ function contextSection(stack: Frame[]): string[] {
  * and no tool's name, because a factory's test command is its own.
  */
 const WORK_POOL_NOTE =
-  "Run tests, builds and other commands that keep the processor busy as `ofs exec -- <command>`: every task on this machine shares its processors through it, and the command starts as soon as there is room. If `ofs` is not found, run the command as it is.";
+  "Run tests, builds and other commands that keep the processor busy as `ofs exec -- <command>`: every task on this machine shares its processors through it, and the command starts as soon as there is room. If `ofs` is not found or does not know `exec`, run the command as it is.";
 
 export function stageProtocol(
   stage: Pick<LeafStage, "name">,
