@@ -1,0 +1,232 @@
+/**
+ * The control room's Automations routes (docs/ui/automations.md): every automation of a factory's
+ * files with what fires it, and one automation's polls, answered to a GET from a home opened
+ * read-only. What comes from outside names no folder of this machine.
+ */
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import type { PollRecord } from "../../src/exec/poll-types.js";
+import { Store } from "../../src/exec/store.js";
+import { registerFactory } from "../../src/registry/registry.js";
+import { ReadHome } from "../../src/runtime/read.js";
+import type {
+  AutomationPollsResponse,
+  AutomationsResponse,
+} from "../../src/ui/server/api/automations-types.js";
+import { homeEnv } from "../mcp/helpers.js";
+import { makeRepo, useTemp, writeFactory } from "../runtime/helpers.js";
+import { http, json, PAGE_ROOT, startUiServer } from "./helpers.js";
+
+const temp = useTemp();
+const NOW = Date.parse("2026-03-04T10:00:00Z");
+const KEEP = { keep: { days: 30, polls: 500 } };
+
+const cleanups: Array<() => Promise<void> | void> = [];
+afterEach(async () => {
+  for (const cleanup of cleanups.splice(0).toReversed()) await cleanup();
+});
+
+const SCHEDULE = `triggers:\n  - provider: schedule\n    event: cron_fired\n    schedule:\n      cron: "*/5 * * * *"\n`;
+const FILES: Record<string, string> = {
+  inbox: `---\ndisplayName: Items of the inbox\n${SCHEDULE}x-ofs:\n  poll:\n    run: node list.mjs\n    maxItems: 3\n---\nWork on an item.\nA second line.\n`,
+  asleep: `---\nenabled: false\n${SCHEDULE}x-ofs:\n  poll:\n    run: node list.mjs\n---\nSwitched off.\n`,
+  nightly: `---\n${SCHEDULE}---\nA schedule and no poll.\n`,
+  pushed: `---\ntriggers:\n  - provider: github\n    event: push\n---\nOn a push.\n`,
+};
+
+/** A poll of `inbox`, `minute` minutes before now. */
+function poll(minute: number, more: Partial<PollRecord> = {}): PollRecord {
+  return {
+    automation: "inbox",
+    at: new Date(NOW - minute * 60_000).toISOString(),
+    result: "ok",
+    exitCode: 0,
+    items: 0,
+    new: 0,
+    started: [],
+    held: [],
+    refused: [],
+    ...more,
+  };
+}
+
+async function open(files = FILES) {
+  const env = homeEnv(temp("home"));
+  const repo = makeRepo(
+    join(temp("app"), "demo-app"),
+    "git@github.com:example/demo-app.git",
+  );
+  const dir = writeFactory(temp("factory"), {
+    name: "automation-factory",
+    repositories: [{ owner: "example", name: "demo-app" }],
+  });
+  for (const [name, text] of Object.entries(files)) {
+    mkdirSync(join(dir, "automations", name), { recursive: true });
+    writeFileSync(join(dir, "automations", name, "automation.md"), text);
+  }
+  const { factory } = await registerFactory(dir, {
+    env,
+    checkouts: { "example/demo-app": repo },
+  });
+  const now = () => NOW;
+  const writer = Store.open(
+    { name: factory.name, root: factory.path },
+    { env, now },
+  );
+  cleanups.push(() => writer.close());
+  const home = new ReadHome({ env, now });
+  cleanups.push(() => home.close());
+  const server = await startUiServer({
+    home,
+    port: 0,
+    webRoot: PAGE_ROOT,
+    now,
+    offsetMinutes: () => 0,
+  });
+  cleanups.push(() => server.close());
+  const base = `/api/factory/${factory.id}/automations`;
+  return { base, dir, factory, port: server.port, writer };
+}
+
+describe("GET /api/factory/<id>/automations", () => {
+  it("lists every automation of the files with what fires it, and only a poll trigger that is on as polled", async () => {
+    const { base, port, writer } = await open();
+    writer.armTrigger("inbox", NOW - 60 * 60_000);
+    writer.recordPoll(poll(5, { items: 2 }), KEEP);
+    const answer = await json<AutomationsResponse>(port, base);
+    expect(answer.polling).toBe(false);
+    expect(answer.claimant).toBeUndefined();
+    expect(answer.automations.map((a) => [a.name, a.kind, a.polled])).toEqual([
+      ["asleep", "poll", false],
+      ["inbox", "poll", true],
+      ["nightly", "schedule", false],
+      ["pushed", "hook", false],
+    ]);
+    const [asleep, inbox, nightly, pushed] = answer.automations;
+    expect(asleep).toMatchObject({ enabled: false, schedule: ["*/5 * * * *"] });
+    expect(asleep?.run).toBeUndefined();
+    expect(inbox).toMatchObject({
+      title: "Items of the inbox",
+      about: "Work on an item.",
+      file: "automations/inbox/automation.md",
+      enabled: true,
+      schedule: ["*/5 * * * *"],
+      run: "node list.mjs",
+      maxItems: 3,
+      armedAt: "2026-03-04T09:00:00.000Z",
+      lastPoll: { at: "2026-03-04T09:55:00.000Z", result: "ok", items: 2 },
+      failedInRow: 0,
+    });
+    // No `ofs start` runs, so nothing says when it is next due.
+    expect(inbox?.nextDue).toBeUndefined();
+    expect(nightly).toMatchObject({ schedule: ["*/5 * * * *"], hooks: [] });
+    expect(pushed).toMatchObject({ schedule: [], hooks: ["github push"] });
+  });
+
+  it("names the claimant once a claim was asked for, and reads it without writing", async () => {
+    const { base, port, writer } = await open();
+    const id = writer.claimantId();
+    const answer = await json<AutomationsResponse>(port, base);
+    expect(answer.claimant).toMatch(new RegExp(`^[^/]+/${id}$`));
+  });
+
+  it("says why the files cannot be read without the factory's folder", async () => {
+    const { base, dir, port } = await open();
+    // Broken after it was registered: a file the factory's schema refuses.
+    writeFileSync(
+      join(dir, "automations", "inbox", "automation.md"),
+      `---\ntriggers: 7\n---\nNot an automation.\n`,
+    );
+    const reply = await http(port, base);
+    expect(reply.status).toBe(200);
+    const answer = JSON.parse(reply.body) as AutomationsResponse;
+    expect(answer.automations).toEqual([]);
+    expect(answer.problem).toMatch(/does not validate \(\d+ errors?\)/);
+    expect(reply.body).not.toContain(dir);
+  });
+
+  it("is a 404 for a factory that is not registered", async () => {
+    const { port } = await open();
+    expect((await http(port, "/api/factory/nope/automations")).status).toBe(404);
+  });
+});
+
+describe("GET /api/factory/<id>/automations/<name>", () => {
+  it("answers the last polls newest first, bounded by limit, with how many there are and the day's count", async () => {
+    const { base, port, writer } = await open();
+    // Oldest first: one of two days ago, then five of the last hour, the fourth failed.
+    writer.recordPoll(poll(48 * 60), KEEP);
+    for (const minute of [25, 20, 15, 10, 5])
+      writer.recordPoll(
+        poll(
+          minute,
+          minute === 10
+            ? { result: "failed", reason: "exit 3", exitCode: 3 }
+            : {},
+        ),
+        KEEP,
+      );
+    const answer = await json<AutomationPollsResponse>(
+      port,
+      `${base}/inbox?limit=2`,
+    );
+    expect(answer.polls.map((p) => p.at)).toEqual([
+      "2026-03-04T09:55:00.000Z",
+      "2026-03-04T09:50:00.000Z",
+    ]);
+    expect(answer).toMatchObject({
+      total: 6,
+      limit: 2,
+      day: { polls: 5, failed: 1 },
+      automation: { name: "inbox", polled: true },
+    });
+    const all = await json<AutomationPollsResponse>(port, `${base}/inbox`);
+    expect(all.limit).toBe(20);
+    expect(all.polls).toHaveLength(6);
+  });
+
+  it("gives an automation that nothing fires with no poll", async () => {
+    const { base, port } = await open();
+    const answer = await json<AutomationPollsResponse>(port, `${base}/nightly`);
+    expect(answer).toMatchObject({
+      automation: { kind: "schedule", polled: false },
+      polls: [],
+      total: 0,
+      day: { polls: 0, failed: 0 },
+    });
+  });
+
+  it("refuses a limit that is no whole number from 1 to 200, and an automation that is not there", async () => {
+    const { base, port } = await open();
+    for (const limit of ["0", "201", "2.5", "all"])
+      expect((await http(port, `${base}/inbox?limit=${limit}`)).status).toBe(
+        400,
+      );
+    expect((await http(port, `${base}/inbox?limit=200`)).status).toBe(200);
+    expect((await http(port, `${base}/no-such`)).status).toBe(404);
+  });
+
+  it("cuts a long reason and output, and names no folder of the factory in them", async () => {
+    const { base, dir, port, writer } = await open();
+    writer.recordPoll(
+      poll(5, {
+        result: "failed",
+        exitCode: 1,
+        reason: `cannot read ${dir}/items.jsonl ${"x".repeat(3000)}`,
+        output: `${"y".repeat(9000)}\nError: ENOENT ${dir}/items.jsonl`,
+        refused: [{ key: "a", reason: `no room in ${dir}` }],
+      }),
+      KEEP,
+    );
+    const reply = await http(port, `${base}/inbox`);
+    expect(reply.body).not.toContain(dir);
+    const [last] = (JSON.parse(reply.body) as AutomationPollsResponse).polls;
+    expect(last?.reason).toHaveLength(1000);
+    expect(last?.reason).toMatch(/^cannot read <factory>\/items\.jsonl x+…$/);
+    expect(last?.output).toHaveLength(4000);
+    expect(last?.output).toMatch(/^…y+\nError: ENOENT <factory>\/items\.jsonl$/);
+    expect(last?.refused).toEqual([{ key: "a", reason: "no room in <factory>" }]);
+    expect((await http(port, base)).body).not.toContain(dir);
+  });
+});

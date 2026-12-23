@@ -1289,6 +1289,34 @@ export class Store {
     });
   }
 
+  /** The word `claimantId` made, or undefined when no claim was ever asked for. Reads only. */
+  claimant(): string | undefined {
+    if (!this.hasPollTable("trigger_claimant")) return undefined;
+    const held = this.db
+      .prepare("SELECT id FROM trigger_claimant LIMIT 1")
+      .get();
+    return held === undefined ? undefined : str(held["id"]);
+  }
+
+  /**
+   * How many polls of `automation` the log keeps that started at `since` (clock ms) or later, and
+   * how many of them failed: counted by the database, no record is read. Reads only.
+   */
+  pollCounts(
+    automation: string,
+    since: number,
+  ): { polls: number; failed: number } {
+    if (!this.hasPollLog()) return { polls: 0, failed: 0 };
+    const row = this.db
+      .prepare(
+        `SELECT COUNT(*) AS polls,
+                COALESCE(SUM(json_extract(body, '$.result') = 'failed'), 0) AS failed
+           FROM trigger_polls WHERE automation = ? AND at >= ?`,
+      )
+      .get(automation, since);
+    return { polls: num(row?.["polls"]), failed: num(row?.["failed"]) };
+  }
+
   /**
    * The tasks `automation`'s poll trigger started for an item it claimed, oldest first, read from
    * the event log as `triggerKeys` reads it.
