@@ -1722,7 +1722,8 @@ goes with `--next` only and accepts this machine's own addresses (`127.0.0.1`, `
 access control. [`ofs start --serve --host`](#ofs-start---drain---serve---port-n---host-address)
 serves the control room on a network, behind an access token.
 
-With `--next`, a `--theme` file sets colours only, and the page shows it without a switcher. It
+With `--next`, a `--theme` file sets colours only. The page shows it until the reader chooses the
+page's own colours on the Factory settings page, which that browser then remembers. It
 holds comments and rules for `:root[data-theme="custom"]`, and in them only colour tokens
 ([their names](design/language.md#tokens)) with `#rgb`, `#rrggbb`, or `light-dark()` of two of
 those for light and dark. Anything else is an error that names the line (exit 2). The file is

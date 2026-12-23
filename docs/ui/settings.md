@@ -1,0 +1,106 @@
+# Factory settings
+
+A page of the new control room ([`ui.md`](../ui.md#the-new-control-room---next)), in
+[`app/src/pages/settings/`](../../app/src/pages/settings).
+
+The page at `/<factory>/settings`: what this machine is set up as, and the one setting that is the
+page's own, its look. It reads `GET /api/doctor`, `GET /api/themes` and, for the factory's two
+thresholds, `GET /api/improve`, and changes nothing on the machine. It is built to the owner's
+boards `Settings` and `SettingsCategory`: five groups as tabs, each with its sections one under
+the other and the way to each beside them.
+
+| Address | Shows |
+| --- | --- |
+| `/<factory>/settings` | The first group, Machine |
+| `/<factory>/settings/<group>` | Every section of a group: `machine`, `agents`, `gates`, `integrations`, `app` |
+| `/<factory>/settings/<group>/<section>` | One section alone, its way marked beside it, and its name in the top bar after a link back to the group |
+
+An address with a part the settings do not have says so, with a link back.
+
+## What is shown
+
+- **Machine.** *Local machine*: whether the runner runs, its pid and since when, how many tasks run
+  now; the runtime's home, by those words and whether `OFS_HOME` names it or it is the default,
+  never by its folder; how many tasks run at once (`limits.parallelRuns`). *Read this factory
+  from*: the working tree or a branch, as it is registered, then the factory's folder (relative to
+  the home or to its repository's checkout, or "Outside the runtime's home") and every registered
+  factory with where it is read from. *Turn limits*, *Schedules* and *Task history*: drawn, off.
+- **Agents.** *Agents and sign-in*: each agent as **Set up**, **Not set up** or **Program not
+  found**, the variable its credential comes from by name, any that is set and not passed, and
+  which agent runs the workers that name none and how it was chosen. Whether an agent is signed in
+  cannot be known without starting it, which the server does not do: the page shows `ofs doctor`
+  to copy. *Default model config*: each role of the machine config with its agent, model,
+  reasoning level, the model of a high-risk review and the candidates after it; a model that a
+  variable names is said by the variable's name. *Messages to agents*: drawn, off. *Agent
+  sessions*: the commands that let an agent's own session work with the runtime, and what such a
+  session can and cannot do.
+- **Gates and autonomy.** *Answering in this app*: the page answers no gate, so the session and
+  its end are drawn off, and no PIN or lock is drawn; then the delegates the machine config
+  declares, each with what it may answer and accept, and the command a gate is answered with.
+  *Autonomy*: drawn, off. *Improvement*: the factory's two thresholds (`x-ofs.improve`).
+- **Integrations.** *Plugins*, *CI* and *Notifications*: drawn, off, with the commands that
+  install and enable a plugin.
+- **App.** *Appearance*: the colour theme and the colour mode (below). *Tour*: drawn, off.
+  *About*: the runtime's version and the runner.
+
+Every control that would change the machine is drawn where the board has it, switched off, with
+the tooltip "Not built yet": it shows what is so now where the server knows it (the number of
+tasks at once, where the factory is read from) and nothing that is made up where it does not.
+Where a command does the same, the page shows it to copy: `ofs doctor`, `ofs register`,
+`ofs answer`, `ofs plugin install`, `ofs plugin enable`, `ofs mcp` and `ofs ui --next --theme`.
+
+A machine config that cannot be used is said in the sections that read it; what is known without
+it (the runner, the version, the home, the agents' programs) is still shown.
+
+## The look of the page
+
+**Colour mode** is System, Light or Dark. **Colour theme** is a card for each: **Default**, the
+page's own colours, drawn in light and in dark; **Harbor**, which the design names and the tokens
+do not have, drawn off without colours of its own; and the theme of a file given with
+`ofs ui --next --theme <file.css>`, under the name its first line gives, which can be chosen only
+while the server has one. A theme sets colours only.
+
+Both are chosen with one click and shown at once. The browser keeps them in its `localStorage`
+(`ofs-app-mode`, `ofs-app-theme`, and `ofs-app-theme-shown` for the theme shown last); nothing is
+sent to the server, and another browser has its own. A reader who chose nothing sees the system's
+mode, and the person's theme when the server was started with one. A theme that was chosen and
+that the server no longer has gives way to the page's own.
+
+So that a page opened again is never drawn in other colours first, `index.html` loads
+`/first-paint.js` in its head, before the stylesheet is used and before the page's own script: it
+reads the kept values and sets `data-mode` and `data-theme` on the root element. It is a file of
+the page's own origin, which `script-src 'self'` allows; the policy is unchanged and the page has
+no inline script. The page's own code then does the same again with what the server has
+(`app/src/theme/`). With System, the root has no `data-mode` and the colours follow
+`prefers-color-scheme` as it changes.
+
+The contrast of every pair of colours is held in light and in dark by `app/src/theme/pairs.ts`,
+and axe runs on every state of every page in both. The card of the page's own theme keeps its
+colours under a person's theme: they are tokens of that part, held equal to the semantic ones by
+a test.
+
+## What the server says
+
+`GET /api/doctor` (`src/ui/server/api/doctor.ts`, its types beside it in `doctor-types.ts`):
+
+| Field | Holds |
+| --- | --- |
+| `runtime`, `runner`, `config` | The version; whether `OFS_HOME` names the home (`OFS_HOME` or `default`); the runner's pid, start and tasks now; whether the machine config can be used |
+| `harness`, `agents` | The agent of workers that name none and how it was chosen; each agent: whether its program is on the PATH, whether it is set up, the variable its credential comes from, those set and not passed, the variables that name its models |
+| `roles`, `otherRoles` | Each role's agent, model (or the variable that names it), reasoning level, escalation and candidates, and whether the config or the default gives it |
+| `limits`, `delegates` | Tasks at once; each delegate's rules |
+| `factories` | Each registered factory: id, name, branch, its own limit, and its folder as `{in: "home", path}`, `{in: "repository", repository, path}` or `{in: "elsewhere"}` |
+
+The route is built from a list of what it may say, field by field, and its answer is checked
+against its schema before it is sent. What it does not do, each held by `test/ui/doctor.test.ts`:
+
+- It starts no program and opens no connection: no agent is asked for its version or its sign-in,
+  `gh` is not run. "Set up" means what the files and the names of variables show.
+- It gives no value of a variable and no credential: a variable is named, never read out. A model
+  that a variable names is given as that variable's name.
+- It gives no folder of this machine: the home is `OFS_HOME` or `default`, a factory's folder is
+  relative to the home or to its repository (`owner/name`), and one that is in neither is
+  `elsewhere`. An agent's program is "found" or not, without where.
+- It writes nothing, and answers only GET.
+- The reason a machine config cannot be used is not passed on, since it can quote the file:
+  `ofs doctor` says it.
