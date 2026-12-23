@@ -122,14 +122,15 @@ export const SECTIONS: readonly BenchSection[] = [
   { id: "disclosure", title: "Disclosure", states: DISCLOSURE_STATES },
   { id: "timeline", title: "Timeline", states: TIMELINE_STATES },
   { id: "chart", title: "Chart", states: CHART_STATES },
-  { id: "state-tabs", title: "StateTabs", states: STATE_TABS_STATES },
-  { id: "list-bar", title: "ListBar", states: LIST_BAR_STATES },
-  { id: "long-rows", title: "LongRows", states: LONG_ROWS_STATES },
-  { id: "first-use", title: "FirstUse", states: FIRST_USE_STATES },
   // Not a component: views as data, each drawn from its file.
   { id: "views", title: "Views", states: VIEW_STATES, on: ["window"] },
   // Not a component either: the frame around every page, each state on a page of its own.
   { id: "shell", title: "Shell", states: SHELL_STATES, on: ["window"] },
   // Each page that is built, in the frame.
   ...PAGE_SECTIONS,
+  // The parts of a page that is one long list, which the Tasks page brought.
+  { id: "state-tabs", title: "StateTabs", states: STATE_TABS_STATES },
+  { id: "list-bar", title: "ListBar", states: LIST_BAR_STATES },
+  { id: "long-rows", title: "LongRows", states: LONG_ROWS_STATES },
+  { id: "first-use", title: "FirstUse", states: FIRST_USE_STATES },
 ];

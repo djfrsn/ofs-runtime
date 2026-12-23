@@ -10,6 +10,27 @@ const touched = (of: string) =>
   ["rest", "hover", "focus-visible", "pressed"].map((how) => `${of}, ${how}`);
 
 export const TASKS_SECTIONS: DrawnSection[] = [
+  // `tasks.test.ts` has what is drawn there.
+  {
+    id: "tasks",
+    surfaces: ["window"],
+    states: [
+      "One task of each kind",
+      "No task yet",
+      "No task yet, runner not running",
+      "The tab of failed tasks",
+      "A tab with no task",
+      "A search that finds nothing",
+      "The tasks a link chose",
+      "Runner not running",
+      "Five thousand tasks",
+      "Long names",
+      "A server that does not say everything",
+      "The page of one task",
+      "Loading",
+      "Unavailable",
+    ],
+  },
   // The parts of a page that is one long list.
   {
     id: "state-tabs",
@@ -54,27 +75,6 @@ export const TASKS_SECTIONS: DrawnSection[] = [
       "What will do the work is not ready",
       "Words alone",
       "Long text",
-    ],
-  },
-  // `tasks.test.ts` has what is drawn there.
-  {
-    id: "tasks",
-    surfaces: ["window"],
-    states: [
-      "One task of each kind",
-      "No task yet",
-      "No task yet, runner not running",
-      "The tab of failed tasks",
-      "A tab with no task",
-      "A search that finds nothing",
-      "The tasks a link chose",
-      "Runner not running",
-      "Five thousand tasks",
-      "Long names",
-      "A server that does not say everything",
-      "The page of one task",
-      "Loading",
-      "Unavailable",
     ],
   },
 ];

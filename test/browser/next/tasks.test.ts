@@ -200,8 +200,9 @@ describe("the design's sizes, in a window 1332 by 1011", () => {
       const view = await firstOf(find(".ofs-segments"));
       expect(rightOf(view)).toBe(rightOf(bar));
       expect(view.height).toBe(32);
+      // Each way to look at the list is as high as the fill, for a hand; what is drawn of it is 26.
       expect((await find(".ofs-segment")).map(({ height }) => height)).toEqual([
-        26, 26,
+        32, 32,
       ]);
     });
   });

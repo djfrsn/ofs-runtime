@@ -137,21 +137,23 @@
 .ofs-segments {
   display: inline-flex;
   flex: none;
-  padding: var(--ofs-pad-segments);
+  padding: 0 var(--ofs-pad-segments);
   border-radius: var(--ofs-radius-md);
   background: var(--ofs-surface-muted);
   gap: var(--ofs-size-state-tab-gap);
 }
 
 .ofs-segment {
+  position: relative;
+  z-index: 0;
   display: inline-flex;
   box-sizing: border-box;
-  height: var(--ofs-size-segment);
+  /* As high as the fill around it, so a hand can press it; what is drawn of it is lower. */
+  height: var(--ofs-size-filter);
   align-items: center;
   padding: var(--ofs-pad-segment);
   border: 0;
   margin: 0;
-  border-radius: var(--ofs-radius-sm);
   background: transparent;
   color: var(--ofs-ink-500);
   cursor: pointer;
@@ -169,10 +171,24 @@
   stroke-width: var(--ofs-size-icon-line-fine);
 }
 
+.ofs-segment::before {
+  position: absolute;
+  z-index: -1;
+  height: var(--ofs-size-segment);
+  border-radius: var(--ofs-radius-sm);
+  margin: auto 0;
+  content: "";
+  inset: 0;
+  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
 .ofs-segment[aria-pressed="true"] {
+  color: var(--ofs-ink-900);
+}
+
+.ofs-segment[aria-pressed="true"]::before {
   background: var(--ofs-surface-card);
   box-shadow: var(--ofs-shadow-segment);
-  color: var(--ofs-ink-900);
 }
 
 .ofs-segment:not([aria-disabled="true"], [aria-pressed="true"]):is(
