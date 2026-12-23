@@ -38,6 +38,7 @@ import { LINK_LIST_STATES } from "../kit/link-list.bench.tsx";
 import { LIST_BAR_STATES } from "../kit/list-bar.bench.tsx";
 import { LONG_ROWS_STATES } from "../kit/long-rows.bench.tsx";
 import { MENU_STATES } from "../kit/menu.bench.tsx";
+import { METRICS_PARTS_STATES } from "../kit/metrics-parts.bench.tsx";
 import { NAV_STATES } from "../kit/nav.bench.tsx";
 import { DIALOG_STATES, POPOVER_STATES } from "../kit/overlay.bench.tsx";
 import { PILL_STATES } from "../kit/pill.bench.tsx";
@@ -144,6 +145,13 @@ export const SECTIONS: readonly BenchSection[] = [
     id: "measure-parts",
     title: "Parts of Scorers and Benchmarks",
     states: MEASURE_PARTS_STATES,
+  },
+  {
+    id: "metrics-parts",
+    title: "Metric parts",
+    states: METRICS_PARTS_STATES,
+    // Cards of a page: none of them stands in a card.
+    on: ["window"],
   },
   { id: "composer", title: "Composer", states: COMPOSER_STATES },
   // Not a component: views as data, each drawn from its file.

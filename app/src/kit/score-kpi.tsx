@@ -4,10 +4,10 @@
  * what it is counted over. One that nothing counts yet is a dash, off, at its place.
  */
 import { Icon } from "./icon.tsx";
-import "./kpi.css";
+import "./score-kpi.css";
 import { Tooltip } from "./tooltip.tsx";
 
-export function Kpi(props: {
+export function ScoreKpi(props: {
   readonly label: string;
   /** What the number means, behind the "i" beside its name. */
   readonly info?: string;
@@ -26,20 +26,20 @@ export function Kpi(props: {
   const absent = notBuilt ? "not built yet" : "not recorded";
   return (
     <div
-      className="ofs-kpi"
+      className="ofs-score-kpi"
       role="group"
       aria-label={label}
       aria-disabled={notBuilt || undefined}
       data-off={notBuilt || undefined}
       data-small={small || undefined}
     >
-      <span className="ofs-kpi-label">
-        <span className="ofs-kpi-name">{label}</span>
+      <span className="ofs-score-kpi-label">
+        <span className="ofs-score-kpi-name">{label}</span>
         {info !== undefined && (
           <Tooltip text={info}>
             <button
               type="button"
-              className="ofs-kpi-info"
+              className="ofs-score-kpi-info"
               aria-label={`About ${label}: ${info}`}
             >
               <Icon name="info" />
@@ -48,7 +48,7 @@ export function Kpi(props: {
         )}
       </span>
       <span
-        className="ofs-kpi-value"
+        className="ofs-score-kpi-value"
         title={notBuilt ? "Not built yet" : undefined}
       >
         {value === null ? (
@@ -60,11 +60,11 @@ export function Kpi(props: {
           value
         )}
         {value !== null && unit !== undefined && (
-          <span className="ofs-kpi-unit">{unit}</span>
+          <span className="ofs-score-kpi-unit">{unit}</span>
         )}
       </span>
       {note !== undefined && (
-        <span className="ofs-kpi-note" title={note}>
+        <span className="ofs-score-kpi-note" title={note}>
           {note}
         </span>
       )}

@@ -2,6 +2,7 @@
 import { TASK_ID_PATTERN } from "../../exec/ids.js";
 import type { Store } from "../../exec/store.js";
 import { parseSince, type Pattern } from "../../improve/patterns.js";
+import { findProposal } from "../../improve/find.js";
 import {
   improveReport,
   listProposals,
@@ -141,9 +142,7 @@ function proposalWhere(r: ProposalRecord): string[] {
       `  branch ${r.git.branch} in ${r.git.repository} (commit ${r.git.commit?.slice(0, 12) ?? "?"})`,
     );
     out.push(`  worktree: ${r.git.worktree}`);
-    out.push(
-      `  read the diff: git -C ${r.git.repository} diff ${r.git.base.slice(0, 12)}..${r.git.branch}`,
-    );
+    out.push(`  read the diff: ofs improve diff ${r.id}`);
   }
   if (r.patch) {
     out.push(`  the factory is not in git: patch ${r.patch.file}`);
@@ -332,6 +331,19 @@ export function improveListAction(
   });
 }
 
+/**
+ * The one registered factory that has the proposal, so `dismiss` works from any folder; undefined
+ * when none or two have it, and the factory of the current folder is asked as before.
+ */
+function factoryOf(id: string, env: NodeJS.ProcessEnv): string | undefined {
+  try {
+    return findProposal(id, env).entry.id;
+  } catch (error) {
+    if (error instanceof ImproveError) return undefined;
+    throw error;
+  }
+}
+
 /** `ofs improve dismiss <proposal-id>`: a person stops counting a proposal's signals. */
 export function improveDismissAction(
   context: CliContext,
@@ -346,7 +358,8 @@ export function improveDismissAction(
       "dismiss a factory proposal",
     );
     const request: DismissRequest = {};
-    if (opts.factory !== undefined) request.factory = opts.factory;
+    const factory = opts.factory ?? factoryOf(id, runtime.env);
+    if (factory !== undefined) request.factory = factory;
     if (opts.reason !== undefined) request.reason = opts.reason;
     const record = await dismissImprovement(runtime, id, request, terminal);
     if (opts.json) json(io, record);

@@ -3,7 +3,7 @@
  * for them, written out as `sections.ts` writes the others. In a file of its own because that one
  * is as long as a file may be; `withMeasure` puts each where the workbench has it.
  */
-import { withImprovement } from "./sections-improvement.js";
+import { withPages as withMetrics } from "./metrics-sections.js";
 import type { DrawnSection } from "./sections.js";
 
 type Drawn = DrawnSection;
@@ -135,4 +135,4 @@ function withMeasure(sections: DrawnSection[]): DrawnSection[] {
  * file may be, so the pages are put together here and it calls this once.
  */
 export const withPages = (sections: DrawnSection[]): DrawnSection[] =>
-  withMeasure(withImprovement(sections));
+  withMeasure(withMetrics(sections));

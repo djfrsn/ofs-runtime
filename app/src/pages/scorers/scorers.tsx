@@ -9,7 +9,7 @@ import { Card } from "../../kit/card.tsx";
 import { FilterSign, OffFilter } from "../../kit/choices.tsx";
 import { Command } from "../../kit/command.tsx";
 import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
-import { Kpi } from "../../kit/kpi.tsx";
+import { ScoreKpi } from "../../kit/score-kpi.tsx";
 import { FootCard } from "../../kit/notice.tsx";
 import { Grid, Item, Row, Stack } from "../../kit/layout.tsx";
 import { CardNote, CardWords, LinkCard } from "../../kit/link-card.tsx";
@@ -95,7 +95,7 @@ function Totals({ data }: { readonly data: ScorersData }) {
     <Grid columns={narrow ? 2 : 4}>
       <Item>
         <Card>
-          <Kpi
+          <ScoreKpi
             label="Overall pass rate"
             info={`The share of all verdicts ${time} that passed, over every scorer.`}
             value={passRate === null ? null : percentWords(passRate)}
@@ -109,7 +109,7 @@ function Totals({ data }: { readonly data: ScorersData }) {
       </Item>
       <Item>
         <Card>
-          <Kpi
+          <ScoreKpi
             label="Tasks evaluated"
             info={`How many tasks any scorer scored: ${time}.`}
             value={scored === undefined ? null : scored.toLocaleString("en-US")}
@@ -123,7 +123,7 @@ function Totals({ data }: { readonly data: ScorersData }) {
       </Item>
       <Item>
         <Card>
-          <Kpi
+          <ScoreKpi
             label="Lowest pass rate"
             info="The scorer that passed the smallest share of what it scored."
             value={lowest === undefined ? null : percentWords(lowest.rate)}
@@ -137,7 +137,7 @@ function Totals({ data }: { readonly data: ScorersData }) {
       </Item>
       <Item>
         <Card>
-          <Kpi
+          <ScoreKpi
             label="Validated"
             info="A scorer is validated when its verdicts agree with a person's labels often enough."
             value={String(validated)}

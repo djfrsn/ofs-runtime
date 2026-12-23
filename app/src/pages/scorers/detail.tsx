@@ -8,7 +8,7 @@ import { Choices } from "../../kit/choices.tsx";
 import { Empty } from "../../kit/data-state.tsx";
 import { Fact, Facts } from "../../kit/facts.tsx";
 import { FileText } from "../../kit/file-text.tsx";
-import { Kpi } from "../../kit/kpi.tsx";
+import { ScoreKpi } from "../../kit/score-kpi.tsx";
 import { Panel } from "../../kit/panel.tsx";
 import { Grid, Item, Stack } from "../../kit/layout.tsx";
 import { Rows, type RowsColumn, type RowsRow } from "../../kit/rows.tsx";
@@ -69,7 +69,7 @@ function Numbers({ scorer }: { readonly scorer: ScorerData }) {
     <Grid columns={narrow ? 1 : 3}>
       <Item>
         <Card>
-          <Kpi
+          <ScoreKpi
             label="Pass rate"
             info="The share of this scorer's verdicts of the last 12 weeks that passed."
             value={
@@ -81,7 +81,7 @@ function Numbers({ scorer }: { readonly scorer: ScorerData }) {
       </Item>
       <Item>
         <Card>
-          <Kpi
+          <ScoreKpi
             label="All-time scorer cost"
             info="What the scorer's observer cost. Not counted yet."
             value={null}
@@ -92,7 +92,7 @@ function Numbers({ scorer }: { readonly scorer: ScorerData }) {
       </Item>
       <Item>
         <Card>
-          <Kpi
+          <ScoreKpi
             label="Agreement"
             info="How often the scorer chose the label a person chose for the same task."
             value={
@@ -217,7 +217,7 @@ function ValidationCard({ scorer }: { readonly scorer: ScorerData }) {
       <Grid columns={narrow ? 1 : 3}>
         {NOT_SPLIT.map(([label, why]) => (
           <Item key={label}>
-            <Kpi label={label} value={null} notBuilt small note={why} />
+            <ScoreKpi label={label} value={null} notBuilt small note={why} />
           </Item>
         ))}
       </Grid>

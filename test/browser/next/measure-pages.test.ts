@@ -247,7 +247,7 @@ it("under 900 wide the numbers stand two by two and the cards one under the othe
     await page.getByRole("group", { name: "Overall pass rate" }).waitFor();
     await settled(page);
     await page.screenshot({ path: join(SHOTS, "next-scorers-three-899.png") });
-    const stats = await boxesOf(page, "main .ofs-kpi");
+    const stats = await boxesOf(page, "main .ofs-score-kpi");
     expect(new Set(stats.map(({ x }) => Math.round(x))).size).toBe(2);
     const wider = await page.evaluate<number>(
       "document.documentElement.scrollWidth - document.documentElement.clientWidth",

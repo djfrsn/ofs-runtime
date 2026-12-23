@@ -1,12 +1,12 @@
 @import "./kit.css";
 
-.ofs-kpi {
+.ofs-score-kpi {
   display: grid;
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
 }
 
-.ofs-kpi-label {
+.ofs-score-kpi-label {
   display: flex;
   min-width: 0;
   align-items: center;
@@ -16,7 +16,7 @@
   line-height: var(--ofs-size-kpi-label-line);
 }
 
-.ofs-kpi-name {
+.ofs-score-kpi-name {
   overflow: hidden;
   min-width: 0;
   text-overflow: ellipsis;
@@ -24,7 +24,7 @@
 }
 
 /* What a hand hits is as large as any control; the room it takes in its line is the icon's. */
-.ofs-kpi-info {
+.ofs-score-kpi-info {
   display: inline-flex;
   width: var(--ofs-size-hit);
   height: var(--ofs-size-hit);
@@ -40,17 +40,17 @@
   cursor: pointer;
 }
 
-.ofs-kpi-info > .kit-icon {
+.ofs-score-kpi-info > .kit-icon {
   width: var(--ofs-size-info);
   height: var(--ofs-size-info);
 }
 
-.ofs-kpi-info:focus-visible {
+.ofs-score-kpi-info:focus-visible {
   outline: var(--ofs-focus-ring);
   outline-offset: var(--ofs-focus-offset);
 }
 
-.ofs-kpi-value {
+.ofs-score-kpi-value {
   display: flex;
   min-width: 0;
   align-items: baseline;
@@ -64,13 +64,13 @@
   white-space: nowrap;
 }
 
-.ofs-kpi-unit {
+.ofs-score-kpi-unit {
   color: var(--ofs-ink-quiet);
   font: var(--ofs-text-figure-unit);
   line-height: var(--ofs-size-kpi-value-line);
 }
 
-.ofs-kpi-note {
+.ofs-score-kpi-note {
   overflow: hidden;
   min-width: 0;
   margin-top: var(--ofs-space-1);
@@ -83,22 +83,23 @@
 }
 
 /* One of several in a card: the name, the number and its line stand closer. */
-.ofs-kpi[data-small] .ofs-kpi-note {
+.ofs-score-kpi[data-small] .ofs-score-kpi-note {
   margin-top: 0;
 }
 
-.ofs-kpi[data-small] .ofs-kpi-label {
+.ofs-score-kpi[data-small] .ofs-score-kpi-label {
   font: var(--ofs-text-note);
   line-height: var(--ofs-size-kpi-label-line);
 }
 
-.ofs-kpi[data-small] .ofs-kpi-value {
+.ofs-score-kpi[data-small] .ofs-score-kpi-value {
   margin-top: var(--ofs-size-under-gap);
   font: var(--ofs-text-rate);
   letter-spacing: 0;
   line-height: var(--ofs-size-kpi-small-line);
 }
 
-.ofs-kpi[data-off] :is(.ofs-kpi-label, .ofs-kpi-value, .ofs-kpi-note) {
+.ofs-score-kpi[data-off]
+  :is(.ofs-score-kpi-label, .ofs-score-kpi-value, .ofs-score-kpi-note) {
   color: var(--ofs-ink-disabled);
 }

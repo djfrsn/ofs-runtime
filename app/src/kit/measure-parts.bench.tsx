@@ -9,7 +9,7 @@ type Surface = Parameters<BenchState["draw"]>[0];
 import { Button } from "./button.tsx";
 import { Choices, FilterSign, OffFilter } from "./choices.tsx";
 import { FileText } from "./file-text.tsx";
-import { Kpi } from "./kpi.tsx";
+import { ScoreKpi } from "./score-kpi.tsx";
 import { Row, Stack } from "./layout.tsx";
 import { CardNote, CardWords, LinkCard } from "./link-card.tsx";
 import { MarkPill } from "./mark-pill.tsx";
@@ -42,11 +42,16 @@ const head = (title: string) => () => (
 
 const numbers = () => (
   <Row>
-    <Kpi label="Pass rate" info="Of the last 12 weeks" value="84" unit="%" />
-    <Kpi label="Tasks scored" value="313" note="in 12 weeks" />
-    <Kpi label="Agreement" value={null} note="No agreement record yet" />
-    <Kpi label="All-time cost" value={null} notBuilt />
-    <Kpi label="Kappa" value="0.71" small />
+    <ScoreKpi
+      label="Pass rate"
+      info="Of the last 12 weeks"
+      value="84"
+      unit="%"
+    />
+    <ScoreKpi label="Tasks scored" value="313" note="in 12 weeks" />
+    <ScoreKpi label="Agreement" value={null} note="No agreement record yet" />
+    <ScoreKpi label="All-time cost" value={null} notBuilt />
+    <ScoreKpi label="Kappa" value="0.71" small />
   </Row>
 );
 

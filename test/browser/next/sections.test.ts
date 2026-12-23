@@ -133,6 +133,7 @@ const LIVE = new Set([
   "filter",
   "heatmap",
   "key-value",
+  "metrics-parts",
   "pill",
   "scatter",
   "stat",

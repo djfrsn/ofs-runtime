@@ -21,15 +21,7 @@ import { WithAside } from "../../kit/with-aside.tsx";
 import { pageAddress, taskAddress } from "../../shell/address.ts";
 import { useServices } from "../../shell/services.ts";
 import { type ProposalData, proposalQuery } from "./reads.ts";
-import {
-  evidenceText,
-  inRecord,
-  inRepository,
-  nameOf,
-  namesPath,
-  stateOf,
-  titleOf,
-} from "./words.ts";
+import { evidenceText, nameOf, namesPath, stateOf, titleOf } from "./words.ts";
 
 /** Who started it, as the record says: a person at a terminal, or something that is not one. */
 function startedBy({ by, channel, interactive }: ProposalData): string {
@@ -153,7 +145,7 @@ function Signals(props: {
 }
 
 function Diff({ data }: { readonly data: ProposalData }) {
-  const { diff, diffCommand, diffIn } = data;
+  const { diff, diffCommand } = data;
   if (diff !== undefined)
     return (
       <Section title="Diff" look="rows">
@@ -163,13 +155,10 @@ function Diff({ data }: { readonly data: ProposalData }) {
       </Section>
     );
   if (diffCommand === undefined || namesPath(diffCommand)) return null;
-  const place = diffIn === "record" ? inRecord(data) : inRepository(diffIn);
   return (
     <Section title="Diff" look="rows">
       <Words>
-        <Text
-          text={`The record holds no diff. Read it in your terminal${place}:`}
-        />
+        <Text text="Prints the change in your terminal, from any folder." />
         <Command command={diffCommand} />
       </Words>
     </Section>
@@ -185,9 +174,7 @@ function Bench({ data }: { readonly data: ProposalData }) {
     <Section title="Compare on the benchmark" look="rows">
       <Words>
         {commands.length > 0 && (
-          <Text
-            text={`These compare the factory as it is with the proposed one. They run agents and spend allowance, so they are yours to start${inRecord(data)}:`}
-          />
+          <Text text="Runs the benchmark on the factory as it is and as proposed. It runs agents and spends allowance." />
         )}
         {commands.map((command) => (
           <Command key={command} command={command} />
@@ -207,14 +194,16 @@ const READ_ONLY = (
 
 /** Taking the change: the runtime merges nothing, so it is the reader's own git. */
 function Approve({ data }: { readonly data: ProposalData }) {
-  const { where } = data.proposal;
+  const { where, id } = data.proposal;
   if (where.kind !== "branch")
     return (
-      <Text text="Its change is a patch file in the folder of the proposal's record. The runtime merges nothing: apply it to the factory's files by hand." />
+      <Text
+        text={`The runtime merges nothing. Its change is a patch, which ofs improve diff ${id} prints: apply it to the factory's files by hand, then dismiss the proposal.`}
+      />
     );
   return (
     <Text
-      text={`The runtime merges nothing. Read the diff, then merge branch ${where.branch} with git, in the repository's folder. Once its commit is in the current branch, this page says Merged; after a squash or a rebase, dismiss the proposal.`}
+      text={`The runtime merges nothing. Read the change with ofs improve diff ${id}, then merge branch ${where.branch} with git. Once its commit is in the current branch, this page says Merged; after a squash or a rebase, dismiss the proposal.`}
     />
   );
 }

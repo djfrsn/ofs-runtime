@@ -37,5 +37,5 @@ export function boxesOf(page: Page, selector: string): Promise<Box[]> {
 export const boxes = (page: Page) =>
   boxesOf(
     page,
-    "main section, main .ofs-kpi, main .ofs-trend, main .ofs-trend-plot, main .ofs-link-card, main .ofs-run-card, main .ofs-scatter, main table, main tr, main [role=tablist], main h1, main h2",
+    "main section, main .ofs-score-kpi, main .ofs-trend, main .ofs-trend-plot, main .ofs-link-card, main .ofs-run-card, main .ofs-scatter, main table, main tr, main [role=tablist], main h1, main h2",
   );
