@@ -1,7 +1,8 @@
 /**
  * The last step (board Wiz4): whether this machine can run the factory now, check by check, and
  * the way to a first task. A person starts the runner here, with the frame's own button; its
- * command is shown beside it. The model choice and the Improvement switch of the design are not built, and are drawn off.
+ * command is shown beside it. The model choice and the Improvement switch of the design are not
+ * built, and are drawn off.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { overviewQuery } from "../data/reads.ts";
@@ -14,6 +15,7 @@ import {
   WizardNote,
   WizardSwitchOff,
   WizardUnder,
+  WizardUnderAct,
 } from "../kit/wizard-parts.tsx";
 import {
   Wizard,
@@ -195,9 +197,9 @@ export function Ready(props: {
             <WizardUnder>
               <WizardHint text="The runner is the process that runs tasks. Start it here, or in your terminal:" />
               <Command command="ofs start" look="quiet" />
-              <div>
+              <WizardUnderAct>
                 <StartRunner look="secondary" size="small" />
-              </div>
+              </WizardUnderAct>
             </WizardUnder>
           )}
         </WizardBox>

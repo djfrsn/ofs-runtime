@@ -230,6 +230,27 @@ test("a person starts the runner from the last step, and the step then says it r
   expect(screen.queryByRole("button", { name: "Start runner" })).toBeNull();
 });
 
+test("a start the server refuses is said, and the step stays as it was", async () => {
+  const server = await open("runner-refused");
+  fireEvent.click(button("Start runner"));
+  await pass(3000);
+  expect(server.sent).toEqual([["/api/act/runner/start", {}]]);
+  expect(document.body.textContent).toContain(
+    "Another runner holds this machine. In your terminal: ofs status",
+  );
+  expect(title()).toBe("Ready to run");
+});
+
+test("a delegate gets the runner's command, and its click sends nothing", async () => {
+  const server = await open("ready-delegate");
+  fireEvent.click(button("Start runner"));
+  await pass();
+  expect(document.body.textContent).toContain(
+    "acts as the delegate night-shift, and starting and stopping the runner are a person's commands.",
+  );
+  expect(server.sent).toEqual([]);
+});
+
 test("everything a factory lacks is a check that needs attention", async () => {
   await open("much-to-fix");
   const checks = screen.getByRole("list", { name: "Checks of this machine" });

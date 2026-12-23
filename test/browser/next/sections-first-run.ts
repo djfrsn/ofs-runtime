@@ -26,6 +26,8 @@ export const SECTIONS: DrawnSection[] = [
       "Not ready",
       "Much to fix",
       "Ready, no runner",
+      "Ready, no runner, as a delegate",
+      "Ready, and the runner's start is refused",
       "Ready, runner alive",
       "Loading",
       "Unavailable",

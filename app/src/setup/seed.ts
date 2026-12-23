@@ -205,6 +205,8 @@ export interface SetupState {
   /** What registering answers: the factory, or a refusal with its status. */
   readonly register?: Registered | { status: number; says: SetupRefused };
   readonly checkout?: { status: number; says: SetupRefused };
+  /** What starting the runner answers when the server refuses it. */
+  readonly runner?: { status: number; says: SetupRefused };
   readonly server?: "not yet" | "no";
 }
 
@@ -298,6 +300,30 @@ export const STATES: ReadonlyMap<string, SetupState> = new Map([
   ["not-ready", { name: "Not ready", at: READY, factory: lacks(WEB) }],
   ["much-to-fix", { name: "Much to fix", at: READY, factory: INVALID }],
   ["ready", { name: "Ready, no runner", at: READY, factory: lacks() }],
+  [
+    "ready-delegate",
+    {
+      name: "Ready, no runner, as a delegate",
+      at: READY,
+      factory: lacks(),
+      session: DELEGATE,
+    },
+  ],
+  [
+    "runner-refused",
+    {
+      name: "Ready, and the runner's start is refused",
+      at: READY,
+      factory: lacks(),
+      runner: {
+        status: 409,
+        says: {
+          error: "Another runner holds this machine.",
+          command: "ofs status",
+        },
+      },
+    },
+  ],
   [
     "running",
     {
@@ -407,6 +433,8 @@ export function seededSetup(id: string): SeededSetup | undefined {
   const send: Send = async (path, _token, body) => {
     sent.push([path, body]);
     if (path === `${RUNNER_ACT_PATH}/start`) {
+      if (state.runner !== undefined)
+        return json(state.runner.says, state.runner.status);
       machine = RUNNING;
       return json({ act: "start", outcome: "started", pid: 4821 });
     }

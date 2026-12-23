@@ -247,6 +247,10 @@
   padding: 0 var(--ofs-space-4) var(--ofs-space-4);
 }
 
+.kit-wparts-under-act {
+  margin: var(--ofs-space-2) 0 0;
+}
+
 .kit-wparts-note {
   display: block;
   padding: var(--ofs-pad-wparts-note);

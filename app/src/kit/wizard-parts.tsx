@@ -166,6 +166,11 @@ export const WizardUnder = (props: { readonly children: ReactNode }) => (
   <div className="kit-wparts-under">{props.children}</div>
 );
 
+/** A button under the rows of a card, apart from what stands over it. */
+export const WizardUnderAct = (props: { readonly children: ReactNode }) => (
+  <div className="kit-wparts-under-act">{props.children}</div>
+);
+
 export const WizardNote = (props: { readonly text: string }) => (
   <span className="kit-wparts-note">{props.text}</span>
 );
