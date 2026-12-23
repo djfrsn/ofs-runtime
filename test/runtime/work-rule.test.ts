@@ -53,6 +53,14 @@ describe("who goes next in the work pool", () => {
     );
   });
 
+  it("grants nothing beside a holder of `all` when the pool grew under it", () => {
+    // Found by the model check: all of a pool of 1, the size becomes 2, a second command asks.
+    const whole: Entry = { ...holder("a", 1), weight: "all" };
+    expect(grantFor("b", [whole, waiter("b", 1)], rule)).toBeUndefined();
+    const over: Entry = { ...holder("a", 1), weight: 5 };
+    expect(grantFor("b", [over, waiter("b", 1)], rule)).toBe(1);
+  });
+
   it("lets a small command pass a large one that does not fit yet", () => {
     const entries = [holder("h", 6), waiter("big", "all"), waiter("small", 1)];
     expect(grantFor("small", entries, rule)).toBe(1);
