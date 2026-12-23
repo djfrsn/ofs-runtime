@@ -5,6 +5,7 @@ import { Command } from "../kit/command.tsx";
 import { Popover } from "../kit/overlay.tsx";
 import { StateMark } from "../kit/state-mark.tsx";
 import { Text } from "../kit/text.tsx";
+import type { Crumb } from "../pages/registry.ts";
 import "./top-bar.css";
 
 /** What the server last said of the runner. */
@@ -97,6 +98,8 @@ export function TopBar(props: {
   readonly factory: string | undefined;
   /** The name of the page. */
   readonly page: string;
+  /** The steps after the factory's, where the page has places of its own, in place of its name. */
+  readonly crumbs?: readonly Crumb[];
   readonly data: OverviewData | undefined;
   /** The server did not answer the last time it was asked. */
   readonly failed: boolean;
@@ -105,7 +108,9 @@ export function TopBar(props: {
   /** Whether the page hears of changes; undefined while it still connects. */
   readonly live: LiveState | undefined;
 }) {
-  const { factory, page, data, failed, version, live } = props;
+  const { factory, data, failed, version, live } = props;
+  const { crumbs = [] } = props;
+  const steps = crumbs.length > 0 ? crumbs : [{ label: props.page }];
   return (
     <header className="shell-top">
       <nav aria-label="Where you are" className="shell-where">
@@ -115,9 +120,16 @@ export function TopBar(props: {
               {factory}
             </li>
           )}
-          <li className="shell-crumb" aria-current="page" title={page}>
-            {page}
-          </li>
+          {steps.map(({ label, to }, at) => (
+            <li
+              key={label}
+              className="shell-crumb"
+              aria-current={at === steps.length - 1 ? "page" : undefined}
+              title={label}
+            >
+              {to === undefined ? label : <a href={to}>{label}</a>}
+            </li>
+          ))}
         </ol>
       </nav>
       <NotLive live={live} />

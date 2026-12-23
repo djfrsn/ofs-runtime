@@ -22,7 +22,7 @@ import { useOpenGroup } from "./groups.ts";
 import { useKnown } from "./known.ts";
 import { LiveProvider } from "./live-words.tsx";
 import { itemOf } from "./navigation.ts";
-import { PageArea, titleOf } from "./page.tsx";
+import { PageArea, placed, titleOf, useCrumbs } from "./page.tsx";
 import { useRail } from "./rail.ts";
 import {
   followInside,
@@ -99,11 +99,13 @@ function Frame({ pages }: { readonly pages: readonly PageEntry[] }) {
   const { addresses, openStorage, openSession } = useServices();
   const address = useSyncExternalStore(addresses.follow, addresses.current);
   const place = readAddress(address);
-  const { data, failed, factory, all, groups, frame, viewed, shown } =
+  const { data, failed, factory, all, groups, frame, viewed, ...known } =
     useKnown(place);
+  const shown = placed(known.shown, pages, all[0]?.id);
   const [rail, turnRail] = useRail(openStorage);
   const area = useRef<HTMLElement>(null);
   const title = titleOf(shown);
+  const crumbs = useCrumbs(shown, pages);
   const home = factory?.id ?? all[0]?.id;
   const [opened, turnGroup] = useOpenGroup(openSession, viewed?.id, home);
 
@@ -140,6 +142,7 @@ function Frame({ pages }: { readonly pages: readonly PageEntry[] }) {
       <TopBar
         factory={viewed?.name}
         page={title}
+        crumbs={crumbs}
         data={data}
         failed={failed}
         version={frame?.version}

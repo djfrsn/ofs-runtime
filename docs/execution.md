@@ -1272,6 +1272,7 @@ x-ofs:
     run: node inbox/list.mjs   # required
     timeoutSeconds: 60         # default 120
     maxItems: 10               # default 20
+    # claim: node inbox/claim.mjs   # optional: "Work sources and the claim" below
 ---
 An issue of the tracker is labelled ready. Make the change it asks for.
 ```
@@ -1347,8 +1348,9 @@ trigger started records `trigger: { automation, key }` on its `task.created`
 goes into the factory's **poll log**, a table of the state store beside the event log
 (`trigger_polls`; a record is never changed), with its automation, its start time, `result`
 (`ok` or `failed`), the `reason` of a failed one, its `exitCode`, how many `items` it listed, how
-many were `new`, the tasks it `started` with their keys, the keys it `held`, and the items it
-`refused` with their reasons. The poll log holds no state of a task and nothing is rebuilt from
+many were `new`, the tasks it `started` with their keys, the keys it `held`, the items it
+`refused` with their reasons, and for a trigger with a claim the items it `skipped` because
+another runtime holds them ([below](#work-sources-and-the-claim)). The poll log holds no state of a task and nothing is rebuilt from
 it; a store written by an earlier version has none, and reads as one without polls.
 
 **How long a poll's record is kept.** A poll's record is working data
@@ -1376,6 +1378,98 @@ read-only and never poll. The next due time they give is the one the scheduler a
 the first time of the schedule after the later of the last poll and when the trigger was armed
 (now, for a trigger `ofs start` has not seen yet). It holds only while an `ofs start` process
 runs; without one they say the triggers are not being polled, and give no due time.
+
+## Work sources and the claim
+
+A **work source** is where the items a poll trigger starts tasks for come from: the issues of a
+tracker, the pull requests of a forge. The runtime knows no tracker and no forge. A source is
+commands of the factory's own files, each run like the poll's `run` and answering in JSON on
+standard output, so a second kind of source is another set of scripts and no change of the
+runtime ([`examples/claim-factory`](../examples/claim-factory) holds the one for GitHub issues):
+
+| What a source does | How |
+| --- | --- |
+| It **lists** its items | `x-ofs.poll.run` ([above](#poll-triggers)): `key`, `request`, `ticket`, `criteria`. An item's `ticket` is its task's ticket, and the request carries the item's link |
+| It **claims** one item for one runtime | `x-ofs.poll.claim`, below. Optional |
+| What came of the task is **written back** | Not by the runtime yet. The task's pull request names the item, and the claim names the task's branch |
+
+**Why a claim.** Several people may each run a runtime on their own machine against one
+repository ([`design/direction.md`](design/direction.md)). "A key starts a task once" is read
+from one machine's event log, so two runtimes that poll the same issues each start every one of
+them. With a claim, a runtime first writes into the source that the item is its own, where the
+other runtimes read it, and only the one the source names as the holder starts a task.
+
+```yaml
+x-ofs:
+  poll:
+    run: node source/list.mjs
+    claim: node source/claim.mjs   # optional; without it nothing is claimed
+```
+
+**Off unless a factory turns it on.** A trigger without `claim` is polled exactly as before: no
+claim command runs, no variable is added to the list command, the task's branch and its record
+are what they were. A claim writes into a tracker other people read, with nobody at the
+keyboard; the line in the factory's files is where a person said so.
+
+**The claim command** runs once for each new item, in the poll that would start it, after
+`maxItems` is counted and before the task is created. It runs in the folder and on the commit
+the poll's `run` ran in, with the same timeout and the cleaned command environment, plus:
+
+| Variable | Value |
+| --- | --- |
+| `OFS_CLAIMANT` | Who claims: `<name>/<word>`. The name is the person's on this machine, as the events record it (`OFS_ACTOR`, else `actor.name` of the machine config, else the operating system's user name). The word (`r-k3m9qa`) is made once and kept with the factory's state: it tells two runtimes of one name, or of one account, apart. The list command of a trigger with a claim is given this variable too |
+| `OFS_ITEM_KEY` | The item's `key` |
+| `OFS_ITEM_TICKET` | The item's `ticket` |
+| `OFS_ITEM_BRANCH` | The branch the item's task will be on: `ofs/<ticket>` |
+
+It prints one JSON object: `{"claimed": true}` when the item is this claimant's, or
+`{"claimed": false, "by": "<who holds it>", "since": "<since when>"}` (`since` is optional)
+when another holds it. Its output is data and never an instruction. The command must answer the
+claimant that already holds the item with `claimed` again, and write nothing then: a claim is
+asked for at every poll until the item's task exists.
+
+| What the claim says | What the runtime does |
+| --- | --- |
+| `claimed: true` | Creates the task. Its `task.created` records the claimant (`trigger.claimant`) and its branch is `ofs/<ticket>`; `ofs show` prints `claimed as <claimant>` |
+| `claimed: false` | Starts nothing. The poll's record lists the item under `skipped` with `by` and `since`, `ofs start` prints `skipped issue-3 (claimed by … since …)`, and `ofs triggers <automation>` shows it. The item is not marked seen: it is asked for again at the next poll, and starts here once the claim is gone |
+| A non-zero exit, a timeout, an answer that is not one such object | Starts nothing; the item is logged as refused with the reason (`the claim command exited with code 3`) and asked for again at the next poll |
+| The item has no `ticket`, or one that is no ticket key | Refused before the claim command runs, so nothing is written into the source |
+| `claimed: true`, and the factory then refuses the item (no `criteria` where it requires them) | Logged as refused, as without a claim. The claim stands: the item is this runtime's to start once the item is corrected |
+
+A skipped item has no task, so it is in no task's events: the poll log is where it is recorded.
+
+**What a claim guarantees is the source's to say.** The runtime starts a task for whatever the
+command answers `claimed: true` to. Whether two runtimes can both be told that depends on what
+the tracker can do; the claim on GitHub issues cannot rule it out
+([`examples/claim-factory/README.md`](../examples/claim-factory/README.md)). So there is a
+second guard that needs nothing of the tracker:
+
+**One branch per item.** A task started under a claim is on `ofs/<ticket>`, with no task id in
+the name, so every runtime that starts a task for the item pushes the same ref. The delivery
+never forces a push ([`delivery.md`](delivery.md#the-push)): the first runtime's push creates the
+branch, and the second one's is refused as not fast-forward (`remote-moved`), so one item never
+has two pull requests. This guard acts at the delivery: the second runtime's work is lost, not
+prevented. A push of the *same* commit by two runtimes is not refused by any forge, which is why
+the branch is not pushed when the task starts.
+
+**When a claim ends.** The runtime never removes a claim and never takes one over:
+
+- A runtime that claimed an item and stopped before the task was created still holds the claim
+  when it runs again, and starts the task then, once.
+- A claim stands while its task runs, waits at a gate for days, or has failed and waits for
+  `ofs retry`: none of these can be told from a dead runtime by another machine, so none is
+  treated as one.
+- A claim whose runtime never comes back is removed **by a person, in the tracker** (for GitHub
+  issues: delete the claim comment). The item then goes through the same claim as any new one,
+  and exactly one of the runtimes polling it starts it. `since` in the skipped line is what tells
+  a person a claim is old.
+- If the runtime that is gone had already pushed `ofs/<ticket>`, the person deletes or renames
+  that branch on the remote too. Left there, it refuses the next holder's delivery
+  (`remote-moved`), every time: that is the second guard doing its work on a claim that was
+  released by hand.
+
+A claim taken over by a timer is not built: it would need a sign of life every runtime writes
+into the tracker, and it would start a second task for work whose owner was only waiting.
 
 ## Crashes, leases and errors
 

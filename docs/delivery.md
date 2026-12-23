@@ -230,7 +230,9 @@ declares for it and whether that source answers, and prints no token
 - **The branch name** comes from the task's log (`workspace.prepared`), never from a file an agent
   can write (decision 235) and never rebuilt from the task id. A task that carries a **ticket key**
   is on `ofs/<key>-<task id>`, so the branch and the pull request on it say which slice of the plan
-  arrived; a task without one is on `ofs/<task id>`. The name is chosen **when the task is
+  arrived; a task without one is on `ofs/<task id>`. A task a poll started for an item it
+  **claimed** is on `ofs/<key>`, the same name on every machine, so a second runtime's push for
+  the same item is refused ([`execution.md`](execution.md#work-sources-and-the-claim)). The name is chosen **when the task is
   created** and written into its `task.created`, so a task whose `task.created` holds no branch name
   — one created by any version before the one that ships this, the published 0.2.5 included — is on
   `ofs/<task id>` however long after the change it is first run, and a task whose workspace already
