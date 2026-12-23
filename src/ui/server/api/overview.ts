@@ -38,7 +38,10 @@ import type { FactoryIndex } from "../index-cache.js";
 import type { Route } from "../routes.js";
 
 /** How a task was started, as its `task.created` says; undefined for a task without that event. */
-function startOf({ createdAt, trigger }: TaskFacts): TaskStartView | undefined {
+export function startOf({
+  createdAt,
+  trigger,
+}: TaskFacts): TaskStartView | undefined {
   if (createdAt === undefined) return undefined;
   return trigger === undefined
     ? { kind: "manual" }

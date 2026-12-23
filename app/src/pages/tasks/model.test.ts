@@ -1,0 +1,337 @@
+/** The rules of the list, each alone: the tab of a task, what its row says, what the filters leave. */
+import { expect, test } from "vitest";
+import { madeUpCost, madeUpId } from "../../data/made-up.ts";
+import { type Filters, NO_FILTERS } from "./filters.ts";
+import {
+  automationsOf,
+  costOf,
+  countsOf,
+  listOf,
+  rowsFor,
+  tabOf,
+  triggerOf,
+} from "./model.ts";
+import { readTasks, type TaskData, tasksPath } from "./reads.ts";
+import { FIELDS_ABSENT, ONE_OF_EACH, RUNNER_STOPPED } from "./seed.ts";
+
+const FACTORY = madeUpId("storefront", 0);
+
+const dataOf = (answers: ReadonlyMap<string, unknown>) =>
+  readTasks(answers.get(tasksPath(FACTORY)));
+
+const EACH = dataOf(ONE_OF_EACH);
+const list = listOf(EACH, FACTORY);
+const rowOf = (id: string, from = list) => {
+  const found = from.find(({ task }) => task.id === id);
+  if (found === undefined) throw new Error(`no task ${id}`);
+  return found.row;
+};
+const shown = (filters: Partial<Filters>) =>
+  rowsFor(list, { ...NO_FILTERS, ...filters }).map(({ text }) => text);
+
+const task = (other: Partial<TaskData>): TaskData => ({
+  id: "t-1",
+  title: "Made up",
+  status: "running",
+  createdAt: "2026-01-15T10:00:00.000Z",
+  cost: madeUpCost(1),
+  rework: 0,
+  ...other,
+});
+const HOLD = { kind: "factory-changed", message: "changed" };
+
+test("a task is under the tab of its state, and one that waits to run again is under way", () => {
+  expect(tabOf(task({ status: "waiting_gate" }))).toBe("waiting_gate");
+  expect(tabOf(task({ status: "running" }))).toBe("running");
+  expect(tabOf(task({ status: "waiting_retry" }))).toBe("running");
+  expect(tabOf(task({ status: "queued" }))).toBe("queued");
+  expect(tabOf(task({ status: "completed" }))).toBe("completed");
+  expect(tabOf(task({ status: "failed" }))).toBe("failed");
+  expect(tabOf(task({ status: "cancelled" }))).toBe("cancelled");
+});
+
+test("a held task is under Held whatever else it is, until it has ended", () => {
+  expect(tabOf(task({ status: "waiting_gate", holds: [HOLD] }))).toBe("held");
+  expect(tabOf(task({ status: "queued", holds: [HOLD] }))).toBe("held");
+  expect(tabOf(task({ status: "failed", holds: [HOLD] }))).toBe("failed");
+  expect(tabOf(task({ holds: [] }))).toBe("running");
+});
+
+test("a status the page does not know is under no tab, and its row says the status", () => {
+  const data = { ...EACH, tasks: [task({ status: "paused", stage: "spec" })] };
+  const [one] = listOf(data, FACTORY);
+  expect(one?.tab).toBeUndefined();
+  expect(one?.row).toMatchObject({
+    mark: "ended",
+    state: "paused",
+    pill: { word: "paused", detail: "A state this page does not know" },
+    place: "spec",
+  });
+  expect(rowsFor([...list, ...(one ? [one] : [])], NO_FILTERS)).toHaveLength(
+    list.length + 1,
+  );
+});
+
+test("every task is counted under one tab, so the counts add up to the list", () => {
+  const counts = countsOf(list);
+  expect(counts).toEqual({
+    waiting_gate: 1,
+    running: 4,
+    queued: 1,
+    held: 1,
+    completed: 1,
+    failed: 2,
+    cancelled: 1,
+  });
+  expect(Object.values(counts).reduce((sum, one) => sum + one, 0)).toBe(
+    list.length,
+  );
+});
+
+test("a cost is a lower bound, an estimate or a dash, and never $0.00", () => {
+  expect(costOf(madeUpCost(0.71))).toEqual({
+    text: "$0.71",
+    detail: "As the agents reported it",
+  });
+  expect(costOf(madeUpCost(0.38, { notReported: 2 }))).toEqual({
+    text: "≥ $0.38",
+    detail: "A lower bound: 2 turns reported no cost",
+  });
+  expect(costOf(madeUpCost(0.38, { notReported: 1 })).detail).toBe(
+    "A lower bound: 1 turn reported no cost",
+  );
+  expect(
+    costOf({
+      usd: null,
+      estimatedUsd: 1.5,
+      reported: 0,
+      estimated: 2,
+      notReported: 0,
+    }),
+  ).toEqual({
+    text: "~ $1.50",
+    detail: "Estimated by the runtime: no turn reported a cost",
+  });
+  expect(costOf(madeUpCost(null, { notReported: 3 }))).toEqual({
+    text: "—",
+    detail: "Not reported: 3 turns reported no cost",
+  });
+  expect(
+    costOf({
+      usd: null,
+      estimatedUsd: null,
+      reported: 0,
+      estimated: 0,
+      notReported: 0,
+    }),
+  ).toEqual({ text: "—", detail: "No agent has taken a turn" });
+});
+
+test("a row is named by the task's name, links to the task and says how it was started", () => {
+  expect(rowOf("t-gate")).toMatchObject({
+    id: "t-gate",
+    to: { kind: "inside", path: `/${FACTORY}/tasks/t-gate` },
+    text: "checkout-limits",
+    title: "checkout-limits · X-checkout · t-gate",
+    mark: "waiting",
+    state: "Waiting on you",
+    pill: { state: "warn", word: "Waiting on you" },
+    place: "scoping",
+    start: { text: "Manual", detail: "Started by hand" },
+    cost: { text: "≥ $0.38" },
+  });
+  expect(rowOf("t-run").start).toEqual({
+    text: "issues",
+    detail: "Started by the poll trigger issues for 412",
+  });
+  expect(rowOf("t-run").pill).toBeUndefined();
+  expect(rowOf("t-review").back).toEqual({
+    count: 2,
+    detail: EACH.definitions.rework,
+  });
+  expect(rowOf("t-run").back).toBeUndefined();
+});
+
+test("a row without a name has the key, then the first line of the request, then the id", () => {
+  const names = (other: Partial<TaskData>) =>
+    listOf({ ...EACH, tasks: [task(other)] }, FACTORY)[0]?.row;
+  expect(names({ ticket: "X-key" })).toMatchObject({
+    text: "X-key",
+    title: "X-key · t-1",
+  });
+  expect(names({})).toMatchObject({ text: "Made up", title: "Made up · t-1" });
+  expect(names({ title: "" })).toMatchObject({ text: "t-1", title: "t-1" });
+});
+
+test("each state has its mark and its words", () => {
+  expect(rowOf("t-held")).toMatchObject({
+    mark: "held",
+    pill: {
+      state: "held",
+      word: "Held",
+      detail: "The factory's files changed since it started",
+    },
+    place: "spec",
+  });
+  expect(rowOf("t-retry")).toMatchObject({
+    mark: "running",
+    pill: { state: "none", word: "Waiting to run again" },
+    place: "wait-for-ci",
+  });
+  expect(rowOf("t-retry").pill?.detail).toMatch(
+    /^Its stage's command runs again at /,
+  );
+  expect(rowOf("t-queued")).toMatchObject({
+    mark: "queued",
+    pill: { word: "Queued" },
+    cost: { text: "—" },
+  });
+  expect(rowOf("t-queued").place).toBeUndefined();
+  expect(rowOf("t-done")).toMatchObject({ mark: "done", state: "Complete" });
+  expect(rowOf("t-done").pill).toBeUndefined();
+  expect(rowOf("t-failed")).toMatchObject({
+    mark: "failed",
+    pill: {
+      state: "fail",
+      word: "Failed at security-check",
+      detail: "the check unit-tests failed 3 times",
+    },
+  });
+  expect(rowOf("t-cancelled")).toMatchObject({
+    mark: "ended",
+    pill: { word: "Cancelled" },
+  });
+});
+
+test("a hold that is not about the factory's files says what the server says", () => {
+  const held = task({ holds: [HOLD, { kind: "other", message: "wait" }] });
+  const [one] = listOf({ ...EACH, tasks: [held] }, FACTORY);
+  expect(one?.row.pill?.detail).toBe(
+    "The factory's files changed since it started · wait",
+  );
+});
+
+test("a task finished by hand keeps its mark and says Resolved, with the commit", () => {
+  expect(rowOf("t-resolved")).toMatchObject({
+    mark: "failed",
+    state: "Failed, resolved",
+    pill: {
+      state: "ok",
+      word: "Resolved",
+      detail:
+        "Failed at implement. Finished by hand by release-desk: finished the last check by hand",
+    },
+    place: "4f1c2d9",
+  });
+  const resolved = { note: "by hand", by: "release-desk" };
+  const cancelled = task({ status: "cancelled", resolved });
+  const [one] = listOf({ ...EACH, tasks: [cancelled] }, FACTORY);
+  expect(one?.row).toMatchObject({
+    mark: "ended",
+    state: "Cancelled, resolved",
+    pill: { detail: "Cancelled. Finished by hand by release-desk: by hand" },
+  });
+  expect(one?.row.place).toBeUndefined();
+});
+
+test("a failed task with no stage and no reason says so", () => {
+  const [one] = listOf(
+    { ...EACH, tasks: [task({ status: "failed" })] },
+    FACTORY,
+  );
+  expect(one?.row.pill).toEqual({
+    state: "fail",
+    word: "Failed",
+    detail: "no reason is recorded",
+  });
+});
+
+test("a task that was running when the runner stopped says that no runner has it", () => {
+  const stopped = listOf(dataOf(RUNNER_STOPPED), FACTORY);
+  expect(rowOf("t-run", stopped).pill).toMatchObject({ word: "No runner" });
+  const waits = task({ status: "waiting_retry" });
+  const [one] = listOf({ ...EACH, tasks: [waits] }, FACTORY);
+  expect(one?.row.pill?.detail).toBe(
+    "Its stage's command asked to be run again later",
+  );
+});
+
+test("a server that says less leaves the row's places empty", () => {
+  const bare = listOf(dataOf(FIELDS_ABSENT), FACTORY);
+  const row = rowOf("t-gate", bare);
+  expect(row.start).toBeUndefined();
+  expect(row.place).toBeUndefined();
+  expect(row.text).toBe("Limit the items of one checkout");
+  expect(triggerOf(task({}))).toBe("");
+});
+
+test("the tab, the stage, the trigger, the text and the chosen ids each narrow the list", () => {
+  expect(shown({})).toHaveLength(11);
+  expect(shown({ tab: "running" })).toEqual([
+    "search-index",
+    "price-rounding",
+    "order-export",
+    "address-book",
+  ]);
+  expect(shown({ tab: "held" })).toEqual(["gift-message"]);
+  expect(shown({ stage: "implement" })).toEqual([
+    "search-index",
+    "order-export",
+    "coupon-codes",
+  ]);
+  expect(shown({ trigger: "by:issues" })).toEqual([
+    "search-index",
+    "price-rounding",
+    "order-export",
+    "address-book",
+  ]);
+  expect(shown({ trigger: "manual", tab: "failed" })).toEqual([
+    "image-resize",
+    "coupon-codes",
+  ]);
+  expect(shown({ ids: ["t-failed", "t-none"] })).toEqual(["image-resize"]);
+  expect(automationsOf(list)).toEqual(["issues"]);
+});
+
+test("the search looks through the name, the key, the request, the id, the stage and the state", () => {
+  expect(shown({ q: "  CHECKOUT-lim " })).toEqual(["checkout-limits"]);
+  expect(shown({ q: "x-checkout" })).toEqual(["checkout-limits"]);
+  expect(shown({ q: "gift message" })).toEqual(["gift-message"]);
+  expect(shown({ q: "t-queued" })).toEqual(["stock-alerts"]);
+  expect(shown({ q: "wait-for-ci" })).toEqual(["price-rounding"]);
+  expect(shown({ q: "resolved" })).toEqual(["coupon-codes"]);
+  expect(shown({ q: "no-such-task" })).toEqual([]);
+});
+
+test("the list is ordered by when a task started, when it finished, or what it cost", () => {
+  expect(shown({ sort: "newest" }).slice(0, 2)).toEqual([
+    "stock-alerts",
+    "checkout-limits",
+  ]);
+  expect(shown({ sort: "oldest" }).slice(0, 2)).toEqual([
+    "wishlist",
+    "coupon-codes",
+  ]);
+  // Those that finished, last first; then those that have not, newest first.
+  expect(shown({ sort: "finished" }).slice(0, 5)).toEqual([
+    "invoice-footer",
+    "image-resize",
+    "coupon-codes",
+    "wishlist",
+    "stock-alerts",
+  ]);
+  // A cost nobody reported is under every cost that is known.
+  expect(shown({ sort: "cost" })).toEqual([
+    "address-book",
+    "coupon-codes",
+    "invoice-footer",
+    "image-resize",
+    "order-export",
+    "price-rounding",
+    "search-index",
+    "wishlist",
+    "checkout-limits",
+    "gift-message",
+    "stock-alerts",
+  ]);
+});

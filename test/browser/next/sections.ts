@@ -3,7 +3,7 @@
  * Written out here and not read from the app, so a state that is lost there is missed here.
  */
 import { withPages } from "./sections-measure.js";
-
+import { TASKS_SECTIONS } from "./sections-tasks.js";
 export interface DrawnSection {
   id: string;
   surfaces: string[];
@@ -497,4 +497,4 @@ export const SECTIONS: DrawnSection[] = withPages([
       "Unavailable",
     ],
   },
-]);
+]).concat(TASKS_SECTIONS);
