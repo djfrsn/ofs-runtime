@@ -73,14 +73,14 @@ function answerOf(body: AnswerBody, command: string): GateAnswer {
   return answer;
 }
 
-const STATUS: Record<GateAnswerError["code"], number> = {
+const STATUS = {
   "unknown-gate": 404,
   "already-answered": 409,
   "task-closed": 409,
   "invalid-choice": 422,
   "empty-answer": 422,
   "criteria-refused": 422,
-};
+} satisfies Record<GateAnswerError["code"], number>;
 
 /** The refusal the page is told, in the runtime's own sentence; anything else names no cause. */
 function refusalOf(error: unknown, command: string): ActRefused {

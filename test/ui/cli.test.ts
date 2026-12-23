@@ -121,10 +121,6 @@ describe("ofs ui --next", () => {
 
   it("says as whom it answers gates, and with --read-only that it answers none", async () => {
     const next = ["--next", "--port", "0", "--no-open"];
-    const session = (url: string) =>
-      http(Number(new URL(url).port), "/api/session").then((reply): unknown =>
-        JSON.parse(reply.body),
-      );
     const agent = { ...scratchEnv(), CLAUDECODE: "1", OFS_ACTOR: "" };
     for (const [args, env, line, acts] of [
       [next, agent, "read-only", { kind: "none" }],
@@ -137,7 +133,8 @@ describe("ofs ui --next", () => {
       [[...next, "--read-only"], scratchEnv(), "read-only", { kind: "none" }],
     ] as const) {
       const result = await ui([...args], env, async (url) => {
-        expect(await session(url)).toMatchObject({ acts });
+        const reply = await http(Number(new URL(url).port), "/api/session");
+        expect(JSON.parse(reply.body)).toMatchObject({ acts });
       });
       expect(result.code, line).toBe(0);
       expect(result.out).toContain(`\n  ${line}; Ctrl-C stops it\n`);

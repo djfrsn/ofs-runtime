@@ -20,7 +20,7 @@ const sha256 = (text: string) => createHash("sha256").update(text).digest();
 
 /** One header of a request, when it was sent once. */
 const header = (value: string | string[] | undefined) =>
-  typeof value === "string" ? value : undefined;
+  Array.isArray(value) ? undefined : value;
 
 /** Refuses what is not a `POST` of JSON from this server's own page, with this server's token. */
 export function ownPageOnly(token: string): MiddlewareHandler<AppEnv> {

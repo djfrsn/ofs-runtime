@@ -22,36 +22,38 @@ interface Acting {
   token: string;
 }
 
-/** The body as JSON; 400 for one that is none. */
-async function jsonOf(request: { json(): Promise<unknown> }): Promise<unknown> {
+/** The answer a body holds; 400 for one that is no JSON, or no answer. */
+function answerIn(text: string): AnswerBody {
+  let body: ReturnType<typeof AnswerBody.safeParse>;
   try {
-    return await request.json();
-  } catch (error) {
-    if (error instanceof HttpError) throw error;
+    body = AnswerBody.safeParse(JSON.parse(text));
+  } catch {
     throw new HttpError(400, "bad request: the body is not JSON");
   }
+  if (body.success) return body.data;
+  const [issue] = body.error.issues;
+  const at = issue?.path.join(".") ?? "";
+  throw new HttpError(
+    400,
+    `bad request: ${at === "" ? "" : `${at}: `}${issue?.message ?? "the body is not an answer"}`,
+  );
 }
 
 /** Adds the acting routes to `app`, before the rule that every other route answers only GET. */
 export function mountAct(app: Hono<AppEnv>, { env, token }: Acting): void {
   app.use(ACT_ROUTES, ownPageOnly(token), smallBodyOnly);
   app.post(ANSWER_PATH, async (c) => {
-    const body = AnswerBody.safeParse(await jsonOf(c.req));
-    if (!body.success) {
-      const [issue] = body.error.issues;
-      const at = issue?.path.join(".") ?? "";
-      throw new HttpError(
-        400,
-        `bad request: ${at === "" ? "" : `${at}: `}${issue?.message ?? "the body is not an answer"}`,
-      );
-    }
+    const body = answerIn(await c.req.text());
     try {
       const acts = actsOf(c.get("identity"), false);
-      return c.json(await recordAnswer(env, acts, body.data));
+      return c.json(await recordAnswer(env, acts, body));
     } catch (error) {
       if (!(error instanceof ActRefused)) throw error;
       const refused: Refused = { error: error.message, command: error.command };
-      return c.json(refused, error.status as 403);
+      return new Response(JSON.stringify(refused), {
+        status: error.status,
+        headers: { "Content-Type": "application/json; charset=utf-8" },
+      });
     }
   });
   app.all(ACT_ROUTES, () => {

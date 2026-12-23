@@ -28,6 +28,12 @@ export interface Machine {
 const PERSON_ONLY =
   "Only a person answers gates from it: start the control room in your own terminal, or run the command there";
 
+/** An agent that may not act, with the reason. */
+const none = (reason: string): Identity => ({
+  name: "agent",
+  acts: { kind: "none", reason } satisfies Acts,
+});
+
 /** Who started the server, and as what the page may act. */
 export function whoStarted(machine: Machine): Identity {
   const marker = sessionMarker(machine.env);
@@ -35,10 +41,6 @@ export function whoStarted(machine: Machine): Identity {
     const name = readerName(machine);
     return { name, acts: { kind: "person", name } };
   }
-  const none = (reason: string): Identity => ({
-    name: "agent",
-    acts: { kind: "none", reason } satisfies Acts,
-  });
   if (marker === AGENT_SESSION_MARKER)
     return none(
       `this control room was started inside an agent session (${marker} is set), and a worker of a task never answers a gate. ${PERSON_ONLY}.`,

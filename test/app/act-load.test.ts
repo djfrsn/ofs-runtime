@@ -1,36 +1,90 @@
 /**
- * A control room started read-only does not load its acting folder at all: the module that mounts
- * the acting routes is replaced by one that says when it was loaded, and only a server that may
- * act loads it.
+ * A control room started read-only does not load its acting folder at all. The built command runs
+ * in a process of its own that writes down every module it loads: with `--read-only` none of them
+ * is of `app/server/act/`, and without it they are there (so the list would show them).
  */
-import { afterAll, describe, expect, it, vi } from "vitest";
-import { ReadHome } from "../../src/runtime/read.js";
+import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { ANSWER_PATH } from "../../src/app/act.js";
+import { useBuiltCli } from "../helpers/built-cli.js";
 import { personEnv, useTemp } from "../runtime/helpers.js";
-import { PAGE_ROOT } from "../ui/helpers.js";
+import { http } from "../ui/helpers.js";
 
 const temp = useTemp();
-const loads = vi.hoisted(() => ({ count: 0 }));
+const built = useBuiltCli("modules");
+const PRELOAD = fileURLToPath(
+  new URL("../helpers/loaded-modules.mjs", import.meta.url),
+);
 
-vi.mock("../../src/app/server/act/mount.js", () => {
-  loads.count += 1;
-  return { mountAct: () => {} };
-});
+/** Runs `ofs ui --next` until it has answered one act, and returns the modules it loaded. */
+async function loadedBy(flags: string[]): Promise<{
+  loaded: string[];
+  status: number;
+}> {
+  const dir = temp("act-load");
+  const list = join(dir, "loaded.txt");
+  const child = spawn(
+    process.execPath,
+    [
+      "--import",
+      PRELOAD,
+      built.entry(),
+      "ui",
+      "--next",
+      "--no-open",
+      "--port",
+      "0",
+      ...flags,
+    ],
+    {
+      env: personEnv({
+        OFS_HOME: join(dir, "home"),
+        OFS_NO_OPEN: "1",
+        OFS_ACTOR: "sam",
+        OFS_TEST_LOADED: list,
+      }),
+      stdio: ["ignore", "pipe", "pipe"],
+    },
+  );
+  try {
+    const port = await new Promise<number>((found, failed) => {
+      let out = "";
+      child.stdout.on("data", (text: Buffer) => {
+        out += text.toString("utf8");
+        const at = /http:\/\/127\.0\.0\.1:(\d+)\//.exec(out);
+        if (at) found(Number(at[1]));
+      });
+      child.once("exit", () => failed(new Error(`ended early: ${out}`)));
+    });
+    const { status } = await http(port, ANSWER_PATH, { method: "POST" });
+    return { loaded: readFileSync(list, "utf8").split("\n"), status };
+  } finally {
+    child.kill("SIGTERM");
+    await new Promise((ended) => child.once("exit", ended));
+  }
+}
 
-afterAll(() => vi.restoreAllMocks());
+const ofActing = (loaded: string[]) =>
+  loaded.filter((url) => url.includes("/app/server/act/")).length;
 
 describe("the acting folder", () => {
   it("is loaded by a server that may act, and not by one started read-only", async () => {
-    const { startAppServer } = await import("../../src/app/server/server.js");
-    const home = new ReadHome({
-      env: personEnv({ OFS_HOME: temp("act-load") }),
-    });
-    const options = { home, port: 0, webRoot: PAGE_ROOT };
-    const readOnly = await startAppServer({ ...options, readOnly: true });
-    await readOnly.close();
-    expect(loads.count).toBe(0);
-    const acting = await startAppServer(options);
-    await acting.close();
-    expect(loads.count).toBe(1);
-    home.close();
+    const acting = await loadedBy([]);
+    expect(acting.loaded.some((url) => url.endsWith("/server.js"))).toBe(true);
+    expect(ofActing(acting.loaded)).toBeGreaterThan(0);
+    expect(acting.loaded.some((url) => url.endsWith("/human.js"))).toBe(true);
+
+    const readOnly = await loadedBy(["--read-only"]);
+    expect(readOnly.status).toBe(403);
+    expect(readOnly.loaded.some((url) => url.endsWith("/server.js"))).toBe(
+      true,
+    );
+    expect(ofActing(readOnly.loaded)).toBe(0);
+    expect(readOnly.loaded.some((url) => url.endsWith("/human.js"))).toBe(
+      false,
+    );
   });
 });
