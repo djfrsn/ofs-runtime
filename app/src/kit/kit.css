@@ -218,8 +218,3 @@
 .kit-place[data-side="right"] {
   padding: 0 var(--ofs-space-2);
 }
-
-/* A pill that has its state's mark as a round dot. */
-.kit-pill[data-dot] > .kit-mark {
-  border-radius: var(--ofs-radius-pill);
-}

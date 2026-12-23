@@ -42,19 +42,17 @@ export function StatusPill(props: {
   readonly detail?: string;
   /** The word alone, where the mark of the state already stands before it, as in a row. */
   readonly bare?: boolean;
-  /** The mark as a round dot, whatever the state's own shape, where the design has one. */
-  readonly dot?: boolean;
+  /** `dot`: a small round dot in the colour of the state, where the word beside it says which. */
+  readonly mark?: "dot";
 }) {
-  const { state, word, live, detail, bare = false, dot = false } = props;
+  const { state, word, live, detail, bare = false, mark } = props;
   const shown = wordOf(state, word);
   return (
-    <span
-      className="kit-pill"
-      data-state={state}
-      data-dot={dot || undefined}
-      title={detail ?? shown}
-    >
-      {!bare && <StateMark state={state} live={live} />}
+    <span className="kit-pill" data-state={state} title={detail ?? shown}>
+      {!bare && mark === undefined && <StateMark state={state} live={live} />}
+      {!bare && mark === "dot" && (
+        <span className="kit-pill-dot" aria-hidden="true" />
+      )}
       <span className="kit-pill-word">{shown}</span>
       {detail !== undefined && <span className="kit-spoken">: {detail}</span>}
     </span>

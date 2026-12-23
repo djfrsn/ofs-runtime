@@ -149,10 +149,10 @@ test("a cancelled task can be tried again, and is not marked resolved from its n
 
 test("the pill of a failed task has a round dot, in the head and among the facts, and no other state's has", async () => {
   await open("failed");
-  expect(document.querySelectorAll(".kit-pill[data-dot]")).toHaveLength(2);
+  expect(document.querySelectorAll(".kit-pill-dot")).toHaveLength(2);
   cleanup();
   await open("held");
-  expect(document.querySelector(".kit-pill[data-dot]")).toBeNull();
+  expect(document.querySelector(".kit-pill-dot")).toBeNull();
 });
 
 test("a failed task that is resolved has no way to resolve it again", async () => {

@@ -104,3 +104,36 @@
   color: var(--ofs-ink-500);
   font: var(--ofs-text-mono-micro);
 }
+
+/* The round dot of a state whose word stands beside it, in the colour of that state's mark. */
+.kit-pill-dot {
+  width: var(--ofs-size-dot-small);
+  height: var(--ofs-size-dot-small);
+  flex: none;
+  border-radius: var(--ofs-radius-pill);
+  background: currentcolor;
+}
+
+.kit-pill[data-state="ok"] > .kit-pill-dot {
+  color: var(--ofs-status-ok);
+}
+
+.kit-pill[data-state="fail"] > .kit-pill-dot {
+  color: var(--ofs-status-fail);
+}
+
+.kit-pill[data-state="run"] > .kit-pill-dot {
+  color: var(--ofs-status-run);
+}
+
+.kit-pill[data-state="warn"] > .kit-pill-dot {
+  color: var(--ofs-status-warn);
+}
+
+.kit-pill[data-state="merge"] > .kit-pill-dot {
+  color: var(--ofs-status-merge);
+}
+
+.kit-pill[data-state="held"] > .kit-pill-dot {
+  color: var(--ofs-status-held);
+}
