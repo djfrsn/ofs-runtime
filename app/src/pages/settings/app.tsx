@@ -146,7 +146,7 @@ function Appearance() {
           items={MODES.map((value) => ({ value, label: MODE_LABELS[value] }))}
           value={mode}
           onChange={(value) => {
-            const chosen = MODES.find((known) => known === value);
+            const chosen = MODES.find((one) => one === value);
             if (chosen === undefined) return;
             chooseMode(root, chosen, openStorage);
             choiceMade();

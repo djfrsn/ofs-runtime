@@ -58,7 +58,8 @@ it (the runner, the version, the home, the agents' programs) is still shown.
 its own colours, in light and in dark: **Default**, the page's own; **Harbor**, the design's second
 theme; ten palettes many editors have (the table below); and the theme of a file given with
 `ofs ui --next --theme <file.css>`, under the name its first line gives, which can be chosen only
-while the server has one. A theme sets colours only, and every theme has a light and a dark mode:
+while the server has one. Until the server has said which themes it has, the cards hold their
+place under "Loading the themes" and none is drawn as chosen. A theme sets colours only, and every theme has a light and a dark mode:
 the palette's own two, except Nord's light, which is put together here from its sixteen colours.
 
 | Theme | Light, dark | Whose, and where its values were read | Licence |
