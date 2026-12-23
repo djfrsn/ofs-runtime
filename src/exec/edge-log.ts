@@ -29,6 +29,13 @@ export function describeEdgeChoice(
     : `${choiceText(payload, worker)}, ${at}`;
 }
 
+/** What a line says of an edge that entered the plan stage in place of the stage it names; "" for any other. */
+export function insteadText(payload: PayloadMap["edge.chosen"]): string {
+  return payload.insteadOf === undefined
+    ? ""
+    : ` [in place of ${payload.insteadOf}: the criteria changed since the proof plan]`;
+}
+
 /** The choice itself, without what the visit-limit gate added to it. */
 function choiceText(
   payload: PayloadMap["edge.chosen"],

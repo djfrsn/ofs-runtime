@@ -8,9 +8,11 @@ import { storedDocuments, type DocumentVersion } from "../documents/log.js";
 import { noteActor } from "../exec/actor.js";
 import {
   CRITERIA_EVENTS,
+  criteriaHistory,
   criteriaInForce,
   gateAnswerActor,
   type CriteriaChange,
+  type CriterionHistory,
 } from "../exec/answerer.js";
 import type { TaskCriterion } from "../exec/events.js";
 import { FINALLY_LOG_TYPES, lastEnd } from "../exec/finally-log.js";
@@ -83,6 +85,11 @@ export interface TaskDetail extends TaskSummary {
   criteria?: TaskCriterion[];
   /** The answer `criteria` come from; absent while no answer replaced them. */
   criteriaChange?: CriteriaChange;
+  /**
+   * Every criterion the task has had, removed ones too, with when, at which gate and by whom
+   * each was added, changed or removed. Absent while no answer changed the criteria.
+   */
+  criteriaHistory?: CriterionHistory[];
   /** The task's workspace folder. */
   workspace: string;
   /** The task's git worktrees: repository, branch, worktree path, base and head commits. */
@@ -229,11 +236,13 @@ export function taskDetail(
     finallyProblems: finallyProblems(store, task.id),
   };
   if (task.result !== undefined) detail.result = task.result;
-  const { criteria, change } = criteriaInForce(
-    store.eventsOf(task.id, CRITERIA_EVENTS),
-  );
+  const criteriaEvents = store.eventsOf(task.id, CRITERIA_EVENTS);
+  const { criteria, change } = criteriaInForce(criteriaEvents);
   if (criteria.length > 0) detail.criteria = criteria;
-  if (change !== undefined) detail.criteriaChange = change;
+  if (change !== undefined) {
+    detail.criteriaChange = change;
+    detail.criteriaHistory = criteriaHistory(criteriaEvents);
+  }
   if (options.reportedEffort !== false)
     detail.reportedEffort = turnEfforts(
       store.eventsOf(task.id, ["turn.completed"]),

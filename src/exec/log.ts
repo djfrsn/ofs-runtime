@@ -4,7 +4,7 @@ import type { OfsEvent, TextRef, WorkspacePreparedPayload } from "./events.js";
 import { actorSuffix } from "./actor.js";
 import { answererText } from "./answerer.js";
 import { describeDeliverEvent } from "../deliver/log-text.js";
-import { describeEdgeChoice } from "./edge-log.js";
+import { describeEdgeChoice, insteadText } from "./edge-log.js";
 import { effortText } from "./effort.js";
 import { describeGateNoteEvent } from "./gate-note.js";
 import { describeHoldEvent } from "./hold-log.js";
@@ -204,7 +204,7 @@ function describeEdgeEvent(
   switch (e.type) {
     case "edge.chosen": {
       const by = describeEdgeChoice(e.payload, worker);
-      return `edge ${e.payload.from} -> ${e.payload.to} (${by})${e.payload.kickback ? " [kickback]" : ""}`;
+      return `edge ${e.payload.from} -> ${e.payload.to} (${by})${e.payload.kickback ? " [kickback]" : ""}${insteadText(e.payload)}`;
     }
     case "edge.rejected":
       return `edge answer rejected (attempt ${e.payload.attempt}): ${e.payload.reason}`;

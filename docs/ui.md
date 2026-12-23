@@ -399,16 +399,16 @@ Under its title are its state, its kind, who started it and how (at a terminal o
 and what it is made from. In the wide column: **What it found** (for a refused proposal, what the
 runtime refused, turn by turn), **Changes** (each file with why and what it is expected to
 prevent), **Signals** (each leads to its event in the timeline of its task), **Diff** (the text
-when the record has it, else the command that shows it) and **Compare on the benchmark** (the
-commands, which are the reader's to start). Beside them **Your answer**, which is read only: for
-an open proposal **Approve** says that the runtime merges nothing and names the branch to merge with git, **Send back** is off, and **Reject** gives the command that
+when the record has it, else one line and the command that prints it, `ofs improve diff`) and
+**Compare on the benchmark** (one line and the command `ofs improve compare`, which is the
+reader's to start). Beside them **Your answer**, which is read only: for
+an open proposal **Approve** says that the runtime merges nothing and names `ofs improve diff` and the branch to merge with git, **Send back** is off, and **Reject** gives the command that
 dismisses it; a proposal that is answered says what became of it. Under it is what the record
 says: the proposal, its pattern, the worker and model of its session, its branch and repository
 or its patch file, when it was started and what it cost. What an agent wrote is drawn as text.
 No folder of the machine the runtime is on is shown, and the server sends none: the repository
-goes by its name and the diff is read "in the repository's folder"; a patch file goes by its name,
-and it and the commands of the benchmark are run in the folder of the proposal's record, which is
-named by its path from the runtime's home (`factories/<factory>/improve/<proposal>`).
+and a patch file go by their names, and both commands name the proposal alone and work from any
+folder.
 
 While the pointer or the keyboard is in a list, rows that come or go wait until it leaves, and the
 page says how many changes wait. A number that changes moves nothing. At 1440 wide the cards
@@ -453,51 +453,69 @@ as a drawing, and beside it a panel about what is chosen. It reads the factory's
 reads them (`GET /api/factory/<id>`) and changes nothing.
 
 - **The drawing** fills the page area, on the canvas. A task goes from top to bottom: **Start**, each
-  stage as a box with its name, **End**. A stage that holds other stages (a scope) is a card around
-  them, with its name and how many stages it holds on its upper edge and the worker that orchestrates
-  it on its lower one. A human gate is a box under its stage, joined to it by a line that cannot be
-  chosen; what leaves the stage leaves from its last gate. A transition is a line with an arrow. One
-  that leads back (a rework loop) runs up the right side, and one that skips stages down the left
-  side, each in a lane of its own. A stage's icon and its tint are the ones its factory's file names
+  stage as a box with its icon on a tile, its name and how many tasks entered it, **End**. The
+  blueprint's own Start says under its name who orchestrates the whole. A stage that holds other
+  stages (a scope) is a card around them, with its name and how many stages it holds on its upper
+  edge and the worker that orchestrates it on its lower one; inside it the scope has a Start and an
+  End of its own. A human gate is a pill in the yellow of what waits on a person, with a dashed line
+  and the words "Human gate", under its stage and joined to it by a line that cannot be chosen; what
+  leaves the stage leaves from its last gate. A transition is a line with an arrow. One that leads
+  back (a rework loop) runs up the right side, and one that skips stages down the left side, each in
+  a lane of its own. A stage's icon and its tint are the ones its factory's file names
   (`x-ofs.ui: { icon, tint }` on the stage, and on a gate; the names are in
   [architecture.md](architecture.md#stage-icons-and-tints)), each key by itself. What the file
   leaves out follows the stage's name (triage and review, spec, implement, security; any other is a
   plain cube), and so does a name the control room does not have, with `ofs validate`'s warning
   among the panel's **Problems**. The tint says nothing by itself. Long names are cut, with the
-  whole name as the title.
+  whole name as the title. Under the canvas at its lower left a line says that the page changes
+  nothing.
 - **Where the tasks are** is asked for after the drawing is there (`/api/factory/<id>/live`): each
-  stage then says how many times a task entered it ("12 visits"), and has a small square at its
-  corner while a task is at it, yellow when one waits on a person there. The places are reserved, so
-  nothing moves when the answer comes. If it cannot be read, the boxes stay without a count.
+  stage then says how many tasks entered it ("12 tasks": a task that came back counts once; the
+  read gives it as `tasks` beside `entries`, which counts every visit), and has a mark at its corner
+  while a task is at it: a blue dot, or a yellow square when one waits on a person there. The places
+  are reserved, so nothing moves when the answer comes. If it cannot be read, the boxes stay without
+  a count.
 - **Choosing**: a press on a box, a card or a line, or Enter or Space on a box that has the focus,
   chooses it; the address then ends in `?at=<what>`, so Back returns to what was chosen before and a
   link can be sent. Escape, or a press on the canvas, lets go of it. A transition is chosen by the
-  keyboard from the lists of the panel.
-- **The panel** is 439 pixels wide, a card at the right. With nothing chosen it is about the whole
-  blueprint: the lists **Stages** (in the order a task meets them, what a scope holds set in) and
-  **Transitions**, **Problems** when the files have warnings, **To fix on this machine** when it
-  cannot run the factory (a role its config does not map, an adapter it lacks, a repository with no
-  checkout and the command that maps one), and under **Tasks** every task of the
-  factory that is under way, each a link. For a **stage** it has three views: **Overview** (the
-  prompt, as it reads and on request as it was written, the transitions in the order they are tried,
-  the outputs, the human gates), **Config** (the worker, what it runs on, the session, the limits, the
-  checks, inputs and outputs; first the **Icon**: the icon on its tint, their names, and whether
-  the file chose them) and **Tasks** (those at the stage now, and those that entered it last).
-  For a **scope** it says who orchestrates it and what it holds; for a **gate**, of which stage it
-  is, when it opens, its prompt, its outputs and the answers it takes, with the way back to its stage;
-  for a **transition**, where it starts, where it ends, its rule, and its place among the transitions
-  of its stage, the one shown marked "Viewing"; for **Start** and **End**, the transitions that leave
-  and arrive. The panel can be closed, and a button at the canvas's upper right opens it again. What it shows
-  rises into place in the time of a panel (180 ms), and it goes in 120 ms; with reduced motion both
-  happen at once.
+  keyboard from the lists of the panel. While a transition is chosen its way is blue, through the
+  gates it passes, the card of its scope has a dark edge, and everything else is fainter (at once,
+  with nothing moving); what is fainter can still be chosen.
+- **The panel** is 439 pixels wide, a card at the right. Its lists fold; each has its name, how many
+  it holds, sometimes a few words about them, and a chevron at its end. With nothing chosen it is
+  about the whole blueprint: a note on where it reads from, the lists **Stages** (in the order a task
+  meets them, with the tasks that entered each and the mark of what is there now; what a scope holds
+  stands behind a line, set in), **Transitions** and **Human gates** (after which stage each opens
+  and when, and how many tasks wait at it), **Problems** when the files have warnings, **To fix on
+  this machine** when it cannot run the factory (a role its config does not map, an adapter it
+  lacks, a repository with no checkout and the command that maps one), and under **Tasks**, with
+  their number, every task of the factory that is under way, each a link. For a **stage** it has
+  three views: **Overview** (the tasks that entered it as a figure, its description, its human
+  gates), **Config** (the worker in a card, with what it runs on; the prompt, as it reads and on
+  request as it was written; the transitions in the order they are tried, numbered, each with its
+  rule; inputs, outputs, the human gates, the checks; the **Icon** with its names and whether the
+  file chose them; **Settings** for the session, the review, the proof plan, evidence and where the
+  stage comes from; at the foot the most visits and the most attempts) and **Tasks** (those at the
+  stage now, and those that entered it last). For a **scope** it says who orchestrates it and what
+  it holds; for a **gate**, after which stage it is and when it opens, that it pauses the task, the
+  task that waits there now with the way to it, its prompt, the answers it takes, its outputs, and
+  the other gates of its scope, with the way back to its stage; for a **transition**, the stage it
+  starts at and the one it ends at, each with its tasks, its rule, its place among the transitions
+  of its stage (the one shown marked "Viewing"), and who chooses; for **Start** and **End**, the
+  transitions that leave and arrive. The panel can be closed, and a button at the canvas's upper
+  right opens it again. What it shows rises into place in the time of a panel (180 ms), and it goes
+  in 120 ms; with reduced motion both happen at once.
 - **The size**: 100% at first, made larger and smaller in steps from 25% to 200%; **Fit** brings the
   whole drawing into the window. A large blueprint scrolls in the canvas; the page does not.
-- **Files that do not validate**: there is no blueprint to draw, so in its place the page lists what
-  is wrong (error or warning, its code, the sentence, the file and the place in it) and the command
-  that checks the files, `ofs validate .`, to be run in the factory's folder (the page does not know
-  where that is). What the machine lacks is listed under it. Warnings beside a valid blueprint are the panel's **Problems**.
+- **Files that do not validate**: there is no blueprint to draw, so in its place the page says so in
+  the middle of the canvas, with how many errors the files have, and under it a card of the
+  **Errors** and one of the **Warnings** (the file and the place in it, the sentence, its code), and
+  the command that checks the files, `ofs validate .`, to be run in the factory's folder (the page
+  does not know where that is). What the machine lacks is a card under them. Warnings beside a valid
+  blueprint are the panel's **Problems**.
 
-A box is 264 by 34. The same blueprint is always drawn the same way: the layout
+A stage is 232 by 36, the blueprint's Start 264 by 52, every other Start and End 168 by 36, and a
+gate 28 high and as wide as its name asks. The same blueprint is always drawn the same way: the layout
 (`app/src/pages/blueprint/layout/`) is tested on made-up blueprints of 3 and of 20 stages and on this
 repository's `factory/` and every example under `examples/` (no box over another, every stage inside
 its scope's card, no line through a box, every transition drawn).
@@ -508,18 +526,23 @@ with the tooltip "Not built yet":
 | Control | Where | What it will do |
 | --- | --- | --- |
 | **Map** | Over the canvas, upper left | A small map of a large drawing |
-| **Tour** | Beside it | The tour of the Blueprint |
 | **Code** | The switch over the canvas | The factory's files as text |
-| **Permissions**, **Reviewers**, **Components** | The panel of the whole blueprint, and of a stage | What the factory may do, who reviews, what it is built from |
+| **Autonomy** | Under the list of human gates | How far gates answer themselves |
+| **Checkpoints**, **Permissions**, **Reviewers**, **Gate owners**, **Components** | The panel of the whole blueprint (Permissions and Reviewers also of a stage) | Where a task's work is saved, what the factory may do, who reviews, who may answer gates, what it is built from |
+| **Median time**, **Sent back** | The Overview of a stage | How long the stage takes, and how often it sends a task back |
 | **Entry conditions**, **Exit conditions** | The panel of a stage | What a blueprint cannot declare yet |
 | **Change** | The Icon of a stage, under Config | Choosing the icon and the tint from the page: it comes with editing a factory's files. Until then they are set in the file |
-| **Who may answer**, **Answered so far** | The panel of a gate | The gate's owners, and its history |
-| **Times taken** | The panel of a transition | How often a task went that way, and when last |
+| **Tasks** (the view), **Last 30 days** (Answered, Median wait, With changes), **Who may answer** | The panel of a gate | The tasks that passed the gate, its history, and its owners |
+| **Taken**, **Last taken** | The panel of a transition | How often a task went that way, and when last |
+| **Validate again**, **Open in editor** | Where the files do not validate | Checking the files from the page, and opening them |
 
-Not there, because nothing says it: how long a stage takes and how often it sends a task back; the
-line of the file a transition is declared at; a condition written on a line of the drawing (the rule
-is in the panel); the orchestrating worker under a box's name (it is in the panel); the panel as a
-sheet in a narrow window. Nothing was added to the API for this page.
+Not there, because nothing says it: the line of the file a transition or a problem is at (a problem
+has its file and the place in it as a pointer), and so the lines of the file under a problem; a
+condition written on a line of the drawing (the rule is in the panel); the title and the line of an
+answer of a gate, and whether a gate can be approved beforehand; a worker's description and its
+tools; the panel as a sheet in a narrow window. The tour of the Blueprint is opened from the frame
+in the design, so the canvas has no button for it. For this page the read of where the tasks are
+gained one optional number: `tasks` for each stage.
 
 ### New task
 
@@ -919,7 +942,13 @@ shows under the number):
 | Gate answers | gate.answered events of the tasks in the range; the mean is that count divided by the tasks in the range. |
 | …by a person | Gate answers recorded as typed by a person in an interactive terminal. |
 | …not a person | Gate answers recorded as non-interactive, or from a script, test, CI or bot channel or operator: counted apart and never as a person’s. |
-| Kickbacks | edge.chosen events marked kickback: an edge that followed a gate answer and sent the work back to a stage the task had already passed. |
+| Criteria given | Acceptance criteria given with the request (the criteria of task.created), summed over the tasks in the range; the mean is that sum divided by the tasks in the range, a task given none included. |
+| Criteria in force | Acceptance criteria in force when the task finished: those of the last gate.answered that carries criteria, else those given with the request. |
+| Answers that changed criteria | gate.answered events that carry criteria: answers at a gate that changed what the task is asked for. |
+| …criteria added | Single criteria such answers added (criteriaOps with op add). An answer in a log written before criteriaOps existed counts every criterion it carries as added. |
+| …criteria removed | Single criteria such answers removed (criteriaOps with op remove). An answer in a log written before criteriaOps existed counts every criterion in force before it as removed. |
+| …criteria changed | Single criteria such answers gave a new text and left their id (criteriaOps with op change). |
+| Kickbacks | edge.chosen events marked kickback: an edge that followed a gate answer and sent the work back, to a stage the task had already passed or after an answer its gate declares as a rework. |
 | Retries | task.retried events: a person made a failed task runnable again. |
 | Cancels | task.cancelled events: a person stopped a task. |
 | No intervention but a required gate answer | The share of the completed tasks in the range with no kickback, no retry, no cancel and no answer to a gate the worker asked for mid-work. |
@@ -1040,14 +1069,12 @@ and when it was started. Opening one (`?proposal=<id>`, so it can be linked to) 
   session ran on;
 - each **change**: the file, what changed, what it is expected to prevent, and the pattern and the
   event ids behind it — each event id a link to that task's timeline at that event;
-- the **diff**: the text when the record holds one, otherwise the command that reads it
-  (`git diff <base>...<branch>`, run in the repository's folder, or `cat proposal.patch`, run in
-  the folder of the proposal's record) with a copy button. The server never runs git for a diff;
-- the **`ofs bench`** commands that compare the current factory with the proposed one, each
-  with a copy button, as they are run in the folder of the proposal's record, which is named by
-  its path from the runtime's home (`factories/<factory>/improve/<proposal>`): the factory by its
-  registered name, the proposed one and the reports by their paths from that folder. Or the
-  record's note that the factory has no suite;
+- the **diff**: the text when the record holds one, otherwise the command that prints it
+  (`ofs improve diff <id>`, from any folder) with a copy button. The server never runs git for a
+  diff;
+- the command that compares the current factory with the proposed one on its benchmark
+  (`ofs improve compare <id>`, from any folder) with a copy button, or the record's note that the
+  factory has no suite;
 - for an open proposal, `ofs improve dismiss <id> --factory <name>`, with the note that **only a
   person runs it**;
 - for a refused one, every reason the runtime gave, turn by turn, and that nothing was kept.
@@ -1223,11 +1250,15 @@ The control room is a read-only window for the person at this computer. What it 
   diffs are never run, only shown as a command to copy. A proposal record holds paths of this
   machine (the repository, the worktree, the patch file, the commands of its benchmark); the
   answers hold none of them: the repository and the patch file go by their names, the commands
-  are made again to be run in the repository's folder or in the folder of the proposal's record,
-  and that folder is named from the runtime's home. The answer about one task
-  (`GET /api/task/<id>`) is the one that names folders of this machine, the task's workspace and
-  the worktree of each of its repositories; `test/ui/no-paths.test.ts` asks every route and holds
-  it to that.
+  name the proposal alone (`ofs improve diff`, `ofs improve compare`), and the folder of the
+  record is named from the runtime's home. The answer about one task
+  (`GET /api/task/<id>`) of `ofs ui` is the one that names folders of this machine, the task's
+  workspace (`workspace`) and the worktree of each of its repositories (`repositories[].path`).
+  `ofs ui --next` names them from the runtime's home: `workspace` is `folder`
+  (`factories/<factory>/workspaces/<task>`) and `present`, whether it exists, and a repository has
+  `folder` in place of `path`. `test/ui/no-paths.test.ts` holds both servers to that over a
+  fixture home. Text a task's log holds, such as its request or the reason it failed, is sent as
+  it was written.
 - **No CORS header**, and these on every response: `Content-Security-Policy: default-src 'self';
   script-src 'self'; style-src 'self'; ... frame-src 'self'; frame-ancestors 'none'` (no inline
   script or style; the only thing it may frame is a document of its own), `X-Content-Type-Options:

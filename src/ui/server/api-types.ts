@@ -870,8 +870,11 @@ export interface MapVisitView {
 
 export interface FactoryLiveResponse {
   now: string;
-  /** Per stage name: tasks there now, and entries into it over the whole log. */
-  stages: Record<string, { here: number; entries: number }>;
+  /**
+   * Per stage name: tasks there now, entries into it over the whole log, and how many tasks
+   * entered it (a task that came back counts once).
+   */
+  stages: Record<string, { here: number; entries: number; tasks?: number }>;
   /** Every unfinished task of the factory that has reached a stage, newest status first. */
   positions: MapTaskPositionView[];
   /** Recent entries into the stage named by `?stage=`, newest first; empty without it. */
@@ -1349,19 +1352,14 @@ export interface ImproveProposalResponse {
   /** The diff as text, when the record holds it. */
   diff?: string;
   /**
-   * How to read the diff when the record does not hold it (the server never runs git for it). It
-   * names no path of the server's machine: it is run in the folder `diffIn` says.
+   * The command that prints the diff when the record does not hold it (the server never runs git
+   * for it): `ofs improve diff <proposal>`, which works from any folder.
    */
   diffCommand?: string;
   /**
-   * Where to run `diffCommand`: in the folder of the factory's `repository`, or in the folder of
-   * the proposal's `record` (`recordFolder`).
-   */
-  diffIn?: "repository" | "record";
-  /**
-   * The `ofs bench` commands, or the note that the factory has no suite. They are run in the
-   * folder of the proposal's record: the factory as it is goes by its registered name, and the
-   * proposed one and the reports by their paths from that folder.
+   * The command that compares the factory as it is with the proposed one on its benchmark
+   * (`ofs improve compare <proposal>`, from any folder), or the note that there is nothing to
+   * compare them on.
    */
   bench: { commands: string[]; note?: string };
   /**

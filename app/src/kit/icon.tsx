@@ -63,7 +63,7 @@ const PATHS = {
   pattern: "M2.5 4h4M9.5 4h4M2.5 8h4M9.5 8h4M2.5 12h4",
   play: "M5 3.5v9l7-4.5z",
   // The Blueprint: what a node is, and the controls of its canvas.
-  start: "M3 3h10v10H3zM8 5.5v5M5.5 8h5",
+  start: "M8 2l5 2.75v6.5L8 14l-5-2.75v-6.5zM8 6v4M6 8h4",
   end: "M2.3 8a5.7 5.7 0 1 0 11.4 0 5.7 5.7 0 1 0-11.4 0M5.5 8.2l1.8 1.8 3.4-3.6",
   stage: "M8 2l5 2.75v6.5L8 14l-5-2.75v-6.5zM3 4.75l5 2.75 5-2.75M8 7.5V14",
   triage:

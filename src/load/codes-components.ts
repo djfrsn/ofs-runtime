@@ -241,6 +241,13 @@ export const COMPONENT_CODES = {
       "An edge list decides on a gate but no condition covers every answer the gate declares, and no edge of the list carries no condition.",
     postExpansion: true,
   },
+  "gate/rework-unknown-answer": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary: "A gate's `x-ofs.rework` names an answer it does not declare.",
+    postExpansion: true,
+  },
   "gate/openif-with-when": {
     section: "x-ofs",
     by: "code",

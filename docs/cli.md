@@ -408,7 +408,12 @@ $ ofs run "Add greet to src/greet.js" --criteria criteria.txt
 A factory can **require** them: with `x-ofs.request.criteria: required` in its `factory.yaml`, a
 request without criteria is refused before the task exists (exit 2), in the same words for
 `ofs run` and for the MCP tool `start_task`, naming the setting and `--criteria`
-(decision 419).
+(decision 419). A factory can also **limit** them: `x-ofs.request.maxCriteria: <n>` (1 to 50, off
+unless set) refuses a request with more than `n` criteria in the same way, and an answer at a
+gate that would leave the task with more (`ofs answer --criteria`, `--add-criterion`), with
+nothing logged. The message names the setting and says to split the work. A long list of
+criteria is a task that is too broad, and the numbers say how long the lists are
+([`ui.md`](ui.md#the-numbers)).
 
 **`--effort <level>`** runs this task at that reasoning level, in place of the level the machine
 config gives the role (`roles.<role>.reasoningLevel`, [`config.md`](config.md)). Hard work can
@@ -765,8 +770,13 @@ counts what it skipped and names who holds each item, as the source said it:
     skipped issue-13 (claimed by sam-gh (sam/r-x7cw2p) since 2026-03-04T10:14:51Z)
 ```
 
-With `--json` a poll then has `skipped[]` (`key`, `by`, `since?`) and the trigger `claim`; both
-are absent for a trigger without a claim.
+A poll also says what it did for the claims of this runtime's own tasks, a line each: `renewed
+the claim of issue-12`, `told the source t-p4n8vd (issue-12) completed`, `lost the claim of
+issue-9 to …: cancelled t-x7cw2p`, and a claim it could not look after, with why.
+
+With `--json` a poll then has `skipped[]` (`key`, `by`, `since?`) and `claims` (`renewed[]`,
+`ended[]`, `lost[]`, `problems[]`), and the trigger `claim` and `leaseSeconds`; all are absent
+for a trigger without a claim.
 
 Times are ISO 8601 on the runtime's clock, as `ofs tasks` prints them.
 
@@ -808,7 +818,7 @@ id when it has them
 `note: ...` line with who, how long ago and what they are doing, marked `(stale)` past the
 machine's limit (`ofs gate note`); it says nothing about who may answer.
 
-### `ofs answer <gate-id> [choice] [--text "..."] [--criteria <file>] [--as <delegate>] [--no-run] [--json]`
+### `ofs answer <gate-id> [choice] [--text "..."] [--criteria <file>] [--add-criterion <text>] [--remove-criterion <id>] [--change-criterion <id>=<text>] [--as <delegate>] [--no-run] [--json]`
 
 Records the answer. A gate with `x-ofs.answers` accepts only one of them as `choice`
 (`--text` adds a note); a gate without needs a choice or `--text`. Then, unless `--no-run` or
@@ -820,21 +830,79 @@ acceptance criteria replace all of the task's from this answer on. The file has 
 `gate.answered`, with who gave them; the implementer and the reviewer are given them in place of
 the old ones, with the gate, the answerer and the time, and `ofs show` lists them (`criteria`,
 with `criteriaChange` beside them in `--json`). A later answer with `--criteria` replaces them
-again. A delegate may give it wherever it may give the answer. In a task with an approved proof
-plan the plan stays as approved and its proofs keep running; the stage that collects evidence is
-told that the plan is older than the criteria in force ([`proof.md`](proof.md)).
+again. A delegate may give it wherever it may give the answer.
+
+**An id names one criterion for the whole task.** A paragraph of the file whose text equals a
+criterion in force keeps that criterion's id; equal texts pair up in order. Any other paragraph
+is a new criterion and takes the number after the highest the task has used, so no id is given
+twice, not that of a criterion removed before. A criterion in force that the file does not hold
+is removed. The answer records these changes beside the list (`criteriaOps`,
+[`events.md`](events.md)). A reworded paragraph is a removal and an addition: nothing in a file
+says that it is the same criterion.
+
+**`--add-criterion <text>`, `--remove-criterion <id>` and `--change-criterion <id>=<text>`**
+change single criteria and leave the others as they are, so neither a person nor an agent has
+to restate the list. Each may be given more than once, and they go together in one answer:
+
+```console
+$ ofs answer g-x7cw2p rework --remove-criterion AC1 \
+    --change-criterion AC2="Given no name, then the greeting asks for one." \
+    --add-criterion "Given a name, then the greeting is short."
+acceptance criteria from this answer on:
+  changed AC2: Given no name, then the greeting asks for one.
+  added AC3: Given a name, then the greeting is short.
+  removed AC1: Given a name, then the greeting is formal.
+answered gate ship (g-x7cw2p) of task t-k3m9qa in web-factory
+```
+
+A removed criterion goes, a changed one keeps its id and its place, and an added one comes last
+with the next number. They follow the rule of `--criteria` (only with a choice that sends the
+task back to work, a delegate wherever it may give the answer) and do not go with it. They are
+refused the same way, with nothing logged, for an id that is not in force, an id named twice,
+an empty text, a change that would leave the task without a criterion, and a list over the
+limits of `ofs run --criteria`.
+
+Before the answer is recorded the command prints what it does to the list, for `--criteria` as
+for the single flags: each criterion in force after it as `kept`, `changed` or `added`, then the
+`removed` ones, by id and first line. With `--json` it prints nothing of this; the answer's
+event and `ofs show --json` hold it.
+
+The reviewer's brief lists the criteria in force and says in one line what the answers since
+its last review did to single criteria ("`AC1` removed; `AC2` changed; `AC3` added";
+[`review.md`](review.md#the-review-stage)). The MCP record of a task carries `criteriaChange`
+beside `criteria` ([`mcp.md`](mcp.md)).
+
+`ofs show` prints, under the criteria in force, a line for each criterion an answer added,
+changed or removed, with the gate, the answerer and the time (`criteria changes:`). With
+`--json` the field `criteriaHistory` holds every criterion the task has had, removed ones too,
+each with its steps (`what`: `added`, `changed` or `removed`; `text`, `at`, `by`, `gate`). The
+field is absent while no answer changed the criteria. It is read from the task's log alone
+(`criteriaHistory` in `src/exec/answerer.ts`). A log written before ids were kept gives `AC1`
+again with each replacement; it is read as it is, each replacement as "all removed, these
+added".
+
+In a task with a proof plan, an answer that changes the criteria sends the task through its
+plan stage first, in place of the stage the answer's edge names, so that a new plan is made and
+approved under the criteria in force before any proof runs again
+([`proof.md`](proof.md#evidence-collection)). `ofs log` shows it on the edge:
+`edge ship -> plan (...) [in place of implement: the criteria changed since the proof plan]`.
 
 It goes only with a choice that sends the task back to work: one after which the runtime itself
-follows an edge ([`execution.md`](execution.md)) to a stage the task has already been in. The
+follows an edge ([`execution.md`](execution.md)) to a stage the task has already been in, or one
+the gate declares as a rework (`x-ofs.rework`, [`execution.md`](execution.md#gates)), wherever
+its edge leads. The
 answer is refused (exit 2), the gate stays open and nothing is logged:
 
 - with any other choice, or none; the message names the choices of the gate that do send it back;
 - with a choice whose edge leads to a stage the task has not been in yet. That includes a
   repair stage entered only from this gate, on its first use: the runtime cannot tell it from a
   step forward. The message names that stage; once the task has been in it, the same choice
-  takes criteria;
+  takes criteria. A factory that declares the answer in the gate's `x-ofs.rework` has it taken
+  the first time;
 - at a gate whose stage's edges are chosen by a worker, since no choice decides the edge there;
 - at the `visit-limit` gate, and at a gate a stage asked for in the middle of its work;
+- in a task with a proof plan whose plan stage no edge of the gate's stage can enter (it is in
+  another scope): no new plan could be made before the old one's proofs run again;
 - when the runtime holds no copy of the factory the task runs under (a task last run by a version
   that kept none), so it cannot tell where a choice leads;
 - when the file cannot be read or is not valid.
@@ -984,7 +1052,8 @@ control room's API); who created it (`created by: alex (person) via cli`, field 
 recorded, [`events.md`](events.md#who-caused-an-event)); for a task a poll trigger started, the automation and the item's key it
 came from (`started by: automation issues, item "issue-12"`, field `trigger` with `--json`:
 `{ automation, key }`; [`execution.md`](execution.md#poll-triggers)), followed by
-`, claimed as alex/r-k3m9qa` (`trigger.claimant`) when its item was claimed first; status, position (scope and phase), the digest of the factory the task runs
+`, claimed as alex/r-k3m9qa` (`trigger.claimant`) when its item was claimed first, and by
+`, taken over from …, whose claim ran out …` (`trigger.after`) when another runtime held it before; status, position (scope and phase), the digest of the factory the task runs
 under (short; field
 `factoryDigest` with `--json`) and whether a change of the factory's files waits to be accepted,
 where the factory was read from in one line (`factory read from: branch origin/main at
@@ -1690,8 +1759,8 @@ permission, scorer, review, proof, risk or improve setting; checked on the resol
 see [`improve.md`](improve.md#what-a-proposal-can-change-and-how-that-is-checked)), and an
 invalid factory, and tells the agent why. The result is one commit (its message holds ids
 only) and a record in `$OFS_HOME` with each change, the pattern and event ids behind it, what
-it should prevent, the cost, and the exact `ofs bench` commands that compare the current and
-the proposed factory (or a note that the factory has no suite). It merges nothing, pushes
+it should prevent, the cost, and the command that compares the current and the proposed factory
+on its benchmark (`ofs improve compare <proposal-id>`, or a note that the factory has no suite). It merges nothing, pushes
 nothing and opens no pull request. Exit 0 when a proposal is open or there is nothing to
 propose, 1 when every turn was refused (nothing is kept), 2 on a usage error. Human only: see
 [Who can answer a gate](#who-can-answer-a-gate); it spends the allowance.
@@ -1705,11 +1774,10 @@ proposal p-1a2b3c4d-1: working on branch ofs/improve-p-1a2b3c4d-1 in /path/to/.o
   turn 1 of 3
 proposal p-1a2b3c4d-1 is open: Tell the implementer to run the tests before it finishes.
   branch ofs/improve-p-1a2b3c4d-1 in /path/to/web (commit 4be1c0d2a9f1)
-  read the diff: git -C /path/to/web diff 1f0a9c3e2b7d..ofs/improve-p-1a2b3c4d-1
+  read the diff: ofs improve diff p-1a2b3c4d-1
   ...
   compare it with the current factory on its benchmark (runs agents and spends allowance; your call):
-    ofs bench core --factory /path/to/web/factory --out .../bench-current-core.md
-    ...
+    ofs improve compare p-1a2b3c4d-1
 ```
 
 ### `ofs improve list [--factory F] [--json]`
@@ -1722,7 +1790,56 @@ may run it.
 
 Marks an open proposal dismissed, so its signals are not counted again. The branch and the
 worktree are kept (the command prints how to remove them). After applying a patch proposal by
-hand, dismiss it with `--reason applied`. Human only.
+hand, dismiss it with `--reason applied`. Human only. Without `--factory` the proposal is found
+as `compare` finds it, and when that names no single factory, in the factory of the current
+directory.
+
+### `ofs improve compare <proposal-id> [--suite <slug>] [--factory F]`
+
+Runs the benchmark on the factory as it is and on the factory as the proposal would make it, on
+every suite the proposal's record names or on `--suite` alone. It works from any folder: the
+proposal is looked for in every registered factory, and the factory, the proposed factory (the
+worktree's folder, or the copy of a patch proposal) and the folder of the record are read from
+the record. An id that two registered factories have is an error that names both; `--factory`
+chooses. Each suite's two reports are written beside the record, as
+`bench-current-<suite>.md` and `bench-proposed-<suite>.md` in
+`$OFS_HOME/factories/<id>/improve/<proposal-id>`, and printed; the record itself is not changed.
+The reports of an earlier compare of that suite are removed first. When the run on the factory as
+it is does not complete, the proposed one is not run for that suite: there would be nothing to
+compare it with.
+
+`ofs bench` selects a registered factory, so the proposed factory is registered for the run and
+unregistered when it ends, also when it fails. While it is registered, a file
+`compare-registered` in the folder of the record holds its id; the next `compare` of that
+proposal removes a registration a killed run left behind, and only one that file names. A
+proposed factory a person registered is used as it is and stays registered. It has the name of
+the current factory and is told apart by its path, under the proposal's record.
+
+A known limit: while a compare runs, and after a killed one until the next compare of that
+proposal, two registered factories have the same name. `--factory <name>` then names neither
+(the error lists both); use the id or the path, or wait for the run to end.
+
+It runs agents and spends the allowance, as `ofs bench` does. Human only: see
+[Who can answer a gate](#who-can-answer-a-gate). Exit 0 when every run completed, 1 when a
+configuration did not run, 2 on a usage error (no such proposal, a refused one, no such suite,
+a factory without a suite).
+
+```console
+$ ofs improve compare p-1a2b3c4d-1
+core: the factory as it is (web-factory)
+...
+written: /path/to/.ofs/factories/web-factory-3f9a1c2e/improve/p-1a2b3c4d-1/bench-current-core.md
+core: the factory as proposed (p-1a2b3c4d-1)
+...
+written: /path/to/.ofs/factories/web-factory-3f9a1c2e/improve/p-1a2b3c4d-1/bench-proposed-core.md
+```
+
+### `ofs improve diff <proposal-id> [--factory F]`
+
+Prints the proposal's change, from any folder: the diff of its one commit against the commit its
+branch was cut from, read with git in the repository the record names, or the patch file of a
+proposal whose factory is not in git. The proposal is found as `compare` finds it. Read-only;
+anyone may run it. Exit 2 when there is no such proposal or it kept no change (a refused one).
 
 ## Who can answer a gate
 
@@ -1730,13 +1847,13 @@ A gate is answered by **a person**, or by **a delegate of a person**: an agent t
 them under a name they declared. The two are different paths of `ofs answer` and different records
 in the log. A delegate may also accept a changed factory for a task, when you declare that
 ([below](#a-delegate-that-accepts-a-changed-factory-ofs-accept-task---as-delegate)). `cancel`,
-`retry`, `resolve <task>`, `accept --all`, `improve` (without `--report`) and `improve dismiss`
-have no delegate: they stay a person's.
+`retry`, `resolve <task>`, `accept --all`, `improve` (without `--report`), `improve dismiss` and
+`improve compare` have no delegate: they stay a person's.
 
 ### A person: `ofs answer <gate> <choice>`
 
-`ofs answer` and `ofs accept` without `--as`, and `cancel`, `retry`, `resolve <task>`, `improve`
-and `improve dismiss`, refuse (exit 2):
+`ofs answer` and `ofs accept` without `--as`, and `cancel`, `retry`, `resolve <task>`, `improve`,
+`improve dismiss` and `improve compare`, refuse (exit 2):
 
 - inside an agent session the runtime started (`OFS_AGENT_SESSION` is set);
 - inside a coding agent's shell: when one of the variables those agents set for the commands
@@ -1843,8 +1960,8 @@ writes one: no MCP tool and no other agent-facing interface can.
 
 Other commands and the limits of both paths:
 
-`ofs verify`, `ofs document`, `ofs improve --report` and `ofs improve list` read and change
-nothing, so they go through neither path and anyone may run them, inside an agent session or not.
+`ofs verify`, `ofs document`, `ofs improve --report`, `ofs improve list` and `ofs improve diff`
+read and change nothing, so they go through neither path and anyone may run them, inside an agent session or not.
 
 These guards stop a well-behaved agent and accidents. They are **not** a security boundary: a
 process that runs as your OS user can remove the variables, fake a terminal, claim a delegate's

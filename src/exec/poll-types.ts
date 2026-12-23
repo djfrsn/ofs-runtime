@@ -25,6 +25,18 @@ export interface PollSkipped {
   since?: string;
 }
 
+/** The claims a poll looked after (docs/execution.md, "Work sources and the claim"). */
+export interface PollClaims {
+  /** Tasks that have not ended, whose claim was made again so its lease runs on. */
+  renewed: string[];
+  /** Tasks whose end was written back to the source, with the end reported. */
+  ended: Array<{ key: string; taskId: string; status: string }>;
+  /** Tasks whose claim another runtime holds now: each was cancelled here. */
+  lost: Array<{ key: string; taskId: string; by: string }>;
+  /** Claims that could not be renewed or ended at this poll, with why; tried again at the next. */
+  problems: Array<{ key: string; reason: string }>;
+}
+
 export interface PollRecord {
   /** The automation's name: its directory under `automations/`. */
   automation: string;
@@ -50,6 +62,11 @@ export interface PollRecord {
    * again at the next poll. Absent in the record of a trigger without a claim.
    */
   skipped?: PollSkipped[];
+  /**
+   * What the poll did for the claims of this runtime's own tasks, before it listed: absent when
+   * the trigger has no claim or no claimed task needed anything.
+   */
+  claims?: PollClaims;
   /** The tail of the command's output, for a failed poll. */
   output?: string;
 }

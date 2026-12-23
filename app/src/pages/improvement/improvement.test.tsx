@@ -14,8 +14,6 @@ import { IMPROVEMENT_BENCH } from "./improvement.bench.ts";
 import { FACTORY } from "./seed.ts";
 import {
   caseRow,
-  inRecord,
-  inRepository,
   leftOut,
   meterOf,
   nameOf,
@@ -276,11 +274,12 @@ test("a proposal has a page of its own: where it is, the way back, and what its 
       .getByRole("link", { name: "Task t-k3m9qa" })
       .getAttribute("href"),
   ).toBe(`/${FACTORY.id}/tasks/t-k3m9qa/events/e-000041`);
-  expect(card("Diff").textContent).toContain(
-    "Read it in your terminal, in the repository's folder:",
+  // One line and one command each, which work from any folder: no folder is named.
+  expect(card("Diff").textContent).toBe(
+    "DiffPrints the change in your terminal, from any folder.Copy the commandCopiedNot copiedofs improve diff p-1a2b3c4d-1",
   );
-  expect(card("Compare on the benchmark").textContent).toContain(
-    `yours to start, in the folder of the proposal's record (factories/${FACTORY.id}/improve/p-1a2b3c4d-1 under the runtime's home):`,
+  expect(card("Compare on the benchmark").textContent).toBe(
+    "Compare on the benchmarkRuns the benchmark on the factory as it is and as proposed. It runs agents and spends allowance.Copy the commandCopiedNot copiedofs improve compare p-1a2b3c4d-1",
   );
 });
 
@@ -296,7 +295,7 @@ test("the answer to an open proposal: merge it yourself with git, or the command
   ]);
   expect(tabs.map(off)).toEqual(["false", "true", "false"]);
   expect(answer.textContent).toContain(
-    "merge branch ofs/improve-p-1a2b3c4d-1 with git",
+    "Read the change with ofs improve diff p-1a2b3c4d-1, then merge branch ofs/improve-p-1a2b3c4d-1 with git. Once",
   );
   fireEvent.click(within(answer).getByRole("tab", { name: "Reject" }));
   await pass();
@@ -310,12 +309,9 @@ test("a proposal that is answered has nothing to answer it by", async () => {
   const answer = card("Your answer");
   expect(within(answer).queryByRole("tab")).toBeNull();
   expect(answer.textContent).not.toContain("Read only");
-  // A patch goes by its name, and is read in the folder of the record.
+  // A patch goes by its name, and the same command prints it.
   expect(main()).toContain("Patch fileproposal.patch");
-  expect(card("Diff").textContent).toContain(
-    `Read it in your terminal, in the folder of the proposal's record (factories/${FACTORY.id}/improve/p-6a6b6c6d-1 under the runtime's home):`,
-  );
-  expect(card("Diff").textContent).toContain("cat proposal.patch");
+  expect(card("Diff").textContent).toContain("ofs improve diff p-6a6b6c6d-1");
 });
 
 test("a refused proposal says what was refused, turn by turn", async () => {
@@ -404,6 +400,4 @@ test("a command that names a place on the server's machine is known, and a place
   expect(nameOf("/work/storefront/")).toBe("storefront");
   expect(nameOf("C:\\work\\shop")).toBe("shop");
   expect(nameOf("shop")).toBe("shop");
-  expect(inRepository(undefined)).toBe("");
-  expect(inRecord({})).toBe(", in the folder of the proposal's record");
 });

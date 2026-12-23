@@ -1,5 +1,11 @@
 import { type BenchState, touched } from "../workbench/bench.tsx";
 import { NotBuiltYet } from "./button.tsx";
+import {
+  CanvasNotice,
+  NoticeCard,
+  NoticeFinding,
+  NoticeRows,
+} from "./canvas-notice.tsx";
 import { IconField } from "./icon-field.tsx";
 import {
   CanvasPaper,
@@ -13,6 +19,20 @@ import {
   StageTile,
   Written,
 } from "./inspector.tsx";
+import {
+  Callout,
+  CalloutLink,
+  Chip,
+  InfoNote,
+  Overline,
+  RowEnd,
+  RuleCard,
+  Stats,
+  Step,
+  WayArrow,
+  WayCard,
+  WorkerCard,
+} from "./inspector-parts.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
 
 const nothing = () => {};
@@ -222,6 +242,128 @@ export const INSPECTOR_STATES: readonly BenchState[] = [
       <CanvasPaper>
         <PanelNote>{LONG}</PanelNote>
       </CanvasPaper>
+    ),
+  },
+  {
+    name: "rows with what is there now",
+    draw: () => (
+      <Fold title="Stages" count={3} note="in the order of a task" open>
+        <PickRow icon="stage" hue="neutral" name="research" count="12 tasks" />
+        <PickRow
+          icon="triage"
+          hue="triage"
+          name="triage"
+          depth={1}
+          count="9 tasks"
+          mark="warn"
+          onPick={nothing}
+        />
+        <PickRow
+          icon="implement"
+          hue="implement"
+          name={UNBROKEN}
+          depth={1}
+          count="8 tasks"
+          mark="run"
+          onPick={nothing}
+        />
+        <PickRow
+          icon="gate"
+          hue="gate"
+          name="scoping"
+          note="after triage · opens on every task"
+          end={<RowEnd waiting={1} />}
+          onPick={nothing}
+        />
+      </Fold>
+    ),
+  },
+  {
+    name: "cards of the panel",
+    draw: () => (
+      <>
+        <InfoNote>{LONG}</InfoNote>
+        <Stats
+          items={[
+            { label: "Tasks", value: "9" },
+            { label: "Median time" },
+            { label: "Max visits", value: "4", note: "of a task" },
+          ]}
+        />
+        <Overline>Worker</Overline>
+        <WorkerCard name={UNBROKEN} note={LONG} chips={["claude", "high"]} />
+        <Callout
+          tone="gate"
+          icon="gate"
+          title="Human gate"
+          text="Pauses the task until a person answers"
+          end={<Chip>Each time</Chip>}
+        />
+        <Callout
+          tone="waiting"
+          title="Waiting here now: 1 task"
+          text={LONG}
+          end={<CalloutLink href="#inspector">Review</CalloutLink>}
+        />
+      </>
+    ),
+  },
+  {
+    name: "a transition, its ends and its place",
+    draw: () => (
+      <>
+        <WayCard
+          label="Transition start"
+          tile={<StageTile icon="triage" hue="triage" small />}
+          name="triage"
+          where="in work"
+          count="9 tasks"
+          onPick={nothing}
+        />
+        <WayArrow />
+        <WayCard
+          label="Transition end"
+          tile={<StageTile icon="end" hue="ok" small />}
+          name={UNBROKEN}
+        />
+        <RuleCard label="Transition rule" rule={LONG} note="As it is written" />
+        <Step number={1} name="triage → end" note={LONG} onPick={nothing} />
+        <Step number={2} name="triage → spec" current onPick={nothing} />
+      </>
+    ),
+  },
+  {
+    name: "a notice on the canvas",
+    draw: () => (
+      <CanvasNotice
+        icon="blueprint"
+        title="This blueprint can't be drawn"
+        text={LONG}
+        actions={<NotBuiltYet text="Validate again" about="the files" />}
+        note="Last checked a moment ago"
+      >
+        <NoticeCard title="Errors" count={1}>
+          <NoticeFinding
+            grave
+            where="factory.yaml /blueprint/stages/review/to/0"
+            message={LONG}
+            code="blueprint.transition.unknown-stage"
+          />
+        </NoticeCard>
+        <NoticeCard title="Warnings" count={1}>
+          <NoticeFinding
+            grave={false}
+            where=""
+            message={LONG}
+            code={UNBROKEN}
+          />
+        </NoticeCard>
+        <NoticeCard title="To fix on this machine" count={1}>
+          <NoticeRows>
+            <PickRow icon="worker" name="reviewer" note={LONG} />
+          </NoticeRows>
+        </NoticeCard>
+      </CanvasNotice>
     ),
   },
 ];

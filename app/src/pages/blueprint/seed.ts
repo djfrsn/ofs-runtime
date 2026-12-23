@@ -106,7 +106,9 @@ export function madeUpLive(
         stage.name,
         {
           here: positions.filter((p) => p.stage === stage.name).length,
-          entries: Math.max(0, 14 - 2 * at) + (at % 3),
+          tasks: Math.max(0, 14 - 2 * at) + (at % 3),
+          // Now and then a task comes back to a stage.
+          entries: Math.max(0, 14 - 2 * at) + (at % 3) + (at % 2),
         },
       ]),
     ),
