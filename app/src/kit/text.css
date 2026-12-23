@@ -50,7 +50,7 @@
 }
 
 .ofs-text[data-look="note"] {
-  color: var(--ofs-ink-note);
+  color: var(--ofs-ink-quiet);
   font: var(--ofs-text-note);
 }
 
@@ -59,7 +59,7 @@
   display: inline-flex;
   min-width: 0;
   align-items: center;
-  color: var(--ofs-ink-note);
+  color: var(--ofs-ink-quiet);
   font: var(--ofs-text-micro);
   font-variant-numeric: var(--ofs-numeric-in-place);
   gap: var(--ofs-size-hint-gap);
@@ -69,7 +69,7 @@
 .ofs-hint > .kit-icon {
   width: var(--ofs-size-hint-icon);
   height: var(--ofs-size-hint-icon);
-  color: var(--ofs-ink-hint);
+  color: var(--ofs-ink-chevron);
   stroke-width: var(--ofs-size-icon-line-fine);
 }
 
