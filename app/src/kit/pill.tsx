@@ -45,13 +45,13 @@ export function StatusPill(props: {
   /** The mark as a round dot, whatever the state's own shape, where the design has one. */
   readonly dot?: boolean;
 }) {
-  const { state, word, live, detail, bare = false, dot } = props;
+  const { state, word, live, detail, bare = false, dot = false } = props;
   const shown = wordOf(state, word);
   return (
     <span
       className="kit-pill"
       data-state={state}
-      data-dot={dot}
+      data-dot={dot || undefined}
       title={detail ?? shown}
     >
       {!bare && <StateMark state={state} live={live} />}
