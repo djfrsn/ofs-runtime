@@ -70,6 +70,23 @@ export function proposalRow(row: RowData): RecordRow {
   };
 }
 
+/** Whether a word is a place on the machine the server runs on. */
+const isPath = (word: string) => /^(?:\/|~|[A-Za-z]:[\\/])/.test(word);
+
+/** Whether a command names a place on that machine: the page shows no such place. */
+export const namesPath = (command: string) =>
+  command.split(/[\s'"=]+/).some(isPath);
+
+/** A repository or a file by its name alone, without the folders it is in. */
+export const nameOf = (path: string) =>
+  path.split(/[\\/]/).findLast((part) => part !== "") ?? path;
+
+/** Prints the factory's proposal records, which hold what the page leaves out. */
+export const recordsCommand = (factory: string) =>
+  /^[\w.@:+-]+$/.test(factory)
+    ? `ofs improve list --factory ${factory} --json`
+    : "ofs improve list --json";
+
 /** What a pattern is to the loop, in a word. */
 function patternWord(pattern: PatternData): string {
   if (pattern.openProposals.length > 0) return "Proposal open";

@@ -52,11 +52,11 @@ test("each row says its name, what stands behind it, its state in words, where i
     "git push denied 2 signals in 2 tasks Under the threshold OpenClose  not recorded",
     "No state   OpenClose  not recorded",
   ]);
-  // A state has its mark; a word that is no state has none.
-  expect(rows[0]?.querySelector(".kit-mark")?.getAttribute("data-state")).toBe(
+  // The pill of a row has its words alone, in the colour of its state.
+  expect(rows[0]?.querySelector(".kit-pill")?.getAttribute("data-state")).toBe(
     "warn",
   );
-  expect(rows[1]?.querySelector(".kit-mark")).toBeNull();
+  expect(screen.getByRole("list").querySelector(".kit-mark")).toBeNull();
   expect(screen.queryByText("The record itself")).toBeNull();
 });
 

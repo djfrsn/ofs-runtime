@@ -166,6 +166,9 @@
   /* A chip that is a tab, as high as the design draws it; the ends of a medium button. */
   --ofs-size-chip-tab: 20.6px;
   --ofs-pad-button-medium: 14px;
+  /* In a row of a record: the line of its title, and how far a pill reaches past the line of words. */
+  --ofs-size-record-title-line: 18px;
+  --ofs-size-record-pill-rise: 3px;
 
   /*
    * The sidebar and the top bar, as the design's boards have them. A row of a factory that is not

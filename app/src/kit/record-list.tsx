@@ -56,6 +56,7 @@ function StateOf({ state }: { readonly state: RecordRow["state"] }) {
   const { detail } = state;
   return (
     <StatusPill
+      bare
       state={state.state}
       word={state.word}
       {...(detail !== undefined && { detail })}

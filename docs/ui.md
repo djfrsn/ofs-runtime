@@ -186,8 +186,12 @@ top to bottom the page has:
   (`?proposal=<id>`), so it can be sent to somebody: what it says, where it is kept, its cost, who
   started it, what the runtime's check refused, each change with what it is expected to prevent, the
   command that shows the diff, the signals behind it (each leads to its event in the timeline of its
-  task), and the commands of its benchmarks. Under **Your answer** an open proposal has the command
+  task), and where the commands of its benchmarks are. Under **Your answer** an open proposal has the command
   that dismisses it; merging is done where the branch is. What an agent wrote is drawn as text.
+  The page shows no folder of the machine the runtime is on, though the server's answer names some:
+  the repository goes by its name, the diff is read "in the repository's folder", a patch file goes
+  by its name, and the commands of the benchmark, which are made of such folders, are in the record,
+  which `ofs improve list --json` prints.
   Ten rows of a group are shown, and a button shows all of them.
 - **Patterns**, with how many there are and how many signals were counted: a row for each,
   candidates first, with its label, its signals and tasks, its stage and worker, and one of

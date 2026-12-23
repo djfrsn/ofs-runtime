@@ -78,6 +78,7 @@ const Improvement = z.object({
 });
 
 const Proposal = z.object({
+  factory: Factory,
   proposal: Row,
   summary: z.string(),
   by: z.string(),

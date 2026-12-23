@@ -15,9 +15,12 @@ import { FACTORY } from "./seed.ts";
 import {
   addressWith,
   leftOut,
+  nameOf,
+  namesPath,
   openedIn,
   patternRow,
   proposalRow,
+  recordsCommand,
   stateOf,
 } from "./words.ts";
 
@@ -149,6 +152,16 @@ test("a row opens its record in place, the address names it, and a second click 
   expect(record.textContent).toContain(
     "release-desk, typed at a terminal (cli)",
   );
+  // No place on the server's machine: the repository by its name, the diff in its folder, and the
+  // benchmark's commands, which are made of such places, in the record.
+  expect(record.textContent).toContain("Repositorystorefront");
+  expect(record.textContent).toContain("in the repository's folder:");
+  expect(record.textContent).toContain(
+    "The record holds 1 command for running the benchmark",
+  );
+  expect(record.textContent).not.toContain("/work/");
+  // The pill of a row has its words alone.
+  expect(card("Proposals").querySelector(".kit-pill .kit-mark")).toBeNull();
   fireEvent.click(firstRow());
   await pass();
   expect(addresses.current()).toBe(`/${FACTORY.id}/improvement`);
@@ -160,9 +173,14 @@ test("a proposal the address names is open, in the group it is in", async () => 
   expect(
     screen.getByRole("tab", { name: "Done" }).getAttribute("aria-selected"),
   ).toBe("true");
+  // The server's answer names the patch by its place on its machine: the page has its name alone.
   expect(card("Proposals").textContent).toContain(
-    "cat /work/proposals/p-6a6b6c6d-1.patch",
+    "Patch filep-6a6b6c6d-1.patch",
   );
+  expect(card("Proposals").textContent).toContain(
+    "ofs improve list --factory storefront --json",
+  );
+  expect(card("Proposals").textContent).not.toContain("/work/");
   // It is answered: there is nothing to answer it by.
   expect(card("Proposals").textContent).not.toContain("Your answer");
 });
@@ -304,6 +322,24 @@ test("the words of a row", () => {
   expect(leftOut({ excluded })).toBe(
     "Left out: 1 signal used by a merged or dismissed proposal, 2 signals outside the time window, 3 signals of other tasks.",
   );
+});
+
+test("a command that names a place on the server's machine is known, and a place has a name", () => {
+  expect(namesPath("git diff 1f0a...ofs/improve-p-1")).toBe(false);
+  expect(namesPath("ofs improve dismiss p-1 --factory docs-site")).toBe(false);
+  expect(namesPath("ofs bench core --factory /work/shop --out x.md")).toBe(
+    true,
+  );
+  expect(namesPath("ofs register '/work/my shop'")).toBe(true);
+  expect(namesPath("cat --file=C:\\work\\p.patch")).toBe(true);
+  expect(namesPath("cat ~/p.patch")).toBe(true);
+  expect(nameOf("/work/storefront/")).toBe("storefront");
+  expect(nameOf("C:\\work\\shop")).toBe("shop");
+  expect(nameOf("shop")).toBe("shop");
+  expect(recordsCommand("docs-site")).toBe(
+    "ofs improve list --factory docs-site --json",
+  );
+  expect(recordsCommand("my shop; rm")).toBe("ofs improve list --json");
 });
 
 test("the address keeps what else it has, and names one record at most", () => {

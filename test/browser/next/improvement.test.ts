@@ -246,6 +246,11 @@ describe("the design's sizes, in a window 1332 by 836", () => {
       expect([tile.width, tile.height]).toEqual([30, 30]);
       expect(tile.y - row.y).toBe(13);
       expect(title.x - tile.x).toBe(41);
+      // The second line begins 33 under the row's top, and "Open" 17, as the design has them.
+      const line = await firstOf(find(".ofs-record-line"));
+      const opens = await firstOf(find(".ofs-record-opens"));
+      expect([line.y - row.y, opens.y - row.y]).toEqual([33, 17]);
+      expect(row.height).toBe(66);
       // The tile stands level with the title of the card, 18 from its edge.
       const [card] = cards;
       expect(tile.x - (card?.x ?? 0)).toBe(19);
@@ -369,6 +374,11 @@ describe("over the fixture home", () => {
       expect(text).toMatch(/workers\/reviewer\/worker\.md/);
       expect(text).toMatch(/ofs improve dismiss p-\S+ --factory docs-site/);
       expect(text).toMatch(/git diff \S+\.\.\.ofs\/improve-p-/);
+      // The server's answer names folders of its machine; the page shows none of them.
+      expect(text).toMatch(/Repository\s+[\w.-]+\n/);
+      expect(text).toContain("ofs improve list --factory docs-site --json");
+      expect(text).not.toContain(served().dir);
+      expect(text).not.toMatch(/(^|\s)\/(Users|home|private|tmp|var)\//);
       // What the agent wrote is drawn as text: its markup is on the page as letters.
       expect(text).toContain("<script>");
       const links = record.getByRole("link");
