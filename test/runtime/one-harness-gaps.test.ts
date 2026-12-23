@@ -9,13 +9,18 @@ import { buildAgentEnv, stripFor } from "../../src/harness/env.js";
 import { builtinAdapters } from "../../src/harness/adapters.js";
 import { withEnvFile } from "../../src/exec/home.js";
 import { cli } from "./helpers.js";
-import { homeWith, oneAgentEnv, ranOn, runSample } from "./one-harness-kit.js";
+import { homeWith, ranOn, runSample } from "./one-harness-kit.js";
 
 const KEY = "ANTHROPIC_API_KEY=made-up-for-the-test\n";
 const TOKEN = "CLAUDE_CODE_OAUTH_TOKEN=made-up-for-the-test\n";
 
 /** `ofs doctor`'s line for the Claude Code adapter on a home whose env file is `file`. */
-async function adapterLine(file: string, env = oneAgentEnv()): Promise<string> {
+// No folder of links here (`oneAgentEnv`), so these run on Windows too: the test process starts
+// without any agent's variable (`no-default-home.ts`), and `ofs doctor --offline` starts nothing.
+async function adapterLine(
+  file: string,
+  env: NodeJS.ProcessEnv = {},
+): Promise<string> {
   const home = homeWith(["claude-code"], [], file);
   const doctor = await cli(["doctor", "--offline"], { home, env });
   expect(doctor.out).not.toContain("made-up-for-the-test");
@@ -86,7 +91,7 @@ describe("a key beside another credential", () => {
   });
 
   it("is removed as before when it is only in the shell: a key left there never starts billing", async () => {
-    const env = { ...oneAgentEnv(), ANTHROPIC_API_KEY: "made-up-for-the-test" };
+    const env = { ANTHROPIC_API_KEY: "made-up-for-the-test" };
     expect(await adapterLine("# nothing\n", env)).toContain(
       "credential: the agent's own sign-in (no variable is passed); ANTHROPIC_API_KEY set and not passed to the agent",
     );
