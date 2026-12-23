@@ -143,13 +143,13 @@ function numbers(ctx: UiContext, url: URL): NumbersResponse {
   // The period before, for the comparison beside each number: one more pass over what is folded.
   const before = previousRangeOf(kind, now, ctx.offsetMinutes());
   if (before !== undefined) {
-    const previous = numbersReport(tasks, { range: before, split });
+    const previous = numbersReport(tasks, { range: before });
     response.previous = {
       from: new Date(before.from).toISOString(),
       to: new Date(before.to - 1).toISOString(),
       tasks: previous.tasks,
       total: previous.total,
-      groups: previous.groups,
+      denials: previous.denials,
     };
   }
   const span = finishedSpan(tasks);

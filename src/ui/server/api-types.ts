@@ -1008,7 +1008,7 @@ export interface NumbersResponse {
   /**
    * The same numbers over the period before the range: as many whole calendar days, ending where
    * the range starts. Absent for `all`, which has nothing before it, and from a server that does
-   * not say it. `groups` are those of the same split.
+   * not say it. It is of every task of that period together, whatever the split.
    */
   previous?: {
     from: string;
@@ -1016,7 +1016,7 @@ export interface NumbersResponse {
     /** Tasks that finished in it. */
     tasks: number;
     total: NumbersGroupView;
-    groups: NumbersGroupView[];
+    denials: DenialMeasureView[];
   };
   /** The first and last finishing times in this scope, whatever the range; absent when nothing has finished. */
   finished?: { first: string; last: string };

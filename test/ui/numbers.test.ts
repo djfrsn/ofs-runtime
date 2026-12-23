@@ -126,9 +126,9 @@ describe("GET /api/numbers", () => {
     expect(before?.total.failed.value).toBe(0);
     expect(before?.total.clean.share.value).toBe(1);
     expect(before?.total.timeToCompletion.median.value).toBe(51_000);
-    expect(before?.groups.map((group) => [group.key, group.tasks])).toEqual([
-      ["codex", 2],
-    ]);
+    // It is of all its tasks together, whatever the split, and names what was refused in it.
+    expect(before).not.toHaveProperty("groups");
+    expect(before?.denials).toEqual([]);
     // No task is counted in both: those of yesterday are among the seven of the week.
     const week = await numbers("?range=7d");
     expect(week.total.completed.tasks).toEqual(
@@ -138,7 +138,7 @@ describe("GET /api/numbers", () => {
     expect(week.previous?.tasks).toBe(0);
     expect(week.previous?.total.completed.value).toBe(0);
     expect(week.previous?.total.timeToCompletion.median.value).toBeNull();
-    expect(week.previous?.groups).toEqual([]);
+    expect(week.previous?.denials).toEqual([]);
     expect((await numbers("?range=all")).previous).toBeUndefined();
   });
 

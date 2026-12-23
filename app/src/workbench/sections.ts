@@ -25,6 +25,7 @@ import {
 import { LINK_STATES } from "../kit/link.bench.tsx";
 import { LINK_LIST_STATES } from "../kit/link-list.bench.tsx";
 import { MENU_STATES } from "../kit/menu.bench.tsx";
+import { METRICS_PARTS_STATES } from "../kit/metrics-parts.bench.tsx";
 import { NAV_STATES } from "../kit/nav.bench.tsx";
 import { DIALOG_STATES, POPOVER_STATES } from "../kit/overlay.bench.tsx";
 import { PILL_STATES } from "../kit/pill.bench.tsx";
@@ -118,6 +119,11 @@ export const SECTIONS: readonly BenchSection[] = [
   { id: "disclosure", title: "Disclosure", states: DISCLOSURE_STATES },
   { id: "timeline", title: "Timeline", states: TIMELINE_STATES },
   { id: "chart", title: "Chart", states: CHART_STATES },
+  {
+    id: "metrics-parts",
+    title: "Stat and Tabs, for Metrics",
+    states: METRICS_PARTS_STATES,
+  },
   // Not a component: views as data, each drawn from its file.
   { id: "views", title: "Views", states: VIEW_STATES, on: ["window"] },
   // Not a component either: the frame around every page, each state on a page of its own.

@@ -55,3 +55,28 @@
 .ofs-stat-tasks {
   min-height: var(--ofs-size-hit);
 }
+
+/* A count that leads nowhere, in the place and the type of the link. */
+.ofs-stat-tasks > span {
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-body);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+/* The icon that says what the number means stands after the label, on its line. */
+.ofs-stat-label:has(.ofs-stat-about) {
+  display: flex;
+  align-items: center;
+  gap: var(--ofs-size-hint-gap);
+}
+
+.ofs-stat-about {
+  display: inline-flex;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-pill);
+  background: transparent;
+  color: var(--ofs-ink-chevron);
+}

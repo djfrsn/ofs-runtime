@@ -177,6 +177,8 @@ export function Table(props: {
   readonly firstSort?: Sort;
   /** Long text is shown in full from the start. */
   readonly firstWhole?: boolean;
+  /** Long text is never cut, for a few rows on a page of cards: there is no button for it. */
+  readonly uncut?: boolean;
   readonly state?: DataState;
   /** How many rows to hold the height of while they load; a page without it. */
   readonly holds?: number;
@@ -186,7 +188,8 @@ export function Table(props: {
   const { label, columns, rows, state = READY, empty = "No rows" } = props;
   const [sort, setSort] = useState<Sort | null>(props.firstSort ?? null);
   const [wanted, setWanted] = useState(0);
-  const [whole, setWhole] = useState(props.firstWhole === true);
+  const [chosen, setWhole] = useState(props.firstWhole === true);
+  const whole = chosen || props.uncut === true;
 
   const given = state.kind === "ready" ? rows : [];
   const count = given.length;
@@ -267,7 +270,7 @@ export function Table(props: {
             columns,
           })}
         </p>
-        {cuttable && (
+        {cuttable && props.uncut !== true && (
           <Button dense aria-pressed={whole} onClick={() => setWhole(!whole)}>
             Show long text in full
           </Button>

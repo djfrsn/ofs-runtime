@@ -1,0 +1,326 @@
+/** Made-up answers of the server for the Metrics page, one for each state. Every name is made up. */
+import type {
+  MeasureView,
+  NumbersGroupView,
+  NumbersResponse,
+  RangeKindView,
+  SplitKindView,
+} from "../../../../src/ui/server/api-types.ts";
+import { madeUpId } from "../../data/made-up.ts";
+import { LONG, UNBROKEN } from "../../kit/samples.ts";
+import { RANGES, SPLITS } from "./choices.ts";
+import { numbersPath } from "./reads.ts";
+
+/** The first factory of the made-up server, whose numbers every state shows. */
+const FACTORY = { id: madeUpId("storefront", 0), name: "storefront" };
+
+/** The clock of the made-up server (`shell/seed.ts`), and midnight of that day. */
+const NOW = new Date(2026, 0, 15, 10, 42);
+const day = (back: number) => new Date(2026, 0, 15 - back).toISOString();
+
+const DAYS: Record<RangeKindView, number> = {
+  today: 1,
+  "7d": 7,
+  "30d": 30,
+  "90d": 90,
+  all: 0,
+};
+
+/** A number with as many made-up tasks behind it as `tasks` says. */
+const of = (value: number | null, tasks: number, from = 0): MeasureView => ({
+  value,
+  tasks: Array.from(
+    { length: tasks },
+    (_, at) => `t-${String(from + at + 1).padStart(3, "0")}`,
+  ),
+});
+
+const count = (tasks: number, from = 0) => of(tasks, tasks, from);
+const mean = (events: number, tasks: number, over: number) => ({
+  count: of(events, tasks),
+  mean: over === 0 ? null : Math.round((events / over) * 100) / 100,
+});
+
+/** The numbers of some tasks: how many ended in each way, and the rest in proportion. */
+function group(
+  key: string,
+  ended: { completed: number; failed: number; cancelled: number },
+  other: Partial<NumbersGroupView> = {},
+): NumbersGroupView {
+  const { completed, failed, cancelled } = ended;
+  const tasks = completed + failed + cancelled;
+  const some = (share: number) => Math.round(completed * share);
+  const none = completed === 0;
+  return {
+    key,
+    tasks,
+    completed: count(completed),
+    failed: count(failed, completed),
+    failedResolved: count(Math.floor(failed / 3), completed),
+    cancelled: count(cancelled, completed + failed),
+    cost: {
+      sum: of(none ? null : completed * 0.47, completed),
+      median: of(none ? null : 0.41, completed),
+      estimated: of(none ? null : completed * 0.05, some(0.2)),
+      turnsEstimated: of(some(0.5), some(0.2)),
+      tasksNotReported: count(some(0.08)),
+      turnsNotReported: of(some(0.3), some(0.15)),
+    },
+    interventions: {
+      gateAnswers: mean(Math.round(tasks * 1.27), completed, tasks),
+      gateAnswersPerson: mean(Math.round(tasks * 0.46), some(0.4), tasks),
+      gateAnswersNonInteractive: mean(
+        Math.round(tasks * 0.81),
+        some(0.7),
+        tasks,
+      ),
+      kickbacks: mean(some(0.18), some(0.13), tasks),
+      retries: mean(Math.ceil(failed / 2), Math.ceil(failed / 3), tasks),
+      cancels: mean(cancelled, cancelled, tasks),
+    },
+    clean: {
+      share: of(none ? null : some(0.74) / completed, some(0.74)),
+      of: completed,
+    },
+    timeToCompletion: {
+      median: of(none ? null : 860_000, completed),
+      p90: of(none ? null : 6_720_000, completed),
+    },
+    rework: {
+      stages: [
+        { name: "implement", ...of(some(0.23), some(0.18)) },
+        { name: "review", ...of(some(0.1), some(0.1)) },
+        { name: "spec", ...of(some(0.03), some(0.03)) },
+      ].filter(({ value }) => value !== 0),
+      rejectedOutputs: of(some(0.13), some(0.1)),
+      failedChecks: [
+        { name: "tests", ...of(some(0.15), some(0.13)) },
+        { name: "lint", ...of(some(0.08), some(0.08)) },
+        { name: "typecheck", ...of(some(0.05), some(0.05)) },
+      ].filter(({ value }) => value !== 0),
+    },
+    ...other,
+  };
+}
+
+const DENIALS: NumbersResponse["denials"] = [
+  {
+    name: "git push",
+    ...of(4, 3),
+    examples: [
+      "git push origin HEAD:main",
+      "git push --force-with-lease origin task/checkout-limits",
+    ],
+  },
+  {
+    name: "curl",
+    ...of(2, 2),
+    examples: ["curl -fsS https://registry.example/packages/checkout"],
+  },
+  {
+    name: "Write outside the workspace",
+    ...of(1, 1),
+    examples: ["Write ../shared/config.yaml"],
+  },
+];
+
+const DEFINITIONS = {
+  range:
+    "A task counts in a range by the time of its last terminal event: the event that set its final status of completed, failed or cancelled.",
+  split:
+    "The worker, model or adapter of the task's last stage turn; a task whose log records none is in the group “not recorded”.",
+  completed:
+    "Tasks whose last terminal event in the range set the status completed.",
+  failed: "Tasks whose last terminal event in the range set the status failed.",
+  cancelled:
+    "Tasks whose last terminal event in the range set the status cancelled.",
+  clean:
+    "The share of the completed tasks in the range with no kickback, no retry, no cancel and no answer to a gate the worker asked for mid-work.",
+  ttcMedian:
+    "The middle time from task.created to the completing event, over the completed tasks in the range.",
+  ttcP90:
+    "The time from task.created to the completing event at the 90th percentile by nearest rank.",
+  gateAnswers:
+    "gate.answered events of the tasks in the range; the mean is that count divided by the tasks in the range.",
+  reworkStages:
+    "Visits of each stage above one, summed over the tasks in the range: a stage a task entered three times adds 2.",
+  failedChecks: "check.ran events with passed false, by check name.",
+  denials:
+    "permission.decided events with the decision denied, by the class of the request.",
+  costSum:
+    "The sum of usage.costUsd over every agent turn of the completed tasks in the range, judge turns included.",
+};
+
+const GROUPS: Record<SplitKindView, readonly NumbersGroupView[]> = {
+  none: [],
+  worker: [
+    group("implementer", { completed: 21, failed: 4, cancelled: 1 }),
+    group("reviewer", { completed: 14, failed: 1, cancelled: 2 }),
+    group("not recorded", { completed: 4, failed: 1, cancelled: 0 }),
+  ],
+  model: [
+    group("large-2", { completed: 24, failed: 2, cancelled: 2 }),
+    group("small-4", { completed: 11, failed: 3, cancelled: 1 }),
+    group("not recorded", { completed: 4, failed: 1, cancelled: 0 }),
+  ],
+  adapter: [
+    group("claude", { completed: 30, failed: 3, cancelled: 2 }),
+    group("codex", { completed: 9, failed: 3, cancelled: 1 }),
+  ],
+};
+
+/** What the server answers for a range and a split, with `other` in place of what it names. */
+function numbers(
+  range: RangeKindView,
+  split: SplitKindView,
+  other: Partial<NumbersResponse> = {},
+): NumbersResponse {
+  const days = DAYS[range];
+  const total = group("", { completed: 39, failed: 6, cancelled: 3 });
+  const before = group("", { completed: 30, failed: 8, cancelled: 3 });
+  return {
+    now: NOW.toISOString(),
+    range: {
+      kind: range,
+      label: RANGES.find(({ value }) => value === range)?.label ?? range,
+      from: days === 0 ? new Date(0).toISOString() : day(days - 1),
+      to: NOW.toISOString(),
+      ...(days === 0 && { allTime: true }),
+    },
+    finished: { first: day(204), last: day(0) },
+    split,
+    factories: [FACTORY],
+    factory: FACTORY.id,
+    tasks: total.tasks,
+    finishedEver: 131,
+    total,
+    groups: [...GROUPS[split]],
+    denials: DENIALS,
+    definitions: DEFINITIONS,
+    ...(days > 0 && {
+      previous: {
+        from: day(2 * days - 1),
+        to: new Date(Date.parse(day(days - 1)) - 1).toISOString(),
+        tasks: before.tasks,
+        total: {
+          ...before,
+          timeToCompletion: {
+            median: of(1_020_000, 30),
+            p90: of(6_720_000, 30),
+          },
+        },
+        denials: [{ name: "git push", ...of(6, 4), examples: [] }],
+      },
+    }),
+    ...other,
+  };
+}
+
+/** The answers to every range and split a reader can choose in a state. */
+function answersOf(
+  make: (range: RangeKindView, split: SplitKindView) => NumbersResponse,
+): ReadonlyMap<string, object> {
+  const all = new Map<string, object>();
+  for (const { value: range } of RANGES)
+    for (const { value: split } of SPLITS)
+      all.set(numbersPath(FACTORY.id, range, split), make(range, split));
+  return all;
+}
+
+export const READY = answersOf((range, split) => numbers(range, split));
+
+const nothing = group("", { completed: 0, failed: 0, cancelled: 0 });
+const empty = { tasks: 0, total: nothing, groups: [], denials: [] };
+
+/** Nothing finished today, and the last 7 days have something. */
+export const NONE_TODAY = answersOf((range, split) =>
+  range === "today"
+    ? numbers(range, split, {
+        ...empty,
+        wider: { kind: "7d", label: "7 days", tasks: 9 },
+      })
+    : numbers(range, split),
+);
+
+/** Nothing finished in any range, though tasks have finished once: no wider range has any. */
+export const NONE_IN_RANGE = answersOf((range, split) =>
+  numbers(range, split, empty),
+);
+
+export const NONE_EVER = answersOf((range, split) => {
+  const {
+    finished: _,
+    previous: __,
+    ...rest
+  } = numbers(range, split, {
+    ...empty,
+    finishedEver: 0,
+  });
+  return rest;
+});
+
+export const UNREADABLE = answersOf((range, split) =>
+  numbers(range, split, {
+    ...empty,
+    finishedEver: 0,
+    unreadable: {
+      kind: "schema",
+      message:
+        "its state was written by a newer version of the runtime (schema 9, this one reads up to 8); update the runtime to read it",
+    },
+  }),
+);
+
+/** One task finished, and nothing in the period before: no number can be compared. */
+export const ONE_TASK = answersOf((range, split) => {
+  const total = group("", { completed: 1, failed: 0, cancelled: 0 });
+  return numbers(range, split, {
+    tasks: 1,
+    total,
+    groups: split === "none" ? [] : [{ ...total, key: "implementer" }],
+    denials: [],
+    ...(DAYS[range] > 0 && {
+      previous: {
+        from: day(2 * DAYS[range] - 1),
+        to: day(DAYS[range]),
+        tasks: 0,
+        total: nothing,
+        denials: [],
+      },
+    }),
+  });
+});
+
+export const LONG_NAMES = answersOf((range, split) => {
+  const base = numbers(range, split);
+  const long = { name: UNBROKEN, ...of(12_345, 1204) };
+  return {
+    ...base,
+    total: {
+      ...base.total,
+      completed: count(1_234_567),
+      timeToCompletion: {
+        median: of(987_654_321, 39),
+        p90: of(9_876_543_210, 39),
+      },
+      rework: {
+        ...base.total.rework,
+        stages: [long, ...base.total.rework.stages],
+        failedChecks: [{ name: LONG, ...of(7, 7) }],
+      },
+    },
+    groups: base.groups.map((one, at) =>
+      at === 0 ? { ...one, key: UNBROKEN } : one,
+    ),
+    denials: [
+      { ...long, name: LONG, examples: [UNBROKEN, LONG] },
+      ...base.denials,
+    ],
+  };
+});
+
+/** An older server: no period before, and no definition of any number. */
+export const FIELDS_ABSENT = answersOf((range, split) => {
+  const { previous: _, finished: __, ...rest } = numbers(range, split);
+  return { ...rest, definitions: {} };
+});
