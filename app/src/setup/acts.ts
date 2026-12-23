@@ -3,7 +3,12 @@
  * each a person's alone (docs/first-run.md). After one, everything these pages read is read
  * again, and the frame's list of factories with it.
  */
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  type QueryClient,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import {
   CHECKOUT_PATH,
   CheckedOut,
@@ -15,6 +20,17 @@ import {
 import { ActRefused, sendAct, sessionQuery } from "../data/acts.ts";
 import { useServices } from "../shell/services.ts";
 import { SETUP_KEY } from "./reads.ts";
+
+/**
+ * Reads again what these acts change: what these pages read, the overview, and the frame's list of
+ * factories with whether each can run.
+ */
+export const readAgain = (client: QueryClient) =>
+  Promise.all(
+    [SETUP_KEY, "overview", "factory-states"].map((key) =>
+      client.invalidateQueries({ queryKey: [key] }),
+    ),
+  );
 
 const NOT_SENT = new ActRefused("The request could not be sent.");
 
@@ -44,10 +60,7 @@ function useAct<Body, Said>(
     mutationFn: (body: Body) =>
       sendAct({ ask, send, client }, { path, body, said }),
     onSuccess: async (answer) => {
-      await Promise.all([
-        client.invalidateQueries({ queryKey: [SETUP_KEY] }),
-        client.invalidateQueries({ queryKey: ["overview"] }),
-      ]);
+      await readAgain(client);
       onDone(answer);
     },
   });

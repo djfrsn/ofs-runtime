@@ -112,7 +112,9 @@ export function checksOf(machine: Machine, factory: Factory): CheckItem[] {
           ),
         ]),
     ...readiness.other.map((message) => warn("The machine config", message)),
-    ok("Agents set up", others),
+    agents.some((one) => one.program && (one.chosen || one.setUp))
+      ? ok("Agents set up", others)
+      : warn("No agent is set up", others),
     ok(
       "State home",
       runtime.home === "OFS_HOME" ? "$OFS_HOME" : "~/.ofs (default)",

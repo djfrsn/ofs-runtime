@@ -13,8 +13,8 @@ import { Icon } from "../../kit/icon.tsx";
 import { Row, Stack } from "../../kit/layout.tsx";
 import { Setting } from "../../kit/settings.tsx";
 import { Hint } from "../../kit/text.tsx";
-import { shell, useCheckout, usePerson } from "../../setup/acts.ts";
-import { factoryQuery, SETUP_KEY } from "../../setup/reads.ts";
+import { readAgain, shell, useCheckout, usePerson } from "../../setup/acts.ts";
+import { factoryQuery } from "../../setup/reads.ts";
 import { useServices } from "../../shell/services.ts";
 
 const WHY = {
@@ -143,12 +143,7 @@ export function Fixes(props: { readonly factory: string }) {
           size="small"
           look="ghost"
           aria-busy={isFetching || undefined}
-          onClick={() =>
-            void Promise.all([
-              client.invalidateQueries({ queryKey: [SETUP_KEY] }),
-              client.invalidateQueries({ queryKey: ["overview"] }),
-            ])
-          }
+          onClick={() => void readAgain(client)}
         >
           Check again
         </Button>

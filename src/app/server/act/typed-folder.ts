@@ -43,6 +43,10 @@ export interface Typed {
   readonly known?: ReadonlyArray<readonly [folder: string, words: string]>;
 }
 
+/** A character of the private use area: it stands for nothing in any text. */
+const MARK = "\uE000";
+const HELD = new RegExp(`${MARK}(\\d+)${MARK}`, "g");
+
 /** `sentence` as it may be answered: see the head of this file. */
 export function sayTyped(sentence: string, at: Typed): string {
   const names: Array<readonly [string, string]> = [
@@ -57,13 +61,14 @@ export function sayTyped(sentence: string, at: Typed): string {
     .filter(([folder]) => folder !== "")
     .toSorted(([a], [b]) => b.length - a.length);
   let held = sentence;
-  longest.forEach(([folder], at) => {
-    held = held.replaceAll(folder, `\u0000${at}\u0000`);
+  // Each is held by its place in the list, between two marks no sentence of the runtime has.
+  longest.forEach(([folder], place) => {
+    held = held.replaceAll(folder, `${MARK}${place}${MARK}`);
   });
   const other = A_FOLDER.exec(held);
   if (other !== null) held = held.slice(0, other.index) + ELSEWHERE;
   return held.replace(
-    /\u0000(\d+)\u0000/g,
-    (_, at: string) => longest[Number(at)]?.[1] ?? ELSEWHERE,
+    HELD,
+    (_, place: string) => longest[Number(place)]?.[1] ?? ELSEWHERE,
   );
 }

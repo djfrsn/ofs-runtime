@@ -220,7 +220,7 @@ describe("mapping a repository to its checkout from the page", () => {
   it("refuses what is no repository, no whole folder and no git work tree, and says a folder only as typed", async () => {
     const m = machine("map-no");
     const r = await room(m.home);
-    const refused = async (body: object, says: RegExp) => {
+    const refused = async (body: Record<string, string>, says: RegExp) => {
       const sent = await r.act(CHECKOUT_PATH, body);
       expect([sent.status, sent.body]).toEqual([422, sent.body]);
       const said = SetupRefused.parse(JSON.parse(sent.body));

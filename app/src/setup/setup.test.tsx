@@ -231,6 +231,12 @@ test("everything a factory lacks is a check that needs attention", async () => {
     expect(checks.textContent).toContain(words);
 });
 
+test("a machine with no agent says of each that it is not installed", async () => {
+  await open("no-agent");
+  const picture = screen.getByRole("complementary", { name: "This machine" });
+  expect(picture.textContent).toContain("claude-codechosen, but not installed");
+});
+
 test("a factory that is not registered, and an address that is no step, lead back to the start", async () => {
   await open("no-such-factory");
   // The read is tried once more before it is given up.

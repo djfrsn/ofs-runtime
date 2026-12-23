@@ -6,6 +6,34 @@ import type { DrawnSection } from "./sections.js";
 
 export const SECTIONS: DrawnSection[] = [
   {
+    id: "first-run",
+    surfaces: ["window"],
+    states: [
+      "A machine with no factory",
+      "No agent is installed",
+      "Started by an agent",
+      "Acting as a delegate",
+      "A folder that is no factory",
+      "A factory whose files do not validate",
+      "A machine that has a factory",
+      "No repository has a checkout",
+      "One of two has a checkout",
+      "Every repository has a checkout",
+      "A folder that is no checkout",
+      "Long names",
+      "The blueprint",
+      "Files that do not validate",
+      "Not ready",
+      "Much to fix",
+      "Ready, no runner",
+      "Ready, runner alive",
+      "Loading",
+      "Unavailable",
+      "A factory that is not registered",
+      "An address that is no step",
+    ],
+  },
+  {
     id: "wizard",
     surfaces: ["window"],
     states: [

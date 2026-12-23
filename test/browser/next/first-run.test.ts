@@ -9,7 +9,8 @@ import { join } from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CHECKOUT_PATH, REGISTER_PATH } from "../../../src/app/setup.js";
-import { START_PATH } from "../../../src/app/act.js";
+import { z } from "zod";
+import { Session, START_PATH } from "../../../src/app/act.js";
 import { readConfig } from "../../../src/registry/config.js";
 import { AGENT, PERSON, room } from "../../app/act-helpers.js";
 import {
@@ -24,6 +25,12 @@ import { SHOTS } from "../helpers.js";
 const PAGE = join(import.meta.dirname, "../../../dist/app/page");
 
 const temp = useTemp();
+
+/** What the overview says of the queue and the runner. */
+const Queue = z.object({
+  queued: z.number(),
+  machine: z.object({ runtimeAlive: z.boolean() }),
+});
 
 let browser: Browser;
 beforeAll(async () => {
@@ -169,9 +176,9 @@ describe("from an empty home to a first task", () => {
         `POST ${CHECKOUT_PATH}`,
         `POST ${START_PATH}`,
       ]);
-      const overview = (await (
-        await fetch(`${origin}/api/overview`)
-      ).json()) as { queued: number; machine: { runtimeAlive: boolean } };
+      const overview = Queue.parse(
+        await (await fetch(`${origin}/api/overview`)).json(),
+      );
       expect(overview.queued).toBe(1);
       expect(overview.machine.runtimeAlive).toBe(false);
       // The refusal is a 422, which the browser logs; nothing else is an error.
@@ -208,7 +215,7 @@ describe("from an empty home to a first task", () => {
     const m = machine("dash");
     await opened(m.home, async ({ page, origin, changing }) => {
       const r = await fetch(`${origin}/api/session`);
-      const { token } = (await r.json()) as { token: string };
+      const { token = "" } = Session.parse(await r.json());
       await fetch(`${origin}${REGISTER_PATH}`, {
         method: "POST",
         headers: {

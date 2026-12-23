@@ -16,6 +16,8 @@ export const SECTIONS: DrawnSection[] = [
       "One factory",
       "Six factories",
       "A factory that cannot run",
+      "What a factory lacks, row by row",
+      "A folder that is refused",
       "A factory whose files do not validate",
       "A factory that cannot be shown",
       "Runner not running",

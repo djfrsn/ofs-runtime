@@ -28,14 +28,10 @@ import {
   WizardOptions,
 } from "../kit/wizard.tsx";
 import { useServices } from "../shell/services.ts";
+import { readAgain } from "./acts.ts";
 import { stepAddress } from "./address.ts";
 import { checksLine, checksOf, modelsOf, sizeOf, workersOf } from "./facts.ts";
-import {
-  type Factory,
-  type Machine,
-  repositoriesQuery,
-  SETUP_KEY,
-} from "./reads.ts";
+import { type Factory, type Machine, repositoriesQuery } from "./reads.ts";
 
 const inside = (path: string) => ({ kind: "inside", path }) as const;
 
@@ -107,11 +103,7 @@ export function Ready(props: {
   const checks = checksOf(machine, props.factory);
   const { title, lead } = headOf(readiness.canRun, alive);
   const id = encodeURIComponent(factory.id);
-  const again = () =>
-    Promise.all([
-      client.invalidateQueries({ queryKey: [SETUP_KEY] }),
-      client.invalidateQueries({ queryKey: ["overview"] }),
-    ]);
+  const again = () => readAgain(client);
   return (
     <Wizard
       step={4}
@@ -202,6 +194,9 @@ export function Ready(props: {
             <WizardUnder>
               <WizardHint text="The runner is the process that runs tasks. Start it in your terminal; it is not started from the page yet." />
               <Command command="ofs start" look="quiet" />
+              <WizardLine notBuilt start>
+                Start the runner
+              </WizardLine>
             </WizardUnder>
           )}
         </WizardBox>
