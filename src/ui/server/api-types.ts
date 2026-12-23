@@ -4,6 +4,8 @@
  * every response is the server's clock, which the page uses for ages (so a test clock works).
  */
 
+import type { StageIcon, StageTint } from "../../app/stage-looks.js";
+
 export type TaskStatus =
   | "queued"
   | "running"
@@ -624,6 +626,10 @@ export interface MapGateView {
   outputs: string;
   /** The permitted answers (`x-ofs.answers`), when the gate restricts them. */
   answers?: string[];
+  /** `x-ofs.ui.icon`, when the factory names one the control room has. */
+  icon?: StageIcon;
+  /** `x-ofs.ui.tint`, when the factory names one the control room has. */
+  tint?: StageTint;
 }
 
 export interface MapCheckView {
@@ -699,6 +705,10 @@ export interface MapStageView {
   collectsEvidence?: boolean;
   /** The resolved shared component this stage came from (`extends`). */
   importedFrom?: string;
+  /** `x-ofs.ui.icon`, when the factory names one the control room has. */
+  icon?: StageIcon;
+  /** `x-ofs.ui.tint`, when the factory names one the control room has. */
+  tint?: StageTint;
 }
 
 export interface MapScopeView {

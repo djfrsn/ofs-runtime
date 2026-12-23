@@ -196,6 +196,16 @@ A `failed` criterion fails the stage attempt the way a failing check does: the r
 last output go back to the agent, and it is asked again within `maxAttempts`; then the task fails.
 `unproven` and `needs_human` do not fail the stage.
 
+**When an answer at a gate replaced the task's criteria after the plan was approved**
+(`ofs answer --criteria`, [`cli.md`](cli.md)), the plan is not changed by it: its proofs still
+run and a failing one still fails the attempt, because what is proven is what a person approved
+and changing it takes a new plan. The plan's criteria are then the earlier ones. The evidence
+stage's prompt says so above the plan, with the gate, the answerer and the time of the change,
+and names the list under "Acceptance criteria" as the one in force and the one a review judges.
+The message of a failed proof is as it always is and names the plan's ids. A proof that cannot pass while the
+criteria in force hold stops the task at this stage until a new plan is recorded: send the task
+back to the plan stage with the new criteria, not past it.
+
 Evidence requires a git worktree. An evidence stage in a task without one fails the task.
 
 A crash during collection writes nothing: on restart the step runs again from its start (the

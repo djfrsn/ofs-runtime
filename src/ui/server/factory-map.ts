@@ -41,6 +41,7 @@ import {
   type MachineConfig,
   type RegisteredFactory,
 } from "../../registry/config.js";
+import { addLook } from "./map-looks.js";
 import { repoLabel } from "../../registry/remote.js";
 import {
   applyRoles,
@@ -148,6 +149,7 @@ function gateViews(stage: Stage): MapGateView[] {
     if (when !== undefined) view.when = when;
     if (settings.openIf) view.openIf = settings.openIf.run;
     if (settings.answers) view.answers = settings.answers;
+    addLook(view, gate.ext);
     return view;
   });
 }
@@ -262,6 +264,7 @@ function stageView(
   if (plan) view.proofPlan = { gate: plan.gate, approve: plan.approve };
   if (collectsEvidence(stage)) view.collectsEvidence = true;
   if (stage.importedFrom !== undefined) view.importedFrom = stage.importedFrom;
+  addLook(view, stage.ext);
   return view;
 }
 

@@ -11,7 +11,9 @@ import {
   type ConfigureContext,
   configureSession,
 } from "../../src/harness/session-setup.js";
-import { mockAdapter, worker } from "./helpers.js";
+import { ConfigWatch } from "../../src/harness/turn.js";
+import type { OpenedSession } from "../../src/model/types.js";
+import { mockAdapter, turn, worker } from "./helpers.js";
 
 type Options = ConfigureContext["configOptions"];
 
@@ -62,7 +64,9 @@ describe("a reasoning option the agent takes away after the list was read", () =
       setMode: () => Promise.resolve(),
       setConfigOption: refused,
     };
-    await expect(configureSession(ctx)).resolves.toEqual({});
+    await expect(configureSession(ctx)).resolves.toEqual({
+      reasoning: { level: "high", source: "selected" },
+    });
     expect(events).toContainEqual(
       expect.objectContaining({
         setting: "reasoningLevel",
@@ -70,6 +74,35 @@ describe("a reasoning option the agent takes away after the list was read", () =
         via: "env",
       }),
     );
+  });
+
+  // The list the watch holds still shows the option on the agent's own level (`low`): the
+  // session was recorded as `low (default)` while it ran at the worker's (D-level-env-1).
+  it("is recorded with the worker's level, not the one of the list the agent withdrew", async () => {
+    const asked = worker({}, { reasoningLevel: "high" });
+    const told: OpenedSession[] = [];
+    const watch = new ConfigWatch(
+      {
+        setMode: () => Promise.resolve(),
+        setConfigOption: refused,
+        detach: () => {},
+      },
+      turn("unused", "go", { worker: asked, onSession: (s) => told.push(s) }),
+      {
+        adapterName: "mock",
+        adapter: mockAdapter("unused", { mode: "" }),
+        worker: asked,
+        sessionKey: "task-1:coder",
+        modelInEnv: false,
+        reasoningInEnv: true,
+      },
+    );
+    const settings = await watch.configure(
+      { sessionId: "s-1", action: "new" },
+      { configOptions: [EFFORT] },
+    );
+    expect(settings.reasoning).toEqual({ level: "high", source: "selected" });
+    expect(told).toEqual([]);
   });
 
   // An exit, a timeout or a missing sign-in is the agent's own state, not an answer (401).

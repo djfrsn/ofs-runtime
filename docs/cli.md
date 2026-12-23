@@ -800,13 +800,19 @@ acceptance criteria replace all of the task's from this answer on. The file has 
 `gate.answered`, with who gave them; the implementer and the reviewer are given them in place of
 the old ones, with the gate, the answerer and the time, and `ofs show` lists them (`criteria`,
 with `criteriaChange` beside them in `--json`). A later answer with `--criteria` replaces them
-again. A delegate may give it wherever it may give the answer.
+again. A delegate may give it wherever it may give the answer. In a task with an approved proof
+plan the plan stays as approved and its proofs keep running; the stage that collects evidence is
+told that the plan is older than the criteria in force ([`proof.md`](proof.md)).
 
 It goes only with a choice that sends the task back to work: one after which the runtime itself
 follows an edge ([`execution.md`](execution.md)) to a stage the task has already been in. The
 answer is refused (exit 2), the gate stays open and nothing is logged:
 
 - with any other choice, or none; the message names the choices of the gate that do send it back;
+- with a choice whose edge leads to a stage the task has not been in yet. That includes a
+  repair stage entered only from this gate, on its first use: the runtime cannot tell it from a
+  step forward. The message names that stage; once the task has been in it, the same choice
+  takes criteria;
 - at a gate whose stage's edges are chosen by a worker, since no choice decides the edge there;
 - at the `visit-limit` gate, and at a gate a stage asked for in the middle of its work;
 - when the runtime holds no copy of the factory the task runs under (a task last run by a version
@@ -998,7 +1004,8 @@ conversation, `#80 judge score:quality:task:j-1a2b, attempt 1: …`). Each level
 agent reported for the session the turn ran in and who decided it — `selected` when it is
 the level the runtime selected (the worker's, its role's or the task's `--effort`), `default`
 for any other, the agent's own — or `not reported` for an agent that
-offers no level and for a turn logged before the runtime recorded it
+offers no level and for a turn logged before the runtime recorded it; a level the adapter
+passed in the agent's environment for a model without a reasoning option reads `selected`
 ([`harness.md`](harness.md), [`events.md`](events.md)). It is not the `effort:` line, which is
 what the task asked for. With `--json` the field `reportedEffort` lists every completed turn in
 log order (`event`, `seq`, `kind`, `stage?`, `visit?`, `gate?`, `session` (the conversation key

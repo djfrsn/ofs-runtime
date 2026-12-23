@@ -200,17 +200,17 @@ import ${JSON.stringify(base.href)};
       {
         args: ["validate", factory, "--json"],
         output: '"valid": true',
-        ceilings: [425, 380],
+        ceilings: [425, 381],
       },
       {
         args: ["resolve", factory],
         output: "startup-factory",
-        ceilings: [421, 376],
+        ceilings: [421, 377],
       },
       {
         args: ["doctor", "--offline"],
         output: "not checked (--offline)",
-        ceilings: [566, 523],
+        ceilings: [567, 524],
         statuses: [0, 1],
       },
     ] as const;
