@@ -154,7 +154,7 @@ function TabBody(props: {
         <>
           <Headlines items={tab.headlines ?? []} shown={shown} />
           <Cards rows={tab.rows ?? []} shown={shown} />
-          <MetricNote text="Counts come from each task's log on this machine. Every number opens the tasks behind it." />
+          <MetricNote text="Counts come from each task's log on this machine. An underlined count opens the tasks behind it." />
         </>
       )}
     </Stack>

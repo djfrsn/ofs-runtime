@@ -320,7 +320,7 @@ older server:
 | `range=90d` | The last 90 days |
 | `previous` (`from`, `to`, `tasks`, `total`, `denials`) | The same report over the period before: as many whole calendar days as the range, ending where the range starts. Absent for all time |
 | `worker=<name>` in the request, `worker` in the answer | Only the tasks whose last stage turn ran on that worker, in the range and in the period before |
-| `workers` | The names of the workers of the tasks in the range and the scope, before `worker` narrows them: what the filter offers. Without it the filter is off |
+| `workers` | The names of the workers the factory's tasks ran on, whatever the range and before `worker` narrows them: what the filter offers. Without it the filter is off |
 
 Two of the numbers are put together in the page from what the server sends: Tasks finished is the
 server's count of tasks in the range, and Interventions per task is the sum of its four means (gate
@@ -336,7 +336,7 @@ Drawn and not built yet, or not as the board has them:
 
 | What | Why |
 | --- | --- |
-| **Spend**, **Efficiency**, **Scorers**, **Autonomy** tabs | Spend by week and model, tokens, the cost of scorers and what gates were answered by whom over time need series and records the numbers read does not have. Each is drawn switched off |
+| **Spend**, **Efficiency**, **Scorers**, **Autonomy** tabs | Each is drawn switched off. Every card of the Efficiency board is for each merged pull request (its cost, how many for $1,000, agent hours, by week, by automation, by worker, the most expensive ones with tokens, tools and compute): the numbers read has the cost of the completed tasks, and no pull request, no week and no automation. Spend, Scorers and Autonomy need series and records it does not have either |
 | **Productivity** tab | It comes from a plugin; with none enabled the board has no such tab, and it is not drawn |
 | Tabs as chips beside the title | They are the kit's underline tabs under the title |
 | **Arrange** | The cards cannot be moved or hidden. Drawn switched off |
@@ -344,6 +344,9 @@ Drawn and not built yet, or not as the board has them:
 | "Show the 19 slowest" | The numbers read names no tasks by their time. Drawn as "Show the slowest", switched off |
 | The stage after a failed check's name ("npm test · implement"), and "7 tasks at security-check" | A failed check is counted by its name only. The row has the name; the link is drawn as "Tasks by stage", switched off |
 | The change line on the cards | The Reliability board has none; the board's other tabs have it, and it was asked for here. It is drawn as on those tabs |
+| "Every number opens the tasks behind it" | Only a count does, so the line under the cards says "An underlined count opens the tasks behind it" |
+| Where the Tasks page came from ("7 tasks behind: failed checks", "Back to Reliability") | A count leads to the Tasks page narrowed by `?ids=`; that page does not yet say which number it came from or lead back |
+| The words under the split's card | The board says the adapter of the implement stage; the runtime counts a task by its last stage turn, and the card says that |
 | The tasks behind a time, a share or a rate | Only a count is a link; a median has no list of tasks |
 | A link from a number with a great many tasks | An address longer than 6,000 characters is not written, since a reload of it would be refused; the count then stands without a link |
 | Failed tasks resolved by hand, rejected outputs, the cost of the completed tasks, what each table's number means, the days a range covers, whether the page is live | The runtime has them and the board has no place for them, so they are off this page; `ofs ui` shows them under Numbers |

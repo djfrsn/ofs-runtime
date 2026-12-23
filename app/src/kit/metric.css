@@ -76,6 +76,11 @@ span.ofs-figure:hover {
 }
 
 /* A height of its own, so a word in place of the number takes the room of the number. */
+/* Its ring is drawn around the icon, inside the room a hand has, so it covers no letter of the label. */
+.ofs-kpi-about:is(:focus-visible, [data-force="focus"] *) {
+  outline-offset: calc(-1 * var(--ofs-space-1));
+}
+
 .ofs-kpi-value {
   display: flex;
   min-height: calc(
