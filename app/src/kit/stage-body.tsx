@@ -130,7 +130,7 @@ export const StepRun = (props: {
   readonly text: string;
   readonly fail?: boolean;
 }) => (
-  <li data-fail={props.fail}>
+  <li data-fail={props.fail || undefined}>
     <b>{props.name}</b>
     <span>{props.text}</span>
   </li>
@@ -175,7 +175,7 @@ export const StageNote = (props: {
   readonly fail?: boolean;
   readonly children: ReactNode;
 }) => (
-  <li className="ofs-body-note" data-fail={props.fail}>
+  <li className="ofs-body-note" data-fail={props.fail || undefined}>
     <RecordIcon name={props.icon} />
     <span>{props.children}</span>
   </li>

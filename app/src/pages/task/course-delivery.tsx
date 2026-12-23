@@ -235,10 +235,13 @@ export function DeliveryBody(props: {
   const seen = task.stageVisits[visit.n - 1];
   const next = task.stageVisits[visit.n];
   const published = artifactWords(delivery);
+  // A look at the target that stopped the delivery is not its failure: the task goes on elsewhere.
   const end =
-    failed !== undefined || stopped !== undefined
+    failed !== undefined
       ? "fail"
-      : bodyEnd(visit.row?.end);
+      : stopped !== undefined
+        ? "stopped"
+        : bodyEnd(visit.row?.end);
   const steps =
     delivery.syncs.length > 0 ||
     pushed !== undefined ||
@@ -253,7 +256,17 @@ export function DeliveryBody(props: {
             ? "update"
             : "deliver"
         }
-        words={deliveryWords(delivery, visit.row?.words ?? "")}
+        words={
+          stopped !== undefined && failed === undefined ? (
+            <>
+              Update from{" "}
+              <code>{stopped.base ?? delivery.base ?? "the target"}</code> ·{" "}
+              {stopped.outcome}
+            </>
+          ) : (
+            deliveryWords(delivery, visit.row?.words ?? "")
+          )
+        }
         end={end}
       />
       {steps && (

@@ -10,7 +10,6 @@ import {
 } from "../../kit/review-round.tsx";
 import type { CoursePart } from "./course-fold.ts";
 import type { ReviewData } from "./depth-reads.ts";
-import type { TaskData } from "./reads.ts";
 
 const plural = (count: number, one: string) =>
   `${count} ${one}${count === 1 ? "" : "s"}`;
@@ -38,16 +37,20 @@ function Posted({ review }: { readonly review: ReviewData }) {
   return ` · ${postFailed === undefined ? "not posted on the pull request" : `not posted: ${postFailed.reason}`}`;
 }
 
-/** A conflict was met before this visit: the review that follows it is of the resolution too. */
-const afterConflict = (visit: CoursePart, task: TaskData) =>
-  (task.visits[visit.stage] ?? 0) > 1 && visit.review?.round !== 1;
+/** The place of the diff a review of a resolved merge was given. */
+const SEEN = (
+  <ReviewSeen
+    title="What the reviewer sees"
+    tabs={["Resolution only", "Full diff"]}
+    text="Not built yet: the diff the reviewer was given is not stored with the review."
+  />
+);
 
 export function ReviewBody(props: {
   readonly visit: CoursePart;
   readonly review: ReviewData;
-  readonly task: TaskData;
 }) {
-  const { visit, review, task } = props;
+  const { visit, review } = props;
   const by = reviewerWords(review);
   if (review.skipped !== undefined)
     return (
@@ -60,7 +63,8 @@ export function ReviewBody(props: {
       </ReviewCard>
     );
   // A review that has found nothing yet says nothing beyond its stage's row.
-  if (review.verdict === undefined && review.findings.length === 0) return null;
+  if (review.verdict === undefined && review.findings.length === 0)
+    return visit.resolution ? SEEN : null;
   const met = review.criteria.filter((one) => one.met).length;
   const { reviewer } = review;
   return (
@@ -127,13 +131,7 @@ export function ReviewBody(props: {
           more={review.corrected ? "corrected by the runtime" : undefined}
         />
       )}
-      {afterConflict(visit, task) && (
-        <ReviewSeen
-          title="What the reviewer sees"
-          tabs={["Resolution only", "Full diff"]}
-          text="Not built yet: the diff the reviewer was given is not stored with the review."
-        />
-      )}
+      {visit.resolution && SEEN}
     </>
   );
 }

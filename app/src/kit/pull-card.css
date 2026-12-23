@@ -242,10 +242,6 @@
   line-height: var(--ofs-line-single);
 }
 
-.ofs-pull-check:last-child {
-  padding-block-end: 0;
-}
-
 .ofs-pull-check-mark {
   box-sizing: border-box;
   width: var(--ofs-size-pull-check-mark);

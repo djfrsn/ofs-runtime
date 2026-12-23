@@ -100,7 +100,11 @@ export const WaitRuns = (props: {
     <div className="ofs-wait-strip">
       <div role="img" aria-label={props.label}>
         {props.runs.map((run) => (
-          <span key={run.title} title={run.title} data-fail={run.fail} />
+          <span
+            key={run.title}
+            title={run.title}
+            data-fail={run.fail || undefined}
+          />
         ))}
         <span title={props.next} data-next="true" />
       </div>
@@ -155,7 +159,7 @@ export const WaitOutcomes = (props: {
 }) => (
   <dl className="ofs-wait-outcomes">
     {props.rows.map((row) => (
-      <div key={row.when} data-off={row.off}>
+      <div key={row.when} data-off={row.off || undefined}>
         <dt>{row.when}</dt>
         {row.off ? (
           <Tooltip text="Not built yet">

@@ -20,6 +20,8 @@ export type CoursePart = CourseVisitData & {
   readonly when?: string;
   /** The gate that is open again after this command ended. */
   readonly reopened?: string;
+  /** The review is of a merge that was resolved by hand. */
+  readonly resolution?: boolean;
 };
 
 type CourseEntry = Extract<Entry, { kind: "course" }>;
@@ -58,7 +60,28 @@ function reopenedBy(visit: CourseVisitData, task: TaskData) {
   return open !== undefined && before ? open.gate : undefined;
 }
 
-/** The rows of what happened, with each visit of the course in its place among them. */
+/** A delivery met a conflict before this review, and no review was made since: it is of the resolution. */
+function ofResolution(visit: CourseVisitData, all: readonly CourseVisitData[]) {
+  if (visit.review === undefined) return false;
+  const before = all.filter((one) => one.n < visit.n);
+  const conflict = before.findLast((one) =>
+    one.delivery?.syncs.some(({ outcome }) => outcome === "conflict"),
+  );
+  return (
+    conflict !== undefined &&
+    !before.some((one) => one.n > conflict.n && one.review !== undefined)
+  );
+}
+
+type Numbered = Extract<Entry, { kind: "worked" | "stage" | "workers" }>;
+
+const numbered = (entry: Entry): entry is Numbered =>
+  entry.kind === "worked" || entry.kind === "stage" || entry.kind === "workers";
+
+/**
+ * The rows of what happened, with each visit of the course in its place among them: right after
+ * the rows of its visit, whatever else has the same time.
+ */
 export function foldCourse(
   entries: readonly Entry[],
   task: TaskData,
@@ -67,18 +90,21 @@ export function foldCourse(
   const course = new Map(
     entries
       .filter((entry): entry is CourseEntry => entry.kind === "course")
-      .map(({ visit }) => [visit.n, visit]),
+      .map((entry) => [entry.visit.n, entry]),
   );
   if (course.size === 0) return entries;
-  const reviews = [...course.values()].filter(({ review }) => review).length;
+  const visits = [...course.values()].map(({ visit }) => visit);
+  const reviews = visits.filter(({ review }) => review).length;
+  /** The last row of each visit, after which its course stands. */
+  const last = new Map<number, Entry>();
+  for (const entry of entries)
+    if (numbered(entry) && entry.n !== undefined) last.set(entry.n, entry);
   const rows = new Map<number, CoursePart["row"]>();
   const lined = new Set<number>();
   const out: Entry[] = [];
   /** The line over a review, before the first row of its visit. */
-  const line = (n: number | undefined) => {
-    const visit = n === undefined ? undefined : course.get(n);
-    if (visit?.review === undefined || reviews < 2 || lined.has(visit.n))
-      return;
+  const line = (visit: CourseVisitData) => {
+    if (visit.review === undefined || reviews < 2 || lined.has(visit.n)) return;
     lined.add(visit.n);
     out.push({
       kind: "course",
@@ -86,47 +112,50 @@ export function foldCourse(
       visit: { ...visit, part: "round", when: ago(visit.startedAt, now) },
     });
   };
+  const body = ({ id, visit }: CourseEntry): Entry => {
+    const row = rows.get(visit.n);
+    const reopened = reopenedBy(visit, task);
+    return {
+      kind: "course",
+      id,
+      visit: {
+        ...visit,
+        ...(row && { row }),
+        ...(reopened !== undefined && { reopened }),
+        ...(ofResolution(visit, visits) && { resolution: true }),
+      },
+    };
+  };
   for (const entry of entries) {
-    const visit =
-      entry.kind === "worked" ||
-      entry.kind === "stage" ||
-      entry.kind === "workers"
-        ? course.get(entry.n ?? 0)
-        : undefined;
     if (entry.kind === "course") {
-      const row = rows.get(entry.visit.n);
-      const reopened = reopenedBy(entry.visit, task);
-      out.push({
-        ...entry,
-        visit: {
-          ...entry.visit,
-          ...(row && { row }),
-          ...(reopened !== undefined && { reopened }),
-        },
-      });
-    } else if (visit === undefined) out.push(entry);
-    else if (entry.kind === "worked") {
-      line(entry.n);
+      // One whose visit has no row of its own stays where its time put it.
+      if (!last.has(entry.visit.n)) out.push(body(entry));
+      continue;
+    }
+    const mine = numbered(entry) ? course.get(entry.n ?? 0) : undefined;
+    if (mine === undefined || !numbered(entry)) {
+      out.push(entry);
+      continue;
+    }
+    const { visit } = mine;
+    line(visit);
+    if (entry.kind === "worked")
       out.push(
         byRuntime(visit)
           ? { ...entry, text: entry.text.replace(/^Worked for /, "Runtime · ") }
           : entry,
       );
-    } else if (entry.kind === "stage") {
-      line(entry.n);
-      if (byRuntime(visit))
-        rows.set(visit.n, { end: entry.end, words: entry.words });
-      else {
-        const said =
-          entry.end === "done" && visit.review !== undefined
-            ? reviewWords(visit.review)
-            : undefined;
-        const again = /^Visit \d+ · /.exec(entry.words)?.[0] ?? "";
-        out.push(
-          said === undefined ? entry : { ...entry, words: again + said },
-        );
-      }
+    else if (entry.kind === "stage" && byRuntime(visit))
+      rows.set(visit.n, { end: entry.end, words: entry.words });
+    else if (entry.kind === "stage") {
+      const said =
+        entry.end === "done" && visit.review !== undefined
+          ? reviewWords(visit.review)
+          : undefined;
+      const again = /^Visit \d+ · /.exec(entry.words)?.[0] ?? "";
+      out.push(said === undefined ? entry : { ...entry, words: again + said });
     } else if (!byRuntime(visit)) out.push(entry);
+    if (last.get(visit.n) === entry) out.push(body(mine));
   }
   return out;
 }

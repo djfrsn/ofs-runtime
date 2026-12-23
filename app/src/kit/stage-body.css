@@ -186,9 +186,18 @@
   line-height: var(--ofs-line-single);
 }
 
+/* The words of a step and the names among them stand apart, as the design sets them. */
 .ofs-body-step-head > span:first-child {
+  display: flex;
   min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--ofs-space-2);
   overflow-wrap: anywhere;
+}
+
+.ofs-body-step-head > span:first-child > * {
+  min-width: 0;
 }
 
 .ofs-body-step-head b {

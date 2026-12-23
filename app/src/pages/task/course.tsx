@@ -52,6 +52,6 @@ export function CourseBody(props: {
       />
     );
   if (visit.review !== undefined)
-    return <ReviewBody visit={visit} review={visit.review} task={task} />;
+    return <ReviewBody visit={visit} review={visit.review} />;
   return null;
 }

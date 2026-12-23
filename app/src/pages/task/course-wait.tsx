@@ -90,13 +90,17 @@ const failed = (run: RunData) =>
   run.result !== "retry";
 
 /** What the command came to, for the row of its stage. */
-export function commandWords(command: CommandData, said: string): string {
+export function commandWords(
+  command: CommandData,
+  said: string,
+  reopened = false,
+): string {
   const last = command.runs.at(-1);
   if (last === undefined || last.endedAt === undefined) return said;
   const first = command.runs[0] ?? last;
   if (command.runs.length === 1) return runWords(last);
   const over = durationText(between(first.startedAt, last.endedAt));
-  const how = last.result === "success" ? "Succeeded" : "Ended";
+  const how = last.result === "success" && !reopened ? "Succeeded" : "Ended";
   return `${how} after ${over} · ${plural(command.runs.length, "run")}`;
 }
 
@@ -182,7 +186,9 @@ function Waiting(props: {
         }
       />
       {last !== undefined && (
-        <WaitLast title={`Last run · ${clock(last.endedAt ?? last.startedAt)}`}>
+        <WaitLast
+          title={`Last run · ${waited(Math.max(0, at - Date.parse(last.endedAt ?? last.startedAt)))} ago`}
+        >
           <WaitChip
             end={failed(last) ? "fail" : "wait"}
             text={runWords(last)}
@@ -266,8 +272,18 @@ export function CommandBody(props: {
       <RuntimeRow
         name={visit.stage}
         tile={runs.length > 1 ? "wait" : "command"}
-        words={commandWords(command, visit.row?.words ?? "")}
-        end={bad ? "fail" : bodyEnd(visit.row?.end)}
+        words={commandWords(
+          command,
+          visit.row?.words ?? "",
+          visit.reopened !== undefined,
+        )}
+        end={
+          bad
+            ? "fail"
+            : visit.reopened !== undefined
+              ? "stopped"
+              : bodyEnd(visit.row?.end)
+        }
       />
       {runs.length > 1 && first !== undefined && last !== undefined && (
         <StageSteps label={`The runs of ${visit.stage}, visit ${visit.n}`}>

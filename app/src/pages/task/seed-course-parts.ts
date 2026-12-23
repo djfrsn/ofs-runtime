@@ -347,6 +347,16 @@ export const waiting = (
   },
 });
 
+/** The same beginning, that many minutes earlier: the landing has waited since. */
+const EARLY = 30;
+const early = (at: string) =>
+  new Date(Date.parse(at) - EARLY * 60_000).toISOString();
+export const TESTED_EARLY = { ...TESTED, startedAt: early(TESTED.startedAt) };
+export const REVIEWED_EARLY = {
+  ...REVIEWED,
+  startedAt: early(REVIEWED.startedAt),
+};
+
 export const LANDING = base("t-land1", {
   status: "waiting_retry",
   stage: "land",
@@ -363,12 +373,19 @@ export const LANDING = base("t-land1", {
     land: 1,
   },
   stageVisits: [
-    ...START,
-    visit("deliver", 11, 10, { turns: 1, cost: madeUpCost(0.05) }),
-    visit("ship", 10, 9, { turns: 1 }),
+    ...START.map((one) => ({
+      ...one,
+      startedAt: early(one.startedAt),
+      ...(one.endedAt !== undefined && { endedAt: early(one.endedAt) }),
+    })),
+    visit("deliver", 41, 40, { turns: 1, cost: madeUpCost(0.05) }),
+    visit("ship", 40, 39, { turns: 1 }),
     own("land", 26, undefined),
   ],
-  answeredGates: [shipped],
+  createdAt: minutesAgo(92),
+  answeredGates: [
+    { ...shipped, openedAt: minutesAgo(39), answeredAt: minutesAgo(27) },
+  ],
   delivery: PULLED,
 });
 
