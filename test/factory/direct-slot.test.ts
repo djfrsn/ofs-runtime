@@ -166,11 +166,16 @@ describe("what a killed landing leaves", () => {
       },
     );
     await appears(started);
-    // The slot names the check before the check can have written its file's text.
-    while (readFileSync(started, "utf8") === "")
+    // Until the slot says when the check started (reading that takes seconds on Windows): a
+    // landing killed before it has noted that leaves its check alone, and says why.
+    while (
+      readFileSync(started, "utf8") === "" ||
+      !readFileSync(at.slot, "utf8").includes('"checkStarted"')
+    )
       await new Promise((next) => setTimeout(next, 10));
     const check = Number(readFileSync(started, "utf8"));
     at.mine(check);
+    const slotWas = readFileSync(at.slot, "utf8");
     process.kill(script, "SIGKILL");
     expect((await killed).outputs).toBeUndefined();
     expect(at.tip()).toBe(before);
@@ -184,15 +189,13 @@ describe("what a killed landing leaves", () => {
 
       // A held folder never stands in the next landing's way: its worktree has its own name.
       expect(ran.outputs?.result, ran.err).toBe("merged");
-      // Where the system does not show when a process started (a Windows without PowerShell)
-      // the check is left alone and the outcome says so; everywhere else it is ended.
-      if (process.platform !== "win32")
-        expect(ran.outputs?.note).toBeUndefined();
-      if (ran.outputs?.note === CHECK_LEFT) return;
-      const until = Date.now() + 10_000;
+      // A check that was left alone says why in the note, which is this failure's message.
+      const note = `note: ${ran.outputs?.note}; slot was: ${slotWas}`;
+      expect(ran.outputs?.note, note).toBeUndefined();
+      const until = Date.now() + 20_000;
       while (isRunning(check) && Date.now() < until)
         await new Promise((next) => setTimeout(next, 25));
-      expect(isRunning(check)).toBe(false);
+      expect(isRunning(check), note).toBe(false);
       expect(at.leftovers().filter((left) => left === "slot")).toEqual([]);
       if (process.platform !== "win32") expect(at.leftovers()).toEqual([]);
     } finally {
@@ -226,7 +229,8 @@ describe("what a killed landing leaves", () => {
       const ran = await at.run(a);
 
       expect(ran.outputs?.result, ran.err).toBe("merged");
-      expect(ran.outputs?.note).toBe(CHECK_LEFT);
+      expect(ran.outputs?.note).toContain(CHECK_LEFT);
+      expect(ran.outputs?.note).toContain(`process ${pid}: it started at `);
       expect(isRunning(pid)).toBe(true);
       expect(at.leftovers()).toEqual([]);
     } finally {

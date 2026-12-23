@@ -219,18 +219,24 @@ function identity(pid) {
   if (!Number.isInteger(pid) || pid <= 1) return undefined;
   if (process.platform === "win32") {
     // When Windows made the process; without PowerShell nothing is shown and nothing is ended.
-    const made = spawnSync(
-      "powershell.exe",
-      [
-        "-NoProfile",
-        "-NonInteractive",
-        "-Command",
-        `(Get-Process -Id ${pid}).StartTime.ToFileTimeUtc()`,
-      ],
-      { encoding: "utf8", timeout: 30_000, windowsHide: true },
-    );
-    const time = made.status === 0 ? made.stdout.trim() : "";
-    return /^\d+$/.test(time) ? time : undefined;
+    // A number both times, never a date as the machine's language writes it. Windows
+    // PowerShell first, then PowerShell 7 where only that is installed; a first start of
+    // either takes seconds.
+    for (const shell of ["powershell.exe", "pwsh.exe"]) {
+      const made = spawnSync(
+        shell,
+        [
+          "-NoProfile",
+          "-NonInteractive",
+          "-Command",
+          `(Get-Process -Id ${pid}).StartTime.ToFileTimeUtc()`,
+        ],
+        { encoding: "utf8", timeout: 60_000, windowsHide: true },
+      );
+      const time = made.status === 0 ? made.stdout.trim() : "";
+      if (/^\d+$/.test(time)) return time;
+    }
+    return undefined;
   }
   const run = spawnSync("ps", ["-o", "lstart=", "-o", "pgid=", "-p", String(pid)], {
     encoding: "utf8",
@@ -251,19 +257,38 @@ function identity(pid) {
 function endLeftCheck(holder) {
   const pid = holder?.check;
   if (!alive(pid)) return undefined;
+  const left = (why) => `${CHECK_LEFT} (process ${pid}: ${why})`;
+  if (typeof holder.checkStarted !== "string")
+    return left(
+      holder.checkStarted === null
+        ? "when it started could not be read as the check began"
+        : "the landing was stopped before it noted when its check started",
+    );
   const now = identity(pid);
-  if (now === undefined || now !== holder.checkStarted) return CHECK_LEFT;
-  killTree(pid);
-  return undefined;
+  if (now === undefined)
+    return left(
+      process.platform === "win32"
+        ? "when it started cannot be read now: neither powershell.exe nor pwsh.exe answered"
+        : "when it started cannot be read now, or it does not lead a process group of its own",
+    );
+  if (now !== holder.checkStarted)
+    return left(`it started at ${now}, the check at ${plain(holder.checkStarted, 40)}`);
+  const failed = killTree(pid);
+  return failed === undefined ? undefined : left(failed);
 }
 
 /** Notes the running check in the slot, so a landing that takes the slot over can end it. */
 function noteCheck(paths, slot, pid) {
-  const next = JSON.stringify({
-    ...JSON.parse(slot.mine),
-    check: pid,
-    checkStarted: identity(pid),
-  });
+  // The process first, at once: reading when it started takes seconds on Windows, and a landing
+  // killed meanwhile must still have said which process its check is. Then when it started
+  // (`null` when that cannot be read), without which no later landing ends it.
+  writeSlot(paths, slot, { check: pid });
+  writeSlot(paths, slot, { check: pid, checkStarted: identity(pid) ?? null });
+}
+
+/** Writes `more` into this process's slot, whole or not at all. */
+function writeSlot(paths, slot, more) {
+  const next = JSON.stringify({ ...JSON.parse(slot.mine), ...more });
   try {
     if (readFileSync(paths.slot, "utf8") !== slot.mine) return;
     const beside = `${paths.slot}.${process.pid}.next`;
@@ -311,20 +336,25 @@ function removeTree(paths) {
 
 /**
  * Ends the check started as process `pid` and what it started: its process group, which it
- * leads, or on Windows the processes whose chain of parents leads to it.
+ * leads, or on Windows the processes whose chain of parents leads to it. Returns why it could
+ * not, when the system's own tool said so.
  */
 function killTree(pid) {
-  if (!Number.isInteger(pid) || pid <= 1) return;
-  if (process.platform === "win32")
-    spawnSync("taskkill", ["/pid", String(pid), "/t", "/f"], {
+  if (!Number.isInteger(pid) || pid <= 1) return undefined;
+  if (process.platform === "win32") {
+    const run = spawnSync("taskkill", ["/pid", String(pid), "/t", "/f"], {
       stdio: "ignore",
+      windowsHide: true,
     });
-  else
+    if (run.status !== 0)
+      return `taskkill failed with ${run.error?.code ?? `exit code ${run.status}`}`;
+  } else
     try {
       process.kill(-pid, "SIGKILL");
     } catch {
       // It ended by itself.
     }
+  return undefined;
 }
 
 /** The check a landing is running, so a signal can end it with its children. */
