@@ -111,7 +111,8 @@ function Whole({ view, state, level = 2, within, titled = true }: ViewProps) {
             parts={view.body}
             around={{
               plugin,
-              level: below(level),
+              // Without its own heading the parts stand right under the page's title.
+              level: titled ? below(level) : level,
               nameOf: (part) => named(names.get(part) ?? titleOf(part)),
               chosen,
               choose,
