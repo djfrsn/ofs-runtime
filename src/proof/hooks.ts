@@ -241,6 +241,28 @@ export function evidenceStartRefusal(
   return undefined;
 }
 
+/**
+ * The stage a task enters in place of `target` when an edge after a gate's answer leads there:
+ * the stage that recorded the task's proof plan, when an answer changed the criteria since
+ * (`ofs answer --criteria` and its single flags). A new plan is then made, and approved at its
+ * gate, under the criteria in force before any proof runs again; from the plan stage the task
+ * goes on by that stage's own edges. Undefined when no plan is older than the criteria, when
+ * the edge leads to the plan stage anyway, and when that stage is not among `siblings`, the
+ * stages the edge can lead to (an answer that would need it is refused, `rework-criteria.ts`).
+ */
+export function stageToPlanAgain(
+  factory: EffectiveFactory,
+  events: readonly OfsEvent[],
+  siblings: readonly string[],
+  target: string,
+): string | undefined {
+  if (!usesProof(factory)) return undefined;
+  const { recorded } = planState(events);
+  if (!recorded || recorded.stage === target) return undefined;
+  if (!siblings.includes(recorded.stage)) return undefined;
+  return criteriaSincePlan(events) === undefined ? undefined : recorded.stage;
+}
+
 /** What the runtime does with the plan when an evidence stage's turn ends. */
 const PROOF_RUNS =
   "When your turn ends and the checks pass, the runtime commits your work and then proves each criterion of the approved plan itself, in a clean checkout of the final commit (untracked and ignored files, such as installed dependencies, are not there). Results or evidence you report are ignored.";
@@ -262,7 +284,14 @@ export function proofPrompt(
 ): string {
   if (!usesProof(factory)) return "";
   const plan = proofPlanSettings(stage);
-  if (plan) return `\n\n${planInstructions(factory, plan.gate)}`;
+  if (plan) {
+    const change = criteriaSincePlan(events())?.criteriaChange;
+    const again =
+      change === undefined
+        ? ""
+        : `\nThe task's criteria were ${criteriaChangeText(change)}, after its last proof plan was recorded: that plan no longer stands. Make this plan for the criteria in force, the list under "Acceptance criteria", and give each the id it has there.`;
+    return `\n\n${planInstructions(factory, plan.gate)}${again}`;
+  }
   if (collectsEvidence(stage)) {
     const log = events();
     const { recorded } = planState(log);

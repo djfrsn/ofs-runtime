@@ -20,6 +20,8 @@
  */
 import {
   answerGate as writeAnswer,
+  carryCriteria,
+  type AnswerCriteria,
   type GateAnswerInput,
 } from "../exec/gates.js";
 import { DELEGATE_BY } from "../exec/answerer.js";
@@ -167,7 +169,7 @@ export function refuseInsideAgentSession(
 export function answerGateAsDelegate(
   runtime: Runtime,
   gateId: string,
-  answer: Pick<GateAnswerInput, "choice" | "text" | "criteria">,
+  answer: Pick<GateAnswerInput, "choice" | "text"> & AnswerCriteria,
   actor: DelegateActor,
 ): GateSummary {
   refuseInsideAgentSession(runtime, actor.delegate);
@@ -192,7 +194,7 @@ export function answerGateAsDelegate(
   if (actor.interactive !== undefined) input.interactive = actor.interactive;
   if (answer.choice !== undefined) input.choice = answer.choice;
   if (answer.text !== undefined) input.text = answer.text;
-  if (answer.criteria !== undefined) input.criteria = answer.criteria;
+  carryCriteria(input, answer);
   const answered = writeAnswer(store, gateId, input, DELEGATE_BY);
   // The answer names the task's ticket key beside its id, as every other reader does (403).
   return gateSummary(

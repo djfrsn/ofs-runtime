@@ -151,22 +151,18 @@
   padding: var(--ofs-space-3) 0 0;
 }
 
+/* How many a view holds, after its name. */
+.kit-tab-count {
+  margin-inline-start: var(--ofs-space-2);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-micro);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  font-weight: var(--ofs-text-label-weight);
+}
+
 /* A tab that can be chosen says so to the pointer; one that is off does not. */
 .kit-tab:not([aria-disabled="true"]) {
   cursor: pointer;
-}
-
-/* How many are under a tab: a small number after its label. */
-.kit-tab-count {
-  margin-left: var(--ofs-size-fact-close);
-  color: var(--ofs-ink-quiet);
-  font: var(--ofs-text-nav-count);
-  font-variant-numeric: var(--ofs-numeric-in-place);
-}
-
-.kit-tab:has(.kit-tab-count) {
-  display: inline-flex;
-  align-items: center;
 }
 
 /*
@@ -184,6 +180,13 @@
   min-height: var(--ofs-size-tab-page);
   padding: var(--ofs-pad-tab-page);
   border-radius: 0;
+}
+
+/* The count of a page's tab is the small number of the boards, a little closer to its name. */
+.kit-tabs[data-look="page"] .kit-tab-count {
+  margin-inline-start: 0;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-nav-count);
 }
 
 .kit-tabs[data-look="page"] .kit-tab::after {

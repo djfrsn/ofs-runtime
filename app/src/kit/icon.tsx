@@ -66,7 +66,7 @@ const PATHS = {
   pencil: "M2.67 13.33l.66-2.66 7.34-7.34 2 2-7.34 7.34zM9.33 4.67l2 2",
   file: "M4 1.67h5l3 3v9.66H4zM9 1.67v3h3",
   // The Blueprint: what a node is, and the controls of its canvas.
-  start: "M3 3h10v10H3zM8 5.5v5M5.5 8h5",
+  start: "M8 2l5 2.75v6.5L8 14l-5-2.75v-6.5zM8 6v4M6 8h4",
   end: "M2.3 8a5.7 5.7 0 1 0 11.4 0 5.7 5.7 0 1 0-11.4 0M5.5 8.2l1.8 1.8 3.4-3.6",
   stage: "M8 2l5 2.75v6.5L8 14l-5-2.75v-6.5zM3 4.75l5 2.75 5-2.75M8 7.5V14",
   triage:

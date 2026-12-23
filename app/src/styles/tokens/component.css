@@ -28,7 +28,10 @@
   --ofs-size-nav-row: 36px;
   --ofs-size-button: 36px;
   --ofs-size-icon-button: 32px;
-  --ofs-size-node: 34px;
+  --ofs-size-node: 36px;
+  --ofs-diagram-gate-dash: 3px 2px;
+  --ofs-size-canvas-foot: 64px;
+  --ofs-diagram-faded-opacity: 0.45;
   --ofs-size-inspector: 439px;
 
   /*
@@ -120,8 +123,10 @@
   --ofs-pad-inspector-body: 14px 18px 22px;
   --ofs-pad-inspector-row: 6px 4px;
   --ofs-size-inspector-tile: 30px;
+  --ofs-size-inspector-row: 40px;
   /* The paper on a canvas that has no drawing: as wide as a line reads well. */
   --ofs-size-sheet: 640px;
+  --ofs-size-notice: 720px;
 
   /* A row of what waits, from one to the next; the mark before it; a banner in a card. */
   --ofs-size-wait: 50px;

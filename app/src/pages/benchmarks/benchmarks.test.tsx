@@ -81,9 +81,9 @@ test("the suite is chosen above its tabs, which count what is under them", async
   await open("runs");
   expect(words()).toContain("1 of 2 suites");
   expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
-    "Runs3",
-    "Tasks4",
-    "Config3",
+    "Runs 3",
+    "Tasks 4",
+    "Config 3",
   ]);
   expect(
     screen.getByRole("button", { name: /Checkout changes/ }),
@@ -153,7 +153,7 @@ test("a server that gives neither the suites nor what a run cost: the runs are l
   expect(words()).toContain("1 of 1 suite");
   expect(rowsOf("Benchmark runs")).toHaveLength(3);
   expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
-    "Runs3",
+    "Runs 3",
     "Tasks",
     "Config",
   ]);

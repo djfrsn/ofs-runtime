@@ -10,11 +10,12 @@ import type {
   Stage,
 } from "../model/types.js";
 import { diag } from "../load/codes.js";
-import { isObject, isString, pointer } from "../load/json.js";
+import { isString, pointer } from "../load/json.js";
 import { checkTurnSettings } from "../load/turn-settings.js";
 import { checkStageChecks, checkVisitLimits } from "../load/xofs.js";
 import { checkDelivery } from "../load/xofs-deliver.js";
 import { checkEdgeConditions } from "../load/xofs-edge.js";
+import { checkGates } from "../load/xofs-edge-gate.js";
 import { checkFinallyEnvStages } from "../load/xofs-finally.js";
 import { checkRunEnvStages } from "../load/xofs-run.js";
 import { checkProofSettings } from "../proof/validate.js";
@@ -254,32 +255,6 @@ function checkRootWorker(
   return [];
 }
 
-/** A gate opens either by `when` or by `x-ofs.openIf`. */
-function checkGateOpening(
-  stage: Stage,
-  at: string,
-  file: string,
-): Diagnostic[] {
-  const out: Diagnostic[] = [];
-  for (const gate of stage.gates) {
-    const xofs = gate.ext["x-ofs"];
-    if (
-      gate.when !== undefined &&
-      isObject(xofs) &&
-      xofs["openIf"] !== undefined
-    ) {
-      out.push(
-        diag(
-          "gate/openif-with-when",
-          `gate ${JSON.stringify(gate.name)} opens either by \`when\` or by \`x-ofs.openIf\`, not both`,
-          { file, pointer: pointer(at, "gates", gate.name) },
-        ),
-      );
-    }
-  }
-  return out;
-}
-
 /** The checks of one stage's name and worker. */
 function checkStageNameAndWorker(
   { stage, pointer: at }: StageInfo,
@@ -411,7 +386,7 @@ function checkBlueprint(effective: EffectiveFactory): Diagnostic[] {
         false,
         index,
       ),
-      ...checkGateOpening(info.stage, info.pointer, file),
+      ...checkGates(info.stage, info.pointer, file),
     );
   }
   out.push(...checkScopeEntries(scopes, index));

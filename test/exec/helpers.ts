@@ -226,6 +226,8 @@ export interface ScriptedAnswer {
   by?: string;
   /** Answer as this delegate (`by` becomes `delegate`, docs/cli.md); without it, as `by` says. */
   delegate?: string;
+  /** A whole list of criteria given with the answer (`ofs answer --criteria`). */
+  criteria?: string[];
 }
 
 /**
@@ -266,6 +268,11 @@ export async function drive(
     };
     if (next.choice !== undefined) input.choice = next.choice;
     if (next.text !== undefined) input.text = next.text;
+    if (next.criteria !== undefined)
+      input.criteria = next.criteria.map((text, i) => ({
+        id: `AC${i + 1}`,
+        text,
+      }));
     if (next.delegate !== undefined) {
       input.delegate = next.delegate;
       input.rule = { factory: "any", gate: next.gate };
