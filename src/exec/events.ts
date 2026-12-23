@@ -18,6 +18,7 @@ import type { GateNotePayloadMap } from "./gate-note-types.js";
 import type { PostReviewPayloadMap } from "../review/post-types.js";
 import type { SessionConfigPayloadMap } from "./session-config-types.js";
 import type { StepPayloadMap } from "./step-types.js";
+import type { WorkPayloadMap } from "./events/work.js";
 
 // The pieces the payloads are built from live next door; every reader takes them from here.
 export * from "./event-payloads.js";
@@ -63,7 +64,8 @@ export interface PayloadMap
     PostReviewPayloadMap,
     SessionConfigPayloadMap,
     GateNotePayloadMap,
-    StepPayloadMap {}
+    StepPayloadMap,
+    WorkPayloadMap {}
 
 export type EventType = keyof PayloadMap;
 

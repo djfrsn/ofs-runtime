@@ -1,7 +1,7 @@
 # The work pool: a machine-wide queue for heavy commands
 
 Status: parts 1 to 5 below are built unless a part says otherwise. The decisions are
-`D-work-pool-1` to `D-work-pool-12` in [`../decisions/work-pool.md`](../decisions/work-pool.md).
+`D-work-pool-1` to `D-work-pool-13` in [`../decisions/work-pool.md`](../decisions/work-pool.md).
 The measurements are in [`../work-pool.md`](../work-pool.md).
 
 ## The problem
@@ -37,7 +37,7 @@ The words are *work pool*, *work unit* and *weight*, and the commands are `ofs e
   that is not full).
 - **Safe.** An agent gains one thing: `ofs exec`, which runs the command it could already run.
   It cannot answer, cancel or widen anything. An agent can declare a small weight for a heavy
-  command; after three runs the measured width replaces what it said.
+  command; after three runs the measured width is charged in its place.
 - **Robust.** Every place in the pool is a row with a process id and a heartbeat. A holder or a
   waiter that dies loses its row to the next process that looks. No daemon: each waiting process
   looks for itself.
@@ -94,8 +94,10 @@ commands, proof commands and poll triggers do not go through the pool in this ve
 The wait happens before `command.started` is written and before the check's clock starts, so a
 runner killed while it waits leaves nothing to retry and a wait never times a check out. A wait
 writes `work.waited` with the stage's step. While it lasts, the task's `waiting` field (so
-`ofs show`, `ofs tasks`, the MCP record and the control room's API) reads
-`for 12 work units to run check checkpoint (30 of 30 in use)`.
+`ofs show`, `ofs tasks` and the control room's API) reads
+`for 12 work units to run check checkpoint (30 of 30 in use)`. The pool is read for it only
+when a task is running, so a read command on a quiet home loads none of it (D-work-pool-13); the
+record an agent reads over MCP does not carry it yet.
 
 ## 3. Where an agent uses it
 
@@ -139,12 +141,18 @@ itself is not in it. A command killed at its timeout reports none. **Windows rep
 on Windows weights stay as declared and the size stays fixed. This step is always safe: it
 changes nothing.
 
-**Step 2: the learned weight replaces the declared one (`limits.work.weights: learn`, the
+**Step 2: the learned weight raises the declared one (`limits.work.weights: learn`, the
 default).** A command's width is processor time over wall time: a suite with 10 workers measures
 about 10, one test file about 1. Once a key has **three** measured runs of at least two seconds,
 the pool charges the 90th percentile of the width over its last ten runs, rounded up, at least 1.
-The declared weight is the first guess; `all` and `0` are statements about the command, not
-guesses, and are never replaced. Where it stops being safe: a starved command measures narrow
+The declared weight is the first guess and the floor: the pool charges the larger of the two. A
+measured width is a mean over the whole run, and a command that installs for a minute and then
+runs a suite thirty processes wide measures far below its widest moment, which is when it does
+the damage; a factory that knows that says so, and the measurement can only add to it. (Measured
+on 2026-12-23: three delivery checks of this repository at once, each `npm ci` three times and
+then `npm run check`, put a 30-core machine at load 80 to 100 and timed out tests of tasks that
+had not touched them. Their mean width would have let all three in.) `all` and `0` are
+statements about the command and are never changed. Where it stops being safe: a starved command measures narrow
 (on this machine, at load 79, a busy loop got a fifth of a core), so widths learned on an
 overloaded machine are too low; the high percentile and the ten-run window are the answer, and
 `weights: declared` turns learning off. A command that changes (the suite grows) is followed
@@ -156,13 +164,16 @@ work finished per second across everything that waits. For a size `s` the score 
 pool was at least 80% in use: units times how much of each unit is real progress. The rule is a
 hill climb a person can follow: after 12 such runs at the current size, try one step up (a tenth
 of the size, at least 1) for 12 runs, then one step down; move only when the score is more than
-5% better; then rest for 60 runs. Never below a quarter of the cores, never above twice the
+3% better; then rest for 60 runs. Never below a quarter of the cores, never above twice the
 cores. `ofs pool` says why the size is what it is: `size 22: at 26 the same commands took 31%
 longer`. Where it stops being safe: it needs the same commands repeated and a full pool to learn
 anything; a shared machine is noisy (this one runs an unrelated process at half a core all day,
 and the measurements here were taken at a load of 50 to 80), so one trial can mislead, which is
-why a move needs 5% and why the default is `fixed`. An exploration costs at most a tenth of the
-pool for 12 runs.
+why a move needs 3% and why the default is `fixed`. An exploration costs at most a tenth of the
+pool for 12 runs. The bench is its test, and it has not passed it: from 16 it left the too-small
+size within five rounds and then moved between 23 and 47 while the machine's load rose from 17
+to 93 (`../work-pool.md`). It follows a load it did not cause. Before it can be the default it
+needs the load at each run recorded and taken out of the score; that is not built.
 
 **Step 4: a strategy inside a command.** The runtime cannot change what an arbitrary command
 does inside, unless the factory gives it a knob. The knob is `OFS_UNITS`: a factory writes
@@ -175,9 +186,13 @@ left out.
 
 **What the worker count inside a command means.** A queue of commands that each take every core
 is no queue. A command's weight should be the number of processes it keeps busy: for this
-repository the whole suite runs with `maxWorkers: 10` (`vitest.config.ts`), so the checkpoint
-and the delivery check declare weight 10, and a focused `npx vitest run <files>` is weight 1 to
-about 4, which the pool learns.
+repository the whole suite runs with `maxWorkers: 10` (`vitest.config.ts`), but its test files
+start processes of their own (the built CLI, git, a scripted agent), and the measured case in
+step 2 puts one whole check at about 30 busy processes. So the checkpoint and the delivery check
+declare weight 20: one at a time on a 30-core machine, with a third of it left to the test files
+agents run; and a focused `npx vitest run <files>` is weight 1 to about 4, which the pool
+learns. The factory's own checks are the pool's first user: they are what broke, and the runtime
+puts them through with nothing for an agent to remember.
 
 ## 5. Observable
 

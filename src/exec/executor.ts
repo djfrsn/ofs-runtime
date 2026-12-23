@@ -80,6 +80,13 @@ import {
 import { stoppedFor, watchRun, workStopped } from "./cancel-watch.js";
 import { runCommand, runShellCommand, type CommandResult } from "./commands.js";
 import {
+  declaredWeight,
+  runPooled,
+  unitsEnv,
+  type WorkAsk,
+  type WorkGate,
+} from "./work.js";
+import {
   ConfigError,
   factoryDefaults,
   gateCondition,
@@ -274,6 +281,11 @@ export interface ExecutorOptions {
    * step that can start a turn (docs/config.md). Default: `factory` and `review`, unchanged.
    */
   roles?: () => MachineRoles;
+  /**
+   * The machine's work pool (docs/design/work-pool.md): a check and a command stage's command
+   * wait there for their units. Default: none, and every command starts at once.
+   */
+  work?: WorkGate | undefined;
   /** Digest of the factory's own files (decision 256). Default: `factoryDigest(factory)`. */
   factoryDigest?: string;
   /** Reads the factory's files again and returns their digest (decision 260). Default: none. */
@@ -595,6 +607,7 @@ export class Executor {
   private readonly onStep: ((info: StepInfo) => void) | undefined;
   private readonly env: NodeJS.ProcessEnv | undefined;
   private readonly commands: CommandEnvRule;
+  private readonly work: WorkGate | undefined;
   private readonly identities: Identities | undefined;
   private readonly stopAfterStage: string | undefined;
   private readonly roles: TaskRoles;
@@ -624,6 +637,7 @@ export class Executor {
     this.onStep = options.onStep;
     this.env = options.env;
     this.commands = options.commands ?? {};
+    this.work = options.work;
     this.identities = options.identities;
     this.stopAfterStage = options.stopAfterStage;
     this.roles = new TaskRoles(
@@ -2037,7 +2051,7 @@ export class Executor {
         attempt: phase.attempt,
         gate: phase.afterGate,
       },
-      limits: turnLimits(settings.turn),
+      limits: this.pausedByPool(rs, turnLimits(settings.turn)),
       review: settings.review !== undefined,
       deliver: settings.deliver !== undefined,
       readOnly: settings.readOnly === true,
@@ -2155,6 +2169,36 @@ export class Executor {
     return turn === undefined ? done : { ...done, turn };
   }
 
+  /** A turn's limits, not charged for the time the task's commands wait for the work pool. */
+  private pausedByPool(rs: RunState, limits: TurnLimits): TurnLimits {
+    const work = this.work;
+    if (work === undefined) return limits;
+    // The first call also makes the pool ready to be read, well before a limit is.
+    work.waitedSince(rs.task.id, Date.now());
+    return {
+      ...limits,
+      paused: (since) => work.waitedSince(rs.task.id, since),
+    };
+  }
+
+  /** What a command of this task asks of the work pool; its measurements are kept per factory. */
+  private workAsk(
+    rs: RunState,
+    kind: "check" | "command",
+    label: string,
+    weight: WorkAsk["weight"],
+  ): WorkAsk {
+    const factoryId = this.store.factoryId;
+    return {
+      kind,
+      label,
+      key: `${factoryId} ${label}`,
+      weight,
+      factoryId,
+      taskId: rs.task.id,
+    };
+  }
+
   /**
    * A command stage (`x-ofs.run`): the runtime runs the command instead of asking for a turn.
    * There is nobody to ask again, so anything but a successful end fails the task — unless the
@@ -2176,24 +2220,56 @@ export class Executor {
     if (waitingFor(phase.retry, this.store.now()) !== undefined)
       return undefined;
     const ctx = this.stageContext(rs.task.id, pos, stage, phase.visit);
-    const ready = this.startCommand(rs, phase, stage, spec, ctx);
-    if ("failed" in ready)
-      return this.fail(pos, pos, ready.failed, ready.events ?? []);
-    const { file, env, run, began } = ready;
     const cwd = commandCwd(rs.workspace.cwd, spec);
-    const result = await runShellCommand(shellArgv(spec.shell, spec.command), {
-      cwd,
-      timeoutMs: spec.timeoutSeconds * 1000,
-      signal: rs.signal,
-      // The cleaned environment and the variables the runtime resolved for this command, and
-      // nothing else: `ExecutorOptions.env` is an embedder's own extra and does not reach a
-      // command stage (docs/config.md). `OFS_TASK_BASE` is the base of the repository this
-      // command runs in, from the task's log, and is the runtime's own last word on that name.
-      env: withTaskBase(
-        buildCommandEnv(this.commands, env),
-        await this.taskBase(rs, cwd),
-      ),
-    });
+    // The wait for the work pool comes before `command.started`: a runner killed while it
+    // waits leaves no start without an end (the crash rule, D-work-pool-5).
+    const pooled = await runPooled(
+      {
+        gate: this.work,
+        ask: this.workAsk(
+          rs,
+          "command",
+          `stage ${stage.name}`,
+          declaredWeight(stage.ext),
+        ),
+        visit: phase.visit,
+        context: ctx,
+        signal: rs.signal,
+      },
+      async (held) => {
+        const ready = this.startCommand(rs, phase, stage, spec, ctx);
+        if ("failed" in ready) return ready;
+        const result = await runShellCommand(
+          shellArgv(spec.shell, spec.command),
+          {
+            cwd,
+            timeoutMs: spec.timeoutSeconds * 1000,
+            signal: rs.signal,
+            cpu: held !== undefined,
+            // The cleaned environment and the variables the runtime resolved for this command,
+            // and nothing else: `ExecutorOptions.env` is an embedder's own extra and does not
+            // reach a command stage (docs/config.md). `OFS_TASK_BASE` is the base of the
+            // repository this command runs in, from the task's log, and is the runtime's own
+            // last word on that name.
+            env: withTaskBase(
+              unitsEnv(buildCommandEnv(this.commands, ready.env), held),
+              await this.taskBase(rs, cwd),
+            ),
+          },
+        );
+        return { ready, result };
+      },
+      (ran) => ("failed" in ran ? undefined : ran.result),
+    );
+    if ("failed" in pooled.result)
+      return this.fail(
+        pos,
+        pos,
+        pooled.result.failed,
+        pooled.result.events ?? [],
+      );
+    const { ready, result } = pooled.result;
+    const { file, run, began } = ready;
     if (rs.signal.aborted) throw rs.signal.reason;
     const output = this.store.putText(result.output, { blob: true });
     const end = this.commandEnd({
@@ -2204,6 +2280,7 @@ export class Executor {
       where: output.blob ?? "the event log",
     });
     const events = [
+      ...pooled.events,
       newEvent(
         "command.ended",
         defined({
@@ -2786,13 +2863,33 @@ export class Executor {
     const ready = await this.deliveryReady(rs, pos, phase);
     if ("step" in ready) return ready;
     const { candidate } = ready;
-    const started = Date.now();
-    const run = await runCommand(check.run, {
-      cwd: rs.workspace.cwd,
-      timeoutMs: check.timeoutSeconds * 1000,
-      env: await this.commandEnv(rs, stage),
-      signal: rs.signal,
-    });
+    const checkContext = this.stageContext(rs.task.id, pos, stage, phase.visit);
+    const env = await this.commandEnv(rs, stage);
+    // The check waits for its units of the machine's work pool before its clock starts.
+    const pooled = await runPooled(
+      {
+        gate: this.work,
+        ask: this.workAsk(
+          rs,
+          "check",
+          `check ${check.name}`,
+          declaredWeight(stage.ext, phase.index),
+        ),
+        visit: phase.visit,
+        context: checkContext,
+        signal: rs.signal,
+      },
+      (held) =>
+        runCommand(check.run, {
+          cwd: rs.workspace.cwd,
+          timeoutMs: check.timeoutSeconds * 1000,
+          env: unitsEnv(env, held),
+          signal: rs.signal,
+          cpu: held !== undefined,
+        }),
+      (result) => result,
+    );
+    const { result: run, startedAt: started } = pooled;
     const changed =
       candidate !== undefined &&
       candidate !== (await this.deliveryCandidate(rs, phase));
@@ -2817,8 +2914,9 @@ export class Executor {
           { blob: true },
         ),
       }),
-      this.stageContext(rs.task.id, pos, stage, phase.visit),
+      checkContext,
     );
+    const ranEvents = [...pooled.events, ran];
     if (!passed) {
       const why = checkFailure(run, changed, check.timeoutSeconds);
       const reason = `check ${check.name} failed: \`${check.run}\` ${why}`;
@@ -2828,7 +2926,7 @@ export class Executor {
         settings,
         reason,
         details: run.output,
-        events: [ran],
+        events: ranEvents,
       };
       return target === undefined
         ? this.reject(rs, pos, rejection)
@@ -2838,7 +2936,7 @@ export class Executor {
       return {
         step: "check",
         position: withPhase(pos, { ...phase, index: phase.index + 1 }),
-        events: [ran],
+        events: ranEvents,
       };
     }
     return this.completeStage(rs, pos, {
@@ -2847,7 +2945,7 @@ export class Executor {
       attempt: phase.attempt,
       outputs: phase.outputs,
       requested: phase.requested,
-      events: [ran],
+      events: ranEvents,
     });
   }
 

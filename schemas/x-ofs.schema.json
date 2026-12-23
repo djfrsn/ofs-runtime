@@ -31,6 +31,18 @@
         "timeoutSeconds": {
           "$ref": "#/$defs/positiveInteger",
           "description": "Kill the command after this many seconds."
+        },
+        "weight": {
+          "description": "Units of the machine's work pool this command takes while it runs (docs/execution.md): a whole number, `all` for the whole pool, or 0 for a command that does not wait for the pool. Default 1. Once the runtime has measured the command a few times it charges what it measured; `all` and 0 are kept.",
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "const": "all"
+            }
+          ]
         }
       }
     },
@@ -111,6 +123,18 @@
         "rerun": {
           "type": "boolean",
           "description": "A run of the command that the runtime did not see end (a crash, a stop) is run again by itself when the task continues, instead of failing the task until `ofs retry`. For a command that decides each run from what is there, so a second run does nothing twice (default false; docs/execution.md)."
+        },
+        "weight": {
+          "description": "Units of the machine's work pool this command takes while it runs (docs/execution.md): a whole number, `all` for the whole pool, or 0 for a command that does not wait for the pool. Default 1. Once the runtime has measured the command a few times it charges what it measured; `all` and 0 are kept.",
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "const": "all"
+            }
+          ]
         }
       }
     },

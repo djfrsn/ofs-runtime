@@ -624,6 +624,12 @@ output of its one `gh` process goes through the runtime's credential scrub first
 There is no cache column for a posting, so `rebuildTaskState` and `ofs verify` have nothing new to
 compare: the log is the only place it is written.
 
+### The work pool
+
+| Type | Payload | When |
+| --- | --- | --- |
+| `work.waited` | `visit`, `kind` (`check` / `command`), `name` (`check <name>` or `stage <name>`), `units` (granted), `size` (the pool's then), `waitedMs`, `behind` (what held the pool when the wait began, at most five: `label`, `units`, `taskId?`) | a check or a command stage's command had to wait for units of the machine's work pool before it started ([`work-pool.md`](work-pool.md)). Written with the step of that command, before its `check.ran` or `command.ended`, and only when it waited; the wait is in neither `durationMs` nor the timeout |
+
 ### Checkpoint
 
 | Type | Payload | When |

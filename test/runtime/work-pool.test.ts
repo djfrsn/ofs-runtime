@@ -1,0 +1,246 @@
+/**
+ * The work pool in one process: waiting and granting, the measured history, the learned weight
+ * and size, and the time a task waited. The cases across processes are in `work-exec.test.ts`.
+ */
+import { DatabaseSync } from "node:sqlite";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import type { WorkAsk, WorkHeld } from "../../src/exec/work.js";
+import { runsAfter } from "../../src/runtime/work-db.js";
+import { machineWork } from "../../src/runtime/work-gate.js";
+import { WorkPool, type WorkTiming } from "../../src/runtime/work-pool.js";
+import type { WorkSettings } from "../../src/runtime/work-settings.js";
+import { readWorkPool } from "../../src/runtime/work-status.js";
+import { useTemp } from "./helpers.js";
+
+const temp = useTemp();
+const settings: WorkSettings = { units: 4, size: "fixed", weights: "learn" };
+const quick: WorkTiming = { pollMs: 5 };
+
+function ask(
+  label: string,
+  weight: WorkAsk["weight"],
+  taskId?: string,
+): WorkAsk {
+  const out: WorkAsk = { kind: "exec", label, key: label, weight };
+  if (taskId !== undefined) out.taskId = taskId;
+  return out;
+}
+
+function open(
+  home: string,
+  timing: WorkTiming = quick,
+  with_ = settings,
+): WorkPool {
+  return WorkPool.open({ OFS_HOME: home }, { settings: with_, timing });
+}
+
+/** Resolves with "waiting" when `held` has not been granted after a few looks. */
+async function state(held: Promise<WorkHeld>): Promise<"held" | "waiting"> {
+  const later = new Promise<"waiting">((r) =>
+    setTimeout(() => r("waiting"), 60),
+  );
+  return Promise.race([held.then(() => "held" as const), later]);
+}
+
+describe("the work pool", () => {
+  it("grants free units at once and says the command did not wait", async () => {
+    const pool = open(temp("pool"));
+    const held = await pool.enter(ask("a", 3));
+    expect(held).toMatchObject({ units: 3, size: 4, waitedMs: 0, behind: [] });
+    held.done();
+    pool.close();
+  });
+
+  it("makes a command wait until the units it needs are given back", async () => {
+    const home = temp("pool");
+    const pool = open(home);
+    const first = await pool.enter(ask("suite", 3, "t-one"));
+    const waits: string[] = [];
+    const second = pool.enter(ask("file", 2, "t-two"), {
+      onWait: (behind, size, used) =>
+        waits.push(
+          `${used}/${size} ${behind.map((b) => `${b.label}:${b.units}:${b.taskId}`).join()}`,
+        ),
+    });
+    expect(await state(second)).toBe("waiting");
+    expect(waits).toEqual(["3/4 suite:3:t-one"]);
+    expect(readWorkPool({ OFS_HOME: home })).toMatchObject({
+      present: true,
+      size: 4,
+      inUse: 3,
+      holders: [{ label: "suite", units: 3, taskId: "t-one" }],
+      waiters: [{ label: "file", units: 2, taskId: "t-two" }],
+    });
+    first.done();
+    const held = await second;
+    expect(held.units).toBe(2);
+    expect(held.behind).toEqual([
+      { label: "suite", units: 3, taskId: "t-one" },
+    ]);
+    expect(held.waitedMs).toBeGreaterThan(0);
+    held.done();
+    pool.close();
+  });
+
+  it("gives up a waiter's place when its signal is aborted", async () => {
+    const home = temp("pool");
+    const pool = open(home);
+    const first = await pool.enter(ask("suite", "all"));
+    const cancel = new AbortController();
+    const second = pool.enter(ask("file", 1), { signal: cancel.signal });
+    expect(await state(second)).toBe("waiting");
+    cancel.abort(new Error("stopped"));
+    await expect(second).rejects.toThrow("stopped");
+    expect(readWorkPool({ OFS_HOME: home }).waiters).toEqual([]);
+    first.done();
+    pool.close();
+  });
+
+  it("takes the place of a holder whose heartbeat stopped", async () => {
+    const home = temp("pool");
+    let now = 1_000_000;
+    const timing: WorkTiming = { pollMs: 5, staleMs: 60_000, now: () => now };
+    const pool = open(home, timing);
+    // A holder that never beats again: its row is written and its pool closed without `done`.
+    const silent = open(home, timing);
+    await silent.enter(ask("hung", "all"));
+    silent.close();
+    const second = pool.enter(ask("next", 1));
+    expect(await state(second)).toBe("waiting");
+    now += 60_001;
+    expect((await second).units).toBe(1);
+    pool.close();
+  });
+
+  it("keeps a measured run for each command that ran to an end, inside its bounds", async () => {
+    const home = temp("pool");
+    const pool = open(home);
+    for (let i = 0; i < 25; i += 1) {
+      const held = await pool.enter(ask("suite", 2, "t-one"));
+      held.done({ wallMs: 3000, cpuMs: 6000 + i, exitCode: i === 24 ? 1 : 0 });
+    }
+    (await pool.enter(ask("killed", 1))).done();
+    pool.close();
+    const status = readWorkPool({ OFS_HOME: home }, { history: true });
+    expect(status.history).toHaveLength(1);
+    expect(status.history?.[0]).toMatchObject({
+      key: "suite",
+      runs: 20,
+      wallMs: 3000,
+      width: 2,
+      lastExitCode: 1,
+    });
+  });
+});
+
+describe("what the work pool learns", () => {
+  it("charges a command what it measured, once three runs are in", async () => {
+    const pool = open(temp("pool"));
+    for (let i = 0; i < 3; i += 1) {
+      const held = await pool.enter(ask("suite", 1));
+      expect(held.units).toBe(1);
+      held.done({ wallMs: 4000, cpuMs: 11_500, exitCode: 0 });
+    }
+    const learned = await pool.enter(ask("suite", 1));
+    expect(learned.units).toBe(3);
+    learned.done();
+    // `all` is a statement about the command, not a guess.
+    const whole = await pool.enter({ ...ask("suite", "all") });
+    expect(whole.units).toBe(4);
+    whole.done();
+    pool.close();
+  });
+
+  it("never charges less than was declared: a measured width is a mean", async () => {
+    const pool = open(temp("pool"));
+    for (let i = 0; i < 4; i += 1) {
+      const held = await pool.enter(ask("install and suite", 3));
+      expect(held.units).toBe(3);
+      held.done({ wallMs: 4000, cpuMs: 4100, exitCode: 0 });
+    }
+    pool.close();
+  });
+
+  it("charges what the factory declared when weights are not learned", async () => {
+    const pool = open(temp("pool"), quick, {
+      ...settings,
+      weights: "declared",
+    });
+    for (let i = 0; i < 4; i += 1) {
+      const held = await pool.enter(ask("suite", 1));
+      expect(held.units).toBe(1);
+      held.done({ wallMs: 4000, cpuMs: 11_500, exitCode: 0 });
+    }
+    pool.close();
+  });
+
+  it("moves its size by what full-pool runs measured, when asked to learn", async () => {
+    const home = temp("pool");
+    const learn: WorkSettings = {
+      units: 8,
+      size: "learn",
+      weights: "declared",
+    };
+    const pool = open(home, quick, learn);
+    // A machine with 4 real cores: a run takes its best time times the crowding past 4.
+    const runAt = async (): Promise<void> => {
+      const size = readWorkPool({ OFS_HOME: home }).size;
+      const held = await Promise.all(
+        Array.from({ length: size }, () => pool.enter(ask("job", 1))),
+      );
+      const wallMs =
+        2000 * Math.max(1, size / 4) * (1 + 0.05 * Math.max(0, size - 4));
+      // They run beside each other for a while, as real commands do.
+      await new Promise((r) => setTimeout(r, 30));
+      for (const h of held) h.done({ wallMs, cpuMs: 2000, exitCode: 0 });
+    };
+    // A first round alone, so the command's best time is known.
+    (await pool.enter(ask("job", 1))).done({
+      wallMs: 2000,
+      cpuMs: 2000,
+      exitCode: 0,
+    });
+    for (let round = 0; round < 40; round += 1) await runAt();
+    pool.close();
+    const status = readWorkPool({ OFS_HOME: home });
+    // The size in force may be one on trial again; the sentence names the best one found.
+    const best = /^size (\d+): at \d+ the same commands /.exec(status.reason);
+    expect(best, status.reason).not.toBeNull();
+    expect(Number(best?.[1])).toBeLessThan(8);
+    expect(status.size).toBeLessThanOrEqual(8);
+  });
+});
+
+describe("the work pool as it is read", () => {
+  it("says how long a task's commands waited since a moment", async () => {
+    const home = temp("pool");
+    const gate = machineWork({ OFS_HOME: home }, settings, quick);
+    const before = Date.now();
+    const first = await gate.enter(ask("suite", "all", "t-one"));
+    const second = gate.enter(ask("file", 1, "t-two"));
+    await new Promise((r) => setTimeout(r, 80));
+    expect(gate.waitedSince("t-two", before)).toBeGreaterThanOrEqual(60);
+    expect(gate.waitedSince("t-one", before)).toBeLessThan(30);
+    first.done({ wallMs: 80, exitCode: 0 });
+    const held = await second;
+    held.done({ wallMs: 1, exitCode: 0 });
+    // The wait is still known after the command ended, from its run.
+    expect(gate.waitedSince("t-two", before)).toBeGreaterThanOrEqual(60);
+    expect(gate.waitedSince("t-two", Date.now())).toBe(0);
+    const db = new DatabaseSync(join(home, "runtime.db"), { readOnly: true });
+    expect(runsAfter(db).map((r) => r.label)).toEqual(["suite", "file"]);
+    db.close();
+  });
+
+  it("reads as an empty pool of one unit a core on a home nothing ran on", () => {
+    const status = readWorkPool({ OFS_HOME: temp("pool") });
+    expect(status).toMatchObject({
+      present: false,
+      inUse: 0,
+      holders: [],
+      waiters: [],
+    });
+    expect(status.size).toBe(status.settings.units);
+  });
+});

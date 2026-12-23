@@ -130,8 +130,15 @@ type Shown = TaskDetail & { decisionsText: string };
 async function shown(
   runtime: Parameters<typeof getTask>[0],
   named: string,
+  home: string,
 ): Promise<Shown> {
   const task = await withTaskDecisions(runtime, getTask(runtime, named));
+  // A running task may wait for the machine's work pool; read only for one that runs.
+  if (task.status === "running" && task.waiting === undefined) {
+    const { poolWaits } = await import("../../runtime/work-status.js");
+    const waiting = poolWaits(home).get(task.id);
+    if (waiting !== undefined) task.waiting = waiting;
+  }
   if (task.decisions === undefined) return { ...task, decisionsText: "" };
   const { shownDecisions } = await import("../../exec/decisions.js");
   return { ...task, decisionsText: shownDecisions(task.decisions) };
@@ -148,7 +155,11 @@ export function showAction(
     const named = await taskIdOf(runtime, taskId, runtime);
     return opts.times
       ? printTimes(io, readTaskTimes(runtime, named), opts)
-      : printTask(io, await shown(runtime, named), opts.json === true);
+      : printTask(
+          io,
+          await shown(runtime, named, runtime.home),
+          opts.json === true,
+        );
   });
 }
 

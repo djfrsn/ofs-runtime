@@ -51,7 +51,9 @@ export function watchTurn(limits: TurnLimits, activity: Activity): TurnWatch {
   let hard: NodeJS.Timeout | undefined;
   const cut = new Promise<TurnCut>((resolve) => {
     const check = (): void => {
-      const idle = Date.now() - activity.at;
+      // Time the task's commands waited for the work pool is not silence.
+      const idle =
+        Date.now() - activity.at - (limits.paused?.(activity.at) ?? 0);
       if (idle >= limits.stallMs) {
         resolve(cutOf("stall", limits.stallMs, activity));
         return;
@@ -63,7 +65,19 @@ export function watchTurn(limits: TurnLimits, activity: Activity): TurnWatch {
     stall = setTimeout(check, limits.stallMs);
     if (limits.maxMs !== undefined) {
       const maxMs = limits.maxMs;
-      hard = setTimeout(() => resolve(cutOf("max", maxMs, activity)), maxMs);
+      const started = Date.now();
+      let credited = 0;
+      const atLimit = (): void => {
+        // The wall limit is put off by what the turn waited for the work pool since it began.
+        const owed = (limits.paused?.(started) ?? 0) - credited;
+        if (owed <= 0) {
+          resolve(cutOf("max", maxMs, activity));
+          return;
+        }
+        credited += owed;
+        hard = setTimeout(atLimit, owed);
+      };
+      hard = setTimeout(atLimit, maxMs);
     }
   });
   return {

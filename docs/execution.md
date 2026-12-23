@@ -1078,6 +1078,38 @@ crash or a stop in the middle of such a run starts the command again instead of 
 log holds two `command.started` for one `command.ended` (D-land-2). Off unless set; it is
 what lets a landing ([delivery.md](delivery.md#landing)) survive a restart without `ofs retry`.
 
+### Checks and commands under the work pool (`weight`)
+
+A stage's checks and a command stage's command wait for the machine's work pool before they
+start ([`work-pool.md`](work-pool.md)): heavy commands of every task on the machine share a
+number of work units, so that many tasks can run and only as many test runs as the machine
+carries. A factory says how heavy a command is:
+
+```yaml
+x-ofs:
+  checks:
+    - name: suite
+      run: npm test
+      weight: 10          # ten processes busy: the suite's own worker count
+  run:
+    shell: sh
+    command: node land.mjs
+    weight: 0             # waits on a remote service: not through the pool
+```
+
+`weight` is a whole number of units, `all` (the whole pool, alone) or `0` (not through the
+pool). Left out it is 1, which waits only on a machine that is full. Once the runtime has
+measured a command three times it charges what the command took (processor time over wall
+time) when that is more than the factory said; `all` and `0` are kept. A measurement is a mean
+over the run, so declare a command by its widest moment. The command gets `OFS_UNITS`, the units it holds, which a
+factory may hand to its tool (`make -j$OFS_UNITS`); `x-ofs.run.env` may not set that name.
+
+The wait is before the command starts: it is in neither the check's `timeoutSeconds` nor its
+`durationMs`, a turn's limits do not count the time the task's commands (an agent's `ofs exec`
+too) waited, and a runner stopped while a command waits has started nothing. A wait writes
+`work.waited`, and while it lasts the task's `waiting` field says for how many units. Setup
+steps, `openIf` commands, proof commands and poll triggers do not go through the pool.
+
 ### Steps that run when the task ends (`x-ofs.finally`)
 
 The blueprint can carry a list of steps the runtime runs once **each time the task

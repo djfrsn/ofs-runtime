@@ -10,3 +10,4 @@ export { GitWorktreeWorkspaces } from "../registry/worktrees.js";
 export { reviewPolicyFor } from "../review/policy.js";
 export { machineRoles } from "../review/roles.js";
 export { rolesReader } from "./live-roles.js";
+export { configuredWork as work } from "./work-lazy.js";
