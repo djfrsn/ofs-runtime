@@ -311,6 +311,31 @@
   --ofs-pad-case-words: 0 16px 16px;
   --ofs-size-line-words: 22px;
   /*
+   * The Scorers and the Benchmarks pages, to their boards: the head of one thing, the numbers over
+   * a list, the weekly lines, a card that is a link, rows of two lines and the card of a run.
+   */
+  --ofs-text-figure-label:
+    500 0.78125rem / 1.2 var(--ofs-font-sans); /* 12.5px */
+  --ofs-text-rate: 650 1.25rem / 1.2 var(--ofs-font-sans); /* 20px */
+  --ofs-text-tick: 400 0.6875rem / 1.25 var(--ofs-font-sans); /* 11px */
+  --ofs-text-tick-strong: 600 0.6875rem / 1.25 var(--ofs-font-sans);
+  --ofs-text-strong-micro: 600 0.75rem / 1.25 var(--ofs-font-sans); /* 12px */
+  --ofs-size-trend-ticks: 40px;
+  --ofs-size-trend-dash: 5 4;
+  --ofs-size-trend-line: 1.6px;
+  --ofs-size-spark-dot: 5px;
+  --ofs-size-row-dot: 8px;
+  --ofs-size-fact-close: 6px;
+  --ofs-pad-notice: 8px 12px;
+  --ofs-size-line-said: 20px;
+  --ofs-size-under-gap: 2px;
+  /* The cards and the heads of the Scorers and the Benchmarks boards. */
+  --ofs-size-panel-snug-line: 22px;
+  --ofs-size-note-line: 16px;
+  --ofs-size-kpi-label-line: 15px;
+  --ofs-text-pill-small: 500 11.5px / 16px var(--ofs-font-sans);
+  --ofs-size-pill-small: 20px;
+  /*
    * The request box of New task (kit/composer.css): its corner; its shadow at rest and with the
    * focus in it; the column it stands in, with the room over and under it and the drawing at its
    * foot; and what stands in the box.

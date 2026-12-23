@@ -1,0 +1,69 @@
+# Benchmarks
+
+A page of the new control room ([`ui.md`](../ui.md#the-new-control-room---next)), in
+[`app/src/pages/benchmarks/`](../../app/src/pages/benchmarks).
+
+The page of one factory at `/<factory>/benchmarks/<suite>` (without a suite, the first), built to
+the boards `Benchmarks` and `BenchResult`. The head has the suite, chosen from a menu over the
+title, its description, **Edit suite** (off) and **Run**, which shows the command to copy
+(`ofs bench <suite>`): a run cannot be queued from the page, and the board's page for configuring
+one is not built. Three tabs, each with its count: **Runs** lists the runs of the suite that ended:
+name, status, start, tasks, configurations, time and cost; the row is the link. A run is listed
+once its report is written: **Succeeded** means that, **Failed** that the report cannot be read (it
+is listed with every suite, since it names none, and its tasks and configurations are a dash). A run
+that is going on or was cancelled is recorded nowhere, so the board's "Running" and "Cancelled"
+never appear. **Tasks** has each task of the suite, the commit it starts from and how many checks
+prove it; **Config** has each configuration with the harness, model and worker it overrides. Each
+tab begins with a line that says where what it lists comes from.
+
+`/<factory>/benchmarks/<suite>/<run>` is what a run found (`-` stands for a suite that is not
+known), and the path in the top bar ends with the suite and the run. From top to bottom:
+
+- The head: the way back to the suite, the run, its status and its counts; **Export CSV**,
+  **Open trials** (off) and **Re-run**, which shows the command.
+- A card with the **Overall recommendation** and at its end the **Overall** score (both a dash: the
+  runtime works out neither), and nine facts of the run, of which **Started by** and **Factory
+  commit** are a dash. **Completed trials** says how many ran, how many ran into a time limit and
+  how many did not run.
+- **Summary** and **Additional recommendations** (not built: a dash for each line).
+- **Task correctness vs average cost**: a point for each configuration with its name and its two
+  numbers beside it, on a grid whose scales come from the numbers. At most six are drawn; the rest
+  are named under it, and all are in a table that is not drawn.
+- **Configurations**: the share of trials the checks passed, the share the judge passed, the overall
+  score (a dash) and the average cost of a trial. A row opens to its trials, how many timed out and
+  what it overrides; **Open trials** in it is off. The first is open.
+- **By scorer**: a heatmap of task by configuration for the checks and one for the judge, whose
+  verdicts are unvalidated; a cell with `*` had a trial whose check ran into its time limit. Under
+  them the five steps of the scale and what `*` means.
+
+**Export CSV** hands out the trials of the run as a file made in the browser (`<run>.csv`), with a
+column `timed_out`; a cell of text that starts with `=`, `+`, `-` or `@` and is no number is written
+with a `'` before it.
+
+Where the page differs from its boards:
+
+- The suite's place in the path has its folder until the answer has come, and its name from then on.
+- The table of configurations is sorted by **Correctness**, since **Overall** is not worked out.
+- The mark "Highest quality" beside a configuration is not drawn: nothing is recommended.
+- Two heatmaps, not three: a run has its checks and one judge. A third is drawn when a run has
+  another scorer, which none has yet.
+- The list of runs has every run, with no pager, and a line under it that says what Succeeded and
+  Failed mean.
+- The description under a suite's name is 13.5 px, where the board has 14, and "View all" 12 px for 13.
+- The colours of the heatmap's steps run the other way in the dark theme.
+- A trial "timed out" when one of its checks ran into its time limit: the runtime has no time limit
+  for a trial as a whole, so the board's "counts as 0 for that trial" is not said.
+
+Both pages write a share as `81%`, money as `$2.40` (a lower bound as `≥ $41.20`), a time as
+`Dec 18, 09:12` and a length of time as `2h 14m`, as their boards do
+(`app/src/kit/board-words.ts`). The Tasks page and the Dashboard write them with the kit's own
+(`kit/format.ts`) and were not changed.
+
+No event says that a benchmark run ended, so the page is read again when a task of the factory
+changes, and on return to the window.
+
+`GET /api/measure` has, all optional: per scorer `weekly` (each week with `tasks`) and, with
+`?factory=<id>`, `config`, with the relative name of the scorer's `file` and its `rubric`, the text
+of that file; per verdict `title`; `tasksScored` by week; per run row `endedAt`, `costUsd`,
+`suiteSlug`; per trial `judgePassed` and `timedOut`; and with `?factory=<id>` `suites`, each with
+its tasks and its configurations, whose `parts` give each override apart.

@@ -86,7 +86,7 @@ function missingRoot(entry: RegisteredFactory): DiagnosticView {
  * nor writes a copy; 417). A source that cannot be read, or a commit not copied yet, is a
  * diagnostic that names the setting.
  */
-async function mapRoot(
+export async function mapRoot(
   entry: RegisteredFactory,
   env: NodeJS.ProcessEnv,
 ): Promise<{ root: string } | { problem: DiagnosticView }> {
