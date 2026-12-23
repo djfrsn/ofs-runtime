@@ -26,7 +26,7 @@ const LiveContext = createContext<LiveState | undefined>(undefined);
 
 export const LiveProvider = LiveContext.Provider;
 
-/** The badge's words in a page. The badge announces them, so this does not. */
+/** Whether the page is live, as a line in a page. */
 export function LiveFact() {
   const live = useContext(LiveContext);
   // Its line is there before the page has heard, so nothing moves when it does.
