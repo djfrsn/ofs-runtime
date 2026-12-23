@@ -275,6 +275,18 @@ blueprint:
           env:
             PULL_REQUEST: "{{outputs.deliver.pullRequest}}"
             LAND_BY: queue
+            # To land on this factory's own check instead, without the forge's checks and its
+            # queue (docs/delivery.md, "Landing on the factory's own check"): take the three
+            # lines below in place of `LAND_BY: queue`, and raise `timeoutSeconds` above to more
+            # than the check's bound (3000), because the check runs inside the command. It
+            # checks main's tip plus the change on this machine only and pushes that commit to
+            # main; the rules of main must allow that push, and while they ask for the queue a
+            # direct landing ends as `failed` and says so.
+            # One change is checked at a time and the others wait their turn inside
+            # `retry.timeoutSeconds` below, so raise that too: two hours hold two such checks.
+            # LAND_BY: direct
+            # LAND_CHECK: npm ci --no-audit --no-fund --prefix ui && npm ci --no-audit --no-fund --prefix app && npm ci --no-audit --no-fund && npm run check
+            # LAND_CHECK_TIMEOUT_SECONDS: "2700"
             # `merged`: the task is completed when the change is on main. `delivered`: it is
             # completed once the pull request is in the queue, and nothing waits.
             LAND_COMPLETE: merged

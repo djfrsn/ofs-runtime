@@ -1,0 +1,249 @@
+/**
+ * The landing slot of `factory/land/direct.mjs`, a base that moves while a change is checked,
+ * and what a killed landing leaves behind: one landing at a time in a repository, never a
+ * blocked one, never a forced push.
+ */
+import { spawnSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { SLOT_HELD } from "../../factory/land/direct.mjs";
+import {
+  appears,
+  CHECK,
+  git,
+  isRunning,
+  type Landing,
+  makeLanding,
+} from "./direct-repos.js";
+
+let dir = "";
+let at: Landing;
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), "ofs-direct-slot-"));
+  at = makeLanding(dir);
+});
+afterEach(() => {
+  rmSync(at.tree, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+});
+
+/** The id of a process that has ended. */
+function deadPid(): number {
+  const ended = spawnSync(
+    process.execPath,
+    ["-e", "process.stdout.write(String(process.pid))"],
+    {
+      encoding: "utf8",
+    },
+  );
+  return Number(ended.stdout);
+}
+
+function holdSlot(holder: { pid: number; at: number; task: string }): void {
+  mkdirSync(dirname(at.slot), { recursive: true });
+  writeFileSync(at.slot, JSON.stringify(holder));
+}
+
+describe("the landing slot", () => {
+  it("makes a second landing wait, without blocking it, and lets it land on top afterwards", async () => {
+    const before = at.tip();
+    const a = at.task("task-a", { "a.txt": "a\n" });
+    const b = at.task("task-b", { "b.txt": "b\n" });
+    const started = join(dir, "started");
+    const release = join(dir, "release");
+    // Says it started, then waits until the test lets it go.
+    const waits = at.checkFile(
+      "waits.cjs",
+      'const fs = require("node:fs"); fs.writeFileSync(process.env.STARTED, "");' +
+        "const nap = new Int32Array(new SharedArrayBuffer(4));" +
+        "while (!fs.existsSync(process.env.RELEASE)) Atomics.wait(nap, 0, 0, 25);",
+    );
+    const pass = at.checkFile("pass.cjs", "");
+
+    const first = at.run(a, {
+      LAND_CHECK: CHECK,
+      CHECK_FILE: waits,
+      STARTED: started,
+      RELEASE: release,
+      OFS_TASK_ID: "first-task",
+    });
+    await appears(started);
+
+    const waiting = await at.run(b, { LAND_CHECK: CHECK, CHECK_FILE: pass });
+    expect(waiting.code).toBe(75);
+    expect(waiting.outputs).toEqual({
+      waiting: `${SLOT_HELD} (task first-task)`,
+    });
+    expect(waiting.out.trim()).toBe(`${SLOT_HELD} (task first-task)`);
+    expect(at.tip()).toBe(before);
+    // The first landing's slot and worktree are untouched by the one that waited.
+    expect(JSON.parse(readFileSync(at.slot, "utf8")).task).toBe("first-task");
+    expect(existsSync(at.tree)).toBe(true);
+
+    writeFileSync(release, "");
+    expect((await first).outputs?.result).toBe("merged");
+    const landed = at.tip();
+
+    const second = await at.run(b, { LAND_CHECK: CHECK, CHECK_FILE: pass });
+    expect(second.outputs?.result, second.err).toBe("merged");
+    expect(git(at.origin, "rev-parse", "main^")).toBe(landed);
+    expect(at.subjects()).toEqual(["Add b.txt", "Add a.txt", "initial"]);
+    expect(at.leftovers()).toEqual([]);
+  });
+
+  it("takes over the slot of a process that is gone", async () => {
+    const a = at.task("task-a", { "a.txt": "a\n" });
+    holdSlot({ pid: deadPid(), at: Date.now(), task: "gone" });
+    const ran = await at.run(a);
+    expect(ran.outputs?.result, ran.err).toBe("merged");
+    expect(at.leftovers()).toEqual([]);
+  });
+
+  it("waits on a slot a running process holds, and takes it over past its bound", async () => {
+    const before = at.tip();
+    const a = at.task("task-a", { "a.txt": "a\n" });
+    holdSlot({ pid: process.pid, at: Date.now() - 5000, task: "slow" });
+
+    const waiting = await at.run(a);
+    expect(waiting.code).toBe(75);
+    expect(waiting.outputs).toEqual({ waiting: `${SLOT_HELD} (task slow)` });
+    expect(at.tip()).toBe(before);
+    expect(JSON.parse(readFileSync(at.slot, "utf8")).task).toBe("slow");
+
+    const ran = await at.run(a, { LAND_SLOT_STALE_SECONDS: "1" });
+    expect(ran.outputs?.result, ran.err).toBe("merged");
+    expect(at.leftovers()).toEqual([]);
+  });
+
+  it("waits on a slot that was made and not written, and takes it over past its bound", async () => {
+    const a = at.task("task-a", { "a.txt": "a\n" });
+    mkdirSync(dirname(at.slot), { recursive: true });
+    writeFileSync(at.slot, "");
+
+    const waiting = await at.run(a);
+    expect(waiting.code).toBe(75);
+    expect(waiting.outputs).toEqual({ waiting: SLOT_HELD });
+
+    // Its writer was killed before it wrote: the file's own time is its age.
+    const old = new Date(Date.now() - 60_000);
+    utimesSync(at.slot, old, old);
+    const ran = await at.run(a, { LAND_SLOT_STALE_SECONDS: "30" });
+    expect(ran.outputs?.result, ran.err).toBe("merged");
+    expect(at.leftovers()).toEqual([]);
+  });
+});
+
+describe("what a killed landing leaves", () => {
+  it("ends the check of a landing that was killed before the next one checks", async () => {
+    const before = at.tip();
+    const a = at.task("task-a", { "a.txt": "a\n" });
+    const started = join(dir, "started");
+    // Writes its own process id and never ends.
+    const hangs = at.checkFile(
+      "hangs.cjs",
+      'require("node:fs").writeFileSync(process.env.STARTED, String(process.pid));' +
+        "setInterval(() => {}, 1000);",
+    );
+    let script = 0;
+    const killed = at.run(
+      a,
+      { LAND_CHECK: CHECK, CHECK_FILE: hangs, STARTED: started },
+      (pid) => {
+        script = pid;
+      },
+    );
+    await appears(started);
+    // The slot names the check before the check can have written its file's text.
+    while (readFileSync(started, "utf8") === "")
+      await new Promise((next) => setTimeout(next, 10));
+    const check = Number(readFileSync(started, "utf8"));
+    process.kill(script, "SIGKILL");
+    expect((await killed).outputs).toBeUndefined();
+    expect(at.tip()).toBe(before);
+    expect(at.leftovers()).toContain("slot");
+    expect(isRunning(check)).toBe(true);
+
+    try {
+      const ran = await at.run(a, {
+        LAND_CHECK: CHECK,
+        CHECK_FILE: at.checkFile("pass.cjs", ""),
+      });
+
+      expect(ran.outputs?.result, ran.err).toBe("merged");
+      const until = Date.now() + 10_000;
+      while (isRunning(check) && Date.now() < until)
+        await new Promise((next) => setTimeout(next, 25));
+      expect(isRunning(check)).toBe(false);
+    } finally {
+      // A failure here must not leave the check running on the machine.
+      if (isRunning(check)) process.kill(check, "SIGKILL");
+    }
+    expect(at.leftovers()).toEqual([]);
+  });
+
+  it("removes the worktree a killed landing left before it checks", async () => {
+    const a = at.task("task-a", { "a.txt": "a\n" });
+    git(at.work, "worktree", "add", "-q", "--detach", at.tree, "main");
+    writeFileSync(join(at.tree, "left-behind.txt"), "half a check\n");
+    holdSlot({ pid: deadPid(), at: Date.now(), task: "killed" });
+    // Fails where the old worktree's file is still there.
+    const clean = at.checkFile(
+      "clean.cjs",
+      'if (require("node:fs").existsSync("left-behind.txt")) process.exit(1);',
+    );
+
+    const ran = await at.run(a, { LAND_CHECK: CHECK, CHECK_FILE: clean });
+
+    expect(ran.outputs?.result, ran.outputs?.reason ?? ran.err).toBe("merged");
+    expect(at.leftovers()).toEqual([]);
+  });
+});
+
+describe("a base that moves while a change is checked", () => {
+  it("is not pushed over: the landing waits, and the next run checks and lands on the new tip", async () => {
+    const a = at.task("task-a", { "a.txt": "a\n" });
+    const other = at.task("other", { "other.txt": "a person's change\n" });
+    const pushed = join(dir, "pushed");
+    // The first time it runs, somebody else's commit reaches the base.
+    const moves = at.checkFile(
+      "moves.cjs",
+      'const fs = require("node:fs"); if (!fs.existsSync(process.env.PUSHED)) {' +
+        'fs.writeFileSync(process.env.PUSHED, "");' +
+        'require("node:child_process").execFileSync("git", ["push", "-q", "origin", "HEAD:main"],' +
+        "{ cwd: process.env.OTHER, stdio: 'ignore' }); }",
+    );
+    const env = {
+      LAND_CHECK: CHECK,
+      CHECK_FILE: moves,
+      PUSHED: pushed,
+      OTHER: other,
+    };
+
+    const first = await at.run(a, env);
+
+    expect(first.code, first.err).toBe(75);
+    expect(first.outputs).toEqual({
+      waiting:
+        "landing: main moved while the change was checked, landing again",
+    });
+    const theirs = git(other, "rev-parse", "HEAD");
+    expect(at.tip()).toBe(theirs);
+    expect(git(a, "for-each-ref", "refs/ofs")).toBe("");
+    expect(at.leftovers()).toEqual([]);
+
+    const second = await at.run(a, env);
+    expect(second.outputs?.result, second.err).toBe("merged");
+    expect(git(at.origin, "rev-parse", "main^")).toBe(theirs);
+    expect(at.subjects()).toEqual(["Add a.txt", "Add other.txt", "initial"]);
+  });
+});

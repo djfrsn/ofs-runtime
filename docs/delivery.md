@@ -955,8 +955,9 @@ This is not a setting of the runtime. It is a
 [command stage that is run again later](execution.md#running-a-command-again-later), edges
 decided by its output, the delivery's own [sync](#syncing-with-the-target-branch), and a script,
 [`factory/land/queue.mjs`](../factory/land/queue.mjs) (D-merge-queue-1, D-land-4). A factory
-with another forge writes another script; a factory with none declares no such stage, and
-behaves exactly as before. While a task lands it is `waiting_retry`: no agent session is open,
+with another forge writes another script; a factory with none lands with git alone
+([Landing on the factory's own check](#landing-on-the-factorys-own-check)) or declares no such
+stage, and behaves exactly as before. While a task lands it is `waiting_retry`: no agent session is open,
 nothing is paid for, it holds no run slot, and the due time of the next look is in the log.
 This repository's own factory lands its tasks this way since 2026-12-23.
 
@@ -973,6 +974,8 @@ A factory with no landing stage is completed where its graph ends, as it always 
 **How it lands** is `LAND_BY`: `queue` (the default) adds the pull request to the forge's merge
 queue, `merge` merges it (`LAND_MERGE_METHOD`, default `SQUASH`) on a target without a queue, and
 `person` does neither: the task says `waiting: a person must merge <address>` and waits.
+`direct` waits for no check of the forge and uses no queue: the factory checks the combination
+itself and pushes it ([Landing on the factory's own check](#landing-on-the-factorys-own-check)).
 
 **What follows a failed check** is `LAND_RERUN`: `once` (the default) has the forge run the failed
 jobs of the commit again the first time and waits for them; `never` ends the landing as `failed`
@@ -1192,3 +1195,137 @@ or to merge, and to run a workflow's jobs again unless `LAND_RERUN` is `never`. 
   queue. What the forge itself says when it refuses a rerun that is under way is not documented,
   so the wait above goes by the time and not by the words. The two reads the rerun decides from (the runs of a commit with `run_attempt`, the jobs
   of an earlier attempt) were read from GitHub once, 2026-12-23; the rerun itself was not sent.
+
+### Landing on the factory's own check
+
+`LAND_BY: direct` lands a change on the strength of the check the factory runs on its own
+machine, without the forge's checks and without its merge queue. It is also how a factory with
+no forge at all lands: with no `gh` and no pull request, git and a remote are all it needs
+(D-land-direct-1). The script is [`factory/land/direct.mjs`](../factory/land/direct.mjs);
+`queue.mjs` hands the run to it when `LAND_BY` is `direct`, so the stage, its exit codes and its
+edges are the ones above, and nothing changes for a factory that does not ask for it.
+
+**What it guarantees.** One landing at a time takes the repository's landing slot, and the check
+runs on the real combination, the base branch's tip as the remote has it plus this change, so
+**the base branch only ever receives a commit the factory's check passed on**. The push is a
+plain one of a commit whose only parent is the tip that was checked: the remote takes it only
+while the base is still that tip. The slot saves work and does not carry the guarantee. Two
+landings that both held it (two machines, or a slot taken over too early) would each check
+their own combination, and the remote would take the first push and refuse the second.
+
+**What it gives up, compared with the forge's checks.**
+
+- The check runs on one machine, the one the factory runs on. A forge that checks on other
+  systems (this repository's runs Linux and Windows; the factory runs where its owner put it)
+  no longer does so before the change is on the base.
+- The forge's checks still run on the base branch after the push, where the forge is set up to
+  run them on a push. A red one is then **a finding after the fact**: the commit is on the base
+  already, and what follows is a task that fixes it or a revert, not a refused landing.
+- Rules of the forge that speak about pull requests (a required review, a required check, a
+  queue) are not met by a push. The script never works around one: where a rule refuses the
+  push the landing ends as `failed` and says so. A factory that wants this way of landing
+  changes its rules, or gives its sign-in the right to push to the base, by a person's hand.
+- The forge shows the pull request as closed, with a comment that names the commit, and not as
+  merged: a squash that was pushed is not a merge to it.
+
+**How to choose.** `queue`, `merge` and `person` keep the forge's checks before the base; use
+them where a check on another system has to pass first, or where the base's rules ask for a
+pull request. `direct` fits a factory whose own check is the same check, and one without a
+forge.
+
+```yaml
+land:
+  # ... as above
+  x-ofs:
+    run:
+      shell: sh
+      command: node factory/land/queue.mjs
+      # Longer than the check's bound: the check runs inside this command.
+      timeoutSeconds: 3000
+      rerun: true
+      env:
+        # Left out by a factory without a forge.
+        PULL_REQUEST: "{{outputs.deliver.pullRequest}}"
+        LAND_BY: direct
+        LAND_CHECK: npm ci --no-audit --no-fund && npm run check
+        LAND_CHECK_TIMEOUT_SECONDS: "2700"
+      exitCodes: { 0: success, 75: retry }
+      retry: { intervalSeconds: 30, timeoutSeconds: 7200, backoff: { factor: 1.5, maxSeconds: 300 } }
+```
+
+| Variable | Meaning |
+| --- | --- |
+| `LAND_CHECK` | The command that checks the combination, run by this machine's shell (`sh`, or `cmd.exe` on Windows) in a temporary worktree at the commit that would land. The worktree is new: a check that needs installed packages installs them. Empty: see below |
+| `LAND_CHECK_TIMEOUT_SECONDS` | The check's bound, default 1800. At it the check is stopped with what it started and the landing is `failed`. The stage's `timeoutSeconds` has to be longer |
+| `LAND_BASE`, `LAND_REMOTE` | The base branch (the pull request's, else `main`) and the remote (`origin`) |
+| `LAND_TITLE`, `LAND_BODY` | The commit's message where there is no pull request to read; a factory may set them from its delivering stage's outputs |
+| `LAND_SLOT_STALE_SECONDS` | The age at which a held slot is taken over, default the check's bound plus 600 |
+| `PULL_REQUEST` | Optional. With `gh`, its title and body name the commit and it is closed after the push |
+
+`LAND_COMPLETE`, `LAND_RERUN` and `LAND_MERGE_METHOD` are not read: a direct landing ends when
+the commit is on the base, and there is no check of the forge to run again.
+
+**One run is one landing attempt**, decided by git and by nothing a model said:
+
+| What the run finds | What it does | The task says (`waiting`) |
+| --- | --- | --- |
+| the pull request has merged, by a person | `{ "result": "merged", "commit" }` | |
+| `gh` is on the `PATH` and does not read the pull request (no answer, no sign-in) | exit 75: without the read the base and the pull request's state are not known, so nothing is landed | `landing: gh could not read the pull request, asking again` |
+| `gh` is not on the `PATH` | lands with git alone on `LAND_BASE` (default `main`); the outputs carry `note: the pull request was left open: gh is not on the PATH` | |
+| the checkout's own git configuration (`--local`, `--worktree`) sets a merge driver or a filter | exit 1 with a sentence: each is a program git would start, and an agent can write that configuration (as the delivery's sync, decision 410) | |
+| another landing holds the slot | exit 75; it never waits inside the run | `landing: another change is landing (task <id>)` |
+| the slot's holder is not running any more, or the slot is older than its bound | takes it over, ends the check that landing left running, and removes its worktree | |
+| the base cannot be fetched | exit 75 | `landing: <base> could not be fetched from <remote>, asking again` |
+| the commit this branch's landing pushed is on the base already (a run after a stop between the push and the outcome) | `{ "result": "merged", "commit" }` with that commit; nothing is pushed | |
+| the pull request was closed, and not by this landing | exit 1 with a sentence | |
+| the branch and the base's tip do not merge | `{ "result": "behind", "reason" }`: the delivery takes the base in, as for the queue | |
+| the base holds everything of the branch already | `{ "result": "merged", "commit": "<the base's tip>", "note" }`; nothing is pushed | |
+| `LAND_CHECK` is empty and the branch holds the base's tip | no check runs: the commit's tree is the branch's own, which the delivery's check ran on. `checked` in the outputs says so | |
+| `LAND_CHECK` is empty and the base moved since | `{ "result": "behind", "reason" }`: there is nothing to check the combination with, so the delivery's sync takes the base in and its checks run (D-land-direct-2) | |
+| `LAND_CHECK` is set | runs it on the combination, whether the base moved or not | |
+| the check fails, cannot be started, or passes its bound | `{ "result": "failed", "reason" }` with the end of its output, at most 1,000 characters; the base is untouched. The factory's edge takes it to the gate, as a failed landing of the queue | |
+| the remote refuses the push and the base has moved | exit 75; the next run checks the new combination. Nothing is forced | `landing: <base> moved while the change was checked, landing again` |
+| the remote refuses the push and the base has not moved | `{ "result": "failed", "reason" }`: the remote's rules do not allow a direct landing, what to change, and the remote's own words when it sent any (never git's, which can quote the remote's address) | |
+| the remote takes the push | closes the pull request with a comment naming the commit, when there is one and `gh` reads it; `{ "result": "merged", "commit", "checked" }`. A pull request that could not be closed is a `note` in the outputs, never a failed landing | |
+
+**The commit** is the one a squash merge of the forge would make: one commit on the base's tip,
+with the pull request's title and number as its subject and the pull request's body as its
+text. Without a pull request the subject is `LAND_TITLE` or the subject of the branch's first
+commit. Authors of the branch's commits other than the committer are named as co-authors. It
+is made as objects only (`git merge-tree`, `git commit-tree`): the task's worktree and its
+branch are not touched, and no branch is deleted.
+
+**An empty `LAND_CHECK` is a statement of the factory's**: that the delivering stage's check
+is the landing check. The script can tell that the tree is the same (the branch holds the
+base's tip), not that the delivery checked it; a factory whose stages after the delivery may
+change files sets `LAND_CHECK`.
+
+**A stop halfway.** The slot is a file under the repository's git folder
+(`ofs-land/slot.json`) with the process and the time; one whose process is gone, or that is
+older than its bound, is taken over by the next landing. A killed landing can leave its check
+running: the check has a process group of its own, so that this script can stop it at its
+bound, and the runtime's kill of the command at `timeoutSeconds` does not reach it. The slot
+therefore names the check's process, and the landing that takes the slot over ends it with
+what it started, then removes the temporary worktree (at a fixed place for the repository,
+under the machine's temporary folder). A run stopped after its push finds its commit again: before the push it is
+kept under `refs/ofs/landed/<the branch's head>` in the local repository, and a later run that
+finds it on the base says `merged` with it. Those references are removed after a week.
+
+**What is left out.**
+
+- It ran against local bare repositories only, a rule of the remote played by a hook. No push
+  to a forge's protected branch was made, and what a forge says when a rule refuses a push was
+  not read from one.
+- A base that moves faster than the check runs sends every landing round again, within the
+  stage's retry limits. Batching several changes into one check is not built.
+- Landings wait in line for the slot inside the stage's `retry.timeoutSeconds`. With a check
+  of 45 minutes and a limit of two hours the third task in line passes the limit and fails
+  with it named (`ofs retry` lands it); a factory with a long check raises the limit.
+- Until the next landing takes the slot, the check of a killed landing keeps running. The
+  takeover ends it by the process id the slot names; a machine that gave that id to another
+  process group meanwhile would have that one ended.
+- Every check starts from a new worktree, so it pays for its installs each time.
+- A push the remote refuses for a sign-in that may not push reads as a refusal by its rules.
+- The slot is one machine's. Two machines landing on one remote are kept right by the push and
+  not kept from checking side by side.
+

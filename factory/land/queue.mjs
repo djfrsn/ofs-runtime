@@ -17,7 +17,9 @@
 //
 // Environment: PULL_REQUEST (the address, from the delivering stage's output), LAND_BY (how it
 // lands: "queue", the default, adds it to the forge's merge queue; "merge" merges it, by
-// LAND_MERGE_METHOD, default SQUASH; "person" only waits for a person to merge it),
+// LAND_MERGE_METHOD, default SQUASH; "person" only waits for a person to merge it; "direct"
+// hands the run to `direct.mjs`, which pushes it on the factory's own check and reads its own
+// environment),
 // LAND_COMPLETE (what ends the task as completed: "merged", the default, or "delivered"),
 // LAND_RERUN (what follows the first failure of the checks of a commit: "once", the default, has
 // the forge run the failed jobs again and waits; "never" ends as failed at once), and
@@ -304,7 +306,7 @@ function step(env) {
     );
   const by = env.LAND_BY || "queue";
   if (!["queue", "merge", "person"].includes(by))
-    throw new Error(`LAND_BY is ${plain(by, 40)}; it is queue, merge or person`);
+    throw new Error(`LAND_BY is ${plain(by, 40)}; it is queue, merge, person or direct`);
   const rerun = env.LAND_RERUN || "once";
   if (rerun !== "once" && rerun !== "never")
     throw new Error(`LAND_RERUN is ${plain(rerun, 40)}; it is once or never`);
@@ -429,15 +431,21 @@ function settled(outcome, env) {
 // nothing would read as a success without outputs.
 const script = process.argv[1];
 if (script && import.meta.url === pathToFileURL(realpathSync(script)).href) {
-  try {
-    const outcome = settled(step(process.env), process.env);
-    writeFileSync(process.env.OFS_OUTPUTS_FILE, JSON.stringify(outcome));
-    if (outcome.waiting !== undefined) {
-      process.stdout.write(`${outcome.waiting}\n`);
-      process.exitCode = RETRY;
+  // "direct" is a landing of its own, without the forge's checks or queue: `direct.mjs`, loaded
+  // only then, so a factory that does not land that way needs this file alone.
+  if (process.env.LAND_BY === "direct") {
+    await (await import("./direct.mjs")).main(process.env);
+  } else {
+    try {
+      const outcome = settled(step(process.env), process.env);
+      writeFileSync(process.env.OFS_OUTPUTS_FILE, JSON.stringify(outcome));
+      if (outcome.waiting !== undefined) {
+        process.stdout.write(`${outcome.waiting}\n`);
+        process.exitCode = RETRY;
+      }
+    } catch (error) {
+      process.stderr.write(`queue: ${error.message}\n`);
+      process.exitCode = 1;
     }
-  } catch (error) {
-    process.stderr.write(`queue: ${error.message}\n`);
-    process.exitCode = 1;
   }
 }
