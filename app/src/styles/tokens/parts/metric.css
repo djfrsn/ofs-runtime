@@ -13,6 +13,8 @@
   --ofs-size-metric-share: 120px;
   --ofs-size-metric-row: 44px;
   --ofs-size-metric-opening-row: 36px;
+  /* Ten rows and part of one more, so that it shows there are more below. */
+  --ofs-size-metric-opening-list: 378px;
   --ofs-size-metric-name: 164px;
   --ofs-size-metric-name-wide: 200px;
   --ofs-size-metric-count: 60px;
