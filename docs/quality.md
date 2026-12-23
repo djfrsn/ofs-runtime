@@ -179,6 +179,104 @@ The checks behind the pins, each of which can be run alone (`node quality/ratche
 | `escapes` | Comments that switch a check off (`oxlint-disable`, `@ts-expect-error` and the like). None existed when the gate was made, so none is pinned |
 | `assertions` | Every type assertion, with or without a `SAFETY:` comment. The linter accepts an assertion that has the comment; this count does not fall when a comment is written, only when the assertion is removed |
 
+## Time is pinned
+
+How long the checks take is pinned like the findings are, and for the same reason: nobody decided
+that the browser suite should take 22 minutes, it got there in two days, one page at a time. The
+numbers are in one file, [`quality/pins/time.json`](../quality/pins/time.json). **A time pin rises
+only by the owner's decision.** No command raises one, and the file is under `quality/`, which
+this repository's factory rates as high risk and puts to a person.
+
+Two things are pinned, because one run's wall time on a shared runner says too little to fail a
+change on:
+
+- **A ceiling for each CI job** (`timeout-minutes` in `.github/workflows/ci.yml`), and one for the
+  step that runs its tests. A job at its ceiling ends and is not a success. The step's ceiling is
+  lower and ends the step as a failure, so the steps after it still run: the time report, and in
+  the `browser-tests` job the issue. `test/quality/time-ci.test.ts` fails when the workflow and the
+  pin file differ, so a ceiling is not raised by editing the workflow alone.
+- **A budget for each suite's test files**, read from Vitest's JSON report: no single file's span
+  (its first test's start to its last test's end) may be over `fileSeconds`, and the spans of all
+  files added up may not be over `totalSeconds`. The three suites are `gate-linux` (the root suite
+  inside `npm run check` in the `test` job), `gate-windows` (each Windows shard against the same
+  pins) and `browser`. The tests of `ui/` and `app/` are inside the job ceilings only.
+
+Each job runs `node quality/time.ts check <suite> vitest-report.json` after its tests, whether
+they passed or not, prints the ten slowest files to the log and the job summary on every run, and
+keeps the report as an artifact (`vitest-report-<suite>`) for 14 days. A report that is missing,
+malformed or another suite's fails the step, so that dropping the reporter does not switch the
+budget off.
+
+The pins as they were set on 2026-12-23, from the last ten successful runs on main (13:14 to
+20:26 UTC) and a margin over the highest of the ten:
+
+| Job | Highest of ten | Ceiling | Its test step, highest | Step ceiling |
+| --- | ---: | ---: | ---: | ---: |
+| `test` | 489 s | 11 min | 456 s | 10 min |
+| `browser-tests` | 1,369 s | 29 min | 1,320 s | 28 min |
+| `windows-tests` (each shard) | 703 s | 18 min | 573 s | 15 min |
+| `test-windows` | 5 s | 1 min | | |
+
+| Suite | Longest file, highest of ten | `fileSeconds` | Files added up, highest of ten | `totalSeconds` | Margin |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `gate-linux` | 25.2 s | 32 | 965 s | 1,206 | 25% |
+| `gate-windows` | 118.7 s | 179 | 2,174 s | 3,262 | 50% |
+| `browser` | 287.5 s | 360 | 1,281 s | 1,602 | 25% |
+
+A ceiling is the highest of the ten plus a quarter, rounded up to a minute, and on Windows plus a
+half. The margin is what the runners' spread asks for, not a round number. Over 40 successful runs of
+that day, each run was held against the highest of the ten before it: on Linux no run was more
+than 1.09 times that for the files added up and 1.14 for the longest file, in the browser suite
+1.16 and 1.18, and on Windows 1.27 and 1.28. A quarter covers the first two; Windows gets a half.
+The same file can take four seconds in one Windows run and 45 in the next, which is why a suite
+has one cap for any file and not a pin per file. So the budget does not catch a suite that grows
+by a tenth. It catches one that grows by half, names the files, and the ceiling stops the rest.
+
+**Reading a failure.** The step prints each file over `fileSeconds`, slowest first, and the total
+when it is over `totalSeconds`. A file over its cap is that file's work. A total that is over with
+no file over is the suite: look at the ten slowest and at what the change added. A job that ended
+at its ceiling without a report was stopped while the tests ran: read the last file the log names.
+Before blaming the runner, compare with the same step of the runs before it. None of the 40 runs
+measured would have failed these pins, but a runner slower than any of them can, and running the
+job again answers that.
+
+**A new test has to fit.** When a change puts a suite over, the change makes something faster or
+moves what it covers down a level; it does not raise the pin.
+
+- A permutation of formatting or of a view's state belongs in a component test of `ui/` or `app/`,
+  not in a browser test: see the performance study in
+  [Verification](verification.md#performance-study). The browser keeps focus, layout, the
+  clipboard, streaming and accessibility.
+- A test that only needs what a command prints calls the CLI in process, and one that needs a
+  repository copies the template: see [When a test starts a process](#when-a-test-starts-a-process).
+- A browser file that loads the page for each case can load it once for several, and a file that
+  starts its own server can share one with its neighbours.
+
+**Lowering.** After work that made a suite faster, download the reports of at least five CI runs
+of that suite and lower its pins to the highest of them plus the suite's margin:
+
+```sh
+gh run download <run> -n vitest-report-browser -D reports/<run>     # five times, or more
+node quality/time.ts lower browser reports/*/vitest-report.json
+```
+
+It never raises a pin, it refuses fewer than five reports, and it refuses a report of another
+suite or of the other operating system. It cannot tell a CI runner from another machine, so use
+reports from CI only: the pins are measurements of CI's runners, and a report from a
+faster machine would lower them to what CI cannot meet. A pin that is higher than what a run
+measured is not a failure, unlike a pin on a count of findings: time is not the same twice.
+A ceiling is lowered by hand, in the pin file and the workflow together.
+
+**Locally nothing is gated on time**, because machines differ. To see where a run's time went:
+
+```sh
+OFS_TEST_REPORT=vitest-report.json npm test
+node quality/time.ts report vitest-report.json
+```
+
+For the browser suite, add `--reporter=default --reporter=json --outputFile.json=vitest-report.json`
+to the Vitest command. `report` prints the totals and the ten slowest files and fails nothing.
+
 ## When a test starts a process
 
 On a machine with many cores several copies of the suite run at once, and every process a test
@@ -227,7 +325,8 @@ Shard 1 also runs the other Windows checks. Both shards finish even if one fails
 elapsed time. To reproduce either partition, run `npx vitest run --shard=1/2` or
 `npx vitest run --shard=2/2` from the root. Local `npm run check` runs the whole suite.
 
-Each shard lists its ten slowest files in the job summary, including on passing runs.
+Each shard lists its ten slowest files in the job summary, including on passing runs, and
+every job that runs tests does the same from its time step ([Time is pinned](#time-is-pinned)).
 The Vitest JSON report measures from the first test start through the last test finish.
 File spans overlap and omit setup before the first test. Use the job step duration for
 the total. To inspect a local report, run `node .github/windows-summary.mjs vitest-report.json`.

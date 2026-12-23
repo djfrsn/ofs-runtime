@@ -1,0 +1,66 @@
+/*
+ * Layer 3, for one part: what `kit/wizard.css` alone uses, the two halves of a first-run page, its
+ * steps, its choices and its foot. The sizes are the design's (boards Wiz1 to Wiz4).
+ */
+:root {
+  --ofs-size-wizard-window: 100vh;
+  --ofs-size-wizard-left: 560px;
+  --ofs-size-wizard-right: 460px;
+  --ofs-size-wizard-right-least: 640px;
+  --ofs-pad-wizard-left: 24px 48px 32px;
+  --ofs-pad-wizard-left-narrow: 24px 20px;
+  --ofs-size-wizard-narrow: 700px;
+  --ofs-space-wizard-steps: 48px 0 32px;
+  --ofs-size-wizard-step: 36px;
+  --ofs-size-wizard-step-line: 5px;
+  --ofs-text-wizard-title: 700 2rem / 1.15 var(--ofs-font-sans);
+  --ofs-text-wizard-title-narrow: 700 1.625rem / 1.15 var(--ofs-font-sans);
+  --ofs-tracking-wizard-title: -0.02em;
+  --ofs-text-wizard-lead: 400 0.9375rem / 1.5 var(--ofs-font-sans);
+  --ofs-size-wizard-lead: 520px;
+  --ofs-size-wizard-body: 600px;
+  --ofs-text-wizard-exit: 400 0.875rem / 17px var(--ofs-font-sans);
+  --ofs-text-wizard-option: 600 0.9375rem / 1.2 var(--ofs-font-sans);
+  --ofs-text-wizard-option-text: 400 0.84375rem / 1.5 var(--ofs-font-sans);
+  --ofs-text-wizard-label: 500 0.8125rem / 1.2 var(--ofs-font-sans);
+  --ofs-text-wizard-small: 400 0.78125rem / 1.2 var(--ofs-font-sans);
+  --ofs-text-wizard-pill: 500 0.75rem / 1.2 var(--ofs-font-sans);
+  --ofs-text-wizard-button: 500 0.875rem / 1.2 var(--ofs-font-sans);
+  --ofs-text-wizard-line-button: 500 0.8125rem / 1.2 var(--ofs-font-sans);
+  --ofs-text-wizard-mono: 600 0.8125rem / 1.2 var(--ofs-font-mono);
+  --ofs-size-wizard-tile: 40px;
+  --ofs-size-wizard-tile-small: 32px;
+  --ofs-size-wizard-tile-icon: 20px;
+  --ofs-size-wizard-tile-icon-small: 16px;
+  --ofs-size-wizard-radio: 18px;
+  --ofs-size-wizard-radio-on: 5px;
+  --ofs-space-wizard-radio: 3px 0 0 auto;
+  --ofs-size-wizard-button: 40px;
+  --ofs-pad-wizard-button: 0 18px;
+  --ofs-pad-wizard-quiet: 0 12px;
+  --ofs-size-wizard-line-button: 32px;
+  --ofs-pad-wizard-pill: 4px 8px;
+  --ofs-pad-wizard-input: 9px 12px;
+  --ofs-size-wizard-input-line: 20px;
+  --ofs-shadow-wizard-focus: 0 0 0 3px rgba(28, 104, 247, 0.18);
+  --ofs-space-wizard-label: 0 0 6px;
+  --ofs-space-wizard-hint: 6px 0 0;
+  --ofs-size-wizard-exit-icon: 16px;
+  --ofs-size-wizard-grid: 44px 44px;
+  --ofs-pad-wizard-picture: 220px 12% 80px;
+  --ofs-pad-wizard-picture-mid: 170px 12% 80px;
+  --ofs-pad-wizard-picture-high: 150px 12% 80px;
+  --ofs-size-wizard-spot: 14px;
+  /* The edge of the chosen option grows inward, so the card keeps its size. */
+  --ofs-shadow-wizard-chosen: inset 0 0 0
+    calc(var(--ofs-border-selected) - var(--ofs-border-width))
+    var(--ofs-ink-900);
+  /* The lines of the squared paper: one across and one down per square. */
+  --ofs-shadow-wizard-paper:
+    linear-gradient(var(--ofs-accent) var(--ofs-border-width), transparent 0),
+    linear-gradient(
+      90deg,
+      var(--ofs-accent) var(--ofs-border-width),
+      transparent 0
+    );
+}

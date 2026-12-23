@@ -6,7 +6,7 @@
 import { FactorySummaryPlace } from "../../contributions/places.tsx";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useMemo } from "react";
-import { Button } from "../../kit/button.tsx";
+import { Button, ButtonLink } from "../../kit/button.tsx";
 import { Card, Section } from "../../kit/card.tsx";
 import { Command } from "../../kit/command.tsx";
 import { Content, Unavailable } from "../../kit/data-state.tsx";
@@ -21,10 +21,13 @@ import { LiveFact } from "../../shell/live-words.tsx";
 import { StartRunner, StopRunner } from "../../shell/runner-acts.tsx";
 import { useServices } from "../../shell/services.ts";
 import { FactoryCards } from "./factory-cards.tsx";
+import { Fixes } from "./fixes.tsx";
 import { useNarrow } from "./narrow.ts";
 import { needsOf } from "./needs.ts";
 import { type DashboardData, dashboardQuery } from "./reads.ts";
 import { type Hold, useStill } from "./still.ts";
+
+const fixesOf = (factory: string) => <Fixes factory={factory} />;
 
 const NO_COST = {
   usd: null,
@@ -211,18 +214,12 @@ export const about = "Every factory on this machine and the runner they share.";
 
 /** What stands beside the page's title. */
 export const Action = () => (
-  <Popover
-    title="Add a factory"
-    trigger={
-      <Button size="large">
-        <Icon name="add" />
-        Add a factory
-      </Button>
-    }
-  >
-    <Text text="Register its folder in your terminal. It appears here by itself." />
-    <Command command="ofs register path/to/factory" />
-  </Popover>
+  <ButtonLink
+    size="large"
+    icon={<Icon name="add" />}
+    text="Add a factory"
+    to={{ kind: "inside", path: "/setup" }}
+  />
 );
 
 /** In the line of a factory's costs, so the card is no higher for it: what each plugin's view of the factory says. */
@@ -276,6 +273,7 @@ export function Page() {
             <FactoryCards
               data={data}
               hold={hold}
+              fixes={fixesOf}
               {...(!loading && { under: summaryOf })}
             />
           </Awaited>
