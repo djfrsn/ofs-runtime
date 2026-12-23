@@ -107,7 +107,9 @@ function visitEnd(
   last: boolean,
   now: string,
 ): VisitEnd {
-  const took = durationText(between(visit.startedAt, visit.endedAt ?? now));
+  const took = durationText(
+    between(visit.startedAt, visit.endedAt ?? task.finishedAt ?? now),
+  );
   const here = last && visit.stage === task.stage;
   if (here && task.status === "failed")
     return { end: "fail", words: `Failed after ${took}` };
@@ -157,11 +159,13 @@ export const visitRows: Source = (task, now) =>
     const { end, words } = visitEnd(task, visit, at === all.length - 1, now);
     const again = visit.visit > 1 ? `Visit ${visit.visit} · ` : "";
     const entries: Entry[] = [];
-    if (visit.endedAt !== undefined)
+    // A visit the log has no end for ended when the task did.
+    const ended = visit.endedAt ?? task.finishedAt;
+    if (ended !== undefined)
       entries.push({
         kind: "worked",
         id: `worked/${id}`,
-        text: `Worked for ${durationText(between(visit.startedAt, visit.endedAt))}`,
+        text: `Worked for ${durationText(between(visit.startedAt, ended))}`,
       });
     entries.push({
       kind: "stage",

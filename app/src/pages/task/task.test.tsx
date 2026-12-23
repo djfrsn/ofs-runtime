@@ -94,7 +94,7 @@ test("the name of the task is the page's heading, under the way back to the task
 
 test("a gate that waits shows the command of the first answer, and one command for a gate of words", async () => {
   await open("waiting");
-  const gate = screen.getByRole("region", { name: "Human gate: ship" });
+  const gate = screen.getByRole("region", { name: /^Human gate: ship/ });
   expect(within(gate).getByRole("radio", { name: "approve" })).toHaveProperty(
     "checked",
     true,
@@ -102,7 +102,7 @@ test("a gate that waits shows the command of the first answer, and one command f
   expect(gate.textContent).toContain("ofs answer g-ship1 approve");
   cleanup();
   await open("fields-absent");
-  const plain = screen.getByRole("region", { name: "Human gate: ship" });
+  const plain = screen.getByRole("region", { name: /^Human gate: ship/ });
   expect(within(plain).queryByRole("radiogroup")).toBeNull();
   expect(plain.textContent).toContain("ofs answer g-ship1");
 });

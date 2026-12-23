@@ -5,6 +5,7 @@
  */
 import type { ReactNode } from "react";
 import { tintOf } from "./icon.tsx";
+import { StateMark } from "./state-mark.tsx";
 import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
 import "./stage-list.css";
 import { Tooltip } from "./tooltip.tsx";
@@ -72,7 +73,7 @@ export const StageRow = (props: {
         {name}
       </code>
       <span className="ofs-stage-words">{words}</span>
-      {end === "run" && <span className="ofs-stage-live" />}
+      {end === "run" && <StateMark state="run" live />}
       {icon !== undefined && <RecordIcon name={icon} />}
       <span className="kit-spoken">: {END_WORD[end]}</span>
     </li>

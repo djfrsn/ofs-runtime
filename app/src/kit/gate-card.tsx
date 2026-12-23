@@ -22,7 +22,10 @@ export function GateCard(props: {
 }) {
   const { name, after, waiting, since, children } = props;
   return (
-    <section className="ofs-gate" aria-label={`Human gate: ${name}`}>
+    <section
+      className="ofs-gate"
+      aria-label={`Human gate: ${name}, after ${after}`}
+    >
       <div className="ofs-gate-head">
         <span className="ofs-gate-tile">
           <RecordIcon name="person" />
@@ -88,7 +91,7 @@ export function LockedForm(props: {
 }) {
   const id = useId();
   return (
-    <section className="ofs-locked" aria-labelledby={id}>
+    <div className="ofs-locked" role="group" aria-labelledby={id}>
       <div className="ofs-locked-head">
         <h3 id={id}>{props.title}</h3>
         <span className="ofs-locked-mark">
@@ -98,7 +101,7 @@ export function LockedForm(props: {
       </div>
       <p className="ofs-locked-note">{props.note}</p>
       {props.children}
-    </section>
+    </div>
   );
 }
 
@@ -138,7 +141,7 @@ export function HoldCard(props: {
 }) {
   const id = useId();
   return (
-    <section className="ofs-hold" aria-labelledby={id}>
+    <div className="ofs-hold" role="group" aria-labelledby={id}>
       <div className="ofs-hold-head">
         <span className="ofs-hold-tile">
           <RecordIcon name="info" />
@@ -149,7 +152,7 @@ export function HoldCard(props: {
         )}
       </div>
       {props.children}
-    </section>
+    </div>
   );
 }
 
@@ -201,7 +204,7 @@ export const Composer = (props: {
   readonly context: string;
   readonly hint: string;
 }) => (
-  <section className="ofs-composer" aria-label="Reply" aria-disabled="true">
+  <section className="ofs-composer" aria-label={`Reply to ${props.to}`}>
     <div className="ofs-composer-head">
       <span className="ofs-composer-to">
         <span className="ofs-composer-tile">

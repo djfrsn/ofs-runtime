@@ -133,6 +133,7 @@ const LIVE = new Set([
   "filter",
   "key-value",
   "pill",
+  "stage-list",
   "stat",
   "table",
   "timeline",

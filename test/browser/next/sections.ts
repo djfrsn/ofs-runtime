@@ -242,7 +242,14 @@ export const SECTIONS: DrawnSection[] = [
   {
     id: "command",
     surfaces: EVERY,
-    states: [...touched("command"), "copied", "not copied", "long text"],
+    states: [
+      ...touched("command"),
+      "copied",
+      "not copied",
+      "quiet",
+      "quiet, long text",
+      "long text",
+    ],
   },
   {
     id: "stack",
@@ -429,6 +436,30 @@ export const SECTIONS: DrawnSection[] = [
       "Long text",
     ],
     late: { part: ".ofs-chart-values", count: 4 },
+  },
+  {
+    id: "record",
+    surfaces: PAPER,
+    states: [
+      "head",
+      "head, long text",
+      "request",
+      "facts in tabs",
+      "path",
+      "notice: failed",
+      "notice: quiet",
+      "card over the columns",
+    ],
+  },
+  {
+    id: "stage-list",
+    surfaces: PAPER,
+    states: ["every row", "a row from a plugin", "completed", "long text"],
+  },
+  {
+    id: "gate-card",
+    surfaces: PAPER,
+    states: ["gate", "gate, long text", "hold", "reply, switched off"],
   },
   {
     id: "views",

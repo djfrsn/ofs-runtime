@@ -131,6 +131,100 @@ Four things of the design are not there, or not as the design has them:
   holds no slot, and not what each waits for. The line says that, and is absent when there are none.
 - A link from each count of a factory's card to its tasks in that state. The Tasks page is not built.
 
+### The page of a task
+
+`/<factory>/tasks/<task>` is the page of one task. It has no title of the frame's: the task's name is
+its heading. It reads the task (`/api/task/<id>`) and the map of the task's factory
+(`/api/factory/<id>`), is drawn when both have answered, and is read again at every event of the
+task; what arrives moves nothing. It has two columns, the left one 667 wide and the right one 300 in a
+window of 1332, 28 apart.
+
+On the left, from top to bottom:
+
+- **The way back** to the tasks, and under it **the task's name** (its name; the first line of its
+  request when it has none; all it is known by is the title of the name).
+- **Its state** as a pill (**Waiting on you**, **Running**, **Held**, **Failed**, **Completed**,
+  **Queued**, **Cancelled**, **Waiting to run again**), a chip **Resolved** when a person marked it
+  so, the chip that says how it was started, as on the Dashboard, and in words who started it and
+  how long ago.
+- **The request**, in a bubble.
+- **What happened, stage by stage**: for each visit of a stage a line "Worked for 4m 2s", the stage
+  with what became of it ("Completed in 4m 2s", "Running for 8m", "Failed after 22m", "Visit 2 · …"),
+  and under it the worker that ran it with what it ran on, its turns, its checks and its cost. A gate
+  that was answered is a row in its place: its name, the answer, who gave it and how long it waited. A
+  gate that waits is a card in its place: what it asks, what the stage gave it (as Markdown), a note of
+  whoever is looking at it, and **Your answer**. What holds the task is a card too. Then come how the
+  task ended (the reason of a failure, "Cancelled", "Marked resolved by … : note"), and the stages
+  of the blueprint it has not started. A completed task has one line over the list: how long it took,
+  and how many stages, gates and workers.
+- **The place of a reply** to the worker, switched off.
+
+On the right: a card of **facts** (status, who started it, the stage under its scopes, the attempt
+and the visits with their limits, the worker and its model, the branch, the pull request, the digest
+of the factory's files with "changed since" when they changed, the cost, when it started and ended),
+and **the path through the blueprint**: every stage and gate in the blueprint's order, nested scopes
+indented, with a green dot for what is passed, a yellow square with a ring where the task waits or is
+held, a blue one where it runs, a red one where it failed, and a hollow one for what is ahead. When
+the factory's files cannot be read or do not validate the path says "Not available", and the stages
+that are not started are left out.
+
+A task that failed or was cancelled has a notice over both columns: where it stopped, why, and on
+which branch its commits stay. A person's cancelling and retrying are commands, so each action there
+shows the command to copy.
+
+**The page changes nothing.** Where the design has a form that is sent, a PIN or an unlock step, the
+page has the command to copy instead (the owner dropped the PIN):
+
+| In the design | On the page |
+| --- | --- |
+| The answer of a gate, with its PIN | **Your answer**, marked **Read only**: the gate's answers as a choice of one, and under it the command for the answer that is chosen (`ofs answer <gate> <answer>`); for a gate that takes any words, the one command `ofs answer <gate>` |
+| **Retry from** a stage | A popover with `ofs retry <task>` |
+| **Mark resolved** | A form that opens under the notice: a commit and a note are typed, and the command is written as they are (`ofs resolve <task> --commit <sha> --note '<note>'`, quoted for a shell). Nothing is sent |
+| **Continue on the new definition** | A popover with `ofs accept <task>` |
+| **Cancel task** (of a held task) | A popover with `ofs cancel <task>` |
+
+What the design has and the control room cannot do yet is drawn where it belongs, switched off, with
+the tooltip "Not built yet":
+
+| Control | Where | What it will do |
+| --- | --- | --- |
+| The pencil | After the task's name | Rename the task |
+| **Worked for …** | Over each stage | Open what the worker did in that visit (the stage's own page) |
+| **Launched 1 worker** | Under each stage | Open the stage and its attempts |
+| **Artifacts** | The first tab of the card of facts | The pull request, the documents, the screenshots, the commits and the changed files |
+| **Open full output** | A gate that waits | All of what the stage gave the gate |
+| **Send back to…** | The notice of a failed task | Send the task back to an earlier stage |
+| **Keep the old definition for this task** | The card of a held task | Go on under the files the task started with |
+| **View changes** | The card of a held task | What changed in the factory's files |
+| The reply, its history, its file and its send button | Under what happened | Write to the worker |
+| **Scorers**, **Summary** | A completed task | Each is a card that says "Not built yet" |
+
+What the design has and the page leaves out, because the runtime has no such data, and nothing is
+made up for it:
+
+- **Blocked**: a task that something outside the factory blocks. The runtime has no such state.
+- **The assessment of a gate** (what an autonomy policy would have answered, and why).
+- **A line of words for each worker** ("Research: settings screen…"). A visit records the worker, what
+  it ran on, its turns, checks and cost; the line says those.
+- **The attempts of a failed stage**, each with its output. They are the stage's own page (slice 6).
+- **The files that changed in a held task's factory**, and the commit they changed at. A hold has the
+  two digests only.
+- **Commits and changed lines.** The task's answer has neither.
+- **An icon for each stage.** A blueprint gives a stage none: each has the same glyph on a tile tinted
+  by its name. A gate has a person, not the design's hand.
+- **"Cancel run" on a failed task.** A failed task has ended; in its place is **Mark resolved**.
+- **The narrow window** (the design's board at 760). When the window has no room for both columns
+  the right one goes under the left one; the board's own narrow layout is not built.
+
+Three places take what a plugin gives (docs/design/contributions.md), and are empty until a plugin
+host gives something: rows of what happened (a plugin's observation is a row at its own time, marked
+with the plugin's name), one line under the task's state for each view's summary, and a panel under
+what happened for each view. Views are drawn by the one renderer of views.
+
+For this page the task's answer says two things more, both optional, so that an older server's answer
+is still read: `answeredGates` (the gates that were answered, in the order they opened, as the Inbox
+gives an answered gate) and `startedBy` (as in the overview).
+
 The other pages are not built yet: each says where `ofs ui` has what will be there, and Settings, which
 `ofs ui` does not have, that a factory's settings are in its files.
 

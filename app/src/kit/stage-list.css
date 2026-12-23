@@ -141,16 +141,6 @@
   stroke-width: var(--ofs-size-icon-line);
 }
 
-/* Something that runs now: the one mark that beats. */
-.ofs-stage-live {
-  width: var(--ofs-size-dot);
-  height: var(--ofs-size-dot);
-  flex: none;
-  border: var(--ofs-border-mark) solid var(--ofs-status-run);
-  border-radius: var(--ofs-radius-pill);
-  animation: var(--ofs-animation-pulse);
-}
-
 .ofs-stage-workers > button {
   padding: var(--ofs-pad-stage-workers);
   font: var(--ofs-text-secondary);
@@ -272,7 +262,11 @@
 }
 
 .ofs-stage-from {
-  flex: none;
+  overflow: hidden;
+  min-width: 0;
+  flex: 0 1 auto;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   padding: 0 var(--ofs-space-2);
   border-radius: var(--ofs-radius-pill);
   background: var(--ofs-surface-muted);
