@@ -157,7 +157,12 @@ function pages(
   for (let from = 0; from === 0 || from < events.length; from += 100) {
     const some = events.slice(from, from + 100);
     const next = some.at(-1)?.seq ?? after;
-    const search = `after=${after}&limit=100${kind === undefined ? "" : `&kind=${kind}`}`;
+    // As the page writes it: the commas between kinds are written as a search writes them.
+    const search = new URLSearchParams({
+      after: String(after),
+      limit: "100",
+      ...(kind === undefined ? {} : { kind }),
+    }).toString();
     out.push([
       `${path}?${search}`,
       { events: some, next, done: from + 100 >= events.length },
@@ -368,6 +373,27 @@ export const VISIT_STATES: readonly (readonly [string, PageState])[] = [
       DONE,
       "/events/e-denied1",
       answersOf("t-depth1"),
+    ),
+  ],
+  [
+    "event-runtime",
+    state(
+      "The address of an event of the runtime's own",
+      DONE,
+      "/events/e-step1",
+      answersOf("t-depth1"),
+    ),
+  ],
+  [
+    "event-no-visit",
+    state(
+      "The address of an event of no visit",
+      { ...DONE, id: "t-depth6" },
+      "/events/e-denied1",
+      [
+        ...answersOf("t-depth6"),
+        ["/api/task/t-depth6/visit/of/e-denied1", { n: null, seq: 12 }],
+      ],
     ),
   ],
   [

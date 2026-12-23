@@ -223,6 +223,9 @@ function Commits({ depth }: Props) {
           beside={plural(one.pathCount, "file")}
         />
       ))}
+      {commits.length > 0 && (
+        <VisitNote text="Not built yet: how many lines each commit added and took away." />
+      )}
     </VisitFold>
   );
 }

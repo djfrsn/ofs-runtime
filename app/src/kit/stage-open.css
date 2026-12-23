@@ -23,8 +23,19 @@
   gap: var(--ofs-size-count-gap);
 }
 
-.ofs-glance-line > span {
-  flex: none;
+/* Each part gives way only where the line is too short for all of them, and is cut there. */
+.ofs-glance-line > span,
+.ofs-glance-line > code {
+  overflow: hidden;
+  min-width: 0;
+  flex: 0 1 auto;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-glance-totals > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .ofs-glance-line > .kit-icon {
@@ -45,19 +56,15 @@
 }
 
 .ofs-glance-line > code {
-  flex: none;
   color: var(--ofs-ink-900);
   font: var(--ofs-text-mono-note);
   line-height: var(--ofs-size-glance-line);
 }
 
+/* The identifier after the words gives way first. */
 .ofs-glance-line > .ofs-glance-tail {
-  overflow: hidden;
-  min-width: 0;
-  flex: 0 1 auto;
+  flex-shrink: 1000;
   color: var(--ofs-ink-800);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .ofs-glance-totals {

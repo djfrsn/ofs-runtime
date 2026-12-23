@@ -43,7 +43,7 @@ const STATES: readonly BenchState[] = [
       <VisitHead
         back={{ text: "push-opt-in", to: "#task" }}
         name="implement"
-        state={<StatusPill state="run" word="Running" mark="dot" live />}
+        state={<StatusPill state="run" word="Running" mark="dot" />}
         of="visit 2"
         facts={["for 3m"]}
       />

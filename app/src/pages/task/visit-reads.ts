@@ -74,15 +74,18 @@ export function useEvents(
   const reached = last?.next ?? 0;
   const idle = !read.isFetching && last !== undefined;
   const { fetchNextPage } = read;
-  // What the log gained since the last page was read. The first version that is known is the one
-  // the pages were read at.
-  const seen = useRef(version);
+  // What the log gained since the last page was read. The first version that is known of a list
+  // is the one its pages were read at: another list (the other scope, another kind) begins anew.
+  const list = `${of}/${kinds.join(",")}`;
+  const seen = useRef({ list, version });
   useEffect(() => {
-    if (!idle || seen.current === version) return;
-    const first = seen.current === undefined;
-    seen.current = version;
-    if (done && !first) void fetchNextPage();
-  }, [version, idle, done, fetchNextPage]);
+    if (!idle) return;
+    const was = seen.current;
+    if (was.list === list && was.version === version) return;
+    seen.current = { list, version };
+    if (was.list === list && was.version !== undefined && done)
+      void fetchNextPage();
+  }, [list, version, idle, done, fetchNextPage]);
   useEffect(() => {
     if (idle && !done && reach !== undefined && reached < reach)
       void fetchNextPage();
@@ -90,7 +93,9 @@ export function useEvents(
   return {
     events: pages.flatMap((page) => page.events),
     waiting: last === undefined && !read.isError,
-    missing: last?.missing === true,
+    // A list the server does not have is known by its first page; a later one that is not
+    // answered leaves what was read.
+    missing: pages[0]?.missing === true,
     failed: read.isError,
     done,
     reached,

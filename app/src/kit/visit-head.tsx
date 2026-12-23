@@ -97,7 +97,7 @@ export const VisitStages = (props: {
   readonly steps: readonly VisitStep[];
 }) => (
   <nav className="ofs-visit-stages" aria-label={props.title}>
-    <p className="ofs-visit-stages-title">{props.title}</p>
+    <h2 className="ofs-visit-stages-title">{props.title}</h2>
     <ol>
       {props.steps.map((step) => (
         <li key={step.id}>

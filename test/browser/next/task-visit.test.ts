@@ -40,6 +40,8 @@ const STATES: [state: string, words: RegExp][] = [
   ["visit-long", /Showing 100 of 260 events/],
   ["visit-filtered", /No event of this kind in this visit/],
   ["event", /visit 1 of 4[\s\S]*Denied/],
+  ["event-runtime", /Runtime steps[\s\S]*Step\b|Runtime steps/],
+  ["event-no-visit", /All events of this task/],
   ["event-missing", /This task has no event e-none/],
   ["events-all", /All events of this task[\s\S]*Stage\s+review\s+entered/],
   ["visit-old-server", /visit 1 of 4[\s\S]*Not available/],
@@ -341,12 +343,17 @@ describe("the kit parts of a visit, on the workbench", () => {
     async (id) => {
       await section(id, async (page) => {
         await settled(page);
-        // The workbench names each state with a heading of its own, under the part's.
+        expect(await axeFinds(page)).toEqual([]);
+        // No part is wider than the page, however long its text.
         expect(
-          (await axeFinds(page)).filter(
-            (found) => !found.startsWith("heading-order "),
+          await page.evaluate<number>(
+            "document.documentElement.scrollWidth - document.documentElement.clientWidth",
           ),
-        ).toEqual([]);
+        ).toBe(0);
+        // Nothing moves by itself.
+        expect(
+          await page.evaluate<number>("document.getAnimations().length"),
+        ).toBe(0);
         // A text that would be markup is text here too.
         expect(await page.locator("pre script").count()).toBe(0);
         expect(await page.evaluate("window.reached")).toBeUndefined();

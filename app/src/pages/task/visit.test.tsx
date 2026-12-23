@@ -1,5 +1,12 @@
 /** What a visit of a task says in depth, over the made-up server; its look: `test/browser/next/`. */
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
@@ -13,6 +20,7 @@ import {
   tokensText,
   unknownText,
 } from "./event-words.ts";
+import { readAddress, taskAddress } from "../../shell/address.ts";
 import { readTaskPlace, taskPlaceAddress } from "./place.ts";
 import { EVENTS } from "./seed-visit-events.ts";
 import { checkGlance } from "./stage-open.tsx";
@@ -258,4 +266,56 @@ test("a stage opened in place says what the task's own answer knows, then what t
       .getByRole("link", { name: /open stage/i })
       .getAttribute("href"),
   ).toMatch(/\?stage=4$/);
+});
+
+test("the events stay when the list is switched to all of the task's and back", async () => {
+  await open("visit");
+  const rows = () =>
+    within(screen.getByRole("list", { name: /events/i })).getAllByRole(
+      "listitem",
+    ).length;
+  const inVisit = rows();
+  fireEvent.click(
+    screen.getByRole("button", { name: "All events of this task" }),
+  );
+  await pass();
+  await pass();
+  // Every event of the task, the runtime's own steps with them.
+  expect(rows()).toBeGreaterThan(inVisit);
+  expect(screen.getByRole("main").textContent).not.toMatch(/Not available/);
+  fireEvent.click(
+    screen.getByRole("button", { name: "This visit of implement" }),
+  );
+  await pass();
+  await pass();
+  expect(rows()).toBe(inVisit);
+  expect(screen.getByRole("main").textContent).not.toMatch(/Not available/);
+});
+
+test("the address of an event of the runtime's own switches its kind on, so its row is there", async () => {
+  await open("event-runtime");
+  const row = document.getElementById("event-e-step1");
+  expect(row?.getAttribute("aria-current")).toBe("true");
+  expect(
+    within(screen.getByRole("list", { name: /events/i })).getAllByRole(
+      "listitem",
+    ),
+  ).toHaveLength(EVENTS.length);
+});
+
+test("the address of an event of no visit lists all the task's events, with its row marked", async () => {
+  await open("event-no-visit");
+  expect(
+    document.getElementById("event-e-denied1")?.getAttribute("aria-current"),
+  ).toBe("true");
+  expect(screen.queryByRole("button", { name: /This visit of/ })).toBeNull();
+});
+
+test("the link of an event is an address that names the same event", () => {
+  const address = taskAddress("shop", "t-1", "e-denied1");
+  expect(readAddress(address)).toMatchObject({
+    kind: "page",
+    task: "t-1",
+    event: "e-denied1",
+  });
 });
