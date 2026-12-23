@@ -26,6 +26,7 @@ import {
 } from "../exec/factory-digest.js";
 import type { FactorySourceRecord } from "../exec/factory-source-types.js";
 import { gateHolds } from "../exec/gate-check.js";
+import { waitingText } from "../exec/retry.js";
 import type { TaskHold } from "../exec/hold-types.js";
 import { GATE_ID_PATTERN, TASK_ID_PATTERN } from "../exec/ids.js";
 import type { TaskResolution } from "../exec/resolution.js";
@@ -119,6 +120,8 @@ export interface TaskSummary {
   factorySource?: FactorySourceRecord;
   /** `waiting_retry`: when the next run of the waiting command stage is due. */
   retryDueAt?: string;
+  /** `waiting_retry`: what the command stage says it waits for (`waitingText`). */
+  waiting?: string;
   /**
    * What a person recorded when they finished a failed or cancelled task by hand
    * (`ofs resolve`, 335). The status stays `failed` or `cancelled`. Absent for a task
@@ -230,6 +233,8 @@ export function taskSummary(
   if (holds.length > 0) out.holds = holds;
   if (state.digest !== undefined) out.factoryDigest = state.digest;
   if (task.retryDueAt !== undefined) out.retryDueAt = iso(task.retryDueAt);
+  const waiting = waitingText(store, task);
+  if (waiting !== undefined) out.waiting = waiting;
   if (task.resolved !== undefined) out.resolved = task.resolved;
   // From the log, not from a column: there is no cache of a delivery (decision 295). One read
   // answers all of them: the ticket key and the name, the pull request, the task this one is on

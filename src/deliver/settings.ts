@@ -86,6 +86,11 @@ export interface DeliverSpec {
    */
   sync?: true;
   /**
+   * Entered again at the commit it delivered last, the stage makes no turn and delivers with the
+   * words of that delivery (`x-ofs.deliver.reuse`, docs/delivery.md, D-land-3). Off unless set.
+   */
+  reuse?: true;
+  /**
    * The pull request's target branch. Absent: the default branch the remote reports
    * (`refs/remotes/<remote>/HEAD`). It is never pushed.
    */
@@ -127,6 +132,7 @@ const ArtifactsValue = z.union([
 const DeliverValue = z.strictObject({
   rework: z.string().min(1).optional(),
   sync: z.boolean().optional(),
+  reuse: z.boolean().optional(),
   base: z.string().min(1).optional(),
   draft: z.boolean().optional(),
   review: z.boolean().optional(),
@@ -163,7 +169,7 @@ export function deliverSettings(
   const parsed = DeliverValue.safeParse(value);
   if (!parsed.success) {
     throw new Error(
-      `${where}: x-ofs.deliver must be true or a mapping with an optional rework (a stage name), sync (true or false), base (the target branch), draft (true or false), review (true or false), ready (true or false), as (the name of an identity: letters, digits, - and _) and artifacts (true, or a mapping of evidence, review and documents)`,
+      `${where}: x-ofs.deliver must be true or a mapping with an optional rework (a stage name), sync (true or false), reuse (true or false), base (the target branch), draft (true or false), review (true or false), ready (true or false), as (the name of an identity: letters, digits, - and _) and artifacts (true, or a mapping of evidence, review and documents)`,
     );
   }
   const spec: DeliverSpec = {
@@ -173,6 +179,7 @@ export function deliverSettings(
   };
   if (parsed.data.rework !== undefined) spec.rework = parsed.data.rework;
   if (parsed.data.sync === true) spec.sync = true;
+  if (parsed.data.reuse === true) spec.reuse = true;
   if (parsed.data.base !== undefined) spec.base = parsed.data.base;
   if (parsed.data.as !== undefined) spec.as = parsed.data.as;
   const artifacts = artifactSettings(parsed.data.artifacts);

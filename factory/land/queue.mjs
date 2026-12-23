@@ -1,16 +1,23 @@
-// Puts a task's pull request into the forge's merge queue and learns what the queue did with it:
-// the command of a command stage that is run again later (docs/delivery.md, "Landing through a
-// merge queue"). Each run does one step and exits:
+// Lands a task's pull request and learns what became of it: the command of a command stage that
+// is run again later (docs/delivery.md, "Landing"). Each run does one step and exits:
 //
-//   0   the outcome is in the outputs file: { "result": "merged" }, or
-//       { "result": "rejected", "reason": "..." };
-//   75  the pull request is in the queue, or was just added: run again later;
-//   1   anything else, with one sentence on standard error.
+//   0   the outcome is in the outputs file:
+//       { "result": "merged", "commit": "<the commit on the target branch>" }
+//       { "result": "behind", "reason": "..." }   it conflicts with its target: take the target in
+//       { "result": "failed", "reason": "..." }   checks failed, or the queue dropped it twice
+//   75  not there yet: run again later. The outputs file says what it waits for, as
+//       { "waiting": "landing: in the merge queue" }, which the runtime shows with the task;
+//   1   anything else, a pull request closed without being merged included, with one sentence
+//       on standard error, which the task's failure reason then carries.
 //
 // It keeps no state of its own. What to do is decided from the pull request on the forge and
-// from the time this visit of the stage started, so a second run and a run after a crash are safe.
+// from the time this visit of the stage started, so a second run and a run after a crash are safe
+// (a factory may declare that: x-ofs.run.rerun).
 //
-// Environment: PULL_REQUEST (the address, from the delivering stage's output), and
+// Environment: PULL_REQUEST (the address, from the delivering stage's output), LAND_BY (how it
+// lands: "queue", the default, adds it to the forge's merge queue; "merge" merges it, by
+// LAND_MERGE_METHOD, default SQUASH; "person" only waits for a person to merge it), and
+// LAND_COMPLETE (what ends the task as completed: "merged", the default, or "delivered"), and
 // OFS_VISIT_STARTED_AT and OFS_OUTPUTS_FILE, which the runtime sets.
 import { spawnSync } from "node:child_process";
 import { realpathSync, writeFileSync } from "node:fs";
@@ -34,10 +41,17 @@ const FAILED = new Set([
   "TIMED_OUT",
 ]);
 
-/** Reads the pull request, its place in the queue and what the queue did with it. */
+/**
+ * Reads the pull request: whether it merges, the checks of its newest commit, its place in the
+ * queue and what the queue did with it.
+ */
 export const READ =
   "query($url: URI!) { resource(url: $url) { ... on PullRequest { " +
-  "id state baseRefName mergeQueue { id } mergeQueueEntry { state } " +
+  "id state mergeable baseRefName baseRefOid mergeCommit { oid } " +
+  "mergeQueue { id } mergeQueueEntry { state } " +
+  "commits(last: 1) { nodes { commit { parents { totalCount } statusCheckRollup { state " +
+  "contexts(first: 100) { nodes { __typename ... on CheckRun { name conclusion } " +
+  "... on StatusContext { context state } } } } } } } " +
   "timelineItems(last: 50, itemTypes: [ADDED_TO_MERGE_QUEUE_EVENT, REMOVED_FROM_MERGE_QUEUE_EVENT]) " +
   "{ nodes { __typename ... on AddedToMergeQueueEvent { createdAt } " +
   "... on RemovedFromMergeQueueEvent { id createdAt reason } } } } } }";
@@ -45,6 +59,11 @@ export const READ =
 /** Adds the pull request to the queue. */
 export const ADD =
   "mutation($id: ID!) { enqueuePullRequest(input: { pullRequestId: $id }) { mergeQueueEntry { state } } }";
+
+/** Merges the pull request, for a target branch without a queue (LAND_BY=merge). */
+export const MERGE =
+  "mutation($id: ID!, $method: PullRequestMergeMethod!) { mergePullRequest(input: " +
+  "{ pullRequestId: $id, mergeMethod: $method }) { pullRequest { state } } }";
 
 /** Reads the checks of the commit a removal names. */
 export const CHECKS =
@@ -58,6 +77,11 @@ function plain(text, limit) {
     .replace(/[\p{Cc}\p{Cf}\s]+/gu, " ")
     .trim();
   return line.length > limit ? `${line.slice(0, limit - 1)}…` : line;
+}
+
+/** An error that asking again later cannot cure: the task fails with its sentence. */
+function fatal(message) {
+  return Object.assign(new Error(message), { fatal: true });
 }
 
 /**
@@ -75,7 +99,7 @@ function ask(host, query, variables, advice) {
     { encoding: "utf8", maxBuffer: 16 * 1024 * 1024, timeout: 60_000 },
   );
   if (run.error?.code === "ENOENT")
-    throw new Error(
+    throw fatal(
       "the GitHub CLI (gh) is not on the PATH of the commands the runtime runs; install it from cli.github.com, sign it in with gh auth login, then run ofs retry",
     );
   if (run.error)
@@ -85,7 +109,7 @@ function ask(host, query, variables, advice) {
   if (run.status !== 0) {
     const said = plain(run.stderr, 300);
     if (run.status === 4 || /gh auth login|HTTP 401|bad credentials/i.test(said))
-      throw new Error(
+      throw fatal(
         `gh is not signed in for ${host}; run gh auth login --hostname ${host}, then ofs retry`,
       );
     throw new Error(`${said || `gh exit code ${run.status}`}; ${advice}`);
@@ -97,45 +121,54 @@ function ask(host, query, variables, advice) {
   }
 }
 
-/** The names of the failed checks of the commit the removal names; none when they cannot be read. */
-function failedChecks(host, removal) {
+/** The names of the checks among `nodes` that failed. */
+function failedNames(nodes) {
+  return (nodes ?? [])
+    .filter((check) => FAILED.has(check.conclusion ?? check.state))
+    .map((check) => check.name ?? check.context);
+}
+
+/** The forge's own reason for a removal first, then the failed checks of the commit it names. */
+function dropped(host, removal) {
+  let checks = [];
   try {
     const commit = ask(host, CHECKS, { id: removal.id }, "")?.node?.beforeCommit;
-    return (commit?.statusCheckRollup?.contexts?.nodes ?? [])
-      .filter((check) => FAILED.has(check.conclusion ?? check.state))
-      .map((check) => check.name ?? check.context);
+    checks = failedNames(commit?.statusCheckRollup?.contexts?.nodes);
   } catch {
-    return []; // the removal and its reason are known without them
+    // the removal and its reason are known without them
   }
-}
-
-/** The forge's own reason first, then the failed checks. */
-function rejection(host, removal) {
-  const checks = failedChecks(host, removal);
   const reason = removal.reason || "the forge gave no reason";
-  return plain(
-    checks.length > 0
-      ? `${reason}; failed checks: ${checks.join(", ")}`
-      : reason,
-    REASON_LIMIT,
-  );
+  return checks.length > 0
+    ? `${reason}; failed checks: ${checks.join(", ")}`
+    : reason;
 }
 
-/** Adds the pull request to the queue; the next run reads what became of it. */
-function add(host, url, pull) {
-  if (!pull.mergeQueue)
-    throw new Error(
-      `the target branch ${pull.baseRefName} of ${url} has no merge queue; turn one on in the repository's rules, or take this stage out of the factory`,
-    );
-  ask(
-    host,
-    ADD,
-    { id: pull.id },
-    `the forge did not add ${url} to the merge queue: make it ready to merge (its checks, approvals and conflicts), then run ofs retry`,
-  );
+/** The forge said this caller asks too often, or failed by itself (a 5xx answer). */
+const LIMITED = /rate limit|abuse detection|HTTP 429/i;
+const BROKEN = /HTTP 5\d\d/;
+
+/** What the task says while a call the forge did not answer is asked again. */
+function unanswered(error) {
+  if (LIMITED.test(error.message))
+    return "landing: the forge is limiting requests (rate limit), asking again later";
+  return plain(`landing: the forge did not answer, asking again (${error.message})`, 200);
 }
 
-/** One step: the outcome when there is one, or undefined to run again later. */
+/** Whether the task's branch here already holds `commit`: then the forge has not caught up. */
+function holds(commit) {
+  if (!/^[0-9a-f]{40,64}$/.test(commit ?? "")) return false;
+  const run = spawnSync("git", ["merge-base", "--is-ancestor", commit, "HEAD"], {
+    stdio: "ignore",
+    timeout: 60_000,
+  });
+  return run.status === 0;
+}
+
+/**
+ * One step: the outcome when there is one, or `{ waiting }` to run again later. Every loop is
+ * bounded here or by the stage: one add again after a drop in a visit, and the stage's
+ * `x-ofs.run.retry` limits for the waiting.
+ */
 function step(env) {
   const url = env.PULL_REQUEST ?? "";
   const host = /^https:\/\/([^/\s]+)\/[^/\s]+\/[^/\s]+\/pull\/\d+$/.exec(url)?.[1];
@@ -148,35 +181,127 @@ function step(env) {
     throw new Error(
       "OFS_VISIT_STARTED_AT or OFS_OUTPUTS_FILE is not set; run this script as the command of a command stage, with a runtime that sets both",
     );
+  const by = env.LAND_BY || "queue";
+  if (!["queue", "merge", "person"].includes(by))
+    throw new Error(`LAND_BY is ${plain(by, 40)}; it is queue, merge or person`);
 
   const unread = `${url} could not be read: check the address and what gh is signed in as, then run ofs retry`;
-  const pull = ask(host, READ, { url }, unread)?.resource;
+  let pull;
+  try {
+    pull = ask(host, READ, { url }, unread)?.resource;
+  } catch (error) {
+    if (error.fatal) throw error;
+    // A forge that does not answer for a moment is waited out, within the stage's limits.
+    return { waiting: unanswered(error) };
+  }
   if (!pull?.id) throw new Error(unread);
-  if (pull.state === "MERGED") return { result: "merged" };
+  if (pull.state === "MERGED")
+    return { result: "merged", commit: pull.mergeCommit?.oid ?? "" };
   if (pull.state !== "OPEN")
-    throw new Error(
+    throw fatal(
       `${url} was closed without being merged; reopen it and run ofs retry, or cancel the task`,
     );
-  if (pull.mergeQueueEntry) return undefined;
+  if (by === "person") return { waiting: `waiting: a person must merge ${url}` };
+  if (pull.mergeQueueEntry) return { waiting: "landing: in the merge queue" };
 
-  // Oldest first, as the forge's timeline is.
-  const events = pull.timelineItems.nodes;
-  const added = events.findLastIndex(
+  // This visit's part of the timeline, oldest first as the forge gives it: from the first add
+  // the visit made. What the queue did before that was answered by an earlier visit.
+  const all = pull.timelineItems.nodes;
+  const first = all.findIndex(
     (event) =>
       event.__typename === "AddedToMergeQueueEvent" &&
       Date.parse(event.createdAt) >= started - CLOCK_ALLOWANCE_MS,
   );
-  if (added === -1) {
-    add(host, url, pull);
-    return undefined;
-  }
-  const removal = events
-    .slice(added + 1)
-    .findLast((event) => event.__typename === "RemovedFromMergeQueueEvent");
+  const events = first === -1 ? [] : all.slice(first);
+  const drops = events.filter(
+    (event) =>
+      event.__typename === "RemovedFromMergeQueueEvent" &&
+      !/^merged$/i.test(event.reason ?? ""),
+  );
+  const last = events.at(-1);
   // Added and neither in the queue nor removed, or removed as merged while the pull request
   // still reads as open: the forge has not caught up with itself, so ask again.
-  if (!removal || /^merged$/i.test(removal.reason ?? "")) return undefined;
-  return { result: "rejected", reason: rejection(host, removal) };
+  if (last !== undefined && !drops.includes(last))
+    return { waiting: "landing: in the merge queue" };
+
+  const base = pull.baseRefName;
+  if (pull.mergeable === "CONFLICTING") {
+    if (holds(pull.baseRefOid))
+      return { waiting: `landing: took in ${base}, the forge is reading the branch again` };
+    return {
+      result: "behind",
+      reason: `${url} conflicts with ${base} at ${plain(pull.baseRefOid, 64)}`,
+    };
+  }
+  if (pull.mergeable !== "MERGEABLE")
+    return { waiting: `landing: the forge is working out whether the branch merges into ${base}` };
+  const again = drops.length > 0 ? dropped(host, drops.at(-1)) : "";
+  if (drops.length > 1)
+    return {
+      result: "failed",
+      reason: plain(`the merge queue dropped ${url} twice in a row; the last time: ${again}`, REASON_LIMIT),
+    };
+
+  const commit = pull.commits?.nodes?.[0]?.commit;
+  const rollup = commit?.statusCheckRollup;
+  if (rollup?.state === "FAILURE" || rollup?.state === "ERROR")
+    return {
+      result: "failed",
+      reason: plain(
+        `checks failed on ${url}: ${failedNames(rollup.contexts?.nodes).join(", ") || "the forge named none"}`,
+        REASON_LIMIT,
+      ),
+    };
+  if (rollup?.state === "PENDING" || rollup?.state === "EXPECTED")
+    return {
+      waiting:
+        (commit?.parents?.totalCount ?? 1) > 1
+          ? `landing: took in ${base}, checks running again`
+          : "landing: checks running",
+    };
+
+  if (by === "queue" && !pull.mergeQueue)
+    throw new Error(
+      `the target branch ${base} of ${url} has no merge queue; turn one on in the repository's rules, or set LAND_BY to merge or person`,
+    );
+  try {
+    if (by === "queue") ask(host, ADD, { id: pull.id }, "");
+    else ask(host, MERGE, { id: pull.id, method: env.LAND_MERGE_METHOD || "SQUASH" }, "");
+  } catch (error) {
+    if (error.fatal) throw error;
+    // A limit or an error of the forge's own is never a failed landing: it is asked again.
+    if (LIMITED.test(error.message) || BROKEN.test(error.message))
+      return { waiting: unanswered(error) };
+    const said = plain(`the forge did not take ${url}: ${error.message}`, REASON_LIMIT);
+    // With no checks reported yet (just after a push) a refusal is the forge not being ready.
+    if (!rollup) return { waiting: plain(`landing: ${said}; asking again`, 200) };
+    return { result: "failed", reason: said };
+  }
+  if (by === "merge") return { waiting: "landing: merging" };
+  return {
+    waiting:
+      drops.length === 0
+        ? "landing: in the merge queue"
+        : plain(`landing: in the merge queue again, after it dropped the pull request once (${again})`, 200),
+  };
+}
+
+/**
+ * What "completed" means for the task (LAND_COMPLETE): "merged", the default, waits until the
+ * change is on the target branch; "delivered" ends the stage after this one step with the pull
+ * request open, as { "result": "delivered", "landing": "<where it stands>" }, and nothing waits.
+ */
+function settled(outcome, env) {
+  const complete = env.LAND_COMPLETE || "merged";
+  if (complete !== "merged" && complete !== "delivered")
+    throw new Error(
+      `LAND_COMPLETE is ${plain(complete, 40)}; it is merged or delivered`,
+    );
+  if (complete === "merged" || outcome.result === "merged") return outcome;
+  return {
+    result: "delivered",
+    landing: outcome.waiting ?? `${outcome.result}: ${outcome.reason}`,
+  };
 }
 
 // The real path: node resolves a link in the path of the script it runs, and a run that did
@@ -184,9 +309,12 @@ function step(env) {
 const script = process.argv[1];
 if (script && import.meta.url === pathToFileURL(realpathSync(script)).href) {
   try {
-    const outcome = step(process.env);
-    if (outcome === undefined) process.exitCode = RETRY;
-    else writeFileSync(process.env.OFS_OUTPUTS_FILE, JSON.stringify(outcome));
+    const outcome = settled(step(process.env), process.env);
+    writeFileSync(process.env.OFS_OUTPUTS_FILE, JSON.stringify(outcome));
+    if (outcome.waiting !== undefined) {
+      process.stdout.write(`${outcome.waiting}\n`);
+      process.exitCode = RETRY;
+    }
   } catch (error) {
     process.stderr.write(`queue: ${error.message}\n`);
     process.exitCode = 1;

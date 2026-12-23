@@ -16,6 +16,7 @@ import {
   adds,
   callsOf,
   checks,
+  merges,
   PR_URL,
   pull,
   QUEUE_SCRIPT,
@@ -30,8 +31,13 @@ const LATER = "2026-12-21T12:10:00Z";
 
 /** What the script may write to its outputs file, and nothing else. */
 const Outputs = z.strictObject({
-  result: z.enum(["merged", "rejected"]),
+  result: z
+    .enum(["merged", "behind", "failed", "closed", "delivered"])
+    .optional(),
   reason: z.string().optional(),
+  commit: z.string().optional(),
+  landing: z.string().optional(),
+  waiting: z.string().optional(),
 });
 
 let dir = "";
@@ -79,7 +85,123 @@ describe("factory/land/queue.mjs", () => {
     expect(r.err).toBe("");
     expect(r.codes).toEqual([75]);
     expect(r.calls).toEqual(["read", "add"]);
-    expect(r.outputs).toBeUndefined();
+    expect(r.outputs).toEqual({ waiting: "landing: in the merge queue" });
+  });
+
+  it("waits for the checks of the pull request before it adds it, and says which wait it is", () => {
+    const first = run([pull({ checks: "PENDING" }), adds()]);
+    expect(first.codes).toEqual([75]);
+    expect(first.calls).toEqual(["read"]);
+    expect(first.outputs).toEqual({ waiting: "landing: checks running" });
+    const merged = run([pull({ checks: "PENDING", merge: true }), adds()]);
+    expect(merged.outputs).toEqual({
+      waiting: "landing: took in main, checks running again",
+    });
+    const unknown = run([pull({ mergeable: "UNKNOWN" }), adds()]);
+    expect(unknown.calls).toEqual(["read"]);
+    expect(unknown.outputs?.waiting).toMatch(
+      /working out whether the branch merges/,
+    );
+  });
+
+  it("ends with failed and the failed checks when the pull request's own checks failed", () => {
+    const r = run([
+      pull({ checks: "FAILURE", failing: ["test-windows"] }),
+      adds(),
+    ]);
+    expect(r.codes).toEqual([0]);
+    expect(r.calls).toEqual(["read"]);
+    expect(r.outputs).toEqual({
+      result: "failed",
+      reason: `checks failed on ${PR_URL}: test-windows`,
+    });
+  });
+
+  it("ends with behind when the pull request conflicts with a target this branch does not hold", () => {
+    const r = run([
+      pull({ mergeable: "CONFLICTING", base: "c".repeat(40) }),
+      adds(),
+    ]);
+    expect(r.codes).toEqual([0]);
+    expect(r.calls).toEqual(["read"]);
+    expect(r.outputs).toEqual({
+      result: "behind",
+      reason: `${PR_URL} conflicts with main at ${"c".repeat(40)}`,
+    });
+  });
+
+  it("waits out a forge that does not answer, and only waits when a person merges", () => {
+    const down = run([
+      { match: ["api"], stderr: "error connecting\n", exitCode: 1 },
+    ]);
+    expect(down.codes).toEqual([75]);
+    expect(down.outputs?.waiting).toMatch(
+      /the forge did not answer, asking again/,
+    );
+    const person = run([pull(), adds()], { env: { LAND_BY: "person" } });
+    expect(person.codes).toEqual([75]);
+    expect(person.calls).toEqual(["read"]);
+    expect(person.outputs).toEqual({
+      waiting: `waiting: a person must merge ${PR_URL}`,
+    });
+  });
+});
+
+describe("factory/land/queue.mjs, by what it asks of the forge", () => {
+  it("asks again, and fails nothing, when the forge limits requests or answers with a 5xx", () => {
+    const limited = {
+      match: ["api"],
+      stderr: "gh: API rate limit exceeded for user ID 1.\n",
+      exitCode: 1,
+    };
+    const read = run([limited]);
+    expect(read.codes).toEqual([75]);
+    expect(read.calls).toEqual(["read"]);
+    expect(read.outputs).toEqual({
+      waiting:
+        "landing: the forge is limiting requests (rate limit), asking again later",
+    });
+    // The read went through and the add was limited: still a wait, with checks passed too.
+    const add = run([pull({ checks: "SUCCESS" }), { ...adds(), ...limited }]);
+    expect(add.codes).toEqual([75]);
+    expect(add.outputs?.waiting).toMatch(/limiting requests/);
+    const broken = run([
+      pull({ checks: "SUCCESS" }),
+      { ...adds(), stderr: "gh: HTTP 502\n", exitCode: 1 },
+    ]);
+    expect(broken.codes).toEqual([75]);
+    expect(broken.outputs?.waiting).toMatch(
+      /did not answer, asking again .*HTTP 502/,
+    );
+  });
+
+  it("makes one call to the forge for a look that only waits", () => {
+    for (const is of [
+      { checks: "PENDING" as const },
+      { queued: true },
+      { mergeable: "UNKNOWN" as const },
+    ])
+      expect(run([pull(is), adds()]).calls).toEqual(["read"]);
+  });
+
+  it("merges a ready pull request itself where the target has no queue (LAND_BY=merge)", () => {
+    const r = run([pull({ queue: false, checks: "SUCCESS" }), merges()], {
+      env: { LAND_BY: "merge" },
+    });
+    expect(r.err).toBe("");
+    expect(r.codes).toEqual([75]);
+    expect(r.calls).toEqual(["read", "merge"]);
+    expect(r.outputs).toEqual({ waiting: "landing: merging" });
+  });
+
+  it("ends after one step with where the landing stands when completed means delivered", () => {
+    const r = run([pull(), adds()], { env: { LAND_COMPLETE: "delivered" } });
+    expect(r.codes).toEqual([0]);
+    expect(r.calls).toEqual(["read", "add"]);
+    expect(r.outputs).toEqual({
+      result: "delivered",
+      landing: "landing: in the merge queue",
+    });
   });
 
   it("does not add it again while it is in the queue", () => {
@@ -112,11 +234,12 @@ describe("factory/land/queue.mjs", () => {
     const r = run([
       pull({
         state: "MERGED",
+        commit: "d".repeat(40),
         events: [added(IN_VISIT), removed(LATER, "merged")],
       }),
     ]);
     expect(r.codes).toEqual([0]);
-    expect(r.outputs).toEqual({ result: "merged" });
+    expect(r.outputs).toEqual({ result: "merged", commit: "d".repeat(40) });
     expect(r.calls).toEqual(["read"]);
   });
 
@@ -125,23 +248,49 @@ describe("factory/land/queue.mjs", () => {
       pull({ events: [added(IN_VISIT), removed(LATER, "merged")] }),
     ]);
     expect(r.codes).toEqual([75]);
-    expect(r.outputs).toBeUndefined();
+    expect(r.outputs).toEqual({ waiting: "landing: in the merge queue" });
   });
+});
 
-  it("ends with rejected, the forge's reason and the failed checks after a removal", () => {
+describe("factory/land/queue.mjs, after the queue dropped the pull request", () => {
+  const FAILED_CHECKS = checks([
+    { __typename: "CheckRun", name: "test", conclusion: "FAILURE" },
+    { __typename: "CheckRun", name: "lint", conclusion: "SUCCESS" },
+    { __typename: "StatusContext", context: "deploy", state: "ERROR" },
+  ]);
+
+  it("adds it once more after the queue dropped it, and says so with the failed checks", () => {
     const r = run([
       pull({ events: [added(IN_VISIT), removed(LATER, "a reason")] }),
-      checks([
-        { __typename: "CheckRun", name: "test", conclusion: "FAILURE" },
-        { __typename: "CheckRun", name: "lint", conclusion: "SUCCESS" },
-        { __typename: "StatusContext", context: "deploy", state: "ERROR" },
-      ]),
+      FAILED_CHECKS,
+      adds(),
     ]);
     expect(r.err).toBe("");
+    expect(r.codes).toEqual([75]);
+    expect(r.calls).toEqual(["read", "checks", "add"]);
+    expect(r.outputs).toEqual({
+      waiting:
+        "landing: in the merge queue again, after it dropped the pull request once (a reason; failed checks: test, deploy)",
+    });
+  });
+
+  it("ends with failed, the forge's reason and the failed checks after a second drop", () => {
+    const r = run([
+      pull({
+        events: [
+          added(IN_VISIT),
+          removed(LATER, "a reason"),
+          added(LATER),
+          removed(LATER, "a reason again"),
+        ],
+      }),
+      FAILED_CHECKS,
+      adds(),
+    ]);
     expect(r.codes).toEqual([0]);
     expect(r.outputs).toEqual({
-      result: "rejected",
-      reason: "a reason; failed checks: test, deploy",
+      result: "failed",
+      reason: `the merge queue dropped ${PR_URL} twice in a row; the last time: a reason again; failed checks: test, deploy`,
     });
     expect(r.calls).toEqual(["read", "checks"]);
   });
@@ -149,12 +298,14 @@ describe("factory/land/queue.mjs", () => {
   it("gives the reason alone when the checks cannot be read, as one line cut to the limit", () => {
     const events = [
       added(IN_VISIT),
+      removed(LATER, "once"),
+      added(LATER),
       removed(LATER, `first\nsecond\u001b ${"x".repeat(REASON_LIMIT)}`),
     ];
     const r = run([pull({ events })]); // no reply for the checks: that call fails
     expect(r.codes).toEqual([0]);
     const reason = r.outputs?.reason;
-    expect(reason).toMatch(/^first second x+…$/);
+    expect(reason).toMatch(/the last time: first second x+…$/);
     expect(reason).toHaveLength(REASON_LIMIT);
   });
 
@@ -165,7 +316,21 @@ describe("factory/land/queue.mjs", () => {
     ]);
     expect(r.codes).toEqual([75]);
     expect(r.calls).toEqual(["read", "add"]);
-    expect(r.outputs).toBeUndefined();
+    expect(r.outputs).toEqual({ waiting: "landing: in the merge queue" });
+  });
+
+  it("ends with failed and what the forge said when it refuses the add", () => {
+    const refuses = { ...adds(), stderr: "gh: Not ready", exitCode: 1 };
+    // No checks reported yet, just after a push: the forge is not ready, so it is asked again.
+    const early = run([pull(), refuses]);
+    expect(early.codes).toEqual([75]);
+    expect(early.outputs?.waiting).toMatch(/did not take .*Not ready/);
+    const r = run([pull({ checks: "SUCCESS" }), refuses]);
+    expect(r.codes).toEqual([0]);
+    expect(r.outputs?.result).toBe("failed");
+    expect(r.outputs?.reason).toMatch(
+      /the forge did not take .*: gh: Not ready/,
+    );
   });
 
   it.each([
@@ -201,11 +366,6 @@ describe("factory/land/queue.mjs", () => {
       name: "the pull request was closed",
       replies: [pull({ state: "CLOSED" })],
       says: [/closed without being merged/, /reopen it/],
-    },
-    {
-      name: "the forge refuses the add",
-      replies: [pull(), { ...adds(), stderr: "gh: Not ready", exitCode: 1 }],
-      says: [/Not ready/, /make it ready to merge/],
     },
   ])("fails with the cause and the next step when $name", (c) => {
     const r = run(c.replies, c.options);

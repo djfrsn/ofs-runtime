@@ -765,7 +765,8 @@ its work as after any leaf stage, the completion gates are evaluated as usual, a
 the task goes on along the stage's edges. Any other end — a code mapped to `fail`,
 one that is not listed, a timeout, a shell that cannot be started, outputs that
 are not outputs — **fails the task**, with a reason that says which of those it
-was, the exit code, and where the output is (the blob of the `command.ended`
+was, the exit code, the last line the command printed for a code that fails (one
+line, at most 300 characters), and where the output is (the blob of the `command.ended`
 event). There is nobody to ask again, so `x-ofs.maxAttempts` does not apply to a
 command stage. A command that needs the task routed on its result exits with a
 code mapped to success and writes the result to its outputs file, where an edge
@@ -951,6 +952,14 @@ the command in that visit, and when the next run would start after it the stage
 fails instead of waiting. Both may be given; the first one reached ends the
 waiting.
 
+**An interval that grows.** `x-ofs.run.retry.backoff: { factor, maxSeconds }` makes the wait
+after run `n` of a visit `intervalSeconds * factor^(n-1)` seconds, rounded, and at most
+`maxSeconds`: a wait that asks a remote service looks often while an answer is likely soon and
+seldom later. `factor` is above 1 and at most 10, and `maxSeconds` is not under
+`intervalSeconds`; anything else is refused. Left out, every wait is `intervalSeconds`. The
+interval a wait was given is in its `command.retry_scheduled` (`intervalSeconds`), and a new
+visit and `ofs retry` start from the first interval again (D-land-7).
+
 **While it waits.** A run that ends with a code mapped to `retry` is logged
 (`command.ended` with `result: retry`) together with the time the next run is due
 (`command.retry_scheduled`), and the task becomes **`waiting_retry`**: not
@@ -960,6 +969,15 @@ stage's outputs (decision 277); standard output and error of **every** run go
 to the log as a blob, as they do for any command. The task holds no run slot while
 it waits (`limits.parallelRuns`), so a factory with many waiting tasks still runs
 others (decision 275).
+
+**What it waits for.** A run that asks to be run again may write `{ "waiting": "<one line>" }`
+to its outputs file. The runtime keeps the text, as one line of at most 200 characters, in
+`command.retry_scheduled` (`note`), and a task that is `waiting_retry` shows the newest one:
+`ofs show` and `ofs tasks` print `waiting: <the line>`, and the task's record carries it as
+`waiting` in `--json`, in the MCP server and in the control room's API (D-land-1). The words
+are the command's own, so the runtime knows nothing of what is waited for. Nothing else of the
+file is read after such a run, and a file that is not one JSON object gives no note; the wait
+goes on either way.
 
 **The due time is durable.** It is in the event log and in the task's row, and a
 process that starts later reads it from there: `ofs start` runs the command of
@@ -990,6 +1008,13 @@ other two limits is touched by it (decision 276).
 does not run it again by itself whatever the retry settings say. A recorded wait
 with **no** run in flight is not such a case: the log's last command event is an
 end, and the task continues by itself at the due time.
+
+**A command that may be run again.** `x-ofs.run.rerun: true` is the factory's word that a run
+the runtime did not see end may simply be repeated: the command decides each run from what is
+there (a forge's state, a file), so a second run does nothing twice. A task continued after a
+crash or a stop in the middle of such a run starts the command again instead of failing, and the
+log holds two `command.started` for one `command.ended` (D-land-2). Off unless set; it is
+what lets a landing ([delivery.md](delivery.md#landing)) survive a restart without `ofs retry`.
 
 ### Steps that run when the task ends (`x-ofs.finally`)
 

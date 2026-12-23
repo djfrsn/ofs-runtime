@@ -25,5 +25,10 @@ in plain words and without praise:
 3. What is not covered: behaviour without a test, a document not updated, a follow-up the change
    needs.
 
+When the outputs above hold a stage `land` whose `result` is `failed`, the runtime tried to
+merge the pull request after an earlier answer and could not. Put its `reason` second in the
+note, as it is, with the failed checks it names: the person decides between trying again and
+a rework.
+
 Report only what you read in the diff. Do not repeat what the implementer claimed. Saying that
-the change is merged is not yours to say: a person merges the pull request after the gate.
+the change is merged is not yours to say: the runtime lands the pull request after the gate.
