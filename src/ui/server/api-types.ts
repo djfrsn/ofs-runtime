@@ -512,7 +512,29 @@ export interface FactorySourceView {
   dirty?: boolean;
 }
 
+/**
+ * Criteria the factory proposed for a task that was started without any (docs/review.md): the
+ * list, who proposed it, the gate that approves it, and whether it still waits there.
+ */
+export interface CriteriaProposalView {
+  criteria: Array<{ id: string; text: string }>;
+  /** Who proposed, in words: `role foreman (claude-code/sonnet)`. */
+  by: string;
+  role?: string;
+  worker?: string;
+  adapter?: string;
+  model?: string;
+  at?: string;
+  gate?: string;
+  approve?: string[];
+  /** Why the list is empty: the worker returned no list the task can take. */
+  problem?: string;
+  waiting: boolean;
+}
+
 export interface TaskDetailView extends TaskRowView {
+  /** The latest criteria the factory proposed for the task; absent when it proposed none. */
+  criteriaProposal?: CriteriaProposalView;
   /** Where the task's factory was read from; absent for a task created before it was recorded. */
   factorySource?: FactorySourceView;
   /** Who created the task. */

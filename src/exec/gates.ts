@@ -15,6 +15,7 @@ import {
 } from "./events.js";
 import {
   criteriaLimitRefusal,
+  proposalAnswer,
   reworkCriteriaRefusal,
 } from "./rework-criteria.js";
 import { TERMINAL_STATUSES, type GateRecord, type Store } from "./store.js";
@@ -48,7 +49,7 @@ export interface GateAnswerInput {
   delegate?: string;
   /** The rule of the machine config that allowed that delegate's answer, as declared. */
   rule?: DelegateRulePayload;
-  /** The task's criteria from this answer on; only with a choice that sends the task back to work. */
+  /** The task's criteria from this answer on; only with a choice that sends the task back to work or approves a proposal. */
   criteria?: TaskCriterion[];
   /** Single changes to the criteria in force, in place of `criteria`; under the same rule. */
   criteriaEdits?: CriterionEdit[];
@@ -116,6 +117,31 @@ interface ValidAnswer {
   gate: GateRecord;
   choice: string | undefined;
   text: string | undefined;
+  /** The list a worker proposed, when this answer approves it (`proposal.ts`). */
+  approved?: TaskCriterion[];
+}
+
+/**
+ * Whether the answer may touch the criteria; throws the GateAnswerError that refuses it. An
+ * answer that approves a proposal returns the proposed list; any other may carry criteria only
+ * when it sends the task back to work.
+ */
+function criteriaRule(
+  store: Store,
+  gate: GateRecord,
+  input: GateAnswerInput,
+  choice: string | undefined,
+): TaskCriterion[] | undefined {
+  const carries =
+    input.criteria !== undefined || input.criteriaEdits !== undefined;
+  const proposal = proposalAnswer(store, gate, choice, carries);
+  const refusal =
+    proposal === undefined && carries
+      ? reworkCriteriaRefusal(store, gate, choice)
+      : proposal?.refused;
+  if (refusal !== undefined)
+    throw new GateAnswerError("criteria-refused", refusal);
+  return proposal?.approves?.criteria;
 }
 
 /** The gate, if it is open and its task still runs; otherwise the GateAnswerError that refuses any answer. */
@@ -154,11 +180,7 @@ function validAnswer(
     input.text !== undefined && input.text.trim() !== ""
       ? input.text
       : undefined;
-  if (input.criteria !== undefined || input.criteriaEdits !== undefined) {
-    const refusal = reworkCriteriaRefusal(store, gate, choice);
-    if (refusal !== undefined)
-      throw new GateAnswerError("criteria-refused", refusal);
-  }
+  const approved = criteriaRule(store, gate, input, choice);
   if (gate.answers) {
     if (choice === undefined || !gate.answers.includes(choice)) {
       throw new GateAnswerError(
@@ -169,7 +191,9 @@ function validAnswer(
   } else if (choice === undefined && text === undefined) {
     throw new GateAnswerError("empty-answer", `gate ${gateId} needs an answer`);
   }
-  return { gate, choice, text };
+  return approved === undefined
+    ? { gate, choice, text }
+    : { gate, choice, text, approved };
 }
 
 /** The parts of an answer that change the task's criteria, as every way to answer passes them on. */
@@ -185,14 +209,19 @@ export function carryCriteria(to: GateAnswerInput, from: AnswerCriteria): void {
   if (from.onCriteria !== undefined) to.onCriteria = from.onCriteria;
 }
 
-/** What a valid answer does to the task's criteria; undefined when it does not touch them. */
+/**
+ * What a valid answer does to the task's criteria; undefined when it does not touch them. An
+ * answer that approves a proposal and changes nothing of it puts the `approved` list in force.
+ */
 function criteriaOfAnswer(
   store: Store,
   gate: GateRecord,
   input: GateAnswerInput,
+  approved?: TaskCriterion[],
 ): CriteriaAfter | undefined {
   const { criteria, criteriaEdits: edits } = input;
-  if (criteria === undefined && edits === undefined) return undefined;
+  if (criteria === undefined && edits === undefined)
+    return approved && { before: approved, criteria: approved, ops: [] };
   const events = store.eventsOf(gate.taskId, CRITERIA_EVENTS);
   const both = { problem: "a whole list and single changes were both given" };
   const edited =
@@ -220,7 +249,7 @@ function writeAnswer(
   answeredBy: string,
 ): GateRecord {
   return store.transaction(() => {
-    const { gate, choice, text } = validAnswer(store, gateId, input);
+    const { gate, choice, text, approved } = validAnswer(store, gateId, input);
     const payload: PayloadMap["gate.answered"] = {
       gateId,
       gate: gate.gate,
@@ -233,7 +262,7 @@ function writeAnswer(
     if (text !== undefined) payload.text = text;
     if (input.delegate !== undefined) payload.delegate = input.delegate;
     if (input.rule !== undefined) payload.rule = input.rule;
-    const after = criteriaOfAnswer(store, gate, input);
+    const after = criteriaOfAnswer(store, gate, input, approved);
     if (after !== undefined) {
       payload.criteria = after.criteria;
       payload.criteriaOps = after.ops;
