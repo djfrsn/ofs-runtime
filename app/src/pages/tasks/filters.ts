@@ -54,8 +54,7 @@ export function readFilters(search: string): Filters {
   const status = query.get("status") ?? "";
   const sort = query.get("sort") ?? "";
   return {
-    tab:
-      TAB_IDS.find((id) => id === status) ?? OLD_STATUS.get(status) ?? "all",
+    tab: TAB_IDS.find((id) => id === status) ?? OLD_STATUS.get(status) ?? "all",
     stage: query.get("stage") ?? "",
     trigger: query.get("trigger") ?? "",
     q: query.get("q") ?? "",

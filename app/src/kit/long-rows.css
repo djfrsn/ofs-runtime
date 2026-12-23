@@ -17,6 +17,7 @@
 .ofs-long-link {
   display: flex;
   box-sizing: border-box;
+  min-height: var(--ofs-size-long-row-least);
   flex-wrap: wrap;
   align-items: center;
   padding: var(--ofs-space-3);
@@ -35,7 +36,9 @@
   background: var(--ofs-status-warn-row);
 }
 
+/* What is said of it for a reader that hears the page is cut with it, and widens nothing. */
 .ofs-long-text {
+  position: relative;
   overflow: hidden;
   min-width: 0;
   flex: 1 1 var(--ofs-size-long-name);
@@ -80,8 +83,12 @@
   min-width: 0;
   max-width: 100%;
   flex: none;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--ofs-size-long-fact-gap);
+  justify-content: flex-end;
+  /* Under the name, in a narrow place, they still end where those of every row end. */
+  margin-inline-start: auto;
+  gap: var(--ofs-space-2) var(--ofs-size-long-fact-gap);
 }
 
 .ofs-long-facts > :is(.kit-pill, .kit-chip) {
@@ -128,14 +135,14 @@
 
 /* Each at one place in every row, so the eye goes down a column. */
 .ofs-long-cost {
-  width: var(--ofs-size-long-cost);
+  min-width: var(--ofs-size-long-cost);
   flex: none;
   text-align: end;
   white-space: nowrap;
 }
 
 .ofs-long-age {
-  width: var(--ofs-size-long-age);
+  min-width: var(--ofs-size-long-age);
   flex: none;
   text-align: end;
   white-space: nowrap;

@@ -475,6 +475,45 @@ export const SECTIONS: DrawnSection[] = [
       "The server does not answer",
     ],
   },
+  // The parts of a page that is one long list.
+  {
+    id: "state-tabs",
+    surfaces: PAPER,
+    states: [
+      ...touched("one shown"),
+      "the one that waits is shown",
+      "none shown",
+      "more than fit in a line",
+    ],
+  },
+  {
+    id: "list-bar",
+    surfaces: PAPER,
+    states: [
+      ...touched("bar"),
+      "bar, narrowed",
+      "bar, with a note",
+      "bar, long text",
+      ...touched("buttons beside a title"),
+      "tabs, bar and list of a page",
+    ],
+  },
+  {
+    id: "long-rows",
+    surfaces: PAPER,
+    states: ["Rest", ...FORCED, "Long text", "Two thousand rows"],
+    once: "Two thousand rows",
+  },
+  {
+    id: "first-use",
+    surfaces: PAPER,
+    states: [
+      "With the ways on and what will do the work",
+      "What will do the work is not ready",
+      "Words alone",
+      "Long text",
+    ],
+  },
   // Each page that is built, its states as links too: `dashboard.test.ts` has what is drawn there.
   {
     id: "dashboard",
@@ -492,6 +531,27 @@ export const SECTIONS: DrawnSection[] = [
       "Runner not running",
       "Long names",
       "A server that does not say everything",
+      "Loading",
+      "Unavailable",
+    ],
+  },
+  // `tasks.test.ts` has what is drawn there.
+  {
+    id: "tasks",
+    surfaces: ["window"],
+    states: [
+      "One task of each kind",
+      "No task yet",
+      "No task yet, runner not running",
+      "The tab of failed tasks",
+      "A tab with no task",
+      "A search that finds nothing",
+      "The tasks a link chose",
+      "Runner not running",
+      "Five thousand tasks",
+      "Long names",
+      "A server that does not say everything",
+      "The page of one task",
       "Loading",
       "Unavailable",
     ],

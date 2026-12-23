@@ -26,6 +26,7 @@ export function FirstUse(props: {
           <div key={row} className="ofs-first-row">
             <span className="ofs-first-box" />
             <span className="ofs-first-bar" data-row={row} />
+            <span className="ofs-first-gap" />
             <span className="ofs-first-end" />
           </div>
         ))}

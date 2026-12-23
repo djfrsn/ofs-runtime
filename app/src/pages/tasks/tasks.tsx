@@ -50,7 +50,7 @@ import {
 import { type TasksData, tasksQuery } from "./reads.ts";
 import { useStill } from "./still.ts";
 
-const TAB_LABELS: Record<TabId, string> = {
+const TAB_LABELS = {
   all: "All tasks",
   waiting_gate: "Waiting on you",
   running: "Running",
@@ -59,7 +59,7 @@ const TAB_LABELS: Record<TabId, string> = {
   completed: "Complete",
   failed: "Failed",
   cancelled: "Cancelled",
-};
+} satisfies Record<TabId, string>;
 
 /** The tabs that say how many they hold: what is under way or waits, and what failed. */
 const COUNTED: ReadonlySet<TabId> = new Set([
@@ -96,12 +96,12 @@ function tabsOf(counts: Partial<Record<StateTabId, number>>): StateTab[] {
   ];
 }
 
-const SORT_LABELS: Record<Sort, string> = {
+const SORT_LABELS = {
   newest: "Newest",
   oldest: "Oldest",
   finished: "Last finished",
   cost: "Highest cost",
-};
+} satisfies Record<Sort, string>;
 
 const SORT_CHOICES = SORTS.map((value) => ({
   value,
@@ -207,7 +207,7 @@ function Bar(props: {
 }
 
 /** Why a tab has no row, when nothing else narrows the list. */
-const NONE: Record<TabId, string> = {
+const NONE = {
   all: "This factory has no task.",
   waiting_gate: "No task waits on you.",
   running: "No task is running.",
@@ -216,7 +216,7 @@ const NONE: Record<TabId, string> = {
   completed: "No task has completed.",
   failed: "No task has failed.",
   cancelled: "No task was cancelled.",
-};
+} satisfies Record<TabId, string>;
 
 function NoRows(props: {
   readonly filters: Filters;
@@ -278,10 +278,7 @@ const startCommand = (data: TasksData | undefined, factory: string) => {
   return `ofs run "what to do" --factory ${name ?? factory}`;
 };
 
-function NewTask(props: {
-  readonly label: string;
-  readonly command: string;
-}) {
+function NewTask(props: { readonly label: string; readonly command: string }) {
   return (
     <Popover
       title="New task"
@@ -323,7 +320,7 @@ function Listing(props: {
       <ListPage tabs={tabs}>
         <FirstUse
           title="No tasks on this machine yet"
-          text="Tasks you start here or from automations show up in this list."
+          text="Tasks you start from your terminal, and tasks an automation starts, show up in this list."
           actions={
             <>
               <Tooltip text="Not built yet">

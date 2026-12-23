@@ -72,6 +72,9 @@ export type TasksData = z.infer<typeof Tasks>;
 export type TaskData = z.infer<typeof Task>;
 export type CostData = z.infer<typeof Cost>;
 
+/** The server's answer as the page reads it; it throws on one that is of another form. */
+export const readTasks = (answer: unknown): TasksData => Tasks.parse(answer);
+
 /** Where the tasks of a factory are asked for. */
 export const tasksPath = (factory: string) =>
   `/api/tasks?factory=${encodeURIComponent(factory)}`;
@@ -83,7 +86,7 @@ export const tasksQuery = (ask: Ask, factory: string) =>
       const path = tasksPath(factory);
       const reply = await ask(path);
       if (!reply.ok) throw new Error(`${path} answered ${reply.status}`);
-      return Tasks.parse(await reply.json());
+      return readTasks(await reply.json());
     },
     // A gate that opens or is answered changes the state of its task.
     meta: {

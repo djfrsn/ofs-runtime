@@ -1,0 +1,393 @@
+/** What the Tasks page says and does, in the frame over its made-up server; its look: `test/browser/next/`. */
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type { TasksResponse } from "../../../../src/ui/server/api-types.ts";
+import { madeUpId } from "../../data/made-up.ts";
+import { seededServer } from "../../shell/seed.ts";
+import { Shell } from "../../shell/shell.tsx";
+import { benches } from "../benches.ts";
+import { tasksPath } from "./reads.ts";
+import { manyTasks, ONE_OF_EACH } from "./seed.ts";
+import { TASKS_BENCH } from "./tasks.bench.ts";
+
+const FACTORY = madeUpId("storefront", 0);
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  // The test DOM lays nothing out: the page is given a height here, and each row its own.
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(900);
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(47);
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+const pass = (ms = 1000) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+async function open(state: string, pages = benches) {
+  const server = seededServer(`tasks/${state}`, pages);
+  if (server === undefined) throw new Error(`no state ${state}`);
+  render(<Shell services={server.services} />);
+  // The page's own code is loaded in real time, which no fake timer passes.
+  await act(() => import("./tasks.tsx"));
+  await pass();
+  return server;
+}
+
+const main = () => screen.getByRole("main");
+const names = () =>
+  within(screen.getByRole("list", { name: "Tasks" }))
+    .getAllByRole("link")
+    .map((row) => row.querySelector(".ofs-long-text")?.firstChild?.textContent);
+const tab = (name: string | RegExp) => screen.getByRole("tab", { name });
+const filter = (name: RegExp) => screen.getByRole("button", { name });
+const search = () =>
+  screen.getByRole<HTMLInputElement>("searchbox", { name: "Search tasks" });
+
+test.each([
+  ["one-of-each", "checkout-limits"],
+  ["no-task", "No tasks on this machine yet"],
+  [
+    "no-task-no-runner",
+    "Runner not running · a task waits until it is started",
+  ],
+  ["failed", "Failed at security-check"],
+  ["none-in-tab", "No task has failed."],
+  ["no-match", "No task matches the search and the filters."],
+  ["chosen", "Only the 2 tasks a link chose are listed."],
+  ["runner-stopped", "No runner"],
+  ["five-thousand", "task-5000"],
+  ["long-names", "sent back 2,000×"],
+  ["fields-absent", "Limit the items of one checkout"],
+  ["one-task", "The page of a task is not built yet."],
+  ["loading", "Loading the tasks"],
+  ["unavailable", "The control room's server does not answer"],
+])("the state %s says %j, and React reports nothing", async (state, words) => {
+  const reported = vi.spyOn(console, "error").mockReturnValue();
+  await open(state);
+  await pass(3000);
+  expect(main().textContent).toContain(words);
+  expect(reported.mock.calls).toEqual([]);
+  reported.mockRestore();
+});
+
+test("no state of the workbench is missing from the test above", () => {
+  expect(TASKS_BENCH.size).toBe(14);
+});
+
+test("the page is named Tasks, says whose tasks it lists, and has what a person can do beside its title", async () => {
+  await open("one-of-each");
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Tasks");
+  expect(main().textContent).toContain(
+    "Tasks executed on this machine by the local runner.",
+  );
+  const history = screen.getByRole("button", { name: "Gate history" });
+  expect(history.getAttribute("aria-disabled")).toBe("true");
+  fireEvent.click(screen.getByRole("button", { name: "New task" }));
+  await pass();
+  expect(
+    screen.getByRole("dialog", { name: "New task" }).textContent,
+  ).toContain('ofs run "what to do" --factory storefront');
+});
+
+test("every task is listed newest first, each a link to its own address", async () => {
+  await open("one-of-each");
+  expect(names()).toEqual([
+    "stock-alerts",
+    "checkout-limits",
+    "search-index",
+    "gift-message",
+    "price-rounding",
+    "order-export",
+    "address-book",
+    "invoice-footer",
+    "image-resize",
+    "coupon-codes",
+    "wishlist",
+  ]);
+  const row = screen.getByRole("link", { name: /checkout-limits/ });
+  expect(row.getAttribute("href")).toBe(`/${FACTORY}/tasks/t-gate`);
+  expect(row.textContent).toBe(
+    "checkout-limits, Waiting on you  Waiting on you: A gate of this task is open scoping Manual ≥ $0.38 12m",
+  );
+  expect(within(row).getByText("≥ $0.38").title).toBe(
+    "A lower bound: 2 turns reported no cost",
+  );
+  const resolved = screen.getByRole("link", { name: /coupon-codes/ });
+  expect(resolved.textContent).toContain(
+    "coupon-codes, Failed, resolved  Resolved: Failed at implement. Finished by hand by release-desk",
+  );
+  expect(resolved.textContent).toMatch(/ 4f1c2d9 Manual \$4\.12 3d$/);
+  expect(resolved.getAttribute("aria-setsize")).toBeNull();
+  expect(resolved.parentElement?.getAttribute("aria-setsize")).toBe("11");
+});
+
+test("the tabs are those of the design: each state with its count, and those not built are off", async () => {
+  await open("one-of-each");
+  const tabs = within(screen.getByRole("tablist", { name: "Tasks by state" }))
+    .getAllByRole("tab")
+    .map((one) => [
+      one.textContent,
+      one.getAttribute("aria-selected"),
+      one.getAttribute("aria-disabled"),
+    ]);
+  expect(tabs).toEqual([
+    ["All tasks", "true", null],
+    ["Waiting on you1", "false", null],
+    ["Running4", "false", null],
+    ["Queued1", "false", null],
+    ["Held1", "false", null],
+    ["Complete", "false", null],
+    ["Failed2", "false", null],
+    ["Blocked", "false", "true"],
+    ["Cancelled", "false", null],
+    ["Archived", "false", "true"],
+    ["Background tasks", "false", "true"],
+    ["Tests", "false", "true"],
+  ]);
+});
+
+test("a tab shows the tasks of its state and is kept in the address; one that is off shows nothing", async () => {
+  const { services } = await open("one-of-each");
+  fireEvent.click(tab(/^Failed/));
+  expect(names()).toEqual(["image-resize", "coupon-codes"]);
+  expect(services.addresses.current()).toBe(`/${FACTORY}/tasks?status=failed`);
+  expect(tab(/^Failed/).getAttribute("aria-selected")).toBe("true");
+  fireEvent.click(tab("Blocked"));
+  expect(names()).toEqual(["image-resize", "coupon-codes"]);
+  fireEvent.click(tab("All tasks"));
+  expect(services.addresses.current()).toBe(`/${FACTORY}/tasks`);
+  expect(names()).toHaveLength(11);
+});
+
+test("the arrow keys go from tab to tab and show each, and stop at one that is off without showing it", async () => {
+  const { services } = await open("failed");
+  tab(/^Failed/).focus();
+  fireEvent.keyDown(tab(/^Failed/), { key: "ArrowRight" });
+  expect(document.activeElement).toBe(tab("Blocked"));
+  expect(services.addresses.current()).toBe(`/${FACTORY}/tasks?status=failed`);
+  fireEvent.keyDown(tab("Blocked"), { key: "ArrowRight" });
+  expect(document.activeElement).toBe(tab("Cancelled"));
+  expect(names()).toEqual(["wishlist"]);
+  fireEvent.keyDown(tab("Cancelled"), { key: "Home" });
+  expect(document.activeElement).toBe(tab("All tasks"));
+  fireEvent.keyDown(tab("All tasks"), { key: "ArrowLeft" });
+  expect(document.activeElement).toBe(tab("Tests"));
+  fireEvent.keyDown(tab("Tests"), { key: "End" });
+  fireEvent.keyDown(tab("Tests"), { key: "a" });
+  expect(document.activeElement).toBe(tab("Tests"));
+  expect(names()).toHaveLength(11);
+});
+
+test("the search narrows the list as it is typed, and leaves one way back", async () => {
+  const { services } = await open("one-of-each");
+  const go = vi.spyOn(services.addresses, "go");
+  fireEvent.change(search(), { target: { value: "che" } });
+  fireEvent.change(search(), { target: { value: "checkout" } });
+  expect(names()).toEqual(["checkout-limits"]);
+  expect(services.addresses.current()).toBe(`/${FACTORY}/tasks?q=checkout`);
+  expect(go).not.toHaveBeenCalled();
+  // The counts of the tabs say what the factory has, whatever is searched for.
+  expect(tab(/^Running/).textContent).toBe("Running4");
+  fireEvent.change(search(), { target: { value: "no-such-task" } });
+  expect(main().textContent).toContain(
+    "No task matches the search and the filters.",
+  );
+  fireEvent.click(
+    screen.getByRole("button", { name: "Clear the search and the filters" }),
+  );
+  expect(names()).toHaveLength(11);
+  expect(search().value).toBe("");
+});
+
+async function choose(of: RegExp, choice: string) {
+  fireEvent.click(filter(of));
+  await pass();
+  fireEvent.click(screen.getByRole("menuitemradio", { name: choice }));
+  await pass();
+}
+
+test("the stage, the trigger and the order are chosen from menus and kept in the address", async () => {
+  const { services } = await open("one-of-each");
+  await choose(/^Stage/, "implement");
+  expect(names()).toEqual(["search-index", "order-export", "coupon-codes"]);
+  expect(filter(/^Stage/).textContent).toBe("Stageimplement");
+  await choose(/^Trigger/, "issues");
+  expect(names()).toEqual(["search-index", "order-export"]);
+  await choose(/^Sort/, "Highest cost");
+  expect(names()).toEqual(["order-export", "search-index"]);
+  expect(services.addresses.current()).toBe(
+    `/${FACTORY}/tasks?stage=implement&trigger=by%3Aissues&sort=cost`,
+  );
+  await choose(/^Trigger/, "Manual");
+  expect(names()).toEqual(["coupon-codes"]);
+  await choose(/^Stage/, "All");
+  await choose(/^Trigger/, "All");
+  expect(names()).toHaveLength(11);
+});
+
+test("what the board has and the control room cannot do yet is drawn, and off", async () => {
+  await open("one-of-each");
+  for (const name of [/^Worker/, "Board", "Gate history"])
+    expect(
+      screen.getByRole("button", { name }).getAttribute("aria-disabled"),
+    ).toBe("true");
+  fireEvent.click(screen.getByRole("button", { name: "Board" }));
+  fireEvent.click(filter(/^Worker/));
+  await pass();
+  expect(screen.queryByRole("menu")).toBeNull();
+  expect(
+    screen.getByRole("button", { name: "List" }).getAttribute("aria-pressed"),
+  ).toBe("true");
+  fireEvent.click(screen.getByRole("button", { name: "List" }));
+  expect(names()).toHaveLength(11);
+});
+
+test("a stage or a trigger of a link that the list does not have is still shown as chosen", async () => {
+  const pages = {
+    tasks: new Map([
+      [
+        "linked",
+        {
+          name: "Linked",
+          at: "tasks?stage=gone&trigger=by%3Anightly",
+          answers: ONE_OF_EACH,
+        },
+      ],
+    ]),
+  };
+  await open("linked", pages);
+  expect(filter(/^Stage/).textContent).toBe("Stagegone");
+  expect(filter(/^Trigger/).textContent).toBe("Triggernightly");
+});
+
+test("the tasks a link chose are listed alone, with the way to all of them", async () => {
+  const { services } = await open("chosen");
+  expect(names()).toEqual(["image-resize", "coupon-codes"]);
+  fireEvent.click(screen.getByRole("button", { name: "Show all tasks" }));
+  expect(names()).toHaveLength(11);
+  expect(services.addresses.current()).toBe(`/${FACTORY}/tasks`);
+});
+
+test("one chosen task is said as one", async () => {
+  const pages = {
+    tasks: new Map([
+      ["one", { name: "One", at: "tasks?ids=t-gate", answers: ONE_OF_EACH }],
+    ]),
+  };
+  await open("one", pages);
+  expect(main().textContent).toContain("Only the task a link chose is listed.");
+});
+
+test("a factory with no task has the first-use picture, the command to start one, and nothing beside the title", async () => {
+  await open("no-task");
+  expect(screen.queryByRole("button", { name: "New task" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Gate history" })).toBeNull();
+  expect(screen.queryByRole("searchbox")).toBeNull();
+  expect(tab("All tasks").getAttribute("aria-selected")).toBe("true");
+  expect(main().textContent).toContain("Runner online · ready to pick up work");
+  const tour = screen.getByRole("button", { name: "Take the blueprint tour" });
+  expect(tour.getAttribute("aria-disabled")).toBe("true");
+  fireEvent.click(screen.getByRole("button", { name: "Start a task" }));
+  await pass();
+  expect(screen.getByRole("dialog").textContent).toContain(
+    'ofs run "what to do" --factory storefront',
+  );
+});
+
+test("only the rows near what is seen are in the document, of five thousand", async () => {
+  await open("five-thousand");
+  const list = screen.getByRole("list", { name: "Tasks" });
+  const drawn = within(list).getAllByRole("listitem");
+  expect(drawn.length).toBeGreaterThan(10);
+  expect(drawn.length).toBeLessThan(60);
+  expect(drawn[0]?.getAttribute("aria-setsize")).toBe("5000");
+  expect(tab(/^Failed/).textContent).toBe("Failed714");
+  fireEvent.change(search(), { target: { value: "task-4999" } });
+  expect(names()).toEqual(["task-4999"]);
+});
+
+/** A server whose answer the test changes, and which then tells of it. */
+function changing(first: TasksResponse) {
+  const answers = new Map<string, object>([[tasksPath(FACTORY), first]]);
+  const pages = { tasks: new Map([["live", { name: "Live", answers }]]) };
+  return {
+    pages,
+    answer: (next: TasksResponse) => void answers.set(tasksPath(FACTORY), next),
+  };
+}
+
+const answerOf = (count: number): TasksResponse => ({
+  now: "2026-01-15T10:42:00.000Z",
+  // The newest of five, so that a task keeps its id when another comes.
+  tasks: manyTasks(5).slice(5 - count),
+  factories: [{ id: FACTORY, name: "storefront" }],
+  stages: ["implement"],
+  runtimeAlive: true,
+  definitions: { rework: "Visits above one." },
+});
+
+test("a task that comes while nobody is at the list is listed at once", async () => {
+  const { pages, answer } = changing(answerOf(3));
+  const server = await open("live", pages);
+  expect(names()).toEqual(["task-3", "task-2", "task-1"]);
+  answer(answerOf(4));
+  server.openGates(1);
+  await pass();
+  expect(names()).toEqual(["task-4", "task-3", "task-2", "task-1"]);
+});
+
+test("while the pointer is at the list no row comes or goes; the bar says how many wait, and they come when it leaves", async () => {
+  const { pages, answer } = changing(answerOf(3));
+  const server = await open("live", pages);
+  const held = screen.getByRole("list", { name: "Tasks" }).parentElement;
+  if (held === null) throw new Error("the list has no parent");
+  fireEvent.pointerEnter(held);
+  answer(answerOf(5));
+  server.openGates(1);
+  await pass();
+  expect(names()).toEqual(["task-3", "task-2", "task-1"]);
+  expect(main().textContent).toContain(
+    "2 changes are shown when you move away",
+  );
+  // What the reader asks for is never held back.
+  fireEvent.change(search(), { target: { value: "task-5" } });
+  expect(names()).toEqual(["task-5"]);
+  fireEvent.change(search(), { target: { value: "" } });
+  fireEvent.pointerLeave(held);
+  expect(names()).toHaveLength(5);
+  expect(main().textContent).not.toContain("shown when you move away");
+});
+
+test("one change that waits is said as one", async () => {
+  const { pages, answer } = changing(answerOf(3));
+  const server = await open("live", pages);
+  const held = screen.getByRole("list", { name: "Tasks" }).parentElement;
+  if (held === null) throw new Error("the list has no parent");
+  fireEvent.pointerEnter(held);
+  answer(answerOf(4));
+  server.openGates(1);
+  await pass();
+  expect(main().textContent).toContain("1 change is shown when you move away");
+});
+
+test("an answer of another form is said as that, with what to do", async () => {
+  const answers = new Map<string, object>([[tasksPath(FACTORY), { tasks: 1 }]]);
+  const pages = { tasks: new Map([["bad", { name: "Bad", answers }]]) };
+  const reported = vi.spyOn(console, "error").mockReturnValue();
+  await open("bad", pages);
+  await pass(60_000);
+  expect(main().textContent).toContain(
+    "The server's answer about the tasks cannot be read.",
+  );
+  reported.mockRestore();
+});

@@ -80,6 +80,7 @@
   cursor: pointer;
   font: var(--ofs-text-secondary);
   gap: var(--ofs-size-count-gap);
+  line-height: var(--ofs-line-single);
   transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
   white-space: nowrap;
 }
@@ -188,6 +189,21 @@
 .ofs-page-actions > .kit-button {
   min-height: var(--ofs-size-button);
   padding: var(--ofs-pad-page-action);
+}
+
+.ofs-page-actions > .kit-button > .kit-icon {
+  stroke-width: var(--ofs-size-icon-line-fine);
+}
+
+/* The quieter of them is set a little smaller, as the line under the title is. */
+.ofs-page-actions > .kit-button[data-look="secondary"] {
+  font-size: var(--ofs-text-lead-size);
+  gap: var(--ofs-size-page-action-gap);
+}
+
+.ofs-page-actions > .kit-button[data-look="secondary"] > .kit-icon {
+  width: var(--ofs-size-banner-icon);
+  height: var(--ofs-size-banner-icon);
 }
 
 .ofs-page-actions > .kit-button:not([aria-disabled="true"]) {

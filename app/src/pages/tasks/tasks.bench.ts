@@ -30,7 +30,7 @@ export const TASKS_BENCH: PageBench = new Map([
     "none-in-tab",
     {
       name: "A tab with no task",
-      at: "tasks?status=held",
+      at: "tasks?status=failed",
       answers: RUNNER_STOPPED,
     },
   ],
@@ -50,10 +50,7 @@ export const TASKS_BENCH: PageBench = new Map([
       answers: ONE_OF_EACH,
     },
   ],
-  [
-    "runner-stopped",
-    { name: "Runner not running", answers: RUNNER_STOPPED },
-  ],
+  ["runner-stopped", { name: "Runner not running", answers: RUNNER_STOPPED }],
   ["five-thousand", { name: "Five thousand tasks", answers: FIVE_THOUSAND }],
   ["long-names", { name: "Long names", answers: LONG_NAMES }],
   [

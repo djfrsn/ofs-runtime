@@ -42,8 +42,11 @@
 .ofs-first-bar {
   height: var(--ofs-size-first-bar);
   border-radius: var(--ofs-radius-xs);
-  margin-inline-end: auto;
   background: var(--ofs-line-row);
+}
+
+.ofs-first-gap {
+  flex: 1;
 }
 
 .ofs-first-bar[data-row="1"] {
@@ -61,7 +64,6 @@
 .ofs-first-end {
   width: var(--ofs-size-first-end);
   height: var(--ofs-size-first-bar);
-  flex: none;
   border-radius: var(--ofs-radius-xs);
   background: var(--ofs-surface-muted);
 }
@@ -92,6 +94,18 @@
 
 .ofs-first-actions > .kit-button {
   min-height: var(--ofs-size-button);
+}
+
+.ofs-first-actions > .kit-button > .kit-icon {
+  width: var(--ofs-size-banner-icon);
+  height: var(--ofs-size-banner-icon);
+  stroke-width: var(--ofs-size-icon-line-fine);
+}
+
+/* The quiet way on has no edge, and less room at its ends. */
+.ofs-first-actions > .kit-button[data-look="ghost"] {
+  padding: 0 var(--ofs-space-3);
+  border: 0;
 }
 
 .ofs-first-actions > .kit-button:not([aria-disabled="true"]) {

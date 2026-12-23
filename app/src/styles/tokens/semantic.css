@@ -92,7 +92,10 @@
   );
   --ofs-status-warn-bg: light-dark(var(--ofs-yellow-40), var(--ofs-yellow-940));
   /* The fill of a whole row that waits on a person, fainter than the pill on it. */
-  --ofs-status-warn-row: light-dark(var(--ofs-yellow-30), var(--ofs-yellow-950));
+  --ofs-status-warn-row: light-dark(
+    var(--ofs-yellow-30),
+    var(--ofs-yellow-950)
+  );
   --ofs-status-merge: light-dark(var(--ofs-violet-600), var(--ofs-violet-400));
   --ofs-status-held: light-dark(var(--ofs-slate-600), var(--ofs-slate-300));
   --ofs-status-held-bg: light-dark(var(--ofs-slate-50), var(--ofs-slate-950));

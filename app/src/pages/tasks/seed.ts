@@ -147,7 +147,9 @@ const answerOf = (
   tasks,
   factories: [FACTORY],
   stages: [
-    ...new Set(tasks.flatMap(({ stage }) => (stage === undefined ? [] : stage))),
+    ...new Set(
+      tasks.flatMap(({ stage }) => (stage === undefined ? [] : stage)),
+    ),
   ].toSorted(),
   runtimeAlive: true,
   definitions: {

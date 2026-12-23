@@ -119,7 +119,7 @@ const RowLink = (props: { readonly row: LongRow; readonly now: string }) => {
         {back !== undefined && (
           <span className="ofs-long-back" title={back.detail}>
             <Icon name="back" />
-            sent back {back.count.toLocaleString("en-US")}×
+            {`sent back ${back.count.toLocaleString("en-US")}×`}
           </span>
         )}{" "}
         {pill !== undefined && <Pill pill={pill} />}{" "}
@@ -142,7 +142,7 @@ function scrollerOf(from: HTMLElement | null): Element | null {
     const { overflowY } = getComputedStyle(one);
     if (overflowY === "auto" || overflowY === "scroll") return one;
   }
-  return document.scrollingElement;
+  return document.scrollingElement ?? document.documentElement;
 }
 
 /** How far under the top of what scrolls the list begins. */
@@ -171,14 +171,25 @@ export function LongRows(props: {
     row: tokenPx("size-long-row"),
     gap: tokenPx("size-long-row-gap"),
   }));
-  // After every drawing: what stands over the list may have become higher or lower.
+  // What stands over the list may become higher or lower: whatever holds the list, up to what
+  // scrolls, is then of another size, and says so.
   useLayoutEffect(() => {
     const found = scrollerOf(list.current);
-    if (found !== scroller) setScroller(found);
-    if (found === null || list.current === null) return;
-    const next = offsetIn(found, list.current);
-    if (next !== margin) setMargin(next);
-  });
+    setScroller(found);
+    const place = () => {
+      if (found !== null && list.current !== null)
+        setMargin(offsetIn(found, list.current));
+    };
+    place();
+    const watch = new ResizeObserver(place);
+    for (
+      let one: Element | null = list.current;
+      one !== null && one !== found;
+      one = one.parentElement
+    )
+      watch.observe(one);
+    return () => watch.disconnect();
+  }, []);
   const virtual = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scroller,

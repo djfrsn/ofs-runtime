@@ -11,7 +11,11 @@ import type { CostData, TaskData, TasksData } from "./reads.ts";
 /** A tab of one state. Every task is under one of them at most, so the counts add up. */
 export type StateTabId = Exclude<TabId, "all">;
 
-const ENDED: ReadonlySet<string> = new Set(["completed", "failed", "cancelled"]);
+const ENDED: ReadonlySet<string> = new Set([
+  "completed",
+  "failed",
+  "cancelled",
+]);
 
 const OWN_TAB: ReadonlyMap<string, StateTabId> = new Map([
   ["waiting_gate", "waiting_gate"],
@@ -223,7 +227,15 @@ function listed(task: TaskData, data: TasksData, factory: string): Listed {
       back: { count: rework, detail: data.definitions.rework },
     }),
   };
-  const words = [id, name, ticket, title, task.stage, said.state, said.pill?.word]
+  const words = [
+    id,
+    name,
+    ticket,
+    title,
+    task.stage,
+    said.state,
+    said.pill?.word,
+  ]
     .filter((word) => word)
     .join("\n")
     .toLowerCase();
@@ -235,7 +247,7 @@ export const listOf = (data: TasksData, factory: string): Listed[] =>
   data.tasks.map((task) => listed(task, data, factory));
 
 /** How many tasks are under each tab, whatever else narrows the list. */
-export function countsOf(list: readonly Listed[]): Record<StateTabId, number> {
+export function countsOf(list: readonly Listed[]) {
   const counts = {
     waiting_gate: 0,
     running: 0,
@@ -244,7 +256,7 @@ export function countsOf(list: readonly Listed[]): Record<StateTabId, number> {
     completed: 0,
     failed: 0,
     cancelled: 0,
-  };
+  } satisfies Record<StateTabId, number>;
   for (const { tab } of list) if (tab !== undefined) counts[tab] += 1;
   return counts;
 }
@@ -287,12 +299,12 @@ function lastFinished(a: Listed, b: Listed): number {
 const spent = ({ task: { cost } }: Listed) =>
   cost.usd ?? cost.estimatedUsd ?? -1;
 
-const ORDERS: Record<Sort, (a: Listed, b: Listed) => number> = {
+const ORDERS = {
   newest,
   oldest: (a, b) => newest(b, a),
   finished: lastFinished,
   cost: (a, b) => spent(b) - spent(a) || newest(a, b),
-};
+} satisfies Record<Sort, (a: Listed, b: Listed) => number>;
 
 /** The rows the filters leave, in their order. */
 export const rowsFor = (list: readonly Listed[], filters: Filters): LongRow[] =>
