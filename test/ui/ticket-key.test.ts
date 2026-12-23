@@ -117,6 +117,18 @@ describe("a task's ticket key in the control room's API", () => {
       const list = await json<TasksResponse>(server.port, "/api/tasks");
       expect(list.tasks.find((t) => t.id === keyed)?.ticket).toBe(KEY);
       expect(list.tasks.find((t) => t.id === plain)?.ticket).toBeUndefined();
+      // The list says of each task how it was started, and of the failed one why it failed.
+      expect(list.tasks.map(({ startedBy }) => startedBy)).toEqual([
+        { kind: "manual" },
+        { kind: "manual" },
+        { kind: "manual" },
+      ]);
+      expect(list.tasks.find((t) => t.id === failed)?.failureReason).toEqual(
+        expect.any(String),
+      );
+      expect(
+        list.tasks.find((t) => t.id === keyed)?.failureReason,
+      ).toBeUndefined();
 
       const page = await json<TaskResponse>(server.port, `/api/task/${keyed}`);
       expect(page.task.ticket).toBe(KEY);

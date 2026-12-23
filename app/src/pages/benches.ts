@@ -4,3 +4,4 @@
  */
 export { DASHBOARD_BENCH as dashboard } from "./dashboard/dashboard.bench.ts";
 export { IMPROVEMENT_BENCH as improvement } from "./improvement/improvement.bench.ts";
+export { TASKS_BENCH as tasks } from "./tasks/tasks.bench.ts";
