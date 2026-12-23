@@ -49,6 +49,8 @@ export interface TaskCriteriaPayload {
 export interface TaskTrigger {
   automation: string;
   key: string;
+  /** Who claimed the item in its source before the task was created; absent: nothing was claimed. */
+  claimant?: string;
 }
 
 export interface EdgeOption {
