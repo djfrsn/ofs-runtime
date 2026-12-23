@@ -72,5 +72,12 @@
     "playwright": "1.66.0",
     "typescript": "7.1.2",
     "vitest": "5.1.2"
+  },
+  "exports": {
+    "./plugin-sdk": {
+      "types": "./dist/plugins/sdk/index.d.ts",
+      "default": "./dist/plugins/sdk/index.js"
+    },
+    "./*": "./*"
   }
 }

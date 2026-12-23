@@ -529,15 +529,16 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
 | [`docs/review-loop.md`](docs/review-loop.md) | The review loop from people: the wait on the pull request, the fix plan approved at a gate, the update push |
 | [`docs/ui.md`](docs/ui.md) | The control room (`ofs ui`): views, numbers, security model, browser tests |
 | [`docs/improve.md`](docs/improve.md) | `ofs improve`: signals, patterns, proposals, what a proposal may change and how it is checked |
+| [`docs/plugins.md`](docs/plugins.md) | Plugins: writing, installing, enabling and checking one, the protocol, and what is not built yet |
 | [`docs/dogfood.md`](docs/dogfood.md) | The record of this repository changed through its own factory: tasks, costs, interventions, frictions |
 | [`docs/principles.md`](docs/principles.md) | What the project is trying to be, in three parts, and what every feature is designed and reviewed against |
 | [`docs/quality.md`](docs/quality.md) | The quality gate: what `npm run check` rejects, and the pins that may only fall |
 | [`docs/status.md`](docs/status.md) | Each milestone, its eval, and the real result |
 | [`docs/roadmap.md`](docs/roadmap.md) | What remains, and a proposed order for 0.2.x and 0.3 |
 | [`docs/design/direction.md`](docs/design/direction.md) | Where the project is going, decided 2026-12-22: the three shapes it runs in, who may act, the words, and the order of work. Read first |
-| [`docs/design/contributions.md`](docs/design/contributions.md) | How a plugin adds to the control room: views from registered components (the schema and the renderer are built, the plugin host is not), and records the host draws (not built) |
+| [`docs/design/contributions.md`](docs/design/contributions.md) | How a plugin adds to the control room: views from registered components (the schema and the renderer are built; the plugin host stores what a plugin declares and shows no view yet), and records the host draws (not built) |
 | [`docs/design/language.md`](docs/design/language.md) | The control room's design language: the rules a page or a plugin's view is built and reviewed by |
-| [`docs/design/plugins.md`](docs/design/plugins.md) | A proposal for runtime plugins, not built: an extension host fed by events, and outcomes that arrive after delivery |
+| [`docs/design/plugins.md`](docs/design/plugins.md) | The design of runtime plugins, of which [`docs/plugins.md`](docs/plugins.md) is built: an extension host fed by events, and outcomes that arrive after delivery |
 | [`docs/design/agent-messaging.md`](docs/design/agent-messaging.md) | A proposal for messages between agents, not planned; what the agent adapters do with a client's tools |
 
 ## Development
