@@ -63,9 +63,12 @@
   line-height: var(--ofs-size-line-row);
 }
 
-/* A lead: the words of a page that is a list, set as the line under a title of the frame is. */
-.kit-page-head[data-lead="true"] .kit-page-head-words {
-  gap: var(--ofs-size-page-lead-gap);
+/*
+ * A lead: the words of a page that is a list, set as the line under a title of the frame is. The
+ * title's line is as high as its letters, so what stands beside it begins where they do.
+ */
+.kit-page-head[data-lead="true"] .kit-page-title {
+  line-height: var(--ofs-size-line-page-lead-title);
 }
 
 .kit-page-head[data-lead="true"] .kit-page-about {

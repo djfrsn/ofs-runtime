@@ -326,7 +326,7 @@ function Listing(props: {
 
 /** The line under the page's title. */
 const ABOUT =
-  "Every gate a task of this factory stopped at, and how it was answered. An answer that a script gave is marked, so it is told from a person's, and a delegate is named as one. An agent can start a task; it never answers a gate.";
+  "The gates the tasks of this factory stopped at: those that wait on you, and those that were answered, each with its answer and who gave it. Only an answer the log says a person typed is drawn as a person's. One from a delegate, a script or an agent says which of them it was.";
 
 function Gates({ factory }: { readonly factory: string }) {
   const { ask } = useServices();

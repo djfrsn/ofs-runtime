@@ -93,6 +93,11 @@
   padding: var(--ofs-pad-state-tab-flush);
 }
 
+/* There a count stands on the middle of its tab, not of a line higher than its figures. */
+.ofs-state-tabs[data-flush="true"] .ofs-state-tab-count {
+  line-height: var(--ofs-line-single);
+}
+
 /* There the count of the tab that is shown is as quiet as the others. */
 .ofs-state-tabs[data-flush="true"] .ofs-state-tab[aria-selected="true"]
   .ofs-state-tab-count:not([data-waiting]) {

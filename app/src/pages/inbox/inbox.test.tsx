@@ -315,11 +315,12 @@ test("the filters of an address are read back as they were written, and what nam
   );
 });
 
+const sent = (row: HTMLElement) =>
+  row.querySelector(".ofs-answers-given")?.getAttribute("data-sent");
+
 test("an answer is drawn by where it sent the task, and a task an agent started says so", async () => {
   await open("answered");
   const rows = answers();
-  const sent = (row: HTMLElement) =>
-    row.querySelector(".ofs-answers-given")?.getAttribute("data-sent");
   const back = rows.filter((row) => sent(row) === "back");
   expect(back.length).toBeGreaterThan(0);
   for (const row of back) expect(row.textContent).toContain("Answer: Reject");

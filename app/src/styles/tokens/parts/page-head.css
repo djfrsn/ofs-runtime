@@ -1,6 +1,6 @@
 /* Layer 3, for one part: what `kit/page-head.css` alone uses. */
 :root {
-  /* The words about a page as a lead (`PageHead lead`): their measure, and how far under the title. */
+  /* The words about a page as a lead (`PageHead lead`): their measure, and the line of the title. */
   --ofs-size-page-lead: 620px;
-  --ofs-size-page-lead-gap: 2px;
+  --ofs-size-line-page-lead-title: 29px;
 }

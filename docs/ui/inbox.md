@@ -99,16 +99,20 @@ way back is 36 high, the tabs are 28 high and begin where the title does, and th
 high, 16 under the lines. The card of the answers begins 16 under the filters, 34 from the sidebar,
 and its rows are 17 inside it. A row of two lines is 81 high: 14 over and under, the gate's name 23
 high with its line, the answer 21 high 8 under it, the mark of who answered 20 across. An open
-gate's card is 75 high, 16 under the filters and 8 from the next; its square is 14 across and its
-button 32 high.
+gate's card is 75 high and 16 under the filters; its square is 14 across and its button 32 high. The
+design draws one card; the 8 between two is this page's choice.
 
 It brought two parts to the kit, each with a section of the workbench: **`AnswerList`**
 (`app/src/kit/answer-list.tsx`, `/workbench?section=answer-list`), the card of answered gates with
 its foot, and **`OpenGates`** (`app/src/kit/open-gates.tsx`, `/workbench?section=open-gates`), the
 cards of the gates that wait. Four parts have one way more of being drawn, each with a state on the
-workbench: `ButtonLink` with `back` (an arrow, 13.5 pixels) or an icon, `StateTabs` with `flush`
+workbench: `ButtonLink` with `back` (an arrow, 13.5 pixels) or `icon`, `StateTabs` with `flush`
 (the first tab begins where a title over it does), `PageHead` with `lead` (the lines as a lead, 620
 wide) and `ListPage` with `head` (a head of the page's own, 16 over the tabs and the list).
+
+The page asks for the gates once the server has named the factory of the address: an address that
+names no factory shows "Not found" and asks for nothing. **Started by: By hand** lists every task no
+poll trigger started, those an agent started among them, which carry the chip **Agent session**.
 
 Nothing of the design's page is drawn switched off: **Review gate** leads to the task, where a gate
 is answered.
@@ -124,6 +128,10 @@ These things of the design are not there, or not as the design has them:
   `agent` for a client that gives no role, not the name of the client's product.
 - "in this app" is **in the control room**, and a delegate is "a delegate, not a person": the log
   does not say that a delegate is a script.
-- The arrows of the filters, the mark of a gate and the arrow of the way back are the kit's icons,
-  whose line is thinner than the design's (1.1 and 1.5 pixels to 1.7).
+- Measured against the design at 1440 wide, with the top bars on one line, this is left: the page's
+  area begins 0.4 further left and ends 1 further right (the frame's sidebar is 272 wide, the
+  design's 273.6); the word in **Tasks** stands 0.5 higher; the lines of the kit's icons are 1.1
+  and 1.5 thick, the design's 1.7; the arrows of the filters are a shade darker (100, 98, 101 to
+  129, 127, 129), the green ground one step of green lighter (233, 247, 238 to 233, 246, 238), and
+  what a delegate or a script is said to be is in the kit's slate (74, 74, 85 to 85, 98, 122).
 - A time from a week on is a day of the calendar, as in the design; within the week it is a count.

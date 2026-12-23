@@ -1,4 +1,5 @@
 @import "./kit.css";
+@import "../styles/tokens/parts/list-bar.css";
 
 .ofs-list-bar {
   display: flex;
@@ -270,7 +271,7 @@
 /* Under a head of the page's own, the tabs and what they narrow each stand a card's room lower. */
 .ofs-list-page[data-head="true"] {
   display: grid;
-  margin: 0;
+  margin: var(--ofs-size-list-head-drop) 0 0;
   gap: var(--ofs-space-4);
 }
 
