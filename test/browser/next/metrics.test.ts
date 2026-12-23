@@ -109,7 +109,7 @@ describe("the sizes, in a window 1332 by 836", () => {
       });
       const [sidebar] = await boxesOf(page, ".shell-sidebar");
       const sections = await boxesOf(page, "main section.kit-box");
-      expect(sections.length).toBe(6);
+      expect(sections.length).toBe(5);
       for (const { x, width } of sections) {
         expect(x - (sidebar?.width ?? 0)).toBe(34);
         expect(width).toBe(995);

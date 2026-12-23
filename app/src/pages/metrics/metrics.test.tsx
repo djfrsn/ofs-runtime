@@ -97,12 +97,6 @@ test("a table has each measure with its value, its mean, the value before and it
     ["Write outside the workspace", "1", "0", "1 task"],
   ]);
   expect(main()).toContain("git push2 requests as they were asked");
-  expect(cells("Cost of the completed tasks")[1]).toEqual([
-    "Sum",
-    "18.33 USD",
-    "14.1 USD",
-    "39 tasks",
-  ]);
 });
 
 test("all time has nothing before it: no line under a number and no column", async () => {

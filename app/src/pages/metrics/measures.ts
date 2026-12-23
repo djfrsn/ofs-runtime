@@ -190,35 +190,6 @@ const RELIABILITY: readonly Part[] = [
     drawn: [COMPLETED, FAILED, CANCELLED],
     listed: [COMPLETED, FAILED, CANCELLED, CLEAN, TIME_MEDIAN],
   },
-  // What the tasks cost is in today's Numbers, so it stays in reach until Efficiency is built.
-  {
-    kind: "table",
-    id: "cost",
-    title: "Cost of the completed tasks",
-    what: "Number",
-    rows: [
-      measure("costSum", "Sum", "usd", (g) => g.cost.sum),
-      measure(
-        "costEstimated",
-        "Estimated, beside the sum",
-        "usd",
-        (g) => g.cost.estimated,
-      ),
-      measure("costMedian", "Median per task", "usd", (g) => g.cost.median),
-      measure(
-        "costTasksNotReported",
-        "Tasks with no cost reported",
-        "count",
-        (g) => g.cost.tasksNotReported,
-      ),
-      measure(
-        "costTurnsNotReported",
-        "Turns with no cost reported",
-        "count",
-        (g) => g.cost.turnsNotReported,
-      ),
-    ],
-  },
 ];
 
 /** The tabs, in the order of the design. A plugin's tab will be one more line. */

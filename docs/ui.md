@@ -195,9 +195,6 @@ shows, for that one factory. It reads `GET /api/numbers` once, and every number 
   asked behind a row that opens.
 - **Split**: by worker, model or adapter, from a button. It draws the groups as stacked bars by how
   their tasks ended, and lists them in a table whose rows lead to the tasks of the group.
-- **Cost of the completed tasks**: the five cost numbers of Numbers, in a table. They are here until
-  the Efficiency tab is built.
-- **What each number means**: every definition, in the server's words, behind a row that opens.
 
 A range in which nothing finished shows no number: it says so, how many tasks have finished in the
 factory in all, and offers the next wider range that has one as a button. A factory in which nothing
@@ -218,6 +215,8 @@ Drawn and not built yet, or not as the design has them:
 | What | Why |
 | --- | --- |
 | **Efficiency** tab | Spend by week and by model, the cost of scorers and "per merged pull request" need series and records the runtime does not have. The tab is drawn switched off |
+| The cost of the completed tasks (sum, estimated part, median, tasks and turns with no cost reported) | The runtime has them and `ofs ui` shows them under Numbers; the design has cost on the Efficiency tab, so they are off this page until that tab is built |
+| What each table's number means | A card's number says it behind its icon; the definitions of the tables' numbers, which the server sends, are not shown: no source of the design has a place for them |
 | Productivity tab | It will come from a plugin; with none enabled the design has no such tab |
 | "↑ 12% vs previous 90 days" | The page shows the value of the period before and the direction, not a percentage: no view computes a number, and a percentage of a count of three says little |
 | A link from a number with a great many tasks | An address longer than 6,000 characters is not written, since a reload of it would be refused; the count then stands without a link |

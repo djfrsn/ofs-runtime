@@ -7,9 +7,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Button, ButtonLink } from "../../kit/button.tsx";
 import { Command } from "../../kit/command.tsx";
 import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
-import { Disclosure } from "../../kit/disclosure.tsx";
 import { Icon } from "../../kit/icon.tsx";
-import { KeyValue, type Pair } from "../../kit/key-value.tsx";
 import { Row, Stack } from "../../kit/layout.tsx";
 import { Menu } from "../../kit/menu.tsx";
 import { Tabs } from "../../kit/tabs.tsx";
@@ -18,7 +16,7 @@ import { LiveFact } from "../../shell/live-words.tsx";
 import { useServices } from "../../shell/services.ts";
 import type { PageProps } from "../registry.ts";
 import { RANGES, useChoices, withChoice } from "./choices.ts";
-import { measuresOf, type Part, TABS } from "./measures.ts";
+import { type Part, TABS } from "./measures.ts";
 import { PartView, type Shown } from "./parts.tsx";
 import { metricsQuery, type NumbersData } from "./reads.ts";
 import { PLACEHOLDER } from "./placeholder.ts";
@@ -68,24 +66,6 @@ function daysWords(data: NumbersData, before: string): string {
   return previous === undefined || before === ""
     ? days
     : `${days} Before: ${before}, ${spanText(previous.from, previous.to)}.`;
-}
-
-/** What each number of the parts means, in the words the server sent. */
-function definitionsOf(parts: readonly Part[], data: NumbersData): Pair[] {
-  const named = parts.flatMap((part) =>
-    part.kind === "table" && part.named !== undefined
-      ? [{ id: part.named.id, label: part.title }]
-      : [],
-  );
-  return [
-    { id: "range", label: "Range" },
-    ...measuresOf(parts),
-    ...named,
-    { id: "split", label: "Split" },
-  ].flatMap(({ id, label }) => {
-    const text = data.definitions[id];
-    return text === undefined ? [] : [{ label, value: { type: "text", text } }];
-  });
 }
 
 /** Why there is no number to show, where there is none. */
@@ -145,7 +125,6 @@ function TabBody(props: {
   const { parts, shown, address } = props;
   const { data, loading } = shown;
   const none = !loading && (data.unreadable !== undefined || data.tasks === 0);
-  const definitions = definitionsOf(parts, data);
   return (
     <Stack>
       <Row apart gap="small">
@@ -170,14 +149,6 @@ function TabBody(props: {
             shown={shown}
           />
         ))
-      )}
-      {!none && !loading && definitions.length > 0 && (
-        <Disclosure
-          title="What each number means"
-          beside="as the runtime computes it"
-        >
-          <KeyValue pairs={definitions} />
-        </Disclosure>
       )}
     </Stack>
   );
