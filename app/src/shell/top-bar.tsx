@@ -1,11 +1,11 @@
 /** The top bar: where the reader is, whether the runner is alive, and the runtime's version. */
 import type { LiveState } from "../data/live.ts";
 import type { OverviewData } from "../data/reads.ts";
-import { Command } from "../kit/command.tsx";
 import { Popover } from "../kit/overlay.tsx";
 import { StateMark } from "../kit/state-mark.tsx";
 import { Text } from "../kit/text.tsx";
 import type { Crumb } from "../pages/registry.ts";
+import { RunnerPopoverBody } from "./runner-popover.tsx";
 import "./top-bar.css";
 
 /** What the server last said of the runner. */
@@ -23,25 +23,6 @@ function runnerOf(data: OverviewData | undefined, failed: boolean): Runner {
   return data.machine.runtimeAlive ? "online" : "offline";
 }
 
-function RunnerDetail(props: {
-  readonly runner: Runner;
-  readonly slots: string;
-}) {
-  const { runner, slots } = props;
-  if (runner === "online")
-    return <Text text={`It works on the queued tasks: ${slots} are in use.`} />;
-  if (runner === "offline")
-    return (
-      <>
-        <Text text="No runner is alive, so queued tasks wait. This page does not start one: use the command in your terminal." />
-        <Command command="ofs start" />
-      </>
-    );
-  return (
-    <Text text="The control room's server has not said whether a runner is alive. The page asks it again by itself." />
-  );
-}
-
 /** A pill that says whether a runner is alive; pressed, it says more. */
 function RunnerState(props: {
   readonly data: OverviewData | undefined;
@@ -49,10 +30,9 @@ function RunnerState(props: {
 }) {
   const { data, failed } = props;
   const runner = runnerOf(data, failed);
-  const { slotsUsed = 0, limit = 0 } = data?.machine ?? {};
   return (
     <Popover
-      title="Runner"
+      title="Local runner"
       trigger={
         <button type="button" className="shell-runner" data-runner={runner}>
           <span className="shell-runner-mark" />
@@ -60,7 +40,11 @@ function RunnerState(props: {
         </button>
       }
     >
-      <RunnerDetail runner={runner} slots={`${slotsUsed} of ${limit} slots`} />
+      {data === undefined ? (
+        <Text text="The control room's server has not said whether a runner is alive. The page asks it again by itself." />
+      ) : (
+        <RunnerPopoverBody data={data} />
+      )}
     </Popover>
   );
 }

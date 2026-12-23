@@ -20,6 +20,7 @@ import { routes as frameRoutes } from "./api/frame.js";
 import { routes as doctorRoutes } from "./api/doctor.js";
 import { routes as contributionRoutes } from "./api/contributions.js";
 import { routes as automationsRoutes } from "./api/automations.js";
+import { routes as runnerRoutes } from "./api/runner.js";
 
 interface RouteRequest {
   ctx: UiContext;
@@ -61,6 +62,7 @@ const ROUTES: readonly Route[] = [
   ...doctorRoutes,
   ...contributionRoutes,
   ...automationsRoutes,
+  ...runnerRoutes,
 ];
 
 export function matchRoute(

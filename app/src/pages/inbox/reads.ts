@@ -35,6 +35,10 @@ const Gate = z.object({
   question: z.string(),
   openedAt: z.string(),
   startedBy: StartedBy,
+  /** The answers the gate takes, where it restricts them; a gate without them takes any words. */
+  answers: z.array(z.string()).optional(),
+  /** `ofs answer` for each of them in their order, or the one for a gate that takes any words. */
+  answerCommands: z.array(z.string()).optional(),
 });
 
 /** Who answered, in one word of the server's (`AnswererKind`); one this page does not know is drawn as not known. */
