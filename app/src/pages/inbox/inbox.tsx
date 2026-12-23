@@ -1,0 +1,393 @@
+/**
+ * The Inbox of one factory: the gates that wait on a person, and the history of those that were
+ * answered, with who answered each and how. It reads and changes nothing: a gate is answered on
+ * the page of its task, where each row leads.
+ */
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { type ReactNode, useMemo, useState, useSyncExternalStore } from "react";
+import { AnswerList } from "../../kit/answer-list.tsx";
+import { Button, ButtonLink } from "../../kit/button.tsx";
+import { Card } from "../../kit/card.tsx";
+import { Command } from "../../kit/command.tsx";
+import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
+import { FilterMenu, ListBar, ListPage } from "../../kit/list-bar.tsx";
+import { LinkList } from "../../kit/link-list.tsx";
+import { StateTabs } from "../../kit/state-tabs.tsx";
+import { pageAddress, readAddress } from "../../shell/address.ts";
+import { useServices } from "../../shell/services.ts";
+import type { PageProps } from "../registry.ts";
+import {
+  BYS,
+  type By,
+  type Filters,
+  filtersSearch,
+  NO_FILTERS,
+  narrowed,
+  RANGES,
+  type Range,
+  readFilters,
+  TABS,
+} from "./filters.ts";
+import { useNarrow } from "./narrow.ts";
+import { type InboxData, inboxQuery, PAGE_SIZE } from "./reads.ts";
+import { answeredRows, openRows } from "./rows.ts";
+import { useStill } from "./still.ts";
+
+const BY_LABELS = {
+  person: "A person",
+  delegate: "A delegate",
+  script: "A script",
+  unrecorded: "Not recorded",
+} satisfies Record<By, string>;
+
+const RANGE_LABELS = {
+  "7": "Last 7 days",
+  "30": "Last 30 days",
+  "90": "Last 90 days",
+  all: "All time",
+} satisfies Record<Range, string>;
+
+const ALL = { value: "", label: "All" };
+const ANYONE = { value: "", label: "Anyone" };
+const BY_CHOICES = [
+  ANYONE,
+  ...BYS.map((value) => ({ value, label: BY_LABELS[value] })),
+];
+const RANGE_CHOICES = RANGES.map((value) => ({
+  value,
+  label: RANGE_LABELS[value],
+}));
+
+/** A gate or an automation of a link that the factory no longer has is still shown as what is chosen. */
+const withChosen = (
+  choices: readonly { value: string; label: string }[],
+  chosen: string,
+) =>
+  choices.some(({ value }) => value === chosen)
+    ? choices
+    : [...choices, { value: chosen, label: chosen.replace(/^by:/, "") }];
+
+/** The filters of the address, and the way to set one: the address is where they are kept. */
+function useFilters(factory: string) {
+  const { addresses } = useServices();
+  const address = useSyncExternalStore(addresses.follow, addresses.current);
+  const { search } = new URL(address, "http://control-room.invalid");
+  const filters = useMemo(() => readFilters(search), [search]);
+  const set = (change: Partial<Filters>) =>
+    addresses.go(
+      pageAddress(factory, "inbox") + filtersSearch({ ...filters, ...change }),
+    );
+  return { filters, search, set };
+}
+
+/** What narrows the answered gates, at the far end of the tabs' line. */
+function Narrowing(props: {
+  readonly first: InboxData | undefined;
+  readonly filters: Filters;
+  readonly set: (change: Partial<Filters>) => void;
+}) {
+  const { first, filters, set } = props;
+  const gates = (first?.answeredGates ?? []).map((value) => ({
+    value,
+    label: value,
+  }));
+  const starts = [
+    { value: "manual", label: "By hand" },
+    ...(first?.answeredStarts ?? []).map((name) => ({
+      value: `by:${name}`,
+      label: name,
+    })),
+  ];
+  return (
+    <>
+      <FilterMenu
+        label="Gate"
+        choices={withChosen([ALL, ...gates], filters.gate)}
+        value={filters.gate}
+        onChoose={(gate) => set({ gate })}
+      />
+      <FilterMenu
+        label="Answered by"
+        choices={BY_CHOICES}
+        value={filters.by}
+        onChoose={(by) => set({ by: BYS.find((id) => id === by) ?? "" })}
+      />
+      <FilterMenu
+        label="Started by"
+        choices={withChosen([ANYONE, ...starts], filters.started)}
+        value={filters.started}
+        onChoose={(started) => set({ started })}
+      />
+      <FilterMenu
+        label="Range"
+        choices={RANGE_CHOICES}
+        value={filters.range}
+        onChoose={(range) =>
+          set({ range: RANGES.find((id) => id === range) ?? NO_FILTERS.range })
+        }
+      />
+    </>
+  );
+}
+
+/** Why no answered gate is listed, and the way to more of them. */
+function NoAnswers(props: {
+  readonly filters: Filters;
+  readonly set: (change: Partial<Filters>) => void;
+}) {
+  const { filters, set } = props;
+  if (narrowed(filters))
+    return (
+      <Empty
+        what="No answered gate matches the filters."
+        next="Narrow by less, or show every answered gate of the range."
+        action={
+          <Button onClick={() => set({ gate: "", by: "", started: "" })}>
+            Clear the filters
+          </Button>
+        }
+      />
+    );
+  if (filters.range !== "all")
+    return (
+      <Empty
+        what={`No gate of this factory was answered in the ${RANGE_LABELS[filters.range].toLowerCase()}.`}
+        next="A gate that is answered appears here by itself. Earlier answers are in a longer range."
+        action={
+          <Button onClick={() => set({ range: "all" })}>Show all time</Button>
+        }
+      />
+    );
+  return (
+    <Empty
+      what="No gate of this factory has been answered yet."
+      next="A gate that is answered appears here by itself."
+    />
+  );
+}
+
+const changesNote = (waiting: number, tab: Filters["tab"]) => {
+  if (waiting === 1) return "1 change is shown when you move away";
+  if (waiting > 1)
+    return `${waiting.toLocaleString("en-US")} changes are shown when you move away`;
+  return tab === "open" ? "The filters narrow the answered gates" : "";
+};
+
+const footOf = (shown: number, total: number, factory: string) => {
+  const of = factory === "" ? "" : ` of ${factory}`;
+  const all = total.toLocaleString("en-US");
+  return `Showing ${shown.toLocaleString("en-US")} of ${all} answered ${total === 1 ? "gate" : "gates"}${of}`;
+};
+
+/** The tabs with their counts, and beside them what narrows the history. */
+function Head(props: {
+  readonly first: InboxData | undefined;
+  readonly filters: Filters;
+  readonly set: (change: Partial<Filters>) => void;
+  readonly note: string;
+}) {
+  const { first, filters, set, note } = props;
+  return (
+    <ListBar
+      note={note}
+      end={<Narrowing first={first} filters={filters} set={set} />}
+    >
+      <StateTabs
+        label="Gates"
+        tabs={[
+          {
+            value: "open",
+            label: "Open",
+            count: first?.open.length,
+            waiting: true,
+          },
+          { value: "answered", label: "Answered", count: first?.answeredTotal },
+        ]}
+        value={filters.tab}
+        onChange={(tab) =>
+          set({ tab: TABS.find((id) => id === tab) ?? NO_FILTERS.tab })
+        }
+      />
+    </ListBar>
+  );
+}
+
+/**
+ * The tabs over the rows of one of them. While the reader is at either, no row comes or goes and
+ * no count changes, so nothing moves away under them; the line of the tabs says that changes wait.
+ */
+function Held<Row extends { readonly id: string }>(props: {
+  readonly rows: readonly Row[];
+  /** What the reader asked for: a new one is shown at once. */
+  readonly asked: string;
+  readonly first: InboxData;
+  readonly filters: Filters;
+  readonly set: (change: Partial<Filters>) => void;
+  readonly children: (rows: readonly Row[]) => ReactNode;
+}) {
+  const { first, filters, set } = props;
+  const { rows, waiting, held, hold } = useStill(props.rows, props.asked);
+  // A count that gets a digit moves what stands after it: it waits with the rows.
+  const [shown, setShown] = useState(first);
+  if (!held && shown !== first) setShown(first);
+  return (
+    <ListPage
+      tabs={
+        <div {...hold}>
+          <Head
+            first={held ? shown : first}
+            filters={filters}
+            set={set}
+            note={changesNote(waiting, filters.tab)}
+          />
+        </div>
+      }
+    >
+      <div {...hold}>{props.children(rows)}</div>
+    </ListPage>
+  );
+}
+
+function Listing(props: {
+  readonly pages: readonly InboxData[];
+  readonly first: InboxData;
+  readonly filters: Filters;
+  /** What was asked for and has come: the address, and whether its answer is here. */
+  readonly asked: string;
+  readonly set: (change: Partial<Filters>) => void;
+  readonly more: ReactNode;
+}) {
+  const { pages, first, filters, set, more } = props;
+  const narrow = useNarrow();
+  const open = useMemo(() => openRows(first.open), [first.open]);
+  const answered = useMemo(() => answeredRows(pages), [pages]);
+  // More of the rows is something the reader asked for, as another tab or filter is.
+  const held = {
+    asked: `${props.asked} ${pages.length}`,
+    first,
+    filters,
+    set,
+  };
+  if (filters.tab === "open")
+    return (
+      <Held rows={open} {...held}>
+        {(rows) => (
+          <Card look="line">
+            <LinkList
+              label="What waits on you"
+              rows={rows}
+              now={first.now}
+              empty="Nothing waiting on you"
+              narrow={narrow}
+            />
+          </Card>
+        )}
+      </Held>
+    );
+  const factory = first.answered[0]?.factory.name ?? "";
+  return (
+    <Held rows={answered} {...held}>
+      {(rows) =>
+        first.answeredTotal === 0 ? (
+          <NoAnswers filters={filters} set={set} />
+        ) : (
+          <AnswerList
+            label="Answered gates"
+            rows={rows}
+            now={first.now}
+            foot={footOf(rows.length, first.answeredTotal, factory)}
+            more={more}
+          />
+        )
+      }
+    </Held>
+  );
+}
+
+function Gates({ factory }: { readonly factory: string }) {
+  const { ask } = useServices();
+  const { filters, search, set } = useFilters(factory);
+  const { gate, by, started, range } = filters;
+  const asked = useMemo(
+    () => ({ gate, by, started, range }),
+    [gate, by, started, range],
+  );
+  const query = useInfiniteQuery(inboxQuery(ask, factory, asked));
+  const { data, isError, dataUpdatedAt, hasNextPage, isFetchingNextPage } =
+    query;
+  const first = data?.pages[0];
+  if (data === undefined || first === undefined) {
+    if (isError)
+      return (
+        <Unavailable
+          what="The server's answer about the gates cannot be read."
+          next="The page and the server may be of two versions. Stop the control room and start it again."
+          action={<Command command="ofs ui --next" />}
+        />
+      );
+    return (
+      <Content state={{ kind: "loading", label: "Loading the gates" }}>
+        <ListPage
+          tabs={
+            <Head first={undefined} filters={filters} set={() => {}} note="" />
+          }
+        >
+          {null}
+        </ListPage>
+      </Content>
+    );
+  }
+  const read = data.pages.reduce((sum, page) => sum + page.answered.length, 0);
+  const left = first.answeredTotal - read;
+  return (
+    <Content
+      state={
+        isError
+          ? { kind: "stale", lastGood: new Date(dataUpdatedAt) }
+          : { kind: "ready" }
+      }
+    >
+      <Listing
+        pages={data.pages}
+        first={first}
+        filters={filters}
+        // The list of another filter stays until its own has come, and that is shown at once.
+        asked={`${search} ${query.isPlaceholderData}`}
+        set={set}
+        more={
+          hasNextPage && (
+            <Button
+              size="row"
+              loading={isFetchingNextPage}
+              loadingLabel="Loading"
+              onClick={() => void query.fetchNextPage()}
+            >
+              Show {Math.min(PAGE_SIZE, Math.max(left, 1))} more
+            </Button>
+          )
+        }
+      />
+    </Content>
+  );
+}
+
+/** The line under the page's title. */
+export const about =
+  "Every gate a task of this factory stopped at, and how it was answered: by whom, and in what way. An answer that no person typed is marked as that.";
+
+/** What stands beside the page's title: the way to the tasks the gates are of. */
+export function Action() {
+  const { addresses } = useServices();
+  const place = readAddress(addresses.current());
+  if (place.kind !== "page") return null;
+  return (
+    <ButtonLink
+      to={{ kind: "inside", path: pageAddress(place.factory, "tasks") }}
+      text="Tasks"
+    />
+  );
+}
+
+export function Page({ factory }: PageProps) {
+  return <Gates factory={factory} />;
+}

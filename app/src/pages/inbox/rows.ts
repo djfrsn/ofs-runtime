@@ -1,0 +1,147 @@
+/** The gates as rows: one that waits as the Dashboard draws it, one that was answered with its answer. */
+import type { AnswerRow, Answerer } from "../../kit/answer-list.tsx";
+import type { LinkRow } from "../../kit/link-list.tsx";
+import { taskAddress } from "../../shell/address.ts";
+import type {
+  AnsweredGateData,
+  InboxData,
+  OpenGateData,
+  WhoData,
+} from "./reads.ts";
+
+/** How the task was started, in a word; nothing where the server does not say. */
+function startedOf(startedBy: OpenGateData["startedBy"]): LinkRow["start"] {
+  if (startedBy === undefined) return undefined;
+  if (startedBy.kind === "manual")
+    return { text: "Manual", detail: "Started by hand" };
+  const { automation, key } = startedBy;
+  return {
+    text: automation,
+    detail: `Started by the poll trigger ${automation} for ${key}`,
+  };
+}
+
+/**
+ * What every row has of its task. It goes by its name alone, or by the key people report it by, or
+ * by the first line of its request; the name, the key and the id are all in the title.
+ */
+function taskOf(gate: OpenGateData) {
+  const { factory, taskId, name, ticket, taskTitle } = gate;
+  const text = [name, ticket, taskTitle, taskId].find((word) => word) ?? taskId;
+  return {
+    to: { kind: "inside", path: taskAddress(factory.id, taskId) },
+    text,
+    title: [...new Set([text, ticket, taskId])]
+      .filter((word) => word)
+      .join(" · "),
+  } as const;
+}
+
+const openedAt = ({ at }: LinkRow) => Date.parse(at ?? "") || 0;
+
+/** The gates that wait, newest first, each as the Dashboard's Inbox has it. */
+export function openRows(open: readonly OpenGateData[]): LinkRow[] {
+  return open
+    .map((gate) => ({
+      ...taskOf(gate),
+      id: gate.id,
+      state: "warn" as const,
+      word: "Waiting on you",
+      detail: `Gate ${gate.gate}: ${gate.question}`,
+      place: gate.stage,
+      start: startedOf(gate.startedBy),
+      of: gate.factory.name,
+      at: gate.openedAt,
+      action: "Review gate",
+    }))
+    .toSorted((a, b) => openedAt(b) - openedAt(a));
+}
+
+/** The way an answer came in, where its actor says so. */
+const VIA = new Map([
+  ["cli", "in a terminal"],
+  ["mcp", "through an MCP client"],
+  ["control-room", "in the control room"],
+]);
+
+const NOT_A_PERSON = new Map([
+  ["delegate", "a delegate, not a person"],
+  ["script", "a script, not a person"],
+  ["runtime", "the script of a benchmark, not a person"],
+  ["agent", "an agent, not a person"],
+]);
+
+/**
+ * Who answered, as the row says it. Only what the server calls a person is drawn as one; a kind
+ * this page does not know is not guessed at.
+ */
+export function answererOf(who: WhoData | undefined): Answerer {
+  if (who === undefined)
+    return { kind: "none", how: "Who answered is not available" };
+  const { kind, name, via = "" } = who;
+  if (kind === "person")
+    return { kind: "person", name, how: VIA.get(via) ?? "in a terminal" };
+  const how = NOT_A_PERSON.get(kind);
+  if (how !== undefined) return { kind: "other", name, how };
+  if (kind === "unconfirmed" && name !== undefined)
+    return {
+      kind: "none",
+      name,
+      how: "whether a person typed it was not recorded",
+    };
+  return { kind: "none", how: "Who answered was not recorded" };
+}
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+/** How long a gate waited, by its two largest parts: `12m`, `3h 5m`, `2d 4h`. */
+export function waitedText(
+  opened: string,
+  answered: string,
+): string | undefined {
+  const waited = Date.parse(answered) - Date.parse(opened);
+  if (Number.isNaN(waited) || waited < 0) return undefined;
+  if (waited < MINUTE) return "under a minute";
+  const days = Math.floor(waited / DAY);
+  const hours = Math.floor((waited % DAY) / HOUR);
+  const minutes = Math.floor((waited % HOUR) / MINUTE);
+  const parts =
+    days > 0 ? [`${days}d`, `${hours}h`] : [`${hours}h`, `${minutes}m`];
+  return parts.filter((part) => !part.startsWith("0")).join(" ");
+}
+
+function answerRow(gate: AnsweredGateData): AnswerRow {
+  const { choice, text = "", answeredAt } = gate;
+  const [question = ""] = gate.question.trim().split("\n");
+  return {
+    ...taskOf(gate),
+    id: gate.id,
+    gate: gate.gate,
+    answer: choice ?? "Answered",
+    question: `After the stage ${gate.stage}: ${question}`,
+    who: answererOf(gate.who),
+    // An answer that is one of the gate's own words is said once.
+    note: text.trim() === (choice ?? "") ? undefined : text.trim(),
+    // Only what an automation started says so: every other task was started by hand.
+    start:
+      gate.startedBy?.kind === "trigger"
+        ? startedOf(gate.startedBy)
+        : undefined,
+    at: answeredAt ?? null,
+    waited:
+      answeredAt === undefined
+        ? undefined
+        : waitedText(gate.openedAt, answeredAt),
+  };
+}
+
+/** The answered gates of every page that was read, each once, in the server's order. */
+export function answeredRows(pages: readonly InboxData[]): AnswerRow[] {
+  const rows = new Map<string, AnswerRow>();
+  for (const { answered } of pages)
+    for (const gate of answered)
+      if (!rows.has(gate.id)) rows.set(gate.id, answerRow(gate));
+  return [...rows.values()];
+}

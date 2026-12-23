@@ -1,0 +1,243 @@
+/** What the Inbox says and does, in the frame over its made-up server; its look: `test/browser/next/`. */
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { seededServer } from "../../shell/seed.ts";
+import { Shell } from "../../shell/shell.tsx";
+import { filtersSearch, NO_FILTERS, readFilters } from "./filters.ts";
+import { inboxPath } from "./reads.ts";
+import { answererOf, waitedText } from "./rows.ts";
+import { FACTORY, MANY, OPEN, WAITING } from "./seed.ts";
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+const pass = (ms = 1000) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+async function open(state: string, pages?: Parameters<typeof seededServer>[1]) {
+  const server = seededServer(`inbox/${state}`, pages);
+  if (server === undefined) throw new Error(`no state ${state}`);
+  render(<Shell services={server.services} />);
+  // The page's own code is loaded in real time, which no fake timer passes.
+  await act(() => import("./inbox.tsx"));
+  await pass();
+  return server;
+}
+
+const main = () => screen.getByRole("main");
+const tab = (name: RegExp) => screen.getByRole("tab", { name });
+const answers = () =>
+  within(screen.getByRole("region", { name: "Answered gates" })).getAllByRole(
+    "listitem",
+  );
+
+test.each([
+  ["waiting", "checkout-limits"],
+  ["nothing-waiting", "Nothing waiting on you"],
+  ["answered", "Showing 20 of 44 answered gates of storefront"],
+  [
+    "none-answered",
+    "No gate of this factory was answered in the last 90 days.",
+  ],
+  ["none-ever", "No gate of this factory has been answered yet."],
+  ["no-match", "No answered gate matches the filters."],
+  ["long-text", "not bold"],
+  ["long-text-open", "Waiting on you"],
+  ["fields-absent", "Who answered is not available"],
+  ["loading", "Loading the gates"],
+  ["unavailable", "The control room's server does not answer"],
+])("the state %s says %j, and React reports nothing", async (state, words) => {
+  const reported = vi.spyOn(console, "error").mockReturnValue();
+  await open(state);
+  await pass(3000);
+  expect(main().textContent).toContain(words);
+  expect(reported.mock.calls).toEqual([]);
+  reported.mockRestore();
+});
+
+test("the page is headed Inbox, counts what waits and what was answered, and each open gate leads to its task", async () => {
+  await open("waiting");
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Inbox");
+  expect(tab(/^Open/).textContent).toContain("2");
+  expect(tab(/^Answered/).textContent).toContain("44");
+  expect(tab(/^Open/).getAttribute("aria-selected")).toBe("true");
+  const list = screen.getByRole("list", { name: "What waits on you" });
+  const links = within(list).getAllByRole("link");
+  expect(links.map((link) => link.getAttribute("href"))).toEqual(
+    OPEN.map(({ taskId }) => `/${FACTORY.id}/tasks/${taskId}`),
+  );
+  // Nothing on the page answers a gate: the way to an answer is the task's page.
+  expect(
+    within(list).queryByRole("button", { name: /approve|reject/i }),
+  ).toBeNull();
+});
+
+test("an answered gate says who answered and how, and only what the server calls a person is drawn as one", async () => {
+  await open("answered");
+  const [person, delegate, , script] = answers();
+  expect(person?.textContent).toContain("alex · in the control room");
+  expect(person?.querySelector('[data-kind="person"]')?.textContent).toBe("A");
+  expect(delegate?.textContent).toContain(
+    "release-bot · a delegate, not a person",
+  );
+  expect(delegate?.querySelector('[data-kind="person"]')).toBeNull();
+  expect(delegate?.textContent).toContain(
+    "“Approved: issue 87 carries the triage-ok label.”",
+  );
+  // A person's name on an answer no person typed.
+  expect(script?.textContent).toContain("alex · a script, not a person");
+  expect(script?.querySelector('[data-kind="person"]')).toBeNull();
+  const link = within(person as HTMLElement).getByRole("link");
+  expect(link.getAttribute("href")).toBe(
+    `/${FACTORY.id}/tasks/t-outline-panel`,
+  );
+});
+
+test("who answered is never guessed from a kind the page does not know", () => {
+  expect(answererOf({ kind: "robot", name: "x" }).kind).toBe("none");
+  expect(answererOf({ kind: "unconfirmed", name: "human" })).toEqual({
+    kind: "none",
+    name: "human",
+    how: "whether a person typed it was not recorded",
+  });
+  expect(answererOf(undefined).kind).toBe("none");
+});
+
+test("how long a gate waited is said by its two largest parts", () => {
+  const from = "2026-01-01T00:00:00.000Z";
+  const after = (ms: number) => new Date(Date.parse(from) + ms).toISOString();
+  expect(waitedText(from, after(20_000))).toBe("under a minute");
+  expect(waitedText(from, after(12 * 60_000))).toBe("12m");
+  expect(waitedText(from, after(3 * 3_600_000))).toBe("3h");
+  expect(waitedText(from, after(50 * 3_600_000 + 60_000))).toBe("2d 2h");
+  expect(waitedText(from, after(-1))).toBeUndefined();
+  expect(waitedText("never", from)).toBeUndefined();
+});
+
+test("more of the answered gates are brought twenty at a time, each once, until all are shown", async () => {
+  await open("answered");
+  expect(answers()).toHaveLength(20);
+  fireEvent.click(screen.getByRole("button", { name: "Show 20 more" }));
+  await pass();
+  expect(answers()).toHaveLength(40);
+  fireEvent.click(screen.getByRole("button", { name: "Show 4 more" }));
+  await pass();
+  expect(answers()).toHaveLength(MANY.length);
+  expect(main().textContent).toContain("Showing 44 of 44 answered gates");
+  expect(screen.queryByRole("button", { name: /^Show \d+ more/ })).toBeNull();
+});
+
+test("a tab and a filter are kept in the address, and a filter asks the server", async () => {
+  const asked: string[] = [];
+  const server = seededServer("inbox/waiting");
+  if (server === undefined) throw new Error("no state");
+  const { ask } = server.services;
+  render(
+    <Shell
+      services={{
+        ...server.services,
+        ask: (path, init) => {
+          if (path.startsWith("/api/inbox?")) asked.push(path);
+          return ask(path, init);
+        },
+      }}
+    />,
+  );
+  await act(() => import("./inbox.tsx"));
+  await pass();
+  await pass(3000);
+  const before = asked.length;
+  fireEvent.click(tab(/^Answered/));
+  await pass();
+  expect(server.services.addresses.current()).toBe(
+    `/${FACTORY.id}/inbox?tab=answered`,
+  );
+  // The tab asks for nothing: both lists came in one answer.
+  expect(asked).toHaveLength(before);
+  expect(new Set(asked)).toEqual(new Set([inboxPath(FACTORY.id, NO_FILTERS)]));
+  fireEvent.click(screen.getByRole("button", { name: /Answered by/ }));
+  fireEvent.click(screen.getByRole("menuitemradio", { name: "A delegate" }));
+  await pass();
+  expect(server.services.addresses.current()).toBe(
+    `/${FACTORY.id}/inbox?tab=answered&by=delegate`,
+  );
+  expect(asked.at(-1)).toBe(
+    inboxPath(FACTORY.id, { ...NO_FILTERS, by: "delegate" }),
+  );
+});
+
+test("a gate that is answered elsewhere leaves the open ones and enters the history without a reload", async () => {
+  const [path, first] = [...WAITING][0] ?? [];
+  if (path === undefined || first === undefined) throw new Error("no answer");
+  let answer: object = first;
+  const server = seededServer("inbox/waiting");
+  if (server === undefined) throw new Error("no state");
+  const { ask } = server.services;
+  render(
+    <Shell
+      services={{
+        ...server.services,
+        ask: (asked, init) =>
+          asked === path
+            ? Promise.resolve(new Response(JSON.stringify(answer)))
+            : ask(asked, init),
+      }}
+    />,
+  );
+  await act(() => import("./inbox.tsx"));
+  await pass();
+  expect(tab(/^Open/).textContent).toContain("2");
+  const [gate, ...rest] = OPEN;
+  if (gate === undefined) throw new Error("no gate");
+  answer = {
+    ...first,
+    open: rest,
+    answered: [
+      {
+        ...gate,
+        answeredAt: first.now,
+        choice: "approve",
+        text: "approve",
+        who: { kind: "person", name: "sam", via: "cli" },
+      },
+      ...first.answered.slice(0, 19),
+    ],
+    answeredTotal: first.answeredTotal + 1,
+  };
+  act(() => server.returnStream());
+  await pass(3000);
+  expect(tab(/^Open/).textContent).toContain("1");
+  expect(tab(/^Answered/).textContent).toContain("45");
+  const list = screen.getByRole("list", { name: "What waits on you" });
+  expect(within(list).getAllByRole("link")).toHaveLength(1);
+  fireEvent.click(tab(/^Answered/));
+  await pass();
+  expect(answers()[0]?.textContent).toContain("sam · in a terminal");
+});
+
+test("the filters of an address are read back as they were written, and what names nothing is none", () => {
+  const filters = {
+    tab: "answered",
+    gate: "ship",
+    by: "script",
+    started: "by:issues",
+    range: "all",
+  } as const;
+  expect(readFilters(filtersSearch(filters))).toEqual(filters);
+  expect(filtersSearch(NO_FILTERS)).toBe("");
+  expect(readFilters("?tab=archive&by=me&started=x&range=1")).toEqual(
+    NO_FILTERS,
+  );
+});

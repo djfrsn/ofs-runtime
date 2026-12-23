@@ -1,0 +1,22 @@
+/*
+ * Layer 3, for one part: what `kit/answer-list.css` alone uses, the card of the gates that were
+ * answered, a row each: the gate and its task, then the answer and who gave it, then the words.
+ */
+:root {
+  --ofs-pad-answers: 2px 16px 4px;
+  --ofs-pad-answers-row: 14px 4px;
+  --ofs-pad-answers-foot: 12px 4px;
+  /* What a row has least beside the time, before the time goes under it. */
+  --ofs-size-answers-main: 420px;
+  --ofs-size-answers-gap: 10px;
+  /* The second line and the words stand under the gate's name, past its icon. */
+  --ofs-size-answers-indent: 22px;
+  --ofs-pad-answers-given: 3px 9px;
+  --ofs-size-answers-who: 20px;
+  --ofs-size-answers-who-gap: 7px;
+  --ofs-size-answers-initial: 0.625rem; /* 10px */
+  --ofs-size-answers-mono: 0.78125rem; /* 12.5px */
+  --ofs-pad-answers-time: 2px 0 0;
+  /* The button under words that were cut reaches as far as a hand needs and takes no more room. */
+  --ofs-pad-answers-all: 2px 0;
+}

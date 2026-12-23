@@ -6,12 +6,14 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { AnsweredGateView } from "../../src/ui/server/api-types.js";
 import {
-  type HistoryGateView,
   historyQuery,
   inHistory,
-  type InboxHistoryResponse,
   whoAnswered,
 } from "../../src/ui/server/api/inbox-history.js";
+import type {
+  HistoryGateView,
+  InboxHistoryResponse,
+} from "../../src/ui/server/api/inbox-history-types.js";
 import {
   FIXTURE_HOOK_MS,
   type Fixture,

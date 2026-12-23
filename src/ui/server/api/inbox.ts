@@ -16,8 +16,7 @@ import { taskLabels } from "../../../deliver/state.js";
 import { renderSheet } from "../../../proof/sheet.js";
 import { proofSummary } from "../../../proof/summary.js";
 import type { OfsEvent } from "../../../exec/events.js";
-import type { GateRecord, Store } from "../../../exec/store.js";
-import type { RegisteredFactory } from "../../../registry/config.js";
+import type { Store } from "../../../exec/store.js";
 import { gateNoteView } from "../../../exec/gate-note.js";
 import {
   answerableGates,
@@ -26,9 +25,11 @@ import {
   type GateSummary,
 } from "../../../runtime/records.js";
 import type {
+  AnsweredGateView,
   CommitView,
   InboxCountResponse,
   InboxGateView,
+  TaskStartView,
 } from "../api-types.js";
 import type { UiContext } from "../context.js";
 import { HttpError, intParam, sendSheet } from "../http.js";
@@ -36,9 +37,11 @@ import { jsonNumber } from "../lenient.js";
 import type { Route } from "../routes.js";
 import { gateView, startOf } from "./overview.js";
 import { answeredView } from "./answered.js";
+import type {
+  HistoryGateView,
+  InboxHistoryResponse,
+} from "./inbox-history-types.js";
 import {
-  type HistoryGateView,
-  type InboxHistoryResponse,
   historyChoices,
   historyQuery,
   inHistory,
@@ -86,12 +89,17 @@ function commitsOf(events: readonly OfsEvent[]): CommitView[] {
 }
 
 /** An open gate with the task's request, the stage's accepted outputs, the commits and the sheet. */
-function openGateView(store: Store, gate: GateSummary): InboxGateView {
+function openGateView(
+  store: Store,
+  gate: GateSummary,
+  startedBy: TaskStartView | undefined,
+): InboxGateView {
   const request = store.getTask(gate.taskId)?.request ?? "";
   const events = store.events(gate.taskId);
   const plan = proofSummary(events).plan;
   const accepted = store.outputs(gate.taskId)[gate.stage];
   return {
+    ...(startedBy === undefined ? {} : { startedBy }),
     // The task's ticket key and name come from the log this already read.
     ...gateView(gate, request, taskLabels(events)),
     request,
@@ -113,14 +121,10 @@ function openGateView(store: Store, gate: GateSummary): InboxGateView {
 
 /** An answered gate with who answered it, in one word, and how its task was started. */
 function historyView(
-  ctx: UiContext,
-  entry: RegisteredFactory,
-  store: Store,
-  gate: GateRecord,
+  view: AnsweredGateView,
+  startedBy: TaskStartView | undefined,
 ): HistoryGateView {
-  const view = answeredView(ctx, entry, store, gate);
   const row: HistoryGateView = { ...view, who: whoAnswered(view) };
-  const startedBy = startOf(ctx.index(entry).task(gate.taskId));
   if (startedBy !== undefined) row.startedBy = startedBy;
   return row;
 }
@@ -143,6 +147,9 @@ function inbox(ctx: UiContext, url: URL): InboxHistoryResponse {
   for (const entry of ctx.home.factories()) {
     if (factory !== undefined && entry.id !== factory) continue;
     const store = ctx.home.store(entry);
+    const index = ctx.index(entry);
+    const startedBy = ({ taskId }: { taskId: string }) =>
+      startOf(index.task(taskId));
     for (const gate of answerableGates(store))
       open.push(
         openGateView(
@@ -154,10 +161,13 @@ function inbox(ctx: UiContext, url: URL): InboxHistoryResponse {
             undefined,
             gateNoteView(store, gate, now, stale),
           ),
+          startedBy(gate),
         ),
       );
     for (const gate of store.listGates({ status: "answered" }))
-      all.push(historyView(ctx, entry, store, gate));
+      all.push(
+        historyView(answeredView(ctx, entry, store, gate), startedBy(gate)),
+      );
   }
   open.sort((a, b) => a.openedAt.localeCompare(b.openedAt));
   const answered = all.filter((gate) => inHistory(gate, query, now));

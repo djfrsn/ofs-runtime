@@ -1,0 +1,213 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/answer-list.css";
+
+.ofs-answers {
+  min-width: 0;
+  padding: var(--ofs-pad-answers);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.ofs-answers-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ofs-answers-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  padding: var(--ofs-pad-answers-row);
+  border-bottom: var(--ofs-border-width) solid var(--ofs-line-quiet);
+  gap: var(--ofs-size-answers-gap) var(--ofs-space-4);
+}
+
+.ofs-answers-main {
+  min-width: 0;
+  flex: 1 1 var(--ofs-size-answers-main);
+}
+
+.ofs-answers-head {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ofs-space-2);
+}
+
+.ofs-answers-head > .kit-icon {
+  flex: none;
+  color: var(--ofs-ink-500);
+}
+
+.ofs-answers-name {
+  overflow: hidden;
+  min-width: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-nav);
+  line-height: var(--ofs-line-single);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-answers-name:is(:hover, [data-force="hover"] *) {
+  text-decoration: underline;
+  text-underline-offset: var(--ofs-space-1);
+}
+
+.ofs-answers-name:is(:focus-visible, [data-force="focus"] *) {
+  border-radius: var(--ofs-radius-2xs);
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
+}
+
+.ofs-answers-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: var(--ofs-space-2) 0 0;
+  padding-inline-start: var(--ofs-size-answers-indent);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-space-2) var(--ofs-space-3);
+  line-height: var(--ofs-line-single);
+}
+
+/* What was answered: the gate's own word for it, which says nothing of where it led. */
+.ofs-answers-given {
+  overflow: hidden;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: var(--ofs-pad-answers-given);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-surface-muted);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-micro);
+  font-weight: var(--ofs-text-label-weight);
+  line-height: var(--ofs-line-single);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-answers-who {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--ofs-size-answers-who-gap);
+}
+
+.ofs-answers-mark {
+  display: inline-flex;
+  width: var(--ofs-size-answers-who);
+  height: var(--ofs-size-answers-who);
+  box-sizing: border-box;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ofs-radius-pill);
+}
+
+.ofs-answers-mark[data-kind="person"] {
+  background: var(--ofs-surface-avatar);
+  color: var(--ofs-ink-inverse);
+  font: var(--ofs-text-overline);
+  font-size: var(--ofs-size-answers-initial);
+  letter-spacing: 0;
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-answers-mark[data-kind="other"] {
+  background: var(--ofs-tile-slate-wash);
+  color: var(--ofs-tile-slate);
+}
+
+.ofs-answers-mark[data-kind="none"] {
+  border: var(--ofs-border-width) dashed var(--ofs-ink-disabled);
+}
+
+.ofs-answers-by {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* What is no person says so in the colour of its mark. */
+.ofs-answers-by[data-kind="other"] {
+  color: var(--ofs-tile-slate);
+}
+
+.ofs-answers-by-name {
+  color: var(--ofs-ink-900);
+}
+
+.ofs-answers-by-name[data-mono="true"] {
+  font: var(--ofs-text-mono-note);
+  font-size: var(--ofs-size-answers-mono);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-answers-words {
+  padding-inline-start: var(--ofs-size-answers-indent);
+}
+
+/* What a person or a script wrote, as it was written: its line breaks kept, and never as markup. */
+.ofs-answers-note {
+  margin: var(--ofs-space-2) 0 0;
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-lead);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.ofs-answers-all {
+  margin: 0;
+  padding: var(--ofs-pad-answers-all);
+  border: 0;
+  background: none;
+  color: var(--ofs-ink-500);
+  cursor: pointer;
+  font: var(--ofs-text-note);
+  text-decoration: underline;
+  text-underline-offset: var(--ofs-space-1);
+}
+
+.ofs-answers-all:is(:hover, [data-force="hover"] *) {
+  color: var(--ofs-ink-900);
+}
+
+.ofs-answers-all:is(:focus-visible, [data-force="focus"] *) {
+  border-radius: var(--ofs-radius-2xs);
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
+}
+
+.ofs-answers-time {
+  flex: none;
+  padding: var(--ofs-pad-answers-time);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  line-height: var(--ofs-line-single);
+  white-space: nowrap;
+}
+
+.ofs-answers-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--ofs-pad-answers-foot);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  gap: var(--ofs-space-3);
+  line-height: var(--ofs-line-single);
+}
+
+/* The foot is as high with the button as without it, so the card keeps its height at the end. */
+.ofs-answers-foot-words {
+  display: flex;
+  min-height: var(--ofs-size-filter);
+  align-items: center;
+}
