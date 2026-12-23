@@ -1,10 +1,6 @@
 /** What the Benchmarks page works out of a run: nothing the report's numbers do not hold. */
 import type { HeatRow } from "../../kit/heatmap.tsx";
-import type { RunData, RunRowData, TrialData } from "./reads.ts";
-
-/** Seconds, to one decimal; null stays null. */
-export const secondsOf = (ms: number | null) =>
-  ms === null ? null : Math.round(ms / 100) / 10;
+import type { RunData, TrialData } from "./reads.ts";
 
 /** From one time to another in seconds; null when either is missing or no time. */
 export function secondsBetween(
@@ -12,7 +8,7 @@ export function secondsBetween(
   to: string | undefined,
 ): number | null {
   const ms = Date.parse(to ?? "") - Date.parse(from ?? "");
-  return Number.isNaN(ms) ? null : secondsOf(ms);
+  return Number.isNaN(ms) ? null : Math.round(ms / 100) / 10;
 }
 
 /** The share of a cell's trials that passed, of those a check decided; null when none was. */
@@ -91,39 +87,10 @@ export function countsOf({ configurations }: RunData): Counted {
 function csvCell(value: string | number | boolean | null | undefined): string {
   if (value === null || value === undefined) return "";
   const text = String(value);
-  const safe =
-    typeof value === "string" && /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  // A number may begin with a minus; anything else that begins like a formula is made text.
+  const formula = /^[=+\-@\t\r]/.test(text) && Number.isNaN(Number(text));
+  const safe = formula ? `'${text}` : text;
   return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
-}
-
-const RUN_COLUMNS = [
-  "run",
-  "suite",
-  "status",
-  "started_at",
-  "ended_at",
-  "tasks",
-  "configurations",
-  "trials",
-  "cost_usd",
-];
-
-/** The runs as the list shows them, one line each. */
-export function runsCsv(runs: readonly RunRowData[]): string {
-  const lines = runs.map((run) => [
-    run.runId,
-    run.suite,
-    run.problem === undefined ? "succeeded" : "failed",
-    run.startedAt,
-    run.endedAt,
-    run.tasks,
-    run.configurations,
-    run.trials,
-    run.costUsd,
-  ]);
-  return [RUN_COLUMNS, ...lines]
-    .map((line) => `${line.map(csvCell).join(",")}\r\n`)
-    .join("");
 }
 
 const TRIAL_COLUMNS = [

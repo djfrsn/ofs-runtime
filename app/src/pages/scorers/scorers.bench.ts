@@ -1,4 +1,5 @@
 /** The states of the Scorers page, each at `/workbench/shell?state=scorers/<id>`. */
+import type { MeasureResponse } from "../../../../src/ui/server/api-types.ts";
 import type { PageBench, PageState } from "../bench.ts";
 import { measurePath } from "./reads.ts";
 import {
@@ -12,7 +13,11 @@ import {
   THREE,
 } from "./seed.ts";
 
-const state = (name: string, answer: object, scorer?: string): PageState => ({
+const state = (
+  name: string,
+  answer: Partial<MeasureResponse>,
+  scorer?: string,
+): PageState => ({
   name,
   answers: new Map([[measurePath(SHOP.id), answer]]),
   ...(scorer !== undefined && {

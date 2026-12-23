@@ -218,7 +218,7 @@ const earlier = runOf("b-p7wd2c", NO_COST_PLAN, {
   judge: { verdicts: 24, costUsd: null, costReported: 0 },
 });
 const [careful, balanced, fast] = earlier.configurations;
-export const RUN_WITH_GAPS: BenchRunView = {
+const RUN_WITH_GAPS: BenchRunView = {
   ...earlier,
   configurations: [
     ...(careful ? [careful] : []),
@@ -318,11 +318,12 @@ export const MANY = answer({
   ),
 });
 
-const LONG_PLAN = [
-  { ...PLAN[0], name: `configuration-${UNBROKEN}`, model: UNBROKEN },
-  ...PLAN.slice(1),
-] as typeof PLAN;
-export const LONG_RUN = runOf("b-longnames", LONG_PLAN, {
+const LONG_PLAN: typeof PLAN = PLAN.map((one, at) =>
+  at === 0
+    ? { ...one, name: `configuration-${UNBROKEN}`, model: UNBROKEN }
+    : one,
+);
+const LONG_RUN = runOf("b-longnames", LONG_PLAN, {
   suite: { slug: `suite-${UNBROKEN}`, name: `Suite ${UNBROKEN}` },
   target: `worker ${UNBROKEN}`,
   judgeModel: UNBROKEN,

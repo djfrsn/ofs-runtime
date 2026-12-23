@@ -259,9 +259,13 @@ export const LONG_NAMES = answer([
 export const LONG_SLUG_ASKED = LONG_SLUG;
 
 /** A server of a version that says neither the weeks nor what the files say. */
-const bare = ({ weekly, config: _, ...row }: ScorerRowView): ScorerRowView => ({
+const bare = ({
+  weekly: _weekly,
+  config: _config,
+  ...row
+}: ScorerRowView): ScorerRowView => ({
   ...row,
-  last: row.last.map(({ title: __, ...one }) => one),
+  last: row.last.map(({ title: _title, ...one }) => one),
 });
 
 export const FIELDS_ABSENT: MeasureResponse = {

@@ -1,4 +1,5 @@
 /** The states of the Benchmarks page, each at `/workbench/shell?state=benchmarks/<id>`. */
+import type { MeasureResponse } from "../../../../src/ui/server/api-types.ts";
 import type { PageBench, PageState } from "../bench.ts";
 import { measurePath } from "./reads.ts";
 import {
@@ -17,7 +18,11 @@ import {
 } from "./seed.ts";
 
 /** A state of the list, or with `run` of the result of that run. */
-const state = (name: string, answer: object, run?: string): PageState => ({
+const state = (
+  name: string,
+  answer: Partial<MeasureResponse>,
+  run?: string,
+): PageState => ({
   name,
   answers: new Map([[measurePath(SHOP.id, run ?? null), answer]]),
   ...(run !== undefined && { at: `benchmarks?run=${run}` }),

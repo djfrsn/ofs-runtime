@@ -350,6 +350,10 @@ function Chooser(props: {
   );
 }
 
+/** The name of a tab with how many are under it, where that is known. */
+const counted = (word: string, count: number | undefined) =>
+  count === undefined ? word : `${word} ${count}`;
+
 function Suite(props: {
   readonly factory: string;
   readonly data: BenchmarksData;
@@ -376,8 +380,6 @@ function Suite(props: {
     return slug === undefined || slug === chosen.slug;
   });
   const suite = chosen.declared;
-  const counted = (word: string, count: number | undefined) =>
-    count === undefined ? word : `${word} ${count}`;
   return (
     <Stack>
       <Chooser factory={factory} suites={suites} chosen={chosen} />

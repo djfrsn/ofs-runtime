@@ -158,9 +158,12 @@ test("the chart has a line for each scorer with a verdict in the weeks", () => {
     ),
     scorer("old-server", undefined),
   ]);
-  expect(chart.series).toEqual([{ label: "up", values: [50, 50] }]);
-  expect(chart.categories).toHaveLength(2);
-  expect(weeklyChart([]).categories).toEqual([]);
+  expect(chart).toMatchObject({
+    kind: "line",
+    series: [{ label: "up", values: [50, 50] }],
+  });
+  expect(chart).toHaveProperty("categories.length", 2);
+  expect(weeklyChart([])).toMatchObject({ categories: [], series: [] });
 });
 
 test("a week is named by its day; a text that is no time is left", () => {
@@ -185,11 +188,11 @@ test("what a scorer scores and samples, in words", () => {
 
 test("how far the labelling of an unvalidated scorer is", () => {
   expect(unvalidatedWords(scorer("none", []))).toBe("Unvalidated");
-  const agreement = {
+  const agreement: NonNullable<ScorerData["agreement"]> = {
     n: 14,
     agreement: 0.7,
     kappa: null,
-    minSamples: 20 as number | null,
+    minSamples: 20,
     minAgreement: 0.8,
   };
   expect(unvalidatedWords(scorer("some", [], { agreement }))).toBe(

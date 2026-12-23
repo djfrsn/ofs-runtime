@@ -153,16 +153,18 @@ test("a server that gives neither the suites nor what a run cost: the runs are l
   ]);
 });
 
+/** A row of the list of runs, of a suite that no file declares. */
+const row = (runId: string, suiteSlug?: string) => ({
+  factory: { id: "shop-1" },
+  runId,
+  suite: "Old suite",
+  configurations: 1,
+  tasks: 1,
+  trials: 1,
+  ...(suiteSlug !== undefined && { suiteSlug }),
+});
+
 test("a suite that only a run's report names is one to choose", () => {
-  const row = (runId: string, suiteSlug?: string) => ({
-    factory: { id: "shop-1" },
-    runId,
-    suite: "Old suite",
-    configurations: 1,
-    tasks: 1,
-    trials: 1,
-    ...(suiteSlug !== undefined && { suiteSlug }),
-  });
   const shown = suitesOf({
     now: "",
     runs: [row("b-1", "old"), row("b-2", "old")],
@@ -244,7 +246,7 @@ test("a cost that was not reported and a configuration that did not run are said
 test("Export CSV hands out the trials of the run, as a file named by the run", async () => {
   const made: Blob[] = [];
   vi.spyOn(URL, "createObjectURL").mockImplementation((file) => {
-    made.push(file as Blob);
+    if (file instanceof Blob) made.push(file);
     return "blob:made";
   });
   vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
@@ -274,7 +276,7 @@ test("a report that cannot be read: why, the way back, and no file to export", a
   expect(words()).toContain("Run b-x4hn8s cannot be shown");
   expect(words()).toContain("Unexpected end of JSON input");
   const button = screen.getByRole("button", { name: "Export CSV" });
-  expect((button as HTMLButtonElement).disabled).toBe(true);
+  expect(button.hasAttribute("disabled")).toBe(true);
 });
 
 test("a run of another factory is not shown here", async () => {

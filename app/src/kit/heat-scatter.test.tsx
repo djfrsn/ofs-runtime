@@ -57,7 +57,7 @@ test("a heatmap with no row says why, and one that loads is busy", () => {
       axis="Task"
       columns={["a"]}
       rows={[{ label: "t", values: [1] }]}
-      state={{ kind: "loading", label: "Loading the trials" }}
+      state={{ kind: "loading" }}
     />,
   );
   expect(container.firstElementChild?.getAttribute("aria-busy")).toBe("true");

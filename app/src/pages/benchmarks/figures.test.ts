@@ -6,14 +6,23 @@ import {
   heatRows,
   judgeShare,
   passShare,
-  runsCsv,
   secondsBetween,
   trialsCsv,
 } from "./figures.ts";
-import { benchmarksOf, measurePath, type RunData } from "./reads.ts";
+import {
+  benchmarksOf,
+  type ConfigurationData,
+  measurePath,
+  type RunData,
+  type TrialData,
+} from "./reads.ts";
 
-const trial = (trial: number, outcome: string, other: object = {}) => ({
-  trial,
+const trial = (
+  at: number,
+  outcome: string,
+  other: Partial<TrialData> = {},
+) => ({
+  trial: at,
   outcome,
   ran: true,
   durationMs: 1500,
@@ -21,7 +30,10 @@ const trial = (trial: number, outcome: string, other: object = {}) => ({
   ...other,
 });
 
-const configuration = (name: string, other: object = {}) => ({
+const configuration = (
+  name: string,
+  other: Partial<ConfigurationData> = {},
+) => ({
   name,
   overrides: "",
   trials: 2,
@@ -206,17 +218,4 @@ test("how long a run took, in the words of a list", () => {
   expect(durationWords(from, "2026-01-01T00:00:12.000Z")).toBe("12s");
   expect(durationWords(from, undefined)).toBeUndefined();
   expect(durationWords("2026-01-02T00:00:00.000Z", from)).toBeUndefined();
-});
-
-test("the runs as a file: a broken report is failed, and what it lacks is empty", () => {
-  const rows = [
-    { ...row("shop-1", "b-one"), costUsd: 1.5, startedAt: "2026-01-01" },
-    { ...row("shop-1", "=b-two"), problem: "cut off", costUsd: null },
-  ];
-  expect(runsCsv(rows).split("\r\n")).toEqual([
-    "run,suite,status,started_at,ended_at,tasks,configurations,trials,cost_usd",
-    "b-one,Checkout,succeeded,2026-01-01,,1,1,1,1.5",
-    "'=b-two,Checkout,failed,,,1,1,1,",
-    "",
-  ]);
 });
