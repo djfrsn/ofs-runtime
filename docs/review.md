@@ -176,7 +176,14 @@ worker must have a role. The runtime then:
   - the evidence the runtime collected: proof evidence per criterion and the latest result of
     each check command.
 
-  It never sees the author's conversation, outputs or summary.
+  - the task's open [recorded decisions](execution.md#recorded-decisions), when it has any, as
+    the author's words and not as evidence, with what to do with them: check each against the
+    criteria and the request; a decision that contradicts one of them is a finding against that
+    criterion; a decision they do not cover is not a finding by itself, and whether the
+    reviewer would have chosen differently is not asked. A task without any has no such
+    section, and its prompt is unchanged.
+
+  Apart from those decisions it never sees the author's conversation, outputs or summary.
 
 - **Requires a structured result**, checked like an `outputSchema` (an invalid result is
   rejected and asked again in the same session):

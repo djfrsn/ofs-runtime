@@ -261,6 +261,8 @@ interface AgentTaskState extends AgentTask {
   criteria?: TaskDetail["criteria"];
   /** The answer at a gate `criteria` come from: the gate, the answerer and the time; absent while none changed them. */
   criteriaChange?: TaskDetail["criteriaChange"];
+  /** The task's recorded decisions, oldest first; one without `changedBy` is open. Absent without any. */
+  decisions?: TaskDetail["decisions"];
   meaning: string;
   position: TaskDetail["position"];
   openGate: AgentGate | null;
@@ -341,6 +343,7 @@ export function agentTaskDetail(task: TaskDetail): AgentTaskDetail {
   };
   if (task.criteriaChange !== undefined)
     state.criteriaChange = task.criteriaChange;
+  if (task.decisions !== undefined) state.decisions = task.decisions;
   if (moreOpen.length > 0) state.moreOpenGates = moreOpen.map(agentGate);
   const progress: AgentTaskProgress = {
     ...state,

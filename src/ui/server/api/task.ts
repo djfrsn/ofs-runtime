@@ -132,6 +132,7 @@ function taskDetailView(ctx: UiContext, taskId: string): TaskResponse {
   if (detail.factorySource !== undefined)
     view.factorySource = { ...detail.factorySource };
   if (detail.createdBy !== undefined) view.createdBy = detail.createdBy;
+  if (detail.decisions !== undefined) view.decisions = detail.decisions;
   if (detail.delivery !== undefined) {
     const d = detail.delivery;
     view.delivery = {

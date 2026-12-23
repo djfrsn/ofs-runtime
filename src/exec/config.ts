@@ -55,6 +55,8 @@ export interface StageSettings {
   deliver?: DeliverSpec;
   /** `x-ofs.readOnly`: the stage's turn may not change files (docs/execution.md). */
   readOnly?: true;
+  /** `x-ofs.decisions`: the stage's outputs carry the list `decisions`; the executor adds it to `outputSchema` (`decisions.ts`). */
+  decisions?: true;
 }
 
 export interface GateSettings {
@@ -279,6 +281,10 @@ export function stageSettings(stage: Stage, defaults: Defaults): StageSettings {
     settings.outputSchema = DELIVER_OUTPUT_SCHEMA;
   }
   if (readOnlyStage(x["readOnly"], where, settings)) settings.readOnly = true;
+  // The outputs of a review and of a delivery are the runtime's own and a command stage runs no
+  // turn, so none of them records decisions (`ofs validate` refuses the setting beside them).
+  if (x["decisions"] === true && !review && !deliver && !x["run"])
+    settings.decisions = true;
   return settings;
 }
 

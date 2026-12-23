@@ -9,8 +9,11 @@ import { z } from "zod";
 import {
   criteriaChangesSince,
   criteriaInForce,
+  openDecisions,
+  taskDecisions,
   type CriteriaChange,
   type CriterionChange,
+  type TaskDecision,
 } from "../exec/answerer.js";
 import { proofSummary } from "../proof/summary.js";
 
@@ -65,6 +68,8 @@ export interface ReviewContext {
   proof: ProofEvidence[];
   /** Latest result of each check command, per stage and check name. */
   checks: CheckEvidence[];
+  /** The task's open recorded decisions (`exec/decisions.ts`); absent when it has none. */
+  decisions?: TaskDecision[];
 }
 
 /** A `check.ran` payload as the reviewer sees it: a check without a name is skipped, other odd values fall back. */
@@ -92,8 +97,18 @@ function changesSinceLastReview(
   return last < 0 ? [] : criteriaChangesSince(events, last + 1);
 }
 
-/** Reads the criteria and evidence of a task from its events. */
+/** Reads the criteria, the evidence and the open decisions of a task from its events. */
 export function readReviewContext(
+  events: readonly LooseEvent[],
+  request: string,
+): ReviewContext {
+  const context = criteriaAndEvidence(events, request);
+  const decisions = openDecisions(taskDecisions(events));
+  if (decisions.length > 0) context.decisions = decisions;
+  return context;
+}
+
+function criteriaAndEvidence(
   events: readonly LooseEvent[],
   request: string,
 ): ReviewContext {

@@ -10,9 +10,12 @@ import {
   CRITERIA_EVENTS,
   criteriaHistory,
   criteriaInForce,
+  DECISION_EVENTS,
   gateAnswerActor,
+  taskDecisions,
   type CriteriaChange,
   type CriterionHistory,
+  type TaskDecision,
 } from "../exec/answerer.js";
 import type { TaskCriterion } from "../exec/events.js";
 import { FINALLY_LOG_TYPES, lastEnd } from "../exec/finally-log.js";
@@ -90,6 +93,11 @@ export interface TaskDetail extends TaskSummary {
    * each was added, changed or removed. Absent while no answer changed the criteria.
    */
   criteriaHistory?: CriterionHistory[];
+  /**
+   * Every recorded decision of the task, oldest first (`x-ofs.decisions`, `exec/decisions.ts`):
+   * one without `changedBy` is open. Absent while the task has recorded none.
+   */
+  decisions?: TaskDecision[];
   /** The task's workspace folder. */
   workspace: string;
   /** The task's git worktrees: repository, branch, worktree path, base and head commits. */
@@ -243,6 +251,8 @@ export function taskDetail(
     detail.criteriaChange = change;
     detail.criteriaHistory = criteriaHistory(criteriaEvents);
   }
+  const decisions = taskDecisions(store.eventsOf(task.id, DECISION_EVENTS));
+  if (decisions.length > 0) detail.decisions = decisions;
   if (options.reportedEffort !== false)
     detail.reportedEffort = turnEfforts(
       store.eventsOf(task.id, ["turn.completed"]),

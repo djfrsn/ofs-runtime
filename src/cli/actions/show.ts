@@ -1,6 +1,6 @@
 /** The work of `ofs show`; `src/cli/commands/show.ts` declares the command. */
 import { actorText } from "../../exec/actor.js";
-import { criteriaChangeText } from "../../exec/answerer.js";
+import { criteriaChangeText, decisionLines } from "../../exec/answerer.js";
 import { effortText } from "../../exec/effort.js";
 import { shortDigest } from "../../exec/factory-digest.js";
 import { factorySourceText } from "../../exec/factory-source-types.js";
@@ -209,6 +209,20 @@ function criteriaChanges(t: TaskDetail): string {
   return `  criteria changes:\n${lines.map((l) => l.line).join("")}`;
 }
 
+/** The task's recorded decisions, oldest first: who made each, and what replaced or named it. */
+function decisionsText(t: TaskDetail): string {
+  const lines = (t.decisions ?? []).map((d) => {
+    const who = [d.worker, d.adapter, d.model].filter(Boolean).join("/");
+    const state = [
+      d.changes === undefined ? "" : `, replaces ${d.changes}`,
+      d.changedBy === undefined ? "" : `, replaced by ${d.changedBy}`,
+      d.namedIn === undefined ? "" : `, named at gate ${d.namedIn.join(", ")}`,
+    ].join("");
+    return `  ${decisionLines([d]).join("")}\n      by ${who || "unknown"} in stage ${d.stage} visit ${d.visit}${state}\n`;
+  });
+  return lines.length === 0 ? "" : `  decisions:\n${lines.join("")}`;
+}
+
 /** The first line of a text, for a line that names it. */
 function firstLine(text: string): string {
   return text.split("\n")[0] ?? "";
@@ -232,6 +246,7 @@ function printTask(io: CliIO, t: TaskDetail, asJson: boolean): number {
   io.stdout(triggerLine(t));
   io.stdout(`  request: ${t.request}\n`);
   io.stdout(criteriaLines(t));
+  io.stdout(decisionsText(t));
   io.stdout(
     `  status: ${t.status}${t.failureReason ? ` (${t.failureReason})` : ""}\n`,
   );

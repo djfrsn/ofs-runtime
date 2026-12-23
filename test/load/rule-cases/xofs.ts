@@ -471,6 +471,22 @@ export const XOFS_CASES: Case[] = [
     expect: [["x-ofs/read-only-with-run", F]],
   },
   {
+    name: "decisions: on a stage that holds nested stages",
+    base: "full",
+    mutate: (f) => f.set(F, [...DELIVER, "x-ofs"], { decisions: true }),
+    expect: [["x-ofs/decisions-misplaced", F]],
+  },
+  {
+    name: "decisions: next to a command stage",
+    base: "full",
+    mutate: (f) =>
+      f.set(F, [...STAGES, "wrapup", "x-ofs"], {
+        decisions: true,
+        run: { shell: "sh", command: "report --task" },
+      }),
+    expect: [["x-ofs/decisions-misplaced", F]],
+  },
+  {
     name: "readOnly: not a boolean",
     base: "full",
     mutate: (f) => f.set(F, [...CODE, "x-ofs", "readOnly"], "yes"),

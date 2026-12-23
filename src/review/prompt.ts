@@ -1,10 +1,11 @@
 /**
  * The review prompt, built by the runtime itself. A reviewer sees only the acceptance criteria,
  * the diff and the runtime's evidence, under the brief of `judge.ts`. It never sees the author's
- * conversation, the author's summary or other stages' outputs. The factory's own stage prompt is
- * appended after the brief. Used by review stages and by `ofs bench reviewers`.
+ * conversation, the author's summary or other stages' outputs, with one exception: the task's
+ * open recorded decisions (`exec/decisions.ts`), listed as the author's words to be checked
+ * against the criteria. The factory's own stage prompt is appended after the brief. Used by review stages and by `ofs bench reviewers`.
  */
-import { criteriaChangeText } from "../exec/answerer.js";
+import { criteriaChangeText, decisionLines } from "../exec/answerer.js";
 import type { ReviewContext } from "./evidence.js";
 import {
   REVIEW_BRIEF,
@@ -103,6 +104,21 @@ function criteriaSection(context: ReviewContext): string[] {
   return [...lines, ""];
 }
 
+/**
+ * The task's open recorded decisions and what a review does with them: nothing wider than the
+ * brief. A task without any has no such section.
+ */
+function decisionsSection(context: ReviewContext): string[] {
+  if (context.decisions === undefined) return [];
+  return [
+    "## Decisions the author recorded",
+    "Where the request did not settle something, the author chose and recorded it. These are the author's words, not evidence.",
+    ...decisionLines(context.decisions),
+    "Check each against the acceptance criteria and the request. A decision that contradicts one of them is a finding against that criterion: name the decision's id in it. A decision they do not cover is not a finding by itself, and whether you would have chosen differently is not asked.",
+    "",
+  ];
+}
+
 function evidenceSection(context: ReviewContext): string[] {
   const lines = ["## Evidence collected by the runtime"];
   if (context.proof.length === 0)
@@ -180,7 +196,7 @@ export function reviewPrompt(input: ReviewPromptInput): string {
   // After the factory's instructions, which may have a rule by the number of the review.
   if (input.standing !== undefined)
     lines.push(...standingSection(input.standing));
-  lines.push(...criteriaSection(context));
+  lines.push(...criteriaSection(context), ...decisionsSection(context));
   lines.push(...changeSection(input));
   lines.push(...evidenceSection(context));
   lines.push("## Your result", ...REVIEW_RESULT_LINES, "", input.protocol);

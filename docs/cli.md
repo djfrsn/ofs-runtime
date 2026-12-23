@@ -877,6 +877,12 @@ field is absent while no answer changed the criteria. It is read from the task's
 again with each replacement; it is read as it is, each replacement as "all removed, these
 added".
 
+A task whose stage records decisions ([`execution.md`](execution.md#recorded-decisions)) lists
+the open ones, with their ids, under the question of its gates in `ofs gates` and `ofs show`.
+`ofs show` prints every one under `decisions:`, with who made it, the decision that replaced it
+and the gates whose answer named it; `--json` has them as `decisions`. To have one changed, name
+its id in `--text` with an answer that sends the task back.
+
 In a task with a proof plan, an answer that changes the criteria sends the task through its
 plan stage first, in place of the stage the answer's edge names, so that a new plan is made and
 approved under the criteria in force before any proof runs again

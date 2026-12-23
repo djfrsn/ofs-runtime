@@ -482,6 +482,26 @@ export interface FactorySourceView {
   dirty?: boolean;
 }
 
+/** One recorded decision of a task (`x-ofs.decisions`); open while `changedBy` is absent. */
+export interface DecisionView {
+  id: string;
+  unclear: string;
+  chosen: string;
+  alternative: string;
+  where?: string;
+  /** The earlier decision this one replaces, and the later one that replaced this. */
+  changes?: string;
+  changedBy?: string;
+  stage: string;
+  visit: number;
+  at?: string;
+  worker?: string;
+  adapter?: string;
+  model?: string;
+  /** The gates whose answer named this decision in its text. */
+  namedIn?: string[];
+}
+
 export interface TaskDetailView extends TaskRowView {
   /** Where the task's factory was read from; absent for a task created before it was recorded. */
   factorySource?: FactorySourceView;
@@ -500,6 +520,8 @@ export interface TaskDetailView extends TaskRowView {
   openGates: GateView[];
   /** Steps of `x-ofs.finally` that did not succeed (empty when every one did, or there are none). */
   finallyProblems: FinallyProblemView[];
+  /** The task's recorded decisions, oldest first; absent while it has recorded none. */
+  decisions?: DecisionView[];
   eventCount: number;
   /** The newest version of each document attached to the task, oldest name first. */
   documents: TaskDocumentView[];

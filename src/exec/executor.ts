@@ -43,7 +43,18 @@ import {
   type OutputsFile,
 } from "./command-stage.js";
 import { LiveTurnWriter } from "./live-turn.js";
+import {
+  DECISION_EVENTS,
+  taskDecisions,
+  type TaskDecision,
+} from "./answerer.js";
 import { storedCriteriaSection } from "./criteria.js";
+import {
+  decisionsSection,
+  stampDecisions,
+  withDecisions,
+  withOpenDecisions,
+} from "./decisions.js";
 import { taskEffort, withTaskEffort, type TaskEffort } from "./effort.js";
 import { commandTaskBase, withTaskBase } from "./task-base.js";
 import {
@@ -1968,6 +1979,7 @@ export class Executor {
           requestable,
           documents,
           criteria: storedCriteriaSection(this.store, rs.task.id),
+          decisions: this.decisionsPrompt(rs.task.id, settings),
         }) +
         proofPrompt(this.factory, stage, () => this.store.events(rs.task.id)) +
         deliverPrompt(settings.deliver !== undefined);
@@ -2026,14 +2038,7 @@ export class Executor {
         );
       }
     }
-    // A review: the answers must be consistent, and the verdict the task goes on with is the
-    // one the runtime derives from them (docs/review.md).
-    const judged = acceptReviewOutputs({
-      review: settings.review !== undefined,
-      outputs: reply.outputs,
-      events: () => this.store.events(rs.task.id),
-      request: rs.task.request,
-    });
+    const judged = this.acceptOutputs(rs, settings, reply.outputs);
     if (judged.reject !== undefined) return reject(judged.reject);
     const { outputs } = judged;
     // Proof: agent-supplied evidence is logged as ignored; a plan stage's plan must be valid.
@@ -2888,7 +2893,13 @@ export class Executor {
       position: next,
       events: [
         ...events,
-        newEvent("output.accepted", { visit, attempt, outputs: ended }, ctx),
+        newEvent(
+          "output.accepted",
+          this.settings(stage).decisions
+            ? { visit, attempt, outputs: ended, decisions: true }
+            : { visit, attempt, outputs: ended },
+          ctx,
+        ),
         ...committed,
         ...evidence.events,
         ...documents.events,
@@ -3079,10 +3090,13 @@ export class Executor {
       gate: gate.name,
       mode: "completion",
       // Proof: the plan gate shows the whole plan, every command included.
-      prompt:
+      // A task's open decisions stand under the question of every gate a finished stage opens.
+      prompt: withOpenDecisions(
         planGatePrompt(this.factory, stage, gate, phase.visit, () =>
           this.store.events(rs.task.id),
         ) ?? gate.prompt,
+        this.decisions(rs.task.id),
+      ),
       expectedOutputs: gate.outputs,
       presented: JSON.stringify(
         frame.results[stage.name]?.outputs ?? null,
@@ -3561,8 +3575,39 @@ export class Executor {
     return factoryDefaults(this.factory);
   }
 
+  /** The task's recorded decisions, from its log (`decisions.ts`). */
+  private decisions(taskId: string): TaskDecision[] {
+    return taskDecisions(this.store.eventsOf(taskId, DECISION_EVENTS));
+  }
+
+  /** The decisions section of a declaring stage's prompt; nothing for any other stage. */
+  private decisionsPrompt(taskId: string, settings: StageSettings) {
+    return settings.decisions && decisionsSection(this.decisions(taskId));
+  }
+
+  /**
+   * The outputs a stage's turn is accepted with, or why it is asked again. A stage that records
+   * decisions: each entry gets its id, from the task's list in the log. A review: the answers
+   * must be consistent, and the verdict the task goes on with is the one the runtime derives
+   * from them (docs/review.md). Any other stage: its outputs as they came.
+   */
+  private acceptOutputs(
+    rs: RunState,
+    settings: StageSettings,
+    outputs: JsonObject,
+  ) {
+    if (settings.decisions)
+      return stampDecisions(outputs, this.decisions(rs.task.id));
+    return acceptReviewOutputs({
+      review: settings.review !== undefined,
+      outputs,
+      events: () => this.store.events(rs.task.id),
+      request: rs.task.request,
+    });
+  }
+
   private settings(stage: Stage): StageSettings {
-    return stageSettings(stage, this.defaults());
+    return withDecisions(stageSettings(stage, this.defaults()));
   }
 
   private leaf(name: string): LeafStage {

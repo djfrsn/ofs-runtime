@@ -31,6 +31,7 @@ import type {
   EdgeChoice,
   EdgeOption,
   GateMode,
+  OutputAcceptedPayload,
   ReviewIndependence,
   RiskTier,
   ScoreTarget,
@@ -233,7 +234,7 @@ export interface PayloadMap extends ModulePayloads {
     decidedAt?: string;
   };
   "output.rejected": { visit: number; attempt: number; reason: string };
-  "output.accepted": { visit: number; attempt: number; outputs: Json };
+  "output.accepted": OutputAcceptedPayload;
   "check.ran": {
     /** Clean candidate at the start of a guarded delivery check. */
     checkedCommit?: string;
