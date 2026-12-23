@@ -18,3 +18,17 @@ export const GATE_ID_PATTERN = /^g-[a-z0-9]{4,16}$/;
 export function rootRunId(taskId: string): string {
   return `${taskId}/root`;
 }
+
+/** The key of the one conversation a worker has in a task. */
+export function workerSessionKey(taskId: string, worker: string): string {
+  return `${taskId}:${worker}`;
+}
+
+/** The key of the conversation one visit of a stage has to itself (`x-ofs.session: fresh`). */
+export function visitSessionKey(
+  taskId: string,
+  worker: string,
+  visit: { stage: string; visit: number },
+): string {
+  return `${workerSessionKey(taskId, worker)}:${visit.stage}@${visit.visit}`;
+}
