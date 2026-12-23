@@ -10,6 +10,7 @@ import {
   type DirectionEvent,
   historyQuery,
   inHistory,
+  startedTask,
   whoAnswered,
 } from "../../src/ui/server/api/inbox-history.js";
 import type {
@@ -177,6 +178,15 @@ describe("where an answer sent its task", () => {
   });
 });
 
+describe("who started a task", () => {
+  it("is the actor on its first event, and nobody where that has none", () => {
+    const agent = { kind: "agent", name: "agent", via: "mcp" } as const;
+    expect(startedTask([{ payload: { actor: agent } }])).toEqual(agent);
+    expect(startedTask([{ payload: {} }])).toBeUndefined();
+    expect(startedTask([])).toBeUndefined();
+  });
+});
+
 const ask = (search: string) =>
   historyQuery(new URL(`http://control-room.invalid/api/inbox${search}`));
 
@@ -294,6 +304,22 @@ describe("GET /api/inbox, narrowed", () => {
     for (const { choice, direction } of answered)
       expect(direction, choice).toBe(choice === "reject" ? "back" : "on");
     expect(answered.some(({ direction }) => direction === "back")).toBe(true);
+  });
+
+  // The fixture's logs carry no actor: what the two say is the same, and here it is nothing.
+  it("says who started the task of an answered gate as the task's own answer does", async () => {
+    const { answered } = await history("?answered=200");
+    const started = await Promise.all(
+      answered.map(async ({ taskId, createdBy }) => {
+        const task = await json<{ createdBy?: unknown }>(
+          port,
+          `/api/task/${taskId}`,
+        );
+        return { createdBy, ofTask: task.createdBy };
+      }),
+    );
+    for (const { createdBy, ofTask } of started)
+      expect(createdBy).toEqual(ofTask);
   });
 
   it("has the gates of one factory alone, open and answered, and each factory's make up the whole", async () => {

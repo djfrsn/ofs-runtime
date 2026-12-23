@@ -7,7 +7,11 @@
  * and nothing is written.
  */
 import { isPersonAction } from "../../../numbers/gates.js";
-import type { AnsweredGateView, TaskStartView } from "../api-types.js";
+import type {
+  ActorView,
+  AnsweredGateView,
+  TaskStartView,
+} from "../api-types.js";
 import { HttpError, intParam } from "../http.js";
 import type {
   AnswerDirection,
@@ -175,4 +179,14 @@ export function answerDirection(
     return kickback ? "back" : "on";
   }
   return undefined;
+}
+
+/**
+ * Who started a task: the actor its `task.created` carries, the first of `events`. Absent for a
+ * task from before the record.
+ */
+export function startedTask(
+  events: readonly { payload: { actor?: ActorView } }[],
+): ActorView | undefined {
+  return events[0]?.payload.actor;
 }

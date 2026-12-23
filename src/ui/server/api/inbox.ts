@@ -48,6 +48,7 @@ import {
   historyQuery,
   inHistory,
   whoAnswered,
+  startedTask,
 } from "./inbox-history.js";
 import { findTask } from "./task.js";
 
@@ -142,9 +143,8 @@ function addFromLog(store: Store, gate: HistoryGateView): void {
     gate,
   );
   if (direction !== undefined) gate.direction = direction;
-  const [created] = store.eventsOf(gate.taskId, ["task.created"]);
-  if (created?.payload.actor !== undefined)
-    gate.createdBy = created.payload.actor;
+  const createdBy = startedTask(store.eventsOf(gate.taskId, ["task.created"]));
+  if (createdBy !== undefined) gate.createdBy = createdBy;
 }
 
 function inbox(ctx: UiContext, url: URL): InboxHistoryResponse {
