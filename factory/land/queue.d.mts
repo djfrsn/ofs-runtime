@@ -12,3 +12,20 @@ export const MERGE: string;
 
 /** The GraphQL query that reads the checks of the commit a removal names. */
 export const CHECKS: string;
+
+/** Where the forge lists the workflow runs of a commit, each with its `run_attempt`. */
+export function runsPath(repo: string, head: string): string;
+
+/** Where the forge lists the jobs of one attempt of a workflow run. */
+export function jobsPath(
+  repo: string,
+  run: number | string,
+  attempt: number,
+): string;
+
+/** The words of `gh` that have the forge run the failed jobs of a workflow run again. */
+export function rerunCall(
+  host: string,
+  repo: string,
+  run: number | string,
+): string[];

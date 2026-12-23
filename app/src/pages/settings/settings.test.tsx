@@ -195,6 +195,9 @@ test("Agents says how each stands, its credential by the name of a variable, and
   const sessions = region("Agent sessions").textContent;
   expect(sessions).toContain("claude plugin install ofs@ofs-runtime");
   expect(sessions).toContain("ofs mcp");
+  expect(sessions).toContain(
+    "Answer a gate: you do, or a delegate the machine config declares",
+  );
 });
 
 test("Gates and autonomy lists the delegates, draws no PIN and no lock, and reads the factory's thresholds", async () => {

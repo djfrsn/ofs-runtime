@@ -23,7 +23,9 @@
  *                   the same as it answers `session/new`
  *   MOCK_EXIT       an exit code to exit with at once, before answering anything
  *   MOCK_CHILD      `1` to start a long-lived child process in the agent's process group (like the
- *                   Claude adapter's agent CLI), which outlives the agent unless it is signalled
+ *                   Claude adapter's agent CLI), which outlives the agent unless it is signalled;
+ *                   `apart:<ms>` for one outside that group, for that long (`mock-folder.ts`)
+ *   MOCK_FOLDER     `kept`: the folder it is started in cannot be removed (`mock-folder.ts`)
  *
  * Prompt directives (every `@write` line runs first; then the last other line starting with `@` decides):
  *   @write <path> <text>   write <text> (`\n` for a line break) to <path> in the session's cwd
@@ -51,7 +53,6 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { Readable, Writable } from "node:stream";
 import { randomUUID } from "node:crypto";
-import { spawn } from "node:child_process";
 import { z } from "zod";
 import {
   agent,
@@ -71,6 +72,7 @@ import {
   sessionModes,
   switchMode,
 } from "./mock-config.ts";
+import { keepFolder, startChild } from "./mock-folder.ts";
 import { changeEffort } from "./mock-effort.ts";
 import { ticks } from "./mock-ticks.ts";
 import { heldUntil } from "./mock-until.ts";
@@ -93,11 +95,8 @@ if (process.env["MOCK_EXIT"] !== undefined)
 
 const stateDir = process.env["MOCK_STATE_DIR"] ?? "";
 const sessions = new Map<string, MockSession>();
-if (process.env["MOCK_CHILD"] === "1") {
-  spawn(process.execPath, ["-e", "setInterval(() => undefined, 1000)"], {
-    stdio: "ignore",
-  }).unref();
-}
+startChild(process.env["MOCK_CHILD"]);
+keepFolder(process.env["MOCK_FOLDER"]);
 const cancels = new Map<string, () => void>();
 
 function statePath(id: string): string {

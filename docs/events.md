@@ -3,7 +3,8 @@
 Each factory has one append-only event log, in its state store
 (`$OFS_HOME/factories/<id>/state.db`, table `events`). It is the source of
 truth of every run. The other tables are caches of it, written in the same
-transaction. Types: [`src/exec/events.ts`](../src/exec/events.ts), which joins the payloads of each area.
+transaction. Types: [`src/exec/events.ts`](../src/exec/events.ts), which joins the payloads of each area
+from [`src/exec/events/`](../src/exec/events) and a few feature modules.
 This log is private to the runtime; a plugin or any other outside reader gets the [published events](published-events.md).
 
 ## Guarantees
@@ -161,9 +162,14 @@ the message:
 | `edge.rejected` | `scope`, `from`, `attempt`, `reason`, `options` | the worker's edge answer was not a valid index |
 
 `kickback` is true when a human answered a gate of `from` in this visit
-(`afterGates` lists them) and `to` was visited before, or one of those answers
-is declared as a rework by its gate (`x-ofs.rework`,
-[execution.md](execution.md#gates)): a human sent the work back.
+(`afterGates` lists them) and `to` is a stage the task entered no later than
+`from`, or one of those answers is declared as a rework by its gate
+(`x-ofs.rework`, [execution.md](execution.md#gates)): a human sent the work
+back to be done again. An edge to a stage first entered after `from` is the
+next step taken once more (a failed landing tried again) and is not marked.
+A log written by runtime 0.2.8 or an earlier one marks that edge too, since
+back was then any stage the task had been in (D-real-data-faults-1); it is read
+as it is.
 
 `how` says who decided: `code` (the only edge), `model` (the scope worker chose
 `choice` of `options`), or `output` (a condition on a stage's output or on the

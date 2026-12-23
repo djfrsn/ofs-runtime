@@ -59,6 +59,23 @@ test("a task goes by its name, or its key, or the first line of its request; a f
   ]);
 });
 
+test("a failed task that a person finished by hand waits on nobody, and is not in the Inbox", () => {
+  const factory = { id: "storefront-00000001", name: "storefront" };
+  const resolved = {
+    note: "merged by hand",
+    by: "sam",
+    at: "2026-03-08T11:04:00Z",
+  };
+  const failed = [
+    { factory, id: "t-1", title: "Finished by hand", resolved },
+    { factory, id: "t-2", title: "Still failed" },
+  ];
+  const found = needsOf(read(madeUpOverview({ failed })));
+  expect(found.map(({ text, word }) => [text, word])).toEqual([
+    ["Still failed", "Failed"],
+  ]);
+});
+
 test("a way to start a task that the page does not know is read as none, and the task is still shown", () => {
   const factory = { id: "storefront-00000001", name: "storefront" };
   // As a newer server may answer, which the types of this version do not know.

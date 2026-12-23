@@ -130,6 +130,7 @@ function Appearance() {
         <Choices
           label="Colour mode"
           look="segments"
+          size="tall"
           items={MODES.map((value) => ({ value, label: MODE_LABELS[value] }))}
           value={mode}
           onChange={(value) => {
@@ -167,6 +168,7 @@ const Tour = () => (
       under="Five steps over the blueprint canvas."
     >
       <Off
+        size="setting"
         text="Replay blueprint tour"
         about="shows the tour of the Blueprint page again"
       />
@@ -192,6 +194,7 @@ function About({ doctor }: Shown) {
       <SettingBlock>
         <span>
           <Off
+            size="setting"
             text="Check for updates"
             look="ghost"
             about="looks for a newer version of the runtime"

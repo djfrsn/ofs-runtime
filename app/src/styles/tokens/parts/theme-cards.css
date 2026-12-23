@@ -15,9 +15,11 @@
   --ofs-size-theme-pill: 18px;
   --ofs-size-theme-pill-height: 8px;
   --ofs-pad-theme-words: 0 4px;
+  --ofs-size-theme-card-height: 146px;
+  --ofs-size-theme-words-over: 10px;
   --ofs-size-theme-words-gap: 2px;
-  --ofs-text-theme-name: 600 13px / 1.21 var(--ofs-font-sans);
-  --ofs-text-theme-note: 400 12px / 1.4 var(--ofs-font-sans);
+  --ofs-text-theme-name: 600 13px / 16px var(--ofs-font-sans);
+  --ofs-text-theme-note: 400 12px / 15px var(--ofs-font-sans);
   --ofs-text-theme-file: 400 11px / 1.3 var(--ofs-font-mono);
 }
 
