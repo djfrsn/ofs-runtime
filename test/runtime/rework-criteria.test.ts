@@ -222,7 +222,7 @@ const edge = (stage: string, choice: string) => ({
 });
 /** The part of a refusal that names the stage the choice leads to. */
 const unvisited = (stage: string) =>
-  `does not (it leads to stage ${stage}, which the task has not been in yet, and only a stage it has been in counts as back)`;
+  `does not (it leads to stage ${stage}, which the task has not been in yet, and only a stage it has been in counts as back, unless the factory declares the answer in the gate's x-ofs.rework)`;
 
 describe("an edge into a stage the task has not been in", () => {
   it("takes no criteria, and the refusal names the stage; a rework takes them from its second use", async () => {
@@ -260,6 +260,46 @@ describe("an edge into a stage the task has not been in", () => {
     const second = await w.run(rework(w.gateId, [NEW]));
     expect(second.code, second.err).toBe(0);
     expect(w.prompts("fix")[1]).toContain(`- \`AC2\` ${NEW}`);
+  });
+});
+
+describe("an answer the gate declares as a rework (x-ofs.rework)", () => {
+  it("takes criteria into a stage the task has not been in, and its edge is a kickback", async () => {
+    const next = {
+      worker: "implementer",
+      prompt: "Go on.",
+      outputs: "A note.",
+    };
+    const gate = {
+      prompt: "Ship it?",
+      outputs: "ship or rework",
+      "x-ofs": { answers: ["ship", "rework"], rework: ["rework"] },
+    };
+    const w = await waiting({
+      ship: {
+        gates: { ship: gate },
+        to: [edge("fix", "rework"), edge("deliver", "ship")],
+      },
+      stages: {
+        fix: { ...next, to: "review" },
+        deliver: { ...next, to: "end" },
+      },
+      extra: [
+        { kind: "stage", stage: "fix", reply: reply.done({ note: "x" }) },
+      ],
+    });
+    // The declaration is of one answer: the other still leads forward and takes none.
+    await refused(
+      w,
+      ["ship", "--criteria", criteriaFile(NEW)],
+      `${unvisited("deliver")}: only rework does`,
+    );
+    const first = await w.run(rework(w.gateId, [NEW]));
+    expect(first.code, first.err).toBe(0);
+    expect(w.prompts("fix")[0]).toContain(`- \`AC2\` ${NEW}`);
+    expect((await w.run(["log", w.taskId])).out).toMatch(
+      /edge ship -> fix \(by gate ship = "rework"\) \[kickback\]/,
+    );
   });
 });
 

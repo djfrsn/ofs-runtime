@@ -97,7 +97,11 @@ import type { BeforePush } from "../deliver/fresh.js";
 import type { TaskOnto } from "../deliver/stack-types.js";
 import { factoryTracker } from "../deliver/tracker.js";
 import { chooseByCondition } from "./edge-output.js";
-import { GATE_CHOICE_EVENTS, lastGateChoices } from "./edge-gate.js";
+import {
+  declaredRework,
+  GATE_CHOICE_EVENTS,
+  lastGateChoices,
+} from "./edge-gate.js";
 import { edgeCondition } from "./edge-when.js";
 import {
   checkFactoryDigest,
@@ -1506,6 +1510,24 @@ export class Executor {
   }
 
   /**
+   * Whether an edge after a gate's answer sends the work back: into a stage the task has been
+   * in, or after an answer the gate declares as a rework (`x-ofs.rework`), wherever it leads.
+   */
+  private sentBack(rs: RunState, pos: Position, target: string): boolean {
+    if (this.store.visitCount(rs.task.id, target) > 0) return true;
+    const from = pos.phase.kind === "edges" ? pos.phase.from : undefined;
+    if (from === undefined) return false;
+    const stage = this.graph.stage(from);
+    const visit = top(pos).results[from]?.visit;
+    return Object.values(top(pos).gateAnswers).some(
+      (a) =>
+        a.stage === from &&
+        a.visit === visit &&
+        declaredRework(stage, a.gate, a.choice),
+    );
+  }
+
+  /**
    * Where an edge that names `asked` leads: there, or, for an edge after a gate's answer, to the
    * stage that makes the task's proof plan when an answer changed the criteria since that plan
    * (`stageToPlanAgain`). `mark` is what `edge.chosen` then says of the stage the edge names.
@@ -1562,7 +1584,7 @@ export class Executor {
     const kickback =
       afterGates.length > 0 &&
       target !== "end" &&
-      this.store.visitCount(rs.task.id, target) > 0;
+      this.sentBack(rs, pos, target);
     const chosen: PayloadMap["edge.chosen"] = {
       scope: frame.scope,
       from: from ?? "start",

@@ -4,7 +4,11 @@
  * task runs under (the runtime's copy of it) and the task's log: with this choice the runtime
  * itself follows an edge from the gate's stage to a stage the task has already been in.
  */
-import { GATE_CHOICE_EVENTS, lastGateChoices } from "./edge-gate.js";
+import {
+  declaredRework,
+  GATE_CHOICE_EVENTS,
+  lastGateChoices,
+} from "./edge-gate.js";
 import { decidedTarget } from "./edge-output.js";
 import { factoryCopy } from "./factory-copy.js";
 import { factoryState } from "./factory-digest.js";
@@ -43,14 +47,22 @@ function visited(store: Store, taskId: string, target: string | undefined) {
   );
 }
 
-/** Whether `choice` at the gate leads back to a stage the task has already been in. */
+/**
+ * Whether `choice` at the gate sends the task back to work: its edge, which the runtime follows
+ * itself, leads to a stage the task has been in, or the gate declares the answer as a rework.
+ */
 function sendsBack(
   store: Store,
   gate: GateRecord,
   graph: BlueprintIndex,
   choice: string,
 ): boolean {
-  return visited(store, gate.taskId, targetOf(store, gate, graph, choice));
+  const target = targetOf(store, gate, graph, choice);
+  if (target === undefined || target === "end") return false;
+  return (
+    declaredRework(graph.stage(gate.stage), gate.gate, choice) ||
+    visited(store, gate.taskId, target)
+  );
 }
 
 /**
@@ -87,7 +99,7 @@ export function reworkCriteriaRefusal(
     return `${refused}: the runtime holds no copy of the factory this task runs under, so it cannot tell which answer sends the task back to work`;
   const target =
     choice === undefined ? undefined : targetOf(store, gate, graph, choice);
-  if (visited(store, gate.taskId, target))
+  if (choice !== undefined && sendsBack(store, gate, graph, choice))
     return planOutOfReach(store, gate, graph, refused);
   const back = (gate.answers ?? []).filter((answer) =>
     sendsBack(store, gate, graph, answer),
@@ -101,7 +113,7 @@ export function reworkCriteriaRefusal(
   // of its own is not read as "this gate has no answer that leads back".
   const unvisited = target !== undefined && target !== "end";
   const where = unvisited
-    ? ` (it leads to stage ${target}, which the task has not been in yet, and only a stage it has been in counts as back)`
+    ? ` (it leads to stage ${target}, which the task has not been in yet, and only a stage it has been in counts as back, unless the factory declares the answer in the gate's x-ofs.rework)`
     : "";
   const none = unvisited
     ? "no declared answer of this gate does yet"

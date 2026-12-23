@@ -151,8 +151,9 @@ the message:
 | `edge.rejected` | `scope`, `from`, `attempt`, `reason`, `options` | the worker's edge answer was not a valid index |
 
 `kickback` is true when a human answered a gate of `from` in this visit
-(`afterGates` lists them) and `to` was visited before: a human sent the work
-back.
+(`afterGates` lists them) and `to` was visited before, or one of those answers
+is declared as a rework by its gate (`x-ofs.rework`,
+[execution.md](execution.md#gates)): a human sent the work back.
 
 `how` says who decided: `code` (the only edge), `model` (the scope worker chose
 `choice` of `options`), or `output` (a condition on a stage's output or on the
