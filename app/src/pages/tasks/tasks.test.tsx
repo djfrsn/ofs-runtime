@@ -12,7 +12,6 @@ import type { TasksResponse } from "../../../../src/ui/server/api-types.ts";
 import { madeUpId } from "../../data/made-up.ts";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
-import { benches } from "../benches.ts";
 import { tasksPath } from "./reads.ts";
 import { manyTasks, ONE_OF_EACH } from "./seed.ts";
 import { TASKS_BENCH } from "./tasks.bench.ts";
@@ -33,7 +32,7 @@ afterEach(() => {
 
 const pass = (ms = 1000) => act(() => vi.advanceTimersByTimeAsync(ms));
 
-async function open(state: string, pages = benches) {
+async function open(state: string, pages?: Parameters<typeof seededServer>[1]) {
   const server = seededServer(`tasks/${state}`, pages);
   if (server === undefined) throw new Error(`no state ${state}`);
   render(<Shell services={server.services} />);
