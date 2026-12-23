@@ -116,7 +116,7 @@ describe("who answered a gate", () => {
 const GATE_AT = { id: "g-1", stage: "review", gate: "ship" };
 const AFTER = ["review/ship"];
 
-const answeredAt = (seq: number): DirectionEvent => ({
+const answerAt = (seq: number): DirectionEvent => ({
   type: "gate.answered",
   seq,
   payload: { gateId: "g-1" },
@@ -139,22 +139,19 @@ describe("where an answer sent its task", () => {
   it("is what the first edge out of the gate's stage after the answer says", () => {
     expect(
       answerDirection(
-        [answeredAt(1), edgeAt(2, "review", false, AFTER)],
+        [answerAt(1), edgeAt(2, "review", false, AFTER)],
         GATE_AT,
       ),
     ).toBe("on");
     expect(
-      answerDirection(
-        [answeredAt(1), edgeAt(2, "review", true, AFTER)],
-        GATE_AT,
-      ),
+      answerDirection([answerAt(1), edgeAt(2, "review", true, AFTER)], GATE_AT),
     ).toBe("back");
     // An edge of another stage between the two, and an earlier edge of this one, say nothing.
     expect(
       answerDirection(
         [
           edgeAt(1, "review", true, AFTER),
-          answeredAt(2),
+          answerAt(2),
           edgeAt(3, "build", true),
           edgeAt(4, "review", false, AFTER),
         ],
@@ -164,16 +161,16 @@ describe("where an answer sent its task", () => {
   });
 
   it("is not said where the log has no edge that follows the answer", () => {
-    expect(answerDirection([answeredAt(1)], GATE_AT)).toBeUndefined();
+    expect(answerDirection([answerAt(1)], GATE_AT)).toBeUndefined();
     expect(
       answerDirection([edgeAt(1, "review", true, AFTER)], GATE_AT),
     ).toBeUndefined();
     expect(
-      answerDirection([answeredAt(1), edgeAt(2, "review", true)], GATE_AT),
+      answerDirection([answerAt(1), edgeAt(2, "review", true)], GATE_AT),
     ).toBeUndefined();
     expect(
       answerDirection(
-        [answeredAt(1), edgeAt(2, "review", true, ["review/other"])],
+        [answerAt(1), edgeAt(2, "review", true, ["review/other"])],
         GATE_AT,
       ),
     ).toBeUndefined();
