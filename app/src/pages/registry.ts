@@ -19,6 +19,11 @@ export interface PageModule {
   readonly about?: string;
   /** What stands beside the title. */
   readonly Action?: ComponentType;
+  /**
+   * The page takes the whole page area, to its edges, and scrolls what is in it by itself: a
+   * drawing with a panel beside it. Its title is then read from the top bar, and is not drawn.
+   */
+  readonly fill?: boolean;
 }
 
 export interface PageEntry {

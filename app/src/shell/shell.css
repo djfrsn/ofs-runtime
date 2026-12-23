@@ -16,6 +16,28 @@
   outline-offset: calc(-1 * var(--ofs-focus-offset));
 }
 
+/*
+ * A page that takes the whole page area (`fill` of its module): nothing is around it, and what is
+ * in it scrolls by itself. Its title is in the top bar, and here for who does not see.
+ */
+.shell-page:has(> .shell-fill) {
+  overflow: hidden;
+  padding: 0;
+}
+
+.shell-fill {
+  position: relative;
+  display: grid;
+  height: 100%;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+.shell-fill-title {
+  position: absolute;
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+
 /* The title of the page with its line, and at the end what stands beside them. */
 .shell-head {
   display: flex;
