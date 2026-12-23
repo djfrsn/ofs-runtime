@@ -1,4 +1,4 @@
-import type { BenchState } from "../workbench/bench.tsx";
+import { type BenchState, type BenchSection } from "../workbench/bench.tsx";
 import { LinkList, type LinkRow } from "./link-list.tsx";
 import { LONG, TASKS, UNBROKEN } from "./samples.ts";
 
@@ -86,7 +86,7 @@ const others = (["ok", "run", "merge"] as const).map(
   }),
 );
 
-export const LINK_LIST_STATES: readonly BenchState[] = [
+const LINK_LIST_STATES: readonly BenchState[] = [
   { name: "Rest", draw: listOf(ROWS) },
   { name: "Hover", force: "hover", draw: listOf(ROWS) },
   { name: "Focus", force: "focus", draw: listOf(ROWS) },
@@ -96,4 +96,8 @@ export const LINK_LIST_STATES: readonly BenchState[] = [
   { name: "Empty", draw: listOf([]) },
   { name: "Long text", draw: listOf(long) },
   { name: "States without a form of their own", draw: listOf(others) },
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  { id: "link-list", title: "LinkList", order: 300, states: LINK_LIST_STATES },
 ];

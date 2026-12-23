@@ -1,4 +1,10 @@
-import { type BenchState, touched, useHeld } from "../workbench/bench.tsx";
+import {
+  type BenchState,
+  touched,
+  useHeld,
+  type BenchSection,
+  ANYWHERE,
+} from "../workbench/bench.tsx";
 import { Button, ButtonLink, IconButton, NotBuiltYet } from "./button.tsx";
 import { Icon } from "./icon.tsx";
 import { LONG, TASKS } from "./samples.ts";
@@ -31,7 +37,7 @@ function Toggles() {
 
 const close = <Icon name="close" />;
 
-export const BUTTON_STATES: readonly BenchState[] = [
+const BUTTON_STATES: readonly BenchState[] = [
   ...LOOKS.flatMap((look) =>
     touched(look, () => <Button look={look}>Start the task</Button>),
   ),
@@ -100,6 +106,22 @@ export const BUTTON_STATES: readonly BenchState[] = [
 ];
 
 /** Apart from the others: its colour is that of a link, which is for the window and a card. */
-export const LINK_BUTTON_STATES: readonly BenchState[] = touched("link", () => (
+const LINK_BUTTON_STATES: readonly BenchState[] = touched("link", () => (
   <Button look="link">Change</Button>
 ));
+
+export const SECTIONS: readonly BenchSection[] = [
+  {
+    id: "button",
+    title: "Button",
+    order: 10,
+    states: BUTTON_STATES,
+    ...ANYWHERE,
+  },
+  {
+    id: "link-button",
+    title: "Button in a line of text",
+    order: 20,
+    states: LINK_BUTTON_STATES,
+  },
+];

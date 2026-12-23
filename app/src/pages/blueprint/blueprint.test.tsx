@@ -10,7 +10,7 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
-import { BLUEPRINT_BENCH } from "./blueprint.bench.ts";
+import { BENCH } from "./blueprint.bench.ts";
 import { addressOf, chosenIn } from "./blueprint.tsx";
 import { madeUpStage, NESTED } from "./layout/blueprints.ts";
 import { layoutBlueprint } from "./layout/layout.ts";
@@ -68,7 +68,7 @@ const tab = async (name: string) => {
 };
 
 test("every state of the workbench is one the page can open", () => {
-  expect([...BLUEPRINT_BENCH.keys()]).toEqual([
+  expect([...BENCH.keys()]).toEqual([
     "overview",
     "stage",
     "scope",

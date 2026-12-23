@@ -1,4 +1,4 @@
-import type { BenchState } from "../workbench/bench.tsx";
+import { type BenchState, type BenchSection } from "../workbench/bench.tsx";
 import { LONG } from "./samples.ts";
 import { type StateCount, StateCounts } from "./state-counts.tsx";
 
@@ -17,7 +17,7 @@ const countsOf = (counts: readonly StateCount[]) => () => (
   <StateCounts counts={counts} />
 );
 
-export const STATE_COUNTS_STATES: readonly BenchState[] = [
+const STATE_COUNTS_STATES: readonly BenchState[] = [
   { name: "Every state", draw: countsOf(EVERY) },
   {
     name: "In two columns",
@@ -37,5 +37,14 @@ export const STATE_COUNTS_STATES: readonly BenchState[] = [
       { state: "warn", label: LONG, count: 2 },
       { state: "ok", label: "Done", count: 3 },
     ]),
+  },
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  {
+    id: "state-counts",
+    title: "StateCounts",
+    order: 310,
+    states: STATE_COUNTS_STATES,
   },
 ];

@@ -1,4 +1,9 @@
-import { type BenchState, useHeld } from "../workbench/bench.tsx";
+import {
+  type BenchState,
+  useHeld,
+  type BenchSection,
+  ANYWHERE,
+} from "../workbench/bench.tsx";
 import { Button } from "./button.tsx";
 import { Badge, Chip, CountPill, SourcePill, StatusPill } from "./pill.tsx";
 import { LONG } from "./samples.ts";
@@ -30,7 +35,7 @@ function Counts() {
   );
 }
 
-export const PILL_STATES: readonly BenchState[] = [
+const PILL_STATES: readonly BenchState[] = [
   ...STATES.map((state) => ({
     name: state,
     draw: () => <StatusPill state={state} />,
@@ -77,5 +82,15 @@ export const PILL_STATES: readonly BenchState[] = [
         <Chip text={LONG} />
       </>
     ),
+  },
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  {
+    id: "pill",
+    title: "Badge and pills",
+    order: 80,
+    states: PILL_STATES,
+    ...ANYWHERE,
   },
 ];

@@ -15,7 +15,7 @@ import {
   SIX_FACTORIES,
 } from "./seed.ts";
 
-export const DASHBOARD_BENCH: PageBench = new Map([
+export const BENCH: PageBench = new Map([
   ["nothing-waiting", { name: "Nothing waiting", overview: NOTHING_WAITING }],
   ["one-of-each", { name: "One of each kind waiting", overview: ONE_OF_EACH }],
   ["many-waiting", { name: "Fifty waiting", overview: MANY_WAITING }],

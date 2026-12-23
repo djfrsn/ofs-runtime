@@ -1,4 +1,8 @@
-import { type BenchState, useHeld } from "../workbench/bench.tsx";
+import {
+  type BenchState,
+  useHeld,
+  type BenchSection,
+} from "../workbench/bench.tsx";
 import { Chart } from "./chart.tsx";
 import type { DataState } from "./data-state.tsx";
 import { ChoiceFilter, type Range, RangeFilter } from "./filter.tsx";
@@ -102,7 +106,7 @@ const both = (
   </Stack>
 );
 
-export const FILTER_STATES: readonly BenchState[] = [
+const FILTER_STATES: readonly BenchState[] = [
   {
     name: "In a view",
     draw: (surface) => <FilteredView surface={surface} />,
@@ -152,4 +156,8 @@ export const FILTER_STATES: readonly BenchState[] = [
       />
     ),
   },
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  { id: "filter", title: "Filter", order: 60, states: FILTER_STATES },
 ];

@@ -1,4 +1,8 @@
-import { type BenchState, touched } from "../workbench/bench.tsx";
+import {
+  type BenchState,
+  touched,
+  type BenchSection,
+} from "../workbench/bench.tsx";
 import { NotBuiltYet } from "./button.tsx";
 import { IconField } from "./icon-field.tsx";
 import {
@@ -98,7 +102,7 @@ const ROWS = () => (
   </>
 );
 
-export const INSPECTOR_STATES: readonly BenchState[] = [
+const INSPECTOR_STATES: readonly BenchState[] = [
   { name: "panel", draw: (on) => <Panel on={on} /> },
   {
     name: "panel of what is inside another",
@@ -223,5 +227,15 @@ export const INSPECTOR_STATES: readonly BenchState[] = [
         <PanelNote>{LONG}</PanelNote>
       </CanvasPaper>
     ),
+  },
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  {
+    id: "inspector",
+    title: "Inspector",
+    order: 490,
+    states: INSPECTOR_STATES,
+    on: ["card", "canvas"],
   },
 ];

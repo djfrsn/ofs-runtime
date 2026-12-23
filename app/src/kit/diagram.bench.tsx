@@ -1,4 +1,9 @@
-import { type BenchState, touched, useHeld } from "../workbench/bench.tsx";
+import {
+  type BenchState,
+  touched,
+  useHeld,
+  type BenchSection,
+} from "../workbench/bench.tsx";
 import {
   Diagram,
   type DiagramCard,
@@ -141,7 +146,7 @@ function Drawn(props: {
   );
 }
 
-export const DIAGRAM_STATES: readonly BenchState[] = [
+const DIAGRAM_STATES: readonly BenchState[] = [
   ...touched("drawing", () => <Drawn />),
   { name: "a stage chosen", draw: () => <Drawn chosen="triage" /> },
   { name: "a transition chosen", draw: () => <Drawn chosen="e" /> },
@@ -173,5 +178,16 @@ export const DIAGRAM_STATES: readonly BenchState[] = [
         card={{ ...CARD, name: UNBROKEN, foot: `Orchestrated by ${UNBROKEN}` }}
       />
     ),
+  },
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  // The drawing of a blueprint and the panel beside it, which the Blueprint page brought.
+  {
+    id: "diagram",
+    title: "Diagram",
+    order: 480,
+    states: DIAGRAM_STATES,
+    on: ["canvas"],
   },
 ];

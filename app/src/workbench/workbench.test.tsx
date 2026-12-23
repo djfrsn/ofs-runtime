@@ -3,7 +3,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { COLOUR_TOKENS } from "../../../src/app/server/colour-tokens.ts";
 import { asHex } from "./colours.tsx";
-import { SECTIONS } from "./sections.ts";
+import { inOrder, SECTIONS } from "./sections.ts";
 import { Workbench } from "./workbench.tsx";
 
 function open(section: string | null = null) {
@@ -57,6 +57,34 @@ test("each other group is drawn", () => {
 });
 
 /** The addresses the navigation marks as this page. */
+/** A section of a test, with a place in the list or without one. */
+const made = (id: string, order?: number) => ({
+  id,
+  title: id,
+  states: [],
+  ...(order !== undefined && { order }),
+});
+
+test("the sections stand by their order and then by their id, and no two share an id", () => {
+  const sorted = inOrder([
+    made("b"),
+    made("z", 20),
+    made("a"),
+    made("y", 20),
+    made("m", 10),
+  ]);
+  expect(sorted.map(({ id }) => id)).toEqual(["m", "y", "z", "a", "b"]);
+  const ids = SECTIONS.map(({ id }) => id);
+  expect(new Set(ids).size).toBe(ids.length);
+  // The first of the list and the last with a place of its own, and between the frame and the
+  // parts after it the pages that are built, together, by their ids.
+  expect(ids[0]).toBe("button");
+  expect(ids.indexOf("inspector")).toBeGreaterThan(ids.indexOf("state-tabs"));
+  const pages = ids.slice(ids.indexOf("shell") + 1, ids.indexOf("state-tabs"));
+  expect(pages).toEqual(pages.toSorted());
+  expect(pages).toContain("dashboard");
+});
+
 const marked = () =>
   within(screen.getByRole("navigation", { name: "Sections" }))
     .getAllByRole("link")

@@ -120,30 +120,18 @@ describe("every state", () => {
       const linked = await page.evaluate<string[]>(
         "[...document.querySelectorAll('.bench-nav a')].map((a) => new URL(a.href).searchParams.get('section')).filter((id) => id !== null)",
       );
-      expect(linked).toEqual(SECTIONS.map((section) => section.id));
+      // Each is linked and none besides; their order is the app's own test's.
+      expect(linked.toSorted()).toEqual(
+        SECTIONS.map((section) => section.id).toSorted(),
+      );
     });
   });
 });
 
-/** The sections with something live on them. */
-const LIVE = new Set([
-  "button",
-  "chart",
-  "data-state",
-  "filter",
-  "key-value",
-  "pill",
-  "stat",
-  "table",
-  "timeline",
-  "toast",
-  "views",
-]);
-
 describe("what moves by itself", () => {
   it.each(SECTIONS)(
     "$id: only the mark of what is live, with the steady pulse, and nothing under reduced motion",
-    async ({ id }) => {
+    async ({ id, live: expected = false }) => {
       const read = `document.getAnimations().map((a) => [
         a.animationName,
         a.effect.getComputedTiming().duration,
@@ -154,7 +142,7 @@ describe("what moves by itself", () => {
         const live = await page.evaluate<number>(
           "[...document.querySelectorAll('.kit-live')].filter((e) => e.checkVisibility({ visibilityProperty: true })).length",
         );
-        expect(live > 0).toBe(LIVE.has(id));
+        expect(live > 0).toBe(expected);
         // A chart is drawn first; once that is over only the pulses are left.
         await settled(page);
         expect(await page.evaluate<unknown[]>(read)).toEqual(

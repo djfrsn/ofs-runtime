@@ -1,4 +1,8 @@
-import { type BenchState, useHeld } from "../workbench/bench.tsx";
+import {
+  type BenchState,
+  useHeld,
+  type BenchSection,
+} from "../workbench/bench.tsx";
 import { Button } from "./button.tsx";
 import { Menu, type MenuChoice } from "./menu.tsx";
 import { Badge, CountPill } from "./pill.tsx";
@@ -43,8 +47,18 @@ function Held(props: { readonly choices: readonly MenuChoice[] }) {
   );
 }
 
-export const MENU_STATES: readonly BenchState[] = [
+const MENU_STATES: readonly BenchState[] = [
   { name: "few", draw: () => <Held choices={FEW} /> },
   { name: "many", draw: () => <Held choices={MANY} /> },
   { name: "long text", draw: () => <Held choices={LONG_TEXT} /> },
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  {
+    id: "menu",
+    title: "Menu",
+    order: 140,
+    states: MENU_STATES,
+    on: ["window", "sidebar"],
+  },
 ];

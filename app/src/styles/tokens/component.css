@@ -256,20 +256,6 @@
   --ofs-size-list-rise: -8px;
   /* From the tabs to the bar, and from the bar to the first row's fill. */
   --ofs-size-list-bar-gap: 14px;
-  /* A page whose list has nothing yet: the picture of three rows, and the words under it. */
-  --ofs-size-first-top: 66px;
-  --ofs-size-first-picture: 320px;
-  --ofs-size-first-text: 420px;
-  --ofs-pad-first-row: 12px 16px;
-  --ofs-size-first-bar: 8px;
-  --ofs-size-first-bar-1: 180px;
-  --ofs-size-first-bar-2: 220px;
-  --ofs-size-first-bar-3: 140px;
-  --ofs-size-first-end: 40px;
-  --ofs-shadow-picture: 0 4px 16px rgba(0, 0, 0, 0.05);
-  --ofs-size-first-title-type: 1.125rem; /* 18px */
-  --ofs-line-first: 1.55;
-
   /* Line widths; the heavier ones are a selected card, the active tab and the ring that marks a run. */
   --ofs-border-width: 1px;
   --ofs-border-selected: 1.5px;

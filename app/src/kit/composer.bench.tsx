@@ -1,4 +1,8 @@
-import { type BenchState, touched } from "../workbench/bench.tsx";
+import {
+  type BenchState,
+  touched,
+  type BenchSection,
+} from "../workbench/bench.tsx";
 import {
   Composer,
   RequestMark,
@@ -50,7 +54,7 @@ const box = (
   );
 };
 
-export const COMPOSER_STATES: readonly BenchState[] = [
+const COMPOSER_STATES: readonly BenchState[] = [
   ...touched("box", () => box({ value: "Add a gift message to the order" })),
   { name: "box, empty", draw: () => box() },
   {
@@ -94,4 +98,8 @@ export const COMPOSER_STATES: readonly BenchState[] = [
       </Suggestions>
     ),
   },
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  { id: "composer", title: "Composer", order: 400, states: COMPOSER_STATES },
 ];

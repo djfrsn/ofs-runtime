@@ -1,4 +1,4 @@
-import type { BenchState } from "../workbench/bench.tsx";
+import { type BenchState, type BenchSection } from "../workbench/bench.tsx";
 import { LONG, TASKS } from "./samples.ts";
 import { Stat } from "./stat.tsx";
 
@@ -15,7 +15,7 @@ const whole = () => (
   />
 );
 
-export const STAT_STATES: readonly BenchState[] = [
+const STAT_STATES: readonly BenchState[] = [
   { name: "Up", draw: whole },
   {
     name: "Down",
@@ -61,4 +61,8 @@ export const STAT_STATES: readonly BenchState[] = [
     name: "Long text",
     draw: () => <Stat label={LONG} value={1234567890.12} unit="input tokens" />,
   },
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  { id: "stat", title: "Stat", order: 280, states: STAT_STATES },
 ];

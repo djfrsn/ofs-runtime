@@ -15,7 +15,7 @@ import type {
 import { madeUpCard, madeUpGate, madeUpOverview } from "../../data/made-up.ts";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
-import { DASHBOARD_BENCH } from "./dashboard.bench.ts";
+import { BENCH } from "./dashboard.bench.ts";
 import { FactoryCards } from "./factory-cards.tsx";
 import { dashboardQuery } from "./reads.ts";
 
@@ -88,7 +88,7 @@ test.each([
 });
 
 test("no state of the workbench is missing from the test above", () => {
-  expect(DASHBOARD_BENCH.size).toBe(14);
+  expect(BENCH.size).toBe(14);
 });
 
 test("the Inbox has each gate, failed and held task of every factory, newest first, each leading to its task", async () => {

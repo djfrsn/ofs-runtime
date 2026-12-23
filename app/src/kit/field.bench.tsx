@@ -1,4 +1,8 @@
-import { type BenchState, touched } from "../workbench/bench.tsx";
+import {
+  type BenchState,
+  touched,
+  type BenchSection,
+} from "../workbench/bench.tsx";
 import { TextArea, TextField } from "./field.tsx";
 import { LONG } from "./samples.ts";
 
@@ -35,7 +39,17 @@ const statesOf = (
   },
 ];
 
-export const FIELD_STATES: readonly BenchState[] = [
+const FIELD_STATES: readonly BenchState[] = [
   ...statesOf("field", TextField),
   ...statesOf("textarea", TextArea),
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  {
+    id: "field",
+    title: "Field",
+    order: 30,
+    states: FIELD_STATES,
+    narrow: true,
+  },
 ];

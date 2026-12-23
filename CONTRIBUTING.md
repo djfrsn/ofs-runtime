@@ -70,6 +70,24 @@ task itself.
 
 [`docs/architecture.md`](docs/architecture.md) explains how the layers fit.
 
+### Adding a page of the new control room
+
+A page is its own folder and its own files, and adds no line to a list that another page's branch
+also changes: the registry, the workbench and the browser tests find what the folder holds. So two
+page branches merge without meeting. A page branch changes only:
+
+- `app/src/pages/<page id>/` (with `page.ts`, its entry, and `<page id>.bench.ts`, its states);
+- new parts of the kit, as new files: `app/src/kit/<part>.tsx`, `.css`, `.bench.tsx`, `.test.tsx`,
+  and their own tokens in `app/src/styles/tokens/parts/<part>.css`;
+- `test/browser/next/sections-<page id>.ts`, `<page id>*.test.ts` and `<page id>-support.ts`;
+- `docs/ui/<page id>.md` and `docs/decisions/<page id>.md`;
+- a route of its own under `src/ui/server/api/`, with its test.
+
+What every page reads goes to main first, in a small change of its own: an icon, a colour, a step
+of a scale, a change to a part the kit already has or to the frame, a field of a shared answer.
+[`docs/design/language.md`](docs/design/language.md#adding-a-page) says why for each, and tests
+fail when a page is registered by a line in a shared file.
+
 ## Rules of the project
 
 - **Design against the principles.** [`docs/principles.md`](docs/principles.md) says what the

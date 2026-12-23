@@ -1,8 +1,8 @@
-import type { BenchState } from "../workbench/bench.tsx";
+import { type BenchState, type BenchSection } from "../workbench/bench.tsx";
 import { KeyValue } from "./key-value.tsx";
 import { ELSEWHERE, LONG, UNBROKEN } from "./samples.ts";
 
-export const KEY_VALUE_STATES: readonly BenchState[] = [
+const KEY_VALUE_STATES: readonly BenchState[] = [
   {
     name: "Every type",
     draw: () => (
@@ -64,4 +64,8 @@ export const KEY_VALUE_STATES: readonly BenchState[] = [
     name: "Empty",
     draw: () => <KeyValue pairs={[]} empty="No setting was changed" />,
   },
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  { id: "key-value", title: "KeyValue", order: 260, states: KEY_VALUE_STATES },
 ];

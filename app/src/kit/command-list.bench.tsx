@@ -1,4 +1,9 @@
-import { type BenchState, useHeld, useStage } from "../workbench/bench.tsx";
+import {
+  type BenchState,
+  useHeld,
+  useStage,
+  type BenchSection,
+} from "../workbench/bench.tsx";
 import { Button } from "./button.tsx";
 import { type CommandGroup, CommandList } from "./command-list.tsx";
 import { LONG } from "./samples.ts";
@@ -52,11 +57,21 @@ function Staged(props: { readonly groups: readonly CommandGroup[] }) {
   );
 }
 
-export const COMMAND_LIST_STATES: readonly BenchState[] = [
+const COMMAND_LIST_STATES: readonly BenchState[] = [
   { name: "closed", draw: () => <Opens /> },
   {
     name: "open, long text",
     draw: () => <Staged groups={[PAGES, LONG_TEXT]} />,
   },
   { name: "open, nothing found", draw: () => <Staged groups={[]} /> },
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  {
+    id: "command-list",
+    title: "Command list",
+    order: 150,
+    states: COMMAND_LIST_STATES,
+    on: ["window"],
+  },
 ];

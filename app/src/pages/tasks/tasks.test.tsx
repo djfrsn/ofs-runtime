@@ -14,7 +14,7 @@ import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { tasksPath } from "./reads.ts";
 import { manyTasks, ONE_OF_EACH } from "./seed.ts";
-import { TASKS_BENCH } from "./tasks.bench.ts";
+import { BENCH } from "./tasks.bench.ts";
 
 const FACTORY = madeUpId("storefront", 0);
 
@@ -80,7 +80,7 @@ test.each([
 });
 
 test("no state of the workbench is missing from the test above", () => {
-  expect(TASKS_BENCH.size).toBe(14);
+  expect(BENCH.size).toBe(14);
 });
 
 test("the page is named Tasks, says whose tasks it lists, and has what a person can do beside its title", async () => {

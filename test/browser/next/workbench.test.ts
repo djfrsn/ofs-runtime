@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { COLOUR_TOKENS } from "../../../src/app/server/colour-tokens.js";
 import { expectClean } from "../app/support.js";
 import { setup, watchedPage, type Setup } from "../helpers.js";
 
@@ -16,9 +17,13 @@ const AXE = readFileSync(
   "utf8",
 );
 
-/** How many tokens each group draws; which ones is the page's own unit test. */
+/**
+ * How many tokens each group draws; which ones is the page's own unit test. The colours are counted
+ * from the list the server knows them by, which a test holds to the token files
+ * (`app/src/styles/tokens.test.ts`): a colour that is added is expected here by itself.
+ */
 const GROUPS = [
-  { region: "Colours", tokens: 112 },
+  { region: "Colours", tokens: COLOUR_TOKENS.length },
   { region: "Type", tokens: 26 },
   { region: "Space", tokens: 6 },
   { region: "Radius", tokens: 6 },
