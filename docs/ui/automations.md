@@ -76,4 +76,9 @@ page). Every field of the board is drawn, empty and off; **Cancel** leads back.
 | The trigger's rows under hairlines | The kit's pairs, without | The kit's part. |
 | Meters for parallel tasks and the queue | Two lines that say "Not built yet" | The runtime has neither limit. |
 | The form's fields filled in, and the file drawn | Empty fields, no file | Nothing here is an automation of this factory. |
-| The actions of an automation beside its title | Beside the way back, 31 px higher | The kit's head puts them there or under the text. |
+| The actions of an automation beside its title | Beside the way back, 36 px higher | The kit's head puts them there or under the text. |
+| The line about the runner, 66 px high where its words wrap | 48 px, one line | The board's own least height; its words here are shorter. |
+| The four numbers in cards 67 px high | 84 px | The kit's number card. |
+| The trigger's card with 16 px around it, labels in a column of 108 px | 24 px around it, a column of 185 px | The kit's card and pairs. |
+| "What it starts" as three cards with a picture and a line each | The kit's segments | The kit has no such choice, and none can be chosen yet. |
+| A pill's words at 11.5 px, a switch's label at 12.5 px, icons drawn 1.7 px thick | 12 px, 14 px, 1.5 px | The kit's parts. |
