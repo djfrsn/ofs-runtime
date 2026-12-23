@@ -5,6 +5,7 @@
  */
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
+import type { PageModule } from "../registry.ts";
 
 const NAMES = new Map<string, string>();
 const keyOf = (factory: string, slug: string) => `${factory}/${slug}`;
@@ -28,8 +29,10 @@ export function useSuiteNames(
     }
     // The frame holds the page's module under this key: a new object there has it drawn again.
     if (changed)
-      client.setQueryData(["page", "benchmarks"], (held: object | undefined) =>
-        held === undefined ? undefined : { ...held, named: NAMES.size },
+      client.setQueryData(
+        ["page", "benchmarks"],
+        (held: PageModule | undefined) =>
+          held === undefined ? undefined : { ...held, named: NAMES.size },
       );
   }, [client, factory, suites]);
 }
