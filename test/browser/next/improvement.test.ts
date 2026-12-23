@@ -337,25 +337,19 @@ describe("the boards' sizes, in a window 1440 wide", () => {
       expect(Math.round(made.y - state.y - state.height)).toBe(8);
       expect(Math.round(made.height)).toBe(24);
       // The state has a round dot of 6 in the colour of its mark, not of its word.
-      const dot = page.locator(".kit-page-head .kit-pill-dot");
       expect(
-        await dot.evaluate((node) => {
-          const { width, height, borderRadius, backgroundColor } =
-            getComputedStyle(node);
-          const mark =
-            getComputedStyle(node).getPropertyValue("--ofs-status-warn");
-          const probe = document.createElement("i");
-          probe.style.color = mark;
-          node.append(probe);
-          const wanted = getComputedStyle(probe).color;
-          probe.remove();
-          return [
-            width,
-            height,
-            borderRadius !== "0px",
-            backgroundColor === wanted,
-          ];
-        }),
+        await page.evaluate(
+          `(() => {
+            const dot = document.querySelector(".kit-page-head .kit-pill-dot");
+            const { width, height, borderRadius, backgroundColor } = getComputedStyle(dot);
+            const probe = document.createElement("i");
+            probe.style.color = "var(--ofs-status-warn)";
+            dot.append(probe);
+            const wanted = getComputedStyle(probe).color;
+            probe.remove();
+            return [width, height, borderRadius !== "0px", backgroundColor === wanted];
+          })()`,
+        ),
       ).toEqual(["6px", "6px", true, true]);
       // The answer: three choices of one width, 30 high, on a track of 38.
       const track = await firstOf(find('.kit-tabs[data-look="segments"]'));
