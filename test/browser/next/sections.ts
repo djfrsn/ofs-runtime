@@ -118,7 +118,7 @@ export const SECTIONS: DrawnSection[] = [
   {
     id: "tabs",
     surfaces: EVERY,
-    states: ["underline", "pill", "chips"].flatMap((look) => [
+    states: ["underline", "pill"].flatMap((look) => [
       ...touched(`${look}, one selected`),
       `${look}, disabled`,
       `${look}, long text`,
@@ -407,6 +407,15 @@ export const SECTIONS: DrawnSection[] = [
       "One open",
       "Empty",
       "Long text",
+    ],
+  },
+  {
+    id: "tab-chips",
+    surfaces: PAPER,
+    states: [
+      ...touched("chips, one selected"),
+      "chips, disabled",
+      "chips, long text",
     ],
   },
   {

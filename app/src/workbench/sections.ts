@@ -34,7 +34,7 @@ import { SELECT_STATES } from "../kit/select.bench.tsx";
 import { STAT_STATES } from "../kit/stat.bench.tsx";
 import { STATE_COUNTS_STATES } from "../kit/state-counts.bench.tsx";
 import { TABLE_STATES } from "../kit/table.bench.tsx";
-import { TABS_STATES } from "../kit/tabs.bench.tsx";
+import { TAB_CHIPS_STATES, TABS_STATES } from "../kit/tabs.bench.tsx";
 import { HEADING_STATES, TEXT_STATES } from "../kit/text.bench.tsx";
 import { TIMELINE_STATES } from "../kit/timeline.bench.tsx";
 import { TOAST_STATES } from "../kit/toast.bench.tsx";
@@ -118,6 +118,7 @@ export const SECTIONS: readonly BenchSection[] = [
   { id: "banner", title: "Banner", states: BANNER_STATES },
   { id: "disclosure", title: "Disclosure", states: DISCLOSURE_STATES },
   { id: "record-list", title: "RecordList", states: RECORD_LIST_STATES },
+  { id: "tab-chips", title: "Tabs as chips", states: TAB_CHIPS_STATES },
   { id: "timeline", title: "Timeline", states: TIMELINE_STATES },
   { id: "chart", title: "Chart", states: CHART_STATES },
   // Not a component: views as data, each drawn from its file.

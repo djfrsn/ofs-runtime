@@ -55,5 +55,7 @@ const statesOf = (look: Look): BenchState[] => [
 export const TABS_STATES: readonly BenchState[] = [
   ...statesOf("underline"),
   ...statesOf("pill"),
-  ...statesOf("chips"),
 ];
+
+/** The chips have a section of their own, on the card they are made for. */
+export const TAB_CHIPS_STATES: readonly BenchState[] = statesOf("chips");
