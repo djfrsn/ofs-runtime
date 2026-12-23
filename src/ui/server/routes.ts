@@ -15,6 +15,7 @@ import { routes as factoryRoutes } from "./api/factory.js";
 import { routes as numbersRoutes } from "./api/numbers.js";
 import { routes as measureRoutes } from "./api/measure.js";
 import { routes as improveRoutes } from "./api/improve.js";
+import { routes as frameRoutes } from "./api/frame.js";
 
 interface RouteRequest {
   ctx: UiContext;
@@ -51,6 +52,7 @@ const ROUTES: readonly Route[] = [
   ...numbersRoutes,
   ...measureRoutes,
   ...improveRoutes,
+  ...frameRoutes,
 ];
 
 export function matchRoute(

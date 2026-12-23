@@ -545,3 +545,9 @@ button.kit-pick:is(:active, [data-force="pressed"] *) {
 .kit-filled-said:not(:empty) {
   padding: var(--ofs-space-2) var(--ofs-space-4) 0;
 }
+
+/* Every control of the panel and of the paper that does something has the pointer of a link. */
+:is(.kit-inspector, .kit-canvas-paper)
+  :is(button, [role="tab"]):not(:disabled, [aria-disabled="true"]) {
+  cursor: pointer;
+}

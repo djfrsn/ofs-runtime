@@ -9,13 +9,19 @@
  * digest is the files') stops the run with `StaleBuildError` and no event (260). When the
  * task's digest differs from the files, the task does not continue: `factory.changed` is logged once per new digest
  * and the run stops with `FactoryChangedError`, until a person accepts the change through
- * `ofs accept` (`factory.accepted`). A task created before the digest existed gets one recorded
+ * `ofs accept` (`factory.accepted`). A task with only closing work left (`closing.ts`) is not
+ * stopped: `factory.continued` is logged and it goes on under its own files, from the runtime's
+ * copy of them (`factory-copy.ts`). A task created before the digest existed gets one recorded
  * late (`factory.digest_recorded`) and continues.
  *
  * Everything here is read from the log, never from a table row.
  */
 import { createHash } from "node:crypto";
-import type { EffectiveFactory } from "../model/types.js";
+import type {
+  EffectiveFactory,
+  LoadedMarkdownFile,
+  ResolvedComponent,
+} from "../model/types.js";
 import { newEvent, type PayloadMap } from "./events.js";
 import type { FactorySourceRecord } from "./factory-source-types.js";
 import type { TaskHold } from "./hold-types.js";
@@ -44,12 +50,23 @@ function canonicalJson(value: unknown): string {
   });
 }
 
+/** The part of a factory its digest covers. */
+export type DigestedFactory = Pick<
+  EffectiveFactory,
+  "name" | "repositories" | "codeForges" | "foreman" | "workers" | "ext"
+> & {
+  description: string | undefined;
+  blueprint: EffectiveFactory["blueprint"] | undefined;
+  components: Pick<ResolvedComponent, "kind" | "ref" | "version">[];
+  scorers: Record<string, Pick<LoadedMarkdownFile, "data" | "body">>;
+};
+
 /**
  * What the digest covers: the resolved factory without its folder on this machine (`root`) and
  * without the raw tree it was read from (`loaded`), plus the scorer files, whose rubrics judge
  * the task. See docs/execution.md for what is in it and what is not.
  */
-function digestedPart(factory: EffectiveFactory) {
+function digestedPart(factory: EffectiveFactory): DigestedFactory {
   // By slug, as an object: the canonical form sorts its keys, whatever order the folder was read in.
   const scorers = Object.fromEntries(
     Object.entries(factory.loaded.scorers).map(([slug, file]) => [
@@ -75,11 +92,23 @@ function digestedPart(factory: EffectiveFactory) {
   };
 }
 
-/** The SHA-256 of the canonical JSON of the factory's digested part, in hex. */
+/** The canonical JSON of the factory's digested part: the text its digest is taken of. */
+function digestText(factory: EffectiveFactory): string {
+  return canonicalJson(digestedPart(factory));
+}
+
+/** The SHA-256 of the factory's `digestText`, in hex. */
 export function factoryDigest(factory: EffectiveFactory): string {
-  return createHash("sha256")
-    .update(canonicalJson(digestedPart(factory)))
-    .digest("hex");
+  return createHash("sha256").update(digestText(factory)).digest("hex");
+}
+
+/**
+ * Keeps a copy of `factory` in its store, once per digest, and returns the digest. It is here and
+ * not in `factory-copy.ts`, which reads it back, so that a command loads that module only when a
+ * task goes on from a copy.
+ */
+export function keepFactory(store: Store, factory: EffectiveFactory): string {
+  return store.putText(digestText(factory), { blob: true }).sha256;
 }
 
 /** A change found and not accepted yet. */
@@ -95,6 +124,8 @@ export interface FactoryState {
   digest?: string;
   /** A change logged after the last acceptance and the task's last step, waiting for a person. */
   pending?: PendingChange;
+  /** The digest of the changed files the task last went on past, with only closing work left. */
+  continuedPast?: string;
 }
 
 /** The task's factory state, read from its log. */
@@ -104,6 +135,7 @@ export function factoryState(store: Store, taskId: string): FactoryState {
     "factory.digest_recorded",
     "factory.accepted",
     "factory.changed",
+    "factory.continued",
   ]);
   const state: FactoryState = {};
   let pending: { seq: number; change: PendingChange } | undefined;
@@ -119,9 +151,15 @@ export function factoryState(store: Store, taskId: string): FactoryState {
       case "factory.accepted":
         state.digest = event.payload.digest;
         pending = undefined;
+        delete state.continuedPast;
+        break;
+      case "factory.continued":
+        pending = undefined;
+        state.continuedPast = event.payload.to;
         break;
       case "factory.changed":
         pending = { seq: event.seq, change: { ...event.payload } };
+        delete state.continuedPast;
         break;
     }
   }
@@ -181,6 +219,11 @@ interface BuiltFactory {
    * the build's digest is not the task's; absent, the build is taken to match the files.
    */
   fresh?: (() => Promise<string>) | undefined;
+  /**
+   * Whether the task has only closing work left under the files with this digest, and the runtime
+   * has them to go on with. Absent: a changed factory always stops the task.
+   */
+  closing?: (digest: string) => Promise<boolean>;
 }
 
 /**
@@ -200,18 +243,42 @@ export class StaleBuildError extends Error {
 }
 
 /**
+ * Logs that the task goes on under its own files (`from`) although the factory's are others now
+ * (`to`), because only closing work is left. Once per `to`: a run that continues after a crash
+ * adds none.
+ */
+export function recordContinued(
+  store: Store,
+  taskId: string,
+  factory: string,
+  { from, to }: Omit<PendingChange, "reason">,
+): void {
+  store.transaction(() => {
+    if (factoryState(store, taskId).continuedPast === to) return;
+    const reason = `the files of factory ${factory} changed since the task started (digest ${shortDigest(from)}, now ${shortDigest(to)}); only closing work was left, so the task went on under the files it started with`;
+    store.append(
+      taskId,
+      [newEvent("factory.continued", { from, to, reason })],
+      { runId: rootRunId(taskId) },
+    );
+  });
+}
+
+/**
  * Before a run: compares the task's digest with the factory the run would use. When the build's
  * digest is not the task's, the files are read again first: if they are the task's, the build is
  * stale and the run stops with `StaleBuildError`, logging nothing; a task with no digest yet is
  * not recorded under a stale build either. Otherwise: records the digest of a task that has none,
- * returns when the digests agree, else logs `factory.changed` to the files' digest (unless the
- * last change logged already names it) and throws `FactoryChangedError`.
+ * returns when the digests agree. When they do not and only closing work is left, logs
+ * `factory.continued` and returns the task's digest: the caller goes on under those files. Else
+ * logs `factory.changed` to the files' digest (unless the last change logged already names it)
+ * and throws `FactoryChangedError`.
  */
 export async function checkFactoryDigest(
   store: Store,
   taskId: string,
   factory: BuiltFactory,
-): Promise<void> {
+): Promise<string | undefined> {
   let digest = factory.digest;
   if (
     factory.fresh !== undefined &&
@@ -223,6 +290,15 @@ export async function checkFactoryDigest(
       if (task === undefined || task === digest)
         throw new StaleBuildError(taskId, factory.name);
     }
+  }
+  const own = factoryState(store, taskId).digest;
+  if (
+    own !== undefined &&
+    own !== digest &&
+    (await factory.closing?.(own)) === true
+  ) {
+    recordContinued(store, taskId, factory.name, { from: own, to: digest });
+    return own;
   }
   const change = store.transaction(() => {
     const state = factoryState(store, taskId);
@@ -246,6 +322,7 @@ export async function checkFactoryDigest(
     return payload;
   });
   if (change !== undefined) throw new FactoryChangedError(taskId, change);
+  return undefined;
 }
 
 /** A change waiting for a person, as a hold of `ofs show` and the API. */

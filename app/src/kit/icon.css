@@ -9,6 +9,21 @@
   stroke-width: var(--ofs-size-icon-line);
 }
 
+.kit-icon[data-size="small"] {
+  width: var(--ofs-size-icon-small);
+  height: var(--ofs-size-icon-small);
+}
+
+.kit-icon[data-size="micro"] {
+  width: var(--ofs-size-icon-micro);
+  height: var(--ofs-size-icon-micro);
+}
+
+/* The line is in the icon's own grid, so a smaller icon has a thinner one, as the design has. */
+.kit-icon[data-fine="true"] {
+  stroke-width: var(--ofs-size-icon-line-fine);
+}
+
 .kit-tile {
   display: inline-flex;
   width: var(--ofs-size-tile);
@@ -20,31 +35,31 @@
 }
 
 .kit-tile[data-tint="1"] {
-  background: var(--ofs-tile-1-wash);
-  color: var(--ofs-tile-1);
+  background: var(--ofs-tile-teal-wash);
+  color: var(--ofs-tile-teal);
 }
 
 .kit-tile[data-tint="2"] {
-  background: var(--ofs-tile-2-wash);
-  color: var(--ofs-tile-2);
+  background: var(--ofs-tile-sand-wash);
+  color: var(--ofs-tile-sand);
 }
 
 .kit-tile[data-tint="3"] {
-  background: var(--ofs-tile-3-wash);
-  color: var(--ofs-tile-3);
+  background: var(--ofs-tile-plum-wash);
+  color: var(--ofs-tile-plum);
 }
 
 .kit-tile[data-tint="4"] {
-  background: var(--ofs-tile-4-wash);
-  color: var(--ofs-tile-4);
+  background: var(--ofs-tile-slate-wash);
+  color: var(--ofs-tile-slate);
 }
 
 .kit-tile[data-tint="5"] {
-  background: var(--ofs-tile-5-wash);
-  color: var(--ofs-tile-5);
+  background: var(--ofs-tile-blue-wash);
+  color: var(--ofs-tile-blue);
 }
 
 .kit-tile[data-tint="6"] {
-  background: var(--ofs-tile-6-wash);
-  color: var(--ofs-tile-6);
+  background: var(--ofs-tile-rose-wash);
+  color: var(--ofs-tile-rose);
 }

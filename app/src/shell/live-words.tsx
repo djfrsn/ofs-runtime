@@ -1,4 +1,4 @@
-/** Whether the page hears of changes, in words: the top bar's badge, and a line a page may have. */
+/** Whether the page hears of changes, in words: a line a page may have. */
 import { createContext, useContext } from "react";
 import type { LiveState } from "../data/live.ts";
 import { Fact, Facts } from "../kit/facts.tsx";
@@ -12,7 +12,7 @@ const clock = (at: Date) => `${two(at.getHours())}:${two(at.getMinutes())}`;
 const NO_TIME = "00:00";
 
 /** What is said in each state, with its mark. */
-export function liveWords(live: LiveState) {
+function liveWords(live: LiveState) {
   const since = live.kind === "paused" ? clock(live.since) : NO_TIME;
   return {
     live: { state: "ok", words: "Live · updated just now" },
@@ -21,13 +21,21 @@ export function liveWords(live: LiveState) {
   } as const;
 }
 
-const LiveContext = createContext<LiveState>({ kind: "never" });
+/** Undefined while a page that was just opened still connects. */
+const LiveContext = createContext<LiveState | undefined>(undefined);
 
 export const LiveProvider = LiveContext.Provider;
 
-/** The badge's words in a page. The badge announces them, so this does not. */
+/** Whether the page is live, as a line in a page. */
 export function LiveFact() {
   const live = useContext(LiveContext);
+  // Its line is there before the page has heard, so nothing moves when it does.
+  if (live === undefined)
+    return (
+      <Facts look="note">
+        <Fact label={"\u00a0"} />
+      </Facts>
+    );
   const { state, words } = liveWords(live)[live.kind];
   return (
     <Facts look="note">

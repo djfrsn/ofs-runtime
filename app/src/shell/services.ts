@@ -22,6 +22,8 @@ export interface Services {
   readonly ask: Ask;
   readonly openStream: OpenStream;
   readonly openStorage: OpenStorage;
+  /** What the browser keeps until its tab is closed: which groups of the sidebar are closed. */
+  readonly openSession: OpenStorage;
   readonly addresses: Addresses;
   readonly now: () => Date;
   /** The views of plugins that attach to `page`. No plugin host gives any yet. */

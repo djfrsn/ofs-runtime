@@ -37,20 +37,23 @@ async function open(state: string, other: Partial<Services> = {}) {
 }
 
 const heading = () => screen.getByRole("heading", { level: 1 }).textContent;
-const top = () => screen.getByRole("banner").textContent;
-const item = (name: RegExp) =>
-  within(screen.getByRole("navigation", { name: "Pages" })).getByRole("link", {
-    name,
-  });
+/** The pages of a factory, as the sidebar lists them. */
+const pages = (factory = "storefront") =>
+  within(screen.getByRole("navigation", { name: factory }));
+const item = (name: RegExp, factory?: string) =>
+  pages(factory).getByRole("link", { name });
+const head = (name: RegExp) =>
+  within(screen.getByRole("complementary", { name: "Sidebar" })).getByRole(
+    "button",
+    { name },
+  );
+/** What the top bar says of where the reader is. */
+const where = () =>
+  within(screen.getByRole("navigation", { name: "Where you are" }))
+    .getAllByRole("listitem")
+    .map((one) => one.textContent);
 const at = ({ services }: Pick<SeededServer, "services">) =>
   services.addresses.current();
-/** The words of a place that holds several, of which one is seen. */
-const seen = (place: Element | null) =>
-  place?.querySelector(".kit-swap > :not([aria-hidden=true])")?.textContent;
-const rail = () =>
-  screen
-    .getByRole("complementary", { name: "Sidebar" })
-    .getAttribute("data-rail");
 const toasts = () => [...document.querySelectorAll(".kit-toast")];
 const gate = (id: string, name: string): OpenGate => ({
   id: `g-${id}`,
@@ -76,60 +79,50 @@ test("a state that does not exist is said so", () => {
   expect(heading()).toContain("There is no state “none”");
 });
 
-test("the navigation draws each item with its label, address and count, a plugin's too", async () => {
-  await open("plugin-page");
-  const links = within(
-    screen.getByRole("navigation", { name: "Pages" }),
-  ).getAllByRole("link");
-  const shop = "/storefront-00000001";
-  expect(
-    links.map((link) => [link.textContent, link.getAttribute("href")]),
-  ).toEqual([
-    ["Dashboard", `${shop}/dashboard`],
-    ["Inbox2 open gates", `${shop}/inbox`],
-    ["Tasks", `${shop}/tasks`],
-    ["Blueprint", `${shop}/blueprint`],
-    ["Metrics", `${shop}/metrics`],
-    ["Benchmarks", `${shop}/benchmarks`],
-    ["Improvement1 proposal to answer", `${shop}/improvement`],
-    ["Settings", `${shop}/settings`],
-    ["Quality", `${shop}/views/example.qa/quality`],
-  ]);
-  expect(item(/Quality/).getAttribute("aria-current")).toBe("page");
-  expect(heading()).toBe("Quality");
-});
-
 test.each([
-  ["actor", "Acting as release-desk"],
-  ["no-actor", ""],
-])("the foot of the sidebar in the state %s says %j", async (state, words) => {
-  await open(state);
-  expect(document.querySelector(".shell-actor")?.textContent).toBe(words);
-});
-
-test("a count over 99 is 99+", async () => {
-  await open("counts-over-99");
-  expect(item(/Inbox/).textContent).toBe("Inbox99+ open gates");
-});
-
-test.each([
-  ["runner-alive", "Runner alive · 2 of 4 slots"],
-  ["runner-not-alive", "Runner not alive · 2 of 4 slots"],
+  ["runner-alive", "Runner online"],
+  ["runner-not-alive", "Runner offline"],
   ["loading", "Runner loading"],
   ["unavailable", "Runner unavailable"],
 ])("the top bar in the state %s says %j", async (state, words) => {
   await open(state);
   await pass(3000);
-  expect(seen(screen.getByRole("button", { name: /^Runner/ }))).toBe(words);
+  expect(screen.getByRole("button", { name: /^Runner/ }).textContent).toBe(
+    words,
+  );
 });
 
 test.each([
-  ["live", "Live · updated just now"],
+  ["live", ""],
   ["paused", "Paused since 10:42 · retrying"],
   ["never-connected", "Never connected · retrying"],
-])("the live badge in the state %s says %j", async (state, words) => {
-  await open(state);
-  expect(seen(document.querySelector(".shell-live"))).toBe(words);
+])(
+  "while the page is not live the top bar says so: %s, %j",
+  async (state, words) => {
+    await open(state);
+    // A page that was just opened may still connect: it says nothing of it yet.
+    if (state === "never-connected")
+      expect(document.querySelector(".shell-live")?.textContent).toBe("");
+    await pass(3000);
+    expect(document.querySelector(".shell-live")?.textContent).toBe(words);
+  },
+);
+
+test("the top bar says where the reader is: the factory and the page, or the page alone", async () => {
+  await open("live");
+  expect(where()).toEqual(["storefront", "Tasks"]);
+  fireEvent.click(screen.getByRole("link", { name: "Dashboard" }));
+  expect(where()).toEqual(["Dashboard"]);
+  expect(document.title).toBe("Dashboard · ofs control room");
+  expect(
+    screen
+      .getByRole("link", { name: "Dashboard" })
+      .getAttribute("aria-current"),
+  ).toBe("page");
+  // At the Dashboard the reader is in no factory: no page of one is marked.
+  expect(document.querySelectorAll(".shell-pages [aria-current]")).toHaveLength(
+    0,
+  );
 });
 
 test("where a person starts the runner is a command to copy", async () => {
@@ -139,95 +132,20 @@ test("where a person starts the runner is a command to copy", async () => {
   expect(screen.getByText("ofs start").tagName).toBe("CODE");
 });
 
-test("the switcher lists the factories, and choosing one keeps the page", async () => {
-  const opened = await open("live");
-  fireEvent.click(screen.getByRole("button", { name: /3 factories/ }));
-  await pass();
-  const choices = screen.getAllByRole("menuitemradio");
-  expect(choices.map((choice) => choice.textContent)).toEqual([
-    "storefront2 open gates",
-    "docs-site",
-    "release-train",
-  ]);
-  fireEvent.click(screen.getByRole("menuitemradio", { name: /docs-site/ }));
-  await pass();
-  expect(at(opened)).toBe("/docs-site-00000002/inbox");
-  expect(top()).toContain("docs-site");
-  expect(item(/Inbox/).textContent).toBe("Inbox0 open gates");
-});
-
 test("a link goes inside the page, unless a key asks for another window", async () => {
   const opened = await open("live");
-  fireEvent.click(item(/Tasks/));
-  expect(heading()).toBe("Tasks");
-  expect(document.title).toBe("Tasks · storefront · ofs control room");
+  fireEvent.click(item(/Blueprint/));
+  expect(heading()).toBe("Blueprint");
+  expect(document.title).toBe("Blueprint · storefront · ofs control room");
   const left = fireEvent.click(item(/Metrics/), { metaKey: true });
   expect(left).toBe(true);
-  expect(at(opened)).toBe("/storefront-00000001/tasks");
-});
-
-test("/ opens the search, which goes to a page or a factory", async () => {
-  const opened = await open("live");
-  fireEvent.keyDown(document.body, { key: "/" });
-  await pass();
-  fireEvent.click(screen.getByRole("option", { name: "release-train" }));
-  await pass();
-  expect(at(opened)).toBe("/release-train-00000003/inbox");
-  fireEvent.click(screen.getByRole("button", { name: /^Search/ }));
-  await pass();
-  fireEvent.click(screen.getByRole("option", { name: "Blueprint" }));
-  await pass();
-  expect(heading()).toBe("Blueprint");
-});
-
-test("the choice of the rail is kept, and a narrow window has a rail without a choice", async () => {
-  const { services, unmount } = await open("live");
-  expect(rail()).toBe("false");
-  fireEvent.click(screen.getByRole("button", { name: "Collapse the sidebar" }));
-  expect(rail()).toBe("true");
-  unmount();
-  const again = render(<Shell services={services} />);
-  expect(rail()).toBe("true");
-  fireEvent.click(screen.getByRole("button", { name: "Expand the sidebar" }));
-  again.unmount();
-  window.innerWidth = 900;
-  render(<Shell services={services} />);
-  expect(rail()).toBe("true");
-  fireEvent.click(screen.getByRole("button", { name: "Expand the sidebar" }));
-  expect(rail()).toBe("false");
-  expect(services.openStorage().getItem("ofs-app-rail")).toBe("false");
-});
-
-/** The labels of the rows with the mark that something waits there. */
-const marked = () =>
-  [...document.querySelectorAll(".kit-nav-row:has(.kit-nav-mark)")].map(
-    (row) => row.querySelector(".kit-nav-label")?.textContent,
+  expect(at(opened)).toBe("/storefront-00000001/blueprint");
+  fireEvent.click(head(/^docs-site/));
+  fireEvent.click(item(/Metrics/, "docs-site"));
+  expect(at(opened)).toBe("/docs-site-00000002/metrics");
+  expect(item(/Metrics/, "docs-site").getAttribute("aria-current")).toBe(
+    "page",
   );
-
-test("the rail marks the icon of an item with a count above zero, and the full sidebar none", async () => {
-  const { openGates } = await open("counts-0");
-  fireEvent.click(screen.getByRole("button", { name: "Collapse the sidebar" }));
-  expect(marked()).toEqual([]);
-  act(() => openGates(1));
-  await pass();
-  expect(marked()).toEqual(["Inbox"]);
-  fireEvent.click(screen.getByRole("button", { name: "Expand the sidebar" }));
-  expect(marked()).toEqual([]);
-  cleanup();
-  await open("rail");
-  expect(marked()).toEqual(["Inbox", "Improvement"]);
-});
-
-test("a browser that keeps nothing still collapses the sidebar", async () => {
-  await open("live", {
-    openStorage: () => {
-      throw new Error("storage is blocked");
-    },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Collapse the sidebar" }));
-  expect(
-    screen.getByRole("button", { name: "Expand the sidebar" }),
-  ).toBeTruthy();
 });
 
 test("a gate that opens raises the count and is one toast that names its task; several are one with their count", async () => {
@@ -235,7 +153,8 @@ test("a gate that opens raises the count and is one toast that names its task; s
   expect(toasts()).toHaveLength(0);
   act(() => openGates(1));
   await pass();
-  expect(item(/Inbox/).textContent).toBe("Inbox3 open gates");
+  expect(item(/Tasks/).textContent).toBe("Tasks3 tasks wait for you");
+  expect(head(/^storefront/).textContent).toBe("storefront3 waiting");
   expect(toasts()).toHaveLength(1);
   expect(toasts()[0]?.textContent).toContain("A gate is open: checkout-limits");
   expect(
@@ -245,7 +164,7 @@ test("a gate that opens raises the count and is one toast that names its task; s
   expect(toasts()).toHaveLength(0);
   act(() => openGates(3));
   await pass();
-  expect(item(/Inbox/).textContent).toBe("Inbox6 open gates");
+  expect(item(/Tasks/).textContent).toBe("Tasks6 tasks wait for you");
   expect(toasts()).toHaveLength(1);
   expect(toasts()[0]?.textContent).toContain("3 gates opened");
 });
@@ -358,7 +277,7 @@ test("an address of no factory is not found, and leads on to one there is", asyn
   render(server && <Shell services={server.services} />);
   await pass();
   expect(heading()).toBe("Not found");
-  expect(screen.getByRole("navigation", { name: "Pages" })).toBeTruthy();
+  expect(screen.getByRole("navigation", { name: "storefront" })).toBeTruthy();
   fireEvent.click(screen.getByRole("link", { name: "Open the dashboard" }));
   expect(heading()).toBe("Dashboard");
 });

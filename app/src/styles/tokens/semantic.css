@@ -31,6 +31,8 @@
     var(--ofs-violet-60),
     var(--ofs-violet-950)
   );
+  /* The tile with the first letter of the person's name. */
+  --ofs-surface-avatar: light-dark(var(--ofs-blue-640), var(--ofs-blue-400));
   --ofs-tooltip: light-dark(var(--ofs-grey-970), var(--ofs-night-950));
   /* Not in the design's data: what dims the page behind a dialog, drawn at --ofs-backdrop-opacity. */
   --ofs-backdrop: light-dark(var(--ofs-grey-1000), var(--ofs-grey-1000));
@@ -43,10 +45,9 @@
   --ofs-ink-500: light-dark(var(--ofs-grey-700), var(--ofs-night-700));
   --ofs-ink-400: light-dark(var(--ofs-grey-620), var(--ofs-night-620));
   --ofs-ink-300: light-dark(var(--ofs-grey-600), var(--ofs-night-600));
-  /* What is said in passing on a card or the window: lighter than 400, which also holds on a pressed row. */
-  --ofs-ink-note: light-dark(var(--ofs-grey-600), var(--ofs-night-620));
-  /* The small icon before such a line. */
-  --ofs-ink-hint: light-dark(var(--ofs-grey-500), var(--ofs-night-500));
+  /* What is said in passing, and the quiet words of the sidebar. Too light on a pressed row. */
+  --ofs-ink-quiet: light-dark(var(--ofs-grey-600), var(--ofs-night-600));
+  --ofs-ink-chevron: light-dark(var(--ofs-grey-550), var(--ofs-night-500));
   --ofs-ink-disabled: light-dark(var(--ofs-grey-400), var(--ofs-night-200));
   --ofs-ink-inverse: light-dark(var(--ofs-grey-0), var(--ofs-night-0));
 
@@ -80,7 +81,7 @@
   --ofs-status-ok-ring: light-dark(var(--ofs-green-100), var(--ofs-green-940));
   --ofs-status-fail: light-dark(var(--ofs-red-600), var(--ofs-red-400));
   /* The cross at the start of a row, which has no background of its own. */
-  --ofs-status-fail-mark: light-dark(var(--ofs-red-550), var(--ofs-red-400));
+  --ofs-status-fail-mark: light-dark(var(--ofs-red-540), var(--ofs-red-400));
   --ofs-status-fail-bg: light-dark(var(--ofs-red-50), var(--ofs-red-950));
   /* The word of that state on its background. */
   --ofs-status-fail-ink: light-dark(var(--ofs-red-650), var(--ofs-red-400));
@@ -102,7 +103,7 @@
   );
   --ofs-status-held-ink: light-dark(var(--ofs-slate-650), var(--ofs-slate-300));
   /* Something of the machine to put right before work can go on. */
-  --ofs-status-fix: light-dark(var(--ofs-orange-700), var(--ofs-orange-400));
+  --ofs-status-fix: light-dark(var(--ofs-orange-750), var(--ofs-orange-400));
   --ofs-status-fix-bg: light-dark(var(--ofs-orange-50), var(--ofs-orange-950));
 
   /*
@@ -114,20 +115,13 @@
     var(--ofs-orange-900),
     var(--ofs-orange-400)
   );
-  --ofs-banner-fix-mark: light-dark(
-    var(--ofs-orange-650),
-    var(--ofs-orange-400)
-  );
   --ofs-banner-fail-bg: light-dark(var(--ofs-red-40), var(--ofs-red-950));
   --ofs-banner-fail-ink: light-dark(var(--ofs-red-800), var(--ofs-red-400));
-  --ofs-banner-fail-mark: light-dark(var(--ofs-red-580), var(--ofs-red-400));
   --ofs-banner-fail-link: light-dark(var(--ofs-blue-610), var(--ofs-blue-400));
 
   /* The small squares before the counts of a thing by state, where a state's own colour is not the one. */
   --ofs-count-line: light-dark(var(--ofs-grey-400), var(--ofs-night-200));
-  --ofs-count-blocked: light-dark(var(--ofs-orange-650), var(--ofs-orange-400));
   --ofs-count-held: light-dark(var(--ofs-slate-400), var(--ofs-slate-600));
-  --ofs-count-fail: light-dark(var(--ofs-red-580), var(--ofs-red-400));
 
   /* A hue per kind of stage, and the tile behind its icon. Decorative. */
   --ofs-stage-triage: light-dark(var(--ofs-orange-550), var(--ofs-orange-420));
@@ -152,43 +146,59 @@
   );
   --ofs-stage-neutral: light-dark(var(--ofs-grey-930), var(--ofs-night-950));
 
-  /* The tile before a thing's name: six tints, to tell one thing from the next. Decorative. */
-  --ofs-tile-1: light-dark(var(--ofs-tint-teal-600), var(--ofs-tint-teal-200));
-  --ofs-tile-1-wash: light-dark(
-    var(--ofs-tint-teal-50),
-    var(--ofs-tint-teal-950)
+  /* The tile of a factory: a figure on a ground of its hue. Decorative. */
+  --ofs-tile-teal: light-dark(
+    var(--ofs-tile-teal-600),
+    var(--ofs-tile-teal-300)
   );
-  --ofs-tile-2: light-dark(var(--ofs-tint-sand-600), var(--ofs-tint-sand-200));
-  --ofs-tile-2-wash: light-dark(
-    var(--ofs-tint-sand-50),
-    var(--ofs-tint-sand-950)
+  --ofs-tile-teal-wash: light-dark(
+    var(--ofs-tile-teal-100),
+    var(--ofs-tile-teal-900)
   );
-  --ofs-tile-3: light-dark(
-    var(--ofs-tint-purple-600),
-    var(--ofs-tint-purple-200)
+  --ofs-tile-sand: light-dark(
+    var(--ofs-tile-sand-600),
+    var(--ofs-tile-sand-300)
   );
-  --ofs-tile-3-wash: light-dark(
-    var(--ofs-tint-purple-50),
-    var(--ofs-tint-purple-950)
+  --ofs-tile-sand-wash: light-dark(
+    var(--ofs-tile-sand-100),
+    var(--ofs-tile-sand-900)
   );
-  --ofs-tile-4: light-dark(var(--ofs-tint-blue-600), var(--ofs-tint-blue-200));
-  --ofs-tile-4-wash: light-dark(
-    var(--ofs-tint-blue-50),
-    var(--ofs-tint-blue-950)
+  --ofs-tile-plum: light-dark(
+    var(--ofs-tile-plum-600),
+    var(--ofs-tile-plum-300)
   );
-  --ofs-tile-5: light-dark(
-    var(--ofs-tint-green-600),
-    var(--ofs-tint-green-200)
+  --ofs-tile-plum-wash: light-dark(
+    var(--ofs-tile-plum-100),
+    var(--ofs-tile-plum-900)
   );
-  --ofs-tile-5-wash: light-dark(
-    var(--ofs-tint-green-50),
-    var(--ofs-tint-green-950)
+  --ofs-tile-slate: light-dark(
+    var(--ofs-tile-slate-600),
+    var(--ofs-tile-slate-300)
   );
-  --ofs-tile-6: light-dark(var(--ofs-tint-rose-600), var(--ofs-tint-rose-200));
-  --ofs-tile-6-wash: light-dark(
-    var(--ofs-tint-rose-50),
-    var(--ofs-tint-rose-950)
+  --ofs-tile-slate-wash: light-dark(
+    var(--ofs-tile-slate-100),
+    var(--ofs-tile-slate-900)
   );
+  --ofs-tile-blue: light-dark(
+    var(--ofs-tile-blue-600),
+    var(--ofs-tile-blue-300)
+  );
+  --ofs-tile-blue-wash: light-dark(
+    var(--ofs-tile-blue-100),
+    var(--ofs-tile-blue-900)
+  );
+  --ofs-tile-rose: light-dark(
+    var(--ofs-tile-rose-600),
+    var(--ofs-tile-rose-300)
+  );
+  --ofs-tile-rose-wash: light-dark(
+    var(--ofs-tile-rose-100),
+    var(--ofs-tile-rose-900)
+  );
+
+  /* The marks of the sidebar: a factory this machine cannot run, and one whose files have errors. */
+  --ofs-mark-blocked: light-dark(var(--ofs-orange-700), var(--ofs-orange-430));
+  --ofs-mark-error: light-dark(var(--ofs-red-550), var(--ofs-red-420));
 
   /* Chart series, also told apart by shape; the heat ramp, with a number in each cell. */
   --ofs-chart-purple: light-dark(var(--ofs-violet-500), var(--ofs-violet-420));
@@ -343,6 +353,61 @@
   --ofs-text-overline:
     var(--ofs-text-overline-weight) var(--ofs-text-overline-size) /
     var(--ofs-text-overline-line) var(--ofs-font-sans);
+
+  /*
+   * The sidebar's own lines, each as high as the design's board has it: a label over a list, a
+   * factory's name and the pages of a factory that is not viewed, the branch under a name, a note
+   * at the end of a row, and a count. A name is heavier while its group is open.
+   */
+  --ofs-text-nav-label-size: 0.6875rem; /* 11px */
+  --ofs-text-nav-label-line: 1.2727;
+  --ofs-text-nav-label-weight: 600;
+  --ofs-text-nav-label-tracking: 0.44px;
+  --ofs-text-nav-label:
+    var(--ofs-text-nav-label-weight) var(--ofs-text-nav-label-size) /
+    var(--ofs-text-nav-label-line) var(--ofs-font-sans);
+
+  --ofs-text-nav-group-size: 0.84375rem; /* 13.5px */
+  --ofs-text-nav-group-line: 1.1852;
+  --ofs-text-nav-group-weight: 500;
+  --ofs-text-nav-group-weight-open: 600;
+  --ofs-text-nav-group-weight-plain: 400;
+  --ofs-text-nav-group-tracking: normal;
+  --ofs-text-nav-group:
+    var(--ofs-text-nav-group-weight) var(--ofs-text-nav-group-size) /
+    var(--ofs-text-nav-group-line) var(--ofs-font-sans);
+
+  --ofs-text-nav-branch-size: 0.78125rem; /* 12.5px */
+  --ofs-text-nav-branch-line: 1.2;
+  --ofs-text-nav-branch-weight: 400;
+  --ofs-text-nav-branch-tracking: normal;
+  --ofs-text-nav-branch:
+    var(--ofs-text-nav-branch-weight) var(--ofs-text-nav-branch-size) /
+    var(--ofs-text-nav-branch-line) var(--ofs-font-sans);
+
+  --ofs-text-nav-note-size: 0.71875rem; /* 11.5px */
+  --ofs-text-nav-note-line: 1.2174;
+  --ofs-text-nav-note-weight: 400;
+  --ofs-text-nav-note-tracking: normal;
+  --ofs-text-nav-note:
+    var(--ofs-text-nav-note-weight) var(--ofs-text-nav-note-size) /
+    var(--ofs-text-nav-note-line) var(--ofs-font-sans);
+
+  --ofs-text-nav-count-size: 0.75rem; /* 12px */
+  --ofs-text-nav-count-line: 1.25;
+  --ofs-text-nav-count-weight: 500;
+  --ofs-text-nav-count-tracking: normal;
+  --ofs-text-nav-count:
+    var(--ofs-text-nav-count-weight) var(--ofs-text-nav-count-size) /
+    var(--ofs-text-nav-count-line) var(--ofs-font-sans);
+
+  --ofs-text-nav-name-size: 0.8125rem; /* 13px */
+  --ofs-text-nav-name-line: 1.2308;
+  --ofs-text-nav-name-weight: 400;
+  --ofs-text-nav-name-tracking: normal;
+  --ofs-text-nav-name:
+    var(--ofs-text-nav-name-weight) var(--ofs-text-nav-name-size) /
+    var(--ofs-text-nav-name-line) var(--ofs-font-sans);
 
   --ofs-text-mono-title-size: 0.9375rem; /* 15px */
   --ofs-text-mono-title-line: 1.4;

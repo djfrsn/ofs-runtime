@@ -49,6 +49,20 @@ async function axeFinds(page: Page): Promise<string[]> {
   );
 }
 
+/** A promise that is kept when a test says so. */
+function gateOf() {
+  const kept: (() => void)[] = [];
+  const promise = new Promise<void>((keep) => {
+    kept.push(keep);
+  });
+  return {
+    promise,
+    resolve: () => {
+      for (const keep of kept) keep();
+    },
+  };
+}
+
 type Box = Record<"x" | "y" | "width" | "height", number>;
 
 const boxesOf = (page: Page, selector: string) =>
@@ -211,7 +225,7 @@ describe("choosing", () => {
         );
       expect(
         await cursors(
-          ".kit-diagram-node, .kit-diagram-card, .kit-diagram-line[data-fixed=false] .kit-diagram-reach, .kit-diagram-round:not(:disabled), details > .kit-fold-row, button.kit-pick, .kit-inspector-close",
+          ".kit-diagram-node, .kit-diagram-card, .kit-diagram-line[data-fixed=false] .kit-diagram-reach, .kit-diagram-round:not(:disabled), details > .kit-fold-row, button.kit-pick, .kit-inspector-close, .kit-inspector [role=tab], .kit-inspector .kit-button",
         ),
       ).toEqual(["pointer"]);
       expect(
@@ -302,10 +316,7 @@ describe("over the fixture home", () => {
   });
 
   it("the counts and marks that arrive after the drawing move no box, no line and no part of the panel", async () => {
-    let release = () => {};
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    const held = gateOf();
     await on(
       `/${factory("storefront")}/blueprint`,
       async (page) => {
@@ -322,7 +333,7 @@ describe("over the fixture home", () => {
             "[...document.querySelectorAll('.kit-diagram-count')].map((e) => e.textContent).join('')",
           );
         expect(await counts()).toBe("");
-        release();
+        held.resolve();
         await expect.poll(counts).toMatch(/visit/);
         await settled(page);
         expect(await all()).toEqual(was);
@@ -333,7 +344,7 @@ describe("over the fixture home", () => {
       {
         before: async (page) => {
           await page.route("**/api/factory/*/live", async (route) => {
-            await held;
+            await held.promise;
             await route.continue();
           });
         },
