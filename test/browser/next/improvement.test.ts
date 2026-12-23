@@ -302,6 +302,17 @@ describe("the boards' sizes, in a window 1440 wide", () => {
     });
   });
 
+  it("what is not built says so in a tooltip: the schedule and the benchmarks' cost", async () => {
+    await on(stateAt("to-review"), async (page) => {
+      await page.getByText("Schedule: not built yet").hover();
+      await page.getByRole("tooltip", { name: "Not built yet" }).waitFor();
+      await page.mouse.move(0, 0);
+      await page.getByRole("tooltip").waitFor({ state: "detached" });
+      await page.locator(".kit-amount-off").focus();
+      await page.getByRole("tooltip", { name: "Not built yet" }).waitFor();
+    });
+  });
+
   it("a proposal: the way back, the title, its two lines, and the answer beside", async () => {
     await on(stateAt("proposal-open"), async (page) => {
       await page.setViewportSize({ width: 1440, height: 1100 });
@@ -325,6 +336,27 @@ describe("the boards' sizes, in a window 1440 wide", () => {
       expect(Math.round(state.y - title.y - title.height)).toBe(8);
       expect(Math.round(made.y - state.y - state.height)).toBe(8);
       expect(Math.round(made.height)).toBe(24);
+      // The state has a round dot of 6 in the colour of its mark, not of its word.
+      const dot = page.locator(".kit-page-head .kit-pill-dot");
+      expect(
+        await dot.evaluate((node) => {
+          const { width, height, borderRadius, backgroundColor } =
+            getComputedStyle(node);
+          const mark =
+            getComputedStyle(node).getPropertyValue("--ofs-status-warn");
+          const probe = document.createElement("i");
+          probe.style.color = mark;
+          node.append(probe);
+          const wanted = getComputedStyle(probe).color;
+          probe.remove();
+          return [
+            width,
+            height,
+            borderRadius !== "0px",
+            backgroundColor === wanted,
+          ];
+        }),
+      ).toEqual(["6px", "6px", true, true]);
       // The answer: three choices of one width, 30 high, on a track of 38.
       const track = await firstOf(find('.kit-tabs[data-look="segments"]'));
       const tabs = await find('.kit-tabs[data-look="segments"] .kit-tab');
