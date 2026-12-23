@@ -722,7 +722,8 @@ runner started: 2 factories, up to 2 tasks at a time
 
 ### `ofs stop [--now]`
 
-Asks the runner of this `$OFS_HOME` (`ofs start`, also one the MCP server started) to
+Asks the runner of this `$OFS_HOME` (`ofs start`, also one the MCP server or the control room's
+page started) to
 stop, and returns when that process has exited. The process starts no new step, lets each running
 step end and commit (an agent's turn, a check, a command stage), and exits; every task goes on from
 there at the next start, and no turn is paid for twice. A turn can take long, and the command waits
@@ -1541,7 +1542,9 @@ starts the next queued task. The task stays `cancelled`: the stopped work is not
 
 When the factory declares `x-ofs.finally` steps, its files are the ones the task ran under, and
 no process is running the task, **this
-command runs them**, so it can take as long as the steps do. Each one is printed as it runs:
+command runs them**, so it can take as long as the steps do. A cancel given from the control room
+([`ui.md`](ui.md#acting-from-the-page-ofs-ui---next-ofs-start---serve)) is the same act: there the
+control room's server runs them. Each one is printed as it runs:
 
 ```console
 $ ofs cancel t-k3m9qa --reason "superseded"
@@ -1846,7 +1849,9 @@ it was uninstalled without `--purge`, still has records in this factory. `--task
 task; with both, a record has to match both.
 
 Each record is one line: its time, the plugin's id, the task's id, the kind, the status, the text
-and, when it has one, the link. In a terminal the text is cut to what the width leaves it, but never
+and, when it has one, the link. A [view](plugins.md#what-a-plugin-may-answer) a plugin supplied is a
+line too: its time, the plugin's id, the task's id or `-`, then `view <id> on a <attach>` and its
+title. In a terminal the text is cut to what the width leaves it, but never
 to less than 20 cells (a wide character takes two); the link is not cut. When the output is not a terminal nothing is cut.
 Text, kind and link are the plugin's words: white space in the text becomes single spaces, and every
 other control or format character is shown as `�`, so none reaches the terminal.
@@ -2136,6 +2141,28 @@ arrived.
 Every answer, cancel, retry, resolution and accept is in the event log with `by`, `channel`
 (`cli`) and `interactive` (whether it came from an interactive terminal).
 
+## The policy of a gate: `ofs autonomy`
+
+A gate may have a policy that says which changes need no person (`x-ofs.autonomy`,
+[`autonomy.md`](autonomy.md)). It is recorded, and the gate opens as before. Both commands take
+`--factory F` (default: the factory of the current directory), and exit 1 with a message when no
+gate of the factory has a policy.
+
+### `ofs autonomy replay [<task> ...] [--judge] [--factory F] [--json]`
+
+Prints, for each gate with a policy that a past task opened, what the policy **as it is now** would
+say and which rule decides. The tasks are named by id or ticket key; without any, every task of
+the factory. Without `--judge` no model is asked and nothing is written to a log, and a gate that
+`require` and `never` leave to the judge is `undecided`. With `--judge` the judge is asked again for
+tasks that have ended, which costs model turns; they are recorded in the task's log as judge turns.
+
+### `ofs autonomy record [--factory F] [--json]`
+
+Prints, for each gate with a policy, how its assessments compare with what a person answered at an
+interactive terminal: how many are labelled, the agreement, the misses (`no-person` where the
+person asked for changes) and their rate, whether the thresholds are met, and how many assessments
+are void because the policy was edited since.
+
 ## Writing to a running task
 
 ### `ofs say <task> [--to <worker>] <words> [--json]`
@@ -2168,3 +2195,103 @@ have. Every refusal exits with 2 and logs nothing.
 `ofs show <task>` prints the thread of each conversation a person wrote into: the messages word for
 word, each with whether it was delivered, and one line per turn with the start of the agent's
 reply. `ofs show --json` has the same as `thread`, which a task without messages does not have.
+
+## How far a task runs: `ofs answer --to`
+
+`ofs answer <gate-id> [choice] --to <target>` says how far the task runs from this answer on:
+
+| Target | The task stops |
+| --- | --- |
+| `next` | after the next stage |
+| the name of a checkpoint of the factory (`x-ofs.checkpoints`) | after the checkpoint's stage, or at the next checkpoint it reaches when its route does not pass that one |
+| `pull-request` | after the stage that delivers the pull request; only in a factory that has one |
+
+```console
+$ ofs answer g-x7cw2p approve --to reviewed
+answered gate plan_ok (g-x7cw2p) of task t-k3m9qa in web-factory, runs to checkpoint reviewed
+```
+
+The gates on the way that the factory marks `x-ofs.preApprovable` are answered by this approval.
+The log and `get_task` say so, and `ofs show` does while the target stands; none of them shows such
+an answer as a person's. Every other gate still stops the task; answer it without `--to` and the task goes on towards the same target.
+
+Where the task stops, a gate named `run-to` opens. Answer it `continue` (with `--to` for a further
+target, without it to run to the next gate that opens), or `iterate --text "<your note>"` to run the
+stage again with your note and stop there again. While a target stands, `ofs show` has a `runs to:`
+line with the target, who gave it and at which gate, whether the task is stopped there, and the
+gates it answered.
+
+A target the factory does not have is an error that lists the ones it has. So is one that is no
+longer ahead: no way leads from here to it (or, for a checkpoint the task has not been at, to one
+listed after it), or the task has been there and the factory does not say that this answer leads
+back. The message says which, the gate stays open and nothing is recorded. `--to` does not go with
+`--as`: only a person says how far a task runs. All of the rules: [`execution.md`](execution.md#running-to-a-checkpoint).
+
+## The work pool
+
+Heavy commands of every factory, runner and shell on one home share the machine's **work pool**:
+a number of work units, one a core unless `limits.work.units` says otherwise
+([`config.md`](config.md), [`work-pool.md`](work-pool.md)). The runtime puts a stage's checks
+and a command stage's command through it by itself; `ofs exec` does the same for any command.
+
+### `ofs exec [--weight <n|all>] [--name <label>] -- <command…>`
+
+Runs a command when the pool has room for it. For a coding agent inside a turn (its test and
+build commands) and for a person in any shell.
+
+```sh
+ofs exec -- npx vitest run test/runtime/work-pool.test.ts
+ofs exec --weight all -- npm run check
+ofs exec -- "npm run build && npm test"     # one word with a blank in it is a shell line
+```
+
+- The command gets this terminal's input and output and `OFS_UNITS`, the units it was granted,
+  so a tool can be told how wide to run (`make -j$OFS_UNITS`). The exit code is the command's;
+  a command ended by a signal reports 128 plus the signal's number, as a shell does.
+- When it has to wait it prints one line to standard error
+  (`ofs exec: waiting for the machine's work pool (30 of 30 units in use: check checkpoint of t-k3m9qa, 10; …)`)
+  and one when the wait is over (`ofs exec: waited 42 s, running now`). Nothing is printed for a
+  command that starts at once.
+- `--weight` is the units the command takes: a whole number, `all` for the whole pool, or `0`
+  to run without the pool. Left out it is 1. After three runs of at least two seconds the pool
+  charges the same command what it measured (its processor time over its wall time) when that
+  is more, unless `limits.work.weights` is `declared`; `all` is always kept. The same command means the same
+  words, with every path written as one: `npx vitest run a.test.ts b.test.ts` and
+  `npx vitest run c.test.ts` are one command, `npx vitest run` is another.
+- `SIGINT`, `SIGTERM` and `SIGHUP` are handed on to the command and everything it started.
+  Cancelled while it waits, it leaves the pool and exits with 128 plus the signal's number. A
+  process that is killed outright loses its place to the next one that looks.
+- The command runs in a process group of its own: it can print to the terminal and read what is
+  piped to it, and it cannot read the keyboard.
+- Under a command that already holds units (a check that calls `ofs exec`; `OFS_UNITS` is set),
+  the command runs at once and is not counted again.
+- It finds the task it runs for from the folder it is in (a task's workspace), and reads no
+  machine config. On Windows there are no signals to hand on and no processor time is measured,
+  so weights there stay as given.
+
+### `ofs pool [--history] [--json]`
+
+Shows the pool: its size and why it is that, who holds units and since when, and who waits.
+
+```text
+work pool: 21 of 30 units in use
+  size 30: fixed (limits.work.units, or one unit a core); weights: learned from what commands measure
+holding:
+  10  check checkpoint  t-k3m9qa  for 41 s  pid 40211
+  10  check check  t-w92jtv  for 12 s  pid 40211
+   1  npx vitest run test/exec/gates.test.ts  t-d235sm  for 3.2 s  pid 41876
+waiting:
+  10  check checkpoint  t-hwgb62  since 8.0 s  pid 40211
+```
+
+`--history` adds what the pool measured, one entry for each command it has seen (at most 200,
+the last 20 runs of each, nothing older than 14 days): the runs, and the medians of wall time,
+processor time of the command's whole process tree and wait, the units it is charged once three
+runs are in, and the last exit code. `--json` prints the same record
+(`PoolStatus`, `src/runtime/work-status.ts`); the control room reads it from `GET /api/pool`.
+On Windows no processor time is measured: the first lines say
+`weights: as declared (processor time is not measured on Windows)`, the record has
+`cpuMeasured: false`, and each measured command reads `processor not measured`.
+It reads and changes nothing. A task that waits for the pool also says so in its `waiting`
+field (`ofs show`, `ofs tasks`):
+`waiting: for 10 work units to run check checkpoint (30 of 30 in use)`.

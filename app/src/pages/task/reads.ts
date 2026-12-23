@@ -15,6 +15,8 @@ const Cost = z.object({
   reported: z.number(),
   estimated: z.number(),
   notReported: z.number(),
+  inputTokens: z.number().nullable().optional().catch(undefined),
+  outputTokens: z.number().nullable().optional().catch(undefined),
 });
 
 /** How a task was started; a kind this page does not know is read as none. */
@@ -100,7 +102,14 @@ const Visit = z.object({
   model: z.string().optional(),
   reviewer: z.object({ adapter: z.string(), model: z.string() }).optional(),
   reviewSkipped: z.string().optional(),
-  checks: z.array(z.object({ name: z.string(), passed: z.boolean() })),
+  checks: z.array(
+    z.object({
+      name: z.string(),
+      passed: z.boolean(),
+      runs: z.number().optional().catch(undefined),
+      failedBefore: z.boolean().optional().catch(undefined),
+    }),
+  ),
   cost: Cost,
   turns: z.number(),
   // A server that says them another way is read as one that does not say them.
@@ -114,6 +123,27 @@ const Hold = z.object({
   from: z.string().optional(),
   to: z.string().optional(),
 });
+
+/** A document attached to the task: the newest version of its name. */
+const Document = z.object({
+  name: z.string(),
+  title: z.string(),
+  kind: z.string(),
+  size: z.number(),
+  version: z.number(),
+  by: z
+    .object({
+      kind: z.string(),
+      stage: z.string().optional(),
+      visit: z.number().optional(),
+    })
+    .optional()
+    .catch(undefined),
+  at: z.string(),
+  actor: Actor.optional(),
+});
+
+export type DocumentData = z.infer<typeof Document>;
 
 const Task = z.object({
   factory: z.object({ id: z.string(), name: z.string() }),
@@ -134,6 +164,8 @@ const Task = z.object({
   createdAt: z.string(),
   statusSince: z.string().optional(),
   retryDueAt: z.string().optional(),
+  /** Of a task that waits to run again: what its command says it waits for. */
+  waiting: z.string().optional(),
   finishedAt: z.string().optional(),
   cost: Cost,
   holds: z.array(Hold).optional(),
@@ -180,6 +212,7 @@ const Task = z.object({
   delivery: z
     .object({ url: z.string(), number: z.number(), draft: z.boolean() })
     .optional(),
+  documents: z.array(Document).optional().catch(undefined),
   runtimeAlive: z.boolean(),
 });
 

@@ -49,6 +49,11 @@ export function GateCard(props: {
   );
 }
 
+/** The form of a gate where its card is not: the same parts, at the same distances. */
+export const GateForm = (props: { readonly children: ReactNode }) => (
+  <div className="ofs-gate-body">{props.children}</div>
+);
+
 /** What the gate asks, or another short text of it under a small label. */
 export const GateText = (props: {
   readonly label: string;
@@ -108,7 +113,7 @@ export function AnswerCards(props: {
   const { label, beside, choices, value, onChange } = props;
   const name = useId();
   return (
-    <fieldset className="ofs-answers">
+    <fieldset className="ofs-answer-cards">
       <legend>
         {label}
         {beside}
@@ -153,12 +158,24 @@ export const AnswerRefused = (props: {
   readonly reason: string;
   readonly command?: string | undefined;
 }) => (
+  <ActRefused
+    label={`The answer to ${props.gate} was not recorded`}
+    title="The answer was not recorded"
+    reason={props.reason}
+    command={props.command}
+  />
+);
+
+/** Any act the server did not take: what was not done, its reason, and the command for it. */
+export const ActRefused = (props: {
+  /** Its name among the notices of the page. */
+  readonly label: string;
+  readonly title: string;
+  readonly reason: string;
+  readonly command?: string | undefined;
+}) => (
   <div className="ofs-answer-refused" role="alert">
-    <Notice
-      tone="fail"
-      label={`The answer to ${props.gate} was not recorded`}
-      title="The answer was not recorded"
-    >
+    <Notice tone="fail" label={props.label} title={props.title}>
       {props.reason}
     </Notice>
     {props.command !== undefined && (

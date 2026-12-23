@@ -162,6 +162,43 @@ export const CANNOT_RUN = withCards([
   madeUpCard("docs-site", 1, { thingsToFix: 1 }),
 ]);
 
+const lacking = (name: string, at: number, roles: string[]) => ({
+  factory: { id: madeUpId(name, at), name },
+  diagnostics: [],
+  readiness: {
+    canRun: false,
+    unmappedRoles: roles.map((role) => ({ role, workers: ["writer"] })),
+    missingAdapters: [],
+    missingCheckouts: [
+      { repository: `example-org/${name}`, reason: "unmapped" },
+    ],
+    other: [],
+  },
+});
+
+/** What each of the two factories lacks, and a control room a person started. */
+export const WHAT_THEY_LACK = new Map<string, object>([
+  [
+    `/api/factory/${madeUpId("storefront", 0)}`,
+    lacking("storefront", 0, ["editor"]),
+  ],
+  [`/api/factory/${madeUpId("docs-site", 1)}`, lacking("docs-site", 1, [])],
+  [
+    "/api/session",
+    {
+      acts: { kind: "person", name: "sam" },
+      start: { may: true },
+      token: "made-up",
+    },
+  ],
+]);
+
+/** What the server says of a folder that is no clone. */
+export const NOT_A_CHECKOUT = {
+  error: "~/code/elsewhere is not a git work tree",
+  command: "ofs checkout example-org/docs-site '~/code/elsewhere'",
+};
+
 /** The server does not say whether a factory can run whose files do not validate. */
 const { thingsToFix: _, ...BROKEN } = madeUpCard("storefront", 0, {
   fileErrors: 2,

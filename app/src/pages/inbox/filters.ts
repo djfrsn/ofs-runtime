@@ -26,6 +26,8 @@ export interface Filters {
   /** `manual`, or `by:<automation>`; empty for anyone. */
   readonly started: string;
   readonly range: Range;
+  /** The id of the gate whose form is shown in its card; empty for none. It narrows nothing. */
+  readonly answer: string;
 }
 
 /** What waits comes first; the history reaches as far back as the design's list does. */
@@ -35,6 +37,7 @@ export const NO_FILTERS: Filters = {
   by: "",
   started: "",
   range: "90",
+  answer: "",
 };
 
 const STARTED = /^(?:manual|by:.+)$/;
@@ -51,6 +54,7 @@ export function readFilters(search: string): Filters {
     by: one(BYS, "by") ?? "",
     started: STARTED.test(started) ? started : "",
     range: one(RANGES, "range") ?? NO_FILTERS.range,
+    answer: query.get("answer") ?? "",
   };
 }
 
@@ -62,6 +66,7 @@ export function filtersSearch(filters: Filters): string {
   if (filters.by !== "") query.set("by", filters.by);
   if (filters.started !== "") query.set("started", filters.started);
   if (filters.range !== NO_FILTERS.range) query.set("range", filters.range);
+  if (filters.answer !== "") query.set("answer", filters.answer);
   const text = query.toString();
   return text === "" ? "" : `?${text}`;
 }

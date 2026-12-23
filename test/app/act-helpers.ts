@@ -3,7 +3,7 @@
  * server over it started in a chosen environment, and requests as the page sends them.
  */
 import { request } from "node:http";
-import { afterEach, expect } from "vitest";
+import { expect } from "vitest";
 import {
   ACT_TOKEN_HEADER,
   ANSWER_PATH,
@@ -25,6 +25,7 @@ import { logOf } from "../review/helpers.js";
 import {
   cli,
   fakeDrivers,
+  closeBeforeRemoval,
   gateIdFrom,
   personEnv,
   taskIdFrom,
@@ -89,6 +90,8 @@ export interface Room {
   post(body: string, headers: Record<string, string>): Promise<Sent>;
   /** An answer as the page sends it: its origin, the session's token, JSON. */
   answer(body: unknown, token?: string): Promise<Sent>;
+  /** Any act as the page sends it, to the route at `path`. */
+  act(path: string, body: unknown, token?: string): Promise<Sent>;
   session(): Promise<Session>;
 }
 
@@ -97,11 +100,6 @@ export interface Sent {
   headers: Record<string, string | string[] | undefined>;
   body: string;
 }
-
-const closing: (() => Promise<void>)[] = [];
-afterEach(async () => {
-  for (const close of closing.splice(0)) await close();
-});
 
 export function send(
   port: number,
@@ -143,7 +141,8 @@ export async function room(
     webRoot: PAGE_ROOT,
     ...options,
   });
-  closing.push(async () => {
+  // The server holds the stores it read open until it closes: it closes before any home goes.
+  closeBeforeRemoval(async () => {
     await server.close();
     read.close();
   });
@@ -161,18 +160,28 @@ export async function room(
     Session.parse(JSON.parse((await get(SESSION_PATH)).body));
   const post: Room["post"] = (body, headers) =>
     pathless(send(port, "POST", ANSWER_PATH, headers, body));
+  const act: Room["act"] = async (path, body, token) =>
+    pathless(
+      send(
+        port,
+        "POST",
+        path,
+        {
+          Origin: origin,
+          "Content-Type": "application/json",
+          [ACT_TOKEN_HEADER]: token ?? (await session()).token ?? "",
+        },
+        JSON.stringify(body),
+      ),
+    );
   return {
     port,
     origin,
     get,
     post,
     session,
-    answer: async (body, token) =>
-      post(JSON.stringify(body), {
-        Origin: origin,
-        "Content-Type": "application/json",
-        [ACT_TOKEN_HEADER]: token ?? (await session()).token ?? "",
-      }),
+    act,
+    answer: (body, token) => act(ANSWER_PATH, body, token),
   };
 }
 

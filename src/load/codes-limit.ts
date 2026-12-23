@@ -34,7 +34,7 @@ export const LIMIT_CODES = {
     by: "code",
     severity: "error",
     summary:
-      "A gate named `visit-limit`: that name belongs to the gate the runtime opens at a stage's visit limit, and an edge condition could not tell the two apart.",
+      "A gate named `visit-limit` or `run-to`: those names belong to the gates the runtime opens at a stage's visit limit and where a task has run as far as an answer said, and an edge condition could not tell the two apart.",
     postExpansion: true,
   },
 } as const satisfies Record<string, CodeInfo>;

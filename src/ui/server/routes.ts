@@ -14,11 +14,18 @@ import { routes as inboxRoutes } from "./api/inbox.js";
 import { routes as factoryRoutes } from "./api/factory.js";
 import { routes as numbersRoutes } from "./api/numbers.js";
 import { routes as measureRoutes } from "./api/measure.js";
+import { routes as spendRoutes } from "./api/spend.js";
 import { routes as improveRoutes } from "./api/improve.js";
 import { routes as frameRoutes } from "./api/frame.js";
 import { routes as doctorRoutes } from "./api/doctor.js";
 import { routes as closedGateRoutes } from "./api/closed-gates.js";
+import { routes as evidenceRoutes } from "./api/evidence.js";
+import { routes as courseRoutes } from "./api/course.js";
+import { routes as visitRoutes } from "./api/visit.js";
+import { routes as contributionRoutes } from "./api/contributions.js";
 import { routes as automationsRoutes } from "./api/automations.js";
+import { routes as poolRoutes } from "./api/pool.js";
+import { routes as runnerRoutes } from "./api/runner.js";
 
 interface RouteRequest {
   ctx: UiContext;
@@ -54,11 +61,18 @@ const ROUTES: readonly Route[] = [
   ...factoryRoutes,
   ...numbersRoutes,
   ...measureRoutes,
+  ...spendRoutes,
   ...improveRoutes,
   ...frameRoutes,
   ...doctorRoutes,
   ...closedGateRoutes,
+  ...evidenceRoutes,
+  ...courseRoutes,
+  ...visitRoutes,
+  ...contributionRoutes,
   ...automationsRoutes,
+  ...poolRoutes,
+  ...runnerRoutes,
 ];
 
 export function matchRoute(

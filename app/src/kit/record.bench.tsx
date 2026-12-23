@@ -3,6 +3,7 @@ import {
   useHeld,
   type BenchSection,
 } from "../workbench/bench.tsx";
+import { Button } from "./button.tsx";
 import { Chip, StatusPill } from "./pill.tsx";
 import {
   FactCode,
@@ -70,6 +71,18 @@ const RECORD_STATES: readonly BenchState[] = [
           </>
         }
         facts="Started by sam in a terminal · 18m ago"
+      />
+    ),
+  },
+  {
+    name: "head, with an act",
+    draw: () => (
+      <RecordHead
+        back={{ text: "Tasks", to: TASKS }}
+        title="search-index"
+        marks={<Chip text="Manual" />}
+        facts="Started by sam in a terminal · 18m ago"
+        act={<Button look="ghost">Cancel task</Button>}
       />
     ),
   },

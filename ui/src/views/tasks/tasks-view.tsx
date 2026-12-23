@@ -74,6 +74,7 @@ function useFilters(route: Route) {
   const [filters, setFilters] = useState(() => readFilters(route.query));
   const [text, setText] = useState(filters.q);
   const current = useRef(filters);
+  const typing = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const change = useCallback((next: Filters) => {
     current.current = next;
@@ -85,6 +86,8 @@ function useFilters(route: Route) {
     () =>
       onAddressChange((now) => {
         if (now.view !== "tasks") return;
+        // Text typed before this address must not be written over it.
+        clearTimeout(typing.current);
         const next = readFilters(now.query);
         current.current = next;
         setFilters(next);
@@ -98,6 +101,7 @@ function useFilters(route: Route) {
       const now = current.current;
       if (now.q !== text.trim()) change({ ...now, q: text.trim() });
     }, TYPING_MS);
+    typing.current = timer;
     return () => clearTimeout(timer);
   }, [text, change]);
 

@@ -8,6 +8,7 @@ import type { CommandEnvRule } from "../exec/command-env.js";
 import type { Executor, ExecutorOptions, StepInfo } from "../exec/executor.js";
 import type { FactorySourceRecord } from "../exec/factory-source-types.js";
 import type { Store } from "../exec/store.js";
+import type { WorkGate } from "../exec/work.js";
 import type { MachineRoles } from "../exec/task-roles.js";
 import type { Identities } from "../identity/tokens.js";
 import type {
@@ -31,8 +32,12 @@ export interface FactoryRuntimeOptions {
   roles?: () => MachineRoles;
   /** The machine's rule for the environment of check and `openIf` commands (docs/config.md). */
   commands: CommandEnvRule;
+  /** The machine's work pool, where checks and command stages wait for their units. */
+  work?: WorkGate;
   /** This machine's named GitHub identities, for a delivering stage's `x-ofs.deliver.as`. */
   identities?: Identities;
+  /** The machine's `defaultHarness`, which the judge of a gate's policy runs on (docs/autonomy.md). */
+  defaultHarnessType: string;
   /** Digest of the factory as its files resolve, before this machine's roles (decision 256). */
   digest: string;
   /** The digest of the factory's files as they are now, read again (decision 260). */
@@ -116,10 +121,12 @@ export class FactoryRuntime {
       leaseTtlMs: options.leaseTtlMs,
       cancelPollMs: options.cancelPollMs,
       commands: options.commands,
+      defaultHarnessType: options.defaultHarnessType,
       onStep: (info) => {
         for (const listener of this.listeners) listener(info);
       },
     };
+    if (options.work !== undefined) executorOptions.work = options.work;
     if (options.env !== undefined) executorOptions.env = options.env;
     if (options.review !== undefined) executorOptions.review = options.review;
     if (options.roles !== undefined) executorOptions.roles = options.roles;

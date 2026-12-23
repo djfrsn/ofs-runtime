@@ -104,10 +104,11 @@ const expected = (at: Home) =>
 
 /** What it said, in the order of the log: by the published id, which ends in the private one. */
 function said(at: Home, sources: readonly string[]) {
-  const records = readRecords(at.factory.id, { plugin: ID }, at.env);
+  const observed = readRecords(at.factory.id, { plugin: ID }, at.env).flatMap(
+    ({ record }) => (record.record === "observation" ? [record] : []),
+  );
   return sources.map(
-    (id) =>
-      records.find(({ record }) => record.id.endsWith(`/${id}`))?.record.text,
+    (id) => observed.find((record) => record.id.endsWith(`/${id}`))?.text,
   );
 }
 

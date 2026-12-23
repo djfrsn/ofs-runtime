@@ -1,0 +1,106 @@
+/**
+ * The acceptance criteria of a task on its page: the card of the Evidence view, and the lines of
+ * what happened that open to the same card in place (where the task began with criteria, where a
+ * stage proposed them, and at each gate whose answer approved or changed them).
+ */
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import {
+  CriteriaCard,
+  CriteriaOpener,
+  CriterionRow,
+} from "../../kit/criteria.tsx";
+import { Link } from "../../kit/link.tsx";
+import { criteriaMoments, criteriaView } from "./criteria-view.ts";
+import { useServices } from "../../shell/services.ts";
+import { type EvidenceData, evidenceQuery } from "./evidence-reads.ts";
+import { taskPlaceAddress } from "./place.ts";
+import type { TaskData } from "./reads.ts";
+import type { Entry, Source } from "./rows.ts";
+
+/** The card. With `task` each list ends in the way to the Evidence view. */
+export function Criteria(props: {
+  readonly evidence: EvidenceData;
+  readonly now: string;
+  /** The task whose Evidence view a link at the end of the head's line leads to. */
+  readonly task?: TaskData | undefined;
+  readonly level?: 2 | 3 | 4 | undefined;
+}) {
+  const { evidence, now, task } = props;
+  const view = criteriaView(evidence, now);
+  return (
+    <CriteriaCard
+      tally={view.tally}
+      tone={view.tone}
+      source={view.source}
+      none={view.none}
+      level={props.level}
+    >
+      {view.rows.map((row, at) => (
+        <CriterionRow
+          key={`${row.id}/${row.mark}/${row.text}`}
+          id={row.id}
+          text={row.text}
+          mark={row.mark}
+          under={row.under.length === 0 ? undefined : row.under.join(" · ")}
+          flag={row.flag}
+          end={
+            task !== undefined && at === 0 ? (
+              <Link
+                text="Evidence"
+                small
+                to={{
+                  kind: "inside",
+                  path: taskPlaceAddress(task.factory.id, task.id, {
+                    view: "evidence",
+                  }),
+                }}
+              />
+            ) : undefined
+          }
+        />
+      ))}
+    </CriteriaCard>
+  );
+}
+
+/** One line for each moment the criteria came or changed, at that moment's time. */
+export const criteriaRows =
+  (evidence: EvidenceData | null): Source =>
+  (task) =>
+    evidence === null
+      ? []
+      : criteriaMoments(evidence, task.createdAt).map((moment) => ({
+          at: moment.at,
+          entries: [
+            {
+              kind: "criteria",
+              id: `criteria/${moment.id}`,
+              text: moment.text,
+            } as const,
+          ],
+        }));
+
+/** The line of what happened, and under it the card once it is opened. */
+export function CriteriaEntry(props: {
+  readonly entry: Extract<Entry, { kind: "criteria" }>;
+  readonly task: TaskData;
+  readonly now: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const { ask } = useServices();
+  const { factory, id } = props.task;
+  // Read before the page was drawn, and kept: the line is there because this was answered.
+  const { data: evidence } = useQuery(evidenceQuery(ask, factory.id, id));
+  if (evidence === null || evidence === undefined) return null;
+  return (
+    <CriteriaOpener text={props.entry.text} open={open} onOpenChange={setOpen}>
+      <Criteria
+        evidence={evidence}
+        now={props.now}
+        task={props.task}
+        level={2}
+      />
+    </CriteriaOpener>
+  );
+}

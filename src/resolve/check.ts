@@ -9,10 +9,12 @@ import type {
   Scope,
   Stage,
 } from "../model/types.js";
+import { checkAutonomySettings } from "../autonomy/check.js";
 import { diag } from "../load/codes.js";
 import { isString, pointer } from "../load/json.js";
 import { checkTurnSettings } from "../load/turn-settings.js";
 import { checkStageChecks, checkVisitLimits } from "../load/xofs.js";
+import { checkCheckpoints } from "../load/xofs-checkpoints.js";
 import { checkDelivery } from "../load/xofs-deliver.js";
 import { checkEdgeConditions } from "../load/xofs-edge.js";
 import { checkGates } from "../load/xofs-edge-gate.js";
@@ -466,6 +468,7 @@ export function checkEffective(effective: EffectiveFactory): Diagnostic[] {
     ...checkStageReferences(effective),
     ...checkStageChecks(effective),
     ...checkVisitLimits(effective),
+    ...checkCheckpoints(effective),
     ...checkEdgeConditions(effective),
     ...checkDelivery(effective),
     ...checkRunEnvStages(effective),
@@ -473,5 +476,6 @@ export function checkEffective(effective: EffectiveFactory): Diagnostic[] {
     ...checkProofSettings(effective),
     ...checkProposalSettings(effective),
     ...checkTurnSettings(effective),
+    ...checkAutonomySettings(effective),
   ];
 }

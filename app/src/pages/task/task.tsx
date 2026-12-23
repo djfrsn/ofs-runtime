@@ -7,6 +7,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { Command } from "../../kit/command.tsx";
+import { HeadCancel } from "./act.tsx";
 import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
 import { Composer } from "../../kit/gate-card.tsx";
 import { ClosedGateLine } from "../../kit/gate-lines.tsx";
@@ -25,7 +26,6 @@ import {
   Strip,
 } from "../../kit/record.tsx";
 import {
-  AttemptLine,
   EventLine,
   GateLine,
   SettledLine,
@@ -33,15 +33,11 @@ import {
   StageList,
   StageRow,
   StageStrip,
-  StageWorkers,
-  StartingCard,
-  StartingLine,
-  WorkedFor,
-  WorkerLine,
 } from "../../kit/stage-list.tsx";
 import { Tabs } from "../../kit/tabs.tsx";
 import { Text } from "../../kit/text.tsx";
 import { pageAddress } from "../../shell/address.ts";
+import { StartRunner } from "../../shell/runner-acts.tsx";
 import { useServices } from "../../shell/services.ts";
 import type { PageProps } from "../registry.ts";
 import {
@@ -50,10 +46,13 @@ import {
   closedHow,
   useClosedGates,
 } from "./closed-gates.tsx";
-import { START_COMMAND } from "./commands.ts";
+import { CourseBody, courseRows } from "./course.tsx";
+import { CriteriaEntry, criteriaRows } from "./criteria.tsx";
+import { type CourseData, courseQuery, NO_COURSE } from "./depth-reads.ts";
+import { type EvidenceData, evidenceQuery } from "./evidence-reads.ts";
 import { Hold, OpenGate } from "./gate.tsx";
 import { Over } from "./over.tsx";
-import { firstStage, isStarting, notStarted } from "./path.ts";
+import { isStarting, notStarted } from "./path.ts";
 import {
   type BlueprintData,
   blueprintQuery,
@@ -72,7 +71,11 @@ import {
 import { Side } from "./side.tsx";
 import { DetailSlot, SummarySlot, taskViews } from "./slots.tsx";
 import { stageLook } from "./stage-look.ts";
-import { CommandButton, IN_TERMINAL, pillOf, StatePill } from "./state.tsx";
+import { Starting } from "./starting.tsx";
+import { Worked, Workers } from "./stage-open.tsx";
+import { pillOf, StatePill } from "./state.tsx";
+import { useViews } from "./views.tsx";
+import { VisitPage, useVisitCrumb } from "./visit.tsx";
 import { ago, durationText, knownAs, nameOf, startedByWords } from "./words.ts";
 
 function Row(props: {
@@ -83,7 +86,7 @@ function Row(props: {
   const { entry, task, now } = props;
   switch (entry.kind) {
     case "worked":
-      return <WorkedFor text={entry.text} />;
+      return <Worked entry={entry} task={task} />;
     case "stage":
       return (
         <StageRow
@@ -94,22 +97,11 @@ function Row(props: {
         />
       );
     case "workers":
-      // The attempts say more than the one line of the worker, where there are any to show.
-      return (
-        <StageWorkers text={entry.text}>
-          {entry.attempts.length === 0
-            ? entry.workers.map((worker) => (
-                <WorkerLine key={worker.name} {...worker} />
-              ))
-            : entry.attempts.map(({ output, ...attempt }) => (
-                <AttemptLine
-                  key={attempt.attempt}
-                  {...attempt}
-                  output={output ? "Show output" : undefined}
-                />
-              ))}
-        </StageWorkers>
-      );
+      return <Workers entry={entry} task={task} />;
+    case "criteria":
+      return <CriteriaEntry entry={entry} task={task} now={now} />;
+    case "course":
+      return <CourseBody visit={entry.visit} task={task} now={now} />;
     case "resolved":
       return (
         <SettledLine
@@ -183,8 +175,20 @@ function contextOf(task: TaskData): string {
   return `${at}${pillOf(task).word.toLowerCase()}`;
 }
 
-/** The sources of what happened: the task's own log, then each plugin's observations. */
-const SOURCES: readonly Source[] = [visitRows, gateRows, observationRows([])];
+/**
+ * The sources of what happened: the task's own log, what its visits did beyond their one line
+ * (each right after its visit, as it has the visit's time), then each plugin's observations.
+ */
+const sourcesOf = (
+  course: CourseData,
+  evidence: EvidenceData | null,
+): readonly Source[] => [
+  visitRows,
+  courseRows(course),
+  criteriaRows(evidence),
+  gateRows,
+  observationRows([]),
+];
 
 /** How it began, after its state: by hand, or the automation that asked for it. */
 function StartedChip({ task }: { readonly task: TaskData }) {
@@ -197,42 +201,6 @@ function StartedChip({ task }: { readonly task: TaskData }) {
       text={startedBy.automation}
       detail={`Started by the poll trigger ${startedBy.automation} for ${startedBy.key}`}
     />
-  );
-}
-
-/** A task no stage of which has begun: where it starts, and the stages ahead of it. */
-function Starting(props: {
-  readonly task: TaskData;
-  readonly blueprint: BlueprintData | null;
-}) {
-  const { task, blueprint } = props;
-  const first = firstStage(blueprint);
-  const ahead = blueprint === null ? [] : notStarted(task, blueprint);
-  return (
-    <>
-      <StartingLine text="Starting task…" />
-      <StartingCard
-        title={
-          first === undefined ? (
-            "Starting"
-          ) : (
-            <>
-              Starting at <code>{first.name}</code>, the first stage of the{" "}
-              {task.factory.name} blueprint
-            </>
-          )
-        }
-        look={first === undefined ? undefined : stageLook(first.name)}
-        label="Path through the blueprint"
-        stages={ahead.map((name) => ({
-          name,
-          look: stageLook(name),
-          text: blueprint?.stages.find((stage) => stage.name === name)
-            ?.description,
-        }))}
-        foot="Runner: this machine · Queue position: starting now"
-      />
-    </>
   );
 }
 
@@ -267,23 +235,14 @@ function Reply({ task }: { readonly task: TaskData }) {
   );
 }
 
-/** The views of a task, as the design's row of tabs has them; what is not built is a tab that is off. */
-const NOT_BUILT_VIEWS = ["Evidence", "Documents"].map((label) => ({
-  value: label,
-  label,
-  content: null,
-  disabled: true,
-  hint: "Not built yet",
-}));
-
-const stay = () => {};
-
 function Happened(props: {
   readonly task: TaskData;
   readonly blueprint: BlueprintData | null;
+  readonly course: CourseData;
+  readonly evidence: EvidenceData | null;
   readonly now: string;
 }) {
-  const { task, blueprint, now } = props;
+  const { task, blueprint, course, evidence, now } = props;
   const starting = isStarting(task);
   const closed = useClosedGates(task);
   const entries = useMemo(
@@ -291,12 +250,12 @@ function Happened(props: {
       entriesOf(
         task,
         now,
-        [...SOURCES, closedGateRows(closed)],
+        [...sourcesOf(course, evidence), closedGateRows(closed)],
         blueprint === null || starting || task.status === "queued"
           ? []
           : notStarted(task, blueprint),
       ),
-    [task, blueprint, now, starting, closed],
+    [task, blueprint, course, evidence, now, starting, closed],
   );
   if (task.status === "queued" && entries.length === 0)
     return (
@@ -337,10 +296,13 @@ function startedWords(task: TaskData, now: string): string {
 function Whole(props: {
   readonly task: TaskData;
   readonly blueprint: BlueprintData | null;
+  readonly course: CourseData;
+  readonly evidence: EvidenceData | null;
   readonly now: string;
 }) {
-  const { task, blueprint, now } = props;
-  const views = taskViews();
+  const { task, blueprint, course, evidence, now } = props;
+  const views = taskViews(task);
+  const shown = useViews(task, evidence, now);
   const queued = task.status === "queued";
   const ended = task.status === "failed" || task.status === "cancelled";
   return (
@@ -350,15 +312,7 @@ function Whole(props: {
           label="The runner is offline"
           title="The local runner is offline."
           text="Queued tasks start as soon as it is back."
-          action={
-            <CommandButton
-              look="primary"
-              text="Start runner"
-              title="Start a runner"
-              about={IN_TERMINAL}
-              command={START_COMMAND}
-            />
-          }
+          action={<StartRunner look="primary" />}
         />
       )}
       <Record
@@ -392,12 +346,13 @@ function Whole(props: {
             </>
           }
           facts={startedWords(task, now)}
+          act={<HeadCancel task={task} />}
         />
         <SummarySlot views={views} />
         <Tabs
           label="Views of the task"
-          value="Timeline"
-          onChange={stay}
+          value={shown.value}
+          onChange={shown.onChange}
           items={[
             {
               value: "Timeline",
@@ -411,7 +366,13 @@ function Whole(props: {
                       more={tookWords(task)}
                     />
                   )}
-                  <Happened task={task} blueprint={blueprint} now={now} />
+                  <Happened
+                    task={task}
+                    blueprint={blueprint}
+                    course={course}
+                    evidence={evidence}
+                    now={now}
+                  />
                   {task.status === "completed" && (
                     <SideCard title="Summary">
                       <Text
@@ -424,7 +385,7 @@ function Whole(props: {
                 </RecordBody>
               ),
             },
-            ...NOT_BUILT_VIEWS,
+            ...shown.more,
           ]}
         />
         <Reply task={task} />
@@ -434,28 +395,50 @@ function Whole(props: {
 }
 
 /** After the factory in the top bar: the way back to the tasks, and the name of this one. */
-function useCrumbs({ factory, task: id = "" }: PageProps) {
+function useCrumbs(props: PageProps) {
+  const { factory, task: id = "" } = props;
   const { ask } = useServices();
   const { data } = useQuery(taskQuery(ask, factory, id));
+  const name = data?.task === undefined ? id : nameOf(data.task);
+  // A visit in depth is one step further, and the task's name is then the way back to the task.
+  const visit = useVisitCrumb(props, data?.task ?? undefined);
   return [
     { label: "Tasks", to: pageAddress(factory, "tasks") },
-    { label: data?.task === undefined ? id : nameOf(data.task) },
+    ...(visit === undefined
+      ? [{ label: name }]
+      : [{ label: name, to: visit.back }, { label: visit.label }]),
   ];
 }
 
 export { useCrumbs as crumbs };
 
-export function Page({ factory, task: id = "" }: PageProps) {
+/**
+ * What the page reads before it is drawn: all four, so that it is drawn once and nothing of it
+ * moves when the last arrives. The course and the evidence of a task that is there are always
+ * answered: a server without them is read as saying none.
+ */
+function useReads(factory: string, id: string) {
   const { ask } = useServices();
   const task = useQuery(taskQuery(ask, factory, id));
   const map = useQuery(blueprintQuery(ask, factory));
+  const course = useQuery(courseQuery(ask, factory, id));
+  const evidence = useQuery(evidenceQuery(ask, factory, id));
+  // Its read never fails: a server without the route is one that names no closed gate.
   const closed = useQuery(closedGatesQuery(ask, factory, id));
-  // All three, so that the page is drawn once and nothing of it moves when a later one arrives.
-  if (
+  const late = [course, evidence, closed].some(
+    (read) => read.data === undefined && !read.isError,
+  );
+  const waiting =
     task.data === undefined ||
     map.data === undefined ||
-    closed.data === undefined
-  ) {
+    (task.data !== null && late);
+  return { task, map, course, evidence, waiting };
+}
+
+export function Page(props: PageProps) {
+  const { factory, task: id = "" } = props;
+  const { task, map, course, evidence, waiting } = useReads(factory, id);
+  if (waiting) {
     if (task.isError)
       return (
         <Unavailable
@@ -470,7 +453,7 @@ export function Page({ factory, task: id = "" }: PageProps) {
       </Content>
     );
   }
-  if (task.data === null)
+  if (task.data === null || task.data === undefined)
     return (
       <Empty
         what={`There is no task ${id}.`}
@@ -491,7 +474,20 @@ export function Page({ factory, task: id = "" }: PageProps) {
           : { kind: "ready" }
       }
     >
-      <Whole task={task.data.task} blueprint={map.data} now={task.data.now} />
+      <VisitPage
+        place={props}
+        task={task.data.task}
+        blueprint={map.data ?? null}
+        now={task.data.now}
+      >
+        <Whole
+          task={task.data.task}
+          blueprint={map.data ?? null}
+          course={course.data ?? NO_COURSE}
+          evidence={evidence.data ?? null}
+          now={task.data.now}
+        />
+      </VisitPage>
     </Content>
   );
 }

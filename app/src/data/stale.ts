@@ -11,6 +11,8 @@ type LiveKind =
   | "gates"
   | "proposals"
   | "polls"
+  /** What plugins handed the host for a factory: their views, their records, how they stand. */
+  | "plugins"
   /** Which factories there are and what their files say: marked only with everything. */
   | "factories"
   | `task:${string}`

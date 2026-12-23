@@ -14,16 +14,11 @@ import { ImproveError } from "../../../improve/record-write.js";
 import { readConfig } from "../../../registry/config.js";
 import { dismissImprovement, HumanOnlyError } from "../../../runtime/human.js";
 import { openRuntime } from "../../../runtime/runtime.js";
-import { ActRefused } from "./answer.js";
-
-const word = (text: string) =>
-  /^[A-Za-z0-9_./:@=+-]+$/.test(text)
-    ? text
-    : `'${text.replaceAll("'", "'\\''")}'`;
+import { ActRefused, shell } from "./refused.js";
 
 /** `ofs improve dismiss` for this proposal, with the reason when there is one. */
 const dismissCommand = ({ factory, proposal, reason }: DismissBody) =>
-  [
+  shell([
     "ofs",
     "improve",
     "dismiss",
@@ -33,9 +28,7 @@ const dismissCommand = ({ factory, proposal, reason }: DismissBody) =>
       : ["--reason", reason.trim()]),
     "--factory",
     factory,
-  ]
-    .map(word)
-    .join(" ");
+  ]);
 
 /** The refusal the page is told, in the runtime's own sentence; anything else names no cause. */
 function refusalOf(error: unknown, command: string): ActRefused {

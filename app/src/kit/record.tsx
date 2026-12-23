@@ -2,10 +2,11 @@
  * The page of one record, as a task's: what stops it over both columns, then what happened beside
  * the facts about it. The third starting shape of a page (docs/design/language.md, "Layout").
  */
-import { type ReactNode, useId } from "react";
+import { type KeyboardEvent, type ReactNode, useId } from "react";
 import { addressOf, type Place } from "./place.ts";
 import "./record.css";
 import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
+import { moveAmongTabs } from "./roving.ts";
 import { Tooltip } from "./tooltip.tsx";
 
 /** `over` stands over both columns; `side` goes under `children` where the window is narrow. */
@@ -58,8 +59,10 @@ export function RecordHead(props: {
   readonly rename?: string;
   readonly marks?: ReactNode;
   readonly facts?: string;
+  /** A quiet act on the whole record, at the end of the line of its state. */
+  readonly act?: ReactNode;
 }) {
-  const { back, title, known, rename, marks, facts } = props;
+  const { back, title, known, rename, marks, facts, act } = props;
   return (
     <header className="ofs-record-page-head">
       <a className="ofs-record-page-back" href={addressOf(back.to)}>
@@ -74,6 +77,9 @@ export function RecordHead(props: {
         {marks}
         {facts !== undefined && (
           <span className="ofs-record-page-facts">{facts}</span>
+        )}
+        {act !== undefined && (
+          <span className="ofs-record-page-act">{act}</span>
         )}
       </div>
     </header>
@@ -195,7 +201,10 @@ interface SideTab {
   readonly content?: ReactNode;
 }
 
-/** The views of the facts card, one shown. A view that is not built yet is a tab that is off. */
+/**
+ * The views of the facts card, one shown. A view that is not built yet is a tab that is off. The
+ * arrow keys go from one to the next and show it at once, as in `StateTabs`.
+ */
 export function SideTabs(props: {
   readonly label: string;
   readonly tabs: readonly SideTab[];
@@ -205,10 +214,24 @@ export function SideTabs(props: {
   const { label, tabs, shown, onShow } = props;
   const base = useId();
   const open = tabs.find(({ id }) => id === shown);
+  // One stop for the keyboard: the tab that is shown, or the first when none is.
+  const stop = Math.max(
+    tabs.findIndex((tab) => tab.id === shown && tab.content !== undefined),
+    0,
+  );
+  const move = (event: KeyboardEvent<HTMLDivElement>) => {
+    const to = tabs[moveAmongTabs(event) ?? -1];
+    if (to?.content !== undefined) onShow(to.id);
+  };
   return (
     <>
-      <div className="ofs-side-tabs" role="tablist" aria-label={label}>
-        {tabs.map((tab) =>
+      <div
+        className="ofs-side-tabs"
+        role="tablist"
+        aria-label={label}
+        onKeyDown={move}
+      >
+        {tabs.map((tab, at) =>
           tab.content === undefined ? (
             <Tooltip key={tab.id} text="Not built yet">
               <button
@@ -217,6 +240,8 @@ export function SideTabs(props: {
                 className="ofs-side-tab"
                 aria-selected="false"
                 aria-disabled="true"
+                // Reached by the arrow keys from the tab that is shown.
+                tabIndex={at === stop ? 0 : -1}
               >
                 {tab.label}
               </button>
@@ -229,6 +254,7 @@ export function SideTabs(props: {
               id={`${base}-${tab.id}`}
               className="ofs-side-tab"
               aria-selected={tab.id === shown}
+              tabIndex={at === stop ? 0 : -1}
               aria-controls={`${base}-panel`}
               onClick={() => onShow(tab.id)}
             >

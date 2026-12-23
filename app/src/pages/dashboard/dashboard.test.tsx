@@ -16,6 +16,7 @@ import { madeUpCard, madeUpGate, madeUpOverview } from "../../data/made-up.ts";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { BENCH } from "./dashboard.bench.ts";
+import { RUNNER_STATES } from "./seed-runner.ts";
 import { FactoryCards } from "./factory-cards.tsx";
 import { dashboardQuery } from "./reads.ts";
 
@@ -71,6 +72,8 @@ test.each([
   ["one-factory", "Factories1 registered"],
   ["six-factories", "design-kit"],
   ["cannot-run", "Can't run on this machine yet · 2 things to fix"],
+  ["what-it-lacks", "No checkout of example-org/storefront"],
+  ["folder-refused", "Role editor isn't mapped to an agent on this machine"],
   ["files-do-not-validate", "Files don't validate · 2 errors"],
   ["cannot-be-shown", "its state was written by a newer version"],
   ["runner-not-running", "Runner not running"],
@@ -88,7 +91,7 @@ test.each([
 });
 
 test("no state of the workbench is missing from the test above", () => {
-  expect(BENCH.size).toBe(14);
+  expect(BENCH.size).toBe(16 + RUNNER_STATES.length);
 });
 
 test("the Inbox has each gate, failed and held task of every factory, newest first, each leading to its task", async () => {
@@ -348,19 +351,23 @@ test.each([
     await open(state);
     for (const words of [...line, "Live · updated just now"])
       expect(screen.getByRole("main").textContent).toContain(words);
-    const start = screen.queryByRole("button", { name: "How to start it" });
+    const start = screen.queryByRole("button", { name: "Start runner" });
     expect(start !== null).toBe(startable);
   },
 );
 
+test("Add a factory leads to the first-run pages", async () => {
+  await open("nothing-waiting");
+  const link = screen.getByRole("link", { name: "Add a factory" });
+  expect(link.getAttribute("href")).toBe("/setup");
+});
+
 const OPEN_CONFIG = '${EDITOR:-vi} "${OFS_HOME:-$HOME/.ofs}/config.yaml"';
-const REGISTER = "ofs register path/to/factory";
 
 test.each([
   ["nothing-waiting", "Change", "Parallel tasks", OPEN_CONFIG],
-  ["nothing-waiting", "Add a factory", "Add a factory", REGISTER],
   ["runner-not-running", "Change", "Parallel tasks", OPEN_CONFIG],
-  ["runner-not-running", "How to start it", "Start the runner", "ofs start"],
+  ["runner-not-running", "Start runner", "Start the runner", "ofs start"],
 ])(
   "in the state %s, behind %j is the command to copy",
   async (state, button, title, command) => {

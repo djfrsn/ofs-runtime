@@ -31,7 +31,7 @@ import type { UiContext } from "../context.js";
 import { HttpError } from "../http.js";
 import type { Route } from "../routes.js";
 
-function rangeParam(url: URL): RangeKind {
+export function rangeParam(url: URL): RangeKind {
   const raw = url.searchParams.get("range");
   if (raw === null || raw === "") return "7d";
   if (!isRangeKind(raw))
@@ -84,7 +84,7 @@ function finishedSpan(
 }
 
 /** The factory the numbers are scoped to, or null for every factory; 404 when it is not registered. */
-function factoryParam(ctx: UiContext, url: URL): string | null {
+export function factoryParam(ctx: UiContext, url: URL): string | null {
   // An empty `factory` means every factory, as an empty `range` means the default range.
   const factoryId =
     url.searchParams.get("factory") === ""
@@ -100,13 +100,13 @@ function factoryParam(ctx: UiContext, url: URL): string | null {
 }
 
 /** The workers the tasks of the scope ran on, by name, whatever the range and the filter. */
-function workersOf(tasks: readonly TaskNumbers[]): string[] {
+export function workersOf(tasks: readonly TaskNumbers[]): string[] {
   const names = new Set<string>();
   for (const { worker } of tasks) if (worker !== undefined) names.add(worker);
   return [...names].toSorted();
 }
 
-function rangeViewOf(
+export function rangeViewOf(
   kind: RangeKind,
   range: { from: number; to: number },
 ): NumbersResponse["range"] {

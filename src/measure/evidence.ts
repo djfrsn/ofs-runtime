@@ -6,6 +6,7 @@ import type {
   TextRef,
 } from "../exec/events.js";
 import { BlueprintIndex } from "../exec/graph.js";
+import { answerSource } from "../exec/run-to.js";
 import type { Store, TaskRecord } from "../exec/store.js";
 
 /**
@@ -152,7 +153,7 @@ function gateAnsweredLine(e: EventOf<"gate.answered">): string {
   ]
     .filter(Boolean)
     .join(", ");
-  return `- Gate \`${e.payload.gate}\` answered by ${e.payload.by} (${e.payload.channel}): ${answer}`;
+  return `- Gate \`${e.payload.gate}\` answered by ${answerSource(e.payload)} (${e.payload.channel}): ${answer}`;
 }
 
 /** The lines of an event of the target other than an agent turn; none for the events judges do not read. */

@@ -9,8 +9,10 @@ import type { GateRecord, Store } from "../exec/store.js";
 import { AGENT_SESSION_MARKER } from "../harness/env.js";
 import type { MachineConfig, RegisteredFactory } from "../registry/config.js";
 import {
+  acceptRuleFor,
   coveringRule,
   placeText,
+  type AcceptRule,
   type DelegateRule,
   type GatePlace,
 } from "../registry/delegates.js";
@@ -23,6 +25,27 @@ export interface DelegateMachine {
 
 /** A delegate's answer that is refused, with the one sentence that says why. Exit code 2. */
 export class DelegateError extends Error {}
+
+/**
+ * The entry that lets `delegate` accept a change of this factory's files, or what is missing for
+ * it, in words: the check of `ofs accept --as`, apart from the write.
+ */
+export function acceptEntryOf(
+  runtime: Pick<DelegateMachine, "config">,
+  factory: Pick<RegisteredFactory, "id" | "name">,
+  delegate: string,
+): AcceptRule | { missing: string } {
+  const mapping = runtime.config().delegates?.[delegate];
+  const rule = mapping && acceptRuleFor(mapping, factory);
+  if (rule !== undefined) return rule;
+  const name = JSON.stringify(delegate);
+  return {
+    missing:
+      mapping === undefined
+        ? `this machine declares no delegate ${name}`
+        : `delegate ${name} has no \`accept\` entry for factory ${factory.name}`,
+  };
+}
 
 /** Whether an environment variable is present and not empty. */
 const isSet = (value: string | undefined): boolean =>

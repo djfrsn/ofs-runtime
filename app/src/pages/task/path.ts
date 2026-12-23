@@ -40,7 +40,8 @@ function hereState(task: TaskData): PathState {
 
 /**
  * Every step of the blueprint in its order, nested scopes under their stage, each gate after the
- * stage it belongs to, between a start and an end. A stage the task visited is passed; the one it
+ * stage it belongs to, between a start and an end. A gate that has its stage's name is no row of
+ * its own: the same word twice says nothing, and the stage's row waits when that gate is open. A stage the task visited is passed; the one it
  * is at has the task's state; a scope it is inside of has it too when the task failed there.
  */
 export function pathOf(
@@ -75,7 +76,10 @@ export function pathOf(
 
   function stageState(name: string): PathState {
     const gateOpen = [...open].some((key) => key.startsWith(`${name}/`));
-    if (name === at) return gateOpen && here === "wait" ? "done" : here;
+    // The stage is done while its gate waits in a row of its own; a gate of its name has none.
+    const ownRow = !open.has(`${name}/${name}`);
+    if (name === at)
+      return gateOpen && here === "wait" && ownRow ? "done" : here;
     if (inside.has(name))
       return here === "fail" || here === "ahead" ? here : "done";
     return visited.has(name) || entered(name) ? "done" : "ahead";
@@ -89,6 +93,7 @@ export function pathOf(
       steps.push({ id: `stage/${name}`, name, depth, state: stageState(name) });
       if (stage?.kind === "scope") walk(name, depth + 1);
       for (const gate of stage?.gates ?? []) {
+        if (gate.name === name) continue;
         const key = `${name}/${gate.name}`;
         const state = open.has(key)
           ? "wait"

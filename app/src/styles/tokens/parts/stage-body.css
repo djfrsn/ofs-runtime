@@ -1,0 +1,43 @@
+/* Layer 3, for one part: what `kit/stage-body.css` alone uses. */
+:root {
+  /*
+   * What the runtime did in a stage, under its row: the row itself with its chip, the steps on
+   * their rule with a mark each, the notes after them, and the card of work that was sent back.
+   */
+  --ofs-pad-body-row: 7px 0;
+  --ofs-size-body-tile: 24px;
+  --ofs-pad-body-chip: 1px 6px;
+  --ofs-radius-body-chip: 5px;
+  --ofs-text-body-chip-size: 0.65625rem;
+  --ofs-text-body-chip-tracking: 0.02em;
+  --ofs-size-body-chip-icon: 11px;
+  --ofs-size-body-rule: 11px;
+  --ofs-pad-body-steps: 2px 0 6px 18px;
+  --ofs-pad-body-step: 6px 0;
+  --ofs-size-body-mark: 18px;
+  --ofs-size-body-mark-glyph: 12px;
+  --ofs-size-body-mark-line: 2.4px;
+  --ofs-size-body-rule-top: 24px;
+  --ofs-size-body-rule-end: -6px;
+  --ofs-size-body-rule-at: 8px;
+  --ofs-size-body-step-gap: 10px;
+  --ofs-size-body-live: 8px;
+  --ofs-pad-body-more: 6px 0 0;
+  --ofs-pad-body-runs: 4px 0 0;
+  --ofs-pad-body-note: 10px 12px;
+  --ofs-size-body-note-icon: 14px;
+  --ofs-size-body-note-gap: 14px;
+  --ofs-pad-body-back: 14px 16px;
+  --ofs-size-body-back-icon: 16px;
+  --ofs-size-body-back-line: 2px;
+  --ofs-pad-body-file: 3px 9px;
+  /* Its pill is higher than its words: the words stand where the design has them. */
+  --ofs-pad-body-aside: 2px 0 10px 29px;
+  --ofs-pad-body-aside-pill: 3px 10px;
+  --ofs-size-body-aside-icon: 12px;
+  --ofs-pad-body-log: 2px 0 4px 21px;
+  --ofs-pad-body-log-line: 4px 0;
+
+  /* A control lower than the hit size is given that size and drawn back by this, so its line keeps its height. */
+  --ofs-size-body-hit-lift: min(0px, calc((1lh - var(--ofs-size-hit)) / 2));
+}

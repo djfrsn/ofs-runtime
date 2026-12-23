@@ -134,6 +134,13 @@ blueprint:
           - name: checkpoint
             run: npm run checkpoint && npm run check
             timeoutSeconds: 1800
+            # Units of the machine's work pool (docs/work-pool.md), by the command's widest
+            # moment: ten test files at a time, each starting processes of its own. Three of
+            # these at once put 30 cores at load 80 to 100 (2026-12-23), about 30 busy processes
+            # each. The declared weight is only a floor (the pool charges more once it has
+            # measured more), so this is the smallest honest figure: 15 lets two run side by
+            # side on that machine, and three at once is what broke.
+            weight: 15
       to: review
 
     review:
@@ -174,6 +181,8 @@ blueprint:
               npm ci --no-audit --no-fund &&
               npm run check
             timeoutSeconds: 2700
+            # As the checkpoint above: two whole checks side by side on a 30-core machine.
+            weight: 15
         deliver:
           rework: implement
           # Before the check, main is merged into the task's branch, so the gate runs on what
@@ -270,6 +279,8 @@ blueprint:
           shell: sh
           command: node factory/land/queue.mjs
           timeoutSeconds: 240
+          # One call to the forge: it does not wait for the work pool behind a suite run.
+          weight: 0
           # Each run decides from the pull request on the forge: safe to run again after a stop.
           rerun: true
           env:
@@ -322,6 +333,8 @@ blueprint:
           shell: sh
           command: node factory/land/queue.mjs
           timeoutSeconds: 240
+          # One call to the forge: it does not wait for the work pool behind a suite run.
+          weight: 0
           rerun: true
           env:
             PULL_REQUEST: "{{outputs.deliver.pullRequest}}"

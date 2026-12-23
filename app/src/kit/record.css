@@ -124,6 +124,19 @@
   gap: var(--ofs-space-2);
 }
 
+/* The act on the whole record: at the end of the line, and under it where the line is full. */
+.ofs-record-page-act {
+  display: flex;
+  /* A button is taller than the line: it takes none of the head's height. */
+  margin: calc(var(--ofs-border-width) - var(--ofs-space-2)) 0
+    calc(var(--ofs-border-width) - var(--ofs-space-2)) auto;
+}
+
+/* The line of the state is as wide as the head, so its act stands at the head's end. */
+.ofs-record-page-marks:has(> .ofs-record-page-act) {
+  align-self: stretch;
+}
+
 /* The pills of a record: the design's, a little smaller in type and wider at their ends. */
 .ofs-record-page-marks > .kit-pill,
 .ofs-fact-row > dd > .kit-pill {

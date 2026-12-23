@@ -15,9 +15,13 @@ import type {
   OfsEvent,
   TaskCriterion,
 } from "./events.js";
+import type { Approval } from "./run-to-types.js";
 
 /** The `by` of a `gate.answered` event written by `ofs answer --as`. */
 export const DELEGATE_BY = "delegate";
+
+/** The `by` of a `gate.answered` that an earlier answer's target gave, and no person at that gate. */
+export const APPROVAL_BY = "approval";
 
 /**
  * `foreman-bot (delegate)` for a delegate's answer, and the plain `by` for anyone else. A record
@@ -25,9 +29,15 @@ export const DELEGATE_BY = "delegate";
  * and this function does not invent a name for one that was written without it.
  */
 export function answererText(by: string, delegate?: string): string {
+  if (by === APPROVAL_BY) return "an earlier approval";
   return delegate === undefined || delegate === ""
     ? by
     : `${delegate} (${DELEGATE_BY})`;
+}
+
+/** The answerer of a pre-approvable gate that an approval given at another gate answered. */
+export function approvalText(approval: Approval): string {
+  return `the approval at gate ${approval.gate} (${approval.gateId})`;
 }
 
 /** The actor of the last answer of a gate in its task's log; undefined when that names none. */

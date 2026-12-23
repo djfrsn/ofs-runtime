@@ -1,0 +1,90 @@
+/** One row of what happened to a task, of whichever source (`rows.ts`). */
+import type { ClosedGateData } from "./closed-gates.tsx";
+import type { StageEnd } from "../../kit/stage-list.tsx";
+import type { CoursePart } from "./course-fold.ts";
+import type { HoldData, OpenGateData, VisitData } from "./reads.ts";
+
+interface Worker {
+  readonly name: string;
+  readonly text: string;
+  readonly end: "done" | "fail" | "run";
+  /** The facts about it, where the line says what it did instead. */
+  readonly detail?: string | undefined;
+}
+
+/** One attempt of a visit, as its line says it. */
+export interface AttemptRow {
+  readonly attempt: number;
+  readonly end: "done" | "fail" | "run";
+  readonly words: string;
+  readonly took?: string | undefined;
+  readonly code?: string | undefined;
+  readonly detail?: string | undefined;
+  /** Its output is kept, and the way to it is not built yet. */
+  readonly output: boolean;
+}
+
+/** One row of the list. */
+export type Entry =
+  | {
+      readonly kind: "worked";
+      readonly id: string;
+      readonly text: string;
+      /** The visit it is of: its place among the task's visits, from 1. */
+      readonly n: number;
+    }
+  | {
+      readonly kind: "stage";
+      readonly id: string;
+      /** The visit it is of, from 1; a stage that has not begun has none. */
+      readonly n?: number;
+      readonly name: string;
+      readonly words: string;
+      readonly end: StageEnd;
+    }
+  /** A line that opens to the task's acceptance criteria, where they came or changed. */
+  | { readonly kind: "criteria"; readonly id: string; readonly text: string }
+  /** What a visit did beyond its one line (`course-fold.ts`). */
+  | { readonly kind: "course"; readonly id: string; readonly visit: CoursePart }
+  | {
+      readonly kind: "workers";
+      readonly id: string;
+      /** The visit they worked in: its place among the task's visits, from 1. */
+      readonly n: number;
+      readonly visit: VisitData;
+      readonly text: string;
+      readonly workers: readonly Worker[];
+      readonly attempts: readonly AttemptRow[];
+    }
+  | {
+      readonly kind: "resolved";
+      readonly id: string;
+      readonly by: string;
+      readonly when: string;
+      readonly note: string;
+      readonly commit?: string | undefined;
+    }
+  | {
+      readonly kind: "answered";
+      readonly id: string;
+      readonly name: string;
+      readonly answer: string;
+      readonly by: string;
+      readonly detail: string;
+    }
+  | { readonly kind: "gate"; readonly id: string; readonly gate: OpenGateData }
+  | { readonly kind: "hold"; readonly id: string; readonly hold: HoldData }
+  | {
+      readonly kind: "closed";
+      readonly id: string;
+      readonly gate: ClosedGateData;
+    }
+  | {
+      readonly kind: "event";
+      readonly id: string;
+      readonly icon: "cross" | "check" | "info" | "clock";
+      readonly text: string;
+      readonly fail?: boolean;
+      /** The plugin it is from, when it is not the control room's own. */
+      readonly from?: string;
+    };

@@ -1,4 +1,7 @@
 import { type BenchSection, type BenchState } from "../workbench/bench.tsx";
+import { Button } from "./button.tsx";
+import { TextArea } from "./field.tsx";
+import { AnswerCards, GateActions, GateForm } from "./gate-card.tsx";
 import { type OpenGate, OpenGates } from "./open-gates.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
 
@@ -49,6 +52,41 @@ const listOf = (gates: readonly OpenGate[]) => () => (
   />
 );
 
+/** A form as a page gives one: the answers, a note, and the button that sends them. */
+const form = () => (
+  <GateForm>
+    <AnswerCards
+      label="Your answer"
+      choices={[
+        { value: "approve", label: "approve" },
+        { value: "reject", label: "reject" },
+      ]}
+      value="approve"
+      onChange={() => undefined}
+    />
+    <TextArea
+      label="Note"
+      rows={2}
+      placeholder="For example: ship it behind a flag."
+    />
+    <GateActions>
+      <Button look="primary">Answer</Button>
+    </GateActions>
+  </GateForm>
+);
+
+/** Cards whose gates are answered where they are listed, with the form of `open` shown. */
+const answerable = (gates: readonly OpenGate[], open?: string) => () => (
+  <OpenGates
+    label="Gates that wait"
+    gates={gates}
+    now={NOW}
+    action="Review gate"
+    empty="Nothing waiting on you"
+    answering={{ open, onOpen: () => undefined, form: form() }}
+  />
+);
+
 const STATES: readonly BenchState[] = [
   { name: "Rest", draw: listOf(SOME) },
   { name: "Hover", force: "hover", draw: listOf(ONE) },
@@ -56,6 +94,11 @@ const STATES: readonly BenchState[] = [
   { name: "Pressed", force: "pressed", draw: listOf(ONE) },
   { name: "Empty", draw: listOf([]) },
   { name: "Long text", draw: listOf(LONG_ONES) },
+  { name: "Answerable", draw: answerable(SOME) },
+  { name: "Answerable, hover", force: "hover", draw: answerable(ONE) },
+  { name: "Answerable, focus", force: "focus", draw: answerable(ONE) },
+  { name: "Answerable, form shown", draw: answerable(SOME, "t-1") },
+  { name: "Answerable, long text", draw: answerable(LONG_ONES, "t-4") },
 ];
 
 export const SECTIONS: readonly BenchSection[] = [

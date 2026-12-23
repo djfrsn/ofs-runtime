@@ -9,7 +9,8 @@
  * command that hangs is noticed like any other silence.
  */
 import type { SessionUpdate } from "@agentclientprotocol/sdk";
-import { TurnCut, type TurnLimits } from "../model/types.js";
+import type { PausableLimits } from "../exec/work.js";
+import { TurnCut } from "../model/types.js";
 
 /** The last thing an agent sent in a turn. The process updates it in place; the watch reads it. */
 export interface Activity {
@@ -46,12 +47,17 @@ function cutOf(
  * Starts the clocks of one turn. The stall clock is checked against `activity`, so an agent that
  * keeps sending keeps the turn alive; the hard limit, when set, cuts the turn whatever it does.
  */
-export function watchTurn(limits: TurnLimits, activity: Activity): TurnWatch {
+export function watchTurn(
+  limits: PausableLimits,
+  activity: Activity,
+): TurnWatch {
   let stall: NodeJS.Timeout | undefined;
   let hard: NodeJS.Timeout | undefined;
   const cut = new Promise<TurnCut>((resolve) => {
     const check = (): void => {
-      const idle = Date.now() - activity.at;
+      // Time the task's commands waited for the work pool is not silence.
+      const idle =
+        Date.now() - activity.at - (limits.paused?.(activity.at) ?? 0);
       if (idle >= limits.stallMs) {
         resolve(cutOf("stall", limits.stallMs, activity));
         return;
@@ -63,7 +69,19 @@ export function watchTurn(limits: TurnLimits, activity: Activity): TurnWatch {
     stall = setTimeout(check, limits.stallMs);
     if (limits.maxMs !== undefined) {
       const maxMs = limits.maxMs;
-      hard = setTimeout(() => resolve(cutOf("max", maxMs, activity)), maxMs);
+      const started = Date.now();
+      let credited = 0;
+      const atLimit = (): void => {
+        // The wall limit is put off by what the turn waited for the work pool since it began.
+        const owed = (limits.paused?.(started) ?? 0) - credited;
+        if (owed <= 0) {
+          resolve(cutOf("max", maxMs, activity));
+          return;
+        }
+        credited += owed;
+        hard = setTimeout(atLimit, owed);
+      };
+      hard = setTimeout(atLimit, maxMs);
     }
   });
   return {

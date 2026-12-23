@@ -1,12 +1,12 @@
 /**
- * New task: a person writes what a task of this factory should do and gets the command that starts
- * it. The control room starts nothing yet, so the page reads and changes nothing: the button that
- * will send the request is off, and what the design has that `ofs run` has no flag for is drawn off.
+ * New task: a person writes what a task of this factory should do and starts it. The server queues
+ * the task as `ofs run --detach` would (`start.ts`) and the page goes to it; the command that does
+ * the same stands under the fields, and is the only way where the page may not start one. What the
+ * design has that `ofs run` has no flag for is drawn off.
  */
 import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { Button } from "../../kit/button.tsx";
-import { Command } from "../../kit/command.tsx";
 import {
   Composer,
   RequestMark,
@@ -17,19 +17,15 @@ import {
   Suggestion,
   Suggestions,
 } from "../../kit/composer.tsx";
-import { TextField } from "../../kit/field.tsx";
+import { TextArea, TextField } from "../../kit/field.tsx";
 import { Grid, Stack } from "../../kit/layout.tsx";
 import { Popover } from "../../kit/overlay.tsx";
-import { Text } from "../../kit/text.tsx";
 import { useServices } from "../../shell/services.ts";
 import type { PageProps } from "../registry.ts";
-import {
-  attachProblem,
-  commandOf,
-  type Entered,
-  problemsOf,
-} from "./command.ts";
+import { attachProblem, commandOf, problemsOf } from "./command.ts";
 import { repositoriesQuery } from "./reads.ts";
+import { Result } from "./result.tsx";
+import { useStart } from "./start.ts";
 
 /** The design's examples of a template. A factory has no templates, so each is drawn off. */
 const TEMPLATES = ["Fix a bug", "Add a setting", "Write docs"];
@@ -95,29 +91,24 @@ function Attach(props: {
   );
 }
 
-/** The command, or what is missing for it. */
-function Result({ entered }: { readonly entered: Entered }) {
-  const command = commandOf(entered);
-  if (command !== undefined)
-    return (
-      <Stack gap="small">
-        <Text
-          look="note"
-          text="The control room cannot start a task yet. Run this in your terminal:"
-        />
-        <Command command={command} />
-      </Stack>
-    );
-  return (
-    <Text
-      look="note"
-      text={
-        entered.request.trim() === ""
-          ? "Write a request, and the command that starts the task stands here."
-          : "Put right what is marked above, and the command that starts the task stands here."
-      }
-    />
-  );
+/** What stands in the command where the criteria's file is named: the page holds no file. */
+export const CRITERIA_FILE = "<a file with the criteria>";
+
+/** Why the button starts nothing, in a few words; undefined when it does. */
+function whyNot(
+  may: true | string | undefined,
+  has: {
+    readonly request: boolean;
+    readonly command: boolean;
+    readonly attached: boolean;
+  },
+): string | undefined {
+  if (may === undefined) return "Asking the server";
+  if (may !== true) return "This control room cannot start a task";
+  if (!has.request) return "Write a request first";
+  if (!has.command) return "Put right what is marked first";
+  if (has.attached) return "A task with attached files starts from a terminal";
+  return undefined;
 }
 
 export function Page({ factory }: PageProps) {
@@ -128,8 +119,31 @@ export function Page({ factory }: PageProps) {
   const [name, setName] = useState("");
   const [criteria, setCriteria] = useState("");
   const [attach, setAttach] = useState<readonly string[]>([]);
-  const entered = { factory, request, ticket, name, criteria, attach };
+  // The command takes criteria as a file, and the page as text: the command says where it goes.
+  const entered = {
+    factory,
+    request,
+    ticket,
+    name,
+    criteria: criteria.trim() === "" ? "" : CRITERIA_FILE,
+    attach,
+  };
   const problems = problemsOf(entered);
+  const starting = useStart();
+  const command = commandOf(entered);
+  const why = whyNot(starting.may, {
+    request: request.trim() !== "",
+    command: command !== undefined,
+    attached: attach.length > 0,
+  });
+  const start = () =>
+    starting.start({
+      factory,
+      request: request.trim(),
+      ...(ticket.trim() !== "" && { ticket: ticket.trim() }),
+      ...(name.trim() !== "" && { name: name.trim() }),
+      ...(criteria.trim() !== "" && { criteria }),
+    });
   // At rest the page is the design's alone. What the design has no place for comes with the first
   // word of a request, and goes with the last when nothing was entered in it.
   const more = [request, ticket, name, criteria].some(
@@ -168,7 +182,15 @@ export function Page({ factory }: PageProps) {
             />
           </>
         }
-        send={<RequestSend label="Start task" off />}
+        send={
+          <RequestSend
+            label="Start task"
+            off={why !== undefined}
+            why={why}
+            busy={starting.sending}
+            onClick={start}
+          />
+        }
       />
       <Suggestions label="Templates">
         {TEMPLATES.map((text) => (
@@ -177,7 +199,7 @@ export function Page({ factory }: PageProps) {
       </Suggestions>
       {more && (
         <>
-          <Grid columns={3}>
+          <Grid columns={2}>
             <TextField
               label="Ticket"
               hint="Names the task and its branch."
@@ -195,16 +217,21 @@ export function Page({ factory }: PageProps) {
               autoComplete="off"
               onChange={(event) => setName(event.target.value)}
             />
-            <TextField
-              label="Criteria file"
-              hint="A path, as your terminal finds it."
-              value={criteria}
-              spellCheck={false}
-              autoComplete="off"
-              onChange={(event) => setCriteria(event.target.value)}
-            />
           </Grid>
-          <Result entered={entered} />
+          <TextArea
+            label="Criteria"
+            hint="What must hold for the task to be done: a numbered list, or one to a paragraph. Empty for none, or for the factory to propose them where it does."
+            value={criteria}
+            onChange={(event) => setCriteria(event.target.value)}
+          />
+          <Result
+            request={request}
+            command={command}
+            may={starting.may}
+            refused={starting.refused}
+            attached={attach.length}
+            criteria={criteria.trim() !== ""}
+          />
         </>
       )}
     </Stage>

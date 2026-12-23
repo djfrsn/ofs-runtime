@@ -65,7 +65,7 @@ describe("machine config", () => {
     };
     config.defaultHarness = "codex";
     config.sources = [{ git: "acme-test/components", ref: "main" }];
-    config.limits = { parallelRuns: 3, factories: { demo: 1 } };
+    Object.assign(config.limits, { parallelRuns: 3, factories: { demo: 1 } });
     config.permissions = {
       mode: "extend",
       rules: [{ action: "deny", commands: ["\\bnpm\\s+publish\\b"] }],

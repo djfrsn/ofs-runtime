@@ -1,5 +1,6 @@
 /** The states of the Settings page, each at `/workbench/shell?state=settings/<id>`. */
 import type { DoctorResponse } from "../../../../src/ui/server/api/doctor-types.ts";
+import { madeUpContributions, PLUGINS } from "../../contributions/seed.ts";
 import type { PageBench, PageState } from "../bench.ts";
 import { DOCTOR_PATH, improvePath } from "./reads.ts";
 import {
@@ -43,6 +44,26 @@ export const BENCH: PageBench = new Map([
     state("Gates and autonomy, no delegate", NOTHING_SET_UP, "gates"),
   ],
   ["integrations", state("Integrations", SET_UP, "integrations")],
+  [
+    "integrations-plugins",
+    state(
+      "Integrations, plugins in every state",
+      SET_UP,
+      "integrations",
+      madeUpContributions(SHOP.id),
+    ),
+  ],
+  [
+    "integrations-no-plugin",
+    state(
+      "Integrations, plugins of the machine and none enabled here",
+      SET_UP,
+      "integrations",
+      madeUpContributions(SHOP.id, {
+        plugins: PLUGINS.filter(({ enabled }) => enabled === undefined),
+      }),
+    ),
+  ],
   ["app", state("App", SET_UP, "app")],
   ["app-custom", state("App, a theme of the person's", SET_UP, "app", CUSTOM)],
   [

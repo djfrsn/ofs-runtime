@@ -1,0 +1,13 @@
+{
+  "id": "example.notifier",
+  "name": "Notifier",
+  "version": "0.1.0",
+  "apiVersion": 0,
+  "entrypoint": "./dist/index.mjs",
+  "permissions": ["tasks:delivery", "storage:own", "ui:contribute"],
+  "events": [
+    { "type": "task.ended", "version": 1 },
+    { "type": "gate.answered", "version": 1 },
+    { "type": "gate.opened", "version": 0, "experimental": true }
+  ]
+}

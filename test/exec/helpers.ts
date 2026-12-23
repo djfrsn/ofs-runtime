@@ -228,6 +228,8 @@ export interface ScriptedAnswer {
   delegate?: string;
   /** A whole list of criteria given with the answer (`ofs answer --criteria`). */
   criteria?: string[];
+  /** How far the task runs from this answer on (`ofs answer --to`). */
+  to?: string;
 }
 
 /**
@@ -268,6 +270,7 @@ export async function drive(
     };
     if (next.choice !== undefined) input.choice = next.choice;
     if (next.text !== undefined) input.text = next.text;
+    if (next.to !== undefined) input.to = next.to;
     if (next.criteria !== undefined)
       input.criteria = next.criteria.map((text, i) => ({
         id: `AC${i + 1}`,

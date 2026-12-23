@@ -36,6 +36,24 @@ function labelColumn(task: { name?: string; ticket?: string }): string {
   return label.padEnd(LABEL_WIDTH);
 }
 
+/**
+ * A running task may wait for the machine's work pool: its `waiting` field says so. The pool is
+ * read only when a task runs, so the command loads none of it on a quiet home.
+ */
+async function addPoolWaits(
+  tasks: ReturnType<typeof listTasks>,
+  home: string,
+): Promise<void> {
+  if (!tasks.some((t) => t.status === "running")) return;
+  const { poolWaits } = await import("../../runtime/work-status.js");
+  const waits = poolWaits(home);
+  for (const task of tasks) {
+    const waiting = waits.get(task.id);
+    if (task.status === "running" && waiting !== undefined)
+      task.waiting = waiting;
+  }
+}
+
 export function tasksAction(
   context: CliContext,
   opts: TasksFlags,
@@ -55,6 +73,7 @@ export function tasksAction(
     if (factory !== undefined) filter.factory = factory;
     if (opts.ticket !== undefined) filter.ticket = opts.ticket;
     const tasks = listTasks(runtime, filter);
+    await addPoolWaits(tasks, runtime.home);
     if (opts.json) {
       json(context.io, tasks);
       return EXIT.ok;

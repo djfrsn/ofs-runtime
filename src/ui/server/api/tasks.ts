@@ -9,7 +9,7 @@ import {
   TASK_STATUSES,
 } from "../../../numbers/index.js";
 import { factoryState } from "../../../exec/factory-digest.js";
-import { waitingText } from "../../../exec/retry.js";
+import { taskWaiting } from "../../../runtime/work-status.js";
 import type { TaskRecord } from "../../../exec/store.js";
 import { taskHolds } from "../../../runtime/records.js";
 import type { RegisteredFactory } from "../../../registry/config.js";
@@ -41,7 +41,7 @@ export function taskRow(
   if (facts.statusSince !== undefined) row.statusSince = facts.statusSince;
   if (task.retryDueAt !== undefined)
     row.retryDueAt = new Date(task.retryDueAt).toISOString();
-  const waiting = waitingText(ctx.home.store(entry), task);
+  const waiting = taskWaiting(ctx.home.store(entry), task);
   if (waiting !== undefined) row.waiting = waiting;
   // A finished task's terminal event is the one that set its current status.
   if (isTerminalStatus(task.status) && facts.statusSince !== undefined)

@@ -307,6 +307,7 @@ test("the filters of an address are read back as they were written, and what nam
     by: "script",
     started: "by:issues",
     range: "all",
+    answer: "g-1",
   } as const;
   expect(readFilters(filtersSearch(filters))).toEqual(filters);
   expect(filtersSearch(NO_FILTERS)).toBe("");

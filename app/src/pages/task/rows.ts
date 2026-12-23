@@ -5,86 +5,17 @@
  * plugin host gives any yet; the list is built to take them.
  */
 import type { StageEnd } from "../../kit/stage-list.tsx";
-import type { ClosedGateData } from "./closed-gates.tsx";
+import { foldCourse } from "./course-fold.ts";
+import type { AttemptRow, Entry } from "./entry.ts";
 import type {
   AnsweredGateData,
   AttemptData,
-  HoldData,
-  OpenGateData,
   TaskData,
   VisitData,
 } from "./reads.ts";
+
+export type { Entry } from "./entry.ts";
 import { ago, between, costText, durationText } from "./words.ts";
-
-interface Worker {
-  readonly name: string;
-  readonly text: string;
-  readonly end: "done" | "fail" | "run";
-  /** The facts about it, where the line says what it did instead. */
-  readonly detail?: string | undefined;
-}
-
-/** One attempt of a visit, as its line says it. */
-interface AttemptRow {
-  readonly attempt: number;
-  readonly end: "done" | "fail" | "run";
-  readonly words: string;
-  readonly took?: string | undefined;
-  readonly code?: string | undefined;
-  readonly detail?: string | undefined;
-  /** Its output is kept, and the way to it is not built yet. */
-  readonly output: boolean;
-}
-
-/** One row of the list. */
-export type Entry =
-  | { readonly kind: "worked"; readonly id: string; readonly text: string }
-  | {
-      readonly kind: "stage";
-      readonly id: string;
-      readonly name: string;
-      readonly words: string;
-      readonly end: StageEnd;
-    }
-  | {
-      readonly kind: "workers";
-      readonly id: string;
-      readonly text: string;
-      readonly workers: readonly Worker[];
-      readonly attempts: readonly AttemptRow[];
-    }
-  | {
-      readonly kind: "resolved";
-      readonly id: string;
-      readonly by: string;
-      readonly when: string;
-      readonly note: string;
-      readonly commit?: string | undefined;
-    }
-  | {
-      readonly kind: "answered";
-      readonly id: string;
-      readonly name: string;
-      readonly answer: string;
-      readonly by: string;
-      readonly detail: string;
-    }
-  | { readonly kind: "gate"; readonly id: string; readonly gate: OpenGateData }
-  | { readonly kind: "hold"; readonly id: string; readonly hold: HoldData }
-  | {
-      readonly kind: "closed";
-      readonly id: string;
-      readonly gate: ClosedGateData;
-    }
-  | {
-      readonly kind: "event";
-      readonly id: string;
-      readonly icon: "cross" | "check" | "info" | "clock";
-      readonly text: string;
-      readonly fail?: boolean;
-      /** The plugin it is from, when it is not the control room's own. */
-      readonly from?: string;
-    };
 
 /** Rows that belong together, with the time they are placed by. */
 interface Timed {
@@ -272,11 +203,13 @@ export const visitRows: Source = (task, now) =>
       entries.push({
         kind: "worked",
         id: `worked/${id}`,
+        n: at + 1,
         text: `Worked for ${durationText(between(visit.startedAt, ended))}`,
       });
     entries.push({
       kind: "stage",
       id: `stage/${id}`,
+      n: at + 1,
       name: visit.stage,
       words: again + words,
       end,
@@ -288,6 +221,8 @@ export const visitRows: Source = (task, now) =>
       entries.push({
         kind: "workers",
         id: `workers/${id}`,
+        n: at + 1,
+        visit,
         text: `Launched ${plural(Math.max(1, attempts.length), "worker")}`,
         workers: [
           {
@@ -451,7 +386,11 @@ export function entriesOf(
         a.place - b.place,
     );
   return [
-    ...timed.flatMap(({ entries }) => entries),
+    ...foldCourse(
+      timed.flatMap(({ entries }) => entries),
+      task,
+      now,
+    ),
     ...lastRows(task, now),
     ...idle
       .filter((name) => name !== heldBefore(task))

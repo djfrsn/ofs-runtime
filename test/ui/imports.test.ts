@@ -152,15 +152,15 @@ describe("import graph of the control room", () => {
     );
   });
 
-  it("takes from the human-only modules what answers a gate and what dismisses a proposal, and nothing else", () => {
+  it("takes from the runtime what its acts call, and nothing else", () => {
     const acting = files(ACT, /\.ts$/);
     expect(reach(acting)).toContain("runtime/human.ts");
     expect(reach(acting)).toContain("runtime/delegate.ts");
-    // What the folder itself names of the runtime, the executor and the command line.
+    // What the folder itself names of the runtime, the executor, the registry and the command line.
     const taken = acting
       .flatMap((file) => [
         ...readFileSync(file, "utf8").matchAll(
-          /^import (?!type )\{([^}]*)\} from "(?:\.\.\/)+((?:runtime|exec|cli|harness|improve)\/[^"]+)\.js";/gm,
+          /^import (?!type )\{([^}]*)\} from "(?:\.\.\/)+((?:runtime|exec|cli|harness|improve|registry)\/[^"]+)\.js";/gm,
         ),
       ])
       .flatMap(([, names = "", from = ""]) =>
@@ -171,20 +171,35 @@ describe("import graph of the control room", () => {
           .map((name) => `${from}: ${name}`),
       )
       .toSorted();
-    expect(taken).toEqual([
+    expect([...new Set(taken)]).toEqual([
       "exec/criteria: criteriaOf",
+      "exec/criteria: parseCriteria",
+      "exec/errors: UnknownTaskError",
       "exec/gates: GateAnswerError",
+      "exec/home: ofsHome",
+      "exec/home: withEnvFile",
+      "exec/interventions: InterventionError",
       // Dismissing a proposal (`act/improve.ts`): the loop's error, and the one function.
       "improve/record-write: ImproveError",
+      "registry/config: readConfig",
+      "registry/registry: RegistryError",
+      "registry/registry: mapCheckout",
+      "registry/registry: registerFactory",
+      "runtime/api: startTask",
+      "runtime/delegate-accept: acceptFactoryChangeAsDelegate",
       "runtime/delegate: DelegateError",
       "runtime/delegate: answerGateAsDelegate",
       "runtime/human: HumanOnlyError",
-      "runtime/human: HumanOnlyError",
+      "runtime/human: acceptFactoryChange",
       "runtime/human: answerGate",
+      "runtime/human: cancelTask",
       "runtime/human: dismissImprovement",
+      "runtime/human: retryTask",
       "runtime/records: LookupError",
+      "runtime/resolve: resolveTask",
+      "runtime/runtime: FactoryNotRunnableError",
       "runtime/runtime: openRuntime",
-      "runtime/runtime: openRuntime",
+      "runtime/stop-asked: readStopAsked",
     ]);
     // No other form of import hides a name from the list above.
     for (const file of acting)

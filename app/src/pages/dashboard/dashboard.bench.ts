@@ -1,5 +1,6 @@
 /** The Dashboard's states, each at `/workbench/shell?state=dashboard/<id>`. */
 import type { PageBench } from "../bench.ts";
+import { RUNNER_STATES } from "./seed-runner.ts";
 import {
   CANNOT_BE_SHOWN,
   CANNOT_RUN,
@@ -9,10 +10,12 @@ import {
   MANY_WAITING,
   NO_FACTORY,
   NOTHING_WAITING,
+  NOT_A_CHECKOUT,
   ONE_FACTORY,
   ONE_OF_EACH,
   RUNNER_NOT_RUNNING,
   SIX_FACTORIES,
+  WHAT_THEY_LACK,
 } from "./seed.ts";
 
 export const BENCH: PageBench = new Map([
@@ -23,6 +26,24 @@ export const BENCH: PageBench = new Map([
   ["one-factory", { name: "One factory", overview: ONE_FACTORY }],
   ["six-factories", { name: "Six factories", overview: SIX_FACTORIES }],
   ["cannot-run", { name: "A factory that cannot run", overview: CANNOT_RUN }],
+  [
+    "what-it-lacks",
+    {
+      name: "What a factory lacks, row by row",
+      overview: CANNOT_RUN,
+      answers: WHAT_THEY_LACK,
+      act: { status: 200, says: { repository: "", notes: [] } },
+    },
+  ],
+  [
+    "folder-refused",
+    {
+      name: "A folder that is refused",
+      overview: CANNOT_RUN,
+      answers: WHAT_THEY_LACK,
+      act: { status: 422, says: NOT_A_CHECKOUT },
+    },
+  ],
   [
     "files-do-not-validate",
     {
@@ -43,6 +64,7 @@ export const BENCH: PageBench = new Map([
     "fields-absent",
     { name: "A server that does not say everything", overview: FIELDS_ABSENT },
   ],
+  ...RUNNER_STATES,
   ["loading", { name: "Loading", server: "not yet" }],
   ["unavailable", { name: "Unavailable", server: "no" }],
 ]);
