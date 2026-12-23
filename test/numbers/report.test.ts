@@ -229,6 +229,22 @@ describe("numbers of the report: unit", () => {
     ]);
   });
 
+  it("an answer an earlier approval gave on the way is no intervention", () => {
+    const person = { by: "human", channel: "cli", interactive: true };
+    const approval = { gateId: "g-1", gate: "ship", stage: "plan", to: "x" };
+    const given = { by: "approval", channel: "runtime", approval };
+    const task = taskNumbers("t-1", [
+      ...[person, given, given].map((payload) =>
+        ev("gate.answered", "2026-03-01T11:30:00Z", { payload }),
+      ),
+      committed("completed", "2026-03-01T12:00:00Z"),
+    ]);
+    const iv = numbersReport([task], {}).total.interventions;
+    expect(iv.gateAnswers.count.value).toBe(1);
+    expect(iv.gateAnswersPerson.count.value).toBe(1);
+    expect(iv.gateAnswersNonInteractive.count.value).toBe(0);
+  });
+
   it("a completed task is clean only when nothing but a required gate answer touched it", () => {
     const done = (extra: NumbersEvent[]): TaskNumbers =>
       taskNumbers("t-1", [

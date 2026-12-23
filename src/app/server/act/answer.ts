@@ -80,6 +80,7 @@ const STATUS = {
   "invalid-choice": 422,
   "empty-answer": 422,
   "criteria-refused": 422,
+  "target-refused": 422,
 } satisfies Record<GateAnswerError["code"], number>;
 
 /** The refusal the page is told, in the runtime's own sentence; anything else names no cause. */

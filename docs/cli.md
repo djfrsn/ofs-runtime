@@ -2169,6 +2169,37 @@ have. Every refusal exits with 2 and logs nothing.
 word, each with whether it was delivered, and one line per turn with the start of the agent's
 reply. `ofs show --json` has the same as `thread`, which a task without messages does not have.
 
+## How far a task runs: `ofs answer --to`
+
+`ofs answer <gate-id> [choice] --to <target>` says how far the task runs from this answer on:
+
+| Target | The task stops |
+| --- | --- |
+| `next` | after the next stage |
+| the name of a checkpoint of the factory (`x-ofs.checkpoints`) | after the checkpoint's stage, or at the next checkpoint it reaches when its route does not pass that one |
+| `pull-request` | after the stage that delivers the pull request; only in a factory that has one |
+
+```console
+$ ofs answer g-x7cw2p approve --to reviewed
+answered gate plan_ok (g-x7cw2p) of task t-k3m9qa in web-factory, runs to checkpoint reviewed
+```
+
+The gates on the way that the factory marks `x-ofs.preApprovable` are answered by this approval.
+The log and `get_task` say so, and `ofs show` does while the target stands; none of them shows such
+an answer as a person's. Every other gate still stops the task; answer it without `--to` and the task goes on towards the same target.
+
+Where the task stops, a gate named `run-to` opens. Answer it `continue` (with `--to` for a further
+target, without it to run to the next gate that opens), or `iterate --text "<your note>"` to run the
+stage again with your note and stop there again. While a target stands, `ofs show` has a `runs to:`
+line with the target, who gave it and at which gate, whether the task is stopped there, and the
+gates it answered.
+
+A target the factory does not have is an error that lists the ones it has. So is one that is no
+longer ahead: no way leads from here to it (or, for a checkpoint the task has not been at, to one
+listed after it), or the task has been there and the factory does not say that this answer leads
+back. The message says which, the gate stays open and nothing is recorded. `--to` does not go with
+`--as`: only a person says how far a task runs. All of the rules: [`execution.md`](execution.md#running-to-a-checkpoint).
+
 ## The work pool
 
 Heavy commands of every factory, runner and shell on one home share the machine's **work pool**:

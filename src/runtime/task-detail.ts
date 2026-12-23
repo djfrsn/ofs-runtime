@@ -7,6 +7,7 @@
 import { storedDocuments, type DocumentVersion } from "../documents/log.js";
 import { noteActor } from "../exec/actor.js";
 import {
+  approvalText,
   CRITERIA_EVENTS,
   criteriaHistory,
   criteriaInForce,
@@ -23,6 +24,7 @@ import { taskWorkspacePath } from "../exec/home.js";
 import { gateNoteView, type StaleMinutes } from "../exec/gate-note.js";
 import { taskThread, type ThreadEntry } from "../exec/message-log.js";
 import { phaseStage, type Frame, type Phase } from "../exec/position.js";
+import { gateApproval, taskRunTo, type RunTo } from "../exec/run-to.js";
 import {
   TERMINAL_STATUSES,
   type Store,
@@ -82,6 +84,12 @@ export interface TaskDetail extends TaskSummary {
   /** Latest accepted outputs per stage. */
   outputs: Record<string, { visit: number; outputs: Json }>;
   visits: Record<string, number>;
+  /**
+   * How far the task runs (`ofs answer --to`, docs/execution.md): the target, the answer that
+   * said so, the gates it answered on the way and whether the task is stopped there. Absent when
+   * no answer says, and for a completed or cancelled task.
+   */
+  runTo?: RunTo;
   result?: Json;
   /**
    * The acceptance criteria in force: those given with the request (`ofs run --criteria`), or
@@ -230,6 +238,11 @@ export function taskDetail(
     }
     const answered = gateSummary(entry, g, now, summary);
     noteActor(answered, gateAnswerActor(answers, g.id));
+    const approval = gateApproval(answers, g.id);
+    if (approval !== undefined) {
+      answered.approval = approval;
+      answered.answerer = approvalText(approval);
+    }
     return answered;
   });
   const stage = phaseStage(position.phase);
@@ -259,6 +272,8 @@ export function taskDetail(
     finallyProblems: finallyProblems(store, task.id),
   };
   if (task.result !== undefined) detail.result = task.result;
+  const runTo = taskRunTo(store, task.id);
+  if (runTo !== undefined) detail.runTo = runTo;
   const thread = taskThread(store, task.id);
   if (thread !== undefined) detail.thread = thread;
   const criteriaEvents = store.eventsOf(task.id, CRITERIA_EVENTS);

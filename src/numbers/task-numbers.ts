@@ -217,6 +217,8 @@ function foldDenial(
 
 /** `gate.answered`: who answered, and whether the worker had asked for the gate. */
 function foldGateAnswer(t: TaskNumbers, payload: PayloadFields): void {
+  // An approval at an earlier gate gave this answer: it was counted there, and nobody acted here.
+  if (payload["approval"] !== undefined) return;
   t.gateAnswers.total += 1;
   if (isPersonAction(payload)) t.gateAnswers.person += 1;
   else t.gateAnswers.nonInteractive += 1;

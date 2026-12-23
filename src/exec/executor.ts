@@ -137,6 +137,22 @@ import {
   type PendingLimitEdge,
   type VisitLimitEdgePayload,
 } from "./visit-limit-types.js";
+import {
+  approvalAnswer,
+  checkpointsOf,
+  reachedAt,
+  runTargets,
+  runToGate,
+  withNote,
+  type Checkpoint,
+} from "./run-to-stop.js";
+import {
+  ITERATE,
+  RUN_TO_EVENTS,
+  RUN_TO_GATE,
+  standingRunTo,
+  type StandingRunTo,
+} from "./run-to.js";
 import { shellArgv } from "./shells.js";
 import { taskBranchName, taskCreatedBranch } from "./task-branch.js";
 import {
@@ -157,6 +173,7 @@ import {
   type RiskTier,
   type TaskCriterion,
   type TaskTrigger,
+  type TextRef,
   type TurnCutPayload,
 } from "./events.js";
 import { BlueprintIndex } from "./graph.js";
@@ -591,6 +608,32 @@ function defined<T extends object>(value: T): Defined<T> {
   ) as Defined<T>;
 }
 
+/**
+ * The answers the factory's gates got in the latest visit of the stage `from`. The runtime's own
+ * gate where a task stops (`run-to`) is no gate of the factory's graph: no edge is judged by it.
+ */
+function answersOf(frame: Frame, from: string | undefined): GateAnswer[] {
+  if (from === undefined) return [];
+  const visit = frame.results[from]?.visit;
+  return Object.values(frame.gateAnswers).filter(
+    (a) => a.stage === from && a.visit === visit && a.gate !== RUN_TO_GATE,
+  );
+}
+
+/** A gate's answer, as the context of the scope run keeps it. */
+function answerOf(gate: GateRecord, visit: number): GateAnswer {
+  const answer: GateAnswer = {
+    stage: gate.stage,
+    visit,
+    gate: gate.gate,
+    answeredBy: gate.answeredBy ?? "unknown",
+  };
+  if (gate.delegate !== undefined) answer.delegate = gate.delegate;
+  if (gate.choice !== undefined) answer.choice = gate.choice;
+  if (gate.text !== undefined) answer.text = gate.text;
+  return answer;
+}
+
 function checkFailure(
   run: CommandResult,
   changed: boolean,
@@ -613,6 +656,9 @@ export class Executor {
   private readonly driver: AgentDriver;
   private readonly workspaces: WorkspaceProvider;
   private readonly graph: BlueprintIndex;
+  private readonly checkpoints: readonly Checkpoint[];
+  /** What an answer may name with `--to`; every gate is opened with it. */
+  private readonly targets: string[];
   private readonly leaseTtlMs: number;
   private readonly cancelPollMs: number | undefined;
   private readonly liveTurnMs: number | undefined;
@@ -643,6 +689,8 @@ export class Executor {
     this.driver = options.driver;
     this.workspaces = options.workspaces ?? new DirectoryWorkspaces();
     this.graph = BlueprintIndex.of(options.factory);
+    this.checkpoints = checkpointsOf(options.factory);
+    this.targets = runTargets(this.checkpoints, this.graph.allStages());
     this.leaseTtlMs = options.leaseTtlMs ?? DEFAULT_LEASE_TTL_MS;
     this.cancelPollMs = options.cancelPollMs;
     this.liveTurnMs = options.liveTurnMs;
@@ -1410,8 +1458,8 @@ export class Executor {
     pos: Position,
     phase: EdgesPhase,
   ): Promise<Commit> {
-    if (this.stopAfterStage !== undefined && phase.from === this.stopAfterStage)
-      return this.stopAfter(pos, phase.from);
+    const stopped = this.stopsHere(rs, pos, phase.from);
+    if (stopped) return stopped;
     const frame = top(pos);
     const scope = this.graph.scope(frame.scope);
     const from =
@@ -1581,12 +1629,8 @@ export class Executor {
     const started = this.store.eventsOf(rs.task.id, STAGE_START_EVENTS);
     if (isBehind(started, from, target)) return true;
     const stage = this.graph.stage(from);
-    const visit = top(pos).results[from]?.visit;
-    return Object.values(top(pos).gateAnswers).some(
-      (a) =>
-        a.stage === from &&
-        a.visit === visit &&
-        declaredRework(stage, a.gate, a.choice),
+    return answersOf(top(pos), from).some((a) =>
+      declaredRework(stage, a.gate, a.choice),
     );
   }
 
@@ -1602,11 +1646,7 @@ export class Executor {
     decision: EdgeDecision,
   ): EdgeRoute {
     const from = pos.phase.kind === "edges" ? pos.phase.from : undefined;
-    const frame = top(pos);
-    const visit = from === undefined ? undefined : frame.results[from]?.visit;
-    const answered = Object.values(frame.gateAnswers).some(
-      (a) => a.stage === from && a.visit === visit,
-    );
+    const answered = answersOf(top(pos), from).length > 0;
     // An edge the visit-limit gate let through keeps its stage: the extra visit is that stage's.
     if (!answered || asked === "end" || decision.atLimit !== undefined)
       return { target: asked, mark: {} };
@@ -1637,13 +1677,9 @@ export class Executor {
     if (held) return held;
     const frame = top(pos);
     const from = pos.phase.kind === "edges" ? pos.phase.from : undefined;
-    const fromVisit =
-      from !== undefined ? frame.results[from]?.visit : undefined;
-    const afterGates = Object.values(frame.gateAnswers)
-      .filter(
-        (a) => from !== undefined && a.stage === from && a.visit === fromVisit,
-      )
-      .map((a) => `${a.stage}/${a.gate}`);
+    const afterGates = answersOf(frame, from).map(
+      (a) => `${a.stage}/${a.gate}`,
+    );
     const kickback =
       afterGates.length > 0 &&
       target !== "end" &&
@@ -1758,6 +1794,7 @@ export class Executor {
       frame.worker,
       JSON.stringify(result?.outputs ?? null, null, 2),
     );
+    opened.targets = this.targets;
     const commit: Commit = {
       step: "gate.opened",
       position: withPhase(pos, {
@@ -1833,6 +1870,88 @@ export class Executor {
         maxVisits: pending.maxVisits,
       },
     });
+  }
+
+  /** How far an answer said the task runs; undefined when none did. */
+  private runTo(taskId: string): StandingRunTo | undefined {
+    return standingRunTo(this.store.eventsOf(taskId, RUN_TO_EVENTS));
+  }
+
+  /**
+   * What the task does before the edges of a stage it stops after: it completes there
+   * (`stopAfterStage`), or the runtime opens its gate where the task has run as far as an answer
+   * said (`ofs answer --to`, docs/execution.md). Undefined when the task goes on.
+   */
+  private stopsHere(
+    rs: RunState,
+    pos: Position,
+    from: string | undefined,
+  ): Commit | undefined {
+    if (from === undefined) return undefined;
+    if (from === this.stopAfterStage) return this.stopAfter(pos, from);
+    const stage = this.graph.stage(from);
+    const runTo = this.runTo(rs.task.id);
+    const at = reachedAt(runTo, stage, this.checkpoints);
+    if (runTo === undefined || at === undefined) return undefined;
+    const result = top(pos).results[from];
+    const opened = runToGate(this.store.newGateId(), stage, runTo, {
+      at,
+      presented: JSON.stringify(result?.outputs ?? null, null, 2),
+    });
+    opened.targets = this.targets;
+    return {
+      step: "gate.opened",
+      position: withPhase(pos, {
+        kind: "wait",
+        gateId: opened.gateId,
+        stage: from,
+        gate: RUN_TO_GATE,
+        visit: result?.visit ?? 1,
+        mode: "completion",
+        attempt: 1,
+        index: stage.gates.length,
+        requested: [],
+        skip: [],
+      }),
+      status: "waiting_gate",
+      events: [newEvent("gate.opened", opened, this.scopeContext(pos, from))],
+    };
+  }
+
+  /**
+   * The answer at that gate: `iterate` enters the stage again with the note, past its visit limit
+   * (the visit is still counted), and `continue` goes on to the stage's edges.
+   */
+  private afterRunToGate(
+    pos: Position,
+    phase: WaitPhase,
+    gate: GateRecord,
+  ): Commit {
+    const next = clone(pos);
+    top(next).gateAnswers[`${gate.stage}/${gate.gate}`] = answerOf(
+      gate,
+      phase.visit,
+    );
+    next.phase =
+      gate.choice === ITERATE
+        ? {
+            kind: "enter",
+            stage: phase.stage,
+            force: true,
+            note: this.store.putText(gate.text ?? ""),
+          }
+        : { kind: "edges", from: phase.stage, attempt: 1 };
+    return {
+      step: "gate.resumed",
+      position: next,
+      events: [
+        newEvent(
+          "gate.resumed",
+          { gateId: gate.id, gate: gate.gate, mode: phase.mode },
+          this.scopeContext(pos, phase.stage),
+        ),
+      ],
+    };
   }
 
   /** `stopAfterStage`: the stage is done; the task completes with its outputs. */
@@ -1952,6 +2071,7 @@ export class Executor {
     const kept = keptWords({
       spec: settings.deliver,
       repair: phase.repair,
+      note: phase.note,
       events: this.store.events(taskId),
       head: started.headCommit,
       earlier: this.store.outputs(taskId)[stage.name]?.outputs,
@@ -1966,9 +2086,26 @@ export class Executor {
     };
     next.phase =
       kept === undefined
-        ? await this.reviewOrTurn(rs, stage, turn, events, ctx)
+        ? this.noted(
+            await this.reviewOrTurn(rs, stage, turn, events, ctx),
+            phase.note,
+          )
         : { ...checksOf(turn), outputs: kept };
     return { step: "stage.started", position: next, events };
+  }
+
+  /**
+   * The first phase of a stage entered again with a person's note. A stage's prompt holds the
+   * answers of the gates before it, this one included; a prompt written here (a review's) does not.
+   */
+  private noted(phase: Phase, note: TextRef | undefined): Phase {
+    if (note === undefined || phase.kind !== "turn" || !phase.followUp)
+      return phase;
+    const prompt = withNote(
+      this.store.readText(phase.followUp),
+      this.store.readText(note),
+    );
+    return { ...phase, followUp: this.store.putText(prompt) };
   }
 
   /**
@@ -2609,6 +2746,7 @@ export class Executor {
       expectedOutputs: declared.outputs,
       presented: reply.question,
       question: reply.question,
+      targets: this.targets,
     };
     if (gs.answers) opened.answers = gs.answers;
     if (gs.personOnly) opened.answeredBy = "person";
@@ -3342,11 +3480,13 @@ export class Executor {
     }
 
     const opened = this.completionGate(rs, frame, phase, gate);
-    const gateId = opened.gateId;
     events.push(newEvent("gate.opened", opened, ctx));
+    // In the same commit, so a gate that an earlier approval answers is never seen waiting.
+    const answer = approvalAnswer(this.runTo(rs.task.id), stage, gate, opened);
+    if (answer) events.push(newEvent("gate.answered", answer, ctx));
     const next = withPhase(pos, {
       kind: "wait",
-      gateId,
+      gateId: opened.gateId,
       stage: stage.name,
       gate: gate.name,
       visit: phase.visit,
@@ -3359,7 +3499,7 @@ export class Executor {
     return withTurn({
       step: "gate.opened",
       position: next,
-      status: "waiting_gate",
+      status: answer ? "running" : "waiting_gate",
       events,
     });
   }
@@ -3397,6 +3537,7 @@ export class Executor {
         null,
         2,
       ),
+      targets: this.targets,
     };
     const { answers, personOnly } = gateSettings(stage, gate);
     if (answers) opened.answers = answers;
@@ -3425,15 +3566,9 @@ export class Executor {
     // no stage's answers and no edge condition reads it (339).
     if (phase.mode === "limit")
       return await this.afterVisitLimitGate(rs, pos, phase, gate);
-    const answer: GateAnswer = {
-      stage: gate.stage,
-      visit: phase.visit,
-      gate: gate.gate,
-      answeredBy: gate.answeredBy ?? "unknown",
-    };
-    if (gate.delegate !== undefined) answer.delegate = gate.delegate;
-    if (gate.choice !== undefined) answer.choice = gate.choice;
-    if (gate.text !== undefined) answer.text = gate.text;
+    if (phase.gate === RUN_TO_GATE)
+      return this.afterRunToGate(pos, phase, gate);
+    const answer = answerOf(gate, phase.visit);
     const next = clone(pos);
     top(next).gateAnswers[`${gate.stage}/${gate.gate}`] = answer;
     const stage = this.graph.stage(phase.stage);
