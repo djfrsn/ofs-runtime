@@ -88,10 +88,11 @@ it("turns what activate declares into register, and calls no handler", async () 
     checkDeclarations(declared, {
       id: "example.a",
       permissions: ["tasks:delivery", "jobs:sync", "ui:contribute"],
+      events: [{ type: "gate.answered", version: 1 }],
     }),
   ).toEqual(declared);
   plugin.tell({ jsonrpc: "2.0", id: "register", result: null });
-  plugin.ask(2, "events.deliver", {});
+  plugin.ask(2, "events.cancel", {});
   expect(await plugin.next()).toMatchObject({ id: 2, error: { code: -32601 } });
   plugin.ask(3, "shutdown", {});
   expect(await plugin.next()).toEqual({ jsonrpc: "2.0", id: 3, result: null });

@@ -1,9 +1,8 @@
 /**
- * What the workbench must draw of the Benchmarks and the Scorers pages and of the kit parts made
- * for them, written out as `sections.ts` writes the others. In a file of its own because that one
- * is as long as a file may be; `withMeasure` puts each where the workbench has it.
+ * What the workbench must draw of the Benchmarks page and of the kit parts made for it and for the
+ * Scorers page. `sections.ts` finds this file. Written out here and not read from the app, so a
+ * state that is lost there is missed.
  */
-import { withPages as withMetrics } from "./metrics-sections.js";
 import type { DrawnSection } from "./sections.js";
 
 type Drawn = DrawnSection;
@@ -11,10 +10,11 @@ type Drawn = DrawnSection;
 const PAPER = ["window", "card"];
 const NO_DATA = ["Loading", "Empty", "Error"];
 
-/** After the chart, as the workbench lists them. */
+/** The kit parts, after the chart in the workbench. */
 const KIT: Drawn[] = [
   {
     id: "scatter",
+    live: true,
     surfaces: PAPER,
     states: [
       "Five",
@@ -27,11 +27,13 @@ const KIT: Drawn[] = [
   },
   {
     id: "heatmap",
+    live: true,
     surfaces: PAPER,
     states: ["Three by three", "Every step", ...NO_DATA, "Long text"],
   },
   {
     id: "stat-words",
+    live: true,
     surfaces: PAPER,
     states: [
       "A note under the value",
@@ -67,7 +69,7 @@ const KIT: Drawn[] = [
   },
 ];
 
-/** `measure-pages.test.ts` has what is drawn of the two pages. Benchmarks stands before the Blueprint. */
+/** `measure-pages.test.ts` has what is drawn of the page. */
 const BENCHMARKS: Drawn = {
   id: "benchmarks",
   surfaces: ["window"],
@@ -91,48 +93,4 @@ const BENCHMARKS: Drawn = {
   ],
 };
 
-/** After New task, where the workbench has it: `sections.ts` puts it there. */
-export const SCORERS_SECTION: Drawn = {
-  id: "scorers",
-  surfaces: ["window"],
-  states: [
-    "Three scorers",
-    "No scorer",
-    "A scorer that never scored",
-    "Eight scorers",
-    "Long names",
-    "A server that does not say everything",
-    "One scorer, validated",
-    "One scorer, not validated",
-    "One scorer without a record",
-    "One scorer that never scored",
-    "One scorer, long names",
-    "One scorer of a server that does not say everything",
-    "A scorer the factory does not have",
-    "An answer that cannot be read",
-    "Loading",
-    "Unavailable",
-  ],
-};
-
-/**
- * The sections with these among them: the kit parts after the chart, and the pages where the
- * workbench has them, which lists pages by their id.
- */
-function withMeasure(sections: DrawnSection[]): DrawnSection[] {
-  const all = [...sections];
-  all.splice(all.findIndex(({ id }) => id === "chart") + 1, 0, ...KIT);
-  all.splice(
-    all.findIndex(({ id }) => id === "blueprint"),
-    0,
-    BENCHMARKS,
-  );
-  return all;
-}
-
-/**
- * The sections with those of every page that has a file of its own. `sections.ts` is as long as a
- * file may be, so the pages are put together here and it calls this once.
- */
-export const withPages = (sections: DrawnSection[]): DrawnSection[] =>
-  withMeasure(withMetrics(sections));
+export const SECTIONS: DrawnSection[] = [...KIT, BENCHMARKS];

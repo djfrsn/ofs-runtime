@@ -1,0 +1,5 @@
+/* Layer 3, for one part: what `kit/link-card.css` alone uses. */
+:root {
+  --ofs-text-card-name: 600 0.84375rem / 1.3 var(--ofs-font-mono); /* 13.5px */
+  --ofs-pad-card-link: 16px;
+}

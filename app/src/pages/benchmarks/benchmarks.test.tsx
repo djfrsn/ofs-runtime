@@ -10,7 +10,7 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
-import { BENCHMARKS_BENCH } from "./benchmarks.bench.ts";
+import { BENCH } from "./benchmarks.bench.ts";
 import { trialsCsv } from "./figures.ts";
 import { suitesOf } from "./benchmarks.tsx";
 import { RUN, SHOP } from "./seed.ts";
@@ -52,7 +52,7 @@ const rowsOf = (name: string) =>
     .map((row) => row.textContent);
 
 test("every state of the bench opens the page", () => {
-  for (const id of BENCHMARKS_BENCH.keys())
+  for (const id of BENCH.keys())
     expect(seededServer(`benchmarks/${id}`), id).toBeDefined();
 });
 

@@ -1,9 +1,9 @@
-import type { BenchState } from "../workbench/bench.tsx";
+import type { BenchSection, BenchState } from "../workbench/bench.tsx";
 import { UNBROKEN } from "./samples.ts";
 import { Stat } from "./stat.tsx";
 
 /** A statistic with words: a line under its value, and an identifier in place of the number. */
-export const STAT_WORDS_STATES: readonly BenchState[] = [
+const STAT_WORDS_STATES: readonly BenchState[] = [
   {
     name: "A note under the value",
     draw: () => (
@@ -52,5 +52,15 @@ export const STAT_WORDS_STATES: readonly BenchState[] = [
         note="Over every scorer's verdicts"
       />
     ),
+  },
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  {
+    id: "stat-words",
+    title: "Stat with words",
+    // After the chart, where it stood in the list.
+    order: 393,
+    states: STAT_WORDS_STATES,
   },
 ];

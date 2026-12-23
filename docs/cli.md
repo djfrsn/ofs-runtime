@@ -57,7 +57,7 @@ a task's log are older and wider: any process that runs the task writes them, `o
 Validates a factory folder. See [`validation.md`](validation.md). `--source` adds a component
 source for `extends` (a registry directory, or a git address such as `owner/repo#ref`);
 `--refresh` fetches git sources again; `--offline` uses only the cache. A worker that names no
-harness is checked on the machine config's `defaultHarness`, the one a run would give it.
+harness is checked on the harness this machine chose ([`config.md`](config.md#which-agent-the-runtime-uses)), the one a run would give it.
 
 ### `ofs resolve <dir> [--json] [--source <path-or-git> ...] [--refresh] [--offline]`
 
@@ -187,7 +187,10 @@ waiting at a gate, tasks waiting to run a command again
 
 Its first line is the folder this machine's state is in and how that was chosen: the `OFS_HOME`
 variable, or the default (`~/.ofs`; see [`config.md`](config.md)). Then it checks the Node
-version, that `git` runs, that each adapter's command is installed (a missing
+version, that `git` runs, which agent the runtime chose and why (on the `config` line:
+`harness: codex (detected: CODEX_API_KEY is set)`, the name of the variable and never its value;
+a further agent whose variable is set and that cannot be used is named as not used; a chosen name
+that is no adapter of this machine, and OpenCode chosen without `OFS_OPENCODE_MODEL`, are failures), that each adapter's command is installed (a missing
 adapter that no factory uses is a warning: one signed-in agent is enough), that each registered factory is still valid and
 runnable here, and that each of its repositories has a checkout that is a git work tree.
 A factory that declares a delivery (`x-ofs.deliver`) gets one line more, `<factory> delivery`:
@@ -237,9 +240,10 @@ factory's workers or this machine's role mapping would use. Each opens one sessi
 `signed in and usable (<n> models offered)` or the agent's own error, shortened to one line.
 Each adapter has the setup request timeout of the harness (120 s) and one adapter's failure
 does not stop the others; an adapter whose program was not found is left out, because the check
-above it already says so. When the adapter that fails is the default harness and another agent's
-program is installed here, the line adds that one signed-in agent is enough and the line of the
-machine config that makes that agent the default (`defaultHarness`). `--no-sessions` skips the whole check, for a machine with no network.
+above it already says so. When the adapter that fails is the harness the runtime chose with no
+variable of yours naming it (the default, or a `defaultHarness` line in the config) and another
+agent's program is installed here, the line adds that one signed-in agent is enough and the line
+that makes that agent the one used: `OFS_DEFAULT_HARNESS=<agent>` in `$OFS_HOME/.env`. `--no-sessions` skips the whole check, for a machine with no network.
 `--offline` skips it too, and with it every other check that leaves this machine (the table
 above).
 
@@ -404,7 +408,11 @@ $ ofs run "Add greet to src/greet.js" --criteria criteria.txt
 A factory can **require** them: with `x-ofs.request.criteria: required` in its `factory.yaml`, a
 request without criteria is refused before the task exists (exit 2), in the same words for
 `ofs run` and for the MCP tool `start_task`, naming the setting and `--criteria`
-(decision 419). A factory can also **limit** them: `x-ofs.request.maxCriteria: <n>` (1 to 50, off
+(decision 419). Or it can have them **proposed**: with `x-ofs.request.criteria: proposed`, a
+request without criteria starts at the factory's proposing stage, where its foreman proposes
+them and a person approves or changes them at a gate before any work starts
+([`review.md`](review.md#criteria-the-factory-proposes)); `--stage` naming another stage is then
+refused (exit 2) for a request without criteria. A factory can also **limit** them: `x-ofs.request.maxCriteria: <n>` (1 to 50, off
 unless set) refuses a request with more than `n` criteria in the same way, and an answer at a
 gate that would leave the task with more (`ofs answer --criteria`, `--add-criterion`), with
 nothing logged. The message names the setting and says to split the work. A long list of
@@ -869,7 +877,8 @@ its last review did to single criteria ("`AC1` removed; `AC2` changed; `AC3` add
 beside `criteria` ([`mcp.md`](mcp.md)).
 
 `ofs show` prints, under the criteria in force, a line for each criterion an answer added,
-changed or removed, with the gate, the answerer and the time (`criteria changes:`). With
+changed or removed, with the gate, the answerer and the time (`criteria changes:`), and for a
+criterion the factory proposed, who proposed it and who approved it. With
 `--json` the field `criteriaHistory` holds every criterion the task has had, removed ones too,
 each with its steps (`what`: `added`, `changed` or `removed`; `text`, `at`, `by`, `gate`). The
 field is absent while no answer changed the criteria. It is read from the task's log alone
@@ -888,6 +897,13 @@ follows an edge ([`execution.md`](execution.md)) to a stage the task has already
 the gate declares as a rework (`x-ofs.rework`, [`execution.md`](execution.md#gates)), wherever
 its edge leads. The
 answer is refused (exit 2), the gate stays open and nothing is logged:
+
+One other answer takes criteria: the one that **approves criteria the factory proposed**
+([`review.md`](review.md#criteria-the-factory-proposes)). At that gate the approving answer with
+no flag puts the proposed list in force as it is, and with `--criteria` or the single flags it
+puts the changed list in force; the ids are those of the proposal. An answer that does not
+approve is refused with criteria, and an approval is refused while nothing is proposed and the
+answer gives none.
 
 - with any other choice, or none; the message names the choices of the gate that do send it back;
 - with a choice whose edge leads to a stage the task has not been in yet. That includes a

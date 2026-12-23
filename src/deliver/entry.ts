@@ -14,6 +14,9 @@
  * leaving a scope does not put its other entries within reach.
  */
 import type { EffectiveFactory, Scope, Stage } from "../model/types.js";
+import { buildCommandEnv, type CommandEnvRule } from "../exec/command-env.js";
+import { declaresDelivery } from "./doctor.js";
+import { programPath, TOOL_ENV } from "./programs.js";
 import { rawDeliver, deliverSettings } from "./settings.js";
 import { rawReview } from "../review/settings.js";
 
@@ -150,4 +153,20 @@ export function deliveryEntryRefusal(
   const reached = unguardedDelivery(stage, stages, scopeOf);
   if (reached === undefined) return undefined;
   return `stage ${entry} of ${factory.name} reaches the delivering stage ${reached} (x-ofs.deliver) without passing a review stage or a gate: a task cannot start there, because nothing between it and the pull request would be reviewed or approved. Start the task at a stage before the review or the gate that guards ${reached}`;
+}
+
+/**
+ * Why a task of a factory that declares a delivery cannot be started on this machine: the GitHub
+ * CLI is not where the delivery will look for it. Said before the task exists, and not at the
+ * delivering stage after every turn before it was paid for. A factory that declares no delivery
+ * needs no `gh` (D-one-harness-1).
+ */
+export function deliveryToolRefusal(
+  factory: EffectiveFactory,
+  commands: CommandEnvRule,
+): string | undefined {
+  if (!declaresDelivery(factory)) return undefined;
+  if (programPath("gh", buildCommandEnv(commands, TOOL_ENV)) !== undefined)
+    return undefined;
+  return "this factory delivers a pull request, and the GitHub CLI (gh) is not on the PATH of the commands the runtime runs; install it from cli.github.com and sign it in with: gh auth login (ofs doctor checks both)";
 }

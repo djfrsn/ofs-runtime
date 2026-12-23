@@ -1,5 +1,5 @@
 /**
- * What the workbench must draw of the Tasks page and of the kit's parts it brought (`sections.ts`):
+ * What the workbench must draw of the Tasks page and of the kit's parts it brought, which `sections.ts` finds:
  * written out here and not read from the app, so a state that is lost there is missed here.
  */
 import type { DrawnSection } from "./sections.js";
@@ -9,7 +9,7 @@ const PAPER = ["window", "card"];
 const touched = (of: string) =>
   ["rest", "hover", "focus-visible", "pressed"].map((how) => `${of}, ${how}`);
 
-export const TASKS_SECTIONS: DrawnSection[] = [
+export const SECTIONS: DrawnSection[] = [
   // `tasks.test.ts` has what is drawn there.
   {
     id: "tasks",
@@ -26,7 +26,6 @@ export const TASKS_SECTIONS: DrawnSection[] = [
       "Five thousand tasks",
       "Long names",
       "A server that does not say everything",
-      "The page of one task",
       "Loading",
       "Unavailable",
     ],

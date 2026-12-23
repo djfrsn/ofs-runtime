@@ -3,7 +3,7 @@
  * numbers are of the weeks the server gives (twelve); from a server that gives none, of all time.
  */
 import type { TrendSeries } from "../../kit/trend.tsx";
-import { dayWords } from "../measure/words.ts";
+import { dayWords } from "../../kit/board-words.ts";
 import type {
   ScorerData,
   ScorersData,

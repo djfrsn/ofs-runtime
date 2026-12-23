@@ -3,8 +3,8 @@
  * own after its path (`/scorers/<slug>`, `/benchmarks/<suite>/<run>`), and how wide the window is.
  */
 import { useSyncExternalStore } from "react";
-import { type PageId, pageAddress } from "../../shell/address.ts";
-import { useServices } from "../../shell/services.ts";
+import { type PageId, pageAddress } from "./address.ts";
+import { useServices } from "./services.ts";
 
 /** A place of a page of the factory: the page itself, or what it names of its own after it. */
 export const placeOf = (

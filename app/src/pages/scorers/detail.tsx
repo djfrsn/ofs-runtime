@@ -17,9 +17,9 @@ import { Hint } from "../../kit/text.tsx";
 import { ThingHead } from "../../kit/thing-head.tsx";
 import { Trend as TrendChart } from "../../kit/trend.tsx";
 import { taskAddress } from "../../shell/address.ts";
-import { Off } from "../measure/parts.tsx";
-import { placeOf, useNarrow } from "../measure/search.ts";
-import { dateWords, dayWords, percentWords } from "../measure/words.ts";
+import { Off } from "../../kit/off.tsx";
+import { placeOf, useNarrow } from "../../shell/places.ts";
+import { dateWords, dayWords, percentWords } from "../../kit/board-words.ts";
 import {
   countedOf,
   ratesOf,

@@ -3,7 +3,7 @@
  * the states they do not reach: a number with nothing recorded, a card with no value, a table with
  * no row, a head with a long name.
  */
-import type { BenchState } from "../workbench/bench.tsx";
+import type { BenchSection, BenchState } from "../workbench/bench.tsx";
 
 type Surface = Parameters<BenchState["draw"]>[0];
 import { Button } from "./button.tsx";
@@ -233,7 +233,7 @@ const file = (name: string, text: string) => (surface: Surface) => (
   />
 );
 
-export const MEASURE_PARTS_STATES: readonly BenchState[] = [
+const MEASURE_PARTS_STATES: readonly BenchState[] = [
   { name: "The head of a thing", draw: head("pr-quality") },
   { name: "The head of a thing, long name", draw: head(UNBROKEN) },
   { name: "Numbers", draw: numbers },
@@ -276,5 +276,15 @@ export const MEASURE_PARTS_STATES: readonly BenchState[] = [
   {
     name: "The text of a file, long",
     draw: file(`scorers/${UNBROKEN}/scorer.md`, UNBROKEN),
+  },
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  {
+    id: "measure-parts",
+    title: "Parts of Scorers and Benchmarks",
+    // After the chart, where it stood in the list.
+    order: 394,
+    states: MEASURE_PARTS_STATES,
   },
 ];

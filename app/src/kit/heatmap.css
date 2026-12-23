@@ -1,4 +1,5 @@
 @import "./kit.css";
+@import "../styles/tokens/parts/heatmap.css";
 
 .ofs-heat {
   min-width: 0;

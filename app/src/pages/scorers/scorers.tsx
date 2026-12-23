@@ -19,9 +19,9 @@ import { Hint } from "../../kit/text.tsx";
 import { ThingHead } from "../../kit/thing-head.tsx";
 import { Trend } from "../../kit/trend.tsx";
 import { useServices } from "../../shell/services.ts";
-import { Off } from "../measure/parts.tsx";
-import { placeOf, useNarrow } from "../measure/search.ts";
-import { percentWords } from "../measure/words.ts";
+import { Off } from "../../kit/off.tsx";
+import { placeOf, useNarrow } from "../../shell/places.ts";
+import { percentWords } from "../../kit/board-words.ts";
 import type { Crumb, PageProps } from "../registry.ts";
 import { Detail } from "./detail.tsx";
 import {

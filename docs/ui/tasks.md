@@ -1,0 +1,104 @@
+# Tasks
+
+A page of the new control room ([`ui.md`](../ui.md#the-new-control-room---next)), in
+[`app/src/pages/tasks/`](../../app/src/pages/tasks).
+
+**Tasks** is at `/<factory>/tasks`: every task of one factory as a list. It asks the
+server one thing, `/api/tasks?factory=<id>`, and counts, narrows and orders the answer itself, so a
+tab, a filter or a letter typed asks for nothing. From top to bottom it has:
+
+- **Its title**, and beside it **New task**, which shows the command that starts one
+  (`ofs run "what to do" --factory <name>`).
+- **Tabs by state**: **All tasks**, then **Waiting on you**, **Running**, **Queued**, **Held**,
+  **Complete**, **Failed** and **Cancelled**. Those of what is under way or waits, and **Failed**, say
+  how many they hold, whatever else narrows the list. Every task is under one of them: a held task is
+  under **Held** whatever its status, until it has ended, and one that waits to be run again
+  (`waiting_retry`) is under **Running**. The arrow keys go from tab to tab.
+- **The bar**: a search that narrows the list as it is typed (it looks through the name, the ticket
+  key, the first line of the request, the id, the stage and the state), **Stage**, **Trigger**
+  (**Manual**, or the automation whose poll trigger started the task), and at the far end **Sort**:
+  **Newest** (when the task was created), **Oldest**, **Last finished**, **Highest cost**.
+- **The list**: a row for each task, a link to the task. It begins with the mark of its state, then the
+  task's name (its ticket key when it has no name, the first line of its request when it has neither;
+  the name, the key and the id are the title of the name). At the end of the row stand, where they
+  apply: how often it was sent back, its state in words (**Waiting on you**, **Held**, **Waiting to run
+  again**, **Queued**, **Failed at** with the stage, **Cancelled**, and **No runner** for a task that
+  was running when the runner stopped), its stage, the chip that says how it was started, its cost and
+  how long ago it was created. A task that is running or complete has no words: its mark says it. "≥"
+  before a cost says that some turns reported none, "~" that the runtime estimated it, and a dash that
+  nobody reported one; it is never shown as $0.00.
+- **The resolved mark**: a failed or cancelled task that a person finished by hand (`ofs resolve`)
+  keeps its mark and its tab, and says **Resolved** in green, with the first seven characters of the
+  commit where its stage would stand; who resolved it and the note are the title.
+
+The tab, the filters, the search and the order are kept in the address (`status`, `stage`, `trigger`,
+`q`, `sort`, and `ids` for the tasks a link from elsewhere chose), so a reload, a link and the way back
+show the same list; these are the names the page of `ofs ui` uses, and its links lead here. A letter
+typed replaces the address and leaves one way back. While the pointer or the keyboard is at the list,
+or at the tabs, no row comes, goes or changes its place and no count of a tab changes; the bar says
+how many rows wait, and they are shown when the reader leaves. What the reader asks for (a tab, a filter, a search) is shown at once. A row's own
+words are always current.
+
+Only the rows near what is seen are in the document, so the list stays fast with thousands of tasks.
+Measured on the made-up list of 5,000 (`/workbench/shell?state=tasks/five-thousand`, the built page,
+Chrome, a window 1332 by 1011, the machine's load average at 28): 23 rows and 409 elements in the page
+area, the first row 206 ms after the address was opened, each of 17 changes of the search and 6 of the
+tab painted in the next frame (16.4 ms at most), 40,000 pixels scrolled in 200 steps with no frame
+longer than 16.8 ms, and no task of the page longer than 50 ms when the stream told of a gate and
+the 5,000 were read again. The made-up server answers from memory, so these numbers leave out what
+the real server takes to read 5,000 tasks and to send them.
+
+A factory with no task has the tabs, a picture of the rows that will be there, **Start a task** with
+the same command, and whether a runner is alive; it has no bar and nothing beside its title.
+
+At 1332 pixels wide the tabs are 28 high and 2 apart, and the first begins 2 before the title. The bar
+is 32 high, 12 under the tabs, with a search 300 wide. The rows begin 14 under the bar and reach 12
+past the content at each side; a row is 47 high, and they are 2 apart.
+The picture of a factory with no task is 320 wide between its edges, 80 under the tabs.
+
+What the design has there and the control room cannot do yet is drawn where it belongs, switched off,
+with the tooltip "Not built yet":
+
+| Control | Where | What it will do |
+| --- | --- | --- |
+| **Blocked** | The tabs | Tasks something outside the factory blocks. The runtime has no such state |
+| **Archived** | The tabs | Tasks put away. A task cannot be archived |
+| **Background tasks** | The tabs | Tasks the runtime starts for itself. It starts none |
+| **Tests** | The tabs | Tasks that only test. The runtime does not tell them apart |
+| **Worker** | The bar | Narrow the list by the machine that ran the task. One runner on one machine runs them all |
+| **Board** | The bar, beside **List** | The tasks as columns by state |
+| **Gate history** | Beside the title | Every gate that was answered. No read of the server lists them |
+| **Take the blueprint tour** | A factory with no task | A walk through the Blueprint, which is not built |
+
+For the row the answer of `/api/tasks` says two things more, each optional, so that an older server's
+answer is still read: `startedBy` of a task (`{ kind: "manual" }` or
+`{ kind: "trigger", automation, key }`), and `failureReason` of a failed one. Where `startedBy` is
+absent the chip is left out.
+
+These things of the design are not there, or not as the design has them:
+
+- The first tab is **All tasks**, not "My runs": the control room knows one actor, so there is no
+  list of anybody else's tasks to set it apart from.
+- The key hint "/" in the search. "/" opens the frame's own search, and one key cannot do both.
+- The words **Waiting on CI**, **Review round 2**, **Merge conflict** and **PR #132 open** beside a
+  task. The list's answer says the task's status and stage, not what a stage waits for, and nothing
+  about a pull request.
+- The chips **Git hook**, **Automation** and **Agent session · Claude Code**. The runtime records
+  whether a poll trigger started a task and which; everything else is **Manual**.
+- A row for a blocked task, with its red triangle: there is no such state.
+- The order of the design's rows, which follows no one rule. The list is ordered by what **Sort** says.
+- The card over the list that says "1 requires human review". It belongs to the frame, which names a
+  gate that opens in a toast.
+- A row with no stage beside its name is 47 high like every other, where the design has it 46: a
+  task that gets a stage then moves no row under it.
+- The numerals of a tab's count are of one width, as the design language asks of a number that
+  changes in place, so a count of 1 is 2.8 pixels wider than the design draws it. A count that comes,
+  goes or gets another digit moves the tabs after it; while the pointer or the keyboard is at the
+  tabs or at the list, the counts wait with the rows.
+- The line under the title is "Tasks executed on this machine by the local runner." alone. The
+  design goes on "Other machines keep their own history." and wraps into two lines; the owner
+  decided against the second sentence, so the line is one, and everything under it stands 19 pixels
+  higher than in the design.
+
+The address of the old page's board (`view=board`) and its filter by factory (`factory=`) are read as
+the list of the factory in the address.

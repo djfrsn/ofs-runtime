@@ -1,4 +1,10 @@
-import { type BenchState, touched, useHeld } from "../workbench/bench.tsx";
+import {
+  type BenchState,
+  touched,
+  useHeld,
+  type BenchSection,
+  ANYWHERE,
+} from "../workbench/bench.tsx";
 import { LONG } from "./samples.ts";
 import { Tabs } from "./tabs.tsx";
 
@@ -52,7 +58,11 @@ const statesOf = (look: Look): BenchState[] => [
   },
 ];
 
-export const TABS_STATES: readonly BenchState[] = [
+const TABS_STATES: readonly BenchState[] = [
   ...statesOf("underline"),
   ...statesOf("pill"),
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  { id: "tabs", title: "Tabs", order: 70, states: TABS_STATES, ...ANYWHERE },
 ];

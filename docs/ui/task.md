@@ -1,0 +1,152 @@
+# The page of a task
+
+A page of the new control room ([`ui.md`](../ui.md#the-new-control-room---next)), in
+[`app/src/pages/task/`](../../app/src/pages/task).
+
+`/<factory>/tasks/<task>` is the page of one task. It has no title of the frame's: the task's name is
+its heading. It reads the task (`/api/task/<id>`) and the map of the task's factory
+(`/api/factory/<id>`), is drawn when both have answered, and is read again at every event of the
+task; what arrives moves nothing. It has two columns, the left one 667 wide and the right one 300 in a
+window of 1332, 28 apart while the task runs or waits at a gate and 32 apart otherwise, as the
+design's boards have them.
+
+On the left, from top to bottom:
+
+- **The way back** to the tasks, and under it **the task's name** (its name; the first line of its
+  request when it has none; all it is known by is the title of the name).
+- **Its state** as a pill (**Waiting on you**, **Running**, **Starting** while a runner has taken
+  it and no stage has begun, **Held**, **Failed**, **Completed**, **Queued**, **Cancelled**,
+  **Waiting to run again**), a pill **Resolved** when a person marked it so, the chip that says how
+  it was started, as on the Dashboard, and in words who started it and how long ago.
+- **The request**, in a bubble; of a queued task that an automation started, in a card that names
+  the automation and what it asked about.
+- **What happened, stage by stage**: for each visit of a stage a line "Worked for 4m 2s", the stage
+  with what became of it ("Completed in 4m 2s", "Running for 8m", "Failed after 22m", "Visit 2 · …"),
+  and under it the worker that ran it with what the worker said it did (the summary of its accepted
+  output; what it ran on, its turns, its checks and its cost are the line's title, and the line
+  itself where there is no summary). A stage has the icon and the tint of its kind, by its name:
+  triage and review, spec (also plan, design), implement (also build, fix), security; any other has
+  a cube on a grey tile. Where a visit took more than one attempt, or its one attempt did not end
+  well, each attempt has a line in place of the worker's: its number, how it ended (**Accepted**,
+  **Check failed** with the command and its exit code, **Output rejected** with the reason, **Turn
+  cut** with the limit and the last activity), and how long it took. A gate
+  that was answered is a row in its place: its name, the answer, who gave it and how long it waited. A
+  gate that waits is a card in its place: what it asks, what the stage gave it (as Markdown), a note of
+  whoever is looking at it, and **Your answer**. What holds the task is a card too. Then come how the
+  task ended (the reason of a failure, "Cancelled", and a card **Marked resolved** with who, when,
+  the commit and the note), and the stages of the blueprint it has not started. A queued task has a
+  card "Nothing has run yet" instead, and one that is starting a card with the stage it starts at
+  and the stages ahead, each with its description from the factory's file. A completed task has one line over the list: how long it took,
+  and how many stages, gates and workers.
+- **The place of a reply** to the worker, switched off; before the first stage has begun, one line
+  that says a reply can be written then.
+
+A queued task whose machine has no runner alive has a strip over the page that says so, with
+**Start runner**: a popover with `ofs start`.
+
+On the right: a card of **facts** (status, who started it, the stage under its scopes, the attempt
+under way or the attempts of the last visit, and the visits, with their limits, the gates that were
+answered while the task runs, who resolved it and the commit they named, the worker and its model, the branch, the pull request, the digest
+of the factory's files with "changed since" when they changed, the cost, when it started and ended),
+and **the path through the blueprint**: every stage and gate in the blueprint's order, nested scopes
+indented, with a green dot for what is passed, a yellow square with a ring where the task waits or is
+held, a blue one where it runs, a red one where it failed, and a hollow one for what is ahead. When
+the factory's files cannot be read or do not validate the path says "Not available", and the stages
+that are not started are left out.
+
+A task that failed or was cancelled has a notice over both columns: where it stopped ("Failed at
+unit-tests after 3 of 3 attempts"), why, and on which branch its commits stay. Its actions stand in
+the design's order, under the words where they do not fit beside them: **Cancel task** and **Send
+back to** the stage before (both switched off), **Mark resolved**, and **Retry from** the stage. A
+cancelled task has **Retry from** alone, as its board has. The pill of a failed task has a round
+dot, as the board has, and not the kit's square; so has the pill of one that runs or starts, in blue. A
+person's retrying is a command, so it shows the command to copy. A task that was marked resolved has
+one notice instead: who resolved it and when, where the work is, the note, and that its end stays in
+its log.
+
+In the top bar the page says where the reader is: the factory, **Tasks** (the way back), and the
+task's name. The window's title begins with the task's name too. A row of the Tasks list opens this
+page. It is a page of its own, with an entry of its own (`page.ts` of its folder: the list's id, and
+`of: "task"`), and gives
+the steps through `crumbs`, as the page of a proposal does; the frame asks for them at every
+drawing of the page, so they may read the task's name.
+
+The page reads neither the task's `workspace` nor a repository's folder, so it is the same over
+the answer that names them by whole paths and the one that names them from the runtime's home.
+
+**The page changes nothing.** Where the design has a form that is sent, a PIN or an unlock step, the
+page has the command to copy instead (the owner dropped the PIN):
+
+| In the design | On the page |
+| --- | --- |
+| The answer of a gate, with its PIN | The design's form, marked **Read only**: **Your answer** with one card for each of the gate's answers, **Note to** the stage's worker, and the row **Send back to…** and **Answer**, both switched off. Directly under that row is the command for the answer that is chosen, with the note as its text (`ofs answer <gate> <answer> --text '<note>'`, quoted for a shell), and why the page shows a command. A gate that takes any words has no cards |
+| **Retry from** a stage | A popover with `ofs retry <task>` |
+| **Mark resolved** | A form that opens under the notice: a commit and a note are typed, and the command is written as they are (`ofs resolve <task> --commit <sha> --note '<note>'`, quoted for a shell). Nothing is sent |
+| **Continue on the new definition** | A popover with `ofs accept <task>` |
+| **Cancel task** (of a held task) | A popover with `ofs cancel <task>` |
+
+What the design has and the control room cannot do yet is drawn where it belongs, switched off, with
+the tooltip "Not built yet":
+
+| Control | Where | What it will do |
+| --- | --- | --- |
+| The pencil | After the task's name | Rename the task |
+| **Worked for …** | Over each stage | Open what the worker did in that visit (the stage's own page) |
+| **Launched 1 worker** | Under each stage | Open the stage and its attempts |
+| **Artifacts** | The first tab of the card of facts | The pull request, the documents, the screenshots, the commits and the changed files |
+| **Open full output** | A gate that waits | All of what the stage gave the gate |
+| **Send back to…** | The notice of a failed task, and the end of a gate's form | Send the task back to an earlier stage |
+| **Answer** | The end of a gate's form | Answer the gate from the page |
+| **Cancel task** | The notice of a failed task | The design has it; `ofs cancel` takes only a task that has not ended |
+| **Show output** | Under an attempt that did not end well | The output of the check or the turn. The task's answer does not carry it |
+| **Open on GitHub** | The notice of a resolved task | Open the commit. It is a link where the task has a pull request |
+| **Queue** | The facts of a queued task | Its place among the queued tasks, which the task's answer does not say |
+| **Keep the old definition for this task** | The card of a held task | Go on under the files the task started with |
+| **View changes** | The card of a held task | What changed in the factory's files |
+| The reply, its history, its file and its send button | Under what happened | Write to the worker |
+| **Scorers**, **Summary** | A completed task | Each is a card that says "Not built yet" |
+
+What the design has and the page leaves out, because the runtime has no such data, and nothing is
+made up for it:
+
+- **Blocked**: a task that something outside the factory blocks. The runtime has no such state.
+- **The assessment of a gate** (what an autonomy policy would have answered, and why).
+- **The description of each answer of a gate** ("spec starts with the scope as proposed"), and the
+  chips under what the stage gave ("Risk: low", "3 files"). A gate has the names of its answers only.
+- **The output of an attempt, and the sentence after its exit code** ("2 high vulnerabilities").
+  The log keeps the output as a file of its own, which the task's answer does not carry.
+- **What a worker is doing now** ("Turn 3 · read …") under a stage that runs.
+- **The gates in the list of a starting task**, and "1 ahead" in the pill of a queued one.
+- **The files that changed in a held task's factory**, and the commit they changed at. A hold has the
+  two digests only.
+- **Commits and changed lines.** The task's answer has neither.
+
+Owed to the design, and not built yet:
+
+- **The narrow window** (the design's board `NarrowRun`): there the facts are a panel over the
+  page that a button in the head opens and closes. At 1024 the frame's sidebar is a rail and both
+  columns stand, and where the window has no room for both the right one goes under the left one.
+- **The sizes of the form that marks a task resolved** (the board `ResolveReadOnly`): the form has
+  the board's fields and order, and not yet its measures.
+- **The Evidence and Documents views** (the boards `RunEvidence` and `RunReview`): under the head
+  stands the design's row of tabs, **Timeline** chosen, and **Evidence** and **Documents** switched
+  off with "Not built yet" and no counts. The row is the kit's `Tabs`, whose type is 14 pixels with 16
+  between tabs where the boards have 13.5 and 22: the kit has no size for it that leaves other
+  pages as they are. Evidence is where the design lists the acceptance
+  criteria (the list in force with its ids, the proofs, which criterion each proves, "3 of 3
+  proven"); the page reads no criteria until that view is built, and `GET /api/task/<id>` of the
+  new server carries neither `criteria` nor `criteriaHistory`.
+- **The history of a criterion** (when it was added, changed or removed, at which gate and by
+  whom): the task's record has it (`criteriaHistory`), and no board draws it yet.
+
+Three places take what a plugin gives (docs/design/contributions.md), and are empty until a plugin
+host gives something: rows of what happened (a plugin's observation is a row at its own time, marked
+with the plugin's name), one line under the task's state for each view's summary, and a panel under
+what happened for each view. Views are drawn by the one renderer of views.
+
+For this page the task's answer says two things more, both optional, so that an older server's answer
+is still read: `answeredGates` (the gates that were answered, in the order they opened, as the Inbox
+gives an answered gate) and `startedBy` (as in the overview). Each visit of a stage may say its
+`attempts`: for each its number, when it began and ended, how it ended (`accepted`, `check-failed`,
+`rejected`, `cut`), and what the log says of that end (the check and its exit code, the reason, the
+limit and the last activity, the summary of the accepted output).

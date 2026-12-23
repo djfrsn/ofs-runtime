@@ -94,3 +94,54 @@ describe("the documents of docs/", () => {
     expect(broken).toEqual([]);
   });
 });
+
+/**
+ * A page of the new control room has a document of its own, so that two branches which each build
+ * a page do not meet in `ui.md`. The list above does not read a folder, so these are held here.
+ */
+describe("the documents of docs/ui/", () => {
+  const UI = new URL("ui/", DOCS);
+  const pages = new Map(
+    readdirSync(UI)
+      .filter((name) => name.endsWith(".md"))
+      .map((name) => [name, readFileSync(new URL(name, UI), "utf8")] as const),
+  );
+  const folders = readdirSync(new URL("../app/src/pages/", import.meta.url), {
+    withFileTypes: true,
+  })
+    .filter((entry) => entry.isDirectory())
+    .map(({ name }) => `${name}.md`);
+
+  it("there is one for each page that is built, named after the page's folder, and no other", () => {
+    expect(folders.length).toBeGreaterThan(0);
+    expect([...pages.keys()].toSorted()).toEqual(folders.toSorted());
+    for (const [name, text] of pages)
+      expect(text.startsWith("# "), name).toBe(true);
+  });
+
+  it("link only to documents and headings that exist", () => {
+    const broken: string[] = [];
+    for (const [name, text] of pages) {
+      const prose = text
+        .replace(/```[\s\S]*?```/g, "")
+        .replace(/`[^`\n]*`/g, "");
+      for (const [, file = "", anchor = ""] of prose.matchAll(
+        /\]\(([^)\s:#]*)(?:#([^)\s]*))?\)/g,
+      )) {
+        // One of these, one of `docs/`, or a file of the repository.
+        const target =
+          file === ""
+            ? text
+            : file.startsWith("../") && !file.slice(3).includes("/")
+              ? documents.get(file.slice(3))
+              : pages.get(file);
+        if (!file.endsWith(".md") && file !== "") {
+          if (!existsSync(new URL(file, UI))) broken.push(`${name}: ${file}`);
+        } else if (target === undefined) broken.push(`${name}: ${file}`);
+        else if (anchor !== "" && !anchorsOf(target).has(anchor))
+          broken.push(`${name}: ${file}#${anchor}`);
+      }
+    }
+    expect(broken).toEqual([]);
+  });
+});

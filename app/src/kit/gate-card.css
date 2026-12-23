@@ -1,0 +1,537 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/gate-card.css";
+
+.ofs-gate {
+  overflow: hidden;
+  margin: var(--ofs-size-gate-edge) 0;
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+  box-shadow: var(--ofs-shadow-gate);
+}
+
+:is(.ofs-gate, .ofs-hold, .ofs-composer, .ofs-locked) .ofs-record-page-icon {
+  stroke-width: var(--ofs-size-icon-line-fine);
+}
+
+.ofs-gate-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: var(--ofs-pad-gate-head);
+  background: var(--ofs-status-warn-bg);
+  color: var(--ofs-status-warn-ink);
+  gap: var(--ofs-size-disclosure-gap);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-gate-tile {
+  display: flex;
+  width: var(--ofs-size-gate-tile);
+  height: var(--ofs-size-gate-tile);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ofs-radius-gate-tile);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-stage-neutral);
+}
+
+.ofs-gate-title {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0;
+  font: inherit;
+  gap: var(--ofs-size-disclosure-gap);
+}
+
+.ofs-gate-kind {
+  font: var(--ofs-text-secondary);
+  font-weight: var(--ofs-text-card-title-weight);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-gate-name {
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-id);
+  font-size: var(--ofs-text-lead-size);
+  font-weight: var(--ofs-text-card-title-weight);
+  line-height: var(--ofs-line-single);
+  overflow-wrap: anywhere;
+}
+
+.ofs-gate-after {
+  color: var(--ofs-gate-after);
+  font: var(--ofs-text-note);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-gate-after > code {
+  font-family: var(--ofs-font-mono);
+  font-size: inherit;
+}
+
+.ofs-gate-waiting {
+  display: flex;
+  align-items: center;
+  margin-inline-start: auto;
+  font: var(--ofs-text-note);
+  gap: var(--ofs-size-count-gap);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-gate-waiting > .kit-icon {
+  width: var(--ofs-size-mark-square);
+  height: var(--ofs-size-mark-square);
+}
+
+.ofs-gate-body {
+  display: flex;
+  flex-direction: column;
+  padding: var(--ofs-space-4);
+  gap: var(--ofs-space-4);
+}
+
+.ofs-gate-label {
+  flex: none;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+  font-weight: var(--ofs-text-label-weight);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-gate-text {
+  margin: var(--ofs-space-1) 0 0;
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-body);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.ofs-gate-output {
+  padding: var(--ofs-pad-gate-output);
+  border: var(--ofs-border-width) solid var(--ofs-line-row);
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-node);
+}
+
+.ofs-gate-output-head {
+  display: flex;
+  align-items: center;
+  margin: 0 0 var(--ofs-space-2);
+  gap: var(--ofs-space-2);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-gate-output-head > code {
+  min-width: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-note);
+  line-height: var(--ofs-line-single);
+  overflow-wrap: anywhere;
+}
+
+/* A way on that is not built: in the place of the design's link, switched off. */
+.ofs-gate-more {
+  display: inline-flex;
+  flex: none;
+  min-height: var(--ofs-size-hit);
+  align-items: center;
+  margin: calc(var(--ofs-space-2) * -1) 0 calc(var(--ofs-space-2) * -1) auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-sm);
+  background: transparent;
+  color: var(--ofs-ink-disabled);
+  cursor: default;
+  font: var(--ofs-text-note);
+  gap: var(--ofs-space-1);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-gate-more > .kit-icon {
+  width: var(--ofs-size-hint-icon);
+  height: var(--ofs-size-hint-icon);
+}
+
+/* What an agent wrote, as Markdown: no more than a list's height of it, then it scrolls. */
+.ofs-gate-written {
+  overflow: auto;
+  max-height: var(--ofs-size-list);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-lead);
+  overflow-wrap: anywhere;
+}
+
+.ofs-gate-written > :first-child {
+  margin-block-start: 0;
+}
+
+.ofs-gate-written > :last-child {
+  margin-block-end: 0;
+}
+
+.ofs-gate-written :is(p, ul, ol, pre) {
+  margin: var(--ofs-space-1) 0;
+}
+
+.ofs-gate-written :is(ul, ol) {
+  padding-inline-start: var(--ofs-size-mark-place);
+}
+
+.ofs-gate-written :is(h1, h2, h3, h4, h5, h6, strong) {
+  margin: 0 0 var(--ofs-space-1);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-lead);
+  font-weight: var(--ofs-text-card-title-weight);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-gate-written code {
+  padding: var(--ofs-border-width) var(--ofs-size-hint-gap);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xs);
+  background: var(--ofs-surface-card);
+  font: var(--ofs-text-mono-note);
+}
+
+.ofs-gate-written pre {
+  overflow: auto;
+}
+
+.ofs-gate-written pre > code {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.ofs-gate-written a {
+  color: var(--ofs-accent);
+}
+
+/* Under a command to copy: why the page shows it and does not do it itself. */
+.ofs-locked-note {
+  margin: var(--ofs-space-1) 0 0;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  line-height: var(--ofs-size-mark-place);
+}
+
+/* What holds a record. */
+.ofs-hold {
+  margin: var(--ofs-size-gate-edge) 0 var(--ofs-space-1);
+  padding: var(--ofs-space-4);
+  border: var(--ofs-border-width) solid var(--ofs-status-held-line);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+}
+
+.ofs-hold-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ofs-space-2) var(--ofs-size-disclosure-gap);
+}
+
+.ofs-hold-tile {
+  display: flex;
+  width: var(--ofs-size-stage-tile);
+  height: var(--ofs-size-stage-tile);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ofs-radius-sm);
+  background: var(--ofs-status-held-tile);
+  color: var(--ofs-status-held-ink);
+}
+
+.ofs-hold-tile > .kit-icon {
+  width: var(--ofs-size-banner-icon);
+  height: var(--ofs-size-banner-icon);
+}
+
+.ofs-hold-head > h2 {
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-body);
+  font-weight: var(--ofs-text-card-title-weight);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-hold-beside {
+  margin-inline-start: auto;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-hold code {
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-note);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-hold-text {
+  margin: var(--ofs-size-disclosure-gap) 0;
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-lead);
+  overflow-wrap: anywhere;
+}
+
+.ofs-hold-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: var(--ofs-space-2) 0 0;
+  border-top: var(--ofs-border-width) solid var(--ofs-line-quiet);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  gap: var(--ofs-size-count-gap) var(--ofs-space-3);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-hold-actions {
+  display: flex;
+  flex-wrap: wrap;
+  margin: var(--ofs-space-4) 0 0;
+  gap: var(--ofs-space-2);
+}
+
+/* As the design has them, so that the three stand in one row. */
+.ofs-hold-actions .kit-button[data-look="ghost"] {
+  padding-inline: var(--ofs-space-3);
+}
+
+/* The place of a reply, switched off. */
+.ofs-composer {
+  margin: var(--ofs-space-6) 0 0;
+  padding: var(--ofs-pad-composer);
+  border: var(--ofs-border-width) solid var(--ofs-line-node);
+  border-radius: var(--ofs-radius-composer);
+  background: var(--ofs-surface-card);
+  box-shadow: var(--ofs-shadow-composer);
+}
+
+.ofs-composer-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0 0 var(--ofs-space-2);
+  padding: 0 0 var(--ofs-space-2);
+  border-bottom: var(--ofs-border-width) solid var(--ofs-line-quiet);
+  gap: var(--ofs-space-2);
+}
+
+.ofs-composer-to {
+  display: inline-flex;
+  height: var(--ofs-size-gate-tile);
+  align-items: center;
+  padding: 0 var(--ofs-space-2);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-gate-tile);
+  background: var(--ofs-surface-window);
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-note);
+  gap: var(--ofs-size-count-gap);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-composer-to {
+  max-width: 100%;
+  white-space: nowrap;
+}
+
+.ofs-composer-to > code {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  font: var(--ofs-text-mono-note);
+  font-size: var(--ofs-text-note-size);
+  font-weight: var(--ofs-text-card-title-weight);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-composer-tile {
+  display: inline-flex;
+  width: var(--ofs-size-mark-place);
+  height: var(--ofs-size-mark-place);
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ofs-size-hint-gap);
+  background: var(--ofs-surface-ink);
+  color: var(--ofs-ink-inverse);
+}
+
+.ofs-composer-tile > .kit-icon {
+  width: var(--ofs-space-3);
+  height: var(--ofs-space-3);
+}
+
+.ofs-composer-context {
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-composer-text {
+  display: block;
+  width: 100%;
+  height: var(--ofs-size-composer-text);
+  margin: 0;
+  padding: var(--ofs-size-nudge);
+  border: 0;
+  border-radius: var(--ofs-radius-sm);
+  background: transparent;
+  color: var(--ofs-ink-quiet);
+  cursor: default;
+  font: var(--ofs-text-body);
+  line-height: var(--ofs-line-single);
+  text-align: start;
+  vertical-align: top;
+}
+
+.ofs-composer-foot {
+  display: flex;
+  align-items: center;
+}
+
+.ofs-composer-to > .kit-icon {
+  width: var(--ofs-space-3);
+  height: var(--ofs-space-3);
+}
+
+.ofs-composer-hint {
+  min-width: 0;
+  flex: 1;
+  padding: 0 var(--ofs-size-hint-gap);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-composer-foot .ofs-record-page-off {
+  width: var(--ofs-size-icon-button);
+  height: var(--ofs-size-icon-button);
+}
+
+.ofs-composer-foot > :last-child .ofs-record-page-off,
+.ofs-composer-foot > .ofs-record-page-off:last-child {
+  background: var(--ofs-surface-muted);
+}
+
+/* The way on at the end of a line stands at the line's end, whatever wraps it. */
+:is(.ofs-gate-output-head, .ofs-hold-line) > :last-child {
+  margin-inline-start: auto;
+}
+
+/* The answers a gate takes, one card each, the chosen one with the stronger edge. */
+.ofs-answers {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  gap: var(--ofs-space-2);
+}
+
+.ofs-answers > legend {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 var(--ofs-space-2);
+  padding: 0;
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-secondary);
+  font-weight: var(--ofs-text-label-weight);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-answer {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  padding: var(--ofs-pad-answer);
+  border-radius: var(--ofs-radius-lg);
+  background: var(--ofs-surface-card);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  cursor: pointer;
+  gap: var(--ofs-space-3);
+  transition: border-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+/* The heavier edge takes its room from outside the card, so nothing in it moves. */
+.ofs-answer:has(:checked) {
+  margin: calc(var(--ofs-border-width) - var(--ofs-border-selected));
+  border: var(--ofs-border-selected) solid var(--ofs-line-strong);
+}
+
+.ofs-answer > input {
+  position: absolute;
+  margin: 0;
+  cursor: pointer;
+  inset: 0;
+  opacity: 0;
+}
+
+.ofs-answer-radio {
+  box-sizing: border-box;
+  width: var(--ofs-size-answer-radio);
+  height: var(--ofs-size-answer-radio);
+  flex: none;
+  margin: var(--ofs-border-width) 0 0;
+  border: var(--ofs-border-selected) solid var(--ofs-line-group);
+  border-radius: var(--ofs-radius-pill);
+}
+
+:checked + .ofs-answer-radio {
+  border: var(--ofs-size-answer-dot) solid var(--ofs-line-strong);
+}
+
+.ofs-answer-words {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--ofs-size-nudge);
+}
+
+.ofs-answer-words > b {
+  overflow: hidden;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-body);
+  font-weight: var(--ofs-text-card-title-weight);
+  line-height: var(--ofs-line-single);
+  text-overflow: ellipsis;
+}
+
+.ofs-answer-words > span {
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+  line-height: var(--ofs-line-sentence);
+}
+
+/* The row at the end of the form, under a faint rule; the command to copy stands under it. */
+.ofs-gate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  padding: var(--ofs-pad-gate-actions);
+  border-top: var(--ofs-border-width) solid var(--ofs-line-row);
+  gap: var(--ofs-space-2);
+}
+
+.ofs-gate-body > .kit-command {
+  margin: calc(var(--ofs-space-1) * -1) 0 0;
+}
+
+.ofs-gate-body > .ofs-locked-note {
+  margin: calc(var(--ofs-space-2) * -1) 0 0;
+}
+
+.ofs-gate-body textarea.kit-input {
+  min-height: var(--ofs-size-over-text);
+}

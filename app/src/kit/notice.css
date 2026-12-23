@@ -1,4 +1,5 @@
 @import "./kit.css";
+@import "../styles/tokens/parts/notice.css";
 
 .ofs-notice {
   display: flex;
@@ -40,7 +41,7 @@
 
 .ofs-foot-card > p {
   min-width: 0;
-  flex: 1 1 var(--ofs-size-first-picture);
+  flex: 1 1 var(--ofs-size-foot-words);
   margin: 0;
   font: var(--ofs-text-secondary);
   line-height: var(--ofs-size-line-said);

@@ -1,4 +1,5 @@
 @import "./kit.css";
+@import "../styles/tokens/parts/file-text.css";
 
 .ofs-file {
   padding: 0;

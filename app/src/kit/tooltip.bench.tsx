@@ -1,9 +1,13 @@
-import type { BenchState } from "../workbench/bench.tsx";
+import {
+  type BenchState,
+  type BenchSection,
+  EVERY,
+} from "../workbench/bench.tsx";
 import { Button } from "./button.tsx";
 import { LONG } from "./samples.ts";
 import { Tooltip } from "./tooltip.tsx";
 
-export const TOOLTIP_STATES: readonly BenchState[] = [
+const TOOLTIP_STATES: readonly BenchState[] = [
   {
     name: "closed",
     draw: () => (
@@ -47,5 +51,15 @@ export const TOOLTIP_STATES: readonly BenchState[] = [
         <Button>Retry</Button>
       </Tooltip>
     ),
+  },
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  {
+    id: "tooltip",
+    title: "Tooltip",
+    order: 90,
+    states: TOOLTIP_STATES,
+    on: EVERY,
   },
 ];

@@ -1,4 +1,5 @@
 @import "./kit.css";
+@import "../styles/tokens/parts/series-colour.css";
 
 /*
  * The colour of one thing among several, by its place, in the order of the boards of the Scorers

@@ -7,13 +7,14 @@
  * in `human.ts`, which this module does not import, so an MCP server built on this API cannot
  * reach them.
  */
-import { deliveryEntryRefusal } from "../deliver/entry.js";
+import { deliveryEntryRefusal, deliveryToolRefusal } from "../deliver/entry.js";
 import { resolveOnto, type OntoAsk } from "../deliver/onto.js";
 import type { TaskOnto } from "../deliver/stack-types.js";
 import { ticketKeyProblem } from "../deliver/tracker.js";
 import type { DocumentCandidate } from "../documents/attach.js";
 import { criteriaRefusal } from "../exec/criteria.js";
 import { effortProblem, type TaskEffort } from "../exec/effort.js";
+import { proposingStage } from "../load/xofs-read-only.js";
 import { taskNameProblem } from "../exec/task-name.js";
 import type { RiskTier, TaskCriterion, TaskTrigger } from "../exec/events.js";
 import type { FactorySourceRecord } from "../exec/factory-source-types.js";
@@ -334,19 +335,56 @@ function refuseStart(prepared: FactoryRuntime, options: StartOptions): void {
   if (criteria !== undefined) throw new LookupError(criteria);
 }
 
-async function startOn(
+/**
+ * The stage the task enters at: the one asked for (`--stage`), or, for a request without
+ * criteria in a factory that has them proposed (`x-ofs.request.criteria: proposed`), the stage
+ * that proposes them. Such a request cannot be steered past that stage: it would run with no
+ * criteria and nobody asked for any.
+ */
+function entryStageOf(
+  prepared: FactoryRuntime,
+  options: StartOptions,
+): string | undefined {
+  const { entryStage: asked, criteria = [] } = options;
+  const proposing =
+    criteria.length > 0 ? undefined : proposingStage(prepared.effective);
+  if (proposing !== undefined && asked !== undefined && asked !== proposing)
+    throw new LookupError(
+      `${prepared.entry.name} has acceptance criteria proposed for a request without them (x-ofs.request.criteria: proposed), and that starts at stage ${proposing}, not at ${asked}: give the criteria with \`ofs run --criteria <file>\` (or start_task's \`criteria\`), or leave the stage out`,
+    );
+  return proposing ?? asked;
+}
+
+/** A factory that delivers needs `gh` before its task exists (D-harness-detect-3). */
+function refuseWithoutTools(runtime: Runtime, prepared: FactoryRuntime): void {
+  const noTool = deliveryToolRefusal(prepared.effective, {
+    parent: runtime.env,
+    pass: runtime.config().commands.env.pass,
+  });
+  if (noTool !== undefined) throw new LookupError(noTool);
+}
+
+/** The harness this machine chose and why, recorded once so a run on an agent nobody named can be explained. */
+function chosenHarness(runtime: Runtime) {
+  const { type, source, by } = runtime.config().harness;
+  return by === undefined ? { type, source } : { type, source, by };
+}
+
+type CreateOptions = NonNullable<
+  Parameters<FactoryRuntime["executor"]["createTask"]>[1]
+>;
+
+/** What a task is created with, from what its start was asked with. */
+function createOptionsOf(
   runtime: Runtime,
   prepared: FactoryRuntime,
   options: StartOptions,
   factorySource: FactorySourceRecord,
-): Promise<StartResult> {
-  const { entry } = prepared;
-  refuseStart(prepared, options);
-  const createOptions: NonNullable<
-    Parameters<typeof prepared.executor.createTask>[1]
-  > = { factorySource };
-  if (options.entryStage !== undefined)
-    createOptions.entryStage = options.entryStage;
+): CreateOptions {
+  const createOptions: CreateOptions = { factorySource };
+  createOptions.harness = chosenHarness(runtime);
+  const entryStage = entryStageOf(prepared, options);
+  if (entryStage !== undefined) createOptions.entryStage = entryStage;
   if (options.risk !== undefined) createOptions.risk = options.risk;
   if (options.ticket !== undefined) createOptions.ticket = options.ticket;
   if (options.name !== undefined) createOptions.name = options.name.trim();
@@ -360,6 +398,24 @@ async function startOn(
   if (options.documents !== undefined)
     createOptions.documents = options.documents;
   if (options.actor !== undefined) createOptions.actor = options.actor;
+  return createOptions;
+}
+
+async function startOn(
+  runtime: Runtime,
+  prepared: FactoryRuntime,
+  options: StartOptions,
+  factorySource: FactorySourceRecord,
+): Promise<StartResult> {
+  const { entry } = prepared;
+  refuseStart(prepared, options);
+  refuseWithoutTools(runtime, prepared);
+  const createOptions = createOptionsOf(
+    runtime,
+    prepared,
+    options,
+    factorySource,
+  );
   const task = prepared.executor.createTask(options.request, createOptions);
   const summary = taskSummary(entry, task, prepared.store);
   if (options.detach) return { task: summary };

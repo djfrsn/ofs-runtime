@@ -397,6 +397,32 @@ export interface VisitCheckView {
   failedBefore: boolean;
 }
 
+/**
+ * One attempt of a stage visit: a turn the stage's worker was asked for, and how it ended
+ * (docs/ui.md, "The page of a task"). `outcome` is absent while it runs, and for one the log
+ * says no end of.
+ */
+export interface VisitAttemptView {
+  attempt: number;
+  startedAt: string;
+  /** The last event of it: its turn's end, a check, the verdict on its output. */
+  endedAt?: string;
+  outcome?: "accepted" | "check-failed" | "rejected" | "cut";
+  /** For `rejected` and `check-failed`: the reason `output.rejected` gives. */
+  reason?: string;
+  /** For `check-failed`: the first check of the attempt that did not pass. */
+  check?: {
+    name: string;
+    command: string;
+    exitCode: number | null;
+    timedOut: boolean;
+  };
+  /** For `cut`: the limit that cut the turn, and the last thing the agent sent. */
+  cut?: { limit: string; limitSeconds: number; lastActivity?: string };
+  /** For `accepted`: the output `summary` of the stage, when it has one that is a text. */
+  summary?: string;
+}
+
 /** One visit of one stage, shown above the timeline (docs/ui.md, "Task"). */
 export interface StageVisitView {
   stage: string;
@@ -422,6 +448,8 @@ export interface StageVisitView {
   /** Cost of the stage's own turns of this visit (an edge, gate or judge turn is not one). */
   cost: CostView;
   turns: number;
+  /** The attempts of the visit, in their order; absent when the log has none for it. */
+  attempts?: VisitAttemptView[];
 }
 
 /**
@@ -482,11 +510,35 @@ export interface FactorySourceView {
   dirty?: boolean;
 }
 
+/**
+ * Criteria the factory proposed for a task that was started without any (docs/review.md): the
+ * list, who proposed it, the gate that approves it, and whether it still waits there.
+ */
+export interface CriteriaProposalView {
+  criteria: Array<{ id: string; text: string }>;
+  /** Who proposed, in words: `role foreman (claude-code/sonnet)`. */
+  by: string;
+  role?: string;
+  worker?: string;
+  adapter?: string;
+  model?: string;
+  at?: string;
+  gate?: string;
+  approve?: string[];
+  /** Why the list is empty: the worker returned no list the task can take. */
+  problem?: string;
+  waiting: boolean;
+}
+
 export interface TaskDetailView extends TaskRowView {
+  /** The latest criteria the factory proposed for the task; absent when it proposed none. */
+  criteriaProposal?: CriteriaProposalView;
   /** Where the task's factory was read from; absent for a task created before it was recorded. */
   factorySource?: FactorySourceView;
   /** Who created the task. */
   createdBy?: ActorView;
+  /** How the task was started; absent when its log does not say that it was created. */
+  startedBy?: TaskStartView;
   request: string;
   failureReason?: string;
   position: { scopes: string[]; phase: string; stage?: string };
@@ -498,6 +550,11 @@ export interface TaskDetailView extends TaskRowView {
   /** One row per stage visit, in the order the task made them. */
   stageVisits: StageVisitView[];
   openGates: GateView[];
+  /**
+   * The gates of the task that were answered, in the order they were opened, each with its
+   * answer and who gave it. Absent from a server of a version that does not say.
+   */
+  answeredGates?: AnsweredGateView[];
   /** Steps of `x-ofs.finally` that did not succeed (empty when every one did, or there are none). */
   finallyProblems: FinallyProblemView[];
   eventCount: number;

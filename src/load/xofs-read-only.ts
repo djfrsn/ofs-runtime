@@ -3,8 +3,21 @@
  * docs/validation.md). The setting is held by the permission rules of the turn's kind and by the
  * guard by result, both of which need a turn: a stage that holds nested stages and a command stage
  * run none, so the setting there would be a silence rather than a rule.
+ *
+ * And the settings of the one such stage the runtime gives a task of its own: the stage that
+ * proposes a task's acceptance criteria (docs/review.md), `x-ofs.proposeCriteria` on the stage
+ * and `x-ofs.request.criteria: proposed` on the factory, with what `ofs validate` says of them.
+ * They are here, with the checks every command that validates already loads, so that such a
+ * command loads no module more for them; what the executor does with them is `exec/proposal.ts`.
  */
-import type { Diagnostic, JsonObject } from "../model/types.js";
+import { z } from "zod";
+import type {
+  Diagnostic,
+  EffectiveFactory,
+  Json,
+  JsonObject,
+  Stage,
+} from "../model/types.js";
 import { diag } from "./codes.js";
 import { isObject, pointer } from "./json.js";
 
@@ -39,4 +52,142 @@ export function checkStageReadOnly(
     );
   }
   return out;
+}
+
+class ProposalConfigError extends Error {}
+
+interface ProposalSettings {
+  /** The gate of the stage that approves the list; absent with `approval: none`. */
+  gate?: string;
+  /** The answers of that gate that approve: `approve`, else the gate's first answer. */
+  approve: string[];
+}
+
+const Texts = z.array(z.string());
+
+/** The list of texts `value` is; none when it is anything else. */
+function strings(value: Json | undefined): string[] {
+  return Texts.safeParse(value).data ?? [];
+}
+
+/**
+ * The stage's `x-ofs.proposeCriteria`: `{ gate, approve? }` or `{ approval: none }`. Throws when
+ * it names no usable gate and does not say `approval: none`, so a setting that cannot be read is
+ * never taken as "no approval needed".
+ */
+export function proposalSettings(stage: Stage): ProposalSettings | undefined {
+  const x = stage.ext["x-ofs"];
+  const value = isObject(x) ? x["proposeCriteria"] : undefined;
+  if (value === undefined || value === null) return undefined;
+  const where = `stage ${stage.name}: x-ofs.proposeCriteria`;
+  if (!isObject(value)) throw new ProposalConfigError(`${where} is a mapping`);
+  if (value["gate"] === undefined) {
+    if (value["approval"] === "none") return { approve: [] };
+    throw new ProposalConfigError(`${where} needs a gate, or approval: none`);
+  }
+  return gatedSettings(stage, value, where);
+}
+
+/** The settings of a proposing stage that names its approving gate; throws when it is not usable. */
+function gatedSettings(
+  stage: Stage,
+  value: JsonObject,
+  where: string,
+): ProposalSettings {
+  const gate = stage.gates.find((g) => g.name === value["gate"]);
+  const gx = gate?.ext[KEY];
+  const x = isObject(gx) ? gx : {};
+  const answers = strings(x["answers"]);
+  const conditional = x["openIf"] !== undefined || !!gate?.when?.trim();
+  if (gate === undefined || answers.length === 0 || conditional)
+    throw new ProposalConfigError(
+      `${where}.gate must be a gate of the stage that always opens (no \`when\`, no x-ofs.openIf) and has x-ofs.answers`,
+    );
+  const approve =
+    value["approve"] === undefined
+      ? answers.slice(0, 1)
+      : strings(value["approve"]);
+  if (approve.length === 0 || approve.some((a) => !answers.includes(a)))
+    throw new ProposalConfigError(
+      `${where}.approve must list answers of gate ${gate.name} (${answers.join(", ")})`,
+    );
+  return { gate: gate.name, approve };
+}
+
+/** Whether the stage sets `x-ofs.proposeCriteria` at all, readable or not. */
+export function proposesCriteria(stage: Stage): boolean {
+  const value = xofs(stage.ext)["proposeCriteria"];
+  return value !== undefined && value !== null;
+}
+
+/**
+ * The stage a request without criteria starts at: the stage of the root scope that proposes
+ * them, in a factory that says `x-ofs.request.criteria: proposed`. Undefined in any other.
+ */
+export function proposingStage(
+  factory: Pick<EffectiveFactory, "ext" | "blueprint">,
+): string | undefined {
+  const x = factory.ext["x-ofs"];
+  const request = isObject(x) ? x["request"] : undefined;
+  if (!isObject(request) || request["criteria"] !== "proposed")
+    return undefined;
+  return Object.values(factory.blueprint?.root.stages ?? {}).find(
+    (stage) => proposalSettings(stage) !== undefined,
+  )?.name;
+}
+
+function xofs(ext: Stage["ext"]): Stage["ext"] {
+  const x = ext["x-ofs"];
+  return isObject(x) ? x : {};
+}
+
+/** What is wrong with the setting on one stage of the root scope; undefined when nothing is. */
+function stageProblem(stage: Stage): string | undefined {
+  if (stage.kind !== "leaf" || xofs(stage.ext)["run"] !== undefined)
+    return `x-ofs.proposeCriteria is for a leaf stage an agent works; ${JSON.stringify(stage.name)} runs no turn of its own`;
+  try {
+    proposalSettings(stage);
+    return undefined;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+}
+
+/** What `ofs validate` reports of the setting: the stage and the factory's request belong together. */
+export function checkProposalSettings(
+  effective: EffectiveFactory,
+  file = "factory.yaml",
+): Diagnostic[] {
+  const root = Object.values(effective.blueprint?.root.stages ?? {});
+  const nested = root.flatMap((stage) =>
+    stage.kind === "scope" ? Object.values(stage.scope.stages) : [],
+  );
+  const proposing = root.filter(proposesCriteria);
+  const request = xofs(effective.ext)["request"];
+  const asked = isObject(request) && request["criteria"] === "proposed";
+  const problems = proposing.flatMap((stage) => {
+    const at = pointer("/blueprint", "stages", stage.name, "x-ofs");
+    const problem = stageProblem(stage);
+    return problem === undefined ? [] : [{ problem, at }];
+  });
+  const at = "/x-ofs/request/criteria";
+  if (nested.some(proposesCriteria))
+    problems.push({
+      at: "/blueprint",
+      problem:
+        "x-ofs.proposeCriteria is for a stage of the root scope: a task without criteria starts there",
+    });
+  if (asked && proposing.length !== 1)
+    problems.push({
+      at,
+      problem: `x-ofs.request.criteria: proposed needs exactly one stage of the root scope that sets x-ofs.proposeCriteria; ${proposing.length} do`,
+    });
+  if (!asked && proposing.length > 0)
+    problems.push({
+      at,
+      problem: `stage ${JSON.stringify(proposing[0]?.name)} sets x-ofs.proposeCriteria, and only a factory that says x-ofs.request.criteria: proposed starts a task there`,
+    });
+  return problems.map((p) =>
+    diag("x-ofs/invalid-propose-criteria", p.problem, { file, pointer: p.at }),
+  );
 }

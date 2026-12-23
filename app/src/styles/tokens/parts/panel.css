@@ -1,0 +1,7 @@
+/* Layer 3, for one part: what `kit/panel.css` alone uses. */
+:root {
+  --ofs-text-panel-title: 600 15px / 18px var(--ofs-font-sans);
+  --ofs-size-foot-line: 18px;
+  --ofs-pad-panel-line: 8px 0;
+  --ofs-text-panel-line-name: 400 13px / 17px var(--ofs-font-mono);
+}

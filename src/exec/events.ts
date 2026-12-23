@@ -45,8 +45,7 @@ import type {
   WorkspacePreparedPayload,
 } from "./event-payloads.js";
 
-// The pieces the payloads below are built from live next door, and every reader of the log takes
-// them from here.
+// The pieces the payloads below are built from live next door; every reader takes them from here.
 export * from "./event-payloads.js";
 
 /**
@@ -111,6 +110,7 @@ export interface PayloadMap extends ModulePayloads {
     factoryDigest?: string;
     /** Where the factory was read from (docs/execution.md, 414); absent before it was recorded. */
     factorySource?: FactorySourceRecord;
+    harness?: { type: string; source: string; by?: string }; // the machine's choice, D-harness-detect-1
     /** Who started the task; `actor` on any event: who caused it (`actor.ts`), absent in old logs. */
     actor?: Actor;
   };

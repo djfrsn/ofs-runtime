@@ -1,4 +1,4 @@
-import type { BenchState } from "../workbench/bench.tsx";
+import type { BenchSection, BenchState } from "../workbench/bench.tsx";
 import { Heatmap } from "./heatmap.tsx";
 import { UNBROKEN } from "./samples.ts";
 
@@ -16,7 +16,7 @@ const STEPS = [
   { label: "its end", values: [0.19, 0.39, 0.59, 0.79, 1] },
 ];
 
-export const HEATMAP_STATES: readonly BenchState[] = [
+const HEATMAP_STATES: readonly BenchState[] = [
   {
     name: "Three by three",
     draw: () => (
@@ -88,5 +88,15 @@ export const HEATMAP_STATES: readonly BenchState[] = [
         rows={[{ label: UNBROKEN, values: [0.5, 1] }]}
       />
     ),
+  },
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  {
+    id: "heatmap",
+    title: "Heatmap",
+    // After the chart, where it stood in the list.
+    order: 392,
+    states: HEATMAP_STATES,
   },
 ];

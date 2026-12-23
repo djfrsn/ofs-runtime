@@ -1,0 +1,154 @@
+import { type BenchState, type BenchSection } from "../workbench/bench.tsx";
+import { LONG, UNBROKEN } from "./samples.ts";
+import { PlainPill } from "./record.tsx";
+import {
+  AttemptLine,
+  EventLine,
+  GateLine,
+  SettledLine,
+  StageList,
+  StageRow,
+  StageStrip,
+  StageWorkers,
+  StartingCard,
+  StartingLine,
+  WorkedFor,
+  WorkerLine,
+} from "./stage-list.tsx";
+
+const STAGE_LIST_STATES: readonly BenchState[] = [
+  {
+    name: "every row",
+    draw: (surface) => (
+      <StageList label={`What happened, on ${surface}`}>
+        <WorkedFor text="Worked for 4m 2s" />
+        <StageRow name="plan" words="Completed in 4m 2s" end="done" />
+        <StageWorkers text="Launched 1 worker">
+          <WorkerLine
+            name="planner"
+            text="claude / sonnet · 2 turns"
+            end="done"
+          />
+        </StageWorkers>
+        <GateLine name="approve-plan" answer="approve" by="by sam · 12m ago" />
+        <StageRow name="implement" words="Running for 8m" end="run" />
+        <StageRow name="review" words="Waiting on you · 2m" end="wait" />
+        <StageRow name="check" words="Failed after 3m" end="fail" />
+        <StageWorkers text="Launched 1 worker">
+          <WorkerLine
+            name="checker"
+            text="check unit-tests failed"
+            end="fail"
+          />
+        </StageWorkers>
+        <StageRow name="hold" words="Held before visit 1" end="held" />
+        <StageRow name="stop" words="Cancelled after 1m" end="stopped" />
+        <EventLine icon="cross" text="the check failed 3 times" fail />
+        <EventLine icon="check" text="Marked resolved by sam" />
+        <StageRow name="deliver" words="Not started" end="idle" />
+      </StageList>
+    ),
+  },
+  {
+    name: "attempts, and what a person settled",
+    draw: (surface) => (
+      <StageList label={`Attempts, on ${surface}`}>
+        <StageRow
+          name="security-check"
+          words="Failed after 2 attempts · 9m"
+          end="fail"
+          look={{ icon: "security", hue: "security" }}
+        />
+        <StageWorkers text="Launched 2 workers">
+          <AttemptLine
+            attempt={1}
+            end="fail"
+            words="Check failed"
+            took="4m"
+            code="npm test"
+            detail="exited 1"
+            output="Show output"
+          />
+          <AttemptLine attempt={2} end="done" words="Accepted" took="5m" />
+          <AttemptLine attempt={3} end="run" words="Running" />
+        </StageWorkers>
+        <SettledLine
+          what="Marked resolved"
+          pill={<PlainPill icon="check" text="Resolved ·" code="c41a9b2" />}
+          who="sam"
+          by="by sam · 2m ago"
+          note="Fixed by hand."
+        />
+      </StageList>
+    ),
+  },
+  {
+    name: "starting",
+    draw: (surface) => (
+      <StageList label={`Starting, on ${surface}`}>
+        <StartingLine text="Starting task…" />
+        <StartingCard
+          title={
+            <>
+              Starting at <code>plan</code>
+            </>
+          }
+          look={{ icon: "spec", hue: "spec" }}
+          label="Path through the blueprint"
+          stages={[
+            {
+              name: "plan",
+              look: { icon: "spec", hue: "spec" },
+              text: "Writes the plan",
+            },
+            {
+              name: "implement",
+              look: { icon: "implement", hue: "implement" },
+              text: LONG,
+            },
+            { name: "triage", look: { icon: "triage", hue: "triage" } },
+            { name: UNBROKEN },
+          ]}
+          foot="Runner: this machine"
+        />
+      </StageList>
+    ),
+  },
+  {
+    name: "a row from a plugin",
+    draw: (surface) => (
+      <StageList label={`From outside, on ${surface}`}>
+        <EventLine icon="cross" text="CI failed on main" fail from="ci-watch" />
+        <EventLine icon="clock" text="A review is asked for" from="reviews" />
+      </StageList>
+    ),
+  },
+  {
+    name: "completed",
+    draw: () => <StageStrip text="Completed in 58m" more="· 5 stages" />,
+  },
+  {
+    name: "long text",
+    draw: (surface) => (
+      <StageList label={`Long, on ${surface}`}>
+        <WorkedFor text={LONG} />
+        <StageRow name={UNBROKEN} words="Completed in 4m" end="done" />
+        <StageWorkers text={LONG}>
+          <WorkerLine name={UNBROKEN} text={LONG} end="done" />
+        </StageWorkers>
+        <GateLine name={UNBROKEN} answer={LONG} by="by sam" />
+        <EventLine icon="cross" text={LONG} fail from={UNBROKEN} />
+      </StageList>
+    ),
+  },
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  // After the parts of Metrics, where it stood in the list.
+  {
+    id: "stage-list",
+    title: "StageList",
+    order: 397,
+    states: STAGE_LIST_STATES,
+  },
+];

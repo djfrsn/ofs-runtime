@@ -1,6 +1,7 @@
 /**
- * The pages that are built, one line each. A page is a folder beside this file that nothing else
- * reaches into (docs/design/language.md, "Adding a page"). Its code is loaded when it is opened.
+ * The pages that are built. A page is a folder beside this file that nothing else reaches into
+ * (docs/design/language.md, "Adding a page"): its `page.ts` exports its entry as `PAGE`, and every
+ * such file is found here, so a page adds no line to a list. Its code is loaded when it is opened.
  */
 import type { ComponentType } from "react";
 import type { PageId } from "../shell/address.ts";
@@ -30,7 +31,9 @@ export interface PageModule {
   readonly Action?: ComponentType;
   /**
    * Where the reader is on a page that has places of its own: the steps after the factory's, in
-   * the top bar. Where it gives any, the frame draws no title, and the page draws its own.
+   * the top bar. Where it gives any, the frame draws no title, and the page draws its own. The
+   * frame calls it at every drawing of the page, in a component of the page's own, so it may read
+   * what the page reads (the name of a task), as a hook does: the same reads at every call.
    */
   readonly crumbs?: (props: PageProps) => readonly Crumb[];
   /**
@@ -40,8 +43,14 @@ export interface PageModule {
   readonly fill?: boolean;
 }
 
+/** What `page.ts` of a page's folder exports as `PAGE`: what the frame knows before the code is loaded. */
 export interface PageEntry {
   readonly id: PageId;
+  /**
+   * The page of one task of the list (`/<factory>/tasks/<task>`), and not the list. It gives the
+   * steps of where the reader is, and so draws its own heading.
+   */
+  readonly of?: "task";
   /** It has places of its own: further parts of its address name one (`rest`). */
   readonly places?: boolean;
   readonly load: () => Promise<PageModule>;
@@ -49,25 +58,10 @@ export interface PageEntry {
   readonly bare?: true;
 }
 
-export const BUILT_PAGES: readonly PageEntry[] = [
-  { id: "dashboard", load: () => import("./dashboard/dashboard.tsx") },
-  { id: "metrics", load: () => import("./metrics/metrics.tsx") },
-  {
-    id: "new-task",
-    load: () => import("./new-task/new-task.tsx"),
-    bare: true,
-  },
-  { id: "tasks", load: () => import("./tasks/tasks.tsx") },
-  {
-    id: "improvement",
-    places: true,
-    load: () => import("./improvement/improvement.tsx"),
-  },
-  { id: "blueprint", load: () => import("./blueprint/blueprint.tsx") },
-  {
-    id: "benchmarks",
-    places: true,
-    load: () => import("./benchmarks/benchmarks.tsx"),
-  },
-  { id: "scorers", places: true, load: () => import("./scorers/scorers.tsx") },
-];
+/** The entry of each folder: small, and with no import but the one that loads the page. */
+const FOUND = import.meta.glob<PageEntry>("./*/page.ts", {
+  eager: true,
+  import: "PAGE",
+});
+
+export const BUILT_PAGES: readonly PageEntry[] = Object.values(FOUND);

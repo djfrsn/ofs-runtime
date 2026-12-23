@@ -109,43 +109,22 @@ describe("the author", () => {
 });
 
 describe("a role with no mapping on this machine", () => {
-  it("fails ofs register, naming the role, the worker and the config key", async () => {
+  // Decision D-harness-detect-2: a role this machine does not map runs on the harness the
+  // machine chose, so a person writes no `roles` to get started. A mapping still wins.
+  it("registers and validates: the role resolves by default, and a mapping to an adapter nobody has is still refused", async () => {
     const home = temp("home");
     writeRoles(home, { worker: ANTHROPIC_ONLY["worker"]! });
     const factory = writeReviewFactory(temp("factory"));
     const reg = await cli(["register", factory], { home });
-    expect(reg.code).toBe(2);
-    expect(reg.err).toContain("roles/unmapped");
-    expect(reg.err).toContain("workers/reviewer/worker.md");
-    expect(reg.err).toContain("role `reviewer`");
-    expect(reg.err).toContain("roles.reviewer");
-  });
-
-  it("fails ofs validate when this machine has a config, and not without one", async () => {
-    const factory = writeReviewFactory(temp("factory"));
-    const bare = await cli(["validate", factory], { home: temp("empty-home") });
-    expect(bare.code, bare.out).toBe(0);
-    const home = temp("home");
-    writeRoles(home, { worker: ANTHROPIC_ONLY["worker"]! });
+    expect(reg.code, reg.err).toBe(0);
     const mapped = await cli(["validate", factory, "--json"], { home });
-    expect(mapped.code).toBe(1);
+    expect(mapped.code, mapped.out).toBe(0);
     const out: {
       valid: boolean;
       diagnostics: Array<{ code: string; file?: string }>;
     } = JSON.parse(mapped.out);
-    expect(out.valid).toBe(false);
-    // The test factory's foreman has no role, so the mix is reported next to the unmapped role.
-    expect(out.diagnostics).toEqual([
-      expect.objectContaining({
-        code: "roles/partial",
-        severity: "warning",
-        file: "factory.yaml",
-      }),
-      expect.objectContaining({
-        code: "roles/unmapped",
-        file: "workers/reviewer/worker.md",
-      }),
-    ]);
+    // The test factory's foreman has no role, so the mix is still reported.
+    expect(out.diagnostics.map((d) => d.code)).toEqual(["roles/partial"]);
     writeRoles(home, {
       ...ANTHROPIC_ONLY,
       reviewer: { adapter: "gemini-x", model: "m" },
@@ -156,7 +135,7 @@ describe("a role with no mapping on this machine", () => {
     expect(unknown.out).toContain("roles.reviewer.adapter");
   });
 
-  it("fails ofs doctor and the check before a run when the mapping is removed after registering", async () => {
+  it("runs when the mapping is removed after registering: the reviewer is on the machine's harness and its default model", async () => {
     const { home, repo } = await registered(temp, ANTHROPIC_ONLY);
     const file = join(home, "config.yaml");
     const config: {
@@ -175,14 +154,8 @@ describe("a role with no mapping on this machine", () => {
 
     // `--no-sessions`: the sign-in check would start the real Claude adapter of the mapping.
     const doctor = await cli(["doctor", "--no-sessions"], { home });
-    expect(doctor.code).toBe(1);
-    expect(doctor.out).toMatch(
-      /fail +factory review-test .*cannot run on this machine/,
-    );
-    expect(doctor.out).toContain("roles/unmapped");
-    // A factory that cannot run here still says which workers run on its own adapter and model.
-    expect(doctor.out).toContain("warning roles/partial");
-    expect(doctor.out).toContain("foreman on claude-code/test-model");
+    expect(doctor.code, doctor.out).toBe(0);
+    expect(doctor.out).not.toContain("roles/unmapped");
 
     const drivers = fakeDrivers(reviewRules());
     const run = await cli(["run", "x"], {
@@ -190,10 +163,14 @@ describe("a role with no mapping on this machine", () => {
       cwd: repo,
       driverFactory: drivers.factory,
     });
-    expect(run.code).toBe(2);
-    expect(run.err).toContain("roles/unmapped");
-    expect(run.err).toContain("warning roles/partial");
-    expect(drivers.calls()).toEqual([]);
+    expect(run.code, run.out + run.err).toBe(0);
+    const reviews = drivers.calls().filter((c) => c.worker.id === "reviewer");
+    expect(reviews.length).toBeGreaterThan(0);
+    for (const call of reviews)
+      expect(call.worker.harness).toMatchObject({
+        type: "claude-code",
+        model: "sonnet",
+      });
   });
 });
 

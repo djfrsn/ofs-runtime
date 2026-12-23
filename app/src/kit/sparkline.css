@@ -1,3 +1,6 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/sparkline.css";
+
 @import "./series-colour.css";
 
 .ofs-sparkline {

@@ -33,6 +33,9 @@ The files are in [`app/src/styles/tokens/`](../../app/src/styles/tokens), one fo
 - `primitives.css`: raw colours and font stacks. Only the token files read them.
 - `semantic.css`: what a value means: colour (each a light and a dark value), type, space, motion.
 - `component.css`: the corners, shadows and sizes a part uses.
+- `parts/<part>.css`: the same, for one part alone. A part that is added has its own tokens here and
+  not in `component.css`; its stylesheet imports the file, and no other stylesheet names them
+  (`app/src/kit/values.test.ts` holds both). `FirstUse` is the example.
 
 Every name begins with `--ofs-`. The roles:
 
@@ -44,7 +47,7 @@ Every name begins with `--ofs-`. The roles:
 | Accent | `accent` (what a person can act on, and the focus ring), `accent-ring` (a selected node), `accent-wash`, `accent-bubble` |
 | Tour | `tour-bg`, `-head`, `-body`, `-button` |
 | States | `status-ok`, `-fail`, `-run`, `-warn` (needs a person), `-merge`, `-held`, `-fix` (something of this machine to put right); `status-ok-bg`, `-fail-bg`, `-warn-bg`, `-held-bg`, `-fix-bg`, `-run-bg`; `status-ok-ink`, `-warn-ink`, `-fail-ink` and `-run-ink` for text on them, and for a mark where the state's own colour is too light; `status-ok-ring`, the faint ring around the mark of something alive; for the mark at the start of a row, `status-fail-mark` (the cross) and `status-held-tile`, `-held-line` and `-held-ink` (the tile, its edge and the lock on it) |
-| Banners | `banner-fix-bg` and `-ink`, and `banner-fail-bg`, `-ink` and `-link`: the fill of a `Banner`, its words, and the link at the end of one that says something is wrong. Its icon is `mark-blocked` or `mark-error` |
+| Banners | `banner-fix-bg` and `-ink`, and `banner-fail-bg`, `-ink` and `-link`: the fill of a `Banner`, its words, and the link at the end of one that says something is wrong. Its icon is `mark-blocked` or `mark-error`. `notice-fail-title`, `-text` and `-line` are the words and the edge of a `Notice` over a record that failed, and `gate-after` the stage a gate follows on the fill of what waits |
 | Counts | `count-line` (the edge of the hollow square of what is queued) and `count-held`: the squares of `StateCounts` that have no colour of their own elsewhere; what is blocked and what failed have `mark-blocked` and `mark-error`. Beside a label, never alone |
 | Tiles and marks | `tile-teal`, `-sand`, `-plum`, `-slate`, `-blue`, `-rose`, each with a `-wash`: the figure and the ground of a factory's icon, and the icon and the fill of a `Tile` before a thing's name. Decorative: a hue tells one thing from the next and says nothing by itself. `mark-blocked` (a factory this machine cannot run, tasks that are blocked) and `mark-error` (errors in its files, a task that failed), for the marks of the sidebar, the icon of a `Banner` and the squares of `StateCounts` |
 | Stage hues | `stage-triage`, `-spec`, `-implement`, `-security`, each with a `-wash`; `stage-neutral`. Decorative, never the only carrier of meaning |
@@ -55,7 +58,7 @@ Every name begins with `--ofs-`. The roles:
 | Lines of text | `line-single`, the font's own height, for a label of one line; `line-sentence`, for a sentence in a card that may wrap |
 | Space | `space-1`, `-2`, `-3`, `-4`, `-6`, `-8`: steps of 4 pixels |
 | Shape | `radius-3xs` (the square before a count), `-2xs` (a pip), `-xs` (the mark at the start of a row), `-sm`, `-md`, `-lg`, `-xl`, `-2xl` (the request box of New task), `-pill`; `shadow-float`, `-composer`, `-toast`, `-tour`, `-request` and `-request-focus` (that box, at rest and with the focus in it), `-ring` (around the mark of something alive); `backdrop-opacity` |
-| Sizes | `size-topbar`, `-sidebar`, `-rail` (the sidebar when it is collapsed), `-nav-row`, `-button`, `-icon-button`, `-node`, `-inspector`; of every component: `size-hit` (the least a person can press), `-icon`, `-icon-line`, `-icon-line-bold` and `-icon-line-fine` (the lines of small icons drawn as the design draws them, and of a sidebar's), `-dot` (the mark of a state), `-mark` (the same at the start of a row), `-mark-place` (the place it has there), `-mark-square` and `-mark-glyph` (the square of what waits on a person, and the lock of a held one), `-tile`, `-chip`, `-pip` and `-pip-gap`, `-ring`, `-fact-gap`, `-wide-gap` and `-mono-gap` (between facts with no dot, and around the dot between two identifiers), `-count-gap`, `-dot-small` (the live dot of a note), `-hint-icon` and `-hint-gap`, `-nudge` (a banner stands this much further from the name over it), `-banner-icon`, `-row-stage` (the stage's chip in a row), `-disclosure-gap`, `-row-pill-type` (the state's words in a row of `LinkList`, a little smaller than a pill elsewhere); of the layout and the data: `size-row`, `-wait` (a row of `LinkList`), `-wait-reach` (how far its fill reaches past it), `-column-small`, `-medium`, `-large`, `-pane-small`, `-medium`, `-large`, `-list`, `-progress`, `-sparkline`, `-chart` and its parts; `chart-dash-1` to `-5`; `chart-tile-opacity`; of the controls: `size-button-dense`, `-button-small`, `-button-large`, `-switch`, `-check`, `-pill`, `-count`, `-tab` (the widest a tab may be), `-textarea`, `-popup`, `-toast`, `-dialog`; `pad-tooltip`, `pad-chip`, `pad-row-pill`, `pad-section`, `pad-box` and `pad-line` (a card of a page of cards, and one of a line or two), `pad-page`; of the frame: `size-nav-head`, `-nav-recent`, `-nav-dot`, `-nav-dot-ring`, `-avatar`, `-icon-small`, `-icon-micro`, `-icon-source`, `-runner-pill`, `opacity-ring`, `radius-source`, `radius-mark`, `size-mark-line`, `size-tile-line`, and its paddings `pad-nav-row`, `-nav-gap`, `-nav-rows`, `-nav-small`, `-nav-indent`, `-nav-branch`, `-nav-recent`, `-nav-pill`, `-nav-count`, `-nav-count-gap`, `-nav-foot`, `pad-topbar`, `-runner-pill`, `-runner-gap`, `-version`; of a canvas and its panel: `pad-canvas`, `pad-view`, `pad-inspector-head`, `-body` and `-row`, `size-inspector-tile`, `size-sheet` (the paper on a canvas) |
+| Sizes | `size-topbar`, `-sidebar`, `-rail` (the sidebar when it is collapsed), `-nav-row`, `-button`, `-icon-button`, `-node`, `-inspector`; of every component: `size-hit` (the least a person can press), `-icon`, `-icon-line`, `-icon-line-bold` and `-icon-line-fine` (the lines of small icons drawn as the design draws them, and of a sidebar's), `-dot` (the mark of a state), `-mark` (the same at the start of a row), `-mark-place` (the place it has there), `-mark-square` and `-mark-glyph` (the square of what waits on a person, and the lock of a held one), `-tile`, `-chip`, `-pip` and `-pip-gap`, `-ring`, `-fact-gap`, `-wide-gap` and `-mono-gap` (between facts with no dot, and around the dot between two identifiers), `-count-gap`, `-dot-small` (the live dot of a note), `-hint-icon` and `-hint-gap`, `-nudge` (a banner stands this much further from the name over it), `-banner-icon`, `-row-stage` (the stage's chip in a row), `-disclosure-gap`, `-row-pill-type` (the state's words in a row of `LinkList`, a little smaller than a pill elsewhere); of the layout and the data: `size-row`, `-wait` (a row of `LinkList`), `-wait-reach` (how far its fill reaches past it), `-column-small`, `-medium`, `-large`, `-pane-small`, `-medium`, `-large`, `-list`, `-progress`, `-sparkline`, `-chart` and its parts; `chart-dash-1` to `-5`; `chart-tile-opacity`; of the controls: `size-button-dense`, `-button-small`, `-button-large`, `-switch`, `-check`, `-pill`, `-count`, `-tab` (the widest a tab may be), `-textarea`, `-popup`, `-toast`, `-dialog`; `pad-tooltip`, `pad-chip`, `pad-row-pill`, `pad-section`, `pad-box` and `pad-line` (a card of a page of cards, and one of a line or two), `pad-page`; of the frame: `size-nav-head`, `-nav-recent`, `-nav-dot`, `-nav-dot-ring`, `-avatar`, `-icon-small`, `-icon-micro`, `-icon-source`, `-runner-pill`, `opacity-ring`, `radius-source`, `radius-mark`, `size-mark-line`, `size-tile-line`, and its paddings `pad-nav-row`, `-nav-gap`, `-nav-rows`, `-nav-small`, `-nav-indent`, `-nav-branch`, `-nav-recent`, `-nav-pill`, `-nav-count`, `-nav-count-gap`, `-nav-foot`, `pad-topbar`, `-runner-pill`, `-runner-gap`, `-version`; of a canvas and its panel: `pad-canvas`, `pad-view`, `pad-inspector-head`, `-body` and `-row`, `size-inspector-tile`, `size-sheet` (the paper on a canvas); of a record's page (`Record`, `StageList`, `GateCard`): `size-record-*` (its two columns, the gap, the bubble, the label of a fact), `pad-side-*`, `pad-path-row` and `size-path-dot`, `pad-notice` and `size-notice-tile`, `pad-worked`, `pad-stage-*` and `size-stage-*`, `pad-gate-*`, `size-gate-tile` and `-gate-edge`, `pad-answer`, `size-answer-*`, `pad-gate-actions`, `size-locked-gap`, `pad-stage-attempt`, `pad-stage-settled`, `pad-record-request`, `pad-record-nothing`, `size-record-nothing*`, `pad-command-quiet`, `size-command-line`, `pad-composer` and `size-composer-text`, `size-over-text` |
 | Edges | `border-width`, `border-selected` (a chosen card), `border-tab` (under the active tab), `border-mark` (the ring that marks a run); `focus-ring`, `focus-offset` |
 | Motion | `duration-hover`, `-popup`, `-panel`, `-view`, `-pulse`; `ease`, `ease-pulse`; `animation-pulse` |
 | A page with a long list | `status-warn-row` (the fill of a row that waits on a person; `ink-900` and `ink-quiet` may sit on it); `pad-state-tab`, `size-state-tab-gap`; `size-filter`, `pad-filter`, `pad-search`, `size-search`, `-search-least`, `-filter-icon`; `pad-segments`, `size-segment`, `pad-segment`, `size-segment-icon`, `shadow-segment`; `pad-page-action`, `size-page-action-gap`; `size-long-row`, `-long-row-gap`, `-long-row-reach`, `-long-fact-gap`, `-long-name`, `-long-cost`, `-long-age`, `-long-play`; `size-list-rise`, `-list-bar-gap`; `size-first-top`, `-first-picture`, `-first-text`, `pad-first-row`, `size-first-bar` and `-1` to `-3`, `-first-end`, `shadow-picture`, `size-first-title-type`, `line-first` |
@@ -97,6 +100,11 @@ plugin's view are built from the same components.
 
 They are one kit, in [`app/src/kit/`](../../app/src/kit), and `/workbench?section=<id>` draws each in
 every state it has.
+
+The tables below have the parts as they stood when each page wrote its line into them. A part that a
+page brings now is described in that page's document (`docs/ui/<page id>.md`, under "Parts it
+brought to the kit"), in the same three columns, so that the page's branch changes no table here;
+the tables are brought up to date from those documents in a change of their own.
 
 What holds for all of them:
 
@@ -155,6 +163,9 @@ They take plain data, and each stands on the window or on a card.
 | `Banner` | What stops the thing a card is of, with the way to where it is put right. `fix` for something of this machine, `fail` for something that is wrong. One that leads on as a whole ends with an arrow in a place a hand can press, and is higher for it; one with a link at its end is as high as its line | For news (`Toast`), or for a fault of the control room (`ErrorNotice`) |
 | `Disclosure` | A row that opens in place to say more, for what few readers need, in a dashed outline, with a note at its end | For what a person must know, or for a choice |
 | `Timeline` | What happened, oldest first, each row with its time and its state's word; a row from a plugin names it. A long list scrolls in place, and a row that arrives is added at the end | For things that are compared or sorted: a `Table` |
+| `Record` | The page of one thing that has a history (a task): `RecordHead` (the way back, the name, its state and how it began), `RequestBubble` (`RequestCard` for what an automation asked), `PlainPill` (a state with an edge and no fill), `NothingYet`, `QuietLine` and `Strip` (before anything happened), `SideCard` with `SideTabs`, `FactRows` and `PathList` (each step a dot in its state), `Notice` (what stopped it, over both columns, with what can be done) and `OverCard` (a form that opens under the notice). Two columns, which become one where there is no room | For a list of things: a `Table` or a `LinkList`. For a few facts in a card of another page: `KeyValue` |
+| `StageList` | What happened to a record, stage by stage: `WorkedFor`, `StageRow` (a tile with the icon and the hue of the stage's kind, the name, what became of it), `StageWorkers` with a `WorkerLine` or the `AttemptLine`s of the visit, `SettledLine` (what a person settled afterwards), `StartingLine` and `StartingCard` (before the first stage), `GateLine` (a gate that was answered), `EventLine` (what belongs to no stage; one from a plugin names it), `StageStrip` (the one line over a completed record). The lines that will open a stage are switched off | For events with their times, oldest first: a `Timeline` |
+| `GateCard` | A gate that waits, among what happened: its name, the stage it follows, how long it has waited; `GateText`, `GateOutput` (what the stage gave, as written) and `AnswerCards` (one card for each answer), `GateActions` (the row at the form's end) over a quiet `Command` and a `LockedNote`. `HoldCard` is what holds a record. `ReplyBox` is the place of a reply, switched off | For a form that is sent: the controls. The control room sends none |
 | `Chart` | How numbers relate: bars, stacked bars, a line over time, a distribution. It always has a sentence and a table with the same numbers. At most five series are drawn; the table has all of them | For one or two numbers (`Stat`), or where the exact value matters more than the course (`Table`) |
 | `Scatter` | Named things by two numbers: a point each in its colour on a grid whose scales come from the numbers, with its name and its two numbers beside it. A table that is not drawn has the same numbers. At most six points are drawn; the table has all | For a course over time (`Chart`), or for more than a handful of things (`Table`) |
 | `Heatmap`, `HeatLegend` | A share for each pair of a row and a column, as a cell in one of five steps with its number written in it, as a percent or a decimal; a pair without a number is a dash, and a `marked` one has a `*`, which the legend under several of them explains beside the five steps | For one row or one column (`Chart`, bars), or where the numbers are not shares |
@@ -231,7 +242,7 @@ Rules they share:
 | `Stale` | The last good data, still shown, under the time it was good | When there is no data from before: `Unavailable` |
 | `Unavailable` | The source of the data does not answer, and nothing is left from before | For a fault of the control room's own: `ErrorNotice` |
 | `ErrorNotice` | Something went wrong: what, and what a person can do | For one field's error: the field says it |
-| `Command` | A command to run in one's own terminal, with a button that copies it | For something the page can do itself: `Button` |
+| `Command` | A command to run in one's own terminal, with a button that copies it. `look="quiet"` is the lower block under a form the page cannot send: the command on the fill of what is read, with a small button at the end of its first line | For something the page can do itself: `Button` |
 
 Rules they share:
 
@@ -339,38 +350,74 @@ readable, and otherwise every five minutes.
 
 ### Adding a page
 
-A page is one folder, `app/src/pages/<page id>/`, and one entry in each of three lists. The Dashboard
-([`dashboard/`](../../app/src/pages/dashboard)) is the example.
+A page is one folder, `app/src/pages/<page id>/`, and files of its own beside it. It adds no line to
+any list: what the folder holds is found, so two branches that each build a page do not meet in a
+file. The Dashboard ([`dashboard/`](../../app/src/pages/dashboard)) is the example.
 
 The folder has:
 
+- **its entry**, `page.ts`, which exports `PAGE`: the page's id (the folder's name) and `load`, which
+  imports the page's code when it is first opened. It imports nothing else, because the entry is in
+  the code every page starts with. A page without an entry says that it is not built yet.
+  What the frame must know before the code is there is said here too: `places: true` for a page
+  whose address has parts of its own (Self-improvement), and `bare: true` for a page whose design has
+  its own title in the middle of it (New task): the frame then draws no title, and the page draws
+  the one `h1` itself.
+  The page of one thing of a list (a task) is a page of its own, in a folder of its own: its entry
+  has the list's id and says `of` what it is (`id: "tasks", of: "task"`), and its states and its
+  documents go by the folder's name.
 - **the component**, in a module that exports it as `Page`. It gets the factory of the address, and the
   task and the event where the address names them; it takes the rest from `useServices()`. The frame
   draws the title over it, and with the title what the module may export besides: `about`, a line under
-  it, and `Action`, what stands beside it. `LiveFact` of the frame says in a page whether it is live.
+  it, and `Action`, what stands beside it. It may also export `crumbs(props)`: the steps after the
+  factory in the top bar (`{ label, to? }` each, the last where the reader is and the window's title), in place of the
+  name the frame has for the page. The frame calls it at every drawing of the page, never under a
+  condition, so it may read what the page reads, as a hook does. `LiveFact` of the frame says in a page whether it is live.
   A module that exports `fill` as true takes the whole page area, as the Blueprint does for its
-  canvas: the frame then draws no title over it and gives it no padding.
-  A page whose design has its own title in the middle of it (New task) has `bare: true` in its entry
-  of `registry.ts`: the frame then draws no title, and the page draws the one `h1` itself.
+  canvas: the frame then draws no title over it and gives it no padding. One that exports `crumbs`
+  says where the reader is in the top bar, and draws its own head.
 - **its reads**, `reads.ts`: a schema with the fields it uses, and queries that take `Ask`, name in
   `meta.follows` what makes them stale, and do not ask again by time. What the overview has is
   selected from `overviewAnswer`, so the page and the frame ask once and show the same moment.
-- **its made-up answers**, for each state it can be in, and `<page id>.bench.ts`, which names the
-  states. A state of a deeper address, such as a task's, gives it in `at`.
+- **its made-up answers**, for each state it can be in, and `<page id>.bench.ts`, which exports the
+  states as `BENCH`: the made-up server answers for them, and the workbench lists them under the
+  page's name. A state of a deeper address, such as a task's, gives it in `at`.
 - **its tests.**
 
-The entries, each added at the end:
+**What a page branch changes**, and nothing else:
 
-| File | What the entry does |
+| Files | What they are |
 | --- | --- |
-| `app/src/pages/registry.ts` | The page is drawn at its address. Its code is loaded when it is first opened. A page without a line says that it is not built yet |
-| `app/src/pages/benches.ts` | The made-up server answers for it, and the workbench lists its states |
-| `test/browser/next/sections.ts` | The browser test of the workbench expects those states, written out by name |
+| `app/src/pages/<page id>/` | The page, as above |
+| `app/src/kit/<part>.tsx`, `.css`, `.bench.tsx`, `.test.tsx` | A part the kit lacks, as new files. `<part>.bench.tsx` exports `SECTIONS`, its sections of the workbench: no list names them, and one without an `order` stands after those that have one, by its id |
+| `app/src/styles/tokens/parts/<part>.css` | The sizes, paddings and shadows of that part alone, which its stylesheet imports. Only that stylesheet may name them. A page has no stylesheet, and so no tokens, of its own |
+| `test/browser/next/sections-<page id>.ts` | What the workbench must draw of the page and of its parts, written out by name and exported as `SECTIONS` |
+| `test/browser/next/<page id>*.test.ts`, `<page id>-support.ts` | Its tests in a browser |
+| `docs/ui/<page id>.md`, `docs/decisions/<page id>.md` | What the page shows, with the parts it brought to the kit, and what was decided for it |
+| `src/ui/server/api/<name>.ts`, `test/ui/<name>.test.ts` | A route it reads, where the server has none yet |
+
+A test fails when a folder under `app/src/pages/` has no entry, no states or no document, and when
+one of the files that find them names a page (`app/src/pages/registry.test.tsx`,
+`test/docs.test.ts`).
+
+**What is shared**, and so goes to main by itself in a small change before the page that needs
+it: these are files every page reads, and two branches that change one must merge.
+
+- an icon (`app/src/kit/icon.tsx`). The names of the icons are a type that the kit, the navigation
+  and the pages check their icons against, so they stay one list;
+- a colour (`semantic.css`, `primitives.css`, `app/src/theme/pairs.ts`,
+  `src/app/server/colour-tokens.ts`): the colours are what a theme may set, and the server knows
+  each by name;
+- a step of a scale that the workbench draws (a radius, a shadow or a size of `component.css`, with
+  its line in `app/src/workbench/scales.tsx`);
+- a change to a part the kit has, or to the frame: a new thing the frame does for a page
+  (`app/src/shell/page.tsx`, `app/src/pages/registry.ts`) is rare, and is decided with the owner;
+- a field of an answer that another page reads too (`src/ui/server/api-types.ts`).
 
 **What a page must not touch**: the frame (`app/src/shell/`), the shared reads (`app/src/data/`),
-another page's folder, and the lines of other pages. It uses the kit and writes no size and no colour
-of its own; what the kit lacks is added to the kit, with its state on the workbench. It sends no request
-but a GET. Its id, its label and its icon are already in the navigation.
+another page's folder, and the files above that find the pages. It uses the kit and writes no size
+and no colour of its own; what the kit lacks is added to the kit, with its state on the workbench. It
+sends no request but a GET. Its id, its label and its icon are already in the navigation.
 
 ## Behaviour
 
@@ -391,4 +438,4 @@ every state; it is built with the page, so a file put there shows after a build.
 `/workbench/shell?state=<id>`, over a made-up server (`app/src/shell/seed.ts`) that the tests use too,
 with buttons that open gates and break the stream. A page that is built has a section of its own
 (`?section=dashboard`), and its states are at `/workbench/shell?state=<page id>/<id>`. A component's section is a file beside it,
-`<component>.bench.tsx`, and one line in `app/src/workbench/sections.ts`.
+`<component>.bench.tsx`, which exports it in `SECTIONS`; `app/src/workbench/sections.ts` finds every such file.

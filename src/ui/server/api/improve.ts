@@ -105,7 +105,7 @@ const lastPart = (path: string): string =>
   path.split(/[\\/]/).findLast((part) => part !== "") ?? "";
 
 /** A path as it is from a folder, with `/` between its parts; nothing when it is not inside it. */
-function inside(folder: string, path: string): string | undefined {
+export function inside(folder: string, path: string): string | undefined {
   const from = relative(folder, path);
   if (from === "" || from.startsWith("..") || isAbsolute(from))
     return undefined;

@@ -1,4 +1,5 @@
 @import "./kit.css";
+@import "../styles/tokens/parts/run-card.css";
 
 .ofs-run-card {
   display: flex;
@@ -10,7 +11,7 @@
 .ofs-run-main {
   display: grid;
   min-width: 0;
-  flex: 1 1 var(--ofs-size-first-text);
+  flex: 1 1 var(--ofs-size-run-main);
   align-content: start;
   gap: calc(var(--ofs-space-6) + var(--ofs-size-under-gap));
 }

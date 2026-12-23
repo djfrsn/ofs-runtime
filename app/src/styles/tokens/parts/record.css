@@ -1,0 +1,32 @@
+/* Layer 3, for one part: what `kit/record.css` alone uses. */
+:root {
+  /*
+   * The page of one record, as a task's. Its two columns: what happened, which is the wider and has
+   * a least and a most width, and the facts beside it. Under the least the facts go under it.
+   */
+  --ofs-size-record-main: 780px;
+  --ofs-size-record-main-least: 520px;
+  --ofs-size-record-side: 300px;
+  --ofs-size-record-side-most: 360px;
+  --ofs-size-record-columns: 28px;
+  /* What a record was asked for, as a bubble at the end of its line; the label of a fact. */
+  --ofs-size-record-bubble: 560px;
+  --ofs-pad-record-bubble: 11px 14px;
+  --ofs-size-record-label: 96px;
+  /* What a trigger asked for, as a card; and the place of what happened while nothing has. */
+  --ofs-pad-record-request: 14px 20px 16px;
+  --ofs-pad-record-nothing: 32px 24px;
+  --ofs-size-record-nothing: 36px;
+  --ofs-size-record-nothing-text: 420px;
+  /* From the way back to the name, from the name to its marks, and from those to what happened. */
+  --ofs-size-record-name: 14px;
+  --ofs-size-record-body: 22px;
+  /* The card of the facts: its tabs, its rows, and a card with a heading of its own. */
+  --ofs-pad-side-tab: 12px 2px 10px;
+  --ofs-pad-side-rows: 6px 16px 10px;
+  --ofs-pad-side-card: 14px 16px;
+  --ofs-pad-path-row: 5px 0;
+  --ofs-size-path-dot: 10px;
+  /* What stops a record, over both columns: its tile, and the room in it. */
+  --ofs-size-notice-tile: 28px;
+}

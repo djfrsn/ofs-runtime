@@ -1,4 +1,8 @@
-import { type BenchState, useHeld } from "../workbench/bench.tsx";
+import {
+  type BenchState,
+  useHeld,
+  type BenchSection,
+} from "../workbench/bench.tsx";
 import { Button } from "./button.tsx";
 import { Stack } from "./layout.tsx";
 import { ELSEWHERE, LONG, UNBROKEN } from "./samples.ts";
@@ -68,7 +72,7 @@ function Arrives(props: { readonly surface: string }) {
   );
 }
 
-export const TIMELINE_STATES: readonly BenchState[] = [
+const TIMELINE_STATES: readonly BenchState[] = [
   { name: "Rest", draw: (surface) => <Arrives surface={surface} /> },
   {
     name: "Focus",
@@ -165,4 +169,8 @@ export const TIMELINE_STATES: readonly BenchState[] = [
       />
     ),
   },
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  { id: "timeline", title: "Timeline", order: 380, states: TIMELINE_STATES },
 ];

@@ -30,7 +30,7 @@ const state = (
   }),
 });
 
-export const BENCHMARKS_BENCH: PageBench = new Map([
+export const BENCH: PageBench = new Map([
   ["runs", state("Runs", LIST)],
   [
     "second-suite",

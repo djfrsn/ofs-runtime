@@ -70,6 +70,24 @@ task itself.
 
 [`docs/architecture.md`](docs/architecture.md) explains how the layers fit.
 
+### Adding a page of the new control room
+
+A page is its own folder and its own files, and adds no line to a list that another page's branch
+also changes: the registry, the workbench and the browser tests find what the folder holds. So two
+page branches merge without meeting. A page branch changes only:
+
+- `app/src/pages/<page id>/` (with `page.ts`, its entry, and `<page id>.bench.ts`, its states);
+- new parts of the kit, as new files: `app/src/kit/<part>.tsx`, `.css`, `.bench.tsx`, `.test.tsx`,
+  and their own tokens in `app/src/styles/tokens/parts/<part>.css`;
+- `test/browser/next/sections-<page id>.ts`, `<page id>*.test.ts` and `<page id>-support.ts`;
+- `docs/ui/<page id>.md` and `docs/decisions/<page id>.md`;
+- a route of its own under `src/ui/server/api/`, with its test.
+
+What every page reads goes to main first, in a small change of its own: an icon, a colour, a step
+of a scale, a change to a part the kit already has or to the frame, a field of a shared answer.
+[`docs/design/language.md`](docs/design/language.md#adding-a-page) says why for each, and tests
+fail when a page is registered by a line in a shared file.
+
 ## Rules of the project
 
 - **Design against the principles.** [`docs/principles.md`](docs/principles.md) says what the
@@ -80,10 +98,11 @@ task itself.
   second agent, another provider's key, `gh`, a GitHub sign-in or App and anything fetched from
   a network may be used when a factory or the machine config names it; no default needs one,
   and `ofs doctor` calls none a failure when it is absent and unused. So a default names no
-  harness: it leaves that to the machine. `test/runtime/one-harness.test.ts` holds this, and
-  `one-harness-defaults.test.ts` beside it lists the files under `examples/` that do name one. It holds for Claude Code as shipped; with
-  Codex or OpenCode alone a person still writes `defaultHarness` and a model that agent offers
-  (decision `D-one-harness-1` says what is open).
+  harness and no model of one agent: it gives its workers roles and leaves the agent to the
+  machine, which chooses it from the environment (decisions `D-harness-detect-1` and `-2`), so
+  the person configures nothing but the line of the env file their agent needs.
+  `test/runtime/one-harness.test.ts` holds this for each agent, and
+  `one-harness-defaults.test.ts` beside it lists the files under `examples/` that do name one.
 - **Know the direction.** [`docs/design/direction.md`](docs/design/direction.md) holds the
   decided direction and words; a page of the control room or a plugin's view follows
   [`docs/design/language.md`](docs/design/language.md).

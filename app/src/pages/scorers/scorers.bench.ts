@@ -25,7 +25,7 @@ const state = (
   }),
 });
 
-export const SCORERS_BENCH: PageBench = new Map([
+export const BENCH: PageBench = new Map([
   ["three", state("Three scorers", THREE)],
   ["none", state("No scorer", NONE)],
   ["never-scored", state("A scorer that never scored", NEVER_SCORED)],

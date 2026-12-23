@@ -1,4 +1,5 @@
 @import "./kit.css";
+@import "../styles/tokens/parts/metric.css";
 
 /* A number that leads to the tasks behind it: the ink of the number, with a line under it. */
 .ofs-figure {

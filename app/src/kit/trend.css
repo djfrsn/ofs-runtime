@@ -1,3 +1,6 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/trend.css";
+
 @import "./series-colour.css";
 
 .ofs-trend {

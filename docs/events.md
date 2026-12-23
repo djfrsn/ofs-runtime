@@ -108,6 +108,13 @@ to 417). Every later run of the task reads the factory from that source: a branc
 its `commit`. Absent in a log written before the field was added; such a task reads the working
 tree, and its record reads "not recorded".
 
+`task.created` also holds `harness?`: `{ type, source, by? }`, the agent this machine chose for
+workers that name none when the task was created, how (`configured`, `env`, `detected`,
+`default`) and, for `env` and `detected`, the name of the variable that decided it, never a
+value ([`config.md`](config.md#which-agent-the-runtime-uses), decision D-harness-detect-1). It
+explains a run; the harness each turn ran on is on the turn's own events. Absent in a log written
+before the field was added.
+
 A **poll** of a poll trigger is not an event: a poll belongs to no task. Every poll goes into
 the factory's poll log, a table of the state store beside this log, with its automation, its
 exit code, how many items it listed, how many were new, the tasks it started, the items it held
@@ -575,6 +582,20 @@ state: `rebuildTaskState` ignores them. Types: [`src/proof/types.ts`](../src/pro
 | `instructions?` | A `human` proof's instructions. |
 
 The evidence sheet also shows the events of the review policy below, when a task has them.
+
+### Criteria the factory proposes
+
+Written by a stage with `x-ofs.proposeCriteria`, in that stage's run. See
+[`review.md`](review.md#criteria-the-factory-proposes).
+
+| Type | Payload | When |
+| --- | --- | --- |
+| `criteria.proposed` | `visit`, `criteria` (the proposed list, `{ id, text }` as on `task.created`; empty when the worker returned no list the task can take), `criteriaOps` (how the list came from the one on the table before it — a proposal that still waited, else the criteria in force — in the form of `gate.answered`), `role?` (the role the proposing worker declares), `gate?` and `approve?` (the gate of the stage that approves the list and its approving answers; absent with `approval: none`), `problem?` (why the list is empty). The envelope's `worker`, `adapter` and `model` say who proposed | the stage's outputs were accepted; in the same step as `output.accepted`, before `stage.ended` |
+
+With a `gate`, the list is **not in force**: the criteria in force are those of the next
+`gate.answered` that carries `criteria`, which the approving answer always does. Without one,
+the list is in force from this event on. `criteriaInForce` and `criteriaHistory`
+(`src/exec/answerer.ts`) read `task.created`, `gate.answered` and this event, and nothing else.
 
 ### Review policy
 

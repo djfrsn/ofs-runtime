@@ -2,7 +2,8 @@
  * Every value of the kit, of the frame (`src/shell`) and of the pages (`src/pages`) is a token
  * (docs/design/language.md): no length, time or curve is written in a component, and every token it
  * names exists. Colours are `quality/colour-rules.ts`'s, run here too, so that one test says it for
- * all.
+ * all. A part's own tokens are in a file of its name (`styles/tokens/parts/`), and only the part's
+ * stylesheet names them.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -23,10 +24,21 @@ const files = ["kit", "shell", "pages"].flatMap((folder) =>
 const tokenFile = (name: string) =>
   declaredNames(readFileSync(join(TOKENS, name), "utf8"));
 const primitives = tokenFile("primitives.css");
-const tokens = new Set([
+const shared = new Set([
   ...tokenFile("semantic.css"),
   ...tokenFile("component.css"),
 ]);
+/** The tokens of one part each, by the part's name: `parts/<part>.css`. */
+const parts = new Map(
+  readdirSync(join(TOKENS, "parts"))
+    .filter((name) => name.endsWith(".css"))
+    .map((name) => [
+      name.replace(/\.css$/, ""),
+      tokenFile(join("parts", name)),
+    ]),
+);
+/** The part a stylesheet is of: `kit/first-use.css` is of `first-use`. */
+const partOf = (name: string) => /([\w-]+)\.css$/.exec(name)?.[1] ?? "";
 
 /** A number with a unit, or a curve by name or by numbers. A share (`%`, `fr`) is no size. */
 const RAW =
@@ -125,7 +137,7 @@ test("every button of the workbench's sections is the kit's", () => {
 
 test.each(files.filter(({ name }) => name.endsWith(".css")))(
   "$name takes each size, space, radius, shadow and type from a token",
-  ({ text }) => {
+  ({ name, text }) => {
     const code = withoutComments(text);
     const loose = [...code.matchAll(TAKES_TOKENS)]
       .map((match) => (match[1] ?? "").trim())
@@ -136,9 +148,32 @@ test.each(files.filter(({ name }) => name.endsWith(".css")))(
             .every((part) => BESIDE.test(part)),
       );
     expect(loose).toEqual([]);
+    // Its own tokens are loaded with it; those of another part may not be on the page at all.
+    const own = parts.get(partOf(name)) ?? new Set<string>();
     const unknown = [...code.matchAll(/var\((--ofs-[\w-]+)\)/g)]
       .map((match) => match[1] ?? "")
-      .filter((name) => !tokens.has(name));
+      .filter((token) => !shared.has(token) && !own.has(token));
     expect(unknown).toEqual([]);
+  },
+);
+
+test.each([...parts])(
+  "the tokens of %s are new names, and its stylesheet loads them",
+  (part, own) => {
+    expect(own.size).toBeGreaterThan(0);
+    const taken = [...own].filter(
+      (token) =>
+        shared.has(token) ||
+        primitives.has(token) ||
+        [...parts].some(([other, names]) => other !== part && names.has(token)),
+    );
+    expect(taken).toEqual([]);
+    const sheets = files.filter(
+      ({ name }) => name.endsWith(".css") && partOf(name) === part,
+    );
+    expect(sheets.map(({ name }) => name)).toHaveLength(1);
+    expect(sheets[0]?.text).toContain(
+      `@import "../styles/tokens/parts/${part}.css";`,
+    );
   },
 );

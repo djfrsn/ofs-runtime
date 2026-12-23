@@ -1,4 +1,5 @@
 @import "./kit.css";
+@import "../styles/tokens/parts/thing-head.css";
 
 .ofs-thing-head {
   display: grid;

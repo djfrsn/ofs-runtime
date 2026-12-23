@@ -8,7 +8,7 @@ import type { AdapterConfig } from "../harness/adapters.js";
 import type { Diagnostic, EffectiveFactory } from "../model/types.js";
 import type { MachineConfig, RoleMapping } from "../registry/config.js";
 import { reviewPolicyFor } from "../review/policy.js";
-import { applyRoles } from "../review/roles.js";
+import { applyRoles, machineRoles } from "../review/roles.js";
 
 type Roles = Readonly<Record<string, RoleMapping>>;
 
@@ -33,10 +33,10 @@ export function rolesReader(options: RolesReaderOptions): () => MachineRoles {
     workers: effective.workers,
     review: reviewPolicyFor(roles, validated, adapters),
   });
-  const first = options.built.roles ?? {};
+  const first = machineRoles(options.built, validated);
   let last = under(first, applyRoles(validated, first, adapters).effective);
   return () => {
-    const roles = options.config().roles ?? {};
+    const roles = machineRoles(options.config(), validated);
     const applied = applyRoles(validated, roles, adapters);
     const errors = [
       ...applied.diagnostics,

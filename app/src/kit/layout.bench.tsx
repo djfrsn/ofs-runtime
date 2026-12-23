@@ -1,4 +1,4 @@
-import type { BenchState } from "../workbench/bench.tsx";
+import { type BenchState, type BenchSection } from "../workbench/bench.tsx";
 import {
   type Gap,
   Grid,
@@ -27,7 +27,7 @@ const gaps = (Box: typeof Stack): BenchState[] =>
     draw: () => <Box gap={gap}>{three}</Box>,
   }));
 
-export const STACK_STATES: readonly BenchState[] = [
+const STACK_STATES: readonly BenchState[] = [
   ...gaps(Stack),
   {
     name: "Long text",
@@ -41,7 +41,7 @@ export const STACK_STATES: readonly BenchState[] = [
   { name: "Empty", draw: () => <Stack /> },
 ];
 
-export const ROW_STATES: readonly BenchState[] = [
+const ROW_STATES: readonly BenchState[] = [
   ...gaps(Row),
   { name: "Apart", draw: () => <Row apart>{three.slice(0, 2)}</Row> },
   {
@@ -75,7 +75,7 @@ export const ROW_STATES: readonly BenchState[] = [
 /** The last spans more columns than there are, and takes them all. */
 const SPANS = [1, 2, 1, 3, 1, 9].map((span, place) => ({ id: place, span }));
 
-export const GRID_STATES: readonly BenchState[] = [
+const GRID_STATES: readonly BenchState[] = [
   {
     name: "Column spans",
     draw: () => (
@@ -114,7 +114,7 @@ const panes = (first: string, second: string) =>
     <Tile key="second" text={second} />,
   ] as const;
 
-export const SPLIT_STATES: readonly BenchState[] = [
+const SPLIT_STATES: readonly BenchState[] = [
   ...SIZES.map((first) => ({
     name: `First ${first}`,
     draw: () => <Split first={first} panes={panes(first, "The rest")} />,
@@ -124,4 +124,11 @@ export const SPLIT_STATES: readonly BenchState[] = [
     draw: () => <Split first="small" panes={panes(UNBROKEN, LONG)} />,
   },
   { name: "Empty", draw: () => <Split panes={[null, null]} /> },
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  { id: "stack", title: "Stack", order: 190, states: STACK_STATES },
+  { id: "row", title: "Row", order: 200, states: ROW_STATES },
+  { id: "grid", title: "Grid", order: 210, states: GRID_STATES },
+  { id: "split", title: "Split", order: 220, states: SPLIT_STATES },
 ];

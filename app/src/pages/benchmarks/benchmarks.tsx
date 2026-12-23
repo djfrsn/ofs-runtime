@@ -18,9 +18,9 @@ import { Rows, type RowsColumn, type RowsRow } from "../../kit/rows.tsx";
 import { Tabs } from "../../kit/tabs.tsx";
 import { ThingHead } from "../../kit/thing-head.tsx";
 import { useServices } from "../../shell/services.ts";
-import { Off } from "../measure/parts.tsx";
-import { placeOf, useGo } from "../measure/search.ts";
-import { atLeastWords, dateWords } from "../measure/words.ts";
+import { Off } from "../../kit/off.tsx";
+import { placeOf, useGo } from "../../shell/places.ts";
+import { atLeastWords, dateWords } from "../../kit/board-words.ts";
 import type { Crumb, PageProps } from "../registry.ts";
 import { durationWords } from "./figures.ts";
 import {

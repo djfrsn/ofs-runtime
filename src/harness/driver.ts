@@ -28,7 +28,7 @@ import {
   type PromptOptions,
 } from "./acp-client.js";
 import type { AdapterConfig } from "./adapters.js";
-import { buildAgentEnv } from "./env.js";
+import { buildAgentEnv, stripFor } from "./env.js";
 import { describeError, HarnessError } from "./errors.js";
 import type { HarnessEventListener } from "./events.js";
 import {
@@ -180,7 +180,7 @@ export class AcpAgentDriver implements AgentDriver {
       command: adapter.command,
       args: adapter.args,
       env: buildAgentEnv(this.parentEnv, {
-        strip: adapter.stripEnv,
+        strip: stripFor(adapter, this.parentEnv),
         extra: { ...adapter.env, ...modelEnv },
       }),
       cwd,

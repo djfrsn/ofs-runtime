@@ -1,4 +1,4 @@
-import type { BenchState } from "../workbench/bench.tsx";
+import type { BenchSection, BenchState } from "../workbench/bench.tsx";
 import { UNBROKEN } from "./samples.ts";
 import { Scatter, type ScatterPoint } from "./scatter.tsx";
 
@@ -55,7 +55,7 @@ const without = (state: "loading" | "error" | "ready") => () => (
   />
 );
 
-export const SCATTER_STATES: readonly BenchState[] = [
+const SCATTER_STATES: readonly BenchState[] = [
   { name: "Five", draw: drawn(FIVE) },
   { name: "One", draw: drawn(FIVE.slice(0, 1)) },
   {
@@ -75,5 +75,15 @@ export const SCATTER_STATES: readonly BenchState[] = [
       { label: UNBROKEN, x: 0.2, y: 0.5 },
       { label: "fast", x: 0.1, y: 0.7 },
     ]),
+  },
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  {
+    id: "scatter",
+    title: "Scatter",
+    // After the chart, where it stood in the list.
+    order: 391,
+    states: SCATTER_STATES,
   },
 ];

@@ -11,7 +11,7 @@ import {
   UNREADABLE,
 } from "./seed.ts";
 
-export const METRICS_BENCH: PageBench = new Map([
+export const BENCH: PageBench = new Map([
   ["ninety-days", { name: "The last 90 days", answers: READY }],
   [
     "by-model",

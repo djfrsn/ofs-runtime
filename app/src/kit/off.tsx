@@ -1,7 +1,7 @@
-/** What the Scorers and the Benchmarks pages both draw. */
-import { Button } from "../../kit/button.tsx";
-import { Icon } from "../../kit/icon.tsx";
-import { Tooltip } from "../../kit/tooltip.tsx";
+/** A control that is drawn and cannot be worked yet, as the Scorers and the Benchmarks pages have several. */
+import { Button } from "./button.tsx";
+import { Icon } from "./icon.tsx";
+import { Tooltip } from "./tooltip.tsx";
 
 /**
  * A control the design has and the control room cannot work yet: drawn where it stands there, off,

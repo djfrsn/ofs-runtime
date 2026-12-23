@@ -1,3 +1,6 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/scatter.css";
+
 @import "./series-colour.css";
 
 .ofs-scatter-box {

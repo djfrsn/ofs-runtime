@@ -1,4 +1,8 @@
-import { type BenchState, touched } from "../workbench/bench.tsx";
+import {
+  type BenchState,
+  touched,
+  type BenchSection,
+} from "../workbench/bench.tsx";
 import { NavButton, NavLink, NavOff } from "./nav.tsx";
 import { CountPill } from "./pill.tsx";
 import { LONG } from "./samples.ts";
@@ -22,7 +26,7 @@ const inRail = (value: number, current = false) => (
   </div>
 );
 
-export const NAV_STATES: readonly BenchState[] = [
+const NAV_STATES: readonly BenchState[] = [
   ...touched("row", () => <NavLink {...tasks} end={count(3)} />),
   {
     name: "row, where the reader is",
@@ -48,5 +52,15 @@ export const NAV_STATES: readonly BenchState[] = [
   {
     name: "long text",
     draw: () => <NavLink {...tasks} label={LONG} end={count(140)} />,
+  },
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  {
+    id: "nav",
+    title: "Nav row",
+    order: 130,
+    states: NAV_STATES,
+    on: ["sidebar"],
   },
 ];

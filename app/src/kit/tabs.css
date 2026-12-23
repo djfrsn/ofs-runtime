@@ -1,4 +1,5 @@
 @import "./kit.css";
+@import "../styles/tokens/parts/tabs.css";
 
 .kit-tabs-root {
   min-width: 0;
@@ -115,6 +116,13 @@
 
 .kit-tab-panel {
   padding: var(--ofs-space-4) 0 0;
+}
+
+/* The view that was shown stays in the document until its leaving is over. It takes no room
+   meanwhile: else it stands over the next one for a frame or more, and what is under the tabs
+   moves down and back. */
+.kit-tab-panel[inert] {
+  display: none;
 }
 
 /* Segments: a few choices of one width on one track, the chosen one a raised card. */

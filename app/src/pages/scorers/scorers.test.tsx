@@ -10,7 +10,7 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
-import { SCORERS_BENCH } from "./scorers.bench.ts";
+import { BENCH } from "./scorers.bench.ts";
 import { SHOP } from "./seed.ts";
 
 beforeEach(() => void vi.useFakeTimers());
@@ -41,7 +41,7 @@ const card = (slug: string) =>
   within(main()).getByRole("link", { name: new RegExp(`^${slug}\\b`) });
 
 test("every state of the bench opens the page", () => {
-  for (const id of SCORERS_BENCH.keys())
+  for (const id of BENCH.keys())
     expect(seededServer(`scorers/${id}`), id).toBeDefined();
 });
 

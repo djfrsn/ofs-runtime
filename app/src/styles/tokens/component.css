@@ -65,8 +65,6 @@
   --ofs-size-chart-dot: 3px;
   --ofs-size-chart-line: 2px;
   --ofs-size-chart-swatch: 32px;
-  /* The mark of one thing in a scatter of them. */
-  --ofs-size-chart-mark: 12px;
 
   /* How strong the light part of a bar's pattern is, under its lines. */
   --ofs-chart-tile-opacity: 0.35;
@@ -188,6 +186,23 @@
   --ofs-size-record-title-line: 18px;
   --ofs-size-record-pill-rise: 3px;
 
+  /* What stops a record, over both columns: its tile, and the room in it. */
+  --ofs-pad-notice: 16px 20px;
+  /*
+   * What happened, stage by stage: the line that says how long the work took, the row of a stage
+   * with its tile, the line of its workers and the row of each under it, and a gate that was
+   * answered.
+   */
+  --ofs-size-stage-tile: 24px;
+  /* A gate that waits, as a card in what happened: its head, its tile and what it shows of a stage. */
+  --ofs-size-gate-edge: 6px;
+  /* What the control room cannot do itself: the choices, switched off, and the command to copy. */
+  --ofs-pad-command-quiet: 8px 8px 8px 12px;
+  --ofs-size-command-line: 20px;
+  --ofs-size-locked-gap: 5px;
+  /* The place of a reply, which nothing can be written in yet. */
+  --ofs-size-over-text: 57px;
+
   /*
    * The sidebar and the top bar, as the design's boards have them. A row of a factory that is not
    * viewed is lower; a group's head is between the two. The mark at the corner of a factory's
@@ -263,20 +278,6 @@
   --ofs-size-list-rise: -8px;
   /* From the tabs to the bar, and from the bar to the first row's fill. */
   --ofs-size-list-bar-gap: 14px;
-  /* A page whose list has nothing yet: the picture of three rows, and the words under it. */
-  --ofs-size-first-top: 66px;
-  --ofs-size-first-picture: 320px;
-  --ofs-size-first-text: 420px;
-  --ofs-pad-first-row: 12px 16px;
-  --ofs-size-first-bar: 8px;
-  --ofs-size-first-bar-1: 180px;
-  --ofs-size-first-bar-2: 220px;
-  --ofs-size-first-bar-3: 140px;
-  --ofs-size-first-end: 40px;
-  --ofs-shadow-picture: 0 4px 16px rgba(0, 0, 0, 0.05);
-  --ofs-size-first-title-type: 1.125rem; /* 18px */
-  --ofs-line-first: 1.55;
-
   /* Line widths; the heavier ones are a selected card, the active tab and the ring that marks a run. */
   --ofs-border-width: 1px;
   --ofs-border-selected: 1.5px;
@@ -287,27 +288,6 @@
   --ofs-focus-ring: 2px solid var(--ofs-accent);
   --ofs-focus-offset: 2px;
 
-  /* The Metrics page: its cards, the bars of its counts, the rows of its tables and its filters. */
-  --ofs-pad-metric-card: 24px;
-  --ofs-pad-metric-kpi: 16px;
-  --ofs-pad-metric-cell: 0 12px;
-  --ofs-pad-metric-filter: 0 12px;
-  --ofs-pad-metric-segments: 3px;
-  --ofs-pad-metric-segment: 0 10px;
-  --ofs-size-metric-bar: 10px;
-  --ofs-size-metric-share: 120px;
-  --ofs-size-metric-row: 44px;
-  --ofs-size-metric-opening-row: 36px;
-  --ofs-size-metric-name: 164px;
-  --ofs-size-metric-name-wide: 200px;
-  --ofs-size-metric-count: 60px;
-  --ofs-size-metric-figures-gap: 24px;
-  /* A small control is as large as a hand needs and takes no more room in its line than what it shows. */
-  --ofs-pad-metric-about: calc(
-    (var(--ofs-size-hint-icon) - var(--ofs-size-hit)) /
-    2
-  );
-  --ofs-pad-metric-off: calc((var(--ofs-size-mark) - var(--ofs-size-hit)) / 2) 0;
   /* A page of cases: its head, the rows of a card, and the cards beside them. */
   --ofs-size-about: 640px;
   --ofs-size-aside: 300px;
@@ -334,111 +314,27 @@
    * The Scorers and the Benchmarks pages, to their boards: the head of one thing, the numbers over
    * a list, the weekly lines, a card that is a link, rows of two lines and the card of a run.
    */
-  --ofs-text-thing-title: 600 1.375rem / 1.25 var(--ofs-font-mono); /* 22px */
-  --ofs-text-figure: 650 1.6875rem / 1.2 var(--ofs-font-sans); /* 27px */
-  --ofs-text-figure-tracking: -0.4px;
-  --ofs-text-figure-unit: 600 0.9375rem / 1.25 var(--ofs-font-sans); /* 15px */
   --ofs-text-figure-label:
     500 0.78125rem / 1.2 var(--ofs-font-sans); /* 12.5px */
   --ofs-text-rate: 650 1.25rem / 1.2 var(--ofs-font-sans); /* 20px */
-  --ofs-text-card-name: 600 0.84375rem / 1.3 var(--ofs-font-mono); /* 13.5px */
-  --ofs-text-overall: 700 2.5rem / 1.1 var(--ofs-font-sans); /* 40px */
-  --ofs-text-overall-tracking: -0.8px;
   --ofs-text-tick: 400 0.6875rem / 1.25 var(--ofs-font-sans); /* 11px */
-  --ofs-text-tick-mono: 400 0.6875rem / 1.25 var(--ofs-font-mono);
   --ofs-text-tick-strong: 600 0.6875rem / 1.25 var(--ofs-font-sans);
-  --ofs-text-row-title: 500 0.8125rem / 1.3 var(--ofs-font-sans); /* 13px */
   --ofs-text-strong-micro: 600 0.75rem / 1.25 var(--ofs-font-sans); /* 12px */
-  --ofs-size-info: 13px;
-  --ofs-size-series-box: 14px;
-  --ofs-size-series-swatch: 8px;
-  --ofs-size-trend: 240px;
-  --ofs-size-trend-small: 200px;
   --ofs-size-trend-ticks: 40px;
-  --ofs-size-trend-ends: 152px;
   --ofs-size-trend-dash: 5 4;
   --ofs-size-trend-line: 1.6px;
-  --ofs-size-trend-values: 150px;
-  --ofs-size-spark-area: 40px;
   --ofs-size-spark-dot: 5px;
-  --ofs-opacity-spark-area: 0.12;
-  --ofs-size-row-34: 34px;
-  --ofs-size-row-two: 61px;
   --ofs-size-row-dot: 8px;
-  --ofs-size-overall: 184px;
-  --ofs-size-plot: 180px;
-  --ofs-size-plot-ticks: 34px;
-  --ofs-size-ramp: 48px;
-  --ofs-size-ramp-bar: 12px;
   --ofs-size-fact-close: 6px;
-  --ofs-pad-card-link: 16px;
   --ofs-pad-notice: 8px 12px;
-  --ofs-pad-file: 16px;
   --ofs-size-line-said: 20px;
   --ofs-size-under-gap: 2px;
-  --ofs-line-file: 1.65;
-  --ofs-text-run-name: 600 1.125rem / 1.25 var(--ofs-font-mono); /* 18px */
-  --ofs-size-run-dot: 10px;
-  --ofs-size-row-47: 47px;
-  --ofs-size-trend-at-dash: 3 3;
   /* The cards and the heads of the Scorers and the Benchmarks boards. */
-  --ofs-text-panel-title: 600 15px / 18px var(--ofs-font-sans);
   --ofs-size-panel-snug-line: 22px;
   --ofs-size-note-line: 16px;
   --ofs-size-kpi-label-line: 15px;
-  --ofs-size-kpi-value-line: 33px;
-  --ofs-size-kpi-small-line: 24px;
   --ofs-text-pill-small: 500 11.5px / 16px var(--ofs-font-sans);
   --ofs-size-pill-small: 20px;
-  --ofs-size-tab-page: 44px;
-  --ofs-pad-tab-page: 0 2px;
-  --ofs-pad-foot-card: 12px 16px;
-  --ofs-size-trend-end: 4px;
-  --ofs-size-tick-line: 13px;
-  --ofs-size-tab-thing: 40px;
-  --ofs-text-tab-thing: 500 13.5px / 1.25 var(--ofs-font-sans);
-  --ofs-size-foot-line: 18px;
-  --ofs-size-rows-head: 38px;
-  --ofs-size-over-control: 24px;
-  --ofs-size-row-49: 49px;
-  --ofs-size-rows-opens: 52px;
-  --ofs-size-run-value-line: 17px;
-  --ofs-size-overall-line: 48px;
-  --ofs-size-scatter-top: 13px;
-  --ofs-pad-panel-line: 8px 0;
-  --ofs-text-panel-line-name: 400 13px / 17px var(--ofs-font-mono);
-  --ofs-text-heat-title: 600 13.5px / 20px var(--ofs-font-sans);
-  --ofs-pad-heat-title: 3px 3px 9px;
-  --ofs-size-heat-gap: 3px;
-  --ofs-size-heat-cell: 32px;
-  --ofs-size-heat-head: 20px;
-  --ofs-size-heat-axis: 107px;
-  /* The colours of series for small type: each darkened towards the ink until it can be read. */
-  --ofs-chart-purple-type: color-mix(
-    in srgb,
-    var(--ofs-chart-purple) 62%,
-    var(--ofs-ink-900)
-  );
-  --ofs-chart-green-type: color-mix(
-    in srgb,
-    var(--ofs-chart-green) 62%,
-    var(--ofs-ink-900)
-  );
-  --ofs-chart-blue-type: color-mix(
-    in srgb,
-    var(--ofs-chart-blue) 62%,
-    var(--ofs-ink-900)
-  );
-  --ofs-chart-orange-type: color-mix(
-    in srgb,
-    var(--ofs-chart-orange) 62%,
-    var(--ofs-ink-900)
-  );
-  --ofs-chart-pink-type: color-mix(
-    in srgb,
-    var(--ofs-chart-pink) 62%,
-    var(--ofs-ink-900)
-  );
   /*
    * The request box of New task (kit/composer.css): its corner; its shadow at rest and with the
    * focus in it; the column it stands in, with the room over and under it and the drawing at its
@@ -462,9 +358,4 @@
   --ofs-size-request-glyph: 18px;
   --ofs-size-request-drop: 20px;
   --ofs-size-icon-chip: 13px;
-  /* How far the place a hand hits reaches past the info icon of a number, each way. */
-  --ofs-size-info-reach: 7.5px;
-  /* The room between what a page says of itself and the tabs of its parts. */
-  --ofs-size-tab-page-over: 15px;
-  --ofs-size-row-two-wide: 65px;
 }

@@ -1,4 +1,5 @@
 @import "./kit.css";
+@import "../styles/tokens/parts/score-kpi.css";
 
 .ofs-score-kpi {
   display: grid;

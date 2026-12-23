@@ -24,14 +24,14 @@ import { RunCard, type RunFact } from "../../kit/run-card.tsx";
 import { Scatter } from "../../kit/scatter.tsx";
 import { Hint, Text } from "../../kit/text.tsx";
 import { ThingHead } from "../../kit/thing-head.tsx";
-import { Off } from "../measure/parts.tsx";
-import { placeOf, useNarrow } from "../measure/search.ts";
+import { Off } from "../../kit/off.tsx";
+import { placeOf, useNarrow } from "../../shell/places.ts";
 import {
   atLeastWords,
   dateWords,
   moneyWords,
   scoreWords,
-} from "../measure/words.ts";
+} from "../../kit/board-words.ts";
 import { RunPopover } from "./run-popover.tsx";
 import {
   countsOf,

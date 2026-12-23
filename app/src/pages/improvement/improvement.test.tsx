@@ -10,7 +10,7 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
-import { IMPROVEMENT_BENCH } from "./improvement.bench.ts";
+import { BENCH } from "./improvement.bench.ts";
 import { FACTORY } from "./seed.ts";
 import {
   caseRow,
@@ -83,7 +83,7 @@ test.each([
 });
 
 test("no state of the workbench is missing from the test above", () => {
-  expect(IMPROVEMENT_BENCH.size).toBe(15);
+  expect(BENCH.size).toBe(15);
 });
 
 test("the page draws its own title, and the top bar says where it is", async () => {

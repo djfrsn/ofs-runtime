@@ -1,4 +1,10 @@
-import { type BenchState, touched, useHeld } from "../workbench/bench.tsx";
+import {
+  type BenchState,
+  touched,
+  useHeld,
+  type BenchSection,
+  ANYWHERE,
+} from "../workbench/bench.tsx";
 import { Checkbox, OptionCards, RadioGroup, Switch } from "./choice.tsx";
 import { LONG } from "./samples.ts";
 
@@ -59,7 +65,7 @@ const asked = (of: string, Group: typeof RadioGroup): BenchState[] => [
   },
 ];
 
-export const CHOICE_STATES: readonly BenchState[] = [
+const CHOICE_STATES: readonly BenchState[] = [
   ...touched("switch on", () => <Turns on />),
   ...touched("switch off", () => <Turns on={false} />),
   {
@@ -88,4 +94,14 @@ export const CHOICE_STATES: readonly BenchState[] = [
   { name: "checkbox, long text", draw: () => <Checkbox label={LONG} /> },
   ...asked("radio", RadioGroup),
   ...asked("option card", OptionCards),
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  {
+    id: "choice",
+    title: "Switch, checkbox, radio",
+    order: 50,
+    states: CHOICE_STATES,
+    ...ANYWHERE,
+  },
 ];

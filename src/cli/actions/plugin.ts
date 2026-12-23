@@ -1,7 +1,18 @@
 /** The work of `ofs plugin …`; `src/cli/commands/plugin.ts` declares the commands. */
 import { resolve } from "node:path";
-import { checkPlugins, type PluginReport } from "../../plugins/doctor.js";
+import {
+  checkPlugins,
+  WAITING_SHOWN,
+  type PluginReport,
+} from "../../plugins/doctor.js";
 import { plain, PluginError } from "../../plugins/errors.js";
+import {
+  purgePlugin,
+  readDelivery,
+  resumeDelivery,
+  type DeliveryState,
+} from "../../plugins/extension-store.js";
+import type { PluginManifest } from "../../plugins/manifest.js";
 import type { Declarations } from "../../plugins/protocol.js";
 import {
   bindingsOf,
@@ -15,6 +26,7 @@ import {
   uninstallPlugin,
   type PluginRecord,
 } from "../../plugins/store.js";
+import { subscribedText } from "../../plugins/subscription.js";
 import { readConfig } from "../../registry/config.js";
 import { findFactory } from "../../registry/registry.js";
 import type { CliContext } from "../context.js";
@@ -46,11 +58,11 @@ async function run(
 function runForPerson(
   context: CliContext,
   action: string,
-  work: (env: NodeJS.ProcessEnv) => string,
+  work: (env: NodeJS.ProcessEnv) => string | Promise<string>,
 ): Promise<void> {
-  return run(context, (env) => {
+  return run(context, async (env) => {
     humanTerminal(context, { env }, action);
-    context.io.stdout(`${work(env)}\n`);
+    context.io.stdout(`${await work(env)}\n`);
     return EXIT.ok;
   });
 }
@@ -61,6 +73,25 @@ const absolute = ({ options }: CliContext, path: string) =>
 const listed = (names: readonly string[]) =>
   names.length === 0 ? "none" : names.join(", ");
 
+const subscribes = ({ events }: Pick<PluginManifest, "events">) =>
+  `subscribes to: ${listed(events.map(subscribedText))}`;
+
+/** How deliveries to a plugin for one factory stand, in a line. */
+function deliveryText(id: string, factory: string, d: DeliveryState): string {
+  const error = d.lastError === undefined ? "" : `: ${plain(d.lastError)}`;
+  if (d.pausedAt !== undefined)
+    return `PAUSED since ${d.pausedAt} after ${d.failures} failed deliveries${error}; resume with: ofs plugin enable ${id} --factory ${factory}`;
+  const last =
+    d.lastAt === undefined
+      ? ""
+      : `, the last at ${d.lastAt} answered in ${d.lastMs ?? 0} ms`;
+  const failing =
+    d.failures === 0
+      ? ""
+      : `; ${d.failures} failed since${error}; the next try at ${new Date(d.retryAt ?? 0).toISOString()}`;
+  return `${d.delivered} events delivered${last}${failing}`;
+}
+
 /** What a person should see of a plugin before enabling it. */
 function newPluginText(verb: string, record: PluginRecord): string {
   const { id, version, permissions } = record.manifest;
@@ -70,6 +101,7 @@ function newPluginText(verb: string, record: PluginRecord): string {
       ? `  folder: ${record.path} (every start reads it as it is then)`
       : `  digest: ${record.digest}`,
     `  asks for: ${listed(permissions)}`,
+    `  ${subscribes(record.manifest)}`,
     `  not enabled yet; enable it with: ofs plugin enable ${id} --factory <factory>`,
   ].join("\n");
 }
@@ -97,7 +129,10 @@ export function enableAction(
   return runForPerson(context, "enable a plugin", (env) => {
     const factory = findFactory(readConfig(env).factories, selector);
     const { permissions } = enablePlugin(id, factory, env);
-    return `enabled ${id} for ${factory.name} (${factory.id}) on this machine\n  granted: ${listed(permissions)}\n  try it with: ofs plugin doctor ${id}`;
+    // Enabling again is how a person lets a paused plugin go on.
+    resumeDelivery(factory.id, id, env);
+    const { manifest } = readPlugin(id, env);
+    return `enabled ${id} for ${factory.name} (${factory.id}) on this machine\n  granted: ${listed(permissions)}\n  ${subscribes(manifest)}\n  try it with: ofs plugin doctor ${id}`;
   });
 }
 
@@ -137,26 +172,50 @@ export function disableAction(
 export function uninstallAction(
   context: CliContext,
   id: string,
+  opts: { purge?: boolean },
 ): Promise<void> {
-  return runForPerson(context, "uninstall a plugin", (env) => {
-    uninstallPlugin(id, env);
-    return `uninstalled ${id} and disabled it everywhere; data it stored is kept (this version of ofs stores none for a plugin yet)`;
+  return runForPerson(context, "uninstall a plugin", async (env) => {
+    const purge = opts.purge === true;
+    // What an uninstalled plugin left behind can still be purged.
+    const installed = listPlugins(env).some((p) => p.manifest.id === id);
+    if (installed || !purge) await uninstallPlugin(id, env);
+    const purged = purge ? purgePlugin(id, env) : 0;
+    // Neither installed nor remembered: an id nobody knows, refused as one.
+    if (!installed && purged === 0) readPlugin(id, env);
+    const done = installed
+      ? `uninstalled ${id} and disabled it everywhere`
+      : `${id} is not installed`;
+    return purge
+      ? `${done}; removed the ${purged} records it stored, and how far it was delivered events`
+      : `${done}; the records it stored are kept, and so is how far it was delivered events; remove them with: ofs plugin uninstall ${id} --purge`;
   });
 }
 
 /** A plugin as `ofs plugin list` gives it. A link is read as it is now, a copy as it was installed. */
 function listedPlugin(record: PluginRecord, env: NodeJS.ProcessEnv) {
-  const enabledFor = bindingsOf(record.manifest.id, env).map((b) => b.factory);
+  const enabledFor = bindingsOf(record.manifest.id, env).map((b) => {
+    const delivery = readDelivery(b.factory.id, record.manifest.id, env);
+    return delivery === undefined ? b.factory : { ...b.factory, delivery };
+  });
   if (record.kind === "installed") {
-    const { id, name, version, permissions } = record.manifest;
+    const { id, name, version, permissions, events } = record.manifest;
     const { kind, digest } = record;
-    return { id, name, version, kind, digest, permissions, enabledFor };
+    return { id, name, version, kind, digest, permissions, events, enabledFor };
   }
   const state = packageState(record, env);
   const manifest = state.ok ? state.package.manifest : record.manifest;
-  const { id, name, version, permissions } = manifest;
+  const { id, name, version, permissions, events } = manifest;
   const { kind, path } = record;
-  const link = { id, name, version, kind, path, permissions, enabledFor };
+  const link = {
+    id,
+    name,
+    version,
+    kind,
+    path,
+    permissions,
+    events,
+    enabledFor,
+  };
   return state.ok ? link : { ...link, problem: state.problem };
 }
 
@@ -173,8 +232,14 @@ function listText(plugin: ReturnType<typeof listedPlugin>): string {
       ? `  digest: ${plugin.digest}`
       : `  folder: ${plugin.path}`,
     `  asks for: ${listed(plugin.permissions)}`,
+    `  subscribes to: ${listed(plugin.events.map(subscribedText))}`,
     `  enabled for: ${listed(factories)}`,
   ];
+  for (const factory of plugin.enabledFor)
+    if ("delivery" in factory)
+      lines.push(
+        `  deliveries for ${factory.name}: ${deliveryText(plugin.id, factory.id, factory.delivery)}`,
+      );
   if ("problem" in plugin) lines.push(`  problem: ${plain(plugin.problem)}`);
   return `${lines.join("\n")}\n`;
 }
@@ -204,7 +269,9 @@ function registeredLines({ events, jobs, views }: Declarations): string[] {
   ];
 }
 
-function factoryLines(report: PluginReport["factories"][number]): string[] {
+function factoryLines(
+  report: PluginReport["factories"][number] & { id: string },
+): string[] {
   const { factory, error, startMs, registered, diagnostics } = report;
   const where = `  ${factory.name} (${factory.id}): `;
   const lines: string[] = [];
@@ -212,6 +279,14 @@ function factoryLines(report: PluginReport["factories"][number]): string[] {
   else lines.push(`${where}FAILED: ${plain(error)}`);
   if (startMs !== undefined) lines.push(`    started in: ${startMs} ms`);
   if (registered !== undefined) lines.push(...registeredLines(registered));
+  if (report.delivery !== undefined)
+    lines.push(
+      `    deliveries: ${deliveryText(report.id, factory.id, report.delivery)}`,
+    );
+  if (report.waiting !== undefined)
+    lines.push(
+      `    waiting to be delivered: ${report.waiting === WAITING_SHOWN ? `${WAITING_SHOWN} events or more` : `${report.waiting} events`}`,
+    );
   if (error === undefined && report.lastError !== undefined) {
     const { at, message } = report.lastError;
     lines.push(`    last error: ${at}: ${plain(message)}`);
@@ -232,10 +307,12 @@ function reportText(report: PluginReport): string {
       ? `link to ${report.path ?? ""}, no digest to check`
       : `installed, digest ${report.digest ?? ""}`;
   const lines = [`${id} ${version}  ${from}`];
+  lines.push(`  ${subscribes(report)}`);
   if (report.problem !== undefined)
     lines.push(`  problem: ${plain(report.problem)}`);
   if (factories.length === 0) lines.push("  not enabled, so not started");
-  for (const factory of factories) lines.push(...factoryLines(factory));
+  for (const factory of factories)
+    lines.push(...factoryLines({ ...factory, id }));
   return `${lines.join("\n")}\n`;
 }
 

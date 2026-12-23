@@ -11,7 +11,7 @@ import {
   SEVERAL_REPOSITORIES,
 } from "./seed.ts";
 
-export const NEW_TASK_BENCH: PageBench = new Map([
+export const BENCH: PageBench = new Map([
   ["empty", { name: "Nothing written", overview: ONE_REPOSITORY }],
   [
     "several-repositories",

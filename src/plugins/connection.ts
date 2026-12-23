@@ -125,6 +125,8 @@ export class PluginConnection {
     env: NodeJS.ProcessEnv,
     limits: PluginLimits,
     onRequest: OnRequest,
+    /** False in a host that ends by its own rules (the runner): its signals are left to it. */
+    endWithHost = true,
   ) {
     this.limits = limits;
     this.onRequest = onRequest;
@@ -149,7 +151,7 @@ export class PluginConnection {
       const all = Buffer.concat([this.stderr, chunk]);
       this.stderr = all.subarray(-limits.diagnosticsBytes);
     });
-    this.ended = this.watchEnd();
+    this.ended = this.watchEnd(endWithHost ? ENDING : []);
   }
 
   /** The end of what the plugin wrote on its standard error. */
@@ -223,7 +225,8 @@ export class PluginConnection {
 
   /** Leaves no plugin process behind: closes its input, and kills it when the grace period is over. */
   async close(): Promise<void> {
-    this.failed = true;
+    // Whoever still waits for an answer gets none.
+    if (!this.failed) this.fail(new PluginError("was ended by the host"));
     this.killAt ??= Date.now() + this.limits.graceMs;
     this.child.stdin.end();
     if ((await this.endedInTime()) !== undefined) return;
@@ -244,18 +247,18 @@ export class PluginConnection {
     }
   }
 
-  private watchEnd(): Promise<Ended> {
+  private watchEnd(signals: readonly NodeJS.Signals[]): Promise<Ended> {
     const { child } = this;
     const stop = (signal: NodeJS.Signals) => {
       child.kill("SIGKILL");
       process.kill(process.pid, signal);
     };
-    for (const signal of ENDING) process.once(signal, stop);
+    for (const signal of signals) process.once(signal, stop);
     return new Promise((resolve) => {
       let pipes: NodeJS.Timeout | undefined;
       const done = (ended: Ended, why?: string) => {
         clearTimeout(pipes);
-        for (const signal of ENDING) process.off(signal, stop);
+        for (const signal of signals) process.off(signal, stop);
         if (!this.failed && (!this.finished || this.lineBytes > 0))
           this.fail(this.endProblem(ended, why));
         child.stdout.destroy();
