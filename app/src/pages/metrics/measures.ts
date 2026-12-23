@@ -233,7 +233,7 @@ const RELIABILITY: readonly (readonly Card[])[] = [
     {
       kind: "shares",
       id: "ended",
-      title: "Tasks that finished",
+      title: "Finished tasks",
       span: 14,
       under: "Every task that reached an end in the range, by how it ended",
       parts: [

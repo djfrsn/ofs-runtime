@@ -171,7 +171,7 @@ export const METRICS_PARTS_STATES: readonly BenchState[] = [
     name: "Card with the parts of a whole",
     draw: () => (
       <MetricCard
-        title="Tasks that finished"
+        title="Finished tasks"
         under="Every task that reached an end in the range, by how it ended"
       >
         <Shares parts={ENDED} />

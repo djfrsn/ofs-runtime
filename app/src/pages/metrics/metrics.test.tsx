@@ -94,7 +94,7 @@ test("the cards are the board's, in its order", async () => {
       .getAllByRole("heading", { level: 2 })
       .map((heading) => heading.textContent),
   ).toEqual([
-    "Tasks that finished",
+    "Finished tasks",
     "Time to completion",
     "Human interventions",
     "Rework by stage",

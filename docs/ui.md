@@ -297,7 +297,7 @@ board of it: how the factory's tasks ended and what they needed. It reads `GET /
   such line. The icon after the label says what the number means and what it was in the period
   before. Tasks finished is a link to the factory's Tasks page narrowed to exactly those tasks
   (`/<factory>/tasks?ids=…`), as is every underlined count below.
-- **Tasks that finished**: one bar of the completed, failed and cancelled, and each count with its
+- **Finished tasks**: one bar of the completed, failed and cancelled, and each count with its
   share. **Time to completion**: the median and the 90th percentile of the completed tasks.
 - **Human interventions**: gate answers by a person and by a script, kickbacks, retries and cancels,
   each with its count and its mean for each finished task. **Rework by stage**: a bar for each stage
@@ -344,6 +344,7 @@ Drawn and not built yet, or not as the board has them:
 | "Show the 19 slowest" | The numbers read names no tasks by their time. Drawn as "Show the slowest", switched off |
 | The stage after a failed check's name ("npm test · implement"), and "7 tasks at security-check" | A failed check is counted by its name only. The row has the name; the link is drawn as "Tasks by stage", switched off |
 | The change line on the cards | The Reliability board has none; the board's other tabs have it, and it was asked for here. It is drawn as on those tabs |
+| The card "Tasks that finished" | It is named "Finished tasks": the owner's departure from the board's words |
 | "Every number opens the tasks behind it" | Only a count does, so the line under the cards says "An underlined count opens the tasks behind it" |
 | Where the Tasks page came from ("7 tasks behind: failed checks", "Back to Reliability") | A count leads to the Tasks page narrowed by `?ids=`; that page does not yet say which number it came from or lead back |
 | The words under the split's card | The board says the adapter of the implement stage; the runtime counts a task by its last stage turn, and the card says that |
