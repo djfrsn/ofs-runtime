@@ -104,6 +104,8 @@ in the order the command prints them (`checks`): the `name` of each, its `state`
   "(no ?probe=1)", with the state `ok`, as the command has it.
 - **`GET /api/doctor?probe=1`** makes those too: it opens a session with each agent that is used,
   with no prompt, asks `gh auth status`, and asks each identity a factory names for its token.
+  The line `default branch checks` asks the forge (`gh api graphql`), so its answer is given only
+  with the probe; without one it is "not checked (no ?probe=1)".
   `probed` says which of the two an answer is. The page of another site cannot ask for a probe
   (403, by the browser's `Sec-Fetch-Site`). No page asks for one yet.
 - **Checks are kept for 30 seconds** (`checkedAt` says when they were made), each of the two apart,
@@ -122,7 +124,8 @@ in the order the command prints them (`checks`): the `name` of each, its `state`
   fetched, and one whose commit is not copied yet is a warning that says so.
 
 **Mode and theme** are the reader's own and are chosen on the Factory settings page: light, dark
-or the system's, and the page's own colours or those of a file given with `--theme`. The browser
+or the system's, and one of the built-in themes ([`ui/settings.md`](ui/settings.md#the-look-of-the-page)
+names each and whose palette it is) or the colours of a file given with `--theme`. The browser
 keeps both (`localStorage`), nothing of them is sent to the server, and a small script of the
 page's own origin (`/first-paint.js`, no inline script: the policy is as it was) puts them on the
 root before the first frame, so a page that is opened again never shows in other colours first.
@@ -806,9 +809,11 @@ The control room is a window for the person at this computer. `ofs ui` only read
 - **Reads the improve loop through its own read functions** (`improveReport`, `listProposals` in
   `src/improve/read.ts`): the event log, the factory's `x-ofs.improve` (parsed, not resolved) and
   the proposal records under `$OFS_HOME`. It reaches no module that starts a proposal session or
-  writes a record (the import test checks this). The one git command it runs is the read-only
-  `git merge-base` that says whether a proposal's commit is in the repository's current branch;
-  diffs are never run, only shown as a command to copy. A proposal record holds paths of this
+  writes a record (the import test checks this). The git commands it runs are read-only: the
+  `git merge-base` that says whether a proposal's commit is in the repository's current branch,
+  and, for the page of one proposal (`GET /api/improve/proposal/<id>/detail`), the `git diff` of
+  its base and its commit, run plain (no external diff program, no text conversion, no colour)
+  and cut at 2,000 lines. The older answer about a proposal still runs none and shows the command. A proposal record holds paths of this
   machine (the repository, the worktree, the patch file, the commands of its benchmark); the
   answers hold none of them: the repository and the patch file go by their names, the commands
   name the proposal alone (`ofs improve diff`, `ofs improve compare`), and the folder of the
@@ -872,8 +877,8 @@ What it does **not** protect against:
 
 ### Acting from the page (`ofs ui --next`, `ofs start --serve`)
 
-The new control room answers a gate. That is the one thing it changes, and what follows holds it.
-`ofs ui` without `--next` still answers nothing.
+The new control room answers a gate and dismisses a proposal of the improve loop. Those are the
+things it changes, and what follows holds both. `ofs ui` without `--next` still answers nothing.
 
 **Who the page acts as** is whoever started its server, with exactly the rights the command line
 would give that process, and nothing the reader of the page types changes it:
@@ -917,12 +922,25 @@ A refusal is `{ "error": …, "command": … }`: the reason, and where there is 
 command that gives the same answer from a terminal. No answer carries a CORS header, no cookie is
 set, `form-action 'none'` stays in the policy, and no answer names a path of this machine.
 
+**Dismissing a proposal** is `POST /api/act/improve/dismiss`, behind the same checks of the
+request (method, `Origin`, token, JSON, size, schema: `src/app/act-improve.ts`). Its body is
+`factory` (the registered factory's id; a name or a path is not read), `proposal` and, when the
+person gave one, `reason`. Only a session that acts as a **person** may: `ofs improve dismiss`
+has no delegate, so a delegate gets 403 here whatever the config lets it answer at gates, and so
+does a session that acts as nobody. The server calls the function the command calls
+(`dismissImprovement`), which makes the person-only check again, and the record says who:
+`dismissed.by` is the person's name, where the command line writes `human`. A proposal that is
+not open is a 409, one that is not there a 404, each with the command
+(`ofs improve dismiss <id> [--reason …] --factory <id>`), which names no folder. Nothing else of
+a proposal is acted on: the runtime merges none, so approving stays the reader's own merge.
+
 **What the server does with an answer.** It opens the factory's store for writing, writes the
 answer through the function `ofs answer` calls, and closes the store again; between answers it
 holds every store read-only, as before. It does not run the task: a runner that is alive sees the
 answer and goes on, and the route says whether one is (`runnerAlive`). The code that can do this is
 one folder, `src/app/server/act/`, the only place of the server that may import the runtime's
-human-only modules, and from them only what answers a gate (`test/ui/imports.test.ts`).
+human-only modules, and from them only what answers a gate and what dismisses a proposal
+(`test/ui/imports.test.ts`).
 
 **What this does not protect against.** The checks stop another site's page, a form, and a
 well-behaved agent. They are no boundary against a process that runs as the same user: it can

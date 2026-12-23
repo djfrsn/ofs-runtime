@@ -198,6 +198,48 @@ const isDark = (paper: string | null) => {
   return found !== null && found.slice(1).every((part) => Number(part) < 60);
 };
 
+/** The built-in themes after the default, by the names on their cards. */
+const BUILT_IN = [
+  "Harbor",
+  "Solarized",
+  "Dracula",
+  "Nord",
+  "Catppuccin",
+  "Tokyo Night",
+  "Gruvbox",
+  "One",
+  "GitHub",
+  "Rosé Pine",
+];
+
+/**
+ * A built-in theme: chosen, the page is in its colours (Nord's Snow Storm in light), its card is
+ * drawn in them whatever is chosen, and a reload is painted in them from the first frame.
+ */
+async function nordIsChosenAndKept(page: Page): Promise<void> {
+  const paper = async () => (await page.evaluate<Look>(LOOK)).paper;
+  const half = () =>
+    page.evaluate<string>(
+      "getComputedStyle(document.querySelector('.ofs-theme-half[data-theme=\"nord\"]')).backgroundColor",
+    );
+  expect(await half()).toBe("rgb(229, 233, 240)");
+  await page
+    .getByRole("group", { name: "Colour theme" })
+    .locator("label", { hasText: "Nord" })
+    .click();
+  await expect.poll(paper).toBe("rgb(236, 239, 244)");
+  expect(await half()).toBe("rgb(229, 233, 240)");
+  expect(await axeFinds(page)).toEqual([]);
+  const again = await beforeItsScript(page);
+  await page.reload();
+  await framed(page);
+  expect(again()).toMatchObject({
+    theme: "nord",
+    paper: "rgb(236, 239, 244)",
+    drawn: false,
+  });
+}
+
 describe("the look of the page is the reader's own", () => {
   it("a mode that is chosen is shown at once, kept, and there before the page's script on the next load", async () => {
     const looks: (() => Look | undefined)[] = [];
@@ -293,7 +335,7 @@ describe("the look of the page is the reader's own", () => {
       );
       expect(names).toEqual([
         ["Default", false, null],
-        ["Harbor", false, "true"],
+        ...BUILT_IN.map((name) => [name, false, null]),
         ["Teal", true, null],
       ]);
       expect(await axeFinds(page)).toEqual([]);
@@ -323,6 +365,8 @@ describe("the look of the page is the reader's own", () => {
         drawn: false,
       });
       expect(await paper()).toBe(ownPaper);
+
+      await nordIsChosenAndKept(page);
 
       await page
         .getByRole("group", { name: "Colour theme" })

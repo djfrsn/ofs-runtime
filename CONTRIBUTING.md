@@ -74,11 +74,10 @@ task itself.
 ### Adding an event
 
 The payload of a new event goes in the module of its area: `src/exec/events/<area>.ts` (`task`,
-`runner`, `graph`, `turn`, `command`, `gate`, `measure`, `review`, `proof`), or the module that
-already holds the payloads of its feature, such as `src/deliver/types.ts`. Never write one in
-`src/exec/events.ts`, which only joins the modules; a new area is a new module that exports one
-`…PayloadMap`, and its name in that join. The first change that adds or alters an event deletes
-`test/exec/event-types.test.ts`: it proves the split into areas and nothing later.
+`runner`, `graph`, `turn`, `command`, `gate`, `measure`, `review`, `proof`, `message`), or the
+module that already holds the payloads of its feature, such as `src/deliver/types.ts`. Never write
+one in `src/exec/events.ts`, which only joins the modules; a new area is a new module that exports
+one `…PayloadMap`, and its name in that join.
 
 ### Adding a page of the new control room
 

@@ -313,6 +313,11 @@ describe("the probes of GET /api/doctor", () => {
     expect(ends(plain.answer, " identity vault").message).toContain(
       "was not run (no ?probe=1)",
     );
+    // Whether the default branch is green is the forge's to say: asked only with the probe.
+    expect(plain.check("default branch checks")).toMatchObject({
+      state: "ok",
+      message: "not checked (no ?probe=1): it asks the host: gh api graphql",
+    });
     expect(ghCalls(s.gh.calls())).toEqual([]);
     expect(existsSync(ran)).toBe(false);
 
@@ -323,6 +328,9 @@ describe("the probes of GET /api/doctor", () => {
       fix: "run: gh auth login",
     });
     expect(ends(probed.answer, " identity vault").state).toBe("ok");
+    expect(probed.check("default branch checks").message).not.toContain(
+      "?probe=1",
+    );
     expect(existsSync(ran)).toBe(true);
     expect(probed.body).not.toContain("printed-token");
 

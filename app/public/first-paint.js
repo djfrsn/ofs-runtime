@@ -6,6 +6,20 @@
  * `src/theme/theme.ts` hold the same keys and words, and a test runs this file against them.
  */
 (() => {
+  const THEMES = [
+    "default",
+    "harbor",
+    "solarized",
+    "dracula",
+    "nord",
+    "catppuccin",
+    "tokyo-night",
+    "gruvbox",
+    "one",
+    "github",
+    "rose-pine",
+    "custom",
+  ];
   const root = document.documentElement;
   try {
     const mode = localStorage.getItem("ofs-app-mode");
@@ -14,8 +28,7 @@
     const theme =
       localStorage.getItem("ofs-app-theme") ??
       localStorage.getItem("ofs-app-theme-shown");
-    if (theme === "default" || theme === "custom")
-      root.setAttribute("data-theme", theme);
+    if (THEMES.includes(theme)) root.setAttribute("data-theme", theme);
   } catch {
     // A browser that keeps nothing shows the system's mode and the page's own theme.
   }

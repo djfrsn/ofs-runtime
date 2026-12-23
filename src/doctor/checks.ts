@@ -96,11 +96,12 @@ async function checkGit(host: MachineHost, add: AddCheck): Promise<void> {
   }
 }
 
-/** Each repository the factory drives has a checkout that is still a git work tree. */
+/** Each repository the factory drives has a checkout that is still a git work tree. Notes those. */
 async function checkRepositories(
   config: MachineConfig,
   name: string,
   prepared: UsableFactory,
+  checkouts: Set<string>,
   add: AddCheck,
 ): Promise<void> {
   for (const repo of prepared.effective.repositories.filter(
@@ -116,7 +117,10 @@ async function checkRepositories(
       );
     else if ((await workTreeRoot(checkout)) === undefined)
       add("fail", label, `${checkout} is not a git work tree any more`);
-    else add("ok", label, checkout, "its checkout is a git work tree");
+    else {
+      checkouts.add(checkout);
+      add("ok", label, checkout, "its checkout is a git work tree");
+    }
   }
 }
 
@@ -230,7 +234,7 @@ async function checkFactory(
   host: DoctorHost,
   config: MachineConfig,
   entry: RegisteredFactory,
-  state: { used: Set<string>; offline: boolean },
+  state: { used: Set<string>; checkouts: Set<string>; offline: boolean },
   add: AddCheck,
 ): Promise<void> {
   const name = `factory ${entry.name} (${entry.id})`;
@@ -264,7 +268,7 @@ async function checkFactory(
         prepared.warnings,
       ),
     );
-    await checkRepositories(config, name, prepared, add);
+    await checkRepositories(config, name, prepared, state.checkouts, add);
     await checkDelivery(
       host,
       config,
@@ -416,6 +420,7 @@ export async function checkConfigured(
     `a poll's record is kept ${keepDays} day${keepDays === 1 ? "" : "s"}, and the last ${keepPolls} poll${keepPolls === 1 ? "" : "s"} of each automation whatever their age (triggers.keepDays, triggers.keepPolls)`,
   );
   const used = new Set<string>();
+  const checkouts = new Set<string>();
   const { offline } = scope;
   for (const entry of config.factories)
     await checkFactory(
@@ -424,9 +429,20 @@ export async function checkConfigured(
       entry,
       // `--offline` makes no request at all, so the App check of an identity leaves out
       // the one request to the forge it would otherwise make (docs/cli.md).
-      { used, offline },
+      { used, checkouts, offline },
       add,
     );
+  // Whether the default branch's checks are green is the forge's to say (D-default-branch-1).
+  if (offline)
+    add("ok", "default branch checks", `${NOT_OFFLINE}: gh api graphql`);
+  else {
+    const branches = await import("../cli/actions/doctor-default-branch.js");
+    await branches.addTo(checks, checkouts, {
+      env: host.env,
+      cwd: host.cwd,
+      pass: config.commands.env.pass,
+    });
+  }
   checkAdapters(host, config, used, add);
   const openSessions = scope.sessions && !offline;
   const sessions = openSessions
