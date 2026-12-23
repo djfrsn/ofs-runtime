@@ -46,6 +46,10 @@ export const BENCH: PageBench = new Map([
     { name: "An answer with no runner alive", ...ACTING_STATES.noRunner },
   ],
   ["running", { name: "Running", ...STATES.running }],
+  [
+    "running-person",
+    { name: "Running: a person may cancel", ...COMMAND_STATES.running },
+  ],
   ["resumed", { name: "Running on, after a gate", ...EARLY_STATES.resumed }],
   ["queued", { name: "Queued: the runner is offline", ...STATES.queued }],
   [
@@ -107,6 +111,13 @@ export const BENCH: PageBench = new Map([
     {
       name: "Failed: a retry that comes too late",
       ...COMMAND_STATES.failedTooLate,
+    },
+  ],
+  [
+    "failed-again",
+    {
+      name: "Failed: a retry after which it fails again",
+      ...COMMAND_STATES.failedAgain,
     },
   ],
   ["cancelled", { name: "Cancelled", ...STATES.cancelled }],

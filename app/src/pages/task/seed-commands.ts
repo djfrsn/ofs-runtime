@@ -12,7 +12,15 @@ import {
 } from "../../../../src/app/act.ts";
 import { minutesAgo } from "../../data/made-up.ts";
 import type { MadeUpAct } from "../bench.ts";
-import { answer, FAILED, HELD, type Made, STATES, taskPath } from "./seed.ts";
+import {
+  answer,
+  FAILED,
+  HELD,
+  type Made,
+  RUNNING,
+  STATES,
+  taskPath,
+} from "./seed.ts";
 
 const PERSON: Session = {
   acts: { kind: "person", name: "sam" },
@@ -103,7 +111,18 @@ const NOT_GIVEN: Refused = {
   command: `ofs accept ${HELD.id}`,
 };
 
+/** The running task once it is cancelled. */
+const RUN_STOPPED: View = {
+  ...RUNNING,
+  status: "cancelled",
+  statusSince: minutesAgo(0),
+  finishedAt: minutesAgo(0),
+};
+
 export const COMMAND_STATES = {
+  running: commanding(STATES.running, RUNNING, PERSON, ALL, taken(RUN_STOPPED)),
+  // The retry is taken and the task fails at once again: the page shows it failed, as before.
+  failedAgain: commanding(STATES.failed, FAILED, PERSON, ALL, taken(FAILED)),
   held: commanding(STATES.held, HELD, PERSON, ALL, taken(ACCEPTED)),
   heldNoRunner: commanding(
     STATES.held,

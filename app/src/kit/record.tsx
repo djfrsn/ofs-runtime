@@ -58,8 +58,10 @@ export function RecordHead(props: {
   readonly rename?: string;
   readonly marks?: ReactNode;
   readonly facts?: string;
+  /** A quiet act on the whole record, at the end of the line of its state. */
+  readonly act?: ReactNode;
 }) {
-  const { back, title, known, rename, marks, facts } = props;
+  const { back, title, known, rename, marks, facts, act } = props;
   return (
     <header className="ofs-record-page-head">
       <a className="ofs-record-page-back" href={addressOf(back.to)}>
@@ -74,6 +76,9 @@ export function RecordHead(props: {
         {marks}
         {facts !== undefined && (
           <span className="ofs-record-page-facts">{facts}</span>
+        )}
+        {act !== undefined && (
+          <span className="ofs-record-page-act">{act}</span>
         )}
       </div>
     </header>

@@ -100,7 +100,7 @@ gate is no longer open (somebody else answered it, or the task ended), the reaso
 the page shows the gate as it was answered. A server that was started again has a new token, so the page asks for the session once
 more and sends the answer again before it reports a refusal.
 
-**A person's commands.** Four buttons give a command to the server (`POST /api/act/task/...`,
+**A person's commands.** Five buttons give a command to the server (`POST /api/act/task/...`,
 [`ui.md`](../ui.md#acting-from-the-page-ofs-ui---next-ofs-start---serve)), each through the
 function its command calls:
 
@@ -109,18 +109,18 @@ function its command calls:
 | **Retry from** a stage | The notice of a failed task | `ofs retry <task>`, at once |
 | **Mark resolved** | The notice of a failed task | Opens a form under the notice: a note (required) and a commit (optional, 4 to 40 hexadecimal digits). Its button is off until the note is written; it asks once, then does `ofs resolve <task> --commit <sha> --note '<note>'` |
 | **Continue on the new definition** | The card of a held task | `ofs accept <task>`, at once |
+| **Cancel task** | The head of a task that has not ended, at the end of the line of its state (a quiet button; no board draws it) | Asks once, then `ofs cancel <task>`: a runner that works on the task stops it. A refusal is a toast |
 | **Cancel task** | The card of a held task | Asks once, then `ofs cancel <task>`. Where the factory declares `x-ofs.finally` steps and no runner holds the task, the server runs them before it answers, as the command does |
 
 Whether the session may give them is asked of the server (`GET /api/session/task/<task id>`). A
-person may give all four. A delegate may continue a held task where the machine config lets it
+person may give all of them. A delegate may continue a held task where the machine config lets it
 accept for the factory, and nothing else. A session that may not give a command has the button as
 before: it opens the command to copy, with the server's reason over it, and the form that marks a
 task resolved writes its command and is marked "Read only". While a command is sent its button
 turns and no other is taken. After it, the page reads the task again and shows what that read
 says; where the task goes on and no runner is alive, a toast says so with `ofs start`. A refusal
 stands under the buttons with the command, except one that says the task is not as the page showed
-it (404 or 409), which is a toast over the task as it now is. The design draws no cancel for a task
-that runs or waits at a gate, so the page has none there: that is `ofs cancel` in a terminal.
+it (404 or 409), which is a toast over the task as it now is.
 
 What the design has and the control room cannot do yet is drawn where it belongs, switched off, with
 the tooltip "Not built yet":

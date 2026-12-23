@@ -189,3 +189,68 @@ test("a session that may not give a person's commands has each command to copy, 
     cleanup();
   }
 });
+
+test("a task that runs or waits at a gate has a quiet cancel in its head, which asks first", async () => {
+  const server = await open("running-person");
+  fireEvent.click(named("Cancel task"));
+  await pass();
+  expect(server.sent).toEqual([]);
+  fireEvent.click(
+    within(screen.getByRole("dialog", { name: "Cancel this task?" })).getByRole(
+      "button",
+      { name: "Cancel task" },
+    ),
+  );
+  await pass();
+  expect(server.sent).toEqual([["/api/act/task/cancel", { task: "t-run1" }]]);
+  expect(main().textContent).toContain("Cancelled");
+  // A task that ended has none.
+  expect(screen.queryByRole("button", { name: "Cancel task" })).toBeNull();
+  cleanup();
+
+  await open("waiting");
+  const head = within(screen.getByRole("main").querySelector("header")!);
+  expect(head.getByRole("button", { name: "Cancel task" })).toBeTruthy();
+  cleanup();
+
+  // A session that may not cancel has the command there, with the reason.
+  await open("waiting-read-only");
+  fireEvent.click(named("Cancel task"));
+  await pass();
+  expect(
+    screen.queryByRole("dialog", { name: "Cancel this task?" }),
+  ).toBeNull();
+  expect(document.body.textContent).toContain("ofs cancel t-wait1");
+  expect(document.body.textContent).toContain("--read-only");
+});
+
+test("a held task has its cancel in its card alone, and an ended one has none", async () => {
+  for (const [state, count] of [
+    ["held-person", 1],
+    ["failed-person", 0],
+    ["complete", 0],
+  ] as const) {
+    await open(state);
+    expect(
+      screen
+        .queryAllByRole("button", { name: "Cancel task" })
+        .filter((one) => one.getAttribute("aria-disabled") !== "true"),
+    ).toHaveLength(count);
+    cleanup();
+  }
+});
+
+test("a retry the server takes after which the task has failed again leaves the page as it is, and the button can be used again", async () => {
+  const server = await open("failed-again");
+  fireEvent.click(named(/^Retry from/));
+  await pass();
+  expect(server.sent).toHaveLength(1);
+  // The page read the task again: it is failed, and says so, with nothing left turning.
+  expect(main().textContent).toContain("Failed at");
+  expect(screen.queryByRole("button", { name: /Sending/ })).toBeNull();
+  const again = named(/^Retry from/);
+  expect(again.getAttribute("aria-disabled")).toBeNull();
+  fireEvent.click(again);
+  await pass();
+  expect(server.sent).toHaveLength(2);
+});

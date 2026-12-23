@@ -15,7 +15,7 @@ import { Markdown } from "../../markdown.tsx";
 import { AnswerForm } from "./answer-form.tsx";
 import { acceptCommand, cancelCommand } from "./commands.ts";
 import type { HoldData, OpenGateData, TaskData } from "./reads.ts";
-import { ActButton, TaskActRefused, useTaskAct } from "./act.tsx";
+import { ActButton, CANCEL_ASK, TaskActRefused, useTaskAct } from "./act.tsx";
 import { short } from "./state.tsx";
 import { ago, between, durationText } from "./words.ts";
 
@@ -100,11 +100,7 @@ export function Hold(props: {
           text="Cancel task"
           title="Cancel the task"
           command={cancelCommand(task.id)}
-          ask={{
-            title: "Cancel this task?",
-            description:
-              "It ends where it is and is not started again. Its commits stay on its branch, and its end stays in the log.",
-          }}
+          ask={CANCEL_ASK}
         />
       </HoldActions>
       <TaskActRefused acting={acting} />

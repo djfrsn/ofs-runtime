@@ -19,7 +19,7 @@ import { ActRefused as Refused } from "../../kit/gate-card.tsx";
 import { Dialog, DialogClose } from "../../kit/overlay.tsx";
 import { useToast } from "../../kit/toast.tsx";
 import { useServices } from "../../shell/services.ts";
-import { START_COMMAND } from "./commands.ts";
+import { cancelCommand, START_COMMAND } from "./commands.ts";
 import type { TaskData } from "./reads.ts";
 import { CommandButton, IN_TERMINAL } from "./state.tsx";
 
@@ -44,13 +44,24 @@ const DONE = {
   accept: "continued",
 } satisfies Record<Kind, string>;
 
+/** What is asked before a task is cancelled. */
+export const CANCEL_ASK = {
+  title: "Cancel this task?",
+  description:
+    "It ends where it is and is not started again. Its commits stay on its branch, and its end stays in the log.",
+};
+
 const rightOf = (rights: TaskRights | undefined, kind: Kind) => {
   if (rights === undefined) return undefined;
   const right = kind === "accept" ? rights.accept : rights.person;
   return right.may ? true : right.reason;
 };
 
-export function useTaskAct(task: TaskData): TaskActing {
+export function useTaskAct(
+  task: TaskData,
+  /** Where a refusal is said: under the buttons, or in a toast where there is no place under them. */
+  refusals: "under" | "toast" = "under",
+): TaskActing {
   const { ask, send } = useServices();
   const client = useQueryClient();
   const toast = useToast();
@@ -78,7 +89,10 @@ export function useTaskAct(task: TaskData): TaskActing {
     },
     onError: (refused, { act }) => {
       // The task is not as the page showed it any more: the reason is said where it stays.
-      if (refused instanceof ActRefused && refused.gone)
+      if (
+        refused instanceof ActRefused &&
+        (refused.gone || refusals === "toast")
+      )
         toast({
           state: "fail",
           word: "Not done",
@@ -95,13 +109,37 @@ export function useTaskAct(task: TaskData): TaskActing {
     // Until the task has been read again: the mutation ends only when that read has.
     sending: giving.isPending ? giving.variables.act : undefined,
     refused:
-      failed === null || (failed instanceof ActRefused && failed.gone)
+      failed === null ||
+      refusals === "toast" ||
+      (failed instanceof ActRefused && failed.gone)
         ? undefined
         : failed instanceof ActRefused
           ? failed
           : new ActRefused("The command could not be sent."),
     give: giving.mutate,
   };
+}
+
+const ENDED = new Set(["completed", "failed", "cancelled"]);
+
+/**
+ * Cancel, in the head of a task that has not ended and is not held (a held task has it in its
+ * card). No board draws it: it is the quiet button at the end of the line of the task's state.
+ */
+export function HeadCancel({ task }: { readonly task: TaskData }) {
+  const acting = useTaskAct(task, "toast");
+  if (ENDED.has(task.status) || (task.holds?.length ?? 0) > 0) return null;
+  return (
+    <ActButton
+      acting={acting}
+      act={{ act: "cancel" }}
+      look="ghost"
+      text="Cancel task"
+      title="Cancel the task"
+      command={cancelCommand(task.id)}
+      ask={CANCEL_ASK}
+    />
+  );
 }
 
 /** What the server said of a command it did not take, under what the command was given from. */

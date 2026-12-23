@@ -8,7 +8,7 @@ import type { Page } from "playwright";
 import { chromium, type Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { TASK_ACT_PATH } from "../../../src/app/act.js";
-import { PERSON, room } from "../../app/act-helpers.js";
+import { AGENT, declare, PERSON, room } from "../../app/act-helpers.js";
 import { scratchTask, type Scratch } from "../../app/act-task-helpers.js";
 import { logOf } from "../../review/helpers.js";
 import { SHOTS } from "../helpers.js";
@@ -35,8 +35,9 @@ async function onTask(
   s: Scratch,
   body: (opened: Opened) => Promise<void>,
   readOnly = false,
+  started: NodeJS.ProcessEnv = PERSON,
 ): Promise<void> {
-  const r = await room(s.home, PERSON, { webRoot: PAGE, readOnly });
+  const r = await room(s.home, started, { webRoot: PAGE, readOnly });
   const context = await browser.newContext({
     viewport: { width: 1332, height: 1100 },
   });
@@ -112,6 +113,60 @@ describe("a person's commands for a task, by clicks", () => {
     ]);
   });
 
+  it("a task that waits at its gate is cancelled from the head of its page, after being asked", async () => {
+    const s = await scratchTask("click-cancel-gate", "gate");
+    await onTask(s, async ({ page, changing, errors }) => {
+      const cancel = page
+        .locator("main header")
+        .getByRole("button", { name: "Cancel task" });
+      await cancel.waitFor();
+      await shot(page, "head-cancel");
+      await cancel.click();
+      const asked = page.getByRole("dialog", { name: "Cancel this task?" });
+      await asked.waitFor();
+      expect(changing).toEqual([]);
+      await asked.getByRole("button", { name: "Cancel task" }).click();
+      await expect.poll(() => main(page)).toContain("Cancelled");
+      await cancel.waitFor({ state: "detached" });
+      expect(changing).toEqual([`POST ${TASK_ACT_PATH}/cancel`]);
+      expect(errors).toEqual([]);
+    });
+    expect(await logged(s, "task.cancelled")).toEqual([
+      expect.objectContaining({ channel: "control-room", actor: SAM }),
+    ]);
+  });
+
+  it("a delegate the config lets accept continues a held task by a click, and has the command where it may not cancel", async () => {
+    const s = await scratchTask("click-delegate", "held");
+    declare(s.home, { "foreman-bot": { accept: [{ factory: s.factory }] } });
+    await onTask(
+      s,
+      async ({ page, changing }) => {
+        await page.getByRole("button", { name: "Cancel task" }).click();
+        await expect
+          .poll(() => page.locator("body").innerText())
+          .toContain(`ofs cancel ${s.taskId}`);
+        expect(changing).toEqual([]);
+        await page.keyboard.press("Escape");
+        const go = page.getByRole("button", { name: CONTINUE });
+        await go.click();
+        await go.waitFor({ state: "detached" });
+        expect(changing).toEqual([`POST ${TASK_ACT_PATH}/accept`]);
+      },
+      false,
+      AGENT,
+    );
+    expect(await logged(s, "factory.accepted")).toEqual([
+      expect.objectContaining({
+        by: "delegate",
+        delegate: "foreman-bot",
+        actor: { kind: "delegate", name: "foreman-bot", via: "control-room" },
+      }),
+    ]);
+  });
+});
+
+describe("a failed task, and a server that only reads", () => {
   it("a failed task is marked resolved with a note after being asked, and another is retried with one click", async () => {
     const s = await scratchTask("click-resolve", "failed");
     await onTask(s, async ({ page, changing, errors }) => {

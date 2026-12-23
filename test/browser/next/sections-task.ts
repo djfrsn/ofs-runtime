@@ -13,6 +13,7 @@ const RECORD_SECTIONS: DrawnSection[] = [
     surfaces: PAPER,
     states: [
       "head",
+      "head, with an act",
       "head, long text",
       "request",
       "facts in tabs",
@@ -72,6 +73,7 @@ const TASK_SECTION: DrawnSection = {
     "An answer the server takes",
     "An answer with no runner alive",
     "Running",
+    "Running: a person may cancel",
     "Running on, after a gate",
     "Queued: the runner is offline",
     "Starting: no stage has begun",
@@ -87,6 +89,7 @@ const TASK_SECTION: DrawnSection = {
     "Failed: a person marks it resolved",
     "Failed: as a delegate",
     "Failed: a retry that comes too late",
+    "Failed: a retry after which it fails again",
     "Cancelled",
     "Failed, and marked resolved",
     "Completed",

@@ -221,7 +221,7 @@ export const WAITING = task("t-wait1", {
   openGates: [shipGate("t-wait1")],
 });
 
-const RUNNING = task("t-run1", {
+export const RUNNING = task("t-run1", {
   status: "running",
   stage: "implement",
   position: { scopes: ["build"], phase: "stage", stage: "implement" },
