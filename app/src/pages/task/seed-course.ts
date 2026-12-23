@@ -308,7 +308,7 @@ export const COURSE_STATES: readonly (readonly [string, PageState])[] = [
         },
       },
       {
-        ...waiting({ note: LONG, maxRuns: 400, timeoutSeconds: undefined }),
+        ...waiting({ note: LONG, maxRuns: 400, noLimit: true }),
         startedAt: minutesAgo(9),
         command: {
           command: UNBROKEN,

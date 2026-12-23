@@ -64,62 +64,106 @@ export function deliveryWords(delivery: DeliveryData, said: string): string {
 /** The first files of a conflict, and how many more there are. */
 const FILES = 3;
 
-function Sync(props: {
+interface SyncProps {
   readonly sync: SyncData;
   readonly delivery: DeliveryData;
-}) {
-  const { sync, delivery } = props;
-  const base = sync.base ?? delivery.base ?? "the target";
-  const branch = delivery.branch ?? "the task's branch";
-  const took =
-    sync.durationMs === undefined ? undefined : durationText(sync.durationMs);
-  const at = sync.target !== undefined && (
+}
+
+/** The names a look at the target is said with, and how long it took. */
+const syncNames = ({ sync, delivery }: SyncProps) => ({
+  base: sync.base ?? delivery.base ?? "the target",
+  branch: delivery.branch ?? "the task's branch",
+  took:
+    sync.durationMs === undefined ? undefined : durationText(sync.durationMs),
+});
+
+/** The commit the target was at, where the log has it. */
+const Target = ({ sync }: { readonly sync: SyncData }) =>
+  sync.target !== undefined && (
     <>
       {" "}
       @ <code>{short(sync.target)}</code>
     </>
   );
-  if (sync.outcome === "conflict") {
-    const named = sync.conflicts.slice(0, FILES);
-    const more = sync.conflictCount - named.length;
+
+/** A merge that git could not make: what was fetched, and the files it stopped at. */
+function Conflict(props: SyncProps) {
+  const { sync } = props;
+  const { base, branch, took } = syncNames(props);
+  const named = sync.conflicts.slice(0, FILES);
+  const more = sync.conflictCount - named.length;
+  return (
+    <>
+      <StageStep
+        end="done"
+        title={
+          <>
+            Fetch <code>{base}</code>
+          </>
+        }
+      >
+        <StepLine>
+          <code>{base}</code> is now
+          <Target sync={sync} />
+        </StepLine>
+      </StageStep>
+      <StageStep
+        end="fail"
+        title={
+          <>
+            Merge <code>{base}</code> into <code>{branch}</code>
+          </>
+        }
+        took={took}
+      >
+        <StepLine>
+          Conflict in {plural(sync.conflictCount, "file")}
+          {named.length > 0 && ": "}
+          {named.map((file, place) => (
+            <span key={file}>
+              {place > 0 && ", "}
+              <code>{file}</code>
+            </span>
+          ))}
+          {more > 0 && ` and ${more} more`}
+        </StepLine>
+      </StageStep>
+    </>
+  );
+}
+
+/** What a look that went well says: the target was held already, or was merged. */
+function Merged(props: SyncProps) {
+  const { sync } = props;
+  const { base, branch } = syncNames(props);
+  if (sync.outcome === "current")
     return (
       <>
-        <StageStep
-          end="done"
-          title={
-            <>
-              Fetch <code>{base}</code>
-            </>
-          }
-        >
-          <StepLine>
-            <code>{base}</code> is now{at}
-          </StepLine>
-        </StageStep>
-        <StageStep
-          end="fail"
-          title={
-            <>
-              Merge <code>{base}</code> into <code>{branch}</code>
-            </>
-          }
-          took={took}
-        >
-          <StepLine>
-            Conflict in {plural(sync.conflictCount, "file")}
-            {named.length > 0 && ": "}
-            {named.map((file, at) => (
-              <span key={file}>
-                {at > 0 && ", "}
-                <code>{file}</code>
-              </span>
-            ))}
-            {more > 0 && ` and ${more} more`}
-          </StepLine>
-        </StageStep>
+        Fetched <code>{base}</code>
+        <Target sync={sync} />: <code>{branch}</code> already holds it.
       </>
     );
-  }
+  return (
+    <>
+      Fetched <code>{base}</code>
+      <Target sync={sync} /> and merged it into <code>{branch}</code>
+      {sync.merged !== undefined && (
+        <>
+          {" "}
+          as <code>{short(sync.merged)}</code>
+        </>
+      )}
+      .
+      {sync.overlapCount > 0 &&
+        ` ${plural(sync.overlapCount, "file")} both sides changed merged cleanly.`}
+    </>
+  );
+}
+
+function Sync(props: SyncProps) {
+  const { sync } = props;
+  if (sync.outcome === "conflict") return <Conflict {...props} />;
+  const { base, took } = syncNames(props);
   const good = sync.outcome === "current" || sync.outcome === "merged";
   return (
     <StageStep
@@ -133,28 +177,11 @@ function Sync(props: {
       took={took}
     >
       <StepLine>
-        {sync.outcome === "current" && (
-          <>
-            Fetched <code>{base}</code>
-            {at}: <code>{branch}</code> already holds it.
-          </>
+        {good ? (
+          <Merged {...props} />
+        ) : (
+          (sync.reason ?? "The log gives no reason.")
         )}
-        {sync.outcome === "merged" && (
-          <>
-            Fetched <code>{base}</code>
-            {at} and merged it into <code>{branch}</code>
-            {sync.merged !== undefined && (
-              <>
-                {" "}
-                as <code>{short(sync.merged)}</code>
-              </>
-            )}
-            .
-            {sync.overlapCount > 0 &&
-              ` ${plural(sync.overlapCount, "file")} both sides changed merged cleanly.`}
-          </>
-        )}
-        {!good && (sync.reason ?? "The log gives no reason.")}
       </StepLine>
     </StageStep>
   );
@@ -185,7 +212,7 @@ function Pull(props: { readonly delivery: DeliveryData }) {
   if (pull === undefined) return null;
   const stack = delivery.stack ?? [];
   const under = stack[stack.indexOf(pull.url) - 1];
-  const onGitHub = /^https:\/\/github\.com\//.test(pull.url);
+  const onGitHub = pull.url.startsWith("https://github.com/");
   return (
     <PullCard
       number={pull.number}
@@ -224,131 +251,152 @@ function Pull(props: { readonly delivery: DeliveryData }) {
   );
 }
 
-export function DeliveryBody(props: {
+interface BodyProps {
   readonly visit: CoursePart;
   readonly delivery: DeliveryData;
   readonly task: TaskData;
-}) {
-  const { visit, delivery, task } = props;
-  const { pushed, pullRequest, failed } = delivery;
+}
+
+/** The delivery's own row: a look at the target that stopped it is not its failure. */
+function Row({ visit, delivery }: BodyProps) {
   const stopped = stoppedAt(delivery);
+  const failed = delivery.failed !== undefined;
+  const halted = stopped !== undefined && !failed;
+  const updating = delivery.pushed === undefined && delivery.syncs.length > 0;
+  return (
+    <RuntimeRow
+      name={visit.stage}
+      tile={updating ? "update" : "deliver"}
+      words={
+        halted ? (
+          <>
+            Update from{" "}
+            <code>{stopped.base ?? delivery.base ?? "the target"}</code> ·{" "}
+            {stopped.outcome}
+          </>
+        ) : (
+          deliveryWords(delivery, visit.row?.words ?? "")
+        )
+      }
+      end={failed ? "fail" : halted ? "stopped" : bodyEnd(visit.row?.end)}
+    />
+  );
+}
+
+/** The step of the pull request: how it was opened, whose words it has, what was published. */
+function PullStep({ visit, delivery, task }: BodyProps) {
+  const { pullRequest } = delivery;
+  if (pullRequest === undefined) return null;
   const seen = task.stageVisits[visit.n - 1];
-  const next = task.stageVisits[visit.n];
   const published = artifactWords(delivery);
-  // A look at the target that stopped the delivery is not its failure: the task goes on elsewhere.
-  const end =
-    failed !== undefined
-      ? "fail"
-      : stopped !== undefined
-        ? "stopped"
-        : bodyEnd(visit.row?.end);
-  const steps =
+  const wrote = (seen?.turns ?? 0) > 0 ? seen?.worker : undefined;
+  return (
+    <StageStep
+      end="done"
+      title={
+        <>
+          {pullRequest.action === "opened" ? "Open" : "Update"} pull request{" "}
+          <b>#{pullRequest.number}</b>
+        </>
+      }
+    >
+      <StepLine>
+        {pullRequest.draft ? "As a draft" : "Ready for review"}
+        {wrote !== undefined && (
+          <>
+            {" "}
+            · words by <code>{wrote}</code>
+          </>
+        )}
+        {published !== undefined && ` · ${published}`}
+      </StepLine>
+    </StageStep>
+  );
+}
+
+function Steps(props: BodyProps) {
+  const { visit, delivery } = props;
+  const { pushed, pullRequest, failed } = delivery;
+  const any =
     delivery.syncs.length > 0 ||
     pushed !== undefined ||
     pullRequest !== undefined ||
     failed !== undefined;
+  if (!any) return null;
+  return (
+    <StageSteps label={`What ${visit.stage} did, visit ${visit.n}`}>
+      {delivery.syncs.map((sync) => (
+        <Sync key={sync.at} sync={sync} delivery={delivery} />
+      ))}
+      {pushed !== undefined && (
+        <StageStep
+          end="done"
+          title={
+            <>
+              Push <code>{pushed.branch}</code>
+            </>
+          }
+        >
+          <StepLine>
+            Pushed to the task's own branch, now at{" "}
+            <code>{short(pushed.commit)}</code>
+          </StepLine>
+        </StageStep>
+      )}
+      <PullStep {...props} />
+      {failed !== undefined && (
+        <StageStep end="fail" title={`Delivery failed · ${failed.cause}`}>
+          <StepLine>{failed.reason}</StepLine>
+        </StageStep>
+      )}
+    </StageSteps>
+  );
+}
+
+/** After a conflict: what it was with, and where the task was sent. */
+function Conflicted({ visit, delivery, task }: BodyProps) {
+  const stopped = stoppedAt(delivery);
+  if (stopped?.outcome !== "conflict") return null;
+  const next = task.stageVisits[visit.n];
   return (
     <>
-      <RuntimeRow
-        name={visit.stage}
-        tile={
-          pushed === undefined && delivery.syncs.length > 0
-            ? "update"
-            : "deliver"
-        }
-        words={
-          stopped !== undefined && failed === undefined ? (
+      <StageAside label="Conflicted with">
+        <StepOff
+          look="pill"
+          text="The change it conflicted with"
+          about="which change on the target the merge conflicted with"
+        />
+      </StageAside>
+      {next !== undefined && (
+        <SentBack
+          title={
             <>
-              Update from{" "}
-              <code>{stopped.base ?? delivery.base ?? "the target"}</code> ·{" "}
-              {stopped.outcome}
+              Sent back to{" "}
+              {next.worker !== undefined && (
+                <>
+                  <code>{next.worker}</code> at{" "}
+                </>
+              )}
+              {next.stage}
             </>
-          ) : (
-            deliveryWords(delivery, visit.row?.words ?? "")
-          )
-        }
-        end={end}
-      />
-      {steps && (
-        <StageSteps label={`What ${visit.stage} did, visit ${visit.n}`}>
-          {delivery.syncs.map((sync) => (
-            <Sync key={sync.at} sync={sync} delivery={delivery} />
-          ))}
-          {pushed !== undefined && (
-            <StageStep
-              end="done"
-              title={
-                <>
-                  Push <code>{pushed.branch}</code>
-                </>
-              }
-            >
-              <StepLine>
-                Pushed to the task's own branch, now at{" "}
-                <code>{short(pushed.commit)}</code>
-              </StepLine>
-            </StageStep>
-          )}
-          {pullRequest !== undefined && (
-            <StageStep
-              end="done"
-              title={
-                <>
-                  {pullRequest.action === "opened" ? "Open" : "Update"} pull
-                  request <b>#{pullRequest.number}</b>
-                </>
-              }
-            >
-              <StepLine>
-                {pullRequest.draft ? "As a draft" : "Ready for review"}
-                {(seen?.turns ?? 0) > 0 && seen?.worker !== undefined && (
-                  <>
-                    {" "}
-                    · words by <code>{seen.worker}</code>
-                  </>
-                )}
-                {published !== undefined && ` · ${published}`}
-              </StepLine>
-            </StageStep>
-          )}
-          {failed !== undefined && (
-            <StageStep end="fail" title={`Delivery failed · ${failed.cause}`}>
-              <StepLine>{failed.reason}</StepLine>
-            </StageStep>
-          )}
-        </StageSteps>
+          }
+          text="With the files git could not merge named."
+          files={stopped.conflicts}
+          more={stopped.conflictCount - stopped.conflicts.length}
+        />
       )}
-      {stopped?.outcome === "conflict" && (
-        <>
-          <StageAside label="Conflicted with">
-            <StepOff
-              look="pill"
-              text="The change it conflicted with"
-              about="which change on the target the merge conflicted with"
-            />
-          </StageAside>
-          {next !== undefined && (
-            <SentBack
-              title={
-                <>
-                  Sent back to{" "}
-                  {next.worker !== undefined && (
-                    <>
-                      <code>{next.worker}</code> at{" "}
-                    </>
-                  )}
-                  {next.stage}
-                </>
-              }
-              text="With the files git could not merge named."
-              files={stopped.conflicts}
-              more={stopped.conflictCount - stopped.conflicts.length}
-            />
-          )}
-        </>
-      )}
-      <Pull delivery={delivery} />
-      {pullRequest !== undefined && (
+    </>
+  );
+}
+
+export function DeliveryBody(props: BodyProps) {
+  return (
+    <>
+      <Row {...props} />
+      <Steps {...props} />
+      <Conflicted {...props} />
+      <Pull delivery={props.delivery} />
+      {props.delivery.pullRequest !== undefined && (
         <StageNote icon="lock">
           The runtime pushes; agents can't. It pushes only to this task's own
           branch.

@@ -114,24 +114,107 @@ const waited = (ms: number) =>
 /** The most runs the strip draws: the last of them. */
 const DRAWN = 30;
 
-function Waiting(props: {
+interface WaitingProps {
   readonly visit: CoursePart;
   readonly command: CommandData;
   readonly wait: WaitData;
   readonly now: string;
-}) {
+}
+
+/** The runs that ended, and the times the card counts from and to. */
+function waitTimes(command: CommandData, wait: WaitData) {
+  const ended = command.runs.filter((run) => run.endedAt !== undefined);
+  return {
+    ended,
+    since: Date.parse(wait.firstStartedAt) || Date.parse(wait.at),
+    due: Date.parse(wait.dueAt),
+    limit:
+      wait.timeoutSeconds === undefined
+        ? undefined
+        : wait.timeoutSeconds * SECOND,
+  };
+}
+
+/** The three numbers of a wait: the next start, the end of the waiting, the runs. */
+function Tiles(props: WaitingProps & { readonly at: number }) {
+  const { command, wait, at } = props;
+  const { ended, since, due, limit } = waitTimes(command, wait);
+  return (
+    <WaitTiles>
+      <WaitTile
+        label="Runs again in"
+        value={Number.isNaN(due) ? "not known" : left(due - at)}
+      />
+      <WaitTile
+        label="Times out in"
+        value={limit === undefined ? "No limit" : left(since + limit - at)}
+      >
+        {limit !== undefined && (
+          <WaitBar
+            label="Time used before the waiting ends"
+            done={at - since}
+            total={limit}
+          />
+        )}
+      </WaitTile>
+      <WaitTile
+        label="Runs so far"
+        value={String(ended.length)}
+        of={wait.maxRuns === undefined ? undefined : `of ${wait.maxRuns}`}
+      />
+    </WaitTiles>
+  );
+}
+
+/** The strip of the runs that ended, the last of them drawn. */
+function Runs({ command, wait }: WaitingProps) {
+  const { ended, due } = waitTimes(command, wait);
+  const drawn = ended.slice(-DRAWN);
+  const last = drawn.at(-1);
+  return (
+    <WaitRuns
+      title="Runs"
+      note={
+        ended.length > drawn.length
+          ? `${ended.length} so far · the last ${drawn.length} are drawn`
+          : `${ended.length} so far`
+      }
+      label={`${plural(ended.length, "run")} of the command so far`}
+      runs={drawn.map((run) => ({
+        title: `Run ${run.run} · ${clock(run.startedAt)} · ${runWords(run)}`,
+        fail: failed(run),
+      }))}
+      first={drawn[0] && clock(drawn[0].startedAt)}
+      last={drawn.length > 2 && last ? clock(last.startedAt) : undefined}
+      next={
+        Number.isNaN(due)
+          ? "The next run"
+          : `The next run is due at ${clock(wait.dueAt)}`
+      }
+    />
+  );
+}
+
+/** What the last run that ended said. */
+function Last(props: { readonly run: RunData; readonly at: number }) {
+  const { run, at } = props;
+  const ago = waited(
+    Math.max(0, at - Date.parse(run.endedAt ?? run.startedAt)),
+  );
+  return (
+    <WaitLast title={`Last ran · ${ago} ago`}>
+      <WaitChip end={failed(run) ? "fail" : "wait"} text={runWords(run)} />
+      {run.reason !== undefined && <WaitChip end="wait" text={run.reason} />}
+      <WaitChip end="off" text="what the command saw, check by check" />
+    </WaitLast>
+  );
+}
+
+function Waiting(props: WaitingProps) {
   const { visit, command, wait } = props;
   const at = useClock(props.now);
-  const since = Date.parse(wait.firstStartedAt) || Date.parse(wait.at);
-  const due = Date.parse(wait.dueAt);
-  const every = durationText(wait.intervalSeconds * SECOND);
-  const ended = command.runs.filter((run) => run.endedAt !== undefined);
-  const drawn = ended.slice(-DRAWN);
+  const { ended, since } = waitTimes(command, wait);
   const last = ended.at(-1);
-  const limit =
-    wait.timeoutSeconds === undefined
-      ? undefined
-      : wait.timeoutSeconds * SECOND;
   return (
     <WaitCard
       name={visit.stage}
@@ -139,71 +222,18 @@ function Waiting(props: {
       since={waited(Math.max(0, at - since))}
     >
       <WaitLead note={wait.note}>
-        The runtime starts <code>{command.command}</code> again after {every},
-        for as long as the command asks for it.
+        The runtime starts <code>{command.command}</code> again after{" "}
+        {durationText(wait.intervalSeconds * SECOND)}, for as long as the
+        command asks for it.
       </WaitLead>
-      <WaitTiles>
-        <WaitTile
-          label="Runs again in"
-          value={Number.isNaN(due) ? "not known" : left(due - at)}
-        />
-        <WaitTile
-          label="Times out in"
-          value={limit === undefined ? "No limit" : left(since + limit - at)}
-        >
-          {limit !== undefined && (
-            <WaitBar
-              label="Time used before the waiting ends"
-              done={at - since}
-              total={limit}
-            />
-          )}
-        </WaitTile>
-        <WaitTile
-          label="Runs so far"
-          value={String(ended.length)}
-          of={wait.maxRuns === undefined ? undefined : `of ${wait.maxRuns}`}
-        />
-      </WaitTiles>
-      <WaitRuns
-        title="Runs"
-        note={
-          ended.length > drawn.length
-            ? `${ended.length} so far · the last ${drawn.length} are drawn`
-            : `${ended.length} so far`
-        }
-        label={`${plural(ended.length, "run")} of the command so far`}
-        runs={drawn.map((run) => ({
-          title: `Run ${run.run} · ${clock(run.startedAt)} · ${runWords(run)}`,
-          fail: failed(run),
-        }))}
-        first={drawn[0] && clock(drawn[0].startedAt)}
-        last={drawn.length > 2 && last ? clock(last.startedAt) : undefined}
-        next={
-          Number.isNaN(due)
-            ? "The next run"
-            : `The next run is due at ${clock(wait.dueAt)}`
-        }
-      />
-      {last !== undefined && (
-        <WaitLast
-          title={`Last ran · ${waited(Math.max(0, at - Date.parse(last.endedAt ?? last.startedAt)))} ago`}
-        >
-          <WaitChip
-            end={failed(last) ? "fail" : "wait"}
-            text={runWords(last)}
-          />
-          {last.reason !== undefined && (
-            <WaitChip end="wait" text={last.reason} />
-          )}
-          <WaitChip end="off" text="what the command saw, check by check" />
-        </WaitLast>
-      )}
+      <Tiles {...props} at={at} />
+      <Runs {...props} />
+      {last !== undefined && <Last run={last} at={at} />}
       <WaitOutcomes
         rows={[
           {
             when: "Each end",
-            then: "Where the task goes after each end of the command",
+            goes: "Where the task goes after each end of the command",
             off: true,
           },
         ]}
@@ -254,83 +284,91 @@ function Log(props: { readonly run: RunData; readonly task: TaskData }) {
   );
 }
 
-export function CommandBody(props: {
+interface CommandProps {
   readonly visit: CoursePart;
   readonly command: CommandData;
   readonly task: TaskData;
   readonly now: string;
-}) {
-  const { visit, command, task, now } = props;
-  const { runs, wait } = command;
-  if (wait !== undefined)
-    return <Waiting visit={visit} command={command} wait={wait} now={now} />;
-  const last = runs.at(-1);
+}
+
+/** A command that was started several times: from when, how the last time ended, and each of them. */
+function Times({ visit, command }: CommandProps) {
+  const { runs } = command;
   const first = runs[0];
+  const last = runs.at(-1);
+  if (runs.length < 2 || first === undefined || last === undefined) return null;
+  const live = last.endedAt === undefined;
+  return (
+    <StageSteps label={`The runs of ${visit.stage}, visit ${visit.n}`}>
+      <StageStep
+        end={live ? "live" : failed(last) ? "fail" : "done"}
+        title={
+          <>
+            Ran <code>{command.command}</code> {runs.length} times
+          </>
+        }
+        took={
+          last.endedAt === undefined
+            ? "live"
+            : durationText(between(first.startedAt, last.endedAt))
+        }
+      >
+        <StepLine>
+          From {clock(first.startedAt)} · the last time: {runWords(last)}
+          {last.reason !== undefined && ` · ${last.reason}`}
+        </StepLine>
+        <StepMore text={`Show all ${runs.length} times`}>
+          {runs.map((run) => (
+            <StepRun
+              key={run.run}
+              name={`Run ${run.run}`}
+              text={`${clock(run.startedAt)} · ${runWords(run)}${run.reason === undefined ? "" : ` · ${run.reason}`}`}
+              fail={failed(run)}
+            />
+          ))}
+        </StepMore>
+      </StageStep>
+    </StageSteps>
+  );
+}
+
+/** A command that ended: its row, the times it was started, its log, and why it ended so. */
+function Ended(props: CommandProps) {
+  const { visit, command, task } = props;
+  const { runs } = command;
+  const last = runs.at(-1);
   const bad = last !== undefined && failed(last);
+  const reopened = visit.reopened !== undefined;
   return (
     <>
       <RuntimeRow
         name={visit.stage}
         tile={runs.length > 1 ? "wait" : "command"}
-        words={commandWords(
-          command,
-          visit.row?.words ?? "",
-          visit.reopened !== undefined,
-        )}
-        end={
-          bad
-            ? "fail"
-            : visit.reopened !== undefined
-              ? "stopped"
-              : bodyEnd(visit.row?.end)
-        }
+        words={commandWords(command, visit.row?.words ?? "", reopened)}
+        end={bad ? "fail" : reopened ? "stopped" : bodyEnd(visit.row?.end)}
       />
-      {runs.length > 1 && first !== undefined && last !== undefined && (
-        <StageSteps label={`The runs of ${visit.stage}, visit ${visit.n}`}>
-          <StageStep
-            end={last.endedAt === undefined ? "live" : bad ? "fail" : "done"}
-            title={
-              <>
-                Ran <code>{command.command}</code> {runs.length} times
-              </>
-            }
-            took={
-              last.endedAt === undefined
-                ? "live"
-                : durationText(between(first.startedAt, last.endedAt))
-            }
-          >
-            <StepLine>
-              From {clock(first.startedAt)} · the last time: {runWords(last)}
-              {last.reason !== undefined && ` · ${last.reason}`}
-            </StepLine>
-            <StepMore text={`Show all ${runs.length} times`}>
-              {runs.map((run) => (
-                <StepRun
-                  key={run.run}
-                  name={`Run ${run.run}`}
-                  text={`${clock(run.startedAt)} · ${runWords(run)}${run.reason === undefined ? "" : ` · ${run.reason}`}`}
-                  fail={failed(run)}
-                />
-              ))}
-            </StepMore>
-          </StageStep>
-        </StageSteps>
-      )}
-      {last !== undefined && last.endedAt !== undefined && (
-        <Log run={last} task={task} />
-      )}
+      <Times {...props} />
+      {last?.endedAt !== undefined && <Log run={last} task={task} />}
       {last?.reason !== undefined && runs.length === 1 && (
         <StageNote icon="cross" fail={bad}>
           {last.reason}
         </StageNote>
       )}
-      {visit.reopened !== undefined && (
+      {reopened && (
         <StageNote icon="cross" fail>
           After this command ended, the gate <b>{visit.reopened}</b> was opened
           again. Why is in what the gate presents, below.
         </StageNote>
       )}
     </>
+  );
+}
+
+export function CommandBody(props: CommandProps) {
+  const { visit, command, now } = props;
+  return command.wait === undefined ? (
+    <Ended {...props} />
+  ) : (
+    <Waiting visit={visit} command={command} wait={command.wait} now={now} />
   );
 }

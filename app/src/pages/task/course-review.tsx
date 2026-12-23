@@ -46,12 +46,85 @@ const SEEN = (
   />
 );
 
-export function ReviewBody(props: {
+interface ReviewProps {
   readonly visit: CoursePart;
   readonly review: ReviewData;
-}) {
-  const { visit, review } = props;
+}
+
+/** The risk the change was put at, and how far the reviewer is from the one who wrote it. */
+function Tier({ review }: { readonly review: ReviewData }) {
+  const { reviewer, tier } = review;
+  if (tier === undefined && reviewer === undefined) return null;
+  const apart = reviewer?.independence;
+  return (
+    <ReviewLine>
+      {tier !== undefined && (
+        <>
+          Risk tier <b>{tier}</b>
+          {review.tierReasons.length > 0 &&
+            `: ${review.tierReasons.join("; ")}`}
+        </>
+      )}
+      {apart !== undefined &&
+        `${tier === undefined ? "" : " · "}reviewer ${apart}`}
+      {reviewer?.escalated === true && " · escalated"}
+    </ReviewLine>
+  );
+}
+
+/** What a finding stands in the way of, as its row says it. */
+const blocksWords = (blocks: string | undefined) =>
+  blocks === undefined
+    ? undefined
+    : blocks === "none"
+      ? "a note, blocks nothing"
+      : `blocks ${blocks}`;
+
+/** The card of a review that was made: its verdict, its findings, its criteria. */
+function Made({ review }: { readonly review: ReviewData }) {
   const by = reviewerWords(review);
+  const met = review.criteria.filter((one) => one.met).length;
+  return (
+    <ReviewCard
+      source={by}
+      title="Review"
+      verdict={
+        review.verdict === undefined
+          ? undefined
+          : {
+              text: review.verdict,
+              tone: review.verdict === "approved" ? "ok" : "fail",
+            }
+      }
+      beside={
+        <>
+          {plural(review.findings.length, "finding")}
+          <Posted review={review} />
+        </>
+      }
+    >
+      <Tier review={review} />
+      {review.findings.map((finding) => (
+        <ReviewFinding
+          key={`${finding.file}:${finding.line}:${finding.description}`}
+          by={by}
+          at={`${finding.file}:${finding.line}`}
+          severity={finding.severity}
+          blocks={blocksWords(finding.blocks)}
+          text={finding.description}
+        />
+      ))}
+      {review.criteria.length > 0 && (
+        <ReviewCriteria
+          text={`${met} of ${plural(review.criteria.length, "criterion").replace("criterions", "criteria")} met`}
+          rows={review.criteria}
+        />
+      )}
+    </ReviewCard>
+  );
+}
+
+export function ReviewBody({ visit, review }: ReviewProps) {
   if (review.skipped !== undefined)
     return (
       <ReviewCard
@@ -65,65 +138,9 @@ export function ReviewBody(props: {
   // A review that has found nothing yet says nothing beyond its stage's row.
   if (review.verdict === undefined && review.findings.length === 0)
     return visit.resolution ? SEEN : null;
-  const met = review.criteria.filter((one) => one.met).length;
-  const { reviewer } = review;
   return (
     <>
-      <ReviewCard
-        source={by}
-        title="Review"
-        verdict={
-          review.verdict === undefined
-            ? undefined
-            : {
-                text: review.verdict,
-                tone: review.verdict === "approved" ? "ok" : "fail",
-              }
-        }
-        beside={
-          <>
-            {plural(review.findings.length, "finding")}
-            <Posted review={review} />
-          </>
-        }
-      >
-        {(review.tier !== undefined || reviewer !== undefined) && (
-          <ReviewLine>
-            {review.tier !== undefined && (
-              <>
-                Risk tier <b>{review.tier}</b>
-                {review.tierReasons.length > 0 &&
-                  `: ${review.tierReasons.join("; ")}`}
-              </>
-            )}
-            {reviewer?.independence !== undefined &&
-              `${review.tier === undefined ? "" : " · "}reviewer ${reviewer.independence}`}
-            {reviewer?.escalated === true && " · escalated"}
-          </ReviewLine>
-        )}
-        {review.findings.map((finding) => (
-          <ReviewFinding
-            key={`${finding.file}:${finding.line}:${finding.description}`}
-            by={by}
-            at={`${finding.file}:${finding.line}`}
-            severity={finding.severity}
-            blocks={
-              finding.blocks === undefined
-                ? undefined
-                : finding.blocks === "none"
-                  ? "a note, blocks nothing"
-                  : `blocks ${finding.blocks}`
-            }
-            text={finding.description}
-          />
-        ))}
-        {review.criteria.length > 0 && (
-          <ReviewCriteria
-            text={`${met} of ${plural(review.criteria.length, "criterion").replace("criterions", "criteria")} met`}
-            rows={review.criteria}
-          />
-        )}
-      </ReviewCard>
+      <Made review={review} />
       {review.verdict !== undefined && (
         <DecidedLine
           text="Decided by output"

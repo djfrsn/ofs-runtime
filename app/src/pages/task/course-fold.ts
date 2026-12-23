@@ -73,10 +73,53 @@ function ofResolution(visit: CourseVisitData, all: readonly CourseVisitData[]) {
   );
 }
 
+/** A part of the course while it is put together. */
+type Mutable = { -readonly [Key in keyof CoursePart]: CoursePart[Key] };
+
 type Numbered = Extract<Entry, { kind: "worked" | "stage" | "workers" }>;
 
 const numbered = (entry: Entry): entry is Numbered =>
   entry.kind === "worked" || entry.kind === "stage" || entry.kind === "workers";
+
+type Row = NonNullable<CoursePart["row"]>;
+
+/**
+ * A row of a visit that has a course, as it stands with it: the runtime's own visit keeps only the
+ * line over it, reworded, and its stage's row is kept for the course; a review's row says its verdict.
+ */
+function withCourse(
+  entry: Numbered,
+  visit: CourseVisitData,
+  keep: (row: Row) => void,
+): Entry | undefined {
+  const runtime = byRuntime(visit);
+  if (entry.kind === "worked")
+    return runtime
+      ? { ...entry, text: entry.text.replace(/^Worked for /, "Runtime · ") }
+      : entry;
+  if (entry.kind === "workers") return runtime ? undefined : entry;
+  if (runtime) {
+    keep({ end: entry.end, words: entry.words });
+    return undefined;
+  }
+  const said =
+    entry.end === "done" && visit.review !== undefined
+      ? reviewWords(visit.review)
+      : undefined;
+  const again = /^Visit \d+ · /.exec(entry.words)?.[0] ?? "";
+  return said === undefined ? entry : { ...entry, words: again + said };
+}
+
+/** The visits of the course by their number, and the last row of each, after which its course stands. */
+function placesOf(entries: readonly Entry[]) {
+  const course = new Map<number, CourseEntry>();
+  const last = new Map<number, Entry>();
+  for (const entry of entries) {
+    if (entry.kind === "course") course.set(entry.visit.n, entry);
+    else if (numbered(entry) && entry.n !== undefined) last.set(entry.n, entry);
+  }
+  return { course, last };
+}
 
 /**
  * The rows of what happened, with each visit of the course in its place among them: right after
@@ -87,19 +130,11 @@ export function foldCourse(
   task: TaskData,
   now: string,
 ): readonly Entry[] {
-  const course = new Map(
-    entries
-      .filter((entry): entry is CourseEntry => entry.kind === "course")
-      .map((entry) => [entry.visit.n, entry]),
-  );
+  const { course, last } = placesOf(entries);
   if (course.size === 0) return entries;
   const visits = [...course.values()].map(({ visit }) => visit);
   const reviews = visits.filter(({ review }) => review).length;
-  /** The last row of each visit, after which its course stands. */
-  const last = new Map<number, Entry>();
-  for (const entry of entries)
-    if (numbered(entry) && entry.n !== undefined) last.set(entry.n, entry);
-  const rows = new Map<number, CoursePart["row"]>();
+  const rows = new Map<number, Row>();
   const lined = new Set<number>();
   const out: Entry[] = [];
   /** The line over a review, before the first row of its visit. */
@@ -113,18 +148,13 @@ export function foldCourse(
     });
   };
   const body = ({ id, visit }: CourseEntry): Entry => {
+    const part: Mutable = { ...visit };
     const row = rows.get(visit.n);
+    if (row !== undefined) part.row = row;
     const reopened = reopenedBy(visit, task);
-    return {
-      kind: "course",
-      id,
-      visit: {
-        ...visit,
-        ...(row && { row }),
-        ...(reopened !== undefined && { reopened }),
-        ...(ofResolution(visit, visits) && { resolution: true }),
-      },
-    };
+    if (reopened !== undefined) part.reopened = reopened;
+    if (ofResolution(visit, visits)) part.resolution = true;
+    return { kind: "course", id, visit: part };
   };
   for (const entry of entries) {
     if (entry.kind === "course") {
@@ -139,22 +169,8 @@ export function foldCourse(
     }
     const { visit } = mine;
     line(visit);
-    if (entry.kind === "worked")
-      out.push(
-        byRuntime(visit)
-          ? { ...entry, text: entry.text.replace(/^Worked for /, "Runtime · ") }
-          : entry,
-      );
-    else if (entry.kind === "stage" && byRuntime(visit))
-      rows.set(visit.n, { end: entry.end, words: entry.words });
-    else if (entry.kind === "stage") {
-      const said =
-        entry.end === "done" && visit.review !== undefined
-          ? reviewWords(visit.review)
-          : undefined;
-      const again = /^Visit \d+ · /.exec(entry.words)?.[0] ?? "";
-      out.push(said === undefined ? entry : { ...entry, words: again + said });
-    } else if (!byRuntime(visit)) out.push(entry);
+    const kept = withCourse(entry, visit, (row) => rows.set(visit.n, row));
+    if (kept !== undefined) out.push(kept);
     if (last.get(visit.n) === entry) out.push(body(mine));
   }
   return out;

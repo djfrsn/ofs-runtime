@@ -158,7 +158,7 @@ export const WaitChip = (props: {
 export const WaitOutcomes = (props: {
   readonly rows: readonly {
     readonly when: string;
-    readonly then: ReactNode;
+    readonly goes: ReactNode;
     readonly off?: boolean;
   }[];
 }) => (
@@ -170,12 +170,12 @@ export const WaitOutcomes = (props: {
           <dd>
             <Tooltip text="Not built yet">
               <span tabIndex={0} aria-disabled="true">
-                {row.then}
+                {row.goes}
               </span>
             </Tooltip>
           </dd>
         ) : (
-          <dd>{row.then}</dd>
+          <dd>{row.goes}</dd>
         )}
       </div>
     ))}

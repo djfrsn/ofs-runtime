@@ -68,13 +68,13 @@ const WAIT_CARD_STATES: readonly BenchState[] = [
             rows={[
               {
                 when: "It succeeds",
-                then: (
+                goes: (
                   <>
                     Go to <code>End</code>
                   </>
                 ),
               },
-              { when: "Each end", then: "Where the task goes", off: true },
+              { when: "Each end", goes: "Where the task goes", off: true },
             ]}
           />
           <WaitNote>
