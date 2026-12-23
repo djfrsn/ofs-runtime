@@ -173,6 +173,7 @@ const verdict = (target: string) => ({
   passed: true,
   label: "solid",
   reason: "",
+  at: "2026-01-01T00:00:00.000Z",
 });
 
 test("under a scored task: the worker or the stage its verdict is of, else the task's id", () => {

@@ -121,7 +121,9 @@ test("a scatter names each point beside it and gives them all as a table that is
   );
   expect(container.textContent).toContain("careful");
   expect(container.textContent).toContain("0.92 · USD 3.72");
-  const table = screen.getByRole("table", { name: "Pass rate against cost" });
+  const table = screen.getByRole("table", {
+    name: "Pass rate against cost: the numbers",
+  });
   expect(table.classList.contains("kit-spoken")).toBe(true);
   expect(
     within(table)
@@ -146,7 +148,9 @@ test("a scatter draws six at most and says how many it left to the table", () =>
   expect(container.querySelectorAll(".ofs-scatter-point")).toHaveLength(6);
   expect(container.textContent).toContain("2 more, not drawn");
   expect(
-    within(screen.getByRole("table", { name: "Eight" })).getAllByRole("row"),
+    within(
+      screen.getByRole("table", { name: "Eight: the numbers" }),
+    ).getAllByRole("row"),
   ).toHaveLength(9);
 });
 
