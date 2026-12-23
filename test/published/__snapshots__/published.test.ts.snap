@@ -1,0 +1,137 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`one task, created, delivered twice, its gate answered by a delegate, ended > is published in log order, in this form, with nothing private 1`] = `
+[
+  {
+    "factory": {
+      "id": "<factory>",
+      "name": "published-events",
+    },
+    "id": "task.created/1/<event 1>",
+    "started": {
+      "via": "cli",
+    },
+    "task": {
+      "id": "<task>",
+      "name": "Greeting",
+      "ticket": "ABC-1",
+    },
+    "time": "<time>",
+    "type": "task.created",
+    "version": 1,
+  },
+  {
+    "delivery": {
+      "id": "task.delivered/1/<event 2>",
+      "revision": 1,
+    },
+    "factory": {
+      "id": "<factory>",
+      "name": "published-events",
+    },
+    "headCommit": "<commit>",
+    "id": "task.delivered/1/<event 2>",
+    "pullRequest": {
+      "number": 11,
+      "url": "https://github.com/example/demo-app/pull/11",
+    },
+    "repository": "github:example/demo-app",
+    "targetBranch": "main",
+    "task": {
+      "id": "<task>",
+      "name": "Greeting",
+      "ticket": "ABC-1",
+    },
+    "time": "<time>",
+    "type": "task.delivered",
+    "version": 1,
+  },
+  {
+    "answeredBy": {
+      "kind": "delegate",
+      "name": "foreman-bot",
+    },
+    "choice": "approve",
+    "factory": {
+      "id": "<factory>",
+      "name": "published-events",
+    },
+    "gate": "accept",
+    "id": "gate.answered/1/<event 3>",
+    "stage": "verify",
+    "task": {
+      "id": "<task>",
+      "name": "Greeting",
+      "ticket": "ABC-1",
+    },
+    "time": "<time>",
+    "type": "gate.answered",
+    "version": 1,
+  },
+  {
+    "delivery": {
+      "id": "task.delivered/1/<event 2>",
+      "revision": 2,
+    },
+    "factory": {
+      "id": "<factory>",
+      "name": "published-events",
+    },
+    "headCommit": "<commit>",
+    "id": "task.delivered/1/<event 4>",
+    "pullRequest": {
+      "number": 11,
+      "url": "https://github.com/example/demo-app/pull/11",
+    },
+    "repository": "github:example/demo-app",
+    "targetBranch": "main",
+    "task": {
+      "id": "<task>",
+      "name": "Greeting",
+      "ticket": "ABC-1",
+    },
+    "time": "<time>",
+    "type": "task.delivered",
+    "version": 1,
+  },
+  {
+    "answeredBy": {
+      "kind": "delegate",
+      "name": "foreman-bot",
+    },
+    "choice": "approve",
+    "factory": {
+      "id": "<factory>",
+      "name": "published-events",
+    },
+    "gate": "accept",
+    "id": "gate.answered/1/<event 5>",
+    "stage": "verify",
+    "task": {
+      "id": "<task>",
+      "name": "Greeting",
+      "ticket": "ABC-1",
+    },
+    "time": "<time>",
+    "type": "gate.answered",
+    "version": 1,
+  },
+  {
+    "factory": {
+      "id": "<factory>",
+      "name": "published-events",
+    },
+    "id": "task.ended/1/<event 6>",
+    "outcome": "completed",
+    "resolved": false,
+    "task": {
+      "id": "<task>",
+      "name": "Greeting",
+      "ticket": "ABC-1",
+    },
+    "time": "<time>",
+    "type": "task.ended",
+    "version": 1,
+  },
+]
+`;

@@ -1,0 +1,100 @@
+/**
+ * Reading the published events of a factory (docs/published-events.md). They are derived from the
+ * private log each time they are read, over a store opened read-only: nothing is written, here or
+ * while a task runs.
+ */
+import type { Store } from "../exec/store.js";
+import type { RegisteredFactory } from "../registry/config.js";
+import { openReadHome } from "../runtime/read.js";
+import { LookupError } from "../runtime/records.js";
+import { PUBLISHED_TYPES, type PublishedEvent } from "./events.js";
+import {
+  PROJECTION_READS,
+  projectTask,
+  PUBLISHED_FROM,
+  type Projected,
+} from "./project.js";
+
+/** A cursor that is not one of this factory's log (a usage error of the caller). */
+export class CursorError extends LookupError {}
+
+/** A published event and where a reader that has handled it goes on. */
+export interface PublishedEntry {
+  /** Opaque: give it back as `after`, and read nothing from it. */
+  cursor: string;
+  event: PublishedEvent;
+}
+
+export interface ReadPublishedOptions {
+  /** The cursor of the last event the reader handled. Absent: from the start of the log. */
+  after?: string;
+  /** Only these published types; one this runtime does not publish matches nothing. */
+  types?: readonly string[];
+  /** At most this many events, at least 1. */
+  limit: number;
+  /** Environment that decides `$OFS_HOME`. Default `process.env`. */
+  env?: NodeJS.ProcessEnv;
+}
+
+/** The place in the log and the event there, so that a cursor of another log is found out. */
+function cursorOf({ source }: Projected): string {
+  return Buffer.from(`1:${source.seq}:${source.id}`).toString("base64url");
+}
+
+/** The place in the log `after` stands for; 0 without one. */
+function placeOf(store: Store | undefined, after: string | undefined): number {
+  if (after === undefined) return 0;
+  const text = Buffer.from(after, "base64url").toString("utf8");
+  const [, seq, id] = /^1:(\d+):(.+)$/.exec(text) ?? [];
+  const row = id === undefined ? undefined : store?.rawEvent(id);
+  if (row === undefined || row.seq !== Number(seq))
+    throw new CursorError(
+      `${JSON.stringify(after)} is not a cursor of this factory's published events; read without one to start from the first event`,
+    );
+  return row.seq;
+}
+
+/**
+ * The published events of `factory` after a cursor, in the order of its log, at most `limit`. A
+ * factory that never ran has none. The order is total and never changes, an event appended later
+ * comes after every earlier one, and a cursor holds for as long as the factory's log does.
+ */
+export function readPublished(
+  factory: RegisteredFactory,
+  options: ReadPublishedOptions,
+): PublishedEntry[] {
+  const { after, types = PUBLISHED_TYPES, limit, env = process.env } = options;
+  if (!Number.isSafeInteger(limit) || limit < 1)
+    throw new RangeError(`limit is a whole number of at least 1, not ${limit}`);
+  const home = openReadHome({ env });
+  try {
+    const store = home.storeOrNone(factory);
+    const afterSeq = placeOf(store, after);
+    const sources = PUBLISHED_TYPES.filter((type) =>
+      types.includes(type),
+    ).flatMap((type) => PUBLISHED_FROM[type]);
+    // The store takes an empty list of types for every type.
+    if (store === undefined || sources.length === 0) return [];
+    const rows = store.rawEvents({ afterSeq, limit, types: sources });
+    const last = rows.at(-1)?.seq ?? 0;
+    const named = { id: factory.id, name: factory.name };
+    const bySeq = new Map<number, Projected>();
+    for (const taskId of new Set(rows.map((row) => row.taskId))) {
+      // From the task's first event, because a later one takes its ticket, its delivery's
+      // identity and its outcome from earlier ones.
+      const events = store
+        .eventsOf(taskId, PROJECTION_READS)
+        .filter((event) => event.seq <= last);
+      for (const projected of projectTask(named, events))
+        bySeq.set(projected.source.seq, projected);
+    }
+    return rows.flatMap(({ seq }) => {
+      const projected = bySeq.get(seq);
+      return projected === undefined
+        ? []
+        : [{ cursor: cursorOf(projected), event: projected.event }];
+    });
+  } finally {
+    home.close();
+  }
+}
