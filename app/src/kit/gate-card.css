@@ -553,3 +553,8 @@
 .ofs-gate-body textarea.kit-input {
   min-height: var(--ofs-size-over-text);
 }
+
+/* A note with nothing under it keeps no line: the form's end follows it at the form's own gap. */
+.ofs-gate-body .kit-field-note:empty {
+  display: none;
+}

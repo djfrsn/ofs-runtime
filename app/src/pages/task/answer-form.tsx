@@ -39,10 +39,12 @@ function AnswerButton(props: {
   const { rights, sending } = props.acting;
   if (rights?.may === true)
     return (
+      // While it is sent the button shows the mark alone, so it is as wide as its word: the design's.
       <Button
         look="primary"
         loading={sending}
-        loadingLabel="Answering"
+        loadingLabel=""
+        aria-label={sending ? "Answering" : undefined}
         onClick={props.onSend}
       >
         Answer

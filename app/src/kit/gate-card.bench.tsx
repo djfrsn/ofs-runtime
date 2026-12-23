@@ -79,7 +79,8 @@ function Sent(props: {
           <Button
             look="primary"
             loading={state === "sending"}
-            loadingLabel="Answering"
+            loadingLabel=""
+            aria-label={state === "sending" ? "Answering" : undefined}
           >
             Answer
           </Button>
