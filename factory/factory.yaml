@@ -278,6 +278,10 @@ blueprint:
             # `merged`: the task is completed when the change is on main. `delivered`: it is
             # completed once the pull request is in the queue, and nothing waits.
             LAND_COMPLETE: merged
+            # The first failure of a commit's checks: the forge runs the failed jobs again and
+            # the landing waits. A second failure of the same commit goes to the gate. `never`
+            # sends the first there.
+            LAND_RERUN: once
           exitCodes: { 0: success, 75: retry }
           # A look is one call to the forge. Looks start 30 s apart and thin out to one every
           # five minutes, so a task that waits costs the forge about 12 calls an hour; a visit
@@ -293,10 +297,10 @@ blueprint:
           when: The pull request conflicts with main.
           x-ofs:
             when: { output: result, equals: behind }
-        # Checks failed on the pull request, or the queue dropped it twice: a person decides,
-        # with the failed checks in the note.
+        # Checks failed on the pull request after they were run again once, or the queue dropped
+        # it twice: a person decides, with the failed checks in the note.
         - stage: ship
-          when: The pull request's checks failed, or the merge queue dropped it twice.
+          when: The pull request's checks failed twice, or the merge queue dropped it twice.
           x-ofs:
             when: { output: result, equals: failed }
         - stage: end

@@ -889,6 +889,17 @@ drops a pull request recorded here. A change of the control room or the document
 skips the gate, and is landed by the queue like an accepted one (D-land-6): the factory's own
 rule let it through, so nobody merges it by hand.
 
+**A landing went back to its gate for a flaky test, twice, 2026-12-23.** The checks of two pull
+requests failed on tests their changes did not touch (the Tasks page's case with 5,000 rows, out
+of time on Windows; the sign-in check of `ofs doctor`, `EPERM` on a temporary folder). Each time
+the landing ended as `failed`, the `ship` gate opened again, and a person ran the failed jobs
+again on the forge and answered `ship`. The two tests were repaired at their cause. The landing
+now runs the failed jobs of a commit again itself, once (`LAND_RERUN: once`,
+[delivery.md](delivery.md#landing), D-land-rerun-1): a gate that
+opens again with `checks failed twice` in its note has had that rerun, and its reason names both
+failures. Not run against the real forge yet: the first landing that meets a failed check is to
+be watched, and what it did recorded here.
+
 **Read against the real forge, 2026-12-23, before any task depended on it.** The landing script
 was run by hand with `LAND_BY=person`, which reads and changes nothing: against a merged pull
 request (145) it answered `merged` with the commit, and against an open one (139) it waited

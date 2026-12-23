@@ -43,12 +43,24 @@ const GIT_IDENTITY = [
   "commit.gpgsign=false",
 ];
 
-/** Temp directories removed after each test. Paths are real paths (macOS: /private/var/...). */
+/**
+ * Temp directories removed after each test. Paths are real paths (macOS: /private/var/...).
+ *
+ * The removal asks again for a second or so (`maxRetries`, Node's own option for a folder that is
+ * held). A test that kills a runner cannot wait for what the runner had started: on Windows the
+ * kill reaches the runner alone, its agent ends by itself a moment later, and until then the
+ * agent stands in a folder of the home, which cannot be removed (`EPERM`).
+ */
 export function useTemp(): (prefix: string) => string {
   const made: string[] = [];
   afterEach(() => {
     for (const dir of made.splice(0))
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, {
+        recursive: true,
+        force: true,
+        maxRetries: 5,
+        retryDelay: 100,
+      });
   });
   return (prefix) => {
     const dir = realpathSync.native(
