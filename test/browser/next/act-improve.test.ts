@@ -116,6 +116,10 @@ describe("a proposal that ofs improve made, on its page", () => {
   it("a click on Reject dismisses it as the person who started the control room", async () => {
     const p = await proposed();
     await atProposal(p, async ({ page, changing, errors }) => {
+      // The form is there before the server has said who the page acts as: its words come after.
+      await answer(page)
+        .getByText(/dismisses the proposal, as you\./)
+        .waitFor();
       expect(await answer(page).innerText()).not.toContain("Locked");
       await answer(page).getByRole("tab", { name: "Reject" }).click();
       await answer(page)
@@ -154,6 +158,8 @@ describe("a proposal that ofs improve made, on its page", () => {
     await atProposal(
       p,
       async ({ page, changing }) => {
+        // The mark is drawn once the server has said that the page acts as nobody.
+        await answer(page).getByText("Locked", { exact: true }).waitFor();
         expect(await answer(page).innerText()).toMatch(
           /Locked[\s\S]*--read-only/,
         );

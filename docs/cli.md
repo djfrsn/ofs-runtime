@@ -1849,7 +1849,9 @@ it was uninstalled without `--purge`, still has records in this factory. `--task
 task; with both, a record has to match both.
 
 Each record is one line: its time, the plugin's id, the task's id, the kind, the status, the text
-and, when it has one, the link. In a terminal the text is cut to what the width leaves it, but never
+and, when it has one, the link. A [view](plugins.md#what-a-plugin-may-answer) a plugin supplied is a
+line too: its time, the plugin's id, the task's id or `-`, then `view <id> on a <attach>` and its
+title. In a terminal the text is cut to what the width leaves it, but never
 to less than 20 cells (a wide character takes two); the link is not cut. When the output is not a terminal nothing is cut.
 Text, kind and link are the plugin's words: white space in the text becomes single spaces, and every
 other control or format character is shown as `�`, so none reaches the terminal.
@@ -2138,6 +2140,28 @@ arrived.
 
 Every answer, cancel, retry, resolution and accept is in the event log with `by`, `channel`
 (`cli`) and `interactive` (whether it came from an interactive terminal).
+
+## The policy of a gate: `ofs autonomy`
+
+A gate may have a policy that says which changes need no person (`x-ofs.autonomy`,
+[`autonomy.md`](autonomy.md)). It is recorded, and the gate opens as before. Both commands take
+`--factory F` (default: the factory of the current directory), and exit 1 with a message when no
+gate of the factory has a policy.
+
+### `ofs autonomy replay [<task> ...] [--judge] [--factory F] [--json]`
+
+Prints, for each gate with a policy that a past task opened, what the policy **as it is now** would
+say and which rule decides. The tasks are named by id or ticket key; without any, every task of
+the factory. Without `--judge` no model is asked and nothing is written to a log, and a gate that
+`require` and `never` leave to the judge is `undecided`. With `--judge` the judge is asked again for
+tasks that have ended, which costs model turns; they are recorded in the task's log as judge turns.
+
+### `ofs autonomy record [--factory F] [--json]`
+
+Prints, for each gate with a policy, how its assessments compare with what a person answered at an
+interactive terminal: how many are labelled, the agreement, the misses (`no-person` where the
+person asked for changes) and their rate, whether the thresholds are met, and how many assessments
+are void because the policy was edited since.
 
 ## Writing to a running task
 

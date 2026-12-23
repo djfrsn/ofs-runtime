@@ -29,7 +29,7 @@ An address with a part the settings do not have says so, with a link back.
 - **Agents.** *Agents and sign-in*: each agent as **Set up**, **Not set up** or **Program not
   found**, the variable its credential comes from by name, any that is set and not passed, and
   which agent runs the workers that name none and how it was chosen. Whether an agent is signed in
-  cannot be known without starting it, which the server does not do: the page shows `ofs doctor`
+  cannot be known without starting it, which the page does not ask for: it shows `ofs doctor`
   to copy. *Default model config*: each role of the machine config with its agent, model,
   reasoning level, the model of a high-risk review and the candidates after it; a model that a
   variable names is said by the variable's name. *Messages to agents*: drawn, off. *Agent
@@ -39,8 +39,16 @@ An address with a part the settings do not have says so, with a link back.
   its end are drawn off, and no PIN or lock is drawn; then the delegates the machine config
   declares, each with what it may answer and accept, and the command a gate is answered with.
   *Autonomy*: drawn, off. *Improvement*: the factory's two thresholds (`x-ofs.improve`).
-- **Integrations.** *Plugins*, *CI* and *Notifications*: drawn, off, with the commands that
-  install and enable a plugin.
+- **Integrations.** *Plugins*: a card for each plugin enabled for the factory, as
+  `ofs plugin list` has it: its name, id and version, how its deliveries stand (Up to date,
+  Behind · retrying, Paused, Never synced, or Not started when it asks for more than was granted),
+  the last delivery that worked, the failures since, when it is tried next, and what it adds; a
+  warning when events were left out for it, and the command that puts a paused one right. Under
+  the cards: what the plugins add for the factory (their views of it), the plugins of the machine
+  that are not enabled here, and the records kept of plugins that are no longer installed. "Sync
+  now", "Disable on this factory" and the way to the machine's plugins are drawn off; installing,
+  enabling and disabling are commands to copy. The board's "Coverage" line and "to settle" link
+  are not drawn: the runtime records neither. *CI* and *Notifications*: drawn, off.
 - **App.** *Appearance*: the colour theme and the colour mode (below). *Tour*: drawn, off.
   *About*: the runtime's version and the runner.
 
@@ -48,7 +56,8 @@ Every control that would change the machine is drawn where the board has it, swi
 the tooltip "Not built yet": it shows what is so now where the server knows it (the number of
 tasks at once, where the factory is read from) and nothing that is made up where it does not.
 Where a command does the same, the page shows it to copy: `ofs doctor`, `ofs register`,
-`ofs answer`, `ofs plugin install`, `ofs plugin enable`, `ofs mcp` and `ofs ui --next --theme`.
+`ofs answer`, `ofs plugin install`, `ofs plugin enable`, `ofs plugin disable`,
+`ofs plugin doctor`, `ofs mcp` and `ofs ui --next --theme`.
 
 A machine config that cannot be used is said in the sections that read it; what is known without
 it (the runner, the version, the home, the agents' programs) is still shown.
@@ -120,12 +129,15 @@ a test.
 | `roles`, `otherRoles` | Each role's agent, model (or the variable that names it), reasoning level, escalation and candidates, and whether the config or the default gives it |
 | `limits`, `delegates` | Tasks at once; each delegate's rules |
 | `factories` | Each registered factory: id, name, branch, its own limit, and its folder as `{in: "home", path}`, `{in: "repository", repository, path}` or `{in: "elsewhere"}` |
+| `checks`, `probed`, `checkedAt`, `leftOut` | The checks of `ofs doctor`, which the page does not show yet ([`ui.md`](../ui.md#the-new-control-room---next)) |
 
 The route is built from a list of what it may say, field by field, and its answer is checked
-against its schema before it is sent. What it does not do, each held by `test/ui/doctor.test.ts`:
+against its schema before it is sent. What it does not do, held by `test/ui/doctor.test.ts` and
+`test/ui/doctor-checks.test.ts`:
 
-- It starts no program and opens no connection: no agent is asked for its version or its sign-in,
-  `gh` is not run. "Set up" means what the files and the names of variables show.
+- Without `?probe=1`, which the page does not send, it starts no agent and no `gh` and opens no
+  connection; it runs `git` on this machine for the checks. "Set up" means what the files and the
+  names of variables show.
 - It gives no value of a variable and no credential: a variable is named, never read out. A model
   that a variable names is given as that variable's name.
 - It gives no folder of this machine: the home is `OFS_HOME` or `default`, a factory's folder is

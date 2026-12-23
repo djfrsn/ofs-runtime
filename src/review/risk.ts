@@ -24,14 +24,18 @@ const DEFAULT_TEST_FILES = [
   "**/__tests__/**",
 ];
 
-interface RiskRule {
-  tier: RiskTier;
+/** The conditions a rule may set over a diff (`x-ofs.risk`, and `never` of `x-ofs.autonomy`). */
+interface DiffConditions {
   /** Matches when any changed path matches any of these globs. */
-  paths?: string[];
+  paths?: string[] | undefined;
   /** Matches when added plus removed lines are at least this many. */
-  minDiffLines?: number;
+  minDiffLines?: number | undefined;
   /** Matches when a test file changed (true) or when none did (false). */
-  testFilesChanged?: boolean;
+  testFilesChanged?: boolean | undefined;
+}
+
+interface RiskRule extends DiffConditions {
+  tier: RiskTier;
 }
 
 export interface RiskConfig {
@@ -107,8 +111,8 @@ export function riskConfig(factory: Pick<EffectiveFactory, "ext">): RiskConfig {
 }
 
 /** Why a rule matches, or undefined when it does not. Every condition the rule sets must hold. */
-function ruleMatch(
-  rule: RiskRule,
+export function ruleMatch(
+  rule: DiffConditions,
   diff: DiffStats,
   testFiles: string[],
 ): string | undefined {
