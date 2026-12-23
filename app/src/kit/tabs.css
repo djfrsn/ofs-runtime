@@ -211,6 +211,26 @@
   font: var(--ofs-text-tab-thing);
 }
 
+/* The line under them runs to the sides of the page area; the tabs stay where they were. */
+.kit-tabs[data-look="page"][data-line="page"] {
+  padding-inline: var(--ofs-pad-tab-line-start) var(--ofs-pad-tab-line-end);
+  margin-inline: calc(-1 * var(--ofs-pad-tab-line-start))
+    calc(-1 * var(--ofs-pad-tab-line-end));
+  scroll-padding-inline: var(--ofs-pad-tab-line-start);
+}
+
+/*
+ * The tabs of one place of a page, right under its head: a page's tabs, with the room over them
+ * left to the head and more room under them.
+ */
+.kit-tabs[data-look="page"][data-of="place"] {
+  margin-top: calc(-1 * var(--ofs-size-nudge));
+}
+
+.kit-tabs[data-look="page"][data-of="place"] ~ .kit-tab-panel {
+  padding-top: var(--ofs-size-tab-place-under);
+}
+
 .kit-tabs[data-look="page"]:not([data-of]) {
   margin-top: var(--ofs-size-tab-page-over);
 }

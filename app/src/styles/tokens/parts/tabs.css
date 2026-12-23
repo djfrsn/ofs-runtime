@@ -5,4 +5,8 @@
   --ofs-size-tab-thing: 40px;
   --ofs-text-tab-thing: 500 13.5px / 1.25 var(--ofs-font-sans);
   --ofs-size-tab-page-over: 15px;
+  /* The page area's own room at its sides (`--ofs-pad-page`), which the line of the tabs crosses. */
+  --ofs-pad-tab-line-start: 33px;
+  --ofs-pad-tab-line-end: 31px;
+  --ofs-size-tab-place-under: 24px;
 }

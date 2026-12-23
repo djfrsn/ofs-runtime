@@ -200,7 +200,9 @@ test("a card has its repositories, and leads to its factory's pages", async () =
   const links = docs
     .getAllByRole("link")
     .map((link) => [link.textContent, link.getAttribute("href")]);
+  // Its name opens it, as the button does; the tile before the name does too, for a pointer alone.
   expect(links).toEqual([
+    ["docs-site", "/docs-site-00000002/tasks"],
     ["Blueprint", "/docs-site-00000002/blueprint"],
     ["Open factory", "/docs-site-00000002/tasks"],
     ["Metrics", "/docs-site-00000002/metrics"],

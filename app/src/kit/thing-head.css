@@ -72,6 +72,10 @@
   overflow-wrap: anywhere;
 }
 
+.ofs-thing-about[data-look="line"] {
+  line-height: var(--ofs-line-thing-about);
+}
+
 .ofs-thing-action {
   display: flex;
   flex: none;
@@ -135,4 +139,27 @@
 /* The facts of a head stand as close as the words of one line, as the boards write them. */
 .ofs-thing-head .ofs-facts {
   --ofs-size-fact-gap: var(--ofs-size-fact-close);
+}
+
+/* The action in the title's row: the words take what is left, and read in a column. */
+.ofs-thing-top[data-beside] {
+  align-items: flex-start;
+}
+
+/* Under a way back it stands a little closer than a head with its action in the middle. */
+.ofs-thing-back + .ofs-thing-top[data-beside] {
+  margin-top: var(--ofs-size-thing-beside-up);
+}
+
+.ofs-thing-top[data-beside] > .ofs-thing-words {
+  flex: 1 1 var(--ofs-size-thing-words);
+  gap: var(--ofs-size-thing-words-gap);
+}
+
+.ofs-thing-top[data-beside] .ofs-thing-about {
+  max-width: var(--ofs-size-thing-about);
+}
+
+.ofs-thing-top[data-beside] > .ofs-thing-action {
+  padding-top: var(--ofs-space-1);
 }

@@ -469,7 +469,7 @@ shows under the number):
 | …criteria changed | Single criteria such answers gave a new text and left their id (criteriaOps with op change). |
 | Decisions recorded | Decisions the request did not settle, as the task’s stages recorded them: the entries of outputs.decisions of every output.accepted marked decisions, summed over the tasks in the range; the mean is that sum divided by the tasks in the range, a task that recorded none included. |
 | …named in an answer | Recorded decisions that a later gate.answered of the same task named by id (D1, D2, ...) in its text, each counted once however often it was named. |
-| Kickbacks | edge.chosen events marked kickback: an edge that followed a gate answer and sent the work back, to a stage the task had already passed or after an answer its gate declares as a rework. |
+| Kickbacks | edge.chosen events marked kickback: an edge that followed a gate answer and sent the work back to be done again, to a stage the task entered no later than the gate's own or after an answer its gate declares as a rework. An answer that takes the next step once more is not one. |
 | Retries | task.retried events: a person made a failed task runnable again. |
 | Cancels | task.cancelled events: a person stopped a task. |
 | No intervention but a required gate answer | The share of the completed tasks in the range with no kickback, no retry, no cancel and no answer to a gate the worker asked for mid-work. |

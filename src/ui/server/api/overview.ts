@@ -104,6 +104,7 @@ function failedTaskView(
   if (facts.stage !== undefined) item.stage = facts.stage;
   const startedBy = startOf(facts);
   if (startedBy !== undefined) item.startedBy = startedBy;
+  if (t.resolved !== undefined) item.resolved = t.resolved;
   return item;
 }
 

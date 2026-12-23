@@ -19,7 +19,7 @@ const PAGES: [label: string, page: string | undefined][] = [
   ["Tasks", "tasks"],
   ["Blueprint", "blueprint"],
   ["Workers", "workers"],
-  ["Automations", undefined],
+  ["Automations", "automations"],
   ["Scorers", "scorers"],
   ["Self-improvement", "improvement"],
   ["Benchmarks", "benchmarks"],
@@ -49,12 +49,43 @@ async function tabTo(page: Page, words: string): Promise<void> {
   throw new Error(`Tab does not reach ${words}`);
 }
 
+/** The style of the outline around the page area: `none` where no ring is drawn. */
+const ringOfArea = (page: Page) =>
+  page.evaluate<string>(
+    "getComputedStyle(document.getElementById('page')).outlineStyle",
+  );
+
 describe("addresses", () => {
   it("the bare address leads to the dashboard of the first factory", async () => {
     await on("/", async (page) => {
       await title(page).filter({ hasText: "Dashboard" }).waitFor();
       const [first] = served().home.factories();
       expect(pathOf(page)).toBe(`/${first?.id}/dashboard`);
+    });
+  });
+
+  it("a page that was led to has the focus in its area, and no ring is drawn around the whole of it", async () => {
+    await on("/", async (page) => {
+      await title(page).filter({ hasText: "Dashboard" }).waitFor();
+      // Nobody has pressed a key or a button: the browser would draw the ring of the keyboard.
+      await expect
+        .poll(() => page.evaluate("document.activeElement?.id"))
+        .toBe("page");
+      expect(await ringOfArea(page)).toBe("none");
+      // The same on the way to any other page, by the keyboard: the link is gone with the old
+      // page only when the page is another factory's, so the focus is put there by hand.
+      await pagesOf(page, "storefront")
+        .getByRole("link", { name: /^Metrics/ })
+        .focus();
+      await page.keyboard.press("Enter");
+      await title(page).filter({ hasText: "Metrics" }).waitFor();
+      await page.evaluate("document.activeElement?.blur()");
+      await page.goBack();
+      await title(page).filter({ hasText: "Dashboard" }).waitFor();
+      await expect
+        .poll(() => page.evaluate("document.activeElement?.id"))
+        .toBe("page");
+      expect(await ringOfArea(page)).toBe("none");
     });
   });
 
@@ -141,11 +172,12 @@ describe("by keyboard alone", () => {
     });
   });
 
-  it("the first stop skips to the page", async () => {
+  it("the first stop skips to the page, which says with the ring that it has the focus", async () => {
     await on(`/${factory("storefront")}/inbox`, async (page) => {
       await page.keyboard.press("Tab");
       await page.keyboard.press("Enter");
       expect(await page.evaluate("document.activeElement?.id")).toBe("page");
+      expect(await ringOfArea(page)).toBe("solid");
       expect(pathOf(page)).toBe(`/${factory("storefront")}/inbox`);
       expect(new URL(page.url()).hash).toBe("");
     });
