@@ -7,7 +7,8 @@ A page of the new control room ([`ui.md`](../ui.md#the-new-control-room---next))
 server one thing, `/api/tasks?factory=<id>`, and counts, narrows and orders the answer itself, so a
 tab, a filter or a letter typed asks for nothing. From top to bottom it has:
 
-- **Its title**, and beside it **New task**, which shows the command that starts one
+- **Its title**, and beside it **Gate history**, a link to the answered gates of the factory
+  ([Inbox](inbox.md)), and **New task**, which shows the command that starts one
   (`ofs run "what to do" --factory <name>`).
 - **Tabs by state**: **All tasks**, then **Waiting on you**, **Running**, **Queued**, **Held**,
   **Complete**, **Failed** and **Cancelled**. Those of what is under way or waits, and **Failed**, say
@@ -67,7 +68,6 @@ with the tooltip "Not built yet":
 | **Tests** | The tabs | Tasks that only test. The runtime does not tell them apart |
 | **Worker** | The bar | Narrow the list by the machine that ran the task. One runner on one machine runs them all |
 | **Board** | The bar, beside **List** | The tasks as columns by state |
-| **Gate history** | Beside the title | Every gate that was answered. No read of the server lists them |
 | **Take the blueprint tour** | A factory with no task | A walk through the Blueprint, which is not built |
 
 For the row the answer of `/api/tasks` says two things more, each optional, so that an older server's

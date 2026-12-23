@@ -75,8 +75,9 @@ const Actions = () => (
   </PageActions>
 );
 
-const Whole = () => (
+const Whole = (props: { readonly head?: boolean }) => (
   <ListPage
+    head={props.head === true ? "The page's own head." : undefined}
     tabs={
       <StateTabs
         label="Tasks by state"
@@ -107,6 +108,10 @@ const LIST_BAR_STATES: readonly BenchState[] = [
   },
   ...touched("buttons beside a title", () => <Actions />),
   { name: "tabs, bar and list of a page", draw: () => <Whole /> },
+  {
+    name: "under a head of the page's own",
+    draw: () => <Whole head />,
+  },
 ];
 
 export const SECTIONS: readonly BenchSection[] = [

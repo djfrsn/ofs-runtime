@@ -57,13 +57,11 @@ function shownIn(
 }
 
 /**
- * The factory the reader is in. The Dashboard and its Inbox are of the whole machine, although
- * their address names a factory: there the reader is in none.
+ * The factory the reader is in. The Dashboard is of the whole machine, although its address names
+ * a factory: there the reader is in none. The Inbox is of its factory, as the Tasks page is.
  */
 function viewedIn(place: Place, factory: FactoryName | undefined) {
-  const machine =
-    place.kind === "page" &&
-    (place.page === "dashboard" || place.page === "inbox");
+  const machine = place.kind === "page" && place.page === "dashboard";
   return machine ? undefined : factory;
 }
 

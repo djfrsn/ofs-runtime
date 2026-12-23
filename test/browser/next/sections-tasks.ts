@@ -38,6 +38,7 @@ export const SECTIONS: DrawnSection[] = [
       ...touched("one shown"),
       "the one that waits is shown",
       "none shown",
+      "flush with a title over them",
       "more than fit in a line",
     ],
   },
@@ -51,6 +52,7 @@ export const SECTIONS: DrawnSection[] = [
       "bar, long text",
       ...touched("buttons beside a title"),
       "tabs, bar and list of a page",
+      "under a head of the page's own",
     ],
   },
   {

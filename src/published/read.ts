@@ -3,6 +3,7 @@
  * private log each time they are read, over a store opened read-only: nothing is written, here or
  * while a task runs.
  */
+import type { OfsEvent } from "../exec/events.js";
 import type { Store } from "../exec/store.js";
 import type { RegisteredFactory } from "../registry/config.js";
 import { openReadHome } from "../runtime/read.js";
@@ -16,7 +17,7 @@ import {
   PROJECTION_READS,
   projectTask,
   PUBLISHED_FROM,
-  type Projected,
+  type UnpublishableEventError,
 } from "./project.js";
 
 /** A cursor that is not one of this factory's log (a usage error of the caller). */
@@ -27,6 +28,21 @@ export interface PublishedEntry {
   /** Opaque: give it back as `after`, and read nothing from it. */
   cursor: string;
   event: PublishedEvent;
+}
+
+/** A stored event that cannot be published, and why. */
+export interface UnpublishableEvent {
+  /** Of the private event, with its type and its number in the factory's log. */
+  id: string;
+  type: string;
+  seq: number;
+  reason: string;
+}
+
+/** What stands in the place of such an event for a reader that passes it over. */
+export interface SkippedEntry {
+  cursor: string;
+  skipped: UnpublishableEvent;
 }
 
 export interface ReadPublishedOptions {
@@ -44,7 +60,7 @@ export interface ReadPublishedOptions {
 }
 
 /** The place in the log and the event there, so that a cursor of another log is found out. */
-function cursorOf({ source }: Projected): string {
+function cursorOf(source: OfsEvent): string {
   return Buffer.from(`1:${source.seq}:${source.id}`).toString("base64url");
 }
 
@@ -61,15 +77,12 @@ function placeOf(store: Store | undefined, after: string | undefined): number {
   return row.seq;
 }
 
-/**
- * The published events of `factory` after a cursor, in the order of its log, at most `limit`. A
- * factory that never ran has none. The order is total and never changes, an event appended later
- * comes after every earlier one, and a cursor holds for as long as the factory's log does.
- */
-export function readPublished(
+/** Both reads below; `unpublishable` throws, or gives the entry that stands for such an event. */
+function readEntries<T extends object>(
   factory: RegisteredFactory,
   options: ReadPublishedOptions,
-): PublishedEntry[] {
+  unpublishable: (error: UnpublishableEventError) => T,
+): Array<PublishedEntry | T> {
   const { after, types = STABLE_TYPES, limit, env = process.env } = options;
   if (!Number.isSafeInteger(limit) || limit < 1)
     throw new RangeError(`limit is a whole number of at least 1, not ${limit}`);
@@ -85,23 +98,53 @@ export function readPublished(
     const rows = store.rawEvents({ afterSeq, limit, types: sources });
     const last = rows.at(-1)?.seq ?? 0;
     const named = { id: factory.id, name: factory.name };
-    const bySeq = new Map<number, Projected>();
+    const bySeq = new Map<number, PublishedEntry | T>();
     for (const taskId of new Set(rows.map((row) => row.taskId))) {
       // From the task's first event, because a later one takes its ticket, its delivery's
       // identity and its outcome from earlier ones.
       const events = store
         .eventsOf(taskId, PROJECTION_READS)
         .filter((event) => event.seq <= last);
-      for (const projected of projectTask(named, events))
-        bySeq.set(projected.source.seq, projected);
+      const projected = projectTask(named, events, (error) => {
+        bySeq.set(error.event.seq, unpublishable(error));
+      });
+      for (const { source, event } of projected)
+        bySeq.set(source.seq, { cursor: cursorOf(source), event });
     }
-    return rows.flatMap(({ seq }) => {
-      const projected = bySeq.get(seq);
-      return projected === undefined
-        ? []
-        : [{ cursor: cursorOf(projected), event: projected.event }];
-    });
+    return rows
+      .map(({ seq }) => bySeq.get(seq))
+      .filter((entry) => entry !== undefined);
   } finally {
     home.close();
   }
+}
+
+/**
+ * The published events of `factory` after a cursor, in the order of its log, at most `limit`. A
+ * factory that never ran has none. The order is total and never changes, an event appended later
+ * comes after every earlier one, and a cursor holds for as long as the factory's log does. A
+ * stored event that cannot be published is an error that names it.
+ */
+export function readPublished(
+  factory: RegisteredFactory,
+  options: ReadPublishedOptions,
+): PublishedEntry[] {
+  return readEntries<never>(factory, options, (error) => {
+    throw error;
+  });
+}
+
+/**
+ * As `readPublished`, for deliveries to plugins: an event of the types read that cannot be
+ * published has an entry in its place that says why, and the events after it follow. The caller
+ * records what it passes over.
+ */
+export function readDeliverable(
+  factory: RegisteredFactory,
+  options: ReadPublishedOptions,
+): Array<PublishedEntry | SkippedEntry> {
+  return readEntries<SkippedEntry>(factory, options, ({ event, why }) => ({
+    cursor: cursorOf(event),
+    skipped: { id: event.id, type: event.type, seq: event.seq, reason: why },
+  }));
 }

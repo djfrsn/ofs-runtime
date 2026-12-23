@@ -13,6 +13,7 @@ const PARTS: DrawnSection[] = [
     states: [
       "A page: title, what it is about, actions, a line of facts",
       "A page, long text",
+      "A page, what it is about as a lead",
       "One thing: the way back, its state and kind, its facts",
       "One thing, the way back under the pointer",
       "One thing, long text",

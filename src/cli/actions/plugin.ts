@@ -92,6 +92,16 @@ function deliveryText(id: string, factory: string, d: DeliveryState): string {
   return `${d.delivered} events delivered${last}${failing}`;
 }
 
+/** The warning about events that were skipped: one line, or none. */
+function skippedLines({ skipped }: DeliveryState): string[] {
+  if (skipped === undefined) return [];
+  const { count, last } = skipped;
+  const events = count === 1 ? "1 event" : `${count} events`;
+  return [
+    `    warning: ${events} skipped that cannot be published, the last at ${last.at}: ${plain(last.id)} (${plain(last.type)}, number ${last.seq} of the log): ${plain(last.reason)}`,
+  ];
+}
+
 /** What a person should see of a plugin before enabling it. */
 function newPluginText(verb: string, record: PluginRecord): string {
   const { id, version, permissions } = record.manifest;
@@ -239,6 +249,7 @@ function listText(plugin: ReturnType<typeof listedPlugin>): string {
     if ("delivery" in factory)
       lines.push(
         `  deliveries for ${factory.name}: ${deliveryText(plugin.id, factory.id, factory.delivery)}`,
+        ...skippedLines(factory.delivery),
       );
   if ("problem" in plugin) lines.push(`  problem: ${plain(plugin.problem)}`);
   return `${lines.join("\n")}\n`;
@@ -282,6 +293,7 @@ function factoryLines(
   if (report.delivery !== undefined)
     lines.push(
       `    deliveries: ${deliveryText(report.id, factory.id, report.delivery)}`,
+      ...skippedLines(report.delivery),
     );
   if (report.waiting !== undefined)
     lines.push(

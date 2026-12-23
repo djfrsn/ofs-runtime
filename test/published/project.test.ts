@@ -87,6 +87,29 @@ const opened = (answers?: string[]) => {
   return event(2, "gate.opened", payload);
 };
 
+const deliverStarted = (seq: number) =>
+  event(seq, "deliver.started", {
+    visit: 1,
+    attempt: 1,
+    repository: "example/demo-app",
+    remote: "origin",
+    branch: "ofs/t-aaaaaa",
+    base: "main",
+  });
+
+const pr = (seq: number, number: number) =>
+  event(seq, "deliver.pull_request", {
+    visit: 1,
+    attempt: 1,
+    action: "opened",
+    url: `https://github.com/example/demo-app/pull/${number}`,
+    number,
+    base: "main",
+    head: "ofs/t-aaaaaa",
+    commit: "0".repeat(40),
+    draft: false,
+  });
+
 describe("the projection", () => {
   it("says how a task was started, and nothing when the log does not", () => {
     const started = (payload: Partial<PayloadMap["task.created"]>) => {
@@ -129,27 +152,13 @@ describe("the projection", () => {
   });
 
   it("counts the revisions of each pull request apart", () => {
-    const start = event(2, "deliver.started", {
-      visit: 1,
-      attempt: 1,
-      repository: "example/demo-app",
-      remote: "origin",
-      branch: "ofs/t-aaaaaa",
-      base: "main",
-    });
-    const pr = (seq: number, number: number) =>
-      event(seq, "deliver.pull_request", {
-        visit: 1,
-        attempt: 1,
-        action: "opened",
-        url: `https://github.com/example/demo-app/pull/${number}`,
-        number,
-        base: "main",
-        head: "ofs/t-aaaaaa",
-        commit: "0".repeat(40),
-        draft: false,
-      });
-    const all = publishedOf(created(), start, pr(3, 7), pr(4, 8), pr(5, 7));
+    const all = publishedOf(
+      created(),
+      deliverStarted(2),
+      pr(3, 7),
+      pr(4, 8),
+      pr(5, 7),
+    );
     expect(
       all.flatMap((e) => (e.type === "task.delivered" ? [e.delivery] : [])),
     ).toEqual([
@@ -223,6 +232,42 @@ describe("the projection", () => {
     );
     const damaged = stored(created(), { time: "yesterday" });
     expect(() => publishedOf(damaged)).toThrow(/cannot be published: time: /);
+  });
+});
+
+describe("the projection for a caller that passes over what cannot be published", () => {
+  it("goes on after it, and gives no later event a value from before it", () => {
+    const newer = (original: OfsEvent) =>
+      stored(original, { schemaVersion: 2 });
+    const passed: string[] = [];
+    const all = projectTask(
+      FACTORY,
+      [
+        created(),
+        deliverStarted(2),
+        pr(3, 7),
+        newer(deliverStarted(4)),
+        pr(5, 8),
+        deliverStarted(6),
+        pr(7, 9),
+        event(8, "task.failed", { reason: "private", step: "work" }),
+        newer(event(9, "task.completed", { result: null })),
+        event(10, "task.resolved", {
+          note: "private",
+          by: "human",
+          channel: "cli",
+        }),
+      ],
+      ({ event: { seq }, why }) => passed.push(`${seq}: ${why}`),
+    );
+    expect(all.map(({ source }) => source.seq)).toEqual([1, 3, 7, 8]);
+    const byNewer = "a newer runtime wrote it; upgrade ofs-runtime to read it";
+    expect(passed).toEqual([
+      `4: ${byNewer}`,
+      "5: the log does not hold the delivery's start",
+      `9: ${byNewer}`,
+      "10: the log does not hold the end that was resolved",
+    ]);
   });
 });
 

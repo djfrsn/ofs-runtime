@@ -1,0 +1,137 @@
+# Inbox
+
+A page of the new control room ([`ui.md`](../ui.md#the-new-control-room---next)), in
+[`app/src/pages/inbox/`](../../app/src/pages/inbox).
+
+The **Inbox** is at `/<factory>/inbox`: the gates of one factory that wait on a person, and the
+history of those that were answered, with who answered each and how. It reads and changes nothing:
+a gate is answered on the page of its task, where every row leads. Nothing is read or unread, and
+nothing is archived or dismissed: a gate is open until it is answered, and from then on it is in the
+history. From top to bottom the page has:
+
+- **Its title**, the lines about it under the title, and beside them **Tasks** with an arrow, the
+  way back to the tasks the gates are of. The top bar says `<factory> / Tasks / Inbox`, and the
+  sidebar marks **Tasks**: the page stands under the tasks, and **Gate history** beside the title
+  of the Tasks page leads to its **Answered** tab.
+- **Two tabs**: **Open**, with the yellow mark and the count of the gates that wait, and
+  **Answered**, with the count of those the filters leave. An address without `tab` shows **Open**.
+  The arrow keys go from one to the other.
+- **Four filters** at the far end of the tabs' line: **Gate** (the name of every gate that was
+  answered in the factory), **Answered by** (**A person**, **A delegate**, **A script**, **Not
+  recorded**), **Started by** (**By hand**, or the automation whose poll trigger started the task)
+  and **Range** (**Last 7 days**, **Last 30 days**, **Last 90 days**, **All time**; 90 days without
+  a choice).
+- **Open**: a yellow card for each gate that waits, newest first: a yellow square, the gate's
+  name, the task's name (its ticket key when it has no name, the first line of its request when it
+  has neither), under them what the gate asks (two lines of it at most, all of it as its title) and
+  how long it has waited (`waiting 12m`), and at the far end **Review gate** in black. The whole
+  card is one link to the task, where the gate is answered; the button is a part of that link and
+  does nothing of its own. With none it says **Nothing waiting on you**. **Gate** and **Started by**
+  narrow the cards too, and the tab counts what they leave; a filter that leaves none says how many
+  gates wait and has **Clear the filters**.
+- **Answered**: one card, newest answer first. A row has the mark of a gate, the gate's name, the
+  task's name as a link to the task, and a chip where the task was not started by a person by hand:
+  **Agent session** where the log says an agent created it (with the agent's name after a point
+  where the log has more than the word `agent`), or the automation whose poll trigger started it.
+  Under them stand the answer (the choice that was taken, with a capital first letter, or
+  **Answered** where the log has none; the stage and the gate's question are its title), who gave
+  it, and under that the words of the answer
+  in quotation marks, when they are more than the choice itself. At the far end is how long ago:
+  `1h ago`, `Yesterday`, `4d ago`, and from a week on the day (`Nov 24`, with the year when it is
+  another); the exact time and how long the gate had waited are its title.
+- **The foot of the card**: "Showing 20 of 44 answered gates of storefront", and **Show 20 more**,
+  which brings the next twenty (fewer when fewer are left).
+
+The answer is drawn by where it sent the task, which the runtime recorded when it chose the edge
+after the gate:
+
+| The answer is | When |
+| --- | --- |
+| Green, with a check | The edge the runtime took after the answer was not a send-back: the task went on |
+| Orange, with an arrow back | The runtime recorded that edge as a send-back (`kickback` on `edge.chosen`): to a stage the task had visited, or one the blueprint declares as rework |
+| On a neutral ground | The log has no edge for the answer: the task was cancelled at the gate, the log is older, or another gate of the stage was still open |
+
+Who gave an answer is said in one of these ways, and only the first is drawn as a person, with the
+initial of the name on a round mark:
+
+| The row says | When |
+| --- | --- |
+| `alex` · in a terminal, in the control room, through an MCP client | The log says a person answered, and by which way |
+| `triage-bot` · a delegate, not a person | A declared delegate answered |
+| `alex` · a script, not a person | The answer carries a name, and the log marks it as a script's, a test's or not interactive ([decision 86](../decisions.md)) |
+| `runtime` · the script of a benchmark, not a person | The runtime answered for a benchmark |
+| `agent` · an agent, not a person | An agent answered through a tool |
+| `human` · whether a person typed it was not recorded | The log has a name and no word on whether a person typed it |
+| Who answered was not recorded | The log says nothing |
+
+The words of an answer and the question of a gate are text and never markup. Words longer than 280
+characters or four lines are cut, and **Show all of it** under them, a button, shows the rest and
+cuts it again.
+
+The tab and the filters are kept in the address (`tab`, `gate`, `by`, `started`, `range`), so a
+reload, a link and the way back show the same list. Both lists come in one answer, so a gate that
+is answered anywhere (a terminal, another window) leaves **Open** and enters **Answered** in the same
+drawing, without a reload: the page reads again when the live stream tells of a gate or a task of the
+factory. While the pointer or the keyboard is at the tabs or at the rows, no row comes or goes and
+no count changes; the line of the tabs says how many changes wait, and they are shown when the
+reader leaves. What the reader asks for (a tab, a filter, more rows) is shown at once.
+
+The page asks the server one thing, `GET /api/inbox`, which the page of `ofs ui` asks too. For this
+page it takes, beside `answered` (how many answered gates, 200 at most) and `offset`:
+
+| Parameter | Narrows to |
+| --- | --- |
+| `factory` | The gates of the factory with that id, open and answered. An id that is not registered is a 404 |
+| `gate` | Answered gates of that name |
+| `by` | `person`, `delegate`, `script` (a script, the runtime or an agent) or `unrecorded` |
+| `started` | `manual`, or `by:<automation>` |
+| `days` | Answered in the last so many days, 3660 at most; 0 is no range |
+
+A value that names nothing is a 400. Its answer says more than before, all of it in fields an older
+page does not read: `who` of each answered gate (`kind`, and `name` and `via` where the log has
+them), `startedBy` of each gate, `direction` of an answered gate (`on` or `back`, absent where the
+log has no edge for the answer), `createdBy` (the actor on the task's `task.created`: `kind`, `name`,
+`via`), and `answeredGates` and `answeredStarts`, the names there are to narrow by. `answeredTotal` and `answeredNext` are of what the filters leave. The types are in
+`src/ui/server/api/inbox-history-types.ts`.
+
+At 1440 pixels wide, as in the design: the lines about the page are 620 wide and three lines, the
+way back is 36 high, the tabs are 28 high and begin where the title does, and the filters are 32
+high, 16 under the lines. The card of the answers begins 16 under the filters, 34 from the sidebar,
+and its rows are 17 inside it. A row of two lines is 81 high: 14 over and under, the gate's name 23
+high with its line, the answer 21 high 8 under it, the mark of who answered 20 across. An open
+gate's card is 75 high and 16 under the filters; its square is 14 across and its button 32 high. The
+design draws one card; the 8 between two is this page's choice.
+
+It brought two parts to the kit, each with a section of the workbench: **`AnswerList`**
+(`app/src/kit/answer-list.tsx`, `/workbench?section=answer-list`), the card of answered gates with
+its foot, and **`OpenGates`** (`app/src/kit/open-gates.tsx`, `/workbench?section=open-gates`), the
+cards of the gates that wait. Four parts have one way more of being drawn, each with a state on the
+workbench: `ButtonLink` with `back` (an arrow, 13.5 pixels) or `icon`, `StateTabs` with `flush`
+(the first tab begins where a title over it does), `PageHead` with `lead` (the lines as a lead, 620
+wide) and `ListPage` with `head` (a head of the page's own, 16 over the tabs and the list).
+
+The page asks for the gates once the server has named the factory of the address: an address that
+names no factory shows "Not found" and asks for nothing. **Started by: By hand** lists every task no
+poll trigger started, those an agent started among them, which carry the chip **Agent session**.
+
+Nothing of the design's page is drawn switched off: **Review gate** leads to the task, where a gate
+is answered.
+
+These things of the design are not there, or not as the design has them:
+
+- The page is called **Inbox** and not "Gates", as the owner named it.
+- The count of the open gates stands on the **Open** tab, as the design has it there, and not a
+  second time beside the title.
+- The answer is the gate's own word for the choice (**Approve**, **Reject**); the design's "Send
+  back to spec" is a sentence the log does not hold. Its colour is the design's.
+- The chip says **Agent session** and names the agent only where the log does: the runtime records
+  `agent` for a client that gives no role, not the name of the client's product.
+- "in this app" is **in the control room**, and a delegate is "a delegate, not a person": the log
+  does not say that a delegate is a script.
+- Measured against the design at 1440 wide, with the top bars on one line, this is left: the page's
+  area begins 0.4 further left and ends 1 further right (the frame's sidebar is 272 wide, the
+  design's 273.6); the word in **Tasks** stands 0.5 higher; the lines of the kit's icons are 1.1
+  and 1.5 thick, the design's 1.7; the arrows of the filters are a shade darker (100, 98, 101 to
+  129, 127, 129), the green ground one step of green lighter (233, 247, 238 to 233, 246, 238), and
+  what a delegate or a script is said to be is in the kit's slate (74, 74, 85 to 85, 98, 122).
+- A time from a week on is a day of the calendar, as in the design; within the week it is a count.

@@ -24,8 +24,9 @@ const MANY: readonly StateTab[] = Array.from({ length: 24 }, (_, at) => ({
 function States(props: {
   readonly tabs?: readonly StateTab[];
   readonly from?: string;
+  readonly flush?: boolean;
 }) {
-  const { tabs = TABS, from = "all" } = props;
+  const { tabs = TABS, from = "all", flush = false } = props;
   const [value, setValue] = useHeld(from);
   return (
     <StateTabs
@@ -33,6 +34,7 @@ function States(props: {
       tabs={tabs}
       value={value}
       onChange={setValue}
+      flush={flush}
     />
   );
 }
@@ -44,6 +46,7 @@ const STATE_TABS_STATES: readonly BenchState[] = [
     draw: () => <States from="waiting" />,
   },
   { name: "none shown", draw: () => <States from="no-such-state" /> },
+  { name: "flush with a title over them", draw: () => <States flush /> },
   {
     name: "more than fit in a line",
     draw: () => <States tabs={MANY} from="3" />,

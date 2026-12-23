@@ -1,6 +1,6 @@
 /** The parts a page of cases is made of: its head, its rows, and the small lists of the cards beside. */
 import { type BenchState, type BenchSection } from "../workbench/bench.tsx";
-import { Button } from "./button.tsx";
+import { Button, ButtonLink } from "./button.tsx";
 import { Section, Words } from "./card.tsx";
 import {
   CaseList,
@@ -194,6 +194,23 @@ const PAGE_HEAD_STATES: readonly BenchState[] = [
     draw: head("Self-improvement", "What repeats across this factory's tasks."),
   },
   { name: "A page, long text", draw: head(UNBROKEN, LONG) },
+  {
+    name: "A page, what it is about as a lead",
+    draw: () => (
+      <PageHead
+        lead
+        title="Inbox"
+        about={LONG}
+        action={
+          <ButtonLink
+            back
+            text="Tasks"
+            to={{ kind: "inside", path: "/workbench?section=page-head" }}
+          />
+        }
+      />
+    ),
+  },
   {
     name: "One thing: the way back, its state and kind, its facts",
     draw: thing("Tell the implementer to run the tests", false),
