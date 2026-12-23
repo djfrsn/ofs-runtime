@@ -184,11 +184,10 @@ describe.each(["light", "dark"] as const)("by keyboard (%s)", (colorScheme) => {
         await page.getByRole("menuitemradio", { name: "By adapter" }).click();
         await page.getByRole("table", { name: "Tasks by adapter" }).waitFor();
         await page.getByRole("tab", { name: "Reliability" }).focus();
-        const about = page.getByRole("button", {
-          name: "What Completed means",
-        });
         const reached = () =>
-          about.evaluate((button) => button === document.activeElement);
+          page.evaluate<boolean>(
+            "document.activeElement?.textContent === 'What Completed means'",
+          );
         for (let stops = 0; stops < 6 && !(await reached()); stops += 1)
           await page.keyboard.press("Tab");
         await page
