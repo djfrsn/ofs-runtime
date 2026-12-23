@@ -7,6 +7,7 @@ import {
   screen,
   within,
 } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { OpenGate } from "../data/reads.ts";
 import type { PageEntry, PageProps } from "../pages/registry.ts";
@@ -349,4 +350,48 @@ test("further parts of an address name nothing on a page that has no places of i
   await pass();
   expect(heading()).toBe("Not found");
   expect(where().at(-1)).toBe("Not found");
+});
+
+/** Steps that read as a hook does, as the page of a task reads its name. */
+const useTaskSteps = ({ factory, task }: PageProps) => {
+  const [name] = useState(`Fix ${task}`);
+  return [{ label: "Tasks", to: `/${factory}/tasks` }, { label: name }];
+};
+const taskPages: PageEntry[] = [
+  { id: "tasks", load: async () => ({ Page: () => <p>The list</p> }) },
+  {
+    id: "tasks",
+    of: "task",
+    load: async () => ({ Page: () => <p>One task</p>, crumbs: useTaskSteps }),
+  },
+];
+
+test("the page of one task is another than its list's, and its steps, which may read as a hook does, name the window", async () => {
+  const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+  const server = seededServer("live");
+  if (server === undefined) throw new Error("no state live");
+  const { addresses } = server.services;
+  // Opened at the task's own address, before any code of a page is here.
+  addresses.replace("/storefront-00000001/tasks/t-1");
+  render(<Shell services={server.services} pages={taskPages} />);
+  expect(where()).toEqual(["Task t-1"]);
+  await pass();
+  expect(where()).toEqual(["storefront", "Tasks", "Fix t-1"]);
+  expect(document.title).toBe("Fix t-1 · storefront · ofs control room");
+  expect(screen.getByText("One task")).toBeTruthy();
+  const bar = screen.getByRole("navigation", { name: "Where you are" });
+  const back = within(bar).getByRole("link", { name: "Tasks" });
+  expect(back.getAttribute("href")).toBe("/storefront-00000001/tasks");
+  // To the list, which gives no steps and has the frame's title, and to the task again.
+  fireEvent.click(back);
+  await pass();
+  expect(where()).toEqual(["storefront", "Tasks"]);
+  expect(document.title).toBe("Tasks · storefront · ofs control room");
+  expect(screen.getByText("The list")).toBeTruthy();
+  expect(heading()).toBe("Tasks");
+  act(() => addresses.replace("/storefront-00000001/tasks/t-1"));
+  await pass();
+  expect(where()).toEqual(["storefront", "Tasks", "Fix t-1"]);
+  expect(errors.mock.calls).toEqual([]);
+  errors.mockRestore();
 });

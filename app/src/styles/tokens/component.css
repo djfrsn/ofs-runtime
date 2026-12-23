@@ -186,6 +186,23 @@
   --ofs-size-record-title-line: 18px;
   --ofs-size-record-pill-rise: 3px;
 
+  /* What stops a record, over both columns: its tile, and the room in it. */
+  --ofs-pad-notice: 16px 20px;
+  /*
+   * What happened, stage by stage: the line that says how long the work took, the row of a stage
+   * with its tile, the line of its workers and the row of each under it, and a gate that was
+   * answered.
+   */
+  --ofs-size-stage-tile: 24px;
+  /* A gate that waits, as a card in what happened: its head, its tile and what it shows of a stage. */
+  --ofs-size-gate-edge: 6px;
+  /* What the control room cannot do itself: the choices, switched off, and the command to copy. */
+  --ofs-pad-command-quiet: 8px 8px 8px 12px;
+  --ofs-size-command-line: 20px;
+  --ofs-size-locked-gap: 5px;
+  /* The place of a reply, which nothing can be written in yet. */
+  --ofs-size-over-text: 57px;
+
   /*
    * The sidebar and the top bar, as the design's boards have them. A row of a factory that is not
    * viewed is lower; a group's head is between the two. The mark at the corner of a factory's

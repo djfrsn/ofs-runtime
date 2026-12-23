@@ -1,8 +1,9 @@
 /**
- * What the workbench must draw of the kit, the views and the frame: each section with every state of
- * its component, by the state's label. Written out here and not read from the app, so a state that
- * is lost there is missed here. This file has the sections that were there before a page brought its
- * own: a page's sections, and those of the parts it brings, are in `sections-<page id>.ts`.
+ * What the workbench must draw of the kit: each section with every state of its component, by the
+ * state's label. Written out here and not read from the app, so a state that is lost there is
+ * missed here. This file has the sections that were there before a page brought its own: a page's
+ * sections, and those of the parts it brings, are in `sections-<page id>.ts`; the views' and the
+ * frame's are in `sections-frame.ts`.
  */
 import type { DrawnSection } from "./sections.js";
 
@@ -18,10 +19,6 @@ const GAPS = ["none", "small", "snug", "medium", "large"].map(
 const FORCED = ["Hover", "Focus", "Pressed"];
 const NO_DATA = ["Loading", "Empty", "Error"];
 
-const viewStates = (file: string) =>
-  ["ready", "loading", "empty", "stale", "unavailable", "error"].map(
-    (state) => `${file}.view.json, ${state}`,
-  );
 export const SECTIONS: DrawnSection[] = [
   {
     id: "button",
@@ -134,6 +131,7 @@ export const SECTIONS: DrawnSection[] = [
       "run, live",
       "with its own word",
       "with no word",
+      "with a round dot",
       "the word alone",
       "turns from run to fail",
       "badge",
@@ -240,7 +238,14 @@ export const SECTIONS: DrawnSection[] = [
   {
     id: "command",
     surfaces: EVERY,
-    states: [...touched("command"), "copied", "not copied", "long text"],
+    states: [
+      ...touched("command"),
+      "copied",
+      "not copied",
+      "quiet",
+      "quiet, long text",
+      "long text",
+    ],
   },
   {
     id: "stack",
@@ -440,57 +445,6 @@ export const SECTIONS: DrawnSection[] = [
       "pick, not known",
       ...touched("suggestions"),
       "suggestions, off",
-    ],
-  },
-  {
-    id: "views",
-    live: true,
-    surfaces: ["window"],
-    // By file name, as the page lists them.
-    states: [
-      ...viewStates("every-component"),
-      "over-components.view.json",
-      "over-depth.view.json",
-      "over-points.view.json",
-      "over-rows.view.json",
-      "over-size.view.json",
-      "over-text.view.json",
-      ...viewStates("productivity"),
-      ...viewStates("task-quality"),
-      ...viewStates("unknown-component"),
-    ],
-  },
-  {
-    id: "shell",
-    surfaces: ["window"],
-    // Each leads to a page of its own; what is drawn there is `shell-states.test.ts`'s.
-    states: [
-      "Runner online",
-      "Runner offline",
-      "Live",
-      "Paused and retrying",
-      "Never connected",
-      "At the Dashboard",
-      "No factory",
-      "One factory",
-      "Six factories",
-      "Many factories",
-      "A factory in each state",
-      "Long names",
-      "Nothing recent",
-      "Counts of 0",
-      "Counts of 1",
-      "Counts over 99",
-      "A gate opens",
-      "Several gates open at once",
-      "Collapsed to a rail",
-      "With the name of the actor",
-      "A server that does not say who is here",
-      "An address with no page",
-      "With the page of a plugin",
-      "A factory with a plugin's view",
-      "Not answered yet",
-      "The server does not answer",
     ],
   },
 ];

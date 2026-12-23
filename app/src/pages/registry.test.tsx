@@ -129,11 +129,12 @@ const FOLDERS = readdirSync(join("src", "pages"), { withFileTypes: true })
 
 test("each folder is a page: its entry has the folder's name as its id, and it has states", () => {
   expect(FOLDERS.length).toBeGreaterThan(0);
-  expect(BUILT_PAGES.map(({ id }) => id).toSorted()).toEqual(FOLDERS);
+  // The page of one task goes by that word: it has the id of its list.
+  expect(BUILT_PAGES.map(({ id, of }) => of ?? id).toSorted()).toEqual(FOLDERS);
   expect(Object.keys(BENCHES)).toEqual(FOLDERS);
   for (const folder of FOLDERS) {
     const entry = readFileSync(join("src", "pages", folder, "page.ts"), "utf8");
-    expect(entry, folder).toContain(`id: "${folder}"`);
+    expect(entry, folder).toMatch(new RegExp(`\\b(id|of): "${folder}"`));
     // The entry is in the code every page starts with: all it may bring is the way to the page's.
     const imports = [...entry.matchAll(/^import (?!type )/gm)];
     expect(imports, `${folder}/page.ts imports only types`).toEqual([]);

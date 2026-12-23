@@ -18,6 +18,16 @@ const COMMAND_STATES: readonly BenchState[] = [
     draw: () => <Command command="ofs watch t-12" said="refused" />,
   },
   {
+    name: "quiet",
+    draw: () => <Command look="quiet" command="ofs answer g-12 approve" />,
+  },
+  {
+    name: "quiet, long text",
+    draw: () => (
+      <Command look="quiet" command={`ofs run --request "${LONG}"`} />
+    ),
+  },
+  {
     name: "long text",
     draw: () => <Command command={`ofs run --request "${LONG}"`} />,
   },

@@ -99,8 +99,6 @@ These things of the design are not there, or not as the design has them:
   design goes on "Other machines keep their own history." and wraps into two lines; the owner
   decided against the second sentence, so the line is one, and everything under it stands 19 pixels
   higher than in the design.
-- The same line stands under the title of one task too, whose page is not built here: the frame takes
-  one line and one `Action` from the page's module for both addresses.
 
 The address of the old page's board (`view=board`) and its filter by factory (`factory=`) are read as
 the list of the factory in the address.

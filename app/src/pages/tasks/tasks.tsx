@@ -27,7 +27,6 @@ import { Text } from "../../kit/text.tsx";
 import { Tooltip } from "../../kit/tooltip.tsx";
 import { pageAddress, readAddress } from "../../shell/address.ts";
 import { useServices } from "../../shell/services.ts";
-import { NOT_BUILT } from "../not-built.ts";
 import type { PageProps } from "../registry.ts";
 import {
   type Filters,
@@ -442,18 +441,6 @@ function TaskList({ factory }: { readonly factory: string }) {
   );
 }
 
-/**
- * The page of one task has the same line in the registry and is not built here: whoever builds it
- * draws it in place of this notice.
- */
-const TaskNotBuilt = () => (
-  <Empty
-    what="The page of a task is not built yet."
-    next={NOT_BUILT.tasks.next}
-    action={<Command command="ofs ui" />}
-  />
-);
-
 /** The line under the page's title. */
 export const about = "Tasks executed on this machine by the local runner.";
 
@@ -481,6 +468,7 @@ export function Action() {
   );
 }
 
-export function Page({ factory, task }: PageProps) {
-  return task === undefined ? <TaskList factory={factory} /> : <TaskNotBuilt />;
+/** The list. One task has a page of its own (`pages/task/`), which the registry gives its address. */
+export function Page({ factory }: PageProps) {
+  return <TaskList factory={factory} />;
 }
