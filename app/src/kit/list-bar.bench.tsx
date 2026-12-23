@@ -21,7 +21,7 @@ const STAGES = [
 
 const VIEWS = [
   { value: "list", label: "List", icon: "list" },
-  { value: "board", label: "Board", icon: "board", notBuilt: true },
+  { value: "board", label: "Board", icon: "dashboard", notBuilt: true },
 ] as const;
 
 function Bar(props: {

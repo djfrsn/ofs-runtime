@@ -5,11 +5,11 @@
   min-width: 0;
   height: var(--ofs-size-topbar);
   align-items: center;
-  padding: var(--ofs-pad-topbar);
+  padding: 0 var(--ofs-pad-topbar);
   border-bottom: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-left: var(--ofs-border-width) solid var(--ofs-line-hairline);
   background: var(--ofs-surface-window);
-  font: var(--ofs-text-nav);
-  gap: var(--ofs-space-4);
+  gap: var(--ofs-pad-nav-row);
   white-space: nowrap;
 }
 
@@ -22,63 +22,106 @@
   display: flex;
   min-width: 0;
   align-items: center;
-  margin: 0 calc(-1 * var(--ofs-space-1));
+  margin: 0;
   padding: 0;
+  gap: var(--ofs-space-2);
   list-style: none;
 }
 
-/*
- * A long name is cut; the name of the page gives way last. Its padding is room for the focus ring,
- * and the list's margin takes it back, so the first name stands over the page's heading.
- */
+/* A long name is cut; the name of the page gives way last. */
 .shell-crumb {
   overflow: hidden;
   min-width: 0;
-  padding: var(--ofs-space-1);
-  color: var(--ofs-ink-500);
+  color: var(--ofs-ink-400);
+  font: var(--ofs-text-card-title);
+  font-weight: var(--ofs-text-body-weight);
   text-overflow: ellipsis;
 }
 
 .shell-crumb[aria-current="page"] {
   flex: none;
   color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-card-title-weight);
 }
 
 .shell-crumb + .shell-crumb::before {
   margin: 0 var(--ofs-space-2) 0 0;
-  color: var(--ofs-ink-500);
+  color: var(--ofs-ink-300);
   content: "/" / "";
+  font-weight: var(--ofs-text-body-weight);
 }
 
-.shell-crumb-link {
-  display: block;
-  overflow: hidden;
-  min-width: var(--ofs-size-hit);
-  padding: var(--ofs-space-1) 0;
-  border-radius: var(--ofs-radius-sm);
-  color: inherit;
-  text-decoration: none;
-  text-overflow: ellipsis;
-  transition: color var(--ofs-duration-hover) var(--ofs-ease);
+.shell-runner {
+  display: inline-flex;
+  box-sizing: border-box;
+  height: var(--ofs-size-runner-pill);
+  flex: none;
+  align-items: center;
+  margin: 0;
+  padding: var(--ofs-pad-runner-pill);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-nav-name);
+  cursor: pointer;
+  gap: var(--ofs-pad-runner-gap);
+  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
 }
 
-.shell-crumb-link:hover {
-  color: var(--ofs-ink-900);
+.shell-runner:hover {
+  background: var(--ofs-surface-hover);
 }
 
-.shell-crumb-link:active {
-  color: var(--ofs-ink-900);
+.shell-runner:active {
+  background: var(--ofs-surface-active);
   transition: none;
 }
 
-/* The mark holds its place when the words beside it change. */
+/* The mark of a runner: grey until one is alive, then green with a ring of the same green. */
+.shell-runner-mark {
+  position: relative;
+  width: var(--ofs-size-dot);
+  height: var(--ofs-size-dot);
+  flex: none;
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-ink-300);
+}
+
+.shell-runner[data-runner="online"] .shell-runner-mark {
+  background: var(--ofs-status-ok);
+}
+
+.shell-runner[data-runner="online"] .shell-runner-mark::before {
+  position: absolute;
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-status-ok);
+  content: "";
+  inset: calc(-1 * var(--ofs-size-ring));
+  opacity: var(--ofs-opacity-ring);
+}
+
+.shell-version {
+  flex: none;
+  padding: var(--ofs-pad-version);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-pill);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-nav-count);
+  font-weight: var(--ofs-text-nav-name-weight);
+}
+
+/* Empty while the page is live: it takes no room then, and the gap before it is not there. */
 .shell-live {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
   color: var(--ofs-ink-500);
   font: var(--ofs-text-label);
   font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-space-2);
 }
 
-.shell-top .kit-swap {
-  justify-items: start;
-  font-variant-numeric: var(--ofs-numeric-in-place);
+.shell-live:empty {
+  display: none;
 }

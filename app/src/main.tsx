@@ -44,6 +44,7 @@ async function pageAt(path: string): Promise<ReactNode> {
         ask: (address) => fetch(address, { cache: "no-store" }),
         openStream,
         openStorage,
+        openSession: () => window.sessionStorage,
         addresses: browserAddresses(window),
         now: () => new Date(),
         pluginPages: [],

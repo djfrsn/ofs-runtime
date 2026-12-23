@@ -122,7 +122,7 @@ const withChosen = (
 
 const VIEWS = [
   { value: "list", label: "List", icon: "list" },
-  { value: "board", label: "Board", icon: "board", notBuilt: true },
+  { value: "board", label: "Board", icon: "dashboard", notBuilt: true },
 ] as const;
 
 /** The filters of the address, and the way to set one: the address is where they are kept. */
@@ -334,7 +334,7 @@ function Listing(props: {
             <>
               <Tooltip text="Not built yet">
                 <Button look="ghost" aria-disabled>
-                  <Icon name="tour" />
+                  <Icon name="blueprint" />
                   Take the blueprint tour
                 </Button>
               </Tooltip>

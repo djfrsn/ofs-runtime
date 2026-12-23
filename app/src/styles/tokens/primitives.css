@@ -20,7 +20,7 @@
   --ofs-grey-150: #d7d5d8;
   --ofs-grey-200: #c9c7cb;
   --ofs-grey-400: #a1a1a3;
-  --ofs-grey-500: #817f81;
+  --ofs-grey-550: #817f81;
   --ofs-grey-600: #6a686b;
   --ofs-grey-620: #646265;
   --ofs-grey-700: #575857;
@@ -70,6 +70,7 @@
   --ofs-blue-550: #4b70d4;
   --ofs-blue-600: #1c68f7;
   --ofs-blue-610: #1b66f3;
+  --ofs-blue-640: #4f6fb8;
   --ofs-blue-650: #4468b8;
   --ofs-blue-800: #2a3f73;
   --ofs-blue-900: #1a2a4a;
@@ -119,8 +120,9 @@
   --ofs-red-40: #fef2f2;
   --ofs-red-50: #fdecec;
   --ofs-red-400: #f37171;
-  --ofs-red-550: #d23b3b;
-  --ofs-red-580: #dc2626;
+  --ofs-red-420: #f05252;
+  --ofs-red-540: #d23b3b;
+  --ofs-red-550: #dc2626;
   --ofs-red-600: #c22f2f;
   --ofs-red-650: #b42f2f;
   --ofs-red-800: #991b1b;
@@ -132,8 +134,9 @@
   --ofs-orange-420: #f29a4f;
   --ofs-orange-500: #f5822b;
   --ofs-orange-550: #e8842c;
-  --ofs-orange-650: #c2410c;
-  --ofs-orange-700: #b45309;
+  --ofs-orange-430: #f0803c;
+  --ofs-orange-700: #c2410c;
+  --ofs-orange-750: #b45309;
   --ofs-orange-900: #7c2d12;
   --ofs-orange-950: #3a2614;
 
@@ -159,32 +162,6 @@
   --ofs-teal-300: #5fd0bf;
   --ofs-teal-700: #0f766e;
 
-  /* The tints of a tile: six hues of one strength, each a wash and an ink for light and for dark. */
-  --ofs-tint-teal-50: #e4f4f4;
-  --ofs-tint-teal-200: #90d5d5;
-  --ofs-tint-teal-600: #388a8a;
-  --ofs-tint-teal-950: #1e3838;
-  --ofs-tint-sand-50: #f4ede4;
-  --ofs-tint-sand-200: #d5b790;
-  --ofs-tint-sand-600: #8a6638;
-  --ofs-tint-sand-950: #382d1e;
-  --ofs-tint-purple-50: #efe4f4;
-  --ofs-tint-purple-200: #c090d5;
-  --ofs-tint-purple-600: #71388a;
-  --ofs-tint-purple-950: #311e38;
-  --ofs-tint-blue-50: #e4eaf4;
-  --ofs-tint-blue-200: #90a9d5;
-  --ofs-tint-blue-600: #38568a;
-  --ofs-tint-blue-950: #1e2838;
-  --ofs-tint-green-50: #e4f4e7;
-  --ofs-tint-green-200: #90d59c;
-  --ofs-tint-green-600: #388a46;
-  --ofs-tint-green-950: #1e3823;
-  --ofs-tint-rose-50: #f4e4e9;
-  --ofs-tint-rose-200: #d590a5;
-  --ofs-tint-rose-600: #8a3851;
-  --ofs-tint-rose-950: #381e26;
-
   /* The faces the page ships (main.tsx), then what the machine has. */
   --ofs-face-inter:
     "Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI",
@@ -192,4 +169,30 @@
   --ofs-face-jetbrains-mono:
     "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, "SF Mono",
     SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* The tiles of factories: of each hue a ground and a figure, and the same for the dark scheme. */
+  --ofs-tile-teal-100: #e4f4f4;
+  --ofs-tile-teal-300: #8fcaca;
+  --ofs-tile-teal-600: #388a8a;
+  --ofs-tile-teal-900: #1f3a3a;
+  --ofs-tile-sand-100: #f4ede4;
+  --ofs-tile-sand-300: #cab08f;
+  --ofs-tile-sand-600: #8a6638;
+  --ofs-tile-sand-900: #3a2e1f;
+  --ofs-tile-plum-100: #efe4f4;
+  --ofs-tile-plum-300: #b98fca;
+  --ofs-tile-plum-600: #71388a;
+  --ofs-tile-plum-900: #331f3a;
+  --ofs-tile-slate-100: #ebebee;
+  --ofs-tile-slate-300: #b4b4c0;
+  --ofs-tile-slate-600: #4a4a55;
+  --ofs-tile-slate-900: #2a2a30;
+  --ofs-tile-blue-100: #e4e9f4;
+  --ofs-tile-blue-300: #8fa5ca;
+  --ofs-tile-blue-600: #38538a;
+  --ofs-tile-blue-900: #1f283a;
+  --ofs-tile-rose-100: #f4e4ec;
+  --ofs-tile-rose-300: #ca8fa9;
+  --ofs-tile-rose-600: #8a3860;
+  --ofs-tile-rose-900: #3a1f2b;
 }

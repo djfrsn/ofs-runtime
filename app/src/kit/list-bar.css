@@ -12,7 +12,7 @@
   overflow: hidden;
   min-width: 0;
   flex: 1;
-  color: var(--ofs-ink-note);
+  color: var(--ofs-ink-quiet);
   font: var(--ofs-text-note);
   text-align: end;
   text-overflow: ellipsis;
@@ -86,7 +86,7 @@
 }
 
 .ofs-filter-name {
-  color: var(--ofs-ink-note);
+  color: var(--ofs-ink-quiet);
 }
 
 .ofs-filter-value {

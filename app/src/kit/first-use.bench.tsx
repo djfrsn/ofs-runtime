@@ -7,7 +7,7 @@ import { LONG } from "./samples.ts";
 const actions = (
   <>
     <Button look="ghost" aria-disabled>
-      <Icon name="tour" />
+      <Icon name="blueprint" />
       Take the blueprint tour
     </Button>
     <Button look="primary">

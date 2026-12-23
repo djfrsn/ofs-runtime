@@ -2,6 +2,7 @@
  * The text log's lines for the events that hold a task until a person acts (`hold-types.ts`).
  * Part of `log.ts`, kept apart so that file stays small.
  */
+import { answererText } from "./answerer.js";
 import type { OfsEvent } from "./events.js";
 
 const short = (digest: string): string => digest.slice(0, 12);
@@ -15,8 +16,10 @@ export function describeHoldEvent(e: OfsEvent): string | undefined {
       return `factory digest ${short(e.payload.digest)} recorded late (the task was created before digests were recorded)`;
     case "factory.changed":
       return `factory changed (${short(e.payload.from)} -> ${short(e.payload.to)}); the task waits for a person to accept it`;
+    case "factory.continued":
+      return `factory changed (${short(e.payload.from)} -> ${short(e.payload.to)}); only closing work was left, so the task went on under the files it started with`;
     case "factory.accepted":
-      return `factory ${short(e.payload.digest)} accepted by ${e.payload.by} via ${e.payload.channel}${e.payload.from === undefined ? "" : ` (was ${short(e.payload.from)})`}`;
+      return `factory ${short(e.payload.digest)} accepted by ${answererText(e.payload.by, e.payload.delegate)} via ${e.payload.channel}${e.payload.from === undefined ? "" : ` (was ${short(e.payload.from)})`}`;
     default:
       return undefined;
   }

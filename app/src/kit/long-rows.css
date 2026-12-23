@@ -23,7 +23,7 @@
   align-items: center;
   padding: var(--ofs-space-3);
   border-radius: var(--ofs-radius-lg);
-  color: var(--ofs-ink-note);
+  color: var(--ofs-ink-quiet);
   cursor: pointer;
   font: var(--ofs-text-micro);
   font-variant-numeric: var(--ofs-numeric-in-place);

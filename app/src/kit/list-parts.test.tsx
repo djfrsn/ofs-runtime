@@ -100,8 +100,8 @@ test("the way a list is looked at is pressed, and one that is not built cannot b
       label="View"
       items={[
         { value: "list", label: "List", icon: "list" },
-        { value: "grid", label: "Grid", icon: "board" },
-        { value: "board", label: "Board", icon: "board", notBuilt: true },
+        { value: "grid", label: "Grid", icon: "dashboard" },
+        { value: "board", label: "Board", icon: "dashboard", notBuilt: true },
       ]}
       value="list"
       onChange={onChange}

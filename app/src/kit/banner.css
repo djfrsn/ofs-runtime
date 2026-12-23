@@ -33,12 +33,12 @@ a.ofs-banner {
 .ofs-banner > .kit-icon:first-child {
   width: var(--ofs-size-banner-icon);
   height: var(--ofs-size-banner-icon);
-  color: var(--ofs-banner-fix-mark);
+  color: var(--ofs-mark-blocked);
   stroke-width: var(--ofs-size-icon-line-bold);
 }
 
 .ofs-banner[data-tone="fail"] > .kit-icon:first-child {
-  color: var(--ofs-banner-fail-mark);
+  color: var(--ofs-mark-error);
 }
 
 .ofs-banner-words {
