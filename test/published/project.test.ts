@@ -1,0 +1,272 @@
+/**
+ * The projection of a task's private events (docs/published-events.md): the cases a whole task of
+ * `published.test.ts` does not reach, over private events written here with their own types, so a
+ * change of a private shape fails this file's typecheck or its assertions.
+ */
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { z } from "zod";
+import type { EventType, OfsEvent, PayloadMap } from "../../src/exec/events.js";
+import type { Position } from "../../src/exec/position.js";
+import {
+  PUBLISHED_SCHEMAS,
+  PUBLISHED_TYPES,
+} from "../../src/published/events.js";
+import { projectTask } from "../../src/published/project.js";
+import { present } from "../runtime/helpers.js";
+
+const FACTORY = { id: "demo-00000000", name: "demo" };
+const TASK = { id: "t-aaaaaa" };
+
+/** The event as the log gives it back, parsed from its text; `change` is what another runtime wrote. */
+function stored(
+  original: OfsEvent,
+  change: { schemaVersion?: number; type?: string; time?: string },
+): OfsEvent {
+  return JSON.parse(JSON.stringify({ ...original, ...change }));
+}
+
+function event<T extends EventType>(
+  seq: number,
+  type: T,
+  payload: PayloadMap[T],
+): OfsEvent {
+  const envelope = {
+    schemaVersion: 1,
+    id: `e-${seq}`,
+    seq,
+    time: "2026-12-22T09:00:00.000Z",
+    factoryId: FACTORY.id,
+    taskId: TASK.id,
+    runId: `${TASK.id}/root`,
+    stage: "implement",
+  };
+  return JSON.parse(JSON.stringify({ ...envelope, type, payload }));
+}
+
+const position: Position = { stack: [], phase: { kind: "done" } };
+
+function created(payload: Partial<PayloadMap["task.created"]> = {}): OfsEvent {
+  return event(1, "task.created", {
+    request: "a private request",
+    position,
+    ...payload,
+  });
+}
+
+/** The published events without what every one of them carries. */
+function publishedOf(...events: OfsEvent[]) {
+  return projectTask(FACTORY, events).map(
+    ({ event: { id: _id, version: _v, time: _t, factory: _f, ...rest } }) =>
+      rest,
+  );
+}
+
+const answer = (payload: Partial<PayloadMap["gate.answered"]>) =>
+  event(3, "gate.answered", {
+    gateId: "g-1",
+    gate: "ship",
+    by: "human",
+    channel: "cli",
+    ...payload,
+  });
+
+const opened = (answers?: string[]) => {
+  const payload: PayloadMap["gate.opened"] = {
+    gateId: "g-1",
+    gate: "ship",
+    mode: "completion",
+    prompt: "a private prompt",
+    expectedOutputs: "",
+    presented: "",
+  };
+  if (answers !== undefined) payload.answers = answers;
+  return event(2, "gate.opened", payload);
+};
+
+describe("the projection", () => {
+  it("says how a task was started, and nothing when the log does not", () => {
+    const started = (payload: Partial<PayloadMap["task.created"]>) => {
+      const [first] = publishedOf(created(payload));
+      return first?.type === "task.created" ? first.started : undefined;
+    };
+    expect(started({})).toEqual({});
+    expect(
+      started({ actor: { kind: "agent", name: "agent", via: "mcp" } }),
+    ).toEqual({ via: "mcp" });
+    const trigger = { automation: "issues", key: "private-key" };
+    expect(started({ trigger })).toEqual({ via: "poll", automation: "issues" });
+  });
+
+  it("publishes a resolved end as an event of its own, and the end after a retry", () => {
+    const failed = event(2, "task.failed", { reason: "private", step: "work" });
+    const resolved = event(3, "task.resolved", {
+      note: "private",
+      by: "human",
+      channel: "cli",
+    });
+    const retried = event(4, "task.retried", {
+      by: "human",
+      channel: "cli",
+      previousFailure: "private",
+      position,
+    });
+    const cancelled = event(5, "task.cancelled", {
+      reason: "private",
+      by: "human",
+      channel: "cli",
+    });
+    const all = publishedOf(created(), failed, resolved, retried, cancelled);
+    const end = { type: "task.ended", task: TASK };
+    expect(all.slice(1)).toEqual([
+      { ...end, outcome: "failed", resolved: false },
+      { ...end, outcome: "failed", resolved: true },
+      { ...end, outcome: "cancelled", resolved: false },
+    ]);
+  });
+
+  it("counts the revisions of each pull request apart", () => {
+    const start = event(2, "deliver.started", {
+      visit: 1,
+      attempt: 1,
+      repository: "example/demo-app",
+      remote: "origin",
+      branch: "ofs/t-aaaaaa",
+      base: "main",
+    });
+    const pr = (seq: number, number: number) =>
+      event(seq, "deliver.pull_request", {
+        visit: 1,
+        attempt: 1,
+        action: "opened",
+        url: `https://github.com/example/demo-app/pull/${number}`,
+        number,
+        base: "main",
+        head: "ofs/t-aaaaaa",
+        commit: "0".repeat(40),
+        draft: false,
+      });
+    const all = publishedOf(created(), start, pr(3, 7), pr(4, 8), pr(5, 7));
+    expect(
+      all.flatMap((e) => (e.type === "task.delivered" ? [e.delivery] : [])),
+    ).toEqual([
+      { id: "task.delivered/1/e-3", revision: 1 },
+      { id: "task.delivered/1/e-4", revision: 1 },
+      { id: "task.delivered/1/e-3", revision: 2 },
+    ]);
+  });
+
+  it("publishes a choice only when the gate declares it", () => {
+    const choiceOf = (gate: OfsEvent) => {
+      const [, last] = publishedOf(
+        created(),
+        gate,
+        answer({ choice: "approve", text: "private words" }),
+      );
+      expect(JSON.stringify(last)).not.toContain("private");
+      return last?.type === "gate.answered" ? last.choice : "no event";
+    };
+    expect(choiceOf(opened(["approve", "reject"]))).toBe("approve");
+    expect(choiceOf(opened())).toBeUndefined();
+  });
+
+  it("names who answered from an old log too, and invents no name", () => {
+    const by = (payload: Partial<PayloadMap["gate.answered"]>) => {
+      const [, last] = publishedOf(created(), opened(), answer(payload));
+      return last?.type === "gate.answered" ? last.answeredBy : undefined;
+    };
+    expect(by({})).toEqual({ kind: "person" });
+    expect(by({ by: "alex" })).toEqual({ kind: "person", name: "alex" });
+    expect(by({ by: "delegate" })).toEqual({ kind: "delegate" });
+    expect(by({ by: "delegate", delegate: "bot" })).toEqual({
+      kind: "delegate",
+      name: "bot",
+    });
+  });
+
+  it("passes over a type it does not know, also one a newer runtime wrote", () => {
+    const type = "deploy.announced";
+    expect(
+      publishedOf(
+        created(),
+        stored(answer({}), { type }),
+        stored(answer({}), { type, schemaVersion: 2 }),
+      ),
+    ).toHaveLength(1);
+  });
+
+  it("refuses, naming the event, what it should publish and cannot", () => {
+    const newer = stored(created(), { schemaVersion: 2 });
+    expect(() => publishedOf(newer)).toThrow(
+      /event e-1 \(task\.created, number 1 of the log\) of task t-aaaaaa cannot be published: a newer runtime wrote it/,
+    );
+    expect(() => publishedOf(answer({}))).toThrow(
+      /the log does not hold the task's creation/,
+    );
+    const damaged = stored(created(), { time: "yesterday" });
+    expect(() => publishedOf(damaged)).toThrow(/cannot be published: time: /);
+  });
+});
+
+/** `a.b` for each field of an object's JSON Schema, with whether it is optional. */
+function fieldsOf(
+  schema: z.core.JSONSchema.BaseSchema,
+  prefix = "",
+): Array<[string, boolean]> {
+  return Object.entries(schema.properties ?? {}).flatMap(
+    ([name, field]): Array<[string, boolean]> =>
+      field !== true && field !== false && field.properties !== undefined
+        ? fieldsOf(field, `${prefix}${name}.`)
+        : [[`${prefix}${name}`, schema.required?.includes(name) !== true]],
+  );
+}
+
+describe("docs/published-events.md", () => {
+  const doc = readFileSync(
+    new URL("../../docs/published-events.md", import.meta.url),
+    "utf8",
+  );
+  /** The fields a section's table lists, with whether it calls them optional. */
+  const documented = (heading: string) => {
+    const section = doc.split(/^## /m).find((s) => s.startsWith(heading));
+    const rows = present(section, `the section ${heading}`).matchAll(
+      /^\| `([\w.]+)` \| (Optional\.)?/gm,
+    );
+    return [...rows].map(
+      ([, name, optional]) => [name, optional !== undefined] as const,
+    );
+  };
+
+  it("describes every type, version and field of the schemas, and no other", () => {
+    const common = documented("Every event\n");
+    const schemas = PUBLISHED_SCHEMAS.map((schema) => z.toJSONSchema(schema));
+    expect(schemas).toHaveLength(PUBLISHED_TYPES.length);
+    for (const [i, type] of PUBLISHED_TYPES.entries()) {
+      const schema = present(schemas[i], `the schema of ${type}`);
+      expect(schema.properties).toMatchObject({
+        type: { const: type },
+        version: { const: 1 },
+      });
+      const own = documented(`\`${type}\`, version 1\n`);
+      expect(
+        Object.fromEntries([...common, ...own]),
+        `the fields of ${type}`,
+      ).toEqual(Object.fromEntries(fieldsOf(schema)));
+    }
+    const headings = [...doc.matchAll(/^## `([\w.]+)`, version/gm)];
+    expect(headings.map((m) => m[1])).toEqual(PUBLISHED_TYPES);
+    expect(doc).toContain("## Compatibility");
+  });
+});
+
+it("the executor imports nothing of src/published", () => {
+  const exec = fileURLToPath(new URL("../../src/exec", import.meta.url));
+  const files = readdirSync(exec);
+  expect(files).toContain("executor.ts");
+  for (const name of files)
+    expect(readFileSync(join(exec, name), "utf8"), name).not.toMatch(
+      /from\s+['"][^'"]*\/published\//,
+    );
+});
