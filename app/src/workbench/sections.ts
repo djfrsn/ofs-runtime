@@ -9,6 +9,7 @@ import { CARD_STATES } from "../kit/card.bench.tsx";
 import { CHART_STATES } from "../kit/chart.bench.tsx";
 import { CHOICE_STATES } from "../kit/choice.bench.tsx";
 import { COMMAND_STATES } from "../kit/command.bench.tsx";
+import { COMPOSER_STATES } from "../kit/composer.bench.tsx";
 import { COMMAND_LIST_STATES } from "../kit/command-list.bench.tsx";
 import { DATA_STATES } from "../kit/data-state.bench.tsx";
 import { DISCLOSURE_STATES } from "../kit/disclosure.bench.tsx";
@@ -140,6 +141,7 @@ export const SECTIONS: readonly BenchSection[] = [
     // Cards of a page: none of them stands in a card.
     on: ["window"],
   },
+  { id: "composer", title: "Composer", states: COMPOSER_STATES },
   // Not a component: views as data, each drawn from its file.
   { id: "views", title: "Views", states: VIEW_STATES, on: ["window"] },
   // Not a component either: the frame around every page, each state on a page of its own.

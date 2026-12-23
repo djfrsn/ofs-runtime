@@ -47,11 +47,11 @@ const PAGE = {
 };
 
 /**
- * The sections with those of the pages: the parts of Metrics before the views, as the workbench
+ * The sections with those of the pages: the parts of Metrics after the chart, as the workbench
  * lists them, and the pages by their ids in order, as the workbench lists them: Metrics after Self-improvement.
  */
 export function withPages(sections: DrawnSection[]): DrawnSection[] {
-  const at = sections.findIndex(({ id }) => id === "views");
+  const at = sections.findIndex(({ id }) => id === "chart") + 1;
   const parts = [...sections.slice(0, at), PARTS, ...sections.slice(at)];
   return [...withImprovement(parts), PAGE];
 }

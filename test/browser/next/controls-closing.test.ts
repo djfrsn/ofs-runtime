@@ -206,9 +206,8 @@ describe("what closes", () => {
           })`,
         );
         await page.mouse.click(middle.x, middle.y);
-        // Not on what closes, nor on the place or the backdrop Base UI lays around it. A backdrop
-        // the workbench holds open in a stage is the page: which stage lies under the click
-        // depends on how many rows the list of sections takes.
+        // Not on what closes, nor on the place or the backdrop Base UI lays around it.
+        // A backdrop the workbench holds open in a state beside it is the page, as `opened` has it.
         expect(
           await page.evaluate(`(() => {
             const { closingPart: part, landedOn } = window;
