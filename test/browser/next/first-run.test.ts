@@ -283,19 +283,22 @@ async function setUp(
   return `${origin}/setup/${overview.factories[0]?.id}/ready`;
 }
 
+/** Where an element is drawn. */
+async function box(found: ReturnType<Page["locator"]>) {
+  const at = await found.boundingBox();
+  if (at === null) throw new Error("not drawn");
+  return at;
+}
+
+const middle = (at: { y: number; height: number }) => at.y + at.height / 2;
+
 /** The command, its Copy button and Start runner stand in one row, the last as high as the box. */
 async function sameRow(page: Page): Promise<void> {
-  const box = async (found: ReturnType<Page["locator"]>) => {
-    const at = await found.boundingBox();
-    if (at === null) throw new Error("not drawn");
-    return at;
-  };
   const row = page.locator(".kit-wparts-under-row");
   const command = await box(row.locator(".kit-command"));
   const text = await box(row.locator(".kit-command-text"));
   const copy = await box(row.getByRole("button", { name: "Copy" }));
   const start = await box(row.getByRole("button", { name: "Start runner" }));
-  const middle = (at: { y: number; height: number }) => at.y + at.height / 2;
   expect(start.y).toBeCloseTo(command.y, 0);
   expect(start.height).toBeCloseTo(command.height, 0);
   expect(start.x).toBeGreaterThanOrEqual(command.x + command.width);
