@@ -283,6 +283,26 @@ async function setUp(
   return `${origin}/setup/${overview.factories[0]?.id}/ready`;
 }
 
+/** The command, its Copy button and Start runner stand in one row, the last as high as the box. */
+async function sameRow(page: Page): Promise<void> {
+  const box = async (found: ReturnType<Page["locator"]>) => {
+    const at = await found.boundingBox();
+    if (at === null) throw new Error("not drawn");
+    return at;
+  };
+  const row = page.locator(".kit-wparts-under-row");
+  const command = await box(row.locator(".kit-command"));
+  const text = await box(row.locator(".kit-command-text"));
+  const copy = await box(row.getByRole("button", { name: "Copy" }));
+  const start = await box(row.getByRole("button", { name: "Start runner" }));
+  const middle = (at: { y: number; height: number }) => at.y + at.height / 2;
+  expect(start.y).toBeCloseTo(command.y, 0);
+  expect(start.height).toBeCloseTo(command.height, 0);
+  expect(start.x).toBeGreaterThanOrEqual(command.x + command.width);
+  for (const part of [text, copy])
+    expect(Math.abs(middle(part) - middle(start))).toBeLessThanOrEqual(1);
+}
+
 describe("the runner, from the last step", () => {
   it("a person starts it by a click, with no task queued, and the step says that the factory runs", async () => {
     const m = machine("runner");
@@ -293,7 +313,17 @@ describe("the runner, from the last step", () => {
         await title(page, "Ready to run");
         const start = page.getByRole("button", { name: "Start runner" });
         await start.scrollIntoViewIfNeeded();
+        await sameRow(page);
         await shot(page, "4-runner-step");
+        await page.emulateMedia({ colorScheme: "dark" });
+        await shot(page, "4-runner-step-dark");
+        await page.emulateMedia({ colorScheme: "light" });
+        // One row down to the narrowest window the pages are drawn for.
+        await page.setViewportSize({ width: 390, height: 844 });
+        await start.scrollIntoViewIfNeeded();
+        await sameRow(page);
+        await shot(page, "4-runner-step-narrow");
+        await page.setViewportSize({ width: 1440, height: 900 });
         await start.click();
         await title(page, "Factory running!");
         const runner = z
@@ -324,6 +354,7 @@ describe("the runner, from the last step", () => {
       async ({ page, origin, changing }) => {
         await page.goto(`${origin}${new URL(address).pathname}`);
         await title(page, "Ready to run");
+        await sameRow(page);
         await page.getByRole("button", { name: "Start runner" }).click();
         const shown = page.getByRole("dialog", { name: "Start the runner" });
         await shown.getByText("ofs start").waitFor();
