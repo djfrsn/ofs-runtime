@@ -39,8 +39,19 @@ const RECORD_SECTIONS: DrawnSection[] = [
   },
   {
     id: "gate-card",
+    // The button of an answer that is being sent.
+    live: true,
     surfaces: PAPER,
-    states: ["gate", "gate, long text", "hold", "reply, switched off"],
+    states: [
+      "gate",
+      "gate, long text",
+      "gate the page answers: rest",
+      "gate the page answers: sending",
+      "gate the page answers: refused",
+      "gate the page answers: off",
+      "hold",
+      "reply, switched off",
+    ],
   },
 ];
 
@@ -50,6 +61,13 @@ const TASK_SECTION: DrawnSection = {
   surfaces: ["window"],
   states: [
     "Waiting at a gate",
+    "Waiting at a gate: read only",
+    "Waiting at a gate: as a delegate",
+    "An answer the server has not taken yet",
+    "An answer the server refuses",
+    "An answer that comes too late",
+    "An answer the server takes",
+    "An answer with no runner alive",
     "Running",
     "Running on, after a gate",
     "Queued: the runner is offline",

@@ -206,11 +206,12 @@ describe("ofs start --serve: when one of the two cannot start", () => {
     for (const args of [
       ["--port", "0"],
       ["--host", "127.0.0.1"],
+      ["--read-only"],
     ]) {
       const refused = await cli(["start", "--drain", ...args], { home });
       expect(refused.code).toBe(2);
       expect(refused.err).toBe(
-        "error: --port and --host are options of ofs start --serve\n",
+        "error: --port, --host and --read-only are options of ofs start --serve\n",
       );
     }
     const bad = await cli(["start", "--serve", "--port", "70000"], { home });

@@ -3,7 +3,7 @@
 Each factory has one append-only event log, in its state store
 (`$OFS_HOME/factories/<id>/state.db`, table `events`). It is the source of
 truth of every run. The other tables are caches of it, written in the same
-transaction. Types: [`src/exec/events.ts`](../src/exec/events.ts).
+transaction. Types: [`src/exec/events.ts`](../src/exec/events.ts), which joins the payloads of each area.
 This log is private to the runtime; a plugin or any other outside reader gets the [published events](published-events.md).
 
 ## Guarantees

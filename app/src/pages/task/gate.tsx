@@ -1,11 +1,6 @@
 /** The cards among what happened to a task: a gate that waits for a person, and what holds the task. */
-import { useState } from "react";
-import { Command } from "../../kit/command.tsx";
-import { TextArea } from "../../kit/field.tsx";
 import { timeText } from "../../kit/format.ts";
 import {
-  AnswerCards,
-  GateActions,
   GateCard,
   GateOutput,
   GateText,
@@ -13,34 +8,25 @@ import {
   HoldCard,
   HoldLine,
   HoldText,
-  LockedNote,
   NotBuiltButton,
   NotBuiltLink,
 } from "../../kit/gate-card.tsx";
-import { QuietMark } from "../../kit/record.tsx";
-import { RecordIcon } from "../../kit/record-icon.tsx";
 import { Markdown } from "../../markdown.tsx";
-import { acceptCommand, answerCommand, cancelCommand } from "./commands.ts";
+import { AnswerForm } from "./answer-form.tsx";
+import { acceptCommand, cancelCommand } from "./commands.ts";
 import type { HoldData, OpenGateData, TaskData } from "./reads.ts";
-import { CommandButton, IN_TERMINAL, READ_ONLY, short } from "./state.tsx";
+import { CommandButton, IN_TERMINAL, short } from "./state.tsx";
 import { ago, between, durationText } from "./words.ts";
 
-/** A gate that waits: what it asks, what its stage gave, and the form that builds its answer. */
+/** A gate that waits: what it asks, what its stage gave, and the form that answers it. */
 export function OpenGate(props: {
   readonly gate: OpenGateData;
+  readonly task: TaskData;
   /** The worker of the gate's stage, whom a note is for. */
   readonly worker: string | undefined;
   readonly now: string;
 }) {
-  const { gate, worker, now } = props;
-  const { answers = [], answerCommands } = gate;
-  const [picked, setPicked] = useState(answers[0] ?? "");
-  const [note, setNote] = useState("");
-  const chosen = answers.includes(picked) ? picked : (answers[0] ?? "");
-  // One command for each answer, in their order; one alone for a gate that takes any words.
-  const command =
-    answerCommands[Math.max(0, answers.indexOf(chosen))] ??
-    `ofs answer ${gate.id}`;
+  const { gate, task, worker, now } = props;
   return (
     <GateCard
       name={gate.gate}
@@ -60,35 +46,7 @@ export function OpenGate(props: {
           text={gate.note.text}
         />
       )}
-      <AnswerCards
-        label="Your answer"
-        beside={<QuietMark icon="eye" text="Read only" />}
-        choices={answers.map((value) => ({ value, label: value }))}
-        value={chosen}
-        onChange={setPicked}
-      />
-      <TextArea
-        label={`Note to ${worker ?? "the worker"}`}
-        rows={2}
-        value={note}
-        onChange={(event) => setNote(event.target.value)}
-        placeholder="For example: ship it behind a flag."
-        hint="It goes with the answer, as its text."
-      />
-      <GateActions>
-        <NotBuiltButton
-          icon={<RecordIcon name="back" />}
-          text="Send back to…"
-          about="send the task back to an earlier stage"
-        />
-        <NotBuiltButton
-          look="primary"
-          text="Answer"
-          about="answer the gate from this page"
-        />
-      </GateActions>
-      <Command look="quiet" command={answerCommand(command, note)} />
-      <LockedNote text={READ_ONLY} />
+      <AnswerForm gate={gate} task={task} worker={worker} />
     </GateCard>
   );
 }

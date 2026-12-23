@@ -329,7 +329,9 @@ describe("docs/published-events.md", () => {
 
 it("the executor imports nothing of src/published", () => {
   const exec = fileURLToPath(new URL("../../src/exec", import.meta.url));
-  const files = readdirSync(exec);
+  const files = readdirSync(exec, { recursive: true, encoding: "utf8" }).filter(
+    (name) => name.endsWith(".ts"),
+  );
   expect(files).toContain("executor.ts");
   for (const name of files)
     expect(readFileSync(join(exec, name), "utf8"), name).not.toMatch(

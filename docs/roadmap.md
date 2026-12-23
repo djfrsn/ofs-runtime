@@ -181,7 +181,7 @@ Control-room items say whether they concern the **server** (routes, numbers; kep
   `$OFS_HOME`"; and "a gate with a human answer" for runs whose gate was answered by test code.
   No test validates the README's examples, so the next such error will also be found by a reader.
   Source: code and documents.
-- **F7. `permission.decided` records no path** (`src/exec/events.ts`: tool, kind, command), so the
+- **F7. `permission.decided` records no path** (`src/exec/events/turn.ts`: tool, kind, command), so the
   log cannot show that a read was inside the workspace; the tool's title sometimes holds it
   (decision 166). Source: code.
 - **F8. Small.** `ofs bench` exits 1 for an unknown factory (`src/cli/commands/bench.ts`,

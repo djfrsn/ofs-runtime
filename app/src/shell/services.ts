@@ -1,5 +1,6 @@
 /** What the shell needs of the world outside it. The browser's, or made up for tests and the workbench. */
 import { createContext, useContext } from "react";
+import type { Send } from "../data/acts.ts";
 import type { OpenStream } from "../data/live.ts";
 import type { Ask } from "../data/reads.ts";
 import type { OpenStorage } from "../theme/mode.ts";
@@ -20,6 +21,8 @@ export interface Addresses {
 
 export interface Services {
   readonly ask: Ask;
+  /** How the page sends an act; every request of `ask` only reads. */
+  readonly send: Send;
   readonly openStream: OpenStream;
   readonly openStorage: OpenStorage;
   /** What the browser keeps until its tab is closed: which groups of the sidebar are closed. */

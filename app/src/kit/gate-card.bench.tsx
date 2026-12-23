@@ -7,6 +7,7 @@ import { Button } from "./button.tsx";
 import { Command } from "./command.tsx";
 import {
   AnswerCards,
+  AnswerRefused,
   Composer,
   GateActions,
   GateCard,
@@ -19,6 +20,7 @@ import {
   LockedNote,
   NotBuiltButton,
   NotBuiltLink,
+  OffButton,
 } from "./gate-card.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
 
@@ -46,6 +48,70 @@ function Choice({ options }: { readonly options: readonly string[] }) {
     </>
   );
 }
+
+/** The form of a page that sends the answer itself: the second answer is one it may not give. */
+function Sent(props: {
+  readonly state: "rest" | "sending" | "refused" | "off";
+  readonly gate: string;
+}) {
+  const { state, gate } = props;
+  const [value, setValue] = useHeld("approve");
+  return (
+    <>
+      <AnswerCards
+        label="Your answer"
+        choices={[
+          { value: "approve", label: "approve" },
+          {
+            value: "reject",
+            label: "reject",
+            off: state === "off",
+            hint: state === "off" ? "Not for this session." : undefined,
+          },
+        ]}
+        value={value}
+        onChange={setValue}
+      />
+      <GateActions>
+        <NotBuiltButton text="Send back to…" about="send the task back" />
+        {state === "off" ? (
+          <OffButton look="primary" text="Answer" why="Not for this session" />
+        ) : (
+          <Button
+            look="primary"
+            loading={state === "sending"}
+            loadingLabel=""
+            aria-label={state === "sending" ? "Answering" : undefined}
+          >
+            Answer
+          </Button>
+        )}
+      </GateActions>
+      {state === "refused" && (
+        <AnswerRefused
+          gate={gate}
+          reason={`gate g-1 was already answered. ${LONG}`}
+          command={`ofs answer g-1 ${value}`}
+        />
+      )}
+    </>
+  );
+}
+
+const sent = (state: "rest" | "sending" | "refused" | "off"): BenchState => ({
+  name: `gate the page answers: ${state}`,
+  draw: (surface) => (
+    <GateCard
+      name={`ship-${state}-${surface}`}
+      after="review"
+      waiting="12m"
+      since="10:30"
+    >
+      <GateText label="The gate asks" text="Ship this change?" />
+      <Sent state={state} gate={`ship-${state}-${surface}`} />
+    </GateCard>
+  ),
+});
 
 const GATE_CARD_STATES: readonly BenchState[] = [
   {
@@ -82,6 +148,10 @@ const GATE_CARD_STATES: readonly BenchState[] = [
       </GateCard>
     ),
   },
+  sent("rest"),
+  sent("sending"),
+  sent("refused"),
+  sent("off"),
   {
     name: "hold",
     draw: () => (

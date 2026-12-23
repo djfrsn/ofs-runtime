@@ -22,7 +22,12 @@ const PARTS: DrawnSection = {
 const HEAD: DrawnSection = {
   id: "worker-head",
   surfaces: ["window"],
-  states: ["The head of a worker", "The head of a worker, long text"],
+  states: [
+    "The head of a list, its sentence as a lead",
+    "The head of a worker",
+    "The head of a worker, long text",
+    "The views of a worker, under its head",
+  ],
 };
 
 /** `workers.test.ts` has what is drawn there. */

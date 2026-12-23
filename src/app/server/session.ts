@@ -1,0 +1,86 @@
+/**
+ * What the page is told about acting, as reads: who it acts as (`GET /api/session`) and what that
+ * session may do at one gate (`GET /api/session/gate/<id>`). Both are answered from the request's
+ * identity (`access.ts`), the machine config and the stores opened read-only; they write nothing
+ * and reach nothing that answers a gate. The rights of a delegate are asked of the functions an
+ * answer itself goes through (`src/runtime/delegate-rule.ts`), so there is one list of rights.
+ */
+import { randomBytes } from "node:crypto";
+import type { Acts, GateRights, Session } from "../act.js";
+import { DelegateError, delegateRuleAt } from "../../runtime/delegate-rule.js";
+import { LookupError } from "../../runtime/records.js";
+import { HttpError } from "../../ui/server/http.js";
+import type { Identity } from "./access.js";
+import type { Machine } from "./started-by.js";
+import type { FactoryStores } from "./stores.js";
+
+/** Why a server started with `--read-only` does not act. */
+export const READ_ONLY =
+  "this control room was started with --read-only: it changes nothing. Run the command in a terminal on this machine";
+
+const NO_SIGN_IN =
+  "this control room is reached with an access token, which names no person: acting from it waits for sign-in. Run the command in a terminal on the machine it runs on";
+
+/** A token for the acts of one server: made when it starts, kept in memory, never logged or written. */
+export const newActToken = () => randomBytes(32).toString("base64url");
+
+/** As what a request may act on this server. */
+export function actsOf(identity: Identity, readOnly: boolean): Acts {
+  if (readOnly) return { kind: "none", reason: READ_ONLY };
+  return identity.acts ?? { kind: "none", reason: NO_SIGN_IN };
+}
+
+/** The answer of `GET /api/session`: the token goes only to a session that can act. */
+export function sessionOf(acts: Acts, token: string | undefined): Session {
+  return acts.kind === "none" || token === undefined
+    ? { acts }
+    : { acts, token };
+}
+
+/** The answers of `allowed` the gate declares; every declared one when the rule names none. */
+function choicesOf(
+  declared: readonly string[] | undefined,
+  allowed: readonly string[] | undefined,
+): string[] | null {
+  if (declared === undefined)
+    return allowed === undefined ? null : [...allowed];
+  return declared.filter((answer) => allowed?.includes(answer) ?? true);
+}
+
+/** What a session that acts as `acts` may do at gate `gateId`; 404 for a gate that is not there. */
+export function gateRights(
+  stores: FactoryStores,
+  machine: Machine,
+  acts: Acts,
+  gateId: string,
+): GateRights {
+  if (acts.kind === "none") return { may: false, reason: acts.reason };
+  let at: ReturnType<FactoryStores["gate"]>;
+  try {
+    at = stores.gate(gateId);
+  } catch (error) {
+    if (error instanceof LookupError) throw new HttpError(404, error.message);
+    throw error;
+  }
+  const { gate } = at;
+  if (gate.status !== "open")
+    return { may: false, reason: `gate ${gate.id} is already answered` };
+  if (at.ended)
+    return { may: false, reason: `the task of gate ${gate.id} has ended` };
+  if (acts.kind === "person")
+    return { may: true, choices: choicesOf(gate.answers, undefined) };
+  try {
+    const rule = delegateRuleAt(machine, at, acts.name);
+    const choices = choicesOf(gate.answers, rule.answers);
+    return choices?.length === 0
+      ? {
+          may: false,
+          reason: `the rule of ${acts.name} for this gate allows only ${rule.answers?.join(", ")}, and the gate takes none of them`,
+        }
+      : { may: true, choices };
+  } catch (error) {
+    if (error instanceof DelegateError)
+      return { may: false, reason: error.message };
+    throw error;
+  }
+}

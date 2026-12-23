@@ -27,7 +27,7 @@ export function Tabs(props: {
    */
   readonly look?: "underline" | "pill" | "segments" | "page" | "chips";
   /** With `page`: the tabs of one thing of a page, a step lower and smaller. */
-  readonly of?: "thing";
+  readonly of?: "thing" | "place";
   /** With `page`: the line under the tabs runs to the sides of the page area, not of the row. */
   readonly line?: "page";
 }) {

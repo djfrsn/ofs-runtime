@@ -19,6 +19,10 @@ function serveOptions(command: Command): Command {
     .option(
       "--host <address>",
       "with --serve: the one address or host name other machines reach it by; refused unless OFS_ACCESS_TOKEN_SHA256 is set",
+    )
+    .option(
+      "--read-only",
+      "with --serve: the control room changes nothing; its acting routes are off",
     );
 }
 

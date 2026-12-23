@@ -69,12 +69,19 @@ function personName(machine: Machine): string {
  * `OFS_ACTOR` that cannot be a name is passed over in silence.
  */
 export function readerName(reader: Pick<Machine, "env" | "config">): string {
-  const given = reader.env[ACTOR_VARIABLE];
-  const named =
-    given !== undefined && actorNameProblem(given) === undefined
-      ? given.trim()
-      : undefined;
-  return named ?? configuredName(reader) ?? systemUserName(reader.env);
+  return (
+    givenActorName(reader.env) ??
+    configuredName(reader) ??
+    systemUserName(reader.env)
+  );
+}
+
+/** The name `OFS_ACTOR` gives in `env`, when it can be a name; nothing is said of one that cannot. */
+export function givenActorName(env: NodeJS.ProcessEnv): string | undefined {
+  const given = env[ACTOR_VARIABLE];
+  return given !== undefined && actorNameProblem(given) === undefined
+    ? given.trim()
+    : undefined;
 }
 
 /** The way in a caller of the human channel names (`HumanActor.channel`), when it is a known one. */
@@ -87,26 +94,27 @@ function viaOf(channel: string | undefined): Actor["via"] | undefined {
 
 /**
  * A person who acts through the human channel. It agrees with the `by` and `channel` recorded
- * beside it: a caller that names the person (`by`) names the actor. Undefined for a channel that
- * is none of the ways in the field knows.
+ * beside it: a caller that names the person (`by`) names the actor, and so does one that knows who
+ * the person is (`name`, the control room's server). Undefined for a channel that is none of the
+ * ways in the field knows.
  */
 export function personActor(
   machine: Machine,
-  who: { by?: string; channel?: string } = {},
+  who: { by?: string; channel?: string; name?: string } = {},
 ): Actor | undefined {
   const via = viaOf(who.channel);
   if (via === undefined) return undefined;
   const { by = "human" } = who;
-  return {
-    kind: "person",
-    name: by === "human" ? personName(machine) : by,
-    via,
-  };
+  const name = who.name ?? (by === "human" ? personName(machine) : by);
+  return { kind: "person", name, via };
 }
 
 /** A delegate of a person, under the name the machine config declares. */
-export function delegateActor(delegate: string): Actor {
-  return { kind: "delegate", name: delegate, via: "cli" };
+export function delegateActor(
+  delegate: string,
+  via: Actor["via"] = "cli",
+): Actor {
+  return { kind: "delegate", name: delegate, via };
 }
 
 /**

@@ -2,10 +2,11 @@
  * Who a request comes from: the one place every request of the control room's server passes
  * before a route answers it (`identified`, used once, in `server.ts`).
  *
- * There are two answers today. On a person's own machine it is that person, without a question:
- * the operating system guards their session, and there is no PIN (docs/design/direction.md). On a
- * network it is whoever holds the access token, sent as `Authorization: Bearer <token>`. Sign-in
- * and roles come later and are one more `Access`; nothing else in the server changes for them.
+ * There are two answers today. On a person's own machine it is whoever started the server,
+ * without a question (`started-by.ts`): the operating system guards their session, and there is no
+ * PIN (docs/design/direction.md). On a network it is whoever holds the access token, sent as
+ * `Authorization: Bearer <token>`, and that identity cannot act. Sign-in and roles come later and
+ * are one more `Access`; nothing else in the server changes for them.
  *
  * The server is never given the token, only its SHA-256, and nothing here writes or logs either.
  */
@@ -13,14 +14,18 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import type { IncomingHttpHeaders } from "node:http";
 import type { MiddlewareHandler } from "hono";
 import { HttpError } from "../../ui/server/http.js";
+import type { Acts } from "../act.js";
 import type { AppEnv } from "./policy.js";
 
 /**
  * Who sent a request. When the page acts, an event it causes names this as its actor
- * (`src/exec/actor.ts`: kind `person`, via `control-room`).
+ * (`src/exec/actor.ts`, via `control-room`): `acts` says as what, a person or a delegate of one,
+ * and the acting routes read it from here and from nowhere else. An identity without it cannot
+ * act; sign-in will be one more `Access` that gives it.
  */
 export interface Identity {
   name: string;
+  acts?: Acts;
 }
 
 /** Says who sent a request, from its headers alone; `undefined` when they do not say. */
@@ -29,8 +34,9 @@ export interface Access {
 }
 
 /**
- * The person at this machine. A server that listens on anything but loopback refuses to start
- * with it (`network.ts`).
+ * Whoever is at this machine, unnamed. A server that listens on anything but loopback refuses to
+ * start with it (`network.ts`). A server that is given no access says who started it instead
+ * (`started-by.ts`), and that one may act.
  */
 export const LOCAL_ACCESS: Access = { identify: () => ({ name: "local" }) };
 

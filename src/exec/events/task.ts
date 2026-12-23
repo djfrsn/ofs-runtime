@@ -1,0 +1,78 @@
+/** Payloads of the events of a task's lifecycle: created, ended, retried, resolved (`docs/events.md`). */
+import type { TaskOnto } from "../../deliver/stack-types.js";
+import type { Json } from "../../model/types.js";
+import type { Actor } from "../actor.js";
+import type {
+  RiskTier,
+  TaskCriteriaPayload,
+  TaskResolvedPayload,
+} from "../event-payloads.js";
+import type { FactorySourceRecord } from "../factory-source-types.js";
+import type { Position } from "../position.js";
+
+export interface TaskPayloadMap {
+  // --- task lifecycle ------------------------------------------------------
+  /** `risk`: docs/review.md. `factoryDigest`: decision 256, absent before 0.2.3. */
+  "task.created": TaskCriteriaPayload & {
+    request: string;
+    entryStage?: string;
+    risk?: RiskTier;
+    /** The ticket key of the task (`ofs run --ticket`, `start_task`): docs/delivery.md. */
+    ticket?: string;
+    /** The task's friendly name (`ofs run --name`, `start_task`): a label (`task-name.ts`). */
+    name?: string;
+    /**
+     * The name of the task's branch, decided when it is created (`src/exec/task-branch.ts`):
+     * `ofs/<key>-<task id>` with a ticket key, `ofs/<task id>` without. Absent in a log written
+     * by a version before the one that records it (the published 0.2.5 included), and such a
+     * task is on `ofs/<task id>` whenever its workspace is first prepared, key or no key (404).
+     */
+    branch?: string;
+    /**
+     * The reasoning level this task asked for, per role (`ofs run --effort`, `start_task`'s
+     * `effort`): it replaces the role's configured `reasoningLevel` for this task only
+     * (docs/cli.md, `src/exec/effort.ts`).
+     */
+    effort?: Record<string, string>;
+    /**
+     * The task this one was started on top of (`ofs run --onto`, `start_task`'s `onto`), with
+     * that task's branch as its own log records it: docs/delivery.md.
+     */
+    onto?: TaskOnto;
+    position: Position;
+    factoryDigest?: string;
+    /** Where the factory was read from (docs/execution.md, 414); absent before it was recorded. */
+    factorySource?: FactorySourceRecord;
+    harness?: { type: string; source: string; by?: string }; // the machine's choice, D-harness-detect-1
+    /** Who started the task; `actor` on any event: who caused it (`actor.ts`), absent in old logs. */
+    actor?: Actor;
+  };
+  "task.completed": { result: Json };
+  "task.failed": { reason: string; step: string };
+  /** `interactive`: whether the command ran in an interactive terminal (absent when not known). */
+  "task.cancelled": {
+    reason: string;
+    by: string;
+    channel: string;
+    interactive?: boolean;
+    actor?: Actor;
+  };
+  "task.retried": {
+    by: string;
+    channel: string;
+    interactive?: boolean;
+    previousFailure: string;
+    note?: string;
+    position: Position;
+    actor?: Actor;
+  };
+  "task.resolved": TaskResolvedPayload;
+  /** Reserved: a human changing the position or outputs by hand. Not written by this version. */
+  "task.override": {
+    by: string;
+    channel: string;
+    text: string;
+    change: Json;
+    actor?: Actor;
+  };
+}

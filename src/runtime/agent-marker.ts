@@ -46,3 +46,15 @@ export function agentMarker(env: NodeJS.ProcessEnv): string | undefined {
   }
   return undefined;
 }
+
+/**
+ * The marker that says an agent runs this process: the runtime's own, in this process's
+ * environment or in `env`, before a coding agent's. What `assertHuman` refuses by, and what the
+ * control room's server reads once to know whether a person started it.
+ */
+export function sessionMarker(env: NodeJS.ProcessEnv): string | undefined {
+  const own = process.env[AGENT_SESSION_MARKER];
+  return own !== undefined && own !== ""
+    ? AGENT_SESSION_MARKER
+    : agentMarker(env);
+}

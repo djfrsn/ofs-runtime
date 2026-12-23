@@ -12,6 +12,24 @@ export interface PageState {
   readonly answers?: ReadonlyMap<string, object>;
   /** Whether the server answers at all; it does without this. */
   readonly server?: "not yet" | "no";
+  /** What the server does with an act that is sent to it; it has no acting routes without this. */
+  readonly act?: MadeUpAct;
+}
+
+/** How the made-up server answers an act. */
+export interface MadeUpAct {
+  /** `never` for a server that has not answered yet. */
+  readonly status: number | "never";
+  /** The body of its answer. */
+  readonly says?: object;
+  /**
+   * After an act it took: the answers it gives from then on, in place of those of the same path,
+   * and the task its stream tells an event of.
+   */
+  readonly after?: {
+    readonly task: string;
+    readonly answers: ReadonlyMap<string, object>;
+  };
 }
 
 export type PageBench = ReadonlyMap<string, PageState>;

@@ -102,8 +102,8 @@ test("the name of the task is the page's heading, under the way back to the task
   expect(back.getAttribute("href")).toBe("/storefront-00000001/tasks");
 });
 
-test("a gate that waits shows the command of the first answer, and one command for a gate of words", async () => {
-  await open("waiting");
+test("a gate this session may not answer shows the command of the first answer, and one command for a gate of words", async () => {
+  await open("waiting-read-only");
   const gate = screen.getByRole("region", { name: /^Human gate: ship/ });
   expect(within(gate).getByRole("radio", { name: "approve" })).toHaveProperty(
     "checked",

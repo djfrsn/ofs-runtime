@@ -8,4 +8,5 @@
   /* The page area's own room at its sides (`--ofs-pad-page`), which the line of the tabs crosses. */
   --ofs-pad-tab-line-start: 33px;
   --ofs-pad-tab-line-end: 31px;
+  --ofs-size-tab-place-under: 24px;
 }
