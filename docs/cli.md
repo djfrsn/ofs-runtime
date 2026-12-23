@@ -1718,6 +1718,10 @@ proposal removes a registration a killed run left behind, and only one that file
 proposed factory a person registered is used as it is and stays registered. It has the name of
 the current factory and is told apart by its path, under the proposal's record.
 
+A known limit: while a compare runs, and after a killed one until the next compare of that
+proposal, two registered factories have the same name. `--factory <name>` then names neither
+(the error lists both); use the id or the path, or wait for the run to end.
+
 It runs agents and spends the allowance, as `ofs bench` does. Human only: see
 [Who can answer a gate](#who-can-answer-a-gate). Exit 0 when every run completed, 1 when a
 configuration did not run, 2 on a usage error (no such proposal, a refused one, no such suite,

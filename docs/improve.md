@@ -329,7 +329,9 @@ suite's reports beside the record, `bench-current-<suite>.md` and `bench-propose
 `ofs bench` selects a registered factory, so the proposed folder (the worktree's, or the copy) is
 registered for the run and unregistered after; it has the same name as the current one, so both
 are selected by id. Each run spends model credit; the runtime never starts one. When the factory
-has no suite, the record says so instead. `ofs improve diff <proposal-id>` prints the change.
+has no suite, the record says so instead. `ofs improve diff <proposal-id>` prints the change. A known
+limit: while the proposed folder is registered, two registered factories have one name, and
+`--factory <name>` is ambiguous until the run ends ([cli.md](cli.md)).
 
 ## Records
 
