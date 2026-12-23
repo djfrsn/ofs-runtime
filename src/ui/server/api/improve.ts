@@ -261,7 +261,7 @@ function benchOf(
 }
 
 /** The proposal an address names, with its factory; 404 for one that is not there. */
-function found(ctx: UiContext, url: URL, id: string) {
+function proposalAt(ctx: UiContext, url: URL, id: string) {
   const entry = pick(ctx, url);
   if (!entry) throw new HttpError(404, "no factory is registered");
   if (!PROPOSAL_ID.test(id)) throw new HttpError(404, "not a proposal id");
@@ -275,7 +275,7 @@ function improveProposal(
   url: URL,
   id: string,
 ): ImproveProposalResponse {
-  const { entry, record } = found(ctx, url, id);
+  const { entry, record } = proposalAt(ctx, url, id);
   const row = rowOf(record);
   const fields = readProposalRecord(record);
   const folder = proposalFolder(entry, ctx.home.env, id);
@@ -327,7 +327,7 @@ export const routes: Route[] = [
   {
     pattern: /^\/api\/improve\/proposal\/(?<id>[^/]+)\/detail$/,
     handle: ({ ctx, url, params }) => {
-      const { entry, record } = found(ctx, url, params["id"] ?? "");
+      const { entry, record } = proposalAt(ctx, url, params["id"] ?? "");
       return improveDetail(ctx, entry, record);
     },
   },

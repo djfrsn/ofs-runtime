@@ -134,7 +134,9 @@ describe("GET /api/improve/proposal/<id>/detail", () => {
     expect(d.change).toEqual({ kind: "none" });
     expect(d.turns).toBe(3);
   });
+});
 
+describe("GET /api/improve/proposal/<id>/detail, of a record by hand", () => {
   it("a change that is gone is said to be gone, and log text goes out without this machine's folders", async () => {
     const dir = join(records(), "p-deadbeef-7");
     mkdirSync(dir, { recursive: true });
@@ -175,7 +177,7 @@ describe("GET /api/improve/proposal/<id>/detail", () => {
       const reply = await http(port, path("p-deadbeef-7"));
       expect(reply.status).toBe(200);
       expect(reply.body).not.toContain(fixture.dir);
-      const d = JSON.parse(reply.body) as ImproveDetailResponse;
+      const d: ImproveDetailResponse = JSON.parse(reply.body);
       expect(d.change).toEqual({ kind: "gone" });
       expect(d.signals[0]).toEqual({
         eventId: "e-1",

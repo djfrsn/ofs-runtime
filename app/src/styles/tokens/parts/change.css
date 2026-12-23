@@ -1,0 +1,12 @@
+/* Layer 3, for one part: what `kit/change.css` alone uses. */
+:root {
+  --ofs-size-change-line: 24px;
+  --ofs-size-change-number: 40px;
+  --ofs-size-change-sign: 25px;
+  --ofs-pad-change-head: 8px 12px;
+  --ofs-pad-change-text: 0 12px;
+  --ofs-text-change: 400 12.5px / 24px var(--ofs-font-mono);
+  --ofs-text-change-name: 500 12.5px / 18px var(--ofs-font-mono);
+  --ofs-text-change-count: 400 12px / 18px var(--ofs-font-mono);
+  --ofs-weight-change-sign: 600;
+}

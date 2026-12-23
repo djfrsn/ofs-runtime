@@ -15,6 +15,7 @@ import {
   madeUpCard,
 } from "../../data/made-up.ts";
 import type { PageState } from "../bench.ts";
+import { detailRecords } from "./seed-detail.ts";
 
 /** The first factory of the made-up server, which the page is opened in. */
 const NAME = "storefront";
@@ -104,7 +105,7 @@ const UNDER = pattern("p-9f8e7d6c", "permission denied: git push", {
   lastAt: minutesAgo(2 * DAY),
 });
 
-const OPEN = row("p-1a2b3c4d-1");
+export const OPEN = row("p-1a2b3c4d-1");
 const SECOND = row("p-3c3d3e3f-1", {
   pattern: { id: "p-3c3d3e3f", label: "sent back to spec" },
   createdAt: minutesAgo(26 * HOUR),
@@ -134,7 +135,7 @@ const REFUSED = row("p-8e8f8a8b-1", {
   summary: "",
 });
 
-function report(other: Partial<ImproveResponse> = {}): ImproveResponse {
+export function report(other: Partial<ImproveResponse> = {}): ImproveResponse {
   return {
     now: minutesAgo(0),
     factories: [FACTORY],
@@ -150,7 +151,7 @@ function report(other: Partial<ImproveResponse> = {}): ImproveResponse {
   };
 }
 
-function proposal(
+export function proposal(
   of: ImproveProposalRowView,
   other: Partial<ImproveProposalResponse> = {},
 ): ImproveProposalResponse {
@@ -194,13 +195,13 @@ const onBranch = (of: ImproveProposalRowView) => ({
 });
 
 /** How it is turned down, for one that is open. */
-const answerable = (of: ImproveProposalRowView) => ({
+export const answerable = (of: ImproveProposalRowView) => ({
   ...onBranch(of),
   dismissCommand: `ofs improve dismiss ${of.id} --factory storefront`,
 });
 
-const path = `/api/improve?factory=${encodeURIComponent(FACTORY.id)}`;
-const proposalPath = (id: string) =>
+export const path = `/api/improve?factory=${encodeURIComponent(FACTORY.id)}`;
+export const proposalPath = (id: string) =>
   `/api/improve/proposal/${encodeURIComponent(id)}?factory=${encodeURIComponent(FACTORY.id)}`;
 
 /** The frame's own answer, with this factory first, so the address of the state is this page's. */
@@ -254,7 +255,7 @@ const RECORDS: [string, ImproveProposalResponse][] = [
   ],
 ];
 
-function state(
+export function state(
   name: string,
   answer: ImproveResponse,
   other: Partial<PageState> = {},
@@ -262,7 +263,11 @@ function state(
   return {
     name,
     overview,
-    answers: new Map<string, object>([[path, answer], ...RECORDS]),
+    answers: new Map<string, object>([
+      [path, answer],
+      ...RECORDS,
+      ...detailRecords(FACTORY.id),
+    ]),
     ...other,
   };
 }

@@ -1,0 +1,10 @@
+/* Layer 3, for one part: what `kit/steps.css` alone uses. */
+:root {
+  --ofs-gap-step: 10px;
+  --ofs-size-step-rise: 3px;
+  --ofs-text-step: 500 13.5px / 16px var(--ofs-font-sans);
+  --ofs-size-step-note-line: 17px;
+  --ofs-size-step-check-line: 20px;
+  --ofs-weight-step-plain: 400;
+  --ofs-size-step-under: 2px;
+}

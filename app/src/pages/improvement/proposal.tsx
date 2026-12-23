@@ -1,27 +1,28 @@
 /**
- * One proposal on a page of its own: what the agent found, the changes it made, the signals behind
- * them, how its diff is read and compared, and the answer, which is a command to copy.
+ * One proposal on a page of its own: what the agent found, the changes it made line by line, what
+ * was checked of them, the signals behind them, and beside those the answer and its history.
  */
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import { Section, Words } from "../../kit/card.tsx";
 import { Ago, CaseStatus, KindBadge } from "../../kit/case-list.tsx";
 import { Command } from "../../kit/command.tsx";
 import { ErrorNotice, LoadingWord } from "../../kit/data-state.tsx";
 import { type Entry, EntryList } from "../../kit/entry-list.tsx";
 import { timeText } from "../../kit/format.ts";
-import { Icon } from "../../kit/icon.tsx";
 import { Stack } from "../../kit/layout.tsx";
 import { PairList, type PairRow } from "../../kit/meter-list.tsx";
 import { FactLine, PageHead } from "../../kit/page-head.tsx";
 import { CountPill } from "../../kit/pill.tsx";
-import { Tabs } from "../../kit/tabs.tsx";
 import { Text } from "../../kit/text.tsx";
 import { WithAside } from "../../kit/with-aside.tsx";
-import { pageAddress, taskAddress } from "../../shell/address.ts";
+import { pageAddress } from "../../shell/address.ts";
 import { useServices } from "../../shell/services.ts";
-import { type ProposalData, proposalQuery } from "./reads.ts";
-import { evidenceText, nameOf, namesPath, stateOf, titleOf } from "./words.ts";
+import { Answer } from "./answer.tsx";
+import { Checks, Compare, TheChange } from "./change.tsx";
+import { Signals } from "./evidence.tsx";
+import { History, NotBuiltMerged, NotBuiltOpen } from "./history.tsx";
+import { detailQuery, type ProposalData, proposalQuery } from "./reads.ts";
+import { evidenceText, nameOf, stateOf, titleOf } from "./words.ts";
 
 /** Who started it, as the record says: a person at a terminal, or something that is not one. */
 function startedBy({ by, channel, interactive }: ProposalData): string {
@@ -104,185 +105,6 @@ function Changes({ data }: { readonly data: ProposalData }) {
   );
 }
 
-/** The events behind the proposal's pattern, each a link into the timeline of its task. */
-function Signals(props: {
-  readonly data: ProposalData;
-  readonly factory: string;
-}) {
-  const { events } = props.data;
-  if (events.length === 0) return null;
-  return (
-    <Section
-      title="Signals"
-      look="rows"
-      beside={<CountPill count={events.length} label="signals" />}
-      under={
-        <Text
-          look="note"
-          text="The events of the log the proposal is made from. Open one to see it in its task."
-        />
-      }
-    >
-      <EntryList
-        label="The events behind the proposal"
-        empty=""
-        entries={events.map(
-          ({ eventId, taskId }): Entry => ({
-            id: eventId,
-            title:
-              taskId === "" ? "Its task is not recorded" : `Task ${taskId}`,
-            to:
-              taskId === ""
-                ? undefined
-                : taskAddress(props.factory, taskId, eventId),
-            end: eventId,
-            lines: [],
-          }),
-        )}
-      />
-    </Section>
-  );
-}
-
-function Diff({ data }: { readonly data: ProposalData }) {
-  const { diff, diffCommand } = data;
-  if (diff !== undefined)
-    return (
-      <Section title="Diff" look="rows">
-        <Words>
-          <Text kind="code" text={diff} />
-        </Words>
-      </Section>
-    );
-  if (diffCommand === undefined || namesPath(diffCommand)) return null;
-  return (
-    <Section title="Diff" look="rows">
-      <Words>
-        <Text text="Prints the change in your terminal, from any folder." />
-        <Command command={diffCommand} />
-      </Words>
-    </Section>
-  );
-}
-
-function Bench({ data }: { readonly data: ProposalData }) {
-  const { note } = data.bench;
-  // A server of an older version sends commands with folders of its machine: those are not shown.
-  const commands = data.bench.commands.filter((one) => !namesPath(one));
-  if (commands.length === 0 && note === undefined) return null;
-  return (
-    <Section title="Compare on the benchmark" look="rows">
-      <Words>
-        {commands.length > 0 && (
-          <Text text="Runs the benchmark on the factory as it is and as proposed. It runs agents and spends allowance." />
-        )}
-        {commands.map((command) => (
-          <Command key={command} command={command} />
-        ))}
-        {note !== undefined && <Text look="note" text={note} />}
-      </Words>
-    </Section>
-  );
-}
-
-const READ_ONLY = (
-  <span className="kit-fact-line">
-    <Icon name="lock" size="small" />
-    Read only
-  </span>
-);
-
-/** Taking the change: the runtime merges nothing, so it is the reader's own git. */
-function Approve({ data }: { readonly data: ProposalData }) {
-  const { where, id } = data.proposal;
-  if (where.kind !== "branch")
-    return (
-      <Text
-        text={`The runtime merges nothing. Its change is a patch, which ofs improve diff ${id} prints: apply it to the factory's files by hand, then dismiss the proposal.`}
-      />
-    );
-  return (
-    <Text
-      text={`The runtime merges nothing. Read the change with ofs improve diff ${id}, then merge branch ${where.branch} with git. Once its commit is in the current branch, this page says Merged; after a squash or a rebase, dismiss the proposal.`}
-    />
-  );
-}
-
-/** The answer to an open proposal: the two the runtime has today as commands, one that is off. */
-function OpenAnswer({ data }: { readonly data: ProposalData }) {
-  const [chosen, setChosen] = useState("approve");
-  const { dismissCommand } = data;
-  return (
-    <Tabs
-      label="Your answer"
-      look="segments"
-      value={chosen}
-      onChange={setChosen}
-      items={[
-        {
-          value: "approve",
-          label: "Approve",
-          content: <Approve data={data} />,
-        },
-        {
-          value: "back",
-          label: "Send back",
-          content: null,
-          disabled: true,
-          hint: "Not built yet",
-        },
-        {
-          value: "reject",
-          label: "Reject",
-          content: (
-            <Stack gap="small">
-              <Text text="Dismissing marks the record and leaves the branch. Its signals are not counted again." />
-              {dismissCommand !== undefined && (
-                <Command command={dismissCommand} />
-              )}
-            </Stack>
-          ),
-        },
-      ]}
-    />
-  );
-}
-
-/** What became of a proposal that is answered: there is nothing to answer it by. */
-function answeredText(data: ProposalData): string {
-  const { proposal, dismissed } = data;
-  if (dismissed !== undefined) {
-    const why = dismissed.reason ? `: ${dismissed.reason}` : "";
-    return `Dismissed by ${dismissed.by || "someone not recorded"}${why}.`;
-  }
-  if (proposal.state === "merged")
-    return "Merged: its commit is in the repository's current branch.";
-  if (proposal.state === "refused")
-    return "Refused by the runtime. Nothing was kept, so there is nothing to answer.";
-  return `It is ${proposal.state}. There is nothing to answer.`;
-}
-
-function Answer({ data }: { readonly data: ProposalData }) {
-  const open = data.proposal.state === "open";
-  return (
-    <Section title="Your answer" look="rows" action={open && READ_ONLY}>
-      <Words>
-        {open ? (
-          <>
-            <Text
-              look="note"
-              text="This page only reads. Choose an answer and run its command in a terminal on the runtime's machine."
-            />
-            <OpenAnswer data={data} />
-          </>
-        ) : (
-          <Text text={answeredText(data)} />
-        )}
-      </Words>
-    </Section>
-  );
-}
-
 const when = (at: string) => (at === "" ? "not recorded" : timeText(at));
 
 function factsOf(data: ProposalData): PairRow[] {
@@ -357,6 +179,8 @@ export function ProposalPage(props: {
   const { factory, id } = props;
   const { ask, now } = useServices();
   const { data, isError } = useQuery(proposalQuery(ask, factory, id));
+  // Asked beside the proposal: the page stands without it, and fills in when it comes.
+  const { data: detail } = useQuery(detailQuery(ask, factory, id));
   const back = { text: props.back, to: pageAddress(factory, "improvement") };
   if (data === undefined)
     return (
@@ -375,25 +199,31 @@ export function ProposalPage(props: {
         )}
       </Stack>
     );
+  const { state, where } = data.proposal;
+  const time = now().toISOString();
   return (
     <Stack gap="large">
       <PageHead back={back} title={titleOf(data.proposal)}>
-        <Standing data={data} now={now().toISOString()} />
+        <Standing data={data} now={time} />
       </PageHead>
       <WithAside
         label="Your answer, and what the record says"
         aside={
           <>
-            <Answer data={data} />
+            <Answer data={data} factory={factory} />
+            <History data={data} detail={detail} now={time} />
             <PairList pairs={factsOf(data)} />
           </>
         }
       >
         <Found data={data} />
         <Changes data={data} />
-        <Signals data={data} factory={factory} />
-        <Diff data={data} />
-        <Bench data={data} />
+        <TheChange data={data} detail={detail} />
+        {where.kind !== "none" && <Checks data={data} />}
+        <Signals data={data} detail={detail} factory={factory} />
+        <Compare data={data} detail={detail} />
+        {state === "open" && <NotBuiltOpen />}
+        {state === "merged" && <NotBuiltMerged />}
       </WithAside>
     </Stack>
   );

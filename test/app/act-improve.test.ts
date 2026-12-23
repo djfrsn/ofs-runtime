@@ -6,7 +6,11 @@
  */
 import { describe, expect, it } from "vitest";
 import { ACT_TOKEN_HEADER } from "../../src/app/act.js";
-import { DISMISS_PATH, Dismissed } from "../../src/app/act-improve.js";
+import {
+  DISMISS_PATH,
+  Dismissed,
+  REASON_LIMIT,
+} from "../../src/app/act-improve.js";
 import { AGENT, declare, refusal, room, send } from "./act-helpers.js";
 import { dismiss, proposalsOf, proposed } from "./act-improve-helpers.js";
 import { cli } from "../runtime/helpers.js";
@@ -36,13 +40,11 @@ describe("a proposal dismissed from the page", () => {
     // The branch and its commit are left, as the command leaves them.
     expect(record?.git?.commit).toMatch(/^[0-9a-f]{40}$/);
     // The read routes say so at once: the page reads them again after the act.
-    const row = JSON.parse(
-      (
-        await r.get(
-          `/api/improve/proposal/${p.proposal}?factory=${p.factoryId}`,
-        )
-      ).body,
-    ) as { proposal: { state: string }; dismissed?: { by: string } };
+    const read = await r.get(
+      `/api/improve/proposal/${p.proposal}?factory=${p.factoryId}`,
+    );
+    const row: { proposal: { state: string }; dismissed?: { by: string } } =
+      JSON.parse(read.body);
     expect(row.proposal.state).toBe("dismissed");
     expect(row.dismissed?.by).toBe("sam");
     // A second dismissal finds nothing open: 409, with the loop's own sentence and the command.
@@ -92,7 +94,9 @@ describe("a proposal dismissed from the page", () => {
     });
     expect(proposalsOf(p)[0]?.current).toBe("open");
   });
+});
 
+describe("a dismissal that is not taken", () => {
   it("is refused for a proposal or a factory that is not there, and for a body that is no dismissal", async () => {
     const p = await proposed();
     const r = await room(p.home);
@@ -118,7 +122,7 @@ describe("a proposal dismissed from the page", () => {
         {
           factory: p.factoryId,
           proposal: p.proposal,
-          reason: "x".repeat(2001),
+          reason: "x".repeat(REASON_LIMIT + 1),
         },
         400,
         /reason/,

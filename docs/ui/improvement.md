@@ -5,8 +5,8 @@ A page of the new control room ([`ui.md`](../ui.md#the-new-control-room---next))
 
 The page of one factory at `/<factory>/improvement`, built to the owner's boards: what waits for an
 answer, what is done, and what repeats in the factory's log. It reads what **Improve** of `ofs ui`
-reads (`GET /api/improve` and, for one proposal, `GET /api/improve/proposal/<id>`) and changes
-nothing. The page draws its own head: its title, what the loop does today, and under that a line
+reads (`GET /api/improve` and, for one proposal, `GET /api/improve/proposal/<id>`), and one
+route more for a proposal's own page. It changes one thing: a person can dismiss a proposal. The page draws its own head: its title, what the loop does today, and under that a line
 of what is so of it (a person starts each proposal; how many signals were counted). Beside the
 title are **Settings**, which is off, and **Run now**, which opens a dialog: the patterns that are
 candidates without a proposal, a checkbox for `--include-unvalidated`, a field for one task
@@ -38,19 +38,58 @@ Beside them:
 A proposal has a page of its own at `/<factory>/improvement/<proposal>`, so it can be sent to
 somebody; the top bar names the page and the proposal, and the page begins with the way back.
 Under its title are its state, its kind, who started it and how (at a terminal or not) and when,
-and what it is made from. In the wide column: **What it found** (for a refused proposal, what the
-runtime refused, turn by turn), **Changes** (each file with why and what it is expected to
-prevent), **Signals** (each leads to its event in the timeline of its task), **Diff** (the text
-when the record has it, else one line and the command that prints it, `ofs improve diff`) and
-**Compare on the benchmark** (one line and the command `ofs improve compare`, which is the
-reader's to start). Beside them **Your answer**, which is read only: for
-an open proposal **Approve** says that the runtime merges nothing and names `ofs improve diff` and the branch to merge with git, **Send back** is off, and **Reject** gives the command that
-dismisses it; a proposal that is answered says what became of it. Under it is what the record
-says: the proposal, its pattern, the worker and model of its session, its branch and repository
-or its patch file, when it was started and what it cost. What an agent wrote is drawn as text.
-No folder of the machine the runtime is on is shown, and the server sends none: the repository
-and a patch file go by their names, and both commands name the proposal alone and work from any
-folder.
+and what it is made from. In the wide column:
+
+- **What it found** (for a refused proposal, what the runtime refused, turn by turn) and
+  **Changes** (each file with why and what it is expected to prevent).
+- **The change**: the diff of the proposal, file by file, each with how many lines were put in
+  and taken away, and its hunks line by line with the number before and after. It is read when
+  the page asks (`GET /api/improve/proposal/<id>/detail`): the patch file, or `git diff` of the
+  proposal's base and commit. Where the commit is gone, or the change has more than 2,000 lines,
+  the command that prints it stands there (`ofs improve diff <id>`). A long line does not wrap:
+  the lines of a file scroll together.
+- **Checks**: what the runtime checked after each turn, as the record says it: a turn it refused
+  with the rule and the reason, that the change it kept loosens no control, and that the changed
+  factory validates. **Merges cleanly** is off.
+- **Signals**: each event with the title of its task, when, its kind, stage and worker, what the
+  event says, and the excerpt of the log the record kept; a judge that is not validated is marked.
+  Each leads to its event in the timeline of its task. A hundred are shown.
+- **Compare on the benchmark**: the command `ofs improve compare`, which is the reader's to
+  start, and, once it was run, when each side of each suite was last compared (the times of the
+  two reports beside the record). **Open the comparison** is off.
+- For an open proposal **Request** and **Tasks the merge holds**, and for a merged one **Before
+  and after**: cards of the design the runtime has no record for, in their place and off.
+
+Beside them:
+
+- **Your answer**. For an open proposal: **Approve** says that the runtime merges nothing and
+  names `ofs improve diff` and the branch to merge with git, with the button **Approve and
+  merge** off; **Send back** is off; **Reject** dismisses the proposal. A person at the page
+  writes why, if they wish, and **Reject the proposal** sends it
+  ([Acting from the page](../ui.md#acting-from-the-page-ofs-ui---next-ofs-start---serve)); the
+  page then reads the proposal and the list again and shows what the record says. Under the
+  button is the command that does the same, with the reason as typed, which works from any
+  folder. Whoever may not dismiss (a delegate, an agent's session, a control room started with
+  `--read-only`, a server that cannot act) sees **Locked**, the reason, the button off and the
+  command. An answer the server did not take is said in place, and can be sent again; when
+  somebody else dismissed it first, the page shows it dismissed and a toast gives the server's
+  words. A proposal that is answered says what became of it.
+- **History**, newest first, from the record: dismissed (who, when, why), merged (git says so;
+  who and when is not recorded), refused, proposed (the worker, in how many turns, how many of
+  them refused), started (who, at a terminal or not, when).
+- What the record says: the proposal, its pattern, the worker and model of its session, its
+  branch and repository or its patch file, when it was started and what it cost.
+
+What an agent wrote, and every line of a diff, is drawn as text. No folder of the machine the
+runtime is on is shown, and the server sends none: the repository and a patch file go by their
+names, an absolute path in a signal's words is replaced by `<path>`, and the commands name the
+proposal and the factory alone and work from any folder.
+
+`GET /api/improve/proposal/<id>/detail?factory=<id>` answers `change` (`lines` with `files` and
+`cut`; `none` for a proposal that kept nothing; `gone` where it cannot be read), `signals` (at
+most 100) with `signalCount`, `turns` and `compare`; its types are in
+`src/ui/server/api/improve-detail-types.ts`. The page stands without it: on a server that does
+not have the route it shows the signals by their ids and the command that prints the change.
 
 While the pointer or the keyboard is in a list, rows that come or go wait until it leaves, and the
 page says how many changes wait. A number that changes moves nothing. At 1440 wide the cards
@@ -67,7 +106,13 @@ Drawn switched off, with the tooltip "Not built yet" or the words "Not built yet
 | **Start the proposal** | The dialog of Run now | Start it from the page; today the dialog gives the command |
 | **In flight**, **Open the task** | The wide column | The task that makes a proposal's change: the runtime starts none |
 | **Benchmarks** | What the loop costs | What comparing proposals on the benchmark has cost |
-| **Send back** | A proposal, under "Your answer" | Return it to the loop with a note |
+| **Send back** | A proposal, under "Your answer" | Return it to the loop with a note. Needs: a proposal that can be asked again, with the note in its record |
+| **Approve and merge** | A proposal, under "Your answer" | Merge the change. Needs: a merge by the runtime, with who merged and when in the record |
+| **Merges cleanly** | A proposal, Checks | Say whether the branch merges. Needs: a trial merge, recorded |
+| **Open the comparison** | A proposal, Compare on the benchmark | The two sides case by case. Needs: the ids of the two benchmark runs in the proposal's record |
+| **Request**, **Open the request** | An open proposal | The request a person approved before the change was made. Needs: a proposal that begins as a request, and a task that makes its change |
+| **Tasks the merge holds**, **Send back to the task** | An open proposal | The tasks held while a change is taken, and moving them to it. Needs: which tasks run on which digest of the factory, and a merge by the runtime |
+| **Before and after**, **Open Metrics** | A merged proposal | What was measured before and after the change. Needs: the time or the digest at which the proposal's commit became the factory's definition |
 
 A row of `GET /api/improve` has one field more than `ofs ui` reads: `evidence`,
 `{ signals, tasks }`, how many events and how many different tasks the proposal's changes name. It
@@ -80,10 +125,12 @@ be true); proposals of other kinds than a change to the factory's files (the loc
 code of a repository); a scorer's verdict on each failed task, whether a scorer is validated, and
 the mark of thin evidence; a task that carries out a proposal, and so its stage and the link to
 it; the costs of judging and of improvement tasks over thirty days. From the boards of a
-proposal: approving in the page, with or without a PIN (the page only reads, and says so where
-the board has a lock); the request for a task that an approval would start; the comparison on
-past tasks, applying a change and what was applied; a request to the product and a note about the
-machine. What the page shows in their place is said above. Removed with this page's earlier form:
+proposal: a PIN that unlocks the answer (the control room has none: who may act is decided by
+who started its server, and the locked answer gives the reason and the command); a proposal to
+the code of a repository, with its task in flight, and a note about the local machine with
+**Mark done** (the runtime has the one kind, a change to the factory's files, so no state of
+the page has a place for them: they need a kind in the proposal's record, and for the first a
+task the proposal starts). What the page shows in place of the rest is said above. Removed with this page's earlier form:
 the Patterns card with a row that opened to a pattern's counts and the members of a roll-up (the
 patterns are the meters beside the page now), the Settings card (the thresholds are in the rule
 over the meters), and a proposal opened in place (`?proposal=`, `?pattern=`).

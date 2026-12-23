@@ -47,7 +47,7 @@ export async function proposalDiff(
 }
 
 /** One line of a hunk: as it was and is (`same`), taken away, or put in; with its line numbers. */
-export interface DiffLine {
+interface DiffLine {
   kind: "same" | "removed" | "added";
   /** Its number in the file before; absent for a line that was put in. */
   before?: number;
@@ -56,13 +56,13 @@ export interface DiffLine {
   text: string;
 }
 
-export interface DiffHunk {
+interface DiffHunk {
   /** The line that begins it: `@@ -49,5 +49,9 @@ ## When you implement`. */
   header: string;
   lines: DiffLine[];
 }
 
-export interface DiffFile {
+interface DiffFile {
   /** The file's name after the change; before it, for one that was removed. */
   name: string;
   /** Its name before, when the change renamed it. */
@@ -91,6 +91,62 @@ function nameIn(line: string): string | undefined {
   return name.replace(/^[ab]\//, "");
 }
 
+/** What a line between a file's first line and its first hunk says became of the file. */
+function readHead(file: DiffFile, line: string): void {
+  if (line.startsWith("new file mode")) file.change = "added";
+  else if (line.startsWith("deleted file mode")) file.change = "removed";
+  else if (line.startsWith("Binary files ")) file.binary = true;
+  else if (line.startsWith("--- ") && nameIn(line) === undefined)
+    file.change = "added";
+  else if (line.startsWith("+++ ") && nameIn(line) === undefined)
+    file.change = "removed";
+}
+
+/** The file a `diff --git` line begins. */
+function fileOf(from: string, to: string): DiffFile {
+  const file: DiffFile = {
+    name: to,
+    change: "changed",
+    added: 0,
+    removed: 0,
+    binary: false,
+    hunks: [],
+  };
+  if (from !== to) {
+    file.from = from;
+    file.change = "renamed";
+  }
+  return file;
+}
+
+/** Where a hunk is: the number of its next line before and after the change. */
+interface At {
+  before: number;
+  after: number;
+}
+
+/**
+ * A line of a hunk, counted on its file, and where the next one is. Nothing for
+ * `\ No newline at end of file` and for the empty line after the last: no line of a file.
+ */
+function lineOf(file: DiffFile, line: string, at: At): DiffLine | undefined {
+  const text = line.slice(1);
+  if (line.startsWith("+")) {
+    file.added += 1;
+    at.after += 1;
+    return { kind: "added", after: at.after - 1, text };
+  }
+  if (line.startsWith("-")) {
+    file.removed += 1;
+    at.before += 1;
+    return { kind: "removed", before: at.before - 1, text };
+  }
+  if (!line.startsWith(" ")) return undefined;
+  at.before += 1;
+  at.after += 1;
+  return { kind: "same", before: at.before - 1, after: at.after - 1, text };
+}
+
 /**
  * A unified diff as its files, hunks and lines, as git writes one (`diff --git`). At most
  * `maxLines` lines of hunks are kept in all; the counts of each file are of the whole diff.
@@ -99,74 +155,37 @@ export function parseDiff(text: string, maxLines = 4000): ParsedDiff {
   const files: DiffFile[] = [];
   let file: DiffFile | undefined;
   let hunk: DiffHunk | undefined;
-  let before = 0;
-  let after = 0;
+  const at: At = { before: 0, after: 0 };
   let kept = 0;
   let cut = false;
-  const keep = (line: DiffLine) => {
-    if (kept >= maxLines) {
-      cut = true;
-      return;
-    }
-    kept += 1;
-    hunk?.lines.push(line);
-  };
   for (const line of text.split("\n")) {
     const started = FILE.exec(line);
     if (started) {
-      const [, from = "", to = ""] = started;
-      file = {
-        name: to,
-        change: "changed",
-        added: 0,
-        removed: 0,
-        binary: false,
-        hunks: [],
-      };
-      if (from !== to) {
-        file.from = from;
-        file.change = "renamed";
-      }
+      file = fileOf(started[1] ?? "", started[2] ?? "");
       files.push(file);
       hunk = undefined;
       continue;
     }
     if (file === undefined) continue;
-    const at = HUNK.exec(line);
-    if (at) {
-      before = Number(at[1]);
-      after = Number(at[2]);
+    const begun = HUNK.exec(line);
+    if (begun) {
+      at.before = Number(begun[1]);
+      at.after = Number(begun[2]);
       hunk = { header: line, lines: [] };
       if (kept < maxLines) file.hunks.push(hunk);
       else cut = true;
       continue;
     }
     if (hunk === undefined) {
-      // The lines between the file's first line and its first hunk say what became of it.
-      if (line.startsWith("new file mode")) file.change = "added";
-      else if (line.startsWith("deleted file mode")) file.change = "removed";
-      else if (line.startsWith("Binary files ")) file.binary = true;
-      else if (line.startsWith("--- ")) {
-        if (nameIn(line) === undefined) file.change = "added";
-      } else if (line.startsWith("+++ ")) {
-        if (nameIn(line) === undefined) file.change = "removed";
-      }
+      readHead(file, line);
       continue;
     }
-    if (line.startsWith("+")) {
-      file.added += 1;
-      keep({ kind: "added", after, text: line.slice(1) });
-      after += 1;
-    } else if (line.startsWith("-")) {
-      file.removed += 1;
-      keep({ kind: "removed", before, text: line.slice(1) });
-      before += 1;
-    } else if (line.startsWith(" ")) {
-      keep({ kind: "same", before, after, text: line.slice(1) });
-      before += 1;
-      after += 1;
-    }
-    // `\ No newline at end of file`, and the empty line after the last: no line of a file.
+    const read = lineOf(file, line, at);
+    if (read === undefined) continue;
+    if (kept < maxLines) {
+      kept += 1;
+      hunk.lines.push(read);
+    } else cut = true;
   }
   return { files, cut };
 }

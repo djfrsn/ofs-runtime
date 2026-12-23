@@ -27,7 +27,7 @@ import type {
 } from "./improve-detail-types.js";
 
 /** The most signals of one proposal that are sent; a roll-up can hold hundreds. */
-export const MAX_SIGNALS = 100;
+const MAX_SIGNALS = 100;
 /** The most lines of a change that are sent. */
 const MAX_LINES = 2000;
 

@@ -6,7 +6,7 @@
  */
 
 /** One line of a change: as it was and is, taken away, or put in. Text, never markup. */
-export interface ImproveLineView {
+interface ImproveLineView {
   kind: "same" | "removed" | "added";
   /** Its number in the file before the change; absent for a line that was put in. */
   before?: number;
@@ -15,13 +15,13 @@ export interface ImproveLineView {
   text: string;
 }
 
-export interface ImproveHunkView {
+interface ImproveHunkView {
   /** The line git begins a hunk with: `@@ -49,5 +49,9 @@ ## When you implement`. */
   header: string;
   lines: ImproveLineView[];
 }
 
-export interface ImproveFileChangeView {
+interface ImproveFileChangeView {
   /** The file's name in its repository (or in the factory's folder, for a patch). */
   name: string;
   /** Its name before, when the change renamed it. */
