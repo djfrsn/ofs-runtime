@@ -15,8 +15,8 @@
   --ofs-pad-activate: 12px 16px;
   --ofs-text-activate: 500 0.84375rem / 1.2593 var(--ofs-font-sans);
   --ofs-text-activate-under: 400 0.78125rem / 1.2 var(--ofs-font-sans);
-  --ofs-size-file-head: 48px;
-  --ofs-text-file-head: 500 0.78125rem / 1.28 var(--ofs-font-mono);
+  --ofs-size-file-preview-head: 48px;
+  --ofs-text-file-preview-head: 500 0.78125rem / 1.28 var(--ofs-font-mono);
   --ofs-size-fields-repeat: 200px;
   --ofs-size-fields-at: 120px;
   --ofs-size-form-stage: 280px;

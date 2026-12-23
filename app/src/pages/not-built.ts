@@ -17,6 +17,7 @@ export const NOT_BUILT = {
   inbox: present("Inbox"),
   tasks: present("Tasks"),
   blueprint: present("Map"),
+  workers: present("Map, under Workers"),
   automations: {
     next: "The poll triggers of a factory are listed in your terminal.",
     command: "ofs triggers",
@@ -25,6 +26,10 @@ export const NOT_BUILT = {
   benchmarks: present("Measure"),
   scorers: present("Measure"),
   improvement: present("Improve"),
+  definition: {
+    next: "The definition of a factory is in its files.",
+    command: undefined,
+  },
   settings: {
     next: "The settings of a factory are in its files.",
     command: undefined,

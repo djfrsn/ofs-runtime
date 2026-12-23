@@ -132,7 +132,7 @@
 }
 
 .ofs-off-control[data-mono] {
-  font: var(--ofs-text-file-head);
+  font: var(--ofs-text-file-preview-head);
 }
 
 .ofs-off-control > span {
@@ -256,7 +256,7 @@
 
 .ofs-file-preview-head {
   display: flex;
-  min-height: var(--ofs-size-file-head);
+  min-height: var(--ofs-size-file-preview-head);
   box-sizing: border-box;
   align-items: center;
   padding: var(--ofs-space-2) var(--ofs-space-4);
@@ -269,7 +269,7 @@
   overflow: hidden;
   min-width: 0;
   flex: 1;
-  font: var(--ofs-text-file-head);
+  font: var(--ofs-text-file-preview-head);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

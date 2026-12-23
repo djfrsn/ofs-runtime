@@ -1,0 +1,78 @@
+# Workers
+
+A page of the new control room ([`ui.md`](../ui.md#the-new-control-room---next)), in
+[`app/src/pages/workers/`](../../app/src/pages/workers).
+
+The workers of one factory at `/<factory>/workers`, and one worker at
+`/<factory>/workers/<worker id>`, built to the owner's boards. Both only read. They ask what the
+Blueprint asks, the factory's map (`GET /api/factory/<id>`), and with it the numbers of thirty days
+split by worker (`GET /api/numbers?factory=&range=30d&split=worker`) and the factory's tasks
+(`GET /api/tasks?factory=`). A worker's file comes from the file route
+([Factory definition](definition.md#the-file-route)). No read was added to a store, and none is
+made per task.
+
+## The list
+
+Under the title and what workers are, **New worker** is off. Then how many workers there are and
+how many extend a shared one, and that definitions are read-only here. The table has a row for
+each worker of the map, in the map's order:
+
+- **Worker**: a tile, the name as the link to its page, its description under it, and the mark
+  **Custom** on a worker of this factory that extends a shared one.
+- **Model** and **Harness** (the adapter), as the factory's files name them.
+- **Stages**: the stages of the blueprint it is the worker of, each in the stage's own colour and
+  icon and each a link to that stage on the Blueprint; two are shown and the rest counted. A
+  worker that drives the task says "Whole task"; one on no stage says so.
+- **Tasks (30d)** and **Cost / task**: the count and the median cost of the tasks whose last stage
+  turn ran on it, from the numbers. A worker no task ran on has a dash.
+- **Quality**: off. Nothing records a quality per worker.
+
+Under the table two cards tell a stage of the Blueprint from a worker, as on the board.
+
+A factory without a worker says so; one whose files do not load says that, and that Factory
+definition has what is wrong with them.
+
+## One worker
+
+The head has the way back, the name, the description, and what is so of it: what it extends, the
+name of its file in the factory's folder, and whether the factory's files are valid as far as
+this file goes ("Valid", "1 warning", "2 errors": the findings of the map that name this file).
+**Copy path** copies the file's name in the factory's folder, which is no path of a machine.
+**Open in editor** is off: the page runs in a browser and starts no program.
+
+Three views, named in the address (`?tab=definition`, `?tab=tasks`):
+
+- **Overview**. *Configuration*: model and reasoning level, harness, what it extends, the session
+  of the stages it staffs, and its role, with a note when the role is not mapped on this machine.
+  **Runner** is off: the map does not say which runner a worker's turns ran on. *Tools and
+  permissions*: the rules that allow and those that refuse, which are the factory's policy and
+  the same for every worker; the card says so, since the runtime has no permissions per worker.
+  *Shared instructions*: the body of the worker's file, drawn as Markdown with every safeguard
+  the task page's Markdown has (text nodes only, links not followed). *Staffed on*: its stages,
+  each a link to the Blueprint. *Scorer results*: the median cost per task from the numbers;
+  **Quality**, **Defects** and **View scorers** are off. *Recent tasks*: up to six tasks that
+  stand at one of its stages, newest change first, each a link to the task.
+- **Definition**: the file as it is written, with line numbers, as on the Factory definition page.
+  A shared worker has no file in this factory, and the tab is off and says that.
+- **Tasks**: up to fifty of the same tasks as a table: the task, its stage, cost and when its
+  state last changed. **Attempts** is off: the list of tasks does not carry them.
+
+"Tasks of a worker" are the tasks whose stage is one this worker staffs. The list of tasks names
+a task's stage and not the worker of each of its turns, and reading that per task would be a
+store read per row.
+
+A worker the factory does not have, a file that is not listed or cannot be shown, a worker on no
+stage, long names and a narrow window each have a state on the workbench
+(`/workbench/shell?state=workers/<state>`).
+
+## What it brought to the kit
+
+[`worker-parts`](../../app/src/kit/worker-parts.tsx) (sections `worker-parts` and `worker-head`
+of the workbench): the plain table of the boards with its facts line, a worker's name cell, the
+chips of stages, the two cards that explain, the head of a worker with its pills, the two columns
+of cards, rows of configuration, lines of rules, the rows of stages and of tasks, the figures, and
+the link at the end of a card. [`file-view`](../../app/src/kit/file-view.tsx) is described with
+[Factory definition](definition.md#what-it-brought-to-the-kit).
+
+Where the boards and the kit differ, the kit's part is used as it is: the page's title and lead
+(`PageHead`), a card's title bar (`Section`), buttons, tabs and the marks of a task's state.

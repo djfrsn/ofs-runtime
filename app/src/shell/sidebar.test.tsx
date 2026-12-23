@@ -78,14 +78,14 @@ test("a factory's pages are drawn in the design's order, each with its count; on
     ["New task", `${shop}/new-task`],
     ["Tasks2 tasks wait for you", `${shop}/tasks`],
     ["Blueprint", `${shop}/blueprint`],
-    ["Workers", "true"],
+    ["Workers", `${shop}/workers`],
     ["Automations", `${shop}/automations`],
     ["Scorers", `${shop}/scorers`],
     ["Self-improvement1 proposal to answer", `${shop}/improvement`],
     ["Benchmarks", `${shop}/benchmarks`],
     ["Metrics", `${shop}/metrics`],
     ["Quality from the plugin example.qa", `${shop}/views/example.qa/quality`],
-    ["Factory definition", "true"],
+    ["Factory definition", `${shop}/definition`],
     ["Factory settings", `${shop}/settings`],
   ]);
   expect(item(/Quality/).getAttribute("aria-current")).toBe("page");
@@ -103,20 +103,18 @@ test("a factory's pages are drawn in the design's order, each with its count; on
   );
 });
 
+// Every page of a factory is built; the search is what the sidebar still draws off.
 test("what is not built says so, and takes the reader nowhere", async () => {
   const opened = await open("live");
   const before = at(opened);
-  const off = pages().getByRole("button", { name: "Workers" });
+  const off = screen.getByRole("button", { name: "Search" });
+  expect(off.getAttribute("aria-disabled")).toBe("true");
   fireEvent.click(off);
   fireEvent.focus(off);
   await pass();
   expect(screen.getByRole("tooltip").textContent).toBe("Not built yet");
   expect(at(opened)).toBe(before);
-  expect(
-    screen
-      .getByRole("button", { name: "Search" })
-      .getAttribute("aria-disabled"),
-  ).toBe("true");
+  expect(pages().queryAllByRole("button")).toEqual([]);
 });
 
 test("a count over 99 is 99+", async () => {
