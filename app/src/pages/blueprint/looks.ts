@@ -48,7 +48,7 @@ export const ICON_OF = {
 } as const satisfies Record<StageIcon, IconName>;
 
 const NEUTRAL: Look = { icon: "stage", hue: "neutral" };
-const GATE: Look = { icon: "gate", hue: "neutral" };
+const GATE: Look = { icon: "gate", hue: "gate" };
 
 /** The design's stages by name; a hue tells kinds of stage apart and says nothing by itself. */
 const BY_NAME: readonly (readonly [RegExp, Look])[] = [
@@ -80,7 +80,7 @@ function hueOf(tint: StageTint | undefined): Hue | undefined {
 }
 
 function usualOf(stage: StageData): Look {
-  if (stage.kind === "scope") return NEUTRAL;
+  if (stage.kind === "scope") return { icon: "blueprint", hue: "neutral" };
   if (stage.review !== undefined) return { icon: "review", hue: "triage" };
   const name = stage.name.toLowerCase();
   return BY_NAME.find(([word]) => word.test(name))?.[1] ?? NEUTRAL;
@@ -92,13 +92,16 @@ export const lookOfStage = (stage: StageData | undefined): Look =>
 export const lookOfGate = (gate: Chosen | undefined): Look =>
   chosenOver(GATE, gate ?? {});
 
-export function lookOf(node: DrawnNode, blueprint: BlueprintData): Look {
+export function lookOf(
+  node: Pick<DrawnNode, "kind" | "stage" | "gate">,
+  blueprint: BlueprintData,
+): Look {
   const stage = blueprint.stages.find((s) => s.name === node.stage);
   switch (node.kind) {
     case "start":
       return { icon: "start", hue: "neutral" };
     case "end":
-      return { icon: "end", hue: "neutral" };
+      return { icon: "end", hue: "ok" };
     case "gate":
       return lookOfGate(stage?.gates.find((g) => g.name === node.gate));
     default:

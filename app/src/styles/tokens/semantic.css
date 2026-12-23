@@ -60,6 +60,10 @@
   /* The line over the last line of a card. */
   --ofs-line-quiet: light-dark(var(--ofs-grey-40), var(--ofs-night-70));
   --ofs-line-strong: light-dark(var(--ofs-grey-960), var(--ofs-night-930));
+  /* A transition in the blueprint: darker than a box's line, so that the way reads first. */
+  --ofs-line-wire: light-dark(var(--ofs-grey-300), var(--ofs-night-500));
+  /* The dashed line of a human gate in the blueprint. */
+  --ofs-line-gate: light-dark(var(--ofs-yellow-500), var(--ofs-yellow-400));
 
   /* What a person can act on, the focus ring and the selection. */
   --ofs-accent: light-dark(var(--ofs-blue-600), var(--ofs-blue-400));

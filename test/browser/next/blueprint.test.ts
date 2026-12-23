@@ -25,12 +25,12 @@ const { on, factory } = servedShell();
 /** Written out here and not read from the app, so a state that is lost there is missed here. */
 const STATES: [state: string, words: RegExp][] = [
   ["overview", /7 stages · 11 transitions/],
-  ["stage", /Do the work of triage\./],
+  ["stage", /Stage in work · worker task-worker/],
   ["scope", /Nested stages\s*5/],
   ["gate", /The scope is not clear from the request\./],
   ["transition", /Transition priority/i],
   ["end", /A task that arrives here is complete\./],
-  ["chosen-icons", /Do the work of research\./],
+  ["chosen-icons", /Stage · worker /],
   ["unknown-icon", /Problems\s*1/],
   ["three-stages", /3 stages · 4 transitions/],
   ["twenty-stages", /20 stages/],
@@ -38,7 +38,7 @@ const STATES: [state: string, words: RegExp][] = [
   ["no-tasks", /7 stages/],
   ["fields-absent", /7 stages/],
   ["problems", /Problems\s*1/],
-  ["invalid-files", /The factory's files do not validate/],
+  ["invalid-files", /This blueprint can't be drawn/],
   ["cannot-be-read", /The blueprint of this factory cannot be read\./],
   ["cannot-run", /To fix on this machine\s*3/],
   ["long-stage", /implementation-of-the-change/],
@@ -122,7 +122,7 @@ describe("every state of the Blueprint", () => {
 });
 
 describe("the design's sizes, in a window 1332 by 836", () => {
-  it("the canvas fills the page area, the panel is 439 wide beside it, a box is 264 by 34", async () => {
+  it("the canvas fills the page area, the panel is 439 wide beside it, the blueprint's start is 264 by 52 and a stage 232 by 36", async () => {
     await on("/workbench/shell?state=blueprint/overview", async (page) => {
       await opened(page);
       const main = await boxOf(page, "main");
@@ -142,7 +142,12 @@ describe("the design's sizes, in a window 1332 by 836", () => {
       expect(panel.y - canvas.y).toBe(12);
       expect(836 - (panel.y + panel.height)).toBe(12);
       expect(canvas.x + canvas.width).toBe(panel.x);
-      expect([node.width, node.height]).toEqual([264, 34]);
+      expect([node.width, node.height]).toEqual([264, 52]);
+      const stage = await boxOf(
+        page,
+        '[data-id="stage:research"] .kit-diagram-box',
+      );
+      expect([stage.width, stage.height]).toEqual([232, 36]);
       expect(main.width).toBe(1332 - sidebar.width);
       // The design's blueprint is no wider than the canvas beside the panel.
       expect(
@@ -222,7 +227,7 @@ describe("choosing", () => {
     });
   });
 
-  it("Tab goes from a stage into the scope under it, not past it to the end", async () => {
+  it("Tab goes from a stage into the scope under it, to its start, not past it to the end", async () => {
     await on("/workbench/shell?state=blueprint/overview", async (page) => {
       await opened(page);
       await page.locator('[data-id="stage:research"]').focus();
@@ -231,7 +236,7 @@ describe("choosing", () => {
         await page.evaluate<string | null>(
           "document.activeElement.getAttribute('data-id')",
         ),
-      ).toBe("stage:triage");
+      ).toBe("start:work");
     });
   });
 
@@ -269,7 +274,7 @@ describe("choosing", () => {
     await on("/workbench/shell?state=blueprint/overview", async (page) => {
       await opened(page);
       const was = page.url();
-      for (const name of ["Map", "Tour", "Code", "Permissions"]) {
+      for (const name of ["Map", "Code", "Permissions"]) {
         const off = page.getByLabel(`${name}: not built yet`);
         await off.focus();
         await page
@@ -398,7 +403,7 @@ describe("over the fixture home", () => {
           );
         expect(await counts()).toBe("");
         held.resolve();
-        await expect.poll(counts).toMatch(/visit/);
+        await expect.poll(counts).toMatch(/task/);
         await settled(page);
         expect(await all()).toEqual(was);
         await page.screenshot({

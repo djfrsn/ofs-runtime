@@ -4,8 +4,13 @@
  * task runs under (the runtime's copy of it) and the task's log: with this choice the runtime
  * itself follows an edge from the gate's stage to a stage the task has already been in.
  */
-import { GATE_CHOICE_EVENTS, lastGateChoices } from "./edge-gate.js";
+import {
+  declaredRework,
+  GATE_CHOICE_EVENTS,
+  lastGateChoices,
+} from "./edge-gate.js";
 import { decidedTarget } from "./edge-output.js";
+import { overCriteriaLimit } from "./criteria.js";
 import { factoryCopy } from "./factory-copy.js";
 import { factoryState } from "./factory-digest.js";
 import { BlueprintIndex } from "./graph.js";
@@ -43,14 +48,55 @@ function visited(store: Store, taskId: string, target: string | undefined) {
   );
 }
 
-/** Whether `choice` at the gate leads back to a stage the task has already been in. */
+/**
+ * Whether `choice` at the gate sends the task back to work: its edge, which the runtime follows
+ * itself, leads to a stage the task has been in, or the gate declares the answer as a rework.
+ */
 function sendsBack(
   store: Store,
   gate: GateRecord,
   graph: BlueprintIndex,
   choice: string,
 ): boolean {
-  return visited(store, gate.taskId, targetOf(store, gate, graph, choice));
+  const target = targetOf(store, gate, graph, choice);
+  if (target === undefined || target === "end") return false;
+  return (
+    declaredRework(graph.stage(gate.stage), gate.gate, choice) ||
+    visited(store, gate.taskId, target)
+  );
+}
+
+/**
+ * Why new criteria cannot be taken in a task with a proof plan: the stage that makes the plan is
+ * not one the gate's edge can enter, so the old plan's proofs would run against criteria they
+ * were not made for. Undefined for a task without a plan and when that stage can be entered:
+ * the task then goes through it first (`stageToPlanAgain` in `src/proof/hooks.ts`).
+ */
+function planOutOfReach(
+  store: Store,
+  gate: GateRecord,
+  graph: BlueprintIndex,
+  refused: string,
+): string | undefined {
+  const plan = store.eventsOf(gate.taskId, ["proof.plan.recorded"]).at(-1);
+  if (plan?.stage === undefined) return undefined;
+  if (graph.siblingsOf(gate.stage).includes(plan.stage)) return undefined;
+  return `${refused}: the task has a proof plan from stage ${plan.stage}, and no edge of stage ${gate.stage} can enter that stage (it is in another scope), so no plan could be made for the new criteria before the old plan's proofs run again. Answer without new criteria, or cancel the task and start one with them`;
+}
+
+/**
+ * Why an answer may not leave the task with `count` criteria: the factory the task runs under
+ * allows fewer (`x-ofs.request.maxCriteria`). Undefined otherwise.
+ */
+export function criteriaLimitRefusal(
+  store: Store,
+  taskId: string,
+  count: number,
+): string | undefined {
+  const { digest } = factoryState(store, taskId);
+  const ext =
+    digest === undefined ? undefined : factoryCopy(store, digest)?.ext;
+  return ext === undefined ? undefined : overCriteriaLimit(ext, count);
 }
 
 /** Why an answer with `choice` at this open gate may not carry criteria; undefined when it may. */
@@ -69,7 +115,8 @@ export function reworkCriteriaRefusal(
     return `${refused}: the runtime holds no copy of the factory this task runs under, so it cannot tell which answer sends the task back to work`;
   const target =
     choice === undefined ? undefined : targetOf(store, gate, graph, choice);
-  if (visited(store, gate.taskId, target)) return undefined;
+  if (choice !== undefined && sendsBack(store, gate, graph, choice))
+    return planOutOfReach(store, gate, graph, refused);
   const back = (gate.answers ?? []).filter((answer) =>
     sendsBack(store, gate, graph, answer),
   );
@@ -82,7 +129,7 @@ export function reworkCriteriaRefusal(
   // of its own is not read as "this gate has no answer that leads back".
   const unvisited = target !== undefined && target !== "end";
   const where = unvisited
-    ? ` (it leads to stage ${target}, which the task has not been in yet, and only a stage it has been in counts as back)`
+    ? ` (it leads to stage ${target}, which the task has not been in yet, and only a stage it has been in counts as back, unless the factory declares the answer in the gate's x-ofs.rework)`
     : "";
   const none = unvisited
     ? "no declared answer of this gate does yet"

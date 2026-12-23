@@ -150,3 +150,12 @@
 .kit-tabs[data-look="segments"] + .kit-tab-panel {
   padding: var(--ofs-space-3) 0 0;
 }
+
+/* How many a view holds, after its name. */
+.kit-tab-count {
+  margin-inline-start: var(--ofs-space-2);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-micro);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  font-weight: var(--ofs-text-label-weight);
+}

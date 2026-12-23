@@ -38,6 +38,8 @@ export const COLOUR_TOKENS = [
   "line-row",
   "line-quiet",
   "line-strong",
+  "line-wire",
+  "line-gate",
   "accent",
   "accent-ring",
   "accent-wash",

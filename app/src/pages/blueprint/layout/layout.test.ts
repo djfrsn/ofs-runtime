@@ -9,7 +9,7 @@ import {
   TWENTY,
 } from "./blueprints.ts";
 import { problemsOf } from "./check.ts";
-import { METRICS } from "./geometry.ts";
+import { gateWidth, METRICS } from "./geometry.ts";
 import { gateId, layoutBlueprint, stageId, transitionId } from "./layout.ts";
 
 const CASES = [
@@ -49,19 +49,29 @@ test("stages in a line stand in one column, top down, at the design's size", () 
     "check",
     "End",
   ]);
-  expect(new Set(nodes.map((n) => n.x)).size).toBe(1);
-  expect(nodes.every((n) => n.w === 264 && n.h === 34)).toBe(true);
+  // One column: every box has the same middle.
+  expect(new Set(nodes.map((n) => n.x + n.w / 2)).size).toBe(1);
+  // The blueprint's own Start has a second line; a stage is 232 by 36; the End is narrower.
+  expect(nodes.map((n) => [n.w, n.h])).toEqual([
+    [264, 52],
+    [232, 36],
+    [232, 36],
+    [232, 36],
+    [168, 36],
+  ]);
   const tops = nodes.map((n) => n.y);
   expect(tops).toEqual(tops.toSorted((a, b) => a - b));
-  expect(new Set(tops.slice(1).map((y, i) => y - (tops[i] ?? 0)))).toEqual(
-    new Set([METRICS.nodeH + METRICS.rowSpace]),
-  );
+  const gaps = nodes.slice(1).map((n, i) => {
+    const above = nodes[i];
+    return above === undefined ? 0 : n.y - above.y - above.h;
+  });
+  expect(new Set(gaps)).toEqual(new Set([METRICS.rowSpace]));
   expect(width).toBe(264 + 2 * METRICS.around);
   // Each transition is one straight line down.
   expect(edges.every((e) => e.points.length === 2 && !e.back)).toBe(true);
 });
 
-test("a scope is a card around its stages, and a gate a box after its stage", () => {
+test("a scope is a card around its stages, and a gate a pill after its stage", () => {
   const { nodes, edges } = layoutBlueprint(NESTED);
   const by = (id: string) => {
     const node = nodes.find((n) => n.id === id);
@@ -70,7 +80,7 @@ test("a scope is a card around its stages, and a gate a box after its stage", ()
   };
   const work = by(stageId("work"));
   expect(work.kind).toBe("scope");
-  expect(nodes.filter((n) => n.scope === "work" && !n.port)).toHaveLength(6);
+  expect(nodes.filter((n) => n.scope === "work")).toHaveLength(8);
   // The card is drawn before what it holds.
   expect(nodes.indexOf(work)).toBeLessThan(
     nodes.indexOf(by(stageId("triage"))),
@@ -81,11 +91,18 @@ test("a scope is a card around its stages, and a gate a box after its stage", ()
   // The stage's transition leaves from its gate.
   const onward = edges.find((e) => e.id === transitionId("work", "triage", 0));
   expect(onward).toMatchObject({ from: gate.id, to: stageId("spec") });
-  // In a nested scope the start and the end are places on the card's edge.
+  // A gate is lower than a stage, and as wide as its name asks.
+  expect(gate).toMatchObject({ h: 28, w: gateWidth("scoping") });
+  expect(gateWidth("ship")).toBe(168);
+  expect(gateWidth("spec-review")).toBe(213);
+  // In a nested scope the start and the end are boxes, narrower than a stage, at the middle of
+  // the card; its name has room above the start, and who orchestrates it under the end.
   const entry = by("start:work");
-  expect(entry).toMatchObject({ port: true, w: 0, y: work.y });
-  expect(entry.x).toBe(work.x + work.w / 2);
-  expect(by("end:work").y).toBe(work.y + work.h);
+  expect(entry).toMatchObject({ port: false, w: 168, h: 36 });
+  expect(entry.x + entry.w / 2).toBe(work.x + work.w / 2);
+  expect(entry.y - work.y).toBe(METRICS.portRise);
+  const exit = by("end:work");
+  expect(work.y + work.h - (exit.y + exit.h)).toBe(METRICS.scopeFoot);
 });
 
 test("a loop runs at the right of its scope, and a skip at the left", () => {

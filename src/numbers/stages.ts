@@ -25,12 +25,17 @@ interface StageEntry {
 export interface StageFacts {
   /** Entries into each stage, over every task of the factory. */
   entries: Record<string, number>;
+  /**
+   * Tasks that entered each stage: an entry counts once for a task, at its first visit (the
+   * executor numbers a task's visits of a stage from 1 on every `stage.started`).
+   */
+  tasks: Record<string, number>;
   /** The most recent entries into each stage, newest first, at most `RECENT_ENTRIES`. */
   recent: Record<string, StageEntry[]>;
 }
 
 export function emptyStageFacts(): StageFacts {
-  return { entries: {}, recent: {} };
+  return { entries: {}, tasks: {}, recent: {} };
 }
 
 /**
@@ -55,6 +60,7 @@ export function foldStageEntry(
     visit: numberOf(fieldsOf(event.payload)["visit"]) ?? 1,
     at: event.time,
   };
+  if (entry.visit === 1) facts.tasks[stage] = (facts.tasks[stage] ?? 0) + 1;
   const recent = (facts.recent[stage] ??= []);
   recent.unshift(entry);
   if (recent.length > keep) recent.length = keep;

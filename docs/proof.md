@@ -196,15 +196,34 @@ A `failed` criterion fails the stage attempt the way a failing check does: the r
 last output go back to the agent, and it is asked again within `maxAttempts`; then the task fails.
 `unproven` and `needs_human` do not fail the stage.
 
-**When an answer at a gate replaced the task's criteria after the plan was approved**
-(`ofs answer --criteria`, [`cli.md`](cli.md)), the plan is not changed by it: its proofs still
-run and a failing one still fails the attempt, because what is proven is what a person approved
-and changing it takes a new plan. The plan's criteria are then the earlier ones. The evidence
-stage's prompt says so above the plan, with the gate, the answerer and the time of the change,
-and names the list under "Acceptance criteria" as the one in force and the one a review judges.
-The message of a failed proof is as it always is and names the plan's ids. A proof that cannot pass while the
-criteria in force hold stops the task at this stage until a new plan is recorded: send the task
-back to the plan stage with the new criteria, not past it.
+**When an answer at a gate changes the task's criteria** (`ofs answer --criteria` or its single
+flags, [`cli.md`](cli.md)) and the task has a proof plan, the task goes through its plan stage
+again before any proof runs:
+
+- The edge the answer chose is followed, but the runtime enters the stage that recorded the
+  plan in place of the stage the edge names. `edge.chosen` holds both (`to`, and `insteadOf`
+  for the stage the edge names), and `ofs log` says so. From the plan stage the task goes on
+  by that stage's own edges, which is how it reached the implementing stage the first time.
+- The plan stage is told that the criteria were changed (gate, answerer, time), that the last
+  plan no longer stands, and to plan for the list under "Acceptance criteria" with its ids. Its
+  new plan voids the earlier approval, so the plan gate opens again and a person approves the
+  new plan before the evidence stage may start.
+- It is an entry of the plan stage like any other: it counts towards that stage's `maxVisits`,
+  and at the limit the task fails or the `visit-limit` gate opens
+  ([`execution.md`](execution.md#the-gate-at-a-visit-limit)). The stage the edge names is not
+  entered by that edge and gets no visit from it.
+- Nothing is routed when the edge leads to the plan stage anyway.
+
+The plan stage must be one the gate's edge can enter: a stage of the same scope as the gate's
+stage. Where it is not (the gate is inside a scope and the plan was made outside it), the answer
+with new criteria is **refused**, with nothing logged, and the message names the plan stage:
+the old plan's proofs are never run against criteria they were not made for, and never skipped.
+Answer without new criteria, or cancel the task and start one with them.
+
+A task whose log already holds changed criteria after its plan (written by a version before
+this rule) is routed the same way at its next answered gate. Until then its evidence stage is
+told, above the plan, that the plan was approved before the criteria were changed, that its
+proofs still run and still reject, and that the list in force is what a review judges.
 
 Evidence requires a git worktree. An evidence stage in a task without one fails the task.
 

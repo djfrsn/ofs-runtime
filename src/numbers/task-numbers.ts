@@ -64,6 +64,18 @@ export interface TaskNumbers {
   };
   /** Edges that followed a gate answer back to a stage already visited. */
   kickbacks: number;
+  /**
+   * Acceptance criteria: how many the request gave, how many are in force, how many answers at
+   * a gate changed them, and how many single criteria those answers added, removed and changed.
+   */
+  criteria: {
+    given: number;
+    inForce: number;
+    changingAnswers: number;
+    added: number;
+    removed: number;
+    changed: number;
+  };
   retries: number;
   cancels: number;
   /**
@@ -97,6 +109,14 @@ export function emptyTaskNumbers(taskId: string): TaskNumbers {
     visits: {},
     gateAnswers: { total: 0, person: 0, nonInteractive: 0, requested: 0 },
     kickbacks: 0,
+    criteria: {
+      given: 0,
+      inForce: 0,
+      changingAnswers: 0,
+      added: 0,
+      removed: 0,
+      changed: 0,
+    },
     retries: 0,
     cancels: 0,
     resolved: false,
@@ -193,14 +213,40 @@ function foldGateAnswer(t: TaskNumbers, payload: PayloadFields): void {
   const gateId = text(payload["gateId"]);
   if (gateId !== undefined && t.gateModes[gateId] === "requested")
     t.gateAnswers.requested += 1;
+  foldCriteriaChange(t, payload);
+}
+
+/** The length of a payload field that is a list; undefined for any other value. */
+function listOf(value: unknown): unknown[] | undefined {
+  return Array.isArray(value) ? value : undefined;
+}
+
+/**
+ * An answer that carries criteria changed them. Its `criteriaOps` say what it did to single
+ * criteria; an answer without them (a log written before they existed) replaced the whole list.
+ */
+function foldCriteriaChange(t: TaskNumbers, payload: PayloadFields): void {
+  const criteria = listOf(payload["criteria"]);
+  if (criteria === undefined) return;
+  const counts = t.criteria;
+  const ops = listOf(payload["criteriaOps"])?.map((op) => fieldsOf(op)["op"]);
+  counts.changingAnswers += 1;
+  counts.added += ops?.filter((op) => op === "add").length ?? criteria.length;
+  counts.removed +=
+    ops?.filter((op) => op === "remove").length ?? counts.inForce;
+  counts.changed += ops?.filter((op) => op === "change").length ?? 0;
+  counts.inForce = criteria.length;
 }
 
 /** The fold of each event type the numbers read; any other type changes nothing. */
 const FOLDS = new Map<string, Fold>([
   [
     "task.created",
-    (t, event) => {
+    (t, event, payload) => {
       t.createdAt = event.time;
+      const given = listOf(payload["criteria"])?.length ?? 0;
+      t.criteria.given = given;
+      t.criteria.inForce = given;
       setStatus(t, "queued", event.time);
     },
   ],
