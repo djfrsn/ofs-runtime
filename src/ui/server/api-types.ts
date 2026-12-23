@@ -63,6 +63,14 @@ export interface GateNoteView {
   actor?: ActorView;
 }
 
+/**
+ * How a task was started: by a poll trigger (docs/execution.md), with its automation and the key of
+ * the item, or by hand, which is a person's or an agent's `ofs run` or `start_task`.
+ */
+export type TaskStartView =
+  | { kind: "manual" }
+  | { kind: "trigger"; automation: string; key: string };
+
 export interface GateView {
   factory: FactoryRefView;
   id: string;
@@ -71,6 +79,8 @@ export interface GateView {
   ticket?: string;
   /** The friendly name of the gate's task (`ofs run --name`); absent when it carries none. */
   name?: string;
+  /** How the gate's task was started; absent where the reader did not look it up. */
+  startedBy?: TaskStartView;
   /** First line of the task's request. */
   taskTitle: string;
   stage: string;
@@ -98,6 +108,29 @@ export interface FailedTaskView {
   failureReason?: string;
   /** When the task entered `failed`. */
   since?: string;
+  /** The stage the task last started, which is where it failed; absent when it started none. */
+  stage?: string;
+  /** How the task was started; absent when its log does not say that it was created. */
+  startedBy?: TaskStartView;
+}
+
+/** An unfinished task that waits for a person, and for more than the answer to an open gate. */
+export interface HeldTaskView {
+  factory: FactoryRefView;
+  id: string;
+  ticket?: string;
+  name?: string;
+  title: string;
+  /** What holds it, as `TaskHoldView` names it. */
+  kind: string;
+  /** What happened and what a person runs. */
+  message: string;
+  /** When the event that holds it was written. */
+  since?: string;
+  /** The stage the task last started; absent when it started none. */
+  stage?: string;
+  /** How the task was started; absent when its log does not say that it was created. */
+  startedBy?: TaskStartView;
 }
 
 export interface FactoryCardView {
@@ -107,6 +140,17 @@ export interface FactoryCardView {
   counts: Record<TaskStatus, number>;
   openGates: number;
   cost: { today: CostView; week: CostView };
+  /** Tasks that completed in the last 7 calendar days, today included, and are still completed. */
+  completedWeek?: number;
+  /**
+   * What stops this machine from running the factory: 0 when nothing does. Absent when that is not
+   * known, as while the factory's files do not validate.
+   */
+  thingsToFix?: number;
+  /** Errors in the factory's own files: 0 when they validate. Absent when they cannot be read. */
+  fileErrors?: number;
+  /** When the task that was created last was created; absent when the factory has no task. */
+  lastTaskAt?: string;
   /** Registered, but no task was ever created in it (it has no state store yet). */
   fresh?: boolean;
 }
@@ -132,6 +176,8 @@ export interface OverviewResponse {
   gates: GateView[];
   /** Failed tasks of every factory, most recent failure first. */
   failed: FailedTaskView[];
+  /** Held tasks of every factory, the latest first. A gate that is among `gates` is not repeated. */
+  held?: HeldTaskView[];
   factories: FactoryCardView[];
   /** Registered factories whose state cannot be read (none yet, a newer schema, ...). */
   problems: FactoryProblemView[];
@@ -1303,4 +1349,53 @@ interface ThemeEntry {
 export interface ThemesResponse {
   themes: ThemeEntry[];
   default: ThemeChoiceId;
+}
+
+/** A task that changed lately, as the frame of the new control room lists it. */
+export interface RecentTaskView {
+  factory: FactoryRefView;
+  id: string;
+  /** The ticket key of the task; absent when it carries none. */
+  ticket?: string;
+  /** The friendly name of the task (`ofs run --name`); absent when it carries none. */
+  name?: string;
+  /** First line of the request. */
+  title: string;
+  status: TaskStatus;
+  /** When the task's record last changed. */
+  changedAt: string;
+}
+
+/** `GET /api/frame`: what the frame of the new control room shows of this machine. */
+export interface FrameResponse {
+  now: string;
+  /** The version of the runtime that serves the page. */
+  version: string;
+  /**
+   * The person of this machine, as their events name them: `OFS_ACTOR`, else `actor.name` of the
+   * machine config, else the operating system's user name (docs/events.md).
+   */
+  actor: { name: string };
+  /** The tasks of every factory that changed last, newest first; four at most. */
+  recent: RecentTaskView[];
+}
+
+/** One registered factory, as its group in the sidebar needs it. */
+export interface FrameFactoryView {
+  id: string;
+  /**
+   * The branch the factory's files are read from: the one its `source` names, else the one
+   * checked out in its folder. Absent outside a git repository and on a detached HEAD.
+   */
+  branch?: string;
+  /** How many of the factory map's diagnostics are errors. */
+  errors: number;
+  /** `readiness.canRun` of the factory map. */
+  canRun: boolean;
+}
+
+/** `GET /api/frame/factories`: every registered factory, readable or not, in the registry's order. */
+export interface FrameFactoriesResponse {
+  now: string;
+  factories: FrameFactoryView[];
 }

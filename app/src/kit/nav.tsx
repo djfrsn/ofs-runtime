@@ -1,19 +1,24 @@
 /**
  * A row of a sidebar: an icon, its words and what stands at its end. A link where it leads
- * somewhere, a button where it does something. In a sidebar that is collapsed to a rail only the icon
- * has room, and the words are a tooltip.
+ * somewhere, a button where it does something, and a row that is off where what it would lead to is
+ * not built. In a sidebar that is collapsed to a rail only the icon has room, and the words are a
+ * tooltip.
  */
-import type { ComponentPropsWithRef, ReactNode } from "react";
+import {
+  type ComponentPropsWithRef,
+  isValidElement,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import { Icon, type IconName } from "./icon.tsx";
 import "./nav.css";
 import { Tooltip } from "./tooltip.tsx";
 
 interface NavFace {
-  readonly icon: IconName;
+  /** An icon of the kit, or a mark of the caller's own in its place. */
+  readonly icon: IconName | ReactElement;
   readonly label: string;
-  /** A second, quieter line. */
-  readonly detail?: string | undefined;
-  /** At the end of the row: a count, a key, an icon. */
+  /** At the end of the row: a count, a note, a mark. */
   readonly end?: ReactNode;
   /** The sidebar is collapsed. */
   readonly rail?: boolean;
@@ -22,20 +27,17 @@ interface NavFace {
 }
 
 function Face(props: NavFace & { readonly marked?: boolean }) {
-  const { icon, label, detail, end, marked = false } = props;
+  const { icon, label, end, rail = false, marked = false } = props;
   return (
     <>
       <span className="kit-nav-icon">
-        <Icon name={icon} />
+        {isValidElement(icon) ? icon : <Icon name={icon} fine />}
         {marked && <span className="kit-nav-mark" />}
       </span>
-      <span className="kit-nav-words">
-        <span className="kit-nav-label">{label}</span>
-        {detail !== undefined && (
-          <span className="kit-nav-label kit-nav-detail">{detail}</span>
-        )}
-      </span>
-      {end !== undefined && <span className="kit-nav-end">{end}</span>}
+      <span className={rail ? "kit-spoken" : "kit-nav-label"}>{label}</span>
+      {!rail && end !== undefined && end !== false && (
+        <span className="kit-nav-end">{end}</span>
+      )}
     </>
   );
 }
@@ -48,8 +50,7 @@ const row = ({ label, rail = false }: NavFace) => ({
 });
 
 interface NavLinkProps extends NavFace {
-  /** Without an address there is nowhere to go yet: the row is drawn, and is off. */
-  readonly href: string | undefined;
+  readonly href: string;
   /** This is where the reader is. */
   readonly current?: boolean;
   /** Something waits there. The rail marks the icon, since it has no room for the count. */
@@ -57,18 +58,11 @@ interface NavLinkProps extends NavFace {
 }
 
 export function NavLink(props: NavLinkProps) {
-  const { icon, label, detail, end, rail = false, tip = label } = props;
-  const { href, current = false, waiting = false } = props;
-  const face = { icon, label, detail, end, rail };
+  const { href, current = false, waiting = false, ...face } = props;
+  const { label, rail = false, tip = label } = face;
   return (
     <Tooltip text={tip} side="right" disabled={!rail}>
-      <a
-        {...(href === undefined
-          ? { role: "link", "aria-disabled": true }
-          : { href })}
-        {...row(face)}
-        aria-current={current ? "page" : undefined}
-      >
+      <a href={href} {...row(face)} aria-current={current ? "page" : undefined}>
         <Face {...face} marked={rail && waiting} />
       </a>
     </Tooltip>
@@ -79,19 +73,28 @@ type NavButtonProps = NavFace &
   Omit<ComponentPropsWithRef<"button">, "className" | "children" | "title">;
 
 export function NavButton(props: NavButtonProps) {
-  const {
-    icon,
-    label,
-    detail,
-    end,
-    rail = false,
-    tip = label,
-    ...rest
-  } = props;
-  const face = { icon, label, detail, end, rail };
+  const { icon, label, end, rail = false, ...rest } = props;
+  const { tip = label, ...given } = rest;
+  const face = { icon, label, end, rail };
   return (
     <Tooltip text={tip} side="right" disabled={!rail}>
-      <button type="button" {...rest} {...row(face)}>
+      <button type="button" {...given} {...row(face)}>
+        <Face {...face} />
+      </button>
+    </Tooltip>
+  );
+}
+
+/**
+ * A row for what is not built: it is drawn where it will be, off. It is no link and does nothing;
+ * it takes the focus only so that `why` can be read, by a pointer and by the keyboard.
+ */
+export function NavOff(props: NavFace & { readonly why: string }) {
+  const { why, ...face } = props;
+  const { title: _, ...given } = row(face);
+  return (
+    <Tooltip text={why} side={face.rail === true ? "right" : "top"}>
+      <button type="button" {...given} aria-disabled="true">
         <Face {...face} />
       </button>
     </Tooltip>

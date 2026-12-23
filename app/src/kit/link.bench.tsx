@@ -15,6 +15,15 @@ export const LINK_STATES: readonly BenchState[] = [
   { name: "Focus", force: "focus", draw: both },
   { name: "Pressed", force: "pressed", draw: both },
   {
+    name: "Small",
+    draw: () => (
+      <>
+        <Link small text="Metrics" to={TASKS} />{" "}
+        <Link small text="Pull request 12" to={ELSEWHERE} />
+      </>
+    ),
+  },
+  {
     name: "Not followed",
     draw: () => (
       <Link

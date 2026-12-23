@@ -38,20 +38,24 @@ Every name begins with `--ofs-`. The roles:
 
 | Group | Roles |
 | --- | --- |
-| Surfaces | `surface-window`, `-card`, `-sidebar`, `-canvas`, `-node`, `-hover`, `-active`, `-muted`, `-ink` (the one black element of a view), `-wizard-blue`, `-wizard-yellow`, `-wizard-lavender`; `tooltip`; `backdrop` behind a dialog, drawn at `backdrop-opacity` |
-| Text | `ink-900`, `-800`, `-700`, `-500`, `-400`; `ink-inverse` on dark fills. `ink-300` and `ink-disabled` are for lines and disabled marks, not text |
-| Lines | `line-hairline`, `-node`, `-edge`, `-group`, `-row`; `line-strong` is the dark rule |
+| Surfaces | `surface-window`, `-card`, `-sidebar`, `-canvas`, `-node`, `-hover`, `-row` (a row of a list under the pointer, lighter than a control there), `-active`, `-muted`, `-ink` (the one black element of a view), `-wizard-blue`, `-wizard-yellow`, `-wizard-lavender`, `-avatar` (the tile of a person); `tooltip`; `backdrop` behind a dialog, drawn at `backdrop-opacity` |
+| Text | `ink-900`, `-800`, `-700`, `-500`, `-400`; `ink-quiet`, for what is said in passing and what a sidebar says at rest, on every surface but a pressed one, where `ink-400` takes its place; `ink-inverse` on dark fills. `ink-chevron` (the chevron of a sidebar's groups, the icon of a hint), `ink-300` and `ink-disabled` are for lines and marks, not text |
+| Lines | `line-hairline`, `-node`, `-edge`, `-group`, `-row`, `-quiet` (over the last line of a card, fainter than any other and never the only thing that parts two groups); `line-strong` is the dark rule |
 | Accent | `accent` (what a person can act on, and the focus ring), `accent-ring` (a selected node), `accent-wash`, `accent-bubble` |
 | Tour | `tour-bg`, `-head`, `-body`, `-button` |
-| States | `status-ok`, `-fail`, `-run`, `-warn` (needs a person), `-merge`; `status-ok-bg`, `-fail-bg`, `-warn-bg`; `status-ok-ink` and `-warn-ink` for text on them, and for a mark where the state's own colour is too light |
+| States | `status-ok`, `-fail`, `-run`, `-warn` (needs a person), `-merge`, `-held`, `-fix` (something of this machine to put right); `status-ok-bg`, `-fail-bg`, `-warn-bg`, `-held-bg`, `-fix-bg`; `status-ok-ink`, `-warn-ink` and `-fail-ink` for text on them, and for a mark where the state's own colour is too light; `status-ok-ring`, the faint ring around the mark of something alive; for the mark at the start of a row, `status-fail-mark` (the cross) and `status-held-tile`, `-held-line` and `-held-ink` (the tile, its edge and the lock on it) |
+| Banners | `banner-fix-bg` and `-ink`, and `banner-fail-bg`, `-ink` and `-link`: the fill of a `Banner`, its words, and the link at the end of one that says something is wrong. Its icon is `mark-blocked` or `mark-error` |
+| Counts | `count-line` (the edge of the hollow square of what is queued) and `count-held`: the squares of `StateCounts` that have no colour of their own elsewhere; what is blocked and what failed have `mark-blocked` and `mark-error`. Beside a label, never alone |
+| Tiles and marks | `tile-teal`, `-sand`, `-plum`, `-slate`, `-blue`, `-rose`, each with a `-wash`: the figure and the ground of a factory's icon, and the icon and the fill of a `Tile` before a thing's name. Decorative: a hue tells one thing from the next and says nothing by itself. `mark-blocked` (a factory this machine cannot run, tasks that are blocked) and `mark-error` (errors in its files, a task that failed), for the marks of the sidebar, the icon of a `Banner` and the squares of `StateCounts` |
 | Stage hues | `stage-triage`, `-spec`, `-implement`, `-security`, each with a `-wash`; `stage-neutral`. Decorative, never the only carrier of meaning |
 | Charts | `chart-purple`, `-green`, `-blue`, `-orange`, `-pink`, with shape as the second channel; `heat-1` to `heat-5`, with a number in each cell |
 | Code | `code-line-number`, `-key`, `-value`, `-string`, `-highlight` |
-| Type | `font-sans` for sentences, `font-mono` for identifiers. Styles, as `text-<style>` with its `-size`, `-line`, `-weight` and `-tracking`: `display`, `page-title`, `section-title`, `kpi-value`, `card-title`, `nav`, `body`, `secondary`, `label`, `micro`, `overline`, `mono-title`, `mono-id`, `mono-code`, `mono-micro` |
+| Type | `font-sans` for sentences, `font-mono` for identifiers. Styles, as `text-<style>` with its `-size`, `-line`, `-weight` and `-tracking`: `display`, `page-title`, `section-title`, `kpi-value`, `group-title` (over the cards of one kind), `card-title`, `box-title` (over the rows of a card), `nav`, `nav-label`, `nav-group` (with `-weight-open` and `-weight-plain`), `nav-branch`, `nav-note`, `nav-count`, `nav-name`, `body`, `lead` (under a title), `secondary`, `note` (said in passing), `label`, `micro`, `overline`, `mono-title`, `mono-id`, `mono-code`, `mono-note`, `mono-micro` |
 | Numbers | `numeric-in-place`, for numbers that change in place: figures of one width |
+| Lines of text | `line-single`, the font's own height, for a label of one line; `line-sentence`, for a sentence in a card that may wrap |
 | Space | `space-1`, `-2`, `-3`, `-4`, `-6`, `-8`: steps of 4 pixels |
-| Shape | `radius-sm`, `-md`, `-lg`, `-xl`, `-pill`; `shadow-float`, `-composer`, `-toast`, `-tour`; `backdrop-opacity` |
-| Sizes | `size-topbar`, `-sidebar`, `-rail` (the sidebar when it is collapsed), `-nav-row`, `-button`, `-icon-button`, `-node`, `-inspector`; of every component: `size-hit` (the least a person can press), `-icon`, `-icon-line`, `-dot` (the mark of a state); of the layout and the data: `size-row`, `-column-small`, `-medium`, `-large`, `-pane-small`, `-medium`, `-large`, `-list`, `-progress`, `-sparkline`, `-chart` and its parts; `chart-dash-1` to `-5`; `chart-tile-opacity`; of the controls: `size-button-dense`, `-switch`, `-check`, `-pill`, `-count`, `-tab` (the widest a tab may be), `-textarea`, `-popup`, `-toast`, `-dialog`; `pad-tooltip`, `pad-section` |
+| Shape | `radius-3xs` (the square before a count), `-2xs` (a pip), `-xs` (the mark at the start of a row), `-sm`, `-md`, `-lg`, `-xl`, `-pill`; `shadow-float`, `-composer`, `-toast`, `-tour`, `-ring` (around the mark of something alive); `backdrop-opacity` |
+| Sizes | `size-topbar`, `-sidebar`, `-rail` (the sidebar when it is collapsed), `-nav-row`, `-button`, `-icon-button`, `-node`, `-inspector`; of every component: `size-hit` (the least a person can press), `-icon`, `-icon-line`, `-icon-line-bold` and `-icon-line-fine` (the lines of small icons drawn as the design draws them, and of a sidebar's), `-dot` (the mark of a state), `-mark` (the same at the start of a row), `-mark-place` (the place it has there), `-mark-square` and `-mark-glyph` (the square of what waits on a person, and the lock of a held one), `-tile`, `-chip`, `-pip` and `-pip-gap`, `-ring`, `-fact-gap`, `-wide-gap` and `-mono-gap` (between facts with no dot, and around the dot between two identifiers), `-count-gap`, `-dot-small` (the live dot of a note), `-hint-icon` and `-hint-gap`, `-nudge` (a banner stands this much further from the name over it), `-banner-icon`, `-row-stage` (the stage's chip in a row), `-disclosure-gap`, `-row-pill-type` (the state's words in a row of `LinkList`, a little smaller than a pill elsewhere); of the layout and the data: `size-row`, `-wait` (a row of `LinkList`), `-wait-reach` (how far its fill reaches past it), `-column-small`, `-medium`, `-large`, `-pane-small`, `-medium`, `-large`, `-list`, `-progress`, `-sparkline`, `-chart` and its parts; `chart-dash-1` to `-5`; `chart-tile-opacity`; of the controls: `size-button-dense`, `-button-small`, `-button-large`, `-switch`, `-check`, `-pill`, `-count`, `-tab` (the widest a tab may be), `-textarea`, `-popup`, `-toast`, `-dialog`; `pad-tooltip`, `pad-chip`, `pad-row-pill`, `pad-section`, `pad-box` and `pad-line` (a card of a page of cards, and one of a line or two), `pad-page`; of the frame: `size-nav-head`, `-nav-recent`, `-nav-dot`, `-nav-dot-ring`, `-avatar`, `-icon-small`, `-icon-micro`, `-icon-source`, `-runner-pill`, `opacity-ring`, `radius-source`, `radius-mark`, `size-mark-line`, `size-tile-line`, and its paddings `pad-nav-row`, `-nav-gap`, `-nav-rows`, `-nav-small`, `-nav-indent`, `-nav-branch`, `-nav-recent`, `-nav-pill`, `-nav-count`, `-nav-count-gap`, `-nav-foot`, `pad-topbar`, `-runner-pill`, `-runner-gap`, `-version` |
 | Edges | `border-width`, `border-selected` (a chosen card), `border-tab` (under the active tab), `border-mark` (the ring that marks a run); `focus-ring`, `focus-offset` |
 | Motion | `duration-hover`, `-popup`, `-panel`, `-view`, `-pulse`; `ease`, `ease-pulse`; `animation-pulse` |
 
@@ -96,9 +100,14 @@ every state it has.
 What holds for all of them:
 
 - **A state has one mark and always its word.** The mark differs by shape as well as by colour: ok is
-  a dot, fail a square, run a ring, warn a triangle, merge a diamond, and a thin ring stands for no
-  state. `StatusPill`, `Toast`, `ErrorNotice`, and a state in a cell or a line all use it. Only the
-  mark of a run that is live pulses.
+  a dot, fail a square, run a ring, warn a triangle, merge a diamond, held two bars, and a thin ring
+  stands for no state. `StatusPill`, `Toast`, `ErrorNotice`, and a state in a cell or a line all use
+  it. Only the mark of a run that is live pulses. In `StateCounts` the marks are small squares that
+  differ by colour alone, because each stands right before its label.
+- **At the start of a row the mark has one place**, and the three states that wait for a person have
+  a larger form there: warn a filled square, held a lock on a tile, fail a cross. The state's pill in
+  that row then has its word alone (`bare`), so the mark is drawn once. The mark of something alive,
+  as a runner, has a faint ring (`ring`).
 - **Loading has one look**: the pulsing mark of a run beside the words that say what loads. It is the
   same in `Loading`, a button at work, a statistic, a chart, a table and a timeline.
 - **Loading holds the size.** `Loading` is as large as what it is given as `sizedBy`; `Table`,
@@ -118,17 +127,22 @@ They take plain data, and each stands on the window or on a card.
 
 | Component | What it is for | When not to use it |
 | --- | --- | --- |
-| `Stack` | Parts one below the other, with a gap of a step: none, small, medium, large | For the lines of one text, which are one `Text` |
-| `Row` | Short parts side by side, which go to a next line when they do not fit. An `Item` in it has a size: small, medium, large, or fill | To line things up under each other: that is a `Grid` or a `Table` |
+| `Stack` | Parts one below the other, with a gap of a step: none, small, snug, medium, large | For the lines of one text, which are one `Text` |
+| `Row` | Short parts side by side, which go to a next line when they do not fit. An `Item` in it has a size: small, medium, large, or fill. With `apart` the last stands at the end | To line things up under each other: that is a `Grid` or a `Table` |
 | `Grid` | Cards and statistics on equal columns; an `Item` spans one or more, and never more than there are. Cards in one row have one height | For rows of values with a heading: that is a `Table` |
 | `Split` | A list beside the detail of one of its entries. The first pane has a size, the second fills | For two parts that do not depend on each other, or inside another `Split` |
 | `Heading` | The name of what follows. The level is its place in the outline, the look its type style; without words nothing is drawn | To make words in a sentence large or bold |
-| `Text` | A sentence, or an identifier as `code`, as it was written | For Markdown an agent wrote, for a state, or for a label with its value. For a command to run: `Command`, which copies it |
+| `Text` | A sentence, or an identifier as `code`, as it was written. With `figures` the digits of a sentence are of one width, for a number that changes in place. It is quieter as a `lead` under a title and as a `note`. A `Hint` is a short note after a small info icon, with more in its title | For Markdown an agent wrote, for a state, or for a label with its value. For a command to run: `Command`, which copies it |
 | `KeyValue` | A few facts about one thing, each a label and a typed value | For the same facts of many things: a `Table`. For the one number that matters: a `Stat` |
 | `Progress` | How much of a known amount is done: a bar, or a segment for each of up to 24 steps. Without a total it says that the total is not known | For something that only runs: that is a state with its word. For a share that is not on its way to be complete |
-| `Link` | A place in the control room, or an `http` or `https` address, which opens in a new tab. Any other address is drawn as text and not followed | For something that changes anything: that is a button |
+| `Link` | A place in the control room, or an `http` or `https` address, which opens in a new tab. Any other address is drawn as text and not followed. `small` in a line of small text | For something that changes anything: that is a button |
 | `Stat` | One number a reader looks for first, with its unit, its change with the word up, down or unchanged, and the tasks behind it | For more than a handful in a view, or for a number that needs its history: a `Chart` |
 | `Table` | Many things with the same typed facts. It sorts by a column's header, pages, and a row may be a link. A column is at least as wide as its header, which is never cut. Long text in a cell is cut, and a button shows all of it: it wraps in its cell, and the columns get narrower before the table scrolls sideways | For one thing (`KeyValue`), or for what happened in order (`Timeline`) |
+| `LinkList` | Things that wait, each row a link: the mark of its state, its name alone, its state in words, where it stands (`place`), how it began (`start`, a `Chip`), what it belongs to, and how long ago, with the full time as the title. After the link stands the button that will act on it, which is not built yet. A long name is cut; its title is `title`, all it is known by, or the name. A long list scrolls in place. `narrow` puts what stands beside the name under it. With none it is one line of text | For things that are sorted, compared or paged: a `Table` |
+| `StateCounts` | How many of a thing are in each state, zeros too, so that the counts of several things line up. They stand in a line, which wraps when they do not fit, or in two `columns` in a narrow place. A count nobody can say is "not available", and one of a state that is `notBuilt` is a dash, switched off, with the tooltip "Not built yet". Each count has a small square in its state's colour, hollow for no state, and a hairline parts two counts | For a figure a view is about: that is a `Stat` |
+| `Facts` | Short facts side by side, with a mid dot between two, or with `between` a gap (`gap`, or `wide`) and no dot; they wrap when they do not fit. A `Fact` has a label, a value that is set stronger, a `unit` after the value, and a mark when it is a state, with a ring when it is `alive`; `SlotsFact` has a pip for each of up to eight slots, filled with the accent when in use and an empty outline when free, beside the words that say how many | For facts under each other: `KeyValue` |
+| `Banner` | What stops the thing a card is of, with the way to where it is put right. `fix` for something of this machine, `fail` for something that is wrong. One that leads on as a whole ends with an arrow in a place a hand can press, and is higher for it; one with a link at its end is as high as its line | For news (`Toast`), or for a fault of the control room (`ErrorNotice`) |
+| `Disclosure` | A row that opens in place to say more, for what few readers need, in a dashed outline, with a note at its end | For what a person must know, or for a choice |
 | `Timeline` | What happened, oldest first, each row with its time and its state's word; a row from a plugin names it. A long list scrolls in place, and a row that arrives is added at the end | For things that are compared or sorted: a `Table` |
 | `Chart` | How numbers relate: bars, stacked bars, a line over time, a distribution. It always has a sentence and a table with the same numbers. At most five series are drawn; the table has all of them | For one or two numbers (`Stat`), or where the exact value matters more than the course (`Table`) |
 | `ChoiceFilter`, `RangeFilter` | What a reader narrows the tables and charts of the same view by: one of a few options, or two bounds. The view holds the value | For a setting that is kept, or for something that reaches beyond the view |
@@ -150,7 +164,9 @@ Rules they share:
 
 | Component | What it is for | When not to use it |
 | --- | --- | --- |
-| `Button` | Something a person does. `primary` is the one main action of a view or a dialog, `secondary` any other, `ghost` one that should stay quiet beside them. `dense` in a bar. Give `loading` (false, then true) when its work takes time: its width holds and a second click is refused. With `aria-pressed` it stays on until the next press | To go to another page: that is a link. Two primaries side by side |
+| `Button` | Something a person does. `primary` is the one main action of a view or a dialog, `secondary` any other, `ghost` one that should stay quiet beside them, `link` one in a line of text on the window or a card. `dense` in a bar, `small` in a card or a row, `large` beside the title of a page. Give `loading` (false, then true) when its work takes time: its width holds and a second click is refused. With `aria-pressed` it stays on until the next press | To go to another page: that is a link. Two primaries side by side |
+| `ButtonLink` | The way from a card to a page, with the look of a button | In a sentence or a line of text: `Link` |
+| `NotBuiltYet` | A button of the design for what the control room cannot do yet, at its place. It is off, takes the focus, and its tooltip says "Not built yet" | Where there is a command to copy: a `Button` that opens a `Popover` with it |
 | `IconButton` | An action whose icon everybody knows, where a label has no room. Its `label` is its name | When the icon needs explaining: use a `Button` with the word |
 | `TextField`, `TextArea` | Text a person types: one line, or several. The hint says what to type, the error what is wrong and how to put it right | For one of a few known values: `RadioGroup` or `Select` |
 | `Select` | One of many known values, where the list is too long to show | For two to five values, which `RadioGroup` shows at once; for on and off, which is a `Switch` |
@@ -159,20 +175,22 @@ Rules they share:
 | `RadioGroup` | One of two to five values, all of them seen | For more values: `Select` |
 | `OptionCards` | One of a few choices that each need a sentence to be understood | When the labels say enough: `RadioGroup` |
 | `Tabs` | Views of one thing, one of them shown. `underline` for the parts of a page, `pill` for ways to look at the same data. The arrow keys move and show at once. A label is one line, cut when it is long, with the whole of it as its title; the row scrolls sideways | For steps in an order, for going to another page, or to set a value |
-| `StatusPill` | A state (ok, fail, run, warn, merge) with its word. `live` only while something is happening now | For a word that is no state: `Badge`. In a cell or a list of values, whose own type for a state draws the mark and the word without a box |
-| `Badge` | A short word about a thing, such as "Draft" | For a state, or for anything that can be clicked |
-| `CountPill` | How many, beside the name of what is counted. With `most` a higher number is written as `99+` | For a figure a view is about: that is a `Stat` |
+| `StatusPill` | A state (ok, fail, run, warn, merge, held) with its word. `live` only while something is happening now. `detail` is more of it, as its title. `bare` is the word without the mark, in a row that begins with it | For a word that is no state: `Badge`. In a cell or a list of values, whose own type for a state draws the mark and the word without a box |
+| `Badge` | A short word about a thing, such as "Draft"; `mono` for an identifier, such as the name of a stage | For a state, or for anything that can be clicked |
+| `CountPill` | How many, beside the name of what is counted. With `most` a higher number is written as `99+`. It holds the width of three digits, so that a count that grows moves nothing; beside the heading of a `Section` it is as wide as its figure | For a figure a view is about: that is a `Stat` |
 | `SourcePill` | Where a thing came from: a plugin, a forge | For the state of that source |
-| `NavLink`, `NavButton` | A row of a sidebar: an icon, its words, and a count or a key at its end. The link leads to a page, the button does something. As a `rail` only the icon has room, and the words are a tooltip; a link with `waiting` then has a dot on its icon | Outside a sidebar: `Link` or `Button` |
+| `Chip` | How a thing came to be, as an identifier with square corners: by hand, or the name of an automation; `detail` is its title | For a state (`StatusPill`), or for a stage (`Badge` with `mono`) |
+| `Tile` | An icon on a tinted tile, before the name of one thing among several; `tintOf` chooses one of the six hues from the thing's id, as a factory's icon in the sidebar does, so it keeps its hue | To say anything: a tint is never the only way to tell two things apart, the name is |
+| `NavLink`, `NavButton`, `NavOff` | A row of a sidebar: an icon, its words, and at its end a count or a mark. The link leads to a page and marks where the reader is, the button does something, and `NavOff` is a row of what is not built: greyed, no link, with a tooltip that says why. As a `rail` only the icon has room, and the words are a tooltip; a link with `waiting` then has a dot on its icon. `Icon` draws the design's icons, at `size` `small` or `micro` and with the `fine` line of a sidebar | Outside a sidebar: `Link` or `Button` |
 | `Menu` | One of several things to be at, behind the button that says which it is now. Choosing one is done at once | In a form, or for a value that is sent later: `Select` |
 | `CommandList` | A list over the page, to go somewhere by typing a part of its name | For a choice that is a part of the page: `Select` or `Menu` |
 | `Tooltip` | A few words more about a control, on hover and on focus: over it, or beside it (`side="right"`) for one of a column | For anything a person must know: a finger cannot hover. For anything that can be clicked: `Popover` |
 | `Popover` | A little content or a few controls that belong to one button, with the page still in use | For a decision that must be made first: `Dialog` |
 | `Dialog` | A decision that has to be made before going on. It holds the focus, Escape closes it, and the focus returns to its button | For news (`Toast`), or for content a person compares with the page |
 | `Toast` | News of something that just happened, with the word of its state. It goes by itself. Five are shown at once: with more, the oldest are hidden until there is room. One with the `id` of another replaces it whole. It may have one link, to where the thing itself stays | For anything that needs an answer or must not be missed: that is a gate, or an `ErrorNotice` in its place |
-| `Card` | One thing among others like it | Around a whole page, or inside another card |
-| `Section` | A named part of a page, with a heading and at most one control for all of it | Without a name for it: `Card`, or only space |
-| `Divider` | Two groups in one box that space alone does not part | Between cards, or between the rows of a list |
+| `Card` | One thing among others like it; a `line` for a line or two over the full width | Around a whole page, or inside another card |
+| `Section` | A named part of a page, with a heading and what belongs to all of it at the end of the heading's line. On a page of cards it is a `list` over rows, or a `thing`, one of several, with a quieter line under its name and, `before` it, its tile; `foot` is one quiet line under all of it, or with `footLook="sentence"` a sentence that may wrap. A `group` is a heading over several cards, with no box of its own | Without a name for it: `Card`, or only space |
+| `Divider` | Two groups in one box that space alone does not part; `tight` between two lines, `quiet` over the last line of a card | Between cards, or between the rows of a list |
 | `Loading` | Data that is not here yet. It takes the content's own components as `sizedBy` and is exactly as large as they are | For an action that is under way: the `loading` of its button |
 | `Empty` | There is data and it holds nothing. It says why, and what fills it | For data that could not be read: `Unavailable` or `ErrorNotice` |
 | `Stale` | The last good data, still shown, under the time it was good | When there is no data from before: `Unavailable` |
@@ -214,40 +232,105 @@ Every page stands in one frame, [`app/src/shell/`](../../app/src/shell): a sideb
 bar, and the page area under it.
 
 - **Sizes**: the sidebar is `size-sidebar` wide, or `size-rail` when it is collapsed; the top bar is
-  `size-topbar` high; a row of the navigation is `size-nav-row` high. The sidebar is on
-  `surface-sidebar`, the top bar on `surface-window` with a hairline under it.
+  `size-topbar` high; a row of the navigation is `size-nav-row` high, and the head of a factory `size-nav-head`. The sidebar is on
+  `surface-sidebar`; the top bar and the page are on `surface-window`, with a hairline at their left
+  and one under the top bar.
+- **The sidebar** is the Dashboard and the buttons beside it, then what scrolls (the factories and
+  the recent tasks), then who is here, over a hairline. A row at rest is `ink-quiet`; where the
+  reader is, it is `ink-800` on `surface-active`. Nothing in the sidebar is blue.
+- **A factory is a group**: a head that opens and closes it (`aria-expanded`), and under it, when
+  it is open, the branch its files are read from and its pages, set in from its name with a rule at
+  their left. The groups are an accordion: the factory the reader is in is open, a click on another
+  head opens that one instead, and a click on the open head closes it. The icon of a factory is a
+  tile made from its id (three to six wedges, squares or bars around a dot or a ring, in one of six
+  hues on a wash of the same hue), which says nothing by itself; the dot at its corner is the
+  factory's state: `status-ok` when this machine can run it, `mark-blocked` when it cannot,
+  `mark-error` when its files have errors, `ink-disabled` when its state cannot be read. The same
+  is said in words at the end of the head, unless tasks wait there: then it says how many, on
+  `status-warn-bg`. An open group draws its rows at one size, whichever factory the reader is in:
+  a click on a row changes the fill of the row the reader is at and moves nothing. What can be
+  pressed has the pointer of a link; what is not built keeps the plain one.
+- **A count** at Tasks is of the tasks that wait for a person, with a square in `status-warn`, and
+  is not drawn at zero; the count at Self-improvement is plain, in a bordered pill.
+- **The marks of a task** in Recents are the design's: a square in `status-warn` for one that waits
+  for a person, a dot in `accent` for one that runs, a cross in `mark-error` for one that failed;
+  and, where the design draws none, a dot in `status-ok` for one that completed and in
+  `ink-disabled` for one that is queued or cancelled. Each has its word for who does not see it.
+- **What is not built yet is drawn where it will be**, as `NavOff`: it is in the order of the
+  keyboard, says "Not built yet", and leads nowhere. `docs/ui.md` lists what is drawn so.
 - **The page area scrolls by itself**, under a sidebar and a top bar that stay; in a low window the
-  navigation scrolls in the sidebar too. Only the width of the sidebar moves the page area: a count,
-  or other words of the runner or the badge, do not.
-- **Collapsed**, the sidebar shows the icons, each at the place it had, with its words as a tooltip.
-  An item whose count is above zero has a dot in `status-warn-ink` on the upper right of its icon. The dot
-  says only that something waits; how many is in the tooltip, and is read to who does not see it.
-  The browser remembers the choice. In a window under 1100 pixels wide the sidebar is collapsed until
-  it is opened there, which is not remembered.
-- **The top bar** says the factory and the page, whether a runner is alive and how many of its slots
-  are in use, and whether the page is live: "Live · updated just now", "Paused since 10:42 ·
-  retrying", or "Never connected · retrying". The badge is about the page's own stream, not the runner.
+  factories and the recent tasks scroll in the sidebar too. Only the width of the sidebar moves the
+  page area: a count, or other words in the top bar, do not.
+- **Collapsed**, the sidebar is a rail: the button that expands it, the Dashboard, and the icon of
+  every factory with its dot, each with its words as a tooltip. A factory with open gates has a dot
+  in `status-warn-ink` on the upper right of its icon. Its width goes from one to the other in
+  `duration-panel`, and what is in it is cut, never squeezed. The browser remembers the choice. In
+  a window under 1100 pixels wide the sidebar is collapsed until it is opened there, which is not
+  remembered.
+- **The top bar** says the factory and the page, or the page alone where the page is of no one
+  factory. At its right is a pill that says whether a runner is online, with a green dot in a ring
+  of the same green, or a grey dot; pressed, it says more and shows the command that starts one.
+  Then the runtime's version. While the page's own stream is not connected, words
+  before the pill say so ("Paused since 10:42 · retrying", "Never connected · retrying"), and the
+  pill and the version stay where they are; live, the bar says nothing of it.
 - **A gate that opens while the page is open** is one toast with the name of its task and a link to
   it; several that open together are one toast with their number and a link to the Inbox.
 - **It only reads.** Where a person would act, it shows the command (`ofs start`).
 
-**The navigation is one list**, `navigation()` in
-[`navigation.ts`](../../app/src/shell/navigation.ts). The sidebar and the search are both drawn from
-it. An item has an id, a label, an icon, an address and, where something waits there, a count, which
-is `99+` over 99. The counts are those of the factory in the address. A page of the runtime is a line
-of `OWN_PAGES`, its id in `PAGES` of `address.ts`, and an icon in the kit. A plugin's view that
-attaches to `page` is an item after them, by id, from `pluginPages` of the shell's services; nothing
-fills that list until there is a plugin host.
+**The pages of a factory are one list**, `navigation()` in
+[`navigation.ts`](../../app/src/shell/navigation.ts), in the order of the design. An item has an id,
+a label, an icon and, where something waits there, a count, which is `99+` over 99. An item without
+an address is not built yet. A page of the runtime is a line of `OWN_PAGES`, its id in `PAGES` of
+`address.ts`, a line of the list in `navigation.ts`, and an icon in the kit. A plugin's view that
+attaches to `page` is an item before Factory definition, by id, from `pluginPages` of the shell's
+services, with a mark that says which plugin it is from; nothing fills that list until there is a
+plugin host. What the sidebar says of each factory is put together in
+[`groups.ts`](../../app/src/shell/groups.ts).
 
-**The data of the frame and the pages** is read through one module,
-[`reads.ts`](../../app/src/data/reads.ts), which knows the addresses of the API it reads. Two things
-are asked for elsewhere: the live stream, opened in `main.tsx`, and the colours of a theme, read in
+**The data of the frame** is read through one module, [`reads.ts`](../../app/src/data/reads.ts),
+which knows the addresses of the API it reads; a page has its own reads, built on the same `Ask`. Two
+things are asked for elsewhere: the live stream, opened in `main.tsx`, and the colours of a theme, read in
 `theme/theme.ts`. A query names in `meta.follows` the changes that make it stale, each a factory and a
 kind. A message of the live stream marks `tasks`, `task:<id>`, `gates`, `proposals` or `polls`
 (`live.ts`), and a new connection or a factory that became readable marks everything (`stale.ts`). A
 query may also follow `plugin:<id>`, but no message names a plugin yet, so only what marks everything
 refreshes it. No event tells that a runner died or a proposal was made, so the runner is also asked
-for every 30 seconds and the proposals every minute.
+for every 30 seconds and the proposals every minute. The frame's own reads are `/api/frame` (the
+version, who is here, the tasks that changed last) and `/api/frame/factories` (the branch and the
+state of each factory). Both are asked for only once the overview has answered. The second loads
+every factory's files, so it is asked for again only when the stream connects or a factory becomes
+readable, and otherwise every five minutes.
+
+### Adding a page
+
+A page is one folder, `app/src/pages/<page id>/`, and one entry in each of three lists. The Dashboard
+([`dashboard/`](../../app/src/pages/dashboard)) is the example.
+
+The folder has:
+
+- **the component**, in a module that exports it as `Page`. It gets the factory of the address, and the
+  task and the event where the address names them; it takes the rest from `useServices()`. The frame
+  draws the title over it, and with the title what the module may export besides: `about`, a line under
+  it, and `Action`, what stands beside it. `LiveFact` of the frame says in a page whether it is live.
+- **its reads**, `reads.ts`: a schema with the fields it uses, and queries that take `Ask`, name in
+  `meta.follows` what makes them stale, and do not ask again by time. What the overview has is
+  selected from `overviewAnswer`, so the page and the frame ask once and show the same moment.
+- **its made-up answers**, for each state it can be in, and `<page id>.bench.ts`, which names the
+  states. A state of a deeper address, such as a task's, gives it in `at`.
+- **its tests.**
+
+The entries, each added at the end:
+
+| File | What the entry does |
+| --- | --- |
+| `app/src/pages/registry.ts` | The page is drawn at its address. Its code is loaded when it is first opened. A page without a line says that it is not built yet |
+| `app/src/pages/benches.ts` | The made-up server answers for it, and the workbench lists its states |
+| `test/browser/next/sections.ts` | The browser test of the workbench expects those states, written out by name |
+
+**What a page must not touch**: the frame (`app/src/shell/`), the shared reads (`app/src/data/`),
+another page's folder, and the lines of other pages. It uses the kit and writes no size and no colour
+of its own; what the kit lacks is added to the kit, with its state on the workbench. It sends no request
+but a GET. Its id, its label and its icon are already in the navigation.
 
 ## Behaviour
 
@@ -266,5 +349,6 @@ files of [`app/src/view/fixtures/`](../../app/src/view/fixtures), each whole and
 every state; it is built with the page, so a file put there shows after a build.
 `/workbench?section=shell` lists the states of the frame. Each is a page of its own,
 `/workbench/shell?state=<id>`, over a made-up server (`app/src/shell/seed.ts`) that the tests use too,
-with buttons that open gates and break the stream. A component's section is a file beside it,
+with buttons that open gates and break the stream. A page that is built has a section of its own
+(`?section=dashboard`), and its states are at `/workbench/shell?state=<page id>/<id>`. A component's section is a file beside it,
 `<component>.bench.tsx`, and one line in `app/src/workbench/sections.ts`.

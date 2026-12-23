@@ -8,6 +8,7 @@
   --ofs-grey-0: #ffffff;
   --ofs-grey-10: #fdfdfd;
   --ofs-grey-20: #f7f5f8;
+  --ofs-grey-25: #f7f6f8;
   --ofs-grey-30: #f6f6f8;
   --ofs-grey-40: #f2f0f1;
   --ofs-grey-50: #efedf0;
@@ -17,8 +18,9 @@
   --ofs-grey-110: #e2e1e1;
   --ofs-grey-120: #dedee0;
   --ofs-grey-150: #d7d5d8;
-  --ofs-grey-200: #c9c7ca;
+  --ofs-grey-200: #c9c7cb;
   --ofs-grey-400: #a1a1a3;
+  --ofs-grey-550: #817f81;
   --ofs-grey-600: #6a686b;
   --ofs-grey-620: #646265;
   --ofs-grey-700: #575857;
@@ -67,6 +69,8 @@
   --ofs-blue-500: #3b82f6;
   --ofs-blue-550: #4b70d4;
   --ofs-blue-600: #1c68f7;
+  --ofs-blue-610: #1b66f3;
+  --ofs-blue-640: #4f6fb8;
   --ofs-blue-650: #4468b8;
   --ofs-blue-800: #2a3f73;
   --ofs-blue-900: #1a2a4a;
@@ -77,10 +81,16 @@
   --ofs-blue-950: #0d1b4d;
   --ofs-blue-990: #04061c;
 
+  --ofs-slate-40: #f1f5f9;
+  --ofs-slate-50: #eef1f6;
   --ofs-slate-100: #d6dce6;
+  --ofs-slate-150: #cbd5e1;
   --ofs-slate-300: #a3b3d6;
+  --ofs-slate-400: #94a3b8;
   --ofs-slate-600: #5b6b8c;
+  --ofs-slate-650: #475569;
   --ofs-slate-800: #334155;
+  --ofs-slate-950: #1e2533;
 
   --ofs-violet-20: #f6f3fa;
   --ofs-violet-50: #f1eafd;
@@ -107,16 +117,27 @@
   --ofs-pink-550: #e0447c;
   --ofs-pink-950: #3a1a2b;
 
+  --ofs-red-40: #fef2f2;
   --ofs-red-50: #fdecec;
   --ofs-red-400: #f37171;
+  --ofs-red-420: #f05252;
+  --ofs-red-540: #d23b3b;
+  --ofs-red-550: #dc2626;
   --ofs-red-600: #c22f2f;
+  --ofs-red-650: #b42f2f;
+  --ofs-red-800: #991b1b;
   --ofs-red-950: #3a1919;
 
+  --ofs-orange-40: #fff1e6;
   --ofs-orange-50: #fdf0e4;
   --ofs-orange-400: #f79a52;
   --ofs-orange-420: #f29a4f;
   --ofs-orange-500: #f5822b;
   --ofs-orange-550: #e8842c;
+  --ofs-orange-430: #f0803c;
+  --ofs-orange-700: #c2410c;
+  --ofs-orange-750: #b45309;
+  --ofs-orange-900: #7c2d12;
   --ofs-orange-950: #3a2614;
 
   --ofs-yellow-40: #fdf5d8;
@@ -128,11 +149,13 @@
   --ofs-yellow-950: #2a2814;
 
   --ofs-green-50: #e9f7ee;
+  --ofs-green-100: #dcf1e4;
   --ofs-green-300: #5fd08a;
   --ofs-green-400: #3fbf6e;
   --ofs-green-550: #22a06b;
   --ofs-green-600: #16a34a;
   --ofs-green-700: #15803d;
+  --ofs-green-940: #21342a;
   --ofs-green-950: #14291c;
 
   --ofs-teal-300: #5fd0bf;
@@ -145,4 +168,30 @@
   --ofs-face-jetbrains-mono:
     "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, "SF Mono",
     SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* The tiles of factories: of each hue a ground and a figure, and the same for the dark scheme. */
+  --ofs-tile-teal-100: #e4f4f4;
+  --ofs-tile-teal-300: #8fcaca;
+  --ofs-tile-teal-600: #388a8a;
+  --ofs-tile-teal-900: #1f3a3a;
+  --ofs-tile-sand-100: #f4ede4;
+  --ofs-tile-sand-300: #cab08f;
+  --ofs-tile-sand-600: #8a6638;
+  --ofs-tile-sand-900: #3a2e1f;
+  --ofs-tile-plum-100: #efe4f4;
+  --ofs-tile-plum-300: #b98fca;
+  --ofs-tile-plum-600: #71388a;
+  --ofs-tile-plum-900: #331f3a;
+  --ofs-tile-slate-100: #ebebee;
+  --ofs-tile-slate-300: #b4b4c0;
+  --ofs-tile-slate-600: #4a4a55;
+  --ofs-tile-slate-900: #2a2a30;
+  --ofs-tile-blue-100: #e4e9f4;
+  --ofs-tile-blue-300: #8fa5ca;
+  --ofs-tile-blue-600: #38538a;
+  --ofs-tile-blue-900: #1f283a;
+  --ofs-tile-rose-100: #f4e4ec;
+  --ofs-tile-rose-300: #ca8fa9;
+  --ofs-tile-rose-600: #8a3860;
+  --ofs-tile-rose-900: #3a1f2b;
 }

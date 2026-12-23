@@ -9,6 +9,32 @@ export function numberText(value: number, unit?: string): string {
   return unit === "%" ? `${number}%` : `${number} ${unit}`;
 }
 
+const MONEY = new Intl.NumberFormat("en-US", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+/** `$1,204.50`: money, in dollars, always has its two decimals. */
+export const moneyText = (value: number) => `$${MONEY.format(value)}`;
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+/**
+ * How long before `now` a time was: `12m`, `3h`, `yesterday` for a day and less than two, `5d`; a
+ * text that is no time, as it was given.
+ */
+export function agoText(at: string, now: string): string {
+  const passed = Date.parse(now) - Date.parse(at);
+  if (Number.isNaN(passed)) return at;
+  if (passed < MINUTE) return "now";
+  if (passed < HOUR) return `${Math.floor(passed / MINUTE)}m`;
+  if (passed < DAY) return `${Math.floor(passed / HOUR)}h`;
+  if (passed < 2 * DAY) return "yesterday";
+  return `${numberText(Math.floor(passed / DAY))}d`;
+}
+
 const two = (part: number) => String(part).padStart(2, "0");
 
 /** `2026-12-22 14:05:09` where the reader is; a text that is no time, as it was given. */

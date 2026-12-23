@@ -1,29 +1,25 @@
-/** The top bar: where the reader is, whether the runner is alive, and whether the page is live. */
+/** The top bar: where the reader is, whether the runner is alive, and the runtime's version. */
 import type { LiveState } from "../data/live.ts";
 import type { OverviewData } from "../data/reads.ts";
-import { Button } from "../kit/button.tsx";
 import { Command } from "../kit/command.tsx";
 import { Popover } from "../kit/overlay.tsx";
-import { type State, StateMark } from "../kit/state-mark.tsx";
-import { Swap } from "../kit/swap.tsx";
+import { StateMark } from "../kit/state-mark.tsx";
 import { Text } from "../kit/text.tsx";
-import { pageAddress } from "./address.ts";
-import type { FactoryName } from "./sidebar.tsx";
 import "./top-bar.css";
 
 /** What the server last said of the runner. */
-type Runner = "loading" | "unavailable" | "alive" | "stopped";
+type Runner = "loading" | "unavailable" | "online" | "offline";
 
-const label = (state: State | "none", words: string) => (
-  <>
-    <StateMark state={state} />
-    {words}
-  </>
-);
+const WORDS = {
+  loading: "Runner loading",
+  unavailable: "Runner unavailable",
+  online: "Runner online",
+  offline: "Runner offline",
+} satisfies Record<Runner, string>;
 
 function runnerOf(data: OverviewData | undefined, failed: boolean): Runner {
   if (data === undefined) return failed ? "unavailable" : "loading";
-  return data.machine.runtimeAlive ? "alive" : "stopped";
+  return data.machine.runtimeAlive ? "online" : "offline";
 }
 
 function RunnerDetail(props: {
@@ -31,12 +27,12 @@ function RunnerDetail(props: {
   readonly slots: string;
 }) {
   const { runner, slots } = props;
-  if (runner === "alive")
+  if (runner === "online")
     return <Text text={`It works on the queued tasks: ${slots} are in use.`} />;
-  if (runner === "stopped")
+  if (runner === "offline")
     return (
       <>
-        <Text text="No runner is alive, so queued tasks wait. This page does not start one: run the command in your terminal." />
+        <Text text="No runner is alive, so queued tasks wait. This page does not start one: use the command in your terminal." />
         <Command command="ofs start" />
       </>
     );
@@ -45,6 +41,7 @@ function RunnerDetail(props: {
   );
 }
 
+/** A pill that says whether a runner is alive; pressed, it says more. */
 function RunnerState(props: {
   readonly data: OverviewData | undefined;
   readonly failed: boolean;
@@ -52,28 +49,17 @@ function RunnerState(props: {
   const { data, failed } = props;
   const runner = runnerOf(data, failed);
   const { slotsUsed = 0, limit = 0 } = data?.machine ?? {};
-  const slots = `${slotsUsed} of ${limit} slots`;
   return (
     <Popover
       title="Runner"
       trigger={
-        <Button look="ghost" dense>
-          <Swap
-            shown={runner}
-            choices={[
-              { id: "loading", label: label("none", "Runner loading") },
-              { id: "unavailable", label: label("none", "Runner unavailable") },
-              { id: "alive", label: label("ok", `Runner alive · ${slots}`) },
-              {
-                id: "stopped",
-                label: label("warn", `Runner not alive · ${slots}`),
-              },
-            ]}
-          />
-        </Button>
+        <button type="button" className="shell-runner" data-runner={runner}>
+          <span className="shell-runner-mark" />
+          {WORDS[runner]}
+        </button>
       }
     >
-      <RunnerDetail runner={runner} slots={slots} />
+      <RunnerDetail runner={runner} slots={`${slotsUsed} of ${limit} slots`} />
     </Popover>
   );
 }
@@ -83,51 +69,50 @@ const two = (part: number) => String(part).padStart(2, "0");
 /** `14:05`, where the reader is. */
 const clock = (at: Date) => `${two(at.getHours())}:${two(at.getMinutes())}`;
 
-/** Any time has the width of this one: the badge is as wide before it pauses as after. */
-const NO_TIME = "00:00";
-
-function LiveBadge({ live }: { readonly live: LiveState }) {
-  const since = live.kind === "paused" ? clock(live.since) : NO_TIME;
+/**
+ * Said only while the page does not follow the server: what it shows may then be old. While it is
+ * live the bar is as the design has it, and the Dashboard says so.
+ */
+function NotLive({ live }: { readonly live: LiveState | undefined }) {
   return (
     <span role="status" className="shell-live">
-      <Swap
-        shown={live.kind}
-        choices={[
-          { id: "live", label: label("ok", "Live · updated just now") },
-          {
-            id: "paused",
-            label: label("warn", `Paused since ${since} · retrying`),
-          },
-          { id: "never", label: label("none", "Never connected · retrying") },
-        ]}
-      />
+      {live?.kind === "paused" && (
+        <>
+          <StateMark state="warn" />
+          Paused since {clock(live.since)} · retrying
+        </>
+      )}
+      {live?.kind === "never" && (
+        <>
+          <StateMark state="none" />
+          Never connected · retrying
+        </>
+      )}
     </span>
   );
 }
 
 export function TopBar(props: {
-  readonly factory: FactoryName | undefined;
+  /** The name of the factory the page is of; undefined for a page of no one factory. */
+  readonly factory: string | undefined;
   /** The name of the page. */
   readonly page: string;
   readonly data: OverviewData | undefined;
   /** The server did not answer the last time it was asked. */
   readonly failed: boolean;
-  readonly live: LiveState;
+  /** The runtime's version; undefined until the server has said it. */
+  readonly version: string | undefined;
+  /** Whether the page hears of changes; undefined while it still connects. */
+  readonly live: LiveState | undefined;
 }) {
-  const { factory, page, data, failed, live } = props;
+  const { factory, page, data, failed, version, live } = props;
   return (
     <header className="shell-top">
       <nav aria-label="Where you are" className="shell-where">
         <ol className="shell-crumbs">
           {factory !== undefined && (
-            <li className="shell-crumb">
-              <a
-                className="shell-crumb-link"
-                href={pageAddress(factory.id, "dashboard")}
-                title={factory.name}
-              >
-                {factory.name}
-              </a>
+            <li className="shell-crumb" title={factory}>
+              {factory}
             </li>
           )}
           <li className="shell-crumb" aria-current="page" title={page}>
@@ -135,8 +120,14 @@ export function TopBar(props: {
           </li>
         </ol>
       </nav>
+      <NotLive live={live} />
       <RunnerState data={data} failed={failed} />
-      <LiveBadge live={live} />
+      {version !== undefined && (
+        <span className="shell-version" title="The version of the runtime">
+          <span className="kit-spoken">Version </span>
+          {version}
+        </span>
+      )}
     </header>
   );
 }

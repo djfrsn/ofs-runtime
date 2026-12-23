@@ -17,7 +17,8 @@ import {
   Unavailable,
 } from "./data-state.tsx";
 import { Dialog, DialogClose, Popover } from "./overlay.tsx";
-import { Badge, CountPill, SourcePill, StatusPill } from "./pill.tsx";
+import { Tile, tintOf } from "./icon.tsx";
+import { Badge, Chip, CountPill, SourcePill, StatusPill } from "./pill.tsx";
 import { StateWord } from "./state-word.tsx";
 import { ToastProvider, useToast } from "./toast.tsx";
 import { Tooltip } from "./tooltip.tsx";
@@ -276,6 +277,49 @@ test("a section is named by its heading, at the depth it is given", () => {
   expect(within(section).getByRole("heading", { level: 3 })).toBeTruthy();
   expect(within(section).getByRole("button", { name: "Add" })).toBeTruthy();
   expect(within(section).getByRole("separator")).toBeTruthy();
+});
+
+test("a section may have a tile before its name, which is not read, in the tint of its id", () => {
+  const tint = tintOf("storefront-00000001");
+  render(
+    <Section
+      title="storefront"
+      level={3}
+      look="thing"
+      before={<Tile icon="factory" tint={tint} />}
+      under="one repository"
+      foot="Last of all"
+      footLook="sentence"
+    />,
+  );
+  const section = screen.getByRole("region", { name: "storefront" });
+  expect(section.lastElementChild?.className).toBe("kit-section-foot");
+  expect(section.lastElementChild?.getAttribute("data-look")).toBe("sentence");
+  expect(section.lastElementChild?.textContent).toBe("Last of all");
+  const tile = section.querySelector(".kit-section-lead > .kit-tile");
+  expect(tile?.getAttribute("aria-hidden")).toBe("true");
+  expect(tile?.getAttribute("data-tint")).toBe(String(tint));
+  expect(tile?.nextElementSibling?.textContent).toBe(
+    "storefrontone repository",
+  );
+  // The same id has the same tint each time, and every id one of the six.
+  expect(tintOf("storefront-00000001")).toBe(tint);
+  const tints = Array.from({ length: 200 }, (_, at) => tintOf(`factory-${at}`));
+  expect(new Set(tints)).toEqual(new Set([1, 2, 3, 4, 5, 6]));
+});
+
+test("a pill may have its word alone, where the mark of the state stands elsewhere", () => {
+  const { container } = render(
+    <>
+      <StatusPill bare state="held" word="Held" detail="why" />
+      <Chip text="Manual" detail="Started by hand" />
+    </>,
+  );
+  const pill = container.querySelector(".kit-pill");
+  expect(pill?.querySelector(".kit-mark")).toBeNull();
+  expect(pill?.getAttribute("data-state")).toBe("held");
+  expect(pill?.textContent).toBe("Held: why");
+  expect(screen.getByTitle("Started by hand").textContent).toBe("Manual");
 });
 
 test("what is loading is said, and what holds its space is not read", () => {

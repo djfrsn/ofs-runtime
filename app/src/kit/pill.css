@@ -12,6 +12,7 @@
   background: var(--ofs-surface-muted);
   color: var(--ofs-ink-700);
   font: var(--ofs-text-micro);
+  font-variant-numeric: var(--ofs-numeric-in-place);
   font-weight: var(--ofs-text-label-weight);
   overflow-wrap: anywhere;
 }
@@ -30,7 +31,7 @@
 
 .kit-pill[data-state="fail"] {
   background: var(--ofs-status-fail-bg);
-  color: var(--ofs-status-fail);
+  color: var(--ofs-status-fail-ink);
 }
 
 .kit-pill[data-state="warn"] {
@@ -47,6 +48,15 @@
   color: var(--ofs-status-merge);
 }
 
+.kit-pill[data-state="held"] {
+  background: var(--ofs-status-held-tile);
+  color: var(--ofs-status-held-ink);
+}
+
+.kit-pill[data-mono="true"] {
+  font: var(--ofs-text-mono-note);
+}
+
 /* On the state's own background its mark takes the ink of the word, which is seen there. */
 .kit-pill .kit-mark:is([data-state="ok"], [data-state="warn"]) {
   color: inherit;
@@ -58,7 +68,39 @@
   font-variant-numeric: var(--ofs-numeric-in-place);
 }
 
+/*
+ * Beside the heading of a section it is as wide as its figure, and as high as its line and the room
+ * around it: nothing stands after it on that side that a wider one would move.
+ */
+.kit-section-head .kit-count {
+  min-width: 0;
+  min-height: 0;
+  padding: var(--ofs-pad-count);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-micro);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  line-height: var(--ofs-line-single);
+}
+
+/* In the heading of a box it is set as strong as the heading. */
+.kit-section[data-look="list"] .kit-section-title + .kit-count {
+  font-weight: var(--ofs-text-box-title-weight);
+}
+
 .kit-source {
   border: var(--ofs-border-width) solid var(--ofs-line-node);
   background: transparent;
+}
+
+.kit-chip {
+  display: inline-flex;
+  max-width: 100%;
+  height: var(--ofs-size-chip);
+  align-items: center;
+  padding: var(--ofs-pad-chip);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-sm);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-mono-micro);
 }

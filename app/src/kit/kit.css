@@ -85,7 +85,77 @@
   color: var(--ofs-status-merge);
 }
 
-/* A run that is live: the one thing that moves by itself. */
+.kit-mark[data-state="held"] {
+  clip-path: polygon(
+    0 0,
+    35% 0,
+    35% 100%,
+    65% 100%,
+    65% 0,
+    100% 0,
+    100% 100%,
+    0 100%
+  );
+  color: var(--ofs-status-held);
+}
+
+.kit-mark[data-large="true"] {
+  width: var(--ofs-size-mark);
+  height: var(--ofs-size-mark);
+}
+
+/* Something alive: the dot with a faint ring of its own colour. */
+.kit-mark[data-state="ok"][data-ring="true"] {
+  box-shadow: var(--ofs-shadow-ring);
+}
+
+/* The mark at the start of a row: one place for every form. */
+.kit-mark-place {
+  display: inline-flex;
+  width: var(--ofs-size-mark-place);
+  height: var(--ofs-size-mark-place);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.kit-mark-row {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.kit-mark-row[data-state="warn"] {
+  width: var(--ofs-size-mark-square);
+  height: var(--ofs-size-mark-square);
+  border-radius: var(--ofs-radius-xs);
+  background: var(--ofs-status-warn);
+}
+
+.kit-mark-row[data-state="held"] {
+  width: var(--ofs-size-mark);
+  height: var(--ofs-size-mark);
+  border: var(--ofs-border-width) solid var(--ofs-status-held-line);
+  border-radius: var(--ofs-radius-xs);
+  background: var(--ofs-status-held-tile);
+  color: var(--ofs-status-held-ink);
+}
+
+.kit-mark-row[data-state="held"] > .kit-icon {
+  width: var(--ofs-size-mark-glyph);
+  height: var(--ofs-size-mark-glyph);
+}
+
+.kit-mark-row[data-state="fail"] {
+  color: var(--ofs-status-fail-mark);
+}
+
+.kit-mark-row > .kit-icon {
+  stroke-width: var(--ofs-size-icon-line-bold);
+}
+
+/* A run that is live:the one thing that moves by itself. */
 .kit-live {
   animation: var(--ofs-animation-pulse);
 }

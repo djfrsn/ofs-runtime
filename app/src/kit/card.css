@@ -25,11 +25,99 @@
   gap: var(--ofs-space-3);
 }
 
+.kit-section-name {
+  min-width: 0;
+}
+
+/* The tile and the name: the name begins a tile and a gap from the edge. */
+.kit-section-lead {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--ofs-space-3);
+}
+
+.kit-section-line {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--ofs-space-2);
+}
+
+.kit-box[data-look="line"] {
+  padding: var(--ofs-pad-line);
+}
+
+.kit-box.kit-section[data-look] {
+  padding: var(--ofs-pad-box);
+}
+
+/* A box that ends with rows has less room under them: a row has room of its own. */
+.kit-box.kit-section[data-look="list"] {
+  padding: var(--ofs-pad-box-list);
+}
+
+/*
+ * On a page of cards a heading's line is as high as its face makes it. The tile, the name with its
+ * line, and the buttons are level at their middles.
+ */
+.kit-section[data-look] > .kit-section-head {
+  min-height: 0;
+  margin: 0 0 var(--ofs-space-3);
+}
+
+.kit-section[data-look] .kit-section-title {
+  line-height: var(--ofs-line-single);
+}
+
+.kit-section[data-look="thing"] .kit-section-line + * {
+  margin-top: var(--ofs-size-nudge);
+}
+
+/* A heading over several cards, on the page itself. */
+.kit-section[data-look="group"] > .kit-section-head {
+  justify-content: flex-start;
+  margin: var(--ofs-pad-group-head);
+}
+
+.kit-section[data-look="group"] > .kit-section-head .kit-section-title {
+  font: var(--ofs-text-group-title);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  line-height: var(--ofs-line-single);
+}
+
+.kit-section-foot {
+  margin: var(--ofs-space-3) 0 0;
+}
+
+.kit-section-foot[data-look="sentence"] {
+  margin: var(--ofs-space-2) 0 0;
+}
+
+.kit-section-foot[data-look="sentence"] .ofs-text {
+  line-height: var(--ofs-line-sentence);
+}
+
+/* A long name gives way to the buttons beside it. */
+.kit-section[data-look="thing"] > .kit-section-head
+  > :is(.kit-section-name, .kit-section-lead)
+  + * {
+  flex: none;
+}
+
 .kit-section-title {
   min-width: 0;
   margin: 0;
   color: var(--ofs-ink-900);
   font: var(--ofs-text-card-title);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.kit-section[data-look="list"] .kit-section-title {
+  font: var(--ofs-text-box-title);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  line-height: var(--ofs-line-single);
 }
 
 .kit-divider {
@@ -37,4 +125,13 @@
   margin: var(--ofs-space-4) 0;
   border: 0;
   border-top: var(--ofs-border-width) solid var(--ofs-line-hairline);
+}
+
+.kit-divider[data-tight="true"] {
+  margin: var(--ofs-space-3) 0 var(--ofs-space-2);
+}
+
+.kit-divider[data-quiet="true"] {
+  margin: var(--ofs-size-fact-gap) 0 var(--ofs-space-3);
+  border-top-color: var(--ofs-line-quiet);
 }

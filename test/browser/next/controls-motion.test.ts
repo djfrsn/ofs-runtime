@@ -274,7 +274,7 @@ describe("what is drawn at once", () => {
       const pill = state(page, change).locator(".kit-pill");
       expect(await pill.textContent()).toBe("Failed");
       expect(await style(pill, "color")).toBe(
-        await colour(page, "status-fail"),
+        await colour(page, "status-fail-ink"),
       );
     });
   });

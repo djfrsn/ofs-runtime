@@ -1,24 +1,22 @@
 /**
- * What stands in the page area. The pages themselves are not built yet: each has its title, and says
- * where to find in `ofs ui` what will be here.
+ * What stands in the page area: the title, and the page that is registered for the address
+ * (`pages/registry.ts`), or where to find in `ofs ui` what will be here. It names no page itself.
  */
+import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { Command } from "../kit/command.tsx";
 import { Empty, LoadingWord, Unavailable } from "../kit/data-state.tsx";
 import { Stack } from "../kit/layout.tsx";
 import { Link } from "../kit/link.tsx";
 import { Heading, Text } from "../kit/text.tsx";
-import { type PageId, pageAddress } from "./address.ts";
+import { NOT_BUILT } from "../pages/not-built.ts";
+import type { PageEntry, PageModule, PageProps } from "../pages/registry.ts";
+import { homeAddress, type PageId } from "./address.ts";
 import { OWN_PAGES, type PluginPage } from "./navigation.ts";
 
 /** What there is to show at an address. */
 export type Shown =
-  | {
-      readonly kind: "page";
-      readonly page: PageId;
-      readonly task?: string | undefined;
-      readonly event?: string | undefined;
-    }
+  | (PageProps & { readonly kind: "page"; readonly page: PageId })
   | { readonly kind: "view"; readonly view: PluginPage }
   | { readonly kind: "loading" }
   /** The server has not answered since the page was opened. */
@@ -46,31 +44,83 @@ export function titleOf(shown: Shown): string {
   }
 }
 
-/** Where to find today what this page will show. */
-const TODAY = {
-  dashboard: "The present control room has it on its first page, Overview.",
-  inbox: "The present control room has it in Inbox.",
-  tasks: "The present control room has it in Tasks.",
-  blueprint: "The present control room has it in Map.",
-  metrics: "The present control room has it in Numbers.",
-  benchmarks: "The present control room has it in Measure.",
-  improvement: "The present control room has it in Improve.",
-  settings: "The settings of a factory are in its files.",
-} satisfies Record<PageId, string>;
+const Awaited = (props: { readonly label: string }) => (
+  <div role="status">
+    <LoadingWord label={props.label} />
+  </div>
+);
 
+/** The title of what is shown, with what a page has beside it, over the rest. */
+const Titled = (props: {
+  readonly title: string;
+  readonly page?: PageModule | undefined;
+  readonly children: ReactNode;
+}) => {
+  const { title, page: { about = "", Action } = {}, children } = props;
+  return (
+    <Stack gap="large">
+      <div className="shell-page-head">
+        <div className="shell-page-head-words">
+          <Heading level={1} look="page" text={title} />
+          <Text look="lead" text={about} />
+        </div>
+        {Action !== undefined && <Action />}
+      </div>
+      {children}
+    </Stack>
+  );
+};
+
+/** A page that is built. Its code comes from the server when it is first opened, and is kept. */
+function BuiltPage(props: {
+  readonly title: string;
+  readonly entry: PageEntry;
+  readonly at: PageProps;
+}) {
+  const { title, entry, at } = props;
+  const { data, isError } = useQuery({
+    queryKey: ["page", entry.id],
+    queryFn: entry.load,
+  });
+  return (
+    <Titled title={title} page={data}>
+      {data !== undefined && (
+        <data.Page factory={at.factory} task={at.task} event={at.event} />
+      )}
+      {data === undefined && !isError && <Awaited label="Loading the page" />}
+      {data === undefined && isError && (
+        <Unavailable
+          what="This page could not be loaded."
+          next="Reload it in the browser. If the server has stopped, start it again first."
+          action={<Command command="ofs ui --next" />}
+        />
+      )}
+    </Titled>
+  );
+}
+
+function NotBuilt(props: {
+  readonly page: PageId;
+  readonly event: string | undefined;
+}) {
+  const { next, command } = NOT_BUILT[props.page];
+  return (
+    <>
+      {props.event !== undefined && <Text text={`Event ${props.event}`} />}
+      <Empty
+        what="This page of the new control room is not built yet."
+        next={next}
+        action={command !== undefined && <Command command={command} />}
+      />
+    </>
+  );
+}
+
+/** What is shown where no page is built. */
 function bodyOf(shown: Shown): ReactNode {
   switch (shown.kind) {
     case "page":
-      return (
-        <>
-          {shown.event !== undefined && <Text text={`Event ${shown.event}`} />}
-          <Empty
-            what="This page of the new control room is not built yet."
-            next={TODAY[shown.page]}
-            action={shown.page !== "settings" && <Command command="ofs ui" />}
-          />
-        </>
-      );
+      return <NotBuilt page={shown.page} event={shown.event} />;
     case "view":
       return (
         <Empty
@@ -79,11 +129,7 @@ function bodyOf(shown: Shown): ReactNode {
         />
       );
     case "loading":
-      return (
-        <div role="status">
-          <LoadingWord label="Loading the factories" />
-        </div>
-      );
+      return <Awaited label="Loading the factories" />;
     case "unavailable":
       return (
         <Unavailable
@@ -109,10 +155,7 @@ function bodyOf(shown: Shown): ReactNode {
             shown.home !== undefined && (
               <Link
                 text="Open the dashboard"
-                to={{
-                  kind: "inside",
-                  path: pageAddress(shown.home, "dashboard"),
-                }}
+                to={{ kind: "inside", path: homeAddress(shown.home) }}
               />
             )
           }
@@ -121,9 +164,18 @@ function bodyOf(shown: Shown): ReactNode {
   }
 }
 
-export const PageArea = ({ shown }: { readonly shown: Shown }) => (
-  <Stack gap="large">
-    <Heading level={1} look="page" text={titleOf(shown)} />
-    {bodyOf(shown)}
-  </Stack>
-);
+export function PageArea(props: {
+  readonly shown: Shown;
+  readonly pages: readonly PageEntry[];
+}) {
+  const { shown, pages } = props;
+  const title = titleOf(shown);
+  if (shown.kind === "page") {
+    const entry = pages.find(({ id }) => id === shown.page);
+    if (entry !== undefined)
+      return (
+        <BuiltPage key={entry.id} title={title} entry={entry} at={shown} />
+      );
+  }
+  return <Titled title={title}>{bodyOf(shown)}</Titled>;
+}

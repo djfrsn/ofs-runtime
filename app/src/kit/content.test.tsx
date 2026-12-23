@@ -1,20 +1,193 @@
 /** The small content: headings, text, values, a list of values, progress, a link and a statistic. */
 import { render, screen } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
-import { numberText, timeText } from "./format.ts";
+import { Divider, Section } from "./card.tsx";
+import { Fact, Facts, SlotsFact } from "./facts.tsx";
+import { agoText, moneyText, numberText, timeText } from "./format.ts";
 import { KeyValue } from "./key-value.tsx";
 import { Link } from "./link.tsx";
+import { LinkList, type LinkRow } from "./link-list.tsx";
 import { addressOf } from "./place.ts";
 import { Progress } from "./progress.tsx";
 import { TASKS } from "./samples.ts";
 import { pathOf } from "./sparkline.tsx";
 import { Stat } from "./stat.tsx";
-import { Heading, Text } from "./text.tsx";
+import { StateCounts } from "./state-counts.tsx";
+import { Heading, Hint, Text } from "./text.tsx";
 
 test("a number has its thousands apart, and a time is as wide as every other", () => {
   expect(numberText(1204.567, "USD")).toBe("1,204.57 USD");
   expect(timeText("2026-01-02T03:04:05")).toBe("2026-01-02 03:04:05");
   expect(timeText("soon")).toBe("soon");
+});
+
+test("money has two decimals", () => {
+  expect(moneyText(4.2)).toBe("$4.20");
+  expect(moneyText(1204.567)).toBe("$1,204.57");
+});
+
+test.each([
+  ["2026-01-15T10:41:01Z", "now"],
+  ["2026-01-15T10:43:00Z", "now"],
+  ["2026-01-15T10:41:00Z", "1m"],
+  ["2026-01-15T09:42:01Z", "59m"],
+  ["2026-01-15T09:42:00Z", "1h"],
+  ["2026-01-14T10:42:01Z", "23h"],
+  ["2026-01-14T10:42:00Z", "yesterday"],
+  ["2026-01-13T10:42:01Z", "yesterday"],
+  ["2026-01-13T10:42:00Z", "2d"],
+  ["2025-11-15T10:42:00Z", "61d"],
+  ["soon", "soon"],
+])("%s is %s ago", (at, words) => {
+  expect(agoText(at, "2026-01-15T10:42:00Z")).toBe(words);
+});
+
+const drawnList = (rows: readonly LinkRow[]) => (
+  <LinkList label="Tasks" rows={rows} now="2026-01-15T10:42:00Z" empty="None" />
+);
+
+const titleOf = (link: Element | undefined) =>
+  link?.querySelector(".ofs-rows-text")?.getAttribute("title");
+
+test("a row of a list leads to its thing, with the full words and the full time as titles", () => {
+  const at = "2026-01-15T10:30:00Z";
+  const row = {
+    id: "1",
+    to: TASKS,
+    text: "name",
+    title: "name · X-1 · t-1",
+    state: "fail",
+    word: "Failed at review",
+    detail: "no reason",
+    place: "review",
+    start: { text: "Manual", detail: "Started by hand" },
+    of: "storefront",
+    at,
+    action: "Retry",
+  } as const;
+  const { title: _title, start: _start, ...plain } = row;
+  const rows = [row, { ...plain, id: "2", at: null }];
+  const { container, rerender } = render(drawnList(rows));
+  const [first, second] = screen.getAllByRole("link");
+  expect(first?.getAttribute("href")).toBe(addressOf(TASKS));
+  expect(first?.textContent).toBe(
+    "name Failed at review: no reason review Manual storefront·12m",
+  );
+  expect(first?.querySelector(".kit-chip")?.getAttribute("title")).toBe(
+    "Started by hand",
+  );
+  // Its button is beside the link and not in it, and is off.
+  const [button] = screen.getAllByRole("button");
+  expect(button?.textContent).toBe("Retry: name");
+  expect(first?.contains(button ?? null)).toBe(false);
+  expect(button?.getAttribute("aria-disabled")).toBe("true");
+  const time = first?.querySelector("time");
+  expect(time?.getAttribute("datetime")).toBe(at);
+  expect(time?.title).toBe(timeText(at));
+  expect(titleOf(first)).toBe("name · X-1 · t-1");
+  // Without a title of its own the name is its title, and without a start there is no chip.
+  expect(titleOf(second)).toBe("name");
+  expect(second?.querySelector(".kit-chip")).toBeNull();
+  expect(second?.textContent).toContain("not recorded");
+  rerender(drawnList([]));
+  expect(container.textContent).toBe("None");
+});
+
+test.each([
+  ["warn", 0, 0],
+  ["held", 1, 0],
+  ["fail", 1, 0],
+  ["ok", 0, 1],
+  ["run", 0, 1],
+] as const)(
+  "the mark at the start of a row of state %s is in the row's place, and its pill has the words alone",
+  (state, icons, small) => {
+    const row = {
+      id: "1",
+      to: TASKS,
+      text: "name",
+      state,
+      word: "As it is",
+      detail: "why",
+      of: "storefront",
+      at: null,
+      action: "Open",
+    };
+    const { container } = render(drawnList([row]));
+    const place = container.querySelector(".ofs-rows-link > .kit-mark-place");
+    expect(place?.getAttribute("aria-hidden")).toBe("true");
+    const form = place?.querySelector(`.kit-mark-row[data-state=${state}]`);
+    expect(form === null).toBe(small === 1);
+    expect(place?.querySelectorAll(".kit-mark[data-large]")).toHaveLength(
+      small,
+    );
+    // Held is a lock on its tile and fail a cross; what waits on a person is the square alone.
+    expect(place?.querySelectorAll("svg")).toHaveLength(icons);
+    // The state is said once in words; its mark is not drawn a second time.
+    expect(container.querySelector(".kit-pill .kit-mark")).toBeNull();
+    expect(container.querySelector(".kit-pill")?.textContent).toBe(
+      "As it is: why",
+    );
+  },
+);
+
+test("every count is there, a zero and one that nobody can say too, each with its mark", () => {
+  const { container } = render(
+    <StateCounts
+      counts={[
+        { state: "run", label: "Running", count: 0 },
+        { state: "held", label: "Held", count: undefined },
+        { state: "ok", label: "Done", count: 1204 },
+        {
+          state: "blocked",
+          label: "Blocked",
+          count: undefined,
+          notBuilt: true,
+        },
+      ]}
+    />,
+  );
+  const items = screen.getAllByRole("listitem");
+  expect(items.map((one) => one.textContent)).toEqual([
+    "Running 0",
+    "Held not available",
+    "Done 1,204",
+    "Blocked – not built yet",
+  ]);
+  // A state that nothing counts yet says so, and is no figure.
+  expect(items.map((one) => one.getAttribute("title"))).toEqual([
+    null,
+    null,
+    null,
+    "Not built yet",
+  ]);
+  expect(
+    [...container.querySelectorAll(".ofs-counts-mark")].map((mark) =>
+      mark.getAttribute("data-state"),
+    ),
+  ).toEqual(["run", "held", "ok", "blocked"]);
+});
+
+test.each([
+  [8, 8],
+  [9, 0],
+])("of %i slots there are %i pips", (of, pips) => {
+  const { container } = render(<SlotsFact used={3} of={of} />);
+  expect(container.textContent).toBe(`3 of ${of} slots in use`);
+  expect(container.querySelectorAll(".ofs-pip")).toHaveLength(pips);
+  expect(container.querySelectorAll("[data-used=true]")).toHaveLength(
+    Math.min(3, pips),
+  );
+});
+
+test("only the mark of something alive has a ring", () => {
+  const { container, rerender } = render(<Fact state="ok" alive value="On" />);
+  const ringed = () => container.querySelector(".kit-mark[data-ring=true]");
+  expect(ringed()?.getAttribute("data-state")).toBe("ok");
+  rerender(<Fact state="ok" value="On" />);
+  expect(ringed()).toBeNull();
+  rerender(<Fact state="warn" alive={false} value="Off" />);
+  expect(ringed()).toBeNull();
 });
 
 describe("Heading and Text", () => {
@@ -205,4 +378,37 @@ describe("Stat", () => {
       "ErrorNo store",
     );
   });
+});
+
+test("facts may stand apart with no dot, a value may have its unit after it, and a hint its icon", () => {
+  const { container } = render(
+    <Facts look="small" between="wide">
+      <Fact value="3" unit="queued" />
+      <Hint text="Lower bounds" detail="Some turns report no cost." />
+    </Facts>,
+  );
+  const facts = container.querySelector(".ofs-facts");
+  expect(facts?.getAttribute("data-between")).toBe("wide");
+  expect(facts?.firstElementChild?.textContent).toBe("3 queued");
+  expect(container.querySelector(".ofs-fact-value")?.textContent).toBe("3");
+  const hint = screen.getByText("Lower bounds");
+  expect(hint.getAttribute("title")).toBe("Some turns report no cost.");
+  expect(hint.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+});
+
+test("a group is a heading over several cards with no box of its own, and a quiet line parts the last line of a card", () => {
+  const { container } = render(
+    <Section title="Factories" look="group" beside={<span>3</span>}>
+      <Divider quiet />
+    </Section>,
+  );
+  const group = screen.getByRole("region", { name: "Factories" });
+  expect(group.className).toBe("kit-section");
+  expect(group.getAttribute("data-look")).toBe("group");
+  expect(screen.getByRole("heading", { level: 2 }).textContent).toBe(
+    "Factories",
+  );
+  expect(
+    container.querySelector(".kit-divider")?.getAttribute("data-quiet"),
+  ).toBe("true");
 });

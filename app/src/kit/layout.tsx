@@ -5,8 +5,8 @@ import "./layout.css";
 /** A size: three steps, and `fill`, which takes what is left. */
 export type Size = "small" | "medium" | "large" | "fill";
 
-/** A gap: the same steps, and none. */
-export type Gap = "none" | "small" | "medium" | "large";
+/** A gap: the same steps, one between small and medium, and none. */
+export type Gap = "none" | "small" | "snug" | "medium" | "large";
 
 interface Box {
   readonly gap?: Gap;
@@ -21,10 +21,17 @@ export function Stack({ gap = "medium", children }: Box) {
   );
 }
 
-/** Parts side by side, which go to a next line when they do not fit. */
-export function Row({ gap = "medium", children }: Box) {
+/**
+ * Parts side by side, which go to a next line when they do not fit. With `apart` the first stands at
+ * the start and the last at the end.
+ */
+export function Row({
+  gap = "medium",
+  apart,
+  children,
+}: Box & { readonly apart?: boolean }) {
   return (
-    <div className="ofs-row" data-gap={gap}>
+    <div className="ofs-row" data-gap={gap} data-apart={apart}>
       {children}
     </div>
   );

@@ -45,16 +45,134 @@ ofs ui --next          # the new page, on the same port and with the same rules
 ```
 
 A new page is being built beside this one, slice by slice ([the plan](design/ui-transition.md)).
-So far it has the frame: the sidebar with the factory switcher, the search and the navigation, and a
-top bar that says where you are, whether a runner is alive and whether the page is live. A toast
-names the task of a gate that opens, or says how many opened together. The pages themselves are empty:
-each says where `ofs ui` has what will be there, and Settings, which `ofs ui` does not have, that a
+So far it has the frame, a sidebar and a top bar, and the first page, the Dashboard. A toast names
+the task of a gate that opens, or says how many opened together. The other pages are empty: each says
+where `ofs ui` has what will be there, and Factory settings, which `ofs ui` does not have, that a
 factory's settings are in its files. It changes nothing; to start the runner it shows the command.
+
+**The sidebar** has the Dashboard at its top, with a button that collapses it, then one group for
+every registered factory, in the registry's order. The head of a group has the factory's icon with a
+mark of its state, its name, and at its end what needs saying: how many of its gates wait, else
+"Can't run here", how many errors its files have, or "Can't be shown" for one whose state cannot be
+read. Under the head is the branch its files are read from ("Viewing main"; "Viewing its folder"
+outside git) and its pages: Tasks with the number of its tasks that wait for a person, Blueprint,
+Self-improvement with the number of proposals to answer (of the factory you are in), Benchmarks,
+Metrics, the views of plugins (each with a plug at its end), and Factory settings. One group is open
+at a time: the factory you are in. A click on another head opens that group and closes the open one,
+and a click on the open head closes it. On the Dashboard, which is of no one factory, the group that
+was open last stays open, which the browser keeps until its tab is closed; at first it is the
+factory of the address. Under the factories, **Recents** lists up to four tasks with their factory
+and age. No record says which tasks a person opened, so these are the tasks that changed last, in
+any factory. The mark before each is its state: an amber square for one that waits for a person, a
+blue dot for one that runs or waits to try again, a red cross for one that failed, a green dot for
+one that completed, and a grey dot for one that is queued or cancelled.
+At the foot is the first letter and the name of who is here: the actor name the runtime
+would record for this machine (`OFS_ACTOR`, else the machine config, else the operating system's
+user). Collapsed, the sidebar is a rail with an icon for the Dashboard and one for each factory.
+
+**The top bar** says the factory and the page, or the page alone on the Dashboard; then whether a
+runner is online, which opens what that means and the command that starts one; then the runtime's
+version. While the page does not hear of changes it says so there ("Paused since 10:42 · retrying").
+
+**Drawn and not built yet.** These are where the design has them, greyed, with the tooltip "Not
+built yet", and lead nowhere: the search beside the Dashboard, and in every factory New task,
+Workers, Automations, Scorers and Factory definition.
+
+The frame reads two routes of its own besides `/api/overview`, both only after the overview has
+answered, so nothing new is asked before the frame is drawn: `GET /api/frame` (the version, the
+actor name and the recent tasks; about a millisecond) and `GET /api/frame/factories` (for each
+registered factory its branch, the number of errors in its files and whether this machine can run
+it). The second loads every factory's files: with six registered copies of this repository's own
+factory it took 108 ms the first time and 17 to 21 ms after. The page asks for it when it opens,
+when its stream connects or a factory becomes readable, and otherwise every five minutes.
+
+The first page that is built is the **Dashboard**. From top to bottom it has:
+
+- **Its title**, with a button **Add a factory** that shows the command to register one.
+- **The runner**: whether one is alive (a green dot with a faint ring while it is), a pip for each slot
+  (none over 8; blue when in use, an empty outline when free), how many slots are in use and how many
+  tasks are queued. **Change** shows how to open the config file, where
+  `limits.parallelRuns` sets how many tasks run at once. A second line says how many tasks wait to be
+  run again and hold no slot ("2 more tasks wait to be run again and hold no slot."), when there are
+  any, or, when no runner is alive, how to start it; at its end it says whether the page is live
+  ("Live · updated just now"), which the top bar says only while it is not.
+- **Inbox**, with how many wait, across every factory: a row for each open gate, failed task and held
+  task, newest first. A row begins with the mark of its state: a yellow square for a task that waits
+  on you, a lock on a tile for a held one, a red cross for a failed one. Then it has the task's name
+  alone (its ticket key when it has no name, the first line of its request when it has neither; the
+  name, the key and the id are the title of the name), and its state in words, without a second mark:
+  **Waiting on you**, **Held**, or **Failed at** with the stage's name (**Failed** alone when the task
+  started no stage), with what it waits for as the title. After the state stand the stage of a gate or
+  of a held task, and a small chip that says how the task was started: **Manual** for a person's or an
+  agent's `ofs run` or `start_task`, or the name of the automation whose poll trigger started it, with
+  the item's key in its title. Last are the factory and how long ago it began to wait. The row leads to
+  the task. A row has no read state, and cannot be archived or dismissed. A long list scrolls in place.
+  While the pointer or the keyboard is in the list, or at a link or a button of the factories under
+  it, rows that come or go wait until it leaves. With no row it says "Nothing waiting on you".
+- **Factories**: a card over the full width for each, one under the other, in the order the server
+  gives them. A factory that something stops has its card in that same place, and keeps it when it can
+  work again. The card of one that can work begins with a tinted tile with the factory
+  icon; the hue is one of six, chosen by the factory's id as its icon in the sidebar chooses it, so a
+  factory has one hue in both places. No picture can be given to a factory. Then come its repositories, links to its Blueprint, its
+  tasks and its metrics, and how many of its tasks are in each state, zeros too, each after a small
+  square in the state's colour: **Waiting on you**, **Running**, **Queued** (a hollow square),
+  **Blocked**, **Held**, **Failed** and **Completed · 7 days**. The runtime has no blocked state yet,
+  so **Blocked** is drawn switched off, with a dash for its count and the tooltip "Not built yet".
+  **Retrying** (tasks between two tries) and **At an answered gate** (tasks whose gate is answered and
+  that no runner has taken yet) are not in the design: each is left out while its count is zero and
+  stands after the others when it is not. Cancelled tasks, and those completed longer ago, are not
+  counted there. Under a faint line are its cost today and in 7 days. "≥" before a cost says that some
+  turns reported none, and then a small note with an info icon says so in words.
+- **A factory that something stops** has the same tile, its name, its repositories and **Open
+  factory**, and under them a banner as wide as the card: one that cannot run on
+  this machine says how many things there are to fix, and one whose files do not validate how many
+  errors; both lead to its Blueprint, the first as a whole and the second by its blue link **View
+  errors**. Under that the card has one line, "Last task 6 days ago · 38 tasks": when the factory's
+  newest task was created, and how many tasks it has in all. Under files that do not validate the line
+  begins "Tasks can't start until the files validate.", which is so: the runtime starts no task of a
+  factory that is not valid. The card has neither the counts by state nor the cost; those are on the
+  factory's own pages, so it is lower than the card of a factory that can work. The design has
+  these cards two in a row at half the width; the owner decided against that.
+- **Factories that cannot be shown**: one row at the foot, which opens to say why for each.
+
+At 1332 pixels wide the content is 995 wide and starts 34 from the sidebar, after the hairline at
+the sidebar's edge. The runner's card is 69
+high, the Inbox with three rows 203 and a row of it 50, a wide card 142, the card of a factory that
+cannot run 156 with a banner of 44 (its arrow has a place a hand can press), and the card of one whose
+files do not validate 143 with a banner of 32. The runner's card and the Inbox are 16 apart, and the
+cards of the factories 12. Under 900 pixels what stands beside a task's name goes under it.
+
+Some of what the design has there cannot work yet. It is drawn where it belongs, switched off, with the
+tooltip "Not built yet":
+
+| Control | Where | What it will do |
+| --- | --- | --- |
+| **Review gate** | A row of the Inbox with an open gate | Answer the gate |
+| **Review change** | A row with a held task | Accept what the task waits for |
+| **Retry** | A row with a failed task | Try the task again |
+| **Blocked** | The counts of a factory's card | How many of its tasks something outside the factory blocks |
+
+For the row and the card of a factory that something stops the overview says four things more, each optional, so that an older
+server's answer is still read: `stage` of a failed and of a held task (the stage it last started),
+`startedBy` of every task that waits (`{ kind: "manual" }` or `{ kind: "trigger", automation, key }`),
+and `lastTaskAt` of a factory. Where one is absent its chip, or that part of the line, is left out.
+
+Four things of the design are not there, or not as the design has them:
+
+- The chip of a task that an issue started. The runtime records the poll trigger that started a task
+  and the key of its item, not what kind of thing the item is, so such a task has the automation's
+  name.
+- A picture of the factory in its tile. A factory has none.
+- The words of the line under the runner. The design says that tasks wait on CI or on a review; the
+  overview says how many tasks of each factory wait to be run again (`waiting_retry`), which is what
+  holds no slot, and not what each waits for. The line says that, and is absent when there are none.
+- A link from each count of a factory's card to its tasks in that state. The Tasks page is not built.
 
 Its addresses are `/<factory>/<page>`, where `<factory>` is the factory's id, and deeper:
 `/<factory>/tasks/<task>` and `/<factory>/tasks/<task>/events/<event>`. An address of the page
 described here (`/#/task/<id>` and every other form) leads to the new one. [The
-frame](design/language.md#the-frame) says how it is laid out and how a page is added to it.
+frame](design/language.md#the-frame) says how it is laid out, and [Adding a
+page](design/language.md#adding-a-page) how a page is added to it.
 
 The page is [`app/`](../app), built into `dist/app/page`, and its server is `src/app/server/`. The
 server mounts the same API handlers and keeps every rule of the [security model](#security-model)

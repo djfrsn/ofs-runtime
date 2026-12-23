@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Button } from "../kit/button.tsx";
 import { Link } from "../kit/link.tsx";
-import { SEEDS, seededServer } from "./seed.ts";
+import { seededServer } from "./seed.ts";
 import "./seeded.css";
 import { Shell } from "./shell.tsx";
 
@@ -29,7 +29,7 @@ export function SeededShell({ state }: { readonly state: string }) {
         <Shell services={services} />
       </div>
       <aside aria-label="Workbench" className="seeded-bar">
-        <p className="seeded-name">{SEEDS.get(state)?.name}</p>
+        <p className="seeded-name">{server.name}</p>
         <Button dense onClick={() => openGates(1)}>
           A gate opens
         </Button>

@@ -1,7 +1,15 @@
+import { Icon } from "./icon.tsx";
 import "./text.css";
 
 /** The type styles a heading may take. The level is its place in the page's outline, not a look. */
-export type HeadingLook = "display" | "page" | "section" | "card" | "overline";
+export type HeadingLook =
+  | "display"
+  | "page"
+  | "section"
+  /** Over the cards of one kind. */
+  | "group"
+  | "card"
+  | "overline";
 
 const LEVELS = { 1: "h1", 2: "h2", 3: "h3", 4: "h4" } as const;
 
@@ -25,9 +33,28 @@ export function Heading(props: {
 export function Text(props: {
   readonly text: string;
   readonly kind?: "plain" | "code";
+  /** Its digits are of one width, for a sentence with a number that changes in place. */
+  readonly figures?: boolean;
+  /** `lead` under a title; `note` for what is said in passing. */
+  readonly look?: "lead" | "note";
 }) {
-  const { text, kind = "plain" } = props;
+  const { text, kind = "plain", figures, look } = props;
   if (text.trim() === "") return null;
   if (kind === "code") return <code className="ofs-code">{text}</code>;
-  return <p className="ofs-text">{text}</p>;
+  return (
+    <p className="ofs-text" data-look={look} data-figures={figures}>
+      {text}
+    </p>
+  );
 }
+
+/** A line that explains a figure, with a small icon before it. `detail` is more of it, as its title. */
+export const Hint = (props: {
+  readonly text: string;
+  readonly detail?: string;
+}) => (
+  <span className="ofs-hint" title={props.detail}>
+    <Icon name="info" />
+    {props.text}
+  </span>
+);

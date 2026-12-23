@@ -11,6 +11,10 @@
   align-items: center;
 }
 
+.ofs-row[data-apart="true"] {
+  justify-content: space-between;
+}
+
 .ofs-grid {
   display: grid;
   min-width: 0;
@@ -19,6 +23,10 @@
 
 :is(.ofs-stack, .ofs-row, .ofs-grid)[data-gap="small"] {
   gap: var(--ofs-space-2);
+}
+
+:is(.ofs-stack, .ofs-row, .ofs-grid)[data-gap="snug"] {
+  gap: var(--ofs-space-3);
 }
 
 :is(.ofs-stack, .ofs-row, .ofs-grid)[data-gap="medium"] {

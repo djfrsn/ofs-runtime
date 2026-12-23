@@ -1,0 +1,104 @@
+/**
+ * Things that wait, a row each: the mark of its state, its name, its state in words, where it
+ * stands and how it began, and the button that will act on it.
+ */
+import { NotBuiltYet } from "./button.tsx";
+import { agoText, timeText } from "./format.ts";
+import "./link-list.css";
+import { Badge, Chip, StatusPill } from "./pill.tsx";
+import { addressOf, type Place } from "./place.ts";
+import { type State, StateMark } from "./state-mark.tsx";
+
+export interface LinkRow {
+  readonly id: string;
+  readonly to: Place;
+  /** Its name, alone. */
+  readonly text: string;
+  /** All it is known by, as the title of its name; without it, the name. */
+  readonly title?: string | undefined;
+  readonly state: State;
+  /** The state's word. */
+  readonly word: string;
+  /** What exactly it waits for: the title of the state. */
+  readonly detail: string;
+  /** An identifier that says where in the work it stands. */
+  readonly place?: string | undefined;
+  /** How it came to be, in a word, and more of that as the word's title. */
+  readonly start?:
+    | { readonly text: string; readonly detail: string }
+    | undefined;
+  /** What it belongs to. */
+  readonly of: string;
+  /** Since when; null where nobody recorded it. */
+  readonly at: string | null;
+  /** The label of its button, which is not built yet. */
+  readonly action: string;
+}
+
+function Since(props: { readonly at: string | null; readonly now: string }) {
+  const { at, now } = props;
+  if (at === null) return <span>not recorded</span>;
+  return (
+    <time dateTime={at} title={timeText(at)}>
+      {agoText(at, now)}
+    </time>
+  );
+}
+
+const RowLink = (props: { readonly row: LinkRow; readonly now: string }) => {
+  const { to, text, title, state, word, detail, place, start } = props.row;
+  const { of, at } = props.row;
+  return (
+    <a className="ofs-rows-link" href={addressOf(to)}>
+      <StateMark state={state} row />
+      <span className="ofs-rows-text" title={title ?? text}>
+        {text}
+      </span>{" "}
+      <span className="ofs-rows-facts">
+        <StatusPill bare state={state} word={word} detail={detail} />{" "}
+        {place !== undefined && <Badge mono text={place} />}{" "}
+        {start !== undefined && (
+          <>
+            <Chip text={start.text} detail={start.detail} />{" "}
+          </>
+        )}
+        <span className="ofs-rows-where">
+          <span className="ofs-rows-of" title={of}>
+            {of}
+          </span>
+          <span className="ofs-rows-dot">·</span>
+          <Since at={at} now={props.now} />
+        </span>
+      </span>
+    </a>
+  );
+};
+
+/**
+ * The rows in the order given. The name gives way to what stands beside it, and is whole in its
+ * title. It is as high as its rows up to seven and a half of the wide ones, and scrolls from there.
+ */
+export function LinkList(props: {
+  /** What the rows are; the list's accessible name. */
+  readonly label: string;
+  readonly rows: readonly LinkRow[];
+  /** The moment the rows are of: how long ago is counted from it. */
+  readonly now: string;
+  /** What stands there without a row. */
+  readonly empty: string;
+  /** In a narrow place: what stands beside the name goes under it. */
+  readonly narrow?: boolean;
+}) {
+  const { label, rows, now, empty, narrow } = props;
+  if (rows.length === 0) return <p className="ofs-rows-none">{empty}</p>;
+  return (
+    <ul className="ofs-rows" aria-label={label} data-narrow={narrow}>
+      {rows.map((row) => (
+        <li key={row.id} className="ofs-rows-one">
+          <RowLink row={row} now={now} />
+          <NotBuiltYet text={row.action} about={row.text} />
+        </li>
+      ))}
+    </ul>
+  );
+}
