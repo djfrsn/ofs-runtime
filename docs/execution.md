@@ -393,10 +393,15 @@ feedback the agent would have got next), so `retryTask` can continue from it.
   leave (for `start`, the factory default). After `maxAttempts` re-asks the task
   fails.
 - An edge is a **kickback** when a human answered a gate of the stage it leaves
-  in this visit, and its target was visited before or the answer is one the gate
-  declares as a rework (`x-ofs.rework`, below). It is marked on the
-  `edge.chosen` event. A delegate's answer counts as a human's here
-  (334): it is the same decision, made on the person's standing word.
+  in this visit and the edge sends the work back to be done again: its target
+  is a stage the task entered no later than the stage it leaves (that stage
+  itself included), or the answer is one the gate declares as a rework
+  (`x-ofs.rework`, below). A stage the task has been in is not back for that
+  alone: one it first entered after the stage the edge leaves is the next step
+  taken once more, such as a landing that failed, returned the task to the gate
+  and is tried again, and that is no kickback (D-real-data-faults-1). It is
+  marked on the `edge.chosen` event. A delegate's answer counts as a human's
+  here (334): it is the same decision, made on the person's standing word.
 - An `edge` turn only picks an edge: it may read and search the workspace and
   nothing else, and a change it makes anyway is undone and the edge is asked
   again (next section).
@@ -563,8 +568,8 @@ to:
   task (323).
 - The **kickback** rule and the visit limits are the same as for an edge the
   foreman chose: an edge is a kickback when a human answered a gate of the stage
-  it leaves in this visit and its target was visited before, a delegate's answer
-  included (334). A condition on a gate's answer reads a delegate's answer
+  it leaves in this visit and its target is a stage the task entered no later
+  than that one, a delegate's answer included (334). A condition on a gate's answer reads a delegate's answer
   like any other: the choice is the choice, whoever gave it.
 
 ### A leaf stage
@@ -1262,15 +1267,18 @@ to:
 ```
 
 Without it the runtime reads "back" from the log alone: an answer sends the task
-back when its edge leads to a stage the task has been in. That cannot tell a
-repair stage of its own, entered only from this gate, from the next step, on
-its first use. With the declaration such an answer may carry new criteria the
-first time (`ofs answer --criteria`, [cli.md](cli.md)), and the edge taken
-after it is a kickback, whoever chose that edge, unless it leads to `end`. For
+back when its edge leads to a stage the task entered no later than the gate's
+own. That cannot tell a repair stage of its own, entered only from this gate,
+from the next step: both come after the gate's stage, on their first use and on
+every later one, so undeclared neither is back (a next step that failed and is
+taken once more is no rework, D-real-data-faults-1). With the declaration such
+an answer may carry new criteria (`ofs answer --criteria`, [cli.md](cli.md)),
+and the edge taken after it is a kickback, whoever chose that edge, unless it
+leads to `end`. For
 new criteria the edge must also be one the runtime follows itself (`x-ofs.when`
 on the gate, or a single edge), as without the declaration. `ofs validate`
 refuses an entry that is not one of the gate's answers
-(`gate/rework-unknown-answer`). Factories that declare nothing behave as before.
+(`gate/rework-unknown-answer`).
 
 `answerGate(store, gateId, { choice?, text?, channel?, delegate?, rule? }, answeredBy)`
 checks the gate is open and its task is not closed; with `x-ofs.answers` the

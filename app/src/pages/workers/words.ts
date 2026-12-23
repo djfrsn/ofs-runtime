@@ -54,8 +54,47 @@ export function staffedBy(worker: WorkerData, map: MapData): StageData[] {
 export const groupOf = (worker: string, numbers: NumbersData | undefined) =>
   numbers?.groups.find((group) => group.key === worker);
 
-export const costText = (usd: number | null | undefined) =>
+const costText = (usd: number | null | undefined) =>
   usd === null || usd === undefined ? undefined : moneyText(usd);
+
+const LOWER_BOUND = "A lower bound: some turns report no cost";
+
+/** The cost of a task of a worker, in words. */
+export interface CostWords {
+  /** Undefined where there is no cost to show. */
+  readonly text?: string;
+  /** What the figure is of, under it. */
+  readonly note: string;
+}
+
+/**
+ * The cost of a task of a worker, as one true thing. The numbers count every task of the worker
+ * that ended, and take the median of the completed ones that reported a cost: where none did
+ * there is no median, and the words say that of the tasks, not "median". Where some turns of
+ * those tasks reported none, the median is a lower bound and is marked as one.
+ */
+export function costOf(
+  group: NumbersData["groups"][number] | undefined,
+): CostWords {
+  if (group === undefined) return { note: "No task in 30 days" };
+  const { median, turnsNotReported } = group.cost;
+  if (median.value === null)
+    return {
+      note:
+        group.tasks === 1
+          ? "The 1 task in 30 days was not completed with a reported cost"
+          : `None of ${group.tasks} tasks in 30 days was completed with a reported cost`,
+    };
+  const behind = median.tasks.length;
+  const of =
+    behind === group.tasks ? `${behind}` : `${behind} of ${group.tasks}`;
+  const note = `Median, ${of} ${group.tasks === 1 ? "task" : "tasks"} in 30 days`;
+  // A task with no cost at all is not behind the median, and its turns do not lower it.
+  const missing = new Set(turnsNotReported.tasks);
+  return median.tasks.some((task) => missing.has(task))
+    ? { text: `≥ ${moneyText(median.value)}`, note: `${note}. ${LOWER_BOUND}` }
+    : { text: moneyText(median.value), note };
+}
 
 const counted = (count: number, one: string, many: string) =>
   `${count} ${count === 1 ? one : many}`;

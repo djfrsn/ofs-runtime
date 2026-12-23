@@ -79,7 +79,7 @@ The spec lets tools add fields with an `x-` prefix. This runtime reads only the
 | stage | `x-ofs.ui` | `{ icon?, tint? }`: the icon and the tint of the stage in the control room's Blueprint, each by name. It changes nothing a task does. See [Stage icons and tints](#stage-icons-and-tints). |
 | gate | `x-ofs.answers` | Allowed answers. `ofs answer` rejects anything else. |
 | gate | `x-ofs.openIf` | `{ run }`. A mechanical condition instead of `when`: the gate opens if the command exits 0. |
-| gate | `x-ofs.rework` | The answers, among `x-ofs.answers`, that send the task back to work wherever their edge leads: such an answer may carry new criteria and its edge is a kickback even into a stage the task has not been in. Left out, back is a stage the task has been in. See [`execution.md`](execution.md#gates). |
+| gate | `x-ofs.rework` | The answers, among `x-ofs.answers`, that send the task back to work wherever their edge leads: such an answer may carry new criteria and its edge is a kickback even into a stage that comes after the gate's own. Left out, back is a stage the task entered no later than the gate's own. See [`execution.md`](execution.md#gates). |
 | gate | `x-ofs.answeredBy` | `person`: only a person may answer this gate, never a delegate the machine config declares. Left out, anyone the machine allows may. See [`cli.md`](cli.md#who-can-answer-a-gate). |
 | gate | `x-ofs.autonomy` | `{ mode?, require?, never?, judge, votes? }`: the policy that says which changes need no person here. It is recorded and changes nothing: the only `mode` is `shadow`. See [`autonomy.md`](autonomy.md). |
 | gate | `x-ofs.ui` | `{ icon?, tint? }`: the icon and the tint of the gate in the control room's Blueprint, as for a stage. |

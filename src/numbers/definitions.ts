@@ -39,7 +39,7 @@ export const NUMBER_DEFINITIONS = {
   ...CRITERIA_DEFINITIONS,
   ...DECISION_DEFINITIONS,
   kickbacks:
-    "edge.chosen events marked kickback: an edge that followed a gate answer and sent the work back, to a stage the task had already passed or after an answer its gate declares as a rework.",
+    "edge.chosen events marked kickback: an edge that followed a gate answer and sent the work back to be done again, to a stage the task entered no later than the gate's own or after an answer its gate declares as a rework. An answer that takes the next step once more is not one.",
   retries: "task.retried events: a person made a failed task runnable again.",
   cancels: "task.cancelled events: a person stopped a task.",
   clean:
