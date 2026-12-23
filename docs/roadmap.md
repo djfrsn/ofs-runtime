@@ -903,7 +903,7 @@ on the page the rebuild replaces. They are named 0.3-a and 0.3-b here; the tag `
 work ([`status.md`](status.md)).
 
 - **Built**, except the rest of E4 named below: [`execution.md`](execution.md#running-to-a-checkpoint),
-  decisions D-run-to-1 to D-run-to-7.
+  decisions D-run-to-1 to D-run-to-8.
 - **Changes.** The factory names checkpoints; each approval says how far the task runs (next
   stage, a checkpoint, the pull request); pre-approvable gates on the way are answered by that
   approval and recorded as such; `iterate` at a checkpoint goes back to its stage with a note.

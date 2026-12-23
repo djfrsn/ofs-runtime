@@ -33,7 +33,7 @@ function blueprintOf(store: Store, taskId: string): BlueprintIndex | undefined {
 }
 
 /** Where the runtime itself goes with `choice` at the gate; undefined when a worker chooses. */
-function targetOf(
+export function targetOf(
   store: Store,
   gate: GateRecord,
   graph: BlueprintIndex,
@@ -60,7 +60,7 @@ function visited(store: Store, taskId: string, target: string | undefined) {
  * Whether `choice` at the gate sends the task back to work: its edge, which the runtime follows
  * itself, leads to a stage the task has been in, or the gate declares the answer as a rework.
  */
-function sendsBack(
+export function sendsBack(
   store: Store,
   gate: GateRecord,
   graph: BlueprintIndex,

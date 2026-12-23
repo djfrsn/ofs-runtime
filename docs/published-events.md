@@ -76,8 +76,10 @@ A gate of the task was answered.
 
 ## `gate.opened`, version 0 (experimental)
 
-A gate of the task opened and waits for an answer. A gate that is asked again opens again. An
-opening whose log does not say the stage is not published.
+A gate of the task opened. It waits for an answer, unless an approval at an earlier gate answers it in
+the same step ([`execution.md`](execution.md#running-to-a-checkpoint)): `gate.answered` then follows
+at once. A gate that is asked again opens again. An opening whose log does not say the stage is not
+published.
 
 | Field | Meaning |
 | --- | --- |

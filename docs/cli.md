@@ -2127,14 +2127,16 @@ answered gate plan_ok (g-x7cw2p) of task t-k3m9qa in web-factory, runs to checkp
 ```
 
 The gates on the way that the factory marks `x-ofs.preApprovable` are answered by this approval.
-The log, `ofs show` and `get_task` say so and never show them as a person's answer. Every other
-gate still stops the task; answer it without `--to` and the task goes on towards the same target.
+The log and `get_task` say so, and `ofs show` does while the target stands; none of them shows such
+an answer as a person's. Every other gate still stops the task; answer it without `--to` and the task goes on towards the same target.
 
 Where the task stops, a gate named `run-to` opens. Answer it `continue` (with `--to` for a further
 target, without it to run to the next gate that opens), or `iterate --text "<your note>"` to run the
-stage again with your note and stop there again. `ofs show` has a `runs to:` line with the target,
-who gave it and at which gate, whether the task is stopped there, and the gates it answered.
+stage again with your note and stop there again. While a target stands, `ofs show` has a `runs to:`
+line with the target, who gave it and at which gate, whether the task is stopped there, and the
+gates it answered.
 
-A target the factory does not have is a usage error that lists the ones it has; nothing is
-recorded. `--to` does not go with `--as`: only a person says how far a task runs. All of the
+A target the factory does not have is an error that lists the ones it has. So is one that is no
+longer ahead: no way leads to it from here, or the task has been there and the factory does not say
+that this answer leads back. The message says which, the gate stays open and nothing is recorded. `--to` does not go with `--as`: only a person says how far a task runs. All of the
 rules: [`execution.md`](execution.md#running-to-a-checkpoint).

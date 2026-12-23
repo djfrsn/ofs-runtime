@@ -699,7 +699,7 @@ No event type is new for it; two [gate events](#gates) carry more fields:
 
 | Type | Field | Meaning |
 | --- | --- | --- |
-| `gate.opened` | `targets?` | What `ofs answer --to` may name at this gate: `next`, the factory's checkpoints, and `pull-request` when a stage delivers. A gate opened before this field existed has none, and takes no `--to` |
+| `gate.opened` | `targets?` | The targets the factory has for `ofs answer --to`: `next`, its checkpoints, and `pull-request` when a stage delivers. An answer is refused one that is no longer ahead of the gate. A gate opened before this field existed has none, and takes no `--to` |
 | `gate.opened` | `reached?` | Only on the runtime's own gate `run-to`, where a task stopped: `target` (what the answer asked for), `at` (what was reached: the target, or the next checkpoint when the route did not pass it) and `approvalGateId` (the gate of that answer) |
 | `gate.answered` | `to?` | How far the task runs from this answer on |
 | `gate.answered` | `approval?` | On an answer that no one gave at this gate: the approval that gave it (`gateId`, `gate`, `stage`, `to`) |

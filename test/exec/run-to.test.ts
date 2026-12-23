@@ -8,6 +8,7 @@ import { onlyClosingLeft } from "../../src/exec/closing.js";
 import { SimulatedCrash } from "../../src/exec/errors.js";
 import type { EventOf, OfsEvent } from "../../src/exec/events.js";
 import { Executor } from "../../src/exec/executor.js";
+import { keepFactory } from "../../src/exec/factory-digest.js";
 import {
   FakeAgent,
   reply,
@@ -109,6 +110,7 @@ function parts(variant: Variant = {}) {
 async function atPlanGate(variant: Variant = {}) {
   const { factory, script } = parts(variant);
   const store = Store.open(factory);
+  keepFactory(store, factory);
   const agent = new FakeAgent(script, { sessions: store.sessions });
   const executor = new Executor({ factory, store, driver: agent });
   const taskId = executor.createTask("Add a --quiet flag.").id;
@@ -433,6 +435,7 @@ describe("a crash after any step on the way", () => {
     let offset = 0;
     const open = () => Store.open(factory, { now: () => Date.now() + offset });
     let store = open();
+    keepFactory(store, factory);
     let steps = 0;
     const make = () =>
       new Executor({
@@ -486,12 +489,7 @@ describe("when only closing work is left", () => {
     // Stopped after report, the last stage: nothing but the end is left once it goes on.
     const { id } = task.open();
     expect(closing()).toBe(false);
-    answerGate(
-      task.store,
-      id,
-      { choice: "iterate", text: "Once more." },
-      "human",
-    );
+    answerGate(task.store, id, { choice: "iterate", text: "Again." }, "human");
     expect(closing()).toBe(false);
     await task.executor.run(task.taskId);
     answerGate(task.store, task.open().id, { choice: "continue" }, "human");

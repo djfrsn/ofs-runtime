@@ -31,7 +31,7 @@ export const NUMBER_DEFINITIONS = {
   costTurnsNotReported:
     "Agent turns of the completed tasks in the range with neither a reported cost nor a price to estimate one from. A turn with an estimate is not one of these.",
   gateAnswers:
-    "gate.answered events of the tasks in the range; the mean is that count divided by the tasks in the range.",
+    "gate.answered events of the tasks in the range, without the answers an approval at an earlier gate gave (ofs answer --to), since nobody acted at those gates; the mean is that count divided by the tasks in the range.",
   gateAnswersPerson:
     "Gate answers recorded as typed by a person in an interactive terminal.",
   gateAnswersNonInteractive:

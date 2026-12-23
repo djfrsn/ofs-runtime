@@ -284,5 +284,12 @@ describe("the target pull-request", () => {
     expect(shown).toContain(`pull request: ${url}`);
     expect(shown).toContain("stopped at the pull request, after stage deliver");
     expect(drivers.calls().map((c) => c.meta.stage)).not.toContain("verify");
+    // It has been delivered, and going on does not surely lead to another delivery.
+    const again = await cli(
+      ["answer", gateIdFrom(answer.out), "continue", "--to", "pull-request"],
+      opts,
+    );
+    expect(again.code).not.toBe(0);
+    expect(again.err).toContain("has already been at the pull request");
   });
 });

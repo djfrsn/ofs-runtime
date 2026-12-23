@@ -8,6 +8,12 @@ import type { EffectiveFactory, Gate, Stage } from "../model/types.js";
 import type { Actor } from "./actor.js";
 import { APPROVAL_BY, approvalText } from "./answerer.js";
 import { ConfigError, xofs } from "./config.js";
+import {
+  declaredRework,
+  GATE_CHOICE_EVENTS,
+  lastGateChoices,
+} from "./edge-gate.js";
+import { chooseByCondition } from "./edge-output.js";
 import type { PayloadMap } from "./events.js";
 import {
   ITERATE,
@@ -17,6 +23,7 @@ import {
   targetText,
   type StandingRunTo,
 } from "./run-to.js";
+import type { Store } from "./store.js";
 
 /** The answers of the gate where a task stops, in the order a person sees them. */
 const RUN_TO_ANSWERS = ["continue", ITERATE] as const;
@@ -29,7 +36,9 @@ const Checkpoints = z.array(
 export type Checkpoint = z.output<typeof Checkpoints>[number];
 
 /** `x-ofs.checkpoints` of the blueprint, in the order the factory lists them. */
-export function checkpointsOf(factory: EffectiveFactory): Checkpoint[] {
+export function checkpointsOf(
+  factory: Pick<EffectiveFactory, "blueprint">,
+): Checkpoint[] {
   const value = xofs(factory.blueprint?.ext ?? {}, "blueprint")["checkpoints"];
   const list = Checkpoints.safeParse(value ?? []);
   if (!list.success)
@@ -39,7 +48,8 @@ export function checkpointsOf(factory: EffectiveFactory): Checkpoint[] {
   return list.data;
 }
 
-const delivers = (stage: Stage): boolean =>
+/** Whether the stage delivers the pull request (`x-ofs.deliver`). */
+export const delivers = (stage: Stage): boolean =>
   (xofs(stage.ext, `stage ${stage.name}`)["deliver"] ?? null) !== null;
 
 /** What `ofs answer --to` may name in this factory; `pull-request` only where a stage delivers. */
@@ -49,6 +59,35 @@ export function runTargets(
 ): string[] {
   const targets = [NEXT_STAGE, ...checkpoints.map((c) => c.name)];
   return stages.some(delivers) ? [...targets, PULL_REQUEST] : targets;
+}
+
+/**
+ * Whether an answer at one of the stage's own gates sends the work back: the gate declares it as
+ * a rework, or the edge whose condition reads it leads to a stage the task has been in. The task
+ * then has not reached what it was to run to: the work is done again first.
+ */
+export function answerSendsBack(
+  store: Store,
+  taskId: string,
+  stage: Stage,
+  answers: readonly { gate: string; choice?: string }[],
+): boolean {
+  if (answers.length === 0) return false;
+  if (answers.some((a) => declaredRework(stage, a.gate, a.choice))) return true;
+  const picked = chooseByCondition(
+    stage.to,
+    stage.name,
+    store.outputs(taskId),
+    lastGateChoices(store.eventsOf(taskId, GATE_CHOICE_EVENTS)),
+  );
+  if ("failed" in picked || picked.condition?.gate === undefined) return false;
+  const to = stage.to[picked.choice - 1]?.to;
+  return (
+    picked.condition.of === stage.name &&
+    to !== undefined &&
+    to !== "end" &&
+    store.visitCount(taskId, to) > 0
+  );
 }
 
 /**

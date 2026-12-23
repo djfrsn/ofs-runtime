@@ -27,7 +27,7 @@ choice the spec does not make is marked **Choice**.
 | `edge-gate.ts` | The gate answers such an edge reads, taken from the log alone (decision 254) |
 | `edge-log.ts` | How an edge was chosen, in one phrase, for the text log |
 | `visit-limit.ts`, `visit-limit-types.ts` | `x-ofs.atVisitLimit`: the gate the runtime opens at a stage's visit limit, what it shows and what each answer does |
-| `run-to.ts`, `run-to-stop.ts`, `run-to-types.ts` | How far an answer lets a task run: the target as the log says it, and where the executor stops and which gates it answers ([below](#running-to-a-checkpoint)) |
+| `run-to.ts`, `run-to-ahead.ts`, `run-to-stop.ts`, `run-to-types.ts` | How far an answer lets a task run: the target as the log says it, whether it is still ahead of the gate, and where the executor stops and which gates it answers ([below](#running-to-a-checkpoint)) |
 | `workspace.ts` | `WorkspaceProvider` and the plain-folder provider |
 | `fake-agent.ts` | A scripted `AgentDriver` for deterministic tests |
 | `index.ts` | The module's entry: everything above in one import (the reading API in [`events.md`](events.md)) |
@@ -1394,10 +1394,26 @@ blueprint:
             preApprovable: "yes"
 ```
 
+**The target has to be ahead.** `ofs answer` follows the blueprint from the gate, in the runtime's
+copy of the factory the task runs under, and refuses a target the task would not stop at:
+
+- no way from the gate leads to it with this answer;
+- the task has already been there, and there is a way to the end of the task that does not pass it
+  again. It is taken all the same when the answer sends the work back: one the gate lists in
+  `x-ofs.rework`, or one whose edge the runtime follows itself to a stage the task has been in.
+
+So `yes` at the gate `looks_right` above does not take `--to built`: stage `implement` has ended by
+then. Where a worker chooses the edge and the gate declares no rework, the runtime cannot tell that
+an answer leads back; `--to next` stops after the stage that comes next, whichever it is. `next`
+itself is refused only when no stage can come any more.
+
 **The stop.** At the end of the target's stage, after that stage's own checks and gates and before
 its edges, the runtime opens a gate of its own named **`run-to`** on that stage. No turn is made to
 open it. It shows the stage's outputs, the approval that brought the task there and the gates that
-approval answered on the way. Its answers:
+approval answered on the way. When an answer at one of the stage's own gates sends the work back (the
+gate lists it in `x-ofs.rework`, or the condition on that answer leads to a stage the task has been
+in), the task does not stop yet: the edge is followed, the target stands, and the task stops when it
+comes there again. Its answers:
 
 | Answer | What the task does |
 | --- | --- |
@@ -1406,7 +1422,8 @@ approval answered on the way. Its answers:
 
 The note is among the gate answers in the prompt of the stage's turns; a review stage's prompt has
 none of those, so it is added at the end of it. A command stage runs its command again and has no
-turn that could read the note. A review the risk tier skips has none either.
+turn that could read the note. A review the risk tier skips has none either, and a review stage
+nested in the stage the note was given to does not get it.
 
 **A checkpoint the route does not pass.** The task stops at the first checkpoint it reaches that
 the factory lists **at or after** the target. When it meets none of those, it runs on until a gate
@@ -1433,6 +1450,8 @@ covers that name.
 
 The target is kept nowhere but in the log (`run-to.ts`): it is what the last `gate.answered` with a
 `to` says, until the task stopped there and went on. `ofs show` and the MCP tool `get_task` show it.
+The numbers count the approval as one gate answer and leave out the answers it gave on the way:
+nobody acted at those gates.
 
 ### Context of a stage turn
 

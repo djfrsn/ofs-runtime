@@ -19,6 +19,7 @@ import {
   reworkCriteriaRefusal,
 } from "./rework-criteria.js";
 import { ITERATE, RUN_TO_GATE, targetRefusal } from "./run-to.js";
+import { behindRefusal } from "./run-to-ahead.js";
 import { TERMINAL_STATUSES, type GateRecord, type Store } from "./store.js";
 
 type GateAnswerErrorCode =
@@ -275,11 +276,9 @@ function writeAnswer(
     if (input.rule !== undefined) payload.rule = input.rule;
     const { to } = input;
     if (to !== undefined) {
-      const refusal = targetRefusal(store, gate, {
-        to,
-        choice,
-        by: answeredBy,
-      });
+      const refusal =
+        targetRefusal(store, gate, { to, choice, by: answeredBy }) ??
+        behindRefusal(store, gate, { to, choice });
       if (refusal !== undefined)
         throw new GateAnswerError("target-refused", refusal);
       payload.to = to;
