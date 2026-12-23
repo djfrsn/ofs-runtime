@@ -22,7 +22,7 @@ import {
 import type { CliContext, CliIO } from "../context.js";
 import { EXIT } from "../exit.js";
 import { json } from "../shared.js";
-import { skippedText } from "../../runtime/work-source.js";
+import { claimsText, skippedText } from "../../runtime/work-source.js";
 import { cutToWidth } from "../text-width.js";
 
 export interface TriggersFlags {
@@ -64,6 +64,7 @@ function pollItems(poll: PollRecord, indent: string): string[] {
     out.push(`${indent}refused ${r.key}: ${r.reason}`);
   for (const s of poll.skipped ?? [])
     out.push(`${indent}skipped ${skippedText(s)}`);
+  for (const line of claimsText(poll.claims)) out.push(`${indent}${line}`);
   return out;
 }
 

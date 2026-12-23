@@ -32,6 +32,8 @@ export interface TriggerView {
   run: string;
   /** The command that claims an item before its task starts; absent: nothing is claimed. */
   claim?: string;
+  /** How long a claim stands after it was last made or renewed; set when `claim` is. */
+  leaseSeconds?: number;
   maxItems: number;
   timeoutSeconds: number;
   /** The stage its tasks start at; absent: the blueprint's start. */
@@ -164,6 +166,8 @@ function triggerView(
   };
   if (trigger.stage !== undefined) view.stage = trigger.stage;
   if (trigger.claim !== undefined) view.claim = trigger.claim;
+  if (trigger.leaseSeconds !== undefined)
+    view.leaseSeconds = trigger.leaseSeconds;
   const last = store?.recentPolls(trigger.automation, 1).polls[0];
   if (last !== undefined) view.lastPoll = last;
   if (last?.result === "failed" && store !== undefined) {

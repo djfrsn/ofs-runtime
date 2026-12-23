@@ -766,8 +766,13 @@ counts what it skipped and names who holds each item, as the source said it:
     skipped issue-13 (claimed by sam-gh (sam/r-x7cw2p) since 2026-03-04T10:14:51Z)
 ```
 
-With `--json` a poll then has `skipped[]` (`key`, `by`, `since?`) and the trigger `claim`; both
-are absent for a trigger without a claim.
+A poll also says what it did for the claims of this runtime's own tasks, a line each: `renewed
+the claim of issue-12`, `told the source t-p4n8vd (issue-12) completed`, `lost the claim of
+issue-9 to …: cancelled t-x7cw2p`, and a claim it could not look after, with why.
+
+With `--json` a poll then has `skipped[]` (`key`, `by`, `since?`) and `claims` (`renewed[]`,
+`ended[]`, `lost[]`, `problems[]`), and the trigger `claim` and `leaseSeconds`; all are absent
+for a trigger without a claim.
 
 Times are ISO 8601 on the runtime's clock, as `ofs tasks` prints them.
 
@@ -1043,7 +1048,8 @@ control room's API); who created it (`created by: alex (person) via cli`, field 
 recorded, [`events.md`](events.md#who-caused-an-event)); for a task a poll trigger started, the automation and the item's key it
 came from (`started by: automation issues, item "issue-12"`, field `trigger` with `--json`:
 `{ automation, key }`; [`execution.md`](execution.md#poll-triggers)), followed by
-`, claimed as alex/r-k3m9qa` (`trigger.claimant`) when its item was claimed first; status, position (scope and phase), the digest of the factory the task runs
+`, claimed as alex/r-k3m9qa` (`trigger.claimant`) when its item was claimed first, and by
+`, taken over from …, whose claim ran out …` (`trigger.after`) when another runtime held it before; status, position (scope and phase), the digest of the factory the task runs
 under (short; field
 `factoryDigest` with `--json`) and whether a change of the factory's files waits to be accepted,
 where the factory was read from in one line (`factory read from: branch origin/main at
