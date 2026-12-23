@@ -173,6 +173,18 @@ export function RunUntil(props: {
   );
 }
 
+/** The same choice where it cannot be made yet: its title at its place, and that it is not built. */
+export const RunUntilLater = () => (
+  <div className="ofs-run-until" role="group" aria-label="Then continue until">
+    <div className="ofs-run-until-head">
+      <span className="ofs-run-until-title">Then continue until</span>
+      <span className="ofs-run-until-note">
+        Not built yet: an answer sends its task to the next stop of its path.
+      </span>
+    </div>
+  </div>
+);
+
 export interface AheadStep {
   readonly name: string;
   readonly kind: "stage" | "gate" | "checkpoint";

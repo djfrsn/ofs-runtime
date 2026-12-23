@@ -27,6 +27,7 @@ export const SECTIONS: DrawnSection[] = [
       "Chosen: end",
       "Long text",
       "Not built yet: every control off",
+      "Not built yet: as the gate form shows it today",
     ],
   },
   {

@@ -22,7 +22,7 @@ import {
   STOPPED,
 } from "../pages/task/seed-checkpoint.ts";
 import type { BenchSection, BenchState } from "../workbench/bench.tsx";
-import { CheckpointCard, RunUntil } from "./checkpoint.tsx";
+import { CheckpointCard, RunUntil, RunUntilLater } from "./checkpoint.tsx";
 import { CheckpointsPane } from "./checkpoint-pane.tsx";
 import { CheckpointLine, PreApprovedLine } from "./gate-lines.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
@@ -94,6 +94,10 @@ const RUN_UNTIL_STATES: readonly BenchState[] = [
   {
     name: "Not built yet: every control off",
     draw: () => <RunUntil {...runUntilOf(until, undefined)} />,
+  },
+  {
+    name: "Not built yet: as the gate form shows it today",
+    draw: () => <RunUntilLater />,
   },
 ];
 
