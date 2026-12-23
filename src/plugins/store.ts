@@ -36,6 +36,7 @@ import {
 } from "./manifest.js";
 import { copyPackage, packageDigest } from "./package-files.js";
 import { PERMISSIONS, type FactoryIdentity } from "./protocol.js";
+import { subscribedKey } from "./subscription.js";
 import { unpackTarball } from "./tarball.js";
 
 const recordSchema = z.discriminatedUnion("kind", [
@@ -60,6 +61,8 @@ const bindingSchema = z.object({
   factory: z.object({ id: z.string(), name: z.string() }),
   /** What the person granted by enabling it. */
   permissions: z.array(z.enum(PERMISSIONS)),
+  /** The events it subscribed to then, each as `type@version`. */
+  events: z.array(z.string()).default([]),
   at: z.string(),
 });
 
@@ -287,16 +290,57 @@ export function linkPlugin(
   }
 }
 
+/** How `uninstallPlugin` moves the plugin's folder away, and how long it tries (tests set both). */
+export interface RemoveOptions {
+  readonly rename?: (from: string, to: string) => void;
+  readonly waitMs?: number;
+}
+
+/** What Windows answers when a folder is renamed while a process started in it still runs. */
+const IN_USE: readonly string[] = ["EPERM", "EBUSY", "EACCES"];
+const codeOf = (error: unknown): string =>
+  error instanceof Error && "code" in error ? String(error.code) : "";
+
+/**
+ * Moves the plugin's folder away. A plugin that runs for a delivery holds its folder on Windows;
+ * it is disabled by now and ends with that delivery, so the move is tried again for a while.
+ */
+async function moveAway(
+  id: string,
+  [from, to]: [string, string],
+  { rename = renameSync, waitMs = 20_000 }: RemoveOptions,
+): Promise<void> {
+  const until = Date.now() + waitMs;
+  for (let pause = 50; ; pause = Math.min(pause * 2, 500)) {
+    try {
+      rename(from, to);
+      return;
+    } catch (error) {
+      if (!IN_USE.includes(codeOf(error))) throw error;
+      if (Date.now() + pause > until)
+        throw new PluginError(
+          `cannot remove ${id}: its folder is in use (${codeOf(error)}), most likely because the plugin is still running for a delivery; it is disabled everywhere now and is not started again, so run this once more in a few seconds: ofs plugin uninstall ${id}`,
+        );
+      await new Promise((resolve) => setTimeout(resolve, pause));
+    }
+  }
+}
+
 /** Disables the plugin everywhere and then removes it. Touches nothing outside the store. */
-export function uninstallPlugin(id: string, env: NodeJS.ProcessEnv): void {
+export async function uninstallPlugin(
+  id: string,
+  env: NodeJS.ProcessEnv,
+  options: RemoveOptions = {},
+): Promise<void> {
   refuseUnknown(env, id);
   rmSync(placeOf(env, "enabled", id), { recursive: true, force: true });
   rmSync(placeOf(env, "runs", id), { recursive: true, force: true });
   const stage = newStage(env);
   try {
-    renameSync(placeOf(env, "installed", id), join(stage, "removed"));
+    const place = placeOf(env, "installed", id);
+    await moveAway(id, [place, join(stage, "removed")], options);
   } finally {
-    rmSync(stage, { recursive: true, force: true });
+    rmSync(stage, { recursive: true, force: true, maxRetries: 5 });
   }
 }
 
@@ -318,6 +362,7 @@ export function enablePlugin(
   const binding: PluginBinding = {
     factory: { id: factory.id, name: factory.name },
     permissions: state.package.manifest.permissions,
+    events: state.package.manifest.events.map(subscribedKey),
     at: new Date().toISOString(),
   };
   writeWhole(factoryFile(placeOf(env, "enabled", id), factory.id), binding);

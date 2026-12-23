@@ -11,6 +11,7 @@ import {
 } from "../exec/events.js";
 import {
   publishedEventSchema,
+  versionOf,
   type PublishedEvent,
   type PublishedOf,
   type PublishedType,
@@ -27,15 +28,15 @@ export const PUBLISHED_FROM = {
     "task.resolved",
   ],
   "gate.answered": ["gate.answered"],
+  // Also what tells the projection the answers a gate declares.
+  "gate.opened": ["gate.opened"],
 } as const satisfies Record<PublishedType, readonly EventType[]>;
 
-/** Every private type the projection reads: the sources above, and two it only learns from. */
+/** Every private type the projection reads: the sources above, and one it only learns from. */
 export const PROJECTION_READS: readonly EventType[] = [
   ...Object.values(PUBLISHED_FROM).flat(),
   // The repository a delivery goes to.
   "deliver.started",
-  // The answers a gate declares.
-  "gate.opened",
 ];
 
 /**
@@ -77,7 +78,7 @@ function need<T>(value: T | undefined, event: OfsEvent, what: string): T {
 
 /** Stable, because the private event is never changed, and one per type and version. */
 const publishedId = (type: PublishedType, event: OfsEvent) =>
-  `${type}/1/${event.id}`;
+  `${type}/${versionOf(type)}/${event.id}`;
 
 function envelope<T extends PublishedType>(
   type: T,
@@ -87,7 +88,7 @@ function envelope<T extends PublishedType>(
   return {
     id: publishedId(type, event),
     type,
-    version: 1 as const,
+    version: versionOf(type),
     time: event.time,
     factory: soFar.factory,
     task: need(soFar.task, event, "the task's creation before it"),
@@ -178,6 +179,23 @@ function answered(
   return out;
 }
 
+/**
+ * Experimental, so it may never stand in the way of a stable type: an opening whose log does not
+ * say the stage publishes nothing, where a stable type would be an error.
+ */
+function opened(
+  event: EventOf<"gate.opened">,
+  soFar: SoFar,
+): PublishedOf<"gate.opened"> | undefined {
+  soFar.answers.set(event.payload.gateId, event.payload.answers ?? []);
+  if (event.stage === undefined) return undefined;
+  return {
+    ...envelope("gate.opened", event, soFar),
+    gate: event.payload.gate,
+    stage: event.stage,
+  };
+}
+
 /** What one private event publishes; undefined for one the projection only learns from. */
 function publish(event: OfsEvent, soFar: SoFar): PublishedEvent | undefined {
   switch (event.type) {
@@ -196,8 +214,7 @@ function publish(event: OfsEvent, soFar: SoFar): PublishedEvent | undefined {
       soFar.repository = event.payload.repository;
       return undefined;
     case "gate.opened":
-      soFar.answers.set(event.payload.gateId, event.payload.answers ?? []);
-      return undefined;
+      return opened(event, soFar);
     default:
       return undefined;
   }

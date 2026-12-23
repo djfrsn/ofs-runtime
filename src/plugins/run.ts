@@ -20,21 +20,34 @@ export interface PluginRun {
   diagnostics?: string;
 }
 
+/** A started plugin whose declarations the host accepted. */
+export interface PluginSession {
+  readonly connection: PluginConnection;
+  readonly registered: Declarations;
+}
+
+/** What `openPlugin` is told beside the plugin. */
+export interface SessionOptions {
+  readonly env: NodeJS.ProcessEnv;
+  readonly limits: PluginLimits;
+  /** As the connection's: false when the host's signals are its own. */
+  readonly endWithHost?: boolean;
+}
+
 /**
- * Starts the plugin and ends it again. What goes wrong with it is in the result, never thrown.
- * Every permission its manifest asks for counts as granted: the caller has checked that.
+ * Starts the plugin and takes it through `initialize` and `register`. Every permission its
+ * manifest asks for counts as granted: the caller has checked that. The caller closes the
+ * connection, also when this throws: it is then on the error.
  */
-export async function runPlugin(
+export async function openPlugin(
   plugin: PluginPackage,
   factory: FactoryIdentity,
-  env: NodeJS.ProcessEnv,
-  limits: PluginLimits,
-): Promise<PluginRun> {
-  const run: PluginRun = {};
-  const from = performance.now();
+  { env, limits, endWithHost = true }: SessionOptions,
+  opened: (connection: PluginConnection) => void = () => undefined,
+): Promise<PluginSession> {
   const { manifest } = plugin;
   let declared: Declarations | undefined;
-  const accepted = new EventEmitter<{ register: [] }>();
+  const accepted = new EventEmitter<{ register: [Declarations] }>();
   const registration = once(accepted, "register");
   const connection = new PluginConnection(
     plugin,
@@ -47,30 +60,49 @@ export async function runPlugin(
         );
       if (declared !== undefined) throw new PluginError("registered twice");
       declared = checkDeclarations(params, manifest);
-      run.registered = declared;
-      accepted.emit("register");
+      accepted.emit("register", declared);
     },
+    endWithHost,
   );
+  opened(connection);
+  const { messageBytes, requestMs, graceMs } = limits;
+  await connection.request(
+    "initialize",
+    {
+      apiVersion: API_VERSION,
+      factory: { id: factory.id, name: factory.name },
+      permissions: manifest.permissions,
+      limits: { messageBytes, requestMs, graceMs },
+    },
+    z.object({ apiVersion: z.literal(API_VERSION) }),
+  );
+  const [registered] = await connection.within(registration, "register");
+  return { connection, registered };
+}
+
+/** Starts the plugin and ends it again. What goes wrong with it is in the result, never thrown. */
+export async function runPlugin(
+  plugin: PluginPackage,
+  factory: FactoryIdentity,
+  env: NodeJS.ProcessEnv,
+  limits: PluginLimits,
+): Promise<PluginRun> {
+  const run: PluginRun = {};
+  const from = performance.now();
+  let connection: PluginConnection | undefined;
   try {
-    const { messageBytes, requestMs, graceMs } = limits;
-    await connection.request(
-      "initialize",
-      {
-        apiVersion: API_VERSION,
-        factory: { id: factory.id, name: factory.name },
-        permissions: manifest.permissions,
-        limits: { messageBytes, requestMs, graceMs },
-      },
-      z.object({ apiVersion: z.literal(API_VERSION) }),
-    );
-    await connection.within(registration, "register");
+    const session = await openPlugin(plugin, factory, { env, limits }, (c) => {
+      connection = c;
+    });
+    run.registered = session.registered;
     run.startMs = Math.round(performance.now() - from);
-    await connection.shutdown();
+    await session.connection.shutdown();
   } catch (error) {
     run.error = messageOf(error);
   } finally {
-    await connection.close();
+    await connection?.close();
   }
-  if (run.error !== undefined) run.diagnostics = connection.diagnostics();
+  if (run.error !== undefined)
+    run.diagnostics = connection?.diagnostics() ?? "";
   return run;
 }
