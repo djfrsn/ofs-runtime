@@ -1,6 +1,6 @@
 /** Views of one thing, one of them shown. The arrow keys move between the tabs and show each. */
 import { Tabs as Base } from "@base-ui/react/tabs";
-import type { ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
 import { Tooltip } from "./tooltip.tsx";
 import "./tabs.css";
 
@@ -22,6 +22,8 @@ export function Tabs(props: {
   readonly look?: "underline" | "pill";
 }) {
   const { label, items, value, onChange, look = "underline" } = props;
+  // A row of tabs holds tabs alone, so what one of them says is drawn beside the row.
+  const said = useRef<HTMLSpanElement>(null);
   return (
     <Base.Root
       className="kit-tabs-root"
@@ -50,7 +52,7 @@ export function Tabs(props: {
             </Base.Tab>
           );
           return item.notBuilt ? (
-            <Tooltip key={item.value} text="Not built yet">
+            <Tooltip key={item.value} text="Not built yet" within={said}>
               {tab}
             </Tooltip>
           ) : (
@@ -58,6 +60,7 @@ export function Tabs(props: {
           );
         })}
       </Base.List>
+      <span ref={said} className="kit-tooltip-place" />
       {items.map((item) => (
         <Base.Panel
           key={item.value}
