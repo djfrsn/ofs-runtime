@@ -208,10 +208,12 @@ words are always current.
 
 Only the rows near what is seen are in the document, so the list stays fast with thousands of tasks.
 Measured on the made-up list of 5,000 (`/workbench/shell?state=tasks/five-thousand`, the built page,
-Chrome, a window 1332 by 1011, the machine's load average at 17): 23 rows and 408 elements in the page
-area, the first row 142 ms after the address was opened, each of 17 changes of the search and 6 of the
-tab painted in the next frame (17.6 ms at most), and 40,000 pixels scrolled in 200 steps with no frame
-longer than 16.8 ms.
+Chrome, a window 1332 by 1011, the machine's load average at 28): 23 rows and 409 elements in the page
+area, the first row 206 ms after the address was opened, each of 17 changes of the search and 6 of the
+tab painted in the next frame (16.4 ms at most), 40,000 pixels scrolled in 200 steps with no frame
+longer than 16.8 ms, and no task of the page longer than 50 ms when the stream told of a gate and
+the 5,000 were read again. The made-up server answers from memory, so these numbers leave out what
+the real server takes to read 5,000 tasks and to send them.
 
 A factory with no task has the tabs, a picture of the rows that will be there, **Start a task** with
 the same command, and whether a runner is alive; it has no bar and nothing beside its title.
