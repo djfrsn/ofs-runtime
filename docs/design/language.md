@@ -146,6 +146,8 @@ They take plain data, and each stands on the window or on a card.
 | `Disclosure` | A row that opens in place to say more, for what few readers need, in a dashed outline, with a note at its end | For what a person must know, or for a choice |
 | `Timeline` | What happened, oldest first, each row with its time and its state's word; a row from a plugin names it. A long list scrolls in place, and a row that arrives is added at the end | For things that are compared or sorted: a `Table` |
 | `Chart` | How numbers relate: bars, stacked bars, a line over time, a distribution. It always has a sentence and a table with the same numbers. At most five series are drawn; the table has all of them | For one or two numbers (`Stat`), or where the exact value matters more than the course (`Table`) |
+| `Scatter` | Named things by two numbers, a point each with its own shape and colour. It has a sentence and a table with the same numbers. At most five points are drawn; the table has all | For a course over time (`Chart`), or for more than a handful of things (`Table`) |
+| `Heatmap` | A share for each pair of a row and a column, as a cell in one of five steps with its number written in it, as a percent or a decimal; a pair without a number is a dash | For one row or one column (`Chart`, bars), or where the numbers are not shares |
 | `ChoiceFilter`, `RangeFilter` | What a reader narrows the tables and charts of the same view by: one of a few options, or two bounds. The view holds the value | For a setting that is kept, or for something that reaches beyond the view |
 
 Rules they share:

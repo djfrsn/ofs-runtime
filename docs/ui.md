@@ -232,6 +232,84 @@ the machine); the sums of what the loop cost; and a link from a pattern to
 its tasks, since the Tasks page is not built. The design's bar that asks for an approval across the top
 of the page is not drawn: the list of what is to review is first on the page instead.
 
+### Scorers
+
+The page of one factory at `/<factory>/scorers`: the rubrics that grade a sample of its tasks. It
+reads `GET /api/measure?factory=<id>` and changes nothing. Its numbers are of the twelve weeks the
+server gives, not of the design's ninety days, and say so; from a server that gives no weeks they
+are of all time and say that. From top to bottom:
+
+- The filters and the range, drawn off.
+- Four numbers: **Overall pass rate** over every verdict, **Tasks evaluated** (tasks any scorer
+  scored), **Lowest pass rate** with its scorer, and **Validated**, how many of the scorers are.
+- **Pass rate by scorer**, a line for each scorer by week.
+- **Built-in**, **Custom** and **Judges**. Every scorer of the runtime is a file of the factory, so
+  all are under Custom: a card with the scorer's name, its pass rate, what it scores, its weeks as a
+  small line, how many tasks it scored, whether it is validated (or how many of the labels it needs
+  it has) and how much it samples. **Open** on the card leads to the scorer. The other two groups
+  each say that nothing is there yet.
+- Where the definitions live, with a button that is off.
+
+`?scorer=<slug>` opens one scorer, under **Details** and **Config**. Details has its pass rate, its
+cost (off) and its agreement; **Trend**, the pass rate by week (the daily cost is off);
+**Validation**, with the agreement record as it is (kappa, labels, thresholds, the rubric and the
+model it is bound to); **Scored tasks**, the last verdicts, filtered by Pass and Fail, each task by
+the first line of its request and leading to the task; and **Proposals from its failed tasks**,
+which is not built. Config has what the scorer's file says: what it scores, its sampling, its model,
+its thresholds and its labels.
+
+Drawn switched off, with "Not built yet":
+
+| Control | Where | Why |
+| --- | --- | --- |
+| **New scorer** | Beside the title | The control room writes no file |
+| **Repo**, **Automation**, **Worker**, the range | Over the numbers | The read has one factory, no filter and twelve weeks |
+| **Open scorers/ in editor**, **Open in editor** | The foot of the list; a scorer | The page opens nothing on the reader's machine |
+| **All-time scorer cost**, **Daily cost** | A scorer | The cost of an observer's turns is not summed by scorer |
+| **On tasks it failed**, **On tasks it passed**, **Same label twice** | Validation | The record has one agreement over every label, and no verdict is asked for twice |
+| **Flagged** | Scored tasks | No verdict says how sure its judge was |
+| **View all** | Scored tasks | The server gives the last ten verdicts |
+| **Proposals from its failed tasks** | A scorer | A proposal does not say which scorer's verdicts it came from |
+
+As a dash in its column: a verdict's **Score**, **Run time** and **Cost**, which are not recorded
+with it. Not there, because the kit cannot draw it yet: the small "i" beside a number, the boxes
+that hide a line of the chart and the names at its end, a card that is a link as a whole (it has
+**Open**), a second line in a cell of a table (the worker under a task), and the raw text of the
+scorer's file under Config (the server sends its fields, not its text). The board's own title of a
+scorer and the third part of the path over it are drawn by the frame, which names the page.
+
+### Benchmarks
+
+The page of one factory at `/<factory>/benchmarks`: one suite at a time, chosen from a menu
+(`?suite=<slug>`), with its description and three tabs. **Runs** lists the runs of the suite that
+ended: name, status, start, tasks, configurations, time and cost. A run is listed once its report
+is written: **Succeeded** means that, **Failed** that the report cannot be read (it is listed with
+every suite, since it names none). A run that is going on or was cancelled is recorded nowhere, so
+the design's "Running" and "Cancelled" never appear. **Tasks** has each task of the suite, the
+commit it starts from and how many checks prove it; **Config** has each configuration with the
+harness, model and worker it overrides. **Run** shows the command to copy (`ofs bench <suite>`): a
+run cannot be queued from the page. **Edit suite** is off.
+
+`?run=<id>` opens what a run found: its status and counts; a card with the recommendation and the
+overall score (both off: the runtime works out neither) and nine facts of the run, of which
+**Started by** and **Factory commit** are a dash; **Summary** and **Additional recommendations**
+(not built); **Task correctness vs average cost**, a point for each configuration; the table of
+**Configurations** with the share of trials the checks passed, the share the judge passed, and the
+average cost of a trial; and **By scorer**, a heatmap of task by configuration for the checks and
+one for the judge, whose verdicts are unvalidated. **Export CSV** beside the title hands out the
+trials of the run as a file made in the browser (`<run>.csv`); a cell that starts with `=`, `+`,
+`-` or `@` is written with a `'` before it. **Open trials** is off; **Re-run** shows the command.
+
+Not there: a heatmap for each scorer (a run has the checks and one judge), the rows of
+Configurations that open, the mark for a trial that timed out and the scale under the heatmaps, and
+the names beside the points. No event says that a benchmark run ended, so the page is read again
+when a task of the factory changes, and on return to the window.
+
+`GET /api/measure` has, all optional: per scorer `weekly` (each week with `tasks`) and, with
+`?factory=<id>`, `config`; per verdict `title`; `tasksScored` by week; per run row `endedAt`,
+`costUsd`, `suiteSlug`; per trial `judgePassed`; and with `?factory=<id>` `suites`, each with its
+tasks and its configurations, whose `parts` give each override apart.
+
 Its addresses are `/<factory>/<page>`, where `<factory>` is the factory's id, and deeper:
 `/<factory>/tasks/<task>` and `/<factory>/tasks/<task>/events/<event>`. An address of the page
 described here (`/#/task/<id>` and every other form) leads to the new one. [The
