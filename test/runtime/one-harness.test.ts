@@ -22,7 +22,8 @@
  *   watched).
  *
  * For Codex and OpenCode the machine config says `defaultHarness: <agent>`: nothing chooses the
- * harness from what is installed, so that line is written by hand today.
+ * harness from what is installed, so that line is written by hand today. The last test is that
+ * machine before the line is written: `ofs doctor` calls it not ready and says which line.
  */
 import {
   accessSync,
@@ -66,14 +67,19 @@ const DEMO_APP = join(ROOT, "examples", "demo-app");
 const CLAUDE_CODE = "claude-code";
 
 /**
- * The files under `examples/` and `factory/` that may name another harness, with the harnesses
- * each names. A new entry is a decision: the file must be something a person chooses to run with
- * another agent installed, never part of a default path.
+ * The files under `examples/` and `factory/` that name a harness, with the harnesses each names.
+ * Every other file leaves the choice to the machine (`defaultHarness`, or a role's mapping), which
+ * is what lets a person with any one agent run it. A new entry is a decision: the file must be
+ * something a person chooses to run with that agent installed, never part of a default path.
  */
-const NAMES_ANOTHER_HARNESS = {
+const NAMES_A_HARNESS = {
   // A benchmark that compares agents: `ofs bench` reports a configuration whose agent is not
   // installed as not run (docs/measure.md).
   "examples/bench/factory/benchmarks/agents/suite.yaml": ["codex", "opencode"],
+  // The reviewer configurations of `ofs bench reviewers`, which names an adapter per entry.
+  "examples/bench/reviewers/configs.yaml": ["claude-code"],
+  // A shared component as a registry would hold it; `extends-factory` shows how one is used.
+  "examples/components/workers/writers/author/agent.md": ["claude-code"],
 } satisfies Record<string, readonly string[]>;
 
 /** Programs a machine with Claude Code only does not have. */
@@ -124,8 +130,8 @@ function textOf(node: unknown): string | undefined {
   return text.success ? text.data : undefined;
 }
 
-/** The harnesses a file names, other than Claude Code's. */
-function otherHarnesses(file: string): string[] {
+/** The harnesses a file names. */
+function namedHarnesses(file: string): string[] {
   const types = new Set<string>();
   visit(yamlOf(file), {
     Pair(_, pair) {
@@ -138,7 +144,7 @@ function otherHarnesses(file: string): string[] {
           : key === "adapter"
             ? textOf(pair.value)
             : undefined;
-      if (type !== undefined && type !== CLAUDE_CODE) types.add(type);
+      if (type !== undefined) types.add(type);
     },
   });
   return [...types].toSorted();
@@ -156,7 +162,7 @@ function keysOf(file: string): Set<string> {
   return keys;
 }
 
-describe("the defaults name the claude-code harness or none", () => {
+describe("the defaults leave the harness to the machine", () => {
   it("the runtime's default harness is claude-code, and a new machine config maps no role and declares no identity", () => {
     expect(DEFAULT_HARNESS_TYPE).toBe(CLAUDE_CODE);
     const config = defaultConfig();
@@ -175,16 +181,16 @@ describe("the defaults name the claude-code harness or none", () => {
     });
   });
 
-  it("every file under examples/ and factory/ names the claude-code harness or none, but for the listed ones", () => {
+  it("no file under examples/ and factory/ names a harness, but for the listed ones", () => {
     const named: Record<string, string[]> = {};
     for (const file of [
       ...shippedFiles("examples"),
       ...shippedFiles("factory"),
     ]) {
-      const others = otherHarnesses(file);
+      const others = namedHarnesses(file);
       if (others.length > 0) named[file] = others;
     }
-    expect(named).toEqual(NAMES_ANOTHER_HARNESS);
+    expect(named).toEqual(NAMES_A_HARNESS);
   });
 
   it("the sample factory resolves to claude-code workers and declares no role, delivery, posted review or poll", async () => {
@@ -366,7 +372,7 @@ describe("a machine with one agent only", () => {
   // The folder of links is how the other programs are kept off PATH; Windows has no such links
   // without a privilege, and the static checks above run there.
   it.skipIf(process.platform === "win32").each(HARNESSES)(
-    "with %s alone: ofs doctor calls the machine ready, and the sample factory runs from the request to its end",
+    "with %s alone and named as the default harness: ofs doctor calls the machine ready, and the sample factory runs from the request to its end",
     async (harness) => {
       const fetched = vi.fn(() => {
         throw new Error("the test refuses every request to the network");
@@ -474,4 +480,43 @@ describe("a machine with one agent only", () => {
       expect(fetched).not.toHaveBeenCalled();
     },
   );
+
+  it("with codex alone and no line of config, ofs doctor says not ready and names the line to write", async () => {
+    // The default machine config; the mocks only stand in for the two programs: Claude Code's
+    // adapter is there (it is part of the package) with nobody signed in, Codex is signed in.
+    const home = temp("home");
+    const config = defaultConfig();
+    const mock = (env: Record<string, string>) => ({
+      command: process.execPath,
+      args: [MOCK_AGENT],
+      env,
+      capabilities: { mcp: { sse: false } },
+      sessionMeta: {},
+    });
+    config.adapters = {
+      [CLAUDE_CODE]: mock({ MOCK_AUTH: "required" }),
+      codex: mock({ MOCK_STATE_DIR: temp("state") }),
+    };
+    writeConfig(config, { OFS_HOME: home });
+    const repo = demoApp();
+    // No program of another agent on PATH, whatever the machine that runs the test has.
+    const opts = { home, env: { PATH: temp("empty") } };
+    const registered = await cli(
+      ["register", SAMPLE, "--checkout", `example/demo-app=${repo}`],
+      opts,
+    );
+    expect(registered.code, registered.out + registered.err).toBe(0);
+
+    const doctor = await cli(["doctor", "--json"], opts);
+    expect(doctor.code).toBe(1);
+    const report = parseJson(doctorSchema, doctor.out);
+    expect(report.ok).toBe(false);
+    const failed = report.checks.filter((c) => c.status === "fail");
+    expect(failed.map((c) => c.check)).toEqual([`sign-in ${CLAUDE_CODE}`]);
+    expect(failed[0]?.detail).toContain(
+      "one signed-in agent is enough, and codex is installed here",
+    );
+    expect(failed[0]?.detail).toContain("set `defaultHarness: codex` in ");
+    expect(failed[0]?.detail).toContain("(ofs models codex)");
+  });
 });
