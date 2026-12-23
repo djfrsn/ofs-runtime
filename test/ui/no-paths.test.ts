@@ -5,6 +5,7 @@
  * and as a patch, each with the commands of its benchmark, checkouts, worktrees and a state home.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { z } from "zod";
 import type {
   ImproveProposalResponse,
   ImproveResponse,
@@ -41,17 +42,29 @@ afterAll(async () => {
  */
 const ROOTED = /(?:^|[\s'"=(])(?:\/[A-Za-z_.]|~[\\/]|[A-Za-z]:[\\/])/;
 
+/** A string of an answer, with where it stands. */
+type Found = [at: string, text: string];
+
+const under = (found: Found[][], name: (index: number) => string): Found[] =>
+  found.flatMap((inner, index) =>
+    inner.map(([at, text]): Found => [`${name(index)}${at}`, text]),
+  );
+
+/** An answer read as every string in it: a text, a list or an object of them, or nothing. */
+const Strings: z.ZodType<Found[]> = z.lazy(() =>
+  z.union([
+    z.string().transform((text): Found[] => [["", text]]),
+    z.array(Strings).transform((list) => under(list, (at) => `[${at}]`)),
+    z.record(z.string(), Strings).transform((fields) => {
+      const keys = Object.keys(fields);
+      return under(Object.values(fields), (at) => `.${keys[at]}`);
+    }),
+    z.unknown().transform((): Found[] => []),
+  ]),
+);
+
 /** Every string of an answer, each with where it stands. */
-function strings(value: unknown, at = ""): [at: string, text: string][] {
-  if (typeof value === "string") return [[at, value]];
-  if (Array.isArray(value))
-    return value.flatMap((one, index) => strings(one, `${at}[${index}]`));
-  if (typeof value === "object" && value !== null)
-    return Object.entries(value).flatMap(([key, one]) =>
-      strings(one, `${at}.${key}`),
-    );
-  return [];
-}
+const strings = (body: string): Found[] => Strings.parse(JSON.parse(body));
 
 /** A JSON pointer into a file of the factory begins with a slash and is no folder. */
 const POINTER = /\.pointer$/;
@@ -61,7 +74,7 @@ async function pathsIn(path: string): Promise<string[]> {
   const reply = await http(port, path);
   expect(reply.status, path).toBe(200);
   const here = [fixture.dir, fixture.manifest.home];
-  const found = strings(JSON.parse(reply.body))
+  const found = strings(reply.body)
     .filter(
       ([at, text]) =>
         !POINTER.test(at) &&
