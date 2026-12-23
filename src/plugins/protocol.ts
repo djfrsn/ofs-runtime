@@ -51,3 +51,36 @@ export interface Declarations {
   readonly jobs: readonly JobDeclaration[];
   readonly views: readonly ViewDeclaration[];
 }
+
+/**
+ * A row on a task's timeline, placed by its own time and marked with the plugin that supplied it
+ * (docs/design/contributions.md, "Records"). `id` is the plugin's own name for it: the same id
+ * again replaces the row, which is what makes a delivery that is repeated harmless.
+ */
+export interface Observation {
+  readonly record: "observation";
+  readonly id: string;
+  /** The task's id; it has to be the task of an event of the same delivery. */
+  readonly task: string;
+  /** When it happened at its source, ISO 8601 in UTC. */
+  readonly time: string;
+  /** What kind of thing it is, as a name in lower case: `qa.returned`. */
+  readonly kind: string;
+  readonly status: "neutral" | "good" | "warning" | "bad" | "pending";
+  /** Plain text, drawn as written. */
+  readonly text: string;
+  readonly link?:
+    | { readonly kind: "outside"; readonly url: string }
+    | { readonly kind: "inside"; readonly path: string };
+}
+
+/** What a plugin may hand the host to keep. Observations today; a new kind is a new member. */
+export type PluginRecord = Observation;
+
+/**
+ * The answer to `events.deliver`, whose one parameter is `events`: published events of one
+ * factory, in the order of its log. An answer changes nothing of a task: there is no veto.
+ */
+export interface DeliveryAnswer {
+  readonly records?: readonly PluginRecord[];
+}

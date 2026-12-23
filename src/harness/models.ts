@@ -13,7 +13,7 @@ import { join } from "node:path";
 import type { SessionConfigOption } from "@agentclientprotocol/sdk";
 import { AcpAgentProcess, type AcpProcessOptions } from "./acp-client.js";
 import { locateAdapter, type AdapterConfig } from "./adapters.js";
-import { buildAgentEnv } from "./env.js";
+import { buildAgentEnv, stripFor } from "./env.js";
 import { HarnessError } from "./errors.js";
 import { findOption, optionChoices } from "./options.js";
 import { aboutTheValue, selectedModel } from "./session-setup.js";
@@ -126,7 +126,10 @@ export async function listAdapterModels(
       name,
       command: adapter.command,
       args: adapter.args,
-      env: buildAgentEnv(options.env, { strip: adapter.stripEnv, extra }),
+      env: buildAgentEnv(options.env, {
+        strip: stripFor(adapter, options.env),
+        extra,
+      }),
       cwd,
       declared: adapter.capabilities,
     };

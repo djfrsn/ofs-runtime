@@ -134,6 +134,7 @@ const LIVE = new Set([
   "key-value",
   "metrics-parts",
   "pill",
+  "stage-list",
   "stat",
   "table",
   "timeline",

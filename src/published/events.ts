@@ -8,10 +8,38 @@
  */
 import { z } from "zod";
 
+/**
+ * How far a published type is promised. `stable`: its version is 1 or more, and it changes only as
+ * "Compatibility" in docs/published-events.md says. `experimental`: its version is 0, and it may
+ * change or go in any release; a reader has to name it to get it.
+ */
+export type Stability = "stable" | "experimental";
+
+/**
+ * The published set: every type with the version of its shape and its stability. To promote an
+ * experimental type, change its line here to `{ version: 1, stability: "stable" }` and its row in
+ * docs/published-events.md.
+ */
+export const PUBLISHED = {
+  "task.created": { version: 1, stability: "stable" },
+  "task.delivered": { version: 1, stability: "stable" },
+  "task.ended": { version: 1, stability: "stable" },
+  "gate.answered": { version: 1, stability: "stable" },
+  "gate.opened": { version: 0, stability: "experimental" },
+} as const satisfies Record<string, { version: number; stability: Stability }>;
+
+export type PublishedType = keyof typeof PUBLISHED;
+
+/** The version of a type's shape, as its own type: `1` for `task.ended`. */
+export const versionOf = <T extends PublishedType>(
+  type: T,
+): (typeof PUBLISHED)[T]["version"] => PUBLISHED[type].version;
+
 /** What every published event carries. */
-const envelope = {
+const envelope = <T extends PublishedType>(type: T) => ({
   id: z.string(),
-  version: z.literal(1),
+  type: z.literal(type),
+  version: z.literal<(typeof PUBLISHED)[T]["version"]>(PUBLISHED[type].version),
   time: z.iso.datetime(),
   factory: z.object({ id: z.string(), name: z.string() }),
   task: z.object({
@@ -19,11 +47,10 @@ const envelope = {
     ticket: z.string().optional(),
     name: z.string().optional(),
   }),
-};
+});
 
 const taskCreated = z.object({
-  ...envelope,
-  type: z.literal("task.created"),
+  ...envelope("task.created"),
   started: z.object({
     via: z.enum(["cli", "mcp", "control-room", "poll", "runtime"]).optional(),
     automation: z.string().optional(),
@@ -31,8 +58,7 @@ const taskCreated = z.object({
 });
 
 const taskDelivered = z.object({
-  ...envelope,
-  type: z.literal("task.delivered"),
+  ...envelope("task.delivered"),
   delivery: z.object({ id: z.string(), revision: z.int().min(1) }),
   pullRequest: z.object({ url: z.string(), number: z.int() }),
   repository: z.string(),
@@ -41,15 +67,13 @@ const taskDelivered = z.object({
 });
 
 const taskEnded = z.object({
-  ...envelope,
-  type: z.literal("task.ended"),
+  ...envelope("task.ended"),
   outcome: z.enum(["completed", "failed", "cancelled"]),
   resolved: z.boolean(),
 });
 
 const gateAnswered = z.object({
-  ...envelope,
-  type: z.literal("gate.answered"),
+  ...envelope("gate.answered"),
   gate: z.string(),
   stage: z.string(),
   choice: z.string().optional(),
@@ -59,12 +83,20 @@ const gateAnswered = z.object({
   }),
 });
 
+/** Experimental: a gate of the task opened and waits for an answer. */
+const gateOpened = z.object({
+  ...envelope("gate.opened"),
+  gate: z.string(),
+  stage: z.string(),
+});
+
 /** The schema of each published type and version. */
 export const PUBLISHED_SCHEMAS = [
   taskCreated,
   taskDelivered,
   taskEnded,
   gateAnswered,
+  gateOpened,
 ] as const;
 
 /**
@@ -77,7 +109,6 @@ export const publishedEventSchema = z.discriminatedUnion(
 );
 
 export type PublishedEvent = z.output<typeof publishedEventSchema>;
-export type PublishedType = PublishedEvent["type"];
 
 /** The published types, in the order of docs/published-events.md. */
 export const PUBLISHED_TYPES: readonly PublishedType[] = [
@@ -85,7 +116,13 @@ export const PUBLISHED_TYPES: readonly PublishedType[] = [
   "task.delivered",
   "task.ended",
   "gate.answered",
+  "gate.opened",
 ];
+
+/** What a reader gets who names no type: an experimental type is for those who ask for it. */
+export const STABLE_TYPES: readonly PublishedType[] = PUBLISHED_TYPES.filter(
+  (type) => PUBLISHED[type].stability === "stable",
+);
 
 export type PublishedOf<T extends PublishedType> = Extract<
   PublishedEvent,

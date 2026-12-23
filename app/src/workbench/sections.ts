@@ -4,6 +4,9 @@
  * section comes from its line in `pages/benches.ts`.
  */
 import { BANNER_STATES } from "../kit/banner.bench.tsx";
+import { GATE_CARD_STATES } from "../kit/gate-card.bench.tsx";
+import { RECORD_STATES } from "../kit/record.bench.tsx";
+import { STAGE_LIST_STATES } from "../kit/stage-list.bench.tsx";
 import { BUTTON_STATES, LINK_BUTTON_STATES } from "../kit/button.bench.tsx";
 import { CARD_STATES } from "../kit/card.bench.tsx";
 import { CHART_STATES } from "../kit/chart.bench.tsx";
@@ -141,6 +144,9 @@ export const SECTIONS: readonly BenchSection[] = [
     // Cards of a page: none of them stands in a card.
     on: ["window"],
   },
+  { id: "record", title: "Record", states: RECORD_STATES },
+  { id: "stage-list", title: "StageList", states: STAGE_LIST_STATES },
+  { id: "gate-card", title: "GateCard", states: GATE_CARD_STATES },
   { id: "composer", title: "Composer", states: COMPOSER_STATES },
   // Not a component: views as data, each drawn from its file.
   { id: "views", title: "Views", states: VIEW_STATES, on: ["window"] },

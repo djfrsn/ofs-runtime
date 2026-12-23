@@ -6,8 +6,10 @@ import { z } from "zod";
 import { isObject } from "../load/json.js";
 import { messageOf, plain, PluginError } from "./errors.js";
 import { API_VERSION, PERMISSIONS } from "./protocol.js";
+import { subscribedSchema, subscriptionProblems } from "./subscription.js";
 
 const MANIFEST_FILE = "ofs-plugin.json";
+const DELIVERY = "tasks:delivery";
 
 /** Reverse-domain style: two or more parts of lower-case letters, digits and inner hyphens. */
 const PLUGIN_ID =
@@ -50,6 +52,8 @@ export const manifestSchema = z.strictObject({
       (all) => new Set(all).size === all.length,
       "names a permission twice",
     ),
+  /** The published events it wants (docs/plugins.md, "Subscribing to events"). */
+  events: z.array(subscribedSchema).default([]),
 });
 
 export type PluginManifest = z.infer<typeof manifestSchema>;
@@ -117,6 +121,13 @@ function readManifest(root: string): PluginManifest {
   if (!read.success)
     throw new PluginError(
       `the manifest ${file} is not valid: ${problemsText(read.error)}`,
+    );
+  const problems = subscriptionProblems(read.data.events);
+  if (read.data.events.length > 0 && !read.data.permissions.includes(DELIVERY))
+    problems.push(`events: need the permission ${DELIVERY}`);
+  if (problems.length > 0)
+    throw new PluginError(
+      `the manifest ${file} is not valid: ${problems.join("; ")}`,
     );
   return read.data;
 }

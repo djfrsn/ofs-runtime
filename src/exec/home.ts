@@ -19,6 +19,42 @@ export function ofsHome(env: NodeJS.ProcessEnv = process.env): string {
     : join(homedir(), ".ofs");
 }
 
+/** One line of the env file: `NAME=value`, with an optional `export ` and optional quotes. */
+const ENV_LINE = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/;
+
+/**
+ * The environment with the home's env file under it: `$OFS_HOME/.env`, the one place a person
+ * writes what an agent needs (a token, `OFS_USE_OPENCODE=1`: docs/config.md). A name the real
+ * environment already has is never replaced, `OFS_HOME` is never read from the file, and a line
+ * that is not `NAME=value` is skipped. Nothing is expanded. The values go where the environment
+ * goes (to the agents) and nowhere else: never to a log, an event or a message.
+ */
+/** Set by `withEnvFile`: the names the home's env file holds, separated by commas. */
+export const ENV_FILE_NAMES = "OFS_ENV_FILE_NAMES";
+
+export function withEnvFile(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  let text: string;
+  try {
+    text = readFileSync(join(ofsHome(env), ".env"), "utf8");
+  } catch {
+    return env;
+  }
+  const out: NodeJS.ProcessEnv = { ...env };
+  const names: string[] = [];
+  for (const line of text.split(/\r?\n/)) {
+    const [, name, raw] = ENV_LINE.exec(line) ?? [];
+    if (name === undefined || raw === undefined || name === "OFS_HOME")
+      continue;
+    names.push(name);
+    if (env[name] !== undefined) continue;
+    const quoted = /^(["'])(.*)\1$/.exec(raw);
+    out[name] = quoted?.[2] ?? raw;
+  }
+  // The names the file holds, never a value: a key a person wrote there is theirs on purpose.
+  out[ENV_FILE_NAMES] = names.join(",");
+  return out;
+}
+
 /** Lowercase `[a-z0-9-]` slug, never empty, at most 40 characters. */
 export function slugify(name: string): string {
   const slug = name
@@ -162,4 +198,34 @@ export function taskWorkspaceSpellings(
   taskId: string,
 ): string[] {
   return workspaceSpellings(join(paths.workspaces, taskId));
+}
+
+/** Seven to sixty-four hex digits: an abbreviated or full commit id (SHA-1 or SHA-256). */
+const COMMIT_ID = /^[0-9a-f]{7,64}$/i;
+
+/**
+ * Characters and sequences `git check-ref-format` refuses (`.lock` at the end of any part), and
+ * a leading `-` (an option to git).
+ */
+const NOT_A_NAME =
+  /[\s~^:?*[\\]|\.\.|\/\/|@\{|^[-/.]|[/.]$|\.lock(?:\/|$)|\/\./;
+
+/** A part named `HEAD`: `origin/HEAD` is an alias of the remote's default branch, not a branch. */
+const HEAD_PART = /(?:^|\/)HEAD$/;
+
+/**
+ * Why `name` cannot be the branch of a factory's `source.branch` (docs/config.md, 414);
+ * undefined when it can. A short branch name, local (`main`) or remote-tracking (`origin/main`).
+ * A commit id is refused: the source is a name that moves.
+ */
+export function branchSourceProblem(name: string): string | undefined {
+  if (name === "")
+    return "must name a branch (for example origin/main or main)";
+  if (COMMIT_ID.test(name))
+    return "a commit id is not accepted: name a branch, which moves (for example origin/main or main)";
+  if (HEAD_PART.test(name) || name === "@" || name.startsWith("refs/"))
+    return "must be the short name of a branch (for example origin/main or main), not HEAD or an alias";
+  const control = [...name].some((c) => c < " " || c === "\u007f");
+  if (control || NOT_A_NAME.test(name)) return "is not a branch name";
+  return undefined;
 }

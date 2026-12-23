@@ -192,6 +192,8 @@ describe("ofs plugin install", () => {
   });
 });
 
+const DELIVERY = ["tasks:delivery"];
+
 describe("what install and link refuse", () => {
   const cases: [string, Fields, string][] = [
     ["a missing field", { version: undefined }, "version: "],
@@ -206,6 +208,48 @@ describe("what install and link refuse", () => {
       "an unknown permission",
       { permissions: ["tasks:write"] },
       'permissions.0: "tasks:write" is not a permission; there are: tasks:delivery',
+    ],
+    [
+      "an event type that is not published",
+      {
+        permissions: DELIVERY,
+        events: [{ type: "stage.started", version: 1 }],
+      },
+      'events.0.type: "stage.started" is not a published event type; there are: task.created',
+    ],
+    [
+      "a version of a type that is not published",
+      { permissions: DELIVERY, events: [{ type: "task.ended", version: 2 }] },
+      "events.0.version: task.ended is published in version 1, not 2",
+    ],
+    [
+      "an experimental type it does not ask for as such",
+      { permissions: DELIVERY, events: [{ type: "gate.opened", version: 0 }] },
+      'events.0: gate.opened is experimental: it may change or go in any release of ofs, with no new version; to subscribe to it all the same, add "experimental": true',
+    ],
+    [
+      "a stable type marked experimental",
+      {
+        permissions: DELIVERY,
+        events: [{ type: "task.ended", version: 1, experimental: true }],
+      },
+      "events.0.experimental: task.ended is stable",
+    ],
+    [
+      "a type named twice",
+      {
+        permissions: DELIVERY,
+        events: [
+          { type: "task.ended", version: 1 },
+          { type: "task.ended", version: 1 },
+        ],
+      },
+      "events.1.type: names task.ended twice",
+    ],
+    [
+      "events without the permission for them",
+      { events: [{ type: "task.ended", version: 1 }] },
+      "events: need the permission tasks:delivery",
     ],
     [
       "an entry point outside the package",
@@ -360,7 +404,7 @@ describe("ofs plugin enable, disable and uninstall", () => {
     const uninstall = ["plugin", "uninstall", "example.one"];
     const { code, out } = await cli(uninstall, { home });
     expect(code).toBe(0);
-    expect(out).toContain("data it stored is kept");
+    expect(out).toContain("the records it stored are kept");
     expect(contents(home)).toEqual(before);
     const again = await cli(uninstall, { home });
     expect(again.code).toBe(2);

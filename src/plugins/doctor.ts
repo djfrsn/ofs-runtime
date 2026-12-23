@@ -1,9 +1,12 @@
 /** `ofs plugin doctor`: starts each enabled plugin once for each of its factories, and says how it went. */
+import { readPublished } from "../published/read.js";
 import { readConfig } from "../registry/config.js";
 import { PLUGIN_LIMITS, type PluginLimits } from "./connection.js";
+import { readDelivery, type DeliveryState } from "./extension-store.js";
 import type { PluginManifest } from "./manifest.js";
 import type { Declarations, FactoryIdentity } from "./protocol.js";
 import { runPlugin, type PluginRun } from "./run.js";
+import { subscribedKey } from "./subscription.js";
 import {
   bindingsOf,
   listPlugins,
@@ -28,6 +31,40 @@ interface FactoryReport {
   readonly diagnostics?: string;
   /** The newest failure on record, this start's or an earlier one's. */
   readonly lastError?: { readonly at: string; readonly message: string };
+  /** How deliveries of events to it stand, once one was tried. A paused one counts as failed. */
+  readonly delivery?: DeliveryState;
+  /** Events it subscribed to that are not delivered yet; `WAITING_SHOWN` stands for that many or more. */
+  readonly waiting?: number;
+}
+
+/** The most waiting events that are counted. */
+export const WAITING_SHOWN = 1000;
+
+/** What the extension store and the log say of deliveries to the plugin for this factory. */
+function deliveryOf(
+  { id, events }: PluginManifest,
+  factory: FactoryIdentity,
+  env: NodeJS.ProcessEnv,
+): Pick<FactoryReport, "delivery" | "waiting"> {
+  const registered = readConfig(env).factories.find((f) => f.id === factory.id);
+  if (events.length === 0 || registered === undefined) return {};
+  const delivery = readDelivery(factory.id, id, env);
+  const read = {
+    limit: WAITING_SHOWN,
+    types: events.map((event) => event.type),
+    env,
+  };
+  const after = delivery?.cursor;
+  try {
+    const waiting = readPublished(
+      registered,
+      after === undefined ? read : { ...read, after },
+    ).length;
+    return delivery === undefined ? { waiting } : { delivery, waiting };
+  } catch {
+    // The log cannot be read; the delivery's own error says so.
+    return delivery === undefined ? {} : { delivery };
+  }
 }
 
 export interface PluginReport {
@@ -40,6 +77,8 @@ export interface PluginReport {
   readonly digest?: "matches" | "differs";
   /** Why the package may not be started. */
   readonly problem?: string;
+  /** What its manifest subscribes to now. */
+  readonly events: PluginManifest["events"];
   /** False when the plugin failed for a factory it is enabled for. */
   readonly ok: boolean;
   readonly factories: readonly FactoryReport[];
@@ -56,8 +95,8 @@ interface Settings {
 }
 
 /** Why the plugin may not be started for this factory, though a person enabled it once. */
-function notStarted(
-  { id, permissions }: PluginManifest,
+export function notStarted(
+  { id, permissions, events }: PluginManifest,
   binding: PluginBinding,
   env: NodeJS.ProcessEnv,
 ): string | undefined {
@@ -67,6 +106,11 @@ function notStarted(
   const more = permissions.filter((p) => !binding.permissions.includes(p));
   if (more.length > 0)
     return `not started: it now asks for ${more.join(", ")}, which it did not when it was enabled; to grant that, run: ofs plugin enable ${id} --factory ${factory.id}`;
+  const added = events
+    .map(subscribedKey)
+    .filter((event) => !binding.events.includes(event));
+  if (added.length > 0)
+    return `not started: it now subscribes to ${added.join(", ")}, which it did not when it was enabled; to grant that, run: ofs plugin enable ${id} --factory ${factory.id}`;
   return undefined;
 }
 
@@ -120,12 +164,17 @@ async function checkPlugin(
     const { factory } = binding;
     const run = await start(state, binding, settings);
     const { lastError } = keep(id, factory.id, run, env);
-    const report = { factory, ok: run.error === undefined, ...run };
+    const deliveries = deliveryOf(record.manifest, factory, env);
+    const ok =
+      run.error === undefined && deliveries.delivery?.pausedAt === undefined;
+    const report = { factory, ok, ...run, ...deliveries };
     factories.push(lastError === undefined ? report : { ...report, lastError });
   }
-  const { version } = state.ok ? state.package.manifest : record.manifest;
+  const { version, events } = state.ok
+    ? state.package.manifest
+    : record.manifest;
   const ok = factories.every((factory) => factory.ok);
-  const about = { id, version, kind: record.kind, ok, factories };
+  const about = { id, version, kind: record.kind, events, ok, factories };
   const shown = state.ok ? about : { ...about, problem: state.problem };
   if (record.kind === "link") return { ...shown, path: record.path };
   const changed = !state.ok && state.changed;

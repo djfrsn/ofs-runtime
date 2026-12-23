@@ -46,11 +46,22 @@ export async function runCli(
     .enablePositionalOptions()
     .exitOverride()
     .configureOutput({ writeOut: io.stdout, writeErr: io.stderr });
+  // The home's env file (`$OFS_HOME/.env`, docs/config.md) is under the environment of every
+  // command that runs; `--version` and `--help` run none and load nothing for it.
+  const invocation: CliOptions = { ...options };
+  program.hook("preAction", async () => {
+    const { withEnvFile } = await import("../exec/home.js");
+    // Into `process.env` itself when that is the environment: what reads it later, and every
+    // process started from here, sees the file as if its lines had been exported in the shell.
+    if (invocation.env === undefined)
+      Object.assign(process.env, withEnvFile(process.env));
+    else invocation.env = withEnvFile(invocation.env);
+  });
   for (const command of commands) {
     command.register(program, {
       io,
       setExitCode: (code) => void (exitCode = code),
-      options,
+      options: invocation,
     });
   }
   try {

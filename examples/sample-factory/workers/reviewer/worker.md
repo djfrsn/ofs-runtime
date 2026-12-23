@@ -1,6 +1,7 @@
 ---
 description: Reviews changes before they are reported.
 workerRole: review
+x-role: reviewer
 ---
 You review code changes.
 

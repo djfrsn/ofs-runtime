@@ -665,6 +665,8 @@ export class Executor {
       documents?: readonly DocumentCandidate[];
       /** Where the factory was read from (`src/registry/factory-source.ts`, 414). */
       factorySource?: FactorySourceRecord;
+      /** The machine's harness and how it was chosen, as `task.created` records it. */
+      harness?: PayloadMap["task.created"]["harness"];
       /** Who starts the task: on `task.created` and on the documents given with it. */
       actor?: Actor;
     } = {},
@@ -717,6 +719,7 @@ export class Executor {
       if (options.onto !== undefined) created.onto = options.onto;
       if (options.factorySource !== undefined)
         created.factorySource = options.factorySource;
+      if (options.harness !== undefined) created.harness = options.harness;
       noteActor(created, options.actor);
       this.store.append(
         taskId,

@@ -2,9 +2,11 @@
 
 Status: version 0, approved by the owner on 2026-12-22. Built so far: the schema of a view, its
 limits and what draws it ([The schema](#the-schema)), and a plugin host that checks and keeps which
-views a plugin declares, without their bodies ([`../plugins.md`](../plugins.md)). Not built: the
-storage of views and records, the records, and any page that shows a plugin's view other than the
-workbench. It says how
+views a plugin declares, without their bodies, and that takes and stores observations
+([`../plugins.md`](../plugins.md#what-a-plugin-may-answer); there an observation also has an `id`,
+which the table below lacks, so that a repeated delivery replaces a row and adds none). Not built:
+the storage of views, measures and signals, and any page that shows a plugin's view or record other
+than the workbench. It says how
 a plugin adds to the control room. It replaces the slot lists of
 [`plugins.md`](plugins.md) (section 7) and [`ui-transition.md`](ui-transition.md)
 (section 14). While the version is 0 it is changed whenever a real plugin shows it is not
