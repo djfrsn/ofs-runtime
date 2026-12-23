@@ -25,6 +25,7 @@
     "startup": "node scripts/startup-time.mjs",
     "task-overhead": "node scripts/task-overhead.mjs",
     "ui-memory": "node scripts/ui-memory.mjs",
+    "serve-memory": "node scripts/serve-memory.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "node quality/ratchet.ts check lint lint-types",
     "pins": "node quality/ratchet.ts check",

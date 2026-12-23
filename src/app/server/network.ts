@@ -44,12 +44,14 @@ export function networkUrl(host: string, port: number): string {
   return `http://${hostHeader(host, port)}/`;
 }
 
+const everyAddress = (host: string) =>
+  new NetworkRefusedError(
+    `--host ${host}: name the one address or host name people reach this server by; it answers to no other`,
+  );
+
 /** Refuses a server on `host` that would be open, or that could not tell its own name. */
 export function checkNetwork(host: string, access: Access | undefined): void {
-  if (EVERY_ADDRESS.has(host))
-    throw new NetworkRefusedError(
-      `--host ${host}: name the one address or host name people reach this server by; it answers to no other`,
-    );
+  if (EVERY_ADDRESS.has(host)) throw everyAddress(host);
   if (access === undefined || access === LOCAL_ACCESS)
     throw new NetworkRefusedError(
       `--host ${host}: a control room that other machines can reach does not start without access control`,
@@ -88,31 +90,38 @@ export async function listenOnNetwork(
   checkNetwork(host, access);
   const server = createServer(handler);
   await new Promise<void>((listening, failed) => {
-    server.once("error", (error: NodeJS.ErrnoException) =>
+    const onError = (error: NodeJS.ErrnoException) =>
       failed(
         new NetworkRefusedError(
           error.code === "EADDRINUSE"
             ? `port ${wanted} on ${host} is in use; choose another with --port <n> (or --port 0 for a free one)`
             : `--host ${host}: cannot listen there (${error.code ?? error.message})`,
         ),
-      ),
-    );
-    server.listen({ port: wanted, host: bare(host), exclusive: true }, () =>
-      listening(),
-    );
+      );
+    server.once("error", onError);
+    server.listen({ port: wanted, host: bare(host), exclusive: true }, () => {
+      server.off("error", onError);
+      listening();
+    });
   });
   // Not a string: this server listens on TCP, never on a pipe or a socket file.
   const addresses = () => {
     const address = server.address();
     return address instanceof Object ? [address] : [];
   };
+  const close = () =>
+    new Promise<void>((done) => {
+      server.close(() => done());
+      server.closeAllConnections();
+    });
+  // A name that led to every address after all (`0`, another spelling of `::`).
+  if (addresses().some((a) => EVERY_ADDRESS.has(a.address))) {
+    await close();
+    throw everyAddress(host);
+  }
   return {
     port: addresses()[0]?.port ?? wanted,
     addresses,
-    close: () =>
-      new Promise<void>((done) => {
-        server.close(() => done());
-        server.closeAllConnections();
-      }),
+    close,
   };
 }

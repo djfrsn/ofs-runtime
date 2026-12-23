@@ -103,6 +103,8 @@ describe("a server that other machines reach", () => {
       ["0.0.0.0", access],
       ["::", access],
       ["[::]", access],
+      // Another spelling of every address: found out once it is listened on, and closed again.
+      ["0:0:0:0:0:0:0:0", access],
     ] as const) {
       const started = startAppServer({
         home,

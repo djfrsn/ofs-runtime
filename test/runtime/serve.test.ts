@@ -17,6 +17,7 @@ import { runCli } from "../../src/cli/program.js";
 import { FakeAgent, scriptTable } from "../../src/exec/fake-agent.js";
 import { registerFactory } from "../../src/registry/registry.js";
 import { openRuntime } from "../../src/runtime/runtime.js";
+import { SECURITY_HEADERS } from "../../src/ui/server/http.js";
 import { http } from "../ui/helpers.js";
 import {
   cli,
@@ -216,6 +217,66 @@ describe("ofs start --serve: one process", () => {
     expect(next.out).toContain("control room stopped");
   });
 
+  it("keeps every rule of the server while the runner runs beside it", async () => {
+    const { home, task } = await queued();
+    const agent = heldAgent();
+    const started = start(["--serve", "--port", "0"], home, {
+      driverFactory: agent.factory,
+    });
+    const port = await started.port();
+    await agent.asked;
+    const own = { host: `127.0.0.1:${port}` };
+    const replies = {
+      data: await http(port, "/api/overview", own),
+      task: await http(port, `/api/task/${task}`, own),
+      missing: await http(port, "/api/nothing", own),
+      file: await http(port, "/state.db", own),
+      foreign: await http(port, "/api/overview", { host: "evil.example" }),
+      rebound: await http(port, "/api/overview", {
+        host: `evil.example:${port}`,
+      }),
+      write: await http(port, `/api/task/${task}`, { method: "POST" }),
+      preflight: await http(port, "/api/overview", {
+        method: "OPTIONS",
+        headers: { Origin: "https://evil.example" },
+      }),
+    };
+    expect(
+      Object.fromEntries(
+        Object.entries(replies).map(([name, r]) => [name, r.status]),
+      ),
+    ).toEqual({
+      data: 200,
+      task: 200,
+      missing: 404,
+      file: 404,
+      foreign: 403,
+      rebound: 403,
+      write: 405,
+      preflight: 405,
+    });
+    expect(replies.write.headers["allow"]).toBe("GET");
+    for (const [name, reply] of Object.entries(replies)) {
+      for (const [header, value] of Object.entries(SECURITY_HEADERS))
+        expect(reply.headers[header.toLowerCase()], `${name}: ${header}`).toBe(
+          value,
+        );
+      expect(
+        Object.keys(reply.headers).filter((h) =>
+          h.startsWith("access-control-"),
+        ),
+        name,
+      ).toEqual([]);
+      expect(reply.headers["set-cookie"], name).toBeUndefined();
+    }
+    // The task the runner holds was not changed by any of it.
+    expect(statusOf((await http(port, "/api/tasks")).body, task)).toEqual([
+      "running",
+    ]);
+    agent.release();
+    await started.said(new RegExp(`${task} waiting_gate`));
+  });
+
   it("ends on a signal while a page follows the event stream", async () => {
     const started = start(["--serve", "--port", "0"], temp("home"));
     const port = await started.port();
@@ -246,7 +307,9 @@ describe("ofs start --serve: one process", () => {
     );
     expect(await listening(port)).toBe(false);
   });
+});
 
+describe("ofs start --serve: when one of the two cannot start", () => {
   it("starts no runner when the port is taken", async () => {
     const home = temp("home");
     const blocker = createServer();

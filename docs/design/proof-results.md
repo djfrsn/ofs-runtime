@@ -52,8 +52,51 @@ The new server takes about 9 MB more. How it was measured, the same for both, wi
 - Node 24.18.1, macOS on Apple silicon.
 
 The home is small, and a large one was not measured. The figures say what the servers cost by
-themselves, not what a view over thousands of tasks costs. They do not include a runner: one
-process for the runner and the server was not tried.
+themselves, not what a view over thousands of tasks costs. They do not include a runner; the next
+section does.
+
+## One process
+
+What one process for the runner and the server holds (`ofs start --serve`,
+[`ui.md`](../ui.md#one-process-and-a-hosted-one)), beside the two processes it replaces. Median of
+5 runs, lowest to highest in brackets, MB = 1,000,000 bytes:
+
+| Process | Resident | Heap in use | Heap reserved |
+| --- | --- | --- | --- |
+| `ofs start`, nothing to run | 118.0 (116.9 to 118.9) | 25.1 | 61.8 |
+| `ofs ui --next`, one page open | 133.3 (131.8 to 134.9) | 23.2 | 28.6 |
+| The two together, as today | 251.3 | | |
+| `ofs start --serve`, nothing to run, no page | 142.6 (141.4 to 146.3) | 28.9 | 66.7 |
+| `ofs start --serve`, one page open | 155.9 (155.2 to 158.4) | 30.1 | 102.3 |
+| `ofs start --serve`, one page open, one task running | 113.5 (112.2 to 113.9) | 30.8 | 34.7 |
+
+One process with a page open holds 95 MB less than the two it replaces, and 23 MB more than the
+server alone. What it keeps in use on its heap is 30 MB, 5 MB more than the runner alone: the
+server's code and its own read-only handles on the stores. The rest of the resident figure is the
+heap the process reserved while it started and Node's own share, and it moves more than the heap
+in use does: with a task running the process held less, 113.5 MB, with a third of the heap
+reserved. That was the same in every run of two sessions; read one second after the turn opened
+and not twenty, in one run, the same process held 150 MB. The likely reason, which was not
+checked, is that the engine gives reserved heap back once the process has worked and keeps it
+while the process only waits. A full collection asked for from outside changed none of the
+resident figures by more than 1 MB.
+
+How it was measured, with `npm run build && npm run serve-memory` (`scripts/serve-memory.mjs`):
+
+- Each run makes a scratch home: one factory whose agent is the scripted mock ACP agent of the
+  tests, and one task run to its gate, so the stores hold a log. Each row is the built command
+  started as its own process on that home.
+- A page is the new control room opened in Chrome, following the event stream, after it read
+  `/api/overview` once. A running task is a second task whose turn the agent holds open; the
+  agent is a child process and its memory is not counted.
+- After 20 seconds the resident set size is read with `ps -o rss=`. The heap is read from inside:
+  a preload given to that one process writes `process.memoryUsage()` after a full collection when
+  it is signalled. The preload and `--expose-gc` are in every row.
+- Node 24.18.1, macOS on Apple silicon, with other work on the machine (load average 12 to 21).
+
+The server alone reads 133 MB here and 113 MB in the table above: another home, a page that has
+grown since slice 0, and the preload. Rows of one table compare; the two tables do not. As above,
+the home is small and a large one was not measured, and Linux was not measured.
 
 ## Size of the built page
 

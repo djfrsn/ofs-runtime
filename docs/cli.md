@@ -579,7 +579,7 @@ task t-k3m9qa in web-factory stopped with this error and is queued; its state an
   or drop it with: ofs cancel t-k3m9qa
 ```
 
-### `ofs start [--drain]`
+### `ofs start [--drain] [--serve [--port <n>] [--host <address>]]`
 
 The runner: one long-running process for every registered factory. It picks up queued tasks, tasks
 whose gate has been answered, tasks left running by a process that died (once their lease
@@ -628,6 +628,37 @@ runner stopped: 2 runs, 0 with errors
 
 What is armed and what it did: [`ofs triggers`](#ofs-triggers-automation---factory-f---limit-n---failed---json).
 
+**`--serve`** also serves the new control room ([`ofs ui --next`](#ofs-ui---port-n---no-open---theme-filecss---next---host-address))
+from this process, so that one process runs the tasks and shows them
+([`ui.md`](ui.md#one-process-and-a-hosted-one)). It listens on `127.0.0.1` (and `[::1]`) at port
+7419, or at `--port <n>` (`0` picks a free one), prints the address and opens no browser. The
+server is started first: a port in use or an option that is refused ends the command with exit
+code 2 and no runner. It reads `$OFS_HOME` as `ofs ui` does, read-only, and answers until the
+runner has stopped: after Ctrl-C or `ofs stop` the page stays up while the running steps end.
+`--port` and `--host` without `--serve` are refused.
+
+`--host <address>` names the one address or host name other machines reach the server by. With
+this machine's own (`127.0.0.1`, `::1`, `localhost`) nothing changes. With any other, the server
+listens there and not on loopback, answers only requests whose `Host` is that name with its port,
+and **does not start** unless `OFS_ACCESS_TOKEN_SHA256` is set: the SHA-256 of an access token, as
+64 hexadecimal characters. Every request must then carry `Authorization: Bearer <token>`, on
+loopback too when the variable is set. `0.0.0.0` and `::` are refused: the server must know its
+name. The runtime is never given the token itself.
+
+```console
+$ ofs start --serve
+control room: http://127.0.0.1:7419/
+runner started: 2 factories, up to 2 tasks at a time
+
+$ ofs start --serve --host 10.0.0.5
+error: --host 10.0.0.5: a control room that other machines can reach does not start without access control; set OFS_ACCESS_TOKEN_SHA256 to the SHA-256 of an access token (docs/ui.md, "One process, and a hosted one")
+
+$ token=$(openssl rand -hex 32)      # keep it; give it to the people who may read
+$ OFS_ACCESS_TOKEN_SHA256=$(printf %s "$token" | shasum -a 256 | cut -d' ' -f1) ofs start --serve --host 10.0.0.5
+control room: http://10.0.0.5:7419/ (answers only with the access token)
+runner started: 2 factories, up to 2 tasks at a time
+```
+
 ### `ofs stop [--now]`
 
 Asks the runner of this `$OFS_HOME` (`ofs start`, also one the MCP server started) to
@@ -670,12 +701,15 @@ its own turn. A command the runtime runs (a command stage, a check, a setup or `
 not refused: do not run `ofs stop` or `ofs restart` there, because it waits for its own step until
 that step's time limit.
 
-### `ofs restart [--drain]`
+### `ofs restart [--drain] [--serve [--port <n>] [--host <address>]]`
 
-`ofs stop`, and then this command becomes the runner, as [`ofs start`](#ofs-start---drain)
+`ofs stop`, and then this command becomes the runner, as [`ofs start`](#ofs-start---drain---serve---port-n---host-address)
 with the same options. It is the one command to run after the runtime itself was updated: the
 running steps end on the old version and the tasks go on with the new one. Like `ofs start` it
 keeps running, so a script or an agent runs it in the background. When nothing ran it just starts.
+
+With `--serve` the new process serves the control room too; a `--serve` that would be refused is
+refused before the running process is asked to stop.
 
 When the stop does not finish, it starts nothing, says why and exits 1. An invalid machine config
 is refused (exit code 2) before the running process is asked to stop, because no new process could

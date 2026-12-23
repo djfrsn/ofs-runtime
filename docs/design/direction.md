@@ -44,8 +44,8 @@ instance reads what arrived when it is back.
 | Who may act in the control room | No PIN. On a person's own machine the page acts without a lock: the operating system guards the person's session. On a hosted instance a person signs in and a role decides | Safe |
 | Roles on a hosted instance | Three roles: admin, user, read-only. *Proposed* split: read-only sees everything. User: also starts a task, answers a gate, cancels and retries. Admin: also changes settings, enables plugins and manages the list of people | Safe |
 | Gates | Answered by a person or a declared delegate, as today; the answer records who gave it | Safe, Observable |
-| The processes | *Proposed:* the runner and the control room's server become one process. Decided: the smallest footprint, and no server that must stay up on a person's machine | Optimized |
-| Serving | On `127.0.0.1` by default. *Proposed:* a hosted mode binds to the network, requires sign-in and refuses to start without it | Safe |
+| The processes | *Proposed:* the runner and the control room's server become one process. Decided: the smallest footprint, and no server that must stay up on a person's machine. Proven as `ofs start --serve`, beside the two commands, which stay ([`ui.md`](../ui.md#one-process-and-a-hosted-one)) | Optimized |
+| Serving | On `127.0.0.1` by default. *Proposed:* a hosted mode binds to the network, requires sign-in and refuses to start without it. Built: the refusal, and the one place that asks every request who sent it, with an access token as its first answer. Sign-in and roles are not | Safe |
 
 ## Words
 
@@ -105,7 +105,7 @@ designed yet.
 | --- | --- | --- |
 | 1 | The decided words in the command line, the MCP tools and the documents, with aliases; `--name`; one pass over the names of the `x-ofs` settings | |
 | 2 | Who did it, on every event | 1 |
-| 3 | The proof of [`ui-transition.md`](ui-transition.md) (every library under the server's security rules), extended by: one process; the hosted mode refusing to start without sign-in | |
+| 3 | The proof of [`ui-transition.md`](ui-transition.md) (every library under the server's security rules), extended by: one process; the hosted mode refusing to start without sign-in. Done: [`proof-results.md`](proof-results.md), [`ui.md`](../ui.md#one-process-and-a-hosted-one) | |
 | 4 | Work sources as one interface, and the claim; then two accounts on a scratch repository | |
 | 5 | Tokens and components to [`language.md`](language.md) and [`contributions.md`](contributions.md); then the shell; then the pages, as `ui-transition.md` orders them | 3 |
 | 6 | Sign-in and roles on the hosted mode | 3 |
