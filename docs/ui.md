@@ -395,6 +395,16 @@ Where the page differs from its boards:
   no scorer of either kind.
 - Config shows the body of the scorer's file. Where the file has fields before its text, the server
   sends the text after them, and the fields are not drawn as the board draws them.
+- The names at the right end of the chart's lines are a darker mix of each line's colour, not the
+  colour itself: the colour alone is too light to read at that size.
+- The "i" beside a number's label is drawn at the board's size and can be hit over 28 px, as every
+  control of the kit.
+- The line under a scorer's name is all in the fixed-width face; the board sets its labels
+  ("Observer", "Samples") in the other.
+- The Validation card says in one more line why the state is what it is, so **Scored tasks** begins
+  about 27 px lower than on the board.
+- The facts of a head, a panel, a run's card and a scorer's card stand 6 px apart as the boards have
+  them: those parts set the kit's gap between facts for what is inside them, and nowhere else.
 
 ### Benchmarks
 
@@ -442,6 +452,10 @@ Where the page differs from its boards:
 - The mark "Highest quality" beside a configuration is not drawn: nothing is recommended.
 - Two heatmaps, not three: a run has its checks and one judge. A third is drawn when a run has
   another scorer, which none has yet.
+- The list of runs has every run, with no pager, and a line under it that says what Succeeded and
+  Failed mean. A failed run has the kit's square mark in its pill, where the board has a dot.
+- The description under a suite's name is 13.5 px, where the board has 14, and "View all" 12 px for 13.
+- The colours of the heatmap's steps run the other way in the dark theme.
 - A trial "timed out" when one of its checks ran into its time limit: the runtime has no time limit
   for a trial as a whole, so the board's "counts as 0 for that trial" is not said.
 

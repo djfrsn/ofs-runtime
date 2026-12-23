@@ -247,5 +247,5 @@
 }
 
 .kit-tabs[data-look="page"]:not([data-of]) {
-  margin-top: var(--ofs-space-3);
+  margin-top: var(--ofs-size-tab-page-over);
 }

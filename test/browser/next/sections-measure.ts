@@ -67,53 +67,53 @@ const KIT: Drawn[] = [
   },
 ];
 
-/** After the pages before them, in the order of the registry: `measure-pages.test.ts` has what is drawn there. */
-const PAGES: Drawn[] = [
-  {
-    id: "benchmarks",
-    surfaces: ["window"],
-    states: [
-      "Runs",
-      "The second suite, never run",
-      "No run",
-      "No run and no suite",
-      "Sixty runs",
-      "Long names",
-      "A server that does not say everything",
-      "The result of a run",
-      "A result with a cost not reported and a configuration that did not run",
-      "A result of seven configurations",
-      "A result with long names",
-      "A run whose report cannot be read",
-      "A run of another factory",
-      "An answer that cannot be read",
-      "Loading",
-      "Unavailable",
-    ],
-  },
-  {
-    id: "scorers",
-    surfaces: ["window"],
-    states: [
-      "Three scorers",
-      "No scorer",
-      "A scorer that never scored",
-      "Eight scorers",
-      "Long names",
-      "A server that does not say everything",
-      "One scorer, validated",
-      "One scorer, not validated",
-      "One scorer without a record",
-      "One scorer that never scored",
-      "One scorer, long names",
-      "One scorer of a server that does not say everything",
-      "A scorer the factory does not have",
-      "An answer that cannot be read",
-      "Loading",
-      "Unavailable",
-    ],
-  },
-];
+/** `measure-pages.test.ts` has what is drawn of the two pages. Benchmarks stands before the Dashboard. */
+const BENCHMARKS: Drawn = {
+  id: "benchmarks",
+  surfaces: ["window"],
+  states: [
+    "Runs",
+    "The second suite, never run",
+    "No run",
+    "No run and no suite",
+    "Sixty runs",
+    "Long names",
+    "A server that does not say everything",
+    "The result of a run",
+    "A result with a cost not reported and a configuration that did not run",
+    "A result of seven configurations",
+    "A result with long names",
+    "A run whose report cannot be read",
+    "A run of another factory",
+    "An answer that cannot be read",
+    "Loading",
+    "Unavailable",
+  ],
+};
+
+/** After New task, where the workbench has it: `sections.ts` puts it there. */
+export const SCORERS_SECTION: Drawn = {
+  id: "scorers",
+  surfaces: ["window"],
+  states: [
+    "Three scorers",
+    "No scorer",
+    "A scorer that never scored",
+    "Eight scorers",
+    "Long names",
+    "A server that does not say everything",
+    "One scorer, validated",
+    "One scorer, not validated",
+    "One scorer without a record",
+    "One scorer that never scored",
+    "One scorer, long names",
+    "One scorer of a server that does not say everything",
+    "A scorer the factory does not have",
+    "An answer that cannot be read",
+    "Loading",
+    "Unavailable",
+  ],
+};
 
 /**
  * The sections with these among them: the kit parts after the chart, and the pages where the
@@ -122,15 +122,13 @@ const PAGES: Drawn[] = [
 function withMeasure(sections: DrawnSection[]): DrawnSection[] {
   const all = [...sections];
   all.splice(all.findIndex(({ id }) => id === "chart") + 1, 0, ...KIT);
-  for (const page of PAGES) {
-    const after = all.findIndex(({ id }) => PAGE_IDS.has(id) && id > page.id);
-    all.splice(after === -1 ? all.length : after, 0, page);
-  }
+  all.splice(
+    all.findIndex(({ id }) => id === "dashboard"),
+    0,
+    BENCHMARKS,
+  );
   return all;
 }
-
-/** The pages of the workbench, which stand after every part of the kit. */
-const PAGE_IDS = new Set(["dashboard", "improvement", "new-task"]);
 
 /**
  * The sections with those of every page that has a file of its own. `sections.ts` is as long as a

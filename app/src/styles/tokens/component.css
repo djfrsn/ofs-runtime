@@ -314,7 +314,7 @@
   --ofs-size-fact-close: 6px;
   --ofs-pad-card-link: 16px;
   --ofs-pad-notice: 8px 12px;
-  --ofs-pad-file: 16px 20px;
+  --ofs-pad-file: 16px;
   --ofs-size-line-words: 20px;
   --ofs-size-under-gap: 2px;
   --ofs-line-file: 1.65;
@@ -349,7 +349,7 @@
   --ofs-pad-panel-line: 8px 0;
   --ofs-text-panel-line-name: 400 13px / 17px var(--ofs-font-mono);
   --ofs-text-heat-title: 600 13.5px / 20px var(--ofs-font-sans);
-  --ofs-pad-heat-title: 0 3px 9px;
+  --ofs-pad-heat-title: 3px 3px 9px;
   --ofs-size-heat-gap: 3px;
   --ofs-size-heat-cell: 32px;
   --ofs-size-heat-head: 20px;
@@ -405,4 +405,7 @@
   --ofs-size-icon-chip: 13px;
   /* How far the place a hand hits reaches past the info icon of a number, each way. */
   --ofs-size-info-reach: 7.5px;
+  /* The room between what a page says of itself and the tabs of its parts. */
+  --ofs-size-tab-page-over: 15px;
+  --ofs-size-row-two-wide: 65px;
 }

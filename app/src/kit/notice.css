@@ -5,6 +5,8 @@
   min-width: 0;
   align-items: flex-start;
   padding: var(--ofs-pad-notice);
+  /* A line of nothing, for the height the board's has with its edge. */
+  border: var(--ofs-border-width) solid transparent;
   border-radius: var(--ofs-radius-md);
   margin: 0;
   background: var(--ofs-surface-muted);

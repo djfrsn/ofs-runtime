@@ -21,15 +21,16 @@
   vertical-align: middle;
 }
 
-.ofs-rows :is(th, td):not(.ofs-rows-toggle) {
+.ofs-rows:not([data-look="wide"]) :is(th, td):not(.ofs-rows-toggle) {
   padding: 0 var(--ofs-space-2);
 }
 
-.ofs-rows :is(th, td):first-child:not(.ofs-rows-toggle) {
+.ofs-rows:not([data-look="wide"])
+  :is(th, td):first-child:not(.ofs-rows-toggle) {
   padding-left: var(--ofs-space-3);
 }
 
-.ofs-rows :is(th, td):last-child {
+.ofs-rows:not([data-look="wide"]) :is(th, td):last-child {
   padding-right: var(--ofs-space-3);
 }
 
@@ -71,6 +72,10 @@
 /* A row with a second line in a cell is as high as the two. */
 .ofs-rows tr:has(.ofs-rows-under) > td {
   height: var(--ofs-size-row-two);
+}
+
+.ofs-rows[data-look="wide"] tr:has(.ofs-rows-under) > td {
+  height: var(--ofs-size-row-two-wide);
 }
 
 .ofs-rows tr[data-link],

@@ -2,7 +2,7 @@
  * What the workbench must draw: each section with every state of its component, by the state's label.
  * Written out here and not read from the app, so a state that is lost there is missed here.
  */
-import { withPages } from "./sections-measure.js";
+import { SCORERS_SECTION, withPages } from "./sections-measure.js";
 import { NEW_TASK_SECTION, PAGE_SECTIONS } from "./sections-pages.js";
 import { TASKS_SECTIONS } from "./sections-tasks.js";
 export interface DrawnSection {
@@ -492,5 +492,4 @@ export const SECTIONS: DrawnSection[] = withPages([
     ],
   },
   ...PAGE_SECTIONS,
-  NEW_TASK_SECTION,
-]).concat(TASKS_SECTIONS);
+]).concat(NEW_TASK_SECTION, SCORERS_SECTION, TASKS_SECTIONS);
