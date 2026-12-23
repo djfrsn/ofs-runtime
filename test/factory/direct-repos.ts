@@ -92,7 +92,7 @@ export function makeLanding(dir: string): Landing {
   git(work, "config", "user.name", "ofs-test");
   git(work, "config", "user.email", "ofs-test@example.invalid");
   const paths = landingPaths(work);
-  const started: number[] = [];
+  const owned: number[] = [];
   const trees = () =>
     readdirSync(dirname(paths.trees))
       .filter((name) => name.startsWith(basename(paths.trees)))
@@ -175,7 +175,7 @@ export function makeLanding(dir: string): Landing {
     tree: `${paths.trees}left`,
     trees,
     cleanUp: () => {
-      for (const pid of started) {
+      for (const pid of owned) {
         try {
           process.kill(pid, "SIGKILL");
         } catch {
@@ -196,7 +196,7 @@ export function makeLanding(dir: string): Landing {
       }
     },
     mine: (pid) => {
-      started.push(pid);
+      owned.push(pid);
     },
   };
 }
