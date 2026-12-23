@@ -9,6 +9,8 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { OpenGate } from "../data/reads.ts";
+import type { PageEntry, PageProps } from "../pages/registry.ts";
+import { pageAddress } from "./address.ts";
 import { gateNews } from "./gate-news.ts";
 import { type SeededServer, SEEDS, seededServer } from "./seed.ts";
 import { SeededShell } from "./seeded.tsx";
@@ -280,4 +282,52 @@ test("an address of no factory is not found, and leads on to one there is", asyn
   expect(screen.getByRole("navigation", { name: "storefront" })).toBeTruthy();
   fireEvent.click(screen.getByRole("link", { name: "Open the dashboard" }));
   expect(heading()).toBe("Dashboard");
+});
+
+test("a page with places of its own gives the steps of the top bar and draws its own title", async () => {
+  const server = seededServer("live");
+  if (server === undefined) throw new Error("no such state");
+  const SHOP = "storefront-00000001";
+  const Page = ({ rest = [] }: PageProps) => (
+    <h1>{rest.length === 0 ? "All of them" : `One: ${rest.join(", ")}`}</h1>
+  );
+  const entry: PageEntry = {
+    id: "improvement",
+    load: async () => ({
+      Page,
+      crumbs: ({ factory, rest = [] }) =>
+        rest.length === 0
+          ? []
+          : [
+              {
+                label: "Self-improvement",
+                to: pageAddress(factory, "improvement"),
+              },
+              { label: rest.join("/") },
+            ],
+    }),
+  };
+  server.services.addresses.replace(pageAddress(SHOP, "improvement", "p-1"));
+  render(<Shell services={server.services} pages={[entry]} />);
+  await pass();
+  // The steps come after the factory's; the last is where the reader is, and the frame's own
+  // title is not drawn over the page's.
+  expect(where()).toEqual(["storefront", "Self-improvement", "p-1"]);
+  expect(
+    document.querySelector(".shell-crumb[aria-current]")?.textContent,
+  ).toBe("p-1");
+  expect(heading()).toBe("One: p-1");
+  // A step with an address leads there, and the page with no part has the frame's title again.
+  fireEvent.click(
+    within(screen.getByRole("navigation", { name: "Where you are" })).getByRole(
+      "link",
+      { name: "Self-improvement" },
+    ),
+  );
+  await pass();
+  expect(at(server)).toBe(pageAddress(SHOP, "improvement"));
+  expect(where()).toEqual(["storefront", "Self-improvement"]);
+  expect(
+    screen.getAllByRole("heading", { level: 1 }).map((one) => one.textContent),
+  ).toEqual(["Self-improvement", "All of them"]);
 });
