@@ -98,7 +98,7 @@ export function lookOf(node: DrawnNode, blueprint: BlueprintData): Look {
     case "start":
       return { icon: "start", hue: "neutral" };
     case "end":
-      return { icon: "end", hue: "neutral" };
+      return { icon: "end", hue: "ok" };
     case "gate":
       return lookOfGate(stage?.gates.find((g) => g.name === node.gate));
     default:

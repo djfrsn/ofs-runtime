@@ -15,7 +15,7 @@ import { addressOf, chosenIn } from "./blueprint.tsx";
 import { madeUpStage, NESTED } from "./layout/blueprints.ts";
 import { layoutBlueprint } from "./layout/layout.ts";
 import { lookOfStage } from "./looks.ts";
-import { diagramOf, listed, markOf, plural, visitsText } from "./model.ts";
+import { diagramOf, listed, markOf, plural, tasksText } from "./model.ts";
 import { FACTORY, madeUpLive } from "./seed.ts";
 
 beforeEach(() => void vi.useFakeTimers());
@@ -105,7 +105,7 @@ test("the whole blueprint: the title for a reader, every box, the lists, and wha
     "ofs/core@^1 · 7 stages · 11 transitions",
   );
   expect(
-    node(/^Stage triage, 12 visits, 1 task here, 1 waiting on a person/),
+    node(/^Stage triage, 12 tasks, 1 task here, 1 waiting on a person/),
   ).toBeTruthy();
   expect(node(/^Gate scoping$/)).toBeTruthy();
   expect(node(/^Scope work, 5 nested stages$/)).toBeTruthy();
@@ -269,7 +269,7 @@ test("without where the tasks are, the boxes have no count and the panel says it
 
 test("no task yet: every stage has none, and the panel says so", async () => {
   await open("no-tasks");
-  expect(node(/^Stage triage, 0 visits$/)).toBeTruthy();
+  expect(node(/^Stage triage, 0 tasks$/)).toBeTruthy();
   await tab("Tasks");
   expect(panel().textContent).toContain(
     "No task of this factory is under way.",
@@ -309,10 +309,10 @@ test("what is chosen is read from the address and written to it", () => {
 test("the words for how many", () => {
   expect(plural(1, "stage")).toBe("1 stage");
   expect(plural(0, "stage")).toBe("0 stages");
-  expect(visitsText(1)).toBe("1 visit");
-  expect(visitsText(999)).toBe("999 visits");
-  expect(visitsText(12_340)).toBe("12.3k visits");
-  expect(visitsText(250_000)).toBe("250k visits");
+  expect(tasksText(1)).toBe("1 task");
+  expect(tasksText(999)).toBe("999 tasks");
+  expect(tasksText(12_340)).toBe("12.3k tasks");
+  expect(tasksText(250_000)).toBe("250k tasks");
 });
 
 const stage = (name: string) => NESTED.stages.find((one) => one.name === name);
@@ -388,12 +388,14 @@ test("the keyboard meets the boxes in the order a task does, what a scope holds 
   ).toEqual([
     "start:root",
     "stage:research",
+    "start:work",
     "stage:triage",
     "gate:triage/scoping",
     "stage:spec",
     "stage:implement",
     "stage:security-check",
     "stage:review",
+    "end:work",
     "end:root",
   ]);
 });

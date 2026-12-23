@@ -211,6 +211,8 @@
   /* The triangle before a task under way in a long list, which the design draws orange. */
   --ofs-mark-running: light-dark(var(--ofs-orange-500), var(--ofs-orange-400));
   /* The dashed line of a human gate in the blueprint. */
+  /* A transition in the blueprint: darker than a box's line, so that the way reads first. */
+  --ofs-line-wire: light-dark(var(--ofs-grey-300), var(--ofs-night-500));
   --ofs-line-gate: light-dark(var(--ofs-yellow-500), var(--ofs-yellow-400));
 
   /* Chart series, also told apart by shape; the heat ramp, with a number in each cell. */

@@ -49,14 +49,14 @@ const Arrows = ({ id }: { readonly id: string }) => (
         id={`${id}-${state}`}
         className="kit-diagram-arrow"
         data-selected={state === "on"}
-        markerWidth="10"
-        markerHeight="10"
+        markerWidth="7"
+        markerHeight="8"
         markerUnits="userSpaceOnUse"
-        refX="9"
-        refY="4.5"
+        refX="6.5"
+        refY="3.6"
         orient="auto"
       >
-        <path d="M0 0 9 4.5 0 9z" />
+        <path d="M0 0 6.5 3.6 0 7.2z" />
       </marker>
     ))}
   </defs>
@@ -68,13 +68,13 @@ function Controls(props: {
   readonly onStep: (by: 1 | -1) => void;
   readonly onFit: () => void;
   readonly corner: ReactNode;
+  readonly foot: string | undefined;
 }) {
   const { zoom } = props;
   return (
     <>
       <div className="kit-diagram-float" data-at="start">
         <Later label="Map" icon="map" />
-        <Later label="Tour" icon="help" />
       </div>
       <div className="kit-diagram-float kit-diagram-views" data-at="top">
         <span className="kit-diagram-view" aria-current="true">
@@ -96,6 +96,12 @@ function Controls(props: {
         <div className="kit-diagram-float" data-at="end">
           {props.corner}
         </div>
+      )}
+      {props.foot !== undefined && (
+        <p className="kit-diagram-float kit-diagram-said" data-at="foot">
+          <Icon name="lock" />
+          {props.foot}
+        </p>
       )}
       <div className="kit-diagram-float kit-diagram-zoom" data-at="bottom">
         <button
@@ -145,6 +151,8 @@ export function Diagram(props: {
   readonly onSelect: (id: string | undefined) => void;
   /** Over the canvas at its upper right: the way back to a panel that is closed. */
   readonly corner?: ReactNode;
+  /** Under the canvas at its lower left: what the page says about the whole drawing. */
+  readonly foot?: string;
 }) {
   const { label, width, height, cards, nodes, lines, selected, onSelect } =
     props;
@@ -227,7 +235,13 @@ export function Diagram(props: {
           ))}
         </svg>
       </div>
-      <Controls zoom={zoom} onStep={step} onFit={fit} corner={props.corner} />
+      <Controls
+        zoom={zoom}
+        onStep={step}
+        onFit={fit}
+        corner={props.corner}
+        foot={props.foot}
+      />
     </div>
   );
 }

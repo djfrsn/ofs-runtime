@@ -14,6 +14,7 @@ export type Hue =
   | "implement"
   | "security"
   | "neutral"
+  | "ok"
   | "tile-teal"
   | "tile-sand"
   | "tile-plum"
@@ -51,6 +52,8 @@ export interface DiagramNode extends Placed {
   readonly note?: string | undefined;
   /** Off the way that is chosen: drawn fainter. It can still be chosen. */
   readonly faded?: boolean;
+  /** Said after its name where two boxes have one name: "in work". */
+  readonly where?: string | undefined;
 }
 
 /** A card around the boxes of a scope, with its name on its upper edge and a line on its lower. */

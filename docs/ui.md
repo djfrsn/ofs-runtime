@@ -474,7 +474,6 @@ Not there, or not as the design has it:
 The other pages are not built yet: each says where `ofs ui` has what will be there, and Settings, which
 `ofs ui` does not have, that a factory's settings are in its files.
 
-The second page is the **Blueprint** of one factory (`/<factory>/blueprint`): the factory's stages
 Its addresses are `/<factory>/<page>`, where `<factory>` is the factory's id, and deeper:
 `/<factory>/tasks/<task>` and `/<factory>/tasks/<task>/events/<event>`. An address of the page
 described here (`/#/task/<id>` and every other form) leads to the new one. [The

@@ -24,8 +24,6 @@ export interface PlaceNode extends RankNode {
   readonly h: number;
   /** A place on the edge of the scope's card: lines meet it from above and below only. */
   readonly port: boolean;
-  /** It stands under the name on its scope's card, so its row is lower. */
-  readonly lowered?: boolean;
   x: number;
   y: number;
 }
@@ -94,9 +92,7 @@ interface Heights {
 function placeRows(rows: readonly PlaceNode[][], bands: Bands): Heights {
   const { rowSpace, laneStep, portRise } = METRICS;
   const extra = (r: number): number =>
-    r === 0 && (rows[0] ?? []).some((v) => v.port || v.lowered === true)
-      ? portRise
-      : 0;
+    r === 0 && (rows[0] ?? []).some((v) => v.port) ? portRise : 0;
   const bandH = (r: number): number => {
     const lanes = bands.count(r);
     const between = r >= 0 && r < rows.length - 1;

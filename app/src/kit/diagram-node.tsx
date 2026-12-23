@@ -14,14 +14,30 @@ import {
 /** The pill of a count: as wide as its words, which are counted and not measured. */
 const countWidth = (words: string) => Math.round(16 + words.length * 5.6);
 
-function Words({ node, room }: { readonly node: DiagramNode; readonly room: number }) {
+function Words({
+  node,
+  room,
+}: {
+  readonly node: DiagramNode;
+  readonly room: number;
+}) {
   const { x, y, h } = node;
   if (node.shape === "pill")
     return (
       <>
-        <circle className="kit-diagram-tile" cx={x + 15} cy={y + h / 2} r={10} />
+        <circle
+          className="kit-diagram-tile"
+          cx={x + 15}
+          cy={y + h / 2}
+          r={10}
+        />
         <Small name={node.icon} x={x + 8.5} y={y + h / 2 - 6.5} size={13} />
-        <text aria-hidden="true" className="kit-diagram-name" x={x + 33} y={y + h / 2}>
+        <text
+          aria-hidden="true"
+          className="kit-diagram-name"
+          x={x + 33}
+          y={y + h / 2}
+        >
           {fitted(node.name, room, MONO)}
         </text>
         <text
@@ -55,7 +71,12 @@ function Words({ node, room }: { readonly node: DiagramNode; readonly room: numb
         {fitted(node.name, room)}
       </text>
       {two && (
-        <text aria-hidden="true" className="kit-diagram-note" x={x + 39} y={y + 36}>
+        <text
+          aria-hidden="true"
+          className="kit-diagram-note"
+          x={x + 39}
+          y={y + 36}
+        >
           {fitted(node.note ?? "", node.w - 39 - 10, SANS)}
         </text>
       )}
@@ -75,7 +96,7 @@ export function Node(props: {
   const room = pill ? w - 33 - 78 : w - 39 - 10 - (counted ? count.w + 9 : 0);
   const called =
     node.what === node.name ? node.name : `${node.what} ${node.name}`;
-  const spoken = [called, node.note, node.count, node.markWords]
+  const spoken = [called, node.where, node.note, node.count, node.markWords]
     .filter((part) => part !== undefined && part !== "")
     .join(", ");
   const select = () => onSelect(node.id);

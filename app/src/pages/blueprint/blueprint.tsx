@@ -93,6 +93,7 @@ function Drawn(props: {
         {...parts}
         selected={selected}
         onSelect={select}
+        foot="Read-only · edit factory.yaml in your editor"
         corner={
           open ? undefined : (
             <DiagramButton

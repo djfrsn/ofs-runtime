@@ -154,7 +154,6 @@ class Builder {
         kind,
         label: kind === "start" ? "Start" : "End",
         port: false,
-        lowered: nested,
         ...terminalSize(kind, nested),
       });
 
@@ -276,18 +275,26 @@ class Builder {
     const { minX, minY, maxX, maxY } = extentOf(inner);
     // The entry of the scope is at the middle of its card, so a line that comes down to the
     // card goes on inside it.
-    const half = Math.max(-minX, maxX, METRICS.nodeW / 2) + METRICS.scopeSide;
-    const end = inner.nodes.find((n) => n.id === endId(stage.name));
-    const foot = end !== undefined && end.y >= maxY ? 0 : METRICS.scopeFoot;
+    const half = Math.max(
+      Math.max(-minX, maxX, METRICS.nodeW / 2) + METRICS.scopeSide,
+      labelWidth(base.label),
+    );
     return {
       ...base,
       kind: "scope",
       w: 2 * half,
-      h: maxY - minY + foot,
-      inner: { ...inner, dx: half, minY },
+      h: maxY - minY + METRICS.portRise + METRICS.scopeFoot,
+      inner: { ...inner, dx: half, minY: minY - METRICS.portRise },
     };
   }
 }
+
+/**
+ * How far a scope's card must reach from its middle so that the name on its upper edge ends
+ * before the line that comes down to the card: the icon, the name in the fixed-width face,
+ * "· 12 nested stages" and the arrow, with the room beside them. Counted, never measured.
+ */
+const labelWidth = (label: string) => Math.round(192 + 7.25 * label.length);
 
 /** The drawing of a blueprint. */
 export function layoutBlueprint(blueprint: Plan): Drawing {

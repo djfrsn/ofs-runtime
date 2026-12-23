@@ -197,7 +197,7 @@
 
 .kit-diagram-wire {
   fill: none;
-  stroke: var(--ofs-line-edge);
+  stroke: var(--ofs-line-wire);
   stroke-width: var(--ofs-size-icon-line);
 }
 
@@ -438,6 +438,19 @@
   color: var(--ofs-ink-400);
 }
 
+/* The line is in the icon's own grid, so a smaller icon has a thinner one. */
+.kit-diagram-small .kit-icon {
+  stroke-width: var(--ofs-size-icon-line-fine);
+}
+
+.kit-diagram-node[data-hue="ok"] .kit-icon {
+  color: var(--ofs-status-ok);
+}
+
+.kit-diagram-node[data-hue="ok"] .kit-diagram-tile {
+  fill: var(--ofs-status-ok-bg);
+}
+
 /* Off the way that is chosen. Nothing moves into this: it is so at once. */
 .kit-diagram-drawing [data-faded="true"] {
   opacity: var(--ofs-diagram-faded-opacity);
@@ -445,4 +458,20 @@
 
 .kit-diagram-line[data-lit="true"] .kit-diagram-wire {
   stroke: var(--ofs-accent);
+}
+
+.kit-diagram-float[data-at="foot"] {
+  inset: auto auto var(--ofs-space-4) var(--ofs-space-4);
+}
+
+/* What the page says of the whole drawing: a quiet pill. */
+.kit-diagram-said {
+  height: var(--ofs-size-chip);
+  margin: 0;
+  padding: 0 var(--ofs-space-3);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-400);
+  font: var(--ofs-text-micro);
 }
