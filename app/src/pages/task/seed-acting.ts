@@ -101,6 +101,19 @@ const TOO_LATE: Refused = {
   command: `ofs answer ${GATE} approve`,
 };
 
+/** The answer that sends the task back may change its criteria; the other may not. */
+const WITH_CRITERIA: GateRights = {
+  may: true,
+  choices: gate?.answers ?? null,
+  criteria: {
+    list: [
+      { id: "AC1", text: "Given two indexes, the swap is atomic." },
+      { id: "AC2", text: "Given a failed swap, the old index still answers." },
+    ],
+    with: ["reject"],
+  },
+};
+
 export const ACTING_STATES = {
   waiting: acting(PERSON, EVERY_ANSWER),
   readOnly: acting(
@@ -108,6 +121,14 @@ export const ACTING_STATES = {
     { may: false, reason: READ_ONLY },
   ),
   delegate: acting(DELEGATE, { may: true, choices: ["approve"] }),
+  criteria: acting(PERSON, WITH_CRITERIA, {
+    status: 200,
+    says: TAKEN,
+    after: {
+      task: WAITING.id,
+      answers: new Map([[taskPath(WAITING.id), ANSWERED]]),
+    },
+  }),
   answering: acting(PERSON, EVERY_ANSWER, { status: "never" }),
   refused: acting(PERSON, EVERY_ANSWER, { status: 500, says: REFUSED }),
   tooLate: acting(PERSON, EVERY_ANSWER, {

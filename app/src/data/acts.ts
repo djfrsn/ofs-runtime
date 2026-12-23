@@ -18,10 +18,15 @@ import {
   START_PATH,
   type StartBody,
   Started,
+  TASK_ACT_PATH,
+  TASK_RIGHTS_PATH,
+  type TaskAct,
+  TaskRights,
+  Acted,
 } from "../../../src/app/act.ts";
 import type { Ask } from "./reads.ts";
 
-export type { AnswerBody, GateRights, StartBody };
+export type { AnswerBody, GateRights, StartBody, TaskAct, TaskRights };
 
 /** How the page sends an act to its server: the path, the session's token, and the body as JSON. */
 export type Send = (
@@ -73,6 +78,23 @@ export const gateRightsQuery = (
       if (!reply.ok)
         throw new Error(`the gate's rights answered ${reply.status}`);
       return GateRights.parse(await reply.json());
+    },
+    meta: { follows: [{ factory, kind: `task:${task}` }] },
+  });
+
+/** What the session may do with one task. Every event of the task makes it stale. */
+export const taskRightsQuery = (ask: Ask, factory: string, task: string) =>
+  queryOptions({
+    queryKey: ["task-rights", task],
+    queryFn: async (): Promise<TaskRights> => {
+      const reply = await ask(
+        `${TASK_RIGHTS_PATH}/${encodeURIComponent(task)}`,
+      );
+      const no = { may: false, reason: NO_ACTS } as const;
+      if (reply.status === 404) return { person: no, accept: no };
+      if (!reply.ok)
+        throw new Error(`the task's rights answered ${reply.status}`);
+      return TaskRights.parse(await reply.json());
     },
     meta: { follows: [{ factory, kind: `task:${task}` }] },
   });
@@ -147,3 +169,20 @@ export const sendAnswer = (acting: Acting, body: AnswerBody) =>
 /** Sends a task to start: the server queues it, and says which task it is. */
 export const sendStart = (acting: Acting, body: StartBody) =>
   sendAct(acting, { path: START_PATH, body, said: Started });
+
+/** One of a person's commands, without the task it is for. */
+export type TaskCommand = TaskAct extends infer One
+  ? One extends TaskAct
+    ? Omit<One, "task">
+    : never
+  : never;
+
+/** Gives one of a person's commands for a task: the address names the command, the body the rest. */
+export function sendTaskAct(acting: Acting, task: string, given: TaskCommand) {
+  const { act, ...rest } = given;
+  return sendAct(acting, {
+    path: `${TASK_ACT_PATH}/${act}`,
+    body: { ...rest, task },
+    said: Acted,
+  });
+}

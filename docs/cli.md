@@ -1510,7 +1510,9 @@ starts the next queued task. The task stays `cancelled`: the stopped work is not
 
 When the factory declares `x-ofs.finally` steps, its files are the ones the task ran under, and
 no process is running the task, **this
-command runs them**, so it can take as long as the steps do. Each one is printed as it runs:
+command runs them**, so it can take as long as the steps do. A cancel given from the control room
+([`ui.md`](ui.md#acting-from-the-page-ofs-ui---next-ofs-start---serve)) is the same act: there the
+control room's server runs them. Each one is printed as it runs:
 
 ```console
 $ ofs cancel t-k3m9qa --reason "superseded"

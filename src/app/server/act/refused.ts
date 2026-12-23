@@ -24,9 +24,15 @@ export const shell = (words: readonly string[]) =>
     )
     .join(" ");
 
-/** The sentence without the folders of this machine it may name. */
+/** A folder in brackets after what it is the folder of: ` (/home/sam/web)`, ` (C:\\web)`. */
+const FOLDER_IN_BRACKETS = / \((?:\/|[A-Za-z]:[\\/])[^)]*\)/g;
+
+/**
+ * The sentence without the folders of this machine it may name: the runtime's home by its name,
+ * and a folder given in brackets (the checkout of a repository, which may be anywhere) left out.
+ */
 export const pathless = (message: string, home: string) =>
-  message.replaceAll(home, "$OFS_HOME");
+  message.replaceAll(home, "$OFS_HOME").replace(FOLDER_IN_BRACKETS, "");
 
 /** The answer of a route to an act it refused. */
 export function refusal(error: ActRefused): Response {

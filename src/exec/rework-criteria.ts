@@ -107,7 +107,7 @@ export function criteriaLimitRefusal(
 }
 
 /** Why an answer with `choice` at this open gate may not carry criteria; undefined when it may. */
-export function reworkCriteriaRefusal(
+function reworkCriteriaRefusal(
   store: Store,
   gate: GateRecord,
   choice: string | undefined,

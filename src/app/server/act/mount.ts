@@ -5,8 +5,16 @@
  * identity (`access.ts`) and from nothing else, so a new kind of access changes no route.
  */
 import type { Hono } from "hono";
-import type { z } from "zod";
-import { AnswerBody, ANSWER_PATH, StartBody, START_PATH } from "../../act.js";
+import { z } from "zod";
+import {
+  AnswerBody,
+  ANSWER_PATH,
+  StartBody,
+  START_PATH,
+  TASK_ACT_PATH,
+  TASK_ACTS,
+  TaskAct,
+} from "../../act.js";
 import { HttpError } from "../../../ui/server/http.js";
 import type { Identity } from "../access.js";
 import type { AppEnv } from "../policy.js";
@@ -15,6 +23,7 @@ import { recordAnswer } from "./answer.js";
 import { ownPageOnly, smallBodyOnly } from "./guard.js";
 import { ActRefused, refusal } from "./refused.js";
 import { startFor } from "./start.js";
+import { actOnTask } from "./task.js";
 
 /** Every address under this is an act: nothing under it is read. */
 const ACT_ROUTES = "/api/act/*";
@@ -43,6 +52,20 @@ function bodyIn<Body>(schema: z.ZodType<Body>, text: string): Body {
   );
 }
 
+const Fields = z.record(z.string(), z.unknown());
+
+/** The body with the act its address names; one that names an act itself is left to be refused. */
+function withAct(text: string, kind: string): string {
+  try {
+    const body = Fields.safeParse(JSON.parse(text));
+    return body.success && !("act" in body.data)
+      ? JSON.stringify({ ...body.data, act: kind })
+      : JSON.stringify({ act: null });
+  } catch {
+    return text;
+  }
+}
+
 /** Adds the acting routes to `app`, before the rule that every other route answers only GET. */
 export function mountAct(app: Hono<AppEnv>, { env, token }: Acting): void {
   app.use(ACT_ROUTES, ownPageOnly(token), smallBodyOnly);
@@ -67,6 +90,19 @@ export function mountAct(app: Hono<AppEnv>, { env, token }: Acting): void {
   act(START_PATH, StartBody, (identity, body) =>
     startFor(env, starterOf(identity, false), body),
   );
+  // The act is named by the address, so a request is to one command and its body cannot say another.
+  for (const kind of TASK_ACTS)
+    app.post(`${TASK_ACT_PATH}/${kind}`, async (c) => {
+      const body = bodyIn(TaskAct, withAct(await c.req.text(), kind));
+      try {
+        return c.json(
+          await actOnTask(env, actsOf(c.get("identity"), false), body),
+        );
+      } catch (error) {
+        if (error instanceof ActRefused) return refusal(error);
+        throw error;
+      }
+    });
   app.all(ACT_ROUTES, () => {
     throw new HttpError(404, "no such act");
   });
