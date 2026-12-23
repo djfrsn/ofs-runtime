@@ -292,7 +292,6 @@
 
   /* A page of cases: its head, the rows of a card, and the cards beside them. */
   --ofs-size-about: 640px;
-  --ofs-size-about-lead: 600px;
   --ofs-size-aside: 300px;
   --ofs-size-aside-stacks: 900px;
   --ofs-pad-case: 14px 16px;

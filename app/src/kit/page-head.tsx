@@ -39,7 +39,7 @@ export function PageHead(props: {
   readonly title: string;
   /** What the page is about, in a sentence or two. */
   readonly about?: string;
-  /** The sentence as the boards of a list have it: a step smaller, and broken sooner. */
+  /** The words about the page as a lead: smaller, of a narrower measure, and close under the title. */
   readonly lead?: boolean;
   /** Lines under the title: what is so of it. */
   readonly children?: ReactNode;
@@ -48,7 +48,7 @@ export function PageHead(props: {
 }) {
   const { back, title, about, action } = props;
   return (
-    <div className="kit-page-head">
+    <div className="kit-page-head" data-lead={props.lead}>
       {back !== undefined && (
         <a className="kit-page-back" href={back.to}>
           <Icon name="back" size="small" />
@@ -58,11 +58,7 @@ export function PageHead(props: {
       <div className="kit-page-head-top">
         <div className="kit-page-head-words">
           <h1 className="kit-page-title">{title}</h1>
-          {about !== undefined && (
-            <p className="kit-page-about" data-lead={props.lead}>
-              {about}
-            </p>
-          )}
+          {about !== undefined && <p className="kit-page-about">{about}</p>}
         </div>
         {action !== undefined && (
           <div className="kit-page-head-action">{action}</div>

@@ -1,0 +1,49 @@
+/*
+ * Layer 3, for one part: what `kit/theme-cards.css` alone uses. The `own` colours (below) are
+ * those of the page's own theme, written out again: a card that shows it must show it also while
+ * the person's theme is on the root, where the semantic tokens then hold the person's colours. A
+ * test holds each to the semantic token of its name (`kit/theme-cards.test.tsx`).
+ */
+:root {
+  --ofs-size-theme-card: 150px;
+  --ofs-pad-theme-card: 8px 8px 12px;
+  --ofs-size-theme-preview: 72px;
+  --ofs-pad-theme-sample: 7px;
+  --ofs-size-theme-gap: 6px;
+  --ofs-text-theme-sample: 600 10px / 1.2 var(--ofs-font-sans);
+  --ofs-size-theme-bar: 4px;
+  --ofs-size-theme-pill: 18px;
+  --ofs-size-theme-pill-height: 8px;
+  --ofs-pad-theme-words: 0 4px;
+  --ofs-size-theme-words-gap: 2px;
+  --ofs-text-theme-name: 600 13px / 1.21 var(--ofs-font-sans);
+  --ofs-text-theme-note: 400 12px / 1.4 var(--ofs-font-sans);
+  --ofs-text-theme-file: 400 11px / 1.3 var(--ofs-font-mono);
+}
+
+/*
+ * On each half of the drawing and not on the root: a half is in light or in dark whatever the
+ * page is in, and a colour is one of its two where it is declared.
+ */
+.ofs-theme-half {
+  --ofs-theme-own-surface-sidebar: light-dark(
+    var(--ofs-grey-20),
+    var(--ofs-night-10)
+  );
+  --ofs-theme-own-surface-card: light-dark(
+    var(--ofs-grey-0),
+    var(--ofs-night-30)
+  );
+  --ofs-theme-own-line-hairline: light-dark(
+    var(--ofs-grey-100),
+    var(--ofs-night-80)
+  );
+  --ofs-theme-own-ink-900: light-dark(
+    var(--ofs-grey-1000),
+    var(--ofs-night-1000)
+  );
+  --ofs-theme-own-surface-ink: light-dark(
+    var(--ofs-grey-1000),
+    var(--ofs-night-950)
+  );
+}

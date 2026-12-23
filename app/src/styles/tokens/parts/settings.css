@@ -1,0 +1,40 @@
+/* Layer 3, for one part: what `kit/settings.css` alone uses. */
+:root {
+  --ofs-size-settings-column: 720px;
+  --ofs-size-settings-column-least: 520px;
+  --ofs-size-settings-nav: 200px;
+  --ofs-pad-settings-section: 24px 0;
+  --ofs-text-settings-title: 600 15px / 19px var(--ofs-font-sans);
+  --ofs-text-setting: 400 13.5px / 1.21 var(--ofs-font-sans);
+  --ofs-text-setting-under: 400 12.5px / 1.45 var(--ofs-font-sans);
+  --ofs-text-setting-value: 400 13px / 1.21 var(--ofs-font-sans);
+  --ofs-text-setting-mono: 400 12.5px / 1.3 var(--ofs-font-mono);
+  --ofs-text-setting-code: 400 12px / 1.3 var(--ofs-font-mono);
+  --ofs-text-settings-over: 500 12px / 1.21 var(--ofs-font-sans);
+  --ofs-text-setting-strong: 600 13.5px / 1.21 var(--ofs-font-sans);
+  --ofs-text-settings-nav: 400 13px / 16px var(--ofs-font-sans);
+  --ofs-size-setting-row: 32px;
+  --ofs-size-setting-words: 260px;
+  --ofs-size-setting-under-gap: 2px;
+  --ofs-pad-setting-code: 1px 4px;
+  --ofs-pad-settings-nav-item: 4px 10px;
+  --ofs-size-fact-label: 120px;
+  --ofs-size-fact-label-about: 128px;
+  --ofs-size-fact-about: 40px;
+  --ofs-size-fact-under-gap: 3px;
+  --ofs-size-option: 260px;
+  --ofs-pad-option-mark: 5px;
+  --ofs-size-option-mark-rise: 1px;
+  --ofs-size-can: 220px;
+  --ofs-pad-can: 12px 14px;
+  --ofs-pad-can-row: 3px 0;
+  --ofs-size-off-select: 220px;
+  --ofs-size-off-select-small: 128px;
+  --ofs-pad-off-select: 0 12px;
+  --ofs-size-stepper-value: 40px;
+  --ofs-size-switch-knob-on: 16px;
+  --ofs-pad-setting-badge: 2px 8px;
+  --ofs-size-setting-state-gap: 6px;
+  --ofs-size-setting-stack-gap: 6px;
+  --ofs-pad-setting-list-row: 10px 0;
+}

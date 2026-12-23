@@ -173,11 +173,11 @@ export function navigation(props: {
   ];
 }
 
-/** The id of the item a place is under; the Inbox is a part of the Dashboard. */
+/** The id of the item a place is under; the Inbox of a factory is a part of its Tasks. */
 export function itemOf(place: Place): string | undefined {
   if (place.kind === "view") return place.view;
   if (place.kind !== "page") return undefined;
-  return place.page === "inbox" ? "dashboard" : place.page;
+  return place.page === "inbox" ? "tasks" : place.page;
 }
 
 /** A count as it is written: `99+` over 99. */

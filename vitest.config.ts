@@ -1,6 +1,10 @@
 import { availableParallelism } from "node:os";
 import { defineConfig } from "vitest/config";
 
+// The tests run in UTC on every machine. Set here, in the process that starts the workers, which
+// inherit it, as do the programs a test starts with its own environment.
+process.env["TZ"] = "UTC";
+
 /**
  * How many test files run at the same time (one worker process each). The default is one per
  * core, and the files of this suite run git, the built CLI and whole fixture homes: on a machine
@@ -31,6 +35,8 @@ const shared = {
     "test/helpers/no-default-home.ts",
     "test/helpers/no-agent-markers.ts",
     "test/helpers/count-spawns.ts",
+    // Starts the tests' clock at `OFS_TEST_NOW` when that is set, and does nothing otherwise.
+    "test/helpers/start-clock.ts",
   ],
   // A limit finds a test that hangs; it is not a measure of speed. The Windows job starts a
   // process several times slower than Linux, and a loaded machine does too, and tests that

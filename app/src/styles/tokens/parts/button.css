@@ -1,0 +1,6 @@
+/* The link back beside a page's title (`ButtonLink back`). */
+:root {
+  --ofs-pad-button-back: 0 14px;
+  --ofs-size-button-back-gap: 6px;
+  --ofs-size-button-back-icon: 15px;
+}

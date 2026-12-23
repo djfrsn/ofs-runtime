@@ -1,0 +1,161 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/theme-cards.css";
+
+/* The themes to choose from, each a card with a small drawing of the page in it. */
+.ofs-themes {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  padding: 0;
+  border: 0;
+  margin: 0;
+  gap: var(--ofs-space-2);
+}
+
+.ofs-theme {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 var(--ofs-size-theme-card);
+  flex-direction: column;
+  padding: var(--ofs-pad-theme-card);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-lg);
+  background: var(--ofs-surface-card);
+  gap: var(--ofs-space-2);
+}
+
+.ofs-theme:not([data-off="true"]) {
+  cursor: pointer;
+}
+
+.ofs-theme:has(:checked) {
+  border-color: var(--ofs-ink-900);
+}
+
+.ofs-theme:not([data-off="true"]):not(:has(:checked)):is(
+  :hover,
+  [data-force="hover"] *
+) {
+  background: var(--ofs-surface-row);
+}
+
+/* The radio is the card: it is there for the keyboard and a screen reader, and is not drawn. */
+.ofs-theme-radio {
+  position: absolute;
+  width: var(--ofs-border-width);
+  height: var(--ofs-border-width);
+  margin: 0;
+  appearance: none;
+  clip-path: inset(50%);
+}
+
+.ofs-theme-preview {
+  display: flex;
+  overflow: hidden;
+  height: var(--ofs-size-theme-preview);
+  box-sizing: border-box;
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-sm);
+}
+
+/* One half in light and one in dark, whatever the mode of the page. */
+.ofs-theme-half {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  padding: var(--ofs-space-2);
+  background: var(--ofs-theme-own-surface-sidebar);
+}
+
+.ofs-theme-half[data-mode="light"] {
+  color-scheme: light;
+}
+
+.ofs-theme-half[data-mode="dark"] {
+  color-scheme: dark;
+}
+
+.ofs-theme-sample {
+  display: flex;
+  flex-direction: column;
+  padding: var(--ofs-pad-theme-sample);
+  border: var(--ofs-border-width) solid var(--ofs-theme-own-line-hairline);
+  border-radius: var(--ofs-radius-sm);
+  background: var(--ofs-theme-own-surface-card);
+  color: var(--ofs-theme-own-ink-900);
+  font: var(--ofs-text-theme-sample);
+  gap: var(--ofs-size-theme-gap);
+}
+
+.ofs-theme-sample-line {
+  display: flex;
+  align-items: center;
+  gap: var(--ofs-size-theme-gap);
+}
+
+.ofs-theme-bar {
+  height: var(--ofs-size-theme-bar);
+  flex: 1;
+  border-radius: var(--ofs-radius-3xs);
+  background: var(--ofs-theme-own-line-hairline);
+}
+
+.ofs-theme-bar[data-short="true"] {
+  flex: 0 0 40%;
+}
+
+.ofs-theme-pill {
+  width: var(--ofs-size-theme-pill);
+  height: var(--ofs-size-theme-pill-height);
+  border-radius: var(--ofs-radius-xs);
+  background: var(--ofs-theme-own-surface-ink);
+}
+
+/* A theme with no drawing: a file of the person's, or one that is not made yet. */
+.ofs-theme-preview[data-look="file"] {
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--ofs-space-2);
+  border-style: dashed;
+  border-color: var(--ofs-line-group);
+  background: var(--ofs-surface-row);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-theme-file);
+  gap: var(--ofs-size-theme-gap);
+}
+
+.ofs-theme-preview[data-look="file"] > .kit-icon {
+  flex: none;
+  color: var(--ofs-ink-chevron);
+}
+
+.ofs-theme-file {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-theme-words {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  padding: var(--ofs-pad-theme-words);
+  gap: var(--ofs-size-theme-words-gap);
+  overflow-wrap: anywhere;
+}
+
+.ofs-theme-name {
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-theme-name);
+}
+
+.ofs-theme-note {
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-theme-note);
+}
+
+.ofs-theme[data-off="true"] :is(.ofs-theme-name, .ofs-theme-note) {
+  color: var(--ofs-ink-disabled);
+}
