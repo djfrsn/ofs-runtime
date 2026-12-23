@@ -1,0 +1,7 @@
+/* Layer 3, for one part: what `kit/week-plot.css` alone uses, an amount week by week. */
+:root {
+  --ofs-size-week-columns: 180px;
+  --ofs-size-week-line: 2px;
+  --ofs-size-week-dot: 6px;
+  --ofs-size-week-halo: 10px;
+}

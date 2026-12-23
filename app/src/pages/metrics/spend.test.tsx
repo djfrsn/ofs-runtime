@@ -1,0 +1,267 @@
+/**
+ * What the Spend and the Efficiency tabs of Metrics say, in the frame over their made-up server;
+ * their look: `test/browser/next/`. The sums themselves are checked where they are made:
+ * `test/ui/spend.test.ts` and `test/numbers/spend.test.ts`.
+ */
+import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { SPEND_DEFINITIONS } from "../../../../src/numbers/spend.ts";
+import { seededServer } from "../../shell/seed.ts";
+import { Shell } from "../../shell/shell.tsx";
+import { BENCH } from "./metrics.bench.ts";
+import {
+  amountText,
+  boundedText,
+  caveatOf,
+  footnote,
+  hoursText,
+  moneyOf,
+  tickText,
+  tokensText,
+  weekName,
+} from "./spend-words.ts";
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+const pass = (ms = 1000) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+async function open(state: string) {
+  const server = seededServer(`metrics/${state}`);
+  if (server === undefined) throw new Error(`no state ${state}`);
+  render(<Shell services={server.services} />);
+  // The page's own code is loaded in real time, which no fake timer passes.
+  await act(() => import("./metrics.tsx"));
+  await pass();
+  return server;
+}
+
+const main = () => screen.getByRole("main").textContent;
+const kpi = (name: string) => screen.getByRole("group", { name });
+const card = (name: string) => screen.getByRole("region", { name });
+
+const STATES = [
+  [
+    "spend",
+    "Reported spendAbout Reported spend≥ $505↓ down 11% vs previous 90 days",
+  ],
+  ["spend-all-time", "Reported spendAbout Reported spend≥ $505plus ~$19.24"],
+  ["spend-whole", "Reported spendAbout Reported spend$505↓ down 11%"],
+  ["spend-nothing", "Reported spendAbout Reported spendNot recorded"],
+  ["spend-long-names", "≥ $1,234,568"],
+  ["spend-loading", "Reported spendLoading"],
+  [
+    "efficiency",
+    "Cost per merged PRAbout Cost per merged PR≥ $5.00↓ down 11% vs previous 90 days",
+  ],
+  ["efficiency-one-worker", "Worker·reviewer"],
+  [
+    "efficiency-no-merge",
+    "Cost per merged PRAbout Cost per merged PRNot recordedNo merge recorded",
+  ],
+  ["efficiency-nothing", "No task that finished in this range has a cost."],
+  [
+    "efficiency-long-names",
+    "implementation-checkpoint-implementation-checkpoint-",
+  ],
+  [
+    "efficiency-unreadable",
+    "its state was written by a newer version of the runtime",
+  ],
+  ["efficiency-unavailable", "The control room's server does not answer"],
+] as const;
+
+test.each(STATES)(
+  "the state %s says %j, and React reports nothing",
+  async (state, words) => {
+    const reported = vi.spyOn(console, "error").mockReturnValue();
+    await open(state);
+    await pass(3000);
+    expect(main()).toContain(words);
+    expect(reported.mock.calls).toEqual([]);
+    reported.mockRestore();
+  },
+);
+
+test("no state of the two tabs is missing from the test above", () => {
+  expect(STATES.map(([state]) => state)).toEqual(
+    [...BENCH.keys()].filter((state) => /^(?:spend|efficiency)/.test(state)),
+  );
+});
+
+const groups = () =>
+  screen.getAllByRole("group").flatMap((one) => {
+    const name = one.getAttribute("aria-label");
+    return one.classList.contains("ofs-kpi") && name !== null ? [name] : [];
+  });
+
+const headings = () =>
+  within(screen.getByRole("main"))
+    .getAllByRole("heading", { level: 2 })
+    .map((heading) => heading.textContent);
+
+test("Efficiency: the cards are the board's, in its order, with the cost of a completed task after them", async () => {
+  await open("efficiency");
+  expect(groups()).toEqual([
+    "Cost per merged PR",
+    "PRs merged per $1K",
+    "Agent hours / merged PR",
+    "Cost per completed task",
+  ]);
+  expect(headings()).toEqual([
+    "Cost per merged PR",
+    "Cost per merged PR by automation",
+    "Cost per merged PR by worker",
+    "Most expensive tasks",
+  ]);
+  expect(screen.getByRole("tab", { selected: true }).textContent).toBe(
+    "Efficiency",
+  );
+});
+
+test("Spend: the cards are the board's, in its order", async () => {
+  await open("spend");
+  expect(groups()).toEqual(["Reported spend", "Daily average", "Scorer spend"]);
+  expect(headings()).toEqual(["Spend by week", "Spend by model"]);
+});
+
+test("a lower bound says so before the number and on a chip; the other way for a number that falls as the cost rises", async () => {
+  await open("efficiency");
+  expect(kpi("Cost per merged PR").textContent).toContain("≥ $5.00");
+  expect(kpi("Cost per merged PR").textContent).toContain(
+    "plus ~$3.12 estimated over 104 turns · 6 turns reported no cost",
+  );
+  expect(kpi("PRs merged per $1K").textContent).toContain("≤ 200");
+  cleanup();
+  await open("spend-whole");
+  expect(kpi("Reported spend").textContent).not.toContain("≥");
+  expect(kpi("Reported spend").textContent).not.toContain("estimated");
+});
+
+test("a task of the table leads to its page, and its pull request to the forge", async () => {
+  await open("efficiency");
+  const table = within(card("Most expensive tasks"));
+  expect(
+    table
+      .getByRole("link", { name: "Fix sync scroll drift on long notes" })
+      .getAttribute("href"),
+  ).toBe("/storefront-00000001/tasks/t-001");
+  const forge = table.getByRole("link", { name: /^#418/ });
+  expect(forge.getAttribute("href")).toBe(
+    "https://github.com/example-org/storefront/pull/418",
+  );
+  expect(forge.getAttribute("rel")).toContain("noreferrer");
+  // A task with a pull request nobody merged says so, and one without says that.
+  expect(card("Most expensive tasks").textContent).toContain(
+    "#433 (opens in a new tab)no merge recorded",
+  );
+  expect(card("Most expensive tasks").textContent).toContain("No pull request");
+});
+
+test("what the runtime does not record is drawn in place, off, and says it is not built", async () => {
+  await open("efficiency");
+  const table = within(card("Most expensive tasks"));
+  const off = table.getAllByRole("button", {
+    name: /The shares of tokens, tools and compute in the cost/,
+  });
+  for (const bar of off) expect(bar.getAttribute("aria-disabled")).toBe("true");
+  expect(off).toHaveLength(5);
+  // The legend of those parts is one control, off.
+  const legend = table.getByRole("button", {
+    name: /Tokens\s*Tools\s*Compute/,
+  });
+  expect(legend.getAttribute("aria-disabled")).toBe("true");
+  for (const name of ["Scorers", "Autonomy"])
+    expect(
+      screen
+        .getByRole("tab", { name: new RegExp(name) })
+        .getAttribute("aria-disabled"),
+    ).toBe("true");
+});
+
+test("no merge recorded: no cost is made up for one, and the cost of a completed task stands", async () => {
+  await open("efficiency-no-merge");
+  for (const name of [
+    "Cost per merged PR",
+    "PRs merged per $1K",
+    "Agent hours / merged PR",
+  ])
+    expect(kpi(name).textContent).toContain("Not recorded");
+  expect(kpi("Cost per completed task").textContent).toContain("≥ $4.21");
+  expect(card("Cost per merged PR by automation").textContent).toContain(
+    "No merge is recorded in this range.",
+  );
+});
+
+test("Spend by model: an estimate is marked and not added, and turns with no cost are counted", async () => {
+  await open("spend");
+  const text = card("Spend by model").textContent;
+  expect(text).toContain("claude-opus-5-5$360");
+  expect(text).toContain("gpt-6.2-sol~$19.24");
+  expect(text).toContain("Not reported34 turns");
+  expect(text).toContain("Rework61 stage visits above one≥ $95.93");
+  expect(kpi("Scorer spend").textContent).toContain("Judges scoring 85 tasks");
+});
+
+test("the words of a number are the server's: the page writes no definition of its own", async () => {
+  const server = await open("efficiency");
+  expect(server).toBeDefined();
+  screen.getByRole("button", { name: "About Cost per merged PR" }).focus();
+  await pass();
+  // The made-up server's words, which are not the runtime's: the page shows what it is sent.
+  expect(document.body.textContent).toContain(
+    "divided by the number of merged tasks. A completed task counts as a merged pull request when",
+  );
+  expect(Object.keys(SPEND_DEFINITIONS)).toEqual(
+    expect.arrayContaining(["mergedCost", "merged", "completedCost"]),
+  );
+});
+
+test("money as it is written", () => {
+  expect(moneyOf(4.857)).toBe("$4.86");
+  expect(moneyOf(99.994)).toBe("$99.99");
+  expect(moneyOf(505.3)).toBe("$505");
+  expect(moneyOf(3024.17)).toBe("$3,024");
+  const cost = {
+    usd: 2,
+    reported: 3,
+    estimatedUsd: null,
+    estimated: 0,
+    notReported: 0,
+    inputTokens: 1_250_000,
+    outputTokens: null,
+  };
+  expect(amountText(cost)).toBe("$2.00");
+  expect(boundedText("7", cost, "≤")).toBe("7");
+  expect(caveatOf(cost)).toBeUndefined();
+  expect(footnote(cost)).toContain("What your providers bill can differ.");
+  expect(tokensText(cost)).toBe("1.3M in · – out tokens");
+  const partly = { ...cost, estimatedUsd: 0.5, estimated: 1, notReported: 2 };
+  expect(amountText(partly)).toBe("≥ $2.00");
+  expect(boundedText("7", partly, "≤")).toBe("≤ 7");
+  expect(caveatOf(partly)?.text).toBe(
+    "plus ~$0.50 estimated over 1 turn · 2 turns reported no cost",
+  );
+  const estimated = { ...partly, usd: null, reported: 0, notReported: 0 };
+  expect(amountText(estimated)).toBe("~$0.50");
+  expect(
+    amountText({
+      ...estimated,
+      estimatedUsd: null,
+      estimated: 0,
+      notReported: 1,
+    }),
+  ).toBe("not reported");
+  expect(tokensText({ ...cost, inputTokens: null })).toBeUndefined();
+  expect(hoursText(null)).toBeNull();
+  expect(hoursText(20_000)).toBe("1m");
+  expect(hoursText(691_319)).toBe("12m");
+  expect(hoursText(5_040_000)).toBe("1.4h");
+  expect(weekName("not a time")).toBe("not a time");
+  expect(tickText(0.5)).toBe("$0.50");
+  expect(tickText(8)).toBe("$8");
+  expect(tickText(2000)).toBe("$2K");
+});
