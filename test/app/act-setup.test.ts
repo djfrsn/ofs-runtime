@@ -182,6 +182,9 @@ describe("mapping a repository to its checkout from the page", () => {
       canRun: false,
       missingCheckouts: [{ repository: "example-org/web" }],
     });
+    const toFix = async () =>
+      JSON.parse((await r.get("/api/overview")).body).factories[0].thingsToFix;
+    expect(await toFix()).toBe(1);
     // A folder inside the clone: the top of its work tree is recorded, and not named.
     const inside = join(m.clone, "docs");
     mkdirSync(inside);
@@ -201,6 +204,8 @@ describe("mapping a repository to its checkout from the page", () => {
       canRun: true,
       missingCheckouts: [],
     });
+    // The Dashboard's count is of the machine as it is now, not as it was checked before.
+    expect(await toFix()).toBe(0);
     const started = await r.act(START_PATH, {
       factory: factory.id,
       request: "say hello",

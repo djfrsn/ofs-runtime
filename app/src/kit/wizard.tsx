@@ -35,7 +35,7 @@ export function Wizard(props: {
   const { step, steps = 4, title, lead, tone, narrow = false } = props;
   return (
     <div className="kit-wizard" data-narrow={narrow}>
-      <section className="kit-wizard-left" aria-labelledby="kit-wizard-title">
+      <main className="kit-wizard-left" aria-labelledby="kit-wizard-title">
         <a className="kit-wizard-exit" href={addressOf(props.exit)}>
           <Icon name="close" />
           Exit
@@ -55,7 +55,7 @@ export function Wizard(props: {
         <p className="kit-wizard-lead">{lead}</p>
         {props.children}
         {props.foot}
-      </section>
+      </main>
       <aside
         className="kit-wizard-right"
         data-tone={tone}
