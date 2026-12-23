@@ -13,7 +13,8 @@
 }
 
 .ofs-visit-back {
-  display: inline-flex;
+  display: flex;
+  width: fit-content;
   max-width: 100%;
   align-items: center;
   border-radius: var(--ofs-radius-xs);
@@ -33,7 +34,7 @@
 }
 
 .ofs-visit-back:is(:hover, [data-force="hover"] *) {
-  color: var(--ofs-ink-700);
+  color: var(--ofs-ink-800);
 }
 
 .ofs-visit-back > .kit-icon {
@@ -128,7 +129,7 @@
 
 .ofs-visit-summary {
   margin: var(--ofs-space-2) 0 0;
-  color: var(--ofs-ink-700);
+  color: var(--ofs-ink-800);
   font: var(--ofs-text-body);
   line-height: var(--ofs-line-single);
   overflow-wrap: anywhere;
@@ -173,7 +174,7 @@
 .ofs-visit-stages-title {
   margin: 0;
   padding: var(--ofs-pad-visit-stages-title);
-  color: var(--ofs-ink-700);
+  color: var(--ofs-ink-800);
   font: var(--ofs-text-label);
   line-height: var(--ofs-line-single);
 }

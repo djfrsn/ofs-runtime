@@ -17,7 +17,7 @@ import type { PageProps } from "../registry.ts";
 import { type Named, VisitActivity } from "./activity.tsx";
 import { visitOfQuery, visitQuery } from "./depth-reads.ts";
 import { readTaskPlace, taskPlaceAddress, useTaskPlace } from "./place.ts";
-import type { BlueprintData, TaskData } from "./reads.ts";
+import { type BlueprintData, type TaskData, taskQuery } from "./reads.ts";
 import { stageLook } from "./stage-look.ts";
 import { VisitDid } from "./visit-parts.tsx";
 import { eventThereQuery } from "./visit-reads.ts";
@@ -82,6 +82,9 @@ function Visit(
     ...visitQuery(ask, factory, task.id, n ?? 0),
     enabled: visit !== undefined,
   });
+  // When the task was last read: it is read again whenever its log grows, and the list of all
+  // its events then asks for what came after its last.
+  const { dataUpdatedAt: asked } = useQuery(taskQuery(ask, factory, task.id));
   if (n !== undefined && visit === undefined)
     return (
       <Empty
@@ -157,7 +160,7 @@ function Visit(
             n={n}
             stage={visit?.stage}
             depth={depth}
-            version={task.stageVisits.length + (task.statusSince ?? "") + now}
+            version={asked}
             named={props.named}
           />
         )}

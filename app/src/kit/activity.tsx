@@ -11,6 +11,8 @@ import { Tooltip } from "./tooltip.tsx";
 
 export function Activity(props: {
   readonly title: string;
+  /** Its name where the title alone does not tell it from another on the page. */
+  readonly label?: string | undefined;
   /** How many events, in words. */
   readonly count: string;
   /** At the end of the head: what the list hides until it is switched on. */
@@ -23,7 +25,7 @@ export function Activity(props: {
   readonly foot?: ReactNode;
 }) {
   return (
-    <section className="ofs-activity" aria-label={props.title}>
+    <section className="ofs-activity" aria-label={props.label ?? props.title}>
       <div className="ofs-activity-head">
         <h2>{props.title}</h2>
         <span className="ofs-activity-count">{props.count}</span>

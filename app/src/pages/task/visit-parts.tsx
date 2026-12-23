@@ -58,7 +58,7 @@ function Text(props: {
 }
 
 /** In words, how a check went over all the times it was tried. */
-export function checkWords(check: Check): string {
+function checkWords(check: Check): string {
   const failed = check.runs.filter(({ passed }) => !passed).length;
   if (!check.passed) return "Failed";
   return failed === 0 ? "Passed" : `Passed after failing ${times(failed)}`;
@@ -142,9 +142,11 @@ function Checks({ task, depth }: Props) {
             durationText(sum(check.runs.map((run) => run.durationMs))),
           ].join(" · ")}
         >
-          {check.runs.map((run) => (
-            <Run key={run.event} task={task} check={check} run={run} />
-          ))}
+          {/* One try that passed says nothing more than its check does. */}
+          {(check.runs.length > 1 || !check.passed) &&
+            check.runs.map((run) => (
+              <Run key={run.event} task={task} check={check} run={run} />
+            ))}
         </CheckLine>
       ))}
     </VisitFold>

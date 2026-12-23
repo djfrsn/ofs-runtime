@@ -31,20 +31,23 @@
   line-height: var(--ofs-line-single);
 }
 
+/* As high as a line of the head, whatever the control in it needs: the head keeps its height. */
 .ofs-activity-control {
   display: inline-flex;
+  height: var(--ofs-size-activity-control);
+  align-items: center;
   margin-inline-start: auto;
 }
 
 .ofs-activity-scope {
   display: flex;
-  margin: var(--ofs-size-activity-rise) 0 0;
+  margin: var(--ofs-size-activity-scope-rise) 0 0;
 }
 
 .ofs-activity-chips {
   display: flex;
   flex-wrap: wrap;
-  margin: var(--ofs-size-activity-chips-rise) 0 0;
+  margin: var(--ofs-space-2) 0 0;
   gap: var(--ofs-size-count-gap);
 }
 
@@ -58,7 +61,7 @@
   border: var(--ofs-border-width) solid var(--ofs-line-hairline);
   border-radius: var(--ofs-radius-pill);
   background: var(--ofs-surface-card);
-  color: var(--ofs-ink-700);
+  color: var(--ofs-ink-800);
   cursor: pointer;
   font: var(--ofs-text-note);
   gap: var(--ofs-size-count-gap);
@@ -137,7 +140,7 @@
   display: flex;
   min-width: 0;
   align-items: center;
-  color: var(--ofs-ink-700);
+  color: var(--ofs-ink-800);
   font: var(--ofs-text-secondary);
   gap: var(--ofs-size-disclosure-gap);
   line-height: var(--ofs-line-single);
@@ -284,7 +287,7 @@
   border: var(--ofs-border-width) solid var(--ofs-line-hairline);
   border-radius: var(--ofs-radius-sm);
   background: var(--ofs-surface-card);
-  color: var(--ofs-ink-700);
+  color: var(--ofs-ink-800);
   cursor: pointer;
   font: var(--ofs-text-micro);
   line-height: var(--ofs-line-single);
@@ -305,7 +308,7 @@
 .ofs-activity-quote {
   padding: var(--ofs-pad-activity-quote);
   border-inline-start: var(--ofs-border-mark) solid var(--ofs-line-hairline);
-  color: var(--ofs-ink-500);
+  color: var(--ofs-ink-700);
   font: var(--ofs-text-note);
   line-height: var(--ofs-size-activity-quote-line);
   overflow-wrap: anywhere;
@@ -328,7 +331,7 @@
   border: var(--ofs-border-width) solid var(--ofs-line-edge);
   border-radius: var(--ofs-radius-md);
   background: var(--ofs-surface-card);
-  color: var(--ofs-ink-700);
+  color: var(--ofs-ink-800);
   cursor: pointer;
   font: var(--ofs-text-note);
   font-weight: var(--ofs-text-label-weight);
@@ -348,7 +351,7 @@
   border: var(--ofs-border-width) solid var(--ofs-line-quiet);
   border-radius: var(--ofs-radius-md);
   background: var(--ofs-surface-row);
-  color: var(--ofs-ink-500);
+  color: var(--ofs-ink-700);
   font: var(--ofs-text-mono-note);
   line-height: var(--ofs-size-activity-text-line);
   overflow-wrap: anywhere;

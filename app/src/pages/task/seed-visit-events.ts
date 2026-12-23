@@ -204,8 +204,8 @@ export const EVENTS: Listed[] = listed("implement", 0, [
     "check.ran",
     12 * MINUTE + 43,
     {
-      name: "npm run lint",
-      command: "npm run lint",
+      name: "npx eslint .",
+      command: "npx eslint .",
       passed: true,
       exitCode: 0,
       timedOut: false,

@@ -9,7 +9,7 @@ import type { StageLook } from "./stage-list.tsx";
 import "./visit-head.css";
 
 /** A stage's tile: its icon on its hue. `size` is where it stands: by the name, or in a list. */
-export const VisitTile = (props: {
+const VisitTile = (props: {
   readonly look?: StageLook | undefined;
   readonly size: "name" | "list";
 }) => (

@@ -52,7 +52,7 @@ export function checkGlance(check: VisitData["checks"][number]): string {
 }
 
 /** The requests of a visit in one line: the first that was denied, or that none was. */
-export function deniedGlance(depth: VisitDepthData): {
+function deniedGlance(depth: VisitDepthData): {
   readonly text: string;
   readonly tail?: string;
 } {

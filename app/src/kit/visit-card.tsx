@@ -80,9 +80,9 @@ export const CheckLine = (props: {
       <span>{props.words}</span>
       <span className="ofs-visit-beside">{props.beside}</span>
     </div>
-    {props.children !== undefined && (
+    {props.children ? (
       <div className="ofs-visit-runs">{props.children}</div>
-    )}
+    ) : null}
   </div>
 );
 

@@ -44,7 +44,7 @@ export function visitEnds(task: TaskData, now: string): readonly StageEnd[] {
 }
 
 /** Every visit of the task as a step of the list, the open one marked. */
-export function stepsOf(
+function stepsOf(
   task: TaskData,
   now: string,
   open: number | undefined,

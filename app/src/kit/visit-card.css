@@ -116,7 +116,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  color: var(--ofs-ink-700);
+  color: var(--ofs-ink-800);
   font: var(--ofs-text-secondary);
   gap: var(--ofs-space-2);
   line-height: var(--ofs-line-single);
@@ -146,6 +146,11 @@
   font-size: var(--ofs-text-note-size);
   line-height: var(--ofs-line-single);
   overflow-wrap: anywhere;
+}
+
+/* A long command stays beside its mark, on lines of its own under it. */
+.ofs-visit-check-head > code {
+  max-width: calc(100% - var(--ofs-size-hint-icon) - var(--ofs-space-2));
 }
 
 .ofs-visit-runs {
@@ -330,7 +335,7 @@
   overflow: hidden;
   min-width: 0;
   flex: 1;
-  color: var(--ofs-ink-700);
+  color: var(--ofs-ink-800);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -346,7 +351,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  color: var(--ofs-ink-700);
+  color: var(--ofs-ink-800);
   font: var(--ofs-text-note);
   gap: var(--ofs-space-1) var(--ofs-size-disclosure-gap);
   line-height: var(--ofs-line-single);
@@ -382,7 +387,7 @@
   border: var(--ofs-border-width) solid var(--ofs-line-quiet);
   border-radius: var(--ofs-radius-md);
   background: var(--ofs-surface-row);
-  color: var(--ofs-ink-500);
+  color: var(--ofs-ink-700);
   font: var(--ofs-text-mono-note);
   line-height: var(--ofs-size-visit-text-line);
   overflow-wrap: anywhere;
@@ -403,7 +408,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  color: var(--ofs-ink-700);
+  color: var(--ofs-ink-800);
   font: var(--ofs-text-secondary);
   gap: var(--ofs-size-count-gap) var(--ofs-size-disclosure-gap);
   line-height: var(--ofs-line-single);

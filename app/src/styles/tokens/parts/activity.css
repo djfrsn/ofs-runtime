@@ -6,6 +6,9 @@
    */
   --ofs-pad-activity: 16px;
   --ofs-size-activity-rise: 12px;
+  /* The choice of whose events are listed has room of its own around its buttons. */
+  --ofs-size-activity-scope-rise: 10px;
+  --ofs-size-activity-control: 18px;
   --ofs-size-activity-chips-rise: 10px;
   --ofs-size-activity-chip: 28px;
   --ofs-pad-activity-chip: 0 11px;
