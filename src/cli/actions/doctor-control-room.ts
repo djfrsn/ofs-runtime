@@ -6,13 +6,13 @@
 import { readControlRoomState } from "../../runtime/control-room-state.js";
 
 interface Check {
-  status: "ok" | "warn";
+  status: "ok" | "warn" | "fail";
   check: string;
   detail: string;
 }
 
 /** One line when a living runner supervises a server: where it is, and how often it was started again. */
-export function controlRoomChecks(env: NodeJS.ProcessEnv): Check[] {
+function controlRoomChecks(env: NodeJS.ProcessEnv): Check[] {
   const room = readControlRoomState(env);
   if (room === undefined) return [];
   const last =
@@ -33,4 +33,9 @@ export function controlRoomChecks(env: NodeJS.ProcessEnv): Check[] {
           detail: `not serving at ${room.url}: the runner (pid ${room.runnerPid}) is starting it again and its tasks go on; ${count}${last}`,
         },
   ];
+}
+
+/** Adds that line to the doctor's checks. */
+export function addTo(checks: Check[], env: NodeJS.ProcessEnv): void {
+  checks.push(...controlRoomChecks(env));
 }
