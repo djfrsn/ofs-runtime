@@ -15,7 +15,7 @@
 .kit-canvas-notice-head {
   display: grid;
   max-width: var(--ofs-size-sheet);
-  padding-top: var(--ofs-space-8);
+  padding-top: var(--ofs-space-4);
   gap: var(--ofs-space-2);
   justify-items: center;
   text-align: center;

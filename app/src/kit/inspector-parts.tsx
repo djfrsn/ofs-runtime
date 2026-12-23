@@ -33,7 +33,7 @@ export interface Stat {
 
 /** Figures side by side, each in a card: a label, the figure, and a quiet line. */
 export const Stats = (props: { readonly items: readonly Stat[] }) => (
-  <dl className="kit-stats">
+  <div className="kit-stats">
     {props.items.map((item) =>
       item.value === undefined ? (
         <Tooltip key={item.label} text="Not built yet">
@@ -44,21 +44,23 @@ export const Stats = (props: { readonly items: readonly Stat[] }) => (
             aria-label={`${item.label}: not built yet`}
             tabIndex={0}
           >
-            <dt>{item.label}</dt>
-            <dd aria-hidden="true">–</dd>
+            <span className="kit-stat-label">{item.label}</span>
+            <span className="kit-stat-value" aria-hidden="true">
+              –
+            </span>
           </div>
         </Tooltip>
       ) : (
         <div key={item.label} className="kit-stat">
-          <dt>{item.label}</dt>
-          <dd>{item.value}</dd>
+          <span className="kit-stat-label">{item.label}</span>
+          <span className="kit-stat-value">{item.value}</span>
           {item.note !== undefined && (
-            <dd className="kit-stat-note">{item.note}</dd>
+            <span className="kit-stat-note">{item.note}</span>
           )}
         </div>
       ),
     )}
-  </dl>
+  </div>
 );
 
 /** One end of a transition: where it starts or where it leads, with how many tasks were there. */

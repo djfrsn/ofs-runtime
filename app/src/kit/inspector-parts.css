@@ -42,20 +42,20 @@
 
 .kit-stats {
   display: grid;
-  margin: 0;
   gap: var(--ofs-space-2);
   grid-auto-columns: minmax(0, 1fr);
   grid-auto-flow: column;
 }
 
 .kit-stat {
+  display: grid;
   min-width: 0;
   padding: var(--ofs-space-3);
   border: var(--ofs-border-width) solid var(--ofs-line-node);
   border-radius: var(--ofs-radius-lg);
 }
 
-.kit-stat > dt {
+.kit-stat-label {
   overflow: hidden;
   color: var(--ofs-ink-500);
   font: var(--ofs-text-micro);
@@ -63,20 +63,19 @@
   white-space: nowrap;
 }
 
-.kit-stat > dd {
-  margin: 0;
+.kit-stat-value {
   color: var(--ofs-ink-900);
   font: var(--ofs-text-group-title);
   font-variant-numeric: var(--ofs-numeric-in-place);
 }
 
-.kit-stat > .kit-stat-note {
+.kit-stat-note {
   color: var(--ofs-ink-500);
   font: var(--ofs-text-overline);
   font-weight: var(--ofs-text-micro-weight);
 }
 
-.kit-stat[aria-disabled="true"] > :is(dt, dd) {
+.kit-stat[aria-disabled="true"] > span {
   color: var(--ofs-ink-disabled);
 }
 
