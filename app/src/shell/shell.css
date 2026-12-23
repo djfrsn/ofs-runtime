@@ -8,9 +8,15 @@
   background: var(--ofs-surface-window);
   grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr);
   inset: 0;
+  overflow: clip;
 }
 
+/*
+ * The page area is what its parts stand in: a part taken out of the flow (text for a screen reader
+ * alone) would else stand in the window, far below its end, and make the window itself scroll.
+ */
 .shell-page {
+  position: relative;
   overflow: auto;
   border-left: var(--ofs-border-width) solid var(--ofs-line-hairline);
   padding: var(--ofs-pad-page);

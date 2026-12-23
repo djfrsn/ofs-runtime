@@ -1,0 +1,6 @@
+/* Layer 3, for one part: what `kit/choices.css` alone uses. */
+:root {
+  --ofs-size-choice-tall: 30px;
+  --ofs-pad-choice-tall: 0 14px;
+  --ofs-pad-choices-tall: 2px;
+}

@@ -27,7 +27,9 @@ export function Tabs(props: {
    */
   readonly look?: "underline" | "pill" | "segments" | "page" | "chips";
   /** With `page`: the tabs of one thing of a page, a step lower and smaller. */
-  readonly of?: "thing";
+  readonly of?: "thing" | "place";
+  /** With `page`: the line under the tabs runs to the sides of the page area, not of the row. */
+  readonly line?: "page";
 }) {
   const { label, items, value, onChange, look = "underline" } = props;
   // A row of tabs holds tabs alone, so what one of them says is drawn beside the row.
@@ -47,6 +49,7 @@ export function Tabs(props: {
         className="kit-tabs"
         data-look={look}
         data-of={props.of}
+        data-line={props.line}
       >
         {items.map((item) => {
           const tab = (

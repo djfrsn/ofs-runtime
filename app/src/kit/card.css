@@ -58,6 +58,14 @@
   padding: var(--ofs-pad-box-list);
 }
 
+.kit-box.kit-section[data-inset="rows"] {
+  padding: var(--ofs-pad-box-rows);
+}
+
+.kit-box.kit-section[data-inset="even"] {
+  padding: var(--ofs-pad-box-even);
+}
+
 /*
  * On a page of cards a heading's line is as high as its face makes it. The tile, the name with its
  * line, and the buttons are level at their middles.
@@ -182,4 +190,14 @@
 
 .kit-section-words > .ofs-text:not([data-look]) {
   line-height: var(--ofs-size-line-words);
+}
+
+/* A thing's title and tile that open it: they look as they did, and say so under the pointer. */
+.kit-section-to {
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.kit-section-title .kit-section-to:hover {
+  text-decoration: underline;
 }

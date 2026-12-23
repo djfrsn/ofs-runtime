@@ -74,12 +74,21 @@ stage, long names and a narrow window each have a state on the workbench
 
 ## What it brought to the kit
 
-[`worker-parts`](../../app/src/kit/worker-parts.tsx) (sections `worker-parts` and `worker-head`
-of the workbench): the plain table of the boards with its facts line, a worker's name cell, the
-chips of stages, the two cards that explain, the head of a worker with its pills, the two columns
-of cards, rows of configuration, lines of rules, the rows of stages and of tasks, the figures, and
-the link at the end of a card. [`file-view`](../../app/src/kit/file-view.tsx) is described with
+[`worker-parts`](../../app/src/kit/worker-parts.tsx): the plain table of the boards with its facts
+line, a worker's name cell, the chips of stages and the two cards that explain.
+[`worker-card`](../../app/src/kit/worker-card.tsx): the head of a worker with its pills, the two
+columns of cards, rows of configuration, lines of rules, the rows of stages and of tasks, the
+figures, and the link at the end of a card. Both are drawn in the sections `worker-parts` and
+`worker-head` of the workbench. A task's mark is the one the list of tasks has
+(`RowStateMark` of `long-rows`).
+
+Three parts the kit had took an option, each off unless asked for: `PageHead` takes `lead` (its
+sentence a step smaller and broken at 600, as these boards have it), `Tabs` of a `page` takes
+`of="place"` (a page's tabs right under a head, with more room under them), and `Section` takes
+`inset` (`rows` or `even`: 16 at the sides where a board has that). [`file-view`](../../app/src/kit/file-view.tsx) is described with
 [Factory definition](definition.md#what-it-brought-to-the-kit).
 
-Where the boards and the kit differ, the kit's part is used as it is: the page's title and lead
-(`PageHead`), a card's title bar (`Section`), buttons, tabs and the marks of a task's state.
+Where the boards and the kit differ, the kit's part is used as it is: the page's title, which
+stands two higher than the boards', and buttons. A control that is off is grey, also where a
+board has it filled. The numbers beside a file's lines are darker than the board's, whose grey
+does not reach the 3:1 the kit holds a mark to.
