@@ -12,7 +12,7 @@ import {
   type ViewDeclaration,
 } from "../protocol.js";
 
-/** An event as a handler gets it. The published set will give each type its shape. */
+/** An event as a handler will get it; its other fields are typed here once events are delivered. */
 interface PluginEvent {
   readonly type: EventType;
 }

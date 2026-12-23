@@ -1,15 +1,16 @@
 /** The check of what a plugin declares with `register`, before the host stores it. */
 import { z } from "zod";
 import { checkView } from "../app/view.js";
+import { PUBLISHED_TYPES } from "../published/events.js";
 import { PluginError } from "./errors.js";
 import { problemsText, type PluginManifest } from "./manifest.js";
-import { EVENT_TYPES, type Declarations, type Permission } from "./protocol.js";
+import type { Declarations, Permission } from "./protocol.js";
 
 export const declarationsSchema = z.strictObject({
   events: z.array(
-    z.enum(EVENT_TYPES, {
+    z.enum(PUBLISHED_TYPES, {
       error: (issue) =>
-        `${JSON.stringify(issue.input)} is not a published event type; there are: ${EVENT_TYPES.join(", ")}`,
+        `${JSON.stringify(issue.input)} is not a published event type; there are: ${PUBLISHED_TYPES.join(", ")}`,
     }),
   ),
   jobs: z.array(

@@ -1251,6 +1251,8 @@ let through and the extra visit it allowed:
     visit implement #5 of 4, allowed at the visit-limit gate
 ```
 
+### `ofs events published [--factory F] [--after <cursor>] [--type <t> ...] [--limit N] [--json]`: see [Published events](published-events.md#the-command)
+
 ### `ofs verify <task> [--factory F] [--json]`, `ofs verify --all [--factory F] [--json]`
 
 Rebuilds the task from its events and compares the result with the rows the runtime reads when

@@ -77,8 +77,8 @@ export default definePlugin({
 
 - `activate` declares everything the plugin does, and may be `async`. `ctx.factory` is the factory it
   was started for (`id`, `name`) and `ctx.permissions` what was granted.
-- An event type is one of `task.created`, `task.delivered`, `task.ended` and `gate.answered`. The
-  list is a placeholder until the published set of events exists.
+- An event type is one of the [published events](published-events.md): `task.created`,
+  `task.delivered`, `task.ended` and `gate.answered`.
 - A job has an `id` and an `interval`: a whole number of minutes, hours or days (`15m`, `6h`, `1d`).
 - A view is declared with exactly four fields: `id`, which starts with the plugin's id and a `/`,
   `attach`, `title` and `components`. They mean what

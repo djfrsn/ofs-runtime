@@ -1,8 +1,9 @@
 /**
  * What the host and a plugin agree on (docs/plugins.md): the version of the interface, the
  * permissions, the event types and the shape of what a plugin declares. The SDK bundles this
- * module into plugins, so it imports nothing.
+ * module into plugins, so it imports types only.
  */
+import type { PublishedType } from "../published/events.js";
 
 /** The version of the interface this runtime speaks. While it is 0 it may change at any time. */
 export const API_VERSION = 0;
@@ -19,18 +20,8 @@ export const PERMISSIONS = [
 
 export type Permission = (typeof PERMISSIONS)[number];
 
-/**
- * The event types a plugin may subscribe to. Only the names, and only until the published set of
- * events exists: that set will own this list and the shape of each type.
- */
-export const EVENT_TYPES = [
-  "task.created",
-  "task.delivered",
-  "task.ended",
-  "gate.answered",
-] as const;
-
-export type EventType = (typeof EVENT_TYPES)[number];
+/** An event type a plugin may subscribe to: any of the published set (docs/published-events.md). */
+export type EventType = PublishedType;
 
 /** The factory a plugin is started for. */
 export interface FactoryIdentity {

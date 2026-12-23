@@ -22,6 +22,7 @@ the execution protocol against a bounded model and replay its traces in tests.
 | Deliver | `src/deliver` | a stage's commit, the task's log, `git` and `gh` | the task's branch on the remote, a pull request whose description is built from the log, and the documents of the task published on it (docs/delivery.md) |
 | Identity | `src/identity` | the machine config's `identities`, the repository a step acts on | the token of the identity a step names, as the environment of that step's one `gh` process (docs/delivery.md) |
 | Plugins | `src/plugins` | the plugins a person installed and enabled on this machine | a process per start, what the plugin registered, a report (docs/plugins.md). `src/plugins/sdk` is what a plugin imports |
+| Published events | `src/published` | a factory's event log, read-only | the versioned events a plugin may see (docs/published-events.md) |
 
 The shared types are in [`src/model/types.ts`](../src/model/types.ts).
 
