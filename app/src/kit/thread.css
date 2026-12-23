@@ -1,0 +1,427 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/thread.css";
+
+/* A message that waits for the running turn to end: at the person's side, with an edge of dashes. */
+.ofs-queued {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--ofs-size-count-gap);
+}
+
+.ofs-queued-text {
+  box-sizing: border-box;
+  max-width: min(100%, var(--ofs-size-thread-bubble));
+  margin: 0;
+  padding: var(--ofs-pad-thread-bubble);
+  border: var(--ofs-border-width) dashed var(--ofs-line-queued);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-body);
+  overflow-wrap: anywhere;
+}
+
+.ofs-queued-line,
+.ofs-thread-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+  gap: var(--ofs-space-2);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-thread-note {
+  justify-content: flex-end;
+  gap: var(--ofs-size-count-gap);
+}
+
+.ofs-queued-when {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ofs-size-hint-gap);
+}
+
+:is(.ofs-queued-line, .ofs-thread-note) .kit-icon {
+  width: var(--ofs-size-thread-icon);
+  height: var(--ofs-size-thread-icon);
+  flex: none;
+  color: var(--ofs-ink-500);
+  stroke-width: var(--ofs-size-icon-line-fine);
+}
+
+.ofs-thread-note .kit-icon {
+  width: var(--ofs-space-3);
+  height: var(--ofs-space-3);
+}
+
+.ofs-queued-cancel {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-xs);
+  background: transparent;
+  color: var(--ofs-accent);
+  cursor: pointer;
+  font: inherit;
+  font-weight: var(--ofs-text-label-weight);
+}
+
+/* The box of a reply. It is the composer of a record (`gate-card.css`) with what a reply adds. */
+.ofs-reply {
+  position: relative;
+  margin: var(--ofs-space-3) 0 0;
+}
+
+/* The worker waits on this reply: the box stands out as one with the focus in it. */
+.ofs-reply[data-ringed] {
+  border: var(--ofs-border-selected) solid var(--ofs-accent);
+  box-shadow: var(--ofs-shadow-thread-focus);
+}
+
+.ofs-reply[data-tone="blocked"] .ofs-composer-context {
+  color: var(--ofs-mark-blocked);
+}
+
+.ofs-reply .ofs-composer-context > code {
+  font-family: var(--ofs-font-mono);
+}
+
+.ofs-reply-chips {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: var(--ofs-pad-thread-chips);
+  gap: var(--ofs-space-2);
+  list-style: none;
+}
+
+.ofs-reply-chips > li {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ofs-reply-chip {
+  display: block;
+  overflow: hidden;
+  max-width: 100%;
+  height: var(--ofs-size-thread-tool);
+  margin: 0;
+  padding: var(--ofs-pad-thread-chip);
+  border: var(--ofs-border-width) solid var(--ofs-line-node);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-800);
+  cursor: pointer;
+  font: var(--ofs-text-note);
+  line-height: var(--ofs-line-single);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-reply-chip[aria-pressed="true"] {
+  border-color: var(--ofs-accent);
+  background: var(--ofs-accent-wash);
+}
+
+/* What stands written, or what the box asks for while nothing does. Two lines high at least. */
+.ofs-reply-text {
+  box-sizing: border-box;
+  min-height: var(--ofs-size-thread-text);
+  margin: 0;
+  padding: var(--ofs-size-nudge);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-body);
+  overflow-wrap: anywhere;
+}
+
+.ofs-reply-text[data-empty] {
+  color: var(--ofs-ink-quiet);
+}
+
+.ofs-reply-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: var(--ofs-pad-thread-foot);
+  gap: var(--ofs-size-nudge);
+}
+
+/* With the way to cancel a turn in it, the row may wrap, and stands a little further down. */
+.ofs-reply-foot:has(.ofs-reply-interrupt) {
+  padding: var(--ofs-pad-thread-foot-interrupt);
+}
+
+.ofs-reply-mode {
+  position: relative;
+  display: flex;
+  flex: none;
+}
+
+.ofs-reply-tool,
+.ofs-reply-send,
+.ofs-reply-interrupt {
+  display: inline-flex;
+  height: var(--ofs-size-thread-tool);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-md);
+  background: transparent;
+  color: var(--ofs-ink-500);
+  cursor: pointer;
+}
+
+.ofs-reply-tool {
+  width: var(--ofs-size-thread-tool);
+}
+
+.ofs-reply-foot .kit-icon {
+  width: var(--ofs-space-4);
+  height: var(--ofs-space-4);
+  stroke-width: var(--ofs-size-icon-line-fine);
+}
+
+.ofs-reply-hint {
+  min-width: 0;
+  flex: 1;
+  margin-inline-start: var(--ofs-space-1);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-reply-interrupt {
+  padding: var(--ofs-pad-thread-interrupt);
+  font: var(--ofs-text-note);
+  font-weight: var(--ofs-text-label-weight);
+  gap: var(--ofs-size-count-gap);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-reply-interrupt > .kit-icon {
+  width: var(--ofs-space-3);
+  height: var(--ofs-space-3);
+}
+
+.ofs-reply-send {
+  width: var(--ofs-size-icon-button);
+  height: var(--ofs-size-icon-button);
+  background: var(--ofs-surface-ink);
+  color: var(--ofs-ink-inverse);
+}
+
+/* With nothing to send, the button has no fill that says it can be pressed. */
+.ofs-reply-send[data-idle] {
+  background: var(--ofs-surface-muted);
+  color: var(--ofs-ink-quiet);
+}
+
+/* Not built yet: every control is drawn where it will be, and off. */
+.ofs-reply [aria-disabled="true"],
+.ofs-queued [aria-disabled="true"] {
+  color: var(--ofs-ink-disabled);
+  cursor: default;
+}
+
+.ofs-reply-send[aria-disabled="true"] {
+  background: var(--ofs-surface-muted);
+}
+
+.ofs-reply-chip[aria-disabled="true"] {
+  border-color: var(--ofs-line-hairline);
+  background: var(--ofs-surface-card);
+}
+
+/* What a reply does while a turn runs: the two ways, the one in use marked. */
+.ofs-reply-menu {
+  position: absolute;
+  z-index: 1;
+  bottom: var(--ofs-size-thread-menu-lift);
+  left: 0;
+  box-sizing: border-box;
+  width: var(--ofs-size-thread-menu);
+  padding: var(--ofs-pad-thread-menu);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+  box-shadow: var(--ofs-shadow-thread-menu);
+}
+
+.ofs-reply-menu-title {
+  margin: 0;
+  padding: var(--ofs-pad-thread-menu-title);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+  font-weight: var(--ofs-text-label-weight);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-reply-way {
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  align-items: flex-start;
+  margin: 0;
+  padding: var(--ofs-pad-thread-menu-item);
+  border: 0;
+  border-radius: var(--ofs-radius-md);
+  background: transparent;
+  color: var(--ofs-ink-700);
+  cursor: pointer;
+  font: inherit;
+  gap: var(--ofs-size-thread-menu-gap);
+  text-align: start;
+}
+
+.ofs-reply-way[aria-checked="true"] {
+  background: var(--ofs-surface-node);
+}
+
+.ofs-reply-way > .kit-icon {
+  width: var(--ofs-size-banner-icon);
+  height: var(--ofs-size-banner-icon);
+  flex: none;
+  stroke-width: var(--ofs-size-icon-line-fine);
+}
+
+.ofs-reply-way > .kit-icon:last-child,
+.ofs-reply-way-unmarked {
+  width: var(--ofs-size-thread-menu-check);
+  height: var(--ofs-size-thread-menu-check);
+  flex: none;
+  color: var(--ofs-ink-900);
+  stroke-width: var(--ofs-size-icon-line-bold);
+}
+
+.ofs-reply-way-words {
+  display: block;
+  min-width: 0;
+  flex: 1;
+}
+
+.ofs-reply-way-name {
+  display: block;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-label);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-reply-way-what {
+  display: block;
+  margin: var(--ofs-size-nudge) 0 0;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+}
+
+.ofs-reply-menu [aria-disabled="true"] .ofs-reply-way-name {
+  color: var(--ofs-ink-disabled);
+}
+
+.ofs-reply-menu-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: var(--ofs-space-1) 0 0;
+  padding: var(--ofs-pad-thread-menu-foot);
+  border-top: var(--ofs-border-width) solid var(--ofs-line-quiet);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+  gap: var(--ofs-size-count-gap);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-reply-menu-foot > span:last-child {
+  font-weight: var(--ofs-text-label-weight);
+}
+
+/* The question before a turn is cancelled: dark, over the button that asked. */
+.ofs-reply-confirm {
+  position: absolute;
+  z-index: 1;
+  right: var(--ofs-size-thread-confirm-right);
+  bottom: var(--ofs-size-thread-confirm-lift);
+  box-sizing: border-box;
+  width: var(--ofs-size-thread-confirm);
+  max-width: 100%;
+  padding: var(--ofs-pad-thread-confirm);
+  border-radius: var(--ofs-radius-lg);
+  background: var(--ofs-tooltip);
+  box-shadow: var(--ofs-shadow-thread-confirm);
+  color: var(--ofs-ink-inverse);
+  font: var(--ofs-text-secondary);
+}
+
+.ofs-reply-confirm::after {
+  position: absolute;
+  right: var(--ofs-size-thread-confirm-tip-right);
+  bottom: var(--ofs-size-thread-confirm-tip-drop);
+  width: var(--ofs-size-thread-confirm-tip);
+  height: var(--ofs-size-thread-confirm-tip);
+  background: var(--ofs-tooltip);
+  content: "";
+  transform: rotate(45deg);
+}
+
+.ofs-reply-confirm-title {
+  margin: 0 0 var(--ofs-space-1);
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.ofs-reply-confirm-words {
+  margin: 0;
+}
+
+.ofs-reply-confirm-acts {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: flex-end;
+  margin: var(--ofs-size-thread-confirm-gap) 0 0;
+  gap: var(--ofs-space-2);
+}
+
+.ofs-reply-confirm-acts > button {
+  height: var(--ofs-size-hit);
+  margin: 0;
+  padding: var(--ofs-pad-thread-confirm-button);
+  border: var(--ofs-border-width) solid var(--ofs-ink-inverse);
+  border-radius: var(--ofs-radius-thread-confirm-button);
+  background: transparent;
+  color: var(--ofs-ink-inverse);
+  cursor: pointer;
+  font: var(--ofs-text-note);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-reply-confirm-acts > button:last-child {
+  background: var(--ofs-ink-inverse);
+  color: var(--ofs-tooltip);
+  font-weight: var(--ofs-text-label-weight);
+}
+
+/* Off like the rest, and still read on the dark of the question. */
+.ofs-reply .ofs-reply-confirm-acts > [aria-disabled="true"] {
+  color: var(--ofs-ink-inverse);
+}
+
+.ofs-reply .ofs-reply-confirm-acts > [aria-disabled="true"]:last-child {
+  color: var(--ofs-tooltip);
+}
+
+/* What became of the turn, under the box. */
+.ofs-reply-note {
+  margin: var(--ofs-space-2) 0 0;
+  padding: var(--ofs-pad-thread-note);
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-node);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-note);
+  line-height: var(--ofs-line-single);
+}

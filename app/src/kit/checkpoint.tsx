@@ -1,0 +1,280 @@
+/**
+ * Checkpoints on the page of a task: the choice, under a gate's answers, of how far the answer
+ * sends the task (`RunUntil`), and the card of a task that stopped where it was sent
+ * (`CheckpointCard`). The runtime keeps no checkpoints yet, so every control is off and says so
+ * unless `live` is set, which only the workbench does, to show the look they will have.
+ */
+import type { ReactNode } from "react";
+import { Button } from "./button.tsx";
+import "./checkpoint.css";
+import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
+import { Act } from "./thread.tsx";
+
+export type StepHue = "triage" | "spec" | "implement" | "security" | "neutral";
+
+/** What the chosen target makes of a step of the way. */
+export type StepDoes =
+  | "runs"
+  | "preapproved"
+  | "passes"
+  | "stops-here"
+  | "stops-for-you"
+  | "later";
+
+export interface PlanStep {
+  readonly name: string;
+  readonly kind: "stage" | "gate" | "checkpoint";
+  readonly hue?: StepHue | undefined;
+  /** What it is, in a word after its name: "stage", "gate". */
+  readonly words: string;
+  readonly does: StepDoes;
+  /** Under it: why it does that. */
+  readonly sub?: string | undefined;
+  /** The gate stops whatever is chosen: its badge wears a lock. */
+  readonly locked?: boolean | undefined;
+}
+
+export interface RunTarget {
+  readonly id: string;
+  readonly label: string;
+  /** The way there in short: "spec · stops at spec-review". */
+  readonly sub: string;
+  readonly recommended?: boolean | undefined;
+}
+
+const BADGES: Record<
+  StepDoes,
+  { readonly icon?: RecordIconName; readonly text: string }
+> = {
+  runs: { icon: "check", text: "Runs" },
+  preapproved: { icon: "link", text: "Pre-approved by this answer" },
+  passes: { icon: "flag", text: "Passes" },
+  "stops-here": { icon: "flag", text: "Stops here" },
+  "stops-for-you": { icon: "hand", text: "Stops for you" },
+  later: { text: "After you continue" },
+};
+
+/** The mark of a step: a square in its stage's hue, a gate's hand, a checkpoint's flag. */
+const StepMark = (props: {
+  readonly kind: PlanStep["kind"];
+  readonly hue?: StepHue | undefined;
+  /** A gate that stops whatever is chosen: a lock in place of the hand. */
+  readonly locked?: boolean | undefined;
+}) => (
+  <span
+    className="ofs-run-step-mark"
+    data-kind={props.kind}
+    data-hue={props.hue ?? "neutral"}
+    data-locked={props.locked}
+    aria-hidden="true"
+  >
+    {props.kind === "stage" ? (
+      <span className="ofs-run-step-dot" />
+    ) : (
+      <RecordIcon
+        name={props.kind !== "gate" ? "flag" : props.locked ? "lock" : "hand"}
+      />
+    )}
+  </span>
+);
+
+const StepBadge = (props: { readonly step: PlanStep }) => {
+  const { does, locked } = props.step;
+  const { icon, text } = BADGES[does];
+  const drawn = locked === true ? "lock" : icon;
+  return (
+    <span className="ofs-run-badge" data-does={does}>
+      {drawn !== undefined && <RecordIcon name={drawn} />}
+      {text}
+    </span>
+  );
+};
+
+/** The way from the gate under one choice: each stage, gate and checkpoint, and what becomes of it. */
+export const PlanList = (props: { readonly steps: readonly PlanStep[] }) => (
+  <ol className="ofs-run-steps">
+    {props.steps.map((step) => (
+      <li key={`${step.kind}/${step.name}`} data-does={step.does}>
+        <div className="ofs-run-step">
+          <StepMark kind={step.kind} hue={step.hue} />
+          <code className="ofs-run-step-name" title={step.name}>
+            {step.name}
+          </code>
+          <span className="ofs-run-step-words">{step.words}</span>
+          <StepBadge step={step} />
+        </div>
+        {step.sub !== undefined && (
+          <div className="ofs-run-step-sub" data-does={step.does}>
+            {step.sub}
+          </div>
+        )}
+      </li>
+    ))}
+  </ol>
+);
+
+/** How far the answer of a gate sends its task: the places it can stop at, and the way to one. */
+export function RunUntil(props: {
+  readonly targets: readonly RunTarget[];
+  /** The id of the target that is chosen. */
+  readonly chosen: string;
+  /** One sentence on what the chosen target does. */
+  readonly summary: string;
+  readonly steps: readonly PlanStep[];
+  readonly live?: boolean | undefined;
+  readonly onChoose?: ((id: string) => void) | undefined;
+}) {
+  const live = props.live === true;
+  return (
+    <section className="ofs-run-until" aria-label="Then run until">
+      <div className="ofs-run-until-head">
+        <span className="ofs-run-until-title">Then run until</span>
+        <span className="ofs-run-until-note">
+          How far the task goes before it stops for you again
+        </span>
+      </div>
+      <div className="ofs-run-targets" role="radiogroup" aria-label="Run until">
+        {props.targets.map((target) => (
+          <Act key={target.id} live={live}>
+            <button
+              type="button"
+              role="radio"
+              className="ofs-run-target"
+              aria-checked={target.id === props.chosen}
+              onClick={live ? () => props.onChoose?.(target.id) : undefined}
+            >
+              <span className="ofs-run-target-line">
+                <span className="ofs-run-radio" />
+                <span className="ofs-run-target-label" title={target.label}>
+                  {target.label}
+                </span>
+                {target.recommended === true && (
+                  <span className="ofs-run-recommended">Recommended</span>
+                )}
+              </span>
+              <span className="ofs-run-target-sub">{target.sub}</span>
+            </button>
+          </Act>
+        ))}
+      </div>
+      <div className="ofs-run-plan">
+        <div className="ofs-run-plan-title">What happens next</div>
+        <p className="ofs-run-plan-summary">{props.summary}</p>
+        <PlanList steps={props.steps} />
+      </div>
+      <p className="ofs-run-until-foot">
+        <RecordIcon name="link" />
+        <span>
+          A gate this answer runs past is logged as <b>pre-approved</b>, linked
+          to this answer. It is never shown as a person's answer.
+        </span>
+      </p>
+    </section>
+  );
+}
+
+export interface AheadStep {
+  readonly name: string;
+  readonly kind: "stage" | "gate" | "checkpoint";
+  readonly hue?: StepHue | undefined;
+  readonly words: string;
+  readonly locked?: boolean | undefined;
+}
+
+/** A task that stopped at the checkpoint its answer sent it to: what it did, and the ways on. */
+export function CheckpointCard(props: {
+  readonly name: string;
+  /** When it stopped: "Stopped 4m ago". */
+  readonly stopped: string;
+  /** What the task did on the way, in a sentence or two. */
+  readonly children: ReactNode;
+  readonly stats: readonly {
+    readonly label: string;
+    readonly value: string;
+  }[];
+  readonly ahead: readonly AheadStep[];
+  /** At the foot, before the buttons: the gate that still stops, as `<code>` and words. */
+  readonly note?: ReactNode;
+  /** The stage a person can send back with a note. */
+  readonly iterate?: string | undefined;
+  readonly live?: boolean | undefined;
+}) {
+  const live = props.live === true;
+  return (
+    <section
+      className="ofs-checkpoint"
+      aria-label={`Reached checkpoint: ${props.name}`}
+    >
+      <div className="ofs-checkpoint-head">
+        <span className="ofs-checkpoint-tile">
+          <RecordIcon name="flag" />
+        </span>
+        <span className="ofs-checkpoint-word">Reached checkpoint</span>
+        <code className="ofs-checkpoint-name" title={props.name}>
+          {props.name}
+        </code>
+        <span className="ofs-checkpoint-when">
+          <RecordIcon name="clock" />
+          {props.stopped}
+        </span>
+      </div>
+      <div className="ofs-checkpoint-body">
+        <p className="ofs-checkpoint-text">{props.children}</p>
+        <dl className="ofs-checkpoint-stats">
+          {props.stats.map(({ label, value }) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <div>
+          <div className="ofs-run-plan-title">Still ahead</div>
+          <ol className="ofs-run-steps">
+            {props.ahead.map((step) => (
+              <li key={`${step.kind}/${step.name}`}>
+                <div className="ofs-run-step">
+                  <StepMark
+                    kind={step.kind}
+                    hue={step.hue}
+                    locked={step.locked}
+                  />
+                  <code className="ofs-run-step-name" title={step.name}>
+                    {step.name}
+                  </code>
+                  <span className="ofs-run-step-words" data-long>
+                    {step.words}
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+        <div className="ofs-checkpoint-foot">
+          <span className="ofs-checkpoint-note">
+            {props.note !== undefined && (
+              <>
+                <RecordIcon name="lock" />
+                <span>{props.note}</span>
+              </>
+            )}
+          </span>
+          {props.iterate !== undefined && (
+            <Act live={live}>
+              <Button look="ghost">
+                <RecordIcon name="back" />
+                Iterate at {props.iterate}…
+              </Button>
+            </Act>
+          )}
+          <Act live={live}>
+            <Button>Continue to next stage</Button>
+          </Act>
+          <Act live={live}>
+            <Button look="primary">Continue to the pull request</Button>
+          </Act>
+        </div>
+      </div>
+    </section>
+  );
+}

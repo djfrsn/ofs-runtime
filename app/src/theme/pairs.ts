@@ -131,6 +131,7 @@ export const PAIR_RULES: readonly PairRule[] = [
   },
   // A banner in a card: its words, its icon, the arrow at its end, and the link of the one that fails.
   { use: "text", colours: ["banner-fix-ink"], on: ["banner-fix-bg"] },
+  { use: "text", colours: ["banner-fix-note"], on: ["banner-fix-bg"] },
   {
     use: "mark",
     colours: ["mark-blocked", "ink-500"],
@@ -280,6 +281,8 @@ export const NEVER_ALONE: readonly ColourToken[] = [
   "mark-running",
   "line-wire",
   "line-gate",
+  "line-queued",
+  "banner-fix-line",
   "status-warn",
   "status-ok-ring",
   "status-held-line",

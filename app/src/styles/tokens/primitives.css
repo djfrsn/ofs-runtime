@@ -154,6 +154,10 @@
   --ofs-orange-700: #c2410c;
   --ofs-orange-750: #b45309;
   --ofs-orange-900: #7c2d12;
+  /* A worker that cannot go on: the edge of its card and its quieter words; a queued message's edge. */
+  --ofs-orange-150: #f6d3b8;
+  --ofs-orange-800: #9a3412;
+  --ofs-blue-200: #b9cdf3;
   --ofs-orange-950: #3a2614;
 
   --ofs-yellow-30: #fffbea;

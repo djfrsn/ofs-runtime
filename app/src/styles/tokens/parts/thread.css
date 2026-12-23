@@ -1,0 +1,42 @@
+/*
+ * Layer 3, for one part: what `kit/thread.css` alone uses, a message that waits for a turn to end
+ * and the box a reply to a worker is written in, with the menu and the question over it.
+ */
+:root {
+  --ofs-size-thread-bubble: 550px;
+  --ofs-pad-thread-bubble: 10px 14px;
+  --ofs-size-thread-icon: 13px;
+  --ofs-size-thread-tool: 30px;
+  --ofs-size-thread-text: 46px;
+  --ofs-pad-thread-chips: 2px 2px 8px;
+  --ofs-pad-thread-chip: 0 12px;
+  --ofs-pad-thread-foot: 3px 0 0;
+  --ofs-pad-thread-foot-interrupt: 9px 0 0;
+  --ofs-pad-thread-interrupt: 0 10px;
+  --ofs-pad-thread-note: 8px 10px;
+  --ofs-shadow-thread-focus:
+    0 0 0 3px color-mix(in srgb, var(--ofs-accent) 18%, transparent),
+    var(--ofs-shadow-composer);
+  /* The menu of what a reply does while a turn runs, over the mark that opens it. */
+  --ofs-size-thread-menu: 296px;
+  --ofs-size-thread-menu-lift: 38px;
+  --ofs-size-thread-menu-gap: 10px;
+  --ofs-size-thread-menu-check: 14px;
+  --ofs-pad-thread-menu: 6px;
+  --ofs-pad-thread-menu-title: 6px 10px 4px;
+  --ofs-pad-thread-menu-item: 8px 10px;
+  --ofs-pad-thread-menu-foot: 8px 10px 4px;
+  --ofs-shadow-thread-menu: 0 10px 28px rgba(0, 0, 0, 0.12);
+  /* The question before a turn is cancelled, over the button that asked for it. */
+  --ofs-size-thread-confirm: 280px;
+  --ofs-size-thread-confirm-right: 44px;
+  --ofs-size-thread-confirm-lift: 50px;
+  --ofs-size-thread-confirm-tip: 12px;
+  --ofs-size-thread-confirm-tip-right: 52px;
+  --ofs-size-thread-confirm-tip-drop: -6px;
+  --ofs-pad-thread-confirm: 12px 14px;
+  --ofs-pad-thread-confirm-button: 0 10px;
+  --ofs-radius-thread-confirm-button: 7px;
+  --ofs-size-thread-confirm-gap: 10px;
+  --ofs-shadow-thread-confirm: 0 8px 24px rgba(0, 0, 0, 0.22);
+}

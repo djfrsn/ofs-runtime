@@ -1,0 +1,50 @@
+/*
+ * Layer 3, for one part: what `kit/checkpoint.css` alone uses, the choice of how far an answer
+ * sends its task, the card of a task stopped at a checkpoint, and a blueprint's checkpoints.
+ */
+:root {
+  --ofs-pad-run-until: 16px;
+  --ofs-pad-run-target: 12px;
+  --ofs-pad-run-plan: 12px 16px 4px;
+  --ofs-pad-run-step: 8px 0;
+  --ofs-pad-run-badge: 0 9px;
+  --ofs-pad-run-recommended: 2px 8px;
+  --ofs-pad-checkpoint-head: 12px 16px;
+  --ofs-pad-checkpoint-rule: 8px 8px 8px 0;
+  --ofs-pad-checkpoint-rule-head: 0 8px 8px 0;
+  --ofs-pad-checkpoint-use: 6px 0;
+  --ofs-pad-checkpoint-pick: 4px 8px;
+  --ofs-size-run-target-min: 180px;
+  --ofs-size-run-radio: 16px;
+  --ofs-size-run-radio-dot: 5px;
+  --ofs-size-run-sub-inset: 24px;
+  --ofs-size-run-step-mark: 22px;
+  --ofs-size-run-step-dot: 10px;
+  --ofs-size-run-step-inset: 34px;
+  --ofs-size-run-badge: 24px;
+  --ofs-size-run-icon: 12px;
+  --ofs-size-run-gate-icon: 13px;
+  --ofs-size-run-note-icon: 13px;
+  --ofs-size-run-step-row: 2px;
+  --ofs-size-run-when-icon: 14px;
+  --ofs-size-run-note-basis: 220px;
+  --ofs-size-checkpoint-tile: 26px;
+  --ofs-size-checkpoint-icon: 15px;
+  --ofs-size-checkpoint-stat-min: 120px;
+  --ofs-size-checkpoint-use-number: 20px;
+  --ofs-size-checkpoint-pick-row: 32px;
+  --ofs-space-checkpoint-card: 8px;
+  --ofs-space-checkpoint-pick-out: -8px;
+  --ofs-radius-checkpoint-tile: 7px;
+  --ofs-text-run-step-size: 0.8125rem;
+  --ofs-text-run-recommended-size: 0.6875rem;
+  --ofs-text-checkpoint-value-size: 0.9375rem;
+  --ofs-track-run-label: 0.04em;
+  --ofs-line-run-sub: 1.45;
+  --ofs-line-checkpoint-text: 1.55;
+  --ofs-opacity-run-later: 0.55;
+  --ofs-shadow-checkpoint: 0 4px 16px
+    color-mix(in srgb, var(--ofs-status-checkpoint) 8%, transparent);
+  --ofs-col-checkpoint-gate: 28%;
+  --ofs-col-checkpoint-rule: 22%;
+}

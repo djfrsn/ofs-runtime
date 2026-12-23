@@ -152,6 +152,16 @@
     var(--ofs-orange-900),
     var(--ofs-orange-400)
   );
+  /* The card of a worker that cannot go on: its edge and its quieter words; a queued message's edge. */
+  --ofs-banner-fix-line: light-dark(
+    var(--ofs-orange-150),
+    var(--ofs-orange-900)
+  );
+  --ofs-banner-fix-note: light-dark(
+    var(--ofs-orange-800),
+    var(--ofs-orange-400)
+  );
+  --ofs-line-queued: light-dark(var(--ofs-blue-200), var(--ofs-blue-800));
   --ofs-banner-fail-bg: light-dark(var(--ofs-red-40), var(--ofs-red-950));
   --ofs-banner-fail-ink: light-dark(var(--ofs-red-800), var(--ofs-red-400));
   --ofs-banner-fail-link: light-dark(var(--ofs-blue-610), var(--ofs-blue-400));

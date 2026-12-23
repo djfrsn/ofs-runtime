@@ -1,0 +1,633 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/checkpoint.css";
+
+/* How far an answer sends its task: a box under the gate's answers. */
+.ofs-run-until {
+  display: flex;
+  flex-direction: column;
+  padding: var(--ofs-pad-run-until);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-window);
+  gap: var(--ofs-space-3);
+}
+
+.ofs-run-until-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--ofs-space-2);
+}
+
+.ofs-run-until-title {
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-label);
+  font-weight: var(--ofs-text-card-title-weight);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-run-until-note {
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-run-targets {
+  display: grid;
+  gap: var(--ofs-space-2);
+  grid-template-columns: repeat(
+      auto-fit,
+      minmax(var(--ofs-size-run-target-min), 1fr)
+    );
+}
+
+.ofs-run-target {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  margin: 0;
+  padding: var(--ofs-pad-run-target);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-lg);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-900);
+  cursor: pointer;
+  font: inherit;
+  gap: var(--ofs-space-1);
+  text-align: start;
+}
+
+.ofs-run-target[aria-disabled="true"] {
+  cursor: default;
+}
+
+.ofs-run-target[aria-checked="true"] {
+  border-color: var(--ofs-ink-900);
+}
+
+.ofs-run-target-line {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: var(--ofs-space-2);
+}
+
+.ofs-run-radio {
+  box-sizing: border-box;
+  width: var(--ofs-size-run-radio);
+  height: var(--ofs-size-run-radio);
+  flex: none;
+  border: var(--ofs-border-width) solid var(--ofs-line-group);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-surface-card);
+}
+
+[aria-checked="true"] .ofs-run-radio {
+  border: var(--ofs-size-run-radio-dot) solid var(--ofs-ink-900);
+}
+
+.ofs-run-target-label {
+  overflow: hidden;
+  font: var(--ofs-text-lead);
+  font-weight: var(--ofs-text-card-title-weight);
+  line-height: var(--ofs-line-single);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-run-recommended {
+  margin-inline-start: auto;
+  padding: var(--ofs-pad-run-recommended);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-status-checkpoint-bg);
+  color: var(--ofs-status-checkpoint);
+  font-size: var(--ofs-text-run-recommended-size);
+  font-weight: var(--ofs-text-label-weight);
+  line-height: var(--ofs-line-single);
+  white-space: nowrap;
+}
+
+.ofs-run-target-sub {
+  padding-inline-start: var(--ofs-size-run-sub-inset);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-mono-note);
+  line-height: var(--ofs-text-lead-line);
+  overflow-wrap: anywhere;
+}
+
+.ofs-run-plan {
+  padding: var(--ofs-pad-run-plan);
+  border: var(--ofs-border-width) solid var(--ofs-line-row);
+  border-radius: var(--ofs-radius-lg);
+  background: var(--ofs-surface-card);
+}
+
+.ofs-run-plan-title {
+  margin-block-end: var(--ofs-space-1);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+  font-weight: var(--ofs-text-card-title-weight);
+  letter-spacing: var(--ofs-track-run-label);
+  line-height: var(--ofs-line-single);
+  text-transform: uppercase;
+}
+
+.ofs-run-plan-summary {
+  margin: 0 0 var(--ofs-space-2);
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-secondary);
+}
+
+.ofs-run-steps {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ofs-run-steps > li {
+  display: flex;
+  flex-direction: column;
+  padding: var(--ofs-pad-run-step);
+  border-block-start: var(--ofs-border-width) solid var(--ofs-line-quiet);
+  gap: var(--ofs-size-run-step-row);
+}
+
+.ofs-run-steps > li[data-does="later"] {
+  opacity: var(--ofs-opacity-run-later);
+}
+
+.ofs-run-step {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--ofs-space-3);
+}
+
+.ofs-run-step-mark {
+  display: flex;
+  width: var(--ofs-size-run-step-mark);
+  height: var(--ofs-size-run-step-mark);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.ofs-run-step-mark[data-kind="gate"] {
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-status-warn-bg);
+  color: var(--ofs-ink-900);
+}
+
+.ofs-run-step-mark[data-locked] {
+  color: var(--ofs-status-warn-ink);
+}
+
+.ofs-run-step-mark[data-kind="checkpoint"] {
+  border-radius: var(--ofs-radius-sm);
+  background: var(--ofs-status-checkpoint-bg);
+  color: var(--ofs-status-checkpoint);
+}
+
+.ofs-run-step-mark > .kit-icon {
+  width: var(--ofs-size-run-icon);
+  height: var(--ofs-size-run-icon);
+  stroke-width: var(--ofs-size-icon-line-fine);
+}
+
+.ofs-run-step-mark[data-kind="gate"] > .kit-icon {
+  width: var(--ofs-size-run-gate-icon);
+  height: var(--ofs-size-run-gate-icon);
+}
+
+.ofs-run-step-dot {
+  width: var(--ofs-size-run-step-dot);
+  height: var(--ofs-size-run-step-dot);
+  border-radius: var(--ofs-radius-2xs);
+  background: var(--ofs-stage-neutral);
+}
+
+[data-hue="triage"] > .ofs-run-step-dot {
+  background: var(--ofs-stage-triage);
+}
+
+[data-hue="spec"] > .ofs-run-step-dot {
+  background: var(--ofs-stage-spec);
+}
+
+[data-hue="implement"] > .ofs-run-step-dot {
+  background: var(--ofs-stage-implement);
+}
+
+[data-hue="security"] > .ofs-run-step-dot {
+  background: var(--ofs-stage-security);
+}
+
+.ofs-run-step-name {
+  overflow: hidden;
+  min-width: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-id);
+  line-height: var(--ofs-line-single);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-run-step-words {
+  flex: 1 0 auto;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+  line-height: var(--ofs-line-single);
+  white-space: nowrap;
+}
+
+.ofs-run-step-words[data-long] {
+  flex: 1 1 0;
+  font-size: var(--ofs-text-note-size);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.ofs-run-badge {
+  display: inline-flex;
+  box-sizing: border-box;
+  height: var(--ofs-size-run-badge);
+  flex: none;
+  align-items: center;
+  padding: var(--ofs-pad-run-badge);
+  border: var(--ofs-border-width) solid transparent;
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-surface-muted);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-micro);
+  font-weight: var(--ofs-text-label-weight);
+  gap: var(--ofs-size-count-gap);
+  line-height: var(--ofs-line-single);
+  white-space: nowrap;
+}
+
+.ofs-run-badge > .kit-icon {
+  width: var(--ofs-size-run-icon);
+  height: var(--ofs-size-run-icon);
+}
+
+.ofs-run-badge[data-does="preapproved"] {
+  border: var(--ofs-border-selected) dashed var(--ofs-line-gate);
+  background: transparent;
+  color: var(--ofs-status-warn-ink);
+}
+
+.ofs-run-badge[data-does="passes"] {
+  border-color: var(--ofs-status-checkpoint-line);
+  background: transparent;
+  color: var(--ofs-status-checkpoint);
+}
+
+.ofs-run-badge[data-does="stops-here"] {
+  background: var(--ofs-status-checkpoint);
+  color: var(--ofs-ink-inverse);
+}
+
+.ofs-run-badge[data-does="stops-for-you"] {
+  background: var(--ofs-status-warn-bg);
+  color: var(--ofs-status-warn-ink);
+}
+
+.ofs-run-badge[data-does="later"] {
+  border-color: var(--ofs-line-hairline);
+  background: transparent;
+  color: var(--ofs-ink-quiet);
+}
+
+.ofs-run-step-sub {
+  padding-inline-start: var(--ofs-size-run-step-inset);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+  line-height: var(--ofs-line-run-sub);
+}
+
+.ofs-run-step-sub:is([data-does="preapproved"], [data-does="stops-for-you"]) {
+  color: var(--ofs-status-warn-ink);
+}
+
+.ofs-run-step-sub[data-does="stops-here"] {
+  color: var(--ofs-status-checkpoint);
+}
+
+.ofs-run-until-foot {
+  display: flex;
+  align-items: flex-start;
+  margin: 0;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+  gap: var(--ofs-space-2);
+  line-height: var(--ofs-text-lead-line);
+}
+
+.ofs-run-until-foot > .kit-icon {
+  width: var(--ofs-size-run-note-icon);
+  height: var(--ofs-size-run-note-icon);
+  flex: none;
+  margin-block-start: var(--ofs-size-run-step-row);
+  color: var(--ofs-status-warn-ink);
+}
+
+.ofs-run-until-foot b {
+  color: var(--ofs-status-warn-ink);
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+/* A task stopped at a checkpoint: a card in the checkpoint's colour, among the stages. */
+.ofs-checkpoint {
+  overflow: hidden;
+  margin: var(--ofs-space-checkpoint-card) 0;
+  border: var(--ofs-border-width) solid var(--ofs-status-checkpoint-line);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+  box-shadow: var(--ofs-shadow-checkpoint);
+}
+
+.ofs-checkpoint-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: var(--ofs-pad-checkpoint-head);
+  background: var(--ofs-status-checkpoint-bg);
+  gap: var(--ofs-size-disclosure-gap);
+}
+
+.ofs-checkpoint-tile {
+  display: flex;
+  width: var(--ofs-size-checkpoint-tile);
+  height: var(--ofs-size-checkpoint-tile);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ofs-radius-checkpoint-tile);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-status-checkpoint);
+}
+
+.ofs-checkpoint-tile > .kit-icon {
+  width: var(--ofs-size-checkpoint-icon);
+  height: var(--ofs-size-checkpoint-icon);
+  stroke-width: var(--ofs-size-icon-line-fine);
+}
+
+.ofs-checkpoint-word {
+  color: var(--ofs-status-checkpoint);
+  font: var(--ofs-text-label);
+  font-weight: var(--ofs-text-card-title-weight);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-checkpoint-name {
+  overflow: hidden;
+  min-width: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-id);
+  font-size: var(--ofs-text-lead-size);
+  font-weight: var(--ofs-text-card-title-weight);
+  line-height: var(--ofs-line-single);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-checkpoint-when {
+  display: flex;
+  align-items: center;
+  margin-inline-start: auto;
+  color: var(--ofs-status-checkpoint);
+  font: var(--ofs-text-note);
+  gap: var(--ofs-size-count-gap);
+  line-height: var(--ofs-line-single);
+  white-space: nowrap;
+}
+
+.ofs-checkpoint-when > .kit-icon {
+  width: var(--ofs-size-run-when-icon);
+  height: var(--ofs-size-run-when-icon);
+}
+
+.ofs-checkpoint-body {
+  display: flex;
+  flex-direction: column;
+  padding: var(--ofs-pad-run-until);
+  gap: var(--ofs-space-4);
+}
+
+.ofs-checkpoint-text {
+  margin: 0;
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-body);
+  line-height: var(--ofs-line-checkpoint-text);
+}
+
+.ofs-checkpoint-text code,
+.ofs-checkpoint-note code {
+  font-family: var(--ofs-font-mono);
+  font-size: var(--ofs-text-secondary-size);
+}
+
+.ofs-checkpoint-stats {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  gap: var(--ofs-space-2);
+}
+
+.ofs-checkpoint-stats > div {
+  min-width: 0;
+  flex: 1 1 var(--ofs-size-checkpoint-stat-min);
+  padding: var(--ofs-pad-run-target);
+  border: var(--ofs-border-width) solid var(--ofs-line-row);
+  border-radius: var(--ofs-radius-lg);
+  background: var(--ofs-surface-card);
+}
+
+.ofs-checkpoint-stats dt {
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-checkpoint-stats dd {
+  margin: var(--ofs-space-1) 0 0;
+  color: var(--ofs-ink-900);
+  font-size: var(--ofs-text-checkpoint-value-size);
+  font-weight: var(--ofs-text-card-title-weight);
+  line-height: var(--ofs-line-single);
+  overflow-wrap: anywhere;
+}
+
+.ofs-checkpoint-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding-block-start: var(--ofs-space-3);
+  border-block-start: var(--ofs-border-width) solid var(--ofs-line-quiet);
+  gap: var(--ofs-space-2);
+}
+
+.ofs-checkpoint-note {
+  display: flex;
+  flex: 1 1 var(--ofs-size-run-note-basis);
+  align-items: center;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  gap: var(--ofs-size-count-gap);
+}
+
+.ofs-checkpoint-note > .kit-icon {
+  width: var(--ofs-size-run-note-icon);
+  height: var(--ofs-size-run-note-icon);
+  flex: none;
+}
+
+/* A blueprint's checkpoints, in the panel beside its drawing. */
+.ofs-checkpoint-pick {
+  display: flex;
+  min-height: var(--ofs-size-checkpoint-pick-row);
+  box-sizing: border-box;
+  align-items: center;
+  margin-inline: var(--ofs-space-checkpoint-pick-out);
+  padding: var(--ofs-pad-checkpoint-pick);
+  gap: var(--ofs-space-2);
+}
+
+.ofs-checkpoint-pick + .ofs-checkpoint-pick {
+  margin-block-start: calc(-1 * var(--ofs-space-2));
+}
+
+.ofs-checkpoint-pick-words {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--ofs-size-run-step-row);
+}
+
+.ofs-checkpoint-pick-words > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-checkpoint-pick-words > code {
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-id);
+  font-size: var(--ofs-text-note-size);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-checkpoint-pick-words > span,
+.ofs-checkpoint-pick-count {
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-checkpoint-pick-count {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ofs-checkpoint-rules {
+  width: 100%;
+  margin-block-start: var(--ofs-space-1);
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.ofs-checkpoint-rules th {
+  padding: var(--ofs-pad-checkpoint-rule-head);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+  font-weight: var(--ofs-text-label-weight);
+  line-height: var(--ofs-line-single);
+  text-align: start;
+}
+
+.ofs-checkpoint-rules th:nth-child(1) {
+  width: var(--ofs-col-checkpoint-gate);
+}
+
+.ofs-checkpoint-rules th:nth-child(2) {
+  width: var(--ofs-col-checkpoint-rule);
+}
+
+.ofs-checkpoint-rules td {
+  padding: var(--ofs-pad-checkpoint-rule);
+  border-block-start: var(--ofs-border-width) solid var(--ofs-line-quiet);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-note);
+  line-height: var(--ofs-line-run-sub);
+  vertical-align: top;
+}
+
+.ofs-checkpoint-rules code {
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-note);
+}
+
+.ofs-checkpoint-rule {
+  display: inline-flex;
+  align-items: center;
+  font-weight: var(--ofs-text-label-weight);
+  gap: var(--ofs-space-1);
+  white-space: nowrap;
+}
+
+.ofs-checkpoint-rule:not([data-rule="no"]) {
+  color: var(--ofs-status-warn-ink);
+}
+
+.ofs-checkpoint-rule > .kit-icon {
+  width: var(--ofs-size-run-icon);
+  height: var(--ofs-size-run-icon);
+}
+
+.ofs-checkpoint-uses {
+  margin: 0;
+  padding: var(--ofs-space-1) 0 0;
+  list-style: none;
+}
+
+.ofs-checkpoint-uses > li {
+  display: flex;
+  padding: var(--ofs-pad-checkpoint-use);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-note);
+  gap: var(--ofs-space-3);
+}
+
+.ofs-checkpoint-uses > li > :first-child {
+  display: inline-flex;
+  width: var(--ofs-size-checkpoint-use-number);
+  height: var(--ofs-size-checkpoint-use-number);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-surface-muted);
+  color: var(--ofs-ink-800);
+  font-size: var(--ofs-text-run-recommended-size);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.ofs-checkpoint-source {
+  overflow-x: auto;
+  margin: var(--ofs-space-2) 0 0;
+  padding: var(--ofs-space-3) var(--ofs-space-4);
+  border: var(--ofs-border-width) solid var(--ofs-line-row);
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-row);
+  color: var(--ofs-code-value);
+  font: var(--ofs-text-mono-note);
+  line-height: var(--ofs-text-mono-code-line);
+  white-space: pre;
+}
