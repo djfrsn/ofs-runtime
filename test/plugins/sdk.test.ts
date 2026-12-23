@@ -1,0 +1,133 @@
+/** The SDK's loop, in this process: what it sends for what `activate` declared, and when it ends. */
+import { once } from "node:events";
+import { createInterface } from "node:readline";
+import { PassThrough } from "node:stream";
+import { expect, it } from "vitest";
+import type { Json } from "../../src/model/types.js";
+import { checkDeclarations } from "../../src/plugins/declarations.js";
+import type { PluginDefinition } from "../../src/plugins/sdk/index.js";
+import { serve } from "../../src/plugins/sdk/serve.js";
+
+const START = {
+  apiVersion: 0,
+  factory: { id: "f-1", name: "one-factory" },
+  permissions: ["jobs:sync"],
+};
+
+/** A plugin that is being served, and the host's end of its pipes. */
+function served(definition: PluginDefinition) {
+  const input = new PassThrough();
+  const output = new PassThrough();
+  const errors = new PassThrough();
+  const ended = new PassThrough();
+  const exit = (code: number) => void ended.emit("code", code);
+  serve(definition, { input, output, errors, exit });
+  const lines = createInterface({ input: output })[Symbol.asyncIterator]();
+  return {
+    errors,
+    exitCode: once(ended, "code").then(([code]: unknown[]) => code),
+    ask: (id: number, method: string, params: unknown) =>
+      void input.write(
+        `${JSON.stringify({ jsonrpc: "2.0", id, method, params })}\n`,
+      ),
+    tell: (message: unknown) =>
+      void input.write(`${JSON.stringify(message)}\n`),
+    hangUp: () => void input.end(),
+    next: async (): Promise<Json> =>
+      JSON.parse(String((await lines.next()).value)),
+  };
+}
+
+it("turns what activate declares into register, and calls no handler", async () => {
+  const called: string[] = [];
+  const plugin = served({
+    async activate(ctx) {
+      await Promise.resolve();
+      called.push(
+        `activate for ${ctx.factory.name}: ${ctx.permissions.join()}`,
+      );
+      ctx.events.subscribe("gate.answered", () => void called.push("event"));
+      ctx.jobs.register({
+        id: "sync",
+        interval: "6h",
+        run: () => void called.push("job"),
+      });
+      ctx.views.register({
+        id: "example.a/page",
+        attach: "page",
+        title: "A page",
+        components: 0,
+      });
+    },
+  });
+  plugin.ask(1, "initialize", START);
+  expect(await plugin.next()).toEqual({
+    jsonrpc: "2.0",
+    id: 1,
+    result: { apiVersion: 0 },
+  });
+  const declared = {
+    events: ["gate.answered"],
+    jobs: [{ id: "sync", interval: "6h" }],
+    views: [
+      {
+        id: "example.a/page",
+        attach: "page",
+        title: "A page",
+        components: 0,
+      },
+    ],
+  };
+  expect(await plugin.next()).toEqual({
+    jsonrpc: "2.0",
+    id: "register",
+    method: "register",
+    params: declared,
+  });
+  expect(
+    checkDeclarations(declared, {
+      id: "example.a",
+      permissions: ["tasks:delivery", "jobs:sync", "ui:contribute"],
+    }),
+  ).toEqual(declared);
+  plugin.tell({ jsonrpc: "2.0", id: "register", result: null });
+  plugin.ask(2, "events.deliver", {});
+  expect(await plugin.next()).toMatchObject({ id: 2, error: { code: -32601 } });
+  plugin.ask(3, "shutdown", {});
+  expect(await plugin.next()).toEqual({ jsonrpc: "2.0", id: 3, result: null });
+  expect(await plugin.exitCode).toBe(0);
+  expect(called).toEqual(["activate for one-factory: jobs:sync"]);
+});
+
+it("refuses a version it does not speak", async () => {
+  const plugin = served({ activate: () => undefined });
+  plugin.ask(1, "initialize", { ...START, apiVersion: 1 });
+  expect(await plugin.next()).toMatchObject({ id: 1, error: { code: -32602 } });
+});
+
+it("ends with an error when activate throws or the host refuses register", async () => {
+  const throwing = served({
+    activate(ctx) {
+      ctx.events.subscribe("task.ended", () => undefined);
+      ctx.events.subscribe("task.ended", () => undefined);
+    },
+  });
+  throwing.ask(1, "initialize", START);
+  expect(await throwing.exitCode).toBe(1);
+  expect(String(throwing.errors.read())).toContain(
+    "subscribed to task.ended twice",
+  );
+
+  const refused = served({ activate: () => undefined });
+  refused.ask(1, "initialize", START);
+  const error = { code: -32600, message: "no" };
+  refused.tell({ jsonrpc: "2.0", id: "register", error });
+  expect(await refused.exitCode).toBe(1);
+  expect(String(refused.errors.read())).toContain("refused register: no");
+});
+
+it("ends when the host is gone", async () => {
+  const plugin = served({ activate: () => undefined });
+  plugin.hangUp();
+  expect(await plugin.exitCode).toBe(0);
+});

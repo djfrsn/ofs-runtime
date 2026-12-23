@@ -11,6 +11,7 @@ import { ReadHome } from "../../src/runtime/read.js";
 import type {
   FactoryTriggersResponse,
   OverviewResponse,
+  TasksResponse,
   TriggerPollsResponse,
 } from "../../src/ui/server/api-types.js";
 import { homeEnv } from "../mcp/helpers.js";
@@ -124,6 +125,11 @@ describe("GET /api/factory/<id>/triggers (AC6)", () => {
       // The overview says of the task at its gate that this trigger started it, and for what.
       const overview = await json<OverviewResponse>(port, "/api/overview");
       expect(overview.gates.map(({ startedBy }) => startedBy)).toEqual([
+        { kind: "trigger", automation: "inbox", key: "a" },
+      ]);
+      // And so does the list of tasks.
+      const tasks = await json<TasksResponse>(port, "/api/tasks");
+      expect(tasks.tasks.map(({ startedBy }) => startedBy)).toEqual([
         { kind: "trigger", automation: "inbox", key: "a" },
       ]);
       expect(overview.factories[0]?.lastTaskAt).toBe(

@@ -10,6 +10,7 @@ import { setup, watchedPage, type Setup, type Watched } from "../helpers.js";
 interface Opened {
   colorScheme?: "light" | "dark";
   reducedMotion?: "reduce";
+  clipboard?: boolean;
   /** Runs before the page is opened. */
   before?: (page: Page) => Promise<void>;
 }

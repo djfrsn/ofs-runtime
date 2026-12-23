@@ -120,6 +120,12 @@
   line-height: var(--ofs-line-single);
 }
 
+.kit-section[data-look="list"][data-head="larger"] .kit-section-title {
+  font: var(--ofs-text-card-title);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  line-height: var(--ofs-line-single);
+}
+
 .kit-divider {
   width: 100%;
   margin: var(--ofs-space-4) 0;

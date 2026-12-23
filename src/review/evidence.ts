@@ -6,12 +6,14 @@
  * (`proofSummary`, docs/proof.md); the check results come from `check.ran` events.
  */
 import { z } from "zod";
+import { criteriaInForce, type CriteriaChange } from "../exec/answerer.js";
 import { proofSummary } from "../proof/summary.js";
 
 /** The fields of a logged event this module reads. */
 export interface LooseEvent {
   type: string;
   stage?: string;
+  time?: string;
   payload: unknown;
 }
 
@@ -38,12 +40,15 @@ interface CheckEvidence {
 
 export interface ReviewContext {
   /**
-   * `proof-plan` when the task has an approved proof plan; else `request-criteria` when criteria
-   * were given with the request (`ofs run --criteria`); otherwise the task's request is the
-   * criterion.
+   * `proof-plan` when the task has an approved proof plan and no answer at a gate replaced the
+   * criteria after it was recorded; else `request-criteria` when criteria were given with the
+   * request (`ofs run --criteria`) or at a gate (`ofs answer --criteria`); otherwise the task's
+   * request is the criterion.
    */
   criteriaSource: "proof-plan" | "request-criteria" | "request";
   criteria: Criterion[];
+  /** `request-criteria`: the answer at a gate they come from, when one replaced the first ones. */
+  change?: CriteriaChange;
   /** `request-criteria`: the request's own text, shown as context beside its criteria. */
   request?: string;
   /** Latest evidence per criterion; empty when the runtime collected none. */
@@ -60,17 +65,6 @@ const CheckRan = z.object({
   exitCode: z.number().nullable().catch(null),
   timedOut: z.unknown().optional(),
 });
-
-/** The criteria `task.created` carries, as a reader of any log sees them: odd values give none. */
-const Created = z.object({
-  criteria: z.array(z.object({ id: z.string(), text: z.string() })).catch([]),
-});
-
-/** The criteria given with the task's request (`src/exec/criteria.ts`); empty without any. */
-function requestCriteria(events: readonly LooseEvent[]): Criterion[] {
-  const created = events.find((e) => e.type === "task.created");
-  return Created.safeParse(created?.payload).data?.criteria ?? [];
-}
 
 /** Reads the criteria and evidence of a task from its events. */
 export function readReviewContext(
@@ -95,7 +89,11 @@ export function readReviewContext(
   }
   // Only a plan a person approved gives the criteria; evidence is the latest the runtime collected under it.
   const summary = proofSummary(events);
-  if (summary.plan?.approved && summary.criteria.length > 0) {
+  if (
+    summary.plan?.approved &&
+    summary.criteria.length > 0 &&
+    summary.criteriaChange === undefined
+  ) {
     const proof: ProofEvidence[] = summary.criteria
       .filter((c) => c.status !== "not_collected")
       .map((c) => ({
@@ -111,11 +109,11 @@ export function readReviewContext(
       checks: [...checks.values()],
     };
   }
-  const given = requestCriteria(events);
-  if (given.length > 0)
+  const given = criteriaInForce(events);
+  if (given.criteria.length > 0)
     return {
       criteriaSource: "request-criteria",
-      criteria: given,
+      ...given,
       request,
       proof: [],
       checks: [...checks.values()],

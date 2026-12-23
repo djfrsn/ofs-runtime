@@ -1,0 +1,161 @@
+/**
+ * No answer of the read server names a folder of the machine it runs on (docs/ui.md, "Security
+ * model"): every route the control rooms read is asked over the fixture home, and every string of
+ * every answer is looked at. The fixture has what holds such folders on disk: proposals on a branch
+ * and as a patch, each with the commands of its benchmark, checkouts, worktrees and a state home.
+ */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { z } from "zod";
+import type {
+  ImproveProposalResponse,
+  ImproveResponse,
+} from "../../src/ui/server/api-types.js";
+import {
+  http,
+  json,
+  makeFixture,
+  serve,
+  type Fixture,
+  type Running,
+  FIXTURE_HOOK_MS,
+} from "./helpers.js";
+
+let fixture: Fixture;
+let ui: Running;
+let port: number;
+
+beforeAll(async () => {
+  fixture = await makeFixture();
+  ui = await serve(fixture);
+  port = ui.server.port;
+}, FIXTURE_HOOK_MS);
+
+afterAll(async () => {
+  await ui?.close();
+  fixture?.cleanup();
+});
+
+/**
+ * A word that begins a path from the root of a disk, or from a person's home: after the start, a
+ * space, a quote or an equals sign, as in a command. A path inside a repository (`workers/a.md`)
+ * and a branch (`ofs/improve-p-1`) begin with neither.
+ */
+const ROOTED = /(?:^|[\s'"=(])(?:\/[A-Za-z_.]|~[\\/]|[A-Za-z]:[\\/])/;
+
+/** A string of an answer, with where it stands. */
+type Found = [at: string, text: string];
+
+const under = (found: Found[][], name: (index: number) => string): Found[] =>
+  found.flatMap((inner, index) =>
+    inner.map(([at, text]): Found => [`${name(index)}${at}`, text]),
+  );
+
+/** An answer read as every string in it: a text, a list or an object of them, or nothing. */
+const Strings: z.ZodType<Found[]> = z.lazy(() =>
+  z.union([
+    z.string().transform((text): Found[] => [["", text]]),
+    z.array(Strings).transform((list) => under(list, (at) => `[${at}]`)),
+    z.record(z.string(), Strings).transform((fields) => {
+      const keys = Object.keys(fields);
+      return under(Object.values(fields), (at) => `.${keys[at]}`);
+    }),
+    z.unknown().transform((): Found[] => []),
+  ]),
+);
+
+/** Every string of an answer, each with where it stands. */
+const strings = (body: string): Found[] => Strings.parse(JSON.parse(body));
+
+/** A JSON pointer into a file of the factory begins with a slash and is no folder. */
+const POINTER = /\.pointer$/;
+
+/** The strings of the answer to `path` that name a folder of this machine, each with its place. */
+async function pathsIn(path: string): Promise<string[]> {
+  const reply = await http(port, path);
+  expect(reply.status, path).toBe(200);
+  const here = [fixture.dir, fixture.manifest.home];
+  const found = strings(reply.body)
+    .filter(
+      ([at, text]) =>
+        !POINTER.test(at) &&
+        (ROOTED.test(text) || here.some((folder) => text.includes(folder))),
+    )
+    .map(
+      ([at, text]) =>
+        `${path} ${at}: ${text.replaceAll(fixture.dir, "<fixture>")}`,
+    );
+  // A key is no string of the walk: with nothing found, the whole answer has no such folder.
+  if (found.length === 0)
+    for (const folder of here) expect(reply.body, path).not.toContain(folder);
+  return found;
+}
+
+const factories = () => Object.values(fixture.manifest.factories);
+
+describe("no answer names a folder of this machine", () => {
+  it("the improve report and every proposal of every factory: where it is kept, its diff and its benchmark", async () => {
+    const found: string[] = [];
+    const kinds = new Set<string>();
+    let commands = 0;
+    for (const { id } of factories()) {
+      const report = `/api/improve?factory=${id}`;
+      found.push(...(await pathsIn(report)));
+      for (const row of (await json<ImproveResponse>(port, report)).proposals) {
+        const one = `/api/improve/proposal/${row.id}?factory=${id}`;
+        found.push(...(await pathsIn(one)));
+        const proposal = await json<ImproveProposalResponse>(port, one);
+        kinds.add(proposal.proposal.where.kind);
+        commands += proposal.bench.commands.length;
+        if (proposal.diffCommand !== undefined) kinds.add("a diff command");
+      }
+    }
+    // What this is about is in the fixture: a branch, a patch, and commands of a benchmark.
+    expect([...kinds].toSorted()).toEqual([
+      "a diff command",
+      "branch",
+      "patch",
+    ]);
+    expect(commands).toBeGreaterThan(0);
+    expect(found).toEqual([]);
+  });
+
+  it("the frame, the overview, the numbers and the measurements", async () => {
+    const found: string[] = [];
+    for (const path of [
+      "/api/frame",
+      "/api/frame/factories",
+      "/api/overview",
+      "/api/inbox",
+      "/api/numbers",
+      "/api/measure",
+    ])
+      found.push(...(await pathsIn(path)));
+    for (const { id } of factories()) {
+      found.push(...(await pathsIn(`/api/factory/${id}`)));
+      found.push(...(await pathsIn(`/api/numbers?factory=${id}`)));
+      found.push(...(await pathsIn(`/api/measure?factory=${id}`)));
+    }
+    expect(found).toEqual([]);
+  });
+
+  /**
+   * A task's answer says where its workspace and the worktree of each of its repositories are, for
+   * the person at this machine who goes there. They are under the runtime's home, which the owner
+   * allowed a page to show (question 5 of docs/design/ui-transition.md, gap G5). These two are the
+   * only such places, and no other answer has one.
+   */
+  const KNOWN =
+    /^\/api\/task\/t-[^/ ]+ \.task\.(workspace|repositories\[\d+\]\.path): /;
+
+  it("the list of tasks, and every task of the fixture with its events: nothing but a task's workspace and worktrees", async () => {
+    const found: string[] = [];
+    found.push(...(await pathsIn("/api/tasks")));
+    for (const { id } of factories())
+      found.push(...(await pathsIn(`/api/tasks?factory=${id}`)));
+    for (const task of new Set(Object.values(fixture.manifest.tasks))) {
+      found.push(...(await pathsIn(`/api/task/${task}`)));
+      found.push(...(await pathsIn(`/api/task/${task}/events`)));
+    }
+    expect(found.filter((one) => !KNOWN.test(one))).toEqual([]);
+  });
+});

@@ -85,13 +85,19 @@
   --ofs-status-fail-bg: light-dark(var(--ofs-red-50), var(--ofs-red-950));
   /* The word of that state on its background. */
   --ofs-status-fail-ink: light-dark(var(--ofs-red-650), var(--ofs-red-400));
-  --ofs-status-run: light-dark(var(--ofs-orange-500), var(--ofs-orange-400));
+  /* Something that runs is blue, as the design draws it: the accent's own value. */
+  --ofs-status-run: light-dark(var(--ofs-blue-600), var(--ofs-blue-400));
   --ofs-status-warn: light-dark(var(--ofs-yellow-400), var(--ofs-yellow-400));
   --ofs-status-warn-ink: light-dark(
     var(--ofs-yellow-700),
     var(--ofs-yellow-300)
   );
   --ofs-status-warn-bg: light-dark(var(--ofs-yellow-40), var(--ofs-yellow-940));
+  /* The fill of a whole row that waits on a person, fainter than the pill on it. */
+  --ofs-status-warn-row: light-dark(
+    var(--ofs-yellow-30),
+    var(--ofs-yellow-950)
+  );
   --ofs-status-merge: light-dark(var(--ofs-violet-600), var(--ofs-violet-400));
   --ofs-status-held: light-dark(var(--ofs-slate-600), var(--ofs-slate-300));
   --ofs-status-held-bg: light-dark(var(--ofs-slate-50), var(--ofs-slate-950));
@@ -105,6 +111,9 @@
   /* Something of the machine to put right before work can go on. */
   --ofs-status-fix: light-dark(var(--ofs-orange-750), var(--ofs-orange-400));
   --ofs-status-fix-bg: light-dark(var(--ofs-orange-50), var(--ofs-orange-950));
+  /* The fill of the pill of something that runs, and its word there and beside a stage. */
+  --ofs-status-run-bg: light-dark(var(--ofs-blue-40), var(--ofs-blue-900));
+  --ofs-status-run-ink: light-dark(var(--ofs-blue-700), var(--ofs-blue-300));
 
   /*
    * A banner in a card: its fill, its words and its icon. The link at the end of the one that says
@@ -199,6 +208,8 @@
   /* The marks of the sidebar: a factory this machine cannot run, and one whose files have errors. */
   --ofs-mark-blocked: light-dark(var(--ofs-orange-700), var(--ofs-orange-430));
   --ofs-mark-error: light-dark(var(--ofs-red-550), var(--ofs-red-420));
+  /* The triangle before a task under way in a long list, which the design draws orange. */
+  --ofs-mark-running: light-dark(var(--ofs-orange-500), var(--ofs-orange-400));
 
   /* Chart series, also told apart by shape; the heat ramp, with a number in each cell. */
   --ofs-chart-purple: light-dark(var(--ofs-violet-500), var(--ofs-violet-420));

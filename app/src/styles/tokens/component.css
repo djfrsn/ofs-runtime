@@ -164,6 +164,22 @@
   /* Facts with no dot between them, further apart; and the dot between two identifiers. */
   --ofs-size-wide-gap: 20px;
   --ofs-size-mono-gap: 1ch;
+  /* A row of a record that opens in place: its room, its smaller tile, and the gap after the tile. */
+  --ofs-pad-record: 13px 6px;
+  --ofs-size-tile-small: 30px;
+  --ofs-size-record-gap: 11px;
+  /* How long ago, in such a row: as wide as the longest of them. */
+  --ofs-size-record-at: 56px;
+  /* At each end of a chip that is a tab. */
+  --ofs-pad-chip-tab: 9px;
+  /* The least height of a row of a record: two lines and its room. */
+  --ofs-size-record-row: 66px;
+  /* A chip that is a tab, as high as the design draws it; the ends of a medium button. */
+  --ofs-size-chip-tab: 20.6px;
+  --ofs-pad-button-medium: 14px;
+  /* In a row of a record: the line of its title, and how far a pill reaches past the line of words. */
+  --ofs-size-record-title-line: 18px;
+  --ofs-size-record-pill-rise: 3px;
 
   /*
    * The sidebar and the top bar, as the design's boards have them. A row of a factory that is not
@@ -202,6 +218,58 @@
   --ofs-pad-runner-gap: 7px;
   --ofs-pad-version: 4px 10px;
 
+  /*
+   * The list of a page (the Tasks page): the tabs by state over it, the bar of its search and
+   * filters, and its rows.
+   */
+  --ofs-pad-state-tab: 0 10px;
+  --ofs-size-state-tab-gap: 2px;
+  /* A control of the bar, the search in it at its widest and at its least, and its icons. */
+  --ofs-size-filter: 32px;
+  --ofs-pad-filter: 0 10px 0 12px;
+  --ofs-pad-search: 0 8px 0 10px;
+  --ofs-size-search: 300px;
+  --ofs-size-search-least: 240px;
+  --ofs-size-filter-icon: 13px;
+  /* Two ways to look at the list, side by side on one fill: the fill's room, one of them, its icon. */
+  --ofs-pad-segments: 3px;
+  --ofs-size-segment: 26px;
+  --ofs-pad-segment: 0 10px;
+  --ofs-size-segment-icon: 14px;
+  --ofs-shadow-segment: 0 1px 2px rgba(0, 0, 0, 0.08);
+  /* The buttons beside a page's title. */
+  --ofs-pad-page-action: 0 14px;
+  --ofs-size-page-action-gap: 7px;
+  /*
+   * A row of a long list: as high as its name and the highest fact beside it, here with a stage.
+   * The gap to the next row, between its facts, and the places of its cost and its age.
+   */
+  --ofs-size-long-row: 47px;
+  --ofs-size-long-row-gap: 2px;
+  --ofs-size-long-row-reach: 12px;
+  --ofs-size-long-fact-gap: 10px;
+  --ofs-size-long-name: 260px;
+  --ofs-size-long-cost: 56px;
+  --ofs-size-long-age: 64px;
+  --ofs-size-long-play: 15px;
+  /* From the title's line to the tabs, less than between two parts of a page. */
+  --ofs-size-list-rise: -8px;
+  /* From the tabs to the bar, and from the bar to the first row's fill. */
+  --ofs-size-list-bar-gap: 14px;
+  /* A page whose list has nothing yet: the picture of three rows, and the words under it. */
+  --ofs-size-first-top: 66px;
+  --ofs-size-first-picture: 320px;
+  --ofs-size-first-text: 420px;
+  --ofs-pad-first-row: 12px 16px;
+  --ofs-size-first-bar: 8px;
+  --ofs-size-first-bar-1: 180px;
+  --ofs-size-first-bar-2: 220px;
+  --ofs-size-first-bar-3: 140px;
+  --ofs-size-first-end: 40px;
+  --ofs-shadow-picture: 0 4px 16px rgba(0, 0, 0, 0.05);
+  --ofs-size-first-title-type: 1.125rem; /* 18px */
+  --ofs-line-first: 1.55;
+
   /* Line widths; the heavier ones are a selected card, the active tab and the ring that marks a run. */
   --ofs-border-width: 1px;
   --ofs-border-selected: 1.5px;
@@ -211,4 +279,28 @@
   /* The focus ring, the same on everything that takes the focus. */
   --ofs-focus-ring: 2px solid var(--ofs-accent);
   --ofs-focus-offset: 2px;
+
+  /*
+   * The request box of New task (kit/composer.css): its corner; its shadow at rest and with the
+   * focus in it; the column it stands in, with the room over and under it and the drawing at its
+   * foot; and what stands in the box.
+   */
+  --ofs-radius-2xl: 14px;
+  --ofs-shadow-request: 0 4px 16px rgba(0, 0, 0, 0.06);
+  --ofs-shadow-request-focus: 0 0 0 2px
+    color-mix(in srgb, var(--ofs-accent) 25%, transparent);
+  --ofs-size-stage: 680px;
+  --ofs-pad-stage: 120px 0 280px;
+  --ofs-size-stage-drawing: 416px;
+  /* The line of the drawing, of its own grid of 520 by 300. */
+  --ofs-size-stage-line: 2;
+  --ofs-size-request-type: 0.9375rem; /* 15px */
+  --ofs-pad-request: 4px 4px 7px;
+  --ofs-pad-stage-head: 0 0 7px;
+  --ofs-size-request-chip: 26px;
+  --ofs-pad-request-chip: 0 4px 0 10px;
+  --ofs-size-request-pick: 28px;
+  --ofs-size-request-glyph: 18px;
+  --ofs-size-request-drop: 20px;
+  --ofs-size-icon-chip: 13px;
 }

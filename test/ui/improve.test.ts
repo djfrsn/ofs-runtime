@@ -141,6 +141,8 @@ describe("GET /api/improve", () => {
     });
     expect(open?.cost).toBe("$0.0463");
     expect(open?.createdAt).toBe("2026-03-07T16:40:00.000Z");
+    // How much stands behind it: the events its record names, and the tasks they are of.
+    expect(open?.evidence).toEqual({ signals: 3, tasks: 2 });
     // The agent's own words, markup and all, come through as the record holds them.
     expect(open?.summary).toContain(MARKUP_SCRIPT);
     expect(refused?.state).toBe("refused");
@@ -202,10 +204,20 @@ describe("GET /api/improve/proposal/<id>", () => {
     if (where.kind !== "branch")
       throw new Error(`the open proposal is on a ${where.kind}, not a branch`);
     expect(p.diffCommand).toBe(`git diff ${where.base}...${where.branch}`);
-    expect(p.diffIn).toBe(where.repository);
-    // The exact bench commands of the record, and the dismiss command only a person runs.
-    expect(p.bench.commands).toHaveLength(4);
-    expect(p.bench.commands[0]).toMatch(/^ofs bench smoke --factory /);
+    // It is run in the repository's folder, which goes by its name: no folder of this machine.
+    expect(p.diffIn).toBe("repository");
+    expect(where.repository).toBe("docs-site");
+    expect(p.recordFolder).toBe(
+      `factories/${docsId()}/improve/${fx().proposals.open}`,
+    );
+    // The bench commands as they are run in the folder of the record: the factory by its name,
+    // the proposed one and the reports by their paths from there. And the dismiss command.
+    expect(p.bench.commands).toEqual([
+      "ofs bench smoke --factory docs-site --out bench-current-smoke.md",
+      "ofs register worktree",
+      "ofs bench smoke --factory worktree --out bench-proposed-smoke.md",
+      "ofs unregister worktree",
+    ]);
     expect(p.bench.commands.some((c) => c.startsWith("ofs register "))).toBe(
       true,
     );
@@ -237,7 +249,13 @@ describe("GET /api/improve/proposal/<id>", () => {
   it("a dismissed proposal is a patch file and says who dismissed it and why", async () => {
     const p = await proposal(fx().proposals.dismissed);
     expect(p.proposal.state).toBe("dismissed");
-    expect(p.proposal.where).toMatchObject({ kind: "patch" });
+    // The patch goes by its name: it is read in the folder of the proposal's record.
+    expect(p.proposal.where).toEqual({ kind: "patch", file: "proposal.patch" });
+    expect(p.diffCommand).toBe("cat proposal.patch");
+    expect(p.diffIn).toBe("record");
+    expect(p.recordFolder).toBe(
+      `factories/${docsId()}/improve/${fx().proposals.dismissed}`,
+    );
     expect(p.dismissed).toEqual({
       at: "2026-03-06T18:05:00.000Z",
       by: "human",

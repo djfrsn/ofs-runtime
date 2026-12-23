@@ -154,7 +154,16 @@ worker must have a role. The runtime then:
   - the acceptance criteria, each with an id, from the first of three sources that has any: the
     task's approved proof plan; else the criteria given with the request (`ofs run --criteria`,
     `AC1`, `AC2`, ..., with the request's own text shown as context); else the request itself,
-    as the one criterion `request` ("the change does what the request asks");
+    as the one criterion `request` ("the change does what the request asks").
+    **An answer that sent the task back can have replaced them** (`ofs answer --criteria`): the
+    brief then lists the new ones in full and none of the old, says in one line that they were
+    changed, at which gate, by whom and when, and marks each earlier review as made against
+    criteria replaced since. They also stand in place of a proof plan recorded before that
+    answer. The plan itself stays what a person approved: a stage that collects evidence still
+    proves it, and the runtime shows the new criteria as unproven until a new plan is
+    recorded. That stage's worker is told so in the "Proof" part of its prompt: the plan was approved before the criteria were changed (gate, answerer,
+    time), its criteria are the earlier ones, its proofs still run and still reject, and the
+    list in force is what the review judges ([`proof.md`](proof.md));
   - the change. In the first review: the diff of the task's committed changes (`base..HEAD` of
     each repository), cut at `maxDiffBytes` (default 60000) on a whole line, with a note and the
     full list of changed files when cut. **From the second review on, the repair first**

@@ -13,9 +13,13 @@
  * A record is read as it is found: a half-written or foreign one must not break the route, so
  * every field of it is read defensively and shown as text.
  */
+import { basename, isAbsolute, relative, sep } from "node:path";
+import { ofsHome } from "../../../exec/home.js";
+import { benchCommands } from "../../../improve/bench-commands.js";
 import {
   improveReport,
   listProposals,
+  proposalFolder,
   type FactoryImproveReport,
 } from "../../../improve/read.js";
 import type { Pattern } from "../../../improve/patterns.js";
@@ -93,25 +97,55 @@ function patternView(
   return view;
 }
 
+/**
+ * The last part of a path, whichever machine wrote it: the answers of this server name no folder of
+ * the machine it runs on (docs/ui.md, "Security model"), and a record holds whole paths.
+ */
+const lastPart = (path: string): string =>
+  path.split(/[\\/]/).findLast((part) => part !== "") ?? "";
+
+/** A path as it is from a folder, with `/` between its parts; nothing when it is not inside it. */
+function inside(folder: string, path: string): string | undefined {
+  const from = relative(folder, path);
+  if (from === "" || from.startsWith("..") || isAbsolute(from))
+    return undefined;
+  return from.split(sep).join("/");
+}
+
 function whereOf(fields: ProposalRecordFields): ImproveWhereView {
   const { git, patch } = fields;
   if (fields.mode === "git" && git.branch !== undefined) {
     const where: ImproveWhereView = {
       kind: "branch",
-      repository: git.repository,
+      repository: lastPart(git.repository),
       branch: git.branch,
       base: git.base,
     };
     if (git.commit !== undefined) where.commit = git.commit;
     return where;
   }
-  if (patch.file !== undefined) return { kind: "patch", file: patch.file };
+  if (patch.file !== undefined)
+    return { kind: "patch", file: lastPart(patch.file) };
   return { kind: "none" };
+}
+
+/** How much stands behind a proposal, as its record holds it; nothing where it names no event. */
+function evidenceOf(
+  fields: ProposalRecordFields,
+): ImproveProposalRowView["evidence"] {
+  const { eventIds, signals } = fields.pattern;
+  if (eventIds.length === 0) return undefined;
+  const tasks = new Set(
+    signals.map(({ taskId }) => taskId).filter((id) => id !== ""),
+  );
+  return { signals: eventIds.length, tasks: tasks.size };
 }
 
 function rowOf(record: ProposalView): ImproveProposalRowView {
   const fields = readProposalRecord(record);
+  const evidence = evidenceOf(fields);
   return {
+    ...(evidence !== undefined && { evidence }),
     id: fields.id,
     state: record.current,
     pattern: { id: fields.pattern.id, label: fields.pattern.label },
@@ -197,10 +231,37 @@ function setDiff(
     response.diff = fields.diff;
   else if (where.kind === "branch" && where.commit !== undefined) {
     response.diffCommand = `git diff ${where.base}...${where.branch}`;
-    response.diffIn = where.repository;
+    response.diffIn = "repository";
   } else if (where.kind === "patch") {
     response.diffCommand = `cat ${quote(where.file)}`;
+    response.diffIn = "record";
   }
+}
+
+/**
+ * The commands that compare the factory as it is with the proposed one, as a person runs them in
+ * the folder of the proposal's record. The record holds them with whole paths, for the terminal
+ * `ofs improve` printed them in; here they are made again from what the record says, with the
+ * factory by its registered name and everything else by its path from that folder.
+ */
+function benchOf(
+  fields: ProposalRecordFields,
+  factoryName: string,
+  folder: string,
+): ImproveProposalResponse["bench"] {
+  const { suites, commands, note } = fields.bench;
+  const bench: ImproveProposalResponse["bench"] = { commands: [] };
+  if (note !== undefined) bench.note = note;
+  if (commands.length === 0) return bench;
+  const proposed = fields.git.proposedFactory ?? fields.patch.copy;
+  const from = proposed === undefined ? undefined : inside(folder, proposed);
+  if (from === undefined || suites.length === 0) {
+    bench.note =
+      "The record's commands name folders outside the folder of the proposal's record, so they are not shown here: `ofs improve list --json` prints them.";
+    return bench;
+  }
+  bench.commands = benchCommands(factoryName, from, suites, "").commands;
+  return bench;
 }
 
 function improveProposal(
@@ -215,10 +276,8 @@ function improveProposal(
   if (!record) throw new HttpError(404, "no such proposal");
   const row = rowOf(record);
   const fields = readProposalRecord(record);
-  const bench: ImproveProposalResponse["bench"] = {
-    commands: fields.bench.commands,
-  };
-  if (fields.bench.note !== undefined) bench.note = fields.bench.note;
+  const folder = proposalFolder(entry, ctx.home.env, id);
+  const bench = benchOf(fields, entry.name, folder);
   const response: ImproveProposalResponse = {
     now: ctx.nowIso(),
     factory: { id: entry.id, name: entry.name },
@@ -232,6 +291,7 @@ function improveProposal(
     files: fields.files,
     events: eventsOf(fields),
     bench,
+    recordFolder: inside(ofsHome(ctx.home.env), folder) ?? basename(folder),
     refusals: fields.turns.flatMap((t) =>
       t.refused.map((r) => ({
         turn: t.turn,

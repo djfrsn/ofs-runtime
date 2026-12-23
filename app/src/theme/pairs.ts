@@ -81,13 +81,26 @@ export const PAIR_RULES: readonly PairRule[] = [
   { use: "text", colours: ["ink-900"], on: ["heat-3"] },
   {
     use: "text",
-    colours: ["accent", "status-ok-ink", "status-fail", "status-merge"],
+    colours: [
+      "accent",
+      "status-ok-ink",
+      "status-fail",
+      "status-merge",
+      "status-run-ink",
+    ],
     on: ["surface-window", "surface-card"],
   },
+  { use: "text", colours: ["status-run-ink"], on: ["status-run-bg"] },
   { use: "text", colours: ["status-ok-ink"], on: ["status-ok-bg"] },
   { use: "text", colours: ["status-fail"], on: ["status-fail-bg"] },
   { use: "text", colours: ["status-fail-ink"], on: ["status-fail-bg"] },
   { use: "text", colours: ["status-held-ink"], on: ["status-held-tile"] },
+  // A row of a long list that waits on a person: its name and what is said in passing beside it.
+  {
+    use: "text",
+    colours: ["ink-900", "ink-quiet"],
+    on: ["status-warn-row"],
+  },
   // What is said in passing (the quiet words of the sidebar too: a page that is not the one shown, a
   // label, a note), on every surface but a pressed one, where `ink-400` takes its place.
   {
@@ -149,13 +162,18 @@ export const PAIR_RULES: readonly PairRule[] = [
     on: ["surface-window", "surface-card", "code-highlight"],
   },
   // The 300 ink is for lines and disabled marks: it is on no text pair (a test holds that).
-  { use: "mark", colours: ["ink-300", "line-strong", "accent"], on: PAPER },
+  {
+    use: "mark",
+    colours: ["ink-300", "line-strong", "accent", "status-run"],
+    on: PAPER,
+  },
   {
     use: "mark",
     colours: ["accent-ring"],
     on: ["surface-canvas", "surface-node"],
   },
   { use: "mark", colours: ["accent"], on: ["accent-wash"] },
+  { use: "mark", colours: ["status-run"], on: ["status-run-bg"] },
   {
     use: "mark",
     colours: ["status-ok"],
@@ -213,7 +231,7 @@ export const PAIR_RULES: readonly PairRule[] = [
 /**
  * Colours that carry nothing a reader needs by themselves, and so are held to no ratio: each is
  * under 3:1 on a card in light. A quiet line only groups what spacing groups already, a mark
- * stands beside its word (`status-run`, `status-warn`, a stage's icon), and a chart's series also
+ * stands beside its word (`mark-running`, `status-warn`, a stage's icon), and a chart's series also
  * differs by shape.
  */
 export const NEVER_ALONE: readonly ColourToken[] = [
@@ -226,7 +244,7 @@ export const NEVER_ALONE: readonly ColourToken[] = [
   "line-quiet",
   "count-line",
   "count-held",
-  "status-run",
+  "mark-running",
   "status-warn",
   "status-ok-ring",
   "status-held-line",

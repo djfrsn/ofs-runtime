@@ -4,7 +4,7 @@
  */
 import type { SessionConfigOption } from "@agentclientprotocol/sdk";
 import type { TurnResult } from "../model/types.js";
-import type { SettingRoute } from "./adapters.js";
+import type { AdapterConfig, SettingRoute } from "./adapters.js";
 
 /** One selectable value of a select option, with its label and the group it was listed under. */
 export interface OptionChoice {
@@ -67,4 +67,35 @@ export function reportedReasoning(
   const level = option.currentValue;
   const asked = requested?.toLowerCase() === level.toLowerCase();
   return { level, source: asked ? "selected" : "default" };
+}
+
+/** The level the agent reports among a session's options (`reportedReasoning`). */
+export function levelOf(
+  options: SessionConfigOption[],
+  adapter: AdapterConfig,
+  requested: string | undefined,
+): TurnResult["reasoning"] {
+  return reportedReasoning(
+    findOption(options, adapter.reasoningVia),
+    requested,
+  );
+}
+
+/**
+ * The level of a live session that held `held`, after the agent sent `options` for it. A level
+ * the agent moved to is its own (`default`); an unchanged one keeps who decided it. Without a
+ * reasoning option the session keeps the worker's own level (`selected`) when the adapter also
+ * passed it in the agent's environment, where it stands whatever the options list
+ * (D-level-env-1); any other level goes with its option.
+ */
+export function levelAfter(
+  options: SessionConfigOption[],
+  adapter: AdapterConfig,
+  held: TurnResult["reasoning"],
+): TurnResult["reasoning"] {
+  const reported = levelOf(options, adapter, undefined);
+  if (reported !== undefined)
+    return reported.level === held?.level ? held : reported;
+  const inEnv = adapter.reasoningVia.env !== undefined;
+  return inEnv && held?.source === "selected" ? held : undefined;
 }

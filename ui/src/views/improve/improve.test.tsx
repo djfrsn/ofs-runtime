@@ -124,9 +124,7 @@ test("the proposals say their state in words and symbols, and a cost not reporte
     ["dismissed", "proposal-dismissed"],
   ]);
   expect(within(list).getByText("branch ofs/improve-p-limit-2")).toBeTruthy();
-  expect(
-    within(list).getByText("patch /home/improve/p-plan-1/proposal.patch"),
-  ).toBeTruthy();
+  expect(within(list).getByText("patch proposal.patch")).toBeTruthy();
   const missing = within(list).getByText("not reported");
   expect(missing.getAttribute("data-missing")).toBe("true");
   expect(list.textContent).not.toContain("$0.00");

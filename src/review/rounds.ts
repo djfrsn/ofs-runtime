@@ -8,6 +8,7 @@
  * changes only for …") is one it cannot follow (decision 272).
  */
 import { z } from "zod";
+import { replacedCriteria } from "../exec/answerer.js";
 import type { LooseEvent } from "./evidence.js";
 
 /** Every review of a task is one of these, so a log says which of its stages are reviews. */
@@ -47,6 +48,8 @@ export interface EarlierReview {
   findings: z.infer<typeof Finding>[];
   /** The criteria it answered as not met; absent in a review made before reviews answered per criterion. */
   notMet?: string[];
+  /** Present when an answer at a gate replaced the criteria after it: its ids name the earlier ones. */
+  criteriaReplaced?: true;
 }
 
 export interface ReviewStanding {
@@ -84,6 +87,8 @@ export function earlierReviews(
 ): EarlierReview[] {
   const byVisit = new Map<number, EarlierReview>();
   for (const event of events) {
+    if (replacedCriteria(event) !== undefined)
+      for (const made of byVisit.values()) made.criteriaReplaced = true;
     if (event.type !== "output.accepted" || event.stage !== stage) continue;
     const parsed = Accepted.safeParse(event.payload);
     if (!parsed.success) continue;
@@ -116,7 +121,8 @@ function blockedText(blocks: string | undefined): string {
 }
 
 /** What a review answered per criterion; "" for a review that does not say. */
-function notMetText(notMet: readonly string[] | undefined): string {
+function notMetText({ notMet, criteriaReplaced }: EarlierReview): string {
+  if (criteriaReplaced) return "; made against criteria replaced since";
   if (notMet === undefined) return "";
   return notMet.length === 0
     ? "; every criterion met"
@@ -125,7 +131,7 @@ function notMetText(notMet: readonly string[] | undefined): string {
 
 function reviewLines(review: EarlierReview, number: number): string[] {
   const lines = [
-    `- Review ${number} (entry ${review.visit}): ${review.verdict}, ${review.findings.length} finding(s)${notMetText(review.notMet)}`,
+    `- Review ${number} (entry ${review.visit}): ${review.verdict}, ${review.findings.length} finding(s)${notMetText(review)}`,
   ];
   for (const f of review.findings.slice(0, MAX_LISTED))
     lines.push(

@@ -788,11 +788,43 @@ id when it has them
 `note: ...` line with who, how long ago and what they are doing, marked `(stale)` past the
 machine's limit (`ofs gate note`); it says nothing about who may answer.
 
-### `ofs answer <gate-id> [choice] [--text "..."] [--as <delegate>] [--no-run] [--json]`
+### `ofs answer <gate-id> [choice] [--text "..."] [--criteria <file>] [--as <delegate>] [--no-run] [--json]`
 
 Records the answer. A gate with `x-ofs.answers` accepts only one of them as `choice`
 (`--text` adds a note); a gate without needs a choice or `--text`. Then, unless `--no-run` or
 an `ofs start` process is alive, it continues the task here.
+
+**`--criteria <file>`** changes what the task is asked for in the same answer: the file's
+acceptance criteria replace all of the task's from this answer on. The file has the form of
+`ofs run --criteria` and is checked the same way. The new criteria are recorded on the answer's
+`gate.answered`, with who gave them; the implementer and the reviewer are given them in place of
+the old ones, with the gate, the answerer and the time, and `ofs show` lists them (`criteria`,
+with `criteriaChange` beside them in `--json`). A later answer with `--criteria` replaces them
+again. A delegate may give it wherever it may give the answer. In a task with an approved proof
+plan the plan stays as approved and its proofs keep running; the stage that collects evidence is
+told that the plan is older than the criteria in force ([`proof.md`](proof.md)).
+
+It goes only with a choice that sends the task back to work: one after which the runtime itself
+follows an edge ([`execution.md`](execution.md)) to a stage the task has already been in. The
+answer is refused (exit 2), the gate stays open and nothing is logged:
+
+- with any other choice, or none; the message names the choices of the gate that do send it back;
+- with a choice whose edge leads to a stage the task has not been in yet. That includes a
+  repair stage entered only from this gate, on its first use: the runtime cannot tell it from a
+  step forward. The message names that stage; once the task has been in it, the same choice
+  takes criteria;
+- at a gate whose stage's edges are chosen by a worker, since no choice decides the edge there;
+- at the `visit-limit` gate, and at a gate a stage asked for in the middle of its work;
+- when the runtime holds no copy of the factory the task runs under (a task last run by a version
+  that kept none), so it cannot tell where a choice leads;
+- when the file cannot be read or is not valid.
+
+```console
+$ ofs answer g-x7cw2p rework --text "the short form after all" --criteria criteria.txt
+answered gate ship (g-x7cw2p) of task t-k3m9qa in web-factory
+  gate ship resumed
+  ...
+```
 
 Without `--as` the answer is a person's and the command goes through the human channel; with
 `--as <delegate>` it is a delegate's, under a name this machine declares. Both are in
@@ -972,7 +1004,8 @@ conversation, `#80 judge score:quality:task:j-1a2b, attempt 1: …`). Each level
 agent reported for the session the turn ran in and who decided it — `selected` when it is
 the level the runtime selected (the worker's, its role's or the task's `--effort`), `default`
 for any other, the agent's own — or `not reported` for an agent that
-offers no level and for a turn logged before the runtime recorded it
+offers no level and for a turn logged before the runtime recorded it; a level the adapter
+passed in the agent's environment for a model without a reasoning option reads `selected`
 ([`harness.md`](harness.md), [`events.md`](events.md)). It is not the `effort:` line, which is
 what the task asked for. With `--json` the field `reportedEffort` lists every completed turn in
 log order (`event`, `seq`, `kind`, `stage?`, `visit?`, `gate?`, `session` (the conversation key
@@ -1583,6 +1616,8 @@ $ ofs view check over-rows.view.json
 refused: over-rows.view.json
   body[0].rows: over the limit of 200 rows in a table: 201 found
 ```
+
+### `ofs plugin <command>`: install, enable and check plugins, see [`plugins.md`](plugins.md)
 
 ### `ofs improve --report [--factory F] [--task <id>] [--since <time>] [--include-unvalidated] [--json]`
 

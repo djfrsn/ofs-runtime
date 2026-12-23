@@ -55,6 +55,12 @@ const PATHS = {
   settings: `${ring(8, 8, 2.13)}M8 1.87V3.6M8 12.4v1.73M1.87 8H3.6M12.4 8h1.73M3.67 3.67l1.26 1.26M11.07 11.07l1.26 1.26M12.33 3.67l-1.26 1.26M4.93 11.07l-1.26 1.26`,
   plugin:
     "M6 1.67v3M10 1.67v3M4.33 4.67h7.34v2.66a3.67 3.67 0 0 1-7.34 0zM8 11v3.33",
+  clock:
+    "M2.33 8a5.67 5.67 0 1 0 11.34 0 5.67 5.67 0 1 0-11.34 0M8 4.67V8l2.33 1.33",
+  back: "M12.67 8H3.33M7.33 4l-4 4 4 4",
+  list: "M6 4h7.33M6 8h7.33M6 12h7.33M3 4h.01M3 8h.01M3 12h.01",
+  pattern: "M2.5 4h4M9.5 4h4M2.5 8h4M9.5 8h4M2.5 12h4",
+  play: "M5 3.5v9l7-4.5z",
   // The Blueprint: what a node is, and the controls of its canvas.
   start: "M3 3h10v10H3zM8 5.5v5M5.5 8h5",
   end: "M2.3 8a5.7 5.7 0 1 0 11.4 0 5.7 5.7 0 1 0-11.4 0M5.5 8.2l1.8 1.8 3.4-3.6",
@@ -81,6 +87,10 @@ const PATHS = {
   input: "M2 8h8M7 5l3 3-3 3M13 3v10",
   output: "M14 8H6M9 5L6 8l3 3M3 3v10",
   panel: "M2 3h12v10H2zM10 3v10",
+  // A sheet with its corner folded, and a folder with its tab: what the request box of New task
+  // names a file and a repository with.
+  document: "M4 2h5.33L12 4.67V14H4zM9.33 2v2.67H12",
+  folder: "M2.33 4.33h4L7.67 6h6v6.67H2.33z",
 };
 
 export type IconName = keyof typeof PATHS;

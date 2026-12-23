@@ -21,7 +21,7 @@ import type { AdapterConfig } from "./adapters.js";
 import type { HarnessEventListener } from "./events.js";
 import { commandPaths } from "./permissions.js";
 import type { LiveSession, SessionForTurn } from "./session-live.js";
-import { currentValue, findOption, reportedReasoning } from "./options.js";
+import { currentValue, findOption, levelAfter, levelOf } from "./options.js";
 import {
   configureSession,
   type ConfigureContext,
@@ -176,16 +176,16 @@ export class ConfigWatch {
    * the end, where the worker's level was selected or already stood (`requested`).
    */
   private reasoning(requested: string | undefined): TurnResult["reasoning"] {
-    const option = findOption(this.latest ?? [], this.adapter.reasoningVia);
-    return reportedReasoning(option, requested);
+    return levelOf(this.latest ?? [], this.adapter, requested);
   }
 
   /** The settings configuration read, with the level as the agent last gave it. */
   private settle(settings: SessionSettings): SessionSettings {
     const out: SessionSettings = { ...settings };
-    const reasoning = this.reasoning(
-      this.request.worker.harness.reasoningLevel,
-    );
+    // A level that went by the environment alone stands over an option the agent has withdrawn.
+    const reasoning =
+      settings.reasoning ??
+      this.reasoning(this.request.worker.harness.reasoningLevel);
     if (reasoning === undefined) delete out.reasoning;
     else out.reasoning = reasoning;
     return out;
@@ -232,11 +232,9 @@ export function noteConfigUpdate(
   const options = update.configOptions;
   const model = currentValue(findOption(options, adapter.modelVia));
   if (!pinnedModel && model !== undefined && model !== "") live.model = model;
-  const option = findOption(options, adapter.reasoningVia);
-  const reasoning = reportedReasoning(option, undefined);
+  const reasoning = levelAfter(options, adapter, live.reasoning);
   if (reasoning === undefined) delete live.reasoning;
-  else if (reasoning.level !== live.reasoning?.level)
-    live.reasoning = reasoning;
+  else live.reasoning = reasoning;
   return true;
 }
 

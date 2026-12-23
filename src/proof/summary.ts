@@ -4,6 +4,7 @@
  * string, so logs with event types this version does not know (for example review events) work.
  */
 import { z } from "zod";
+import { criteriaInForce, type CriteriaChange } from "../exec/answerer.js";
 import type {
   CriterionStatus,
   PlanCriterion,
@@ -62,6 +63,11 @@ export interface ProofSummary {
     unproven: string[];
   } | null;
   criteria: CriterionSummary[];
+  /**
+   * The answer at a gate that replaced the criteria after the plan was recorded: `criteria` are
+   * then the new ones, each unproven, since the plan has no proof for them. Absent otherwise.
+   */
+  criteriaChange?: CriteriaChange;
   /** Tamper flags of the latest evidence collection. */
   tamper: ProofTamperFlaggedPayload[];
   agentEvidenceIgnored: Array<
@@ -314,6 +320,29 @@ function criterionSummary(
     : { ...head, ...withoutEvidence(c.proof) };
 }
 
+/**
+ * The criteria an answer at a gate put in place of the plan's after the plan was recorded, and
+ * that answer. Empty when none did: a plan recorded after such an answer is made from them. The
+ * one reader of "the plan is older than the criteria in force": the summary, the review's brief
+ * and the prompt of a stage that collects evidence (`hooks.ts`) ask it.
+ */
+export function criteriaSincePlan(
+  events: readonly LooseEvent[],
+): Pick<ProofSummary, "criteria" | "criteriaChange"> | undefined {
+  const plan = events.findLastIndex((e) => e.type === "proof.plan.recorded");
+  const { criteria, change } = criteriaInForce(events.slice(plan + 1));
+  if (change === undefined) return undefined;
+  return {
+    criteriaChange: change,
+    criteria: criteria.map((c) => ({
+      ...c,
+      type: null,
+      status: "unproven",
+      reason: `the criteria were changed at gate ${change.gate} after the proof plan was recorded, and the plan has no proof for them`,
+    })),
+  };
+}
+
 /** Base and head of the latest evidence, per repository (first seen first). */
 function evidenceRepositories(
   evidence: ReadonlyMap<string, StagedEvidence>,
@@ -417,6 +446,7 @@ export function proofSummary(events: readonly LooseEvent[]): ProofSummary {
   summary.criteria = recorded.plan.criteria.map((c) =>
     criterionSummary(c, log.evidence.get(c.id)),
   );
+  Object.assign(summary, criteriaSincePlan(events));
   summary.commits.repositories = evidenceRepositories(log.evidence);
   summary.notProven = notProven(summary, plan);
   summary.allProven =

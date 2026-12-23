@@ -1,0 +1,306 @@
+@import "./kit.css";
+
+/*
+ * The column fills the page area and reaches through the room the frame leaves over and under a
+ * page, so the drawing stands on the lower edge of the window. The column is in the middle.
+ */
+.kit-stage {
+  position: relative;
+  display: flex;
+  min-height: calc(100% + 2 * var(--ofs-space-6));
+  flex-direction: column;
+  align-items: center;
+  margin: calc(-1 * var(--ofs-space-6)) 0;
+  padding: var(--ofs-pad-stage);
+}
+
+.kit-stage-drawing {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: var(--ofs-size-stage-drawing);
+  fill: none;
+  pointer-events: none;
+  stroke: var(--ofs-line-row);
+  stroke-width: var(--ofs-size-stage-line);
+  translate: -50% 0;
+}
+
+.kit-stage-column {
+  position: relative;
+  display: flex;
+  width: 100%;
+  max-width: var(--ofs-size-stage);
+  flex-direction: column;
+  gap: var(--ofs-space-4);
+}
+
+.kit-stage-head {
+  margin: var(--ofs-pad-stage-head);
+  text-align: center;
+}
+
+.kit-request {
+  padding: var(--ofs-space-3);
+  border: var(--ofs-border-width) solid var(--ofs-line-node);
+  border-radius: var(--ofs-radius-2xl);
+  background: var(--ofs-surface-card);
+  box-shadow: var(--ofs-shadow-request);
+}
+
+/* The focus anywhere in the box is said by its edge. */
+.kit-request:is(:focus-within, [data-force="focus"] *) {
+  border-color: var(--ofs-accent);
+  box-shadow: var(--ofs-shadow-request-focus);
+}
+
+.kit-request-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ofs-space-2);
+  padding: 0 var(--ofs-space-1) var(--ofs-space-2);
+}
+
+.kit-request-text {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: var(--ofs-pad-request);
+  border: 0;
+  background: transparent;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-body);
+  font-size: var(--ofs-size-request-type);
+  resize: none;
+}
+
+.kit-request-text:focus-visible,
+[data-force="focus"] .kit-request-text {
+  outline: none;
+}
+
+.kit-request-text::placeholder {
+  color: var(--ofs-ink-400);
+  opacity: 1;
+}
+
+.kit-request-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--ofs-space-1);
+  padding: var(--ofs-space-2) 0 0;
+}
+
+.kit-request-spring {
+  flex: 1;
+}
+
+/* What a hand presses in the box. Each names its fill at rest and under the pointer. */
+.kit-request-tool,
+.kit-request-pick,
+.kit-request-send,
+.kit-request-drop,
+.kit-suggestion {
+  --kit-fill: transparent;
+  --kit-fill-hover: var(--ofs-surface-hover);
+
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--kit-fill);
+  cursor: pointer;
+  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+:is(
+  .kit-request-tool,
+  .kit-request-pick,
+  .kit-request-send,
+  .kit-request-drop,
+  .kit-suggestion
+):not([aria-disabled="true"]):is(
+  :hover,
+  [aria-expanded="true"],
+  [data-force="hover"] *
+) {
+  background: var(--kit-fill-hover);
+}
+
+:is(
+  .kit-request-tool,
+  .kit-request-pick,
+  .kit-request-send,
+  .kit-request-drop,
+  .kit-suggestion
+):not([aria-disabled="true"]):is(:active, [data-force="pressed"] *) {
+  background: var(--ofs-surface-active);
+  transition: none;
+}
+
+/* One that is off keeps the focus and its place, and answers no pointer. */
+:is(
+  .kit-request-tool,
+  .kit-request-pick,
+  .kit-suggestion
+)[aria-disabled="true"] {
+  color: var(--ofs-ink-disabled);
+  cursor: default;
+}
+
+:is(.kit-request-pick, .kit-suggestion)[aria-disabled="true"] .kit-icon {
+  color: inherit;
+}
+
+.kit-request-tool {
+  width: var(--ofs-size-icon-button);
+  height: var(--ofs-size-icon-button);
+  border-radius: var(--ofs-radius-md);
+  color: var(--ofs-ink-500);
+}
+
+.kit-request-letter {
+  display: flex;
+  width: var(--ofs-size-request-glyph);
+  height: var(--ofs-size-request-glyph);
+  align-items: center;
+  justify-content: center;
+  border: var(--ofs-border-selected) solid currentcolor;
+  border-radius: var(--ofs-radius-xs);
+  font: var(--ofs-text-overline);
+  font-weight: var(--ofs-text-display-weight);
+}
+
+.kit-request-pick {
+  --kit-fill: var(--ofs-surface-window);
+
+  min-width: 0;
+  height: var(--ofs-size-request-pick);
+  flex: 0 1 auto;
+  gap: var(--ofs-size-count-gap);
+  margin: 0 0 0 var(--ofs-space-1);
+  padding: var(--ofs-pad-row-pill);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-pill);
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-mono-note);
+}
+
+.kit-request-pick .kit-icon {
+  color: var(--ofs-ink-500);
+}
+
+.kit-request-pick-text,
+.kit-request-mark-text {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kit-request-send {
+  --kit-fill: var(--ofs-surface-ink);
+  --kit-fill-hover: var(--ofs-ink-800);
+
+  width: var(--ofs-size-icon-button);
+  height: var(--ofs-size-icon-button);
+  border-radius: var(--ofs-radius-md);
+  color: var(--ofs-ink-inverse);
+}
+
+.kit-request-send[aria-disabled="true"] {
+  background: var(--ofs-surface-muted);
+  color: var(--ofs-ink-disabled);
+  cursor: not-allowed;
+}
+
+.kit-request-mark {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  height: var(--ofs-size-request-chip);
+  align-items: center;
+  gap: var(--ofs-size-count-gap);
+  padding: var(--ofs-pad-request-chip);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-surface-node);
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-note);
+}
+
+/* Between the kit's small icon and its smallest, as the design draws it. */
+.kit-request-mark > .kit-icon {
+  width: var(--ofs-size-icon-chip);
+  height: var(--ofs-size-icon-chip);
+  color: var(--ofs-ink-500);
+}
+
+/*
+ * As large as a hand needs, and drawn as small as the design has it: its fill is the circle in its
+ * middle, and it takes the room of that circle only.
+ */
+.kit-request-drop {
+  --kit-reach: calc((var(--ofs-size-hit) - var(--ofs-size-request-drop)) / 2);
+
+  position: relative;
+  width: var(--ofs-size-hit);
+  height: var(--ofs-size-hit);
+  margin: calc(-1 * var(--kit-reach));
+  border-radius: var(--ofs-radius-pill);
+  color: var(--ofs-ink-500);
+}
+
+.kit-request-drop::before {
+  position: absolute;
+  border-radius: var(--ofs-radius-pill);
+  content: "";
+  inset: var(--kit-reach);
+  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.kit-request-drop > .kit-icon {
+  position: relative;
+}
+
+.kit-request-drop:is(:hover, [data-force="hover"] *)::before {
+  background: var(--ofs-surface-hover);
+}
+
+.kit-request-drop:is(:active, [data-force="pressed"] *)::before {
+  background: var(--ofs-surface-active);
+  transition: none;
+}
+
+.kit-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--ofs-space-2);
+}
+
+.kit-suggestion {
+  --kit-fill: var(--ofs-surface-card);
+
+  max-width: 100%;
+  height: var(--ofs-size-icon-button);
+  gap: var(--ofs-size-count-gap);
+  padding: 0 var(--ofs-space-3);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-pill);
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-secondary);
+}
+
+.kit-suggestion > .kit-icon {
+  color: var(--ofs-ink-500);
+}
+
+.kit-suggestion[aria-pressed="true"] {
+  --kit-fill: var(--ofs-surface-muted);
+
+  border-color: var(--ofs-ink-900);
+}

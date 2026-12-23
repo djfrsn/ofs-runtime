@@ -4,7 +4,7 @@
  */
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import type { Edge, Json } from "../model/types.js";
+import type { Edge, Json, Stage } from "../model/types.js";
 import type { StageOutputs } from "./command-stage.js";
 import { edgeCondition, type EdgeCondition } from "./edge-when.js";
 import type { GateChoices } from "./edge-gate.js";
@@ -126,4 +126,16 @@ export function chooseByCondition(
   return {
     failed: `no edge after ${from} could be followed: ${missed.join("; ")}`,
   };
+}
+
+/** Where the runtime goes after `stage` by itself; undefined when a worker has to choose. */
+export function decidedTarget(
+  stage: Stage,
+  outputs: StageOutputs,
+  gates: GateChoices,
+): string | undefined {
+  if (stage.to.every((edge) => edgeCondition(edge) === undefined))
+    return stage.to.length === 1 ? stage.to[0]?.to : undefined;
+  const picked = chooseByCondition(stage.to, stage.name, outputs, gates);
+  return "failed" in picked ? undefined : stage.to[picked.choice - 1]?.to;
 }
