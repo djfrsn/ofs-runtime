@@ -1254,7 +1254,7 @@ task in flight.
 
 | Rule | Written in | Held by |
 | --- | --- | --- |
-| Listens on loopback only, unless told one address and given access control | [Security model](#security-model); [`ui-transition.md`](design/ui-transition.md), section 10 | `test/ui/server.test.ts` ("binding"); `test/runtime/serve.test.ts` ("stays on loopback…", "starts on an address of the network…") |
+| Listens on loopback only, unless told one address and given access control | [Security model](#security-model); [`ui-transition.md`](design/ui-transition.md), section 10 | `test/ui/server.test.ts` ("binding"); `test/runtime/serve-host.test.ts` ("stays on loopback…", "starts on another address…") |
 | Answers only to its own `Host` | the same | `test/ui/server.test.ts` ("refuses with 403 any Host…"); `serve.test.ts` ("keeps every rule…"); `test/app/access.test.ts` ("answers only to the name…") |
 | One policy on every response, errors included; no CORS header; no cookie | the same | `test/ui/server.test.ts` ("sends the security headers…"); `test/app/server.test.ts`; `serve.test.ts` ("keeps every rule…"); `access.test.ts` (the 401 and the 403) |
 | Two narrower policies for framed content | the same | `test/ui/documents.test.ts`, `test/ui/inbox.test.ts` |
@@ -1265,8 +1265,8 @@ task in flight.
 | GET only. Nothing is written, so there is no body to limit and no write to hold to its origin: both arrive with the first acting route | the same | `test/ui/server.test.ts` ("answers only GET…"); `serve.test.ts` ("keeps every rule…") |
 | Text of a log is never markup | the same | the page's own check (`app/quality/source-rules.ts`, `app/src/page-source.test.ts`) |
 | Every library of the page runs under the policy | [`proof-results.md`](design/proof-results.md) | `test/browser/next/proof.test.ts` (`npm run test:browser`), on the same server function; by hand once on `ofs start --serve` |
-| The runtime never stores or logs a credential value, and reads one only from a request, to hash it | [`CONTRIBUTING.md`](../CONTRIBUTING.md), bent as said above | `serve.test.ts` ("…keeps the token nowhere"); `access.test.ts` ("refuses a value that is not a digest, without repeating it") |
-| A hosted server refuses to start open | [`direction.md`](design/direction.md#decisions), "Serving" | `serve.test.ts` ("refuses to start open, before anything is opened"; `ofs restart` the same); `access.test.ts` ("does not start open…") |
+| The runtime never stores or logs a credential value, and reads one only from a request, to hash it | [`CONTRIBUTING.md`](../CONTRIBUTING.md), bent as said above | `serve-host.test.ts` ("…keeps the token nowhere"); `access.test.ts` ("refuses a value that is not a digest, without repeating it") |
+| A hosted server refuses to start open | [`direction.md`](design/direction.md#decisions), "Serving" | `serve-host.test.ts` ("refuses to start open, before anything is opened"; `ofs restart` the same); `access.test.ts` ("does not start open…") |
 | A plugin runs in its own process, with a short list of variables | [`plugins.md`](plugins.md) | `test/plugins/`. The combined process starts no plugin: only `ofs plugin` does today |
 
 Rules a server on a network needs that are written nowhere yet. They are **proposed, not built**:

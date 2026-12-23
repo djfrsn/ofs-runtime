@@ -1,0 +1,158 @@
+/**
+ * What the tests of `ofs start --serve` share: the command started in this process, with what it
+ * printed so far, an agent whose turn waits for the test, and a home with one queued task.
+ */
+import { afterEach, expect } from "vitest";
+import type { CliOptions } from "../../src/cli/context.js";
+import { runCli } from "../../src/cli/program.js";
+import { FakeAgent, scriptTable } from "../../src/exec/fake-agent.js";
+import { registerFactory } from "../../src/registry/registry.js";
+import { http } from "../ui/helpers.js";
+import {
+  cli,
+  personEnv,
+  sampleRules,
+  taskIdFrom,
+  useTemp,
+  writeFactory,
+} from "./helpers.js";
+
+const temp = useTemp();
+
+/** A promise and the function that settles it. */
+function latch() {
+  const settle: Array<() => void> = [];
+  const promise = new Promise<void>((done) => {
+    settle.push(done);
+  });
+  return { promise, resolve: () => settle.forEach((done) => done()) };
+}
+
+/** A turn of `implement` that waits until the test lets it go. */
+export function heldAgent() {
+  const go = latch();
+  const asked = latch();
+  const script = scriptTable(sampleRules());
+  const factory: NonNullable<CliOptions["runtime"]>["driverFactory"] = (ctx) =>
+    new FakeAgent(
+      async (turn) => {
+        if (turn.meta.stage === "implement") {
+          asked.resolve();
+          await go.promise;
+        }
+        return script(turn);
+      },
+      { sessions: ctx.sessions },
+    );
+  return { factory, release: go.resolve, asked: asked.promise };
+}
+
+/** `ofs start` in this process: what it printed so far, and its end. */
+export class Started {
+  out = "";
+  err = "";
+  readonly done: Promise<number>;
+
+  constructor(
+    args: string[],
+    home: string,
+    options: {
+      env?: NodeJS.ProcessEnv;
+      driverFactory?: NonNullable<CliOptions["runtime"]>["driverFactory"];
+    } = {},
+  ) {
+    this.done = runCli(
+      ["start", ...args],
+      {
+        stdout: (t) => void (this.out += t),
+        stderr: (t) => void (this.err += t),
+      },
+      {
+        env: personEnv({ ...options.env, OFS_HOME: home }),
+        interactive: true,
+        runtime: {
+          pollMs: 20,
+          ...(options.driverFactory && {
+            driverFactory: options.driverFactory,
+          }),
+        },
+      },
+    );
+  }
+
+  /** Resolves once it printed something that matches; fails when it ended without. */
+  async said(pattern: RegExp): Promise<RegExpExecArray> {
+    let ended = false;
+    void this.done.then(() => {
+      ended = true;
+    });
+    for (;;) {
+      const found = pattern.exec(this.out);
+      if (found) return found;
+      if (ended)
+        throw new Error(
+          `ended without ${String(pattern)}:\n${this.out}${this.err}`,
+        );
+      await new Promise((r) => setTimeout(r, 10));
+    }
+  }
+
+  async port(): Promise<number> {
+    const [, port] = await this.said(/control room: http:\/\/[^\s/]+:(\d+)\//);
+    return Number(port);
+  }
+}
+
+const running: Started[] = [];
+afterEach(async () => {
+  for (const started of running.splice(0)) {
+    process.emit("SIGTERM", "SIGTERM");
+    await started.done;
+  }
+});
+
+export function start(
+  args: string[],
+  home: string,
+  options: ConstructorParameters<typeof Started>[2] = {},
+): Started {
+  const started = new Started(args, home, options);
+  running.push(started);
+  return started;
+}
+
+/** The test has ended this command itself (`ofs stop`): nothing is left to interrupt. */
+export function forget(started: Started): void {
+  running.splice(running.indexOf(started), 1);
+}
+
+/** Ends a started command as Ctrl-C does, and returns its exit code. */
+export async function interrupt(started: Started): Promise<number> {
+  forget(started);
+  process.emit("SIGTERM", "SIGTERM");
+  return started.done;
+}
+
+/** Whether anything accepts a connection on the port. */
+export function listening(port: number): Promise<boolean> {
+  return http(port, "/api/overview").then(
+    () => true,
+    () => false,
+  );
+}
+
+/** A home with one factory and one queued task. */
+export async function queued(): Promise<{ home: string; task: string }> {
+  const home = temp("home");
+  const dir = writeFactory(temp("factory"), {
+    name: "serve-factory",
+    repositories: [],
+  });
+  await registerFactory(dir, { env: personEnv({ OFS_HOME: home }) });
+  const run = await cli(
+    ["run", "served work", "--detach", "--factory", "serve-factory"],
+    { home },
+  );
+  expect(run.code, run.err).toBe(0);
+  return { home, task: taskIdFrom(run.out) };
+}

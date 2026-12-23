@@ -206,8 +206,8 @@ process.on("SIGUSR2", () => {
     out += text;
   });
   try {
-    const wanted = args.includes("ui") ? /http:\S+/ : /runner started/;
-    while (!wanted.test(out)) await sleep(20);
+    const ready = args.includes("ui") ? /http:\S+/ : /runner started/;
+    while (!ready.test(out)) await sleep(20);
     const url = /http:\S+/.exec(out)?.[0];
     const done = await during?.(url);
     const began = Date.now();
