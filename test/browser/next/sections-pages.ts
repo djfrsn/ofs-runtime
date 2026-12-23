@@ -27,17 +27,18 @@ export const PAGE_SECTIONS: DrawnSection[] = [
       "Unavailable",
     ],
   },
-  // What a person types there is `new-task.test.ts`'s.
-  {
-    id: "new-task",
-    surfaces: ["window"],
-    states: [
-      "Nothing written",
-      "Several repositories",
-      "No repository",
-      "Long names",
-      "Loading",
-      "Unavailable",
-    ],
-  },
 ];
+
+/** What a person types there is `new-task.test.ts`'s. Its place is after Self-improvement. */
+export const NEW_TASK_SECTION: DrawnSection = {
+  id: "new-task",
+  surfaces: ["window"],
+  states: [
+    "Nothing written",
+    "Several repositories",
+    "No repository",
+    "Long names",
+    "Loading",
+    "Unavailable",
+  ],
+};

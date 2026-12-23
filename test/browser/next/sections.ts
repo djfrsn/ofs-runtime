@@ -3,7 +3,7 @@
  * Written out here and not read from the app, so a state that is lost there is missed here.
  */
 import { withImprovement } from "./sections-improvement.js";
-import { PAGE_SECTIONS } from "./sections-pages.js";
+import { NEW_TASK_SECTION, PAGE_SECTIONS } from "./sections-pages.js";
 import { TASKS_SECTIONS } from "./sections-tasks.js";
 export interface DrawnSection {
   id: string;
@@ -492,4 +492,4 @@ export const SECTIONS: DrawnSection[] = withImprovement([
     ],
   },
   ...PAGE_SECTIONS,
-]).concat(TASKS_SECTIONS);
+]).concat(NEW_TASK_SECTION, TASKS_SECTIONS);
