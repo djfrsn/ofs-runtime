@@ -39,7 +39,7 @@ describe("uninstall while the plugin's folder is in use", () => {
         },
       }),
     ).rejects.toThrow(
-      "cannot remove example.one: its folder is in use (EPERM), most likely because the plugin is still running for a delivery; it is disabled everywhere now",
+      "cannot remove example.one: its folder is in use (EPERM), most likely because the plugin is still running for a delivery or a job; it is disabled everywhere now",
     );
     // Still installed, and the same command again removes it once the folder is free.
     expect((await cli(["plugin", "list"], { home })).out).toContain(

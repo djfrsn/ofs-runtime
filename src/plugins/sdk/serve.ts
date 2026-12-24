@@ -10,6 +10,7 @@ import {
   type DeliveryAnswer,
   type EventType,
   type FactoryIdentity,
+  type JobAnswer,
   type JobDeclaration,
   type PluginRecord,
   type ViewDeclaration,
@@ -21,9 +22,13 @@ type Handled = void | PluginRecord | readonly PluginRecord[];
 /** Called once for each delivered event of its type, in the order of the factory's log. */
 type EventHandler = (event: PublishedEvent) => Handled | Promise<Handled>;
 
-interface PluginJob extends JobDeclaration {
-  /** Not called yet: the host does not run jobs. */
-  readonly run: () => void | Promise<void>;
+export interface PluginJob extends JobDeclaration {
+  /**
+   * Called when the job is due (docs/plugins.md, "Jobs"), with the checkpoint it last returned, or
+   * `null` before that. A run whose answer was not kept is repeated from the same checkpoint, so it
+   * gives its records the same ids again.
+   */
+  readonly run: (checkpoint: Json) => JobAnswer | Promise<JobAnswer>;
 }
 
 /** What `activate` gets. */
@@ -104,6 +109,11 @@ class Activation implements PluginContext {
     return records;
   }
 
+  /** Runs a job; undefined when none of this id is registered. */
+  async runJob(id: Json, checkpoint: Json): Promise<JobAnswer | undefined> {
+    return this.jobList.find((job) => job.id === id)?.run(checkpoint);
+  }
+
   /** The parameters of `register`: the declarations, without their functions. */
   declarations(): Declarations {
     return {
@@ -116,7 +126,7 @@ class Activation implements PluginContext {
 
 /** A message to the host, without the field every one has. */
 type Message =
-  | { id: Json; result: Json | DeliveryAnswer }
+  | { id: Json; result: Json | DeliveryAnswer | JobAnswer }
   | { id: Json; error: { code: number; message: string } }
   | { id: string; method: string; params: Declarations };
 
@@ -161,12 +171,24 @@ export function serve(definition: PluginDefinition, wires: Wires): void {
     send({ id, result: { records: await activation.deliver(events) } });
   };
 
+  const runJob = async (id: Json, given: Json | undefined) => {
+    const { job = null, checkpoint = null } = isObject(given) ? given : {};
+    const result = await activation?.runJob(job, checkpoint);
+    if (result !== undefined) {
+      send({ id, result });
+      return;
+    }
+    const message = `no job ${JSON.stringify(job)} is registered that returned { records, checkpoint }`;
+    send({ id, error: { code: -32602, message } });
+  };
+
   const take = async (line: string) => {
     const message: unknown = JSON.parse(line);
     if (!isObject(message)) return;
     const { id = null, method, error } = message;
     if (method === "initialize") await initialize(id, message["params"]);
     else if (method === "events.deliver") await deliver(id, message["params"]);
+    else if (method === "jobs.run") await runJob(id, message["params"]);
     else if (method === "shutdown")
       send({ id, result: null }, () => wires.exit(0));
     else if (isString(method))
