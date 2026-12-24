@@ -9,9 +9,11 @@ import type { OfsEvent } from "../../src/exec/events.js";
 import { Executor } from "../../src/exec/executor.js";
 import { FakeAgent, reply } from "../../src/exec/fake-agent.js";
 import { answerGate, type GateAnswerInput } from "../../src/exec/gates.js";
+import { BlueprintIndex } from "../../src/exec/graph.js";
 import { retryTask } from "../../src/exec/interventions.js";
 import { Store } from "../../src/exec/store.js";
 import { verifyTaskState } from "../../src/exec/verify.js";
+import { inLoopOf } from "../../src/exec/visit-limit.js";
 import {
   makeFactory,
   useTempHome,
@@ -325,5 +327,160 @@ describe("one `again` is one more round", () => {
     // Sent back by the ship gate, implement is past its limit: a person is asked again.
     expect(entered(store.events(taskId)).at(-1)).toBe("ship#1");
     expect(outcome.openGates.map((g) => g.gate)).toEqual(["visit-limit"]);
+  });
+});
+
+/**
+ * implement -> review -> land -> ship, as a factory that lands its own change has them: `ship`
+ * sends the work back or lands it again, by a gate that need not open. `land` has a limit of its
+ * own, and `landGate` says whether it asks a person there.
+ */
+const landingStages = (landGate: boolean) =>
+  ({
+    implement: {
+      worker: "builder",
+      x: { maxVisits: 1, atVisitLimit: { gate: true, accept: "land" } },
+      to: "review",
+    },
+    review: {
+      worker: "critic",
+      x: { maxVisits: 1 },
+      to: [
+        onVerdict("implement", "changes"),
+        { to: "land", when: "It is approved." },
+      ],
+    },
+    land: {
+      worker: "builder",
+      x: {
+        maxVisits: 1,
+        atVisitLimit: landGate ? { gate: true, accept: "end" } : null,
+      },
+      to: "ship",
+    },
+    ship: {
+      worker: "foreman",
+      gates: {
+        ship: {
+          prompt: "Ship it?",
+          outputs: "'ship' or 'rework'.",
+          x: { answers: ["ship", "rework"], openIf: { run: "exit 0" } },
+        },
+      },
+      to: [
+        {
+          to: "implement",
+          when: "Answered rework.",
+          x: { when: { gate: "ship", equals: "rework" } },
+        },
+        { to: "land", when: "Answered ship, or the gate did not open." },
+      ],
+    },
+  }) satisfies Record<string, StageSpec>;
+
+describe("the round is over when the task leaves the loop", () => {
+  const rounds = [{ gate: "ship", choice: "rework" }, AGAIN];
+  const before = [
+    "implement#1",
+    "review#1",
+    "land#1",
+    "ship#1",
+    // The round: the review is past its limit too, and is in the loop.
+    "implement#2",
+    "review#2",
+  ];
+
+  it("a later stage at its limit asks a person, as if no `again` had been given", async () => {
+    const { store, taskId, outcome } = await run(
+      landingStages(true),
+      ["approved"],
+      rounds,
+    );
+    expect(entered(store.events(taskId))).toEqual(before);
+    const [gate] = outcome.openGates;
+    expect([gate?.gate, gate?.stage]).toEqual(["visit-limit", "review"]);
+    expect(gate?.prompt).toContain("Stage land has reached its visit limit");
+  });
+
+  it("or fails the task when it declares no gate", async () => {
+    const { store, taskId, outcome } = await run(
+      landingStages(false),
+      ["approved"],
+      rounds,
+    );
+    expect(entered(store.events(taskId))).toEqual(before);
+    expect(outcome.failureReason).toBe(
+      "stage land would be entered a 2nd time (maxVisits 1)",
+    );
+  });
+});
+
+describe("which stages are in the loop of a stage", () => {
+  const ask = { prompt: "Go on?", outputs: "'yes' or 'no'." };
+  const graph = (stages: Record<string, StageSpec>): BlueprintIndex =>
+    BlueprintIndex.of(
+      makeFactory({
+        name: "loops",
+        root: ctx.home,
+        workers: { foreman: { role: "foreman" }, builder: {}, critic: {} },
+        blueprint: { worker: "foreman", start: "implement", stages },
+      }),
+    );
+
+  it("follows the edges, and a gate that has to be answered ends a way", () => {
+    const landing = graph(landingStages(true));
+    expect(inLoopOf(landing, "implement", "review")).toBe(true);
+    expect(inLoopOf(landing, "implement", "land")).toBe(false);
+    expect(inLoopOf(landing, "implement", "ship")).toBe(false);
+    // From `land`, `ship` leads back when its gate does not open.
+    expect(inLoopOf(landing, "land", "ship")).toBe(true);
+  });
+
+  it.each([
+    { name: "one that always opens", gate: ask, stays: false },
+    {
+      name: "one a worker may open",
+      gate: { ...ask, when: "Unsure." },
+      stays: true,
+    },
+    {
+      name: "one a command may open",
+      gate: { ...ask, x: { openIf: { run: "exit 1" } } },
+      stays: true,
+    },
+  ])("a gate on the stage itself: $name", ({ gate, stays }) => {
+    const index = graph({
+      implement: { worker: "builder", to: "review" },
+      review: { worker: "critic", gates: { ask: gate }, to: "implement" },
+    });
+    expect(inLoopOf(index, "implement", "review")).toBe(stays);
+  });
+
+  it("holds the stages nested in it, and follows the end of a nested scope", () => {
+    const index = graph({
+      implement: {
+        worker: "builder",
+        scope: {
+          start: "write",
+          stages: { write: { worker: "builder", to: "end" } },
+        },
+        to: "judge",
+      },
+      judge: {
+        worker: "foreman",
+        scope: {
+          start: "review",
+          stages: { review: { worker: "critic", to: "end" } },
+        },
+        to: [
+          { to: "implement", when: "Again." },
+          { to: "ship", when: "Done." },
+        ],
+      },
+      ship: { worker: "foreman", to: "end" },
+    });
+    for (const name of ["write", "judge", "review"])
+      expect(inLoopOf(index, "implement", name), name).toBe(true);
+    expect(inLoopOf(index, "implement", "ship")).toBe(false);
   });
 });

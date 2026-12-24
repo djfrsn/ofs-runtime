@@ -382,6 +382,9 @@
         "of": {
           "$ref": "#/$defs/nonEmptyString",
           "description": "The stage whose outputs, or whose gate, is read, a stage of the same scope (default: the stage the edge leaves)."
+        },
+        "workUnchanged": {
+          "description": "`true` beside an output, without `of`: the condition holds only when the task's branch is also at the commit it was at when the stage was last left with the same value. Checked by code (x-ofs/when-work-unchanged)."
         }
       }
     },

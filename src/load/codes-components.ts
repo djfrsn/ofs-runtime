@@ -173,7 +173,7 @@ export const COMPONENT_CODES = {
     by: "code",
     severity: "error",
     summary:
-      "A key under an edge's `x-ofs.when` other than `output`, `gate`, `of`, `equals` and `in`.",
+      "A key under an edge's `x-ofs.when` other than `output`, `gate`, `of`, `equals`, `in` and `workUnchanged`.",
   },
   "x-ofs/when-gate-or-output": {
     section: "x-ofs",

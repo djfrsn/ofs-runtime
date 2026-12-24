@@ -45,7 +45,7 @@ function declaredAnswers(gate: Gate): string[] | undefined {
 }
 
 /** The values one condition compares against, as written. */
-function comparedValues(when: JsonObject): Json[] {
+export function comparedValues(when: JsonObject): Json[] {
   const list = when["in"];
   if (Array.isArray(list)) return list;
   const equals = when["equals"];

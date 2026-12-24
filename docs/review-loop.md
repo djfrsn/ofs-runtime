@@ -187,6 +187,46 @@ end }`: a plan sent back again and again asks a person too. `deliver` and `fix` 
 person could sensibly accept in their place, so the twelfth round is where the task does fail — after
 a person has said `again` nine times.
 
+## A factory's own review that cannot end
+
+The loop above waits for people. In the other one, where an agent of the factory reviews
+([review.md](review.md)), the two sides can be at odds for good: the review asks for something the
+implementer cannot give, nothing changes, and it asks again. A blueprint sends that to a person with
+a condition on the verdict and on the work, before the edge that goes back to `implement`:
+
+```yaml
+to:
+  - stage: stuck
+    when: The review requested changes again and the work has not changed since it last did.
+    x-ofs:
+      when: { output: verdict, equals: changes_requested, workUnchanged: true }
+  - stage: implement
+    when: The review requested changes.
+    x-ofs:
+      when: { output: verdict, equals: changes_requested }
+  - stage: deliver
+    when: The review approved the change.
+    x-ofs:
+      when: { output: verdict, equals: approved }
+```
+
+`stuck` is a stage with a gate, and its answers are edges like any other:
+
+| Answer | What the task does |
+| --- | --- |
+| `again` | goes back to `implement`; a text given with the answer (`--text`) is in the implementer's next prompt |
+| `accept` | goes on to `deliver` with the work as it is |
+| `stop` | ends at `end`: `completed`, with nothing delivered; the work stays on the task's branch |
+
+The condition holds from the second request on the same commit, and not after one round without a
+change: the implementer may have been right to change nothing, and the review may then approve. It
+is a route this blueprint takes: a factory without the edge goes round as before, up to the visit
+limit. [`examples/deliver-factory`](../examples/deliver-factory/factory.yaml) has the whole route,
+and [execution.md](execution.md#when-the-work-has-not-changed) says what is compared.
+
+`wait_for_review` above needs no such edge: it counts a request for changes only on the delivered
+commit, and a person answers for every plan.
+
 ## What a person sets up
 
 What a delivery needs ([delivery.md](delivery.md#what-a-person-sets-up)): `gh` on the `PATH` of the
