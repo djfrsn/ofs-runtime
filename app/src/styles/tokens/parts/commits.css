@@ -1,0 +1,15 @@
+/* Layer 3, for one part: what `kit/commits.css` alone uses. */
+:root {
+  /*
+   * What a task changed, in the place of its timeline: a card with its head and, in it, a row for
+   * each commit or each file. Under a commit that is open, its files stand in by the mark and its gap.
+   */
+  --ofs-pad-commits-head: 12px 16px;
+  --ofs-pad-commits-body: 8px 16px 12px;
+  --ofs-pad-commits-row: 8px 12px;
+  --ofs-pad-commits-paths: 0 12px 8px 34px;
+  --ofs-pad-commits-said: 8px 12px 0;
+  --ofs-size-commits-path-gap: 4px;
+  /* Under a commit's id on a phone, by the mark and its gap. */
+  --ofs-size-commits-under: 22px;
+}

@@ -84,7 +84,6 @@ import { EndPills } from "./state.tsx";
 import { LooksFinishedFirst, NearMatchRow } from "./looks-finished.tsx";
 import { SettledRow, StepIn } from "./stepped-in.tsx";
 import { useViews } from "./views.tsx";
-import { DocumentView } from "./documents.tsx";
 import { VisitPage, useVisitCrumb } from "./visit.tsx";
 import { durationText, knownAs, nameOf } from "./words.ts";
 
@@ -330,7 +329,7 @@ function Whole(props: {
           act={<HeadCancel task={task} />}
         />
         <SummarySlot views={views} />
-        {shown.document === undefined ? (
+        {shown.inPlace === undefined ? (
           <Tabs
             label="Views of the task"
             value={shown.value}
@@ -372,14 +371,14 @@ function Whole(props: {
             ]}
           />
         ) : (
-          <DocumentView task={task} name={shown.document} now={now} />
+          shown.inPlace
         )}
         <Reply
           task={task}
           messages={messages}
           toTimeline={() => {
             // Drawn at once, so that what is looked for in it is there.
-            if (shown.value !== "Timeline" || shown.document !== undefined)
+            if (shown.value !== "Timeline" || shown.inPlace !== undefined)
               flushSync(() => shown.onChange("Timeline"));
           }}
         />

@@ -33,6 +33,19 @@ const Check = z.object({
   url: text,
 });
 
+/** What the pull request changes against its target; an answer that says it otherwise says nothing. */
+const Changes = z
+  .object({
+    files: z.number(),
+    added: z.number(),
+    removed: z.number(),
+    list: z.array(
+      z.object({ path: z.string(), added: z.number(), removed: z.number() }),
+    ),
+  })
+  .optional()
+  .catch(undefined);
+
 const Reading = z.object({
   readAt: z.string(),
   title: z.string(),
@@ -43,6 +56,7 @@ const Reading = z.object({
   pushed: text,
   checks: z.array(Check),
   unread: z.number(),
+  changes: Changes,
 });
 
 const Pull = z.object({
@@ -61,6 +75,7 @@ const Pulls = z.object({
 
 export type CheckData = z.infer<typeof Check>;
 export type ReadingData = z.infer<typeof Reading>;
+export type ChangesData = NonNullable<z.infer<typeof Changes>>;
 type PullData = z.infer<typeof Pull>;
 
 /** Until the control room's own server is asked again after it did not answer. */

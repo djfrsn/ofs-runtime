@@ -451,8 +451,10 @@ What it does **not** protect against:
 ### The one read of the forge
 
 `GET /api/task/<id>/pull-requests` answers how the task's pull requests stand on their forge: title,
-description, state, the commit, and each check of it (check runs and outside statuses) with its
-state, its times, its address and whether the target's rules require it. It is the one read a page
+description, state, the commit, each check of it (check runs and outside statuses) with its
+state, its times, its address and whether the target's rules require it, and what it changes
+against its target: how many files, the lines put in and taken away, and at most 100 of the files
+with their lines. It is the one read a page
 makes of something outside this machine without being asked to.
 
 - **When.** Only while the page of a task that has a pull request is open and its tab is seen: about

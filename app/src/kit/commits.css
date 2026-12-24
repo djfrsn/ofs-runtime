@@ -1,0 +1,231 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/commits.css";
+
+/* Lines put in and taken away, each in its colour, wherever they are said. */
+.ofs-lines {
+  flex: none;
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  white-space: nowrap;
+}
+
+.ofs-lines > [data-kind="added"] {
+  color: var(--ofs-status-ok-ink);
+}
+
+.ofs-lines > [data-kind="removed"] {
+  color: var(--ofs-status-fail-ink);
+}
+
+.ofs-commits {
+  overflow: hidden;
+  min-width: 0;
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+}
+
+.ofs-commits-head {
+  display: flex;
+  align-items: center;
+  padding: var(--ofs-pad-commits-head);
+  border-block-end: var(--ofs-border-width) solid var(--ofs-line-quiet);
+  color: var(--ofs-ink-900);
+  gap: var(--ofs-space-2);
+}
+
+.ofs-commits-head > h2 {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font: var(--ofs-text-lead);
+  font-weight: var(--ofs-text-card-title-weight);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-commits-head > span {
+  min-width: 0;
+  margin-inline-start: auto;
+  overflow-wrap: anywhere;
+  text-align: end;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-commits-body {
+  padding: var(--ofs-pad-commits-body);
+}
+
+.ofs-commits-body > ul,
+.ofs-commits-paths {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Said under the rows: what they are from, and what they do not say. */
+.ofs-commits-body > p {
+  margin: 0;
+  padding: var(--ofs-pad-commits-said);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+}
+
+.ofs-commits-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  padding: var(--ofs-pad-commits-row);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-note);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-space-2);
+  line-height: var(--ofs-line-single);
+}
+
+/* A line between two rows, none over the first. */
+.ofs-commits-body > ul > li + li {
+  border-block-start: var(--ofs-border-width) solid var(--ofs-line-quiet);
+}
+
+.ofs-commits-row[data-rest],
+.ofs-commits-paths > [data-rest] {
+  color: var(--ofs-ink-quiet);
+}
+
+/* The mark that opens a row, and with a commit its id beside it. */
+.ofs-commits-turn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-xs);
+  background: none;
+  color: var(--ofs-ink-800);
+  cursor: pointer;
+  font: var(--ofs-text-mono-note);
+  gap: var(--ofs-space-2);
+  line-height: var(--ofs-line-single);
+  /* As large as a hand needs, and for the row it stands in no higher than its line. */
+  min-width: var(--ofs-size-hit);
+  min-height: var(--ofs-size-hit);
+  margin-block: calc(-1 * var(--ofs-space-2));
+}
+
+/* The mark alone: as wide as a hand needs around it, and drawn where the design has it. */
+.ofs-commits-mark {
+  justify-content: center;
+  margin-inline: calc((var(--ofs-size-icon-small) - var(--ofs-size-hit)) / 2);
+}
+
+.ofs-commits-turn > code {
+  font: inherit;
+}
+
+.ofs-commits-turn > .kit-icon {
+  width: var(--ofs-size-icon-small);
+  height: var(--ofs-size-icon-small);
+  flex: none;
+  color: var(--ofs-ink-chevron);
+}
+
+.ofs-commits-turn:is(:hover, [data-force="hover"] *) > .kit-icon {
+  color: var(--ofs-ink-900);
+}
+
+.ofs-commits-turn:focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
+}
+
+/* It cannot be worked yet. */
+.ofs-commits-turn[aria-disabled="true"] {
+  cursor: default;
+}
+
+.ofs-commits-turn[aria-disabled="true"]:is(:hover, [data-force="hover"] *)
+  > .kit-icon {
+  color: var(--ofs-ink-chevron);
+}
+
+.ofs-commits-path {
+  overflow: hidden;
+  min-width: 0;
+  flex: 1;
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-mono-note);
+  line-height: var(--ofs-line-single);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Where it was made: a link, which is never cut, so a long name goes over more lines. */
+.ofs-commits-made {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.ofs-commits-facts {
+  min-width: 0;
+  margin-inline-start: auto;
+  color: var(--ofs-ink-quiet);
+  overflow-wrap: anywhere;
+  text-align: end;
+}
+
+/* The files of a commit that is open, each on its line. */
+.ofs-commits-paths {
+  display: grid;
+  padding: var(--ofs-pad-commits-paths);
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-mono-note);
+  gap: var(--ofs-size-commits-path-gap);
+  overflow-wrap: anywhere;
+}
+
+.ofs-commits-paths > [data-rest] {
+  font: var(--ofs-text-note);
+}
+
+.ofs-commits-outside {
+  flex: none;
+}
+
+/*
+ * On a phone a commit is two lines: its id and what is said of it, and under them where it was
+ * made and the way to its forge, standing in as far as the id does.
+ */
+@container style(--ofs-phone: 1) {
+  .ofs-commits-commit > .ofs-commits-row {
+    display: grid;
+    grid-template-areas: "turn facts facts" "made made outside";
+    grid-template-columns: auto 1fr auto;
+  }
+
+  .ofs-commits-commit .ofs-commits-turn {
+    grid-area: turn;
+  }
+
+  .ofs-commits-facts {
+    grid-area: facts;
+  }
+
+  .ofs-commits-made {
+    grid-area: made;
+    padding-inline-start: var(--ofs-size-commits-under);
+  }
+
+  .ofs-commits-outside {
+    grid-area: outside;
+    justify-self: end;
+  }
+
+  .ofs-commits-path {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}

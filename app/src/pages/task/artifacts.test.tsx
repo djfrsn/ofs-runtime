@@ -1,4 +1,7 @@
-/** The tab Artifacts beside a task: its documents and its pull request, each group under its name. */
+/**
+ * The tab Artifacts beside a task: its documents and its pull request, each group under its name,
+ * and at its foot the ways to its commits and to the files it changed.
+ */
 import {
   act,
   cleanup,
@@ -69,6 +72,144 @@ test("a task with a pull request alone has that group alone", async () => {
   fireEvent.click(await open("delivered"));
   await pass();
   expect(heads()).toEqual(["Pull request1"]);
+});
+
+const ways = () =>
+  within(screen.getByRole("group", { name: "What the task changed" }))
+    .getAllByRole("link")
+    .map((one) => `${one.textContent} ${one.getAttribute("href")}`);
+
+test("the ways to the commits and to the files stand at the foot, with the forge's count of files and lines", async () => {
+  await open("changes-commits");
+  expect(ways()).toEqual([
+    "Commits2 /storefront-00000001/tasks/t-pull1?view=commits",
+    "Files changed5+142 lines put in −18 lines taken away /storefront-00000001/tasks/t-pull1?view=files",
+  ]);
+  // Only the screenshots are still to come.
+  expect(panel().textContent).toContain("Not built yet: the screenshots.");
+  expect(panel().textContent).not.toContain("changed files.");
+});
+
+test("the commits stand in the place of the timeline: each with its visit, its files and its address", async () => {
+  await open("changes-commits");
+  expect(screen.queryByRole("tab", { name: "Timeline" })).toBeNull();
+  const shown = screen.getByRole("region", { name: "Commits" });
+  expect(within(shown).getByRole("heading").textContent).toBe("Commits");
+  expect(shown.textContent).toContain("2 commits");
+  const rows = within(shown).getAllByRole("listitem");
+  expect(rows.map((one) => one.textContent)).toEqual([
+    "4a1c07b: the files it changedimplement3 files · 33m agoOn the forge(opens in a new tab)",
+    "7c2e9a1: the files it changedimplement2 files · 12m agoOn the forge(opens in a new tab)",
+  ]);
+  const [first] = rows;
+  if (first === undefined) throw new Error("no commit");
+  expect(
+    within(first)
+      .getAllByRole("link")
+      .map((one) => one.getAttribute("href")),
+  ).toEqual([
+    "/storefront-00000001/tasks/t-pull1?stage=1",
+    "https://github.com/example-org/storefront/commit/4a1c07be2a4f5d6e7f8091a2b3c4d5e6f7081920",
+  ]);
+  // Shut at first; opened, it lists the files it changed.
+  const turn = within(first).getByRole("button");
+  expect(turn.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(turn);
+  expect(turn.getAttribute("aria-expanded")).toBe("true");
+  expect(
+    within(first)
+      .getAllByRole("listitem")
+      .map((one) => one.textContent),
+  ).toEqual([
+    "src/search/index.ts",
+    "src/search/swap.ts",
+    "test/search/swap.test.ts",
+  ]);
+  expect(shown.textContent).toContain("Not recorded: what a commit is called.");
+  fireEvent.click(screen.getByRole("button", { name: "Back to task" }));
+  await pass();
+  expect(screen.getByRole("tab", { name: "Timeline" })).toBeTruthy();
+});
+
+test("the files are those of the pull request, each with its lines, and their lines cannot be opened yet", async () => {
+  await open("changes-files");
+  const shown = screen.getByRole("region", { name: "Files changed" });
+  expect(shown.textContent).toContain(
+    "5 files · +142 lines put in −18 lines taken away",
+  );
+  const rows = within(shown).getAllByRole("listitem");
+  expect(rows).toHaveLength(5);
+  expect(rows[0]?.textContent).toBe(
+    "Show the lines of src/search/index.tssrc/search/index.ts+9 lines put in −1 lines taken away",
+  );
+  for (const one of within(shown).getAllByRole("button", { name: /^Show/ }))
+    expect(one.getAttribute("aria-disabled")).toBe("true");
+  expect(shown.textContent).toContain(
+    "As the pull request has them on its forge, against its target.",
+  );
+  expect(ways()[1]).toMatch(/^Files changed5\+142/);
+  expect(
+    within(panel())
+      .getAllByRole("link", { current: true })
+      .map((one) => one.textContent),
+  ).toEqual(["Files changed5+142 lines put in −18 lines taken away"]);
+});
+
+test("more files than the forge lists are said as so many more", async () => {
+  await open("changes-files-more");
+  const shown = screen.getByRole("region", { name: "Files changed" });
+  expect(shown.textContent).toContain("1,320 files");
+  expect(within(shown).getAllByRole("listitem").at(-1)?.textContent).toBe(
+    "and 1314 more",
+  );
+});
+
+test("without a pull request the files are those the commits name, with no lines, and it says so", async () => {
+  await open("changes-files-log");
+  const shown = screen.getByRole("region", { name: "Files changed" });
+  // Three of the first commit and fifty of the second, which changed more than its event lists.
+  expect(shown.textContent).toContain("53+ files");
+  expect(shown.textContent).not.toMatch(/[+−]\d/);
+  expect(within(shown).getAllByRole("listitem").at(-1)?.textContent).toBe(
+    "and more that the commits do not list",
+  );
+  expect(shown.textContent).toContain("Not recorded: the lines of a change.");
+  expect(shown.textContent).toContain(
+    "A commit that took in the target branch lists that branch's files with its own.",
+  );
+  expect(ways()).toEqual([
+    "Commits2 /storefront-00000001/tasks/t-chg1?view=commits",
+    "Files changed53+ /storefront-00000001/tasks/t-chg1?view=files",
+  ]);
+});
+
+test("a commit that is on no forge has no address, and one of a later visit names it", async () => {
+  await open("changes-commits-log");
+  const shown = screen.getByRole("region", { name: "Commits" });
+  expect(
+    within(shown).queryByRole("link", { name: /On the forge/ }),
+  ).toBeNull();
+  const rows = within(shown).getAllByRole("listitem");
+  expect(rows[1]?.textContent).toBe(
+    "9be27d1: the files it changedimplement · visit 263 files · 14m ago",
+  );
+  const turn = within(rows[1] ?? shown).getByRole("button");
+  fireEvent.click(turn);
+  expect(
+    within(rows[1] ?? shown)
+      .getAllByRole("listitem")
+      .at(-1)?.textContent,
+  ).toBe("and 13 more");
+});
+
+test("a task that has committed nothing has no way to its commits, and its view says so", async () => {
+  await open("changes-none");
+  expect(
+    screen.queryByRole("group", { name: "What the task changed" }),
+  ).toBeNull();
+  expect(screen.getByRole("region", { name: "Commits" }).textContent).toContain(
+    "This task has no commit.",
+  );
 });
 
 test("the tab is on for a task with nothing yet, and says what will stand there", async () => {

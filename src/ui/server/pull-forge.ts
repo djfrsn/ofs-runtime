@@ -14,6 +14,7 @@ import {
 import { buildCommandEnv } from "../../exec/command-env.js";
 import { withEnvFile } from "../../exec/home.js";
 import type {
+  PullChangesView,
   PullReadFailure,
   PullReadingView,
   PullState,
@@ -28,10 +29,14 @@ const TIMEOUT_MS = 15_000;
 /** The most checks one answer of the forge holds. */
 const MOST = 100;
 
+/** The most changed files one answer of the forge holds. */
+const MOST_FILES = 100;
+
 const QUERY =
   "query($owner: String!, $name: String!, $number: Int!) { " +
   "repository(owner: $owner, name: $name) { pullRequest(number: $number) { " +
-  "title body state isDraft headRefOid " +
+  "title body state isDraft headRefOid additions deletions changedFiles " +
+  `files(first: ${MOST_FILES}) { nodes { path additions deletions } } ` +
   "baseRef { refUpdateRule { requiredStatusCheckContexts } rules(first: 50) { nodes { " +
   "parameters { ... on RequiredStatusChecksParameters { requiredStatusChecks { context } } } } } } " +
   `commits(last: 1) { nodes { commit { oid statusCheckRollup { state contexts(first: ${MOST}) { ` +
@@ -68,6 +73,23 @@ const pullRequest = z.object({
   state: z.enum(["OPEN", "CLOSED", "MERGED"]),
   isDraft: z.boolean(),
   headRefOid: z.string(),
+  // An answer without them (another forge's, an older one's) says nothing of the change.
+  additions: z.number().optional(),
+  deletions: z.number().optional(),
+  changedFiles: z.number().optional(),
+  files: z
+    .object({
+      nodes: z.array(
+        z
+          .object({
+            path: z.string(),
+            additions: z.number(),
+            deletions: z.number(),
+          })
+          .nullable(),
+      ),
+    })
+    .nullish(),
   baseRef: baseRef.nullish(),
   commits: z.object({
     nodes: z
@@ -167,6 +189,43 @@ function requiredOf(pull: PullRequest): Set<string> {
 /** What the forge calls a list of checks that has not ended. */
 const GOING = new Set(["EXPECTED", "PENDING"]);
 
+/** What the pull request changes, as a part of its reading; no part where the forge did not count it. */
+interface Changed {
+  changes?: PullChangesView;
+}
+
+function changedOf(
+  pull: PullRequest,
+  clean: (text: string) => string,
+): Changed {
+  const { additions, deletions, changedFiles } = pull;
+  if (
+    additions === undefined ||
+    deletions === undefined ||
+    changedFiles === undefined
+  )
+    return {};
+  const list = (pull.files?.nodes ?? []).flatMap((file) =>
+    file === null
+      ? []
+      : [
+          {
+            path: clean(file.path),
+            added: file.additions,
+            removed: file.deletions,
+          },
+        ],
+  );
+  return {
+    changes: {
+      files: changedFiles,
+      added: additions,
+      removed: deletions,
+      list,
+    },
+  };
+}
+
 function readingOf(
   pull: PullRequest,
   readAt: string,
@@ -189,6 +248,7 @@ function readingOf(
       return check;
     });
   return {
+    ...changedOf(pull, clean),
     readAt,
     title: clean(pull.title),
     body: clean(pull.body),
@@ -202,12 +262,23 @@ function readingOf(
   };
 }
 
+/** The parts of the answer that say what the pull request changes. */
+const OF_CHANGE = ["files", "additions", "deletions", "changedFiles"];
+
+type ForgeError = NonNullable<z.output<typeof answer>["errors"]>[number];
+
+const ofChange = ({ path = [] }: ForgeError) =>
+  OF_CHANGE.some((part) => path.includes(part));
+
 /**
  * An error beside the data leaves a hole in it. One about the target's rules only leaves unsaid
- * what is required; any other may hide a check, and then nothing is said of the checks at all.
+ * what is required, and one about the change only what it changes (a forge may keep a large diff
+ * back); any other may hide a check, and then nothing is said of the checks at all.
  */
 const holed = (answered: z.output<typeof answer>) =>
-  (answered.errors ?? []).some(({ path = [] }) => !path.includes("baseRef"));
+  (answered.errors ?? []).some(
+    (error) => !error.path?.includes("baseRef") && !ofChange(error),
+  );
 
 function parsed(stdout: string): z.output<typeof answer> | undefined {
   try {
@@ -280,5 +351,8 @@ export async function readForge(
   // What people wrote is prose: this machine's folders and credentials are taken out of it, and
   // what merely looks like a path is left, since a description names routes and files.
   const clean = cleaner(ctx.home.home, config, ctx.home.env, { prose: true });
-  return readingOf(pull, readAt, clean);
+  const reading = readingOf(pull, readAt, clean);
+  // A change the forge kept a part of back is not said in part.
+  if (answered.errors?.some(ofChange)) delete reading.changes;
+  return reading;
 }

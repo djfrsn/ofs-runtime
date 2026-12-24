@@ -23,6 +23,7 @@ import { FactNote } from "../../kit/record.tsx";
 import { Markdown } from "../../markdown.tsx";
 import { useClock } from "../../shell/clock.ts";
 import { useServices } from "../../shell/services.ts";
+import { ChangeWays, useCommits } from "./changes.tsx";
 import { courseQuery } from "./depth-reads.ts";
 import {
   type CheckData,
@@ -322,12 +323,17 @@ export function Artifacts(props: { readonly task: TaskData }) {
   const [place] = useTaskPlace(task.factory.id, task.id);
   const documents = task.documents ?? [];
   const leftOut = task.documentsLeftOut ?? [];
-  if (task.delivery === undefined && documents.length + leftOut.length === 0)
+  const commits = useCommits(task) ?? [];
+  const listed = documents.length + leftOut.length + commits.length;
+  if (task.delivery === undefined && listed === 0)
     return (
       <ArtifactList note="Nothing yet. The pull request and any documents a stage saves show up here." />
     );
   return (
-    <ArtifactList note="Not built yet: the screenshots, the commits and the changed files.">
+    <ArtifactList
+      note="Not built yet: the screenshots."
+      foot={commits.length > 0 && <ChangeWays task={task} commits={commits} />}
+    >
       {task.delivery !== undefined && (
         <>
           <ArtifactsHead text="Pull request" count={1} />

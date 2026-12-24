@@ -35,6 +35,22 @@ export interface PullCheckView {
 
 export type PullState = "draft" | "open" | "merged" | "closed";
 
+/** One file a pull request changes, with the lines the forge counts as added and removed. */
+interface PullFileView {
+  path: string;
+  added: number;
+  removed: number;
+}
+
+/** What a pull request changes against its target, as the forge counts it. */
+export interface PullChangesView {
+  files: number;
+  added: number;
+  removed: number;
+  /** The files, in the forge's order: at most 100, so fewer than `files` for a larger change. */
+  list: PullFileView[];
+}
+
 export interface PullReadingView {
   /** When the forge was asked, by the server's clock. */
   readAt: string;
@@ -56,6 +72,8 @@ export interface PullReadingView {
   checks: PullCheckView[];
   /** How many more the commit has than one answer of the forge holds; they were not read. */
   unread: number;
+  /** The files it changes and their lines; absent when the forge did not say. */
+  changes?: PullChangesView;
 }
 
 /** Why the forge could not be read. The words are the page's. */

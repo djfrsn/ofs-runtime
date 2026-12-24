@@ -14,6 +14,7 @@ import {
   pulled,
   PULL_URL,
   pushed,
+  refused,
   RUNNING,
   SECOND,
   usePullHome,
@@ -129,6 +130,58 @@ describe("what is read of a pull request", () => {
     const { pulls } = await home.ask();
     expect(pulls.map(({ number }) => number)).toEqual([140, 132]);
     expect(home.gh.calls()).toHaveLength(2);
+  });
+});
+
+describe("what a pull request changes", () => {
+  it("says what it changes: how many files, their lines, and each file the answer holds", async () => {
+    const home = await pullHome([
+      forge({
+        files: [
+          ["src/search/index.ts", 41, 6],
+          ["test/search.test.ts", 28, 0],
+        ],
+        fileCount: 130,
+      }),
+    ]);
+    expect((await home.one()).reading?.changes).toEqual({
+      files: 130,
+      added: 69,
+      removed: 6,
+      list: [
+        { path: "src/search/index.ts", added: 41, removed: 6 },
+        { path: "test/search.test.ts", added: 28, removed: 0 },
+      ],
+    });
+    const [{ args = [] } = {}] = home.gh.calls();
+    expect(args.find((arg) => arg.startsWith("query="))).toContain(
+      "additions deletions changedFiles files(first: 100) { nodes { path additions deletions } }",
+    );
+    expect(home.gh.calls()).toHaveLength(1);
+  });
+
+  it("says the checks and nothing of the change when the forge kept the change back", async () => {
+    const whole = forge({
+      checks: [job("test")],
+      files: [["src/search/index.ts", 41, 6]],
+    });
+    const errors = [{ path: ["repository", "pullRequest", "files"] }];
+    const stdout = JSON.stringify({
+      ...JSON.parse(whole.stdout ?? ""),
+      errors,
+    });
+    // As `gh` ends when the forge answers with an error beside its data.
+    const home = await pullHome([
+      refused("gh: Something went wrong", 1, stdout),
+    ]);
+    const { reading } = await home.one();
+    expect(rows(reading)).toEqual(["test passed"]);
+    expect(reading).not.toHaveProperty("changes");
+  });
+
+  it("says nothing of the change where the forge's answer leaves it out", async () => {
+    const home = await pullHome([forge()]);
+    expect((await home.one()).reading).not.toHaveProperty("changes");
   });
 });
 
