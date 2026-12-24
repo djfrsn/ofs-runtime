@@ -133,35 +133,32 @@ test("a row is named by the task's name, links to the task and says how it was s
     id: "t-gate",
     to: { kind: "inside", path: `/${FACTORY}/tasks/t-gate` },
     text: "checkout-limits",
-    title: "checkout-limits · X-checkout · t-gate",
+    key: "X-checkout",
     mark: "waiting",
     state: "Waiting on you",
     pill: { state: "warn", word: "Waiting on you" },
     place: "scoping",
     start: { text: "Manual", detail: "Started by hand" },
-    cost: { text: "≥ $0.38" },
+    cost: "≥ $0.38",
   });
   expect(rowOf("t-run").start).toEqual({
     text: "issues",
     detail: "Started by the poll trigger issues for 412",
   });
   expect(rowOf("t-run").pill).toBeUndefined();
-  expect(rowOf("t-review").back).toEqual({
-    count: 2,
-    detail: EACH.definitions.rework,
-  });
+  expect(rowOf("t-review").back).toBe(2);
   expect(rowOf("t-run").back).toBeUndefined();
 });
 
 test("a row without a name has the key, then the first line of the request, then the id", () => {
   const names = (other: Partial<TaskData>) =>
     listOf({ ...EACH, tasks: [task(other)] }, FACTORY)[0]?.row;
-  expect(names({ ticket: "X-key" })).toMatchObject({
-    text: "X-key",
-    title: "X-key · t-1",
-  });
-  expect(names({})).toMatchObject({ text: "Made up", title: "Made up · t-1" });
-  expect(names({ title: "" })).toMatchObject({ text: "t-1", title: "t-1" });
+  expect(names({ ticket: "X-key" })).toMatchObject({ text: "X-key" });
+  // The key is said once: as the name, or beside it.
+  expect(names({ ticket: "X-key" })?.key).toBeUndefined();
+  expect(names({ ticket: "X-key", name: "one" })?.key).toBe("X-key");
+  expect(names({})).toMatchObject({ text: "Made up" });
+  expect(names({ title: "" })).toMatchObject({ text: "t-1" });
 });
 
 test("each state has its mark and its words", () => {
@@ -185,7 +182,7 @@ test("each state has its mark and its words", () => {
   expect(rowOf("t-queued")).toMatchObject({
     mark: "queued",
     pill: { word: "Queued" },
-    cost: { text: "—" },
+    cost: "—",
   });
   expect(rowOf("t-queued").place).toBeUndefined();
   expect(rowOf("t-done")).toMatchObject({ mark: "done", state: "Complete" });

@@ -20,18 +20,25 @@ tab, a filter or a letter typed asks for nothing. From top to bottom it has:
   (**Manual**, or the automation whose poll trigger started the task), and at the far end **Sort**:
   **Newest** (when the task was created), **Oldest**, **Last finished**, **Highest cost**.
 - **The list**: a row for each task, a link to the task. It begins with the mark of its state, then the
-  task's name (its ticket key when it has no name, the first line of its request when it has neither;
-  the name, the key and the id are the title of the name). At the end of the row stand, where they
+  task's name (its ticket key when it has no name, the first line of its request when it has neither). At the end of the row stand, where they
   apply: how often it was sent back, its state in words (**Waiting on you**, **Held**, **Waiting to run
   again**, **Queued**, **Failed at** with the stage, **Cancelled**, and **No runner** for a task that
   was running when the runner stopped), its stage, the chip that says how it was started, its cost and
   how long ago it was created. A task that is running or complete has no words: its mark says it. "≥"
   before a cost says that some turns reported none, "~" that the runtime estimated it, and a dash that
   nobody reported one; it is never shown as $0.00.
+- **More of a row, while it is pointed at**: after a third of a second, or at once with the focus of the
+  keyboard, a tooltip over the row says its state in the state's colour and since when; what it waits
+  for, why it failed (in one line) or how it ended; its stage, how often it was sent back and people
+  stepped in, and its cost so far. The whole name is in it where the row cuts it, and the ticket key.
+  There is one for the list, the pointer goes through it, Escape closes it, and a finger does not open
+  it. It says only what `/api/tasks` has: not since when a task is at its stage (the time is that of
+  its state), not which visit of the stage this is (the count is of the whole task), not which gate is
+  open or what it asks, and not since when a task is held.
 - **Finished by hand**: a failed or cancelled task a person or a delegate resolved (`ofs resolve`), and a
   completed one with a merge by hand in its log, has a hand as its mark and the green pill **Finished
   by hand**, with the first seven characters of the commit where one is recorded. It is under
-  **Complete**; how the factory itself ended it, who finished it and the note are the pill's title.
+  **Complete**; how the factory itself ended it, who finished it and the note are in the row's tooltip.
 - **The resolved mark**: a failed or cancelled task whose work the runner found in its target branch
   keeps its mark and its tab, and says **Resolved** in green, with the commit where its stage would
   stand.
@@ -64,7 +71,7 @@ the same command, and whether a runner is alive; it has no bar and nothing besid
 
 At 1332 pixels wide the tabs are 28 high and 2 apart, and the first begins 2 before the title. The bar
 is 32 high, 12 under the tabs, with a search 300 wide. The rows begin 14 under the bar and reach 12
-past the content at each side; a row is 47 high, and they are 2 apart.
+past the content at each side; a row is 48 high, with a line of 1 under it.
 The picture of a factory with no task is 320 wide between its edges, 80 under the tabs.
 
 What the design has there and the control room cannot do yet is drawn where it belongs, switched off,
@@ -99,8 +106,8 @@ These things of the design are not there, or not as the design has them:
 - The order of the design's rows, which follows no one rule. The list is ordered by what **Sort** says.
 - The card over the list that says "1 requires human review". It belongs to the frame, which names a
   gate that opens in a toast.
-- A row with no stage beside its name is 47 high like every other, where the design has it 46: a
-  task that gets a stage then moves no row under it.
+- The triangle of a running task is the blue every other mark of a run has, where the design draws it
+  orange: beside a red cross it read as an error (the owner decided).
 - The numerals of a tab's count are of one width, as the design language asks of a number that
   changes in place, so a count of 1 is 2.8 pixels wider than the design draws it. A count that comes,
   goes or gets another digit moves the tabs after it; while the pointer or the keyboard is at the

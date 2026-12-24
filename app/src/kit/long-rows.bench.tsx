@@ -4,7 +4,7 @@ import { LONG, TASKS, UNBROKEN } from "./samples.ts";
 
 const NOW = "2026-01-15T10:42:00.000Z";
 
-const COST = { text: "$0.71", detail: "As the agents reported it" };
+const COST = "$0.71";
 const MANUAL = { text: "Manual", detail: "Started by hand" };
 
 const ROWS: readonly LongRow[] = [
@@ -12,13 +12,26 @@ const ROWS: readonly LongRow[] = [
     id: "1",
     to: TASKS,
     text: "checkout-limits",
-    title: "checkout-limits · X-checkout · t-1",
+    key: "X-checkout",
+    tip: () => ({
+      state: "Waiting on you",
+      when: "for 12m",
+      why: "For an answer to its open gate",
+      facts: [
+        { name: "Stage", text: "scoping" },
+        {
+          name: "Cost so far",
+          text: "≥ $0.38",
+          detail: "A lower bound: 2 turns reported no cost",
+        },
+      ],
+    }),
     mark: "waiting",
     state: "Waiting on you",
     pill: { state: "warn", word: "Waiting on you", detail: "A gate is open" },
     place: "scoping",
     start: MANUAL,
-    cost: { text: "≥ $0.38", detail: "A lower bound" },
+    cost: "≥ $0.38",
     at: "2026-01-15T10:30:00.000Z",
   },
   {
@@ -37,9 +50,18 @@ const ROWS: readonly LongRow[] = [
     id: "3",
     to: TASKS,
     text: "search-index",
+    tip: () => ({
+      state: "Running",
+      when: "for 18m",
+      facts: [
+        { name: "Stage", text: "implement" },
+        { name: "Sent back", text: "2 times" },
+        { name: "Cost so far", text: "$0.71" },
+      ],
+    }),
     mark: "running",
     state: "Running",
-    back: { count: 2, detail: "Visits of each stage above one" },
+    back: 2,
     place: "implement",
     start: { text: "issues", detail: "Started by the poll trigger issues" },
     cost: COST,
@@ -53,13 +75,19 @@ const ROWS: readonly LongRow[] = [
     state: "Queued",
     pill: { state: "none", word: "Queued", detail: "It waits for a slot" },
     start: MANUAL,
-    cost: { text: "—", detail: "No agent has taken a turn" },
+    cost: "—",
     at: "2026-01-15T10:38:00.000Z",
   },
   {
     id: "5",
     to: TASKS,
     text: "invoice-footer",
+    tip: () => ({
+      state: "Complete",
+      when: "yesterday",
+      why: "The factory finished it",
+      facts: [{ name: "Cost", text: "$0.71" }],
+    }),
     mark: "done",
     state: "Complete",
     cost: COST,
@@ -69,6 +97,12 @@ const ROWS: readonly LongRow[] = [
     id: "6",
     to: TASKS,
     text: "image-resize",
+    tip: () => ({
+      state: "Failed",
+      when: "5d ago",
+      why: "the check unit-tests failed 3 times: 2 tests of the resizer are red",
+      facts: [{ name: "Cost", text: "$0.71" }],
+    }),
     mark: "failed",
     state: "Failed",
     pill: {
@@ -103,16 +137,31 @@ const ROWS: readonly LongRow[] = [
   },
 ];
 
-const listOf = (rows: readonly LongRow[]) => (surface: string) => (
-  <LongRows label={`Tasks on the ${surface}`} rows={rows} now={NOW} />
-);
+const listOf =
+  (rows: readonly LongRow[], open?: string) => (surface: string) => (
+    <LongRows
+      label={`Tasks on the ${surface}`}
+      rows={rows}
+      now={NOW}
+      open={open}
+    />
+  );
+
+/** The row alone, under room for what it says of itself. */
+const pointedAt = (id: string, rows = ROWS) => {
+  const list = listOf(
+    rows.filter((row) => row.id === id),
+    id,
+  );
+  return (surface: string) => <div className="bench-room">{list(surface)}</div>;
+};
 
 const long = ROWS.map((row) => ({
   ...row,
   text: LONG,
   place: UNBROKEN,
   start: { text: UNBROKEN, detail: LONG },
-  cost: { text: "≥ $12,345.67", detail: LONG },
+  cost: "≥ $12,345.67",
 }));
 
 const many = Array.from({ length: 250 }, (_, round) =>
@@ -129,6 +178,11 @@ const LONG_ROWS_STATES: readonly BenchState[] = [
   { name: "Focus", force: "focus", draw: listOf(ROWS.slice(0, 3)) },
   { name: "Pressed", force: "pressed", draw: listOf(ROWS.slice(0, 3)) },
   { name: "Long text", draw: listOf(long) },
+  { name: "Pointed at, waiting", draw: pointedAt("1") },
+  { name: "Pointed at, running", draw: pointedAt("3") },
+  { name: "Pointed at, complete", draw: pointedAt("5") },
+  { name: "Pointed at, failed", draw: pointedAt("6") },
+  { name: "Pointed at, its name cut", draw: pointedAt("1", long) },
   { name: "Two thousand rows", only: "window", draw: listOf(many) },
 ];
 

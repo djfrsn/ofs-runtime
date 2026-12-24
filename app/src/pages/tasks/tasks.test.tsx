@@ -22,11 +22,10 @@ beforeEach(() => {
   vi.useFakeTimers();
   // The test DOM lays nothing out: the page is given a height here, and each row its own.
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(900);
-  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(47);
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(49);
   // It has no style sheet either. The list reads the height of a row it has not drawn from this
   // token: without it every row is no height at all, all of them are in view, and all are drawn.
-  document.documentElement.style.setProperty("--ofs-size-long-row", "47px");
-  document.documentElement.style.setProperty("--ofs-size-long-row-gap", "2px");
+  document.documentElement.style.setProperty("--ofs-size-long-row", "48px");
 });
 
 /** The steps of a case that have not ended yet. */
@@ -144,9 +143,7 @@ test("every task is listed newest first, each a link to its own address", async 
   expect(row.textContent).toBe(
     "checkout-limits, Waiting on you  Waiting on you: A gate of this task is open scoping Manual ≥ $0.38 12m",
   );
-  expect(within(row).getByText("≥ $0.38").title).toBe(
-    "A lower bound: 2 turns reported no cost",
-  );
+  expect(within(row).getByText("≥ $0.38").title).toBe("");
   const resolved = screen.getByRole("link", { name: /coupon-codes/ });
   expect(resolved.textContent).toContain(
     "coupon-codes, Finished by hand  3× people stepped in Finished by hand ·4f1c2d9: Failed at implement. Finished by release-desk",

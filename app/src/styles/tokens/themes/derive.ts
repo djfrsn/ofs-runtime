@@ -181,7 +181,6 @@ function states(parts: Required<Roles>) {
     "gate-after": mix(yellow, ink, 0.4),
     "mark-blocked": orange,
     "mark-error": red,
-    "mark-running": orange,
   } satisfies Partial<Tokens>;
 }
 

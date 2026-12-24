@@ -3,11 +3,13 @@
  * which of them are shown for the filters. Pure, so each rule is tested alone.
  */
 import { moneyText, timeText } from "../../kit/format.ts";
-import type { LongRow, RowMark } from "../../kit/long-rows.tsx";
+import type { LongRow } from "../../kit/long-rows.tsx";
+import type { RowMark } from "../../kit/row-mark.tsx";
 import { taskAddress } from "../../shell/address.ts";
 import { doerOf } from "../../data/who.ts";
 import type { Filters, Finisher, Sort, TabId } from "./filters.ts";
 import type { CostData, TaskData, TasksData } from "./reads.ts";
+import { type Told, tipOf } from "./tip.ts";
 
 /** A tab of one state. Every task is under one of them at most, so the counts add up. */
 export type StateTabId = Exclude<TabId, "all">;
@@ -46,7 +48,7 @@ export function tabOf(task: TaskData): StateTabId | undefined {
  * A cost as it is read: a sum that misses turns is a lower bound ("≥"), one the runtime estimated is
  * marked ("~"), and one nobody reported is a dash, never $0.00.
  */
-export function costOf(cost: CostData): LongRow["cost"] {
+export function costOf(cost: CostData): Told["cost"] {
   const { usd, estimatedUsd, reported, estimated, notReported } = cost;
   const missing =
     notReported === 1
@@ -238,19 +240,19 @@ function listed(task: TaskData, data: TasksData, factory: string): Listed {
   // By its name alone, or by the key people report it by, or by the first line of its request.
   const text = [name, ticket, title, id].find((word) => word) ?? id;
   const said = saidOf(task, data.runtimeAlive);
+  const cost = costOf(task.cost);
   const row: LongRow = {
     id,
     to: { kind: "inside", path: taskAddress(factory, id) },
     text,
-    title: [...new Set([text, ticket, id])].filter((word) => word).join(" · "),
+    key: ticket === text ? undefined : ticket,
     ...said,
     start: startOf(task),
-    cost: costOf(task.cost),
+    cost: cost.text,
     at: task.createdAt,
     ...(stepIns !== undefined && { stepIns }),
-    ...(rework > 0 && {
-      back: { count: rework, detail: data.definitions.rework },
-    }),
+    ...(rework > 0 && { back: rework }),
+    tip: () => tipOf(task, { row: said, cost, now: data.now }),
   };
   const words = [
     id,

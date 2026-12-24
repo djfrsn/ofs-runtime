@@ -209,7 +209,7 @@ describe("the design's sizes, in a window 1332 by 1011", () => {
     });
   });
 
-  it("the rows begin 14 under the bar and reach 12 past the page at each side; each is 47 high, and they are 2 apart", async () => {
+  it("the rows begin 14 under the bar and reach 12 past the page at each side; each is 48 high, with a line of 1 under it", async () => {
     await at1332("one-of-each", async (find) => {
       const [bar, rows] = await Promise.all([
         firstOf(find(".ofs-list-bar")),
@@ -222,9 +222,9 @@ describe("the design's sizes, in a window 1332 by 1011", () => {
       for (const { x, width } of rows)
         expect([x - bar.x, width]).toEqual([-12, 1019]);
       // One with no stage is as high as one with: a task that gets a stage moves no row.
-      expect([queued.height, waiting.height]).toEqual([47, 47]);
-      expect(waiting.y - endOf(queued)).toBe(2);
-      expect(running.y - endOf(waiting)).toBe(2);
+      expect([queued.height, waiting.height]).toEqual([48, 48]);
+      expect(waiting.y - endOf(queued)).toBe(1);
+      expect(running.y - endOf(waiting)).toBe(1);
       // What a row says at its end stands in columns: the cost, and how long ago.
       const ends = (await find(".ofs-long-age")).map((box) =>
         Math.round(rightOf(box)),
@@ -303,8 +303,69 @@ it("under 900 wide what stands beside a task's name goes under it, and nothing i
     const rows = await boxesOf(page, ".ofs-long-one");
     for (const [at, row] of rows.entries()) {
       const next = rows[at + 1];
-      if (next !== undefined) expect(next.y - endOf(row)).toBeCloseTo(2, 0);
+      if (next !== undefined) expect(next.y - endOf(row)).toBeCloseTo(0, 0);
     }
+  });
+});
+
+describe("a row says more of its task when it is pointed at", () => {
+  const TIP = "[role=tooltip]";
+  const LINK = ".ofs-long-link[href$='/t-run']";
+  const NAME = `${LINK} .ofs-long-text`;
+
+  it("over the row and not on it, one at a time, and the pointer goes through it to the row behind", async () => {
+    await on("/workbench/shell?state=tasks/one-of-each", async (page) => {
+      const tip = page.locator(TIP);
+      await page.locator(NAME).hover({ position: { x: 20, y: 10 } });
+      await tip.waitFor();
+      expect(await tip.innerText()).toMatch(/Running\s+for 9m[^]*implement/);
+      const [over] = await boxesOf(page, TIP);
+      const [row] = await boxesOf(page, LINK);
+      const [name] = await boxesOf(page, NAME);
+      if (!over || !row || !name) throw new Error("it is drawn");
+      expect(endOf(over)).toBeLessThanOrEqual(row.y);
+      expect(over.x).toBe(name.x);
+      const id = await tip.getAttribute("id");
+      expect(await page.locator(LINK).getAttribute("aria-describedby")).toBe(
+        id,
+      );
+      // The row it lies over is reached through it, and says its own words in its place.
+      await page.mouse.move(over.x + 20, row.y - 20);
+      await expect.poll(() => tip.innerText()).toMatch(/Waiting on you/);
+      expect(await tip.count()).toBe(1);
+      expect(await page.locator("[aria-describedby][data-mark]").count()).toBe(
+        1,
+      );
+      await page.mouse.move(2, 2);
+      await expect.poll(() => tip.count()).toBe(0);
+    });
+  });
+
+  it("also at the focus of the keyboard, until Escape; a click goes to the task", async () => {
+    await on("/workbench/shell?state=tasks/one-of-each", async (page) => {
+      await page.getByRole("button", { name: /^Sort/ }).focus();
+      const focused = page.locator(".ofs-long-link:focus");
+      while ((await focused.count()) === 0) await page.keyboard.press("Tab");
+      await page.locator(TIP).waitFor();
+      expect(await page.locator(TIP).innerText()).toContain("Queued");
+      await page.keyboard.press("Escape");
+      await expect.poll(() => page.locator(TIP).count()).toBe(0);
+      expect(await focused.count()).toBe(1);
+      await page.locator(NAME).hover({ position: { x: 20, y: 10 } });
+      await page.locator(TIP).waitFor();
+      await page.locator(NAME).click({ position: { x: 20, y: 10 } });
+      await page.locator(LINK).waitFor({ state: "detached" });
+      await expect.poll(() => page.locator(TIP).count()).toBe(0);
+    });
+  });
+
+  it("the whole name where it is cut, and only there", async () => {
+    await on("/workbench/shell?state=tasks/long-names", async (page) => {
+      await page.locator(NAME).hover({ position: { x: 20, y: 10 } });
+      await page.locator(TIP).waitFor();
+      const whole = await page.locator(`${TIP} .ofs-row-tip-name`).innerText();
+      expect((await names(page)).includes(whole)).toBe(true);
+    });
   });
 });
 
@@ -318,8 +379,8 @@ describe("a list of five thousand tasks", () => {
       const height = await page.evaluate<number>(
         "document.querySelector('.ofs-long').getBoundingClientRect().height",
       );
-      // 5,000 rows of 47, 2 apart.
-      expect(height).toBe(5000 * 49 - 2);
+      // 5,000 rows of 48, with a line of 1 under each.
+      expect(height).toBe(5000 * 49);
       // Whatever scrolls the page, to its end.
       await page.evaluate(
         "(() => { let e = document.querySelector('.ofs-long'); while (e && !/auto|scroll/.test(getComputedStyle(e).overflowY)) e = e.parentElement; (e ?? document.scrollingElement).scrollTop = 1e9; })()",

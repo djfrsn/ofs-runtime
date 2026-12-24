@@ -323,3 +323,25 @@ test("a browser that keeps nothing still collapses the sidebar", async () => {
     screen.getByRole("button", { name: "Expand the sidebar" }),
   ).toBeTruthy();
 });
+
+test("a failed task a person finished by hand is not among the failed in Recents", async () => {
+  const made = seededServer("live")?.services.ask;
+  await open("live", {
+    ask: async (path, ...rest) => {
+      if (made === undefined) throw new Error("the state live is made up");
+      const reply = await made(path, ...rest);
+      if (path !== "/api/frame") return reply;
+      const text = await reply.text();
+      const by = '"finishedByHand":{"at":"2026-01-15T10:00:00.000Z"}';
+      return new Response(
+        text.replaceAll('"status":"failed"', `"status":"failed",${by}`),
+      );
+    },
+  });
+  const recents = within(screen.getByRole("region", { name: "Recents" }));
+  const link = recents.getByRole("link", { name: /^gift-message/ });
+  expect(link.textContent).toContain("Finished by hand");
+  expect(link.querySelector("[data-kind]")?.getAttribute("data-kind")).toBe(
+    "done",
+  );
+});

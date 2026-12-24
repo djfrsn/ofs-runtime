@@ -75,7 +75,7 @@ factory of the address. Under the factories, **Recents** lists up to four tasks 
 and age. No record says which tasks a person opened, so these are the tasks that changed last, in
 any factory. The mark before each is its state: an amber square for one that waits for a person, a
 blue dot for one that runs or waits to try again, a red cross for one that failed, a green dot for
-one that completed, and a grey dot for one that is queued or cancelled.
+one that completed or that a person finished by hand, and a grey dot for one that is queued or cancelled.
 At the foot is the first letter and the name of who is here: the actor name the runtime
 would record for this machine (`OFS_ACTOR`, else the machine config, else the operating system's
 user). Collapsed, the sidebar is a rail with an icon for the Dashboard and one for each factory.

@@ -276,10 +276,9 @@
   --ofs-size-page-action-gap: 7px;
   /*
    * A row of a long list: as high as its name and the highest fact beside it, here with a stage.
-   * The gap to the next row, between its facts, and the places of its cost and its age.
+   * The gap between its facts, and the places of its cost and its age. The line under it is not in it.
    */
-  --ofs-size-long-row: 47px;
-  --ofs-size-long-row-gap: 2px;
+  --ofs-size-long-row: 48px;
   --ofs-size-long-row-reach: 12px;
   --ofs-size-long-fact-gap: 10px;
   --ofs-size-long-name: 260px;

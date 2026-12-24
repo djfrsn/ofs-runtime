@@ -1644,6 +1644,8 @@ export interface RecentTaskView {
   status: TaskStatus;
   /** When the task's record last changed. */
   changedAt: string;
+  /** As in the list of tasks: absent for a task no person landed. */
+  finishedByHand?: StepInRow["finishedByHand"];
 }
 
 /** `GET /api/frame`: what the frame of the new control room shows of this machine. */

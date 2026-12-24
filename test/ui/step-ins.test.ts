@@ -10,6 +10,7 @@ import { registerFactory } from "../../src/registry/registry.js";
 import { foundNote, readFoundNote } from "../../src/runtime/found-note.js";
 import { ReadHome } from "../../src/runtime/read.js";
 import type {
+  FrameResponse,
   TaskResponse,
   TasksResponse,
 } from "../../src/ui/server/api-types.js";
@@ -85,7 +86,9 @@ async function served(home: string, id: string) {
   try {
     const { tasks } = await json<TasksResponse>(server.port, "/api/tasks");
     const { task } = await json<TaskResponse>(server.port, `/api/task/${id}`);
-    return { task, row: tasks.find((one) => one.id === id) };
+    const { recent } = await json<FrameResponse>(server.port, "/api/frame");
+    const isIt = (one: { id: string }) => one.id === id;
+    return { task, row: tasks.find(isIt), recent: recent.find(isIt) };
   } finally {
     await server.close();
     reader.close();
@@ -107,7 +110,7 @@ describe("the step-ins of a task", () => {
       const done = await run(args);
       expect(done.code, done.err).toBe(0);
     }
-    const { task, row } = await served(home, id);
+    const { task, row, recent } = await served(home, id);
     const sam = { by: "human", actor: { kind: "person", name: "sam" } };
     expect(task.steppedIn).toMatchObject([
       { kind: "note", text: TAGS, ...sam },
@@ -117,6 +120,7 @@ describe("the step-ins of a task", () => {
     expect(row).toMatchObject({ status: "failed", stepIns: 2 });
     expect(row?.finishedByHand).toEqual({ at: row?.resolved?.at });
     expect(task.finishedByHand).toEqual(row?.finishedByHand);
+    expect(recent?.finishedByHand).toEqual(row?.finishedByHand);
     expect(row).not.toHaveProperty("steppedIn");
   });
 
