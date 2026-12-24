@@ -156,6 +156,22 @@ function DocumentNotFound(props: BodyProps) {
   );
 }
 
+const refused = lenient(z.object({ path: named, reason: text }));
+
+/** A file a command stage listed that broke a rule: left out, and the task went on. */
+function DocumentRefused(props: BodyProps) {
+  const p = refused.parse(props.event.payload);
+  return (
+    <>
+      <Title>
+        Document {p.path} not attached
+        <Aside> · x-ofs.documents · the task goes on</Aside>
+      </Title>
+      <Reason>{p.reason}</Reason>
+    </>
+  );
+}
+
 /** What a turn is about: the gate it decides, the edge it picks, the judgement, or its stage. */
 function turnAbout(kind: string, gate: string, stage: string | undefined) {
   if (kind === "gate") return `decides gate ${gate}`;
@@ -458,4 +474,5 @@ export const WORK_BODIES = [
   ["workspace.prepared", WorkspacePrepared],
   ["document.attached", DocumentAttached],
   ["document.not_found", DocumentNotFound],
+  ["document.refused", DocumentRefused],
 ] as const;

@@ -361,7 +361,7 @@
         "path"
       ],
       "additionalProperties": false,
-      "description": "One document this leaf stage attaches to its task when it completes (docs/execution.md). The runtime reads the file after the stage's checks pass, with the stage's commit; a file that is not there is logged as not found and is no error.",
+      "description": "One document this leaf stage attaches to its task when it completes (docs/execution.md). The runtime reads the file after the stage's checks pass, or after the command of `run` ended the stage, with the stage's commit; a file that is not there is logged as not found and is no error. A file that breaks a rule fails the attempt of an agent; one of a command is left out, with the reason in the log, and the task goes on.",
       "properties": {
         "path": {
           "type": "string",
@@ -432,7 +432,7 @@
           "items": {
             "$ref": "#/$defs/document"
           },
-          "description": "Files this leaf stage attaches to its task as documents when it completes. Not combinable with nested stages or run."
+          "description": "Files this leaf stage, worked by an agent or by a command (`run`), attaches to its task as documents when it completes. Not combinable with nested stages."
         },
         "maxAttempts": {
           "$ref": "#/$defs/positiveInteger",

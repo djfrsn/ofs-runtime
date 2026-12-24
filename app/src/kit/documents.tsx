@@ -66,6 +66,22 @@ export const DocumentItem = (props: {
   </li>
 );
 
+/** A file a command stage listed that could not be attached: nothing to open, only why. */
+export const DocumentLeftOut = (props: {
+  readonly path: string;
+  readonly stage: string;
+  readonly reason: string;
+}) => (
+  <li className="ofs-documents-left-out">
+    <span className="ofs-documents-name" title={props.path}>
+      {props.path}
+    </span>
+    <span className="ofs-documents-by">
+      not attached by <code>{props.stage}</code>: {props.reason}
+    </span>
+  </li>
+);
+
 /** The bar over a document that is shown, and under it the document (`children`). */
 export const DocumentShown = (props: {
   readonly name: string;

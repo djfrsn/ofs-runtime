@@ -279,6 +279,20 @@ export const SAYS_WORK = {
           : sizeText(num(p["size"]) ?? 0),
       ),
     ),
+  "document.not_found": (p) =>
+    plain(
+      "file",
+      "Listed as a document and not there",
+      ...quiet(list(p["paths"]).map(String).join(", ")),
+    ),
+  "document.refused": (p) =>
+    failed(
+      "warning",
+      { fail: "Document not attached" },
+      " ",
+      { code: str(p["path"]) ?? "" },
+      ...quiet(str(p["reason"])),
+    ),
   "deliver.started": (p) =>
     plain(
       "outside",

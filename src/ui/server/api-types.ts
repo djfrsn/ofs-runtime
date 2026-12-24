@@ -615,6 +615,8 @@ export interface TaskDetailView
   eventCount: number;
   /** The newest version of each document attached to the task, oldest name first. */
   documents: TaskDocumentView[];
+  /** What a command stage listed and could not attach, and why; absent when there is nothing. */
+  documentsLeftOut?: DocumentLeftOutView[] | undefined;
   /** Absent unless a turn is in flight (the task runs and its latest turn has no answer yet). */
   turnInProgress?: TurnInProgressView;
   /** The pull request the task delivered; absent until it has one. */
@@ -692,6 +694,15 @@ export interface TaskDocumentView {
   at: string;
   /** Who gave it with the task; absent for a stage's document. */
   actor?: ActorView;
+}
+
+/** A file one visit of a command stage listed as a document and could not attach. */
+interface DocumentLeftOutView {
+  stage: string;
+  visit: number;
+  /** The path as the stage lists it. */
+  path: string;
+  reason: string;
 }
 
 export interface TaskResponse {

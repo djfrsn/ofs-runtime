@@ -3,8 +3,8 @@
  * title are read from a file, and what a `document.attached` event says (docs/execution.md).
  *
  * A document is a spec, a design or a mock-up that belongs to one task. It is a self-contained
- * HTML page, Markdown or plain text, written by the person who started the task or by an agent
- * of one of its stages. The runtime stores the text as a blob of the factory's store and keeps
+ * HTML page, Markdown or plain text, written by the person who started the task, or by the agent
+ * or the command of one of its stages. The runtime stores the text as a blob of the factory's store and keeps
  * only its name, title, kind, size, digest, version and who attached it in the log.
  */
 import type { Actor } from "../exec/actor.js";
@@ -42,12 +42,23 @@ interface DocumentNotFoundPayload {
   paths: string[];
 }
 
+/** A listed file of a command stage that broke a rule and was left out (`document.refused`). */
+interface DocumentRefusedPayload {
+  visit: number;
+  /** The path of `x-ofs.documents`, as the stage wrote it. */
+  path: string;
+  /** The rule it broke, in a sentence. */
+  reason: string;
+}
+
 /** The events of a task's documents (docs/execution.md): a spec, a design or a mock-up. */
 export interface DocumentPayloadMap {
   /** One document attached, by the person who started the task or by a stage; text in a blob. */
   "document.attached": DocumentAttachedPayload;
   /** A file a stage's `x-ofs.documents` listed was not there; not an error (decision 263). */
   "document.not_found": DocumentNotFoundPayload;
+  /** A file a command stage listed broke a rule: left out, the task goes on (D-run-documents-1). */
+  "document.refused": DocumentRefusedPayload;
 }
 
 /** Largest text one document may hold. */

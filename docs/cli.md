@@ -1337,7 +1337,9 @@ published on that pull request, one per line with the name, the kind, the type, 
 whether GitHub created or replaced it, and every document it did not publish with its cause and
 reason (field `artifacts`, see [`delivery.md`](delivery.md#pull-request-artifacts)); then open
 gates, the **documents**
-attached to the task (name, kind, size, version, who attached it and its title), accepted outputs
+attached to the task (name, kind, size, version, who attached it and its title), the **documents
+not attached** (each file a command stage listed that was missing or broke a rule, with the reason;
+field `documentsLeftOut`), accepted outputs
 and what the task's agent turns cost: `cost: $0.4607 reported; ~$0.0123 estimated over 2 turns;
 1 turn reported no cost`. Each part is there only when it applies, and a task whose turns reported
 nothing and could not be estimated says `cost: not reported (3 turns)` — never `$0.0000`

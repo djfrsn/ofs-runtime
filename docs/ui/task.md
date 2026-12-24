@@ -379,7 +379,12 @@ under the document's own policy (`sandbox`, `default-src 'none'`, `script-src 'n
 of it runs and it has no origin (`test/browser/next/task-documents.test.ts` opens the fixture's
 document that carries a script, and the browser refuses it). Markdown and plain text are read as
 text and shown preformatted. The icon at the end of the bar opens the document's own address in a
-new tab.
+new tab. A video that an HTML document holds as a `data:` address plays in the frame with the
+browser's own controls (the same test plays one).
+
+A file that a command stage listed and could not attach (`documentsLeftOut` of the task's answer)
+stands at the end of the list with a broken line around it, the stage and the reason. It cannot be
+opened and is not in the tab's count. The board has no such state.
 
 What differs from the board: the board's line under the name is an origin of the document's own
 (`doc-….ofs.localhost`); the runtime has no such origin, so the line says the document's kind, its

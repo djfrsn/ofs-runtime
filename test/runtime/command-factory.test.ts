@@ -11,8 +11,12 @@ import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
 import { readTaskLog } from "../../src/exec/log.js";
 import { Store } from "../../src/exec/store.js";
 import type { OfsEvent } from "../../src/exec/events.js";
+import { ReadHome } from "../../src/runtime/read.js";
 import { WorkPool } from "../../src/runtime/work-pool.js";
 import { readWorkPool } from "../../src/runtime/work-status.js";
+import type { TaskResponse } from "../../src/ui/server/api-types.js";
+import { startUiServer } from "../../src/ui/server/server.js";
+import { json } from "../ui/helpers.js";
 import {
   cli,
   fakeDrivers,
@@ -170,6 +174,21 @@ describe("examples/command-factory", () => {
       "success",
     );
 
+    // The report the command wrote is attached by its stage, and the task's record lists it.
+    const attached = ofMeasure.filter((e) => e.type === "document.attached");
+    expect(attached.map((e) => e.payload)).toMatchObject([
+      {
+        name: "change-size.md",
+        title: "Size of the change",
+        by: { kind: "stage", stage: "measure", visit: 1 },
+      },
+    ]);
+    const shown = await cli(["show", taskId], { home });
+    expect(shown.out).toContain("by stage measure visit 1): Size of the");
+    expect(shown.out).not.toContain("documents not attached");
+    const written = await cli(["document", taskId, "change-size.md"], { home });
+    expect(written.out).toContain("5 lines: small.");
+
     // The edge was taken by output, and no foreman turn chose it.
     const edge = events.find(
       (e) => e.type === "edge.chosen" && e.payload.from === "measure",
@@ -209,6 +228,54 @@ describe("examples/command-factory", () => {
     },
   );
 
+  it("goes on without a document the command did not write, and `ofs show` and the page say so", async () => {
+    const { home, factory, opts } = await setup(2);
+    const file = join(factory, "factory.yaml");
+    const text = readFileSync(file, "utf8");
+    writeFileSync(
+      file,
+      text.replace(
+        "- path: change-size.md",
+        "- path: change-size.md\n          - path: chart.html",
+      ),
+    );
+    const run = await cli(["run", "Add a greeting."], opts);
+    const taskId = taskIdFrom(run.out);
+    expect(run.out).toContain(`task ${taskId} completed`);
+    const shown = await cli(["show", taskId], { home });
+    expect(shown.out).toContain(
+      "documents not attached:\n    chart.html (stage measure visit 1): no such file was there when the command ended\n",
+    );
+    const read = new ReadHome({ env: { ...process.env, OFS_HOME: home } });
+    const server = await startUiServer({
+      home: read,
+      port: 0,
+      webRoot: EXAMPLE,
+    });
+    try {
+      const { task } = await json<TaskResponse>(
+        server.port,
+        `/api/task/${taskId}`,
+      );
+      expect(task.documents.map((d) => [d.name, d.by])).toEqual([
+        ["change-size.md", { kind: "stage", stage: "measure", visit: 1 }],
+      ]);
+      expect(task.documentsLeftOut).toEqual([
+        {
+          stage: "measure",
+          visit: 1,
+          path: "chart.html",
+          reason: "no such file was there when the command ended",
+        },
+      ]);
+    } finally {
+      await server.close();
+      read.close();
+    }
+  });
+});
+
+describe("examples/command-factory with a large change", () => {
   it("takes the other edge when the command measures a large change", async () => {
     const { home, factory, opts } = await setup(40);
     const run = await cli(["run", "Add a lot."], opts);
