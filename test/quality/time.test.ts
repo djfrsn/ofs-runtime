@@ -11,6 +11,7 @@ import {
   LOWER_NEEDS,
   lowerPin,
   measure,
+  mergeReports,
   overBudget,
   parsePins,
   parseReport,
@@ -204,6 +205,53 @@ describe("a report that cannot be read", () => {
   it("is read when it is one, whatever else the reporter adds", () => {
     const text = JSON.stringify({ ...gate([2]), numTotalTests: 1 });
     expect(fileSpans(parseReport(text), ROOT)).toHaveLength(1);
+  });
+});
+
+describe("the reports of a run's shards", () => {
+  const shard = (file: string, seconds: number) =>
+    JSON.stringify({
+      numTotalTests: 1,
+      ...report([
+        { name: `${ROOT}/test/browser/next/${file}.test.ts`, seconds },
+      ]),
+    });
+
+  it("are one report of every file, measured as one run", () => {
+    const merged = parseReport(
+      mergeReports([shard("task", 40), shard("inbox", 20), shard("shell", 5)]),
+    );
+    expect(measure(fileSpans(merged, ROOT))).toEqual({
+      files: 3,
+      fileSeconds: 40,
+      totalSeconds: 65,
+    });
+    expect(wrongSuite("browser", merged)).toBeUndefined();
+  });
+
+  it("keep what the reporter wrote of a file and of each of its tests", () => {
+    const one = {
+      name: `${ROOT}/test/browser/next/task.test.ts`,
+      startTime: START,
+      endTime: START + 40_000,
+      message: "",
+      assertionResults: [
+        { status: "passed", fullName: "a task is drawn", duration: 39_000 },
+      ],
+    };
+    const merged: unknown = JSON.parse(
+      mergeReports([JSON.stringify({ numTotalTests: 1, testResults: [one] })]),
+    );
+    expect(merged).toEqual({ testResults: [one] });
+  });
+
+  it("are refused when a file is in two of them, or one is no report", () => {
+    expect(() => mergeReports([shard("task", 40), shard("task", 41)])).toThrow(
+      "test/browser/next/task.test.ts is in two of the reports",
+    );
+    expect(() => mergeReports([shard("task", 40), "{}"])).toThrow(
+      "the report is malformed",
+    );
   });
 });
 

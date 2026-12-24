@@ -65,18 +65,20 @@ const TimePins = z.strictObject({
 
 export type TimePins = z.infer<typeof TimePins>;
 
-const Report = z.object({
-  testResults: z.array(
-    z.object({
-      name: z.string(),
-      startTime: z.number().optional(),
-      endTime: z.number().optional(),
-      assertionResults: z.array(z.object({ status: z.string() })),
-    }),
-  ),
+/** What the budget reads of one file of a report. */
+const ReportFile = z.object({
+  name: z.string(),
+  startTime: z.number().optional(),
+  endTime: z.number().optional(),
+  assertionResults: z.array(z.object({ status: z.string() })),
 });
 
+const Report = z.object({ testResults: z.array(ReportFile) });
+
 export type Report = z.infer<typeof Report>;
+
+/** A report with everything the reporter wrote of each file, for writing it out again. */
+const Whole = z.object({ testResults: z.array(z.unknown()) });
 
 export interface FileSpan {
   /** The file as a path from the repository's root, with forward slashes. */
@@ -114,6 +116,28 @@ export function parsePins(text: string): TimePins {
 /** A Vitest JSON report; anything else is refused, never read as a suite that took no time. */
 export function parseReport(text: string): Report {
   return readAs(Report, text, "the report");
+}
+
+/**
+ * The reports of the shards of one run as one report: every file of every shard, as the reporter
+ * wrote it. A suite that CI spreads over several runners is held against its pins once, whole
+ * (docs/quality.md, "Time is pinned"). A file that is in two of them is refused: the same shard
+ * given twice would count its time twice, and its lowering would pin too much.
+ */
+export function mergeReports(texts: readonly string[]): string {
+  const testResults: unknown[] = [];
+  const seen = new Set<string>();
+  for (const text of texts) {
+    // Read once as a report, for its files' names, and once as it is, to write each file whole.
+    const names = parseReport(text).testResults.map(({ name }) => name);
+    const whole = readAs(Whole, text, "the report").testResults;
+    for (const [at, name] of names.entries()) {
+      if (seen.has(name)) throw new Error(`${name} is in two of the reports`);
+      seen.add(name);
+      testResults.push(whole[at]);
+    }
+  }
+  return JSON.stringify({ testResults });
 }
 
 function slashes(path: string): string {

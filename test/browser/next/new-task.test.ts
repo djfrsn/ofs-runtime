@@ -46,9 +46,9 @@ describe("every state of New task", () => {
             await page.setViewportSize({ width: 1332, height: 1100 });
             if (state !== "unavailable")
               await page.getByRole("heading", { name: TITLE }).waitFor();
-            // A session that may start a task has said so before anything is typed.
-            if (state.startsWith("start"))
-              await page.waitForResponse(() => true).catch(() => {});
+            // A session that may start a task has said so before anything is typed: the read of
+            // what the session may do is over, like every other read of the page.
+            if (state.startsWith("start")) await settled(page);
             await typing(page);
             await expect
               .poll(() => page.locator("main").innerText(), { timeout: 10_000 })
