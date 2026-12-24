@@ -1419,6 +1419,9 @@ plain one of a commit whose only parent is the tip that was checked: the remote 
 while the base is still that tip. The slot saves work and does not carry the guarantee. Two
 landings that both held it (two machines, or a slot taken over too early) would each check
 their own combination, and the remote would take the first push and refuse the second.
+With `LAND_MOVED_CHECK` a combination can also be one that a shorter check passed on, after the
+whole check passed on the same change a few commits earlier
+([below](#when-the-base-moves-during-a-landing)).
 
 **What it gives up, compared with the forge's checks.**
 
@@ -1467,9 +1470,13 @@ land:
 | `LAND_CHECK_TIMEOUT_SECONDS` | The check's bound, default 1800. At it the check is stopped with what it started and the landing is `failed`. The stage's `timeoutSeconds` has to be longer: where it is not, a landing with a `LAND_CHECK` ends as `failed` before it checks anything, naming both |
 | `LAND_RECHECK` | Off (empty) by default. A command that runs again what failed in `LAND_CHECK`, for a failed check to be looked into before anybody is asked ([below](#when-the-landing-check-fails)); a check stopped at its bound is then `broken`. It does not see the landing's settings either, but for two variables of its own. Without a `LAND_CHECK` it is not used |
 | `LAND_RECHECK_TIMEOUT_SECONDS` | The bound of each of the two runs of `LAND_RECHECK`, default the check's. The check's bound and twice this one have to be shorter than the stage's `timeoutSeconds`, or the landing ends as `failed` before it checks anything, naming all three |
+| `LAND_MOVED_CHECK` | Off (empty) by default. A short check that stands in for `LAND_CHECK` when that passed on an earlier tip in the same run and the base moved since ([below](#when-the-base-moves-during-a-landing)). Without a `LAND_CHECK` it is not used |
+| `LAND_MOVED_CHECK_TIMEOUT_SECONDS` | Its bound, default the check's. At it the short check is stopped and the full one decides |
+| `LAND_MOVED_MAX_TIMES`, `LAND_MOVED_MAX_COMMITS` | The full check runs again when the base moved more than this many times (default 3), or by more than this many commits (default 20), since it passed |
+| `LAND_MOVED_FULL_FILES` | Git pathspecs from the repository's root, separated by spaces (`*package.json` matches in every folder, `scripts/` a whole folder). The full check runs again when either side changed a file they match. Empty by default: no file does |
 | `LAND_BASE`, `LAND_REMOTE` | The base branch (the pull request's, else `main`) and the remote (`origin`) |
 | `LAND_TITLE`, `LAND_BODY` | The commit's message where there is no pull request to read; a factory may set them from its delivering stage's outputs |
-| `LAND_SLOT_STALE_SECONDS` | The age at which a held slot is taken over, default the check's bound (or the recheck's, when that is on and longer) plus 600. The age counts from the start of the holder's newest check or recheck |
+| `LAND_SLOT_STALE_SECONDS` | The age at which a held slot is taken over, default the longest bound of the checks that are set plus 600. The age counts from the start of the holder's newest check of any kind, and anew when the base moved |
 | `PULL_REQUEST` | Optional. With `gh`, its title and body name the commit and it is closed after the push |
 
 **The stage's settings for a check.** The check runs inside the stage's command, so the
@@ -1512,12 +1519,18 @@ the commit is on the base, and there is no check of the forge to run again.
 | the base holds everything of the branch already | `{ "result": "merged", "commit": "<the base's tip>", "note" }`; nothing is pushed | |
 | `LAND_CHECK` is empty and the branch holds the base's tip | no check runs: the commit's tree is the branch's own, which the delivery's check ran on. `checked` in the outputs says so | |
 | `LAND_CHECK` is empty and the base moved since | `{ "result": "behind", "reason" }`: there is nothing to check the combination with, so the delivery's sync takes the base in and its checks run (D-land-direct-2) | |
-| `LAND_CHECK` is set | runs it on the combination, whether the base moved or not | |
+| `LAND_CHECK` is set | runs it on the combination, whether the base moved since the delivery or not. When the base moves during the landing itself, see [below](#when-the-base-moves-during-a-landing) | |
 | the check fails, cannot be started, or passes its bound | `{ "result": "failed", "reason" }` with the end of its output (standard output and standard error in the order they were written, through one file beside the worktree; on Windows read from two pipes, so the end can be the end of either), at most 1,000 characters; the base is untouched. The factory's edge takes it to the gate, as a failed landing of the queue. With `LAND_RECHECK` a check that ran is looked into first ([below](#when-the-landing-check-fails)) | |
 | `LAND_RECHECK` is set, and less than 15 minutes ago this same commit of the branch met this same tip of the base and the tip failed the check too | exit 75; nothing is run | `landing: <base> at <commit> fails the check too, without this change; trying again later` |
-| the remote refuses the push and the base has moved | exit 75; the next run checks the new combination. Nothing is forced | `landing: <base> moved while the change was checked, landing again` |
+| the remote refuses the push and the base has moved | keeps the slot and goes round again from the read of the pull request, on the new tip ([below](#when-the-base-moves-during-a-landing)). Nothing is forced | |
+| the same, and the stage's limit has no room for the next check at its bound and 300 seconds more | exit 75; the next run starts with the full check | `landing: <base> moved while the change was checked, landing again` |
 | the remote refuses the push and the base has not moved | `{ "result": "failed", "reason" }`: the remote's rules do not allow a direct landing, what to change, and the remote's own words when it sent any (never git's, which can quote the remote's address) | |
-| the remote takes the push | closes the pull request with a comment naming the commit, when there is one and `gh` reads it; `{ "result": "merged", "commit", "checked" }`. A pull request that could not be closed is a `note` in the outputs, never a failed landing. After a `LAND_CHECK` the `note` also holds the end of what the check printed, cut as for a failed one | |
+| the remote takes the push | closes the pull request with a comment naming the commit, the checks that ran, the tip each ran on and how often the base moved, when there is a pull request and `gh` reads it; `{ "result": "merged", "commit", "checked" }`. A pull request that could not be closed is a `note` in the outputs, never a failed landing. After a `LAND_CHECK` the `note` also holds the end of what the check printed, cut as for a failed one | |
+
+When a check ran or the base moved, every outcome but a wait also carries `ran`, each check of this run
+with the tip it ran on and how it ended (`LAND_CHECK on main at <commit> passed; ...`, the end of
+it when it is longer than 1,000 characters), and `moved`, how often a push was refused because the
+base had moved. Both count from the start of the run that ended the landing.
 
 **The commit** is the one a squash merge of the forge would make: one commit on the base's tip,
 with the pull request's title and number as its subject and the pull request's body as its
@@ -1565,8 +1578,10 @@ finds it on the base says `merged` with it. Those references are removed after a
 - It ran against local bare repositories only, a rule of the remote played by a hook. No push
   to a forge's protected branch was made, and what a forge says when a rule refuses a push was
   not read from one.
-- A base that moves faster than the check runs sends every landing round again, within the
-  stage's retry limits. Batching several changes into one check is not built.
+- A base that moves faster than the check runs sends every landing round again, inside one run for
+  as long as the stage's limit has room and then within its retry limits. A short check
+  ([below](#when-the-base-moves-during-a-landing)) makes that rarer. Batching several changes into
+  one check is not built.
 - Landings wait in line for the slot inside the stage's `retry.timeoutSeconds`. With a check
   of 45 minutes and a limit of two hours the third task in line passes the limit and fails
   with it named (`ofs retry` lands it); a factory with a long check raises the limit, or sets
@@ -1577,10 +1592,75 @@ finds it on the base says `merged` with it. Those references are removed after a
 - A check's bound just under the stage's `timeoutSeconds` is accepted, although the fetch and
   the push need time too: the stage can then be killed after its check, and the task fails with
   the stage and `timeoutSeconds` named.
-- Every check starts from a new worktree, so it pays for its installs each time.
+- Every full check starts from a new worktree, so it pays for its installs each time.
 - A push the remote refuses for a sign-in that may not push reads as a refusal by its rules.
 - The slot is one machine's. Two machines landing on one remote are kept right by the push and
   not kept from checking side by side.
+
+#### When the base moves during a landing
+
+Something else can reach the base while a landing checks: a pull request merged by hand, or a
+landing on another machine. The remote then refuses the push. The landing keeps its slot, makes
+the new combination at once and checks that. A conflict ends it as `behind`. Each round
+reads the pull request, the branch and the base anew, so one that a person merged or closed
+meanwhile is seen.
+
+By default the new combination gets the whole `LAND_CHECK` again. On a busy base that can go on for
+ever, so a factory can name a **short check**, `LAND_MOVED_CHECK`, for exactly this case: the full
+check passed on this change on an earlier tip, in this same run, and only the base's commits since
+are new (D-land-moved-1). When it passes, the landing pushes. When it fails, cannot be started or
+passes its bound, the full check runs on the same combination and decides, with `LAND_RECHECK` as
+ever: a change is never turned away by the short check.
+
+The full check runs again, and not the short one, when
+
+- it has not passed in this run. A tree that needed no check
+  ([a tree is checked once](#a-tree-is-checked-once)) is not a pass of it: the question is asked
+  again for the new combination, and the full check runs when the answer is no;
+- the base moved more than `LAND_MOVED_MAX_TIMES` times, or by more than `LAND_MOVED_MAX_COMMITS`
+  commits, since it passed;
+- either side changed a file that `LAND_MOVED_FULL_FILES` matches;
+- the branch has other commits, or the base no longer holds the tip it passed on.
+
+The outcome's `note` says which, but for the first. When the base moves again during a short check, the next one again looks at
+everything since the full check, not since the last short one.
+
+The command runs as `LAND_CHECK` does, with four variables of its own, and **in the worktree of the
+full check that passed**, put to the new combination: files that git ignores (installed packages,
+built output) are still there, and everything else is as in the commit. What the build made is of the older
+combination, so a command that needs it builds it again.
+
+| Variable | Meaning |
+| --- | --- |
+| `LAND_MOVED_FROM` | The tip that the full check passed on |
+| `LAND_MOVED_TO` | The base's tip now, the parent of the commit in the worktree |
+| `LAND_MOVED_CHANGE` | The change's own commit: the head of the task's branch |
+| `LAND_MOVED_FILES` | A JSON file, `{ "base": [...], "change": [...] }`: the paths that the base's new commits changed, and those that the change does. A rename is both of its names |
+
+**The net under it.** After a landing on the short check the watch on the base
+([below](#when-the-target-branch-is-red)) judges the commit by the forge's full checks, as after every
+landing. A short check cannot see everything that two changes do to each other, and what it misses is
+found there, after the fact. A factory without such a watch, or without checks on its base, should leave the short
+check out.
+
+**Room in the stage's limit.** A further round starts a check only when it would end, at its bound,
+300 seconds inside the stage's `timeoutSeconds`. Otherwise the landing gives its slot back and the next
+run starts again with the full check. So a limit with room for a second full check
+(`LAND_CHECK` twice, the short check, and `LAND_RECHECK` twice) lets the slot be kept.
+Without a limit, as when the script is run by hand, it goes round for as long as the base moves.
+
+**This factory's short check** is `npm run checkpoint:moved`
+([`quality/moved-check.ts`](../quality/moved-check.ts)): the type checks of the root and `app/` (and
+of `ui/`, when the files are of the kinds for which the checkpoint checks it), and the tests that changed or name a file
+that either side changed, by an import or by a relative path in quotes. A test that reaches a changed file only
+through another module does not run: following every import selects most of the suite for
+nearly any file of the runtime (D-land-moved-2). It took 14 to 37 seconds for commits of 8 and 15
+files, and 81 for one of 35, on a busy machine. It does not run the linter and the other pins, the
+formatter, the coverage floor or the builds. The list in
+`LAND_MOVED_FULL_FILES` holds the package and lock files, the configuration of the build and of the
+tests, the gate, the tests' helpers and the landing itself.
+
+No real landing has used it yet: it ran against local repositories, and the short check on past commits.
 
 #### When the landing check fails
 
@@ -1659,8 +1739,8 @@ part that did: without that a type error of the change's would read as a broken 
   with another outcome or with the stage's `retry`.
 - The exit codes 126 and 127 are read wherever in the check they come from: a change whose check
   calls a program that is not installed goes to a person as `failed`.
-- `mend.mjs` tells a slot that was left by the check's bound alone, so where it is used the
-  recheck's bound may not be longer than the check's.
+- `mend.mjs` tells a slot that was left by the check's bound alone, so where it is used the bounds
+  of the recheck and of the short check may not be longer than the check's.
 - When the implementer takes in the base as `start` says, the review's diff also shows the commits
   that came with it.
 - It has run against local repositories and stand-ins for npm only; no real landing has used it.
