@@ -6,16 +6,6 @@
  */
 import { describe, expect, it } from "vitest";
 import type { Weight } from "../../src/exec/work.js";
-import { unitsOf } from "../../src/runtime/work-rule.js";
-import { startOf, stepsOf, type Bounds, type State } from "./work-model.js";
-import {
-  explore,
-  stateFailures,
-  stepFailures,
-  type Failure,
-} from "./work-model-check.js";
-import { starvation } from "./work-model-live.js";
-
 import {
   FULL,
   SIZES,
