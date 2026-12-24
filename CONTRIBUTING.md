@@ -65,8 +65,8 @@ task itself.
 | `src/published` | The published events: what a plugin may see of a task ([`docs/published-events.md`](docs/published-events.md)) |
 | `schemas/` | The spec's JSON Schemas (vendored, unmodified) and the schema of `x-ofs` |
 | `plugin/` | The Claude Code integration and its eval suite |
-| `src/ui`, `ui/` | The control room: its server (`src/ui`) and its page's package (`ui/`) |
-| `src/app`, `app/` | The new control room (`ofs ui --next`), being built beside it: its server and its page's package |
+| `src/app`, `app/` | The control room (`ofs ui`): its server and its page's package |
+| `src/ui`, `ui/` | The API's routes, which both servers use (`src/ui/server/api`), and the classic page (`ofs ui --classic`): its server and its page's package (`ui/`), to be deleted after one release |
 | `bombadil/` | Random exploration of the control room's page, run nightly when main changes or by hand ([`README.md`](bombadil/README.md)) |
 | `quality/`, `tools/oxlint/` | The quality gate: pins, fixtures, and the vendored lint plugin |
 
@@ -80,7 +80,7 @@ module that already holds the payloads of its feature, such as `src/deliver/type
 one in `src/exec/events.ts`, which only joins the modules; a new area is a new module that exports
 one `…PayloadMap`, and its name in that join.
 
-### Adding a page of the new control room
+### Adding a page of the control room
 
 A page is its own folder and its own files, and adds no line to a list that another page's branch
 also changes: the registry, the workbench and the browser tests find what the folder holds. So two

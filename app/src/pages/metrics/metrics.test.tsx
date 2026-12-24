@@ -27,7 +27,6 @@ async function open(state: string) {
 }
 
 const main = () => screen.getByRole("main").textContent;
-const kpi = (name: string) => screen.getByRole("group", { name });
 const card = (name: string) => screen.getByRole("region", { name });
 const table = (name: string) => screen.getByRole("table", { name });
 const cells = (name: string) =>
@@ -38,25 +37,36 @@ const cells = (name: string) =>
 const STATES = [
   [
     "ninety-days",
-    "Tasks finishedAbout Tasks finished48↑ up 17% vs previous 90 days6 failed · 3 cancelled",
+    "Done autonomouslyAbout Done autonomously64%268 of 420 tasks that ended",
   ],
   ["by-model", "Tasks by modelEach task counted once"],
   [
     "one-worker",
-    "Tasks finishedAbout Tasks finished17↓ down 59% vs previous 90 days1 failed · 2 cancelled",
+    "Done autonomouslyAbout Done autonomously64%77 of 121 tasks that ended",
   ],
-  ["all-time", "Tasks finishedAbout Tasks finished486 failed · 3 cancelled"],
+  [
+    "all-time",
+    "Done autonomouslyAbout Done autonomously64%268 of 420 tasks that ended",
+  ],
+  ["too-few", "7 tasks ended in the last 7 days."],
+  ["days-without", "2 of these 7 days had none."],
+  ["nobody-needed", "It didn’t need you in the last 30 days"],
+  ["better", "104 of 146 tasks that ended · was 58%"],
+  ["worse", "62 of 127 tasks that ended · was 63%"],
   [
     "one-task",
-    "Tasks finishedAbout Tasks finished1↑ up new vs previous 90 days0 failed · 0 cancelled",
+    "Done autonomouslyAbout Done autonomously100%1 of 1 task that ended",
   ],
   ["none-today", "No task finished in this range: today."],
   ["none-in-range", "No task finished in this range: last 90 days."],
   ["none-ever", "No task of this factory has finished yet."],
   ["unreadable", "its state was written by a newer version of the runtime"],
   ["long-names", "implementation-checkpoint-implementation-checkpoint-"],
-  ["fields-absent", "Tasks finished486 failed · 3 cancelled"],
-  ["loading", "Tasks finishedLoading"],
+  [
+    "fields-absent",
+    "Done autonomouslyAbout Done autonomously64%268 of 420 tasks that ended",
+  ],
+  ["loading", "Done autonomouslyAbout Done autonomouslyLoading"],
   ["unavailable", "The control room's server does not answer"],
 ] as const;
 
@@ -84,22 +94,27 @@ test("the cards are the board's, in its order", async () => {
   expect(
     screen.getAllByRole("group").flatMap((one) => {
       const name = one.getAttribute("aria-label");
-      return one.classList.contains("ofs-kpi") && name !== null ? [name] : [];
+      return one.classList.contains("ofs-autonomy-tile") && name !== null
+        ? [name]
+        : [];
     }),
   ).toEqual([
-    "Tasks finished",
-    "Median time to completion",
     "Done autonomously",
-    "Interventions per task",
+    "Needed you",
+    "You steered",
+    "Mean work between interrupts",
   ]);
   expect(
     within(screen.getByRole("main"))
       .getAllByRole("heading", { level: 2 })
       .map((heading) => heading.textContent),
   ).toEqual([
+    "Done autonomously and times it needed you, by day",
+    "What it needed you for",
+    "How you steered",
+    "Returned by QA",
     "Finished tasks",
     "Time to completion",
-    "Human interventions",
     "Rework by stage",
     "Failed checks by name",
     "Permission denials",
@@ -115,61 +130,36 @@ test("the cards are the board's, in its order", async () => {
   ).toEqual([
     ["Spend", false],
     ["Efficiency", false],
+    ["Productivity: Not built yet", true],
     ["Scorers: Not built yet", true],
     ["Autonomy: Not built yet", true],
     ["Reliability", false],
   ]);
 });
 
-test("a number on a card says how far it is from the period before, what it is made of, and leads to its tasks", async () => {
+test("a count leads to its tasks, and a time is no list of tasks, so it is no link", async () => {
   await open("ninety-days");
-  const link = within(kpi("Tasks finished")).getByRole("link", { name: "48" });
+  const link = within(card("Finished tasks")).getByRole("link", {
+    name: "386",
+  });
   expect(link.getAttribute("href")).toContain(
     "/storefront-00000001/tasks?ids=t-001",
   );
-  expect(kpi("Median time to completion").textContent).toBe(
-    "Median time to completionAbout Median time to completion14m 20s↓ down 2m 40s vs previous 90 days90th percentile 1h 52m",
-  );
-  expect(kpi("Done autonomously").textContent).toContain(
-    "60%↑ up 6 pts vs previous 90 days29 of 48 tasks that ended",
-  );
-  // A time is no list of tasks, so it is no link.
-  expect(
-    within(kpi("Median time to completion")).queryByRole("link"),
-  ).toBeNull();
+  expect(card("Time to completion").textContent).toContain("14m 20s");
+  expect(within(card("Time to completion")).queryByRole("link")).toBeNull();
 });
 
-test("all time has nothing before it: no line of change under a number", async () => {
-  await open("all-time");
-  expect(kpi("Tasks finished").textContent).not.toContain("vs");
-  expect(screen.getByRole("button", { name: /All time/ })).toBeDefined();
-});
-
-test("a period before with nothing in it: a count is new, and a time that was not recorded is a dash", async () => {
-  await open("one-task");
-  expect(kpi("Tasks finished").textContent).toContain(
-    "up new vs previous 90 days",
-  );
-  expect(kpi("Median time to completion").textContent).toContain(
-    "– vs previous 90 days",
-  );
-});
-
-test("the tables and the bars have the server's counts, each a link to the tasks behind it", async () => {
+test("the bars and the rows that open have the server's counts, each a link to the tasks behind it", async () => {
   await open("ninety-days");
-  expect(cells("Human interventions").slice(0, 2)).toEqual([
-    ["Kind", "Count", "Per task"],
-    ["Gate answers by a person", "22", "0.46"],
-  ]);
   const rework = within(card("Rework by stage")).getAllByRole("listitem");
   expect(rework.map((row) => row.textContent)).toEqual([
-    "implement9",
-    "review4",
-    "spec1",
+    "implement89",
+    "review39",
+    "spec12",
   ]);
   expect(
     within(card("Rework by stage"))
-      .getByRole("link", { name: "9" })
+      .getByRole("link", { name: "89" })
       .getAttribute("href"),
   ).toContain("/tasks?ids=");
   expect(card("Permission denials").textContent).toContain(
@@ -177,9 +167,6 @@ test("the tables and the bars have the server's counts, each a link to the tasks
   );
   expect(card("Permission denials").textContent).toContain(
     "git pushDenied 4In 3 tasksgit push origin HEAD:main",
-  );
-  expect(card("Human interventions").textContent).toContain(
-    "Per finished task, last 90 days.",
   );
 });
 
@@ -202,26 +189,23 @@ test("what the numbers read cannot fill is there, off, and says so", async () =>
   ).toBeNull();
 });
 
-test("a server that names no worker has the filter off, and no definition means no icon", async () => {
+test("a server that names no worker has the filter off", async () => {
   await open("fields-absent");
   expect(
     screen
       .getByRole("button", { name: /^Worker ./ })
       .getAttribute("aria-disabled"),
   ).toBe("true");
-  expect(
-    screen.queryByRole("button", { name: "About Tasks finished" }),
-  ).toBeNull();
 });
 
 test("the split is chosen beside its card, and the tasks of one worker are those of the filter", async () => {
   const server = await open("ninety-days");
   expect(cells("Tasks by adapter")[1]).toEqual([
     "claude",
-    "35",
-    "30",
-    "3",
-    "2",
+    "309",
+    "290",
+    "12",
+    "7",
     "14m 20s",
     "",
   ]);
@@ -243,7 +227,7 @@ test("the tasks of one worker: the address says which, and the numbers are those
   expect(screen.getByRole("button", { name: /^Worker ./ }).textContent).toBe(
     "Worker·reviewer",
   );
-  expect(cells("Tasks")[1]?.slice(0, 2)).toEqual(["All tasks", "17"]);
+  expect(cells("Tasks")[1]?.slice(0, 2)).toEqual(["All tasks", "121"]);
 });
 
 test("a number with no task behind it is no link", () => {

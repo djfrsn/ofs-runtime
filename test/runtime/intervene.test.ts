@@ -140,8 +140,11 @@ const interventions = async (s: Pick<Scratch, "run" | "id">) =>
     .filter((e) => e.type === "task.intervened")
     .map((e) => e.payload);
 
-const shown = async (s: Scratch) =>
-  parseJson(Shown, (await s.run(["show", s.id, "--json"])).out);
+/** The task as `ofs show` prints it. A gate's age is the clock's, not the task's: always 0 here. */
+const shown = async (s: Scratch) => {
+  const { out } = await s.run(["show", s.id, "--json"]);
+  return parseJson(Shown, out.replace(/"ageSeconds": \d+/g, '"ageSeconds": 0'));
+};
 
 const alex = { kind: "person", name: "alex", via: "cli" };
 

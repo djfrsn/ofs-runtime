@@ -87,7 +87,7 @@ export default defineConfig({
       },
       {
         extends: false,
-        // The control room's server tests once more, against the server of `ofs ui --next`
+        // The control room's server tests once more, against the server of `ofs ui`
         // (`startUiServer` in test/ui/helpers.ts). Two files are not tests of a server: one is of
         // the command, one reads the source.
         test: {
