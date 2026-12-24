@@ -20,6 +20,9 @@
     "test-browser": {
       "minutes": 2
     },
+    "windows-where": {
+      "minutes": 1
+    },
     "windows-checks": {
       "minutes": 7
     },
