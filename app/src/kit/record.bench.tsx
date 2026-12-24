@@ -99,7 +99,10 @@ const RECORD_STATES: readonly BenchState[] = [
   },
   {
     name: "request",
-    draw: () => <RequestBubble label="The request">{LONG}</RequestBubble>,
+    // A named region: each surface's has its own name, as a page has one.
+    draw: (surface) => (
+      <RequestBubble label={`The request, on ${surface}`}>{LONG}</RequestBubble>
+    ),
   },
   {
     name: "facts in tabs",
