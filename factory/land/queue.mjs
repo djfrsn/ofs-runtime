@@ -62,7 +62,7 @@ const FAILED = new Set([
  */
 export const READ =
   "query($url: URI!) { resource(url: $url) { ... on PullRequest { " +
-  "id state mergeable baseRefName baseRefOid baseRef { target { oid } } headRefOid " +
+  "id state isDraft mergeable baseRefName baseRefOid baseRef { target { oid } } headRefOid " +
   "mergeCommit { oid } " +
   "mergeQueue { id } mergeQueueEntry { position state } " +
   "commits(last: 1) { nodes { commit { parents { totalCount } statusCheckRollup { state " +
@@ -87,8 +87,16 @@ export const CHECKS =
   "statusCheckRollup { contexts(first: 100) { nodes { __typename " +
   "... on CheckRun { name conclusion } ... on StatusContext { context state } } } } } } } }";
 
+/** Reads whether somebody turned the pull request into a draft after it was opened. */
+export const DRAFTED =
+  "query($url: URI!) { resource(url: $url) { ... on PullRequest { " +
+  "timelineItems(last: 1, itemTypes: [CONVERT_TO_DRAFT_EVENT]) { nodes { __typename } } } } }";
+
+/** The words of `gh` that take a pull request out of draft. */
+export const readyCall = (url) => ["pr", "ready", url];
+
 /** One line of plain text, cut to `limit` characters. */
-function plain(text, limit) {
+export function plain(text, limit) {
   const line = String(text ?? "")
     .replace(/[\p{Cc}\p{Cf}\s]+/gu, " ")
     .trim();
@@ -163,6 +171,17 @@ export const rerunCall = (host, repo, run) => [
   "rerun",
   String(run),
   "--failed",
+  "--repo",
+  `${host}/${repo}`,
+];
+
+/** The words of `gh` that print the output of a job's failed steps. */
+export const logCall = (host, repo, job) => [
+  "run",
+  "view",
+  "--job",
+  String(job),
+  "--log-failed",
   "--repo",
   `${host}/${repo}`,
 ];
@@ -277,6 +296,18 @@ function failedChecks(at, names) {
     }
   }
   return { waiting: once };
+}
+
+/**
+ * Takes a pull request that was opened as a draft out of draft, so that the forge can merge it:
+ * the early checks open one (`early.mjs`). One that somebody turned into a draft later is left
+ * alone, and the forge then refuses it. Returns whether it did.
+ */
+function outOfDraft(host, url) {
+  const drafted = ask(host, DRAFTED, { url }, "")?.resource?.timelineItems?.nodes ?? [];
+  if (drafted.length > 0) return false;
+  gh(host, readyCall(url), "");
+  return true;
 }
 
 /** The states of a queue's entry, in the words of the `waiting` line. */
@@ -415,7 +446,9 @@ function step(env) {
       `the target branch ${base} of ${url} has no merge queue; turn one on in the repository's rules, or set LAND_BY to merge or person`,
     );
   let entry;
+  let readied = false;
   try {
+    if (pull.isDraft === true) readied = outOfDraft(host, url);
     if (by === "queue")
       entry = ask(host, ADD, { id: pull.id }, "")?.enqueuePullRequest?.mergeQueueEntry;
     else ask(host, MERGE, { id: pull.id, method: env.LAND_MERGE_METHOD || "SQUASH" }, "");
@@ -425,8 +458,9 @@ function step(env) {
     if (LIMITED.test(error.message) || BROKEN.test(error.message))
       return { waiting: unanswered(error) };
     const said = plain(`the forge did not take ${url}: ${error.message}`, REASON_LIMIT);
-    // With no checks reported yet (just after a push) a refusal is the forge not being ready.
-    if (!rollup) return { waiting: plain(`landing: ${said}; asking again`, 200) };
+    // With no checks reported yet (just after a push), or just out of draft, a refusal is the
+    // forge not being ready.
+    if (!rollup || readied) return { waiting: plain(`landing: ${said}; asking again`, 200) };
     return { result: "failed", reason: said };
   }
   if (by === "merge") return { waiting: "landing: merging" };

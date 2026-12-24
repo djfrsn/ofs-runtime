@@ -1089,3 +1089,14 @@ several tasks open each waited for the ones before it.
 - **To go back to the merge queue:** the comment at `LAND_BY` in `factory/factory.yaml` lists the
   lines. The queue still takes pull requests made by hand.
 
+## The forge's checks beside the review: built, switched on, not run
+
+An agent on this machine tests on macOS only. Two tasks each lost a whole round to a fault that
+the forge found at the landing, after the review and the `ship` gate: t-2z8utc (Windows, a
+case-sensitive pattern) and t-n8cefd (Linux, git 2.56). So this factory now opens a draft pull
+request after `implement`, and the task waits for the review and for the forge's checks
+([delivery.md](delivery.md#the-forges-checks-beside-the-review)): such a fault comes back with
+the review's findings. It costs one more run of the checks for each implement round, which is free
+here. To turn it off, write `review` for `early_checks` in the `to:` of `implement` in
+`factory/factory.yaml`. It has run in tests only, on local repositories with a fake forge; no
+task of this repository has gone through it yet.
