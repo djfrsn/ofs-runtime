@@ -292,11 +292,12 @@ change on:
   `test-browser` job the issue. `test/quality/time-ci.test.ts` fails when the workflows and the
   pin file differ, so a ceiling is not raised by editing a workflow alone.
 - **A budget for each suite's test files**, read from Vitest's JSON report. The spans of all files
-  added up (a file's first test's start to its last test's end) may not be over `totalSeconds`, or
-  the job fails. A single file over `fileSeconds` is a warning on the run and does not fail it:
-  where the change lands (the merge queue, or a run on main), `node quality/time.ts ask` opens an
-  issue with the label `factory`, and the factory starts a task that makes the file faster. One
-  issue a run, for the slowest file, and none while one is open for it. The three suites are `gate-linux` (the root suite
+  added up (a file's first test's start to its last test's end) have a budget, `totalSeconds`, and
+  each file has a cap, `fileSeconds`. **Neither stops a change.** What is over is a warning on the
+  run, and where the change lands (the merge queue, or a run on main), `node quality/time.ts ask`
+  opens an issue with the label `factory`, and the factory starts a task that makes it faster. One
+  issue a run for the slowest file and one for the suite, and none while one is open for the same.
+  The three suites are `gate-linux` (the root suite
   on Linux, with coverage), `gate-windows` (the root suite on Windows) and `browser`. Each is
   spread over runners and held against its pins once, as the reports of all its runners made one,
   so its total is the whole suite's whichever runner a file went to. The tests of `ui/` and `app/`
@@ -393,16 +394,15 @@ The same file can take four seconds in one Windows run and 45 in the next, which
 has one cap for any file and not a pin per file. So the budget does not catch a suite that grows
 by a tenth. It catches one that grows by half, names the files, and the ceiling stops the rest.
 
-**Reading a failure.** The step prints each file over `fileSeconds`, slowest first, and the total
+**Reading a warning.** The step prints each file over `fileSeconds`, slowest first, and the total
 when it is over `totalSeconds`. A file over its cap is that file's work. A total that is over with
 no file over is the suite: look at the ten slowest and at what the change added. A job that ended
 at its ceiling without a report was stopped while the tests ran: read the last file the log names.
-Before blaming the runner, compare with the same step of the runs before it. None of the 40 runs
-measured would have failed these pins, but a runner slower than any of them can, and running the
-job again answers that.
+A runner slower than the ones measured can put a suite over with no fault in any change: compare
+with the same step of the runs before it.
 
-**A new test has to fit.** When a change puts a suite over, the change makes something faster or
-moves what it covers down a level; it does not raise the pin.
+**A new test should fit.** A change that puts a suite over still lands. The task that follows makes
+something faster or moves what it covers down a level; it does not raise the pin.
 
 - A permutation of formatting or of a view's state belongs in a component test of `ui/` or `app/`,
   not in a browser test: see the performance study in

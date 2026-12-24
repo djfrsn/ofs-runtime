@@ -3,6 +3,7 @@ import { readConfig } from "../registry/config.js";
 import { PLUGIN_LIMITS, type PluginLimits } from "./connection.js";
 import { countDue } from "./deliverable.js";
 import { readDelivery, type DeliveryState } from "./extension-store.js";
+import { jobReports, type JobReport } from "./job-schedule.js";
 import type { PluginManifest } from "./manifest.js";
 import type { Declarations, FactoryIdentity } from "./protocol.js";
 import { runPlugin, type PluginRun } from "./run.js";
@@ -32,10 +33,12 @@ interface FactoryReport {
   /** The newest failure on record, this start's or an earlier one's. */
   readonly lastError?: { readonly at: string; readonly message: string };
   /**
-   * How deliveries of events to it stand, once one was tried. A paused one counts as failed;
-   * skipped events are a warning and do not.
+   * How deliveries of events to it stand, once one was tried, and how often it failed since it last
+   * worked, jobs included. A paused plugin counts as failed; skipped events are a warning and do not.
    */
   readonly delivery?: DeliveryState;
+  /** Its jobs: when each last ran, how it ended and when it is due. This start ran none of them. */
+  readonly jobs?: readonly JobReport[];
   /**
    * Events it subscribed to that can be delivered and are not yet, without those that will be
    * skipped; `WAITING_SHOWN` stands for that many or more.
@@ -53,8 +56,13 @@ function deliveryOf(
   env: NodeJS.ProcessEnv,
 ): Pick<FactoryReport, "delivery" | "waiting"> {
   const registered = readConfig(env).factories.find((f) => f.id === factory.id);
-  if (events.length === 0 || registered === undefined) return {};
+  if (registered === undefined) return {};
   const delivery = readDelivery(factory.id, id, env);
+  // It is delivered nothing; a job of it may have failed all the same.
+  if (events.length === 0)
+    return delivery === undefined || delivery.failures === 0
+      ? {}
+      : { delivery };
   const read = {
     limit: WAITING_SHOWN,
     types: events.map((event) => event.type),
@@ -173,7 +181,9 @@ async function checkPlugin(
     const deliveries = deliveryOf(record.manifest, factory, env);
     const ok =
       run.error === undefined && deliveries.delivery?.pausedAt === undefined;
-    const report = { factory, ok, ...run, ...deliveries };
+    const jobs = jobReports(id, binding, env);
+    const about = { factory, ok, ...run, ...deliveries };
+    const report = jobs.length === 0 ? about : { ...about, jobs };
     factories.push(lastError === undefined ? report : { ...report, lastError });
   }
   const { version, events } = state.ok

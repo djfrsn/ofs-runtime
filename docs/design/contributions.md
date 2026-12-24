@@ -195,10 +195,10 @@ list, under 1 KiB) and loads none of the renderer's code. The figures measured o
 are in [`../ui.md`](../ui.md#what-a-plugin-adds-to-a-pages-load).
 
 **What a plugin cannot do yet**, and why: add a tab to Metrics or anything computed over time
-(that needs `measure` records and the host's aggregation; a plugin is started for one delivery and
-keeps nothing between two); act (no action in version 0); draw with anything but the registered
-components, or bring a style (the page runs no code of a plugin); supply a view without an event
-being delivered to it (it runs no job); write to a task, or see an event that is not published.
+(that needs `measure` records and the host's aggregation; a plugin is started for one delivery or
+job and keeps nothing between two but a job's checkpoint); act (no action in version 0); draw with anything but the registered
+components, or bring a style (the page runs no code of a plugin); supply a view but in the answer to a
+delivery or a job; write to a task, or see an event that is not published.
 
 ## Not in this contract
 
