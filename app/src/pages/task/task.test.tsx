@@ -116,7 +116,7 @@ test("a gate this session may not answer shows the command of the first answer, 
 });
 
 test("what is not built is drawn, switched off: no link, and it says so", async () => {
-  await open("complete");
+  await open("waiting");
   const off = ["Rename the task", "Artifacts", "When you send", "Add a file"];
   for (const name of off) {
     const [control] = screen.getAllByRole(
@@ -128,6 +128,8 @@ test("what is not built is drawn, switched off: no link, and it says so", async 
     expect(control?.getAttribute("aria-disabled")).toBe("true");
     expect(control?.closest("a")).toBeNull();
   }
+  cleanup();
+  await open("complete");
   expect(main()).toContain("ScorersNot built yet");
   expect(main()).toContain("SummaryNot built yet");
 });

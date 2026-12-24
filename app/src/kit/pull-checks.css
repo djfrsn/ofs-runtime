@@ -1,0 +1,345 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/pull-checks.css";
+
+.ofs-pull-toggle {
+  display: flex;
+  align-items: center;
+
+  /* What a hand must hit is at least the hit size; what stands around it keeps its place. */
+  min-height: var(--ofs-size-hit);
+  margin: var(--ofs-pad-pull-toggle);
+  padding: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-sm);
+  background: transparent;
+  color: var(--ofs-accent);
+  cursor: pointer;
+  font: var(--ofs-text-note);
+  font-weight: var(--ofs-text-label-weight);
+  gap: var(--ofs-space-1);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-pull-toggle[aria-disabled="true"] {
+  color: var(--ofs-ink-disabled);
+  cursor: default;
+}
+
+.ofs-pull-toggle > .kit-icon,
+.ofs-pull-fold > summary > .kit-icon {
+  width: var(--ofs-size-pull-check-glyph);
+  height: var(--ofs-size-pull-check-glyph);
+  transition: transform var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.ofs-pull-toggle[aria-expanded="true"] > .kit-icon,
+.ofs-pull-fold[open] > summary > .kit-icon {
+  transform: rotate(180deg);
+}
+
+.ofs-pull-words {
+  margin-block-start: var(--ofs-size-pull-words-gap);
+  padding: var(--ofs-pad-pull-words);
+  border: var(--ofs-border-width) solid var(--ofs-line-quiet);
+  border-radius: var(--ofs-radius-lg);
+  animation: ofs-pull-open var(--ofs-duration-popup) var(--ofs-ease);
+  background: var(--ofs-surface-window);
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-secondary);
+}
+
+@keyframes ofs-pull-open {
+  from {
+    opacity: 0;
+    transform: translateY(var(--ofs-space-2));
+  }
+}
+
+.ofs-pull-checks {
+  margin-block-start: var(--ofs-size-pull-checks-gap);
+}
+
+.ofs-pull-checks p {
+  margin: 0;
+}
+
+.ofs-pull-checks > .ofs-pull-checks-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-block-end: var(--ofs-size-nudge);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+  gap: var(--ofs-space-2);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-pull-checks-head > b {
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-secondary);
+  font-weight: var(--ofs-text-card-title-weight);
+  line-height: var(--ofs-line-single);
+}
+
+/* It takes what is left of its line, so the age is at the end of it, or at the start of the next. */
+.ofs-pull-checks-head > [role="status"] {
+  flex: 1 1 auto;
+}
+
+.ofs-pull-checks-age {
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  white-space: nowrap;
+}
+
+.ofs-pull-checks-age code {
+  font-family: var(--ofs-font-mono);
+}
+
+.ofs-pull-checks > .ofs-pull-note {
+  display: flex;
+  align-items: flex-start;
+  margin-block: var(--ofs-space-2);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-note);
+  gap: var(--ofs-space-2);
+  overflow-wrap: anywhere;
+}
+
+.ofs-pull-note > .kit-icon {
+  width: var(--ofs-size-pull-entry-icon);
+  height: var(--ofs-size-pull-note-line);
+  flex: none;
+  color: var(--ofs-ink-quiet);
+}
+
+.ofs-pull-note[data-tone="warn"] > .kit-icon {
+  color: var(--ofs-status-warn-ink);
+}
+
+.ofs-pull-note code {
+  font-family: var(--ofs-font-mono);
+}
+
+.ofs-pull-check-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ofs-pull-check {
+  display: flex;
+  align-items: center;
+  padding: var(--ofs-pad-pull-check);
+  border-block-start: var(--ofs-border-width) solid var(--ofs-line-quiet);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-size-disclosure-gap);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-pull-check-mark {
+  display: flex;
+  width: var(--ofs-size-pull-check-mark);
+  height: var(--ofs-size-pull-check-mark);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-status-held-bg);
+  color: var(--ofs-status-held-ink);
+}
+
+.ofs-pull-check-mark > .kit-icon {
+  width: var(--ofs-size-pull-check-glyph);
+  height: var(--ofs-size-pull-check-glyph);
+}
+
+[data-look="ok"] > .ofs-pull-check-mark {
+  background: var(--ofs-status-ok-bg);
+  color: var(--ofs-status-ok-ink);
+}
+
+[data-look="fail"] > .ofs-pull-check-mark {
+  background: var(--ofs-status-fail-bg);
+  color: var(--ofs-status-fail-ink);
+}
+
+[data-look="live"] > .ofs-pull-check-mark {
+  background: transparent;
+}
+
+:is([data-look="ok"], [data-look="fail"], [data-look="stopped"])
+  > .ofs-pull-check-mark
+  > .kit-icon {
+  stroke-width: var(--ofs-size-pull-check-line);
+}
+
+.ofs-pull-check-live {
+  width: var(--ofs-size-pull-check-live);
+  height: var(--ofs-size-pull-check-live);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-status-run);
+  box-shadow: var(--ofs-shadow-pull-check-live);
+}
+
+/* Where a line has no room for both, the detail stands under the name: the end of a name tells one
+   part of a suite from the next, so it is the last to be cut. */
+.ofs-pull-check-words {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ofs-size-nudge) var(--ofs-size-disclosure-gap);
+}
+
+.ofs-pull-check-name {
+  display: -webkit-box;
+  overflow: hidden;
+  max-width: 100%;
+  border-radius: var(--ofs-radius-sm);
+  -webkit-box-orient: vertical;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-note);
+  font-size: var(--ofs-text-note-size);
+  font-weight: var(--ofs-text-label-weight);
+  -webkit-line-clamp: 2;
+  line-height: var(--ofs-line-single);
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+a.ofs-pull-check-name:hover {
+  text-decoration: underline;
+}
+
+.ofs-pull-check-detail {
+  overflow: hidden;
+  min-width: 0;
+  flex: 1 1 var(--ofs-size-pull-check-detail);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-pull-check-state {
+  flex: none;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-micro);
+  font-weight: var(--ofs-text-label-weight);
+  line-height: var(--ofs-line-single);
+}
+
+[data-look="ok"] > .ofs-pull-check-state {
+  color: var(--ofs-status-ok-ink);
+}
+
+[data-look="fail"] > .ofs-pull-check-state {
+  color: var(--ofs-status-fail-ink);
+}
+
+[data-look="live"] > .ofs-pull-check-state {
+  color: var(--ofs-status-run-ink);
+}
+
+.ofs-pull-check-time {
+  min-width: var(--ofs-size-pull-check-time);
+  flex: none;
+  font: var(--ofs-text-micro);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  line-height: var(--ofs-line-single);
+  text-align: end;
+  white-space: nowrap;
+}
+
+.ofs-pull-fold {
+  border-block-start: var(--ofs-border-width) solid var(--ofs-line-quiet);
+}
+
+.ofs-pull-fold > summary {
+  display: flex;
+  min-height: var(--ofs-size-hit);
+  align-items: center;
+  padding: var(--ofs-pad-pull-check);
+  border-radius: var(--ofs-radius-sm);
+  color: var(--ofs-ink-quiet);
+  cursor: pointer;
+  font: var(--ofs-text-note);
+  gap: var(--ofs-space-1);
+  line-height: var(--ofs-line-single);
+  list-style: none;
+}
+
+.ofs-pull-fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.ofs-pull-fold > summary:hover {
+  color: var(--ofs-ink-900);
+}
+
+.ofs-pull-entries {
+  padding: var(--ofs-space-2);
+}
+
+.ofs-pull-entries > p {
+  margin: 0;
+  padding: var(--ofs-pad-pull-entry);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+}
+
+.ofs-pull-entry {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  padding: var(--ofs-pad-pull-entry);
+  border-radius: var(--ofs-radius-lg);
+  color: var(--ofs-ink-900);
+  gap: var(--ofs-size-disclosure-gap);
+  text-decoration: none;
+  transition: background var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+a.ofs-pull-entry:hover {
+  background: var(--ofs-surface-hover);
+}
+
+.ofs-pull-entry-tile {
+  display: flex;
+  width: var(--ofs-size-pull-entry-tile);
+  height: var(--ofs-size-pull-entry-tile);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-stage-implement-wash);
+  color: var(--ofs-status-merge);
+}
+
+.ofs-pull-entry-tile > .kit-icon {
+  width: var(--ofs-size-pull-entry-icon);
+  height: var(--ofs-size-pull-entry-icon);
+}
+
+.ofs-pull-entry-words {
+  display: grid;
+  min-width: 0;
+  gap: var(--ofs-size-nudge);
+}
+
+.ofs-pull-entry-words > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-pull-entry-words > :first-child {
+  font: var(--ofs-text-label);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-pull-entry-words > :last-child {
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+  line-height: var(--ofs-line-single);
+}
