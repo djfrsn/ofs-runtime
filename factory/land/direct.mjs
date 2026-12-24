@@ -16,6 +16,10 @@
 // and pushes it with a plain push, which the remote takes only while the base is still the tip
 // that was checked. It never forces and never works around a rule of the remote.
 //
+// When the base moved meanwhile the landing keeps its slot and goes round again on the new tip,
+// while the stage's limit leaves room for it. With LAND_MOVED_CHECK, a short check of what is new,
+// it need not run the whole check again (docs/delivery.md, "When the base moves during a landing").
+//
 // With LAND_RECHECK a failed check is looked into before anybody is asked (docs/delivery.md,
 // "When the landing check fails"): the command runs what failed once more, and when that fails
 // too, on the base's tip without the change. So the failure was flaky and the change lands, or
@@ -27,21 +31,30 @@
 // while the branch holds the base's tip), LAND_CHECK_TIMEOUT_SECONDS (default 1800),
 // LAND_RECHECK (the command above, run as LAND_CHECK is; empty, the default: a failed check is
 // `failed`), LAND_RECHECK_TIMEOUT_SECONDS (the bound of each of its two runs; default the
-// check's), LAND_SLOT_STALE_SECONDS (when a held slot is taken over, counted from the start of
-// its landing's newest check; default the longer of the two bounds plus 600),
+// check's), LAND_MOVED_CHECK (a command that stands in for LAND_CHECK when that passed on an
+// earlier tip in this run; empty, the default: LAND_CHECK runs again),
+// LAND_MOVED_CHECK_TIMEOUT_SECONDS (its bound; default the check's), LAND_MOVED_MAX_TIMES and
+// LAND_MOVED_MAX_COMMITS (LAND_CHECK runs again when the base moved more often, default 3, or by
+// more commits, default 20, since it passed), LAND_MOVED_FULL_FILES (git pathspecs, separated by
+// spaces: LAND_CHECK runs again when either side changed a file they match),
+// LAND_SLOT_STALE_SECONDS (when a held slot is taken over, counted from the start of its
+// landing's newest check; default the longest of the bounds plus 600),
 // LAND_TITLE and LAND_BODY (the commit's message when there is no pull request to read),
 // PULL_REQUEST (optional: its title and body name the commit, and it is closed with a comment
 // after the push), and what the runtime sets: OFS_OUTPUTS_FILE, OFS_TASK_ID (whose slot it is)
 // and OFS_STAGE_TIMEOUT_SECONDS (the stage's own limit, inside which the check's bound must fit,
 // with both runs of LAND_RECHECK when that is set).
 //
-// The two commands get this environment without the landing's own settings (NOT_THE_CHECKS): a
+// The commands get this environment without the landing's own settings (NOT_THE_CHECKS): a
 // check can be the suite that tests this script. LAND_RECHECK gets LAND_RECHECK_OUTPUT, the file with the
-// whole output of the failed check, and LAND_RECHECK_ON, `change` or `base`.
+// whole output of the failed check, and LAND_RECHECK_ON, `change` or `base`. LAND_MOVED_CHECK gets
+// LAND_MOVED_FROM (the tip LAND_CHECK passed on), LAND_MOVED_TO (the tip now), LAND_MOVED_CHANGE
+// (the branch's own commit) and LAND_MOVED_FILES, a JSON file { "base": [paths], "change": [paths] }.
 import { createHash } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
 import {
   closeSync,
+  existsSync,
   fstatSync,
   linkSync,
   mkdirSync,
@@ -81,6 +94,8 @@ const TAIL_BYTES = 64 * 1024;
 const WEEK_SECONDS = 7 * 24 * 3600;
 /** How long a base that failed the check is not checked again for the same two commits. */
 const BASE_AGAIN_MS = 15 * 60_000;
+/** What a further round leaves of the stage's limit, beside its checks: the fetch and the push. */
+const ROOM_MS = 300_000;
 /** How a shell says that it did not find a command or may not run it (`sh`, then `cmd.exe`). */
 const NOT_RUN = [126, 127, 9009];
 /** The settings of a merge driver or a filter: each names a program git would start. */
@@ -556,8 +571,22 @@ function forgetOld() {
   }
 }
 
-/** Closes the pull request with a comment that names the commit. A failure is only said. */
-function closePull(url, read, commit, base) {
+/** The checks a landing ran, as one line: each with the tip it ran on and how it ended. */
+const listed = (ran) => tail(ran.join("; "), REASON_LIMIT);
+
+/** What the comment on the pull request says of the checks of a landing. */
+function checksInWords(at, checked) {
+  const { ran, moved } = at.rounds;
+  const times = moved === 1 ? "once" : `${moved} times`;
+  const how = moved === 0 ? "did not move" : `moved ${times}`;
+  return `It landed on the strength of ${checked}. Checks this landing ran: ${ran.length > 0 ? listed(ran) : "none"}. ${at.base} ${how} during the landing.`;
+}
+
+/**
+ * Closes the pull request with a comment that names the commit and, in `checks`, what was
+ * checked. A failure is only said.
+ */
+function closePull(url, read, commit, base, checks) {
   if (url === "") return undefined;
   if (!read.pull) return `the pull request was left open: ${read.why}`;
   if (read.pull.state !== "OPEN") return undefined;
@@ -568,7 +597,7 @@ function closePull(url, read, commit, base) {
       "close",
       url,
       "--comment",
-      `Landed on ${base} as ${commit}, a squash of this branch that the factory's own check passed on. It was pushed directly, so the forge shows this pull request as closed and not as merged.`,
+      `Landed on ${base} as ${commit}, a squash of this branch. ${checks} It was pushed directly, so the forge shows this pull request as closed and not as merged.`,
     ],
     { encoding: "utf8", timeout: 60_000 },
   );
@@ -585,6 +614,15 @@ export function seconds(env, name, fallback) {
   if (!Number.isFinite(value) || value <= 0)
     throw new Error(`${name} is ${plain(text, 40)}; it is a number of seconds above 0`);
   return value * 1000;
+}
+
+/** The whole number, 0 or more, that a variable holds. */
+function count(env, name, fallback) {
+  const text = env[name] ?? "";
+  if (text === "") return fallback;
+  if (!/^\d+$/.test(text))
+    throw new Error(`${name} is ${plain(text, 40)}; it is a whole number, 0 or more`);
+  return Number(text);
 }
 
 /** The file in the git folder of the task's worktree that names the base that failed the check. */
@@ -625,10 +663,15 @@ function broken(at, reason) {
   return { outcome: { result: "broken", reason, start } };
 }
 
-/** Runs one check of a landing in `tree`, unless a signal asked the landing to stop. */
-async function runCheck(at, command, bound, tree, log, options) {
+/**
+ * Runs one check of a landing in `tree`, unless a signal asked the landing to stop, and notes it
+ * under `name` for the outputs.
+ */
+async function runCheck(at, name, { command, bound, tree, log, options }) {
   const ran = await check(command, tree, bound, log, at.started, options);
   if (stopped) throw new Error("the landing was stopped while its check ran; run ofs retry");
+  const how = ran.ok ? "passed" : ending(ran, bound);
+  at.rounds.ran.push(`${name} on ${at.base} at ${at.tip.slice(0, 12)} ${how}`);
   return ran;
 }
 
@@ -645,8 +688,12 @@ async function lookInto(at, first, log) {
   const { tree } = at.paths;
   const where = `on ${at.base} at ${at.tip.slice(0, 12)}`;
   const again = (on, cwd) =>
-    runCheck(at, at.recheck, at.recheckBound, cwd, `${cwd}.recheck.log`, {
-      env: { ...checkEnv(), LAND_RECHECK_OUTPUT: log, LAND_RECHECK_ON: on },
+    runCheck(at, on === "base" ? "LAND_RECHECK without the change" : "LAND_RECHECK", {
+      command: at.recheck,
+      bound: at.recheckBound,
+      tree: cwd,
+      log: `${cwd}.recheck.log`,
+      options: { env: { ...checkEnv(), LAND_RECHECK_OUTPUT: log, LAND_RECHECK_ON: on } },
     });
   const notRun = (ran) => ({
     outcome: {
@@ -685,15 +732,144 @@ async function lookInto(at, first, log) {
   return { outcome: baseBroken(at) };
 }
 
+/** What a landing says that gives its slot back because the base moved. */
+const movedAway = (base) => ({
+  waiting: `landing: ${base} moved while the change was checked, landing again`,
+});
+
+/** Whether `ms` more of checks end inside the stage's limit, with room for the fetch and the push. */
+const fits = (at, ms) =>
+  !(at.limitMs > 0) || Date.now() - at.began + ms + ROOM_MS < at.limitMs;
+
+/** The paths that differ between two commits, both names of a rename; only those in `specs`, if any. */
+function changedPaths(from, to, specs = []) {
+  const top = must(["rev-parse", "--show-toplevel"], "find the task's worktree");
+  const run = git(
+    ["diff-tree", "-r", "--name-only", "--no-renames", "-z", from, to, "--", ...specs],
+    { cwd: top },
+  );
+  if (!run.ok) throw new Error("git could not list the files that changed; run ofs retry");
+  return run.out.split("\0").filter(Boolean);
+}
+
 /**
- * Checks `commit`, the one that would land: `{ checked, note }` when it may, else the `{ outcome }`
- * of this landing. The caller removes the worktrees.
+ * What is new since the full check passed in this run: the paths each side changed as `{ files }`,
+ * or `{ why }` the short check may not stand in for the full one, or neither when there is no short
+ * check or the full one has not passed.
+ */
+function sinceFull(at) {
+  const { passed, moved } = at.rounds;
+  if (at.short === "" || passed === undefined) return {};
+  if (passed.head !== at.head || passed.base !== at.base)
+    return { why: "the branch has other commits, or another base, than when it passed" };
+  if (!within(passed.tip, at.tip))
+    return { why: `${at.base} no longer holds the tip it passed on` };
+  const moves = moved - passed.moved;
+  if (moves > at.maxMoves)
+    return {
+      why: `${at.base} moved ${moves} times since it passed, and LAND_MOVED_MAX_TIMES is ${at.maxMoves}`,
+    };
+  const range = `${passed.tip}..${at.tip}`;
+  const commits = Number(must(["rev-list", "--count", range], "count the new commits"));
+  if (commits > at.maxCommits)
+    return {
+      why: `${at.base} took in ${commits} commits since it passed, and LAND_MOVED_MAX_COMMITS is ${at.maxCommits}`,
+    };
+  const sides = [
+    [passed.tip, at.tip],
+    [passed.tip, passed.commit],
+  ];
+  if (at.fullFiles.length > 0) {
+    const [first] = sides.flatMap(([from, to]) => changedPaths(from, to, at.fullFiles));
+    if (first !== undefined)
+      return { why: `${plain(first, 200)} changed, which LAND_MOVED_FULL_FILES names` };
+  }
+  const [base, change] = sides.map(([from, to]) => changedPaths(from, to));
+  return { files: { base, change } };
+}
+
+/**
+ * Runs LAND_MOVED_CHECK on `commit`: `{ checked, note }` when it passed, else nothing, and the full
+ * check decides. It runs in the worktree of the full check that passed, put to `commit`: what that
+ * check installed is there still, as far as git ignores it.
+ */
+async function shortCheck(at, commit, files) {
+  const { tree } = at.paths;
+  const { passed, notes } = at.rounds;
+  const there = { cwd: tree };
+  // Without its `.git` a git command in the folder could reach a repository around it.
+  if (
+    !existsSync(join(tree, ".git")) ||
+    !git(["checkout", "--quiet", "--force", "--detach", commit], there).ok ||
+    !git(["clean", "-ffdq"], there).ok
+  ) {
+    removeTree(at.paths);
+    makeTree(tree, commit);
+  }
+  const log = `${tree}.moved.log`;
+  rmSync(log, { force: true });
+  const list = `${tree}.moved.json`;
+  writeFileSync(list, JSON.stringify(files));
+  const ran = await runCheck(at, "LAND_MOVED_CHECK", {
+    command: at.short,
+    bound: at.shortBound,
+    tree,
+    log,
+    options: {
+      env: {
+        ...checkEnv(),
+        LAND_MOVED_FROM: passed.tip,
+        LAND_MOVED_TO: at.tip,
+        LAND_MOVED_CHANGE: at.head,
+        LAND_MOVED_FILES: list,
+      },
+    },
+  });
+  if (!ran.ok) {
+    notes.push(
+      `the short check ${ending(ran, at.shortBound)}, so the full one decided: ${tail(ran.output, 300)}`,
+    );
+    return undefined;
+  }
+  const from = passed.tip.slice(0, 12);
+  return {
+    checked: `LAND_CHECK on ${at.base} at ${from}, and LAND_MOVED_CHECK on ${at.base} at ${at.tip.slice(0, 12)} for what it took in since`,
+    note: `the short check passed: ${tail(ran.output, REASON_LIMIT - 160) || "it printed nothing"}`,
+  };
+}
+
+/**
+ * Checks `commit`, the one that would land, with the short check where that may stand in for the
+ * full one and passes, else with the full check. Answers as `checkCommit` does.
+ */
+async function checkRound(at, commit) {
+  const { rounds } = at;
+  const { files, why } = sinceFull(at);
+  if (files !== undefined) {
+    if (!fits(at, at.shortBound)) return { outcome: movedAway(at.base) };
+    const short = await shortCheck(at, commit, files);
+    if (short !== undefined) return short;
+  }
+  if (why !== undefined) rounds.notes.push(`the full check ran again: ${why}`);
+  if (at.recheck !== "" && metBrokenBase(at)) return { outcome: baseBroken(at) };
+  if (rounds.moved > 0 && !fits(at, at.fullMs)) return { outcome: movedAway(at.base) };
+  removeTree(at.paths);
+  const found = await checkCommit(at, commit);
+  if (found.outcome === undefined)
+    rounds.passed = { head: at.head, base: at.base, tip: at.tip, commit, moved: rounds.moved };
+  return found;
+}
+
+/**
+ * Runs the full check on `commit`, in a new worktree: `{ checked, note }` when it may land, else
+ * the `{ outcome }` of this landing. The caller removes the worktrees.
  */
 async function checkCommit(at, commit) {
   const { tree } = at.paths;
   const log = `${tree}.log`;
   makeTree(tree, commit);
-  const first = await runCheck(at, at.command, at.bound, tree, log);
+  const { command, bound } = at;
+  const first = await runCheck(at, "LAND_CHECK", { command, bound, tree, log });
   const printed = tail(first.output, REASON_LIMIT - 160);
   if (first.ok)
     return {
@@ -715,11 +891,32 @@ function checkSettings(env) {
   const recheck = (env.LAND_RECHECK ?? "").trim();
   const bound = seconds(env, "LAND_CHECK_TIMEOUT_SECONDS", 1800);
   const recheckBound = seconds(env, "LAND_RECHECK_TIMEOUT_SECONDS", bound / 1000);
-  const longest = recheck === "" ? bound : Math.max(bound, recheckBound);
+  const short = (env.LAND_MOVED_CHECK ?? "").trim();
+  const shortBound = seconds(env, "LAND_MOVED_CHECK_TIMEOUT_SECONDS", bound / 1000);
+  const longest = Math.max(
+    bound,
+    recheck === "" ? 0 : recheckBound,
+    short === "" ? 0 : shortBound,
+  );
   const stale = seconds(env, "LAND_SLOT_STALE_SECONDS", longest / 1000 + 600);
-  const settings = { command, recheck, bound, recheckBound, stale };
   const limit = Number(env.OFS_STAGE_TIMEOUT_SECONDS);
-  const needed = (recheck === "" ? bound : bound + 2 * recheckBound) / 1000;
+  // The longest a full check takes, with both runs of LAND_RECHECK.
+  const fullMs = recheck === "" ? bound : bound + 2 * recheckBound;
+  const settings = {
+    command,
+    recheck,
+    bound,
+    recheckBound,
+    stale,
+    fullMs,
+    limitMs: limit * 1000,
+    short,
+    shortBound,
+    maxMoves: count(env, "LAND_MOVED_MAX_TIMES", 3),
+    maxCommits: count(env, "LAND_MOVED_MAX_COMMITS", 20),
+    fullFiles: (env.LAND_MOVED_FULL_FILES ?? "").split(/\s+/).filter(Boolean),
+  };
+  const needed = fullMs / 1000;
   if (command === "" || !(limit > 0) || needed < limit) return settings;
   const checkIs = `LAND_CHECK_TIMEOUT_SECONDS is ${bound / 1000}${env.LAND_CHECK_TIMEOUT_SECONDS ? "" : " (its default)"}`;
   const stageIs = `the landing stage's x-ofs.run.timeoutSeconds is ${limit}, so the stage would be killed in the middle of`;
@@ -731,31 +928,165 @@ function checkSettings(env) {
 }
 
 /**
- * One landing attempt: the outcome, or `{ waiting }` to run again later. `vouch` is asked before
- * LAND_CHECK runs, with the tree that would land, the command, and the base with its tip: it gives
+ * A merge driver or a filter of this checkout's own configuration is a program git would start
+ * while it merges or checks out, and an agent can write that configuration.
+ */
+function refuseDrivers() {
+  for (const scope of ["--local", "--worktree"])
+    if (git(["config", scope, "--name-only", "--get-regexp", DRIVERS]).out !== "")
+      throw new Error(
+        "this checkout's git configuration sets a merge driver or a filter; a direct landing does not run with one: remove it (git config --local --get-regexp '^(merge|filter)\\.'), then run ofs retry",
+      );
+}
+
+/** A path that git does not take is a wrong setting, said before anything is checked. */
+function refuseBadPaths(specs) {
+  if (specs.length > 0 && !git(["ls-files", "--", ...specs]).ok)
+    throw new Error("LAND_MOVED_FULL_FILES holds a word that git does not take as a pathspec");
+}
+
+/** What a round answers when the remote refused its push because the base had moved. */
+const MOVED = Symbol("the base moved");
+
+/** Pushes `commit`, whose parent is `at.tip`: nothing when the remote took it, else what to answer. */
+function push(at, commit) {
+  const { remote, base, tip, head } = at;
+  must(["update-ref", `${LANDED}/${head}`, commit], "keep the commit");
+  const pushed = git(["push", "--quiet", remote, `${commit}:refs/heads/${base}`], {
+    timeout: 300_000,
+  });
+  if (pushed.ok) return undefined;
+  git(["update-ref", "-d", `${LANDED}/${head}`]);
+  const now = fetchTip(remote, base);
+  if (now === undefined)
+    return { waiting: `landing: ${remote} did not take the push or answer, asking again` };
+  if (now !== tip) return MOVED;
+  // The remote's own words, when it sent any: they name the rule. Never git's, which can
+  // quote the remote's address.
+  const said = pushed.err
+    .split("\n")
+    .filter((line) => line.startsWith("remote:"))
+    .map((line) => line.slice(7))
+    .join(" ");
+  return {
+    result: "failed",
+    reason: plain(
+      `${remote} refused the push to ${base}, which had not moved: ${RULES}. Allow the factory's sign-in to push to ${base}, or set LAND_BY to queue, merge or person.${said ? ` The remote said: ${plain(said, 400)}` : ""}`,
+      REASON_LIMIT,
+    ),
+  };
+}
+
+/**
+ * One round of a landing, on the base's tip as it is now: the outcome, `{ waiting }`, or `MOVED`.
+ * Each round reads the pull request, the branch and the base anew: a person may have merged or
+ * closed the one while the other was checked.
+ */
+async function round(env, landing, vouch) {
+  const { url, remote, command, paths, slot, rounds } = landing;
+  const read = readPull(url);
+  if (read.unread) return { waiting: "landing: gh could not read the pull request, asking again" };
+  const pull = read.pull;
+  if (pull?.state === "MERGED") return { result: "merged", commit: pull.mergeCommit?.oid ?? "" };
+  const base = env.LAND_BASE || pull?.baseRefName || "main";
+  if (!git(["check-ref-format", "--branch", base]).ok || base.startsWith("-"))
+    throw new Error(`LAND_BASE is ${plain(base, 60)}; it is the name of a branch`);
+  rounds.base = base;
+
+  const head = must(["rev-parse", "--verify", "HEAD^{commit}"], "read the task's branch");
+  const tip = fetchTip(remote, base);
+  if (tip === undefined)
+    return { waiting: `landing: ${base} could not be fetched from ${remote}, asking again` };
+
+  // A run after this landing's own push (a stop before the outcome was written): the commit
+  // it pushed is kept under the branch's head, and the base holds it.
+  const kept = git(["rev-parse", "--verify", "--quiet", `${LANDED}/${head}^{commit}`]);
+  if (kept.ok && within(kept.out, tip)) {
+    const checks =
+      "The run of the landing that checked and pushed it was stopped before it said which checks it ran.";
+    const note = closePull(url, read, kept.out, base, checks);
+    return { result: "merged", commit: kept.out, ...(note ? { note } : {}) };
+  }
+  if (pull && pull.state !== "OPEN")
+    throw new Error(
+      `${url} was closed without being landed; reopen it and run ofs retry, or cancel the task`,
+    );
+
+  const merged = git(["merge-tree", "--write-tree", "--no-messages", tip, head]);
+  if (merged.status === 1)
+    return {
+      result: "behind",
+      reason: `the task's branch conflicts with ${base} at ${tip}`,
+    };
+  if (!merged.ok)
+    throw new Error(
+      `git could not merge ${base} and the task's branch (git 2.38 or newer is needed, and the two must share history); run ofs retry`,
+    );
+  const tree = merged.out.split("\n")[0];
+  if (tree === must(["rev-parse", `${tip}^{tree}`], "read the base"))
+    return {
+      result: "merged",
+      commit: tip,
+      note: `${base} already holds everything of the task's branch; nothing was pushed`,
+    };
+
+  // The delivery checked the branch. That check is the combination's only while the branch
+  // holds the base's tip: then the squash is the branch's own tree.
+  const current = within(tip, head);
+  if (command === "" && !current)
+    return {
+      result: "behind",
+      reason: `${base} moved to ${tip} since the delivery's check and no LAND_CHECK is set, so the delivery takes it in and checks again`,
+    };
+  const commit = git(["commit-tree", tree, "-p", tip, "-F", "-"], {
+    input: message(env, pull, tip, head),
+  });
+  if (!commit.ok)
+    throw new Error(
+      "git could not write the commit (is user.name and user.email set for this checkout?); run ofs retry",
+    );
+
+  const started = (pid) => noteCheck(paths, slot, pid);
+  const at = { ...landing, base, tip, head, started };
+  let checked = `the delivery's check: the branch holds ${base} at ${tip}, so the commit is the tree it ran on`;
+  // Asked in every round, for the tree of that round: its answer never counts for another, and it
+  // is no pass of the full check, so no short check follows from it.
+  const vouched = command === "" ? undefined : vouch?.({ tree, command, base, tip });
+  if (vouched !== undefined) checked = vouched;
+  else if (command !== "") {
+    const found = await checkRound(at, commit.out);
+    if (found.outcome) return found.outcome;
+    checked = found.checked;
+    rounds.notes.push(found.note);
+  }
+
+  const refused = push(at, commit.out);
+  if (refused !== undefined) return refused;
+  const note = closePull(url, read, commit.out, base, checksInWords(at, checked));
+  return { result: "merged", commit: commit.out, checked, ...(note ? { note } : {}) };
+}
+
+/**
+ * One landing attempt: the outcome, or `{ waiting }` to run again later. It goes round again, with
+ * the slot, for as long as the base moves and the stage's limit has room. `vouch` is asked before
+ * a check runs, with the tree that would land, the command, and the base with its tip: it gives
  * the sentence that says why the tree needs no run of the command, or nothing.
  */
 async function attempt(env, said, vouch) {
+  const began = Date.now();
   const url = env.PULL_REQUEST ?? "";
   if (url !== "" && !/^https:\/\/[^/\s]+\/[^/\s]+\/[^/\s]+\/pull\/\d+$/.test(url))
     throw new Error(
       "PULL_REQUEST is not a pull request's address; leave it out to land with git alone",
     );
   const { misfit, ...settings } = checkSettings(env);
-  const { command } = settings;
   const remote = env.LAND_REMOTE || "origin";
   if (misfit) return { result: "failed", reason: misfit };
   const paths = landingPaths();
   if (!/^[\w.-]+$/.test(remote))
     throw new Error(`LAND_REMOTE is ${plain(remote, 60)}; it is the name of a remote`);
-
-  // A merge driver or a filter of this checkout's own configuration is a program git would
-  // start while it merges or checks out, and an agent can write that configuration.
-  for (const scope of ["--local", "--worktree"])
-    if (git(["config", scope, "--name-only", "--get-regexp", DRIVERS]).out !== "")
-      throw new Error(
-        "this checkout's git configuration sets a merge driver or a filter; a direct landing does not run with one: remove it (git config --local --get-regexp '^(merge|filter)\\.'), then run ofs retry",
-      );
+  refuseDrivers();
+  refuseBadPaths(settings.fullFiles);
 
   // Before the forge is asked anything: a landing that waits its turn costs it no call.
   const slot = takeSlot(paths, settings.stale, env.OFS_TASK_ID ?? "");
@@ -763,121 +1094,34 @@ async function attempt(env, said, vouch) {
   if (!slot.held)
     return { waiting: slot.by ? `${SLOT_HELD} (task ${slot.by})` : SLOT_HELD };
   if (slot.left) said.push(slot.left);
+  // What the rounds of this run share: `passed` is where the full check passed last, `notes` are
+  // those of the round under way.
+  const rounds = { moved: 0, ran: [], notes: [], passed: undefined, base: "" };
+  const landing = { ...settings, url, remote, paths, slot, began, rounds };
   try {
-    const read = readPull(url);
-    if (read.unread)
-      return { waiting: "landing: gh could not read the pull request, asking again" };
-    const pull = read.pull;
-    if (pull?.state === "MERGED")
-      return { result: "merged", commit: pull.mergeCommit?.oid ?? "" };
-    const base = env.LAND_BASE || pull?.baseRefName || "main";
-    if (!git(["check-ref-format", "--branch", base]).ok || base.startsWith("-"))
-      throw new Error(`LAND_BASE is ${plain(base, 60)}; it is the name of a branch`);
-
     // Whatever a killed landing left: this process holds the slot, so nothing else uses them.
     removeTree(paths);
     forgetOld();
-
-    const head = must(["rev-parse", "--verify", "HEAD^{commit}"], "read the task's branch");
-    const tip = fetchTip(remote, base);
-    if (tip === undefined)
-      return { waiting: `landing: ${base} could not be fetched from ${remote}, asking again` };
-
-    // A run after this landing's own push (a stop before the outcome was written): the commit
-    // it pushed is kept under the branch's head, and the base holds it.
-    const kept = git(["rev-parse", "--verify", "--quiet", `${LANDED}/${head}^{commit}`]);
-    if (kept.ok && within(kept.out, tip)) {
-      const note = closePull(url, read, kept.out, base);
-      return { result: "merged", commit: kept.out, ...(note ? { note } : {}) };
+    let outcome = await round(env, landing, vouch);
+    while (outcome === MOVED) {
+      rounds.moved += 1;
+      rounds.notes = [];
+      if (!fits(landing, 0)) return movedAway(rounds.base);
+      // A landing that goes round is not one that hangs: the slot's age counts from here.
+      writeSlot(paths, slot, { at: Date.now() });
+      refuseDrivers();
+      outcome = await round(env, landing, vouch);
     }
-    if (pull && pull.state !== "OPEN")
-      throw new Error(
-        `${url} was closed without being landed; reopen it and run ofs retry, or cancel the task`,
-      );
-
-    const merged = git(["merge-tree", "--write-tree", "--no-messages", tip, head]);
-    if (merged.status === 1)
-      return {
-        result: "behind",
-        reason: `the task's branch conflicts with ${base} at ${tip}`,
-      };
-    if (!merged.ok)
-      throw new Error(
-        `git could not merge ${base} and the task's branch (git 2.38 or newer is needed, and the two must share history); run ofs retry`,
-      );
-    const tree = merged.out.split("\n")[0];
-    if (tree === must(["rev-parse", `${tip}^{tree}`], "read the base"))
-      return {
-        result: "merged",
-        commit: tip,
-        note: `${base} already holds everything of the task's branch; nothing was pushed`,
-      };
-
-    // The delivery checked the branch. That check is the combination's only while the branch
-    // holds the base's tip: then the squash is the branch's own tree.
-    const current = within(tip, head);
-    if (command === "" && !current)
-      return {
-        result: "behind",
-        reason: `${base} moved to ${tip} since the delivery's check and no LAND_CHECK is set, so the delivery takes it in and checks again`,
-      };
-    const commit = git(["commit-tree", tree, "-p", tip, "-F", "-"], {
-      input: message(env, pull, tip, head),
-    });
-    if (!commit.ok)
-      throw new Error(
-        "git could not write the commit (is user.name and user.email set for this checkout?); run ofs retry",
-      );
-
-    let checked = `the delivery's check: the branch holds ${base} at ${tip}, so the commit is the tree it ran on`;
-    const vouched = command === "" ? undefined : vouch?.({ tree, command, base, tip });
-    if (vouched !== undefined) checked = vouched;
-    else if (command !== "") {
-      const started = (pid) => noteCheck(paths, slot, pid);
-      const at = { ...settings, base, tip, head, paths, started };
-      if (settings.recheck !== "" && metBrokenBase(at)) return baseBroken(at);
-      let found;
-      try {
-        found = await checkCommit(at, commit.out);
-      } finally {
-        removeTree(paths);
-      }
-      if (found.outcome) return found.outcome;
-      checked = found.checked;
-      // Said with an outcome only: a landing that has to go round again checks again.
-      said.push(found.note);
-    }
-
-    must(["update-ref", `${LANDED}/${head}`, commit.out], "keep the commit");
-    const push = git(["push", "--quiet", remote, `${commit.out}:refs/heads/${base}`], {
-      timeout: 300_000,
-    });
-    if (!push.ok) {
-      git(["update-ref", "-d", `${LANDED}/${head}`]);
-      const now = fetchTip(remote, base);
-      if (now === undefined)
-        return { waiting: `landing: ${remote} did not take the push or answer, asking again` };
-      if (now !== tip)
-        return { waiting: `landing: ${base} moved while the change was checked, landing again` };
-      // The remote's own words, when it sent any: they name the rule. Never git's, which can
-      // quote the remote's address.
-      const said = push.err
-        .split("\n")
-        .filter((line) => line.startsWith("remote:"))
-        .map((line) => line.slice(7))
-        .join(" ");
-      return {
-        result: "failed",
-        reason: plain(
-          `${remote} refused the push to ${base}, which had not moved: ${RULES}. Allow the factory's sign-in to push to ${base}, or set LAND_BY to queue, merge or person.${said ? ` The remote said: ${plain(said, 400)}` : ""}`,
-          REASON_LIMIT,
-        ),
-      };
-    }
-    const note = closePull(url, read, commit.out, base);
-    return { result: "merged", commit: commit.out, checked, ...(note ? { note } : {}) };
+    said.push(...rounds.notes);
+    if (outcome.waiting !== undefined || rounds.ran.length + rounds.moved === 0) return outcome;
+    const ran = rounds.ran.length > 0 ? { ran: listed(rounds.ran) } : {};
+    return { ...outcome, ...ran, moved: String(rounds.moved) };
   } finally {
-    releaseSlot(paths, slot.mine);
+    try {
+      removeTree(paths);
+    } finally {
+      releaseSlot(paths, slot.mine);
+    }
   }
 }
 
