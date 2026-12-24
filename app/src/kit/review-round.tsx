@@ -4,6 +4,7 @@
  * the task went, and the place of what the reviewer was shown.
  */
 import type { ReactNode } from "react";
+import { AgentText } from "./agent-text.tsx";
 import { RecordIcon } from "./record-icon.tsx";
 import "./review-round.css";
 import { Tooltip } from "./tooltip.tsx";
@@ -61,7 +62,8 @@ export const ReviewFinding = (props: {
   readonly at: string;
   readonly severity: string;
   readonly blocks?: string | undefined;
-  readonly text: string;
+  /** What the reviewer wrote, as Markdown. */
+  readonly text: ReactNode;
 }) => (
   <div className="ofs-round-finding">
     <span className="ofs-round-mark">
@@ -75,7 +77,9 @@ export const ReviewFinding = (props: {
         <span className="ofs-round-severity">{props.severity}</span>
         {props.blocks !== undefined && <span>{props.blocks}</span>}
       </p>
-      <blockquote>{props.text}</blockquote>
+      <blockquote>
+        <AgentText>{props.text}</AgentText>
+      </blockquote>
     </div>
   </div>
 );
@@ -86,7 +90,7 @@ export const ReviewCriteria = (props: {
   readonly rows: readonly {
     readonly id: string;
     readonly met: boolean;
-    readonly evidence: string;
+    readonly evidence: ReactNode;
   }[];
 }) => (
   <details className="ofs-round-criteria">
@@ -102,7 +106,7 @@ export const ReviewCriteria = (props: {
           <span className="kit-spoken">
             {row.met ? ": met." : ": not met."}
           </span>
-          <span>{row.evidence}</span>
+          <AgentText>{row.evidence}</AgentText>
         </li>
       ))}
     </ul>

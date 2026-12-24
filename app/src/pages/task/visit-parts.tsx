@@ -17,6 +17,7 @@ import {
   VisitFold,
   VisitNote,
 } from "../../kit/visit-card.tsx";
+import { Markdown } from "../../markdown.tsx";
 import { pageAddress } from "../../shell/address.ts";
 import type { VisitDepthData } from "./depth-reads.ts";
 import {
@@ -47,6 +48,8 @@ function Text(props: {
   readonly event: string;
   readonly path: string;
   readonly label: string;
+  /** An agent wrote it or was sent it: it is Markdown. */
+  readonly written?: boolean;
 }) {
   const { text, note } = useEventText(
     props.task,
@@ -54,7 +57,18 @@ function Text(props: {
     props.path,
     true,
   );
-  return <LoadedText label={props.label} text={text} note={note} />;
+  return (
+    <LoadedText
+      label={props.label}
+      text={text}
+      written={
+        props.written && text !== undefined ? (
+          <Markdown text={text} inCard />
+        ) : undefined
+      }
+      note={note}
+    />
+  );
 }
 
 /** In words, how a check went over all the times it was tried. */
@@ -298,6 +312,7 @@ function OneTurn(props: {
           event={turn.event}
           path={`payload.${shown}`}
           label={`The ${shown} of ${label}`}
+          written
         />
       )}
     </TurnLine>

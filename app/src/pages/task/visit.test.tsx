@@ -122,6 +122,17 @@ test("the words of the kinds a visit is made of", () => {
   ).toBe(
     "Agent turn · the stage's work · attempt 1 · 27 tool calls · 241k in / 21k out · $0.35 · 3m 27s",
   );
+  const message = {
+    to: "implementer",
+    sessionKey: "t-1:implementer",
+    text: "Keep the old name.\nIt is in the docs.",
+    by: "delegate",
+    actor: { kind: "delegate", name: "foreman", via: "cli" },
+  };
+  expect(said("message.sent", message)).toBe(
+    "Message from foreman to implementer",
+  );
+  expect(rowOf(event("message.sent", message))?.quote).toBe(message.text);
 });
 
 test("a text an event carries by reference is offered, with its size, and never drawn from the list", () => {
@@ -281,7 +292,16 @@ test("a stage opened in place says what the task's own answer knows, then what t
     "Ran on claude-code · opus · visit 1 of 4",
   );
   expect(main.textContent).toContain("passed after failing once · tried twice");
-  expect(main.textContent).toContain("1 request denied:");
+  expect(main.textContent).toContain("1 request denied");
+  // Which one is behind the words, for the pointer and the keyboard.
+  expect(main.textContent).not.toContain("npm install @example");
+  fireEvent.click(
+    within(main).getByRole("button", { name: "1 request denied" }),
+  );
+  await pass();
+  expect(screen.getByRole("tooltip").textContent).toBe(
+    "npm install @example/push-notifications",
+  );
   expect(main.textContent).toContain("2 commits");
   expect(
     within(main)

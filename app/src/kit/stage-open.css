@@ -24,8 +24,7 @@
 }
 
 /* Each part gives way only where the line is too short for all of them, and is cut there. */
-.ofs-glance-line > span,
-.ofs-glance-line > code {
+.ofs-glance-line > :is(span:not(.kit-tooltip-place), code) {
   overflow: hidden;
   min-width: 0;
   flex: 0 1 auto;
@@ -61,10 +60,24 @@
   line-height: var(--ofs-size-glance-line);
 }
 
-/* The identifier after the words gives way first. */
-.ofs-glance-line > .ofs-glance-tail {
-  flex-shrink: 1000;
-  color: var(--ofs-ink-800);
+/* Words with more behind them: they read as the line does, and answer to the pointer. */
+.ofs-glance-more {
+  padding: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-xs);
+  background: none;
+  color: inherit;
+  cursor: default;
+  font: inherit;
+}
+
+.ofs-glance-more:is(:hover, :focus-visible, [data-force="hover"] *) {
+  color: var(--ofs-ink-900);
+}
+
+.ofs-glance-more:focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
 }
 
 .ofs-glance-totals {

@@ -1,0 +1,72 @@
+@import "./kit.css";
+
+/* The size and the colour of the text are those of the place it is in. */
+.ofs-agent-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ofs-agent-text > :first-child {
+  margin-block-start: 0;
+}
+
+.ofs-agent-text > :last-child {
+  margin-block-end: 0;
+}
+
+.ofs-agent-text :is(p, ul, ol, pre, blockquote) {
+  margin: var(--ofs-space-2) 0;
+}
+
+.ofs-agent-text :is(ul, ol) {
+  padding-inline-start: var(--ofs-size-mark-place);
+}
+
+.ofs-agent-text ul {
+  list-style: disc;
+}
+
+.ofs-agent-text li + li {
+  margin-block-start: var(--ofs-space-1);
+}
+
+.ofs-agent-text :is(h1, h2, h3, h4, h5, h6) {
+  margin: var(--ofs-space-3) 0 var(--ofs-space-1);
+  color: var(--ofs-ink-900);
+  font: inherit;
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.ofs-agent-text strong {
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.ofs-agent-text code {
+  padding: var(--ofs-border-width) var(--ofs-size-hint-gap);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xs);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-900);
+  /* One that goes on in the next line is a whole box in each. */
+  box-decoration-break: clone;
+  font: var(--ofs-text-mono-note);
+}
+
+.ofs-agent-text pre {
+  overflow: auto;
+  padding: var(--ofs-space-2) var(--ofs-space-3);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-sm);
+  background: var(--ofs-surface-card);
+}
+
+.ofs-agent-text pre > code {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.ofs-agent-text a {
+  color: var(--ofs-accent);
+}
