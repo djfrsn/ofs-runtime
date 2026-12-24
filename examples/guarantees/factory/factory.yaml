@@ -4,7 +4,9 @@ description: >-
   Checks what the application promises about itself after each change (docs/guarantees.md). A
   command stage runs the application's own checker, the runtime records its findings on the task,
   and the checker's exit code routes the task: a broken guarantee goes back to `implement`, and
-  one that could not be measured goes on, for the report to name.
+  one that could not be measured goes on, for the report to name. One that stays broken is a
+  person's to decide. After a change has landed, the automation `after-landing` checks the
+  guarantees on the target branch and starts a task for each one that is broken there.
 
 codeForges:
   - github
@@ -31,6 +33,13 @@ blueprint:
         `broken` back within its limit, as its message says, and change no limit.
         Do not commit and do not push; the runtime commits your work.
       outputs: A one-line summary of the change.
+      x-ofs:
+        # A guarantee still broken after the third visit goes to a person, with its finding:
+        # `accept` lets the change go on as it is, `again` allows one more round.
+        maxVisits: 3
+        atVisitLimit:
+          gate: true
+          accept: report
       to: guarantees
 
     guarantees:
