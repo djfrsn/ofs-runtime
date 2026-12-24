@@ -36,7 +36,7 @@ export function ScoreKpi(props: {
       <span className="ofs-score-kpi-label">
         <span className="ofs-score-kpi-name">{label}</span>
         {info !== undefined && (
-          <Tooltip text={info}>
+          <Tooltip text={info} stays>
             <button
               type="button"
               className="ofs-score-kpi-info"
