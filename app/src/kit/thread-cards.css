@@ -1,0 +1,321 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/thread-cards.css";
+
+/* A worker that cannot go on: who and where over what it asks, what it assumed and what it changed. */
+.ofs-blocked {
+  overflow: hidden;
+  margin: var(--ofs-size-blocked-row);
+  border: var(--ofs-border-width) solid var(--ofs-banner-fix-line);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+}
+
+.ofs-blocked-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: var(--ofs-pad-blocked-head);
+  border-bottom: var(--ofs-border-width) solid var(--ofs-banner-fix-line);
+  background: var(--ofs-banner-fix-bg);
+  color: var(--ofs-banner-fix-note);
+  font: var(--ofs-text-note);
+  gap: var(--ofs-size-count-gap) var(--ofs-size-reopen-gap);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-blocked-tile {
+  display: flex;
+  width: var(--ofs-size-stage-tile);
+  height: var(--ofs-size-stage-tile);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ofs-radius-sm);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-mark-blocked);
+}
+
+.ofs-blocked-tile > .kit-icon {
+  width: var(--ofs-size-banner-icon);
+  height: var(--ofs-size-banner-icon);
+  stroke-width: var(--ofs-size-icon-line-bold);
+}
+
+.ofs-blocked-title {
+  min-width: 0;
+  margin: 0;
+  color: var(--ofs-banner-fix-ink);
+  font: var(--ofs-text-body);
+  font-weight: var(--ofs-text-card-title-weight);
+  line-height: var(--ofs-line-single);
+  overflow-wrap: anywhere;
+}
+
+.ofs-blocked code,
+.ofs-reopen code,
+.ofs-reopened code {
+  font-family: var(--ofs-font-mono);
+  font-size: var(--ofs-text-note-size);
+}
+
+.ofs-blocked-rule {
+  margin-inline-start: auto;
+  font-size: var(--ofs-text-micro-size);
+}
+
+.ofs-blocked-body {
+  display: flex;
+  flex-direction: column;
+  padding: var(--ofs-space-4);
+  gap: var(--ofs-size-blocked-gap);
+}
+
+.ofs-thread-label {
+  margin: 0 0 var(--ofs-size-count-gap);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+  font-weight: var(--ofs-text-card-title-weight);
+  letter-spacing: var(--ofs-track-thread-label);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-blocked-reason {
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-body);
+  line-height: var(--ofs-line-blocked-reason);
+  overflow-wrap: anywhere;
+}
+
+.ofs-blocked-assumed {
+  padding: var(--ofs-pad-blocked-box);
+  border: var(--ofs-border-width) solid var(--ofs-line-quiet);
+  border-radius: var(--ofs-radius-lg);
+  background: var(--ofs-surface-row);
+}
+
+.ofs-blocked-assumed > .ofs-thread-label {
+  margin-bottom: var(--ofs-space-2);
+}
+
+.ofs-blocked-assumed > ul {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0 0 0 var(--ofs-size-blocked-list);
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-size-hint-gap);
+  overflow-wrap: anywhere;
+}
+
+.ofs-blocked-files {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  gap: var(--ofs-size-nudge) var(--ofs-space-2);
+  line-height: var(--ofs-line-single);
+  overflow-wrap: anywhere;
+}
+
+.ofs-blocked-files > span:has(> .kit-icon) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ofs-size-hint-gap);
+}
+
+.ofs-blocked-files .kit-icon {
+  width: var(--ofs-size-blocked-icon);
+  height: var(--ofs-size-blocked-icon);
+  color: var(--ofs-ink-500);
+  stroke-width: var(--ofs-size-icon-line-fine);
+}
+
+/* What reopening a task that ended does, before a person says yes: what runs again, what is kept. */
+.ofs-reopen {
+  overflow: hidden;
+  margin: var(--ofs-space-4) 0 0;
+  border: var(--ofs-border-width) solid var(--ofs-line-node);
+  border-radius: var(--ofs-radius-2xl);
+  background: var(--ofs-surface-card);
+  box-shadow: var(--ofs-shadow-reopen);
+}
+
+.ofs-reopen-head {
+  display: flex;
+  align-items: flex-start;
+  padding: var(--ofs-pad-reopen-head);
+  gap: var(--ofs-space-3);
+}
+
+.ofs-reopen-head > .ofs-stage-tile {
+  width: var(--ofs-size-reopen-tile);
+  height: var(--ofs-size-reopen-tile);
+  border-radius: var(--ofs-radius-md);
+}
+
+.ofs-reopen-head > .ofs-stage-tile > .kit-icon {
+  width: var(--ofs-size-reopen-icon);
+  height: var(--ofs-size-reopen-icon);
+  stroke-width: var(--ofs-size-icon-line-fine);
+}
+
+.ofs-reopen-head > div {
+  min-width: 0;
+  flex: 1;
+}
+
+.ofs-reopen-title {
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-card-title);
+  font-weight: var(--ofs-text-section-title-weight);
+  line-height: var(--ofs-line-single);
+  overflow-wrap: anywhere;
+}
+
+.ofs-reopen-words {
+  margin: var(--ofs-space-1) 0 0;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.ofs-reopen-columns {
+  display: flex;
+  flex-wrap: wrap;
+  border-top: var(--ofs-border-width) solid var(--ofs-line-quiet);
+}
+
+.ofs-reopen-columns > div {
+  box-sizing: border-box;
+  min-width: 0;
+  flex: 1 1 var(--ofs-size-reopen-column);
+  padding: var(--ofs-pad-reopen-column);
+}
+
+.ofs-reopen-columns > div:first-child {
+  border-inline-end: var(--ofs-border-width) solid var(--ofs-line-quiet);
+}
+
+.ofs-reopen-columns .ofs-thread-label {
+  margin-bottom: var(--ofs-space-1);
+}
+
+.ofs-reopen-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ofs-reopen-list > li {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  padding: var(--ofs-pad-reopen-row);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  gap: var(--ofs-size-reopen-gap);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-reopen-list .ofs-stage-tile > .kit-icon {
+  stroke-width: var(--ofs-size-icon-line-fine);
+}
+
+/* A gate among the stages has the tile of something that waits on a person. */
+.ofs-reopen-list .ofs-stage-tile[data-gate] {
+  background: var(--ofs-status-warn-bg);
+  color: var(--ofs-status-warn-ink);
+}
+
+.ofs-reopen-name {
+  overflow: hidden;
+  min-width: 0;
+  flex: 0 1 auto;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-id);
+  line-height: var(--ofs-line-single);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-reopen-list > li > span:last-child {
+  overflow: hidden;
+  min-width: 0;
+  flex: 1 1 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-reopen-kept > li {
+  align-items: flex-start;
+  font-size: var(--ofs-text-secondary-size);
+}
+
+.ofs-reopen-kept > li > .kit-icon {
+  width: var(--ofs-size-banner-icon);
+  height: var(--ofs-size-banner-icon);
+  flex: none;
+  color: var(--ofs-ink-500);
+  stroke-width: var(--ofs-size-icon-line-fine);
+}
+
+.ofs-reopen-kept > li > span:nth-child(2) {
+  width: var(--ofs-size-reopen-label);
+  flex: none;
+}
+
+.ofs-reopen-kept > li > span:last-child {
+  color: var(--ofs-ink-900);
+}
+
+.ofs-reopen-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: var(--ofs-pad-reopen-column);
+  border-top: var(--ofs-border-width) solid var(--ofs-line-quiet);
+  background: var(--ofs-surface-row);
+  gap: var(--ofs-size-reopen-gap);
+}
+
+.ofs-reopen-foot > p {
+  flex: 1 1 var(--ofs-size-reopen-words);
+  margin: 0;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+  line-height: var(--ofs-line-single);
+}
+
+/* The task after a person said yes: one line that it runs again, and where. */
+.ofs-reopened {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: var(--ofs-space-4) 0 0;
+  padding: var(--ofs-pad-reopened);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-lead);
+  gap: var(--ofs-size-count-gap) var(--ofs-size-reopen-gap);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-reopened-dot {
+  width: var(--ofs-space-2);
+  height: var(--ofs-space-2);
+  flex: none;
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-accent);
+}
+
+.ofs-reopened > strong {
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-label-weight);
+}

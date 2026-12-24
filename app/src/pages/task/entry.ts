@@ -1,4 +1,5 @@
 /** One row of what happened to a task, of whichever source (`rows.ts`). */
+import type { ClosedGateData } from "./closed-gates.tsx";
 import type { StageEnd } from "../../kit/stage-list.tsx";
 import type { CoursePart } from "./course-fold.ts";
 import type { HoldData, OpenGateData, VisitData } from "./reads.ts";
@@ -73,6 +74,11 @@ export type Entry =
     }
   | { readonly kind: "gate"; readonly id: string; readonly gate: OpenGateData }
   | { readonly kind: "hold"; readonly id: string; readonly hold: HoldData }
+  | {
+      readonly kind: "closed";
+      readonly id: string;
+      readonly gate: ClosedGateData;
+    }
   | {
       readonly kind: "event";
       readonly id: string;

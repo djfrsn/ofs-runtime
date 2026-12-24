@@ -5,6 +5,7 @@
  */
 import { useState } from "react";
 import { Button } from "../../kit/button.tsx";
+import { RunUntilLater } from "../../kit/checkpoint.tsx";
 import { Command } from "../../kit/command.tsx";
 import { TextArea } from "../../kit/field.tsx";
 import {
@@ -139,6 +140,7 @@ export function AnswerForm(props: {
         value={chosen}
         onChange={setPicked}
       />
+      <RunUntilLater />
       <TextArea
         label={`Note to ${worker}`}
         rows={2}

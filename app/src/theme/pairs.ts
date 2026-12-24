@@ -137,6 +137,7 @@ export const PAIR_RULES: readonly PairRule[] = [
   },
   // A banner in a card: its words, its icon, the arrow at its end, and the link of the one that fails.
   { use: "text", colours: ["banner-fix-ink"], on: ["banner-fix-bg"] },
+  { use: "text", colours: ["banner-fix-note"], on: ["banner-fix-bg"] },
   {
     use: "mark",
     colours: ["mark-blocked", "ink-500"],
@@ -164,6 +165,23 @@ export const PAIR_RULES: readonly PairRule[] = [
   { use: "text", colours: ["status-warn-ink"], on: ["status-warn-bg"] },
   { use: "text", colours: ["status-held"], on: ["status-held-bg"] },
   { use: "mark", colours: ["status-held"], on: PAPER },
+  // A checkpoint and a policy's assessment: their words on their own fill and on a page.
+  {
+    use: "text",
+    colours: ["status-checkpoint"],
+    on: ["status-checkpoint-bg", "surface-window", "surface-card"],
+  },
+  { use: "text", colours: ["ink-inverse"], on: ["status-checkpoint"] },
+  {
+    use: "text",
+    colours: ["status-policy", "status-policy-ink", "ink-900", "ink-quiet"],
+    on: ["status-policy-bg"],
+  },
+  {
+    use: "text",
+    colours: ["status-policy", "status-policy-ink"],
+    on: ["surface-window", "surface-card"],
+  },
   // The marks at the start of a row that waits: a lock on its tile, and a cross on the row.
   { use: "mark", colours: ["status-held-ink"], on: ["status-held-tile"] },
   {
@@ -269,9 +287,13 @@ export const NEVER_ALONE: readonly ColourToken[] = [
   "mark-running",
   "line-wire",
   "line-gate",
+  "line-queued",
+  "banner-fix-line",
   "status-warn",
   "status-ok-ring",
   "status-held-line",
+  "status-checkpoint-line",
+  "status-policy-line",
   "notice-fail-line",
   "stage-triage",
   "chart-orange",

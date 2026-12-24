@@ -324,3 +324,25 @@ gives an answered gate) and `startedBy` (as in the overview). Each visit of a st
 `attempts`: for each its number, when it began and ended, how it ended (`accepted`, `check-failed`,
 `rejected`, `cut`), and what the log says of that end (the check and its exit code, the reason, the
 limit and the last activity, the summary of the accepted output).
+
+## Gates that did not open
+
+The page also reads `/api/task/<id>/closed-gates`: the gates the task was evaluated at and that
+stayed closed (`gate.evaluated` with `open: false`), oldest first, each with its stage, how it was
+decided (`openIf` or `model`), the command and its exit code or the worker's reason, and when. Each
+is a line among the stages at the time it was decided, with an edge of dashes and the words **Not
+opened**, and a ring of dashes with "not opened" at its step of the path: neither can be taken for a
+person's answer. A server without the route, or one that does not answer it, is read as naming none,
+and the page is the page it was.
+
+## Parts the runtime cannot fill yet
+
+Checkpoints, a thread with a worker (a queued message, an interrupt, a blocked worker, reopening)
+and a policy's assessment of a gate are drawn in the workbench only, from made-up answers of the
+reads they will have. Each read's shape stands beside where its handler will be, marked as not
+served (`src/ui/server/api/checkpoint-types.ts`, `thread-types.ts`, `autonomy-types.ts`); the page's
+reading of it (`checkpoint-read.ts`, `thread-read.ts`, and `autonomy-read.ts` under Factory settings)
+is tested over those answers, and the workbench draws each part through that reading. Every control
+of these parts is off and says "Not built yet" unless the workbench sets `live` to show the designed
+look. What the runtime must record for each is in
+`docs/decisions/gates-and-autonomy.md`.

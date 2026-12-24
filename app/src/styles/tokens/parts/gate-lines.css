@@ -1,0 +1,15 @@
+/*
+ * Layer 3, for one part: what `kit/gate-lines.css` alone uses, the lines among the stages of a
+ * record for a gate nobody was asked at and for a checkpoint the record went past.
+ */
+:root {
+  --ofs-pad-gate-line: 9px 12px;
+  --ofs-pad-checkpoint-line: 6px 0;
+  --ofs-size-gate-line-gap: 10px;
+  --ofs-size-gate-line-icon: 14px;
+  --ofs-size-gate-line-mark: 13px;
+  --ofs-size-gate-line-row: 2px;
+  --ofs-size-gate-line-word-gap: 6px;
+  /* What the height a hand needs adds to a line of words, taken back above and below. */
+  --ofs-space-gate-line-hit: -6px;
+}

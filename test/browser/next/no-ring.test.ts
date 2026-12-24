@@ -163,7 +163,9 @@ describe("a page that was just loaded", () => {
       );
       expect(offInKit).toBeGreaterThanOrEqual(3);
       const kitStops: boolean[] = [];
-      for (let stop = 0; stop < 120; stop += 1) {
+      // The links to the workbench's sections come first, one stop each, and there are more of
+      // them with every part of the kit.
+      for (let stop = 0; stop < 200; stop += 1) {
         await page.keyboard.press("Tab");
         const at = await page.evaluate<string>(
           "(() => { const at = document.activeElement; return at.closest('.bench-component') && at.getAttribute('role') === 'tab' ? String(at.getAttribute('aria-disabled') === 'true') : ''; })()",

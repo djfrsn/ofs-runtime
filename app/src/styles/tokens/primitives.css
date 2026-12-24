@@ -93,6 +93,17 @@
   --ofs-slate-650: #475569;
   --ofs-slate-800: #334155;
   --ofs-slate-950: #1e2533;
+  /* The slate blue of an autonomy assessment, and the indigo of a checkpoint. */
+  --ofs-slate-30: #f3f6fb;
+  --ofs-slate-200: #b8c4d9;
+  --ofs-slate-620: #55627a;
+  --ofs-slate-820: #33415c;
+  --ofs-indigo-40: #eef2ff;
+  --ofs-indigo-200: #c7d2fe;
+  --ofs-indigo-300: #a5b4fc;
+  --ofs-indigo-600: #4f46e5;
+  --ofs-indigo-800: #3b3a8f;
+  --ofs-indigo-950: #1f2044;
 
   --ofs-violet-20: #f6f3fa;
   --ofs-violet-50: #f1eafd;
@@ -143,6 +154,10 @@
   --ofs-orange-700: #c2410c;
   --ofs-orange-750: #b45309;
   --ofs-orange-900: #7c2d12;
+  /* A worker that cannot go on: the edge of its card and its quieter words; a queued message's edge. */
+  --ofs-orange-150: #f6d3b8;
+  --ofs-orange-800: #9a3412;
+  --ofs-blue-200: #b9cdf3;
   --ofs-orange-950: #3a2614;
 
   --ofs-yellow-30: #fffbea;

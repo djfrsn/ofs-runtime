@@ -302,7 +302,16 @@ export const FactRows = (props: { readonly rows: readonly FactRow[] }) => (
 );
 
 /** Where a step of a path stands: passed, where the record is now (and how), or not reached. */
-export type PathState = "done" | "wait" | "run" | "fail" | "held" | "ahead";
+export type PathState =
+  | "done"
+  | "wait"
+  | "run"
+  | "fail"
+  | "held"
+  | "ahead"
+  | "closed"
+  | "preapproved"
+  | "stopped";
 
 const PATH_WORDS = {
   done: "passed",
@@ -311,6 +320,9 @@ const PATH_WORDS = {
   fail: "failed here",
   held: "is held here",
   ahead: "not reached",
+  closed: "passed without being opened",
+  preapproved: "passed, answered ahead by a person's approval",
+  stopped: "stopped here",
 } satisfies Record<PathState, string>;
 
 export interface PathStep {
@@ -319,16 +331,19 @@ export interface PathStep {
   /** How deep it is nested: 0 at the outside. */
   readonly depth: number;
   readonly state: PathState;
+  /** What is said of it in passing, after its name: "not opened". */
+  readonly note?: string | undefined;
 }
 
 /** The steps a record can take, in their order, each with where the record stands to it. */
 export const PathList = (props: { readonly steps: readonly PathStep[] }) => (
   <ol className="ofs-path">
-    {props.steps.map(({ id, name, depth, state }) => (
+    {props.steps.map(({ id, name, depth, state, note }) => (
       <li key={id} data-state={state} data-depth={Math.min(depth, 3)}>
         <span className="ofs-path-dot" />
         {name}
         <span className="kit-spoken">: {PATH_WORDS[state]}</span>
+        {note !== undefined && <span className="ofs-path-note">{note}</span>}
       </li>
     ))}
   </ol>

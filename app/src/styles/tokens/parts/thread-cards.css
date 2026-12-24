@@ -1,0 +1,25 @@
+/*
+ * Layer 3, for one part: what `kit/thread-cards.css` alone uses, the card of a worker that cannot
+ * go on and the card that says what reopening a task runs again.
+ */
+:root {
+  --ofs-pad-blocked-head: 11px 16px;
+  --ofs-pad-blocked-box: 12px 14px;
+  --ofs-size-blocked-gap: 14px;
+  --ofs-size-blocked-list: 18px;
+  --ofs-size-blocked-icon: 13px;
+  --ofs-size-blocked-row: 6px 0 4px;
+  --ofs-line-blocked-reason: 1.6;
+  --ofs-track-thread-label: 0.02em;
+  --ofs-pad-reopen-head: 16px 18px 12px;
+  --ofs-pad-reopen-column: 12px 18px;
+  --ofs-pad-reopen-row: 6px 0;
+  --ofs-size-reopen-column: 260px;
+  --ofs-size-reopen-tile: 32px;
+  --ofs-size-reopen-icon: 17px;
+  --ofs-size-reopen-label: 72px;
+  --ofs-size-reopen-gap: 10px;
+  --ofs-size-reopen-words: 200px;
+  --ofs-shadow-reopen: 0 8px 28px rgba(0, 0, 0, 0.1);
+  --ofs-pad-reopened: 12px 14px;
+}

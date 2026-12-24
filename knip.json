@@ -3,6 +3,9 @@
   "entry": [
     "src/cli/main.ts",
     "src/ui/server/api-types.ts",
+    "src/ui/server/api/autonomy-types.ts",
+    "src/ui/server/api/checkpoint-types.ts",
+    "src/ui/server/api/thread-types.ts",
     "src/ui/fixture/make-fixture-home.ts",
     "scripts/*.mjs",
     "test/**/*.test.ts",

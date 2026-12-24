@@ -10,6 +10,7 @@ import { Command } from "../../kit/command.tsx";
 import { HeadCancel } from "./act.tsx";
 import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
 import { Composer } from "../../kit/gate-card.tsx";
+import { ClosedGateLine } from "../../kit/gate-lines.tsx";
 import { Link } from "../../kit/link.tsx";
 import { Chip } from "../../kit/pill.tsx";
 import {
@@ -39,6 +40,12 @@ import { pageAddress } from "../../shell/address.ts";
 import { StartRunner } from "../../shell/runner-acts.tsx";
 import { useServices } from "../../shell/services.ts";
 import type { PageProps } from "../registry.ts";
+import {
+  closedGateRows,
+  closedGatesQuery,
+  closedHow,
+  useClosedGates,
+} from "./closed-gates.tsx";
 import { CourseBody, courseRows } from "./course.tsx";
 import { CriteriaEntry, criteriaRows } from "./criteria.tsx";
 import { type CourseData, courseQuery, NO_COURSE } from "./depth-reads.ts";
@@ -142,6 +149,14 @@ function Row(props: {
           <Hold hold={entry.hold} task={task} />
         </StageCard>
       );
+    case "closed":
+      return (
+        <ClosedGateLine
+          name={entry.gate.gate}
+          after={entry.gate.stage}
+          how={closedHow(entry.gate)}
+        />
+      );
     case "event":
       return (
         <EventLine
@@ -229,17 +244,18 @@ function Happened(props: {
 }) {
   const { task, blueprint, course, evidence, now } = props;
   const starting = isStarting(task);
+  const closed = useClosedGates(task);
   const entries = useMemo(
     () =>
       entriesOf(
         task,
         now,
-        sourcesOf(course, evidence),
+        [...sourcesOf(course, evidence), closedGateRows(closed)],
         blueprint === null || starting || task.status === "queued"
           ? []
           : notStarted(task, blueprint),
       ),
-    [task, blueprint, course, evidence, now, starting],
+    [task, blueprint, course, evidence, now, starting, closed],
   );
   if (task.status === "queued" && entries.length === 0)
     return (
@@ -407,7 +423,9 @@ function useReads(factory: string, id: string) {
   const map = useQuery(blueprintQuery(ask, factory));
   const course = useQuery(courseQuery(ask, factory, id));
   const evidence = useQuery(evidenceQuery(ask, factory, id));
-  const late = [course, evidence].some(
+  // Its read never fails: a server without the route is one that names no closed gate.
+  const closed = useQuery(closedGatesQuery(ask, factory, id));
+  const late = [course, evidence, closed].some(
     (read) => read.data === undefined && !read.isError,
   );
   const waiting =

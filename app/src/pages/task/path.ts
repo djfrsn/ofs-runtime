@@ -44,7 +44,12 @@ function hereState(task: TaskData): PathState {
  * its own: the same word twice says nothing, and the stage's row waits when that gate is open. A stage the task visited is passed; the one it
  * is at has the task's state; a scope it is inside of has it too when the task failed there.
  */
-export function pathOf(task: TaskData, blueprint: BlueprintData): PathStep[] {
+export function pathOf(
+  task: TaskData,
+  blueprint: BlueprintData,
+  /** The gates that were evaluated and did not open, as `stage/gate`. */
+  closed: ReadonlySet<string> = new Set(),
+): PathStep[] {
   const stages = new Map(blueprint.stages.map((stage) => [stage.name, stage]));
   const scopes = new Map(blueprint.scopes.map((scope) => [scope.name, scope]));
   const visited = new Set(task.stageVisits.map(({ stage }) => stage));
@@ -94,8 +99,16 @@ export function pathOf(task: TaskData, blueprint: BlueprintData): PathStep[] {
           ? "wait"
           : answered.has(key)
             ? "done"
-            : "ahead";
-        steps.push({ id: `gate/${key}`, name: gate.name, depth, state });
+            : closed.has(key)
+              ? "closed"
+              : "ahead";
+        steps.push({
+          id: `gate/${key}`,
+          name: gate.name,
+          depth,
+          state,
+          note: state === "closed" ? "not opened" : undefined,
+        });
       }
     }
   }
