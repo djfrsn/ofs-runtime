@@ -8,10 +8,19 @@
  * task is a person's, like `cancelTask` and `retryTask` beside it in `interventions.ts`.
  */
 import { noteActor, RUNTIME_ACTOR } from "./actor.js";
+import { DELEGATE_BY } from "./answerer.js";
 import { UnknownTaskError } from "./errors.js";
 import { newEvent, type PayloadMap } from "./events.js";
+import type { NearMatchFound, NearMatchRefused } from "./events/task.js";
 import { rootRunId } from "./ids.js";
 import { InterventionError, type Who } from "./interventions.js";
+import {
+  mayOffer,
+  NEAR_MATCH_EVENTS,
+  type NearMatch,
+  nearMatchState,
+  waitingNearMatch,
+} from "./resolution.js";
 import type { Store, TaskStatus } from "./store.js";
 
 /** The statuses a task may be resolved in: the factory did not finish it. */
@@ -30,6 +39,13 @@ export interface Resolution {
   repo?: string;
 }
 
+function assertEnded(taskId: string, status: TaskStatus): void {
+  if (!resolvable(status))
+    throw new InterventionError(
+      `only a failed or cancelled task can be resolved (task ${taskId} is ${status})`,
+    );
+}
+
 /**
  * Throws the usage error of a task that may not be resolved, or of a note that says nothing. The
  * caller checks it before it looks for a commit, so a person is told the status first; the write
@@ -40,10 +56,7 @@ export function assertResolvable(
   status: TaskStatus,
   note: string,
 ): void {
-  if (!resolvable(status))
-    throw new InterventionError(
-      `only a failed or cancelled task can be resolved (task ${taskId} is ${status})`,
-    );
+  assertEnded(taskId, status);
   if (note.trim() === "")
     throw new InterventionError(
       `--note is required and may not be empty (task ${taskId})`,
@@ -102,5 +115,95 @@ export function resolveFoundTask(
       actor: RUNTIME_ACTOR,
     });
     return true;
+  });
+}
+
+/**
+ * Records a near match the runner found (docs/cli.md, "A near match"). Returns false and writes
+ * nothing when it may not be offered: the task was resolved or retried since the caller looked,
+ * somebody said no to this commit, or one at least as good was offered.
+ */
+export function recordNearMatch(
+  store: Store,
+  taskId: string,
+  found: NearMatchFound,
+): boolean {
+  return store.transaction(() => {
+    const task = store.getTask(taskId);
+    if (task === undefined || task.resolved !== undefined) return false;
+    if (!resolvable(task.status)) return false;
+    const state = nearMatchState(store.eventsOf(taskId, NEAR_MATCH_EVENTS));
+    if (!mayOffer(state, found)) return false;
+    store.append(taskId, [newEvent("task.near_match", found)], {
+      runId: rootRunId(taskId),
+    });
+    return true;
+  });
+}
+
+/** An answer to the near match that waits on a task. */
+export interface NearMatchAnswer {
+  /** Whether the commit is the task's work. */
+  isWork: boolean;
+  /** The commit answered about, full or abbreviated: a better one may have been found since. */
+  commit: string;
+  note?: string;
+}
+
+/** The near match that waits on the task, when it is the commit the answer names. */
+function answeredMatch(store: Store, taskId: string, named: string): NearMatch {
+  const task = store.getTask(taskId);
+  if (!task) throw new UnknownTaskError(taskId);
+  assertEnded(taskId, task.status);
+  const match = waitingNearMatch(store, task);
+  if (match === undefined)
+    throw new InterventionError(
+      `no near match waits for an answer on task ${taskId}`,
+    );
+  const abbreviated = /^[0-9a-f]{4,64}$/i.test(named);
+  if (!abbreviated || !match.commit.startsWith(named.toLowerCase()))
+    throw new InterventionError(
+      `${JSON.stringify(named)} is not the commit that waits for an answer on task ${taskId}: that is ${match.commit}`,
+    );
+  return match;
+}
+
+/**
+ * Answers the near match that waits on a task. Yes appends `task.resolved` with its commit and a
+ * note that says it was confirmed. No appends that this commit is not the task's work, and it is
+ * never offered for the task again. The check and the write are one transaction, so an answer is
+ * recorded once.
+ */
+export function answerNearMatch(
+  store: Store,
+  taskId: string,
+  { isWork, commit: named, note }: NearMatchAnswer,
+  who: Who,
+): void {
+  store.transaction(() => {
+    const match = answeredMatch(store, taskId, named);
+    const { commit, repo, matching, total } = match;
+    const words = note?.trim() ?? "";
+    if (isWork) {
+      const by = who.by === DELEGATE_BY ? "a delegate" : "a person";
+      const confirmed = `near match confirmed by ${by}: the commit holds ${matching} of the ${total} lines the task changed`;
+      const text = words === "" ? confirmed : `${confirmed}; ${words}`;
+      resolveTask(store, taskId, { note: text, commit, repo }, who);
+      return;
+    }
+    const payload: NearMatchRefused = {
+      kind: "refused",
+      repo,
+      commit,
+      by: who.by,
+      channel: who.channel ?? "api",
+    };
+    if (words !== "") payload.note = words;
+    if (who.interactive !== undefined) payload.interactive = who.interactive;
+    noteActor(payload, who.actor);
+    Object.assign(payload, who.delegated);
+    store.append(taskId, [newEvent("task.near_match", payload)], {
+      runId: rootRunId(taskId),
+    });
   });
 }

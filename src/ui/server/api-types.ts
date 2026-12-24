@@ -5,6 +5,7 @@
  */
 
 import type { StageIcon, StageTint } from "../../app/stage-looks.js";
+import type { NearMatchView } from "./api/near-match-types.js";
 import type { StepInDetail, StepInRow } from "./api/step-ins-types.js";
 
 export type TaskStatus =
@@ -612,6 +613,8 @@ export interface TaskDetailView extends TaskRowView, StepInDetail {
   runtimeAlive: boolean;
   /** The last run's findings and how many runs there were; absent for a task without any. */
   findings?: TaskFindingsView;
+  /** The commit that may hold this failed task's work; absent when none waits for an answer. */
+  nearMatch?: NearMatchView | undefined;
 }
 
 /** What the last command that declares `findings: true` printed (docs/guarantees.md). */

@@ -6,9 +6,12 @@
 import type {
   ActorView,
   AnsweredGateView,
+  FactoryRefView,
   InboxResponse,
   TaskStartView,
+  TaskStatus,
 } from "../api-types.js";
+import type { NearMatchView } from "./near-match-types.js";
 
 /**
  * Who gave an answer. `person` only where the log says that a person did; an answer the log marks
@@ -59,4 +62,17 @@ export interface InboxHistoryResponse extends InboxResponse {
   answeredGates: string[];
   /** The automations that started a task with an answered gate there, in the same way. */
   answeredStarts: string[];
+  /** The near matches that wait for an answer, oldest first; absent when there is none. */
+  nearMatches?: WaitingNearMatchView[];
+}
+
+/** A task whose near match waits for a person (docs/cli.md, "A near match"). */
+export interface WaitingNearMatchView {
+  factory: FactoryRefView;
+  taskId: string;
+  ticket?: string;
+  name?: string;
+  taskTitle: string;
+  status: TaskStatus;
+  nearMatch: NearMatchView;
 }
