@@ -4,21 +4,9 @@
  */
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
+import { StartedBy } from "../../data/start.ts";
 import { Match } from "../../data/near-match.ts";
 import type { Ask } from "../../data/reads.ts";
-
-/** How a task was started; a kind this page does not know is read as none. */
-const StartedBy = z
-  .discriminatedUnion("kind", [
-    z.object({ kind: z.literal("manual") }),
-    z.object({
-      kind: z.literal("trigger"),
-      automation: z.string(),
-      key: z.string(),
-    }),
-  ])
-  .optional()
-  .catch(undefined);
 
 const Cost = z.object({
   usd: z.number().nullable(),

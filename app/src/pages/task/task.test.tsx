@@ -64,7 +64,7 @@ test.each([
   ],
   [
     "resolved",
-    "Finished by hand · 2m agosam finished the work in example-org/storefront as c41a9b2. Fixed by hand",
+    "Finished by hand · 2m agosam finished the work in example-org/storefront as c41a9b2. It counts as finished, with help.",
   ],
   ["starting", "Starting at plan, the first stage of the storefront blueprint"],
   ["resumed", "implementRunning for 1m"],
