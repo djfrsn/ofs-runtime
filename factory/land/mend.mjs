@@ -14,7 +14,8 @@
 //   node mend.mjs unasked <target branch> [<remote>]
 //                           the `ship` gate's condition: exit code 0 when nobody has to be asked,
 //                           because MEND_PROVEN_REVERT is `land` and the branch is a proven revert
-//   node mend.mjs release   gives the slot back when the task ends
+//   node mend.mjs release   when the task ends: gives the slot back, and takes the task's change out
+//                           of the line of those that wait to land (LAND_BATCH of `direct.mjs`)
 //
 // `proven` and `unasked` decide whether a check runs and whether a person is asked, so the factory
 // runs them only while every file of `factory/` is the target's own (factory.yaml, at both). They
@@ -91,6 +92,7 @@ import {
   within,
   writeSlot,
 } from "./direct.mjs";
+import { forgetWaiting, noteWaiting } from "./waiting.mjs";
 import { answer, BROKEN, gh, isFailed, jobsPath, LIMITED, rerunCall, runsPath } from "./queue.mjs";
 
 const RETRY = 75;
@@ -325,7 +327,9 @@ function heldText(paths, task) {
  * Makes new landings wait while this task is open. Under LAND_BY=direct it takes the one slot
  * `direct.mjs` takes, and leaves it naming a process that stays, with a time ahead of now by
  * MEND_HOLD_SECONDS: past that and the slot's own bound a landing takes it over, so a hold that
- * nobody gave back ends by itself. Any other way of landing has no slot. Returns what to say.
+ * nobody gave back ends by itself. While another landing has the slot, a record beside it says that
+ * this task waits, and the landings that have not begun let it go first. Any other way of landing
+ * has no slot. Returns what to say.
  */
 function holdLandings(env) {
   const by = env.LAND_BY || "queue";
@@ -338,14 +342,19 @@ function holdLandings(env) {
   const stale = seconds(env, "LAND_SLOT_STALE_SECONDS", bound / 1000 + 600);
   const slot = takeSlot(paths, stale, task);
   if (slot.held) writeSlot(paths, slot, { pid: HOLDER, at: Date.now() + hold });
-  if (heldText(paths, task) === undefined)
+  if (heldText(paths, task) === undefined) {
+    const head = must(["rev-parse", "HEAD"], "read the task's branch");
+    noteWaiting(paths.dir, { task, head, cwd: process.cwd(), mend: true });
     return wait(`another change is landing${slot.by ? ` (task ${slot.by})` : ""}`);
+  }
+  forgetWaiting(paths.dir, task);
   return { said: "new landings wait until this task has landed or ended" };
 }
 
-/** Gives the slot back when this task holds it between its commands. */
+/** Gives the slot back when this task holds it between its commands, and its place in the line. */
 function releaseLandings(env) {
   const paths = landingPaths();
+  forgetWaiting(paths.dir, env.OFS_TASK_ID ?? "");
   const text = heldText(paths, env.OFS_TASK_ID ?? "");
   if (text !== undefined) releaseSlot(paths, text);
   return text !== undefined;
@@ -364,8 +373,9 @@ async function landHeld(env) {
   const text = heldText(paths, env.OFS_TASK_ID ?? "");
   if (text !== undefined)
     writeSlot(paths, { mine: text }, { pid: process.pid, at: Date.now() });
-  await landDirect(env, vouchFor);
-  if (text === undefined && readState().result === undefined) return;
+  const mends = text !== undefined || readState().result !== undefined;
+  await landDirect(env, vouchFor, { mend: mends });
+  if (!mends) return;
   let result;
   try {
     ({ result } = JSON.parse(readFileSync(env.OFS_OUTPUTS_FILE, "utf8")));

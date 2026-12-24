@@ -141,6 +141,15 @@ describe("factory/", () => {
     });
   });
 
+  // The step that takes a cancelled task out of the line is the `finally` of the test above.
+  it("lands up to four waiting changes on one check", () => {
+    const env = ownFactoryStages()["land"]?.["x-ofs"]?.run?.env;
+    expect(env?.["LAND_BATCH"]).toBe("4");
+    expect(env?.["LAND_MOVED_FULL_FILES"]?.split(" ")).toContain(
+      "test/harness/fixtures/mock-agent.ts",
+    );
+  });
+
   it("polls main every minute, and lands a proven revert without asking", async () => {
     const { loaded } = await loadFactory(FACTORY);
     expect(loaded?.automations["self-healing"]?.data).toMatchObject({
