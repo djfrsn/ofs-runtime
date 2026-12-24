@@ -9,9 +9,10 @@
 // `revert` that does not apply cleanly, or does not turn the check green, becomes `fix`.
 //
 // The facts: target, tip, red (the branch, its newest commit, the red commit); check, jobs, url,
-// rerun (what failed, and what running it again gave); suspect { sha, title, author, files,
-// task }; suspects, found (how it was found); revert { applies, passes, why }; landedAfter (the
-// commits on top of it). When the commit was not found, a person is asked and this is not run.
+// rerun, decidedBy (what failed, what running it again gave, and the job that settled it, where one
+// did); suspect { sha, title, author, files, task }; suspects, found (how it was found); revert
+// { applies, passes, why }; landedAfter (the commits on top of it). When the commit was not found,
+// a person is asked and this is not run.
 //
 // One's own, for example: fix forward when a migration may have run already, else revert.
 //   import { readFileSync } from "node:fs";

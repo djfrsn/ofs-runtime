@@ -2104,7 +2104,12 @@ commit is the mending that did not mend everything, or a landing after the task 
    commit again, and the task waits. The forge does not run a job again while its run goes on: that
    is a wait, and the task asks again when the run has ended. Steps 3 and 4 are done meanwhile, as
    far as they can be, so that the revert is checked at the same time; every `MEND_LOOK_SECONDS`
-   (20) the task looks at the forge. When the jobs pass, the check is **flaky**: the check
+   (20) the task looks at the forge. The first job that had failed and **ends as failed again**
+   settles that the check failed again, and the task goes on: it does not wait for the other jobs of
+   the rerun, nor for those that only gather results (D-mend-rerun-1). The facts name that job as
+   `decidedBy`, and their `jobs` are those that had failed again by then. The decision stands,
+   whatever a newer attempt says (D-mend-rerun-2). That the check passed takes
+   longer to say: every required check has to have ended green. Then the check is **flaky**: the check
    under way here is stopped with what it started, the result names the
    check and the jobs that had failed, nothing is changed, and the task ends. A check that no
    workflow run reported, or a rerun the forge refuses for another reason, goes on and the facts say so.
@@ -2211,8 +2216,26 @@ the gate stays closed for a mend only when the forge proves the tree.
 the task `began`, when the `rerun` was `asked` for and `ended`, when the `bisection` and the `check`
 of the revert `started` and `ended`, and when the stage `decided`. `seconds` has how long each part
 took and, as `untilBegan` and `untilDecided`, the time from the failure. A part that did not happen is
-left out. The failure and the end of the rerun are the forge's times, the others this machine's. How
+left out. The failure and the end of the rerun are the forge's times, the others this machine's. The
+rerun's end is that of the job that decided; when no one job did, that of the last required check. How
 long the delivery and the landing took is in the task's log, as for every stage.
+
+**What a trial took.** On 2026-12-24 a test that fails was pushed to main on purpose. The revert was
+on main 12 min 42 s later:
+
+| From (UTC) | To | Took | What |
+| --- | --- | --- | --- |
+| 21:59:46 | 22:03:46 | 4 min 0 s | the forge ran the jobs until the first required check failed |
+| 22:03:46 | 22:04:11 | 25 s | the watch saw it and the mend task began |
+| 22:04:11 | 22:06:09 | 1 min 58 s | the first attempt's other jobs ended; before that the forge runs nothing again |
+| 22:06:09 | 22:11:32 | 5 min 23 s | the rerun of the failed jobs, to the end of its last job |
+| 22:11:32 | 22:12:28 | 56 s | decided (22:11:55), delivered and landed |
+
+In the rerun a job of the required check `test` had failed again at 22:08:58, and the task waited
+2 min 34 s more for jobs that could not change the answer. That wait is what the decision by the
+first job takes away; with it the rerun's part of this trial would have been 2 min 49 s and the time
+until the next look. The time now goes to the forge's jobs: the first attempt to its end, and the
+job that fails twice. No red commit has been mended for real with the earlier decision yet.
 
 **A mend task goes first.** Under `LAND_BY: direct`, while another landing has the slot, the task's record
 in the [line](#when-several-changes-wait) says that it mends the base. No other landing takes the slot
@@ -2231,8 +2254,9 @@ hold until that runs out.
 
 **A stop halfway.** The stage may be run again (`rerun: true`): it decides from the forge and from
 git, and finds a revert it already left. In the git folder of the task's worktree it keeps when it
-asked for the rerun, so the forge is not asked twice, the trees that were checked, so that none is
-checked twice, and the last result, which the gates' conditions read. A check that was stopped
+asked for the rerun, so the forge is not asked twice, how the second failure was decided, the trees
+that were checked, so that none is checked twice, and the last result, which the gates' conditions
+read. A check that was stopped
 halfway is not kept: it runs again. A stop by signal ends a running check with what it started. A kill at the
 stage's `timeoutSeconds` can leave the check running until it ends by itself, as for a direct
 landing. Its worktree stays until a later run of the same task makes one again.
@@ -2243,8 +2267,9 @@ landing. Its worktree stays until a later run of the same task makes one again.
   into the reverted task's branch would delete the work, because the target holds its revert: the
   branch must first undo the revert.
 - **Starting a task for a flaky check.** The result names the check and the jobs, and that is all.
-- One real red commit was mended ([dogfood.md](dogfood.md#landing-on-its-own-check)), before a tree
-  was checked once and beside the rerun: that has run against local repositories and a fake forge only.
+- Two real red commits were mended ([dogfood.md](dogfood.md#landing-on-its-own-check)), the second
+  with a proven revert. A check of the revert beside the rerun has run against local repositories
+  and a fake forge only.
 - **The watch sees only checks that ran on the target's commit.** Where changes land with
   `LAND_BY: direct`, the forge has to run the gate on a push to the target, as this repository's
   does ([quality.md](quality.md#what-runs-on-main)); otherwise there is nothing to see.
