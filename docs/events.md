@@ -756,3 +756,17 @@ same step as the `gate.opened` it answers. `ofs log` prints it as `answered by t
 
 The target that stands is read from the log alone: the last `gate.answered` with `to`, until the
 `run-to` gate that stopped the task there is answered `continue`.
+
+## What was done to a task from outside
+
+One event for each act of a person or an agent on a task from outside the factory, written by
+[`ofs take` and `ofs note`](cli.md#recording-what-was-done-from-outside). The runtime writes none by
+itself: an act nobody recorded is not in the log.
+
+| Type | Payload |
+| --- | --- |
+| `task.intervened` | `kind` (`take`, `push`, `merge`, `rerun`, `config`, `worktree` or `note`), `text?` (what was done and why; only a `take` may lack it), `by` (`human`, `delegate` or `agent`), `delegate?` (the declared name, when `by` is `delegate`), `channel`, `interactive?` (whether a terminal was attached), `actor?` (who recorded it, as under [Who caused an event](#who-caused-an-event)); for a `take` also `commit` (the full id of the commit taken), `repo` (its repository, as `workspace.prepared` names it) and `branch` (where it was taken to) |
+
+It **changes nothing about the task**: no status, position or other cached state comes from it, and
+it may follow the task's end. It is not one of the [published events](published-events.md#what-is-left-out),
+so a plugin does not see it.
