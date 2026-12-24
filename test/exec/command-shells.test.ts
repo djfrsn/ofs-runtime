@@ -7,7 +7,9 @@
  * where it is installed.
  *
  * The tests run beside each other, since each mostly waits for its shell: they share one home, and
- * each has a factory, and so a store and a workspace, of its own.
+ * each has a factory, and so a store and a workspace, of its own. On Windows they run one after
+ * another: with several shells starting at once, the timeout's `taskkill` can come while a shell is
+ * starting its program, and then misses it.
  */
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -153,7 +155,7 @@ async function run(spec: JsonObject): Promise<Ran> {
 for (const c of CASES) {
   describe.skipIf(!shellFound(c.shell))(
     `a command stage run by ${c.shell}`,
-    { concurrent: true },
+    { concurrent: process.platform !== "win32" },
     () => {
       it("takes the outputs the command wrote in its shell's syntax", async () => {
         const result = await run({ shell: c.shell, command: c.writeOutputs });
