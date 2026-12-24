@@ -11,39 +11,30 @@ import { Content, Unavailable } from "../../kit/data-state.tsx";
 import { FirstUse } from "../../kit/first-use.tsx";
 import { Icon } from "../../kit/icon.tsx";
 import { Stack } from "../../kit/layout.tsx";
-import {
-  FilterMenu,
-  HowTo,
-  ListBar,
-  ListPage,
-  PageActions,
-  SearchField,
-  Segments,
-} from "../../kit/list-bar.tsx";
+import { HowTo, ListPage, PageActions } from "../../kit/list-bar.tsx";
 import { useTaskLines } from "../../contributions/places.tsx";
 import { LongRows } from "../../kit/long-rows.tsx";
 import { Popover } from "../../kit/overlay.tsx";
+import { Chip } from "../../kit/pill.tsx";
 import { type StateTab, StateTabs } from "../../kit/state-tabs.tsx";
 import { Text } from "../../kit/text.tsx";
 import { Tooltip } from "../../kit/tooltip.tsx";
 import { pageAddress, readAddress } from "../../shell/address.ts";
 import { useServices } from "../../shell/services.ts";
 import type { PageProps } from "../registry.ts";
+import { Bar } from "./bar.tsx";
 import {
   type Filters,
   filtersSearch,
   NO_FILTERS,
   readFilters,
-  SORTS,
-  type Sort,
   TAB_IDS,
   type TabId,
 } from "./filters.ts";
 import {
-  automationsOf,
   countsOf,
+  factoryNames,
   finishersOf,
-  type Listed,
   listOf,
   rowsFor,
   type StateTabId,
@@ -99,114 +90,31 @@ function tabsOf(counts: Partial<Record<StateTabId, number>>): StateTab[] {
   ];
 }
 
-const SORT_LABELS = {
-  newest: "Newest",
-  oldest: "Oldest",
-  finished: "Last finished",
-  cost: "Highest cost",
-} satisfies Record<Sort, string>;
-
-const SORT_CHOICES = SORTS.map((value) => ({
-  value,
-  label: SORT_LABELS[value],
-}));
-
-const ALL = { value: "", label: "All" };
-
-/** A stage or a trigger of a link that the list no longer has is still shown as what is chosen. */
-const withChosen = (
-  choices: readonly { value: string; label: string }[],
-  chosen: string,
-) =>
-  choices.some(({ value }) => value === chosen)
-    ? choices
-    : [...choices, { value: chosen, label: chosen.replace(/^by:/, "") }];
-
-const VIEWS = [
-  { value: "list", label: "List", icon: "list" },
-  { value: "board", label: "Board", icon: "dashboard", notBuilt: true },
-] as const;
+/** Whose tasks are listed: those of the factory of the address, or of every factory. */
+interface Scope {
+  readonly factory: string;
+  readonly every: boolean;
+}
 
 /** The filters of the address, and the way to set one: the address is where they are kept. */
-function useFilters(factory: string) {
+function useFilters({ factory, every }: Scope) {
   const { addresses } = useServices();
   const address = useSyncExternalStore(addresses.follow, addresses.current);
   const { search } = new URL(address, "http://control-room.invalid");
-  const filters = useMemo(() => readFilters(search), [search]);
+  // On the list of one factory a link's `factory=` says nothing: the address has named it.
+  const filters = useMemo(() => {
+    const read = readFilters(search);
+    return every ? read : { ...read, factory: "" };
+  }, [search, every]);
   const set = (change: Partial<Filters>) => {
     const next = { ...filters, ...change };
-    const to = pageAddress(factory, "tasks") + filtersSearch(next);
+    const to =
+      pageAddress(factory, every ? "all-tasks" : "tasks") + filtersSearch(next);
     // A text that is typed leaves one way back, not one for each letter.
     if (change.q === undefined) addresses.go(to);
     else addresses.replace(to);
   };
   return { filters, search, set };
-}
-
-function Bar(props: {
-  readonly data: TasksData;
-  readonly list: readonly Listed[];
-  readonly filters: Filters;
-  readonly set: (change: Partial<Filters>) => void;
-  readonly note: string;
-}) {
-  const { data, list, filters, set, note } = props;
-  const stages = data.stages.map((value) => ({ value, label: value }));
-  const triggers = [
-    { value: "manual", label: "Manual" },
-    ...automationsOf(list).map((name) => ({
-      value: `by:${name}`,
-      label: name,
-    })),
-  ];
-  return (
-    <ListBar
-      note={note}
-      end={
-        <>
-          <FilterMenu
-            label="Sort"
-            choices={SORT_CHOICES}
-            value={filters.sort}
-            onChoose={(sort) =>
-              set({ sort: SORTS.find((id) => id === sort) ?? "newest" })
-            }
-          />
-          <Segments
-            label="View"
-            items={VIEWS}
-            value="list"
-            onChange={() => {}}
-          />
-        </>
-      }
-    >
-      <SearchField
-        label="Search tasks"
-        value={filters.q}
-        onChange={(q) => set({ q })}
-      />
-      <FilterMenu
-        label="Stage"
-        choices={withChosen([ALL, ...stages], filters.stage)}
-        value={filters.stage}
-        onChoose={(stage) => set({ stage })}
-      />
-      <FilterMenu
-        label="Trigger"
-        choices={withChosen([ALL, ...triggers], filters.trigger)}
-        value={filters.trigger}
-        onChoose={(trigger) => set({ trigger })}
-      />
-      <FilterMenu
-        label="Worker"
-        choices={[ALL]}
-        value=""
-        onChoose={() => {}}
-        notBuilt
-      />
-    </ListBar>
-  );
 }
 
 /** The tasks a link from elsewhere chose, and the way back to all of them. */
@@ -263,13 +171,10 @@ function NewTask(props: { readonly label: string; readonly command: string }) {
   );
 }
 
-function Listing(props: {
-  readonly factory: string;
-  readonly data: TasksData;
-}) {
-  const { factory, data } = props;
-  const { filters, search, set } = useFilters(factory);
-  const list = useMemo(() => listOf(data, factory), [data, factory]);
+function Listing(props: Scope & { readonly data: TasksData }) {
+  const { factory, every, data } = props;
+  const { filters, search, set } = useFilters({ factory, every });
+  const list = useMemo(() => listOf(data, every), [data, every]);
   const counts = useMemo(
     () => ({ tabs: countsOf(list), finishers: finishersOf(list) }),
     [list],
@@ -277,12 +182,25 @@ function Listing(props: {
   const found = useMemo(() => rowsFor(list, filters), [list, filters]);
   const still = useStill(found, search);
   const { waiting, held, hold } = still;
-  // What plugins say of a task, in its row: one request for the list, none without a plugin.
-  const lines = useTaskLines(factory);
-  const rows = useMemo(
-    () => still.rows.map((row) => ({ ...row, added: lines.get(row.id) })),
-    [still.rows, lines],
-  );
+  // What plugins say of a task, in its row: one request for the list, none without a plugin. It
+  // is asked of one factory, so the list of every factory has the task's factory there.
+  const lines = useTaskLines(every ? "" : factory);
+  const rows = useMemo(() => {
+    const names = factoryNames(data);
+    const owners = new Map(
+      data.tasks.map((task) => [task.id, names.get(task.factory.id)]),
+    );
+    const factoryOf = (id: string) => (
+      <Chip
+        text={owners.get(id) ?? ""}
+        detail={`Of the factory ${owners.get(id)}`}
+      />
+    );
+    return still.rows.map((row) => ({
+      ...row,
+      added: every ? factoryOf(row.id) : lines.get(row.id),
+    }));
+  }, [still.rows, lines, data, every]);
   // A count that gets a digit moves the tabs after it: while the reader is at the tabs or at the
   // list, the counts wait with the rows.
   const [shown, setShown] = useState(counts);
@@ -341,6 +259,7 @@ function Listing(props: {
           filters={filters}
           set={set}
           note={changesNote(waiting)}
+          every={every}
         />
       }
       {...(filters.tab === "completed" && {
@@ -380,9 +299,11 @@ const PLACEHOLDER: TasksData = {
   definitions: { rework: "" },
 };
 
-function TaskList({ factory }: { readonly factory: string }) {
+export function TaskList({ factory, every }: Scope) {
   const { ask } = useServices();
-  const { data, isError, dataUpdatedAt } = useQuery(tasksQuery(ask, factory));
+  const { data, isError, dataUpdatedAt } = useQuery(
+    tasksQuery(ask, every ? undefined : factory),
+  );
   if (data === undefined && isError)
     return (
       <Unavailable
@@ -410,6 +331,7 @@ function TaskList({ factory }: { readonly factory: string }) {
               filters={NO_FILTERS}
               set={() => {}}
               note=""
+              every={every}
             />
           }
         >
@@ -425,7 +347,7 @@ function TaskList({ factory }: { readonly factory: string }) {
           : { kind: "ready" }
       }
     >
-      <Listing factory={factory} data={data} />
+      <Listing factory={factory} every={every} data={data} />
     </Content>
   );
 }
@@ -461,5 +383,5 @@ export function Action() {
 
 /** The list. One task has a page of its own (`pages/task/`), which the registry gives its address. */
 export function Page({ factory }: PageProps) {
-  return <TaskList factory={factory} />;
+  return <TaskList factory={factory} every={false} />;
 }
