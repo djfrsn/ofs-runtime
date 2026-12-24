@@ -324,11 +324,12 @@ blueprint:
         # The landing found the pull request in conflict with main and sent it here to take main
         # in. A person answered `ship` for this change already, so it goes back to the landing
         # and not to the gate, also after a conflict the implementer resolved and the review
-        # approved (D-land-4).
+        # approved (D-land-4). The same holds for a landing that found the change broken: it was
+        # fixed and reviewed since, and nobody is asked again (D-land-recheck-3).
         - stage: land
-          when: The landing sent the task here to take in main.
+          when: The landing sent the task back, to take in main or to have the change fixed.
           x-ofs:
-            when: { output: result, of: land, equals: behind }
+            when: { output: result, of: land, in: [behind, broken] }
         - stage: ship
           when: Any other delivery.
 
@@ -390,7 +391,7 @@ blueprint:
         this change on it, pushes that commit to main when the check passes, and waits its turn
         while another change lands.
       outputs: >-
-        { "result": "merged", "commit": "..." }, or { "result": "behind" | "failed" |
+        { "result": "merged", "commit": "..." }, or { "result": "behind" | "broken" | "failed" |
         "delivered", ... } with the reason.
       x-ofs:
         # Past four landings of one task a person is asked: merge it yourself (`accept`), let
@@ -404,8 +405,8 @@ blueprint:
           # The direct landing, which also hands the slot that a mend task holds to that task's own
           # landing.
           command: node factory/land/mend.mjs land
-          # More than the check's bound: the check runs inside this command.
-          timeoutSeconds: 3000
+          # More than the check's bound and twice the recheck's: all three run inside this command.
+          timeoutSeconds: 8400
           # Most runs only read the landing slot; the check takes its own units (LAND_CHECK).
           weight: 0
           # Each run decides from git and the pull request: safe to run again after a stop.
@@ -428,8 +429,14 @@ blueprint:
               ofs exec --weight 15 -- "npm ci --no-audit --no-fund --prefix ui &&
               npm ci --no-audit --no-fund --prefix app &&
               npm ci --no-audit --no-fund && npm run check"
-            # Smaller than `timeoutSeconds` above, or the landing ends as `failed` unchecked.
             LAND_CHECK_TIMEOUT_SECONDS: "2700"
+            # When the check fails nobody is asked: this runs what failed once more, and then on
+            # main without the change (docs/delivery.md, "When the landing check fails"). To turn
+            # it off, leave these two out: every failed check then goes to the `ship` gate.
+            LAND_RECHECK: ofs exec --weight 15 -- node factory/land/recheck.mjs
+            # Not above the check's bound, by which `mend` below tells a slot that was left. The
+            # check's and twice this one fit inside `timeoutSeconds` above, or nothing is checked.
+            LAND_RECHECK_TIMEOUT_SECONDS: "2700"
           exitCodes: { 0: success, 75: retry }
           # A landing that waits its turn reads the slot and asks the forge nothing, so it looks
           # every 20 seconds and the slot does not stand idle. Its line names the task that lands
@@ -443,10 +450,16 @@ blueprint:
           when: The pull request conflicts with main.
           x-ofs:
             when: { output: result, equals: behind }
-        # The check failed on main's newest commit with this change on it, or the rules of main
-        # refused the push: a person decides, with the end of the check's output in the note.
+        # The change breaks main: it fails the check twice and main passes without it, or the check
+        # did not end in its time. The implementer gets the reason with this stage's outputs.
+        - stage: implement
+          when: The change fails the check on main's newest commit.
+          x-ofs:
+            when: { output: result, equals: broken }
+        # What no agent can mend: the rules of main refused the push, a check could not be started,
+        # or the settings do not fit. A person decides, with the reason in the note.
         - stage: ship
-          when: The check failed, or main did not take the push.
+          when: Main did not take the push, or the check could not be run.
           x-ofs:
             when: { output: result, equals: failed }
         - stage: end
@@ -480,8 +493,8 @@ blueprint:
             timeoutSeconds: 604800
       to: end
 
-    # Entered only by the task that the automation `main-red` starts
-    # (automations/main-red/automation.md) when a required check failed on main. No agent turn:
+    # Entered only by the task that the automation `self-healing` starts
+    # (automations/self-healing/automation.md) when a required check failed on main. No agent turn:
     # the command runs the failed check again, finds the commit that broke it, gathers the facts
     # and asks the strategy what to do (docs/delivery.md, "When the target branch is red").
     mend:

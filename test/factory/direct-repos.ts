@@ -25,8 +25,9 @@ const DIRECT_SCRIPT = fileURLToPath(
 
 /** What the script may write to its outputs file, and nothing else. */
 const Outputs = z.strictObject({
-  result: z.enum(["merged", "behind", "failed"]).optional(),
+  result: z.enum(["merged", "behind", "failed", "broken"]).optional(),
   reason: z.string().optional(),
+  start: z.string().optional(),
   commit: z.string().optional(),
   checked: z.string().optional(),
   note: z.string().optional(),

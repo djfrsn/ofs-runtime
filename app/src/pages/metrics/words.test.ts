@@ -90,13 +90,22 @@ test("the address keeps the choices, and leaves out the first of each", () => {
     range: "90d",
     split: "adapter",
     worker: "",
+    compare: false,
   });
   expect(readChoices("?range=7d&split=model&worker=reviewer&tab=x")).toEqual({
     tab: "x",
     range: "7d",
     split: "model",
     worker: "reviewer",
+    compare: false,
   });
+  expect(readChoices("?compare=previous").compare).toBe(true);
+  expect(withChoice("/f/metrics", { compare: true })).toBe(
+    "/f/metrics?compare=previous",
+  );
+  expect(withChoice("/f/metrics?compare=previous", { compare: false })).toBe(
+    "/f/metrics",
+  );
   // What it does not know is the first.
   expect(readChoices("?range=year&split=colour").range).toBe("90d");
   expect(withChoice("/f/metrics", { range: "7d" })).toBe("/f/metrics?range=7d");

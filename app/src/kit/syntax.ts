@@ -29,7 +29,37 @@ export type Language =
   | "shellscript"
   | "markdown"
   | "typescript"
-  | "tsx";
+  | "tsx"
+  | "c"
+  | "cpp"
+  | "csharp"
+  | "css"
+  | "dart"
+  | "docker"
+  | "elixir"
+  | "go"
+  | "graphql"
+  | "html"
+  | "java"
+  | "kotlin"
+  | "lua"
+  | "make"
+  | "php"
+  | "powershell"
+  | "proto"
+  | "python"
+  | "razor"
+  | "ruby"
+  | "rust"
+  | "scala"
+  | "scss"
+  | "sql"
+  | "svelte"
+  | "swift"
+  | "terraform"
+  | "toml"
+  | "vue"
+  | "xml";
 
 /** JavaScript is read as TypeScript, which holds it, and so is JSX as TSX. */
 const BY_ENDING = new Map<string, Language>([
@@ -48,13 +78,79 @@ const BY_ENDING = new Map<string, Language>([
   ["cjs", "typescript"],
   ["tsx", "tsx"],
   ["jsx", "tsx"],
+  ["c", "c"],
+  ["h", "c"],
+  ["cc", "cpp"],
+  ["cpp", "cpp"],
+  ["cxx", "cpp"],
+  ["hh", "cpp"],
+  ["hpp", "cpp"],
+  ["hxx", "cpp"],
+  ["cs", "csharp"],
+  ["csx", "csharp"],
+  ["css", "css"],
+  ["dart", "dart"],
+  ["dockerfile", "docker"],
+  ["ex", "elixir"],
+  ["exs", "elixir"],
+  ["go", "go"],
+  ["graphql", "graphql"],
+  ["gql", "graphql"],
+  ["html", "html"],
+  ["htm", "html"],
+  ["java", "java"],
+  ["kt", "kotlin"],
+  ["kts", "kotlin"],
+  ["lua", "lua"],
+  ["mk", "make"],
+  ["php", "php"],
+  ["ps1", "powershell"],
+  ["psm1", "powershell"],
+  ["proto", "proto"],
+  ["py", "python"],
+  ["pyi", "python"],
+  ["razor", "razor"],
+  ["cshtml", "razor"],
+  ["rb", "ruby"],
+  ["rake", "ruby"],
+  ["gemspec", "ruby"],
+  ["rs", "rust"],
+  ["scala", "scala"],
+  ["sbt", "scala"],
+  ["scss", "scss"],
+  ["sql", "sql"],
+  ["svelte", "svelte"],
+  ["swift", "swift"],
+  ["tf", "terraform"],
+  ["tfvars", "terraform"],
+  ["toml", "toml"],
+  ["vue", "vue"],
+  ["xml", "xml"],
+  ["csproj", "xml"],
+  ["fsproj", "xml"],
+  ["props", "xml"],
+  ["targets", "xml"],
+  ["svg", "xml"],
 ]);
 
-const LANGUAGES = [...new Set(BY_ENDING.values())];
+/** Files known by their whole name. */
+const BY_NAME = new Map<string, Language>([
+  ["dockerfile", "docker"],
+  ["containerfile", "docker"],
+  ["makefile", "make"],
+  ["gemfile", "ruby"],
+  ["rakefile", "ruby"],
+]);
 
-/** The language of a file by the end of its name; undefined for one the highlighter does not have. */
-export const languageOf = (name: string): Language | undefined =>
-  BY_ENDING.get(/\.(\w+)$/.exec(name)?.[1]?.toLowerCase() ?? "");
+const LANGUAGES = [...new Set([...BY_ENDING.values(), ...BY_NAME.values()])];
+
+/** The language of a file by its name; undefined for one the highlighter does not have. */
+export function languageOf(path: string): Language | undefined {
+  const name = path.slice(path.lastIndexOf("/") + 1).toLowerCase();
+  const ending = /\.(\w+)$/.exec(name)?.[1] ?? "";
+  // `Dockerfile` and `Dockerfile.dev`, not `makefile.ts`.
+  return BY_ENDING.get(ending) ?? BY_NAME.get(name.split(".")[0] ?? "");
+}
 
 type Highlight = (
   lines: readonly string[],

@@ -315,4 +315,98 @@
   padding: var(--ofs-space-1) 0 0;
 }
 
-/* A tab that can be chosen says so to the pointer; one that is off does not. */
+/*
+ * The head of a page of tabs: its title, the tabs and what stands after them in one line, which
+ * wraps where it is too long. Each tab is a button with an edge, and the one shown is filled.
+ */
+.kit-tabs-head {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ofs-space-3) var(--ofs-space-4);
+}
+
+.kit-tabs-head-title {
+  min-width: 0;
+  flex: 1 1 var(--ofs-size-tab-head-title);
+}
+
+.kit-tabs-head-end {
+  display: flex;
+  flex: none;
+  gap: var(--ofs-space-1);
+}
+
+/* The icons of the head are a step smaller and closer to their words than a page's own are. */
+.kit-tabs-head-end > .kit-button {
+  gap: var(--ofs-size-count-gap);
+}
+
+.kit-tabs-head-end > .kit-button > .kit-icon {
+  width: var(--ofs-size-banner-icon);
+  height: var(--ofs-size-banner-icon);
+}
+
+.kit-tabs[data-look="head"] .kit-icon {
+  width: var(--ofs-size-tab-head-icon);
+  height: var(--ofs-size-tab-head-icon);
+}
+
+.kit-tabs[data-look="head"] {
+  flex-wrap: wrap;
+  overflow: visible;
+  padding: 0;
+  border: 0;
+  gap: var(--ofs-space-1);
+}
+
+.kit-tabs[data-look="head"] .kit-tab {
+  min-height: var(--ofs-size-icon-button);
+  padding: 0 var(--ofs-pad-tab-head);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-label);
+}
+
+.kit-tabs[data-look="head"] .kit-tab::after {
+  content: none;
+}
+
+.kit-tabs[data-look="head"] .kit-tab-text {
+  display: flex;
+  align-items: center;
+  gap: var(--ofs-size-count-gap);
+}
+
+.kit-tabs[data-look="head"] .kit-tab[aria-selected="true"] {
+  border-color: var(--ofs-surface-ink);
+  background: var(--ofs-surface-ink);
+  color: var(--ofs-ink-inverse);
+}
+
+.kit-tabs[data-look="head"] .kit-tab[aria-disabled="true"] {
+  color: var(--ofs-ink-disabled);
+}
+
+.kit-tabs[data-look="head"]
+  .kit-tab:not([aria-disabled="true"], [aria-selected="true"]):is(
+    :hover,
+    [data-force="hover"] *
+  ) {
+  background: var(--ofs-surface-hover);
+}
+
+.kit-tabs[data-look="head"]
+  .kit-tab:not([aria-disabled="true"], [aria-selected="true"]):is(
+    :active,
+    [data-force="pressed"] *
+  ) {
+  background: var(--ofs-surface-active);
+}
+
+.kit-tabs-head ~ .kit-tab-panel {
+  padding-top: var(--ofs-space-6);
+}
