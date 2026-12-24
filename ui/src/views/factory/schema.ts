@@ -42,7 +42,7 @@ const edge: z.ZodType<MapEdgeView> = z.object({
 
 const gate: z.ZodType<MapGateView> = z.object({
   name: z.string(),
-  opens: z.enum(["always", "when", "openIf"]),
+  opens: z.enum(["always", "when", "openIf", "requested"]),
   when: z.string().exactOptional(),
   openIf: z.string().exactOptional(),
   prompt: z.string(),

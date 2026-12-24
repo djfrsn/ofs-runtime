@@ -167,7 +167,8 @@ page of the control room shows them and every stage of the task is given their t
 
 **A gate** (in `openGate` and `list_gates`): `gateId`, `factory`, `taskId`, `ticket` and
 `name` (of the gate's task, when it has them), `stage`, `gate`,
-`question`, `presented` (what the worker presented), `allowedAnswers` (a list, or
+`question` (the worker's own, for a gate it asked for mid-work), `presented` (what the worker
+presented; empty for such a gate), `allowedAnswers` (a list, or
 `{ freeText }`), `ageSeconds`, `openedAt`, `humanRunsOneOf` (the exact commands, for example
 `ofs answer g-x7cw2p approve`) and `humanAnswersOnly`, which tells the agent that only the human
 runs them. When someone said they are looking at the gate, it also carries `note` (`by`,

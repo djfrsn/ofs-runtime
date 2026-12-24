@@ -92,13 +92,13 @@ export interface GateRecord {
   taskId: string;
   stage: string;
   gate: string;
-  /** The gate's `prompt`: what the human is asked. */
+  /** What the human is asked: the gate's `prompt`, or the worker's question for one asked mid-work. */
   prompt: string;
   /** The gate's `outputs`: the expected response. */
   expectedOutputs: string;
   /** `x-ofs.answers`, when the gate restricts the answer. */
   answers?: string[];
-  /** What the worker presented: the stage's outputs, or its question for a gate asked mid-work. */
+  /** What the worker presented: the stage's outputs; empty for a gate asked mid-work. */
   presented: string;
   mode: GateMode;
   status: "open" | "answered";

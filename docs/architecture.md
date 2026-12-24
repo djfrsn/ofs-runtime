@@ -80,7 +80,8 @@ The spec lets tools add fields with an `x-` prefix. This runtime reads only the
 | stage | `x-ofs.evidence` | `collect`: after the stage's checks and the runtime's commit, the runtime proves the approved plan in clean checkouts and records the evidence. Refuses to start without an approved plan. |
 | stage | `x-ofs.ui` | `{ icon?, tint? }`: the icon and the tint of the stage in the control room's Blueprint, each by name. It changes nothing a task does. See [Stage icons and tints](#stage-icons-and-tints). |
 | gate | `x-ofs.answers` | Allowed answers. `ofs answer` rejects anything else. |
-| gate | `x-ofs.openIf` | `{ run }`. A mechanical condition instead of `when`: the gate opens if the command exits 0. |
+| gate | `x-ofs.openIf` | `{ run }`. A mechanical condition instead of `when`: the gate opens if the command exits 0. Or `requested`: it opens only when the stage's agent asks for it in the middle of its work. |
+| gate | `x-ofs.cancel` | The answers, among `x-ofs.answers` and not in `x-ofs.rework`, that cancel the task. See [`execution.md`](execution.md#gates). |
 | gate | `x-ofs.rework` | The answers, among `x-ofs.answers`, that send the task back to work wherever their edge leads: such an answer may carry new criteria and its edge is a kickback even into a stage that comes after the gate's own. Left out, back is a stage the task entered no later than the gate's own. See [`execution.md`](execution.md#gates). |
 | gate | `x-ofs.answeredBy` | `person`: only a person may answer this gate, never a delegate the machine config declares. Left out, anyone the machine allows may. See [`cli.md`](cli.md#who-can-answer-a-gate). |
 | gate | `x-ofs.preApprovable` | The answer, among `x-ofs.answers`, that an approval given earlier with `ofs answer --to` gives here while the task runs to its target. Left out, the gate always stops the task. See [`execution.md`](execution.md#running-to-a-checkpoint). |

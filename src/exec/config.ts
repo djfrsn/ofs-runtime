@@ -332,7 +332,7 @@ export function gateSettings(stage: Stage, gate: Gate): GateSettings {
     settings.answers = answers.data;
   }
   const openIf = x["openIf"];
-  if (openIf !== undefined && openIf !== null)
+  if (openIf !== undefined && openIf !== null && openIf !== "requested")
     settings.openIf = timedCommand(openIf, `${where}: x-ofs.openIf`).command;
   // `person` is the only value the schema accepts; anything else is refused at `ofs validate`.
   if (x["answeredBy"] === "person") settings.personOnly = true;
