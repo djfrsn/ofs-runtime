@@ -5,13 +5,24 @@
  * Waiters are served in the order of their party's (a task's, or a shell command's) last grant,
  * the one longest ago first, then by arrival. A later waiter may pass one that does not fit yet,
  * or one whose task was granted more recently, until that one has waited `passMs`; from then on
- * it is served strictly by arrival and nothing passes it.
+ * it is served strictly by arrival, and only a command that is expected to have ended before it
+ * could start, on units it can do without, passes it, for a bounded time (`work-backfill.ts`).
  *
  * The waiters of an urgent party go before all others, by that same order among themselves, and
  * no other one passes them while they are short of units. Only a waiter that has waited
  * `urgentPassMs` goes before them, by arrival (D-goes-first-4).
  */
 import type { Weight } from "../exec/work.js";
+import {
+  barOf,
+  endOf,
+  lessSpare,
+  passing,
+  withUnits,
+  type Bar,
+  type Passed,
+  type Taken,
+} from "./work-backfill.js";
 
 /** One row of the pool: a command that waits or holds units. */
 export interface Entry {
@@ -24,6 +35,10 @@ export interface Entry {
   /** The units it holds; undefined while it waits. */
   granted?: number | undefined;
   enqueuedAt: number;
+  /** When it was given its units; undefined while it waits. */
+  grantedAt?: number | undefined;
+  /** How long the kept runs of the same command took; undefined when they were not read. */
+  walls?: readonly number[] | undefined;
 }
 
 /** The units a weight takes of a pool of `size`: at least one, at most all of it. */
@@ -53,6 +68,17 @@ export interface OrderRule {
   urgent?: ReadonlySet<string>;
   /** How long a waiter may be passed by those of an urgent party. Default `URGENT_PASS_MS`. */
   urgentPassMs?: number;
+}
+
+/** What a grant goes by. */
+export interface GrantRule extends OrderRule {
+  /** The pool's size. */
+  size: number;
+  /**
+   * How long after it asked a waiter past `passMs` may be passed by those expected to have ended
+   * before it could start. Default `BACKFILL_MS`.
+   */
+  backfillMs?: number;
 }
 
 /** How long an urgent task may keep another's command waiting, unless a test says otherwise. */
@@ -94,35 +120,81 @@ export function serveOrder<Row extends Entry>(
     });
 }
 
-/**
- * The units entry `id` may take now, or undefined while it must wait. Walks the waiters in
- * serving order, giving each that fits its units: one that does not fit is passed by those
- * after it, unless it has waited `passMs`, when everything after it waits too. One of an urgent
- * party is passed by urgent ones only, so the units that come free add up for it.
- */
-export function grantFor(
-  id: string,
-  entries: readonly Entry[],
-  rule: OrderRule & { size: number },
-): number | undefined {
+/** What a waiter is given. */
+export interface Grant {
+  units: number;
+  /** The waiter past the pass limit it goes before, and why; undefined when there is none. */
+  passed: Passed | undefined;
+}
+
+/** The units nobody holds. */
+function freeNow(entries: readonly Entry[], size: number): number {
   // A holder that asked for the whole pool has all of it, also when the pool grew under it.
   const whole = entries.some(
     (entry) => entry.granted !== undefined && entry.weight === "all",
   );
-  let free = whole ? 0 : rule.size - inUse(entries);
+  return whole ? 0 : size - inUse(entries);
+}
+
+/** The units that are held, and when each holder is expected to give them back. */
+function heldNow(entries: readonly Entry[], now: number): Taken[] {
+  const out: Taken[] = [];
+  for (const { granted, grantedAt, walls } of entries) {
+    if (granted === undefined) continue;
+    const endsAt =
+      grantedAt === undefined ? undefined : endOf(walls, now, now - grantedAt);
+    out.push({ units: granted, endsAt });
+  }
+  return out;
+}
+
+/**
+ * What entry `id` may take now, or undefined while it must wait. Walks the waiters in serving
+ * order, giving each that fits its units. One that cannot go is passed by those after it; once
+ * it has waited `passMs`, only by those that are expected to have ended before it could start and
+ * take units it can do without (`barOf`). One of an urgent party is passed by urgent ones only, and
+ * by none once it has waited `passMs`, so the units that come free add up for it.
+ */
+export function grantOf(
+  id: string,
+  entries: readonly Entry[],
+  rule: GrantRule,
+): Grant | undefined {
+  const { now, size } = rule;
+  let free = freeNow(entries, size);
+  const taken = heldNow(entries, now);
   const urgent = (e: Entry): boolean => rule.urgent?.has(e.party) === true;
+  let sums: ReadonlySet<number> = new Set([0]);
+  for (const { units } of taken) sums = withUnits(sums, units, size);
   let urgentShort = false;
+  let bar: Bar | undefined;
   for (const waiter of serveOrder(entries, rule)) {
     if (urgentShort && !urgent(waiter)) return undefined;
-    const units = unitsOf(waiter.weight, rule.size);
-    if (units <= free) {
-      if (waiter.id === id) return units;
+    const units = unitsOf(waiter.weight, size);
+    const passed = passing(bar, { units, walls: waiter.walls }, now);
+    const goes = units <= free && (bar === undefined || passed !== undefined);
+    if (waiter.id === id) return goes ? { units, passed } : undefined;
+    if (goes) {
       free -= units;
-      continue;
+      taken.push({ units, endsAt: endOf(waiter.walls, now) });
+      bar = lessSpare(bar, units);
+    } else if (now - waiter.enqueuedAt >= rule.passMs) {
+      if (urgent(waiter)) return undefined;
+      const found = { size, free, taken, sums, now, bar };
+      bar = barOf({ ...waiter, units }, found, rule.backfillMs);
+      if (bar === undefined) return undefined;
     }
-    if (waiter.id === id) return undefined;
-    if (rule.now - waiter.enqueuedAt >= rule.passMs) return undefined;
-    urgentShort ||= urgent(waiter);
+    urgentShort ||= !goes && urgent(waiter);
+    sums = withUnits(sums, units, size);
   }
   return undefined;
+}
+
+/** The units entry `id` may take now, or undefined while it must wait (`grantOf`). */
+export function grantFor(
+  id: string,
+  entries: readonly Entry[],
+  rule: GrantRule,
+): number | undefined {
+  return grantOf(id, entries, rule)?.units;
 }

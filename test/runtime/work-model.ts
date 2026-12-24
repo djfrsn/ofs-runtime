@@ -6,8 +6,12 @@
  *
  * Time is two facts of a row: whether its waiter has waited past the pass limit (`aged`) and
  * whether its heartbeat is old (`silent`). Beside a task that goes first there is a third: whether
- * it has waited so long that no such task goes before it any more (`late`). Arrival order is kept
- * as a rank, so a state reached by requesters that ask again and again is one of finitely many.
+ * it has waited so long that no such task goes before it any more (`late`). Beside commands whose
+ * earlier runs are known there are two more: whether it is past the bound on being passed by those
+ * (`shut`), and of a holder how many of its earlier runs it has outlasted (`ran`). A holder may
+ * release at any of these moments, so what its runs say is wrong in both directions. Arrival order
+ * is kept as a rank, so a state reached by requesters that ask again and again is one of finitely
+ * many.
  */
 import { entersPool, type Weight } from "../../src/exec/work.js";
 import {
@@ -22,13 +26,15 @@ export interface Bounds {
   /**
    * The weight each requester asks with, and whose command it is. With `noTask` it is a command
    * of no task: the pool remembers no grant of it, as each such command is an asker of its own.
-   * With `urgent` it is a command of a task that goes first.
+   * With `urgent` it is a command of a task that goes first. `walls` is how long its earlier runs
+   * took, each less than `SHUT`; without it they are not known.
    */
   requesters: readonly {
     weight: Weight;
     party: string;
     noTask?: boolean;
     urgent?: boolean;
+    walls?: readonly number[] | undefined;
   }[];
   /** The sizes the pool may have; it starts at the first. */
   sizes: readonly number[];
@@ -44,11 +50,22 @@ export interface Bounds {
   noTurns?: boolean;
   /** The model with the bound on urgent tasks taken out: no waiter is ever late. Default false. */
   neverLate?: boolean;
+  /** The model with the bound on being passed by commands of known time taken out. Default false. */
+  neverShut?: boolean;
 }
+
+/** On the model's clock: the pass limit, the bound on being passed after it, that on urgent tasks. */
+const AGED = 1;
+const SHUT = 100;
+const LATE = 200;
 
 /** Whether a task goes first in these bounds. Without one no row becomes late. */
 export const hasUrgent = (bounds: Bounds): boolean =>
   bounds.requesters.some((q) => q.urgent === true);
+
+/** Whether the earlier runs of some command are known. Without one no row becomes shut. */
+export const hasTimes = (bounds: Bounds): boolean =>
+  bounds.requesters.some((q) => q.walls !== undefined);
 
 interface ModelRow {
   /** The requester it belongs to. */
@@ -59,6 +76,10 @@ interface ModelRow {
   aged: boolean;
   /** It has waited past the bound on what an urgent task may do; it has aged too. */
   late: boolean;
+  /** It has waited past the bound on being passed by commands of known time; it has aged too. */
+  shut: boolean;
+  /** Of a holder: how many of the different times of its earlier runs it has outlasted. */
+  ran: number;
   silent: boolean;
 }
 
@@ -105,9 +126,20 @@ export const idOf = (r: number): string => `r${r}`;
 
 /** When a row's command asked, on a clock that stands at 0. */
 function arrivedAt(row: ModelRow): number {
-  if (row.late) return -2;
-  return row.aged ? -1 : 0;
+  if (row.late) return -LATE;
+  if (row.shut) return -SHUT;
+  return row.aged ? -AGED : 0;
 }
+
+/** Whether a row, as the pool's code reads it, is past the bound on urgent tasks. */
+export const isLate = (row: PoolRow): boolean => row.enqueuedAt <= -LATE;
+
+/** Whether it is past the bound on being passed by commands of known time. */
+export const isShut = (row: PoolRow): boolean => row.enqueuedAt <= -SHUT;
+
+/** The different times the earlier runs of a requester took, the shortest first. */
+const stagesOf = (bounds: Bounds, r: number): number[] =>
+  [...new Set(bounds.requesters[r]?.walls)].toSorted((a, b) => a - b);
 
 /** The state as the pool's code reads it: rows, and the rule of one look. */
 export function poolRows(state: State, bounds: Bounds): PoolRow[] {
@@ -121,7 +153,12 @@ export function poolRows(state: State, bounds: Bounds): PoolRow[] {
       pid: row.r,
       heartbeatAt: row.silent ? -2 : 0,
     };
-    if (row.granted !== undefined) out.granted = row.granted;
+    const walls = bounds.requesters[row.r]?.walls;
+    if (walls !== undefined) out.walls = walls;
+    if (row.granted !== undefined) {
+      out.granted = row.granted;
+      out.grantedAt = 0 - (stagesOf(bounds, row.r)[row.ran - 1] ?? 0);
+    }
     return out;
   });
 }
@@ -130,12 +167,13 @@ export function ruleOf(state: State, bounds: Bounds): PoolRule {
   return {
     size: state.size,
     now: 0,
-    passMs: bounds.neverAges === true ? Infinity : 1,
+    passMs: bounds.neverAges === true ? Infinity : AGED,
     turns: bounds.noTurns === true ? [] : state.turns,
     urgent: new Set(
       bounds.requesters.filter((q) => q.urgent === true).map((q) => q.party),
     ),
-    urgentPassMs: bounds.neverLate === true ? Infinity : 2,
+    urgentPassMs: bounds.neverLate === true ? Infinity : LATE,
+    backfillMs: bounds.neverShut === true ? Infinity : SHUT,
     staleMs: 1,
     alive: (pid) => state.requesters[pid]?.status !== "dead",
   };
@@ -164,7 +202,7 @@ function ranked(rows: readonly ModelRow[]): ModelRow[] {
 export function keyOf(state: State): string {
   let key = `${state.size}/${state.deaths}${state.silences}${state.resizes}`;
   for (const row of state.rows)
-    key += `|${row.r},${row.granted ?? "-"},${row.aged ? "a" : ""}${row.late ? "l" : ""}${row.silent ? "s" : ""}`;
+    key += `|${row.r},${row.granted ?? "-"},${row.aged ? "a" : ""}${row.late ? "l" : ""}${row.shut ? "b" : ""}${row.silent ? "s" : ""}${row.ran}`;
   for (const q of state.requesters)
     key += `;${q.status[0] ?? ""}${q.told ?? "-"},${q.asked}`;
   return `${key}/${state.turns.join()}`;
@@ -218,7 +256,15 @@ const without = (rows: readonly ModelRow[], r: number): ModelRow[] =>
 
 const arrived = (rows: readonly ModelRow[], r: number): ModelRow[] => [
   ...rows,
-  { r, seq: rows.length, aged: false, late: false, silent: false },
+  {
+    r,
+    seq: rows.length,
+    aged: false,
+    late: false,
+    shut: false,
+    ran: 0,
+    silent: false,
+  },
 ];
 
 /**
@@ -271,8 +317,9 @@ export function released(state: State, r: number): State {
 }
 
 /**
- * Time passes for a waiter: past the pass limit, then past the bound on urgent tasks. That second
- * one is passed in the order of arrival, as it is on a clock.
+ * Time passes for a waiter: past the pass limit, then past the bound on commands of known time, then
+ * past the one on urgent tasks, each bound where there are such commands. The bounds are passed in
+ * the order of arrival, as they are on a clock.
  */
 function ageStep(
   state: State,
@@ -291,13 +338,37 @@ function ageStep(
   });
   if (!row.aged)
     return older(`${id} has waited past the pass limit`, { aged: true });
-  const first = state.rows.every(
-    (x) => x.granted !== undefined || x.late || x.seq >= row.seq,
-  );
-  if (row.late || !first || !hasUrgent(bounds)) return undefined;
+  const first = (past: "shut" | "late"): boolean =>
+    state.rows.every(
+      (x) => x.granted !== undefined || x[past] || x.seq >= row.seq,
+    );
+  if (!row.shut && hasTimes(bounds))
+    return first("shut")
+      ? older(`${id} has waited past the bound on known times`, { shut: true })
+      : undefined;
+  if (row.late || !first("late") || !hasUrgent(bounds)) return undefined;
   return older(`${id} has waited past the bound on urgent tasks`, {
     late: true,
   });
+}
+
+/** Time passes for a holder: it outlasts the next longer one of its earlier runs. */
+function runStep(
+  state: State,
+  bounds: Bounds,
+  row: ModelRow,
+): Step | undefined {
+  const wall = stagesOf(bounds, row.r)[row.ran];
+  if (row.granted === undefined || wall === undefined) return undefined;
+  const rows = state.rows.map((x) =>
+    x.r === row.r ? { ...x, ran: x.ran + 1 } : x,
+  );
+  return {
+    label: `${idOf(row.r)} has run for ${wall}`,
+    kind: "age",
+    r: row.r,
+    to: { ...state, rows },
+  };
 }
 
 function ownSteps(state: State, bounds: Bounds, r: number): Step[] {
@@ -338,6 +409,8 @@ function ownSteps(state: State, bounds: Bounds, r: number): Step[] {
       r,
       to: released(state, r),
     });
+  const ran = row === undefined ? undefined : runStep(state, bounds, row);
+  if (ran !== undefined) steps.push(ran);
   return steps;
 }
 

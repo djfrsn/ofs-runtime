@@ -86,7 +86,11 @@ describe("over the fixture home", () => {
     const id = taskId(served(), "waiting");
     await on(`/${factory("storefront")}/tasks/${id}`, async (page, w) => {
       await page.setViewportSize({ width: 1332, height: 1600 });
-      const title = await page.title();
+      // The window has the task's id for a name until the task's answer has come, and its name
+      // from then on: that title is the one a document must not change.
+      const name = await page.locator(".ofs-record-page-head h1").innerText();
+      const title = `${name} · storefront · ofs control room`;
+      await expect.poll(() => page.title(), { timeout: 10_000 }).toBe(title);
       const answered = page.waitForResponse((answer) =>
         /\/api\/task\/[^/]+\/document\/[^/?]+\?version=\d+$/.test(answer.url()),
       );

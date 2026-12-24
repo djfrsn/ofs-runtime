@@ -2535,16 +2535,17 @@ ofs exec -- "npm run build && npm test"     # one word with a blank in it is a s
 Shows the pool: its size and why it is that, who holds units and since when, and who waits.
 
 ```text
-work pool: 21 of 30 units in use
+work pool: 25 of 30 units in use
   size 30: fixed (limits.work.units, or one unit a core); weights: learned from what commands measure
 holding:
-  10  check checkpoint  t-k3m9qa  for 41 s  pid 40211
-  10  check check  t-w92jtv  for 12 s  pid 40211
+  12  check checkpoint  t-k3m9qa  for 41 s  pid 40211
+  12  check check  t-w92jtv  for 12 s  pid 40211
    1  npx vitest run test/exec/gates.test.ts  t-d235sm  for 3.2 s  pid 41876
+      went before check checkpoint of t-hwgb62: its earlier runs took at most 12 s, and that one was expected to wait another 48 s
 waiting:
-  10  check checkpoint  t-hwgb62  since 8.0 s  pid 40211
-  10  npm run build  t-w92jtv  since 4.1 s  pid 41902  turn after t-m8x2vc
-  10  check check  t-m8x2vc  since 2.6 s  pid 40211
+  12  check checkpoint  t-hwgb62  since 75 s  pid 40211
+  12  npm run build  t-w92jtv  since 4.1 s  pid 41902  turn after t-m8x2vc
+  12  check check  t-m8x2vc  since 2.6 s  pid 40211
 ```
 
 `turn after <task>` is in the row of a waiter that waits for its turn: a command of that task
@@ -2552,8 +2553,17 @@ asked later and goes first, because that task's last grant is longer ago
 ([`work-pool.md`](work-pool.md#whose-turn-it-is)) or because it is
 [a task that goes first](work-pool.md#a-task-that-goes-first). The command it names still waits
 and takes no more units than this one (or any number, for a task that goes first), or holds
-units it was granted when there was room for either of the two and not for both. It reads `turn after a command of no task` when that command is a
+units it was granted when there was room for either of the two and not for both. That can also be
+because only that one was expected to end before a heavy command could start (next paragraph). It reads `turn after a command of no task` when that command is a
 person's. In `--json` it is `turnAfter`, absent in every other row.
+
+The line `went before …` is under a command that was let through before one that had waited past
+the 60 s limit, because it was expected to have ended before that one could start and took units
+that one can do without
+([`work-pool.md`](work-pool.md#while-a-heavy-command-cannot-start-anyway)). It names that command
+and the two times as they were at the grant: the longest of the earlier runs, and how long the
+other was expected to go on waiting for its units. In `--json` it is `wentBefore` (`label`,
+`taskId`, `longestMs`, `startsInMs`), absent in every other row.
 
 `--history` adds what the pool measured, one entry for each command it has seen (at most 200,
 the last 20 runs of each, nothing older than 14 days): the runs, and the medians of wall time,

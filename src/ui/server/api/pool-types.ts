@@ -21,6 +21,17 @@ export interface PoolCommandView {
    * `a command of no task`. Absent when it waits only for units.
    */
   turnAfter?: string;
+  /**
+   * Of a holder that was let through before a command past the pass limit: that command, how long
+   * the holder's earlier runs took at most, and in how long the other was expected to have its
+   * units. Absent in every other row.
+   */
+  wentBefore?: {
+    label: string;
+    taskId?: string;
+    longestMs: number;
+    startsInMs: number;
+  };
 }
 
 /** What the pool measured of one command over the runs it keeps. */

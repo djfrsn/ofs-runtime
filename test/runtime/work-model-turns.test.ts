@@ -180,7 +180,7 @@ describe("the work pool, a task that goes first", () => {
   it("finds the waiter it passes for ever when the bound on it is taken out", () => {
     // Two urgent tasks that take turns in a pool of one unit.
     const out = explore({ ...urgent(1, [1, 1], [1]), neverLate: true });
-    expect(starvation(out.nodes, true)).toMatchObject({
+    expect(starvation(out.nodes, "late")).toMatchObject({
       property: "no starvation",
       detail: expect.stringContaining("r2 waits for ever"),
     });
@@ -239,6 +239,8 @@ describe("the work pool, past the bounds", () => {
         requesters: Array.from({ length: 12 }, (_, r) => ({
           weight: pick(weights) ?? 1,
           party: `task ${r % 5}`,
+          // Two of three have earlier runs, of times that differ.
+          walls: r % 3 === 0 ? undefined : [r, 3 * r, 8 * r],
         })),
         sizes,
         asks: Infinity,

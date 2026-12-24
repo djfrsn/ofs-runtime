@@ -17,21 +17,17 @@ import { ofsHome } from "../exec/home.js";
 import type { WorkAsk, WorkCost, WorkHeld, WorkHolder } from "../exec/work.js";
 import { pidAlive } from "./machine.js";
 import { urgentTasks } from "./slots.js";
-import {
-  chargedWeight,
-  lookAt,
-  reap,
-  type PoolRow,
-  type PoolRule,
-} from "./work-core.js";
+import { chargedWeight, lookAt, reap, type PoolRule } from "./work-core.js";
 import {
   allEntries,
   bestWalls,
   noteBest,
+  noteWentBefore,
   deleteEntry,
   insertRun,
   pruneRuns,
   readTurns,
+  rowsToLookAt,
   runsAfter,
   runsOfKey,
   WORK_TABLES,
@@ -67,20 +63,6 @@ const BUSY_MS = 5000;
 
 /** How many holders a waiter is told about. */
 const BEHIND = 5;
-
-const asRow = (row: EntryRow): PoolRow => {
-  const entry: PoolRow = {
-    id: row.id,
-    seq: row.seq,
-    party: row.party,
-    weight: row.weight,
-    enqueuedAt: row.enqueuedAt,
-    pid: row.pid,
-    heartbeatAt: row.heartbeatAt,
-  };
-  if (row.granted !== undefined) entry.granted = row.granted;
-  return entry;
-};
 
 /** The holders a waiter is behind: the largest first, at most five. */
 function holdersOf(rows: readonly EntryRow[]): WorkHolder[] {
@@ -270,12 +252,12 @@ export class WorkPool {
       urgent,
     };
     const { now } = rule;
-    let found = lookAt(allEntries(this.db).map(asRow), id, rule);
+    let found = lookAt(rowsToLookAt(this.db, rule), id, rule);
     for (const gone of found.gone) deleteEntry(this.db, gone);
     if (found.missing) {
       // Another process took this row for stale while this one could not look: it waits anew.
       this.enqueue(id, ask);
-      found = lookAt(allEntries(this.db).map(asRow), id, rule);
+      found = lookAt(rowsToLookAt(this.db, rule), id, rule);
     }
     const { units, used } = found;
     if (units === undefined) {
@@ -298,6 +280,7 @@ export class WorkPool {
         "UPDATE work_entries SET granted = ?, size = ?, others = ?, granted_at = ?, heartbeat_at = ? WHERE id = ?",
       )
       .run(units, size, used, now, now, id);
+    if (found.passed !== undefined) noteWentBefore(this.db, id, found.passed);
     // A command of no task is its own asker and does not ask again: nothing to remember.
     if (ask.taskId !== undefined)
       writeState(this.db, "turns", turnTaken(turns, ask.taskId));

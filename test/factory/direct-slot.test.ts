@@ -3,7 +3,7 @@
  * and what a killed landing leaves behind: one landing at a time in a repository, never a
  * blocked one, never a forced push.
  */
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import {
   mkdirSync,
   mkdtempSync,
@@ -24,6 +24,7 @@ import {
 } from "../../factory/land/direct.mjs";
 import type { RetrySpec } from "../../src/exec/config.js";
 import { retryInterval } from "../../src/exec/retry.js";
+import { DEAD_PID } from "../helpers/dead-pid.js";
 import { fakeGh } from "../helpers/fake-gh.js";
 import {
   appears,
@@ -44,18 +45,6 @@ beforeEach(() => {
 afterEach(() => {
   at.cleanUp();
 });
-
-/** The id of a process that has ended. */
-function deadPid(): number {
-  const ended = spawnSync(
-    process.execPath,
-    ["-e", "process.stdout.write(String(process.pid))"],
-    {
-      encoding: "utf8",
-    },
-  );
-  return Number(ended.stdout);
-}
 
 function holdSlot(holder: {
   pid: number;
@@ -160,12 +149,12 @@ describe("the landing slot", () => {
 describe("a slot that is held or was left", () => {
   it("takes over the slot of a process that is gone, another task's or its own", async () => {
     const a = at.task("task-a", { "a.txt": "a\n" });
-    holdSlot({ pid: deadPid(), at: Date.now(), task: "gone" });
+    holdSlot({ pid: DEAD_PID, at: Date.now(), task: "gone" });
     const ran = await at.run(a);
     expect(ran.outputs?.result, ran.err).toBe("merged");
 
     const b = at.task("task-b", { "b.txt": "b\n" });
-    holdSlot({ pid: deadPid(), at: Date.now(), task: "task-b" });
+    holdSlot({ pid: DEAD_PID, at: Date.now(), task: "task-b" });
     const own = await at.run(b, {
       OFS_TASK_ID: "task-b",
       LAND_CHECK: CHECK,
@@ -306,7 +295,7 @@ describe("what a killed landing leaves", () => {
     at.mine(pid);
     try {
       holdSlot({
-        pid: deadPid(),
+        pid: DEAD_PID,
         at: Date.now(),
         task: "long-ago",
         check: pid,
@@ -331,7 +320,7 @@ describe("what a killed landing leaves", () => {
     const a = at.task("task-a", { "a.txt": "a\n" });
     git(at.work, "worktree", "add", "-q", "--detach", at.tree, "main");
     writeFileSync(join(at.tree, "left-behind.txt"), "half a check\n");
-    holdSlot({ pid: deadPid(), at: Date.now(), task: "killed" });
+    holdSlot({ pid: DEAD_PID, at: Date.now(), task: "killed" });
     // Fails where the old worktree's file is still there.
     const clean = at.checkFile(
       "clean.cjs",
@@ -340,7 +329,9 @@ describe("what a killed landing leaves", () => {
 
     const ran = await at.run(a, { LAND_CHECK: CHECK, CHECK_FILE: clean });
 
-    expect(ran.outputs?.result, ran.outputs?.reason ?? ran.err).toBe("merged");
+    expect(ran.outputs?.result, ran.outputs?.reason ?? ran.err + ran.out).toBe(
+      "merged",
+    );
     expect(at.leftovers()).toEqual([]);
   });
 });
