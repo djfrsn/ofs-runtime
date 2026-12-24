@@ -195,3 +195,23 @@
 .ofs-panel .ofs-facts {
   --ofs-size-fact-gap: var(--ofs-size-fact-close);
 }
+
+/* On a phone what stands at the end of the head goes under the words when they fill the line. */
+@container style(--ofs-phone: 1) {
+  .ofs-panel {
+    padding: var(--ofs-space-4);
+  }
+
+  .ofs-panel-head {
+    flex-wrap: wrap;
+  }
+
+  .ofs-panel-words {
+    flex: 1 1 auto;
+  }
+
+  .ofs-panel-action {
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+  }
+}

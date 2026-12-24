@@ -113,3 +113,18 @@
   border-color: var(--ofs-accent);
   background: var(--ofs-accent);
 }
+
+/* On a phone facts take several lines, and a line does not begin with a dot: a gap parts them. */
+@container style(--ofs-phone: 1) {
+  .ofs-facts {
+    gap: var(--ofs-space-1) var(--ofs-space-3);
+  }
+
+  .ofs-facts[data-look="lead"] {
+    gap: var(--ofs-space-2) var(--ofs-space-4);
+  }
+
+  .ofs-facts > * + *::before {
+    content: none;
+  }
+}

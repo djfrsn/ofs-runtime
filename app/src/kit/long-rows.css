@@ -161,3 +161,38 @@
   color: var(--ofs-ink-400);
   transition: none;
 }
+
+/* On a phone the name is on two lines at most, and its facts stand under it, the age at the end. */
+@container style(--ofs-phone: 1) {
+  .ofs-long-link {
+    row-gap: var(--ofs-space-2);
+  }
+
+  .ofs-long-text {
+    display: -webkit-box;
+    flex: 1 1 0;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .ofs-long-facts {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+    margin-inline-start: 0;
+  }
+
+  .ofs-long-facts :is(.kit-pill, .kit-chip) {
+    max-width: 100%;
+  }
+
+  .ofs-long-cost {
+    min-width: 0;
+  }
+
+  .ofs-long-age {
+    min-width: 0;
+    margin-inline-start: auto;
+  }
+}

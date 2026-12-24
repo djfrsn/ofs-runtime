@@ -269,3 +269,15 @@
   min-height: var(--ofs-size-filter);
   align-items: center;
 }
+
+/* On a phone the time stands under the words, not under their mark, and the name is whole. */
+@container style(--ofs-phone: 1) {
+  .ofs-answers-name {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .ofs-answers-time {
+    padding-inline-start: var(--ofs-size-answers-indent);
+  }
+}

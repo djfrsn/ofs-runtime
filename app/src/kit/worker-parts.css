@@ -348,3 +348,24 @@
   align-items: center;
   gap: var(--ofs-space-2);
 }
+
+/* On a phone the table scrolls in its own box, and what is in a cell takes the lines it needs. */
+@container style(--ofs-phone: 1) {
+  .kit-plain-table td {
+    padding-block: var(--ofs-space-2);
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  :is(.kit-worker-name, .kit-worker-about) {
+    white-space: normal;
+  }
+
+  :is(.kit-worker-name-line, .kit-worker-chips) {
+    flex-wrap: wrap;
+  }
+
+  .kit-plain-table th {
+    white-space: normal;
+  }
+}

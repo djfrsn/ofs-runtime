@@ -7,6 +7,8 @@
   --ofs-size-poll-col-new: 11.35%;
   --ofs-size-poll-col-started: 20%;
   --ofs-size-poll-number: 180px;
+  /* On a phone. */
+  --ofs-size-poll-table-least: 640px;
   --ofs-size-detail-main: 560px;
   --ofs-size-detail-side: 300px;
   --ofs-size-detail-side-most: 400px;

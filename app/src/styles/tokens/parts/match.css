@@ -24,3 +24,10 @@
   --ofs-size-match-done-least: calc(100dvh - var(--ofs-size-topbar) - 24px);
   --ofs-text-match-alone: 400 0.9375rem / 1.5 var(--ofs-font-sans); /* 15px */
 }
+
+/* The page's own room on a phone. */
+@media (width < 640px) {
+  :root {
+    --ofs-space-match-bar: 0 -16px -24px;
+  }
+}

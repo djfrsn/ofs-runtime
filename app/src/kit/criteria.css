@@ -261,3 +261,16 @@
     opacity: 0;
   }
 }
+
+/* On a phone where the list is from is a line of its own, whole. */
+@container style(--ofs-phone: 1) {
+  :is(.ofs-acceptance-title, .ofs-acceptance-tally) {
+    flex: 0 1 auto;
+  }
+
+  .ofs-acceptance-source {
+    flex: 1 1 100%;
+    text-align: start;
+    white-space: normal;
+  }
+}
