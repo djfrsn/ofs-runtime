@@ -18,9 +18,19 @@ import { notStarted } from "./doctor.js";
 import { messageOf, plain, PluginError } from "./errors.js";
 import { ExtensionStore } from "./extension-store.js";
 import { JobError, nextJobAt, runJobs } from "./jobs.js";
-import type { PluginPackage } from "./manifest.js";
-import { PassProcess, type DeliverOptions, type Pass } from "./pass.js";
+import {
+  PassProcess,
+  type DeliverOptions,
+  type Pass,
+  type Startable,
+} from "./pass.js";
 import { checkAnswer } from "./records.js";
+import {
+  missingOf,
+  missingText,
+  suppliedTo,
+  valuesOf,
+} from "./settings-store.js";
 import {
   bindingsOf,
   listPlugins,
@@ -29,17 +39,24 @@ import {
   type PluginRecord,
 } from "./store.js";
 
+/** A person has not supplied something the plugin needs. It is not started, and has not failed. */
+class NotSupplied extends PluginError {}
+
 /** The plugin as it may be started for this factory; throws a `PluginError` that says why not. */
 function startable(
   record: PluginRecord,
   binding: PluginBinding,
   env: NodeJS.ProcessEnv,
-): PluginPackage {
+): Startable {
   const state = packageState(record, env);
   if (!state.ok) throw new PluginError(`not started: ${state.problem}`);
-  const refused = notStarted(state.package.manifest, binding, env);
+  const plugin = state.package;
+  const refused = notStarted(plugin.manifest, binding, env);
   if (refused !== undefined) throw new PluginError(refused);
-  return state.package;
+  const supplied = suppliedTo(plugin.manifest, binding.factory.id, env);
+  const missing = missingOf(supplied);
+  if (missing.length > 0) throw new NotSupplied(missingText(missing));
+  return { plugin, values: valuesOf(supplied) };
 }
 
 /**
@@ -162,7 +179,7 @@ export async function passFor(
     options,
     now,
     enabled: () => bindingsOf(id, env).some((b) => b.factory.id === factory.id),
-    package: () => startable(record, binding, env),
+    startable: () => startable(record, binding, env),
   };
   try {
     const before = store.delivery(id);
@@ -174,6 +191,8 @@ export async function passFor(
     } catch (error) {
       // The runner ended it: nothing the plugin did.
       if (options.signal.aborted) return undefined;
+      // Nothing to wait for or to pause: the next look finds what a person has set by then.
+      if (error instanceof NotSupplied) return undefined;
       const why = plain(messageOf(error));
       const after =
         error instanceof JobError

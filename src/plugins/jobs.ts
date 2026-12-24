@@ -7,6 +7,7 @@
  * is seen as one that never ended, and is due at once. Its checkpoint is still the one before it.
  */
 import { z } from "zod";
+import { CredentialError } from "./credentials.js";
 import { knownTasks } from "./deliverable.js";
 import { messageOf, PluginError } from "./errors.js";
 import { dueAt, knownJobs } from "./job-schedule.js";
@@ -80,14 +81,35 @@ async function runJob(
   }
 }
 
+/**
+ * The plugin, started for the first of the jobs that are due. When a credential's source fails it
+ * is that job which has failed; before the plugin ever started, no job of it is known by name.
+ */
+async function openForJob(
+  { id, store, now, options }: Pass,
+  child: PassProcess,
+  job: JobDeclaration | undefined,
+): Promise<Started> {
+  try {
+    return await child.open();
+  } catch (error) {
+    // The runner ended the command it waited for: nothing the source did.
+    if (options.signal.aborted) throw error;
+    if (!(error instanceof CredentialError) || job === undefined) throw error;
+    store.jobs.start(id, job.id, new Date(now()).toISOString());
+    throw new JobError(job.id, error.message);
+  }
+}
+
 /** Runs each job of the plugin that is due, one after the other. Throws at the first that fails. */
 export async function runJobs(pass: Pass, child: PassProcess): Promise<void> {
   const goesOn = () => !pass.options.signal.aborted && pass.enabled();
   // A plugin that never started for this factory is started to learn which jobs it has.
   const jobs = known(pass);
-  if (jobs !== undefined && dueOf(pass, jobs).length === 0) return;
+  const waiting = jobs === undefined ? undefined : dueOf(pass, jobs);
+  if (waiting?.length === 0) return;
   if (!goesOn()) return;
-  const started = await child.open();
+  const started = await openForJob(pass, child, waiting?.[0]);
   for (const job of dueOf(pass, started.registered.jobs)) {
     if (!goesOn()) return;
     await runJob(pass, started, job);
