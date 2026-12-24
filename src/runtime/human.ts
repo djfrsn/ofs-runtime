@@ -23,19 +23,10 @@ import {
   type AnswerCriteria,
   type GateAnswerInput,
 } from "../exec/gates.js";
-import {
-  cancelTask as writeCancel,
-  retryTask as writeRetry,
-  type Who,
-} from "../exec/interventions.js";
-import {
-  lastConversation,
-  writeMessage,
-  type WrittenMessage,
-} from "../exec/message-send.js";
+import type { Who } from "../exec/interventions.js";
 import { TERMINAL_STATUSES, type TaskRecord } from "../exec/store.js";
 import type { RegisteredFactory } from "../registry/config.js";
-import type { FinallyStep } from "../exec/finally-steps.js";
+import type { DelegableCommand } from "../registry/delegates.js";
 import { AGENT_SESSION_MARKER } from "../harness/env.js";
 import type { ProposalRecord } from "../improve/records.js";
 import {
@@ -45,7 +36,6 @@ import {
 } from "./accept-change.js";
 import { personActor } from "./actor.js";
 import { sessionMarker } from "./agent-marker.js";
-import { runFinallyForTask, underOwnFactory } from "./finally.js";
 import {
   dismissImprovement as writeDismiss,
   runImprove,
@@ -56,31 +46,46 @@ import {
   gateSummary,
   locateGate,
   locateTask,
-  LookupError,
   storedLabels,
   taskSummary,
   type GateSummary,
   type TaskSummary,
 } from "./records.js";
 import type { Runtime } from "./runtime.js";
+import {
+  cancelLocated,
+  retryLocated,
+  sendLocated,
+  type CancelOptions,
+  type Message,
+  type SentMessage,
+} from "./task-commands.js";
 
 export { agentMarker, CODING_AGENT_MARKERS } from "./agent-marker.js";
 
+/** How a delegate is given `command`, for the refusal of an agent that ran it without `--as`. */
+const delegateHint = (command: DelegableCommand): string =>
+  ` A delegate can be given this command: when \`delegates.<name>.commands\` in config.yaml names the task's factory and ${command} (docs/config.md), run ofs ${command} with --as <name>.`;
+
 export class HumanOnlyError extends Error {
-  constructor(action: string, why: string) {
+  /** `delegable`: the command, when the message is to say that a delegate can be given it. */
+  constructor(action: string, why: string, delegable?: DelegableCommand) {
     super(
-      `refusing to ${action}: ${why}. Only a person answers gates, cancels, retries or resolves tasks, writes to a running task, accepts a changed factory, changes where one is read from or unregisters one with tasks, starts or dismisses factory proposals, and installs, links, enables, disables or uninstalls plugins; run the command in your own terminal.`,
+      `refusing to ${action}: ${why}. Only a person answers gates, cancels, retries or resolves tasks, writes to a running task, accepts a changed factory, changes where one is read from or unregisters one with tasks, starts or dismisses factory proposals, and installs, links, enables, disables or uninstalls plugins; run the command in your own terminal.${delegable === undefined ? "" : delegateHint(delegable)}`,
     );
   }
 }
 
 /**
  * Throws when the runtime's environment (for the CLI: the process environment) carries an agent
- * marker, or when this process runs inside an agent session the runtime started.
+ * marker, or when this process runs inside an agent session the runtime started. `delegable` is the
+ * command, when a delegate can be given it: a coding agent is then told so. A worker of a task is
+ * nobody's delegate and is not.
  */
 export function assertHuman(
   runtime: Pick<Runtime, "env">,
   action: string,
+  delegable?: DelegableCommand,
 ): void {
   const marker = sessionMarker(runtime.env);
   if (marker === AGENT_SESSION_MARKER)
@@ -92,6 +97,7 @@ export function assertHuman(
     throw new HumanOnlyError(
       action,
       `this command runs inside a coding agent (${marker} is set)`,
+      delegable,
     );
 }
 
@@ -142,42 +148,17 @@ export function answerGate(
   );
 }
 
-/**
- * Cancels a task that has not finished, then runs the factory's `x-ofs.finally` steps unless a
- * live runner holds the task, in which case that runner runs them when it stops. The command
- * therefore takes as long as the steps do (docs/cli.md); `onFinallyStep` is called before each.
- */
+/** Cancels a task that has not finished, and runs its closing steps as `cancelLocated` says. */
 export async function cancelTask(
   runtime: Runtime,
   named: string,
-  options: HumanActor & {
-    reason?: string;
-    onFinallyStep?: (step: FinallyStep) => void;
-  } = {},
+  options: HumanActor & CancelOptions = {},
 ): Promise<TaskSummary> {
   assertHuman(runtime, "cancel a task");
   // The task is named by its id or by a ticket key only one task carries (decision 403);
   // everything after this point uses the task's own id.
-  const { entry, store, task } = locateTask(runtime, named);
-  const taskId = task.id;
-  const who: Parameters<typeof writeCancel>[2] = whoOf(runtime, options);
-  if (options.reason !== undefined) who.reason = options.reason;
-  writeCancel(store, taskId, who);
-  const lease = store.leaseOwner(taskId);
-  if (
-    (lease === undefined || lease.expiresAt <= store.now()) &&
-    (await underOwnFactory(runtime, entry, store, taskId))
-  ) {
-    const config = runtime.config();
-    const run: Parameters<typeof runFinallyForTask>[3] = {
-      commands: { parent: runtime.env, pass: config.commands.env.pass },
-      // The steps of the task's own source: a branch task's commit (415).
-      root: (await runtime.source(entry, taskId, { withState: false })).root,
-    };
-    if (options.onFinallyStep !== undefined) run.onStep = options.onFinallyStep;
-    await runFinallyForTask(entry, store, taskId, run);
-  }
-  return taskSummary(entry, store.getTask(taskId) ?? task, store);
+  const found = locateTask(runtime, named);
+  return cancelLocated(runtime, found, options, whoOf(runtime, options));
 }
 
 /** Makes a failed task runnable again from the step that failed. */
@@ -187,48 +168,20 @@ export function retryTask(
   options: HumanActor & { note?: string } = {},
 ): TaskSummary {
   assertHuman(runtime, "retry a task");
-  const { entry, store, task } = locateTask(runtime, named);
-  const taskId = task.id;
-  const who: Parameters<typeof writeRetry>[2] = whoOf(runtime, options);
-  if (options.note !== undefined) who.note = options.note;
-  writeRetry(store, taskId, who);
-  return taskSummary(entry, store.getTask(taskId) ?? task, store);
+  const found = locateTask(runtime, named);
+  return retryLocated(found, options, whoOf(runtime, options));
 }
 
-/** A message sent to a task's worker, and the task. */
-export interface SentMessage extends WrittenMessage {
-  task: TaskSummary;
-}
-
-/**
- * Sends a person's words to a worker of a running task (`ofs say`): `to`, or else the worker of
- * the agent stage the task entered last. They go out with that worker's next prompt.
- */
+/** Sends a person's words to a worker of a running task (`ofs say`), as `sendLocated` says. */
 export async function sendMessage(
   runtime: Runtime,
   named: string,
-  message: { to?: string; text: string },
+  message: Message,
   who: HumanActor = {},
 ): Promise<SentMessage> {
   assertHuman(runtime, "write to a task");
-  const { entry, store, task } = locateTask(runtime, named);
-  const { to } = message;
-  // A worker that has not worked on the task yet is looked up in the factory's files, so that a
-  // misspelled name is refused instead of logged as a message nobody will ever get.
-  if (to !== undefined && lastConversation(store, task.id, to) === undefined) {
-    const source = await runtime.source(entry, task.id);
-    const { effective } = await runtime.prepare(entry, source);
-    const workers = Object.keys(effective.workers);
-    if (!workers.includes(to))
-      throw new LookupError(
-        `factory ${entry.name} has no worker ${JSON.stringify(to)}; its workers: ${workers.join(", ")}`,
-      );
-  }
-  const written = writeMessage(store, task.id, message, whoOf(runtime, who));
-  return {
-    ...written,
-    task: taskSummary(entry, store.getTask(task.id) ?? task, store),
-  };
+  const found = locateTask(runtime, named);
+  return sendLocated(runtime, found, message, whoOf(runtime, who));
 }
 
 /**

@@ -1,5 +1,6 @@
 import { noteActor, type Actor } from "./actor.js";
 import { UnknownTaskError } from "./errors.js";
+import type { DelegatedFields } from "./event-payloads.js";
 import { newEvent, type PayloadMap } from "./events.js";
 import { rootRunId } from "./ids.js";
 import type { Phase, Position } from "./position.js";
@@ -18,6 +19,8 @@ export interface Who {
   interactive?: boolean;
   /** Who it is in the one shape of `actor.ts`, recorded beside `by`. */
   actor?: Actor;
+  /** Set when a delegate gave the command: its name, for whom, and the rule that allowed it. */
+  delegated?: Required<DelegatedFields>;
 }
 
 export { rootRunId };
@@ -44,6 +47,7 @@ export function cancelTask(
     };
     if (who.interactive !== undefined) payload.interactive = who.interactive;
     noteActor(payload, who.actor);
+    Object.assign(payload, who.delegated);
     store.append(taskId, [newEvent("task.cancelled", payload)], {
       runId: rootRunId(taskId),
     });
@@ -77,6 +81,7 @@ export function retryTask(
     if (who.interactive !== undefined) payload.interactive = who.interactive;
     if (who.note !== undefined) payload.note = who.note;
     noteActor(payload, who.actor);
+    Object.assign(payload, who.delegated);
     store.append(taskId, [newEvent("task.retried", payload)], {
       runId: rootRunId(taskId),
     });

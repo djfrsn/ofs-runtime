@@ -225,18 +225,36 @@ export function afterGatePrompt(input: {
   ].join("\n");
 }
 
-/** Puts a person's messages, word for word, in front of a prompt of the runtime's own. */
+const messageFrom = (delegate: string | undefined) =>
+  delegate === undefined
+    ? "From a person:"
+    : `From ${delegate}, a delegate of a person:`;
+
+/**
+ * Puts the messages of `ofs say`, word for word, in front of a prompt of the runtime's own. When a
+ * delegate wrote one of them, each says who wrote it: a delegate's words are not given out as a
+ * person's.
+ */
 export function withMessages(
-  messages: readonly string[],
+  messages: readonly { text: string; delegate?: string }[],
   prompt: string,
 ): string {
   if (messages.length === 0) return prompt;
+  const named = messages.some((m) => m.delegate !== undefined);
   return [
-    "# A message from a person",
+    named ? "# Messages to you" : "# A message from a person",
     "",
-    "A person wrote this to you while the task runs:",
+    named
+      ? "This was written to you while the task runs:"
+      : "A person wrote this to you while the task runs:",
     "",
-    ...messages.flatMap((text) => [text, "", "---", ""]),
+    ...messages.flatMap(({ text, delegate }) => [
+      ...(named ? [messageFrom(delegate), ""] : []),
+      text,
+      "",
+      "---",
+      "",
+    ]),
     prompt,
   ].join("\n");
 }

@@ -1,6 +1,6 @@
 /**
- * Writing a person's message to a running task (`ofs say`). Only the human channel
- * (`src/runtime/human.ts`) imports this module, as with a gate's answer: no agent-facing
+ * Writing a message to a running task (`ofs say`). Only `src/runtime/task-commands.ts` imports this
+ * module, for a person (`human.ts`) and for a delegate given the command: no agent-facing
  * interface may reach it. What becomes of a message is in `message-log.ts` and the executor.
  */
 import { noteActor } from "./actor.js";
@@ -74,8 +74,8 @@ export interface WrittenMessage extends Conversation {
 }
 
 /**
- * Logs the message. It goes out with the worker's next prompt. The caller has checked that a
- * person sends it, and that a worker named in `to` is one of the factory's.
+ * Logs the message. It goes out with the worker's next prompt. The caller has checked who sends
+ * it, and that a worker named in `to` is one of the factory's.
  */
 export function writeMessage(
   store: Store,
@@ -106,6 +106,7 @@ export function writeMessage(
     };
     if (who.interactive !== undefined) payload.interactive = who.interactive;
     noteActor(payload, who.actor);
+    Object.assign(payload, who.delegated);
     const [event] = store.append(taskId, [newEvent("message.sent", payload)], {
       runId: rootRunId(taskId),
       worker: conversation.worker,

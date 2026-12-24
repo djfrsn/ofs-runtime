@@ -1,15 +1,19 @@
 /** Payloads of the events of a person's messages to a running task (`docs/events.md`). */
 import type { Actor } from "../actor.js";
+import type { DelegatedFields } from "../event-payloads.js";
 
 export interface MessagePayloadMap {
   // --- messages ----------------------------------------------------------------
-  /** A person wrote to a worker of a running task (`ofs say`); the event's id names the message. */
-  "message.sent": {
+  /**
+   * A person, or a delegate of one, wrote to a worker of a running task (`ofs say`); the event's
+   * id names the message.
+   */
+  "message.sent": DelegatedFields & {
     /** The worker it is for. */
     to: string;
     /** The conversation that worker had, or would have next, when it was sent. */
     sessionKey: string;
-    /** The person's exact words. */
+    /** The sender's exact words. */
     text: string;
     by: string;
     channel: string;

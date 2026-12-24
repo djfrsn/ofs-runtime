@@ -1,4 +1,5 @@
 import { actorSuffix } from "../exec/actor.js";
+import { doneByText } from "../exec/answerer.js";
 import type { TaskResolution } from "../exec/resolution.js";
 
 /**
@@ -10,5 +11,5 @@ export function resolutionLine(resolution: TaskResolution): string {
     resolution.commit === undefined
       ? ""
       : `commit ${resolution.commit}${resolution.repo === undefined ? "" : ` in ${resolution.repo}`}; `;
-  return `resolved: ${where}${resolution.note} (by ${resolution.by} at ${resolution.at})${actorSuffix(resolution)}`;
+  return `resolved: ${where}${resolution.note} (by ${doneByText(resolution)} at ${resolution.at})${actorSuffix(resolution)}`;
 }

@@ -1,17 +1,20 @@
 /** The work of `ofs cancel`; `src/cli/commands/cancel.ts` declares the command. */
 import { getTask } from "../../runtime/api.js";
+import { cancelTaskAsDelegate } from "../../runtime/delegate-commands.js";
 import { cancelTask } from "../../runtime/human.js";
+import type { CancelOptions } from "../../runtime/task-commands.js";
 import type { CliContext } from "../context.js";
 import { EXIT } from "../exit.js";
-import { humanTerminal } from "../human-terminal.js";
+import { asDelegateText, commandGiver } from "../human-terminal.js";
 import { taskName, withRuntime } from "../shared.js";
 import { taskIdOf } from "../task-ref.js";
 
-/** Who cancels and why, as `cancelTask` takes it. */
-type Cancellation = NonNullable<Parameters<typeof cancelTask>[2]>;
+const COMMAND = { name: "cancel", action: "cancel a task" } as const;
 
 export interface CancelFlags {
   reason?: string;
+  /** `--as <delegate>`: cancel as a delegate this machine declares, not as a person. */
+  as?: string;
 }
 
 export function cancelAction(
@@ -20,8 +23,8 @@ export function cancelAction(
   opts: CancelFlags,
 ): Promise<void> {
   return withRuntime(context, async (runtime) => {
-    const terminal = humanTerminal(context, runtime, "cancel a task");
-    const cancellation: Cancellation = { ...terminal };
+    const giver = commandGiver(context, runtime, COMMAND, opts.as);
+    const cancellation: CancelOptions = {};
     if (opts.reason !== undefined) cancellation.reason = opts.reason;
     // The factory's `x-ofs.finally` steps run in this process when no runner
     // holds the task, so the command can take as long as they do (docs/cli.md).
@@ -29,9 +32,11 @@ export function cancelAction(
       context.io.stdout(`  finally ${step.name}: ${step.command}\n`);
     // A task id, or a ticket key of the factory the current directory chooses (403).
     const named = await taskIdOf(runtime, taskId, runtime);
-    const task = await cancelTask(runtime, named, cancellation);
+    const task = await (giver.delegate === undefined
+      ? cancelTask(runtime, named, { ...giver, ...cancellation })
+      : cancelTaskAsDelegate(runtime, named, { ...giver, ...cancellation }));
     context.io.stdout(
-      `${taskName(task.id, task.ticket)} in ${task.factory.name} is ${task.status}\n`,
+      `${taskName(task.id, task.ticket)} in ${task.factory.name} is ${task.status}${asDelegateText(opts.as)}\n`,
     );
     if (getTask(runtime, task.id).repositories.some((w) => w.present)) {
       context.io.stdout(

@@ -200,7 +200,7 @@ describe("the machine config's delegates", () => {
       read('delegates: { bot: { accept: [{ factory: "*" }] } }\n'),
     ).toThrow(/must name one factory by id or name, not \*/);
     expect(() => read("delegates: { bot: {} }\n")).toThrow(
-      /needs gates, accept or both/,
+      /needs at least one of gates, accept and commands/,
     );
   });
 });

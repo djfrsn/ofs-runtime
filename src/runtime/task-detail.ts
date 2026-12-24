@@ -22,7 +22,12 @@ import type { TaskCriterion } from "../exec/events.js";
 import { FINALLY_LOG_TYPES, lastEnd } from "../exec/finally-log.js";
 import { taskWorkspacePath } from "../exec/home.js";
 import { gateNoteView, type StaleMinutes } from "../exec/gate-note.js";
-import { taskInterventions, type Intervention } from "../exec/intervened.js";
+import type { DelegatedCommand } from "../exec/delegated.js";
+import {
+  delegatedCommands,
+  taskInterventions,
+  type Intervention,
+} from "../exec/intervened.js";
 import { taskThread, type ThreadEntry } from "../exec/message-log.js";
 import { phaseStage, type Frame, type Phase } from "../exec/position.js";
 import { gateApproval, taskRunTo, type RunTo } from "../exec/run-to.js";
@@ -133,6 +138,11 @@ export interface TaskDetail extends TaskSummary {
    * Absent for a task with nothing recorded.
    */
   interventions?: Intervention[];
+  /**
+   * The retries and cancels a delegate gave (`ofs retry --as`, `ofs cancel --as`), oldest first.
+   * Absent for a task without any.
+   */
+  delegated?: DelegatedCommand[];
   /** `x-ofs.finally` steps of the task's end that did not succeed (empty when all did). */
   finallyProblems: FinallyStepSummary[];
   /**
@@ -290,6 +300,7 @@ export function taskDetail(
     documents: storedDocuments(store, task.id),
     finallyProblems: finallyProblems(store, task.id),
     ...taskInterventions(store, task.id),
+    ...delegatedCommands(store, task.id),
   };
   if (task.result !== undefined) detail.result = task.result;
   const runTo = taskRunTo(store, task.id);

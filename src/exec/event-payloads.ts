@@ -235,7 +235,7 @@ export interface WorkspacePreparedPayload {
  * task's status does not change, and a later `task.retried` ends the resolution
  * (`resolution.ts`).
  */
-export interface TaskResolvedPayload {
+export interface TaskResolvedPayload extends DelegatedFields {
   note: string;
   /** Full commit id: the one a person named, or the target's when the runtime found the work. */
   commit?: string;
@@ -326,6 +326,19 @@ export interface DelegateRulePayload {
   gate: string;
   stage?: string;
   answers?: string[];
+}
+
+/**
+ * What `task.retried`, `task.cancelled`, `task.resolved` and `message.sent` carry beside `by` when
+ * a delegate gave the command (`--as`, docs/cli.md): all three, or none for anyone else.
+ */
+export interface DelegatedFields {
+  /** The delegate's declared name. */
+  delegate?: string;
+  /** The person it acted for: the one named by the machine config that declares the delegate. */
+  for?: string;
+  /** The entry of its `commands` that allowed it, as declared. */
+  rule?: { factory: string; commands: string[] };
 }
 
 export type RiskTier = "low" | "medium" | "high";

@@ -1,14 +1,19 @@
 /** The work of `ofs say`; `src/cli/commands/say.ts` declares the command. */
+import { sendMessageAsDelegate } from "../../runtime/delegate-commands.js";
 import { sendMessage } from "../../runtime/human.js";
 import type { CliContext } from "../context.js";
 import { EXIT } from "../exit.js";
-import { humanTerminal } from "../human-terminal.js";
+import { asDelegateText, commandGiver } from "../human-terminal.js";
 import { json, taskName, withRuntime } from "../shared.js";
 import { taskIdOf } from "../task-ref.js";
+
+const COMMAND = { name: "say", action: "write to a task" } as const;
 
 export interface SayFlags {
   to?: string;
   json?: boolean;
+  /** `--as <delegate>`: write as a delegate this machine declares, not as a person. */
+  as?: string;
 }
 
 export function sayAction(
@@ -19,12 +24,14 @@ export function sayAction(
 ): Promise<void> {
   const { io } = context;
   return withRuntime(context, async (runtime) => {
-    const terminal = humanTerminal(context, runtime, "write to a task");
+    const giver = commandGiver(context, runtime, COMMAND, opts.as);
     // A task id, or a ticket key of the factory the current directory chooses (403).
     const named = await taskIdOf(runtime, taskId, runtime);
     const message: Parameters<typeof sendMessage>[2] = { text: words };
     if (opts.to !== undefined) message.to = opts.to;
-    const sent = await sendMessage(runtime, named, message, terminal);
+    const sent = await (giver.delegate === undefined
+      ? sendMessage(runtime, named, message, giver)
+      : sendMessageAsDelegate(runtime, named, message, giver));
     const { task } = sent;
     if (opts.json === true) {
       json(io, {
@@ -37,7 +44,7 @@ export function sayAction(
       return EXIT.ok;
     }
     io.stdout(
-      `message logged for ${sent.worker} of ${taskName(task.id, task.ticket, task.name)} in ${task.factory.name}\n  it goes with that worker's next prompt; a turn that runs now ends first\n  see whether it was delivered: ofs show ${task.id}\n`,
+      `message logged for ${sent.worker} of ${taskName(task.id, task.ticket, task.name)} in ${task.factory.name}${asDelegateText(opts.as)}\n  it goes with that worker's next prompt; a turn that runs now ends first\n  see whether it was delivered: ofs show ${task.id}\n`,
     );
     return EXIT.ok;
   });

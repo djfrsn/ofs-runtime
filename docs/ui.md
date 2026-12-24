@@ -948,7 +948,7 @@ is asked of the rule the answer itself is held to (`criteriaRefusalAt` in
 give the commands that are a person's alone (cancel, retry, resolve), and `accept`, whether it may
 accept a change of the factory's files for the task, each with the reason when not. A delegate may
 accept where `delegates.<name>.accept` in the machine config names the task's factory (the check of
-`ofs accept --as`, made by the same function, `acceptEntryOf`), and gives no other command. Whether
+`ofs accept --as`, made by the same function, `acceptEntryOf`), and gives no other command here: `delegates.<name>.commands` is for the CLI only. Whether
 the task is in a state that takes the command is not said here: the runtime says it when the
 command is given. All three only read.
 
