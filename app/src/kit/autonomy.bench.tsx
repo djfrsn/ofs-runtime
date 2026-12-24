@@ -76,7 +76,7 @@ const STATES: readonly BenchState[] = [
           moved={{ text: "21", went: "up", good: false }}
         />
         <AutonomyTile
-          label="Changes of mind"
+          label="You steered"
           about={MEANS}
           look="uncounted"
           value="15"
@@ -136,11 +136,11 @@ const STATES: readonly BenchState[] = [
         }
       >
         <AutonomyCard
-          title="Needed you, by kind"
+          title="What it needed you for"
           about={MEANS}
           under="29 times"
         >
-          <KindRows label="Needed you, by kind" rows={ROWS} />
+          <KindRows label="What it needed you for" rows={ROWS} />
         </AutonomyCard>
         <AutonomyCard title="Not counted" under="29 times" uncounted>
           <KindRows
@@ -160,7 +160,7 @@ const STATES: readonly BenchState[] = [
       <AutonomyCards>
         <AutonomyCard title="Nobody" under="No count">
           <NobodyNeeded
-            title="Nobody was needed in the last 30 days"
+            title="It didn’t need you in the last 30 days"
             text="33 tasks ended."
           />
         </AutonomyCard>

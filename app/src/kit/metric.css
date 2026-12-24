@@ -426,7 +426,9 @@ span.ofs-figure:hover {
 }
 
 /* A few rows of numbers under their names: no order to choose and no pages. */
+/* What is only spoken in it is placed in it, so it scrolls with the table and widens no page. */
 .ofs-figure-table {
+  position: relative;
   overflow-x: auto;
 }
 
@@ -665,7 +667,7 @@ li[data-open="true"] > .ofs-opening-row .ofs-opening-name > .kit-icon {
 }
 
 .ofs-metric-filters > .kit-icon {
-  margin: 0 var(--ofs-space-2);
+  margin-inline-end: var(--ofs-space-1);
 }
 
 .ofs-metric-filters-end {
@@ -684,8 +686,8 @@ li[data-open="true"] > .ofs-opening-row .ofs-opening-name > .kit-icon {
   border: var(--ofs-border-width) solid var(--ofs-line-hairline);
   border-radius: var(--ofs-radius-pill);
   background: var(--ofs-surface-card);
-  gap: var(--ofs-space-2);
-  color: var(--ofs-ink-300);
+  gap: var(--ofs-size-count-gap);
+  color: var(--ofs-ink-500);
   font: var(--ofs-text-secondary);
   line-height: var(--ofs-line-single);
   white-space: nowrap;
@@ -701,14 +703,9 @@ li[data-open="true"] > .ofs-opening-row .ofs-opening-name > .kit-icon {
   border-radius: var(--ofs-radius-md);
 }
 
-.ofs-metric-filter:is([data-look="quiet"], [data-look="compared"]) {
-  gap: var(--ofs-size-count-gap);
-}
-
 .ofs-metric-filter[data-look="quiet"] {
   border-color: transparent;
   background: transparent;
-  color: var(--ofs-ink-500);
 }
 
 .ofs-metric-filter[data-look="compared"] {
@@ -725,7 +722,7 @@ li[data-open="true"] > .ofs-opening-row .ofs-opening-name > .kit-icon {
 }
 
 .ofs-filter-dot {
-  color: var(--ofs-ink-disabled);
+  color: var(--ofs-ink-300);
 }
 
 .ofs-metric-filter-value {
@@ -753,7 +750,9 @@ li[data-open="true"] > .ofs-opening-row .ofs-opening-name > .kit-icon {
 /* A few ways to see one thing, side by side: the one chosen stands out as a key that is down. */
 .ofs-metric-segments {
   display: inline-flex;
+  max-width: 100%;
   flex: none;
+  flex-wrap: wrap;
   align-items: center;
   margin: 0;
   padding: var(--ofs-pad-metric-segments);

@@ -4,14 +4,12 @@
  * (`measures.ts`). It reads and changes nothing; a number leads to the tasks behind it.
  */
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Button, ButtonLink, IconButton } from "../../kit/button.tsx";
+import { ButtonLink } from "../../kit/button.tsx";
 import { Command } from "../../kit/command.tsx";
 import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
-import { Icon } from "../../kit/icon.tsx";
-import { Row, Stack } from "../../kit/layout.tsx";
+import { Stack } from "../../kit/layout.tsx";
 import { Comparison } from "../../kit/metric-filter.tsx";
 import { MetricNote } from "../../kit/metric.tsx";
-import { Tooltip } from "../../kit/tooltip.tsx";
 import { useServices } from "../../shell/services.ts";
 import type { PageProps } from "../registry.ts";
 import { Autonomy, AutonomyKinds } from "./autonomy.tsx";
@@ -22,26 +20,6 @@ import { Cards, type Shown } from "./parts.tsx";
 import { PLACEHOLDER } from "./placeholder.ts";
 import { metricsQuery, type NumbersData } from "./reads.ts";
 import { SpendTabs } from "./spend-tabs.tsx";
-
-/** Beside the page's title: what the numbers are, and the design's control that arranges the cards. */
-export function Action() {
-  return (
-    <Row gap="small">
-      <Tooltip
-        stays
-        text="How the tasks of this factory ended and what they needed. Counts come from each task's log on this machine."
-      >
-        <IconButton label="About these metrics" icon={<Icon name="info" />} />
-      </Tooltip>
-      <Tooltip text="Not built yet">
-        <Button size="small" aria-disabled>
-          <Icon name="dashboard" />
-          Arrange
-        </Button>
-      </Tooltip>
-    </Row>
-  );
-}
 
 /** Why there is no number to show, where there is none. */
 function NoNumbers(props: {
@@ -149,11 +127,13 @@ function NumbersTabs(props: { readonly factory: string; readonly open: Tab }) {
   const { data: known, isError, dataUpdatedAt, isPlaceholderData } = answer;
   if (known === undefined && isError)
     return (
-      <Unavailable
-        what="The numbers of this factory cannot be read."
-        next="The page and the server may be of two versions. Stop the control room and start it again."
-        action={<Command command="ofs ui --next" />}
-      />
+      <TabRow open={open}>
+        <Unavailable
+          what="The numbers of this factory cannot be read."
+          next="The page and the server may be of two versions. Stop the control room and start it again."
+          action={<Command command="ofs ui --next" />}
+        />
+      </TabRow>
     );
   const at = RANGES.find(({ value }) => value === range);
   const shown: Shown = {
@@ -166,17 +146,17 @@ function NumbersTabs(props: { readonly factory: string; readonly open: Tab }) {
     loading: known === undefined || isPlaceholderData,
   };
   return (
-    <Content
-      state={
-        isError
-          ? { kind: "stale", lastGood: new Date(dataUpdatedAt) }
-          : { kind: "ready" }
-      }
-    >
-      <TabRow open={open}>
+    <TabRow open={open}>
+      <Content
+        state={
+          isError
+            ? { kind: "stale", lastGood: new Date(dataUpdatedAt) }
+            : { kind: "ready" }
+        }
+      >
         <TabBody tab={open} shown={shown} address={address} />
-      </TabRow>
-    </Content>
+      </Content>
+    </TabRow>
   );
 }
 

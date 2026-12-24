@@ -80,6 +80,8 @@ export type Card =
 export interface Tab {
   readonly id: string;
   readonly label: string;
+  /** It is a plugin's: its tab has the mark of one. */
+  readonly plugin?: true;
   /**
    * The ids of the server's definitions behind a first section of its own, over the cards: how
    * often a person was needed (`autonomy.tsx`).
@@ -238,15 +240,15 @@ const RELIABILITY: readonly (readonly Card[])[] = [
 ];
 
 /**
- * The tabs, in the order of the design with no plugin enabled. A plugin's tab will be one more
- * line: Productivity is the Pull request outcomes plugin's. The page opens on `FIRST_TAB`, as the
- * design does with no plugin, wherever that tab stands in the row.
+ * The tabs, in the order of the design. Productivity is a plugin's in the design, and has the mark
+ * of one. The page opens on `FIRST_TAB`, wherever that tab stands in the row.
  */
 export const FIRST_TAB = "reliability";
 
 export const TABS: readonly Tab[] = [
   { id: "spend", label: "Spend", spend: true },
   { id: "efficiency", label: "Efficiency", spend: true },
+  { id: "productivity", label: "Productivity", plugin: true },
   { id: "scorers", label: "Scorers" },
   { id: "autonomy", label: "Autonomy" },
   {

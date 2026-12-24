@@ -22,6 +22,7 @@ const PARTS = {
     "One line under the cards",
     "Tabs, one not built yet",
     "Pill tabs, one not built yet",
+    "The head of a page, with its tabs",
   ],
 };
 

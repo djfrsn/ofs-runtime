@@ -12,6 +12,7 @@ import {
   DayChart,
   linePath,
   neededTicks,
+  ticksIn,
 } from "./day-chart.tsx";
 
 afterEach(cleanup);
@@ -40,6 +41,18 @@ test("a day without a share breaks the line, and a day alone is a point of its o
   expect(linePath([null, null])).toBe("");
 });
 
+test("the words under the days are left out where they would meet the one before", () => {
+  const ticks = ["Fri Jan 9", "Sat Jan 10", undefined, "Mon Jan 12"];
+  expect(ticksIn(ticks, null)).toEqual(ticks);
+  expect(ticksIn(ticks, 800)).toEqual(ticks);
+  expect(ticksIn(ticks, 140)).toEqual([
+    "Fri Jan 9",
+    undefined,
+    undefined,
+    "Mon Jan 12",
+  ]);
+});
+
 test("the table has every day, and a day without a task has no share", () => {
   render(<DayChart title="By day" days={DAYS} />);
   const rows = within(screen.getByRole("table")).getAllByRole("row");
@@ -60,14 +73,14 @@ test("the arrow keys step through the days and stop at the ends; leaving takes t
   expect(said()).toBe("");
   press("ArrowLeft");
   expect(said()).toBe(
-    "Sun: 100% done autonomously, 7-day average. Needed you 2 times · 1 task ended",
+    "Sun: 100% done autonomously, 7-day average. Needed you 2× · 1 task ended",
   );
   press("ArrowRight");
   expect(said()).toContain("Sun");
   press("ArrowLeft");
   expect(said()).toBe("Sat: No tasks ended. Not counted as 0%.");
   press("ArrowLeft");
-  expect(said()).toContain("Needed you once · 2 tasks ended");
+  expect(said()).toContain("Needed you 1× · 2 tasks ended");
   fireEvent.blur(field);
   expect(said()).toBe("");
 });

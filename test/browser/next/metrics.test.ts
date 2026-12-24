@@ -35,7 +35,7 @@ const STATES: [state: string, words: RegExp][] = [
   ["all-time", /268 of 420 tasks that ended/],
   ["too-few", /7 tasks ended in the last 7 days\./],
   ["days-without", /2 of these 7 days had none\./],
-  ["nobody-needed", /Nobody was needed in the last 30 days/],
+  ["nobody-needed", /It didn’t need you in the last 30 days/],
   ["better", /↑\s+up\s+13 pts/],
   ["worse", /↓\s+down\s+14 pts/],
   ["one-task", /1 of 1 task that ended/],
@@ -161,6 +161,26 @@ describe("the board's sizes, in a window 1440 wide", () => {
       const pills = await boxesOf(page, "main .ofs-metric-filter");
       expect(pills.map(({ height }) => height)).toEqual([32, 32, 32, 32, 32]);
     });
+  });
+});
+
+it("in a window 390 wide the page scrolls down alone, and no two days under the chart meet", async () => {
+  await on(stateAt("days-without"), async (page) => {
+    await page.setViewportSize({ width: 390, height: 1800 });
+    await page.locator(".ofs-day-chart").waitFor();
+    await settled(page);
+    expect(
+      await page.evaluate<number>(
+        "(({ scrollWidth, clientWidth }) => scrollWidth - clientWidth)(document.querySelector('main'))",
+      ),
+    ).toBe(0);
+    const days = await boxesOf(page, "main .ofs-day-chart-times > span");
+    expect(days.length).toBeGreaterThan(1);
+    for (const [at, day] of days.slice(1).entries()) {
+      const before = days[at];
+      if (before === undefined) throw new Error("each day has one before it");
+      expect(day.x).toBeGreaterThan(before.x + before.width);
+    }
   });
 });
 

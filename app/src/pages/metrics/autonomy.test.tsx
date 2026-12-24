@@ -92,11 +92,11 @@ test("too few tasks: how many, when, and how far one moves the share", () => {
 
 test("nobody was needed: what ended, and the failed ones that were left", () => {
   expect(nobodyWords(33, 0, "today")).toEqual({
-    title: "Nobody was needed today",
+    title: "It didn’t need you today",
     text: "33 tasks ended.",
   });
   expect(nobodyWords(33, 1, "all time")).toEqual({
-    title: "Nobody has been needed",
+    title: "It has never needed you",
     text: "33 tasks ended. The 1 that failed was left as it was; retrying it would count here.",
   });
   expect(nobodyWords(33, 2, "last 30 days").text).toContain(
@@ -176,18 +176,18 @@ test("the four numbers of a range, and the rows behind them", async () => {
   await open("ninety-days");
   expect(tile("Done autonomously")).toBe("64%268 of 420 tasks that ended");
   expect(tile("Needed you")).toBe("640.15 per task");
-  expect(tile("Changes of mind")).toBe("Not counted410.10 per task");
+  expect(tile("You steered")).toBe("Not counted410.10 per task");
   expect(tile("Mean work between interrupts")).toBe(
-    "6.6tasks · higher is better",
+    "6.6tasks in between · higher is better",
   );
-  expect(rows("Needed you, by kind")).toEqual([
+  expect(rows("What it needed you for")).toEqual([
     ["Retried a failed task", "", "21", "0.05"],
     ["Answered a limit", "", "18", "0.04"],
     ["Merged by hand", "", "16", "0.04"],
     ["Took the work over", "", "9", "0.02"],
   ]);
   expect(
-    within(card("Needed you, by kind"))
+    within(card("What it needed you for"))
       .getByRole("link", { name: "21" })
       .getAttribute("href"),
   ).toContain("/tasks?ids=");
@@ -210,7 +210,7 @@ test("too few tasks: the note leads to a wider range, and no count is divided", 
   const more = screen.getByRole("link", { name: "Show the last 90 days" });
   expect(more.getAttribute("href")).not.toContain("range=7d");
   expect(tile("Needed you")).toBe("21 retried · 1 merged by hand");
-  expect(rows("Changes of mind")).toEqual([
+  expect(rows("How you steered")).toEqual([
     ["Sent back at a gate", "", "1", ""],
     ["Cancelled", "", "0", ""],
     ["Messaged a running worker", "", "0", ""],
@@ -223,22 +223,22 @@ test("nobody was needed: it says so, and what failed was left", async () => {
   expect(tile("Done autonomously")).toBe(
     "94%31 of 33 tasks that ended · 2 failed and were left",
   );
-  expect(card("Needed you, by kind").textContent).toContain(
-    "Nobody was needed in the last 30 days",
+  expect(card("What it needed you for").textContent).toContain(
+    "It didn’t need you in the last 30 days",
   );
 });
 
-test("compared: each number says how far it is from before, and changes of mind do not", async () => {
+test("compared: each number says how far it is from before, and steering does not", async () => {
   await open("better");
   expect(tile("Done autonomously")).toBe(
     "71%↑ up 13 pts104 of 146 tasks that ended · was 58%",
   );
   expect(tile("Needed you")).toBe("17↓ down 140.12 per task · was 31");
-  expect(tile("Changes of mind")).toBe("Not counted15was 12 · not compared");
+  expect(tile("You steered")).toBe("Not counted15was 12 · not compared");
   expect(tile("Mean work between interrupts")).toBe(
-    "8.6↑ up 4.1tasks · was 4.5",
+    "8.6↑ up 4.1tasks in between · was 4.5",
   );
-  expect(rows("Needed you, by kind").map((row) => row[3])).toEqual([
+  expect(rows("What it needed you for").map((row) => row[3])).toEqual([
     "−5",
     "−4",
     "−3",
@@ -271,12 +271,12 @@ test("a server that does not say it: not recorded, and never a zero", async () =
   await open("fields-absent");
   for (const name of [
     "Needed you",
-    "Changes of mind",
+    "You steered",
     "Mean work between interrupts",
   ])
     expect(tile(name)).toContain("Not recorded");
-  expect(card("Changes of mind").textContent).not.toMatch(/\d/);
+  expect(card("How you steered").textContent).not.toMatch(/\d/);
   expect(
-    card("Done autonomously and needed you, by day").textContent,
+    card("Done autonomously and times it needed you, by day").textContent,
   ).toContain("This server does not say the numbers of each day.");
 });

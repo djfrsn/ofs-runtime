@@ -1,6 +1,6 @@
 /**
  * The first section of the Reliability tab: how many of the tasks were done autonomously, how often
- * a person was needed and for what, and the changes of mind, which are counted apart and weigh on
+ * a person was needed and for what, and how often one steered, which is counted apart and weigh on
  * nothing. The words are in `autonomy-words.ts`, the numbers are the server's.
  */
 import {
@@ -152,7 +152,7 @@ function MindsTile({ now, before, shown }: Section) {
   };
   return (
     <AutonomyTile
-      label="Changes of mind"
+      label="You steered"
       about={{ text: MEANS.minds }}
       look="uncounted"
       value={written("count", count)}
@@ -168,9 +168,9 @@ function BetweenTile({ now, before, few, shown }: Section) {
   const was = before?.workBetweenInterrupts?.mean.value ?? null;
   const note = () => {
     if (between === undefined) return "";
-    if (mean === null) return "No interrupt in this range";
-    if (was !== null) return `tasks · was ${oneDecimal(was)}`;
-    return few ? "tasks" : "tasks · higher is better";
+    if (mean === null) return "It never needed you in this range";
+    if (was !== null) return `tasks in between · was ${oneDecimal(was)}`;
+    return few ? "tasks in between" : "tasks in between · higher is better";
   };
   // Without an interrupt there is nothing to divide by, which is not a number that is missing.
   const value = mean === null ? "None" : oneDecimal(mean);
@@ -187,7 +187,7 @@ function BetweenTile({ now, before, few, shown }: Section) {
   );
 }
 
-const CHART = "Done autonomously and needed you, by day";
+const CHART = "Done autonomously and times it needed you, by day";
 
 function Chart({ shown, before, few }: Section) {
   const { data, loading } = shown;
@@ -248,7 +248,7 @@ function NeededCard(section: Section) {
   const { loading } = shown;
   const count = now.hands?.count.value ?? 0;
   const kinds = now.handKinds;
-  const title = "Needed you, by kind";
+  const title = "What it needed you for";
   const nobody = nobodyWords(now.tasks, now.failed.value ?? 0, shown.range);
   const under =
     loading || count === 0
@@ -284,11 +284,11 @@ function MindsCard(section: Section) {
   const kinds = now.mindKinds;
   const under =
     loading || kinds === undefined
-      ? "Times a person redirected work that was not stuck"
-      : `${timesText(count)} a person redirected work${few ? "" : " that was not stuck"}`;
+      ? "Times you steered work that was not stuck"
+      : `${timesText(count)} you steered work${few ? "" : " that was not stuck"}`;
   return (
     <AutonomyCard
-      title="Changes of mind"
+      title="How you steered"
       about={{ text: MEANS.minds }}
       under={under}
       uncounted
@@ -297,7 +297,7 @@ function MindsCard(section: Section) {
         <AutonomyWords>{NOT_SAID}</AutonomyWords>
       ) : (
         <KindRows
-          label="Changes of mind"
+          label="How you steered"
           loading={loading}
           rows={rowsOf(countedOf(MIND_KINDS, kinds ?? []), undefined, {
             ...section,

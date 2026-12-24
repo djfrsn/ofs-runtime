@@ -147,8 +147,7 @@
   padding-bottom: var(--ofs-size-day-chart-none);
 }
 
-.ofs-day-chart-each > span,
-.ofs-day-chart-times[data-each="true"] > span {
+.ofs-day-chart-each > span {
   min-width: 0;
   flex: 1 1 0;
   text-align: center;
@@ -186,11 +185,7 @@
   box-sizing: border-box;
 }
 
-.ofs-day-chart-times[data-each="true"] {
-  display: flex;
-}
-
-.ofs-day-chart-times[data-each="false"] > span {
+.ofs-day-chart-times > span {
   position: absolute;
   transform: translateX(-50%);
   white-space: nowrap;

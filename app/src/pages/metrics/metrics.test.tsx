@@ -50,7 +50,7 @@ const STATES = [
   ],
   ["too-few", "7 tasks ended in the last 7 days."],
   ["days-without", "2 of these 7 days had none."],
-  ["nobody-needed", "Nobody was needed in the last 30 days"],
+  ["nobody-needed", "It didn’t need you in the last 30 days"],
   ["better", "104 of 146 tasks that ended · was 58%"],
   ["worse", "62 of 127 tasks that ended · was 63%"],
   [
@@ -101,7 +101,7 @@ test("the cards are the board's, in its order", async () => {
   ).toEqual([
     "Done autonomously",
     "Needed you",
-    "Changes of mind",
+    "You steered",
     "Mean work between interrupts",
   ]);
   expect(
@@ -109,9 +109,9 @@ test("the cards are the board's, in its order", async () => {
       .getAllByRole("heading", { level: 2 })
       .map((heading) => heading.textContent),
   ).toEqual([
-    "Done autonomously and needed you, by day",
-    "Needed you, by kind",
-    "Changes of mind",
+    "Done autonomously and times it needed you, by day",
+    "What it needed you for",
+    "How you steered",
     "Returned by QA",
     "Finished tasks",
     "Time to completion",
@@ -130,6 +130,7 @@ test("the cards are the board's, in its order", async () => {
   ).toEqual([
     ["Spend", false],
     ["Efficiency", false],
+    ["Productivity: Not built yet", true],
     ["Scorers: Not built yet", true],
     ["Autonomy: Not built yet", true],
     ["Reliability", false],

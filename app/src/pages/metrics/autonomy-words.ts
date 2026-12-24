@@ -14,7 +14,7 @@ export const MEANS = {
   needed:
     "Times a person had to step in because the factory was stuck, such as retrying a failed task or merging by hand.",
   minds:
-    "Times a person redirected work that was going well. They do not lower Done autonomously.",
+    "Times you redirected work that was not stuck. They do not lower Done autonomously.",
   between:
     "How many tasks ended for each one that failed or needed you. Higher is better.",
   returned:
@@ -168,10 +168,10 @@ export function fewWords(tasks: number, range: string) {
 export function nobodyWords(tasks: number, failed: number, range: string) {
   const title =
     range === "today"
-      ? "Nobody was needed today"
+      ? "It didn’t need you today"
       : range === "all time"
-        ? "Nobody has been needed"
-        : `Nobody was needed in the ${range}`;
+        ? "It has never needed you"
+        : `It didn’t need you in the ${range}`;
   const left =
     failed === 0
       ? ""

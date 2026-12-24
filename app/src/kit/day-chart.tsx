@@ -4,7 +4,13 @@
  * day, or the arrow keys, says its numbers; a table that is not drawn holds the same numbers for
  * who does not see the chart.
  */
-import { type KeyboardEvent, type PointerEvent, useState } from "react";
+import {
+  type KeyboardEvent,
+  type PointerEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { LoadingWord } from "./data-state.tsx";
 import { Tooltip } from "./tooltip.tsx";
 import "./day-chart.css";
@@ -48,6 +54,48 @@ export function neededTicks(most: number): number[] {
   );
 }
 
+/** The room a letter under the days takes, and the least between two words there, in pixels. */
+const LETTER = 6.2;
+const APART = 6;
+/** The room "No tasks" takes over a day. */
+const NONE_ROOM = 8 * LETTER;
+
+/**
+ * The words under the days that have room for themselves in a chart so wide; the others are left
+ * out. Before the chart is measured every one is there.
+ */
+export function ticksIn(
+  ticks: readonly (string | undefined)[],
+  width: number | null,
+): (string | undefined)[] {
+  if (width === null) return [...ticks];
+  let end = Number.NEGATIVE_INFINITY;
+  return ticks.map((tick, at) => {
+    if (tick === undefined) return undefined;
+    const centre = (middle(at, ticks.length) / 100) * width;
+    const half = (tick.length * LETTER) / 2;
+    if (centre - half < end + APART) return undefined;
+    end = centre + half;
+    return tick;
+  });
+}
+
+/** How wide the place of the days is, kept as it changes. */
+function useWidth() {
+  const place = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const element = place.current;
+    if (element === null) return undefined;
+    const measure = () => setWidth(element.clientWidth || null);
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(element);
+    return () => watch.disconnect();
+  }, []);
+  return { place, width };
+}
+
 /** The middle of a day's place, in percent of the chart's width. */
 const middle = (at: number, days: number) => ((at + 0.5) / days) * 100;
 
@@ -85,8 +133,8 @@ const percent = (share: number | null | undefined) =>
 
 const times = (count: number) =>
   count === 0
-    ? "Nobody was needed"
-    : `Needed you ${count === 1 ? "once" : `${count.toLocaleString("en-US")} times`}`;
+    ? "It didn’t need you"
+    : `Needed you ${count.toLocaleString("en-US")}×`;
 
 /** What is said of a day, a line each. */
 function linesOf(day: ChartDay, beforeName: string | undefined): string[] {
@@ -220,6 +268,8 @@ function Field(props: {
   readonly top: number;
   readonly beforeName: string | undefined;
   readonly shown: number | undefined;
+  /** Each day has room for a word of its own. */
+  readonly worded: boolean;
 }) {
   const { title, days, top, beforeName } = props;
   const [pointed, setAt] = useState<number | null>(null);
@@ -265,7 +315,7 @@ function Field(props: {
         )}
       </div>
       <Marks days={days} top={top} compared={beforeName !== undefined} />
-      {days.length <= FEW_DAYS && (
+      {props.worded && (
         <div className="ofs-day-chart-each" aria-hidden="true">
           {days.map(({ name, tasks }, index) => (
             <span key={name} data-at={index === at}>
@@ -310,7 +360,14 @@ export function DayChart(props: {
   const { title, days, faint = false, beforeName, loading = false } = props;
   const ticks = neededTicks(Math.max(0, ...days.map(({ needed }) => needed)));
   const top = ticks[0] ?? LEAST;
-  const few = days.length <= FEW_DAYS;
+  const { place, width } = useWidth();
+  const worded =
+    days.length <= FEW_DAYS &&
+    (width === null || width / days.length >= NONE_ROOM);
+  const ticksUnder = ticksIn(
+    days.map(({ tick }) => tick),
+    width,
+  );
   return (
     <div className="ofs-day-chart" data-faint={faint} aria-busy={loading}>
       <div className="ofs-day-chart-plot">
@@ -337,6 +394,7 @@ export function DayChart(props: {
             top={top}
             beforeName={beforeName}
             shown={props.at}
+            worded={worded}
           />
         )}
         <div
@@ -351,19 +409,18 @@ export function DayChart(props: {
             </span>
           ))}
         </div>
-        <div className="ofs-day-chart-times" data-each={few} aria-hidden="true">
-          {days.map(({ name, tick }, index) =>
-            few ? (
-              <span key={name}>{tick}</span>
-            ) : tick === undefined ? null : (
+        <div ref={place} className="ofs-day-chart-times" aria-hidden="true">
+          {days.map(({ name }, index) => {
+            const tick = ticksUnder[index];
+            return tick === undefined ? null : (
               <span
                 key={name}
                 style={{ left: `${middle(index, days.length)}%` }}
               >
                 {tick}
               </span>
-            ),
-          )}
+            );
+          })}
         </div>
       </div>
       <Legend beforeName={beforeName} />

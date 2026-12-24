@@ -271,7 +271,7 @@ export const Cards = (props: {
   readonly rows: readonly (readonly Card[])[];
   readonly shown: Shown;
 }) => (
-  <Grid columns={24} gap="medium">
+  <Grid columns={24} gap="medium" wraps>
     {props.rows.flat().map((card) => (
       <Item key={card.id} span={card.span}>
         <CardView card={card} shown={props.shown} />
