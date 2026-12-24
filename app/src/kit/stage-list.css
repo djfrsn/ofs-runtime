@@ -262,9 +262,11 @@
   white-space: nowrap;
 }
 
+/* What it did gives way before its name does. */
 .ofs-stage-worker-text {
   overflow: hidden;
   min-width: 0;
+  flex-shrink: 1000;
   color: var(--ofs-ink-500);
   text-overflow: ellipsis;
   white-space: nowrap;
