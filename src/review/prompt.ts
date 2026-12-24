@@ -1,9 +1,10 @@
 /**
  * The review prompt, built by the runtime itself. A reviewer sees only the acceptance criteria,
  * the diff and the runtime's evidence, under the brief of `judge.ts`. It never sees the author's
- * conversation, the author's summary or other stages' outputs, with one exception: the task's
+ * conversation, the author's summary or other stages' outputs, with two exceptions: the task's
  * open recorded decisions (`exec/decisions.ts`), listed as the author's words to be checked
- * against the criteria. The factory's own stage prompt is appended after the brief. Used by review stages and by `ofs bench reviewers`.
+ * against the criteria, and what an agent asked at a gate in the middle of its work, beside the
+ * answer it was given (`askedAnswers`). The factory's own stage prompt is appended after the brief. Used by review stages and by `ofs bench reviewers`.
  */
 import { criteriaChangeText } from "../exec/answerer.js";
 import type { ReviewContext } from "./evidence.js";
@@ -119,6 +120,37 @@ function decisionsSection(context: ReviewContext): string[] {
   ];
 }
 
+/** A text with every line quoted, so that none can pass for a line of the prompt. */
+const quoted = (text: string): string =>
+  `> ${text.trim().split("\n").join("\n> ")}`;
+
+/**
+ * What was answered at the gates an agent asked for in the middle of its work, from the event
+ * log: without it a review asks again for what was decided. A task without any has no such section.
+ */
+function answersSection(context: ReviewContext): string[] {
+  if (context.answers === undefined) return [];
+  const lines = [
+    "## Decisions given at a gate",
+    "An agent of this task asked these questions in the middle of its work, and they were answered. The runtime read them from the task's event log. A question is the agent's words. An answer is a decision of a person, or of a delegate of one, and settles the question it answers: do not ask for the same thing again.",
+  ];
+  for (const a of context.answers) {
+    const choice = a.choice === undefined ? "" : ` \`${a.choice}\``;
+    lines.push(
+      "",
+      `Gate \`${a.gate}\` of stage \`${a.stage}\`, gate id \`${a.gateId}\`. The question:`,
+      quoted(a.question),
+      "",
+    );
+    if (a.text === undefined)
+      lines.push(
+        `Answered${choice} by ${a.by}, without a text: where the answer lets the work go on, what the question recommends holds.`,
+      );
+    else lines.push(`Answered${choice} by ${a.by}:`, quoted(a.text));
+  }
+  return [...lines, ""];
+}
+
 function evidenceSection(context: ReviewContext): string[] {
   const lines = ["## Evidence collected by the runtime"];
   if (context.proof.length === 0)
@@ -197,6 +229,7 @@ export function reviewPrompt(input: ReviewPromptInput): string {
   if (input.standing !== undefined)
     lines.push(...standingSection(input.standing));
   lines.push(...criteriaSection(context), ...decisionsSection(context));
+  lines.push(...answersSection(context));
   lines.push(...changeSection(input));
   lines.push(...evidenceSection(context));
   lines.push("## Your result", ...REVIEW_RESULT_LINES, "", input.protocol);

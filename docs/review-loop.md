@@ -267,7 +267,9 @@ implement ──▶ (done) ──▶ review
 - **Nothing else starts.** The stage has not ended, so its checks do not run and no edge is
   followed. What the agent changed so far is committed on the task's branch.
 - **`go-on`** continues the same visit: the answer and its text are the agent's next message in
-  the same conversation. When it is done, the checks and the review follow as always.
+  the same conversation, with the gate's id. When it is done, the checks and the review follow as
+  always. Every later review of the task is shown the question and the answer
+  ([review.md](review.md#the-review-stage)), so it does not ask for what was decided.
 - **`stop`** cancels the task (`x-ofs.cancel`, [execution.md](execution.md#gates)). The reason holds
   the question and the answer, and the work stays on the task's branch.
 - **A task that asks nothing goes as before.** With `openIf: requested` the gate opens only
