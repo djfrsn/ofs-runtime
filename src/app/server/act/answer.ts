@@ -22,13 +22,14 @@ import { ActRefused, shell } from "./refused.js";
 
 type GateAnswer = Parameters<typeof answerGate>[2];
 
-/** `ofs answer` for this gate and choice; the text and the criteria are the person's to add. */
-const answerCommand = (body: Pick<AnswerBody, "gate" | "choice">) =>
+/** `ofs answer` for this gate, choice and target; the text and the criteria are the person's to add. */
+const answerCommand = (body: Pick<AnswerBody, "gate" | "choice" | "to">) =>
   shell([
     "ofs",
     "answer",
     body.gate,
     ...(body.choice === undefined ? [] : [body.choice]),
+    ...(body.to === undefined ? [] : ["--to", body.to]),
   ]);
 
 /** The single changes of a body, in the order `ofs answer` applies its flags. */
@@ -48,6 +49,7 @@ function answerOf(body: AnswerBody, command: string): GateAnswer {
   if (body.choice !== undefined) answer.choice = body.choice;
   if (body.text !== undefined && body.text.trim() !== "")
     answer.text = body.text;
+  if (body.to !== undefined) answer.to = body.to;
   const edits = editsOf(body);
   if (body.criteria !== undefined) {
     const read = criteriaOf(body.criteria);

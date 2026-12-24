@@ -84,8 +84,13 @@ test.each([
 
 test.each([...BENCH.keys()])("%s says task and never run", async (state) => {
   await open(state);
-  // A stage runs, and a task is never called a run.
-  expect(main()).not.toMatch(/\b(?<!has )runs?\b(?! again)/);
+  // A stage runs, and a task is never called a run. The choice of how far an answer sends its
+  // task says what runs, in the verb, and is read in its own tests (`run-until.test.tsx`).
+  const page = screen.getByRole("main").cloneNode(true);
+  if (!(page instanceof HTMLElement)) throw new Error("no page");
+  for (const choice of page.querySelectorAll('[aria-label="Then run until"]'))
+    choice.remove();
+  expect(page.textContent).not.toMatch(/\b(?<!has )runs?\b(?! again)/);
 });
 
 test("the name of the task is the page's heading, under the way back to the tasks", async () => {

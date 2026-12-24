@@ -2512,6 +2512,7 @@ longer ahead: no way leads from here to it (or, for a checkpoint the task has no
 listed after it), or the task has been there and the factory does not say that this answer leads
 back. The message says which, the gate stays open and nothing is recorded. `--to` does not go with
 `--as`: only a person says how far a task runs. All of the rules: [`execution.md`](execution.md#running-to-a-checkpoint).
+The control room's form of a gate takes the same target, under **Then run until** ([`ui/task.md`](ui/task.md)).
 
 ## The work pool
 

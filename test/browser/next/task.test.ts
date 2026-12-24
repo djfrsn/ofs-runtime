@@ -112,10 +112,14 @@ describe("every state of a task's page", () => {
             "[document.documentElement, ...document.querySelectorAll('main, .ofs-record-page, .ofs-stages')].map((e) => e.scrollWidth - e.clientWidth)",
           );
           expect(wider.filter((width) => width > 0)).toEqual([]);
-          // Nothing says "run" for a task; a stage runs.
-          expect(await page.locator("main").innerText()).not.toMatch(
-            /\b(?<!has )runs?\b(?! again)/,
+          // Nothing says "run" for a task; a stage runs. The choice of how far an answer sends
+          // its task says which stages run, in the verb: its words are left out here and read
+          // in its own tests (`act-run-to.test.ts`).
+          const said = await page.evaluate<string>(
+            "[...document.querySelectorAll('main [aria-label=\"Then run until\"]')].reduce((text, part) => text.replace(part.innerText, ''), document.querySelector('main').innerText)",
           );
+          expect(said).not.toContain("Then run until");
+          expect(said).not.toMatch(/\b(?<!has )runs?\b(?! again)/);
         }),
       );
     },
