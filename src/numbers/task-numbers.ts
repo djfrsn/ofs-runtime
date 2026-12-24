@@ -12,6 +12,7 @@ import {
   type TaskStatusName,
 } from "./facts.js";
 import { isPersonAction } from "./gates.js";
+import { byRuntime, interventionCount } from "./hand-acts.js";
 import { fieldsOf, numberOf, textOf, type PayloadFields } from "./payload.js";
 
 /** Event types `foldTaskNumbers` reads. Readers may fetch only these. */
@@ -21,6 +22,8 @@ export const REPORT_EVENT_TYPES: readonly string[] = [
   "task.cancelled",
   "task.retried",
   "task.resolved",
+  "task.intervened",
+  "message.sent",
   "visit.counted",
   "turn.completed",
   "gate.opened",
@@ -56,13 +59,8 @@ export interface TaskNumbers {
   cost: CostSum;
   /** Highest visit number per stage. */
   visits: Record<string, number>;
-  /** Gate answers, by whether a person gave them and whether the worker asked for the gate. */
-  gateAnswers: {
-    total: number;
-    person: number;
-    nonInteractive: number;
-    requested: number;
-  };
+  /** Gate answers, by whether a person gave them. */
+  gateAnswers: { total: number; person: number; nonInteractive: number };
   /** Edges that followed a gate answer back to a stage already visited. */
   kickbacks: number;
   /**
@@ -86,6 +84,12 @@ export interface TaskNumbers {
   decisionIds: Record<string, boolean>;
   retries: number;
   cancels: number;
+  /** Acts that only exist when something went wrong (`HAND_DEFINITIONS.hands`). */
+  hands: number;
+  /** Acts that may be a correction or a change of mind: never part of `hands`. */
+  changesOfMind: number;
+  /** `task.intervened` events of the kind `note`. */
+  notes: number;
   /**
    * The task was resolved and not retried since: by a person (`ofs resolve`, 335) or by the
    * runtime (D-found-work-3). It stays counted as failed: the factory did not finish it.
@@ -106,8 +110,10 @@ export interface TaskNumbers {
   worker?: string;
   adapter?: string;
   model?: string;
-  /** How each gate of the task opened, by gate id: `completion` or `requested`. */
+  /** How each gate of the task opened, by gate id: `completion`, `requested` or `limit`. */
   gateModes: Record<string, string>;
+  /** How each gate opened last, by `<stage>/<gate>`: the name `edge.chosen` gives it. */
+  namedGateModes: Record<string, string>;
 }
 
 export function emptyTaskNumbers(taskId: string): TaskNumbers {
@@ -115,7 +121,7 @@ export function emptyTaskNumbers(taskId: string): TaskNumbers {
     taskId,
     cost: emptyCost(),
     visits: {},
-    gateAnswers: { total: 0, person: 0, nonInteractive: 0, requested: 0 },
+    gateAnswers: { total: 0, person: 0, nonInteractive: 0 },
     kickbacks: 0,
     criteria: {
       given: 0,
@@ -129,11 +135,15 @@ export function emptyTaskNumbers(taskId: string): TaskNumbers {
     decisionIds: {},
     retries: 0,
     cancels: 0,
+    hands: 0,
+    changesOfMind: 0,
+    notes: 0,
     resolved: false,
     rejectedOutputs: 0,
     failedChecks: {},
     denials: {},
     gateModes: {},
+    namedGateModes: {},
   };
 }
 
@@ -215,7 +225,7 @@ function foldDenial(
     group.examples.push(asked.slice(0, DENIAL_EXAMPLE_CHARS));
 }
 
-/** `gate.answered`: who answered, and whether the worker had asked for the gate. */
+/** `gate.answered`: who answered, and whether the runtime had opened the gate at a limit. */
 function foldGateAnswer(t: TaskNumbers, payload: PayloadFields): void {
   // An approval at an earlier gate gave this answer: it was counted there, and nobody acted here.
   if (payload["approval"] !== undefined) return;
@@ -223,8 +233,7 @@ function foldGateAnswer(t: TaskNumbers, payload: PayloadFields): void {
   if (isPersonAction(payload)) t.gateAnswers.person += 1;
   else t.gateAnswers.nonInteractive += 1;
   const gateId = text(payload["gateId"]);
-  if (gateId !== undefined && t.gateModes[gateId] === "requested")
-    t.gateAnswers.requested += 1;
+  if (gateId !== undefined && t.gateModes[gateId] === "limit") t.hands += 1;
   foldCriteriaChange(t, payload);
   // A recorded decision the answer's text names by id, counted once per decision.
   for (const [id] of (text(payload["text"]) ?? "").matchAll(/\bD[1-9]\d*\b/g)) {
@@ -243,6 +252,21 @@ function foldDecisions(t: TaskNumbers, payload: PayloadFields): void {
     t.decisionIds[id] = false;
     t.decisions.recorded += 1;
   }
+}
+
+/**
+ * `edge.chosen` marked kickback: a change of mind when a gate the blueprint declares was answered
+ * before it. A gate the worker asked for mid-work is named before the edge as well, but its answer
+ * did not send the work back: the stage did, as a review does.
+ */
+function foldKickback(t: TaskNumbers, payload: PayloadFields): void {
+  if (payload["kickback"] !== true) return;
+  t.kickbacks += 1;
+  const gates = listOf(payload["afterGates"]) ?? [];
+  const requested = (gate: unknown) =>
+    t.namedGateModes[textOf(gate) ?? ""] === "requested";
+  // A log that names no gate still says that an answer sent the work back.
+  if (gates.length === 0 || !gates.every(requested)) t.changesOfMind += 1;
 }
 
 /** The length of a payload field that is a list; undefined for any other value. */
@@ -288,8 +312,9 @@ const FOLDS = new Map<string, Fold>([
   ],
   [
     "task.cancelled",
-    (t, event) => {
+    (t, event, payload) => {
       t.cancels += 1;
+      if (!byRuntime(payload)) t.changesOfMind += 1;
       setStatus(t, "cancelled", event.time);
     },
   ],
@@ -297,6 +322,7 @@ const FOLDS = new Map<string, Fold>([
     "task.retried",
     (t, event) => {
       t.retries += 1;
+      t.hands += 1;
       // The end a person resolved is no longer the task's end (`exec/resolution.ts`).
       t.resolved = false;
       setStatus(t, "queued", event.time);
@@ -304,8 +330,22 @@ const FOLDS = new Map<string, Fold>([
   ],
   [
     "task.resolved",
-    (t) => {
+    (t, _event, payload) => {
       t.resolved = true;
+      if (!byRuntime(payload)) t.hands += 1;
+    },
+  ],
+  [
+    "task.intervened",
+    (t, _event, payload) => {
+      const counted = interventionCount(payload);
+      if (counted !== undefined) t[counted] += 1;
+    },
+  ],
+  [
+    "message.sent",
+    (t) => {
+      t.changesOfMind += 1;
     },
   ],
   [
@@ -328,20 +368,18 @@ const FOLDS = new Map<string, Fold>([
   ],
   [
     "gate.opened",
-    (t, _event, payload) => {
-      const gateId = text(payload["gateId"]);
+    (t, event, payload) => {
       const mode = text(payload["mode"]);
-      if (gateId !== undefined && mode !== undefined)
-        t.gateModes[gateId] = mode;
+      if (mode === undefined) return;
+      const gateId = text(payload["gateId"]);
+      if (gateId !== undefined) t.gateModes[gateId] = mode;
+      const gate = text(payload["gate"]);
+      if (event.stage !== undefined && gate !== undefined)
+        t.namedGateModes[`${event.stage}/${gate}`] = mode;
     },
   ],
   ["gate.answered", (t, _event, payload) => foldGateAnswer(t, payload)],
-  [
-    "edge.chosen",
-    (t, _event, payload) => {
-      if (payload["kickback"] === true) t.kickbacks += 1;
-    },
-  ],
+  ["edge.chosen", (t, _event, payload) => foldKickback(t, payload)],
   [
     "check.ran",
     (t, _event, payload) => {
