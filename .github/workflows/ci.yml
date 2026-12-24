@@ -58,17 +58,18 @@ jobs:
           retention-days: 14
 
   # The control room in a real browser. Not a required check and not run on a pull request or
-  # in the merge queue: the suite takes over twenty minutes and a test that raced once dropped
-  # every change queued behind it (docs/quality.md, "The browser suite runs after the merge").
-  # It runs on every push to main, every two hours and on request, and a red run on main opens
-  # one issue, or adds to the open one.
+  # in the merge queue: a test that raced once dropped every change queued behind it
+  # (docs/quality.md, "The browser suite runs after the merge"). It runs on every push to main,
+  # every two hours and on request, its files spread over four runners; each runner runs its
+  # files one at a time, as one runner did. `test-browser` below gathers the four.
   browser-tests:
     if: github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     runs-on: ubuntu-latest
     timeout-minutes: 29
-    permissions:
-      contents: read
-      issues: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -96,10 +97,51 @@ jobs:
       # Root prepare already built dist/ui/app and dist/app/page on this checkout.
       # The reporters are the two a run on CI has by default, and the JSON report.
       - name: Browser tests
-        run: npx vitest run --config vitest.browser.config.ts --reporter=default --reporter=github-actions --reporter=json --outputFile.json=vitest-report.json
+        run: npx vitest run --config vitest.browser.config.ts --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=github-actions --reporter=json --outputFile.json=vitest-report.json
         timeout-minutes: 28
         env:
           OFS_UI_BROWSER: chromium
+      # For `test-browser`, which holds the four against the pins as one suite.
+      - name: Keep the shard's report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vitest-report-browser-${{ matrix.shard }}
+          path: vitest-report.json
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 14
+
+  # The browser suite as one: the time of its files against the pins, the report of the whole
+  # run, and one issue when it is red on main, however many of its runners failed.
+  test-browser:
+    needs: browser-tests
+    if: always() && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            ui/package-lock.json
+            app/package-lock.json
+      # The time check reads the pins with the root's packages; nothing is built for it.
+      - run: npm ci --ignore-scripts
+      - name: Fetch the reports of the shards
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'vitest-report-browser-*' --dir shard-reports
+      - name: The reports as one
+        if: always()
+        run: node quality/time.ts merge vitest-report.json shard-reports/*/vitest-report.json
       - name: Test time against its pins
         if: always()
         run: node quality/time.ts check browser vitest-report.json
@@ -114,6 +156,12 @@ jobs:
           if-no-files-found: ignore
           overwrite: true
           retention-days: 14
+      # A shard that failed, or that the forge ended at its ceiling, fails this job too.
+      - name: Require every shard
+        if: always()
+        env:
+          BROWSER_RESULT: ${{ needs.browser-tests.result }}
+        run: test "$BROWSER_RESULT" = success
       - name: Say so in an issue when the suite is red on main
         if: failure() && github.ref == 'refs/heads/main'
         env:
@@ -128,7 +176,6 @@ jobs:
           else
             gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "$line"
           fi
-
   # The deterministic gate on Windows, each part as its own step so that one failure does not
   # hide the next. No browser tests. The tests run with the runner's TEMP, an 8.3 short name
   # (RUNNER~1): paths the runtime compares must come out in the long form git prints.

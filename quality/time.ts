@@ -4,6 +4,7 @@
  *   node quality/time.ts report <report.json>              what the files took; fails nothing on time
  *   node quality/time.ts check <suite> <report.json>       fails when a file or the suite is over its pin
  *   node quality/time.ts lower <suite> <report.json>...    lowers the suite's pins; never raises
+ *   node quality/time.ts merge <out.json> <report.json>... the reports of a run's shards as one
  *
  * A report is what Vitest's JSON reporter writes. The suites are gate-linux, gate-windows and
  * browser; their pins are measurements of CI's runners, so only CI checks them.
@@ -17,6 +18,7 @@ import {
   LOWER_NEEDS,
   lowerPin,
   measure,
+  mergeReports,
   overBudget,
   parsePins,
   parseReport,
@@ -32,7 +34,7 @@ import {
 
 const PIN_FILE = join("quality", "pins", "time.json");
 const USAGE =
-  "usage: node quality/time.ts report <report.json> | check <suite> <report.json> | lower <suite> <report.json>...";
+  "usage: node quality/time.ts report <report.json> | check <suite> <report.json> | lower <suite> <report.json>... | merge <out.json> <report.json>...";
 
 function readReport(path: string): Report {
   let text: string;
@@ -185,12 +187,32 @@ function lower(name: string | undefined, paths: readonly string[]): number {
   return 0;
 }
 
+/** Writes the reports of a run's shards as one. A shard that wrote none is left out, and named. */
+function merge(out: string | undefined, paths: readonly string[]): number {
+  if (out === undefined) throw new Error(USAGE);
+  const texts: string[] = [];
+  for (const path of paths) {
+    try {
+      texts.push(readFileSync(path, "utf8"));
+    } catch {
+      console.error(`no report at ${path}`);
+    }
+  }
+  if (texts.length === 0) {
+    throw new Error("no report to merge: the shards wrote none");
+  }
+  writeFileSync(out, `${mergeReports(texts)}\n`);
+  console.log(`${out}: the reports of ${texts.length} shards`);
+  return 0;
+}
+
 function main(args: readonly string[]): number {
   const [command, first, ...rest] = args;
   try {
     if (command === "report") return report(first);
     if (command === "check") return check(first, rest[0]);
     if (command === "lower") return lower(first, rest);
+    if (command === "merge") return merge(first, rest);
     console.error(USAGE);
     return 2;
   } catch (error) {
