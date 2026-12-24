@@ -2008,6 +2008,60 @@ that is the first push, and the new holder's is then the one refused.
 - `SimulatedCrash` (thrown by the fake agent or a test's `onStep` hook) makes
   `run` exit as a killed process would: nothing is written and the lease is
   kept.
+- A git lock file the runtime cannot tell to be dead fails the task instead
+  (the next section).
+
+### Git locks
+
+A `git` that is killed leaves its lock file behind (`index.lock`, `HEAD.lock`, a
+branch's `.lock`, `config.lock`, `packed-refs.lock`), and every later command
+that needs the lock fails. When a git command the runtime runs for a task meets
+one, the runtime looks at the file four times a second until it is gone or can
+be told to be dead; a dead one is removed, and the command is run again
+(`src/registry/git-locks.ts`, D-dead-lock-1, D-dead-lock-2):
+
+| The lock | It is dead when all of these hold |
+| --- | --- |
+| `index.lock` of the task's own worktree | It belongs to this user and has not changed for 3 seconds; no process has it open; no `git` runs in that worktree or its git directory |
+| Every other lock: `HEAD.lock`, and what is in the checkout that tasks and people share | It belongs to this user and has not changed for 30 seconds; no process has it open; no `git` runs in any worktree of the repository, nor in a folder that is in no known repository |
+
+A `git` whose folder the system does not show counts in both rows. Git's own
+daemons (`fsmonitor--daemon`, `credential-cache--daemon`) do not count: they take
+none of these locks. The processes are read from `/proc` on Linux and with `ps`
+and `lsof` on macOS. Other systems, Windows among them, do not show them, so
+there the runtime removes no lock file; only git's mark `initializing` (below) goes
+there too, on a worktree that has its index.
+
+- **The log.** Each removal is a `workspace.lock_removed` event with the file and
+  the reason, in a transaction of its own right before the file is removed. A
+  runner killed between the two leaves the file, and the next one writes a second
+  event. A runner that lost the task's lease removes nothing.
+- **A lock that stays.** After 120 seconds the step ends and the task fails, with
+  a reason that names the file, how long ago it changed, why it was not removed
+  and what to do. The work stays in the worktree, and `ofs retry` goes on from the
+  same step. Locks that keep coming back end the step in the same way, with the
+  last one named. A cancel or `ofs stop --now` ends the wait at once.
+- **Where.** The commit after a stage, which starts again from its look at the
+  worktree, so what somebody else committed meanwhile is not committed twice; the
+  guard of a turn that may not change files; the move of the branch to the
+  sync's merge; adding the worktree, which waits between two of its turns in the
+  repository and holds up no other task. The sync's fetch and merge write no ref
+  and no index.
+- **When a task goes on.** The dead `index.lock` and `HEAD.lock` of its worktree
+  are removed before its agent works, with one look and no wait. A worktree whose
+  `git worktree add` was killed half way is finished first: git marks it as
+  `initializing` until it is done and writes its index last, so without an index
+  its files are written again. Otherwise the missing files would be committed as
+  deleted. When the command was killed before it wrote any file, the worktree's
+  folder is empty or holds only `.git`, and the worktree is made again
+  (`src/registry/half-worktree.ts`, D-dead-lock-5). Writing the files, and making
+  again a worktree git has on record, first wait until no `git` runs that counts
+  for a shared lock, for 120 seconds at most; then the task fails with what to
+  delete. A folder with other files in it
+  that is no worktree is never touched.
+
+What the runtime runs for no task removes no lock: `ofs clean` reports git's
+message, and the fetch of target branches is tried again at its interval.
 
 ## Options for measurement
 
@@ -2137,7 +2191,8 @@ Within a process, the `git worktree` commands of `prepare`, `ofs clean` and a pr
 clean checkout run one at a time in a repository. When git reports a worktree another
 process is still writing, or a lock another process holds, the command is tried again
 for about a second and then fails with git's message; any other error is reported at
-once (D-worktree-race-1, D-worktree-race-2). A preparation that failed after git made
+once (D-worktree-race-1, D-worktree-race-2). In `prepare`, a lock that is still there then
+is waited for, or removed when it is dead ([Git locks](#git-locks)). A preparation that failed after git made
 the task's branch is continued on that branch by the next one.
 
 ## Fake agent

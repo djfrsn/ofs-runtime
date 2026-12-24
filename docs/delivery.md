@@ -860,8 +860,9 @@ Off unless a factory asks for it, and only beside `rework` (`x-ofs/deliver-sync`
    track), the task's branch by `git update-ref` only while it is still at the merge's parent,
    and HEAD is then attached to it again; a branch someone switched to meanwhile is left where it
    was. Files in the way send the work through `rework` with their paths, listed as untrusted
-   text; any other failure (a locked index, a branch that moved) rejects the attempt with git's
-   exit code, and the next attempt moves it again. A run cancelled while the files move checks the
+   text; any other failure (a branch that moved) rejects the attempt with git's
+   exit code, and the next attempt moves it again. A git lock in the way is waited for, or removed
+   when it is dead ([execution.md](execution.md#git-locks)). A run cancelled while the files move checks the
    branch out again. A move a stop interrupted is taken up where it stopped: with HEAD detached at
    the merge, the branch is moved if it is still at the merge's parent and HEAD attached to it.
    The event names a merge *made*; the branch holds it only once the move succeeded, and a move
