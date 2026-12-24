@@ -55,6 +55,7 @@ async function open(state: string) {
 const said = (element: HTMLElement) =>
   (element.textContent ?? "").replaceAll("\u00A0", " ");
 const main = () => said(screen.getByRole("main"));
+const opener = () => screen.getByRole("button", { name: "Each guarantee" });
 
 test.each([
   ["guarantees-kept", "6 guarantees keptChecked after implement · 31m ago"],
@@ -116,7 +117,6 @@ test("a later run that broke one opens by itself, unless the reader closed it", 
   const { findings } = Answer.parse(taskOf("guarantees-broken")).task;
   const broke = { ...kept, task: { ...kept.task, findings } };
   const answers = new Map([[taskPath(kept.task.id), broke]]);
-  const opener = () => screen.getByRole("button", { name: "Each guarantee" });
 
   const say = await open("guarantees-kept");
   expect(opener().getAttribute("aria-expanded")).toBe("false");
