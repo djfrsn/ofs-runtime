@@ -87,6 +87,7 @@ export const DEPTH: TaskVisitResponse = {
       toolKind: "execute",
       command: "npm install @example/push-notifications",
       decision: "denied",
+      reason: "no new packages without a person",
       event: "e-denied1",
     },
     {

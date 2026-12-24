@@ -211,9 +211,13 @@ export const SAYS_WORK = {
     const what = [str(p["tool"]) ?? str(p["toolKind"]), str(p["command"])]
       .filter(Boolean)
       .join(": ");
-    return plain("lock", denied ? { strong: "Denied" } : "Allowed", " ", {
-      code: what === "" ? "a request" : what,
-    });
+    return plain(
+      "lock",
+      denied ? { strong: "Denied" } : "Allowed",
+      " ",
+      { code: what === "" ? "a request" : what },
+      ...quiet(denied ? str(p["reason"]) : undefined),
+    );
   },
   "output.accepted": (p) =>
     plain(

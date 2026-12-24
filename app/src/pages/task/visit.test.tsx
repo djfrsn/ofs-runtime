@@ -94,6 +94,14 @@ test("the words of the kinds a visit is made of", () => {
     }),
   ).toBe("Denied bash: npm install left-pad");
   expect(
+    said("permission.decided", {
+      tool: "bash",
+      command: "npm install left-pad",
+      decision: "denied",
+      reason: "no new packages",
+    }),
+  ).toBe("Denied bash: npm install left-pad · no new packages");
+  expect(
     said("check.ran", {
       name: "npm test",
       passed: false,
@@ -330,6 +338,12 @@ test("a visit opens on its checks and the reply of its last turn, its permission
   const shown = replies.map((button) => button.textContent);
   expect(shown.filter((text) => text?.startsWith("Hide"))).toHaveLength(1);
   expect(shown.at(-1)).toMatch(/^Hide reply/);
+  // A refused request says why.
+  fireEvent.click(
+    within(card).getByRole("button", { name: /^Permissions \d/ }),
+  );
+  await pass();
+  expect(card.textContent).toContain("no new packages without a person");
 });
 
 test("the address of an event opens its visit with its row marked", async () => {

@@ -467,7 +467,8 @@ count of its tests, which the forge does not give.
   ("View JSON"). Texts are loaded when asked for: a prompt and a reply are drawn as Markdown, the
   output of a command as text. The page opens on the checks
   and on the turns, with the reply of the last turn that ended; the permissions, with how many were
-  denied beside their name, and the commits are shut.
+  denied beside their name, and the commits are shut. A denied request says why, when its event
+  recorded it.
 - **An event of a kind the page does not know** is a plain row with its type and what it carries,
   as sent; it is never dropped.
 - **The address of one event**, `/<factory>/tasks/<task>/events/<event>`, opens the visit the event
@@ -475,7 +476,7 @@ count of its tests, which the forge does not give.
   event that is not there says so.
 
 Without a number or switched off, because the server does not give it: the lines a commit added and
-took away, a commit's subject, the session of a visit, why a request was denied, what a failed
+took away, a commit's subject, the session of a visit, what a failed
 check said in a sentence, and the chips by kind over all events of the task.
 
 Three places take what a plugin gives (`docs/design/contributions.md`, "What is built"),

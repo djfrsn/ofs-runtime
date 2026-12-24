@@ -17,6 +17,10 @@ const Named = Measure.extend({
   name: z.string(),
   /** Of a refused request: some of them as they were asked. */
   examples: z.array(z.string()).optional(),
+  /** Of a refused request: why, the most frequent reason first. Absent from an older server. */
+  reasons: z
+    .array(z.object({ reason: z.string(), count: z.number() }))
+    .optional(),
 });
 
 const Intervention = z.object({

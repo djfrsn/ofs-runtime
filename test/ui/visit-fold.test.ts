@@ -196,6 +196,13 @@ const visitEvents: VisitEvent[] = [
     tool: "Write",
     toolKind: "edit",
     decision: "denied",
+    reason: "outside the workspace",
+  }),
+  // A refusal from before the reason was recorded.
+  event(2, "permission.decided", "implement", {
+    tool: "WebFetch",
+    toolKind: "fetch",
+    decision: "denied",
   }),
   event(2, "permission.decided", "implement", { decision: "asked" }),
   {
@@ -285,7 +292,7 @@ describe("one visit in depth", () => {
         },
       ],
       allowed: 2,
-      denied: 1,
+      denied: 2,
       permissions: [
         {
           at: at(1),
@@ -299,6 +306,14 @@ describe("one visit in depth", () => {
           at: at(2),
           tool: "Write",
           toolKind: "edit",
+          decision: "denied",
+          reason: "outside the workspace",
+          event: "e-2",
+        },
+        {
+          at: at(2),
+          tool: "WebFetch",
+          toolKind: "fetch",
           decision: "denied",
           event: "e-2",
         },
@@ -341,14 +356,14 @@ describe("one visit in depth", () => {
       counts: {
         turns: 5,
         checks: 2,
-        permissions: 4,
+        permissions: 5,
         commits: 1,
         gates: 0,
         errors: 1,
         runtime: 1,
         other: 3,
       },
-      total: 17,
+      total: 18,
     });
   });
 

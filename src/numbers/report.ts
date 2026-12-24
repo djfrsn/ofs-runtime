@@ -68,6 +68,8 @@ export interface Intervention {
 interface DenialMeasure extends NamedMeasure {
   /** At most `DENIAL_EXAMPLES` requests as the log holds them, each cut at `DENIAL_EXAMPLE_CHARS`. */
   examples: string[];
+  /** Why they were refused, the most frequent reason first; empty when no event recorded one. */
+  reasons: { reason: string; count: number }[];
 }
 
 /** Numbers 4 to 9 over one set of tasks: the whole range, or one group of a split. */
@@ -189,12 +191,17 @@ function totalOf(
 
 /**
  * Refused requests by the class of the request, most first, each with up to `DENIAL_EXAMPLES`
- * examples of what was asked (the examples of the tasks in order, no repetition).
+ * examples of what was asked (the examples of the tasks in order, no repetition) and the reasons.
  */
 function denialsOf(tasks: readonly TaskNumbers[]): DenialMeasure[] {
   const groups = new Map<
     string,
-    { value: number; tasks: Set<string>; examples: string[] }
+    {
+      value: number;
+      tasks: Set<string>;
+      examples: string[];
+      reasons: Map<string, number>;
+    }
   >();
   for (const t of tasks) {
     for (const [name, group] of Object.entries(t.denials)) {
@@ -203,7 +210,10 @@ function denialsOf(tasks: readonly TaskNumbers[]): DenialMeasure[] {
         value: 0,
         tasks: new Set<string>(),
         examples: [],
+        reasons: new Map<string, number>(),
       };
+      for (const [reason, count] of Object.entries(group.reasons))
+        entry.reasons.set(reason, (entry.reasons.get(reason) ?? 0) + count);
       entry.value += group.count;
       entry.tasks.add(t.taskId);
       for (const example of group.examples) {
@@ -223,6 +233,9 @@ function denialsOf(tasks: readonly TaskNumbers[]): DenialMeasure[] {
         value: entry.value,
         tasks: [...entry.tasks].toSorted(),
         examples: entry.examples,
+        reasons: [...entry.reasons]
+          .map(([reason, count]) => ({ reason, count }))
+          .toSorted((a, b) => b.count - a.count),
       }),
     )
     .toSorted(

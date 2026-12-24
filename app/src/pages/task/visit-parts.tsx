@@ -190,6 +190,7 @@ function Permissions({ factory, depth }: Props) {
             key={one.event}
             what={whatOf(one)}
             at={clockText(one.at)}
+            note={one.reason}
           />
         ))}
       {allowed + denied === 0 && (

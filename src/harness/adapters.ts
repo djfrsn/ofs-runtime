@@ -10,6 +10,7 @@ import { delimiter, dirname, isAbsolute, join } from "node:path";
 import { z } from "zod";
 import type { Diagnostic, JsonObject } from "../model/types.js";
 import { DEFAULT_BILLING_KEYS, HARNESS_LIST_VARIABLE } from "./env.js";
+import type { SavedOutputLayout } from "./permissions-saved.js";
 
 interface McpTransportSupport {
   stdio: boolean;
@@ -69,6 +70,11 @@ export interface AdapterConfig {
   sessionMeta: JsonObject;
   /** Session mode (config option `mode`) to select after a session is opened, e.g. one in which the agent asks for permission. */
   mode?: string;
+  /**
+   * Where the agent saves output too long for the conversation, when the runtime knows it: its
+   * file tool may read there (`permissions-saved.ts`). Set by a preset, not by the machine config.
+   */
+  savedOutput?: SavedOutputLayout;
 }
 
 /** Tools whose use the Claude adapter is told to always ask about (`permissions.ask` rules). */
@@ -138,6 +144,7 @@ export function builtinAdapters(): Record<string, AdapterConfig> {
         },
       },
       mode: "default",
+      savedOutput: "claude-code",
     },
     codex: {
       command: "codex-acp",
@@ -387,6 +394,7 @@ function mergeAdapter(
   };
   const mode = over.mode ?? base.mode;
   if (mode !== undefined) merged.mode = mode;
+  if (base.savedOutput !== undefined) merged.savedOutput = base.savedOutput;
   if (over.stripEnv !== undefined) merged.stripEnvSet = true;
   return merged;
 }
