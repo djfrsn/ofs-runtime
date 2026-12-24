@@ -5,17 +5,18 @@ displayName: Self-healing
 # strategy's choice: MEND_STRATEGY in factory.yaml. `enabled: false` turns the watch off.
 enabled: true
 triggers:
-  # Every ten minutes, read in UTC. Only `ofs start` polls.
+  # Every minute: the wait until a red main is seen is part of the time it is red. A poll makes
+  # two or three calls to the forge. Only `ofs start` polls.
   - provider: schedule
     event: cron_fired
     schedule:
-      cron: "*/10 * * * *"
+      cron: "* * * * *"
 # Where the task of an item starts, instead of at the blueprint's start.
 stage: mend
 x-ofs:
   poll:
-    # Names the commit that made main red, going back past commits whose required checks have not
-    # ended (poll/main.mjs). Needs `gh` signed in on this machine; without it nothing is listed.
+    # Names the commit that made main red as soon as one required check has failed on it, going
+    # back past commits that nothing can be said of yet (poll/main.mjs). Needs `gh` signed in on this machine; without it nothing is listed.
     run: node poll/main.mjs
     timeoutSeconds: 60
     maxItems: 1

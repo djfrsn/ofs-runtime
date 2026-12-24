@@ -292,16 +292,37 @@ blueprint:
       x-ofs:
         # One durable step. A restart before the push repeats preparation and the gate.
         # Installing ui and app first prevents prepare from installing them a second time.
+        # The first command ends with 0 only for a revert of the stage `mend` whose files have
+        # been checked already, byte for byte (docs/delivery.md, "A tree is checked once"): the
+        # rest then does not run. For every other branch it ends with 1 and the check runs.
+        # It asks `mend.mjs` of the task's worktree, so it first compares every file of `factory/`
+        # there, untracked ones too, with main's at OFS_TASK_BASE, which comes from the runtime's
+        # log. With any difference the script is not run and the check is: a task cannot spare
+        # itself the check with a script of its own. The files are read and hashed here, not by
+        # `git diff`, which believes an index and a configuration that the task can write. The
+        # `ship` gate below has the same lines, because a shared script would be the task's too.
         checks:
           - name: check
             run: >-
-              npm ci --no-audit --no-fund --prefix ui &&
+              node -e "const b=process.env.OFS_TASK_BASE,fs=require('node:fs'),p=require('node:path'),s=require('node:child_process').spawnSync;
+              const id=f=>{const t=Buffer.from(fs.readFileSync(f,'latin1').replace(/\r/g,''),'latin1');
+              return require('node:crypto').createHash('sha1').update('blob '+t.length+'\0').update(t).digest('hex')};
+              const here=()=>fs.readdirSync('factory',{recursive:true,withFileTypes:true}).filter(f=>!f.isDirectory())
+              .map(f=>p.join(f.parentPath,f.name)).map(f=>id(f)+' '+f.split(p.sep).join('/')).sort().join();
+              const there=()=>s('git',['--no-replace-objects','ls-tree','-r',b,'--','factory'],{encoding:'utf8'}).stdout
+              .trim().split('\n').map(l=>l.split(/\s/).slice(2).join(' ')).sort().join();
+              let ok=false;try{ok=Boolean(b)&&here()===there()&&s(process.execPath,['factory/land/mend.mjs','proven','main'],{stdio:'inherit'}).status===0}catch{}
+              process.exit(ok?0:1)" ||
+              ofs exec --weight 15 -- "npm ci --no-audit --no-fund --prefix ui &&
               npm ci --no-audit --no-fund --prefix app &&
               npm ci --no-audit --no-fund &&
-              npm run check
-            timeoutSeconds: 2700
-            # As the checkpoint above: two whole checks side by side on a 30-core machine.
-            weight: 15
+              npm run check"
+            # 2700 for the check, and as much for its wait for units, which counts here because
+            # `ofs exec` waits inside this command.
+            timeoutSeconds: 5400
+            # The check takes its units itself, as in LAND_CHECK below: two whole checks side by
+            # side on a 30-core machine. So a revert that needs none does not wait for them.
+            weight: 0
         deliver:
           rework: implement
           # Before the check, main is merged into the task's branch, so the gate runs on what
@@ -356,9 +377,22 @@ blueprint:
             # a ref the task moved in its worktree cannot change the answer; without it the gate
             # opens. One `node` call, so this machine's shell — `cmd.exe` on Windows — runs the
             # same line, and nothing of it is expanded by either shell (decision 351).
+            # `mend.mjs unasked` ends with 0 for one change only: a revert that an earlier commit
+            # of main proves, while MEND_PROVEN_REVERT of the stage `mend` is `land`. The gate
+            # then stays closed. It is asked only while every file of `factory/` is main's own
+            # (see the check of `deliver`), so no task closes its own gate. Any other answer, no
+            # script included, leaves it to the files the task changed, as below.
             openIf:
               run: >-
-                node -e "const b=process.env.OFS_TASK_BASE;if(!b)process.exit(0);
+                node -e "const b=process.env.OFS_TASK_BASE,fs=require('node:fs'),p=require('node:path'),s=require('node:child_process').spawnSync;
+                const id=f=>{const t=Buffer.from(fs.readFileSync(f,'latin1').replace(/\r/g,''),'latin1');
+                return require('node:crypto').createHash('sha1').update('blob '+t.length+'\0').update(t).digest('hex')};
+                const here=()=>fs.readdirSync('factory',{recursive:true,withFileTypes:true}).filter(f=>!f.isDirectory())
+                .map(f=>p.join(f.parentPath,f.name)).map(f=>id(f)+' '+f.split(p.sep).join('/')).sort().join();
+                const there=()=>s('git',['--no-replace-objects','ls-tree','-r',b,'--','factory'],{encoding:'utf8'}).stdout
+                .trim().split('\n').map(l=>l.split(/\s/).slice(2).join(' ')).sort().join();
+                let ok=false;try{ok=Boolean(b)&&here()===there()&&s(process.execPath,['factory/land/mend.mjs','unasked','main'],{stdio:'ignore'}).status===0}catch{}
+                if(ok)process.exit(1);if(!b)process.exit(0);
                 const a=['diff','--quiet',b,'HEAD','--','.'];
                 for(const p of ['src/ui','src/numbers','test/ui','test/browser','test/numbers','ui/src','docs'])a.push(':(exclude)'+p);
                 const r=require('node:child_process').spawnSync('git',a,{stdio:'ignore'});
@@ -505,7 +539,9 @@ blueprint:
         this factory's strategy.
       outputs: >-
         { "result": "revert" | "fix" | "ask" | "flaky" | "green", "reason": "...",
-        "facts": { ... }, "start": "what an implementer does first, if anything" }.
+        "facts": { ... }, "start": "what an implementer does first, if anything",
+        "provenBy": "the commit whose checks prove the revert, if one does",
+        "times": { "failed", "rerun", "check", "decided", ..., "seconds": { ... } } }.
       x-ofs:
         run:
           shell: sh
@@ -531,9 +567,16 @@ blueprint:
             # The file beside mend.mjs that chooses between revert, fix and ask. Main is made
             # green first and the change is repaired later.
             MEND_STRATEGY: strategy.revert-first.mjs
+            # `land`: nobody is asked at the `ship` gate about a revert whose files are those of an
+            # earlier commit of main with every required check passed, when its commit was the only
+            # suspect and the rerun failed again. `ask`, or without this line: the gate opens for
+            # it as for every other mend. The gate's condition reads this line from the file too:
+            # keep it on one line, and once in the file.
+            MEND_PROVEN_REVERT: land
           exitCodes: { 0: success, 75: retry }
+          # Often, because every landing waits for it: a look is a few calls to the forge.
           retry:
-            intervalSeconds: 60
+            intervalSeconds: 20
             unchangedSeconds: 7200
             timeoutSeconds: 28800
       gates:
@@ -562,10 +605,11 @@ blueprint:
           when: A person answered 'stop'.
           x-ofs:
             when: { gate: mend, equals: stop }
-        # The revert is on the task's branch: it is delivered, passes the `ship` gate and lands
-        # as every change does. The landing needs the pull request the delivery opens.
+        # The revert is on the task's branch: it is delivered and lands as every change does,
+        # through the `ship` gate unless it is proven (MEND_PROVEN_REVERT above). The landing
+        # needs the pull request the delivery opens.
         - stage: deliver
-          when: The strategy answered 'revert' and the check passes with it.
+          when: The strategy answered 'revert' and its tree is proven or passes the check.
           x-ofs:
             when: { output: result, equals: revert }
         - stage: implement

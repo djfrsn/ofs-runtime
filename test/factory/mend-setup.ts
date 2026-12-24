@@ -58,6 +58,17 @@ const Facts = z.looseObject({
   }),
   landedAfter: z.array(Commit),
 });
+const Part = z.object({ started: z.string(), ended: z.string() });
+const Times = z.looseObject({
+  failed: z.string().optional(),
+  rerun: z
+    .object({ asked: z.string().optional(), ended: z.string().optional() })
+    .optional(),
+  check: Part.optional(),
+  bisection: Part.optional(),
+  decided: z.string(),
+  seconds: z.record(z.string(), z.number()),
+});
 const Outputs = z.looseObject({
   result: z.string().optional(),
   reason: z.string().default(""),
@@ -66,6 +77,9 @@ const Outputs = z.looseObject({
   commit: z.string().optional(),
   start: z.string().optional(),
   jobs: z.array(z.string()).optional(),
+  provenBy: z.string().optional(),
+  checked: z.string().optional(),
+  times: Times.optional(),
   facts: Facts.optional(),
 });
 
@@ -91,8 +105,13 @@ export interface Mending {
   land: (message: string, files: Record<string, string | null>) => string;
   /** The commit that breaks the check, on the origin's `main`. */
   breaks: () => string;
-  /** `breaks`, with a forge that ran the check again and says that the commit before is green. */
+  /**
+   * `breaks`, with a forge that ran the check again and says that the commit before is green: the
+   * revert has that commit's tree, so it is proven.
+   */
   broken: () => string;
+  /** `broken`, with another change on top: no commit has the tree of the revert. */
+  buried: () => { red: string; tip: string };
   /** What the runtime gives the stage's command. */
   given: (red: string, file: string) => NodeJS.ProcessEnv;
   run: (red: string, env?: NodeJS.ProcessEnv, mode?: string[]) => Ran;
@@ -158,6 +177,16 @@ if (fs.existsSync("broken.txt")) { console.log("greeting.test: broken"); process
       const red = breaks();
       gh.script([...redAgain(red), commitAt(green, [{}])]);
       return red;
+    },
+    buried: () => {
+      const red = breaks();
+      const tip = land("Add a file", { "other.txt": "o\n" });
+      gh.script([
+        ...redAgain(red),
+        commitAt(tip, [{ how: "FAILURE" }]),
+        commitAt(green, [{}]),
+      ]);
+      return { red, tip };
     },
     run: (red, env = {}, mode = []) => {
       const file = join(dir, "outputs.json");

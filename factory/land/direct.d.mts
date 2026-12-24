@@ -29,8 +29,19 @@ export function landingPaths(cwd?: string): {
   tree: string;
 };
 
+/** Says why the tree that would land needs no run of the command, or nothing. */
+type Vouch = (landing: {
+  tree: string;
+  command: string;
+  base: string;
+  tip: string;
+}) => string | undefined;
+
 /** One landing attempt: the outcome, or `{ waiting }` to run again later. */
-export function land(env: NodeJS.ProcessEnv): Promise<Record<string, string>>;
+export function land(
+  env: NodeJS.ProcessEnv,
+  vouch?: Vouch,
+): Promise<Record<string, string>>;
 
 /** Runs one attempt and writes its outcome to `OFS_OUTPUTS_FILE`. */
-export function main(env?: NodeJS.ProcessEnv): Promise<void>;
+export function main(env?: NodeJS.ProcessEnv, vouch?: Vouch): Promise<void>;

@@ -91,7 +91,7 @@ Playwright version and browser manifest; every run installs system dependencies 
 binaries.
 
 **It is a workflow of its own.** The forge runs a workflow run's failed jobs again only when the
-whole run has ended, and the watch on main waits for that. In one workflow with the gate, this
+whole run has ended, and the task that mends main waits for that. In one workflow with the gate, this
 suite, which is not required, kept a red required check waiting (D-main-red-9).
 
 **Four runners share the files.** On 2026-12-24 the suite no longer fitted its ceiling of 28

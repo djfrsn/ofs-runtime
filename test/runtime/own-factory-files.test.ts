@@ -4,16 +4,21 @@
  * tells an agent to build a range from a ref the task itself can move. A run of the factory is in
  * `own-factory.test.ts`.
  */
-import { readdirSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import { loadFactory } from "../../src/load/index.js";
+import { git } from "../helpers/delivery.js";
+import { copyRepo } from "../helpers/repo-template.js";
 import { writeRoles } from "../review/helpers.js";
 import { MIXED } from "../review/machines.js";
 import {
   FACTORY,
   ownFactorySettings,
   ownFactoryStages,
+  sparing,
 } from "./own-factory-yaml.js";
 import { cli, parseJson, present, useTemp } from "./helpers.js";
 
@@ -122,6 +127,18 @@ describe("factory/", () => {
     });
   });
 
+  it("polls main every minute, and lands a proven revert without asking", async () => {
+    const { loaded } = await loadFactory(FACTORY);
+    expect(loaded?.automations["self-healing"]?.data).toMatchObject({
+      triggers: [{ schedule: { cron: "* * * * *" } }],
+    });
+    // Beside the strategy, and nowhere else: `mend.mjs` keeps it for the gate's condition.
+    expect(ownFactoryStages()["mend"]?.["x-ofs"]?.run?.env).toMatchObject({
+      MEND_STRATEGY: "strategy.revert-first.mjs",
+      MEND_PROVEN_REVERT: "land",
+    });
+  });
+
   it("sends a broken landing to the implementer and asks a person only for a failed one", () => {
     const { land, deliver } = ownFactoryStages();
     expect(land?.["x-ofs"]).toMatchObject({
@@ -157,5 +174,56 @@ describe("factory/", () => {
     expect(prompts.length).toBeGreaterThan(0);
     for (const prompt of prompts)
       expect(prompt.text, prompt.name).not.toContain("merge-base");
+  });
+});
+
+/** The part of a command that compares `factory/` with main's. */
+const guard = (text: string) =>
+  /const b=process\.env\.OFS_TASK_BASE,.*?here\(\)===there\(\)/s.exec(
+    text,
+  )?.[0];
+
+describe("what this factory asks of a script in the task's worktree", () => {
+  // Both ask a script of the task's worktree, and only when `factory/` there is main's own.
+  it("compares factory/ with main's in the same words before the check and at the gate", () => {
+    const openIf = z
+      .looseObject({
+        gates: z.object({
+          ship: z.looseObject({
+            "x-ofs": z.looseObject({ openIf: z.object({ run: z.string() }) }),
+          }),
+        }),
+      })
+      .parse(ownFactoryStages()["ship"]).gates.ship["x-ofs"].openIf.run;
+    expect(guard(openIf)).toBeDefined();
+    expect(guard(sparing())).toBe(guard(openIf));
+  });
+
+  it("asks mend.mjs only while every file of factory/ is main's own, as it is on disk", () => {
+    const dir = copyRepo(join(temp("asks"), "repo"), {
+      "factory/land/mend.mjs": "process.exit(0);\n",
+    });
+    const base = git(dir, "rev-parse", "HEAD");
+    const spares = (OFS_TASK_BASE = base) =>
+      spawnSync(sparing(), {
+        cwd: dir,
+        shell: true,
+        env: { ...process.env, OFS_TASK_BASE },
+      }).status === 0;
+    expect(spares()).toBe(true);
+    expect(spares("")).toBe(false);
+
+    const more = join(dir, "factory", "new.mjs");
+    writeFileSync(more, "");
+    expect(spares()).toBe(false);
+    rmSync(more);
+    expect(spares()).toBe(true);
+
+    // An index that hides the change from `git diff`.
+    const script = "factory/land/mend.mjs";
+    git(dir, "update-index", "--assume-unchanged", script);
+    writeFileSync(join(dir, script), "process.exit(0); // mine\n");
+    expect(git(dir, "status", "--porcelain")).toBe("");
+    expect(spares()).toBe(false);
   });
 });

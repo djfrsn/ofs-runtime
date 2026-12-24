@@ -29,7 +29,9 @@ import {
   factoryCopy,
   landingGh,
   ownFactoryRules,
+  ownCriteriaFile,
   ownFactoryStages,
+  sparing,
 } from "./own-factory-yaml.js";
 import { cli, fakeDrivers, gateIdFrom, present, useTemp } from "./helpers.js";
 
@@ -51,6 +53,7 @@ const SCRIPTS = Object.fromEntries(
 );
 const SEED = {
   ...SCRIPTS,
+  "factory/factory.yaml": readFileSync(join(FACTORY, "factory.yaml"), "utf8"),
   // The file the scripted delivery names as the one that carries the change.
   "src/exec/keep.ts": "export const keep = 1;\n",
 };
@@ -72,27 +75,104 @@ const Yaml = z.looseObject({
   }),
 });
 
-/** The copy with a fake check, and the key the runtime's own CLI would give. */
-function mendingCopy(red: string, strategy: string): string {
+/**
+ * The copy with one fake check for the mending, the delivery and the landing, which writes a line
+ * to `checks` for each run, and the key the runtime's own CLI would give.
+ */
+function mendingCopy(
+  red: string,
+  strategy: string,
+  proven: string,
+  checks: string,
+): string {
   const root = factoryCopy(temp("factory"), join(temp("checks"), "log"));
+  const script = join(root, "fake-check.cjs");
+  writeFileSync(
+    script,
+    `const fs = require("node:fs");
+fs.appendFileSync(${JSON.stringify(checks)}, "ran\\n");
+const file = "broken.txt";
+process.exit(fs.existsSync(file) && fs.readFileSync(file, "utf8") === "x\\n" ? 1 : 0);`,
+  );
   const file = join(root, "factory.yaml");
   const doc = Yaml.parse(parse(readFileSync(file, "utf8")));
-  for (const name of ["mend", "mend_revert"]) {
+  const delivery = present(
+    doc.blueprint.stages["deliver"]?.["x-ofs"],
+    "the settings of deliver",
+  );
+  delivery["checks"] = [
+    { name: "check", run: `${sparing()} || node "${script}"` },
+  ];
+  for (const name of ["mend", "mend_revert", "land"]) {
     const env = present(
       doc.blueprint.stages[name]?.["x-ofs"]?.run?.env,
       `the environment of ${name}`,
     );
-    env["LAND_CHECK"] =
-      `node -e "process.exit(require('node:fs').existsSync('broken.txt')?1:0)"`;
+    env["LAND_CHECK"] = `node "${script}"`;
+    if (name === "land") continue;
     env["MEND_KEY"] = `${red}:test`;
     env["MEND_STRATEGY"] = strategy;
+    if (name === "mend") env["MEND_PROVEN_REVERT"] = proven;
   }
   writeFileSync(file, stringify(doc));
   return root;
 }
 
-/** Starts the runner once before and once after the poll is due, until every task stopped. */
-async function mended(strategy: string) {
+/** The pull request of the task as `gh pr view` reads it, for a landing that really lands. */
+const OPEN = [
+  {
+    match: ["pr", "view"],
+    stdout: JSON.stringify({
+      number: 42,
+      title: "Add greet()",
+      body: "",
+      state: "OPEN",
+      baseRefName: "main",
+      mergeCommit: null,
+    }),
+  },
+  { match: ["pr", "close"] },
+];
+
+/** The forge after the rerun failed; `lands`: the pull request is open when the task lands. */
+const forgeOf = (green: string, red: string, tip: string, lands: boolean) =>
+  landingGh([
+    mainIs([{ oid: red, checks: [{ how: "FAILURE" }] }]),
+    ...redAgain(red),
+    ...(tip === red ? [] : [commitAt(tip, [{ how: "FAILURE" }])]),
+    ...(lands ? OPEN : []),
+    commitAt(green, [{}]),
+    ...noPrThen(42, PR_URL),
+    createsPr(PR_URL),
+  ]);
+
+/**
+ * Somebody's landing breaks main, with another change on top when `buried`: the red commit and
+ * main's newest. The machine's checkout has not fetched them.
+ */
+function breakMain(remote: string, buried: boolean, file: string) {
+  const other = join(temp("other"), "work");
+  git(temp("clone"), "clone", "-q", remote, other);
+  const push = (path: string, text: string, message: string) => {
+    writeFileSync(join(other, path), text);
+    git(other, "add", ".");
+    git(other, "commit", "-q", "-m", message);
+    git(other, "push", "-q", "origin", "main");
+    return git(remote, "rev-parse", "main");
+  };
+  const red = push(file, "x\n", "Greet louder");
+  return { red, tip: buried ? push("other.txt", "o\n", "Add a file") : red };
+}
+
+/**
+ * Starts the runner once before and once after the poll is due, until every task stopped.
+ * `proven` is MEND_PROVEN_REVERT; `buried` puts another change on top of the red commit, which
+ * adds the file `breaks`.
+ */
+async function mended(
+  strategy: string,
+  { proven = "ask", buried = false, breaks = "broken.txt" } = {},
+) {
   const home = temp("home");
   const { remote, checkout } = makeDeliveryRepos(
     temp("remote"),
@@ -101,45 +181,40 @@ async function mended(strategy: string) {
     "ofs-runtime",
   );
   const green = git(remote, "rev-parse", "main");
-  // Somebody's landing breaks main; the machine's checkout has not fetched it.
-  const other = join(temp("other"), "work");
-  git(temp("clone"), "clone", "-q", remote, other);
-  writeFileSync(join(other, "broken.txt"), "x\n");
-  git(other, "add", ".");
-  git(other, "commit", "-q", "-m", "Greet louder");
-  git(other, "push", "-q", "origin", "main");
-  const red = git(remote, "rev-parse", "main");
+  const { red, tip } = breakMain(remote, buried, breaks);
+  // The landing writes the commit as whoever the checkout names.
+  git(checkout, "config", "user.name", "ofs-test");
+  git(checkout, "config", "user.email", "ofs-test@example.invalid");
 
-  const factory = mendingCopy(red, strategy);
+  const checks = join(temp("ran"), "checks.log");
+  writeFileSync(checks, "");
+  const factory = mendingCopy(red, strategy, proven, checks);
   mapRoles(home, ["reporter"]);
   const registered = await cli(
     ["register", factory, "--checkout", `gigabrain-os/ofs-runtime=${checkout}`],
     { home },
   );
   expect(registered.code, registered.out + registered.err).toBe(0);
-  const gh = setupGh(
-    temp("gh"),
-    home,
-    landingGh([
-      mainIs([{ oid: red, checks: [{ how: "FAILURE" }] }]),
-      ...redAgain(red),
-      commitAt(green, [{}]),
-      ...noPrThen(42, PR_URL),
-      createsPr(PR_URL),
-    ]),
-  );
+  const forge = forgeOf(green, red, tip, proven === "land");
+  const gh = setupGh(temp("gh"), home, forge);
   const drivers = fakeDrivers([
     // The implementer first does what the stage `mend` tells it to, as its prompt has it.
     {
       kind: "stage",
       stage: "implement",
       reply: (turn) => {
-        const [, tip] = present(
+        const [, onto] = present(
           /git merge --no-ff --no-commit ([0-9a-f]{40})/.exec(turn.prompt) ??
             undefined,
           "the merge in the implementer's prompt",
         );
-        git(turn.cwd, "merge", "--no-ff", "--no-commit", present(tip, "a tip"));
+        git(
+          turn.cwd,
+          "merge",
+          "--no-ff",
+          "--no-commit",
+          present(onto, "a tip"),
+        );
         return reply.done(
           { summary: "mended it" },
           { files: { "broken.txt": "mended\n" } },
@@ -171,7 +246,7 @@ async function mended(strategy: string) {
     runtime: { now: () => now, pollMs: 1 },
   };
   await cli(["start", "--drain"], opts);
-  now = Date.parse("2026-12-23T10:10:10Z");
+  now = Date.parse("2026-12-23T10:02:10Z");
   const polled = await cli(["start", "--drain"], opts);
   const said = polled.out + polled.err;
   const taskId = present(
@@ -191,7 +266,16 @@ async function mended(strategy: string) {
   };
   return {
     red,
+    green,
     remote,
+    checksRun: () => readFileSync(checks, "utf8").split("ran").length - 1,
+    outputs: (stage: string) =>
+      events().flatMap((e) =>
+        e.type === "output.accepted" && e.stage === stage
+          ? [JSON.stringify(e.payload.outputs)]
+          : [],
+      ),
+    completed: () => events().some((e) => e.type === "task.completed"),
     stages: () =>
       events().flatMap((e) =>
         e.type === "stage.started" ? [e.stage ?? ""] : [],
@@ -255,6 +339,83 @@ describe("factory/ when main is red", () => {
     expect(git(task.remote, "rev-parse", "main")).toBe(task.red);
     await task.answer("ship");
     expect(task.stages().at(-1)).toBe("land");
+  });
+
+  it("lands a proven revert without a check and without asking anyone", async () => {
+    const task = await mended("strategy.revert-first.mjs", { proven: "land" });
+    expect(task.stages(), task.why()).toEqual([
+      "mend",
+      "deliver",
+      "ship",
+      "land",
+    ]);
+    expect(task.gates()).toEqual([]);
+    expect(task.completed(), task.why()).toBe(true);
+    expect(task.checksRun()).toBe(0);
+    const tree = (at: string) => git(task.remote, "rev-parse", `${at}^{tree}`);
+    expect(git(task.remote, "rev-parse", "main^")).toBe(task.red);
+    expect(tree("main")).toBe(tree(task.green));
+    for (const stage of ["mend", "land"])
+      expect(task.outputs(stage).at(-1), stage).toContain(task.green);
+  });
+
+  it("checks a proven revert that changes factory/ at its delivery, and asks", async () => {
+    const task = await mended("strategy.revert-first.mjs", {
+      proven: "land",
+      breaks: "factory/land/new.mjs",
+    });
+    expect(task.stages(), task.why()).toEqual(["mend", "deliver", "ship"]);
+    expect(task.gates()).toEqual(["ship"]);
+    expect(task.checksRun()).toBe(1);
+  });
+
+  it("asks and checks as ever when a task makes mend.mjs always end with 0", async () => {
+    const home = temp("home");
+    const { checkout } = makeDeliveryRepos(
+      temp("remote"),
+      temp("checkout"),
+      SEED,
+      "ofs-runtime",
+    );
+    const checks = join(temp("ran"), "checks.log");
+    writeFileSync(checks, "");
+    const root = mendingCopy("0".repeat(40), "strategy.mjs", "land", checks);
+    mapRoles(home, ["reporter"]);
+    await cli(
+      ["register", root, "--checkout", `gigabrain-os/ofs-runtime=${checkout}`],
+      { home },
+    );
+    const gh = setupGh(temp("gh"), home, [
+      ...noPrThen(42, PR_URL),
+      createsPr(PR_URL),
+    ]);
+    const drivers = fakeDrivers(
+      ownFactoryRules(PR_URL, () => ({
+        "factory/land/mend.mjs": "process.exit(0);\n",
+      })),
+    );
+    const run = await cli(
+      ["run", "Mend it.", "--criteria", ownCriteriaFile(temp("criteria"))],
+      { home, cwd: checkout, driverFactory: drivers.factory, env: gh.env },
+    );
+    // The gate is open, and the delivery ran its whole check.
+    expect(gateIdFrom(run.out), run.out + run.err).toBeTruthy();
+    expect(readFileSync(checks, "utf8")).toBe("ran\n");
+  });
+
+  it("checks a revert nothing proves once, asks, and lands it on that check", async () => {
+    const task = await mended("strategy.revert-first.mjs", {
+      proven: "land",
+      buried: true,
+    });
+    expect(task.stages(), task.why()).toEqual(["mend", "deliver", "ship"]);
+    expect(task.gates()).toEqual(["ship"]);
+    await task.answer("ship");
+    expect(task.completed(), task.why()).toBe(true);
+    expect(task.checksRun()).toBe(1);
+    expect(git(task.remote, "log", "-1", "--format=%s", "main")).toBe(
+      "Add greet() (#42)",
+    );
   });
 
   it("sends a fix through the implementer, the review and the delivery", async () => {
