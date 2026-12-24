@@ -71,6 +71,8 @@ const TASK_SECTION: DrawnSection = {
     "Waiting at a gate",
     "Waiting at a gate: read only",
     "Waiting at a gate: as a delegate",
+    "Waiting at two gates",
+    "Waiting at a gate: a delegate is at it",
     "Waiting at a gate: an answer may change the criteria",
     "An answer the server has not taken yet",
     "An answer the server refuses",

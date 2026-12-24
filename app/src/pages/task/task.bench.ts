@@ -23,6 +23,14 @@ export const BENCH: PageBench = new Map([
     "waiting-delegate",
     { name: "Waiting at a gate: as a delegate", ...ACTING_STATES.delegate },
   ],
+  ["waiting-two", { name: "Waiting at two gates", ...ACTING_STATES.twoGates }],
+  [
+    "waiting-looked-at",
+    {
+      name: "Waiting at a gate: a delegate is at it",
+      ...ACTING_STATES.lookedAt,
+    },
+  ],
   [
     "waiting-criteria",
     {

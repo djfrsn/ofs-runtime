@@ -6,6 +6,7 @@
 import type { KeyboardEvent, ReactNode } from "react";
 import "./thread.css";
 import { RecordIcon } from "./record-icon.tsx";
+import { type Cover, ReplyCover } from "./reply-cover.tsx";
 import { StateMark } from "./state-mark.tsx";
 import { Act, ReplyHead } from "./thread.tsx";
 
@@ -23,6 +24,8 @@ export interface ReplyFormProps {
   readonly off: boolean;
   /** What sending does, in a line at the foot. */
   readonly hint?: string | undefined;
+  /** What is waited for elsewhere: it lies over the box, and nothing under it can be reached. */
+  readonly cover?: Cover | undefined;
   /** Under the box's controls: why nothing can be sent, or what the server refused. */
   readonly children?: ReactNode;
 }
@@ -43,56 +46,59 @@ export function ReplyForm(props: ReplyFormProps) {
   };
   return (
     <section className="ofs-composer ofs-reply" aria-label={`Reply to ${to}`}>
-      <ReplyHead to={to}>{props.context}</ReplyHead>
-      <textarea
-        className="ofs-reply-text"
-        aria-label={`Message to ${to}`}
-        placeholder={`Reply to ${to}…`}
-        rows={2}
-        value={text}
-        readOnly={off || sending}
-        aria-disabled={off || undefined}
-        onChange={(event) => props.onText(event.target.value)}
-        onKeyDown={onKeyDown}
-      />
-      <div className="ofs-reply-foot">
-        <Act live={false}>
+      <div inert={props.cover !== undefined}>
+        <ReplyHead to={to}>{props.context}</ReplyHead>
+        <textarea
+          className="ofs-reply-text"
+          aria-label={`Message to ${to}`}
+          placeholder={`Reply to ${to}…`}
+          rows={2}
+          value={text}
+          readOnly={off || sending}
+          aria-disabled={off || undefined}
+          onChange={(event) => props.onText(event.target.value)}
+          onKeyDown={onKeyDown}
+        />
+        <div className="ofs-reply-foot">
+          <Act live={false}>
+            <button
+              type="button"
+              className="ofs-reply-tool"
+              aria-label="When you send while the agent is working"
+            >
+              <RecordIcon name="clock" />
+            </button>
+          </Act>
+          <Act live={false}>
+            <button
+              type="button"
+              className="ofs-reply-tool"
+              aria-label="Add a file"
+            >
+              <RecordIcon name="add" />
+            </button>
+          </Act>
+          <span className="ofs-reply-hint">{props.hint}</span>
           <button
             type="button"
-            className="ofs-reply-tool"
-            aria-label="When you send while the agent is working"
+            className="ofs-reply-send"
+            aria-label={sending ? "Sending the message" : "Send the message"}
+            aria-busy={sending || undefined}
+            aria-disabled={ready ? undefined : true}
+            onClick={ready ? onSend : undefined}
           >
-            <RecordIcon name="clock" />
+            {sending ? (
+              <StateMark state="run" live />
+            ) : (
+              <RecordIcon name="send" />
+            )}
           </button>
-        </Act>
-        <Act live={false}>
-          <button
-            type="button"
-            className="ofs-reply-tool"
-            aria-label="Add a file"
-          >
-            <RecordIcon name="add" />
-          </button>
-        </Act>
-        <span className="ofs-reply-hint">{props.hint}</span>
-        <button
-          type="button"
-          className="ofs-reply-send"
-          aria-label={sending ? "Sending the message" : "Send the message"}
-          aria-busy={sending || undefined}
-          aria-disabled={ready ? undefined : true}
-          onClick={ready ? onSend : undefined}
-        >
-          {sending ? (
-            <StateMark state="run" live />
-          ) : (
-            <RecordIcon name="send" />
-          )}
-        </button>
+        </div>
+        {props.children !== undefined && (
+          <div className="ofs-reply-under">{props.children}</div>
+        )}
       </div>
-      {props.children !== undefined && (
-        <div className="ofs-reply-under">{props.children}</div>
-      )}
+      <ReplyCover cover={props.cover} />
     </section>
   );
 }
