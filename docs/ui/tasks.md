@@ -42,6 +42,10 @@ tab, a filter or a letter typed asks for nothing. From top to bottom it has:
 - **The resolved mark**: a failed or cancelled task whose work the runner found in its target branch
   keeps its mark and its tab, and says **Resolved** in green, with the commit where its stage would
   stand.
+- **Looks finished**: a failed or cancelled task whose work [seems to have
+  landed](task.md#a-task-that-looks-finished) keeps its mark and its tab, and says **Looks finished** in
+  green, with the commit where its stage would stand, until a person answers. After a yes it is
+  **Resolved**, as one whose work the runner found.
 - **How often people stepped in**: a small hand with the number, on every task somebody stepped into. A
   note is not counted.
 - **Who finished it**, under the bar of the tab **Complete**: **All**, **By the factory**, **Finished

@@ -3,6 +3,7 @@ import type {
   TaskRowView,
   TasksResponse,
 } from "../../../../src/ui/server/api-types.ts";
+import { madeUpMatches } from "../../data/made-up-matches.ts";
 import { madeUpCost, madeUpId, minutesAgo } from "../../data/made-up.ts";
 import { LONG, UNBROKEN } from "../../kit/samples.ts";
 import { tasksPath } from "./reads.ts";
@@ -172,6 +173,17 @@ const answers = (answer: TasksResponse) =>
   new Map([[tasksPath(FACTORY.id), answer]]);
 
 export const ONE_OF_EACH = answers(answerOf(EACH));
+/** The failed one and the cancelled one each have a commit that seems to hold their work. */
+export const LOOK_FINISHED = answers(
+  answerOf(
+    EACH.map((one) => {
+      const [found] = madeUpMatches(1);
+      return found !== undefined && ["t-failed", "t-cancelled"].includes(one.id)
+        ? { ...one, looksFinished: found.match }
+        : one;
+    }),
+  ),
+);
 
 /** Tasks that ended in each way a task can be finished or found. */
 export const FINISHED = answers(

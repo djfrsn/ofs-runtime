@@ -1,8 +1,9 @@
 /**
  * A person's commands for a task, given from the page: `POST /api/act/task/<cancel | retry |
- * resolve | accept | say>` does what `ofs cancel`, `ofs retry`, `ofs resolve`, `ofs accept` and
- * `ofs say` do, each through the function its command calls, so the log holds one kind of each. The event says where
- * it came from: channel `control-room`, no interactive terminal.
+ * resolve | confirm | refuse | accept | say>` does what `ofs cancel`, `ofs retry`, `ofs resolve`
+ * (with `--confirm` and `--refuse` for the two answers to a near match), `ofs accept` and `ofs say`
+ * do, each through the function its command calls, so the log holds one kind of each. The event
+ * says where it came from: channel `control-room`, no interactive terminal.
  *
  * Nothing here continues the task: a runner takes it on, and without one it waits for `ofs start`.
  * One thing does run here. Cancelling a task that no live runner holds runs the factory's
@@ -22,7 +23,7 @@ import {
   sendMessage,
 } from "../../../runtime/human.js";
 import { LookupError } from "../../../runtime/records.js";
-import { resolveTask } from "../../../runtime/resolve.js";
+import { answerNearMatch, resolveTask } from "../../../runtime/resolve.js";
 import {
   FactoryNotRunnableError,
   openRuntime,
@@ -32,6 +33,8 @@ import { ActRefused, pathless, shell } from "./refused.js";
 
 /** The command that does the same from a terminal; a delegate's names it (`--as`). */
 function commandOf(act: TaskAct, acts: Acts): string {
+  if (act.act === "confirm" || act.act === "refuse")
+    return shell(["ofs", "resolve", act.task, `--${act.act}`, act.commit]);
   const words = ["ofs", act.act, act.task];
   if (act.act === "cancel" && act.reason !== undefined)
     words.push("--reason", act.reason);
@@ -78,6 +81,15 @@ async function asPerson(
         note: act.note,
         ...(act.commit !== undefined && { commit: act.commit }),
       });
+    case "confirm":
+    case "refuse": {
+      const isWork = act.act === "confirm";
+      return answerNearMatch(runtime, act.task, {
+        ...who,
+        isWork,
+        commit: act.commit,
+      });
+    }
     case "accept":
       return (await acceptFactoryChange(runtime, act.task, who)).task;
     case "say": {
@@ -88,9 +100,16 @@ async function asPerson(
   }
 }
 
+/** What a command does to a task, where its own name does not say it. */
+const WORDS: ReadonlyMap<TaskAct["act"], string> = new Map([
+  ["say", "write to"],
+  ["confirm", "resolve"],
+  ["refuse", "resolve"],
+]);
+
 /** Why a delegate may not give a command that the page gives for a person alone. */
 const personOnly = (act: TaskAct["act"], name: string) =>
-  `only a person may ${act === "say" ? "write to" : act} a task from the page, and this control room acts as the delegate ${JSON.stringify(name)}: run the command in your own terminal, or with --as where \`delegates.<name>.commands\` in config.yaml gives it to the delegate`;
+  `only a person may ${WORDS.get(act) ?? act} a task from the page, and this control room acts as the delegate ${JSON.stringify(name)}: run the command in your own terminal, or with --as where \`delegates.<name>.commands\` in config.yaml gives it to the delegate`;
 
 /** The refusal the page is told, in the runtime's own sentence; anything else names no cause. */
 function refusalOf(error: unknown, command: string, home: string): ActRefused {

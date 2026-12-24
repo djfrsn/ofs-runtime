@@ -4,6 +4,7 @@
  */
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
+import { LooksFinishedList } from "../../data/near-match.ts";
 import {
   type Ask,
   type OverviewAnswer,
@@ -105,6 +106,8 @@ const Dashboard = z.object({
       }),
     )
     .optional(),
+  /** Failed and cancelled tasks whose work seems to have landed: a person says whether it did. */
+  looksFinished: LooksFinishedList,
   factories: z.array(Card),
   problems: z.array(Factory.extend({ message: z.string() })),
 });

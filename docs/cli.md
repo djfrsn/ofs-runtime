@@ -211,7 +211,7 @@ signal above finds a task's work, the same look asks which of the target's new c
 of it. It records the best one on the task and **resolves nothing**: a person says whether it is the
 task's work.
 
-The rule (decisions D-near-match-1 to D-near-match-6):
+The rule (decisions D-near-match-1 to D-near-match-6, and D-looks-finished-1 to -6 for the control room):
 
 - Of the lines the task added or removed, it counts how many the commit adds or removes too, **in the
   same file**. A line has to be the same to the last character, and one that is there twice needs two.
@@ -262,9 +262,11 @@ waits: the runner may have found a better one meanwhile. Who may answer is who m
 resolution end the one that waits. If the task fails again, a commit nobody said no to may be offered
 once more. The task counts as failed in every number, whatever the answer.
 
-The control room's API carries it in the task's detail and in the list of what waits on a person
-([`ui/inbox.md`](ui/inbox.md)). The task page lists the event among the others; no page
-offers the two answers yet.
+The control room asks the same question. The page of the task says **This failed task looks
+finished**, with the two lists of what differs and the two answers, which do what `--confirm` and
+`--refuse` do and name the commit that was on the page
+([`ui/task.md`](ui/task.md#a-task-that-looks-finished)); the Dashboard's Inbox has it among what
+waits on you ([`ui/dashboard.md`](ui/dashboard.md)).
 
 ### `ofs register <path> [--checkout owner/name=<dir> ...] [--branch <name> | --worktree] [--json]`
 

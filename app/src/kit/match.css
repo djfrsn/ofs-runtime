@@ -1,0 +1,485 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/match.css";
+
+/* The question: its mark, the words with the answers, and under them what they rest on. */
+.ofs-match {
+  display: grid;
+  box-sizing: border-box;
+  /* The row of a record it stands in is a little closer to it than to a notice. */
+  flex: 1 1 100%;
+  margin: 0 0 calc(-1 * var(--ofs-space-1));
+  grid-template-columns: auto minmax(0, 1fr);
+  padding: var(--ofs-pad-match);
+  border: var(--ofs-border-width) solid var(--ofs-line-group);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+  box-shadow: var(--ofs-shadow-float);
+  color: var(--ofs-ink-500);
+  gap: var(--ofs-size-match-under) var(--ofs-space-3);
+}
+
+.ofs-match-tile {
+  display: flex;
+  width: var(--ofs-size-tile-small);
+  height: var(--ofs-size-tile-small);
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-status-ok-bg);
+  color: var(--ofs-status-ok-ink);
+}
+
+.ofs-match-tile > .kit-icon {
+  width: var(--ofs-size-match-tile-icon);
+  height: var(--ofs-size-match-tile-icon);
+  stroke-width: var(--ofs-size-icon-line-drawn);
+}
+
+.ofs-match-head {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--ofs-space-3);
+}
+
+.ofs-match-words {
+  min-width: 0;
+  flex: 1 1 var(--ofs-size-pane-medium);
+}
+
+.ofs-match-words > p {
+  margin: var(--ofs-size-under-gap) 0 0;
+  font: var(--ofs-text-lead);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-match-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ofs-size-head-gap);
+}
+
+.ofs-match-line > h2 {
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-group-title);
+  overflow-wrap: anywhere;
+}
+
+/* Beside the title the word of the list it stands in is quiet, and as low as the title's line. */
+.ofs-match-line > .kit-pill {
+  min-height: 0;
+  padding: var(--ofs-pad-match-pill);
+  font: var(--ofs-text-pill-small);
+}
+
+.ofs-match-steps {
+  display: inline-flex;
+  align-items: center;
+  font: var(--ofs-text-note);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-size-under-gap);
+}
+
+.ofs-match-steps > span {
+  margin: 0 var(--ofs-space-1) 0 0;
+}
+
+.ofs-match-steps > .kit-button {
+  width: var(--ofs-size-hit);
+}
+
+.ofs-match-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ofs-space-2);
+}
+
+.ofs-match-acts .kit-button {
+  padding: 0 var(--ofs-pad-button-medium);
+  font: var(--ofs-text-lead);
+  font-weight: var(--ofs-text-label-weight);
+}
+
+.ofs-match-body {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--ofs-space-4);
+  grid-column: 2;
+}
+
+/* What it is compared with. */
+.ofs-match-with {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  padding: var(--ofs-pad-match-with);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-lg);
+  background: var(--ofs-surface-node);
+  gap: var(--ofs-space-3);
+}
+
+.ofs-match-with-tile {
+  display: flex;
+  box-sizing: border-box;
+  width: var(--ofs-size-match-with-tile);
+  height: var(--ofs-size-match-with-tile);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-match-with-tile);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-700);
+}
+
+.ofs-match-with-tile > .kit-icon,
+.ofs-match-with .kit-button > .kit-icon,
+.ofs-match-acts .kit-button > .kit-icon {
+  width: var(--ofs-size-banner-icon);
+  height: var(--ofs-size-banner-icon);
+  stroke-width: var(--ofs-size-icon-line-drawn);
+}
+
+.ofs-match-with .kit-button {
+  min-height: var(--ofs-size-icon-button);
+  padding: 0 var(--ofs-pad-button-medium);
+  font: var(--ofs-text-label);
+}
+
+.ofs-match-with-words {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 var(--ofs-size-pane-small);
+  flex-direction: column;
+  font: var(--ofs-text-note);
+  gap: var(--ofs-size-under-gap);
+  line-height: var(--ofs-line-single);
+  overflow-wrap: anywhere;
+}
+
+.ofs-match-with-words > :first-child {
+  font: var(--ofs-text-micro);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-match-with-words > :first-child > code {
+  color: var(--ofs-ink-700);
+  font-family: var(--ofs-font-mono);
+}
+
+.ofs-match-with-words > b {
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-body);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-match-with-words > b > code {
+  margin: 0 var(--ofs-space-1) 0 0;
+  font: var(--ofs-text-mono-id);
+  font-weight: var(--ofs-text-card-title-weight);
+  line-height: var(--ofs-line-single);
+}
+
+/* How much of it is there. */
+.ofs-match-share {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  padding: var(--ofs-pad-match-share);
+  gap: var(--ofs-space-2) var(--ofs-space-3);
+}
+
+.ofs-match-share > h3 {
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-card-title);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-match-share > span {
+  font: var(--ofs-text-secondary);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-match-share > .ofs-share-bar {
+  grid-column: 1 / -1;
+}
+
+.ofs-match-foot {
+  display: flex;
+  flex-wrap: wrap;
+  color: var(--ofs-ink-400);
+  font: var(--ofs-text-note);
+  gap: var(--ofs-size-match-foot-gap) var(--ofs-size-wide-gap);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-match-foot b {
+  color: var(--ofs-ink-700);
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.ofs-match-foot code {
+  color: var(--ofs-ink-700);
+  font-family: var(--ofs-font-mono);
+  font-size: var(--ofs-text-micro-size);
+}
+
+/* Alone on a narrow page. */
+.ofs-match-alone {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  color: var(--ofs-ink-700);
+}
+
+.ofs-match-alone > h1 {
+  margin: var(--ofs-space-2) 0 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-page-title);
+  letter-spacing: var(--ofs-text-page-title-tracking);
+  overflow-wrap: anywhere;
+}
+
+.ofs-match-alone > p {
+  margin: var(--ofs-space-2) 0 var(--ofs-space-4);
+  font: var(--ofs-text-match-alone);
+}
+
+.ofs-match-alone-parts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ofs-space-3);
+}
+
+/* What it is compared with and how much is alike are one card there, without its mark. */
+.ofs-match-alone-card {
+  display: flex;
+  flex-direction: column;
+  padding: var(--ofs-pad-case);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-2xl);
+  background: var(--ofs-surface-card);
+  gap: var(--ofs-space-3);
+}
+
+.ofs-match-alone-card > .ofs-match-with {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.ofs-match-alone-card .ofs-match-with-tile {
+  display: none;
+}
+
+.ofs-match-alone-card .ofs-match-with-words > b {
+  font: var(--ofs-text-match-alone);
+}
+
+/* The figures stand under the bar. */
+.ofs-match-alone-card > .ofs-match-share {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ofs-match-alone-card > .ofs-match-share > span:not(.ofs-share-bar) {
+  order: 1;
+}
+
+.ofs-match-alone > .ofs-match-foot {
+  padding: var(--ofs-space-4) 0;
+}
+
+.ofs-match-past {
+  display: flex;
+  min-height: var(--ofs-size-match-past);
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--ofs-space-4);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  margin: 0 0 var(--ofs-space-4);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-match-alone);
+  text-align: start;
+}
+
+.ofs-match-past:is(:hover, [data-force="hover"] *) {
+  background: var(--ofs-surface-hover);
+}
+
+/*
+ * The answers stay at the foot of the window, over the whole width of the page: its padding is
+ * taken back.
+ */
+.ofs-match-bar {
+  position: sticky;
+  z-index: 1;
+  bottom: calc(-1 * var(--ofs-space-6));
+  display: flex;
+  flex-wrap: wrap;
+  padding: var(--ofs-pad-match-bar);
+  border-top: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  margin: var(--ofs-space-match-bar);
+  background: var(--ofs-surface-card);
+  gap: var(--ofs-size-head-gap);
+}
+
+.ofs-match-bar > * {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.ofs-match-bar > [role="alert"] {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+.ofs-match-bar > .kit-button,
+.ofs-match-bar > :not([role="alert"]) .kit-button {
+  min-height: var(--ofs-size-match-answer);
+  padding: 0 var(--ofs-space-3);
+  border-radius: var(--ofs-radius-xl);
+  font: var(--ofs-text-group-title);
+  font-weight: var(--ofs-text-label-weight);
+}
+
+/* That it was answered. */
+.ofs-match-done {
+  display: flex;
+  min-height: var(--ofs-size-match-done-least);
+  flex-direction: column;
+  color: var(--ofs-ink-700);
+  text-align: center;
+}
+
+.ofs-match-done > [role="status"] {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.ofs-match-done-tile {
+  display: flex;
+  width: var(--ofs-size-match-done);
+  height: var(--ofs-size-match-done);
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-surface-muted);
+  color: var(--ofs-ink-500);
+}
+
+.ofs-match-done-tile[data-good="true"] {
+  background: var(--ofs-status-ok-bg);
+  color: var(--ofs-status-ok-ink);
+}
+
+.ofs-match-done-tile > .kit-icon {
+  width: var(--ofs-size-match-done-icon);
+  height: var(--ofs-size-match-done-icon);
+  stroke-width: var(--ofs-size-icon-line-drawn);
+}
+
+.ofs-match-done h1 {
+  margin: var(--ofs-space-4) 0 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-page-title);
+}
+
+.ofs-match-done p {
+  max-width: var(--ofs-size-match-done-text);
+  margin: var(--ofs-space-1) 0 0;
+  font: var(--ofs-text-match-alone);
+  overflow-wrap: anywhere;
+}
+
+.ofs-match-done code {
+  font-family: var(--ofs-font-mono);
+  font-size: var(--ofs-text-nav-size);
+}
+
+.ofs-match-done small {
+  margin: var(--ofs-space-4) 0 0;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-body);
+}
+
+/* What became of the question, among the rows of what happened. */
+.ofs-match-row {
+  display: flex;
+  align-items: flex-start;
+  padding: var(--ofs-pad-match-row);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-lead);
+  gap: var(--ofs-size-disclosure-gap);
+}
+
+.ofs-match-row > :last-child {
+  min-width: 0;
+  padding: var(--ofs-size-under-gap) 0 0;
+  overflow-wrap: anywhere;
+}
+
+.ofs-match-row time {
+  margin: 0 0 0 var(--ofs-size-count-gap);
+  color: var(--ofs-ink-quiet);
+}
+
+.ofs-match-row code {
+  color: var(--ofs-ink-700);
+  font-family: var(--ofs-font-mono);
+  font-size: var(--ofs-text-note-size);
+}
+
+.ofs-match-row-tile {
+  display: flex;
+  width: var(--ofs-size-stage-tile);
+  height: var(--ofs-size-stage-tile);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ofs-radius-sm);
+  background: var(--ofs-surface-muted);
+  color: var(--ofs-ink-500);
+}
+
+.ofs-match-row[data-good="true"] > .ofs-match-row-tile {
+  background: var(--ofs-status-ok-bg);
+  color: var(--ofs-status-ok-ink);
+}
+
+.ofs-match-row-tile > .kit-icon {
+  width: var(--ofs-size-icon-small);
+  height: var(--ofs-size-icon-small);
+  stroke-width: var(--ofs-size-icon-line-drawn);
+}
+
+/* That more of them wait. */
+.ofs-match-passed {
+  display: grid;
+  gap: var(--ofs-space-8);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ofs-match-more {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  /* Closer to what it is over than the parts of a record are to each other. */
+  margin: 0 0 calc(-1 * var(--ofs-space-4));
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-lead);
+  gap: var(--ofs-space-2) var(--ofs-space-3);
+}

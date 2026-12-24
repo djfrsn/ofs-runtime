@@ -81,6 +81,16 @@ export function EndPills(props: {
   return (
     <>
       <StatePill task={task} />
+      {task.nearMatch !== undefined && (
+        <>
+          {" "}
+          <PlainPill
+            good
+            text="Looks finished"
+            detail="A commit holds most of this task's work: say whether it is that work"
+          />
+        </>
+      )}
       {task.resolved !== undefined && (
         <>
           {" "}

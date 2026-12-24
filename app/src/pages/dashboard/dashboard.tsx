@@ -13,7 +13,7 @@ import { Content, Unavailable } from "../../kit/data-state.tsx";
 import { Fact, Facts, SlotsFact } from "../../kit/facts.tsx";
 import { Icon } from "../../kit/icon.tsx";
 import { Row, Stack } from "../../kit/layout.tsx";
-import { LinkList, type LinkRow } from "../../kit/link-list.tsx";
+import { LinkList } from "../../kit/link-list.tsx";
 import { Popover } from "../../kit/overlay.tsx";
 import { CountPill } from "../../kit/pill.tsx";
 import { Text } from "../../kit/text.tsx";
@@ -22,6 +22,12 @@ import { StartRunner, StopRunner } from "../../shell/runner-acts.tsx";
 import { useServices } from "../../shell/services.ts";
 import { FactoryCards } from "./factory-cards.tsx";
 import { Fixes } from "./fixes.tsx";
+import {
+  LooksFinished,
+  type Need,
+  partsOf,
+  withMatches,
+} from "./looks-finished.tsx";
 import { useNarrow } from "./narrow.ts";
 import { needsOf } from "./needs.ts";
 import { type DashboardData, dashboardQuery } from "./reads.ts";
@@ -45,6 +51,7 @@ const PLACEHOLDER: DashboardData = {
   gates: [],
   failed: [],
   held: [],
+  looksFinished: [],
   factories: [
     {
       id: "factory",
@@ -174,11 +181,12 @@ function needsNote({ held }: DashboardData, waiting: number): string {
 function Inbox(props: {
   readonly loading: boolean;
   readonly data: DashboardData;
-  readonly rows: readonly LinkRow[];
+  readonly needs: readonly Need[];
   readonly waiting: number;
   readonly hold: Hold;
 }) {
-  const { loading, data, rows, waiting, hold } = props;
+  const { loading, data, needs, waiting, hold } = props;
+  const { rows, matches } = partsOf(needs);
   const narrow = useNarrow();
   return (
     <Section
@@ -186,7 +194,7 @@ function Inbox(props: {
       look="list"
       beside={
         <>
-          {!loading && <CountPill count={rows.length} label="waiting" />}
+          {!loading && <CountPill count={needs.length} label="waiting" />}
           <div role="status">
             <Facts look="note">{loading ? "" : needsNote(data, waiting)}</Facts>
           </div>
@@ -196,13 +204,16 @@ function Inbox(props: {
     >
       <Awaited loading={loading} label="Loading the Inbox">
         <div {...hold}>
-          <LinkList
-            label="What waits on you"
-            rows={rows}
-            now={data.now}
-            empty="Nothing waiting on you"
-            narrow={narrow}
-          />
+          {(rows.length > 0 || matches.length === 0) && (
+            <LinkList
+              label="What waits on you"
+              rows={rows}
+              now={data.now}
+              empty="Nothing waiting on you"
+              narrow={narrow}
+            />
+          )}
+          <LooksFinished matches={matches} now={data.now} narrow={narrow} />
         </div>
       </Awaited>
     </Section>
@@ -232,8 +243,11 @@ export function Page() {
   const { data: known, isError, dataUpdatedAt } = useQuery(dashboardQuery(ask));
   const loading = known === undefined;
   const data = known ?? PLACEHOLDER;
-  const all = useMemo(() => needsOf(data), [data]);
-  const { rows, waiting, hold } = useStill(all);
+  const all = useMemo(
+    () => withMatches(needsOf(data), data.looksFinished),
+    [data],
+  );
+  const { rows: needs, waiting, hold } = useStill(all);
   if (loading && isError)
     return (
       <Unavailable
@@ -254,7 +268,7 @@ export function Page() {
         <Awaited loading={loading} label="Loading the runner">
           <Runner data={data} />
         </Awaited>
-        <Inbox {...{ loading, data, rows, waiting, hold }} />
+        <Inbox {...{ loading, data, needs, waiting, hold }} />
         <Section
           title="Factories"
           // The sidebar has a part named Factories too: two parts of one page have two names.
