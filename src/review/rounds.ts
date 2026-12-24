@@ -57,6 +57,10 @@ export interface ReviewStanding {
   visit: number;
   /** How many times the task may enter the stage (`x-ofs.maxVisits`). */
   maxVisits: number;
+  /** How many entries the limit counts so far, when a round the target caused left some out. */
+  towardLimit?: number;
+  /** A person's retry let this entry past the limit, and no answer at the visit-limit gate. */
+  afterRetry?: true;
   /** The reviews of earlier entries, oldest first; an entry skipped for low risk is not one. */
   earlier: EarlierReview[];
 }
@@ -145,17 +149,26 @@ function reviewLines(review: EarlierReview, number: number): string[] {
 /** The section of the review prompt that says where the review stands. */
 export function standingSection(standing: ReviewStanding): string[] {
   const { earlier, maxVisits, visit } = standing;
-  // An entry past the limit is one a person allowed at the visit-limit gate (docs/execution.md).
-  // It is again the last the stage may count on: the limit itself never changes (342).
+  const counted = standing.towardLimit ?? visit;
+  const left =
+    counted === visit
+      ? ""
+      : ` The limit counts ${counted} of them: the others were in rounds the target branch caused.`;
+  // An entry past the limit is one a person allowed, at the visit-limit gate or with a retry
+  // (docs/execution.md). It is again the last the stage may count on: the limit itself never
+  // changes (342).
+  const by = standing.afterRetry
+    ? "by a person's retry of the task"
+    : "by a person at the visit-limit gate";
   const extra =
-    visit > maxVisits
-      ? " This entry is one more than the limit allows, let through by a person at the visit-limit gate."
+    counted > maxVisits
+      ? ` This entry is one more than the limit allows, let through ${by}.`
       : "";
   const last =
-    visit >= maxVisits ? " This is the last review this task may make." : "";
+    counted >= maxVisits ? " This is the last review this task may make." : "";
   const lines = [
     "## Where this review stands",
-    `This is review ${earlier.length + 1} of this change in this task. The task may enter this stage ${maxVisits} time(s) and this is entry ${visit}.${extra}${last} A task that goes past the limit of a stage does not go on by itself, and its work is not delivered unless a person lets it through.`,
+    `This is review ${earlier.length + 1} of this change in this task. The task may enter this stage ${maxVisits} time(s) and this is entry ${visit}.${left}${extra}${last} A task that goes past the limit of a stage does not go on by itself, and its work is not delivered unless a person lets it through.`,
   ];
   if (earlier.length === 0)
     lines.push("No earlier review of this change was made by this stage.");

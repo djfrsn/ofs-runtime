@@ -92,6 +92,11 @@ export type Phase =
        * `maxVisits` allows, and `visit.counted` records it as such (docs/execution.md).
        */
       atLimitGate?: boolean;
+      /**
+       * Set when a person answered `stop` at the `visit-limit` gate a delivery's return opened:
+       * after `ofs retry` that gate opens again before the stage is entered.
+       */
+      held?: PendingLimitEdge;
     }
   /** Issue a stage turn for a leaf stage. */
   | ({
@@ -154,6 +159,8 @@ export type Phase =
       skip: string[];
       /** `mode: limit`: the edge that was about to be taken when the stage reached its limit. */
       limit?: PendingLimitEdge;
+      /** `mode: limit` at a delivery's return: the repair of the entry the gate holds. */
+      repair?: TextRef | undefined;
     }
   /** The task is finished; no step remains. */
   | { kind: "done" };
