@@ -1,0 +1,65 @@
+/**
+ * What the two files of the model check share: the bounds of the gate and of the full run, and
+ * the run of a list of cases (`work-model.test.ts`, `work-model-turns.test.ts`).
+ */
+import type { Weight } from "../../src/exec/work.js";
+import type { Bounds } from "./work-model.js";
+import { explore, type Failure } from "./work-model-check.js";
+import { starvation } from "./work-model-live.js";
+/**
+ * The gate runs the cases of three commands in pools of 1 to 3 units. With `OFS_MODEL_FULL` set
+ * the pools go to 4 units and the cases of four commands run too: run it before a change to
+ * the rule (docs/work-pool.md, "Checked").
+ */
+export const FULL = (process.env["OFS_MODEL_FULL"] ?? "") !== "";
+export const SIZES = FULL ? [1, 2, 3, 4] : [1, 2, 3];
+
+/**
+ * The weights of the bounds for one size, each number of units once: in a pool whose size does
+ * not change, `size`, `size + 1` and `all` are the same units, which the last case here shows.
+ */
+export const weightsFor = (size: number): Weight[] => [
+  ...new Set<Weight>([0, 1, 2, size]),
+];
+
+/** Every choice of `count` weights where the order does not matter: requesters are alike. */
+export function choices(weights: readonly Weight[], count: number): Weight[][] {
+  if (count === 0) return [[]];
+  return weights.flatMap((weight, at) =>
+    choices(weights.slice(at), count - 1).map((rest) => [weight, ...rest]),
+  );
+}
+
+export const alone = (weights: readonly Weight[]): Bounds["requesters"] =>
+  weights.map((weight, r) => ({ weight, party: `task ${r}` }));
+
+export interface Total {
+  cases: number;
+  states: number;
+  steps: number;
+  failures: Failure[];
+}
+
+/** Explores each case and adds up; with `live`, also looks for a waiter that waits for ever. */
+export function run(cases: readonly Bounds[], live = false): Total {
+  const total: Total = { cases: 0, states: 0, steps: 0, failures: [] };
+  for (const bounds of cases) {
+    const out = explore(bounds);
+    total.cases += 1;
+    total.states += out.states;
+    total.steps += out.steps;
+    total.failures.push(...out.failures);
+    const starved = live ? starvation(out.nodes) : undefined;
+    if (starved !== undefined) total.failures.push(starved);
+    if (total.failures.length > 0) break;
+  }
+  return total;
+}
+
+const started = Date.now();
+export const note = (name: string, total: Total): void => {
+  if (process.env["OFS_MODEL_COUNTS"] !== undefined)
+    process.stderr.write(
+      `${name}: ${total.cases} cases, ${total.states} states, ${total.steps} steps, at ${Date.now() - started} ms\n`,
+    );
+};
