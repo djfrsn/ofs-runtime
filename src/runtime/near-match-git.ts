@@ -13,7 +13,7 @@ export class TooLarge extends Error {}
 /** How many lines a change adds and removes in each file; a file without lines is left out. */
 export type Sizes = ReadonlyMap<string, { added: number; removed: number }>;
 
-/** The lines a change adds and removes in each file, each with its `+` or `-`. */
+/** The lines a change adds and removes in each file, each with its `+` or `-`; none in a binary one. */
 export type Change = ReadonlyMap<string, readonly string[]>;
 
 /** What is compared: two commits, or each of some commits with its first parent. */
@@ -113,8 +113,17 @@ export async function commitSizes(
 
 const HUNK = /^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@/;
 const COMMIT = /^[0-9a-f]{40,64}$/;
-/** The path of a file's `---` or `+++` line; git quotes one with a control character or a quote. */
-const PATH = /^(?:---|\+\+\+) (?:"[ab]\/([^]*)"|[ab]\/([^]*?))\t?$/;
+const HEADER = "diff --git ";
+
+/**
+ * The path in a file's header, which names it twice, as `a/<path> b/<path>`: without renames both
+ * halves are as long. git quotes a path with a control character or a quote in it.
+ */
+function pathIn(header: string): string {
+  const names = header.slice(HEADER.length);
+  const first = names.slice(0, (names.length - 1) / 2);
+  return first.startsWith('"') ? first.slice(3, -1) : first.slice(2);
+}
 
 /** The changed lines by commit id, those of two commits under an empty id. */
 async function readChanges(
@@ -147,12 +156,9 @@ async function readChanges(
     } else if (COMMIT.test(line)) {
       files = new Map();
       all.set(line, files);
-    } else if (line.startsWith("diff --git ")) {
+    } else if (line.startsWith(HEADER)) {
       lines = [];
-    } else {
-      const [, quoted, plain] = PATH.exec(line) ?? [];
-      const path = quoted ?? plain;
-      if (path !== undefined) files.set(path, lines);
+      files.set(pathIn(line), lines);
     }
   }
   return all;

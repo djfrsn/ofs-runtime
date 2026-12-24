@@ -3,8 +3,11 @@
  * runner records of a commit that holds most of the task's change, and what it leaves. It resolves
  * nothing by it. The answers are in `near-match-answer.test.ts`.
  */
+import { rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import { commitChanges } from "../../src/runtime/near-match-git.js";
 import {
   commit,
   expectUnresolved,
@@ -117,12 +120,13 @@ describe("a commit that holds most of a failed task's change", () => {
     commit(s.worktree, {
       "old.txt": "",
       "a.txt": "moved\n",
-      "bell\u0007.txt": "-- x\n",
+      "two words.txt": "-- x\n",
+      "task.bin": "\0",
     });
     const at = commit(s.checkout, {
       "old.txt": "",
       "b.txt": "moved\n",
-      "bell\u0007.txt": "-- x\u001b[31m\n",
+      "two words.txt": "-- x\u001b[31m\n",
     });
     await s.start();
     const [found] = await nearMatches(s);
@@ -132,14 +136,18 @@ describe("a commit that holds most of a failed task's change", () => {
       .parse(found?.["files"])
       .toSorted((a, b) => a.path.localeCompare(b.path));
     expect(byPath).toMatchObject([
-      { path: "a.txt", onlyTask: ["+moved"], onlyTarget: [] },
-      { path: "b.txt", onlyTask: [], onlyTarget: ["+moved"] },
+      { path: "a.txt", only: "task", onlyTask: ["+moved"], onlyTarget: [] },
+      { path: "b.txt", only: "target", onlyTask: [], onlyTarget: ["+moved"] },
+      { path: "task.bin", only: "task", taskLines: 0, targetLines: 0 },
       {
-        path: String.raw`bell\a.txt`,
+        path: "two words.txt",
         onlyTask: ["+-- x"],
         onlyTarget: ["+-- x�[31m"],
       },
     ]);
+    expect((await s.ofs(["show", s.taskId])).out).toContain(
+      "    task.bin (changed only in the task's work)\n",
+    );
   });
 
   it("is found in a merge commit, whose change is the one against its first parent", async () => {
@@ -153,6 +161,31 @@ describe("a commit that holds most of a failed task's change", () => {
     const at = gitIn(s.checkout, "rev-parse", "HEAD");
     await s.start();
     expect(await nearMatches(s)).toMatchObject([{ commit: at, matching: 41 }]);
+  });
+});
+
+describe("the lines of a commit", () => {
+  it("are read under a path git quotes, and from a line that looks like a header", async () => {
+    // Given as git writes it: Windows has no file of that name.
+    const id = "a".repeat(40);
+    const name = String.raw`bell\a.txt`;
+    const stdout = [
+      id,
+      `diff --git "a/${name}" "b/${name}"`,
+      "index 1111111..2222222 100644",
+      `--- "a/${name}"`,
+      `+++ "b/${name}"`,
+      "@@ -1 +1 @@",
+      "--- a/other.txt",
+      String.raw`\ No newline at end of file`,
+      "+x",
+      "",
+    ].join("\n");
+    const git = () => Promise.resolve({ code: 0, stdout, stderr: "" });
+    const changes = await commitChanges(git, [{ id }]);
+    expect([...(changes.get(id) ?? [])]).toEqual([
+      [name, ["--- a/other.txt", "+x"]],
+    ]);
   });
 });
 
@@ -217,6 +250,25 @@ describe("a look over its bounds", () => {
     );
     expect(await nearMatches(s)).toEqual([]);
     await expectUnresolved(s);
+  });
+
+  it("says so too when git cannot compare the change", async () => {
+    const s = await failedTask({
+      checkout: (dir) => void commit(dir, { [FILE]: text(12) }),
+    });
+    const blob = gitIn(s.checkout, "rev-parse", `HEAD:${FILE}`);
+    commit(s.worktree, { [FILE]: text(12, firstLines(12)) });
+    commit(s.checkout, { "other.txt": "other\n" });
+    const folder = join(s.checkout, ".git", "objects", blob.slice(0, 2));
+    rmSync(join(folder, blob.slice(2)));
+    // git reads an unchanged file of the checkout in place of its object.
+    writeFileSync(join(s.checkout, FILE), "edited\n");
+    const said = await s.start();
+    expect(said).toContain(
+      `${s.taskId} not judged for a near match: git could not compare the task's change with its target`,
+    );
+    expect(said).not.toContain("cannot tell");
+    expect(await nearMatches(s)).toEqual([]);
   });
 
   it("ends when the lines are more than it reads", async () => {

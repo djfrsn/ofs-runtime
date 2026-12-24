@@ -216,10 +216,11 @@ The rule (decisions D-near-match-1 to D-near-match-6):
 - The best commit is offered when at least **60%** of the task's lines are there; of two that hold as
   many, the older. A task that changed fewer than **10 lines** is left out: so few match by chance.
 - Lines and files that only one of the two has are the differences a person is shown. The ones that
-  only the commit has do not lower the count.
+  only the commit has do not lower the count. A file without lines, such as a binary one, counts for
+  nothing, and is shown when only one of the two changed it.
 - A task in several repositories counts the lines of all of them, and the commit is in one.
-- It is bounded: at most 100 files of the task, the lines of at most 50 commits, and 8 MB and 2 minutes
-  for each git command. Over a bound the runner prints
+- It is bounded: in each repository at most 100 files of the task and the lines of at most 50
+  commits, and 8 MB and 2 minutes for each git command. Over a bound the runner prints
   `not judged for a near match: the task changed 312 files, and at most 100 are compared`, say, and
   records nothing.
 

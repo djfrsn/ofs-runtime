@@ -97,4 +97,7 @@ it("a near match counts the lines of every repository, and lists what the commit
     files: [change, { ...change, repo: "acme-test/lib" }, { path: "more.txt" }],
     filesTotal: 3,
   });
+  // Without one of the branches, how much the task changed is not known.
+  gitIn(lib, "branch", "-q", "-D", `ofs/${ID}`);
+  expect(await nearIn(work, places, gitOf, none)).toBeUndefined();
 });

@@ -58,7 +58,6 @@ import {
   type Tested,
   type TipPlace,
 } from "./landed-work.js";
-import { TooLarge } from "./near-match-git.js";
 import { mappedCheckout } from "./resolve.js";
 import type { Runtime } from "./runtime.js";
 import {
@@ -444,11 +443,12 @@ export class FoundWork {
           `${name} has a near match, which waits for an answer (ofs show ${id}): ${nearMatchText(found)}`,
         );
     } catch (error) {
-      // The stop ends git too, which then looks like a change over the bounds.
-      if (this.stop.aborted || !(error instanceof TooLarge)) throw error;
-      if (this.said.get(id) !== error.message)
-        this.log(`${name} not judged for a near match: ${error.message}`);
-      this.said.set(id, error.message);
+      // The stop ends git too: the next runner makes this look again.
+      if (this.stop.aborted) throw error;
+      const why = messageOf(error);
+      if (this.said.get(id) !== why)
+        this.log(`${name} not judged for a near match: ${why}`);
+      this.said.set(id, why);
     }
   }
 

@@ -212,14 +212,16 @@ export async function foundIn(
 
 /**
  * The commit that holds most of the task's change and may be offered to a person, among those
- * `foundIn` tested: asked only after it found nothing. Throws `TooLarge` over a bound.
+ * `foundIn` tested: asked only after it found nothing. None when a branch of the task is gone, since
+ * the lines it changed are then not known. Throws `TooLarge` over a bound.
  */
-export function nearIn(
+export async function nearIn(
   work: Judged,
   places: readonly TipPlace[],
   gitOf: (dir: string) => Promise<Git>,
   state: NearMatchState,
 ): Promise<NearMatchFound | undefined> {
+  if (places.some((place) => headIn(place) === undefined)) return undefined;
   const parts = places.flatMap((place) => {
     const tested = work.tested.get(targetKey(place));
     if (tested === undefined || tested.head !== headIn(place)) return [];

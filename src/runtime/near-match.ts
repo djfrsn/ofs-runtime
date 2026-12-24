@@ -137,6 +137,7 @@ function plain(line: string): string {
 interface Differing {
   path: string;
   repo?: string;
+  only?: "task" | "target" | undefined;
   onlyTask: readonly string[];
   onlyTarget: readonly string[];
 }
@@ -153,6 +154,7 @@ async function elsewhere(
         ([path, onlyTask]): Differing => ({
           path,
           repo: other.repo,
+          only: "task",
           onlyTask,
           onlyTarget: [],
         }),
@@ -162,7 +164,13 @@ async function elsewhere(
   return files.flat();
 }
 
-/** The files that differ: those with lines only the task has first, the commit's own last. */
+/** Where a file stands in the list: what the task's work has and the commit has not comes first. */
+function rank({ only, onlyTask }: Differing): number {
+  if (onlyTask.length > 0 || only === "task") return 0;
+  return only === undefined ? 1 : 2;
+}
+
+/** The files that differ: those with something only the task has first, the commit's own last. */
 async function differing(
   parts: readonly ComparedRepo[],
   part: ComparedRepo,
@@ -171,19 +179,22 @@ async function differing(
   const own = await changeOf(part);
   const changes = await commitChanges(await part.git(), [commit]);
   const theirs: Change = changes.get(commit.id) ?? new Map();
+  const only = (path: string) => {
+    if (!theirs.has(path)) return "task";
+    return own.has(path) ? undefined : "target";
+  };
   const here = [...new Set([...own.keys(), ...theirs.keys()])].map(
     (path): Differing => ({
       path,
+      only: only(path),
       ...difference(own.get(path) ?? [], theirs.get(path) ?? []),
     }),
   );
-  const rank = ({ path, onlyTask }: Differing) => {
-    if (onlyTask.length > 0) return 0;
-    return own.has(path) ? 1 : 2;
-  };
   return [...here, ...(await elsewhere(parts, part))]
     .filter(
-      ({ onlyTask, onlyTarget }) => onlyTask.length + onlyTarget.length > 0,
+      (file) =>
+        file.only !== undefined ||
+        file.onlyTask.length + file.onlyTarget.length > 0,
     )
     .toSorted((a, b) => rank(a) - rank(b));
 }
@@ -198,7 +209,7 @@ function listed(files: readonly Differing[]): NearMatchFile[] {
   };
   return files
     .slice(0, LISTED.files)
-    .map(({ path, repo, onlyTask, onlyTarget }) => {
+    .map(({ path, repo, only, onlyTask, onlyTarget }) => {
       const file: NearMatchFile = {
         path: plain(path),
         taskLines: onlyTask.length,
@@ -207,6 +218,7 @@ function listed(files: readonly Differing[]): NearMatchFile[] {
         onlyTarget: some(onlyTarget),
       };
       if (repo !== undefined) file.repo = repo;
+      if (only !== undefined) file.only = only;
       return file;
     });
 }

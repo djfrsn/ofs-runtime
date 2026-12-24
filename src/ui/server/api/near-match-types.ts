@@ -6,6 +6,8 @@ interface NearMatchFileView {
   path: string;
   /** The task's repository the file is in, when it is not the commit's. */
   repo?: string;
+  /** Set for a file only one of the two changes has: a binary one is then listed without lines. */
+  only?: "task" | "target";
   /** How many lines only the task's work has, and the first of them, each with its `+` or `-`. */
   taskLines: number;
   onlyTask: string[];

@@ -27,6 +27,14 @@ function side(name: string, lines: readonly string[], all: number): string {
   return `      only ${name}${some}:\n${text}`;
 }
 
+/** Says of a file only one side changed which one that is. */
+function onlyIn(changed: "task" | "target" | undefined): string {
+  if (changed === undefined) return "";
+  return changed === "task"
+    ? " (changed only in the task's work)"
+    : " (changed only on the target)";
+}
+
 /** The near match that waits on a task, as `ofs show` prints it, with the two answers. */
 export function nearMatchLines(task: {
   id: string;
@@ -38,7 +46,7 @@ export function nearMatchLines(task: {
     const repo = file.repo === undefined ? "" : `${file.repo}: `;
     const own = side("in the task's work", file.onlyTask, file.taskLines);
     const theirs = side("on the target", file.onlyTarget, file.targetLines);
-    return `    ${repo}${file.path}\n${own}${theirs}`;
+    return `    ${repo}${file.path}${onlyIn(file.only)}\n${own}${theirs}`;
   });
   const more = match.filesTotal - match.files.length;
   if (more > 0) files.push(`    and ${more} more files that differ\n`);
