@@ -84,6 +84,19 @@ describe("GET /api/spend over real-shaped records", () => {
     });
   });
 
+  it("the last 7 days: how long the agents worked, on how many days and at which stage", async () => {
+    const s = await spend("&range=7d");
+    // a: 600 + 300 + 120 seconds. Its judge's turn and the four of c, d and e recorded no time.
+    const time = { ms: 1_020_000, toolMs: null, turns: 8, notRecorded: 5 };
+    expect(s.agentTime).toEqual({
+      ...time,
+      // The 3rd to the 6th of March.
+      days: 4,
+      byStage: [{ stage: "import", ...time }],
+    });
+    expect(Object.keys(s.definitions)).toContain("agentTime");
+  });
+
   it("the last 7 days: what a completed task and a merged pull request cost", async () => {
     const s = await spend("&range=7d");
     // Completed in the range: a and c. 2.45 + 0.10 = 2.55, for two tasks 1.275.

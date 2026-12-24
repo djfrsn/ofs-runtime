@@ -7,6 +7,7 @@
  * spend is counted by the time a **turn** returned, whatever became of its task; a cost for each
  * task or merge is counted by the time the **task** ended, over every turn the task ever had.
  */
+import { agentTimeOf, type AgentTime } from "../model/agent-time.js";
 import { addTurnCost, emptyCost, type CostSum } from "./cost.js";
 import { reworkCount } from "./facts.js";
 import { inRange, startOfDay, type TimeRange } from "./range.js";
@@ -86,8 +87,17 @@ interface ExpensiveTask {
   cost: CostSum;
 }
 
+/** The time of the turns `spend` counts. The tasks completed beside it are `completed.tasks`. */
+interface RangeAgentTime extends AgentTime {
+  /** Calendar days of the range on which a turn returned. */
+  days: number;
+  /** By the stage each turn was for; `null` for turns that name none. Most time first. */
+  byStage: (AgentTime & { stage: string | null })[];
+}
+
 export interface SpendReport extends SpendPeriod {
   previous?: SpendPeriod;
+  agentTime: RangeAgentTime;
   weeks: SpendWeek[];
   /** By the model of each turn (`TurnSpend.model`); `null` for turns that name none. Most first. */
   byModel: { model: string | null; cost: CostSum }[];
@@ -298,6 +308,24 @@ function modelsOf(turns: readonly TurnSpend[]): SpendReport["byModel"] {
     .map(([model, { cost }]) => ({ model, cost }));
 }
 
+function agentTimeIn(
+  turns: readonly TurnSpend[],
+  offsetMinutes: number,
+): RangeAgentTime {
+  const groups = groupedBy(turns, ({ stage }) => stage ?? null);
+  return {
+    ...agentTimeOf(turns),
+    days: new Set(turns.map(({ at }) => startOfDay(at, offsetMinutes))).size,
+    byStage: [...groups]
+      .map(([stage, of]) => ({ stage, ...agentTimeOf(of) }))
+      .toSorted(
+        (a, b) =>
+          (b.ms ?? -1) - (a.ms ?? -1) ||
+          (a.stage ?? "").localeCompare(b.stage ?? ""),
+      ),
+  };
+}
+
 function reworkOf(ended: readonly SpendTask[]): SpendReport["rework"] {
   const again = ended.filter((task) => reworkCount(task.spend) > 0);
   return {
@@ -389,10 +417,12 @@ export function spendReport(
   );
   const ended = endedIn(sorted, range);
   const merged = ended.filter(isMerged);
+  const turns = turnsIn(sorted, range).map(({ turn }) => turn);
   const report: SpendReport = {
     ...periodOf(sorted, range, offsetMinutes),
     weeks: weeksOf(sorted, options),
-    byModel: modelsOf(turnsIn(sorted, range).map(({ turn }) => turn)),
+    agentTime: agentTimeIn(turns, offsetMinutes),
+    byModel: modelsOf(turns),
     rework: reworkOf(ended),
     byAutomation: automationsOf(merged),
     byWorker: workersOf(ended, merged),

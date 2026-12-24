@@ -67,6 +67,10 @@ describe("over a home with real-shaped records", () => {
         "16m",
         "Agent turn time behind each merge",
       ]);
+      // The same four turns; the other six have no time. Days: 25 February, 3, 4, 5 and 6 March.
+      expect((await said(page, "Agent hours")).join(" | ")).toBe(
+        "Agent hours | ≥ 32m | over 5 days · 3 tasks completed | 6 turns recorded no time",
+      );
       // Completed: 2.45 + 3.00 + 0.10 = 5.55 for three; an estimate and a missing cost beside it.
       expect(await said(page, "Cost per completed task")).toEqual([
         "Cost per completed task",

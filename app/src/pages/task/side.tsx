@@ -1,6 +1,6 @@
 /** Beside what happened to a task: the facts about it, and its path through the blueprint. */
 import { useState } from "react";
-import { timeText } from "../../kit/format.ts";
+import { hoursText, timeText } from "../../kit/format.ts";
 import { Link } from "../../kit/link.tsx";
 import {
   FactCode,
@@ -182,7 +182,26 @@ function workFacts(task: TaskData, blueprint: BlueprintData | null) {
   return rows;
 }
 
-/** The definition it runs under, and what it cost. */
+/** How long its agents worked, which is not how long it took: `Ended` says that. */
+function agentTimeFact({ agentTime }: TaskData): FactRow {
+  const label = "Agent time";
+  if (agentTime === undefined || agentTime.ms === null)
+    return { label, value: <FactNote text="None recorded" /> };
+  const { ms, notRecorded } = agentTime;
+  if (notRecorded === 0) return { label, value: hoursText(ms) };
+  const silent = notRecorded === 1 ? "one turn" : `${notRecorded} turns`;
+  return {
+    label,
+    value: (
+      <>
+        {`≥ ${hoursText(ms)}`}
+        <FactNote text={` · ${silent} recorded no time`} />
+      </>
+    ),
+  };
+}
+
+/** The definition it runs under, what it cost, and how long its agents worked. */
 function costFacts(task: TaskData) {
   const rows: FactRow[] = [];
   if (task.factoryDigest !== undefined)
@@ -198,17 +217,18 @@ function costFacts(task: TaskData) {
       ),
     });
   const cost = costText(task.cost);
-  if (cost === undefined) return rows;
   const note = costNote(task.cost);
-  rows.push({
-    label: task.finishedAt === undefined ? "Cost so far" : "Cost",
-    value: (
-      <>
-        {cost}
-        {note !== "" && <FactNote text={` · ${note}`} />}
-      </>
-    ),
-  });
+  if (cost !== undefined)
+    rows.push({
+      label: task.finishedAt === undefined ? "Cost so far" : "Cost",
+      value: (
+        <>
+          {cost}
+          {note !== "" && <FactNote text={` · ${note}`} />}
+        </>
+      ),
+    });
+  rows.push(agentTimeFact(task));
   return rows;
 }
 

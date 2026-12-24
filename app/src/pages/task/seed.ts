@@ -46,6 +46,14 @@ export function visit(
   return one;
 }
 
+/** The time of that many minutes of agent turns; none where no turn returned. */
+export const madeUpTime = (minutes: number | null, notRecorded = 0) => ({
+  ms: minutes === null ? null : minutes * 60_000,
+  toolMs: minutes === null ? null : minutes * 15_000,
+  turns: (minutes === null ? 0 : 6) + notRecorded,
+  notRecorded,
+});
+
 const check = (name: string, passed: boolean) => ({
   name,
   passed,
@@ -87,6 +95,7 @@ export const task = (
     },
   ],
   durationMs: 50 * 60_000,
+  agentTime: madeUpTime(38),
   visits: { plan: 1 },
   stageVisits: [],
   openGates: [],
@@ -215,6 +224,7 @@ const QUEUED = task("t-queue1", {
   visits: {},
   cost: madeUpCost(null),
   durationMs: 0,
+  agentTime: madeUpTime(null),
 });
 
 export const HELD = task("t-held1", {
@@ -281,6 +291,7 @@ export const FAILED = task("t-fail1", {
     }),
   ],
   cost: madeUpCost(1.69, { notReported: 1 }),
+  agentTime: madeUpTime(34, 1),
   answeredGates: [planGate],
 });
 
@@ -347,6 +358,7 @@ export const COMPLETE = task("t-done1", {
     action: "opened",
   },
   durationMs: 58 * 60_000,
+  agentTime: madeUpTime(84),
   cost: madeUpCost(2.31),
 });
 

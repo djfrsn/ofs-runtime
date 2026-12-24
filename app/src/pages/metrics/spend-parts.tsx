@@ -23,6 +23,16 @@ export interface SpendShown {
 export const tasksWords = (count: number, what = "task") =>
   `${several(count)} ${count === 1 ? what : `${what}s`}`;
 
+/** `over 3 days · 66 tasks completed`: the days agents worked on, and what was completed. */
+export function workedText(days: number, completed: number): string {
+  const done = `${tasksWords(completed)} completed`;
+  if (days > 0) return `over ${tasksWords(days, "day")} · ${done}`;
+  // A task can be completed on a day after its last turn.
+  return completed === 0
+    ? "No turn in this range"
+    : `No turn in this range · ${done}`;
+}
+
 /** One of the numbers a reader looks for first. */
 export interface Headline {
   readonly id: string;

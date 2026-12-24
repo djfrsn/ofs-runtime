@@ -1111,6 +1111,13 @@ several tasks open each waited for the ones before it.
   The first is changed since, and so is the wait for the watch, which polled every ten minutes then
   ([delivery.md](delivery.md#a-tree-is-checked-once)). It has run in tests only: no red main has been
   mended this way yet.
+- **Tried a second time** on 2026-12-24 (UTC), with a test that fails on purpose pushed to main at
+  21:59:46 (task `t-g69u58`, pull request 342). The required check `test` failed at 22:03:46, the mend
+  task began at 22:04:11, and the revert was on main at 22:12:28: 12 min 42 s after the push, where
+  the first trial took 50 minutes. The revert was proven by an earlier commit, so no check ran for it
+  on this machine. The longest part was the forge's rerun, 5 min 23 s; its first job had failed again
+  after 2 min 49 s, and the rest of the wait could not change the answer
+  ([delivery.md](delivery.md#when-the-target-branch-is-red) has each part).
 - **What it cannot do:** when several commits could be the cause and the failure shows on Windows
   only, a check on this machine cannot tell them apart, and the gate `mend` asks.
 - **What a red browser suite does:** it is not a required check. It opens an issue and starts no
