@@ -25,6 +25,25 @@ const PARTS = {
   ],
 };
 
+const NEEDED = {
+  id: "autonomy-parts",
+  live: true,
+  surfaces: ["window"],
+  states: [
+    "Tiles: the first, moved, and one not counted",
+    "Tiles: few, loading, not recorded and long",
+    "Tile, what it means, open",
+    "Counts by kind, and those not counted",
+    "Counts by kind, nobody needed and loading",
+    "Too few tasks, with and without a way to more",
+    "Day chart, days without a task, and the numbers of one",
+    "Day chart, compared, the numbers of the last day",
+    "Day chart, faint",
+    "Day chart, loading",
+    "Comparison: off, on, and nothing to compare with",
+  ],
+};
+
 // The page's states as links: `metrics.test.ts` has what is drawn there.
 const PAGE = {
   id: "metrics",
@@ -34,6 +53,11 @@ const PAGE = {
     "Split by model",
     "The tasks of one worker",
     "All time",
+    "Too few tasks",
+    "Days on which no task ended",
+    "Nobody was needed",
+    "Compared, and better",
+    "Compared, and worse",
     "One task, none before",
     "Nothing finished today",
     "Nothing finished in any range",
@@ -73,4 +97,4 @@ const MONEY = {
   ],
 };
 
-export const SECTIONS: DrawnSection[] = [PARTS, MONEY, PAGE];
+export const SECTIONS: DrawnSection[] = [PARTS, MONEY, NEEDED, PAGE];

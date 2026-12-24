@@ -9,14 +9,16 @@ import { Command } from "../../kit/command.tsx";
 import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
 import { Icon } from "../../kit/icon.tsx";
 import { Row, Stack } from "../../kit/layout.tsx";
+import { Comparison } from "../../kit/metric-filter.tsx";
 import { MetricNote } from "../../kit/metric.tsx";
 import { Tooltip } from "../../kit/tooltip.tsx";
 import { useServices } from "../../shell/services.ts";
 import type { PageProps } from "../registry.ts";
+import { Autonomy, AutonomyKinds } from "./autonomy.tsx";
 import { RANGES, useChoices, withChoice } from "./choices.ts";
 import { Filters, TabRow } from "./head.tsx";
 import { FIRST_TAB, isBuilt, type Tab, TABS } from "./measures.ts";
-import { Cards, Headlines, type Shown } from "./parts.tsx";
+import { Cards, type Shown } from "./parts.tsx";
 import { PLACEHOLDER } from "./placeholder.ts";
 import { metricsQuery, type NumbersData } from "./reads.ts";
 import { SpendTabs } from "./spend-tabs.tsx";
@@ -97,17 +99,37 @@ function TabBody(props: {
 }) {
   const { tab, shown, address } = props;
   const { data, loading } = shown;
+  const { compare, set } = useChoices();
+  const comparable = loading || data.previous !== undefined;
   const none = !loading && (data.unreadable !== undefined || data.tasks === 0);
   return (
-    <Stack>
-      <Filters workers={loading ? [] : data.workers} />
+    <Stack gap={tab.autonomy === undefined ? "medium" : "large"}>
+      <Filters
+        workers={loading ? [] : data.workers}
+        beside={
+          tab.autonomy !== undefined && (
+            <Comparison
+              with={comparable ? shown.previous : ""}
+              on={compare}
+              onChange={(on) => set({ compare: on })}
+            />
+          )
+        }
+      />
       {none ? (
         <NoNumbers data={data} address={address} />
       ) : (
         <>
-          <Headlines items={tab.headlines ?? []} shown={shown} />
-          <Cards rows={tab.rows ?? []} shown={shown} />
-          <MetricNote text="Counts come from each task's log on this machine. An underlined count opens the tasks behind it." />
+          {tab.autonomy !== undefined && (
+            <Autonomy shown={shown} compare={compare} address={address} />
+          )}
+          <Stack>
+            {tab.autonomy !== undefined && (
+              <AutonomyKinds shown={shown} compare={compare} />
+            )}
+            <Cards rows={tab.rows ?? []} shown={shown} />
+            <MetricNote text="Counts come from each task's log on this machine. An underlined count opens the tasks behind it." />
+          </Stack>
         </>
       )}
     </Stack>

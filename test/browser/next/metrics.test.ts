@@ -26,18 +26,26 @@ const { on, served, factory } = servedShell();
 
 /** Written out here and not read from the app, so a state that is lost there is missed here. */
 const STATES: [state: string, words: RegExp][] = [
-  ["ninety-days", /Tasks finished\s+48\s+↑\s+up\s+17% vs previous 90 days/],
+  [
+    "ninety-days",
+    /Done autonomously\s+About Done autonomously\s+64%\s+268 of 420 tasks/,
+  ],
   ["by-model", /Tasks by model/],
   ["one-worker", /Worker\s*·\s*reviewer/],
-  ["all-time", /Tasks finished\s+48\s+6 failed · 3 cancelled/],
-  ["one-task", /↑\s+up\s+new vs previous 90 days/],
+  ["all-time", /268 of 420 tasks that ended/],
+  ["too-few", /7 tasks ended in the last 7 days\./],
+  ["days-without", /2 of these 7 days had none\./],
+  ["nobody-needed", /Nobody was needed in the last 30 days/],
+  ["better", /↑\s+up\s+13 pts/],
+  ["worse", /↓\s+down\s+14 pts/],
+  ["one-task", /1 of 1 task that ended/],
   ["none-today", /No task finished in this range: today\./],
   ["none-in-range", /No task finished in this range: last 90 days\./],
   ["none-ever", /No task of this factory has finished yet\./],
   ["unreadable", /written by a newer version of the runtime/],
   ["long-names", /implementation-checkpoint-implementation-checkpoint-/],
-  ["fields-absent", /Tasks finished\s+48\s+6 failed · 3 cancelled/],
-  ["loading", /Tasks finished\s+Loading/],
+  ["fields-absent", /Not recorded/],
+  ["loading", /About Done autonomously\s+Loading/],
   ["unavailable", /The control room's server does not answer/],
 ];
 
@@ -98,33 +106,45 @@ const boxesOf = (page: Page, selector: string) =>
 const boxes = (page: Page) =>
   boxesOf(
     page,
-    "main .ofs-kpi, main .ofs-metric-card, main h2, main table, main tr, main .ofs-bar-rows > li, main .ofs-opening-row",
+    "main .ofs-autonomy-tile, main .ofs-autonomy-card, main .ofs-day-chart-field, main .ofs-metric-card, main h2, main table, main tr, main .ofs-bar-rows > li, main .ofs-opening-row",
   );
 
 describe("the board's sizes, in a window 1440 wide", () => {
-  it("four numbers to a row, 16 apart and one height; the cards in the board's rows, 24 inside", async () => {
+  it("four numbers to a row, 16 apart, the first wider; the chart, and the cards in rows, 24 inside", async () => {
     await on(stateAt("ninety-days"), async (page) => {
       await page.setViewportSize({ width: 1440, height: 1800 });
-      await page.getByRole("group", { name: "Tasks finished" }).waitFor();
+      await page.locator(".ofs-day-chart").waitFor();
       await settled(page);
       await page.screenshot({
         path: join(SHOTS, "next-metrics-ninety-days-1440.png"),
       });
       const [sidebar] = await boxesOf(page, ".shell-sidebar");
-      const kpis = await boxesOf(page, "main .ofs-kpi");
-      expect(kpis.length).toBe(4);
-      const [first, second] = kpis;
+      const tiles = await boxesOf(page, "main .ofs-autonomy-tile");
+      const [first, second] = tiles;
       if (!first || !second) throw new Error("there are four numbers");
       // The content starts 34 from the sidebar and is 1103 wide, as the Dashboard's.
       expect(first.x - (sidebar?.width ?? 0)).toBe(34);
-      expect(new Set(kpis.map(({ height }) => height)).size).toBe(1);
-      expect(new Set(kpis.map(({ y }) => y)).size).toBe(1);
+      expect(tiles.map(({ width }) => Math.round(width))).toEqual([
+        326, 243, 243, 243,
+      ]);
+      expect(tiles.map(({ height }) => height)).toEqual([118, 118, 118, 118]);
+      expect(new Set(tiles.map(({ y }) => y)).size).toBe(1);
       expect(Math.round(second.x - first.x - first.width)).toBe(16);
-      expect(Math.round(first.width)).toBe(264);
+      // The chart 24 under them, the two cards of kinds 24 under it, and what QA returned 16 more.
+      const parts = await boxesOf(page, "main .ofs-autonomy-card");
+      const sizes = parts.map(({ x, y, width, height }) =>
+        [x - first.x, y - first.y, width, height].map(Math.round),
+      );
+      expect(sizes).toEqual([
+        [0, 142, 1103, 384],
+        [0, 550, 544, 244],
+        [560, 550, 544, 244],
+        [0, 810, 1103, 120],
+      ]);
       const cards = await boxesOf(page, "main .ofs-metric-card");
-      expect(cards.length).toBe(7);
-      // Two to a row, of one height and 16 apart, and the last over the whole width.
-      for (const at of [0, 2, 4]) {
+      expect(cards.length).toBe(6);
+      // Two to a row, of one height and 16 apart, and the last two over the whole width.
+      for (const at of [0, 2]) {
         const [left, right] = [cards[at], cards[at + 1]];
         if (!left || !right) throw new Error("the cards come in pairs");
         expect(left.y).toBe(right.y);
@@ -132,12 +152,14 @@ describe("the board's sizes, in a window 1440 wide", () => {
         expect(Math.round(right.x - left.x - left.width)).toBe(16);
         expect(left.x).toBe(first.x);
       }
-      expect(Math.round(cards[6]?.width ?? 0)).toBe(1103);
+      expect(cards.slice(4).map(({ width }) => Math.round(width))).toEqual([
+        1103, 1103,
+      ]);
       const [title] = await boxesOf(page, "main .ofs-metric-title");
       expect(Math.round((title?.x ?? 0) - (cards[0]?.x ?? 0))).toBe(25);
-      // The filters and the range are 32 high, the keys of the split 28.
+      // The filters, Compare and the range are 32 high, the keys of the split 28.
       const pills = await boxesOf(page, "main .ofs-metric-filter");
-      expect(pills.map(({ height }) => height)).toEqual([32, 32, 32, 32]);
+      expect(pills.map(({ height }) => height)).toEqual([32, 32, 32, 32, 32]);
     });
   });
 });
@@ -154,7 +176,7 @@ describe.each(["light", "dark"] as const)("by keyboard (%s)", (colorScheme) => {
         expect(await tab.getAttribute("aria-disabled")).toBe("true");
         await page.keyboard.press("Enter");
         expect(await tab.getAttribute("aria-selected")).toBe("false");
-        await page.getByRole("group", { name: "Tasks finished" }).waitFor();
+        await page.locator(".ofs-autonomy-tile").first().waitFor();
         await settled(page);
         await page.screenshot({
           path: join(SHOTS, `next-metrics-not-built-${colorScheme}.png`),
@@ -183,13 +205,16 @@ describe.each(["light", "dark"] as const)("by keyboard (%s)", (colorScheme) => {
         await reviewer.click();
         await expect
           .poll(() => page.locator("main").innerText())
-          .toMatch(/Tasks finished\s+17\s/);
+          .toMatch(/of 121 tasks that ended/);
         await page.getByRole("button", { name: "Last 90 days" }).click();
         await page.getByRole("menuitemradio", { name: "All time" }).click();
         await page.getByRole("button", { name: "All time" }).waitFor();
         await expect
           .poll(() => page.locator("main").innerText())
-          .not.toMatch(/vs previous/);
+          .toMatch(/of 121 tasks that ended/);
+        // Nothing is before all time.
+        const compare = page.getByRole("button", { name: "Compare" });
+        expect(await compare.getAttribute("aria-disabled")).toBe("true");
       },
       { colorScheme },
     );
@@ -213,10 +238,10 @@ describe.each(["light", "dark"] as const)("by keyboard (%s)", (colorScheme) => {
         await page.keyboard.press("Enter");
         await page.getByText("curl -fsS https://registry.example").waitFor();
         await page
-          .getByRole("button", { name: "About Tasks finished" })
+          .getByRole("button", { name: "About Done autonomously" })
           .focus();
         await page
-          .getByRole("tooltip", { name: /last terminal event in the range/ })
+          .getByRole("tooltip", { name: /nobody stepping in/ })
           .waitFor();
         await settled(page);
         await page.screenshot({
@@ -229,12 +254,44 @@ describe.each(["light", "dark"] as const)("by keyboard (%s)", (colorScheme) => {
   });
 });
 
+describe.each(["light", "dark"] as const)("the chart (%s)", (colorScheme) => {
+  it("the arrow keys say the numbers of a day, and the card of an end is not cut off", async () => {
+    await on(
+      stateAt("better"),
+      async (page) => {
+        await page.setViewportSize({ width: 720, height: 1800 });
+        const field = page.locator(".ofs-day-chart-field");
+        await field.focus();
+        const card = page.locator(".ofs-day-chart-values");
+        for (const key of ["ArrowRight", "ArrowRight"]) {
+          await page.keyboard.press(key);
+          await card.waitFor();
+          const [chart] = await boxesOf(page, "main .ofs-day-chart");
+          const [said] = await boxesOf(page, "main .ofs-day-chart-values");
+          if (!chart || !said) throw new Error("the day says its numbers");
+          expect(said.x).toBeGreaterThanOrEqual(chart.x);
+          expect(said.x + said.width).toBeLessThanOrEqual(
+            chart.x + chart.width,
+          );
+        }
+        expect(await card.innerText()).toMatch(/done autonomously, 7-day/);
+        await settled(page);
+        await page.screenshot({
+          path: join(SHOTS, `next-metrics-chart-day-${colorScheme}.png`),
+        });
+        expect(await axeFinds(page)).toEqual([]);
+      },
+      { colorScheme },
+    );
+  });
+});
+
 describe("over the fixture home", () => {
   it("has the numbers of the factory's tasks, and a number leads to the tasks behind it", async () => {
     await on(`/${factory("storefront")}/metrics?range=all`, async (page) => {
-      const finished = page.getByRole("group", { name: "Tasks finished" });
+      const finished = page.getByRole("region", { name: "Finished tasks" });
       await finished.waitFor();
-      const link = finished.getByRole("link");
+      const link = finished.getByRole("link").first();
       const address = await link.getAttribute("href");
       expect(address).toMatch(
         new RegExp(`^/${factory("storefront")}/tasks\\?ids=t-`),
@@ -251,7 +308,7 @@ describe("over the fixture home", () => {
       await expect
         .poll(() => new URL(page.url()).search)
         .toMatch(/^\?range=all&worker=\w/);
-      await finished.getByRole("link").waitFor();
+      await finished.getByRole("link").first().waitFor();
       await page.goBack();
       await link.click();
       await expect
@@ -267,14 +324,14 @@ describe("over the fixture home", () => {
     await on(
       `/${factory("storefront")}/metrics?range=all`,
       async (page) => {
-        const finished = page.getByRole("group", { name: "Tasks finished" });
+        const finished = page.getByRole("region", { name: "Finished tasks" });
         await finished.waitFor();
         await page.getByRole("table", { name: "Tasks by adapter" }).waitFor();
         // The page hears of changes once its stream is open.
         await live;
         await settled(page);
         const was = await boxes(page);
-        // Four numbers, seven cards with their headings, two tables, and their rows, at the least.
+        // Four numbers, ten cards with their headings, a table, and their rows, at the least.
         expect(was.length).toBeGreaterThan(30);
         const text = await finished.innerText();
         changed = true;
@@ -291,14 +348,19 @@ describe("over the fixture home", () => {
           await page.route("**/api/numbers?*", async (route) => {
             const response = await route.fetch();
             const numbers: NumbersResponse = await response.json();
+            const { total } = numbers;
+            // Enough tasks for the page to have no note over its numbers, and a person needed once.
+            total.tasks += 30;
+            total.hands = { count: { value: 4, tasks: [] }, mean: 0.1 };
+            total.handKinds = [{ name: "retried", value: 4, tasks: [] }];
             if (changed) {
-              const { total } = numbers;
               numbers.tasks += 1_000;
               total.tasks += 1_000;
               for (const measure of [
                 total.completed,
                 total.failed,
-                total.interventions.gateAnswersPerson.count,
+                total.hands.count,
+                ...total.handKinds,
                 ...total.rework.stages,
                 ...total.rework.failedChecks,
                 ...numbers.denials,

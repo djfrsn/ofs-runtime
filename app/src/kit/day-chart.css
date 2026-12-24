@@ -1,0 +1,259 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/day-chart.css";
+
+.ofs-day-chart {
+  min-width: 0;
+  margin-top: var(--ofs-space-4);
+}
+
+/* The scale of the line, the field of the days, the scale of the bars, and the days under it. */
+.ofs-day-chart-plot {
+  display: grid;
+  min-width: 0;
+  grid-template-columns:
+    var(--ofs-size-day-chart-before) minmax(0, 1fr)
+    var(--ofs-size-day-chart-after);
+  padding-top: var(--ofs-size-day-chart-over);
+}
+
+.ofs-day-chart-ticks,
+.ofs-day-chart-times,
+.ofs-day-chart-each {
+  color: var(--ofs-ink-300);
+  font: var(--ofs-text-day-chart-tick);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.ofs-day-chart-ticks,
+.ofs-day-chart-field {
+  position: relative;
+  height: var(--ofs-size-day-chart);
+}
+
+.ofs-day-chart-ticks > span {
+  position: absolute;
+  transform: translateY(-50%);
+  white-space: nowrap;
+}
+
+.ofs-day-chart-ticks[data-side="before"] > span {
+  right: var(--ofs-size-day-chart-gap);
+}
+
+.ofs-day-chart-ticks[data-side="after"] > span {
+  left: var(--ofs-size-day-chart-gap);
+}
+
+.ofs-day-chart-ticks > .ofs-day-chart-head {
+  top: calc(var(--ofs-size-day-chart-head) - var(--ofs-size-day-chart-over));
+  color: var(--ofs-ink-400);
+  transform: none;
+}
+
+.ofs-day-chart-ticks[data-side="after"] > .ofs-day-chart-head {
+  right: 0;
+  left: auto;
+}
+
+.ofs-day-chart-field[data-empty="true"] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ofs-day-chart-field:focus-visible {
+  border-radius: var(--ofs-radius-xs);
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
+}
+
+.ofs-day-chart-grid,
+.ofs-day-chart-marks,
+.ofs-day-chart-each {
+  position: absolute;
+  inset: 0;
+}
+
+.ofs-day-chart-grid > span {
+  position: absolute;
+  right: 0;
+  left: 0;
+  border-top: var(--ofs-border-width) solid var(--ofs-line-row);
+}
+
+/* The day pointed at: its place filled, and a line through its middle down to the word there. */
+.ofs-day-chart-grid > .ofs-day-chart-at {
+  top: 0;
+  right: auto;
+  bottom: 0;
+  border: 0;
+  background: var(--ofs-surface-hover);
+}
+
+.ofs-day-chart-at::after {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: calc(100% - var(--ofs-space-6));
+  border-left: var(--ofs-border-width) solid var(--ofs-ink-400);
+  content: "";
+}
+
+.ofs-day-chart-marks {
+  overflow: visible;
+  width: 100%;
+  height: 100%;
+}
+
+.ofs-day-chart-bar {
+  fill: var(--ofs-chart-orange);
+  opacity: var(--ofs-opacity-day-chart-bar);
+  rx: var(--ofs-size-day-chart-bar-radius);
+}
+
+.ofs-day-chart-line {
+  fill: none;
+  stroke: var(--ofs-chart-green);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: var(--ofs-size-day-chart-line);
+  vector-effect: non-scaling-stroke;
+}
+
+.ofs-day-chart-line[data-line="before"] {
+  opacity: var(--ofs-opacity-day-chart-bar);
+  stroke: var(--ofs-ink-400);
+  stroke-dasharray: var(--ofs-size-day-chart-dash);
+}
+
+.ofs-day-chart-line[data-line="alone"] {
+  stroke-width: var(--ofs-size-day-chart-alone);
+}
+
+.ofs-day-chart[data-faint="true"] .ofs-day-chart-bar {
+  fill: var(--ofs-line-group);
+  opacity: var(--ofs-opacity-day-chart-faint);
+}
+
+.ofs-day-chart[data-faint="true"]
+  .ofs-day-chart-line:not([data-line="before"]) {
+  stroke: var(--ofs-count-line);
+}
+
+/* A word on a day that had no task, where each day has room for one. */
+.ofs-day-chart-each {
+  display: flex;
+  align-items: flex-end;
+  padding-bottom: var(--ofs-size-day-chart-none);
+}
+
+.ofs-day-chart-each > span,
+.ofs-day-chart-times[data-each="true"] > span {
+  min-width: 0;
+  flex: 1 1 0;
+  text-align: center;
+}
+
+.ofs-day-chart-each > [data-at="true"] {
+  color: var(--ofs-ink-500);
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.ofs-day-chart-values {
+  position: absolute;
+  z-index: 1;
+  top: var(--ofs-size-day-chart-values);
+  display: grid;
+  margin: 0 var(--ofs-size-day-chart-aside);
+  padding: var(--ofs-pad-day-chart-values);
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-tooltip);
+  color: var(--ofs-ink-inverse);
+  font: var(--ofs-text-day-chart-values);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  pointer-events: none;
+}
+
+.ofs-day-chart-values > strong {
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.ofs-day-chart-times {
+  position: relative;
+  min-height: var(--ofs-size-day-chart-under);
+  grid-column: 2;
+  padding-top: var(--ofs-size-day-chart-time);
+  box-sizing: border-box;
+}
+
+.ofs-day-chart-times[data-each="true"] {
+  display: flex;
+}
+
+.ofs-day-chart-times[data-each="false"] > span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.ofs-day-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: var(--ofs-size-head-gap);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-note);
+  gap: var(--ofs-space-day-chart-legend);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-day-chart-legend > :is(span:not(.kit-tooltip-place), button) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ofs-size-count-gap);
+}
+
+/* As high as a hand needs, in the room of its words. */
+.ofs-day-chart-legend > button {
+  min-height: var(--ofs-size-hit);
+  margin: var(--ofs-pad-day-chart-hit);
+  padding: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-xs);
+  background: transparent;
+  color: var(--ofs-ink-disabled);
+  cursor: default;
+  font: inherit;
+  text-align: start;
+}
+
+.ofs-day-chart-swatch {
+  width: var(--ofs-size-day-chart-swatch);
+  flex: none;
+  border-top: var(--ofs-border-mark) solid var(--ofs-chart-green);
+}
+
+.ofs-day-chart-swatch[data-of="before"] {
+  border-top-color: var(--ofs-ink-400);
+  border-top-style: dashed;
+}
+
+.ofs-day-chart-swatch[data-of="needed"] {
+  width: var(--ofs-size-dot);
+  height: var(--ofs-size-day-chart-bar-swatch);
+  border: 0;
+  border-radius: var(--ofs-radius-3xs);
+  background: var(--ofs-chart-orange);
+}
+
+.ofs-day-chart-marker {
+  display: inline-flex;
+  box-sizing: border-box;
+  width: var(--ofs-size-day-chart-swatch);
+  height: var(--ofs-size-day-chart-swatch);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: var(--ofs-border-day-chart-marker) solid currentcolor;
+  border-radius: var(--ofs-radius-pill);
+  font: var(--ofs-text-day-chart-marker);
+}

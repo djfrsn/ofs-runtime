@@ -13,6 +13,8 @@ const noChoice = () => undefined;
 /** What the numbers are narrowed by, and at the end of the row the range they are of. */
 export function Filters(props: {
   readonly workers: readonly string[] | undefined;
+  /** Before the range: what else is chosen of the period. */
+  readonly beside?: ReactNode;
 }) {
   const { range, worker, set } = useChoices();
   const all = [{ value: "", label: "All" }];
@@ -23,16 +25,19 @@ export function Filters(props: {
   return (
     <FilterRow
       end={
-        <FilterPill
-          label="Range"
-          icon="clock"
-          choices={RANGES.map(({ value, label }) => ({ value, label }))}
-          value={range}
-          onChoose={(next) => {
-            const chosen = RANGES.find(({ value }) => value === next);
-            if (chosen !== undefined) set({ range: chosen.value });
-          }}
-        />
+        <>
+          {props.beside}
+          <FilterPill
+            label="Range"
+            icon="clock"
+            choices={RANGES.map(({ value, label }) => ({ value, label }))}
+            value={range}
+            onChoose={(next) => {
+              const chosen = RANGES.find(({ value }) => value === next);
+              if (chosen !== undefined) set({ range: chosen.value });
+            }}
+          />
+        </>
       }
     >
       <FilterPill

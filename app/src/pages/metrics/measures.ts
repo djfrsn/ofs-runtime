@@ -8,7 +8,7 @@
  * (`src/numbers/report.ts`), and each may be split by worker, model or adapter.
  */
 import type { GroupData, MeasureData, NamedData } from "./reads.ts";
-import { durationText as durationOf, type Unit } from "./words.ts";
+import type { Unit } from "./words.ts";
 
 export interface Measure {
   readonly id: string;
@@ -19,12 +19,6 @@ export interface Measure {
   readonly better?: "up" | "down";
   /** The ids of the server's definitions that say what it means. Its own id without them. */
   readonly about?: readonly string[];
-}
-
-/** One of the numbers a reader looks for first, with the line under it. */
-export interface Headline extends Measure {
-  /** What the number is made of: `23 failed · 11 cancelled`. */
-  readonly note: (group: GroupData) => string;
 }
 
 /** What a list of named measures is read from: the numbers of a period. */
@@ -59,14 +53,6 @@ export type Card =
       /** A link of the design that the numbers read cannot fill yet. */
       readonly notBuilt?: string;
     })
-  /** Counts as the rows of a table, each with the same for each task. */
-  | (Titled & {
-      readonly kind: "table";
-      readonly what: string;
-      readonly rows: readonly (Measure & {
-        readonly each: (group: GroupData) => number | null;
-      })[];
-    })
   /** A count for each of several named things, as bars: the stages, the checks. */
   | (Titled & {
       readonly kind: "bars";
@@ -94,8 +80,12 @@ export type Card =
 export interface Tab {
   readonly id: string;
   readonly label: string;
+  /**
+   * The ids of the server's definitions behind a first section of its own, over the cards: how
+   * often a person was needed (`autonomy.tsx`).
+   */
+  readonly autonomy?: readonly string[];
   /** Without them, and without a body of its own, the tab is of the design and not built yet. */
-  readonly headlines?: readonly Headline[];
   readonly rows?: readonly (readonly Card[])[];
   /** A tab whose body is its own and reads the spend of the factory (`spend-tabs.tsx`). */
   readonly spend?: true;
@@ -162,71 +152,15 @@ const TIME_P90 = measure(
   (g) => g.timeToCompletion.p90,
 );
 
-type InterventionId = keyof GroupData["interventions"];
-
-const intervention = (id: InterventionId, label: string) => ({
-  ...measure(id, label, "count", (g) => g.interventions[id].count),
-  each: (g: GroupData) => g.interventions[id].mean,
-});
-
-/** The kinds that make up every intervention: a gate answer is by a person or not, never both. */
-const KINDS: readonly InterventionId[] = [
-  "gateAnswers",
-  "kickbacks",
-  "retries",
-  "cancels",
-];
-
-/** Every intervention, counted: the server's counts of the four kinds, added. */
-const interventionsOf = (g: GroupData) =>
-  KINDS.reduce((sum, id) => sum + (g.interventions[id].count.value ?? 0), 0);
-
-/** `88 across 420 finished tasks`: every intervention, and the tasks they are spread over. */
-export const acrossFinished = (g: GroupData) =>
-  `${several(interventionsOf(g))} across ${several(g.tasks)} finished ${g.tasks === 1 ? "task" : "tasks"}`;
-
-/** Interventions for each finished task: the server's means of the four kinds, added. */
-const PER_TASK: Measure = {
-  id: "interventionsPerTask",
-  label: "Interventions per task",
-  unit: "rate",
-  about: KINDS,
-  better: "down",
-  read: (g) => {
-    const means = KINDS.map((id) => g.interventions[id].mean);
-    return {
-      value: means.some((mean) => mean === null)
-        ? null
-        : means.reduce<number>((sum, mean) => sum + (mean ?? 0), 0),
-      tasks: together(KINDS.map((id) => g.interventions[id].count)),
-    };
-  },
-};
-
-const HEADLINES: readonly Headline[] = [
-  {
-    ...FINISHED,
-    label: "Tasks finished",
-    note: (g) =>
-      `${several(g.failed.value ?? 0)} failed · ${several(g.cancelled.value ?? 0)} cancelled`,
-  },
-  {
-    ...TIME_MEDIAN,
-    label: "Median time to completion",
-    note: (g) => {
-      const { value } = g.timeToCompletion.p90;
-      return value === null
-        ? "90th percentile not recorded"
-        : `90th percentile ${durationOf(value)}`;
-    },
-  },
-  {
-    ...measure("clean", "Done autonomously", "share", (g) => g.clean.share),
-    better: "up",
-    note: (g) =>
-      `${several(g.clean.share.tasks.length)} of ${several(g.clean.of)} ${g.clean.of === 1 ? "task" : "tasks"} that ended`,
-  },
-  { ...PER_TASK, note: acrossFinished },
+/** What the server's definitions call the numbers of the tab's first section. */
+const AUTONOMY = [
+  "clean",
+  "hands",
+  "handKinds",
+  "changesOfMind",
+  "mindKinds",
+  "workBetweenInterrupts",
+  "days",
 ];
 
 const RELIABILITY: readonly (readonly Card[])[] = [
@@ -259,20 +193,6 @@ const RELIABILITY: readonly (readonly Card[])[] = [
   ],
   [
     {
-      kind: "table",
-      id: "interventions",
-      title: "Human interventions",
-      span: 12,
-      what: "Kind",
-      rows: [
-        intervention("gateAnswersPerson", "Gate answers by a person"),
-        intervention("gateAnswersNonInteractive", "Gate answers by a script"),
-        intervention("kickbacks", "Kickbacks"),
-        intervention("retries", "Retries"),
-        intervention("cancels", "Cancels"),
-      ],
-    },
-    {
       kind: "bars",
       id: "reworkStages",
       title: "Rework by stage",
@@ -282,13 +202,11 @@ const RELIABILITY: readonly (readonly Card[])[] = [
       count: "value",
       empty: "No stage was visited twice.",
     },
-  ],
-  [
     {
       kind: "bars",
       id: "failedChecks",
       title: "Failed checks by name",
-      span: 11,
+      span: 12,
       under: "Counted once per task",
       read: ({ total }) => total.rework.failedChecks,
       count: "tasks",
@@ -298,11 +216,13 @@ const RELIABILITY: readonly (readonly Card[])[] = [
       notBuilt: "Tasks by stage",
       empty: "No check failed.",
     },
+  ],
+  [
     {
       kind: "denials",
       id: "denials",
       title: "Permission denials",
-      span: 13,
+      span: 24,
       foot: "Tool requests the factory's permission policy refused. Open a kind to see up to 3 of its requests.",
     },
   ],
@@ -332,7 +252,7 @@ export const TABS: readonly Tab[] = [
   {
     id: "reliability",
     label: "Reliability",
-    headlines: HEADLINES,
+    autonomy: AUTONOMY,
     rows: RELIABILITY,
   },
 ];
@@ -340,21 +260,18 @@ export const TABS: readonly Tab[] = [
 /** The ids of the server's definitions that a tab's numbers are explained by. */
 export function definitionsOf(tab: Tab): string[] {
   const cards = (tab.rows ?? []).flat();
-  const measures: readonly Measure[] = [
-    ...(tab.headlines ?? []),
-    ...cards.flatMap((card) => {
-      if (card.kind === "shares") return card.parts.map((part) => part.measure);
-      if (card.kind === "figures") return card.items;
-      if (card.kind === "table") return card.rows;
-      if (card.kind === "split") return [...card.listed, card.time];
-      return [];
-    }),
-  ];
+  const measures: readonly Measure[] = cards.flatMap((card) => {
+    if (card.kind === "shares") return card.parts.map((part) => part.measure);
+    if (card.kind === "figures") return card.items;
+    if (card.kind === "split") return [...card.listed, card.time];
+    return [];
+  });
   const named = cards.flatMap((card) =>
     card.kind === "bars" || card.kind === "denials" ? [card.id] : [],
   );
   return [
     ...new Set([
+      ...(tab.autonomy ?? []),
       ...measures.flatMap(({ id, about }) => about ?? [id]),
       ...named,
     ]),

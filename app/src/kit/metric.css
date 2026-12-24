@@ -669,7 +669,10 @@ li[data-open="true"] > .ofs-opening-row .ofs-opening-name > .kit-icon {
 }
 
 .ofs-metric-filters-end {
+  display: flex;
+  flex-wrap: wrap;
   margin-inline-start: auto;
+  gap: var(--ofs-size-count-gap);
 }
 
 .ofs-metric-filter {
@@ -690,8 +693,31 @@ li[data-open="true"] > .ofs-opening-row .ofs-opening-name > .kit-icon {
   cursor: pointer;
 }
 
-.ofs-metric-filter[data-look="button"] {
+.ofs-metric-filter:is(
+  [data-look="button"],
+  [data-look="quiet"],
+  [data-look="compared"]
+) {
   border-radius: var(--ofs-radius-md);
+}
+
+.ofs-metric-filter:is([data-look="quiet"], [data-look="compared"]) {
+  gap: var(--ofs-size-count-gap);
+}
+
+.ofs-metric-filter[data-look="quiet"] {
+  border-color: transparent;
+  background: transparent;
+  color: var(--ofs-ink-500);
+}
+
+.ofs-metric-filter[data-look="compared"] {
+  color: var(--ofs-ink-800);
+}
+
+.ofs-metric-dash {
+  width: var(--ofs-size-icon-small);
+  border-top: var(--ofs-border-mark) dashed var(--ofs-ink-400);
 }
 
 .ofs-metric-filter:is(:hover, [data-force="hover"] *, [aria-expanded="true"]) {
@@ -713,6 +739,11 @@ li[data-open="true"] > .ofs-opening-row .ofs-opening-name > .kit-icon {
 
 .ofs-metric-filter[aria-disabled="true"]:hover {
   background: var(--ofs-surface-card);
+}
+
+.ofs-metric-filter[aria-disabled="true"][data-look="quiet"] {
+  background: transparent;
+  color: var(--ofs-ink-disabled);
 }
 
 .ofs-metric-filter[aria-disabled="true"] .ofs-metric-filter-value {

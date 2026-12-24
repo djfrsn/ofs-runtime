@@ -518,19 +518,22 @@ shows under the number):
 | Failed checks | check.ran events with passed false, by check name. |
 | Permission denials | permission.decided events with the decision denied, by the class of the request: the first simple command of the line (wrappers and assignments skipped, a shell keyword as “shell <keyword>”), or, when the request named no command, the tool and whether its target was inside or outside the task’s workspace. No group holds a path of this machine; each row opens to show up to three of the requests as they were asked. |
 
-`GET /api/numbers` also answers how often the factory needed a hand (`hands`, `changesOfMind`,
-`notes` and `workBetweenInterrupts` of each group, and `days`). No page shows these yet; their
-definitions come with the answer as the others do:
+`GET /api/numbers` also answers how often the factory needed a hand (`hands`, `handKinds`,
+`changesOfMind`, `mindKinds`, `notes` and `workBetweenInterrupts` of each group, and `days`). The
+new control room's Reliability tab shows them, all but the notes ([`metrics.md`](ui/metrics.md)),
+and calls a hand "Needed you"; their definitions come with the answer as the others do:
 
 | Number | Definition |
 | --- | --- |
 | Hands | Acts that only exist when something went wrong, on the tasks in the range: an answer to a gate the runtime opened at a limit (gate.opened with mode limit, such as visit-limit), a task.retried, a task.resolved by anyone but the runtime, and a task.intervened of the kinds take, push, merge, rerun, config and worktree. The mean is that count divided by the tasks in the range. |
+| Hands by kind | The hands in the range by what each was, most first: limit (an answer at a limit), retried (task.retried), resolved (task.resolved), and the kinds of task.intervened (take, push, merge, rerun, config, worktree). They add up to the hands. A kind there was none of is left out. |
 | Changes of mind | Acts a person can do at any time for any reason, which the record cannot tell from a correction, on the tasks in the range: a message to a worker (message.sent), an answer at a gate the blueprint declares that sent the work back (edge.chosen marked kickback after such a gate), and a task.cancelled by anyone but the runtime. They are never counted as hands and never lower the share done autonomously. The mean is that count divided by the tasks in the range. |
+| Changes of mind by kind | The changes of mind in the range by what each was, most first: rework (sent back at a gate), cancelled (task.cancelled) and message (message.sent). They add up to the changes of mind. A kind there was none of is left out. |
 | Notes | task.intervened events of the kind note, on the tasks in the range: something written down about a task. A note is not a hand. The mean is that count divided by the tasks in the range. |
 | Mean work between interrupts | Mean work between interrupts (after SEMI E10): the tasks that ended in the range, divided by the interrupts among them. An interrupt is a failed task or a completed task with at least one hand. There is no value when there was no interrupt. |
 | …interrupts that failed | Interrupts that were failures: tasks whose last terminal event in the range set the status failed, with or without a hand. |
 | …interrupts that were assists | Interrupts that were assists: completed tasks in the range with at least one hand, each counted once however many hands it had. |
-| By day | One point for each UTC day the range touches, over the tasks in the range that ended on that day: how many ended, completed, failed and were cancelled, how many had a hand, their changes of mind, the share done autonomously and the mean work between interrupts, each as defined for the range. An act counts on the day its task ended, not the day it was made. The first and the last day hold only what is inside the range; all time starts on the day the first task ended. A day on which no task ended has no share and no mean. |
+| By day | One point for each UTC day the range touches, over the tasks in the range that ended on that day: how many ended, completed, failed and were cancelled, how many had a hand, their hands, their changes of mind, the share done autonomously and the mean work between interrupts, each as defined for the range, and the share done autonomously over the seven days that end with that day, which reads the days before the range as well. An act counts on the day its task ended, not the day it was made. The first and the last day hold only what is inside the range; all time starts on the day the first task ended. A day on which no task ended has no share and no mean. |
 
 The **Rework** line is the one the task list states under its own Rework column: one definition,
 two views.

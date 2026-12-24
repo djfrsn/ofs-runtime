@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 import { InPlace } from "../../kit/data-state.tsx";
 import { Grid, Item } from "../../kit/layout.tsx";
-import { Figures, Kpi, MetricCard, NotBuiltWords } from "../../kit/metric.tsx";
+import { Figures, MetricCard, NotBuiltWords } from "../../kit/metric.tsx";
 import { BarRows, type Share, Shares } from "../../kit/metric-bars.tsx";
 import { Segments } from "../../kit/metric-filter.tsx";
 import {
@@ -15,10 +15,10 @@ import {
 import type { Place } from "../../kit/place.ts";
 import { pageAddress } from "../../shell/address.ts";
 import { SPLITS, type SplitId } from "./choices.ts";
-import type { Card, Headline, Measure } from "./measures.ts";
-import { acrossFinished, CANCELLED, COMPLETED, FAILED } from "./measures.ts";
+import type { Card } from "./measures.ts";
+import { CANCELLED, COMPLETED, FAILED } from "./measures.ts";
 import type { GroupData, MeasureData, NumbersData } from "./reads.ts";
-import { shiftOf, written } from "./words.ts";
+import { written } from "./words.ts";
 
 /** What a card is drawn from. */
 export interface Shown {
@@ -54,57 +54,6 @@ export function tasksPlace(
 const several = (count: number) => count.toLocaleString("en-US");
 const tasksWords = (count: number) =>
   count === 1 ? "1 task" : `${several(count)} tasks`;
-
-/** The value before, said after what the number means, so that it stays in reach. */
-function aboutOf(measure: Measure, shown: Shown, before: string | null) {
-  const { definitions } = shown.data;
-  const means = (measure.about ?? [measure.id])
-    .map((id) => definitions[id] ?? "")
-    .filter((text) => text !== "")
-    .join(" ");
-  if (shown.previous === "" || shown.data.previous === undefined) return means;
-  const was = `${before ?? "Not recorded"} ${shown.previous === "yesterday" ? "yesterday" : `in the ${shown.previous}`}.`;
-  return means === "" ? was : `${means} ${was}`;
-}
-
-/** The numbers a reader looks for first, each on a card of its own, four to a row. */
-export function Headlines(props: {
-  readonly items: readonly Headline[];
-  readonly shown: Shown;
-}) {
-  const { shown } = props;
-  const { data, factory, loading } = shown;
-  const earlier = shown.previous === "" ? undefined : data.previous?.total;
-  return (
-    <Grid columns={props.items.length} gap="medium">
-      {props.items.map((item) => {
-        const now = item.read(data.total);
-        const before = earlier === undefined ? null : item.read(earlier).value;
-        return (
-          <Kpi
-            key={item.id}
-            label={item.label}
-            detail={
-              loading ? "" : aboutOf(item, shown, written(item.unit, before))
-            }
-            value={written(item.unit, now.value)}
-            to={
-              item.unit === "count" ? tasksPlace(factory, now.tasks) : undefined
-            }
-            shift={
-              earlier === undefined
-                ? undefined
-                : shiftOf(item, now.value, before, shown.previous)
-            }
-            note={item.note(data.total)}
-            state={loading ? { kind: "loading" } : { kind: "ready" }}
-            holds={shown.previous === "" ? ["note"] : ["shift", "note"]}
-          />
-        );
-      })}
-    </Grid>
-  );
-}
 
 const figure = (factory: string, measure: MeasureData): FigureCell => ({
   kind: "figure",
@@ -248,29 +197,6 @@ function body(card: Exclude<Card, SplitCard>, shown: Shown): ReactNode {
         }))}
       />
     );
-  if (card.kind === "table")
-    return (
-      <FigureTable
-        label={card.title}
-        columns={[
-          { id: "name", label: card.what },
-          { id: "count", label: "Count", end: true },
-          { id: "each", label: "Per task", end: true },
-        ]}
-        rows={card.rows.map((row) => ({
-          id: row.id,
-          cells: {
-            name: { kind: "text", text: row.label },
-            count: figure(factory, row.read(total)),
-            each: {
-              kind: "quiet",
-              text: written("rate", row.each(total)) ?? "–",
-            },
-          },
-        }))}
-        empty="No intervention."
-      />
-    );
   if (card.kind === "bars")
     return (
       <BarRows
@@ -307,8 +233,6 @@ function body(card: Exclude<Card, SplitCard>, shown: Shown): ReactNode {
 function underOf(card: Exclude<Card, SplitCard>, shown: Shown) {
   const { data } = shown;
   if (card.kind === "figures") return card.under(data.total);
-  // The same words as the headline's: every intervention across the finished tasks.
-  if (card.kind === "table") return acrossFinished(data.total);
   if (card.kind === "denials") {
     const refused = data.denials.reduce(
       (sum, { value }) => sum + (value ?? 0),
@@ -324,14 +248,9 @@ function CardView(props: { readonly card: Card; readonly shown: Shown }) {
   const { card, shown } = props;
   if (card.kind === "split") return <SplitView card={card} shown={shown} />;
   const foot =
-    card.kind === "table"
-      ? `Per finished task, ${shown.range}.`
-      : card.kind === "shares"
-        ? undefined
-        : footOf(
-            card.foot,
-            card.kind === "denials" ? undefined : card.notBuilt,
-          );
+    card.kind === "shares"
+      ? undefined
+      : footOf(card.foot, card.kind === "denials" ? undefined : card.notBuilt);
   return (
     <MetricCard
       title={card.title}
