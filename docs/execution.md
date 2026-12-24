@@ -24,9 +24,9 @@ choice the spec does not make is marked **Choice**.
 | `finally-steps.ts`, `finally-run.ts` | The steps of `x-ofs.finally` and `x-ofs.setup`: reading them, their environment, running the ones an end still owes, and the setup steps a task still owes before its first stage |
 | `edge-when.ts` | `x-ofs.when` on an edge, as the runtime reads it |
 | `edge-output.ts` | Edges the runtime follows from a stage's outputs or from a gate's answer |
-| `edge-gate.ts` | The gate answers such an edge reads, taken from the log alone (decision 254) |
+| `edge-gate.ts` | The gate answers such an edge reads, taken from the log alone (decision 254), and the texts of the answers that led the task to a stage, for its worker's prompt |
 | `edge-log.ts` | How an edge was chosen, in one phrase, for the text log |
-| `visit-limit.ts`, `visit-limit-types.ts` | `x-ofs.atVisitLimit`: the gate the runtime opens at a stage's visit limit, what it shows and what each answer does |
+| `visit-limit.ts`, `visit-limit-types.ts` | `x-ofs.atVisitLimit`: the gate the runtime opens at a stage's visit limit, what it shows, what each answer does, and the round one `again` allows |
 | `run-to.ts`, `run-to-ahead.ts`, `run-to-stop.ts`, `run-to-types.ts` | How far an answer lets a task run: the target as the log says it, whether it is still ahead of the gate, and where the executor stops and which gates it answers ([below](#running-to-a-checkpoint)) |
 | `workspace.ts` | `WorkspaceProvider` and the plain-folder provider |
 | `fake-agent.ts` | A scripted `AgentDriver` for deterministic tests |
@@ -1367,6 +1367,24 @@ and later stages see the latest answer of each gate. An edge can also be decided
 by an answer in code, with no model call
 ([above](#edges-decided-by-a-stages-output-or-by-a-gates-answer)).
 
+**The text of an answer reaches the worker it sends the task to.** The first prompt of the
+stage the task enters after an answer holds the answer's text and who gave it: the actor its
+event records, or its `by` in a log without one. The runtime reads both from the task's log
+(`edge-gate.ts`, D-again-round-1). This holds for every gate a finished stage waits at, the
+runtime's own two included, and for a gate of a nested scope that ended with the answer:
+
+- A stage's prompt has it in its context, on the line of that gate's answer. The answers at the
+  `visit-limit` gate and in a scope that has ended join no context, so only this one prompt has
+  their line, and only when the answer has a text.
+- A review stage's prompt has no context, so the line stands at the end of it, under *Answers that
+  sent the task to this stage*. A review the risk tier skips has no turn that could read it.
+- A delivering stage with `x-ofs.deliver.reuse` makes a turn after such an answer, also at the
+  commit it delivered last.
+- After an answer that leads to a command stage no worker gets the text this way. A later stage of
+  the same scope run still sees a factory gate's answer in its context.
+
+A question a stage asked in the middle of its work is answered in that stage's own conversation.
+
 ### Visits
 
 `visit.counted` increments a counter per (task, stage) when a stage is entered.
@@ -1418,8 +1436,20 @@ The three answers:
 | Answer | What the task does |
 | --- | --- |
 | `accept` | Goes on as if the stage the edge leaves had chosen the **forward edge** the limited stage names (`accept`). `edge.chosen` says `how: limit` |
-| `again` | Takes the edge that was held: the limited stage is entered **once more**, `visit.counted` records that extra visit (`atLimitGate: true`), and `ofs log` shows *visit implement #5 of 4, allowed at the visit-limit gate*. The limit itself is unchanged, so reaching it again opens the gate again |
+| `again` | Takes the edge that was held and allows **one more round** (below): the limited stage is entered once more, `visit.counted` records that extra visit (`atLimitGate: true`), and `ofs log` shows *visit implement #5 of 4, allowed at the visit-limit gate*. The limit itself is unchanged, so reaching it again opens the gate again |
 | `stop` | The task fails with the reason it fails with today, plus *after the visit-limit gate*. `ofs retry` continues from the step the gate replaced: the edge is chosen again and, with the limit still reached, the gate opens again for a new decision |
+
+**What one more round covers** (D-again-round-2). The round starts with the extra visit of the
+limited stage. Until it is over, each other stage the task comes to, nested ones included, may be
+entered **once** past its own limit: its `visit-limit` gate does not open, the task does not fail,
+and the visit is recorded like the first (`atLimitGate: true`). So with `implement` and `review`
+both at their limits, one `again` at `implement` lets both run.
+
+The round is over when the task comes back to the limited stage, whose gate then opens again, or
+when it leaves the loop: a stage outside the loop has not been entered before, so it uses its own
+visits. A stage the task comes to a second time in one round is held to its limit there: its gate
+opens, or the task fails. After the round every limit is as before, and the visits made in it
+count. An `again` at another stage's gate during a round starts a new round, of that stage.
 
 The edge taken after the answer carries `atVisitLimit` on its `edge.chosen`: the
 answer, the stage that had reached its limit, the visit and the limit. The
@@ -1494,10 +1524,9 @@ it, then does the rework and stops there again. Its answers:
 | `continue` | Goes on to the stage's edges. With `--to` it runs to a new target; without it no target stands any more, and the task stops at the next gate that opens |
 | `iterate` | Enters the stage again with the answer's text as a note, which is required, and stops at the same place again. The visit is counted, and allowed past `x-ofs.maxVisits`. It takes no `--to` and no criteria |
 
-The note is among the gate answers in the prompt of the stage's turns; a review stage's prompt has
-none of those, so it is added at the end of it. A command stage runs its command again and has no
-turn that could read the note. A review the risk tier skips has none either, and a review stage
-nested in the stage the note was given to does not get it.
+The note reaches the stage's prompt like the text of any answer
+([Gates](#gates)). A command stage runs its command again and has no turn that could read it. When
+the stage holds nested stages, the first of them that is entered gets the note, a review stage too.
 
 **A checkpoint the route does not pass.** The task stops at the first checkpoint it reaches that
 the factory lists **at or after** the target. When it meets none of those, it runs on until a gate

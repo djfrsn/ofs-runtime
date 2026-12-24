@@ -116,8 +116,10 @@ and every path of the machine. Such text can hold anything, and what is once pub
 take back.
 
 Also left out, and possible later as an optional field or a new type: who started the task, the
-key of the item an automation started it for, a retry, the answers a gate declares, and a
-delivery that failed.
+key of the item an automation started it for, a retry, the answers a gate declares, a
+delivery that failed, and what was done to a task from outside the factory (`task.intervened`,
+[`ofs take` and `ofs note`](cli.md#recording-what-was-done-from-outside)). That last one is mostly
+a person's own words, and its kinds are new: what a plugin needs of it is not known yet.
 
 ## Compatibility
 

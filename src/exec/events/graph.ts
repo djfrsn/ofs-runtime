@@ -14,7 +14,7 @@ export interface GraphPayloadMap {
   // --- graph -----------------------------------------------------------------
   "scope.entered": { scope: string };
   "scope.left": { scope: string; endedAt: string; result: Json };
-  /** `atLimitGate`: the entry past `maxVisits` a person allowed at the `visit-limit` gate. */
+  /** `atLimitGate`: an entry past `maxVisits` that `again` at the `visit-limit` gate allowed. */
   "visit.counted": { visit: number; maxVisits: number; atLimitGate?: boolean };
   "visit.limit": { visit: number; maxVisits: number };
   "stage.started": {

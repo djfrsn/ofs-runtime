@@ -5,6 +5,7 @@ import type { Actor } from "../actor.js";
 import type {
   RiskTier,
   TaskCriteriaPayload,
+  TaskIntervenedPayload,
   TaskResolvedPayload,
 } from "../event-payloads.js";
 import type { FactorySourceRecord } from "../factory-source-types.js";
@@ -67,6 +68,7 @@ export interface TaskPayloadMap {
     actor?: Actor;
   };
   "task.resolved": TaskResolvedPayload;
+  "task.intervened": TaskIntervenedPayload;
   /** Reserved: a human changing the position or outputs by hand. Not written by this version. */
   "task.override": {
     by: string;

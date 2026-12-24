@@ -5,6 +5,7 @@ import { approvalText, criteriaChangeText } from "../../exec/answerer.js";
 import { effortText } from "../../exec/effort.js";
 import { shortDigest } from "../../exec/factory-digest.js";
 import { factorySourceText } from "../../exec/factory-source-types.js";
+import { interventionText } from "../../exec/intervened.js";
 import { targetText } from "../../exec/run-to.js";
 import { TERMINAL_STATUSES } from "../../exec/store.js";
 import {
@@ -285,6 +286,19 @@ function runToLines(t: TaskDetail): string {
   return `  runs to: ${targetText(to)} (said at gate ${approval.gate} by ${who} at ${at})${now}\n${lines.join("")}`;
 }
 
+/** What was done to the task from outside the factory, oldest first: when, by whom and what. */
+function interventionLines(t: TaskDetail): string {
+  const lines = (t.interventions ?? []).map((i) => {
+    const who = i.actor === undefined ? i.by : actorText(i.actor);
+    const text =
+      i.text === undefined ? "" : `: ${i.text.split("\n").join("\n      ")}`;
+    return `    ${i.at} ${who}: ${interventionText(i)}${text}\n`;
+  });
+  return lines.length === 0
+    ? ""
+    : `  done from outside the factory:\n${lines.join("")}`;
+}
+
 /** Whether a person's message was delivered, for the line under it. */
 function deliveryState(
   t: TaskDetail,
@@ -377,6 +391,7 @@ function printTask(io: CliIO, record: Shown, asJson: boolean): number {
   );
   // A person finished this task's work by hand: the status is unchanged (335).
   if (t.resolved !== undefined) io.stdout(`  ${resolutionLine(t.resolved)}\n`);
+  io.stdout(interventionLines(t));
   if (t.waiting !== undefined) io.stdout(`  waiting: ${t.waiting}\n`);
   if (t.retryDueAt !== undefined)
     io.stdout(`  next run of its command stage: ${t.retryDueAt}\n`);
