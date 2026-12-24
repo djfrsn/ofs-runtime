@@ -410,7 +410,8 @@ Try it with [`examples/proof-factory`](examples/proof-factory). Details:
 - **The reviewer sees only the criteria, the diff and the runtime's evidence**, always in a new
   session. It answers each acceptance criterion as met or not met; beyond the criteria only a
   security hole, lost data or a regression sends a change back, and the runtime derives the
-  verdict. It never sees the author's conversation or summary.
+  verdict. It never sees the author's conversation or summary; a question an agent asked at a gate
+  in the middle of its work is shown with its answer.
 - **Risk tiers** are computed from factory rules (paths touched, diff size, whether tests
   changed) and a tier you declare with `ofs run --risk`. Low: machine checks only. Medium: the
   reviewer. High: an escalation model, chosen for independence among the entries that have one
@@ -553,6 +554,7 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
 | [`docs/plugins.md`](docs/plugins.md) | Plugins: writing, installing, enabling and checking one, the protocol, and what is not built yet |
 | [`docs/dogfood.md`](docs/dogfood.md) | The record of this repository changed through its own factory: tasks, costs, interventions, frictions |
 | [`docs/principles.md`](docs/principles.md) | What the project is trying to be, in three parts, and what every feature is designed and reviewed against |
+| [`docs/security.md`](docs/security.md) | The level of security the project needs, as a threat model: what is protected, from whom, how far, and what is left open on purpose |
 | [`docs/quality.md`](docs/quality.md) | The quality gate: what `npm run check` rejects, and the pins that may only fall |
 | [`docs/status.md`](docs/status.md) | Each milestone, its eval, and the real result |
 | [`docs/roadmap.md`](docs/roadmap.md) | What remains, and a proposed order for 0.2.x and 0.3 |

@@ -1111,6 +1111,13 @@ several tasks open each waited for the ones before it.
   The first is changed since, and so is the wait for the watch, which polled every ten minutes then
   ([delivery.md](delivery.md#a-tree-is-checked-once)). It has run in tests only: no red main has been
   mended this way yet.
+- **Tried a second time** on 2026-12-24 (UTC), with a test that fails on purpose pushed to main at
+  21:59:46 (task `t-g69u58`, pull request 342). The required check `test` failed at 22:03:46, the mend
+  task began at 22:04:11, and the revert was on main at 22:12:28: 12 min 42 s after the push, where
+  the first trial took 50 minutes. The revert was proven by an earlier commit, so no check ran for it
+  on this machine. The longest part was the forge's rerun, 5 min 23 s; its first job had failed again
+  after 2 min 49 s, and the rest of the wait could not change the answer
+  ([delivery.md](delivery.md#when-the-target-branch-is-red) has each part).
 - **What it cannot do:** when several commits could be the cause and the failure shows on Windows
   only, a check on this machine cannot tell them apart, and the gate `mend` asks.
 - **What a red browser suite does:** it is not a required check. It opens an issue and starts no
@@ -1137,3 +1144,18 @@ the review's findings. It costs one more run of the checks for each implement ro
 here. To turn it off, write `review` for `early_checks` in the `to:` of `implement` in
 `factory/factory.yaml`. It has run in tests only, on local repositories with a fake forge; no
 task of this repository has gone through it yet.
+
+## The gate `blocked`: a decision given there reaches the review
+
+On 2026-12-24 a review of task t-t65xtr (ticket I-326) found one criterion without independent proof
+and wrote that a person should run the timing or accept the author's record. The implementer asked at
+the gate `blocked`, and the answer was `go-on` with the text "accept the recorded timings as meeting
+AC2". The next review asked for the same thing again, because nothing it reads told it of the
+decision. That cost another round of implement and review and a message by hand. The request for the
+fix was wrong about what the reviewer reads: it wanted the decision in the implementer's summary,
+which a reviewer never sees. So the runtime now puts the question and the answer into the prompt of
+every later review, from the event log ([review.md](review.md#the-review-stage)), and
+`factory/stages/review.md` says that such an answer settles the question it answers and that one
+which contradicts the request is reported as a high finding. The implementer's summary names the
+decision too, for the people who read it. It has run in tests only: no review of a task has had such
+a section yet.

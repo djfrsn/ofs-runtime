@@ -132,6 +132,10 @@ fail when a page is registered by a line in a shared file.
 
 - **Design against the principles.** [`docs/principles.md`](docs/principles.md) says what the
   project is (a small core others build on), how it behaves and who it is for. A change that gives one up says so in `docs/decisions.md`.
+- **Guard against the threat model.** [`docs/security.md`](docs/security.md) says what the project
+  protects, from whom and how far: a person from their own agents' mistakes, from losing the say,
+  and from the network reaching in. A change that adds a guard names which of these it stops; a
+  guard that stops none of them and stops an agent's ordinary work is a defect.
 - **One signed-in agent is enough.** A person who is signed in to one supported agent (Claude
   Code, Codex or OpenCode) and to nothing else must be able to register a factory, start the
   runner and take a task from the request to its end, review included, with the defaults. A

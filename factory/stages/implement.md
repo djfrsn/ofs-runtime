@@ -37,6 +37,12 @@ line says what you need. Then give the answer you recommend and why, and what yo
   in a later visit: the answer you were given still holds.
 - The answer `go-on` comes as the next message of this conversation, and your work is still there.
   Its text is the decision; without a text, do what you recommended.
+- Once a gate `blocked` was answered `go-on`, the summary of that visit and of every later visit
+  starts with a line of this form, one for each such decision that still holds:
+  `Decided at the gate blocked (<gate id>): <the answer's text, or the recommended answer where the text was empty>`.
+  You read the answer in this conversation: the message that brought it names the gate's id, the
+  choice and the text. The line is for the people who read your summary. The reviewer does not see
+  the summary; the runtime gives it the question and the answer from the event log.
 
 The dependencies of the repository and of `app/` are installed before your turn. Install again only
 after you changed a `package.json` or a lock file.

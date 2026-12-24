@@ -4,6 +4,7 @@
  * every response is the server's clock, which the page uses for ages (so a test clock works).
  */
 
+import type { AgentTime } from "../../model/agent-time.js";
 import type { StageIcon, StageTint } from "../../app/stage-looks.js";
 import type {
   LooksFinishedView,
@@ -596,6 +597,8 @@ export interface TaskDetailView
   extends TaskRowView,
     StepInDetail,
     NearMatchDetail {
+  /** How long the task's agent turns took together, judge turns included. */
+  agentTime: AgentTime;
   /**
    * The gates of the task that were answered, in the order they were opened, each with its
    * answer and who gave it. Absent from a server of a version that does not say.

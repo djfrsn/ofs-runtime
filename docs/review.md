@@ -186,9 +186,15 @@ worker must have a role. The runtime then:
     criteria and the request; a decision that contradicts one of them is a finding against that
     criterion; a decision they do not cover is not a finding by itself, and whether the
     reviewer would have chosen differently is not asked. A task without any has no such
-    section, and its prompt is unchanged.
+    section, and its prompt is unchanged;
+  - every answer given in this task at a gate an agent asked for in the middle of its work
+    ([review-loop.md](review-loop.md#an-implementer-that-cannot-go-on)), under *Decisions given at a
+    gate*: the gate and its id, the agent's question, the answer with its text, and who gave it. Of
+    an answer without a text it says that the answer itself decides, and that the question's
+    recommendation holds where the answer accepts it. The runtime reads them from the event log, and the section says that an answer
+    settles the question it answers (D-gate-to-review-1). A task without any has no such section.
 
-  Apart from those decisions it never sees the author's conversation, outputs or summary.
+  Apart from those decisions and questions it never sees the author's conversation, outputs or summary.
 
 - **Requires a structured result**, checked like an `outputSchema` (an invalid result is
   rejected and asked again in the same session):

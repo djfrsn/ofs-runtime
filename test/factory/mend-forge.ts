@@ -145,22 +145,39 @@ export function runOf(
   });
 }
 
-/** The jobs of one attempt: `linux-tests` failed in its step `Tests`, another passed. */
-export function jobsOf(attempt: number): GhReply {
+/** One job of an attempt; left out: it has ended as passed, between the times of its attempt. */
+export interface Job {
+  name: string;
+  how?: "success" | "failure" | "running";
+  started_at?: string;
+  completed_at?: string;
+}
+
+/** The jobs of one attempt of the run. The second one starts after the first has ended. */
+export function jobsAre(attempt: number, jobs: Job[]): GhReply {
+  const [from, to] = attempt === 1 ? ["00", "05"] : ["06", "10"];
   return says(["api", jobsPath(REPOSITORY, RUN, attempt)], {
-    jobs: [
-      { name: "lint", conclusion: "success" },
-      {
-        name: "linux-tests",
-        conclusion: "failure",
-        steps: [
-          { name: "Install", conclusion: "success" },
-          { name: "Tests", conclusion: "failure" },
-        ],
-      },
-    ],
+    jobs: jobs.map(({ name, how = "success", ...times }) => ({
+      name,
+      status: how === "running" ? "in_progress" : "completed",
+      conclusion: how === "running" ? null : how,
+      started_at: `2026-01-01T00:${from}:00Z`,
+      completed_at: how === "running" ? null : `2026-01-01T00:${to}:00Z`,
+      ...times,
+      steps:
+        how === "failure"
+          ? [
+              { name: "Install", conclusion: "success" },
+              { name: "Tests", conclusion: "failure" },
+            ]
+          : [],
+    })),
   });
 }
+
+/** The jobs of one attempt: `linux-tests` failed in its step `Tests`, another passed. */
+export const jobsOf = (attempt: number): GhReply =>
+  jobsAre(attempt, [{ name: "lint" }, { name: "linux-tests", how: "failure" }]);
 
 /** The forge takes the request to run the failed jobs again. */
 export const RERUNS: GhReply = {
@@ -173,6 +190,7 @@ export function redAgain(commit: string): GhReply[] {
     requires(),
     commitAt(commit, [{ how: "FAILURE" }]),
     runOf(commit, 2, "failure"),
+    jobsOf(1),
     jobsOf(2),
   ];
 }

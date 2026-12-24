@@ -74,8 +74,8 @@ function commandFiles(): number {
  * Files that are named beside their area when they load. Most commands load a few files of an area,
  * for the shape of the machine config or the words of an event, so the folder alone says little.
  * These are the files that do an area's work, and those that load only when a task or a command
- * needs them. `exec/config` is one because most of what acts on a task imports it: a command that
- * only reads and starts to load a gate's answer or a delivery is named by it.
+ * needs them. `exec/config` is one because much of what acts on a task imports it, and of the
+ * commands below only those that check a factory's files load it (`CHECKS`).
  */
 const WORK = [
   "autonomy/gate",

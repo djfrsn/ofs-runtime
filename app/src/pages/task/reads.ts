@@ -249,6 +249,11 @@ const Task = z.object({
     }),
   ),
   durationMs: z.number(),
+  /** How long its agent turns took together. A server of an older version does not say. */
+  agentTime: z
+    .object({ ms: z.number().nullable(), notRecorded: z.number() })
+    .optional()
+    .catch(undefined),
   visits: z.record(z.string(), z.number()),
   stageVisits: z.array(Visit),
   openGates: z.array(OpenGate),

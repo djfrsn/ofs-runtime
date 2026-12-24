@@ -35,6 +35,12 @@ export function agoText(at: string, now: string): string {
   return `${numberText(Math.floor(passed / DAY))}d`;
 }
 
+/** `1.4h`, and under an hour `38m`: the time of agents, as the design writes it. */
+export function hoursText(ms: number): string {
+  if (ms < HOUR) return `${Math.max(1, Math.round(ms / MINUTE))}m`;
+  return `${(Math.round((ms / HOUR) * 10) / 10).toFixed(1)}h`;
+}
+
 const two = (part: number) => String(part).padStart(2, "0");
 
 /** `2026-12-22 14:05:09` where the reader is; a text that is no time, as it was given. */

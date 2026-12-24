@@ -11,6 +11,10 @@ team want it as it is, does it belong in the core or around it, what does it rec
 add to a task's time and to what an agent is sent. Say in the design or the request which of the
 principles it bears on. A design that gives one up says so, and the owner decides.
 
+`docs/security.md` says what level of security the project needs. Before you add a guard, a
+refusal or a prompt for confirmation, or open a new way in, hold it against that page: which of
+its three threats does it stop, and what ordinary work does it cost.
+
 `docs/design/direction.md` says where the project is going and which words it uses; read it
 before work on the control room, plugins or anything that serves more than one person. A page of
 the control room or a plugin's view is built and reviewed against `docs/design/language.md`.

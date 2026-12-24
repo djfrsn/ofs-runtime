@@ -5,7 +5,8 @@
  * runtime estimated is said beside it, marked `~`.
  */
 import type { Caveat } from "../../kit/metric.tsx";
-import type { CostData } from "./spend-reads.ts";
+import { hoursText } from "../../kit/format.ts";
+import type { AgentTimeData, CostData } from "./spend-reads.ts";
 
 const CENTS = new Intl.NumberFormat("en-US", {
   minimumFractionDigits: 2,
@@ -114,14 +115,22 @@ export function tokensText(cost: CostData): string | undefined {
   return `${said(inputTokens)} in · ${said(outputTokens)} out tokens`;
 }
 
-const HOUR = 3_600_000;
-const MINUTE = 60_000;
-
-/** `1.4h`, and under an hour `38m`: the time of agents, as the design writes it. */
-export function hoursText(ms: number | null): string | null {
+/** The time as it is written, with `≥` before it where a turn recorded no time and is left out of the sum. */
+export const agentTimeText = ({ ms, notRecorded }: AgentTimeData) => {
   if (ms === null) return null;
-  if (ms < HOUR) return `${Math.max(1, Math.round(ms / MINUTE))}m`;
-  return `${(Math.round((ms / HOUR) * 10) / 10).toFixed(1)}h`;
+  return notRecorded === 0 ? hoursText(ms) : `≥ ${hoursText(ms)}`;
+};
+
+/** The chip under a time that leaves turns out; nothing when every turn recorded its own. */
+export function timeCaveatOf({
+  notRecorded,
+}: AgentTimeData): Caveat | undefined {
+  if (notRecorded === 0) return undefined;
+  return {
+    text: `${turnsOf(notRecorded)} recorded no time`,
+    detail:
+      "The runtime records no time for a scorer's turn, and older logs have none for any turn. A turn without a time is never counted as zero, so the sum is a lower bound.",
+  };
 }
 
 const MONTHS = [
