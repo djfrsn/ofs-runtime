@@ -13,7 +13,7 @@ import path from "node:path";
 import { z } from "zod";
 import { ofsHome } from "../exec/home.js";
 import type { Diagnostic } from "../model/types.js";
-import { runtimeStateRules } from "./permissions-state.js";
+import { commandWords, runtimeStateRules } from "./permissions-state.js";
 
 type PermissionAction = "allow" | "deny";
 
@@ -265,7 +265,8 @@ function resolveIn(file: string, workspace: string): string {
 
 function isInside(file: string, workspace: string): boolean {
   if (file === "/dev/null") return true;
-  // A word with a shell expansion cannot be resolved here; treat it as outside.
+  // A path with a `$` cannot be resolved here; treat it as outside. The words of a command whose
+  // expansion can never name a path do not come here: `commandPaths` leaves them out.
   if (file.includes("$")) return false;
   return within(resolveIn(file, workspace), canonicalPath(workspace));
 }
@@ -316,18 +317,13 @@ function namesUnder(query: PermissionQuery, folders: string[]): boolean {
 /**
  * Path-like words of a command line: absolute paths, `~` paths, paths with `..` segments and
  * words with a shell expansion (`$HOME/x`, `"$TMPDIR"/..`), which count as outside the workspace.
+ * Left out are words whose expansion can never become a path (`permissions-state.ts`): exactly
+ * `$?`, `$!`, `$$`, `$#`, `$-` and arithmetic on numbers and these, with no `/` and no other
+ * expansion in the same word. `$VAR`, `$(command)`, `$@`, `$*`, `$1` and `$?/../x` all count.
  */
 export function commandPaths(command: string): string[] {
-  const words = command
-    .split(/[\s;&|()<>`]+/)
-    .map((w) => w.replace(/['"]/g, ""));
   const found: string[] = [];
-  for (const word of words) {
-    if (!word) continue;
-    const value =
-      word.includes("=") && !word.startsWith("/")
-        ? word.slice(word.indexOf("=") + 1)
-        : word;
+  for (const value of commandWords(command)) {
     if (value.includes("$")) found.push(value);
     else if (value === "~" || value.startsWith("~/"))
       found.push(path.join(homedir(), value.slice(1)));

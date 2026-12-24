@@ -460,9 +460,17 @@ that look like paths (absolute, `~`, `..`). The default policy:
   answer its own gate, `--as` included; also tools named like `ofs*answer`), `sudo`/`su`;
 - deny destructive commands (`rm`, `mv`, `dd`, `chmod`, `git clean`, `>` and similar) that
   name a path outside the workspace. A word with a shell expansion (`$HOME/x`, `"$(git rev-parse
-  --show-toplevel)"`) counts as such a path, because the policy cannot know what it becomes. A
-  redirect that writes nothing (`2>/dev/null`, `> /dev/null`, `2>&1`) is not a write
-  (decision 249);
+  --show-toplevel)"`) counts as such a path, because the policy cannot know what it becomes.
+  Expansions that can never become a path do not count (decision D-safe-expansion-1), and they
+  are exactly these: the special parameters `$?`, `$!`, `$$`, `$#` and `$-`, and arithmetic
+  `$(( … ))` whose inside holds only digits, blanks, operators, parentheses and these parameters.
+  So `npm test > out.txt; echo exit $?` is decided like `npm test > out.txt`. This holds only when
+  the rest of the word has no `/`, no other expansion (`$`, `~`, braces, a glob, a substitution
+  joined to it), no backslash and no `..`: `$?/../x` counts as outside, and so does `..$!`, which
+  is `..` when no job runs in the background. `$VAR`, `${VAR}`, `$(command)`, `$@`, `$*` and `$0`
+  to `$9` always count. Text in backticks is read word by word like the rest of the command, so
+  `` `pwd`/../x `` counts for its `/../x`. A redirect that writes nothing
+  (`2>/dev/null`, `> /dev/null`, `2>&1`) is not a write (decision 249);
 - deny the other human-only commands (decision 240): `ofs cancel`, `ofs retry`, `ofs accept`
   (decision 257), `ofs say`,
   `ofs improve`, `ofs improve dismiss` and `ofs improve compare` (`dismiss` and `compare`

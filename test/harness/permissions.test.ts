@@ -315,6 +315,86 @@ describe("policy overrides", () => {
   });
 });
 
+describe("expansions that cannot name a path", () => {
+  const redirect = "npm test > out.txt";
+
+  it.each([
+    "$?",
+    "$!",
+    "$$",
+    "$#",
+    "$-",
+    "$((2+3))",
+    "$(( (2 + $?) * 4 / 2 ))",
+    '"$?"',
+    "code=$?",
+    '"exit:$?"',
+  ])("%j in a word of its own does not change the decision", (word) => {
+    expect(exec(redirect)).toBe("allow");
+    expect(exec(`${redirect}; echo exit ${word}`)).toBe("allow");
+    expect(exec(`(${redirect}; echo ${word})`)).toBe("allow");
+    expect(exec(`rm -rf build; echo ${word}`)).toBe("allow");
+    // A plain path outside is refused with it as without it.
+    expect(exec(`echo hi > /etc/motd; echo exit ${word}`)).toBe("deny");
+    expect(exec(`rm -rf ../other; echo exit ${word}`)).toBe("deny");
+  });
+
+  it.each([
+    "$HOME/x",
+    "${TMPDIR}/x",
+    "$(pwd)/../x",
+    "`pwd`/../x",
+    "$1",
+    "$0",
+    "$@",
+    "$*",
+    "$VAR",
+    "${VAR}",
+    "$(cat list)",
+    "~/x",
+    "$?/../../x",
+    "$((1+2))/../../x",
+    "/tmp/$$",
+    // A safe expansion beside another one.
+    "$?$HOME",
+    "$$$HOME",
+    "$?`cat list`",
+    "`cat list`$?",
+    "$?$(cat list)",
+    "~$?",
+    "{$?,..}",
+    ".$!?",
+    ".$!*",
+    ".$![.]",
+    // `$!` is empty without a background job, so these are the parent folder.
+    "..$!",
+    ".$!.",
+    '"."$!"."',
+    ".\\\n.$!",
+    // A literal `$` and then a variable, not `$$` and then a word.
+    "\\$$HOME",
+    "'$'$HOME",
+    // What stands before a `=` counts too when arithmetic is in the word.
+    "$HOME$((1+2))=",
+    // Not plain arithmetic.
+    "$((HOME))",
+    "$(($HOME))",
+    "$((1) | (2))",
+    "$((1)) / & ((2))",
+    "$((1+2)",
+  ])("still refuses a destructive command on %j", (target) => {
+    expect(exec(`rm -rf ${target}`)).toBe("deny");
+    expect(exec(`rm -rf ${target}; echo exit $?`)).toBe("deny");
+  });
+
+  it("leaves only the safe words out of a command's paths", () => {
+    expect(commandPaths("echo $? $HOME/x $((4 / 2)) $$ > /tmp/o")).toEqual([
+      "$HOME/x",
+      "/tmp/o",
+    ]);
+  });
+});
+
 describe("gh api through the agents' policy", () => {
   // A field or a body makes `gh api` send a POST without a method being named.
   it("denies gh api with a field or a body, whatever the method", () => {
