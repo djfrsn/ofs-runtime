@@ -378,6 +378,13 @@ would go to or why the task takes none, by the rule the command is held to (`rec
 | Was delivered | Among what happened, at the time it was sent, with when it was delivered |
 | Was not delivered before the task ended | The same place, and it says so |
 
+While a gate of the task is open a layer in the colour of a gate that waits lies over the whole box:
+"This task is waiting for your answer", or "for an answer" where it is not this person's to give
+here or a delegate is at it, and **Go to the question**, which opens the timeline, brings the oldest
+open gate into view and puts the focus in its form. The box keeps its size, its place and the words
+typed in it, and cannot be reached until the gate is answered. A task that is held has no such layer. `ofs say`
+takes a message at a gate as before; on the page, the note of the question is the place for words.
+
 No message interrupts a turn, and the line at the foot of the box says when one reaches the worker:
 with its next prompt, after a turn under way; if the task gives it one, where the task waits at a
 gate or is held; or when a runner is back. The box is off, with the reason, for a task that has

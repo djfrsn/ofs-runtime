@@ -6,6 +6,7 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
+import { flushSync } from "react-dom";
 import { Command } from "../../kit/command.tsx";
 import { HeadCancel } from "./act.tsx";
 import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
@@ -376,7 +377,15 @@ function Whole(props: {
             ...shown.more,
           ]}
         />
-        <Reply task={task} messages={messages} />
+        <Reply
+          task={task}
+          messages={messages}
+          toTimeline={() => {
+            // Drawn at once, so that what is looked for in it is there.
+            if (shown.value !== "Timeline")
+              flushSync(() => shown.onChange("Timeline"));
+          }}
+        />
       </Record>
     </>
   );
