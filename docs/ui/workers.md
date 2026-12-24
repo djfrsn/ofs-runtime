@@ -1,6 +1,6 @@
 # Workers
 
-A page of the new control room ([`ui.md`](../ui.md#the-new-control-room---next)), in
+A page of the control room ([`ui.md`](../ui.md#the-page)), in
 [`app/src/pages/workers/`](../../app/src/pages/workers).
 
 The workers of one factory at `/<factory>/workers`, and one worker at

@@ -71,9 +71,9 @@ export interface Setup {
 }
 
 export interface SetupOptions {
-  /** A person's own theme file (`ofs ui --theme`). */
+  /** A person's own theme file (`--theme`). */
   themeFile?: string;
-  /** The server and the page of `ofs ui --next`. */
+  /** The server and the page of `ofs ui`; without it, those of `ofs ui --classic`. */
   next?: boolean;
 }
 

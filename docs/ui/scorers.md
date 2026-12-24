@@ -1,6 +1,6 @@
 # Scorers
 
-A page of the new control room ([`ui.md`](../ui.md#the-new-control-room---next)), in
+A page of the control room ([`ui.md`](../ui.md#the-page)), in
 [`app/src/pages/scorers/`](../../app/src/pages/scorers).
 
 The page of one factory at `/<factory>/scorers`: the rubrics that grade a sample of its tasks. It
@@ -38,7 +38,7 @@ as it is written, named by its path in the factory.
 
 `/<factory>/scorers/<slug>/label`, reached by **Label its tasks** in a scorer's Validation card, is
 built to the board `LabelWalk`. It reads `GET /api/label-walk` and sends `POST /api/act/label`
-([`ui.md`](../ui.md#acting-from-the-page-ofs-ui---next-ofs-start---serve)); what is written and
+([`ui.md`](../ui.md#acting-from-the-page)); what is written and
 which samples make a walk is in [`measure.md`](../measure.md#labelling-one-sample-at-a-time).
 
 - The head: the way back, "Label" and the scorer's name, and why the person answers first. Under
@@ -112,7 +112,7 @@ page reads, are written in [`benchmarks.md`](benchmarks.md), which shares them.
 
 `/<factory>/scorers/new`, reached by **New scorer** in the page's head, is built to the board
 `ScorerNew`. It sends `POST /api/act/draft/check` and `POST /api/act/draft/publish`
-([`ui.md`](../ui.md#acting-from-the-page-ofs-ui---next-ofs-start---serve)) and reads the
+([`ui.md`](../ui.md#acting-from-the-page)) and reads the
 blueprint's stages from the factory's map.
 
 - The form: the name (the scorer's folder), the description, what it grades (the rubric), the

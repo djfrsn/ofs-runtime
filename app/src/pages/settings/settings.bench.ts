@@ -2,6 +2,7 @@
 import type { DoctorResponse } from "../../../../src/ui/server/api/doctor-types.ts";
 import { madeUpContributions, PLUGINS } from "../../contributions/seed.ts";
 import type { PageBench, PageState } from "../bench.ts";
+import { LANDING_STATES } from "./bench-landing.ts";
 import { DOCTOR_PATH, improvePath } from "./reads.ts";
 import {
   CONFIG_INVALID,
@@ -43,6 +44,7 @@ export const BENCH: PageBench = new Map([
     "gates-no-delegate",
     state("Gates and autonomy, no delegate", NOTHING_SET_UP, "gates"),
   ],
+  ...LANDING_STATES,
   ["integrations", state("Integrations", SET_UP, "integrations")],
   [
     "integrations-plugins",

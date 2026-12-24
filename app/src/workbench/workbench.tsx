@@ -1,5 +1,5 @@
 /**
- * The workbench (`/workbench` of `ofs ui --next`): the design's tokens, drawn, and each component in
+ * The workbench (`/workbench` of `ofs ui`): the design's tokens, drawn, and each component in
  * every state at `/workbench?section=<id>`. It is for the people and the tests that build the
  * control room and no part of the app, so nothing links to it.
  */

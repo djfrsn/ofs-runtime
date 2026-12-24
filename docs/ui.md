@@ -1,58 +1,50 @@
 # The control room (`ofs ui`)
 
-The control room is local and read-only, over the event log of every factory registered in `$OFS_HOME`. It
-shows what needs a person, how each factory is doing, and what happened in each task, step by
-step. It never answers a gate, cancels, retries or starts anything. For those it shows the
-exact command to run in your own terminal.
+The control room is a page on this machine, over the event log of every factory registered in
+`$OFS_HOME`. It shows what needs a person, how each factory is doing, and what happened in each
+task, step by step. It acts too, as whoever started it: it answers a gate, starts a task, cancels
+or retries one ([Acting from the page](#acting-from-the-page) has the whole list). With
+`--read-only` it changes nothing and shows the command to run instead.
 
-![Overview](images/ui/overview-light.png)
+The page before this one is served by `ofs ui --classic` for one release, and is then deleted. It
+only reads. [Its views](#views-of-the-classic-page) and
+[its themes](#themes-of-the-classic-page) are described below.
 
 ## Start it
 
 ```sh
 ofs ui                 # http://127.0.0.1:7419/, opened in your browser
+ofs ui --read-only     # the same, changing nothing
 ofs ui --no-open       # print the address only (or set OFS_NO_OPEN=1)
 ofs ui --port 0        # any free port
-ofs ui --theme my.css  # your own theme (see Themes below)
+ofs ui --theme my.css  # your own colours
+ofs ui --classic       # the page before this one, which only reads
 ```
 
-It serves the page from the installed package: React, built from [`ui/`](../ui) into
-`dist/ui/app`, at `/`. `npm run build` builds it, installing `ui/`'s own dependencies first when
-they are missing, so a git clone or `npm install github:…` builds it on `npm install`. The page
-only reads: every action is a command it shows for you to run (see Security model). It needs no
-network and loads nothing from another site. If port 7419 is taken, it stops and says to choose another with
-`--port`. Ctrl-C stops it.
+The second line it prints says what the page does: `answers gates as sam`, `answers gates as
+foreman-bot (delegate)`, `answers no gate, may start tasks` (started inside a coding agent's
+session that names no delegate) or `read-only`.
 
-The page stays live: a new event in any factory shows within about a second, with no reload. The
-header badge says what it is about in its own text — **event feed: live** — so it is never read as
-"a runtime process is running", which is a different fact and is on the overview (decision 192).
-If the stream stops (the server stopped, the laptop slept), it says
-**event feed: not live since HH:MM:SS · retrying**, and the page reconnects on its own.
+It needs no network and loads nothing from another site. If port 7419 is taken, it stops and says
+to choose another with `--port`. Ctrl-C stops it. `ofs start --serve` serves the same page with
+the runner ([One command, and a hosted one](#one-command-and-a-hosted-one)). `--next`, which asked
+for this page before it was the default, is accepted and changes nothing; with `--classic` it is
+refused. `--host` is not an option of `--classic`.
 
-The views that show **open gates** (the overview, the inbox and a task page) also read their gates
-again every minute. A gate carries one thing the log does not decide — whether the note on it is
-stale, which the server works out from its own clock when it reads ([`cli.md`](cli.md#ofs-gate-note-gate-id---text-text---as-delegate---json-ofs-gate-note-gate-id---clear---as-delegate---json))
-— and a gate nobody touches sends no event at all, so there would be nothing to follow.
+`npm run build` builds both pages, installing the dependencies of [`app/`](../app) and
+[`ui/`](../ui) first when they are missing, so a git clone or `npm install github:…` builds them on
+`npm install`.
 
-The document title carries what needs a person while that is above zero: `(3) Inbox · ofs control
-room`. It counts the same things the overview's **Needs you** does (open gates and failed tasks)
-and follows the event stream, so a window in the background still says that something is waiting.
+The page stays live: a new event in any factory shows within about a second, with no reload.
 
-## The new control room (`--next`)
+## The page
 
-```sh
-ofs ui --next          # the new page, on the same port and with the same rules
-```
-
-A new page is being built beside this one, slice by slice ([the plan](design/ui-transition.md)).
-So far it has the frame, a sidebar and a top bar, the Dashboard, and the Metrics of a factory. A toast names
-the task of a gate that opens, or says how many opened together. The other pages are empty: each says
-where `ofs ui` has what will be there. [Factory settings](ui/settings.md) says what this machine is
-set up as and holds the one setting that is the page's own, its look. The page changes four things, as whoever
-started it: it answers a gate, starts a task, gives a person's commands for a task, and dismisses a
-proposal of the improve loop
-([Acting from the page](#acting-from-the-page-ofs-ui---next-ofs-start---serve)); `--read-only` turns
-that off. For everything else it shows the command, as it does to start the runner.
+It has the frame, a sidebar and a top bar, and the pages of [`docs/ui/`](ui): the Dashboard over every
+factory, and for each factory its Inbox, Tasks, Blueprint, Workers, Automations, Scorers,
+Self-improvement, Benchmarks, Metrics, definition and settings. A toast names
+the task of a gate that opens, or says how many opened together. [Factory settings](ui/settings.md) says what this machine is
+set up as and holds the one setting that is the page's own, its look. What the page can change is
+in [Acting from the page](#acting-from-the-page). For everything else it shows the command.
 
 **For what drives the page from outside** (a test, a script, a person's tooling): the root element
 has the attribute `data-reading` while the page is asking its server for anything, and not when it
@@ -85,8 +77,7 @@ runner is online, which opens what that means and the command that starts one; t
 version. While the page does not hear of changes it says so there ("Paused since 10:42 · retrying").
 
 **Drawn and not built yet.** These are where the design has them, greyed, with the tooltip "Not
-built yet", and lead nowhere: the search beside the Dashboard, and in every factory
-Automations.
+built yet", and lead nowhere: the search beside the Dashboard.
 
 The frame reads two routes of its own besides `/api/overview`, both only after the overview has
 answered, so nothing new is asked before the frame is drawn: `GET /api/frame` (the version, the
@@ -98,7 +89,8 @@ when its stream connects or a factory becomes readable, and otherwise every five
 
 The Factory settings page reads `GET /api/doctor`: what this machine is set up as, from the machine
 config, the names of the environment's variables and the files of the home. Its answer holds no
-value of a variable, no credential and no folder of this machine
+value of a variable, no credential and no folder of this machine. Its Landing tab reads
+`GET /api/factory/<id>/landing`: how the factory's own file says its changes land
 ([`ui/settings.md`](ui/settings.md#what-the-server-says)).
 
 The same read gives the checks of [`ofs doctor`](cli.md#ofs-doctor---no-sessions---offline---json),
@@ -161,25 +153,23 @@ of an answer that other pages read are shared: each goes to main first, in a sma
 own. [Adding a page](design/language.md#adding-a-page) of the design language says what each file
 holds and why these stay shared.
 
-The other pages are not built yet: each says where `ofs ui` has what will be there.
-
 Its addresses are `/<factory>/<page>`, where `<factory>` is the factory's id, and deeper:
 `/<factory>/tasks/<task>` and `/<factory>/tasks/<task>/events/<event>`, and for a page that has
-places of its own `/<factory>/<page>/<part>` (a proposal: `/<factory>/improvement/<proposal>`). An address of the page
-described here (`/#/task/<id>` and every other form) leads to the new one. [The
+places of its own `/<factory>/<page>/<part>` (a proposal: `/<factory>/improvement/<proposal>`). An address of the
+classic page (`/#/task/<id>` and every other form) leads to the one that has it here. [The
 frame](design/language.md#the-frame) says how it is laid out, and [Adding a
 page](design/language.md#adding-a-page) how a page is added to it.
 
 The page is [`app/`](../app), built into `dist/app/page`, and its server is `src/app/server/`. The
-server mounts the same API handlers and keeps every rule of the [security model](#security-model)
+server mounts the same API handlers as the classic page's and keeps every rule of the [security model](#security-model)
 below; besides, it serves the page's fonts (`.woff2`) and answers any address of the page, however
 deep, with the page. For those who build it there are the workbench (`/workbench`) and the page that
 uses each library once (`/workbench/proof`). What the libraries needed to run under the policy, and what the server costs in memory, is in
 [Results of the proof](design/proof-results.md). `npm run ui-memory` measures the memory again.
 
-## Themes
+## Themes of the classic page
 
-The page has three built-in themes: **Default** (quiet greys, one amber accent), **Terminal**
+The classic page (`ofs ui --classic`) has three built-in themes: **Default** (quiet greys, one amber accent), **Terminal**
 (square corners, heavy borders, one monospace face) and **Soft** (large radii, tinted surfaces,
 cards on shadows). The switcher in the header chooses one and this browser remembers it. The
 address can choose too: `http://127.0.0.1:7419/?theme=terminal` (before any `#`).
@@ -187,7 +177,7 @@ address can choose too: `http://127.0.0.1:7419/?theme=terminal` (before any `#`)
 Your own theme is one CSS file, given at start:
 
 ```sh
-ofs ui --theme ~/square-teal.css
+ofs ui --classic --theme ~/square-teal.css
 ```
 
 ```css
@@ -226,11 +216,31 @@ under the theme chosen, so a theme can be checked in one place.
 The file is the person's own, on their own machine, but it is served under the page's own policy
 (see Security model): the browser blocks `@import` and `url()` that point at another origin, so a
 theme cannot load a web font, an image or another stylesheet from the network, and fonts are
-system stacks. Nothing in the file is parsed or checked by the server. `ofs ui` stops at start
+system stacks. Nothing in the file is parsed or checked by the server. `ofs ui --classic` stops at start
 (exit 2) when the file cannot be read, is not a regular file, or is larger than 256 KiB; if it
 becomes so later, `/theme.css` answers 500 with the reason and the page keeps its own look.
 
-## Views
+## Views of the classic page
+
+This section is about the page of `ofs ui --classic`, which is [`ui/`](../ui), built into
+`dist/ui/app`. It only reads: for every action it shows the command to run in your own terminal.
+
+![Overview](images/ui/overview-light.png)
+
+The page follows the event stream. The header badge says what it is about in its own text —
+**event feed: live** — so it is never read as "a runtime process is running", which is a different
+fact and is on the overview (decision 192). If the stream stops (the server stopped, the laptop
+slept), it says **event feed: not live since HH:MM:SS · retrying**, and the page reconnects on its
+own.
+
+The views that show **open gates** (the overview, the inbox and a task page) also read their gates
+again every minute. A gate carries one thing the log does not decide — whether the note on it is
+stale, which the server works out from its own clock when it reads ([`cli.md`](cli.md#ofs-gate-note-gate-id---text-text---as-delegate---json-ofs-gate-note-gate-id---clear---as-delegate---json))
+— and a gate nobody touches sends no event at all, so there would be nothing to follow.
+
+The document title carries what needs a person while that is above zero: `(3) Inbox · ofs control
+room`. It counts the same things the overview's **Needs you** does (open gates and failed tasks)
+and follows the event stream, so a window in the background still says that something is waiting.
 
 The header holds the product name, the views (Overview, Tasks, Inbox with the number of **open
 gates** beside it — the badge says what it counts, in its text and in its tooltip — Map, Numbers,
@@ -793,23 +803,24 @@ in its section above; these are the ones the other views show.
 
 ## Security model
 
-The control room is a window for the person at this computer. `ofs ui` only reads. The new one
-(`--next`) reads, and answers a gate
-([Acting from the page](#acting-from-the-page-ofs-ui---next-ofs-start---serve)). What it does:
+The control room is a window for the person at this computer. It reads, and it acts through one
+folder of routes ([Acting from the page](#acting-from-the-page)) unless it was started with
+`--read-only`; the classic page (`--classic`) has no such routes. Everything here holds for both
+pages where it does not name one. What it does:
 
-- **Listens on loopback only**: `127.0.0.1`, and `[::1]` when the machine has it. `ofs ui` has no
-  option to listen on another address: `ofs ui --next --host <address>` refuses every other one.
+- **Listens on loopback only**: `127.0.0.1`, and `[::1]` when the machine has it. `ofs ui`
+  listens on no other address: `--host <address>` refuses every one that is not this machine's own.
   The one way to another address is `ofs start --serve --host`, which does not start without
   access control ([One command, and a hosted one](#one-command-and-a-hosted-one)).
 - **Refuses any other Host** with 403: only `127.0.0.1:<port>`, `localhost:<port>` and
   `[::1]:<port>` are served. This blocks DNS-rebinding pages from reading it.
-- **Answers only GET**, but for the acting routes of the new control room (`/api/act/`). Any
+- **Answers only GET**, but for the acting routes (`/api/act/`). Any
   other method gets 405 with `Allow: GET`. No other route changes state, and the server has no
   other code path that can: outside its acting folder its import graph reaches no human-only
   module (`runtime/human.ts`), and nowhere anything that runs a task (a test checks this).
 - **Opens every store read-only** (SQLite's read-only flag): no folder, no migration, no write.
-  The new control room opens one for writing for the length of one answer to a gate, and closes
-  it again. A
+  The one exception is an act: the store it changes is opened for writing for the length of that
+  act, and closed again. A
   store with a newer schema is named on the overview, not migrated. When no other process has a
   database open, SQLite itself creates its `-shm` and `-wal` files beside it on the first read; the
   database file and every other file stay byte-for-byte the same (a test checks this).
@@ -841,9 +852,9 @@ The control room is a window for the person at this computer. `ofs ui` only read
   answers hold none of them: the repository and the patch file go by their names, the commands
   name the proposal alone (`ofs improve diff`, `ofs improve compare`), and the folder of the
   record is named from the runtime's home. The answer about one task
-  (`GET /api/task/<id>`) of `ofs ui` is the one that names folders of this machine, the task's
+  (`GET /api/task/<id>`) of `ofs ui --classic` is the one that names folders of this machine, the task's
   workspace (`workspace`) and the worktree of each of its repositories (`repositories[].path`).
-  `ofs ui --next` names them from the runtime's home: `workspace` is `folder`
+  `ofs ui` names them from the runtime's home: `workspace` is `folder`
   (`factories/<factory>/workspaces/<task>`) and `present`, whether it exists, and a repository has
   `folder` in place of `path`. `test/ui/no-paths.test.ts` holds both servers to that over a
   fixture home. Text a task's log holds, such as its request or the reason it failed, is sent as
@@ -879,31 +890,37 @@ The control room is a window for the person at this computer. `ofs ui` only read
   route sees it, so it names no document and is a 404 (decision 271); either way nothing of
   the name reaches a file system.
 - **Serves only the page's own files** by name: `index.html` at `/`, and files whose path is
-  lower-case letters, digits and dashes with one `.js`, `.css` or `.svg` extension (the page's
+  lower-case letters, digits and dashes with one `.js`, `.css` or `.svg` extension, and `.woff2` for the fonts the classic page does not have (the page's
   build names its files to fit, and fails if it did not). Anything else is a 404, and a path that
   leaves the page's folder is refused.
 - **Reads one more file, named on the command line only**: the theme of `--theme`, served at the
   fixed path `/theme.css` as `text/css` with `nosniff` and `no-store`, under the same policy as the
   page. No request can name a file: a query or a path under `/theme.css` reads nothing else. A
   file over 256 KiB or that is not a regular file is refused, and the reason given names no path.
-- **Writes nothing to disk** and has no export.
+- **A read writes nothing to disk.** What an act writes is what its command writes
+  ([Acting from the page](#acting-from-the-page)). With `--read-only`, and on the classic page,
+  the server writes nothing.
 
 What it does **not** protect against:
 
 - **Another user or process on this computer.** Any local process can connect to a loopback port;
   there is no login. On a shared machine, anyone with a shell can read what the page shows (they
-  can usually read `$OFS_HOME` directly too, unless its permissions say otherwise).
+  can usually read `$OFS_HOME` directly too, unless its permissions say otherwise), and, while the
+  page may act, can act as whoever started it: the token of the acting routes is given to any
+  local process that asks. Start it with `--read-only` there.
 - **Malware on this computer**, or a **malicious browser extension**: these can read any page you
   open, this one included.
 - **Secrets in the log.** The page shows what the log holds. If an agent printed a secret, it is
   on the page.
 
-### Acting from the page (`ofs ui --next`, `ofs start --serve`)
+### Acting from the page
 
-The new control room answers a gate, starts a task, gives a person's commands for one task
-(cancel, retry, resolve and accept), dismisses a proposal of the improve loop, and starts and stops
+The control room (`ofs ui`, `ofs start --serve`) answers a gate, starts a task, gives a person's commands for one task
+(cancel, retry, resolve and accept), dismisses a proposal of the improve loop, labels a sample of a
+scorer, publishes the draft of a scorer, registers a factory or a checkout, and starts and stops
 the runner of the machine. Those are the
-things it changes, and what follows holds them. `ofs ui` without `--next` still changes nothing.
+things it changes, and what follows holds them. `--read-only` turns all of them off, and
+`ofs ui --classic` has none of them.
 
 **Who the page acts as** is whoever started its server, with exactly the rights the command line
 would give that process, and nothing the reader of the page types changes it:
@@ -945,7 +962,7 @@ proposed that wait at this gate, else those in force) and the answers that may c
 is asked of the rule the answer itself is held to (`criteriaRefusalAt` in
 `src/exec/rework-criteria.ts`), so the form and the route cannot disagree. `GET
 /api/session/task/<task id>` says what this session may do with one task: `person`, whether it may
-give the commands the page gives for a person alone (cancel, retry, resolve), and `accept`, whether it may
+give the commands the page gives for a person alone (cancel, retry, resolve, say), and `accept`, whether it may
 accept a change of the factory's files for the task, each with the reason when not. A delegate may
 accept where `delegates.<name>.accept` in the machine config names the task's factory (the check of
 `ofs accept --as`, made by the same function, `acceptEntryOf`), and gives no other command here: `delegates.<name>.commands` is for the CLI only. Whether
@@ -983,18 +1000,19 @@ its sentence, an unknown factory 404, each with the `ofs run --detach` command f
 Documents (`--attach`), `--stage`, `--risk`, `--effort` and `--onto` are not taken: a task that
 needs one is started from a terminal.
 
-**A person's commands for a task** are `POST /api/act/task/cancel`, `.../retry`, `.../resolve` and
-`.../accept`, behind the same checks. The address names the command, and a body that names one is
+**A person's commands for a task** are `POST /api/act/task/cancel`, `.../retry`, `.../resolve`,
+`.../accept` and `.../say`, behind the same checks. The address names the command, and a body that names one is
 refused. The body is `task` (its id or its ticket key) and what the command takes: `reason` for a
 cancel, `note` for a retry, `note` (required) and `commit` (4 to 40 hexadecimal digits) for a
-resolve. Each goes through the function its command calls (`cancelTask`, `retryTask`,
-`resolveTask`, `acceptFactoryChange`, and `acceptFactoryChangeAsDelegate` for a delegate), so the
-log holds what `ofs cancel`, `ofs retry`, `ofs resolve` and `ofs accept` write, with `channel:
+resolve, `text` (the exact words) and `to` (a worker; without it the one `ofs say` would choose) for
+a message. Each goes through the function its command calls (`cancelTask`, `retryTask`,
+`resolveTask`, `acceptFactoryChange`, `sendMessage`, and `acceptFactoryChangeAsDelegate` for a delegate), so the
+log holds what `ofs cancel`, `ofs retry`, `ofs resolve`, `ofs accept` and `ofs say` write, with `channel:
 "control-room"` and the actor's `via: "control-room"`. The answer is the task's id, its factory's
 id, its status and `runnerAlive`. A session that is nobody, and a delegate that gives a person's
-command or has no `accept` entry for the factory, is answered 403; a task that is not there 404; a
+command or has no `accept` entry for the factory, is answered 403; a task or a worker that is not there 404; a
 task that is not in a state for the command (one that ended, one that did not fail, one with no
-change to accept) 409, in the runtime's sentence; factory files that do not validate 422. Every
+change to accept) and a message without words 409, in the runtime's sentence; factory files that do not validate 422. Every
 refusal carries the command for a terminal, and none names a folder of this machine.
 
 The server continues no task after a retry or an accept: a runner does, and without one the task
@@ -1108,16 +1126,16 @@ of the request in its arguments or its environment.
 well-behaved agent. They are no boundary against a process that runs as the same user: it can
 read the token from `GET /api/session` and send the request itself, as it could run `ofs answer`
 with the markers of its session removed. A control room a person started acts as that person for
-any local process that asks. Start it with `--read-only` where that is not wanted.
+any local process that asks, one of another user of the computer included. Start it with `--read-only` where that is not wanted.
 
 ## One command, and a hosted one
 
 ```sh
-ofs start --serve                      # the runner and the new control room, one command, on 127.0.0.1
+ofs start --serve                      # the runner and the control room, one command, on 127.0.0.1
 ofs start --serve --host 10.0.0.5      # refused unless OFS_ACCESS_TOKEN_SHA256 is set
 ```
 
-`ofs start --serve` runs the runner and the server of `ofs ui --next` with one command, one lock
+`ofs start --serve` runs the runner and the server of `ofs ui` with one command, one lock
 and one stop ([`cli.md`](cli.md#ofs-start---drain---serve---port-n---host-address)). It is the
 proof of two rows of [the direction](design/direction.md#decisions): the runner and the server
 together, and a hosted mode that refuses to start open (decisions D-hosted-proof-1 to
@@ -1183,7 +1201,7 @@ One token is one identity: it names no person and has no role.
 
 ### The rules, and what holds each
 
-The server that `ofs start --serve` supervises is the one function `ofs ui --next` starts
+The server that `ofs start --serve` supervises is the one function `ofs ui` starts
 (`startAppServer`), so a rule held for one is held for both. Every file of `test/ui/` runs
 against that server (the `next-server` project of `vitest.config.ts`);
 `test/runtime/serve.test.ts` asks the server of a running `ofs start --serve` once more, with a
@@ -1197,7 +1215,7 @@ task in flight.
 | Two narrower policies for framed content | the same | `test/ui/documents.test.ts`, `test/ui/inbox.test.ts` |
 | Serves only its own built files, by name | the same | `test/ui/server.test.ts` ("serves the page and its files…"); `test/app/server.test.ts` |
 | Every read opens its store read-only, and reads write nothing, the session and a gate's rights included | the same | `test/ui/readonly.test.ts`; `test/app/act.test.ts` ("is the person who started it… writing nothing") |
-| Runs no step of a task (a cancel runs the factory's `x-ofs.finally` steps where no runner holds the task, as the command does), and changes anything only through `src/app/server/act/`, which takes from the runtime the functions of its acts and nothing else | [Acting from the page](#acting-from-the-page-ofs-ui---next-ofs-start---serve) | `test/app/act-task.test.ts` ("cancel runs the factory's finally steps…", "retry makes a failed task runnable again…"); `test/ui/imports.test.ts`, which also starts from `src/cli/actions/serve.ts` and `control-room.ts`, all that the server's process runs. Under `ofs start --serve` it is a process boundary too: the server's process holds no runner (`test/runtime/serve-supervised.test.ts`) |
+| Runs no step of a task (a cancel runs the factory's `x-ofs.finally` steps where no runner holds the task, as the command does), and changes anything only through `src/app/server/act/`, which takes from the runtime the functions of its acts and nothing else | [Acting from the page](#acting-from-the-page) | `test/app/act-task.test.ts` ("cancel runs the factory's finally steps…", "retry makes a failed task runnable again…"); `test/ui/imports.test.ts`, which also starts from `src/cli/actions/serve.ts` and `control-room.ts`, all that the server's process runs. Under `ofs start --serve` it is a process boundary too: the server's process holds no runner (`test/runtime/serve-supervised.test.ts`) |
 | The page acts as whoever started the server, with the rights of the command line: a person, a declared delegate, or nobody | the same | `test/app/act.test.ts` ("who a control room acts as", "an answer from the page"); `test/app/act-refused.test.ts` ("refuses a delegate what its rule does not allow…"); `test/runtime/serve-act.test.ts` |
 | An act is a `POST` of JSON under a size limit, from the server's own origin, with the session's token; each refusal has its own answer | the same | `test/app/act-refused.test.ts` ("has its own answer for each rule it breaks…") |
 | `--read-only` turns every acting route off, and the server loads no acting code | the same | `test/app/act.test.ts` ("is nobody on a server started read-only…"); `test/app/act-load.test.ts`; `serve-act.test.ts` ("with --read-only…") |
@@ -1290,7 +1308,7 @@ until it was paused, so one of its views is stale and its page was never supplie
 ### What a plugin adds to a page's load
 
 Measured on the fixture home on 2026-12-23, against the same home with its plugins taken away
-(`ofs ui --next` on the loopback, Chrome, the median of seven loads of each page; the machine was
+(`ofs ui` on the loopback, Chrome, the median of seven loads of each page; the machine was
 busy, with a load of 36, so the times say only that the difference is within their noise):
 
 | | Without a plugin | With the fixture's plugins |
@@ -1314,7 +1332,7 @@ that has a view's body to draw, and a view's one line and a task's chip need non
 npm run test:browser
 ```
 
-Builds, then drives the page (`dist/ui/app`) in a real browser with Playwright (a pinned dev dependency), from
+Builds, then drives both pages (`dist/app/page` and the classic `dist/ui/app`) in a real browser with Playwright (a pinned dev dependency), from
 vitest (`vitest.browser.config.ts`). Not part of `npm test`. The browser is chosen by
 `OFS_UI_BROWSER`: `chrome` (default: the installed Google Chrome; nothing is downloaded),
 `msedge`, or `chromium` (Playwright's own build: run `npx playwright install chromium` first; CI
@@ -1326,7 +1344,7 @@ two runs at the same time never share one, and no fixed path is in the tests or 
 (decision 197). The base is preferred for carrying no user name, because the fixture's paths are
 in the screenshots.
 
-The tests are in `test/browser/app/`. They check each view's content on the fixture home, that markup in a reply shows as text with no
+The classic page's tests are in `test/browser/app/`. They check each view's content on the fixture home, that markup in a reply shows as text with no
 dialog, that **no request leaves the page's origin** (all others are intercepted and fail the
 test), that there is no CSP violation or console error, that an appended event shows within 2 s
 without a reload, that a gate's answer command can be reached and copied with the keyboard only
@@ -1372,7 +1390,7 @@ that a candidate's `ofs improve --pattern` command and an open proposal's
 proposal opens with its changes, the event links into the task timelines, the diff command and the
 bench commands, and a refused one with its reasons; that a record text holding `<script>` is shown
 as text; and that a factory with no signal says so and what to do next.
-A test of the new page that measures, takes a picture or reads what moves first waits for the page
+A test of the control room that measures, takes a picture or reads what moves first waits for the page
 to be at rest, in one way (`settled` in `test/browser/next/support.ts`): every font is loaded, no
 read is under way (`data-reading`, above), no animation or transition that ends is running, and no
 box that is drawn is somewhere else a frame later. It waits as long as a locator waits, and then
@@ -1381,7 +1399,7 @@ read on purpose, say so (`{ reading: true }`), and only the read is then not wai
 the state the test claims to measure, not a second try: a test never measures and then measures
 again.
 
-The new page's tests are in `test/browser/next/`: each library does its work under the strict
+The control room's tests are in `test/browser/next/`: each library does its work under the strict
 policy, no request leaves the page's origin, a new event shows without a reload, and axe-core finds
 no violation of any impact. Those of its frame (`shell*.test.ts`) draw each of its states, walk the
 navigation by keyboard, follow an old address, and read the sidebar and the toast frame by frame.
@@ -1392,12 +1410,15 @@ the CSP, so the other tests keep the strict policy.
 
 Each run writes one screenshot per view, theme and colour scheme to
 `test-output/ui-screenshots/app/<theme>/` (git-ignored). `OFS_UI_DOCS_SCREENSHOTS=1 npm run
-test:browser` also rewrites the screenshots this document and the README show, in
+test:browser` also rewrites the screenshots of the classic page this document shows, in
 `docs/images/ui/`: the Default theme in light, as the window first shows each view. The fixture of a run lives in that run's own temporary folder, whose name holds
 no personal path, so none appears in a screenshot. The inbox shot waits until the evidence sheet's
 frame has rendered, so the sheet is in the picture and not an empty slot.
 
-## Adding a view
+## Adding a view to the classic page
+
+The classic page gets no new view: a page is added to the control room ([Adding a
+page](#adding-a-page)). Until it is deleted, this is how its views are built.
 
 1. **Data.** Add a read-only route in `src/ui/server/api/<name>.ts` (a `Route` with a pattern and
    a `handle` that returns JSON, or a promise of it) and list it in `ROUTES` in

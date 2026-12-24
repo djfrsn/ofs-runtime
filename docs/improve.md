@@ -364,20 +364,12 @@ worktree; it prints the git commands that remove them.
 
 ## In the control room
 
-`ofs ui` shows all of this on one page: the **Improve** view (`#/improve`,
-[ui.md](ui.md#views)). It reads one factory at a time through the functions below — the patterns
-with their counts, which of them are candidates and under which thresholds, the roll-ups with
-their members, and every proposal with its state, its changes, the events behind them and its
-bench commands. It is read-only like every view: it starts no session and dismisses nothing. A
-candidate with no open proposal carries the exact `ofs improve --pattern <id> --factory <name>`
-command with a copy button, an open proposal carries `ofs improve dismiss <id>`, and both say
-that only a person runs them, in their own terminal.
-
-The new control room (`ofs ui --next`) has a page for one proposal
-([ui/improvement.md](ui/improvement.md)): its change line by line, what the runtime checked of it,
+The **Self-improvement** page of a factory ([ui/improvement.md](ui/improvement.md)) reads through
+the functions below: what waits for an answer, what is done, and the patterns against the
+thresholds. It starts no session: for that it shows the command. A proposal has a page of its own: its change line by line, what the runtime checked of it,
 each signal with its task and what the log says, its history, and the answer. There a person
 dismisses a proposal with a click, through the function `ofs improve dismiss` calls
-([Acting from the page](ui.md#acting-from-the-page-ofs-ui---next-ofs-start---serve)); the record
+([Acting from the page](ui.md#acting-from-the-page)); the record
 then names that person in `dismissed.by`. It merges nothing, as the runtime does not.
 
 ## Read functions for a view

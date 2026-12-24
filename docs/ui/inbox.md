@@ -1,6 +1,6 @@
 # Inbox
 
-A page of the new control room ([`ui.md`](../ui.md#the-new-control-room---next)), in
+A page of the control room ([`ui.md`](../ui.md#the-page)), in
 [`app/src/pages/inbox/`](../../app/src/pages/inbox).
 
 The **Inbox** is at `/<factory>/inbox`: the gates of one factory that wait on a person, and the
@@ -88,7 +88,7 @@ takes, one card each with the first the session may give chosen, a **Note**, and
 black. One form is shown at a time, and the address keeps which (`answer=<gate id>`, written without
 a step of the way back), so a reload shows it again; **Answer** on the card hides it. The form is
 the one of the task's page without its criteria and without **Send back to…**, and it is sent the
-same way, `POST /api/act/answer` ([Acting from the page](../ui.md#acting-from-the-page-ofs-ui---next-ofs-start---serve)).
+same way, `POST /api/act/answer` ([Acting from the page](../ui.md#acting-from-the-page)).
 
 What the form lets a session do is what the server says of that session at that gate
 (`GET /api/session/gate/<gate id>`), asked when the form is shown:
@@ -113,8 +113,8 @@ one starts. An answer the server refuses stays under the form with its reason an
 that comes too late (the gate was answered elsewhere, its task ended) is said in a toast, and the
 card leaves.
 
-For its lists the page asks the server one thing, `GET /api/inbox`, which the page of `ofs ui` asks too. For this
-page it takes, beside `answered` (how many answered gates, 200 at most) and `offset`:
+For its lists the page asks the server one thing, `GET /api/inbox`, which the page of `ofs ui --classic`
+asks too. For this page it takes, beside `answered` (how many answered gates, 200 at most) and `offset`:
 
 | Parameter | Narrows to |
 | --- | --- |

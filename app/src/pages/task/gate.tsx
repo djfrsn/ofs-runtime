@@ -23,11 +23,13 @@ import { ago, between, durationText } from "./words.ts";
 export function OpenGate(props: {
   readonly gate: OpenGateData;
   readonly task: TaskData;
-  /** The worker of the gate's stage, whom a note is for. */
-  readonly worker: string | undefined;
   readonly now: string;
 }) {
-  const { gate, task, worker, now } = props;
+  const { gate, task, now } = props;
+  // The worker of the gate's stage, whom a note is for.
+  const worker = task.stageVisits.findLast(
+    ({ stage }) => stage === gate.stage,
+  )?.worker;
   return (
     <GateCard
       name={gate.gate}

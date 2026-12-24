@@ -1,7 +1,7 @@
 /**
  * A person's commands for a task, given from the page: `POST /api/act/task/<cancel | retry |
- * resolve | accept>` does what `ofs cancel`, `ofs retry`, `ofs resolve` and `ofs accept` do, each
- * through the function its command calls, so the log holds one kind of each. The event says where
+ * resolve | accept | say>` does what `ofs cancel`, `ofs retry`, `ofs resolve`, `ofs accept` and
+ * `ofs say` do, each through the function its command calls, so the log holds one kind of each. The event says where
  * it came from: channel `control-room`, no interactive terminal.
  *
  * Nothing here continues the task: a runner takes it on, and without one it waits for `ofs start`.
@@ -19,6 +19,7 @@ import {
   cancelTask,
   HumanOnlyError,
   retryTask,
+  sendMessage,
 } from "../../../runtime/human.js";
 import { LookupError } from "../../../runtime/records.js";
 import { resolveTask } from "../../../runtime/resolve.js";
@@ -39,6 +40,12 @@ function commandOf(act: TaskAct, acts: Acts): string {
   if (act.act === "resolve") {
     if (act.commit !== undefined) words.push("--commit", act.commit);
     words.push("--note", act.note);
+  }
+  if (act.act === "say") {
+    if (act.to !== undefined) words.push("--to", act.to);
+    // Words that begin with a dash would be read as an option.
+    if (act.text.startsWith("-")) words.push("--");
+    words.push(act.text);
   }
   if (act.act === "accept" && acts.kind === "delegate")
     words.push("--as", acts.name);
@@ -73,12 +80,17 @@ async function asPerson(
       });
     case "accept":
       return (await acceptFactoryChange(runtime, act.task, who)).task;
+    case "say": {
+      const { to, text } = act;
+      const message = { text, ...(to !== undefined && { to }) };
+      return (await sendMessage(runtime, act.task, message, who)).task;
+    }
   }
 }
 
 /** Why a delegate may not give a command that the page gives for a person alone. */
 const personOnly = (act: TaskAct["act"], name: string) =>
-  `only a person may ${act} a task from the page, and this control room acts as the delegate ${JSON.stringify(name)}: run the command in your own terminal, or with --as where \`delegates.<name>.commands\` in config.yaml gives it to the delegate`;
+  `only a person may ${act === "say" ? "write to" : act} a task from the page, and this control room acts as the delegate ${JSON.stringify(name)}: run the command in your own terminal, or with --as where \`delegates.<name>.commands\` in config.yaml gives it to the delegate`;
 
 /** The refusal the page is told, in the runtime's own sentence; anything else names no cause. */
 function refusalOf(error: unknown, command: string, home: string): ActRefused {

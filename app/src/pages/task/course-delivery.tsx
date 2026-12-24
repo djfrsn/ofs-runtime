@@ -11,7 +11,6 @@ import {
   RuntimeRow,
   SentBack,
   StageAside,
-  StageNote,
   StageStep,
   StageSteps,
   StepLine,
@@ -396,12 +395,6 @@ export function DeliveryBody(props: BodyProps) {
       <Steps {...props} />
       <Conflicted {...props} />
       <Pull delivery={props.delivery} />
-      {props.delivery.pullRequest !== undefined && (
-        <StageNote icon="lock">
-          The runtime pushes; agents can't. It pushes only to this task's own
-          branch.
-        </StageNote>
-      )}
     </>
   );
 }

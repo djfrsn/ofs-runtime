@@ -1,5 +1,5 @@
 /**
- * Factory settings: what this machine is set up as for the factory, in five groups, each a tab
+ * Factory settings: what this machine is set up as for the factory, in six groups, each a tab
  * (`/<factory>/settings/<group>`), and one section of a group alone
  * (`/<factory>/settings/<group>/<section>`). It reads and changes nothing of the machine: every
  * control that would is drawn off. The one setting that is the page's own is how it looks (App).
@@ -18,6 +18,7 @@ import { AGENTS } from "./agents.tsx";
 import { APP } from "./app.tsx";
 import { GATES } from "./gates.tsx";
 import { INTEGRATIONS } from "./integrations.tsx";
+import { LANDING } from "./landing.tsx";
 import { MACHINE } from "./machine.tsx";
 import type { GroupPart, SectionPart, Shown } from "./parts.ts";
 import { type DoctorData, doctorQuery } from "./reads.ts";
@@ -28,6 +29,7 @@ export const GROUPS: readonly GroupPart[] = [
   MACHINE,
   AGENTS,
   GATES,
+  LANDING,
   INTEGRATIONS,
   APP,
 ];
@@ -166,7 +168,7 @@ export function Page({ factory, rest = HERE }: PageProps) {
         <Unavailable
           what="The server's answer about this machine cannot be read."
           next="The page and the server may be of two versions. Stop the control room and start it again."
-          action={<Command command="ofs ui --next" />}
+          action={<Command command="ofs ui" />}
         />
       </Stack>
     );

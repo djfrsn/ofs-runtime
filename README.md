@@ -156,7 +156,7 @@ ofs show t-uesnkw          # state, outputs, branch and commits
 ofs log t-uesnkw           # every event of the task
 git diff HEAD ofs/t-uesnkw # the change, on its own branch
 ofs clean --finished       # remove finished worktrees (branches and logs stay)
-ofs ui                     # the control room: the same in your browser, read-only and live
+ofs ui                     # the control room: the same in your browser, live; answer gates there too
 ```
 
 `ofs answer` must run in your own terminal. It refuses inside a coding agent's shell: that is
@@ -216,7 +216,7 @@ All of these runs were on macOS. The table says what was run, not what should wo
 | `ofs register <dir>`, `unregister`, `checkout`, `list`, `doctor` | The machine's registry of factories and repository checkouts. |
 | `ofs models <adapter>` | The models and reasoning levels that agent offers on this machine, and its default. Sends no prompt, spends nothing. |
 | `ofs run "<request>"` | Creates a task and runs it here until it completes, fails or waits at a gate. |
-| `ofs start [--drain] [--serve]` | One long-running process for every registered factory, with a global parallel limit. `--serve` serves the new control room with it, in a process the runner supervises. |
+| `ofs start [--drain] [--serve]` | One long-running process for every registered factory, with a global parallel limit. `--serve` serves the control room with it, in a process the runner supervises. |
 | `ofs stop [--now]`, `ofs restart` | Stop that process after its running steps, and wait for it; `restart` then takes its place, for example after an update. |
 | `ofs triggers [<automation>]` | The poll triggers `ofs start` runs: each one's schedule, last poll and next due time, or one trigger's polls. Reads only. |
 | `ofs gates` | The open gates of every factory (`ofs inbox` is its older name). |
@@ -328,28 +328,29 @@ repository you configure; [`examples/extends-factory`](examples/extends-factory)
 
 ## Control room
 
-`ofs ui` opens a local, read-only page over every registered factory. New events appear while
-it is open. Its views:
+`ofs ui` opens a page on this machine over every registered factory. New events appear while
+it is open. Its pages:
 
-- **Overview**: what needs you now (open gates and failed tasks), each factory's counts and cost,
-  and whether a runner (`ofs start`) is alive.
-- **Tasks**: a list and a board, with filters.
-- **Task**: the documents attached to it, and the timeline grouped by stage visit, with turns (a
-  running turn shows while it runs), checks, edges, kickbacks and every human intervention.
-- **Inbox**: each open gate with what the stage presented, the commits, the evidence sheet, and
-  the exact `ofs answer` command to copy.
-- **Map**: the factory's blueprint drawn from the validated files: stages, loops, gates, workers,
-  and where the tasks are.
-- **Numbers**: tasks, cost, interventions, time to completion, rework and permission denials, each
-  with its definition and a link to the tasks behind it. A cost that was not reported is never
-  shown as zero.
-- **Measure**: scorers (marked unvalidated until they have an agreement record) and benchmark
-  runs, with a chart of cost against pass rate.
-- **Improve**: the patterns `ofs improve --report` finds, and the proposals.
+- **Dashboard**: what needs you now in every factory (open gates, failed and held tasks), each
+  factory's state, and whether a runner (`ofs start`) is alive, with buttons to start and stop it.
+- **Inbox**: the gates of a factory that wait, answered in place, and those that were answered,
+  with who answered and how.
+- **Tasks**, and the page of a task: what happened stage by stage, with turns, checks, documents,
+  evidence, the acceptance criteria and every human intervention; cancel, retry and resolve.
+- **New task**: write what a task should do, and start it.
+- **Blueprint** and **Workers**: the factory drawn from the validated files: stages, loops, gates,
+  workers, permissions.
+- **Metrics**: how tasks ended, what they needed and what they cost. A cost that was not reported
+  is never shown as zero.
+- **Scorers**, **Benchmarks** and **Self-improvement**: what `ofs score`, `ofs bench` and
+  `ofs improve` recorded.
 
-It listens on `127.0.0.1` only, answers GET only, opens the state stores read-only, and loads
-nothing from another site; it cannot answer, cancel, retry, resolve or start anything, and it
-shows an answer typed by a script as "not a person". See [`docs/ui.md`](docs/ui.md). This
+It listens on `127.0.0.1` only, answers only requests for its own address, and loads nothing from
+another site. It acts as whoever started it, with the rights the command line gives them, through
+one set of routes that ask for the page's own origin and a token of the session; every read opens
+the state stores read-only. There is no login: any process on this computer can use it while it
+runs. **`ofs ui --read-only`** changes nothing and shows the commands instead. The page before this
+one, which only reads, is `ofs ui --classic` for one release. See [`docs/ui.md`](docs/ui.md). This
 repository was changed through its own factory while the page was built;
 [`docs/dogfood.md`](docs/dogfood.md) is
 the record, with the costs and what went wrong. A task of that factory
@@ -358,8 +359,6 @@ runtime open the **pull request**, and then waits at its `ship` gate: answering 
 person merges that pull request, and `rework` sends the task back and updates the same one. The
 gate decides whether to open from the base the runtime's own log holds, so a task cannot steer
 past it by moving a ref in its worktree.
-
-![The control room overview](docs/images/ui/overview-light.png)
 
 ## Proof and the evidence sheet
 
@@ -548,7 +547,7 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
 | [`docs/proof.md`](docs/proof.md) | Proof plans, evidence the runtime collects, the evidence sheet |
 | [`docs/delivery.md`](docs/delivery.md) | The push and the pull request the runtime opens, and what a person sets up for it |
 | [`docs/review-loop.md`](docs/review-loop.md) | The review loop from people: the wait on the pull request, the fix plan approved at a gate, the update push |
-| [`docs/ui.md`](docs/ui.md) | The control room (`ofs ui`): views, numbers, security model, browser tests |
+| [`docs/ui.md`](docs/ui.md) | The control room (`ofs ui`): its page, numbers, acting and security model, browser tests |
 | [`docs/improve.md`](docs/improve.md) | `ofs improve`: signals, patterns, proposals, what a proposal may change and how it is checked |
 | [`docs/plugins.md`](docs/plugins.md) | Plugins: writing, installing, enabling and checking one, the protocol, and what is not built yet |
 | [`docs/dogfood.md`](docs/dogfood.md) | The record of this repository changed through its own factory: tasks, costs, interventions, frictions |
@@ -566,7 +565,7 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
 
 ```sh
 npm install --prefix ui  # once: each page's package has its own dependencies
-npm install --prefix app # once: the page of `ofs ui --next`
+npm install --prefix app # once: the page of `ofs ui`
 npm run check      # the quality gate: types, format, pinned lint, tests with a coverage floor
 npm run test:real  # drives real agents; spends model credit; never runs in CI
 npm run test:browser # the control room in your installed Chrome (see docs/ui.md)

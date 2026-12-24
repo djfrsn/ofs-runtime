@@ -10,7 +10,7 @@
  * as its own process, once per row of the table:
  *
  *   ofs start                 the runner alone, nothing to run
- *   ofs ui --next             the server alone, one page open
+ *   ofs ui                    the server alone, one page open
  *   ofs start --serve         both, nothing to run, no page
  *   ... one page open         the page open in a real browser (`OFS_UI_BROWSER`), following the
  *                             event stream, after it read the overview once
@@ -286,7 +286,7 @@ const browser = await chromium.launch(
 );
 const rows = {
   "ofs start": [],
-  "ofs ui --next, one page open": [],
+  "ofs ui, one page open": [],
   "ofs start --serve": [],
   "ofs start --serve, one page open": [],
   "ofs start --serve, one page open, one task running": [],
@@ -315,8 +315,8 @@ try {
       if (wanted(1))
         rows["ofs start"].push(await measure(dir, home, ["start"]));
       if (wanted(2))
-        rows["ofs ui --next, one page open"].push(
-          await measure(dir, home, ["ui", "--next", "--port", "0"], page),
+        rows["ofs ui, one page open"].push(
+          await measure(dir, home, ["ui", "--port", "0"], page),
         );
       if (wanted(3))
         rows["ofs start --serve"].push(await measure(dir, home, serve));

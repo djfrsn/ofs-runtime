@@ -133,6 +133,7 @@
   --ofs-red-40: #fef2f2;
   --ofs-red-50: #fdecec;
   --ofs-red-100: #f6d3d3;
+  --ofs-red-110: #f8d4d4;
   --ofs-red-400: #f37171;
   --ofs-red-420: #f05252;
   --ofs-red-540: #d23b3b;
@@ -142,6 +143,7 @@
   --ofs-red-800: #991b1b;
   --ofs-red-850: #8f2424;
   --ofs-red-900: #6b2a2a;
+  --ofs-red-930: #4e2525;
   --ofs-red-950: #3a1919;
 
   --ofs-orange-40: #fff1e6;
@@ -173,11 +175,14 @@
 
   --ofs-green-50: #e9f7ee;
   --ofs-green-100: #dcf1e4;
+  --ofs-green-110: #cdeed8;
   --ofs-green-300: #5fd08a;
   --ofs-green-400: #3fbf6e;
   --ofs-green-550: #22a06b;
   --ofs-green-600: #16a34a;
   --ofs-green-700: #15803d;
+  --ofs-green-750: #0d7332;
+  --ofs-green-930: #1d3c29;
   --ofs-green-940: #21342a;
   --ofs-green-950: #14291c;
 

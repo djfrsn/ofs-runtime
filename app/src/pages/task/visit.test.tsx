@@ -122,6 +122,17 @@ test("the words of the kinds a visit is made of", () => {
   ).toBe(
     "Agent turn · the stage's work · attempt 1 · 27 tool calls · 241k in / 21k out · $0.35 · 3m 27s",
   );
+  const message = {
+    to: "implementer",
+    sessionKey: "t-1:implementer",
+    text: "Keep the old name.\nIt is in the docs.",
+    by: "delegate",
+    actor: { kind: "delegate", name: "foreman", via: "cli" },
+  };
+  expect(said("message.sent", message)).toBe(
+    "Message from foreman to implementer",
+  );
+  expect(rowOf(event("message.sent", message))?.quote).toBe(message.text);
 });
 
 test("a text an event carries by reference is offered, with its size, and never drawn from the list", () => {
@@ -232,6 +243,23 @@ test("a visit in depth: its head, what it did, and every event of it", async () 
   );
 });
 
+test("a visit opens on its checks and the reply of its last turn, its permissions and commits shut", async () => {
+  await open("visit");
+  const card = document.querySelector<HTMLElement>(".ofs-visit-card");
+  if (card === null) throw new Error("no card of what the visit did");
+  const section = (name: RegExp) =>
+    within(card).getByRole("button", { name }).getAttribute("aria-expanded");
+  expect(section(/^Checks/)).toBe("true");
+  expect(section(/^Permissions \d/)).toBe("false");
+  expect(section(/^Commits/)).toBe("false");
+  expect(section(/^Turns/)).toBe("true");
+  // One reply is shown, and it is the last turn's.
+  const replies = within(card).getAllByRole("button", { name: /reply/ });
+  const shown = replies.map((button) => button.textContent);
+  expect(shown.filter((text) => text?.startsWith("Hide"))).toHaveLength(1);
+  expect(shown.at(-1)).toMatch(/^Hide reply/);
+});
+
 test("the address of an event opens its visit with its row marked", async () => {
   await open("event");
   const row = document.getElementById("event-e-denied1");
@@ -264,7 +292,16 @@ test("a stage opened in place says what the task's own answer knows, then what t
     "Ran on claude-code · opus · visit 1 of 4",
   );
   expect(main.textContent).toContain("passed after failing once · tried twice");
-  expect(main.textContent).toContain("1 request denied:");
+  expect(main.textContent).toContain("1 request denied");
+  // Which one is behind the words, for the pointer and the keyboard.
+  expect(main.textContent).not.toContain("npm install @example");
+  fireEvent.click(
+    within(main).getByRole("button", { name: "1 request denied" }),
+  );
+  await pass();
+  expect(screen.getByRole("tooltip").textContent).toBe(
+    "npm install @example/push-notifications",
+  );
   expect(main.textContent).toContain("2 commits");
   expect(
     within(main)
