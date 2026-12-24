@@ -3,13 +3,14 @@
 // the target branch is red"). It prints one JSON object, or nothing.
 //
 // It goes back from the newest commit along the first parents, at most LOOK_BACK commits. The
-// first one whose required checks have ended decides:
+// first one with a required check that has failed, or with all of them passed, decides:
 //
-// - they failed: one item, about the commit the red began with (`redCommit`). Its key is that
-//   commit and the check, and one key starts one task, ever, so the commits that landed on a red
-//   target before anybody could know start none of their own. With several failed checks it is
-//   the first by name and the request names the others; a rerun that mends only the first of them
-//   gives the commit a second key;
+// - one failed, whatever else of its run still goes: one item, about the commit the red began with
+//   (`redCommit`). Its key is that commit and the check, and one key starts one task, ever, so the
+//   commits that landed on a red target before anybody could know start none of their own. With
+//   several failed checks it is the one that ended first, so one that fails later does not change
+//   the key, and the request names the others. A rerun can change which one that is, and then the
+//   commit gets a second key;
 // - they passed: nothing;
 // - no commit within the bound has ended checks: nothing, with a sentence on standard error;
 // - no forge to ask (`gh` is not installed or not signed in): nothing, with a sentence on
@@ -21,7 +22,7 @@
 // and changes nothing there.
 import { realpathSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { answer, ask, isFailed } from "../land/queue.mjs";
+import { answer, ask, isFailed, runsPath } from "../land/queue.mjs";
 
 export const HOST = "github.com";
 export const REPOSITORY = "gigabrain-os/ofs-runtime";
@@ -91,6 +92,7 @@ function reported(node) {
   if (node.__typename === "StatusContext")
     return {
       name: node.context,
+      over: !["PENDING", "EXPECTED"].includes(node.state),
       ended: !["PENDING", "EXPECTED"].includes(node.state),
       how: node.state,
       url: node.targetUrl ?? "",
@@ -99,6 +101,7 @@ function reported(node) {
     };
   return {
     name: node.name,
+    over: node.status === "COMPLETED",
     // The run of a failed check has to end before its jobs can be run again.
     ended:
       node.status === "COMPLETED" &&
@@ -112,12 +115,13 @@ function reported(node) {
   };
 }
 
+const endOf = (check) => Date.parse(check.completed) || 0;
+
 /**
- * How the required checks of a commit stand: `failed` (with the failed ones by name), `pending`,
- * `green`, or `none` when one of them never reported or was only skipped. A check that ran again
- * in the same workflow run counts by its newest report. `runs` are the workflow runs behind them.
+ * The required checks that reported on a commit, by name. One that ran again in the same workflow
+ * run counts by its newest report.
  */
-export function standing(commit, required) {
+function newestOf(commit, required) {
   const newest = new Map();
   for (const check of (commit.statusCheckRollup?.contexts?.nodes ?? []).map(reported)) {
     if (!required.includes(check.name)) continue;
@@ -125,7 +129,17 @@ export function standing(commit, required) {
     const known = newest.get(key);
     if (known === undefined || check.started >= known.started) newest.set(key, check);
   }
-  const checks = [...newest.values()].toSorted((a, b) => (a.name < b.name ? -1 : 1));
+  return [...newest.values()].toSorted((a, b) => (a.name < b.name ? -1 : 1));
+}
+
+/**
+ * How the required checks of a commit stand: `failed` (with the failed ones by name), `pending`,
+ * `green`, or `none` when one of them never reported or was only skipped. A failed check whose
+ * run still goes is `pending`: the forge does not run it again yet. `runs` are the workflow runs
+ * behind them, and `ended` is when the last of the ended ones did.
+ */
+export function standing(commit, required) {
+  const checks = newestOf(commit, required);
   const failed = checks.filter((check) => check.ended && isFailed(check.how));
   const runs = [...new Set(checks.map((check) => check.run).filter(Boolean))];
   const passed = (name) => checks.some((check) => check.name === name && PASSED.has(check.how));
@@ -133,8 +147,15 @@ export function standing(commit, required) {
   if (checks.some((check) => !check.ended)) state = "pending";
   else if (failed.length > 0) state = "failed";
   else if (required.length > 0 && required.every(passed)) state = "green";
-  return { state, failed, runs };
+  const ended = checks.toSorted((a, b) => endOf(b) - endOf(a))[0]?.completed;
+  return { state, failed, runs, ended };
 }
+
+/** The required checks of a commit that have failed, whatever else still goes, by when they ended. */
+export const redChecks = (commit, required) =>
+  newestOf(commit, required)
+    .filter((check) => check.over && isFailed(check.how))
+    .toSorted((a, b) => endOf(a) - endOf(b));
 
 /**
  * What a person calls the task: `X-heal-test-windows`. Two tasks may have the same ticket: the
@@ -152,12 +173,29 @@ export const failing = (commit, required) =>
       .map((check) => check.name),
   );
 
+/**
+ * Whether a run behind the failed checks of a commit goes on in a second attempt, for its mend
+ * task: a failure shown then can be the first attempt's, so nothing is said before it ends. A
+ * forge that does not answer this one counts as no: a task too many finds nothing left to do.
+ */
+function runsAgain(commit, required) {
+  const behind = new Set(redChecks(commit, required).map((check) => check.run));
+  try {
+    const { workflow_runs: runs } = answer(HOST, [runsPath(REPOSITORY, commit.oid)], "");
+    return runs.some(
+      (run) => behind.has(run.id) && run.run_attempt > 1 && run.status !== "completed",
+    );
+  } catch {
+    return false;
+  }
+}
+
 /** The items for the target's newest commit: one when it is red, else none. */
 export function itemsOf(line, required, branch = BRANCH) {
-  // The newest one whose checks have ended; the item is about the commit that made it red.
   const commit = redCommit(line, required);
   if (commit === undefined) return [];
-  const { failed } = standing(commit, required);
+  if (unended(commit, required) && runsAgain(commit, required)) return [];
+  const failed = redChecks(commit, required);
   const [first] = failed;
   const others = [...new Set(failed.map((check) => check.name))].filter(
     (name) => name !== first.name,
@@ -195,16 +233,22 @@ export function unended(commit, required) {
   );
 }
 
-/** When the last of the failed checks of a commit ended. */
+/** When the last of the required checks of a red commit ended: not yet, while one still goes. */
 const redSince = (commit, required) =>
-  Math.max(...standing(commit, required).failed.map((check) => Date.parse(check.completed) || 0));
+  unended(commit, required) ? Infinity : Date.parse(standing(commit, required).ended) || 0;
+
+/** How a commit counts for the watch: one failed check makes it red, whatever else still goes. */
+function stateOf(commit, required) {
+  if (redChecks(commit, required).length > 0) return "failed";
+  return unended(commit, required) ? "pending" : standing(commit, required).state;
+}
 
 /**
  * The commit the target is red for, from its line of commits, newest first; undefined when it is
  * not red or that cannot be said yet.
  *
- * The red stretch is every commit after the last green one, up to the newest whose checks have
- * ended. It is named by its first red commit, so what landed on top before the red was known has
+ * The red stretch is every commit after the last green one, up to the newest that is red or has
+ * its checks ended. It is named by its first red commit, so what landed on top before the red was known has
  * no item of its own. A commit made after the named one's checks had ended is another matter: it
  * is the fix that did not mend everything, or a landing after the mending was given up. When it is
  * red the stretch is named by it from there on, or nothing would ever be started for what is left.
@@ -212,7 +256,7 @@ const redSince = (commit, required) =>
 function redCommit(line, required) {
   const seen = line.map((commit) => ({
     commit,
-    state: unended(commit, required) ? "pending" : standing(commit, required).state,
+    state: stateOf(commit, required),
   }));
   const newest = seen.findIndex(({ state }) => state === "failed" || state === "green");
   if (newest === -1) {
