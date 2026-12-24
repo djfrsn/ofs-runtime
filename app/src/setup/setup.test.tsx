@@ -8,6 +8,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { madeUpCard, madeUpOverview } from "../data/made-up.ts";
 import { shell } from "./acts.ts";
 import { isSetup, readSetup, stepAddress } from "./address.ts";
 import { STATES, seededSetup } from "./seed.ts";
@@ -75,6 +76,34 @@ test("on a machine with no factory the first step says so, with the agents it fo
   expect(picture.textContent).toContain("codexinstalled, not set up");
   expect(picture.textContent).toContain("opencodenot installed");
   expect(document.title).toContain("Set up a factory");
+});
+
+test("the window's title counts the gates of every factory here too, and says nothing when none waits", async () => {
+  const server = seededSetup("one-more");
+  if (server === undefined) throw new Error("no such state");
+  const { ask } = server.services;
+  let waiting = [2, 1];
+  const overview = () =>
+    madeUpOverview({
+      factories: waiting.map((openGates, at) =>
+        madeUpCard("shop", at, { openGates }),
+      ),
+    });
+  render(
+    <Setup
+      services={{
+        ...server.services,
+        ask: async (path) =>
+          path === "/api/overview" ? Response.json(overview()) : ask(path),
+      }}
+    />,
+  );
+  await pass();
+  expect(document.title).toBe("(3) Set up a factory · ofs control room");
+  // No stream tells these pages that a gate was answered: they ask again.
+  waiting = [0, 0];
+  await pass(30_000);
+  expect(document.title).toBe("Set up a factory · ofs control room");
 });
 
 test("what is not built is drawn, off, and says so", async () => {

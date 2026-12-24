@@ -24,6 +24,8 @@ export type Sort = (typeof SORTS)[number];
 
 export interface Filters {
   readonly tab: TabId;
+  /** The id of a factory, on the list of every factory; empty for all. */
+  readonly factory: string;
   /** A stage's name; empty for all. */
   readonly stage: string;
   /** `manual`, or `by:<automation>`; empty for all. */
@@ -36,6 +38,7 @@ export interface Filters {
 
 export const NO_FILTERS: Filters = {
   tab: "all",
+  factory: "",
   stage: "",
   trigger: "",
   q: "",
@@ -55,6 +58,7 @@ export function readFilters(search: string): Filters {
   const sort = query.get("sort") ?? "";
   return {
     tab: TAB_IDS.find((id) => id === status) ?? OLD_STATUS.get(status) ?? "all",
+    factory: query.get("factory") ?? "",
     stage: query.get("stage") ?? "",
     trigger: query.get("trigger") ?? "",
     q: query.get("q") ?? "",
@@ -67,6 +71,7 @@ export function readFilters(search: string): Filters {
 export function filtersSearch(filters: Filters): string {
   const query = new URLSearchParams();
   if (filters.tab !== "all") query.set("status", filters.tab);
+  if (filters.factory !== "") query.set("factory", filters.factory);
   if (filters.stage !== "") query.set("stage", filters.stage);
   if (filters.trigger !== "") query.set("trigger", filters.trigger);
   if (filters.q !== "") query.set("q", filters.q);
@@ -77,5 +82,9 @@ export function filtersSearch(filters: Filters): string {
 }
 
 /** Whether anything but the tab narrows the list. */
-export const narrowed = ({ stage, trigger, q, ids }: Filters) =>
-  stage !== "" || trigger !== "" || q.trim() !== "" || ids.length > 0;
+export const narrowed = ({ factory, stage, trigger, q, ids }: Filters) =>
+  factory !== "" ||
+  stage !== "" ||
+  trigger !== "" ||
+  q.trim() !== "" ||
+  ids.length > 0;

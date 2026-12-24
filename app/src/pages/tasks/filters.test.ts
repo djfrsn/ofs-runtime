@@ -9,10 +9,11 @@ test("an address with no search has no filter, and no filter writes no search", 
 
 test("every filter is read from the address and written back as it was", () => {
   const search =
-    "?status=failed&stage=implement&trigger=by%3Aissues&q=check+out&ids=t-1%2Ct-2&sort=cost";
+    "?status=failed&factory=docs-1&stage=implement&trigger=by%3Aissues&q=check+out&ids=t-1%2Ct-2&sort=cost";
   const filters = readFilters(search);
   expect(filters).toEqual({
     tab: "failed",
+    factory: "docs-1",
     stage: "implement",
     trigger: "by:issues",
     q: "check out",
@@ -35,6 +36,7 @@ test("the tab and the order alone do not narrow the list", () => {
   expect(narrowed({ ...NO_FILTERS, tab: "failed", sort: "cost" })).toBe(false);
   expect(narrowed({ ...NO_FILTERS, q: "  " })).toBe(false);
   expect(narrowed({ ...NO_FILTERS, q: "a" })).toBe(true);
+  expect(narrowed({ ...NO_FILTERS, factory: "docs-1" })).toBe(true);
   expect(narrowed({ ...NO_FILTERS, stage: "spec" })).toBe(true);
   expect(narrowed({ ...NO_FILTERS, trigger: "manual" })).toBe(true);
   expect(narrowed({ ...NO_FILTERS, ids: ["t-1"] })).toBe(true);

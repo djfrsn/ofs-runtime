@@ -7,7 +7,7 @@
 import { CSPProvider } from "@base-ui/react/csp-provider";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { queryClient } from "../data/reads.ts";
+import { overviewQuery, queryClient } from "../data/reads.ts";
 import { Command } from "../kit/command.tsx";
 import { Empty, LoadingWord, Unavailable } from "../kit/data-state.tsx";
 import { Link } from "../kit/link.tsx";
@@ -18,6 +18,7 @@ import {
   ServicesProvider,
   useServices,
 } from "../shell/services.ts";
+import { useWindowTitle } from "../shell/window-title.ts";
 import { isSetup, readSetup, SETUP, type Step } from "./address.ts";
 import { Blueprint } from "./blueprint.tsx";
 import { Create } from "./create.tsx";
@@ -100,14 +101,14 @@ function OfFactory(props: {
 }
 
 function Steps() {
-  const { addresses } = useServices();
+  const { addresses, ask } = useServices();
   const address = useSyncExternalStore(addresses.follow, addresses.current);
   const place = readSetup(address);
   const narrow = useNarrow();
   useStepLinks();
-  useEffect(() => {
-    document.title = "Set up a factory · ofs control room";
-  }, []);
+  // These pages follow no stream: the overview is asked for again by time.
+  const { data } = useQuery(overviewQuery(ask));
+  useWindowTitle(data, "Set up a factory");
   if (place.kind === "create") return <Create narrow={narrow} />;
   if (place.kind === "step")
     return (

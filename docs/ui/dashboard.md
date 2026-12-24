@@ -31,6 +31,8 @@ The **Dashboard** is the first page of the control room. From top to bottom it h
   the task. A row has no read state, and cannot be archived or dismissed. A long list scrolls in place.
   While the pointer or the keyboard is in the list, or at a link or a button of the factories under
   it, rows that come or go wait until it leaves. With no row it says "Nothing waiting on you".
+- **All tasks**, a link beside the heading of the factories: the tasks of every factory as one list
+  ([All tasks](all-tasks.md)). The design does not have it.
 - **Factories**: a card over the full width for each, one under the other, in the order the server
   gives them. A factory that something stops has its card in that same place, and keeps it when it can
   work again. The card of one that can work begins with a tinted tile with the factory

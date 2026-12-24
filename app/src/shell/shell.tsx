@@ -35,6 +35,7 @@ import {
 import "./shell.css";
 import { Sidebar } from "./sidebar.tsx";
 import { TopBar } from "./top-bar.tsx";
+import { useWindowTitle } from "./window-title.ts";
 
 /** How long a page that has just been opened may take to connect before it says that it has not. */
 const CONNECTS_WITHIN_MS = 3000;
@@ -90,13 +91,6 @@ function useLinks(): void {
   }, [addresses]);
 }
 
-function useWindowTitle(page: string, factory: string | undefined): void {
-  useEffect(() => {
-    const names = [page, factory, "ofs control room"];
-    document.title = names.filter((name) => name !== undefined).join(" · ");
-  }, [page, factory]);
-}
-
 function Frame({ pages }: { readonly pages: readonly PageEntry[] }) {
   const { addresses, openStorage, openSession } = useServices();
   const address = useSyncExternalStore(addresses.follow, addresses.current);
@@ -118,7 +112,7 @@ function Frame({ pages }: { readonly pages: readonly PageEntry[] }) {
   useLinks();
   useNewPage(area, address.replace(/[?#].*$/s, ""));
   useGateNews(data?.gates, factory?.id);
-  useWindowTitle(namedBy(crumbs, title), viewed?.name);
+  useWindowTitle(data, namedBy(crumbs, title), viewed?.name);
 
   return (
     <div className="shell-window">
