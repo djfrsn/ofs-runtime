@@ -304,6 +304,20 @@ blueprint:
             # `timeoutSeconds` and ends as `failed`, with nothing checked, when the check's
             # bound does not fit inside it.)
             # LAND_CHECK_TIMEOUT_SECONDS: "2700"
+            # With it, so that landings wait while main is being mended (`mend` below): set
+            # `LAND_BY: direct` in `mend` and `mend_revert` too; take
+            #   command: node factory/land/mend.mjs land
+            # above, which hands the slot a mend task holds to its own landing and is the same
+            # direct landing for any other task; and give the slot back at every task's end, by
+            # this under the blueprint's `x-ofs`:
+            #   finally:
+            #     - name: landings-go-on
+            #       shell: sh
+            #       cwd: ofs-runtime
+            #       command: node factory/land/mend.mjs release
+            #       timeoutSeconds: 60
+            # and raise `unchangedSeconds` of `retry` below to 28800: the line of a landing that
+            # waits for a mend task stays the same for as long as that task is open.
             # `merged`: the task is completed when the change is on main. `delivered`: it is
             # completed once the pull request is in the queue, and nothing waits.
             LAND_COMPLETE: merged
@@ -368,3 +382,124 @@ blueprint:
             intervalSeconds: 300
             timeoutSeconds: 604800
       to: end
+
+    # Entered only by the task that the automation `main-red` starts (switched off:
+    # automations/main-red/automation.md) when a required check failed on main. No agent turn:
+    # the command runs the failed check again, finds the commit that broke it, gathers the facts
+    # and asks the strategy what to do (docs/delivery.md, "When the target branch is red").
+    mend:
+      worker: reporter
+      prompt: >-
+        The runtime runs a command instead of an agent turn: it runs the failed check of main
+        once more, finds the commit that broke it, tries the revert, and acts on the answer of
+        this factory's strategy.
+      outputs: >-
+        { "result": "revert" | "fix" | "ask" | "flaky" | "green", "reason": "...",
+        "facts": { ... } }.
+      x-ofs:
+        run:
+          shell: sh
+          command: node factory/land/mend.mjs
+          # More than the bisection's bound and one check together; the script refuses less.
+          timeoutSeconds: 10800
+          # Most runs only look at the forge; each check takes its own units (LAND_CHECK).
+          weight: 0
+          # Decided from the forge and from git: safe to run again after a stop.
+          rerun: true
+          env:
+            LAND_BASE: main
+            # The same value as `land` has above. `direct` makes new landings wait while a mend
+            # task is open; `queue` holds nothing.
+            LAND_BY: queue
+            LAND_CHECK: >-
+              ofs exec --weight 15 -- "npm ci --no-audit --no-fund --prefix ui &&
+              npm ci --no-audit --no-fund --prefix app &&
+              npm ci --no-audit --no-fund && npm run check"
+            LAND_CHECK_TIMEOUT_SECONDS: "2700"
+            MEND_BISECT_CHECKS: "5"
+            MEND_BISECT_SECONDS: "7200"
+            # The file beside mend.mjs that chooses between revert, fix and ask.
+            MEND_STRATEGY: strategy.mjs
+          exitCodes: { 0: success, 75: retry }
+          retry:
+            intervalSeconds: 60
+            unchangedSeconds: 7200
+            timeoutSeconds: 28800
+      gates:
+        mend:
+          prompt: >-
+            Main is red. The facts above say which check failed, which commit broke it if that
+            was found, and whether its revert applies and passes. Answer 'revert' to undo the
+            commit (it is then delivered and landed; a revert that does not apply or does not
+            pass the check goes to 'fix'), 'fix' to have an implementer fix it forward, or
+            'stop' to end this task and leave main as it is.
+          outputs: "'revert', 'fix' or 'stop'."
+          x-ofs:
+            answers: [revert, fix, stop]
+            openIf:
+              run: node factory/land/mend.mjs asks
+      to:
+        - stage: mend_revert
+          when: A person answered 'revert'.
+          x-ofs:
+            when: { gate: mend, equals: revert }
+        - stage: implement
+          when: A person answered 'fix'.
+          x-ofs:
+            when: { gate: mend, equals: fix }
+        - stage: end
+          when: A person answered 'stop'.
+          x-ofs:
+            when: { gate: mend, equals: stop }
+        # The revert is on the task's branch: it is delivered, passes the `ship` gate and lands
+        # as every change does. The landing needs the pull request the delivery opens.
+        - stage: deliver
+          when: The strategy answered 'revert' and the check passes with it.
+          x-ofs:
+            when: { output: result, equals: revert }
+        - stage: implement
+          when: The strategy answered 'fix', or the revert could not be used.
+          x-ofs:
+            when: { output: result, equals: fix }
+        - stage: end
+          when: The check passed when it was run again, or main is green already.
+          x-ofs:
+            when: { output: result, in: [flaky, green] }
+
+    # Reached only from the gate of `mend`: puts the revert a person asked for on the branch.
+    mend_revert:
+      worker: reporter
+      prompt: >-
+        The runtime runs a command instead of an agent turn: it leaves the revert of the commit
+        on the task's branch, or says why it cannot be used.
+      outputs: '{ "result": "revert" | "fix", "reason": "...", "facts": { ... } }.'
+      x-ofs:
+        run:
+          shell: sh
+          command: node factory/land/mend.mjs revert
+          timeoutSeconds: 10800
+          weight: 0
+          rerun: true
+          env:
+            MEND_FACTS: "{{outputs.mend.facts}}"
+            LAND_BASE: main
+            LAND_BY: queue
+            LAND_CHECK: >-
+              ofs exec --weight 15 -- "npm ci --no-audit --no-fund --prefix ui &&
+              npm ci --no-audit --no-fund --prefix app &&
+              npm ci --no-audit --no-fund && npm run check"
+            LAND_CHECK_TIMEOUT_SECONDS: "2700"
+          exitCodes: { 0: success, 75: retry }
+          retry:
+            intervalSeconds: 60
+            unchangedSeconds: 7200
+            timeoutSeconds: 28800
+      to:
+        - stage: deliver
+          when: The revert is on the task's branch.
+          x-ofs:
+            when: { output: result, equals: revert }
+        - stage: implement
+          when: The revert does not apply, or the check still fails with it.
+          x-ofs:
+            when: { output: result, equals: fix }

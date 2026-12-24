@@ -1,0 +1,190 @@
+/**
+ * The setup of the tests of `factory/land/mend.mjs`: a bare origin whose `main` a test breaks, a
+ * task's worktree cut before that, a fake check and a fake `gh`. The script is run as the program
+ * the stage `mend` runs, in the task's worktree.
+ */
+import { spawnSync } from "node:child_process";
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { z } from "zod";
+import { landingPaths } from "../../factory/land/direct.mjs";
+import { fakeGh, type FakeGh } from "../helpers/fake-gh.js";
+import { git, type Landing, makeLanding } from "./direct-repos.js";
+import { CHECK_NAME, commitAt, redAgain } from "./mend-forge.js";
+
+/** The folder of the scripts under test. */
+export const LAND = fileURLToPath(
+  new URL("../../factory/land/", import.meta.url),
+);
+export const SCRIPT = join(LAND, "mend.mjs");
+export const TASK = "t-mend01";
+/** The strategies the factory ships, by what each answers. */
+export const STRATEGIES = {
+  ask: "strategy.mjs",
+  revert: "strategy.revert-first.mjs",
+  fix: "strategy.fix-first.mjs",
+};
+/** The environment that has the strategy answer `revert`. */
+export const REVERT = { MEND_STRATEGY: STRATEGIES.revert };
+
+const Commit = z.looseObject({ sha: z.string(), title: z.string() });
+const Facts = z.looseObject({
+  target: z.string(),
+  tip: z.string(),
+  red: z.string(),
+  check: z.string(),
+  jobs: z.array(z.string()),
+  rerun: z.string(),
+  suspects: z.array(Commit),
+  found: z.string(),
+  suspect: Commit.extend({
+    author: z.string(),
+    files: z.array(z.string()),
+    task: z.string().optional(),
+  }).nullable(),
+  revert: z.looseObject({
+    applies: z.boolean(),
+    passes: z.boolean().nullable(),
+    why: z.string().optional(),
+  }),
+  landedAfter: z.array(Commit),
+});
+const Outputs = z.looseObject({
+  result: z.string().optional(),
+  reason: z.string().default(""),
+  waiting: z.string().optional(),
+  landings: z.string().optional(),
+  commit: z.string().optional(),
+  jobs: z.array(z.string()).optional(),
+  facts: Facts.optional(),
+});
+
+type Ran = z.infer<typeof Outputs> & {
+  code: number | null;
+  err: string;
+  out: string;
+};
+
+export interface Mending {
+  dir: string;
+  at: Landing;
+  gh: FakeGh;
+  /** The task's worktree. */
+  tree: string;
+  /** The commit `main` started with. */
+  green: string;
+  /** The fake check: it fails while `broken.txt` is there. */
+  command: string;
+  /** The file the fake check writes a line to for each run. */
+  checks: string;
+  /** A commit on the origin's `main`; a file whose text is null is removed. */
+  land: (message: string, files: Record<string, string | null>) => string;
+  /** The commit that breaks the check, on the origin's `main`. */
+  breaks: () => string;
+  /** `breaks`, with a forge that ran the check again and says that the commit before is green. */
+  broken: () => string;
+  /** What the runtime gives the stage's command. */
+  given: (red: string, file: string) => NodeJS.ProcessEnv;
+  run: (red: string, env?: NodeJS.ProcessEnv, mode?: string[]) => Ran;
+  checksRun: () => number;
+  /** The task's branch. */
+  head: () => string;
+  /** The scratch worktrees of the script that are left, on disk or in git's list. */
+  leftovers: () => string[];
+  cleanUp: () => void;
+}
+
+export function makeMending(): Mending {
+  const dir = mkdtempSync(join(tmpdir(), "ofs-test-mending-"));
+  const at = makeLanding(dir);
+  const gh = fakeGh(dir, []);
+  const tree = join(dir, "task");
+  git(at.work, "worktree", "add", "-q", "-b", "task", tree, "main");
+  const green = at.tip();
+  const { trees } = landingPaths(at.work);
+  const checks = join(dir, "checks.log");
+  const body = `const fs = require("node:fs");
+fs.appendFileSync(${JSON.stringify(checks)}, "ran\\n");
+if (fs.existsSync("broken.txt")) { console.log("greeting.test: broken"); process.exit(1); }`;
+  const command = `node "${at.checkFile("check.cjs", body)}"`;
+
+  const land: Mending["land"] = (message, files) => {
+    for (const [name, text] of Object.entries(files)) {
+      if (text === null) git(at.work, "rm", "-q", name);
+      else writeFileSync(join(at.work, name), text);
+    }
+    git(at.work, "add", ".");
+    git(at.work, "commit", "-q", "-m", message);
+    git(at.work, "push", "-q", "origin", "main");
+    return at.tip();
+  };
+  const breaks = () =>
+    land("Greet louder\n\nTask: t-abc123", { "broken.txt": "x\n" });
+  const given: Mending["given"] = (red, file) => ({
+    ...process.env,
+    ...gh.env,
+    OFS_TASK_ID: TASK,
+    OFS_OUTPUTS_FILE: file,
+    // Not the limit of a stage that runs this suite.
+    OFS_STAGE_TIMEOUT_SECONDS: "",
+    MEND_KEY: `${red}:${CHECK_NAME}`,
+    LAND_CHECK: command,
+  });
+
+  return {
+    dir,
+    at,
+    gh,
+    tree,
+    green,
+    command,
+    checks,
+    land,
+    breaks,
+    given,
+    broken: () => {
+      const red = breaks();
+      gh.script([...redAgain(red), commitAt(green, [{}])]);
+      return red;
+    },
+    run: (red, env = {}, mode = []) => {
+      const file = join(dir, "outputs.json");
+      writeFileSync(file, "");
+      const ran = spawnSync(process.execPath, [SCRIPT, ...mode], {
+        cwd: tree,
+        encoding: "utf8",
+        env: { ...given(red, file), ...env },
+      });
+      const text = readFileSync(file, "utf8");
+      const outputs = Outputs.parse(text === "" ? {} : JSON.parse(text));
+      return { code: ran.status, err: ran.stderr, out: ran.stdout, ...outputs };
+    },
+    checksRun: () =>
+      existsSync(checks)
+        ? readFileSync(checks, "utf8").trim().split("\n").length
+        : 0,
+    head: () => git(tree, "rev-parse", "HEAD"),
+    leftovers: () => [
+      ...git(at.work, "worktree", "list")
+        .split("\n")
+        .filter((line) => line.includes("ofs-mend-")),
+      // By this repository's own name: the other test files run beside this one.
+      ...readdirSync(dirname(trees)).filter((name) =>
+        name.startsWith(basename(trees).replace("ofs-land-", "ofs-mend-")),
+      ),
+    ],
+    cleanUp: () => {
+      at.cleanUp();
+      rmSync(dir, { recursive: true, force: true });
+    },
+  };
+}

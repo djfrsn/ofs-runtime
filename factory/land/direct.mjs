@@ -64,10 +64,10 @@ const LANDED = "refs/ofs/landed";
 const TAIL_BYTES = 64 * 1024;
 const WEEK_SECONDS = 7 * 24 * 3600;
 /** The settings of a merge driver or a filter: each names a program git would start. */
-const DRIVERS = "^(merge|filter)\\..+\\.(driver|clean|smudge|process)$";
+export const DRIVERS = "^(merge|filter)\\..+\\.(driver|clean|smudge|process)$";
 
 /** One line of plain text, cut to `limit` characters. */
-function plain(text, limit) {
+export function plain(text, limit) {
   const line = String(text ?? "")
     .replace(/[\p{Cc}\p{Cf}\s]+/gu, " ")
     .trim();
@@ -75,13 +75,13 @@ function plain(text, limit) {
 }
 
 /** The end of `text` as one line of at most `limit` characters. */
-function tail(text, limit) {
+export function tail(text, limit) {
   const line = plain(text, Number.MAX_SAFE_INTEGER);
   return line.length > limit ? `…${line.slice(line.length - limit + 1)}` : line;
 }
 
 /** One git command in this worktree, run to its end. Hooks and signing are off. */
-function git(args, options = {}) {
+export function git(args, options = {}) {
   const run = spawnSync(
     "git",
     [
@@ -180,7 +180,7 @@ function reused(holder) {
  * The slot saves work, it does not carry the guarantee: two landings that both held it would
  * each check their own combination, and the remote would take only the first push.
  */
-function takeSlot(paths, staleMs, task) {
+export function takeSlot(paths, staleMs, task) {
   mkdirSync(paths.dir, { recursive: true });
   const mine = JSON.stringify({ pid: process.pid, at: Date.now(), task });
   let left;
@@ -305,7 +305,7 @@ function noteCheck(paths, slot, pid) {
 }
 
 /** Writes `more` into this process's slot, whole or not at all. */
-function writeSlot(paths, slot, more) {
+export function writeSlot(paths, slot, more) {
   const next = JSON.stringify({ ...JSON.parse(slot.mine), ...more });
   try {
     if (readFileSync(paths.slot, "utf8") !== slot.mine) return;
@@ -319,7 +319,7 @@ function writeSlot(paths, slot, more) {
 }
 
 /** Gives the slot back, if it is still this process's. */
-function releaseSlot(paths, mine) {
+export function releaseSlot(paths, mine) {
   try {
     if (readFileSync(paths.slot, "utf8") === mine) unlinkSync(paths.slot);
   } catch {
@@ -357,7 +357,7 @@ function removeTree(paths) {
  * leads, or on Windows the processes whose chain of parents leads to it. Returns why it could
  * not, when the system's own tool said so.
  */
-function killTree(pid) {
+export function killTree(pid) {
   if (!Number.isInteger(pid) || pid <= 1) return undefined;
   if (process.platform === "win32") {
     const run = spawnSync("taskkill", ["/pid", String(pid), "/t", "/f"], {
@@ -399,7 +399,7 @@ function lastOf(fd) {
  * one can arrive before the rest of the other, and the end is what a reader is shown. On
  * Windows the two pipes are read, so there the end can be the end of either.
  */
-function check(command, cwd, timeoutMs, log, started) {
+export function check(command, cwd, timeoutMs, log, started) {
   return new Promise((done) => {
     let timedOut = false;
     // Not on Windows: started in a group of its own there, the check's output reached neither
@@ -506,7 +506,7 @@ function message(env, pull, tip, head) {
 }
 
 /** The tip of `base` on the remote, read into this worktree's FETCH_HEAD only. */
-function fetchTip(remote, base) {
+export function fetchTip(remote, base) {
   const fetched = git(["fetch", "--quiet", "--no-tags", "--refmap=", remote, base]);
   if (!fetched.ok) return undefined;
   const tip = git(["rev-parse", "--verify", "--quiet", "FETCH_HEAD^{commit}"]);
@@ -514,7 +514,7 @@ function fetchTip(remote, base) {
 }
 
 /** Whether `ancestor` is reachable from `commit`. */
-const within = (ancestor, commit) =>
+export const within = (ancestor, commit) =>
   git(["merge-base", "--is-ancestor", ancestor, commit]).ok;
 
 /** Removes the kept commits of landings older than a week: a run after a crash is long past. */
@@ -553,7 +553,7 @@ function closePull(url, read, commit, base) {
 }
 
 /** The number a variable holds, in seconds, as milliseconds. */
-function seconds(env, name, fallback) {
+export function seconds(env, name, fallback) {
   const text = env[name] ?? "";
   if (text === "") return fallback * 1000;
   const value = Number(text);

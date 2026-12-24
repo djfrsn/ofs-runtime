@@ -1,0 +1,700 @@
+// Mends a target branch whose required check failed: the command of the stage `mend`, entered by
+// the task that `../poll/main.mjs` starts (docs/delivery.md, "When the target branch is red").
+// Scripts do everything but writing a fix. It never pushes and never changes a rule of the forge.
+//
+//   node mend.mjs           the whole of it: run the failed check again, find the commit, gather
+//                           the facts, ask the strategy, act
+//   node mend.mjs revert    a person answered `revert` at the gate: act on it (MEND_FACTS)
+//   node mend.mjs asks      the gate's condition: exit code 0 when the answer was `ask`
+//   node mend.mjs land      the landing's command under LAND_BY=direct: hands the landing slot
+//                           this task holds to its own landing (`direct.mjs`)
+//   node mend.mjs release   gives the slot back when the task ends
+//
+// The first two are run again later, with the exit codes of `queue.mjs`:
+//
+//   0   the outputs file holds { "result", "reason", "landings", "facts" }, where the result is
+//       revert   the task's branch holds the revert, as `commit`: deliver and land it
+//       fix      an implementer fixes forward
+//       ask      a person decides
+//       flaky    the check passed when it was run again: nothing was changed
+//       green    the target's newest commit passes the check already: nothing was changed
+//   75  not there yet: { "waiting": "mend: ..." }; run again later
+//   1   anything else, with one sentence on standard error.
+//
+// A run may be repeated after a stop: it decides from the forge and from git. What it keeps is
+// one small file in the git folder of the task's worktree: when the forge was asked to run the
+// check again, and the last result, which the gate's condition reads.
+//
+// Environment: MEND_KEY (`<commit>:<check>`; without it the key of the item that started the
+// task, read with `ofs show`), MEND_STRATEGY (the strategy's file, beside this one; default
+// strategy.mjs), MEND_STRATEGY_TIMEOUT_SECONDS (default 10), MEND_SUSPECTS (how many commits back
+// a green one is looked for, default 16), MEND_BISECT_CHECKS (default 5) and MEND_BISECT_SECONDS
+// (default 7200), MEND_HOLD_SECONDS (how long landings wait for this task at most, default
+// 28800), and of the landing LAND_BY, LAND_BASE, LAND_REMOTE, LAND_CHECK,
+// LAND_CHECK_TIMEOUT_SECONDS and LAND_SLOT_STALE_SECONDS, which mean what they do in `direct.mjs`.
+import { spawn, spawnSync } from "node:child_process";
+import { readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { HOST, readCommit, REPOSITORY, requiredChecks, standing } from "../poll/main.mjs";
+import {
+  check,
+  DRIVERS,
+  fetchTip,
+  git,
+  killTree,
+  main as landDirect,
+  landingPaths,
+  plain,
+  REASON_LIMIT,
+  releaseSlot,
+  seconds,
+  tail,
+  takeSlot,
+  within,
+  writeSlot,
+} from "./direct.mjs";
+import { answer, BROKEN, gh, isFailed, jobsPath, LIMITED, rerunCall, runsPath } from "./queue.mjs";
+
+const RETRY = 75;
+const ANSWERS = ["revert", "fix", "ask"];
+/**
+ * How long the forge may still show the old attempt of a run it was asked to run again. After
+ * that the check counts as not run again, and the mending goes on and says so.
+ */
+const RERUN_SETTLES_MS = 10 * 60_000;
+/** Most files and commits the written facts name; the strategy is given every file. */
+const FILES_WRITTEN = 100;
+const COMMITS_WRITTEN = 50;
+/**
+ * The process a held slot names. A landing takes a slot over when its process is gone, and no
+ * process of this task lives as long as the task: this one is there as long as the machine is
+ * up (the first process; on Windows the system's own).
+ */
+export const HOLDER = process.platform === "win32" ? 4 : 1;
+/** Who commits a revert in a checkout that names nobody, as the runtime's own commits. */
+const NOBODY = ["-c", "user.name=ofs-runtime", "-c", "user.email=ofs-runtime@localhost"];
+
+/** Outcomes that end a run early. */
+const wait = (text) => ({ waiting: plain(`mend: ${text}`, 200) });
+
+function count(env, name, fallback) {
+  const value = Number(env[name] || fallback);
+  if (!Number.isInteger(value) || value < 1)
+    throw new Error(`${name} is ${plain(env[name], 40)}; it is a whole number above 0`);
+  return value;
+}
+
+/** What a git command printed, or an error that says what could not be done. */
+function must(args, what, options) {
+  const run = git(args, options);
+  if (!run.ok) throw new Error(`git could not ${what}; run ofs retry`);
+  return run.out;
+}
+
+// ---- The file this script keeps ----
+
+const statePath = () =>
+  join(must(["rev-parse", "--absolute-git-dir"], "find the task's worktree"), "ofs-mend.json");
+
+function readState() {
+  try {
+    return JSON.parse(readFileSync(statePath(), "utf8"));
+  } catch {
+    return {};
+  }
+}
+
+const writeState = (more) =>
+  writeFileSync(statePath(), JSON.stringify({ ...readState(), ...more }));
+
+// ---- The landing slot ----
+
+/** The slot's text when this task holds it between its commands. */
+function heldText(paths, task) {
+  try {
+    const text = readFileSync(paths.slot, "utf8");
+    const holder = JSON.parse(text);
+    return task !== "" && holder.task === task && holder.pid === HOLDER ? text : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Makes new landings wait while this task is open. Under LAND_BY=direct it takes the one slot
+ * `direct.mjs` takes, and leaves it naming a process that stays, with a time ahead of now by
+ * MEND_HOLD_SECONDS: past that and the slot's own bound a landing takes it over, so a hold that
+ * nobody gave back ends by itself. Any other way of landing has no slot. Returns what to say.
+ */
+function holdLandings(env) {
+  const by = env.LAND_BY || "queue";
+  if (by !== "direct")
+    return { said: `landings are not held: LAND_BY is ${plain(by, 40)}, which has no slot to hold` };
+  const task = env.OFS_TASK_ID ?? "";
+  const paths = landingPaths();
+  const hold = seconds(env, "MEND_HOLD_SECONDS", 28800);
+  const bound = seconds(env, "LAND_CHECK_TIMEOUT_SECONDS", 1800);
+  const stale = seconds(env, "LAND_SLOT_STALE_SECONDS", bound / 1000 + 600);
+  const slot = takeSlot(paths, stale, task);
+  if (slot.held) writeSlot(paths, slot, { pid: HOLDER, at: Date.now() + hold });
+  if (heldText(paths, task) === undefined)
+    return wait(`another change is landing${slot.by ? ` (task ${slot.by})` : ""}`);
+  return { said: "new landings wait until this task has landed or ended" };
+}
+
+/** Gives the slot back when this task holds it between its commands. */
+function releaseLandings(env) {
+  const paths = landingPaths();
+  const text = heldText(paths, env.OFS_TASK_ID ?? "");
+  if (text !== undefined) releaseSlot(paths, text);
+  return text !== undefined;
+}
+
+/**
+ * This task's own landing. The slot it holds is renamed to this process, which `direct.mjs`
+ * reads as its own and takes over, so no other landing comes between. A landing that did not
+ * end as merged holds the slot again.
+ */
+async function landHeld(env) {
+  if (env.LAND_BY !== "direct")
+    throw new Error("mend.mjs land is for LAND_BY=direct; run queue.mjs for any other");
+  const paths = landingPaths();
+  const text = heldText(paths, env.OFS_TASK_ID ?? "");
+  if (text !== undefined)
+    writeSlot(paths, { mine: text }, { pid: process.pid, at: Date.now() });
+  await landDirect(env);
+  if (text === undefined) return;
+  let result;
+  try {
+    ({ result } = JSON.parse(readFileSync(env.OFS_OUTPUTS_FILE, "utf8")));
+  } catch {
+    // No outcome was written: the landing failed.
+  }
+  if (result !== "merged") holdLandings(env);
+}
+
+// ---- 1. The failed check, once more ----
+
+/** The commit and the check this task is about, from the item that started it. */
+function subject(env) {
+  let key = env.MEND_KEY ?? "";
+  if (key === "" && /^t-[a-z0-9]+$/.test(env.OFS_TASK_ID ?? "")) {
+    const shown = spawnSync(`ofs show ${env.OFS_TASK_ID} --json`, {
+      shell: true,
+      encoding: "utf8",
+      maxBuffer: 16 * 1024 * 1024,
+      timeout: 60_000,
+    });
+    try {
+      key = JSON.parse(shown.stdout).trigger.key;
+    } catch {
+      // Said below: a task nobody's poll started names no item.
+    }
+  }
+  const [, red, name] = /^([0-9a-f]{40,64}):(.+)$/s.exec(key) ?? [];
+  if (red === undefined)
+    throw new Error(
+      "this task names no red commit: it is started by the automation main-red, or set MEND_KEY to <commit>:<check>",
+    );
+  return { red, name };
+}
+
+/** The failed jobs of one attempt of a workflow run, each with the step that failed. */
+function failedJobs(run, attempt) {
+  const jobs = answer(HOST, [jobsPath(REPOSITORY, run, attempt)], "").jobs ?? [];
+  return jobs
+    .filter((job) => isFailed(job.conclusion))
+    .map((job) => {
+      const step = (job.steps ?? []).find((s) => isFailed(s.conclusion))?.name;
+      return step ? `${job.name}: ${step}` : job.name;
+    });
+}
+
+/** Asks the forge once to run the failed jobs of `runs` again: `{ waiting }`, always. */
+function askAgain(runs, name) {
+  let refused;
+  for (const run of runs) {
+    try {
+      gh(HOST, rerunCall(HOST, REPOSITORY, run.id), "");
+    } catch (error) {
+      if (error.fatal || LIMITED.test(error.message) || BROKEN.test(error.message)) throw error;
+      // It may be refused because it runs already (a stop just after the last ask): the next
+      // looks tell, and past the time it is given the refusal is what the facts say.
+      refused = plain(error.message, 200);
+    }
+  }
+  writeState({ rerunAsked: Date.now(), refused });
+  return wait(`${name} failed; the forge runs its failed jobs once more`);
+}
+
+/**
+ * The required checks of the red commit after one more run of what failed: `{ waiting }`,
+ * `{ flaky }` with the jobs that had failed, or how it failed again.
+ */
+function onceMore({ red, name }, required) {
+  const now = standing(readCommit(red), required);
+  if (now.state === "pending" || now.state === "none")
+    return wait(`the checks of ${red.slice(0, 12)} have not ended`);
+  const listed = answer(HOST, [runsPath(REPOSITORY, red)], "").workflow_runs ?? [];
+  if (now.state === "green") {
+    const again = listed.filter((run) => now.runs.includes(run.id) && run.run_attempt > 1);
+    return { flaky: again.flatMap((run) => failedJobs(run.id, run.run_attempt - 1)) };
+  }
+  const failed = now.failed.find((one) => one.name === name) ?? now.failed[0];
+  const behind = new Set(now.failed.map((one) => one.run));
+  const runs = listed.filter((run) => behind.has(run.id));
+  const facts = (rerun) => ({
+    check: failed.name,
+    url: failed.url,
+    jobs: runs.flatMap((run) => failedJobs(run.id, run.run_attempt)),
+    rerun,
+  });
+  if (runs.length === 0)
+    return facts("not run again: no workflow run of the forge reported the check");
+  if (runs.some((run) => run.status !== "completed"))
+    return wait(`${failed.name} failed and its run has not ended`);
+  const first = runs.filter((run) => run.run_attempt === 1 && isFailed(run.conclusion));
+  if (first.length === 0) return facts("failed again");
+  const { rerunAsked, refused } = readState();
+  if (rerunAsked === undefined) return askAgain(first, failed.name);
+  if (Date.now() - rerunAsked <= RERUN_SETTLES_MS)
+    return wait(`${failed.name} failed; the forge was asked to run its failed jobs once more`);
+  return facts(`not run again: ${refused ?? "the forge did not start it"}`);
+}
+
+// ---- 2. The commit ----
+
+let working;
+let stopped = false;
+
+/** Where this task's scratch worktree is; never under the name of a landing's. */
+function scratch(env) {
+  const { trees } = landingPaths();
+  const name = basename(trees).replace("ofs-land-", "ofs-mend-");
+  return join(dirname(trees), `${name}${env.OFS_TASK_ID || "hand"}`);
+}
+
+/** Removes what an earlier run of this task left at `tree`. */
+function clear(tree) {
+  git(["worktree", "remove", "--force", tree]);
+  for (const name of readdirSync(dirname(tree)))
+    if (name === basename(tree) || name === `${basename(tree)}.log`)
+      rmSync(join(dirname(tree), name), { recursive: true, force: true, maxRetries: 3 });
+  git(["worktree", "prune"]);
+}
+
+/** Runs `work` in a new worktree at `commit` and removes it. */
+async function inWorktree(at, commit, work) {
+  clear(at.tree);
+  try {
+    must(["worktree", "add", "--quiet", "--detach", at.tree, commit], "make a scratch worktree");
+    return await work(at.tree);
+  } finally {
+    clear(at.tree);
+  }
+}
+
+/** The factory's own check in `tree`, at most `bound` ms: whether it passed, and its end. */
+async function runCheck(at, tree, bound) {
+  const ran = await check(at.command, tree, bound, `${tree}.log`, (pid) => {
+    working = pid;
+  });
+  working = undefined;
+  if (stopped) throw new Error("the mending was stopped while a check ran; run ofs retry");
+  if (!ran.started) throw new Error("LAND_CHECK could not be started; run ofs retry");
+  return ran;
+}
+
+const title = (sha) => ({
+  sha,
+  title: plain(must(["log", "-1", "--format=%s", sha], "read a commit"), 200),
+});
+
+/**
+ * The first-parent commits since the last one whose required checks were green, oldest first,
+ * the red one last. `whole` is false when no green one was found within the bound.
+ */
+function suspectsOf(at, red, required) {
+  const line = must(
+    ["rev-list", "--first-parent", `--max-count=${at.suspects + 1}`, red],
+    "read the history",
+  ).split("\n");
+  const suspects = [red];
+  for (const sha of line.slice(1)) {
+    if (standing(readCommit(sha), required).state === "green")
+      return { suspects: suspects.toReversed(), whole: true };
+    if (suspects.length === at.suspects) break;
+    suspects.push(sha);
+  }
+  return { suspects: suspects.toReversed(), whole: false };
+}
+
+/**
+ * The suspect that broke the check: the only one, or by bisection with the factory's own check.
+ * The commit before the first suspect is green and the last is red, both by the forge. When
+ * every check of the bisection passed, the last one is checked too: a check that does not fail
+ * here cannot say which commit broke it.
+ */
+async function culprit(at, { suspects, whole }) {
+  if (!whole)
+    return { found: `not found: no green commit among the last ${at.suspects} before the red one` };
+  if (suspects.length === 1) return { sha: suspects[0], found: "the only suspect" };
+  if (at.command === "")
+    return { found: "not found: several suspects and no LAND_CHECK to bisect with" };
+  const until = Date.now() + at.bisectMs;
+  let checks = 0;
+  const passes = async (sha) => {
+    const left = Math.min(at.boundMs, until - Date.now());
+    if (checks >= at.bisectChecks || left <= 0) return undefined;
+    checks += 1;
+    const ran = await inWorktree(at, sha, (tree) => runCheck(at, tree, left));
+    // Stopped at a bound it neither passed nor failed.
+    return ran.timedOut ? undefined : ran.ok;
+  };
+  let good = -1;
+  let bad = suspects.length - 1;
+  let seen = false;
+  while (bad - good > 1 || !seen) {
+    const middle = bad - good > 1 ? Math.floor((good + bad) / 2) : bad;
+    const passed = await passes(suspects[middle]);
+    if (passed === undefined)
+      return { found: `not found: the bisection stopped at its bound after ${checks} checks` };
+    if (passed && middle === bad)
+      return { found: `not found: the check does not fail here (${checks} checks)` };
+    if (passed) good = middle;
+    else {
+      bad = middle;
+      seen = true;
+    }
+  }
+  return { sha: suspects[bad], found: `bisected in ${checks} checks` };
+}
+
+// ---- 3. The facts ----
+
+function describe(sha) {
+  const [name, ...body] = must(["log", "-1", "--format=%an%n%B", sha], "read the commit").split("\n");
+  const text = body.join("\n");
+  const task = (/^Task:\s*(\S+)\s*$/m.exec(text) ?? /\b(t-[a-z0-9]{6})\b/.exec(text))?.[1];
+  const files = git(["diff", "--name-only", "-z", "--no-renames", `${sha}^1`, sha]).out;
+  return {
+    ...title(sha),
+    author: plain(name, 100),
+    files: files.split("\0").filter(Boolean),
+    ...(task ? { task } : {}),
+  };
+}
+
+function revertMessage(at, suspect, subjectOf) {
+  const lines = [
+    `Revert "${suspect.title}"`,
+    "",
+    `This reverts commit ${suspect.sha}.`,
+    "",
+    `The required check "${plain(subjectOf.check, 200)}" failed on ${at.base} at ${subjectOf.red}.`,
+  ];
+  // Never a `Task:` line: that one says the commit is the task's own work.
+  if (suspect.task) lines.push("", `Reverts-Task: ${suspect.task}`);
+  return `${lines.join("\n")}\n`;
+}
+
+/**
+ * The revert of `suspect` on `tip`, made and checked in the scratch worktree. `known` is what an
+ * earlier run found of the check on this same tip. The commit is an object no branch names yet.
+ */
+function tryRevert(at, suspect, subjectOf, known) {
+  return inWorktree(at, subjectOf.tip, async (tree) => {
+    const cwd = { cwd: tree };
+    const merge = git(["rev-parse", "--verify", "--quiet", `${suspect.sha}^2`]).ok;
+    const mainline = merge ? ["-m", "1"] : [];
+    if (!git(["revert", "--no-commit", ...mainline, suspect.sha], cwd).ok)
+      return { applies: false, passes: null, why: "git revert does not apply cleanly" };
+    if (git(["diff", "--cached", "--quiet"], cwd).ok)
+      return { applies: false, passes: null, why: "nothing of the commit is left to revert" };
+    const named = git(["-c", "user.useConfigOnly=true", "var", "GIT_COMMITTER_IDENT"]).ok;
+    must([...(named ? [] : NOBODY), "commit", "--quiet", "--no-verify", "-F", "-"], "commit the revert", {
+      cwd: tree,
+      input: revertMessage(at, suspect, subjectOf),
+    });
+    const commit = must(["rev-parse", "HEAD"], "read the revert", cwd);
+    if (known !== undefined) return { applies: true, passes: known, commit };
+    if (at.command === "")
+      return { applies: true, passes: null, why: "no LAND_CHECK to run on it", commit };
+    const ran = await runCheck(at, tree, at.boundMs);
+    if (ran.ok) return { applies: true, passes: true, commit };
+    const how = ran.timedOut ? "did not end within its bound" : "failed";
+    const why = `the check ${how} with the revert: ${tail(ran.output, 400)}`;
+    return { applies: true, passes: false, why, commit };
+  });
+}
+
+// ---- 4. The strategy ----
+
+/** Runs the strategy on the facts: its word, or `ask` with why it was not taken. */
+function askStrategy(at, facts) {
+  return new Promise((done) => {
+    let printed = "";
+    const own = process.platform !== "win32";
+    const child = spawn(process.execPath, [at.strategy], {
+      stdio: ["pipe", "pipe", "inherit"],
+      // A group of its own, so that it can be ended with what it started.
+      detached: own,
+      windowsHide: true,
+    });
+    working = child.pid;
+    const end = (word, why) => {
+      clearTimeout(timer);
+      working = undefined;
+      done({ word, why });
+    };
+    const timer = setTimeout(() => {
+      end("ask", `the strategy did not answer within ${at.strategyMs / 1000} seconds`);
+      killTree(child.pid);
+      child.stdout.destroy();
+    }, at.strategyMs);
+    // One that does not read the facts closes the pipe: no failure.
+    child.stdin.on("error", () => {});
+    child.stdin.end(JSON.stringify(facts));
+    child.stdout.on("data", (chunk) => {
+      printed = (printed + chunk.toString("utf8")).slice(0, 1000);
+    });
+    child.on("error", () => end("ask", "the strategy could not be started"));
+    child.on("close", (code) => {
+      const word = printed.trim();
+      if (code !== 0) end("ask", `the strategy ended with exit code ${code}`);
+      else if (!ANSWERS.includes(word))
+        end("ask", `the strategy printed "${plain(word, 40)}", which is not revert, fix or ask`);
+      else end(word, `the strategy answered ${word}`);
+    });
+  });
+}
+
+// ---- 5. The act ----
+
+/** Moves the task's branch forward to `commit`; its own commits are never left behind. */
+function forward(commit) {
+  if (within(commit, "HEAD")) return;
+  if (!git(["merge", "--ff-only", "--quiet", commit]).ok)
+    throw new Error(
+      "the task's branch cannot be moved forward to the target's tip: it holds commits or changes of its own; cancel this task and let the watch start another",
+    );
+}
+
+/** Puts the revert on the task's branch; a run after a stop finds the one it left. */
+function leaveRevert(suspect, commit, tip) {
+  const left = git(["log", "-1", "--format=%B", "HEAD"]).out;
+  if (!left.includes(`This reverts commit ${suspect.sha}.`) || within("HEAD", tip))
+    forward(commit);
+  return must(["rev-parse", "HEAD"], "read the task's branch");
+}
+
+/** The answer in force, after what the revert turned out to be, and why. */
+function settle(word, why, revert) {
+  if (word !== "revert") return { result: word, reason: why };
+  if (!revert.applies || revert.passes !== true)
+    return { result: "fix", reason: `${why}, and the revert cannot be used: ${revert.why}` };
+  return { result: "revert", reason: why };
+}
+
+/** Acts on the answer and gives the stage's outputs. */
+function act({ result, reason }, facts, revert, landings) {
+  const outcome = { result, reason: plain(reason, REASON_LIMIT), landings };
+  if (result === "revert") outcome.commit = leaveRevert(facts.suspect, revert.commit, facts.tip);
+  // A worktree is cut from what the checkout last fetched, which can be older than the breakage.
+  else if (!within(facts.red, "HEAD")) forward(facts.tip);
+  const files = facts.suspect?.files ?? [];
+  if (files.length > FILES_WRITTEN)
+    facts.suspect = {
+      ...facts.suspect,
+      files: files.slice(0, FILES_WRITTEN),
+      fileCount: files.length,
+    };
+  return { ...outcome, facts };
+}
+
+// ---- The runs ----
+
+function settings(env) {
+  const at = {
+    base: env.LAND_BASE || "main",
+    remote: env.LAND_REMOTE || "origin",
+    command: (env.LAND_CHECK ?? "").trim(),
+    boundMs: seconds(env, "LAND_CHECK_TIMEOUT_SECONDS", 1800),
+    bisectMs: seconds(env, "MEND_BISECT_SECONDS", 7200),
+    bisectChecks: count(env, "MEND_BISECT_CHECKS", 5),
+    suspects: count(env, "MEND_SUSPECTS", 16),
+    strategyMs: seconds(env, "MEND_STRATEGY_TIMEOUT_SECONDS", 10),
+    strategy: resolve(
+      dirname(fileURLToPath(import.meta.url)),
+      env.MEND_STRATEGY || "strategy.mjs",
+    ),
+    tree: scratch(env),
+  };
+  if (!git(["check-ref-format", "--branch", at.base]).ok || at.base.startsWith("-"))
+    throw new Error(`LAND_BASE is ${plain(at.base, 60)}; it is the name of a branch`);
+  if (!/^\w[\w.-]*$/.test(at.remote))
+    throw new Error(`LAND_REMOTE is ${plain(at.remote, 60)}; it is the name of a remote`);
+  const limit = Number(env.OFS_STAGE_TIMEOUT_SECONDS) * 1000;
+  if (at.command !== "" && limit > 0 && at.bisectMs + at.boundMs >= limit)
+    throw new Error(
+      `MEND_BISECT_SECONDS and LAND_CHECK_TIMEOUT_SECONDS together are ${(at.bisectMs + at.boundMs) / 1000} and the stage's x-ofs.run.timeoutSeconds is ${limit / 1000}, so it could be killed in the middle of a check: raise timeoutSeconds above their sum`,
+    );
+  // As a direct landing: each is a program git would start, and an agent can write it there.
+  for (const scope of ["--local", "--worktree"])
+    if (git(["config", scope, "--name-only", "--get-regexp", DRIVERS]).out !== "")
+      throw new Error(
+        "this checkout's git configuration sets a merge driver or a filter; mending does not run with one: remove it (git config --local --get-regexp '^(merge|filter)\\.'), then run ofs retry",
+      );
+  return at;
+}
+
+/** What the forge says before anything is looked for: an outcome, or how the check failed. */
+function ofTheForge(env, about) {
+  try {
+    const required = requiredChecks(env.LAND_BASE || "main");
+    return { required, again: onceMore(about, required) };
+  } catch (error) {
+    if (error.fatal) throw error;
+    return wait(`the forge did not answer, asking again (${error.message})`);
+  }
+}
+
+async function mend(env) {
+  const at = settings(env);
+  const about = subject(env);
+  const held = holdLandings(env);
+  if (held.waiting !== undefined) return held;
+
+  const forge = ofTheForge(env, about);
+  if (forge.waiting !== undefined) return forge;
+  const { required, again } = forge;
+  if (again.waiting !== undefined) return again;
+  const landings = held.said;
+  if (again.flaky !== undefined) {
+    const jobs = again.flaky.length > 0 ? again.flaky : [about.name];
+    const reason = `the check is flaky: ${about.name} failed on ${about.red} and passed when it was run again; what had failed: ${jobs.join(", ")}`;
+    return { result: "flaky", reason: plain(reason, REASON_LIMIT), check: about.name, jobs, landings };
+  }
+
+  const tip = fetchTip(at.remote, at.base);
+  if (tip === undefined) return wait(`${at.base} could not be fetched from ${at.remote}, asking again`);
+  if (!within(about.red, tip))
+    throw new Error(`${at.base} does not hold ${about.red} any more; cancel this task`);
+  let suspects;
+  try {
+    if (tip !== about.red && standing(readCommit(tip), required).state === "green")
+      return {
+        result: "green",
+        reason: `${at.base} is green again at ${tip}; nothing is left to mend`,
+        landings,
+      };
+    suspects = suspectsOf(at, about.red, required);
+  } catch (error) {
+    if (error.fatal) throw error;
+    return wait(`the forge did not answer, asking again (${error.message})`);
+  }
+
+  const { sha, found } = await culprit(at, suspects);
+  const facts = {
+    target: at.base,
+    tip,
+    red: about.red,
+    ...again,
+    suspects: suspects.suspects.map(title),
+    found,
+    suspect: sha === undefined ? null : describe(sha),
+    revert: { applies: false, passes: null, why: "the commit was not found" },
+    landedAfter: [],
+  };
+  let commit;
+  let said = { word: "ask", why: `the commit was ${found}` };
+  if (sha !== undefined) {
+    ({ commit, ...facts.revert } = await tryRevert(at, facts.suspect, facts));
+    facts.landedAfter = must(["rev-list", "--first-parent", `${sha}..${tip}`], "read the history")
+      .split("\n")
+      .filter(Boolean)
+      .slice(0, COMMITS_WRITTEN)
+      .map(title);
+    said = await askStrategy(at, facts);
+    if (stopped) throw new Error("the mending was stopped; run ofs retry");
+  }
+  return act(settle(said.word, said.why, facts.revert), facts, { commit }, landings);
+}
+
+/** A person answered `revert`: the revert on the target as it is now, checked if that moved. */
+async function revertAsked(env) {
+  const at = settings(env);
+  const facts = JSON.parse(env.MEND_FACTS || "{}");
+  const held = holdLandings(env);
+  if (held.waiting !== undefined) return held;
+  const why = "a person answered revert";
+  if (!facts.suspect) {
+    if (!facts.red) throw new Error("MEND_FACTS is not set to the facts of the stage mend");
+    return act(settle("revert", why, facts.revert), facts, {}, held.said);
+  }
+  const tip = fetchTip(at.remote, at.base);
+  if (tip === undefined) return wait(`${at.base} could not be fetched from ${at.remote}, asking again`);
+  const known = tip === facts.tip && facts.revert.applies ? facts.revert.passes : undefined;
+  const before = facts.revert.why;
+  facts.tip = tip;
+  const { commit, ...revert } = await tryRevert(at, facts.suspect, facts, known);
+  facts.revert = { ...(known === undefined ? {} : { why: before }), ...revert };
+  return act(settle("revert", why, facts.revert), facts, { commit }, held.said);
+}
+
+/** Runs `work` and writes its outcome where the runtime reads it. */
+async function outcomeOf(work, env) {
+  if (!env.OFS_OUTPUTS_FILE)
+    throw new Error("OFS_OUTPUTS_FILE is not set; run this as the command of a command stage");
+  const outcome = await work(env);
+  if (outcome.waiting !== undefined) {
+    process.stdout.write(`${outcome.waiting}\n`);
+    process.exitCode = RETRY;
+  } else {
+    writeState({ result: outcome.result });
+    // Nothing of this task will land.
+    if (["flaky", "green"].includes(outcome.result)) releaseLandings(env);
+    const { facts } = outcome;
+    if (facts?.rerun) process.stdout.write(`mend: ${facts.check}: ${facts.rerun}\n`);
+    if (facts?.found)
+      process.stdout.write(`mend: the commit: ${facts.suspect?.sha ?? ""} ${facts.found}\n`);
+    process.stdout.write(`mend: ${outcome.landings}\n`);
+    process.stdout.write(`mend: ${outcome.result}: ${outcome.reason}\n`);
+  }
+  writeFileSync(env.OFS_OUTPUTS_FILE, JSON.stringify(outcome));
+}
+
+/** The gate opens for `ask`, and when what was answered cannot be read. */
+function asks() {
+  const { result } = readState();
+  process.exitCode = result === undefined || result === "ask" ? 0 : 1;
+}
+
+function release(env) {
+  if (releaseLandings(env)) process.stdout.write("mend: landings go on\n");
+}
+
+const script = process.argv[1];
+if (script && import.meta.url === pathToFileURL(realpathSync(script)).href) {
+  const [mode = "mend"] = process.argv.slice(2);
+  const { env } = process;
+  try {
+    if (mode === "land") await landHeld(env);
+    else if (mode === "release") release(env);
+    else if (mode === "asks") asks();
+    else if (mode === "mend" || mode === "revert") {
+      // A stop by signal ends the check with what it started and leaves through `finally`.
+      for (const signal of ["SIGINT", "SIGTERM"])
+        process.once(signal, () => {
+          stopped = true;
+          if (working === undefined) process.exit(1);
+          killTree(working);
+        });
+      await outcomeOf(mode === "mend" ? mend : revertAsked, env);
+    } else throw new Error(`${plain(mode, 40)} is not one of revert, asks, land and release`);
+  } catch (error) {
+    process.stderr.write(`mend: ${error.message}\n`);
+    process.exitCode = 1;
+  }
+}
