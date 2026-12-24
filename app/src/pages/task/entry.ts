@@ -6,6 +6,7 @@ import type {
   HoldData,
   OpenGateData,
   ResolvedData,
+  NearMatchStepData,
   StepInData,
   VisitData,
 } from "./reads.ts";
@@ -61,6 +62,12 @@ export type Entry =
       readonly text: string;
       readonly workers: readonly Worker[];
       readonly attempts: readonly AttemptRow[];
+    }
+  /** A commit that looked like the task's work, or a no to one (`looks-finished.tsx`). */
+  | {
+      readonly kind: "near-match";
+      readonly id: string;
+      readonly step: NearMatchStepData;
     }
   /** What somebody did to the task from outside the factory (`stepped-in.tsx`). */
   | { readonly kind: "step-in"; readonly id: string; readonly step: StepInData }

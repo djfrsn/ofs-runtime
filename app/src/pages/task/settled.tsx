@@ -8,6 +8,7 @@ import { ButtonLink } from "../../kit/button.tsx";
 import { NotBuiltButton } from "../../kit/gate-card.tsx";
 import { Notice } from "../../kit/record.tsx";
 import { RecordIcon } from "../../kit/record-icon.tsx";
+import { branchOf, type MatchData } from "../../data/near-match.ts";
 import { doerOf } from "../../data/who.ts";
 import type { TaskData } from "./reads.ts";
 import { shortCommit } from "./stepped-in.tsx";
@@ -93,10 +94,25 @@ function byHand(task: TaskData): ReactNode {
   );
 }
 
+/** The commit a person confirmed: the runner found it, and they said that it is the work. */
+function wasConfirmed(match: MatchData, who: string): ReactNode {
+  const branch = <code>{branchOf(match)}</code>;
+  return (
+    <>
+      The work is on {branch} in {match.repo} as{" "}
+      <code>{shortCommit(match.commit)}</code>. The factory found it:{" "}
+      {match.matching} of the task's {match.total} changed lines are on {branch}
+      . {opening(who)} confirmed it.
+    </>
+  );
+}
+
 /** Where the runner found it, and how it knew. */
 function wasFound(task: TaskData): ReactNode {
-  const { found, resolved } = task;
+  const { found, resolved, confirmed } = task;
   if (resolved === undefined) return null;
+  if (confirmed !== undefined)
+    return wasConfirmed(confirmed, doerOf(resolved).words);
   if (found === undefined) return sentence(resolved.note);
   const at = resolved.commit !== undefined && (
     <code>{shortCommit(resolved.commit)}</code>
@@ -144,6 +160,7 @@ export function Settled(props: {
   return (
     <Notice
       tone="found"
+      {...(task.confirmed !== undefined && { icon: "check" })}
       label="Task resolved"
       title={`Resolved by ${doerOf(resolved).words}`}
       when={ago(resolved.at, now)}

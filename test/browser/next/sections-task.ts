@@ -177,6 +177,18 @@ const TASK_SECTION: DrawnSection = {
     "Failed, and found by the name in a commit",
     "Failed, and found by what its branch changes",
     "Stepped in: long text",
+    "Looks finished",
+    "Looks finished: two thirds of it",
+    "Looks finished: one of six",
+    "Looks finished: a person says no",
+    "Looks finished: an answer the server has not taken yet",
+    "Looks finished: an answer the server refuses",
+    "Looks finished: somebody answered first",
+    "Looks finished: as a delegate",
+    "Looks finished: cancelled, on a branch the log does not name",
+    "Looks finished: long text",
+    "Failed, and confirmed",
+    "Failed, and not finished",
   ],
 };
 
