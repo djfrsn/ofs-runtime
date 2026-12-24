@@ -39,8 +39,15 @@ Work reaches it in two ways:
   written by an owner, member or collaborator of the repository, or by its own CI workflow (a test
   file or a suite over its time limit), is taken; anybody else's is ignored, label or not. Write what should change and why, and under a heading
   `Acceptance criteria` a numbered list of given/when/then sentences: the review judges the change
-  against exactly those. A pull request that says `Closes #<number>` closes the issue when it
-  merges. `ofs triggers issues` shows each poll and what it started.
+  against exactly those. `ofs triggers issues` shows each poll and what it started.
+
+  **When the issue is closed.** The task's request asks for the line `Fixes #<number>` in the
+  description of its pull request, and the forge closes the issue when the change lands on main
+  with it. That is at the first landing, also when the issue asks for more than one change. To
+  keep it open, write `Keep this issue open` on a line of its own in the issue before the task
+  starts, or open the issue again afterwards. An issue that is opened again starts no second
+  task; for the rest of the work, file a new issue. While an issue about a slow test file or suite
+  is open, CI files no other with the same title, so close it when it is done.
 - **`ofs run`** on the machine that runs the factory, with `--ticket` and `--criteria`
   ([`docs/cli.md`](docs/cli.md)).
 
