@@ -16,6 +16,7 @@ import {
   footnote,
   hoursText,
   moneyOf,
+  namesVersion,
   tickText,
   tokensText,
   weekName,
@@ -50,6 +51,7 @@ const STATES = [
   ],
   ["spend-all-time", "Reported spendAbout Reported spend≥ $505plus ~$19.24"],
   ["spend-whole", "Reported spendAbout Reported spend$505↓ down 11%"],
+  ["spend-alias", "version not recorded"],
   ["spend-nothing", "Reported spendAbout Reported spendNot recorded"],
   ["spend-long-names", "≥ $1,234,568"],
   ["spend-loading", "Reported spendLoading"],
@@ -204,6 +206,21 @@ test("Spend by model: an estimate is marked and not added, and turns with no cos
   expect(text).toContain("gpt-5.6-luna34 turns reported no cost");
   expect(text).toContain("Reworksent back 61×≥ $95.93");
   expect(kpi("Scorer spend").textContent).toContain("Judges scoring 85 tasks");
+});
+
+test("Spend by model: a row under an alias says that its version is not recorded, and no other row does", async () => {
+  await open("spend-alias");
+  const rows = within(card("Spend by model"))
+    .getAllByRole("listitem")
+    .map((row) => row.textContent);
+  expect(rows.filter((row) => row.includes("version not recorded"))).toEqual([
+    "opus · 3 turns reported no costversion not recorded≥ $212",
+    "sonnetversion not recorded2 turns reported no cost",
+  ]);
+  expect(rows.length).toBeGreaterThan(2);
+  expect(namesVersion("claude-opus-5")).toBe(true);
+  // The size of the context, which some names carry in brackets, is no version.
+  expect(namesVersion("opus[1m]")).toBe(false);
 });
 
 test("the words of a number are the server's: the page writes no definition of its own", async () => {

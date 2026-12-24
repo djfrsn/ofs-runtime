@@ -1,0 +1,32 @@
+{
+  "id": "example.pull-request-outcomes",
+  "name": "Pull request outcomes",
+  "version": "0.1.0",
+  "apiVersion": 0,
+  "entrypoint": "./dist/index.mjs",
+  "permissions": [
+    "tasks:delivery",
+    "storage:own",
+    "jobs:sync",
+    "metrics:contribute"
+  ],
+  "events": [
+    { "type": "task.created", "version": 1 },
+    { "type": "task.delivered", "version": 1 }
+  ],
+  "settings": [
+    {
+      "name": "address",
+      "label": "Address of GitHub, or of a GitHub Enterprise server",
+      "type": "text",
+      "default": "https://github.com"
+    }
+  ],
+  "credentials": [
+    {
+      "name": "token",
+      "label": "GitHub token with read access only",
+      "for": "reading the pull requests, their reviews and the commits of the repositories the factory delivers to"
+    }
+  ]
+}

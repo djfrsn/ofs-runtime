@@ -373,3 +373,16 @@ export const SPEND_LONG = answersOf((range) => {
     ),
   };
 });
+
+/** Turns from before the agent's model was recorded: they name an alias, which says no version. */
+export const SPEND_ALIAS = answersOf((range) => {
+  const base = spend(range);
+  return {
+    ...base,
+    byModel: [
+      { model: "opus", cost: partly(212.4, 128, null, 0, 3) },
+      ...base.byModel,
+      { model: "sonnet", cost: partly(null, 0, null, 0, 2) },
+    ],
+  };
+});

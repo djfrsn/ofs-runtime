@@ -184,6 +184,32 @@ its own records, which it could, so a task that completes without ever having wa
 `wait.done` too. Its [README](../examples/plugins/notifier/README.md) lists what the host would have
 to add.
 
+### A third example: pull request outcomes
+
+[`examples/plugins/pull-request-outcomes`](../examples/plugins/pull-request-outcomes) says what became
+of the pull requests a factory opened: shipped, abandoned, reviewed for the first time, reverted. It
+fills the tab Productivity of Metrics and adds rows to a task's timeline. It is the one to copy for a
+plugin that reads another system on a schedule, GitHub here:
+
+- **A delivery only writes down what there is to follow.** The handler of `task.delivered` answers with
+  records and asks GitHub nothing; the [job](#jobs) finds the pull requests among
+  [its own records](#reading-its-own-records).
+- **What is left to do is in the records, not in the checkpoint.** The `kind` of a pull request's
+  observation says whether it is to be read. The checkpoint holds how far the lists of GitHub were
+  read, so it stays small, and a run can end after any pull request.
+- **Every id is made of the pull request, and every value of all the pull requests of its task.** A run
+  that is done twice counts nothing twice.
+- **What could not be read is `unknown` with the reason**, and what was known before stays.
+- **It chooses which failures are its own.** A refused credential fails the job from the second run on,
+  which pauses the plugin in the end, because only a person can help. An address that does not answer
+  does not fail it: a machine that was offline must not need a person afterwards.
+- **A [setting](#settings) for the address and a [credential](#credentials) for the token**, which is
+  sent to that address and nowhere else.
+
+Its [README](../examples/plugins/pull-request-outcomes/README.md) has each rule with its reason and what
+another forge would have to supply. What it could not do with the interface is under
+[What is not built yet](#what-is-not-built-yet).
+
 ## Settings
 
 A setting is something only the person who runs the plugin knows, such as the address of the system it
@@ -748,3 +774,17 @@ with `--purge` those too and its rows of every `extension.db`.
 - A page of the plugins of the machine, and enabling, disabling or installing from the control
   room: Factory settings lists them and shows the commands.
 - `update` and `rollback`, and installing from a registry.
+
+The example [pull request outcomes](#a-third-example-pull-request-outcomes) wanted these too, and does
+without:
+
+- A share over a window of the plugin's choice. The chart of a share looks back over seven days; the
+  share of pull requests that were reverted is wanted over four weeks.
+- More than one value of a measure for a task. A task that opened three pull requests has one value,
+  and one day, for all of them.
+- A record that is kept and not shown. What a plugin has to remember of a task is an observation, and
+  so a row on its timeline.
+- Taking a record back. An observation can be replaced under its `id` and not removed.
+- A job that asks to run again soon. One with more to do goes on after its whole interval.
+- The reason a job failed, for a plugin that holds a credential. A job that throws ends the plugin, and
+  its standard error is dropped, so `doctor` says only that it ended with exit code 1.

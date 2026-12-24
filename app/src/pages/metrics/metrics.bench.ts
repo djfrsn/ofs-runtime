@@ -26,6 +26,7 @@ import {
   UNREADABLE,
 } from "./seed.ts";
 import {
+  SPEND_ALIAS,
   SPEND_LONG,
   SPEND_NO_MERGE,
   SPEND_NOTHING,
@@ -139,6 +140,10 @@ export const BENCH: PageBench = new Map<string, PageState>([
   [
     "spend-whole",
     spendState("Spend: every turn reported", "spend", SPEND_WHOLE),
+  ],
+  [
+    "spend-alias",
+    spendState("Spend: models without a version", "spend", SPEND_ALIAS),
   ],
   ["spend-nothing", spendState("Spend: no turn", "spend", SPEND_NOTHING)],
   ["spend-long-names", spendState("Spend: long names", "spend", SPEND_LONG)],

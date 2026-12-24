@@ -124,7 +124,11 @@ describe("foldTaskSpend", () => {
   it("reads only the events it names, and each number has a definition", () => {
     expect(SPEND_EVENT_TYPES).toEqual([
       "task.created",
+      "session.configured",
+      "session.started",
+      "session.resumed",
       "turn.completed",
+      "turn.corrected",
       "output.accepted",
       "deliver.pull_request",
       "visit.counted",
@@ -232,6 +236,93 @@ describe("spendReport", () => {
     const report = spendReport([one], { ...options(), previous: before });
     expect(report.previous?.spend.usd).toBe(4);
     expect(report.previous?.days).toBe(7);
+  });
+});
+
+describe("spendReport: turns recorded with their session's whole total", () => {
+  const KEY = "t:implementer";
+  const entered = (time: number, action: "new" | "load") =>
+    event("session.configured", time, {
+      sessionKey: KEY,
+      sessionId: "s-1",
+      action,
+    });
+  const ran = (time: number, usage: Record<string, number>) =>
+    event(
+      "turn.completed",
+      time,
+      { kind: "stage", visit: 1, sessionKey: KEY, usage },
+      { id: `e-${time}`, worker: "implementer", model: "model-a" },
+    );
+
+  it("counts each with its own share, and says how many and how much less", () => {
+    const one = task(
+      "t",
+      [
+        entered(at(2), "new"),
+        // The first turn of a session: its total is its share.
+        ran(at(2, 13), { costUsd: 2 }),
+        entered(at(3), "load"),
+        // The session's total, 5, of which 2 was the first turn's.
+        ran(at(3, 13), { costUsd: 5 }),
+        // The session was kept: a share already.
+        ran(at(4), { costUsd: 1 }),
+        entered(at(5), "load"),
+        // 6 so far, so this turn's own share is 1.5.
+        ran(at(5, 13), { costUsd: 7.5 }),
+        entered(at(6), "load"),
+        // Recorded since the total is kept beside the share.
+        ran(at(6, 13), { costUsd: 0.5, sessionCostUsd: 8 }),
+      ],
+      { status: "completed", at: at(7) },
+    );
+    const report = spendReport([one], options());
+    // 2 + 3 + 1 + 1.5 + 0.5: what the session had cost in the end.
+    expect(report.spend.usd).toBe(8);
+    expect(report.byModel.map(({ cost }) => cost.usd)).toEqual([8]);
+    expect(report.completed.cost.usd).toBe(8);
+    // Recorded 5 for 3 and 7.5 for 1.5.
+    expect(report.ownShares).toEqual({ turns: 2, lessUsd: 8 });
+  });
+
+  it("takes a total whole where the agent started its count again", () => {
+    const one = task("t", [
+      entered(at(2), "new"),
+      ran(at(2, 13), { costUsd: 4 }),
+      entered(at(3), "load"),
+      ran(at(3, 13), { costUsd: 1 }),
+    ]);
+    const report = spendReport([one], options());
+    expect(report.spend.usd).toBe(5);
+    expect(report).not.toHaveProperty("ownShares");
+  });
+});
+
+describe("spendReport: a corrected model", () => {
+  const one = (...corrections: string[]) =>
+    task("t", [
+      turn(at(3), { costUsd: 2 }, { id: "e-1", model: "opus" }),
+      turn(at(4), { costUsd: 1 }, { id: "e-2", model: "opus" }),
+      ...corrections.map((model) =>
+        event("turn.corrected", at(5), { turn: "e-1", model }),
+      ),
+    ]);
+  const models = (of: SpendTask) =>
+    spendReport([of], options()).byModel.map(({ model, cost }) => [
+      model,
+      cost.usd,
+    ]);
+
+  it("moves that turn's cost alone, and the last correction stands", () => {
+    expect(models(one())).toEqual([["opus", 3]]);
+    expect(models(one("claude-opus-4"))).toEqual([
+      ["claude-opus-4", 2],
+      ["opus", 1],
+    ]);
+    expect(models(one("claude-opus-4", "claude-opus-5"))).toEqual([
+      ["claude-opus-5", 2],
+      ["opus", 1],
+    ]);
   });
 });
 

@@ -13,6 +13,8 @@ import {
 
 /** The fields of an event the numbers read. `OfsEvent` fits it; so does an event of an unknown type. */
 export interface NumbersEvent {
+  /** Event id: a link to the event and a correction of a turn name it. */
+  id?: string;
   type: string;
   time: string;
   taskId?: string;

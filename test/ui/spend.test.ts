@@ -74,6 +74,8 @@ describe("GET /api/spend over real-shaped records", () => {
     expect(s.spend).toEqual(
       sum(5.05, 7, [4450, 445], { estimatedUsd: 0.2, estimated: 1 }),
     );
+    // No turn was recorded with its session's whole total, so the answer says nothing of it.
+    expect(s).not.toHaveProperty("ownShares");
     expect(s.days).toBe(7);
     close(s.dailyUsd, 5.05 / 7);
     expect(s.scorers).toEqual({
