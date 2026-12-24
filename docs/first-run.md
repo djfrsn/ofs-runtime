@@ -81,6 +81,26 @@ The runner is started from step 4 with **Start runner**, the button the Dashboar
 act alone (`POST /api/act/runner/start`). A delegate and a control room that only reads get the
 command in its place, and the command stands beside the button for everyone.
 
+## A factory to play with
+
+To try the application without setting anything up, one script makes a small application, a
+factory for it, a runner and the control room, all in one folder with a home of its own, and
+opens the page:
+
+```sh
+sh scripts/try.sh up              # ~/ofs-try/play, every role on the agent's cheapest model
+sh scripts/try.sh up big --normal # another one, with the models the runtime chooses by itself
+sh scripts/try.sh list            # each one, and whether it is up
+sh scripts/try.sh down            # stop it; the folder and its tasks stay
+sh scripts/try.sh rm              # stop it and delete the folder
+```
+
+It copies [`examples/sample-factory`](../examples/sample-factory) (plan, approve, implement,
+review, report) and [`examples/demo-app`](../examples/demo-app) from the installed package, so it
+needs `ofs` on the PATH and a sign-in for Claude Code. Nothing of it touches `~/.ofs`: the folder
+holds its own `$OFS_HOME`, and a task ends as commits on a local branch of `app/`. The same port
+is used the next time the same one comes up. It is a script and not a command of `ofs` yet.
+
 ## For those who build it
 
 The pages are `app/src/setup/`, of the kit's `wizard.tsx` and `wizard-parts.tsx`. They are no page
