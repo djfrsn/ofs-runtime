@@ -1702,11 +1702,8 @@ export interface LivePolls {
   factoryId: string;
 }
 
-/** The page's built-in themes. The page's own list (`ui/src/theme/themes.ts`) is typed by this. */
-export type BuiltInThemeId = "default" | "terminal" | "soft";
-
-/** A theme the page can show: a built-in one, or the person's own file (`ofs ui --theme`). */
-type ThemeChoiceId = BuiltInThemeId | "custom";
+/** A theme the page can show: its own, or the person's file (`ofs ui --theme`). */
+type ThemeChoiceId = "default" | "custom";
 
 interface ThemeEntry {
   id: ThemeChoiceId;

@@ -2,12 +2,12 @@
 
 [Bombadil](https://github.com/antithesishq/bombadil) (MIT, by Antithesis) drives a web page with
 random clicks, typing, scrolling, resizes and history moves, and checks rules that must always hold.
-Here it explores the classic page of the control room (`ofs ui --classic`) over the fixture home. It is a search for
+Here it explores the control room (`ofs ui`) over the fixture home. It is a search for
 defects nobody wrote a test for, not a part of `npm run check` or `npm run test:browser`.
 
 | File | What |
 | --- | --- |
-| `spec.ts` | The properties, and actions for the page's filters, which Bombadil's defaults skip |
+| `spec.ts` | The properties, and an action for the page's searches, which Bombadil's defaults skip |
 | `probe.ts` | The facts the properties read from the page |
 | `serve.mjs` | The fixture home and the control room's server, on a free port |
 
@@ -64,10 +64,18 @@ bombadil browser shrink --headless --no-screenshots --time-limit 2m --property <
 bombadil trace shrunk.bin
 ```
 
-Then write the steps as an ordinary test in `test/browser/app/`, see it fail, and fix the page. Do
+Then write the steps as an ordinary test in `test/browser/next/`, see it fail, and fix the page. Do
 not weaken a property to make a run pass.
 
 ## What was run
+
+On 2026-12-24 the properties were run against the control room for the first time, on one macOS
+machine (Apple silicon) with the installed Chrome, 60 s each without screenshots, twice. One run
+found nothing. The other, of 1,251 states, reported `neverStaysBlank` once: after a reload in quick
+succession Bombadil's own interception of a script file timed out (`Fetch.getResponseBody` in its
+log), so the page had no code until the next reload. It has not been run on Linux yet.
+
+What follows is of the page before it, which was removed.
 
 ### Linux
 

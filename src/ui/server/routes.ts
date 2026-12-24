@@ -1,7 +1,7 @@
 /**
  * The route registry of the control room's server. Every route is a GET. A view's data routes
  * live in `api/<view>.ts`, which exports `routes`; add the module's list to `ROUTES` below.
- * (The page, its assets and the live stream are served by `server.ts` itself.)
+ * (The page, its assets and the live stream are served by `src/app/server/server.ts` itself.)
  */
 import type { ServerResponse } from "node:http";
 import type { UiContext } from "./context.js";

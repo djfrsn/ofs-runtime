@@ -16,8 +16,8 @@ import {
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
-/** The test files of the three suites, as paths from the repository's root. */
-const tests = ["test", "app/src", "ui/src"]
+/** The test files of the two suites, as paths from the repository's root. */
+const tests = ["test", "app/src"]
   .flatMap((folder) =>
     readdirSync(join(ROOT, folder), {
       recursive: true,
@@ -51,7 +51,6 @@ describe("the tests that hold the whole repository to a rule", () => {
     const run = [
       ...rulesOf("."),
       ...rulesOf("app").map((file) => `app/${file}`),
-      ...rulesOf("ui").map((file) => `ui/${file}`),
     ];
     expect(run.toSorted()).toEqual(Object.keys(REPOSITORY_RULES).toSorted());
   });

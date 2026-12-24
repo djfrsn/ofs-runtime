@@ -7,7 +7,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { z } from "zod";
-import { scopeOf } from "./checkpoint-scope.ts";
 import { type Package, testsNaming } from "./moved-tests.ts";
 
 const Moved = z.object({
@@ -39,11 +38,9 @@ if (!list)
   );
 const { base, change } = Moved.parse(JSON.parse(readFileSync(list, "utf8")));
 const changed = [...new Set([...base, ...change])];
-const scope = scopeOf(changed);
 
-for (const name of ["ui", "app", "."] as const)
-  if (name !== "ui" || scope === "ui" || scope === "both")
-    npm(...inPackage(name), "run", "typecheck");
+for (const name of ["app", "."] as const)
+  npm(...inPackage(name), "run", "typecheck");
 
 const tracked = execFileSync(
   "git",
@@ -64,7 +61,7 @@ if (
 )
   tests["."].push(DOCS);
 
-for (const name of [".", "app", "ui"] as const) {
+for (const name of [".", "app"] as const) {
   const files = tests[name].map((file) =>
     name === "." ? file : file.slice(name.length + 1),
   );

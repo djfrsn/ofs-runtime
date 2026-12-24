@@ -18,10 +18,8 @@ import type {
   TaskResponse,
   TasksResponse,
 } from "../../src/ui/server/api-types.js";
-import {
-  DEFAULT_UI_PORT,
-  UiPortBusyError,
-} from "../../src/ui/server/server.js";
+import { UiPortBusyError } from "../../src/ui/server/loopback.js";
+import { DEFAULT_UI_PORT } from "../../src/ui/server/port.js";
 import { ReadHome } from "../../src/runtime/read.js";
 import { MARKUP_SCRIPT } from "../../src/ui/fixture/make-fixture-home.js";
 import {

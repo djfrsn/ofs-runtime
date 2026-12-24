@@ -17,7 +17,7 @@ import type {
   InboxResponse,
   TaskResponse,
 } from "../../src/ui/server/api-types.js";
-import { startUiServer } from "../../src/ui/server/server.js";
+import { startAppServer } from "../../src/app/server/server.js";
 import {
   connect,
   StartResult,
@@ -301,7 +301,7 @@ describe("the readers of an actor", () => {
     ).toMatchObject({ ...view, gates: [{ gate: "ship", actor }] });
 
     const read = new ReadHome({ env: personEnv({ OFS_HOME: home }) });
-    const server = await startUiServer({
+    const server = await startAppServer({
       home: read,
       port: 0,
       webRoot: PAGE_ROOT,

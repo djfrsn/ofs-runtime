@@ -18,7 +18,5 @@ console.log(
 );
 if (scope === "docs") npm("test", "--", "test/docs.test.ts");
 if (scope === "runtime" || scope === "both") npm("run", "typecheck");
-if (scope === "ui" || scope === "both")
-  npm("--prefix", "ui", "run", "typecheck");
 if (scope === "app" || scope === "both")
   npm("--prefix", "app", "run", "typecheck");

@@ -18,7 +18,7 @@ import type {
   OverviewResponse,
   TaskResponse,
 } from "../../src/ui/server/api-types.js";
-import { startUiServer } from "../../src/ui/server/server.js";
+import { startAppServer } from "../../src/app/server/server.js";
 import { connect } from "../mcp/helpers.js";
 import { json as httpJson, PAGE_ROOT } from "../ui/helpers.js";
 import {
@@ -196,7 +196,7 @@ describe("the readers of a gate's note", () => {
     }
 
     const home = new ReadHome({ env, now: () => at });
-    const server = await startUiServer({
+    const server = await startAppServer({
       home,
       port: 0,
       webRoot: PAGE_ROOT,
@@ -230,7 +230,7 @@ describe("the readers of a gate's note", () => {
     // the server's clock, so the task page cannot say fresh while the inbox says stale.
     const env = personEnv({ OFS_HOME: g.home });
     const home = new ReadHome({ env, now: () => BASE + MINUTE });
-    const server = await startUiServer({
+    const server = await startAppServer({
       home,
       port: 0,
       webRoot: PAGE_ROOT,

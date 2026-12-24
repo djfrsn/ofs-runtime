@@ -12,7 +12,7 @@ import { reply } from "../../src/exec/fake-agent.js";
 import { registerFactory } from "../../src/registry/registry.js";
 import { ReadHome } from "../../src/runtime/read.js";
 import type { InboxResponse } from "../../src/ui/server/api-types.js";
-import { startUiServer } from "../../src/ui/server/server.js";
+import { startAppServer } from "../../src/app/server/server.js";
 import {
   makeDeliveryRepos,
   setupGh,
@@ -182,7 +182,7 @@ describe("ofs answer --to", () => {
     const t = await atShipGate();
     await t.run(["answer", t.gateId, "approve", "--to", "reported"]);
     const home = new ReadHome({ env: t.env });
-    const server = await startUiServer({
+    const server = await startAppServer({
       home,
       port: 0,
       webRoot: PAGE_ROOT,

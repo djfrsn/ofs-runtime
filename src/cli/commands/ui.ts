@@ -1,12 +1,12 @@
 /**
  * `ofs ui [--port <n>] [--no-open] [--theme <file.css>] [--host <address>] [--read-only]`: the
- * control room, on this machine, over every registered factory (docs/ui.md). `--classic` serves
- * the page before it, read-only, for one release; `--next` is accepted and changes nothing.
+ * control room, on this machine, over every registered factory (docs/ui.md). `--next` is accepted
+ * and changes nothing; `--classic`, which served the page before it, ends with a usage error.
  *
  * The work is in `../actions/ui.ts`, which this file imports when the command runs. Like
  * `mcp.ts`, neither imports `../shared.js` or `../exit.js` (they reach the human-only module):
  * the server reads `$OFS_HOME` through `ReadHome`, opened read-only, and acts through its acting
- * folder alone, which `--read-only` keeps it from loading. The server of `--classic` cannot act.
+ * folder alone, which `--read-only` keeps it from loading.
  * `test/ui/imports.test.ts` checks the import graph.
  */
 import type { UiOptions } from "../actions/ui.js";
@@ -27,19 +27,17 @@ export const uiCommand: CliCommand = {
       .option("--no-open", "do not open the browser")
       .option(
         "--theme <file.css>",
-        "your own theme: a CSS file served at /theme.css, read again on every reload (at most 256 KiB); it sets colours only, and with --classic anything",
+        "your own theme: a CSS file served at /theme.css, read again on every reload (at most 256 KiB); it sets colours only",
       )
       .option(
         "--host <address>",
         "the address to listen on; only this machine's own (127.0.0.1, ::1, localhost)",
       )
-      .option(
-        "--read-only",
-        "change nothing: the page's acting routes are off (--classic never acts)",
-      )
-      .option(
-        "--classic",
-        "serve the page before this one, which only reads; for one release",
+      .option("--read-only", "change nothing: the page's acting routes are off")
+      .addOption(
+        program
+          .createOption("--classic", "refused: the classic page was removed")
+          .hideHelp(),
       )
       .option("--next", "the default now; accepted so that scripts go on")
       .action(async (opts: UiOptions) => {

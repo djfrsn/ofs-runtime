@@ -31,10 +31,7 @@ jobs:
           cache: npm
           cache-dependency-path: |
             package-lock.json
-            ui/package-lock.json
             app/package-lock.json
-      - run: npm ci
-        working-directory: ui
       - run: npm ci
         working-directory: app
       - run: npm ci
@@ -47,7 +44,7 @@ jobs:
           key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('node_modules/playwright-core/package.json', 'node_modules/playwright-core/browsers.json') }}
       # Always install system dependencies and any missing binaries, even on cache hits.
       - run: npx playwright install --with-deps --only-shell chromium
-      # Root prepare already built dist/ui/app and dist/app/page on this checkout.
+      # Root prepare already built dist/app/page on this checkout.
       # The reporters are the two a run on CI has by default, and the JSON report.
       - name: Browser tests
         run: npx vitest run --config vitest.browser.config.ts --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=github-actions --reporter=json --outputFile.json=vitest-report.json
@@ -84,7 +81,6 @@ jobs:
           cache: npm
           cache-dependency-path: |
             package-lock.json
-            ui/package-lock.json
             app/package-lock.json
       # The time check reads the pins with the root's packages; nothing is built for it.
       - run: npm ci --ignore-scripts

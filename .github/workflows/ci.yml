@@ -31,11 +31,8 @@ jobs:
           cache: npm
           cache-dependency-path: |
             package-lock.json
-            ui/package-lock.json
             app/package-lock.json
-      # Root prepare builds both pages and would install ui and app again on a fresh checkout.
-      - run: npm ci
-        working-directory: ui
+      # Root prepare builds the page and would install app again on a fresh checkout.
       - run: npm ci
         working-directory: app
       - run: npm ci
@@ -52,9 +49,6 @@ jobs:
       - name: The gate rejects what it exists to reject
         if: always()
         run: npm run test:floor
-      - name: The ui package's check
-        if: always()
-        run: npm run check:ui
       - name: The app package's check
         if: always()
         run: npm run check:app
@@ -77,11 +71,8 @@ jobs:
           cache: npm
           cache-dependency-path: |
             package-lock.json
-            ui/package-lock.json
             app/package-lock.json
-      # Root prepare builds both pages and would install ui and app again on a fresh checkout.
-      - run: npm ci
-        working-directory: ui
+      # Root prepare builds the page and would install app again on a fresh checkout.
       - run: npm ci
         working-directory: app
       - run: npm ci
@@ -128,7 +119,6 @@ jobs:
           cache: npm
           cache-dependency-path: |
             package-lock.json
-            ui/package-lock.json
             app/package-lock.json
       # The time check reads the pins with the root's packages; nothing is built for it.
       - run: npm ci --ignore-scripts
@@ -206,11 +196,8 @@ jobs:
           cache: npm
           cache-dependency-path: |
             package-lock.json
-            ui/package-lock.json
             app/package-lock.json
-      # Root prepare builds both pages and would install ui and app again on a fresh checkout.
-      - run: npm ci
-        working-directory: ui
+      # Root prepare builds the page and would install app again on a fresh checkout.
       - run: npm ci
         working-directory: app
       - run: npm ci
@@ -229,14 +216,6 @@ jobs:
       - name: Build
         if: always()
         run: npm run build
-      - name: The ui package's check
-        id: ui-check
-        if: always()
-        run: npm run check:ui
-      # The check builds ui/dist on success. Keep the independent build as a fallback.
-      - name: The ui package's build
-        if: always() && steps.ui-check.outcome != 'success'
-        run: npm --prefix ui run build
       - name: The app package's check
         if: always()
         run: npm run check:app
@@ -261,11 +240,8 @@ jobs:
           cache: npm
           cache-dependency-path: |
             package-lock.json
-            ui/package-lock.json
             app/package-lock.json
-      # Root prepare builds both pages and would install ui and app again on a fresh checkout.
-      - run: npm ci
-        working-directory: ui
+      # Root prepare builds the page and would install app again on a fresh checkout.
       - run: npm ci
         working-directory: app
       - run: npm ci
@@ -323,7 +299,6 @@ jobs:
           cache: npm
           cache-dependency-path: |
             package-lock.json
-            ui/package-lock.json
             app/package-lock.json
       # The time check reads the pins with the root's packages; nothing is built for it.
       - run: npm ci --ignore-scripts
