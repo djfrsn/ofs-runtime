@@ -370,6 +370,31 @@ describe("what runs no job", () => {
     });
   });
 
+  it("a plugin enabled again without the permission, whose earlier job is not looked for either", async () => {
+    const { at, enable, asked } = await homeWithJob(temp, {
+      run: COUNTS,
+      events: true,
+    });
+    const clock = new Clock();
+    const runs = runner(at, clock);
+    await runs.pass();
+    const { path } = parseJson(
+      z.array(z.looseObject({ path: z.string() })).min(1),
+      await at.ofs(["plugin", "list", "--json"]),
+    )[0]!;
+    const manifest = join(path, "ofs-plugin.json");
+    const text = readFileSync(manifest, "utf8");
+    writeFileSync(manifest, text.replace('"jobs:sync",', ""));
+    await enable();
+    clock.now += HOUR;
+    await runs.pass();
+    // A job that is due and never run would make every look start a pass: --drain would not end.
+    runs.look();
+    expect(runs.pump.busy).toBe(0);
+    expect(asked()).toHaveLength(1);
+    expect((await listed(at))?.jobs).toBeUndefined();
+  });
+
   it("a machine with no enabled plugin, where the runner loads one module of the host", async () => {
     const home = temp("home");
     await registerFactory(home, temp("f"), "one-factory");

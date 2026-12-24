@@ -65,14 +65,28 @@ function lastRunOf(
   return ms === undefined ? worked : { ...worked, ms };
 }
 
-/** The jobs the plugin registered when it last started for the binding's factory. */
+/**
+ * The jobs the plugin registered when it last started for the binding's factory; undefined when it
+ * never did. None without the permission: what it registered before it was enabled without
+ * `jobs:sync` is not run any more.
+ */
+export function knownJobs(
+  plugin: string,
+  { factory, permissions }: PluginBinding,
+  env: NodeJS.ProcessEnv,
+): readonly JobDeclaration[] | undefined {
+  if (!permissions.includes("jobs:sync")) return [];
+  return readLastRun(plugin, factory.id, env)?.registered?.jobs;
+}
+
+/** How each job of the plugin stands for the binding's factory. */
 export function jobReports(
   plugin: string,
   binding: PluginBinding,
   env: NodeJS.ProcessEnv,
 ): JobReport[] {
   const factory = binding.factory.id;
-  const jobs = readLastRun(plugin, factory, env)?.registered?.jobs ?? [];
+  const jobs = knownJobs(plugin, binding, env) ?? [];
   if (jobs.length === 0) return [];
   const kept = readStore(factory, env, (store) => ({
     states: store.jobs.of(plugin),

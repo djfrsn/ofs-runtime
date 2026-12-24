@@ -9,11 +9,10 @@
 import { z } from "zod";
 import { knownTasks } from "./deliverable.js";
 import { messageOf, PluginError } from "./errors.js";
-import { dueAt } from "./job-schedule.js";
+import { dueAt, knownJobs } from "./job-schedule.js";
 import type { Pass, PassProcess, Started } from "./pass.js";
 import type { JobDeclaration } from "./protocol.js";
 import { checkJobAnswer } from "./records.js";
-import { readLastRun } from "./store.js";
 
 /** A run of a job that failed, as against a plugin that did not start. */
 export class JobError extends PluginError {
@@ -25,9 +24,8 @@ export class JobError extends PluginError {
   }
 }
 
-/** The jobs it registered when it last started for the factory; undefined when it never did. */
-const known = ({ id, factory, options }: Pass) =>
-  readLastRun(id, factory.id, options.env)?.registered?.jobs;
+const known = ({ id, binding, options }: Pass) =>
+  knownJobs(id, binding, options.env);
 
 /** Those that are due. The ones whose last run failed come last, so they hold up no other. */
 function dueOf(pass: Pass, jobs: readonly JobDeclaration[]): JobDeclaration[] {
@@ -84,7 +82,6 @@ async function runJob(
 
 /** Runs each job of the plugin that is due, one after the other. Throws at the first that fails. */
 export async function runJobs(pass: Pass, child: PassProcess): Promise<void> {
-  if (!pass.binding.permissions.includes("jobs:sync")) return;
   const goesOn = () => !pass.options.signal.aborted && pass.enabled();
   // A plugin that never started for this factory is started to learn which jobs it has.
   const jobs = known(pass);
