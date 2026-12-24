@@ -252,15 +252,15 @@ export function keptWords(ask: {
   spec: DeliverSpec | undefined;
   /** A visit that repairs something describes it: its words are written again. */
   repair: unknown;
-  /** A visit a person asked for with a note writes its words again too. */
-  note?: unknown;
+  /** A visit that answers with a text led to (`wordsBefore`) writes its words again too. */
+  told?: boolean;
   events: readonly OfsEvent[];
   head: string | null;
   earlier: Json | undefined;
 }): JsonObject | undefined {
   const { spec, head } = ask;
   if (spec?.reuse !== true || head === null) return undefined;
-  if (ask.repair !== undefined || ask.note !== undefined) return undefined;
+  if (ask.repair !== undefined || ask.told === true) return undefined;
   if (taskDelivery(ask.events)?.commit !== head) return undefined;
   const words = Words.safeParse(ask.earlier);
   if (!words.success) return undefined;

@@ -2381,3 +2381,67 @@ On Windows no processor time is measured: the first lines say
 It reads and changes nothing. A task that waits for the pool also says so in its `waiting`
 field (`ofs show`, `ofs tasks`):
 `waiting: for 10 work units to run check checkpoint (30 of 30 in use)`.
+
+## Recording what was done from outside
+
+What a person or an agent does to a task from outside the factory belongs in the task's record.
+The runtime does not notice such an act by itself: whoever did it records it with one of two
+commands. Each appends one event, `task.intervened`
+([`events.md`](events.md#what-was-done-to-a-task-from-outside)), and changes nothing about the task.
+
+### `ofs take <task> --branch <name> [--commit <sha>] [--text "<why>"] [--as <delegate>] [--json]`
+
+Records that the task's work was taken to another branch by hand. It records only: it makes no
+branch, moves nothing and does not look whether the branch exists.
+
+```console
+$ ofs take t-k3m9qa --branch rescue/search --text "finished there by hand"
+recorded for task t-k3m9qa in web-factory: work taken to branch rescue/search at commit 9f1c2b4e7a08 in example-org/web
+  the task is unchanged (failed); see it with: ofs show t-k3m9qa
+```
+
+- `--commit` is the commit that was taken, full or abbreviated. It must be in one of the task's
+  repositories, looked for as [`ofs resolve --commit`](#ofs-resolve-task---note-text---commit-sha---json)
+  does. The full id is recorded, with the repository.
+- Without `--commit` it is the last commit of the task's branch. The command is refused when no
+  commit of the task's own is found there, and when the task has commits in several repositories:
+  the message then lists them.
+- `--text` says why. It may be left out.
+- It is **refused for a task a worker is running**, because the worker can still change the work.
+  Record the take when the task waits at a gate or has ended. A task that no runner holds is not
+  being run, whatever its status.
+
+### `ofs note <task> "<text>" [--kind <kind>] [--as <delegate>] [--json]`
+
+Records anything else that was done, in words, for a task in any status, one that runs included.
+The words are required. No agent is sent them: to write to an agent, use
+[`ofs say`](#ofs-say-task---to-worker-words---json).
+
+```sh
+ofs note X-search "reran the Windows check by hand" --kind rerun
+```
+
+| `--kind` | What was done |
+| --- | --- |
+| `note` | Anything else; the default |
+| `push` | Commits were pushed to the task's branch |
+| `merge` | Its pull request was merged or queued |
+| `rerun` | A failed check was run again on the forge |
+| `config` | The machine's config was changed while the task was open |
+| `worktree` | Its worktree was edited between turns |
+
+`take` is a kind too, and only `ofs take` records it, since it names a commit and a branch. Any
+other word is refused, and the message names the kinds.
+
+### Who may record
+
+Anyone: a person, with or without a terminal, and an agent, in a coding agent's shell or in a turn
+of a task. The event says which (`by` is `human` or `agent`). With `--as <delegate>` it is recorded
+as that delegate's; the name must be declared under `delegates` in the machine config
+([`config.md`](config.md#fields)), and no rule of it needs to cover the task. An agent that works
+in a turn of a task is nobody's delegate, so there `--as` is refused; without it the record is made.
+
+`<task>` is a task id, or a ticket key of the factory the current directory chooses. `ofs show`
+lists what was recorded under `done from outside the factory`, and `ofs show --json` as
+`interventions`; `ofs log` has a line for each. `--json` prints the task's id and the record. Run
+twice, a command records twice. A refusal exits with 2 and records nothing.

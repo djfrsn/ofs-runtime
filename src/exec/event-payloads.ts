@@ -241,6 +241,56 @@ export interface TaskResolvedPayload {
 }
 
 /**
+ * What was done to a task from outside the factory: its work taken to another branch, commits
+ * pushed to its branch, its pull request merged or queued, a check run again on the forge, the
+ * machine's config changed while it was open, its worktree edited between turns, or anything
+ * else in words.
+ */
+export const INTERVENTION_KINDS = [
+  "take",
+  "push",
+  "merge",
+  "rerun",
+  "config",
+  "worktree",
+  "note",
+] as const;
+
+export type InterventionKind = (typeof INTERVENTION_KINDS)[number];
+
+/** The work a `take` names: the task's commit, and the branch it was taken to. */
+export interface TakenWork {
+  /** Full commit id. */
+  commit: string;
+  /** The repository the commit was found in, as `workspace.prepared` names it. */
+  repo: string;
+  branch: string;
+}
+
+/** Who made an intervention, as the other events a person makes record it. */
+export interface IntervenedBy {
+  /** `human`, `delegate`, or `agent` for an agent that names no delegate. */
+  by: string;
+  /** The delegate's declared name, when `by` is `delegate`. */
+  delegate?: string;
+  channel: string;
+  /** Whether the command ran in an interactive terminal (absent when not known). */
+  interactive?: boolean;
+  actor?: Actor;
+}
+
+/**
+ * A person or an agent did something to the task from outside the factory (`ofs take`,
+ * `ofs note`). A record only: no state of the task comes from it. `text` is what was done and
+ * why.
+ */
+export type TaskIntervenedPayload = IntervenedBy &
+  (
+    | ({ kind: "take"; text?: string } & TakenWork)
+    | { kind: Exclude<InterventionKind, "take">; text: string }
+  );
+
+/**
  * How a command stage's command ended: the result its exit code maps to, a code the stage does
  * not list, the timeout, a shell that could not be started, or outputs that are not outputs.
  * `retry` is a code the stage asks to be run again on (`x-ofs.run.retry`).

@@ -156,7 +156,7 @@ the message:
 | --- | --- | --- |
 | `scope.entered` | `scope` | the root scope at creation; a nested scope when its wrapper is entered |
 | `scope.left` | `scope`, `endedAt`, `result` | a scope reached `end` |
-| `visit.counted` | `visit`, `maxVisits`, `atLimitGate?` (true when this entry is the extra one a person allowed at the `visit-limit` gate) | a stage was entered (the counter's new value) |
+| `visit.counted` | `visit`, `maxVisits`, `atLimitGate?` (true when this entry is past the limit and `again` at the `visit-limit` gate allowed it: the limited stage, or another stage in the round that followed) | a stage was entered (the counter's new value) |
 | `visit.limit` | `visit`, `maxVisits` | entering would exceed `maxVisits` (followed by `task.failed`) |
 | `stage.started` | `visit`, `kind` (`leaf` / `scope`), `mode` (`inline` / `child`), `session?` (`worker` / `fresh`), `headCommit`, `baseCommit` (from `workspace.prepared`) | a stage was entered |
 | `workspace.prepared` | `baseCommit` (of a workspace that is one git work tree, else null), `repos` (`[{ repository, dir, branch, baseCommit }]`, `dir` relative to the task's workspace folder), `from` (`prepare` / `stage.started`) | once per task, when the runtime first prepares its workspace, before any agent turn. Proofs, the review diff, the risk tier and `stage.started` take the base from here, never from the workspace manifest (decision 235), and every reader takes the **branch** from here too, never rebuilt from the task id (decision 404). `from: stage.started`: a task started by an older version, whose base is its first `stage.started` (decision 237). No cache table is written from it |
@@ -756,3 +756,17 @@ same step as the `gate.opened` it answers. `ofs log` prints it as `answered by t
 
 The target that stands is read from the log alone: the last `gate.answered` with `to`, until the
 `run-to` gate that stopped the task there is answered `continue`.
+
+## What was done to a task from outside
+
+One event for each act of a person or an agent on a task from outside the factory, written by
+[`ofs take` and `ofs note`](cli.md#recording-what-was-done-from-outside). The runtime writes none by
+itself: an act nobody recorded is not in the log.
+
+| Type | Payload |
+| --- | --- |
+| `task.intervened` | `kind` (`take`, `push`, `merge`, `rerun`, `config`, `worktree` or `note`), `text?` (what was done and why; only a `take` may lack it), `by` (`human`, `delegate` or `agent`), `delegate?` (the declared name, when `by` is `delegate`), `channel`, `interactive?` (whether a terminal was attached), `actor?` (who recorded it, as under [Who caused an event](#who-caused-an-event)); for a `take` also `commit` (the full id of the commit taken), `repo` (its repository, as `workspace.prepared` names it) and `branch` (where it was taken to) |
+
+It **changes nothing about the task**: no status, position or other cached state comes from it, and
+it may follow the task's end. It is not one of the [published events](published-events.md#what-is-left-out),
+so a plugin does not see it.

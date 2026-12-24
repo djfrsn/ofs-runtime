@@ -1,0 +1,192 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "guarantees.yaml, version 1: what an application promises about itself",
+  "type": "object",
+  "required": ["version", "guarantees"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "const": 1 },
+    "guarantees": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/guarantee" }
+    }
+  },
+  "$defs": {
+    "guarantee": {
+      "type": "object",
+      "required": ["id", "says", "kind"],
+      "properties": {
+        "id": {
+          "description": "Unique in the file (checked beside this schema, which cannot say it).",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "says": {
+          "description": "What is promised, for a person.",
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "kind": { "enum": ["budget", "ratchet", "replay", "stress"] }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": ["kind"],
+            "properties": { "kind": { "const": "budget" } }
+          },
+          "then": { "$ref": "#/$defs/budget" }
+        },
+        {
+          "if": {
+            "required": ["kind"],
+            "properties": { "kind": { "const": "ratchet" } }
+          },
+          "then": { "$ref": "#/$defs/ratchet" }
+        },
+        {
+          "if": {
+            "required": ["kind"],
+            "properties": { "kind": { "const": "replay" } }
+          },
+          "then": { "$ref": "#/$defs/replay" }
+        },
+        {
+          "if": {
+            "required": ["kind"],
+            "properties": { "kind": { "const": "stress" } }
+          },
+          "then": { "$ref": "#/$defs/stress" }
+        }
+      ]
+    },
+    "budget": {
+      "required": ["measure"],
+      "additionalProperties": false,
+      "properties": {
+        "id": true,
+        "says": true,
+        "kind": true,
+        "measure": { "$ref": "#/$defs/measure" },
+        "max": { "type": "number" },
+        "min": { "type": "number" }
+      },
+      "oneOf": [{ "required": ["max"] }, { "required": ["min"] }]
+    },
+    "ratchet": {
+      "required": ["measure", "direction", "pin"],
+      "additionalProperties": false,
+      "properties": {
+        "id": true,
+        "says": true,
+        "kind": true,
+        "measure": { "$ref": "#/$defs/measure" },
+        "direction": {
+          "description": "Which way is better.",
+          "enum": ["lower", "higher"]
+        },
+        "pin": {
+          "description": "The number, or the JSON file that holds it under the guarantee's id.",
+          "type": ["number", "object"],
+          "required": ["file"],
+          "additionalProperties": false,
+          "properties": { "file": { "type": "string", "pattern": "\\S" } }
+        },
+        "tolerance": {
+          "description": "In the measure's unit, or a percentage of the pin such as 5%.",
+          "type": ["number", "string"],
+          "minimum": 0,
+          "pattern": "^[0-9]+(\\.[0-9]+)?%$"
+        }
+      }
+    },
+    "replay": {
+      "required": ["run", "withinSeconds"],
+      "additionalProperties": false,
+      "properties": {
+        "id": true,
+        "says": true,
+        "kind": true,
+        "run": true,
+        "shell": true,
+        "withinSeconds": { "$ref": "#/$defs/seconds" }
+      },
+      "allOf": [{ "$ref": "#/$defs/command" }]
+    },
+    "stress": {
+      "required": ["run", "withinSeconds"],
+      "additionalProperties": false,
+      "properties": {
+        "id": true,
+        "says": true,
+        "kind": true,
+        "run": true,
+        "shell": true,
+        "withinSeconds": { "$ref": "#/$defs/seconds" },
+        "measure": {
+          "description": "Taken while the scenario runs, and held against max or min.",
+          "$ref": "#/$defs/measure"
+        },
+        "max": { "type": "number" },
+        "min": { "type": "number" }
+      },
+      "dependentRequired": { "max": ["measure"], "min": ["measure"] },
+      "if": { "required": ["measure"] },
+      "then": {
+        "oneOf": [{ "required": ["max"] }, { "required": ["min"] }]
+      },
+      "allOf": [{ "$ref": "#/$defs/command" }]
+    },
+    "measure": {
+      "type": "object",
+      "required": ["run", "unit"],
+      "additionalProperties": false,
+      "properties": {
+        "run": true,
+        "shell": true,
+        "unit": { "type": "string", "pattern": "\\S" },
+        "path": {
+          "description": "Into the JSON of the last line: keys and list positions, joined by dots.",
+          "type": "string",
+          "pattern": "^[^.]+(\\.[^.]+)*$"
+        },
+        "runs": {
+          "description": "The median of this many runs is the number. Default 1.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "timeoutSeconds": {
+          "description": "For each run. Default 60.",
+          "$ref": "#/$defs/seconds"
+        }
+      },
+      "allOf": [{ "$ref": "#/$defs/command" }]
+    },
+    "command": {
+      "description": "A program and its arguments as a list, or with shell: true one line for the machine's shell.",
+      "properties": { "shell": { "type": "boolean" } },
+      "if": {
+        "required": ["shell"],
+        "properties": { "shell": { "const": true } }
+      },
+      "then": {
+        "properties": { "run": { "type": "string", "pattern": "\\S" } }
+      },
+      "else": {
+        "properties": {
+          "run": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string" }
+          }
+        }
+      }
+    },
+    "seconds": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 86400
+    }
+  }
+}
