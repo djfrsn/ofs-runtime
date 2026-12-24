@@ -23,6 +23,13 @@ import { decisionNumbers, type DecisionNumbers } from "./decisions.js";
 // What each number means lives next door; importers of the report take it from here.
 export { NUMBER_DEFINITIONS } from "./definitions.js";
 import type { TerminalStatus } from "./facts.js";
+import {
+  handNumbers,
+  isClean,
+  numbersByDay,
+  type DayNumbers,
+  type HandNumbers,
+} from "./hands.js";
 import { inRange, type TimeRange } from "./range.js";
 import { median, percentile } from "./stats.js";
 import {
@@ -68,7 +75,7 @@ interface DenialMeasure extends NamedMeasure {
 }
 
 /** Numbers 4 to 9 over one set of tasks: the whole range, or one group of a split. */
-export interface NumbersGroup {
+export interface NumbersGroup extends HandNumbers {
   /** `''` for every task in the range; otherwise the worker, model or adapter (or `not recorded`). */
   key: string;
   /** Tasks that finished in the range and fall in this group. */
@@ -104,8 +111,8 @@ export interface NumbersGroup {
   /** Recorded decisions per task, and how many an answer at a gate named (`decisions.ts`). */
   decisions: DecisionNumbers;
   /**
-   * The share (0 to 1) of the tasks that ended, however they ended, that completed with no
-   * intervention but a required gate answer; `of` is how many ended.
+   * Done autonomously: the share (0 to 1) of the tasks that ended, however they ended, that
+   * completed with no hand (`hands`); `of` is how many ended.
    */
   clean: { share: Measure; of: number };
   /** Milliseconds from `task.created` to the completing event, over the completed tasks. */
@@ -128,6 +135,8 @@ export interface NumbersReport {
   groups: NumbersGroup[];
   /** Permission denials by the class of the request, over the tasks in the range, most first. */
   denials: DenialMeasure[];
+  /** One point for each UTC day of the range, over every task in it, whatever the split. */
+  days: DayNumbers[];
 }
 
 export interface ReportOptions {
@@ -265,20 +274,6 @@ function reworkByStage(tasks: readonly TaskNumbers[]): NamedMeasure[] {
   );
 }
 
-/**
- * A completed task whose only human intervention was a gate answer the blueprint required: no
- * kickback, no retry, no cancel, and no answer to a gate the worker asked for mid-work.
- */
-function isClean(t: TaskNumbers): boolean {
-  return (
-    t.status === "completed" &&
-    t.kickbacks === 0 &&
-    t.retries === 0 &&
-    t.cancels === 0 &&
-    t.gateAnswers.requested === 0
-  );
-}
-
 function groupOf(key: string, tasks: readonly TaskNumbers[]): NumbersGroup {
   const withStatus = (status: TerminalStatus): Measure => {
     const of = tasks.filter((t) => t.status === status);
@@ -321,7 +316,7 @@ function groupOf(key: string, tasks: readonly TaskNumbers[]): NumbersGroup {
   const retries = totalOf(tasks, (t) => t.retries);
   const cancels = totalOf(tasks, (t) => t.cancels);
   const rejected = totalOf(tasks, (t) => t.rejectedOutputs);
-  const clean = completedTasks.filter(isClean);
+  const clean = tasks.filter(isClean);
 
   return {
     key,
@@ -387,6 +382,7 @@ function groupOf(key: string, tasks: readonly TaskNumbers[]): NumbersGroup {
     },
     criteria: criteriaNumbers(tasks),
     decisions: decisionNumbers(tasks),
+    ...handNumbers(tasks),
     clean: {
       share: measure(
         tasks.length === 0 ? null : clean.length / tasks.length,
@@ -439,5 +435,6 @@ export function numbersReport(
     total: groupOf("", picked),
     groups,
     denials: denialsOf(picked),
+    days: numbersByDay(picked, options.range),
   };
 }

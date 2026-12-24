@@ -1,6 +1,7 @@
 /**
  * `GET /api/numbers`: what finished in a time range, what it cost, what needed a person, how long
- * it took and what had to be done again — over one factory or all of them together.
+ * it took, what had to be done again and how often the factory needed a hand, by day as well —
+ * over one factory or all of them together.
  *
  * Every number comes from `src/numbers/report.ts`; this route only chooses the range, the scope
  * and the split, and sends the definitions along so the page words none of its own.
@@ -175,6 +176,7 @@ function numbers(ctx: UiContext, url: URL): NumbersResponse {
     total: report.total,
     groups: report.groups,
     denials: report.denials,
+    days: report.days,
     definitions: { ...NUMBER_DEFINITIONS },
     workers: workersOf(scope),
   };
