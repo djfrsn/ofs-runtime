@@ -135,6 +135,22 @@ test("the words of the kinds a visit is made of", () => {
   expect(rowOf(event("message.sent", message))?.quote).toBe(message.text);
 });
 
+test("a near match says how much of the work the commit holds, and a no who gave it", () => {
+  const commit = "0123456789abcdef0123456789abcdef01234567";
+  expect(
+    said("task.near_match", { kind: "found", commit, matching: 41, total: 42 }),
+  ).toBe("Near match found: 0123456 · 41 of 42 lines");
+  expect(
+    said("task.near_match", {
+      kind: "refused",
+      commit,
+      by: "person",
+      channel: "cli",
+      note: "another fix",
+    }),
+  ).toBe("Near match refused: 0123456 · person via cli · another fix");
+});
+
 test("a text an event carries by reference is offered, with its size, and never drawn from the list", () => {
   const row = rowOf(
     event("check.ran", {
