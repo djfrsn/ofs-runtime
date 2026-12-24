@@ -103,7 +103,10 @@ it("records the steps on the real pages, with each caption, before and after, un
     results: [{ summary: "done", walkthrough: { steps: LONG } }],
   });
   expect(r.code, r.said).toBe(0);
-  expect(r.outputs, r.said).toMatchObject({ recorded: true });
+  // On a machine without ffmpeg 40 seconds as the browser writes them have no room: the document
+  // then holds a picture of each step in place of the recording, and says why.
+  const filmed = !r.said.includes("This machine has no ffmpeg.");
+  expect(r.outputs, r.said).toMatchObject({ recorded: filmed });
   const whole = r.document ?? "";
   expect(Buffer.byteLength(whole)).toBe(r.outputs.bytes);
   expect(Buffer.byteLength(whole)).toBeLessThan(2 * MIB);
@@ -117,14 +120,24 @@ it("records the steps on the real pages, with each caption, before and after, un
   expect(text.match(/Not shown: /g)).toHaveLength(2);
   expect(text).toContain("no button “Fly to the moon” was on the page");
   expect(text).toContain(`Commit <code>${git(cwd, "rev-parse", "HEAD")}`);
-  expect(text).toContain("40 seconds at 15 pictures a second, 1440 by 900");
+  if (!filmed) {
+    expect(r.said).toContain(
+      "No recording by the browser: what the browser wrote is too large.",
+    );
+    expect(whole).not.toContain("<video");
+    // Each step has the page as it was at its end.
+    expect(text.match(/alt="The page at the end of this step"/g)).toHaveLength(
+      LONG.length,
+    );
+    return;
+  }
   // Three of the four addresses show something before the change.
   expect(text.match(/alt="Before the change"/g)).toHaveLength(3);
   expect(text.match(/alt="After the change"/g)).toHaveLength(3);
   expect(text).toContain(
     "/workbench?section=moon is new: there is nothing at it before the change.",
   );
-
+  expect(text).toContain("40 seconds at 15 pictures a second, 1440 by 900");
   const [, type = "", data = ""] =
     /<video [^>]*src="data:([\w/]+);base64,([^"]+)"/.exec(whole) ?? [];
   expect(await played(type, data, 1)).toMatchObject({
