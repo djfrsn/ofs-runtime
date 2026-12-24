@@ -93,6 +93,11 @@ acknowledgeLocalRunners: false
 mcp:
   autoStart: true
 
+# A failed task whose work reached its target branch by another road: the runner marks it as
+# resolved by itself (docs/cli.md, "Resolved by the runtime"). `false` leaves that to a person.
+resolve:
+  auto: true
+
 # Roles (docs/review.md): the adapter and model of each worker role on this machine. A worker
 # with `x-role: reviewer` runs on this mapping instead of its own model. Map every role the
 # factory declares, the foreman's included (it also proposes a task's acceptance criteria in a
@@ -184,6 +189,7 @@ prices:
 | `actor.name` | the operating system's user name | The person's name in the `actor` of the events they cause on this machine ([`events.md`](events.md#who-caused-an-event)). `OFS_ACTOR` in the environment of a command wins over it, unless it cannot be a name: then it is ignored with a warning. `actor.name` is one line of plain text, not empty; anything else is refused with the config's other problems. |
 | `triggers.keepDays` | `30` | How many days a factory's poll log keeps the record of a poll ([`execution.md`](execution.md#poll-triggers)). A poll's record is working data: when the runtime records a poll it removes, in the same transaction, the records of that automation that are older than this **and** not among its last `triggers.keepPolls`. No task, event or key is removed: the keys that have started a task are read from the event log, not from these records. A whole number of days, at least 1; anything else is refused with the config's other problems. `ofs doctor` shows the values in force. |
 | `triggers.keepPolls` | `50` | How many of each automation's last polls are kept whatever their age, so an automation that polls rarely keeps its recent history. A whole number, at least 1. |
+| `resolve.auto` | `true` | The runner (`ofs start`) marks a failed or cancelled task as resolved by itself when the work it committed is in its target branch, which it reads from `refs/remotes/origin/<branch>` of the checkout and never fetches ([`cli.md`](cli.md#resolved-by-the-runtime)). With `false` only a person resolves a task, with `ofs resolve`; what the runtime resolved before stays. |
 | `mcp.autoStart` | `true` | When `start_task` (MCP) queues a task and no `ofs start` process is alive, start a detached `ofs start --drain`. With `false` the task stays queued until the user runs `ofs start`. |
 | `identities` | none | Identity name (letters, digits, `-`, `_`) to one source: `{ source: gh }`, `{ source: env, name: <VARIABLE> }`, `{ source: command, run: [<program>, <arg>…] }` or `{ source: app, appId, installationId, keyFile }`. A delivering stage names one with `x-ofs.deliver.as` and the `gh` commands of that delivery act as it ([`delivery.md`](delivery.md#the-identity-a-delivery-acts-as)). An unknown key, an unknown source and a name that is not a name are refused with the config's other problems; `keyFile` must be absolute. The reserved name `default` means this machine's own `gh` sign-in and can only be declared as `{ source: gh }`. A name a factory uses and this file does not declare is an on-machine error (`identity/unmapped`), as an unmapped role is. |
 | `prices` | none | Token prices per model, over the built-in ones: `models` (model id to `{ input, cachedInput, cacheWrite?, output }` in US dollars per million tokens) and `aliases` (adapter name to the names that adapter reports for a model id of `models`). An entry replaces the built-in entry of the same model id as a whole. See "Token prices and the estimated cost of a turn" below. |
@@ -215,7 +221,7 @@ A running `ofs start` reads this file again, so most edits need no restart:
 | What | When an edit applies |
 | --- | --- |
 | `roles` (adapter, model, `reasoningLevel`, `escalation`, `candidates`, `family`) | At the next turn of every task, also one that is running. A reviewer is chosen when its review stage is entered, and all turns of that visit run on it. |
-| `factories`, `limits` | At the next look for work (about every half second). A lower limit stops no task that runs. |
+| `factories`, `limits`, `resolve` | At the next look for work (about every half second). A lower limit stops no task that runs. |
 | `limits.work` | When the process builds the factory, as `adapters` below; the runtime then keeps it in `runtime.db` for `ofs exec`, which reads no config. |
 | `checkouts`, `defaultHarness`, `sources` | At the next run of a task. |
 | `triggers`, `commands.env.pass` for a poll's command | At the next poll of a trigger. |

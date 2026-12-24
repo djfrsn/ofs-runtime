@@ -35,7 +35,7 @@ function detail(event: PublishedEvent): string {
     case "task.delivered":
       return `${event.pullRequest.url} revision ${event.delivery.revision} at ${event.headCommit.slice(0, 12)} into ${event.targetBranch}`;
     case "task.ended":
-      return `${event.outcome}${event.resolved ? ", resolved by hand" : ""}`;
+      return `${event.outcome}${event.resolved ? ", resolved" : ""}`;
     case "gate.answered": {
       const { kind, name } = event.answeredBy;
       const who = name === undefined ? kind : `${name} (${kind})`;

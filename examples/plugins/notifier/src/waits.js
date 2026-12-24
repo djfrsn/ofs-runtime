@@ -35,7 +35,7 @@ function stateOf(event) {
   if (event.outcome !== "failed")
     return [DONE, "neutral", `the task ended: ${event.outcome}`];
   return event.resolved
-    ? [DONE, "good", "the failed task was resolved by hand"]
+    ? [DONE, "good", "the failed task was resolved"]
     : ["wait.failed", "bad", "the task failed"];
 }
 

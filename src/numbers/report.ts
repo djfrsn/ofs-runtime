@@ -76,8 +76,8 @@ export interface NumbersGroup {
   completed: Measure;
   failed: Measure;
   /**
-   * How many of `failed` a person marked as finished by hand (`ofs resolve`, 335). They
-   * are counted in `failed` as well: the factory did not finish them.
+   * How many of `failed` are resolved, by a person (`ofs resolve`, 335) or by the runtime
+   * (D-found-work-3). They are counted in `failed` as well: the factory did not finish them.
    */
   failedResolved: Measure;
   cancelled: Measure;

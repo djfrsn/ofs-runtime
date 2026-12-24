@@ -1,11 +1,13 @@
 /**
- * Writing the record of a task a person finished by hand (`ofs resolve`, decision 335).
+ * Writing the record of a task whose work is done although the factory did not finish it: one a
+ * person finished by hand (`ofs resolve`, decision 335), and one whose work the runner found in
+ * its target branch (`src/runtime/found-work.ts`, D-found-work-1).
  *
  * Kept apart from `resolution.ts`, which reads it: the read side is reachable from
  * `src/runtime/api.ts` and therefore from the MCP server, and this one must not be — resolving a
  * task is a person's, like `cancelTask` and `retryTask` beside it in `interventions.ts`.
  */
-import { noteActor } from "./actor.js";
+import { noteActor, RUNTIME_ACTOR } from "./actor.js";
 import { UnknownTaskError } from "./errors.js";
 import { newEvent, type PayloadMap } from "./events.js";
 import { rootRunId } from "./ids.js";
@@ -15,11 +17,14 @@ import type { Store, TaskStatus } from "./store.js";
 /** The statuses a task may be resolved in: the factory did not finish it. */
 const RESOLVABLE_STATUSES = ["failed", "cancelled"] as const;
 
-/** What a person says about the work they finished themselves. */
+const resolvable = (status: TaskStatus): boolean =>
+  RESOLVABLE_STATUSES.some((one) => one === status);
+
+/** What is recorded of the work: a person's words, or where the runner found it. */
 export interface Resolution {
   /** Why it counts as done. Required and not empty. */
   note: string;
-  /** Full commit id of the work, when they named one. */
+  /** Full commit id of the work, when one is named. */
   commit?: string;
   /** The repository that commit was found in, as the task's log names it. */
   repo?: string;
@@ -35,7 +40,7 @@ export function assertResolvable(
   status: TaskStatus,
   note: string,
 ): void {
-  if (!RESOLVABLE_STATUSES.some((resolvable) => resolvable === status))
+  if (!resolvable(status))
     throw new InterventionError(
       `only a failed or cancelled task can be resolved (task ${taskId} is ${status})`,
     );
@@ -72,5 +77,29 @@ export function resolveTask(
     store.append(taskId, [newEvent("task.resolved", payload)], {
       runId: rootRunId(taskId),
     });
+  });
+}
+
+/**
+ * Appends `task.resolved` as the runtime, for a task whose work it found in its target branch.
+ * Returns false and writes nothing when the task is not to be resolved any more: somebody resolved
+ * or retried it since the caller looked. The check and the write are one transaction, so the
+ * runtime never adds a second resolution to one that stands.
+ */
+export function resolveFoundTask(
+  store: Store,
+  taskId: string,
+  resolution: Resolution,
+): boolean {
+  return store.transaction(() => {
+    const task = store.getTask(taskId);
+    if (task === undefined || task.resolved !== undefined) return false;
+    if (!resolvable(task.status)) return false;
+    resolveTask(store, taskId, resolution, {
+      by: "runtime",
+      channel: "runtime",
+      actor: RUNTIME_ACTOR,
+    });
+    return true;
   });
 }

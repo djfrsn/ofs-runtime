@@ -120,7 +120,7 @@ describe("the notifier in the host", () => {
     await at.ofs(["resolve", task, "--note", "done by hand"]);
     await at.ofs(["start", "--drain"]);
     expect(kept(at)).toEqual(
-      only(at, task, "wait.done", "the failed task was resolved by hand"),
+      only(at, task, "wait.done", "the failed task was resolved"),
     );
 
     // Retried with an agent that does the work, it reaches its gate.

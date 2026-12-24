@@ -17,7 +17,7 @@ export const NUMBER_DEFINITIONS = {
     "Tasks whose last terminal event in the range set the status completed.",
   failed: "Tasks whose last terminal event in the range set the status failed.",
   failedResolved:
-    "Failed tasks in the range a person marked as finished by hand (ofs resolve) and has not retried since. They are counted as failed as well: the factory did not finish them.",
+    "Failed tasks in the range that are resolved and were not retried since: a person marked them as finished by hand (ofs resolve), or the runtime found their work in its target branch. They are counted as failed as well: the factory did not finish them.",
   cancelled:
     "Tasks whose last terminal event in the range set the status cancelled.",
   costSum:

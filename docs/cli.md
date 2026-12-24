@@ -117,6 +117,43 @@ gives it a step to run again, so that end is no longer its end. In the log that 
 and the control room's API for a task and for the task list carry a `resolved` object
 (`commit?`, `repo?`, `note`, `by`, `at`).
 
+#### Resolved by the runtime
+
+The runner (`ofs start`) resolves a failed or cancelled task by itself when the work the task
+committed is in its target branch: a person put the finished commits in a pull request and merged
+it, say. It appends the same event, `by` `runtime`, with the target's commit and a note such as
+`its work is in main at 9f1c2b4e7a08`, and prints one line. The status stays, and `ofs retry` ends
+the resolution, as above. A task that is already resolved is left as it is.
+
+- **The test** is git's: merging the head of the task's branch into the target would change
+  nothing (`git merge-tree --write-tree`, git 2.38 or later). So a squash merge counts, and so do
+  commits added on top of the task's work. A task whose work is only partly in the target, or
+  conflicts with it, is left alone. That includes work whose own lines were changed again before a
+  squash merge: git cannot tell it from other work, and `ofs resolve` is there for it. A task that
+  committed nothing, or whose commits change nothing, is never resolved. A task in several
+  repositories is resolved when the work is in the target of each one it changed.
+- **The target** is the branch the task's last delivery or target sync recorded, else the
+  `x-ofs.deliver.base` its factory declares, else the default branch. For a task on top of another
+  one it is never that task's branch.
+- **The ref it reads** is `refs/remotes/origin/<branch>` in the checkout this machine maps for the
+  repository; the default branch is the one `refs/remotes/origin/HEAD` names. Without that ref it
+  reads the local branch of the same name. Without `origin/HEAD` the branch is `main`, else
+  `master`: the branch checked out is not taken for the target.
+- **It fetches nothing and asks no forge.** What brings the ref up to date is a `git fetch` or
+  `git pull` in the checkout, a push of that branch from it, or the fetch the runtime makes anyway
+  for a factory read from that same remote branch
+  ([`config.md`](config.md#where-a-factory-is-read-from)). The fetch of a delivery's target sync
+  does not move it.
+- **When**: once when the runner starts, and again when the tip of a target branch has moved. While
+  no tip moves, no `git` is started for it. Only tasks created in the last 14 days are looked at. A
+  task that fails after its target was looked at is judged when the target moves next, or at the
+  next start.
+- **Not judged**: a task whose branch is gone; a task in a repository whose refs are not in git's
+  plain files (another ref storage, SHA-256, a repository extension); and one in a checkout whose
+  own git configuration declares a filter, which the runner's output says.
+
+`resolve.auto: false` in the machine config turns it off ([`config.md`](config.md#fields)).
+
 ### `ofs register <path> [--checkout owner/name=<dir> ...] [--branch <name> | --worktree] [--json]`
 
 Validates the factory and records it in the machine config. Registering the same folder again
@@ -658,6 +695,9 @@ factory's poll log; a failed one starts nothing and is tried at the next due tim
 also waits for the polls that are running. No other command polls: `ofs run`, `ofs resume` and
 the MCP server never do ([`execution.md`](execution.md#poll-triggers)).
 
+And it marks a failed task as resolved when it finds the task's work in its target branch
+([Resolved by the runtime](#resolved-by-the-runtime)); `--drain` waits for a look that is running.
+
 ```console
 $ ofs start --drain
 runner started: 2 factories, up to 2 tasks at a time (drain)
@@ -1087,8 +1127,8 @@ directory chooses one. The columns are the task id, its **name** with its **tick
 parentheses (the key alone when it has no name, empty when it has neither), the status, the factory,
 the time it was created and the first line of the request; with `--json` they are the fields `name`
 and `ticket`. A held task has a `held: ...` line under it (see `ofs show`). A task
-a person finished by hand reads `failed (resolved)` or `cancelled (resolved)` in the status column
-(`ofs resolve <task>`).
+that a person or the runtime resolved reads `failed (resolved)` or `cancelled (resolved)` in the
+status column (`ofs resolve <task>`).
 
 **`--ticket <key>`** lists only the tasks that carry exactly that key. Several tasks may carry one,
 and all of them are listed.
@@ -1393,7 +1433,7 @@ $ ofs document t-k3m9qa design.html --out /tmp/design.html
 design.html version 2 (html, 1412 bytes): /tmp/design.html
 ```
 
-A task a person finished by hand shows a `resolved:` line under its status, with the commit, the
+A resolved task shows a `resolved:` line under its status, with the commit, the
 note, who recorded it and when (field `resolved`; `ofs resolve <task>`). The status itself is
 unchanged.
 
