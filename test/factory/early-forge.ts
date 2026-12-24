@@ -37,10 +37,14 @@ export const JOBS: GhReply = {
   })}\n`,
 };
 
-/** Everything the script asks about a commit whose required check failed. */
-export function red(commit: string): GhReply[] {
+/** Everything the script asks about a commit whose required check failed; `main` passes it. */
+export function red(
+  commit: string,
+  main: GhReply = commitAt("main", [{}]),
+): GhReply[] {
   return [
     commitAt(commit, [{ how: "FAILURE" }]),
+    main,
     runOf(commit, 1, "failure"),
     JOBS,
     logs(),

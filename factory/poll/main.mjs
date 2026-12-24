@@ -143,6 +143,15 @@ export function standing(commit, required) {
 const ticketOf = (check) =>
   `X-heal-${check.replace(/[^A-Za-z0-9_.]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "main"}`;
 
+/** The required checks that failed on a commit, by name, also while others or their run go on. */
+export const failing = (commit, required) =>
+  new Set(
+    (commit.statusCheckRollup?.contexts?.nodes ?? [])
+      .map(reported)
+      .filter((check) => required.includes(check.name) && isFailed(check.how))
+      .map((check) => check.name),
+  );
+
 /** The items for the target's newest commit: one when it is red, else none. */
 export function itemsOf(line, required, branch = BRANCH) {
   // The newest one whose checks have ended; the item is about the commit that made it red.
