@@ -1,0 +1,33 @@
+# What this application promises about itself. Check it from the repository's root with
+#   node guarantees/check.mjs --file examples/guarantees/guarantees.yaml
+version: 1
+guarantees:
+  - id: small-module
+    says: The module stays small enough to put in a page.
+    kind: budget
+    measure:
+      run: [node, checks/size.mjs]
+      unit: bytes
+    max: 1000
+
+  - id: open-todos
+    says: The number of things left to do in the source does not grow.
+    kind: ratchet
+    measure:
+      run: [node, checks/todos.mjs]
+      path: todos.open
+      unit: TODO comments
+    direction: lower
+    pin: 1
+
+  - id: published-addresses
+    says: Every address that was ever published still comes out the same.
+    kind: replay
+    run: [node, checks/replay.mjs]
+    withinSeconds: 30
+
+  - id: many-titles
+    says: A hundred thousand titles in one go come out well-formed.
+    kind: stress
+    run: [node, checks/stress.mjs]
+    withinSeconds: 60
