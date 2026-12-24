@@ -468,6 +468,9 @@ set the speed. So:
   `describe.concurrent`, and `useTemp("file")`, which removes the folders when all have ended. Each
   test then has a home, a repository and an agent of its own, and none touches the process
   (`process.env`, a stubbed global, a spy on a class, a signal); one that does stays outside.
+  With `describe(name, BESIDE, …)` (`test/helpers/beside.ts`) they run one after another on Windows,
+  where starting the programs is what takes the time. There such a file gets faster with fewer
+  programs, or split in two, so that another worker or runner can take a part.
 - A test that starts the built CLI takes it from `useBuiltCli` (`test/helpers/built-cli.ts`). At
   least one test of each behaviour runs `modules`, the entry as it ships. The others may run
   `quick`: the same sources in few files, which start sooner, and a look every 20 ms in place of
