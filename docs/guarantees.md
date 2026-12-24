@@ -368,8 +368,17 @@ breakage at every look until it is mended, so one whose task was not started, be
 runner was stopped, starts at the next. Later landings on the broken branch give it no new key;
 once it was mended and breaks again, that is another key and another task. For a guarantee with
 `pin: base` each commit that makes it worse than its tolerance allows is a breakage of its own, and
-it is mended when the number is back at the pin it broke. A task that ends without mending is not
-started again: `ofs retry`, or start another by hand.
+is listed until the number is back at the pin it broke. No second task starts when the first ends
+without mending: `ofs retry` goes on with a failed one, and after a cancelled or completed one a
+person starts another.
+
+**The mend is held against the commit before the breakage.** The task starts from a commit that
+has the worse number already, so the stage `guarantees` finds a guarantee with `pin: base` kept
+whatever the task did. The automation therefore starts its tasks at a stage of their own
+(`stage: broken`), a command that reads the guarantee and the commit from the item's key. After
+`guarantees` such a task comes to one stage more, `mended`, which checks that one guarantee with
+`--base` the commit before it broke, and sends the task back to `implement` while it is broken. No
+other task comes to the two stages.
 
 **When there is nothing to do** the command reads the task list and one task, and fetches. It
 measures nothing, and calls no model.
@@ -380,11 +389,16 @@ because the runtime keeps what a command said only of a poll that failed. A fail
 nothing, so another guarantee that is broken at that commit is listed by the poll after the record
 was written. The commit is not measured again; the next one that lands is.
 
-**What was broken before the first look** is listed too, with the same number before and now and
-the commit it was first seen at, which then did not break it.
+**What was broken before the first look** is listed too when the guarantee has a limit or a pin of
+its own. The request names the commit it was first seen at, and the task that landed that, and the
+number before, or the reason there is none, shows that it did not break there. One with `pin: base` is held only against the
+commit before, so what made it worse earlier is not seen.
 
-To use it, copy `automations/after-landing/` and `landed/` and change the constants at the head of
-the script: the factory's name, the branch, how the application is installed. The command has the
+To use it, copy `automations/after-landing/`, `landed/` and the stages `broken` and `mended` with
+the edges to them, and change the constants at the head of the script: the factory's name, the
+branch, how the application is installed. A task starts from `origin/HEAD` of the checkout; one
+without it (`git remote set-head origin main` sets it) starts tasks from its own `HEAD`, which may
+not hold the landing yet. The command has the
 cleaned environment of [`config.md`](config.md#what-a-command-the-runtime-runs-sees-and-why), so a
 fetch that needs a variable, such as an SSH agent's, needs it in `commands.env.pass`. Its state is
 one file, `after-landing/<factory>.json` under `OFS_HOME`.

@@ -5,7 +5,7 @@
  * local bare repository is the remote. The automation's command asks the built `ofs`, as it does
  * on a machine.
  */
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -50,6 +50,7 @@ const APPLICATION = {
     '{ "name": "app", "version": "1.0.0", "lockfileVersion": 3, "packages": { "": { "name": "app", "version": "1.0.0" } } }\n',
   speed: "41",
   drift: "100",
+  size: "10",
   "guarantees.yaml": stringify({
     version: 1,
     guarantees: [
@@ -68,6 +69,14 @@ const APPLICATION = {
         pin: "base",
         tolerance: "5%",
         measure: number("drift"),
+      },
+      {
+        id: "size",
+        says: "It gets no larger.",
+        kind: "ratchet",
+        direction: "lower",
+        pin: 10,
+        measure: number("size"),
       },
     ],
   }),
@@ -99,6 +108,8 @@ function ofsFolder(): string {
 
 const Shown = z.object({
   request: z.string(),
+  status: z.string(),
+  visits: z.record(z.string(), z.number()),
   repositories: z.array(z.object({ branch: z.string() })),
 });
 
@@ -163,6 +174,7 @@ async function landed(files: Record<string, string>) {
   return {
     home,
     factory,
+    checkout,
     env,
     asked,
     task,
@@ -201,7 +213,8 @@ describe.concurrent("the automation after-landing", () => {
       `speed@${app.commit()}`,
     ]);
     const [{ taskId } = { taskId: "" }] = first.started;
-    const { request } = await app.show(taskId);
+    const { request, status } = await app.show(taskId);
+    expect(status).toBe("completed");
     expect(request).toContain("The guarantee `speed` is broken on main");
     expect(request).toContain("Before: 41 ms\nNow: 53 ms\nLimit: 50 ms\n");
     expect(request).toContain(app.commit());
@@ -258,11 +271,25 @@ describe.concurrent("the automation after-landing", () => {
     expect(half).toMatchObject({ result: "failed", started: [] });
     expect(half.output).toContain(`${slower}: speed could not be measured: `);
     expect(idle.calls()).toEqual([]);
-    const { started } = await app.poll();
+    // Better than where the task started, and still past what the landing broke: not mended.
+    const { started } = await app.poll(agent({ drift: "115" }));
     expect(started.map(({ key }) => key)).toEqual([`drift@${slower}`]);
-    const { request } = await app.show(started[0]?.taskId ?? "");
-    expect(request).toContain("Before: 100 ms\nNow: 120 ms\nLimit: 100 ms");
-    expect(request).toContain("Landed by: no task of this factory");
+    const task = await app.show(started[0]?.taskId ?? "");
+    expect(task.request).toContain(
+      "Before: 100 ms\nNow: 120 ms\nLimit: 100 ms",
+    );
+    expect(task.request).toContain("Landed by: no task of this factory");
+    expect(task.visits).toMatchObject({ broken: 1, implement: 3, mended: 3 });
+    expect(task.status).toBe("waiting_gate");
+
+    // The command the request gives checks the guarantee, and against the number before.
+    const [, command = ""] = /`node (.+?)`/.exec(task.request) ?? [];
+    const checked = spawnSync(process.execPath, command.split(" "), {
+      cwd: app.checkout,
+      encoding: "utf8",
+    });
+    expect(checked.stdout).toContain("broken: drift: 120 ms is worse than");
+    expect(checked.status).toBe(1);
   });
 
   it("loses no breakage to a later landing or to a look that was stopped", async () => {
@@ -277,9 +304,20 @@ describe.concurrent("the automation after-landing", () => {
       env: { ...process.env, ...app.env, OFS_HOME: app.home },
       stdio: "pipe",
     });
-    const { started } = await app.poll();
+    const { started } = await app.poll(agent({ drift: "104" }));
     expect(started.map(({ key }) => key)).toEqual([`drift@${slower}`]);
+    const task = await app.show(started[0]?.taskId ?? "");
+    expect(task.visits).toMatchObject({ implement: 1, mended: 1 });
+    expect(task.status).toBe("completed");
     app.push("drift", "100");
+    const larger = app.push("size", "12");
+    const next = await app.poll(agent({ size: "10" }));
+    expect(next.started.map(({ key }) => key)).toEqual([`size@${larger}`]);
+    // A person accepts the number by moving its pin: nothing is broken any more.
+    app.push(
+      "guarantees.yaml",
+      APPLICATION["guarantees.yaml"].replace("pin: 10", "pin: 12"),
+    );
     expect(await app.poll()).toMatchObject({ result: "ok", items: 0 });
   });
 });

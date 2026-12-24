@@ -7,6 +7,8 @@ triggers:
     event: cron_fired
     schedule:
       cron: "* * * * *"
+# Where the task of an item starts, instead of at the blueprint's start.
+stage: broken
 x-ofs:
   poll:
     # Checks the application's guarantees on each commit that landed since the last look, and

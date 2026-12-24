@@ -33,7 +33,7 @@ const BRANCH = "main";
 /** Makes the application ready to be measured in a new worktree. */
 const install = (tree) => {
   if (existsSync(join(tree, "package-lock.json")))
-    execSync("npm ci --no-audit --no-fund", { cwd: tree, stdio: "pipe" });
+    execSync("npm ci --no-audit --no-fund", { cwd: tree, stdio: "pipe", maxBuffer: MAX_BUFFER });
 };
 
 const FOLDER = join(process.env.OFS_HOME, AUTOMATION);
@@ -139,10 +139,17 @@ function taskOf(commit, tasks, git) {
   return named.find((id) => tasks.some((task) => task.id === id));
 }
 
-/** The item of a broken guarantee: its key is the guarantee and the commit it was seen broken at. */
+/**
+ * The item of a broken guarantee: its key is the guarantee and the commit it was seen broken at.
+ * The stage `broken` of the blueprint reads both from there, to hold the mend against the commit
+ * before that one.
+ */
 function itemOf(finding, commit, tasks, git) {
   const { id, says, message, before, beforeReason, measured, limit, pin, unit } = finding;
   const task = taskOf(commit, tasks, git);
+  // Without a base a guarantee with `pin: base` cannot be checked, and with a later one, which has
+  // the worse number already, it reads as kept.
+  const check = `node guarantees/check.mjs --only ${id} --base ${git("rev-parse", `${commit}^`)}`;
   return {
     key: `${id}@${commit}`,
     request: [
@@ -155,35 +162,37 @@ function itemOf(finding, commit, tasks, git) {
         `First seen at the commit: ${commit}, "${git("log", "-1", "--format=%s", commit)}"`,
         `Landed by: ${task === undefined ? "no task of this factory that its message names" : `task ${task}`}`,
       ].join("\n"),
-      `\`node guarantees/check.mjs --only ${id}\` checks it again. Keep what the change was for, and loosen no limit and no pin.`,
+      `\`${check}\` checks it again. Keep what the change was for, and loosen no limit and no pin.`,
     ].join("\n\n"),
     criteria: [
-      `Given ${BRANCH} with this change, when the guarantee \`${id}\` is checked, then it is kept, with its limit or pin no looser than before.`,
+      `Given ${BRANCH} with this change, when \`${check}\` runs, then the guarantee is kept, with its limit or pin no looser than before.`,
     ],
   };
 }
 
+/** Whether the guarantee has `pin: base`: a finding says so nowhere but in its message. */
+const ofBase = ({ message }) => message.includes(" at the base");
+
 /**
  * Whether a breakage seen before is still there, by the finding of a later commit. A guarantee with
- * a limit of its own is broken until it is kept. One with `pin: base` is held against the commit
- * before, which may be the one that broke it, so it is mended when its number is back at the pin
- * it broke. Only its pin is the number before: another pin is not the number that broke it.
+ * a limit or pin of its own is broken until it is kept. One with `pin: base` is held against the
+ * commit before, which may be the one that broke it, so its breakage stays until the number is
+ * back at the pin it broke.
  */
-function isStill(known, { id, status, before, pin, measured }) {
-  if (known.id !== id) return false;
-  if (status === "error") return true;
-  if (pin === undefined || pin !== before) return status === "broken";
-  return (measured - known.pin) * (known.measured - known.pin) > 0;
+function isStill(known, finding) {
+  if (known.id !== finding.id) return false;
+  if (finding.status === "error") return true;
+  if (!ofBase(finding)) return finding.status === "broken";
+  return (finding.measured - known.pin) * (known.measured - known.pin) > 0;
 }
 
 /** The breakages there are at a commit, from those known before it and its findings. */
 function brokenAt(known, findings, itemFor) {
   return findings.flatMap((finding) => {
-    const { id, status, before, pin, measured } = finding;
+    const { id, status, pin, measured } = finding;
     const still = known.filter((one) => isStill(one, finding));
     // Worse than at the commit before is a breakage of its own, whatever was known.
-    const again = pin !== undefined && pin === before;
-    return status === "broken" && (still.length === 0 || again)
+    return status === "broken" && (still.length === 0 || ofBase(finding))
       ? [...still, { id, pin, measured, item: itemFor(finding) }]
       : still;
   });
