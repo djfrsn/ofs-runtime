@@ -1,48 +1,81 @@
 /**
- * NOT SERVED YET. The shapes two reads will have once the runtime keeps checkpoints (roadmap
- * 0.3-a: `x-ofs.checkpoints` in the factory's file, `--to` on an answer, pre-approved gates):
- * `GET /api/gate/<id>/run-until` (how far an answer at an open gate can send its task, and what
- * each choice does on the way) and `GET /api/task/<id>/checkpoints` (what the task passed, what
- * was answered ahead, and where it stopped). No handler answers either path. The page's parts for
- * them are drawn in the workbench only, from made-up answers of these shapes
- * (`app/src/pages/task/seed-checkpoint.ts`).
+ * Checkpoints as the pages read them (docs/execution.md, "Running to a checkpoint").
  *
- * What the runtime must record for them is in `docs/decisions/gates-and-autonomy.md`.
+ * `GET /api/gate/<id>/run-until` is served (`run-until.ts`): what each answer of an open gate can
+ * do, with and without a target of `ofs answer --to`, read from the blueprint the task runs under.
+ *
+ * NOT SERVED YET: `GET /api/task/<id>/checkpoints` (what the task passed, what was answered
+ * ahead, and where it stopped) and `GET /api/factory/<id>/checkpoints`. No handler answers either
+ * path. The page's parts for them are drawn in the workbench only, from made-up answers of these
+ * shapes (`app/src/pages/task/seed-checkpoint.ts`).
  */
 
-/** One thing on the way from a gate to the end of its task's path, in the order of the path. */
+/** One thing on a way from a gate, in the order the task can come to it. */
 export interface RunUntilStepView {
   name: string;
   kind: "stage" | "gate" | "checkpoint";
   /**
-   * What the chosen target makes of it. `runs`: a stage that runs. `preapproved`: a gate the
-   * answer answers ahead. `passes`: a checkpoint the task goes past. `stops`: where the task
-   * stops (the target, or a gate that cannot be answered ahead). `later`: after that stop.
+   * What the chosen target makes of it. `runs`: a stage the task can come to before it stops.
+   * `preapproved`: a gate the answer answers ahead. `passes`: a checkpoint the task goes past.
+   * `stops`: where the task stops: a gate that waits for an answer, the checkpoint that is
+   * reached, or the stage after which the task stops when the target names no checkpoint.
+   * `later`: after that stop.
    */
   does: "runs" | "preapproved" | "passes" | "stops" | "later";
-  /** Of a gate: why it stops whatever the answer says ("guards the push"). */
+  /**
+   * Of a gate: why it stops whatever the answer says ("guards the push"). Nothing sets it: a
+   * factory's file does not say it.
+   */
   why?: string;
 }
 
-/** A place an answer can send its task to. */
-export interface RunUntilTargetView {
-  /** What `--to` takes: `next`, the name of a checkpoint, or `end`. */
-  to: string;
-  kind: "next" | "checkpoint" | "end";
-  /** The stage or gate the task would stop before, where it stops before one. */
-  stopsBefore?: string;
-  /** The factory's file names it as the one to offer first. */
-  recommended?: boolean;
-  /** The whole way under this choice, from the gate that is open. */
+/** A way: its steps, and whether it is one. */
+export interface RunUntilWayView {
   steps: RunUntilStepView[];
+  /** A stage on it has more than one way on: which of the stages run is decided as the task goes. */
+  branches?: boolean;
+}
+
+/** A place an answer can send its task to. */
+export interface RunUntilTargetView extends RunUntilWayView {
+  /** What `--to` takes: `next`, the name of a checkpoint, or `pull-request`. */
+  to: string;
+  /** `end`: the pull request. */
+  kind: "next" | "checkpoint" | "end";
+  /** The stage or gate the task would stop before, where it stops before one. Nothing sets it. */
+  stopsBefore?: string;
+  /** The factory's file names it as the one to offer first. Nothing sets it: no file can. */
+  recommended?: boolean;
+  /**
+   * Why this answer cannot name it, in the sentence `ofs answer --to` refuses it with; its
+   * `steps` are empty then.
+   */
+  refused?: string;
+}
+
+/** What one answer of the gate can do. */
+export interface RunUntilAnswerView {
+  /** The answer; absent at a gate that takes any words. */
+  choice?: string;
+  /** The answer ends the task: it has no way on, and no target. */
+  ends?: boolean;
+  /**
+   * What the answer does without a target. `standing` when a target an earlier answer gave stays
+   * (`next`, a checkpoint or `pull-request`): the way is the one to it.
+   */
+  without?: RunUntilWayView & { standing?: string };
+  targets: RunUntilTargetView[];
 }
 
 /** `GET /api/gate/<id>/run-until`. */
 export interface RunUntilResponse {
   gate: string;
-  /** A gate that no answer can run past: stops for a person on every path. */
+  /** A gate that no answer can run past: stops for a person on every path. Nothing sets it. */
   alwaysStops?: string;
-  targets: RunUntilTargetView[];
+  /** Why no answer at this gate can name a target; `answers` is empty then. */
+  none?: string;
+  /** One entry for each answer the gate takes, in their order; one alone where it takes any words. */
+  answers: RunUntilAnswerView[];
 }
 
 /** A gate the task went past on a person's earlier approval (`gate.preapproved`). */

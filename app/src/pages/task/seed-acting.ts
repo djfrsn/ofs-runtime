@@ -7,13 +7,16 @@ import {
   GATE_RIGHTS_PATH,
   type GateRights,
   type Refused,
+  rightsWith,
   type Session,
   SESSION_PATH,
   TASK_RIGHTS_PATH,
   type TaskRights,
 } from "../../../../src/app/act.ts";
+import type { RunUntilResponse } from "../../../../src/ui/server/api/checkpoint-types.ts";
 import { minutesAgo } from "../../data/made-up.ts";
 import type { MadeUpAct } from "../bench.ts";
+import { ALL, NO_RULE } from "./seed-commands.ts";
 import {
   answer,
   type Made,
@@ -41,19 +44,43 @@ const DELEGATE: Session = {
 const READ_ONLY =
   "this control room was started with --read-only: it changes nothing. Run the command in a terminal on this machine";
 
-/** What the same session may do with the task: a person all of it, anybody else no person's command. */
-function taskRightsOf({ acts }: Session): TaskRights {
-  if (acts.kind === "person")
-    return { person: { may: true }, accept: { may: true } };
-  const no = {
-    may: false,
-    reason:
-      acts.kind === "none"
-        ? acts.reason
-        : "cancelling a task is a person's command: run it in your own terminal",
-  } as const;
-  return { person: no, accept: no };
-}
+/**
+ * How far an answer at the gate sends the task: `approve` goes on to `deliver`, the last stage,
+ * which opens the pull request; `reject` ends the task.
+ */
+const WAYS: RunUntilResponse = {
+  gate: gate?.gate ?? "",
+  answers: [
+    {
+      choice: "approve",
+      without: { steps: [{ name: "deliver", kind: "stage", does: "runs" }] },
+      targets: [
+        {
+          to: "next",
+          kind: "next",
+          steps: [{ name: "deliver", kind: "stage", does: "stops" }],
+        },
+        {
+          to: "pull-request",
+          kind: "end",
+          steps: [
+            { name: "deliver", kind: "stage", does: "runs" },
+            { name: "pull-request", kind: "checkpoint", does: "stops" },
+          ],
+        },
+      ],
+    },
+    { choice: "reject", ends: true, targets: [] },
+  ],
+};
+
+/** What the same session may do with the task: a person all of it, anybody else nothing. */
+const taskRightsOf = ({ acts }: Session): TaskRights =>
+  acts.kind === "none"
+    ? rightsWith(() => ({ may: false, reason: acts.reason }))
+    : acts.kind === "person"
+      ? ALL
+      : NO_RULE;
 
 /** The task that waits at its gate, on a server that says who the page acts as there. */
 const acting = (
@@ -67,6 +94,7 @@ const acting = (
     [SESSION_PATH, session],
     [RIGHTS_PATH, rights],
     [`${TASK_RIGHTS_PATH}/${WAITING.id}`, taskRightsOf(session)],
+    [`/api/gate/${GATE}/run-until`, WAYS],
   ]),
   ...(act !== undefined && { act }),
 });

@@ -172,6 +172,44 @@ describe("a person's commands for a task, by clicks", () => {
       }),
     ]);
   });
+
+  it("a delegate the config gives cancel writes its reason first, and the task is cancelled as the delegate", async () => {
+    const s = await scratchTask("click-delegate-cancel", "held");
+    declare(s.home, {
+      "foreman-bot": {
+        commands: [{ factory: s.factory, commands: ["cancel"] }],
+      },
+    });
+    await onTask(
+      s,
+      async ({ page, changing, errors }) => {
+        await page.getByRole("button", { name: "Cancel task" }).click();
+        const asked = page.getByRole("dialog", { name: "Cancel this task?" });
+        const cancel = asked.getByRole("button", { name: "Cancel task" });
+        expect(await cancel.getAttribute("aria-disabled")).toBe("true");
+        await shot(page, "delegate-reason-missing");
+        expect(changing).toEqual([]);
+        await asked
+          .getByRole("textbox", { name: "Reason (required)" })
+          .fill("superseded");
+        await shot(page, "delegate-reason");
+        await cancel.click();
+        await expect.poll(() => main(page)).toContain("Cancelled");
+        expect(changing).toEqual([`POST ${TASK_ACT_PATH}/cancel`]);
+        expect(errors).toEqual([]);
+      },
+      false,
+      AGENT,
+    );
+    expect(await logged(s, "task.cancelled")).toEqual([
+      expect.objectContaining({
+        by: "delegate",
+        delegate: "foreman-bot",
+        reason: "superseded",
+        channel: "control-room",
+      }),
+    ]);
+  });
 });
 
 describe("a message to a worker, written on the page", () => {

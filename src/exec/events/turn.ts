@@ -3,6 +3,7 @@
  * stage's turns end with (`docs/events.md`).
  */
 import type { TurnKind } from "../../model/types.js";
+import type { Actor } from "../actor.js";
 import type {
   CheckRanPayload,
   OutputAcceptedPayload,
@@ -32,6 +33,22 @@ export interface TurnPayloadMap {
     usage?: Usage;
     stopReason?: string;
   } & TurnTimesPayload;
+  /**
+   * A later record of the model a completed turn ran on (`ofs correct-models`). The turn's own
+   * event stays as it is; a reader of the turn's model for a number takes the last correction.
+   */
+  "turn.corrected": {
+    /** The id of the turn's `turn.completed`, in the same task. */
+    turn: string;
+    /** That event's `seq`: the number `ofs log` prints before the turn's line. */
+    seq: number;
+    /** The exact model version the turn ran on. */
+    model: string;
+    /** Where that is known from, in words. */
+    source: string;
+    /** Who added the correction. */
+    actor: Actor;
+  };
   "permission.decided": {
     tool: string;
     toolKind: string;

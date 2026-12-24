@@ -153,7 +153,7 @@ const kindsOf = (events: readonly OfsEvent[]) =>
   events.map((e) => e.type).filter((type) => type.startsWith("document."));
 
 describe.concurrent("the walkthrough stages of factory/", () => {
-  it("attach one document for a changed page, to the task and not to its pull request, and go on when it could not be recorded", async () => {
+  it("attach one document for a changed page, publish it and nothing else on the pull request, and go on when it could not be recorded", async () => {
     const t = await task(PAGE, { walkthrough: WALKTHROUGH });
     expect(t.out).toContain("waits at a gate");
     expect(stagesOf(t.events)).toEqual([
@@ -179,7 +179,17 @@ describe.concurrent("the walkthrough stages of factory/", () => {
     // A stage after it is given its words: each caption, and what is missing.
     expect(t.prompt).toContain("The new button AC1");
     expect(t.prompt).toContain("The walkthrough could not be recorded");
-    expect(t.published).toEqual([]);
+    // The recording, by its name, and no other document of the task (D-walkthrough-9).
+    expect(t.published.map((call) => call.args.slice(0, 4))).toEqual([
+      [
+        "api",
+        "--method",
+        "PUT",
+        expect.stringMatching(
+          /^repos\/[^/]+\/[^/]+\/pulls\/42\/artifacts\/ofs-document-t-\w+-walkthrough\.html$/,
+        ),
+      ],
+    ]);
   });
 
   it("attach nothing for a page without a walkthrough, and say so", async () => {

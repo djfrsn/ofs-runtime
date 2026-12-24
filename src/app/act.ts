@@ -104,8 +104,9 @@ export const GateRights = z.discriminatedUnion("may", [
 export type GateRights = z.infer<typeof GateRights>;
 
 /**
- * An answer to a gate, as `ofs answer` takes one: the choice, the text, and what an answer that
- * sends the task back to work may say of its criteria. `criteria` is the whole list (`--criteria`,
+ * An answer to a gate, as `ofs answer` takes one: the choice, the text, how far the task runs from
+ * it (`to`, as `--to`: `next`, a checkpoint of the factory or `pull-request`), and what an answer
+ * that sends the task back to work may say of its criteria. `criteria` is the whole list (`--criteria`,
  * as texts and never as a file); the three others are single changes (`--remove-criterion`,
  * `--change-criterion`, `--add-criterion`) and do not go with it.
  */
@@ -114,6 +115,7 @@ export const AnswerBody = z
     gate: line(64),
     choice: line(200).optional(),
     text: z.string().max(100_000).optional(),
+    to: line(200).optional(),
     criteria: z.array(z.string().max(8000)).min(1).max(200).optional(),
     removeCriteria: z.array(line(64)).max(200).optional(),
     changeCriteria: z
@@ -171,13 +173,26 @@ export const Started = z.object({
 export type Started = z.infer<typeof Started>;
 
 /**
- * What the session may do with one task. `person` is whether it may give the commands the page
- * gives for a person alone (cancel, retry, resolve, confirm, refuse, say); `accept` whether it may accept a change of the factory's
- * files for the task, which a delegate the machine config names for that factory may do too.
- * Whether the task is in a state that takes the command is the runtime's to say when it is given.
+ * What the session may do with one task: a right for each of `TASK_ACTS`. A person may do all of
+ * them, a delegate those the machine config gives it for the task's factory, by the rule its
+ * command with `--as` is held to. Whether the task is in a state that takes the command is the
+ * runtime's to say when it is given.
  */
-export const TaskRights = z.object({ person: Right, accept: Right });
+export const TaskRights = z.record(z.enum(TASK_ACTS), Right);
 export type TaskRights = z.infer<typeof TaskRights>;
+
+/** The rights of a session with one task, where `right` says each. */
+export const rightsWith = (
+  right: (act: (typeof TASK_ACTS)[number]) => Right,
+): TaskRights => ({
+  cancel: right("cancel"),
+  retry: right("retry"),
+  resolve: right("resolve"),
+  confirm: right("confirm"),
+  refuse: right("refuse"),
+  accept: right("accept"),
+  say: right("say"),
+});
 
 const task = line(64);
 

@@ -82,6 +82,10 @@ commands of a stage, and `agent-children.test.ts` for what one agent started. He
 ended at once, by the command as it is built. It is a scenario of its own, and not
 a part of `killed-runner`, so that each fault has its own finding.
 
+It covers nothing on Windows, where the scenarios do not run: this one finds processes with `ps` and
+kills a process group. There `test/runtime/agent-children-windows.test.ts` holds the promise for one
+agent, in the Windows job of CI.
+
 ### long-log
 
 2,000 finished tasks and one task whose log has 8,000 events are made by the executor itself. Then the

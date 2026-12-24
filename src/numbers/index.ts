@@ -12,11 +12,13 @@
  * `measure.ts` folds what the Measure view needs (a scorer's verdicts, whether its agreement
  * record validates it, and a benchmark run's cost against its pass rate); `visits.ts` folds one row
  * per stage visit of a task (who ran it, its checks, its cost); `sent-back.ts` counts how often a
- * task was sent back, for `facts.ts` and `spend.ts` alike. A new number goes in one of them, or in
+ * task was sent back, for `facts.ts` and `spend.ts` alike; `corrections.ts` reads the later
+ * corrections of the model a turn ran on. A new number goes in one of them, or in
  * a file of its own re-exported here, never in the page.
  */
 export * from "./facts.js";
 export * from "./cost.js";
+export * from "./corrections.js";
 export * from "./criteria.js";
 export * from "./decisions.js";
 export * from "./gates.js";

@@ -5,6 +5,8 @@
  * of one `TextRef` of an event, paged).
  */
 import {
+  asCorrected,
+  correctedModels,
   foldStageVisit,
   reworkCount,
   VISIT_EVENT_TYPES,
@@ -78,10 +80,12 @@ function stageVisitViews(store: Store, taskId: string): StageVisitView[] {
   const visits: StageVisit[] = [];
   const attempts: AttemptsByVisit = new Map();
   const types = [...new Set([...VISIT_EVENT_TYPES, ...ATTEMPT_EVENT_TYPES])];
-  for (const row of store.rawTaskEvents(taskId, { types })) {
-    const event = readEventBody(row.body);
-    if (event === undefined) continue;
-    foldStageVisit(visits, event);
+  const events = store
+    .rawTaskEvents(taskId, { types })
+    .flatMap((row) => readEventBody(row.body) ?? []);
+  const models = correctedModels(events);
+  for (const event of events) {
+    foldStageVisit(visits, asCorrected(event, models));
     foldAttempt(attempts, event);
   }
   return withAttempts(

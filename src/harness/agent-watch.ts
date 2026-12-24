@@ -11,13 +11,14 @@
  * and the agent sees no end before the watch has looked. An end the starter gives
  * (`stdin.end()`) shuts the socket down and reaches the agent at once all the same.
  *
- * On Windows nothing watches an agent.
+ * On Windows the watch is a program of its own (`agent-watch-windows.ts`).
  */
 import {
   spawn,
   type ChildProcess,
   type ChildProcessWithoutNullStreams,
 } from "node:child_process";
+import { watchOnWindows } from "./agent-watch-windows.js";
 
 const SH = "/bin/sh";
 
@@ -31,8 +32,13 @@ interface AgentStart {
 /** A started agent, and when the watch on it is over. */
 export interface StartedAgent {
   child: ChildProcessWithoutNullStreams;
-  /** Resolves when the agent has exited and the watch has ended what was left of its group. */
+  /**
+   * Resolves when the agent has exited and the watch has ended what it left: of its group on
+   * POSIX, all of it on Windows.
+   */
   cleared: Promise<void>;
+  /** On Windows, whether a watch took hold of the agent; settles once that is known. */
+  held?: Promise<boolean>;
 }
 
 /**
@@ -141,8 +147,8 @@ export function startAgent(start: AgentStart): StartedAgent {
     // Own process group, so shutdown reaches the adapter's own children.
     detached: posix,
   });
-  if (!posix || child.pid === undefined)
-    return { child, cleared: Promise.resolve() };
+  if (child.pid === undefined) return { child, cleared: Promise.resolve() };
+  if (!posix) return { child, ...watchOnWindows(child, child.pid) };
   try {
     return { child, cleared: watchOver(child, start.env["PATH"]) };
   } catch (error) {

@@ -68,6 +68,13 @@ export const BENCH: PageBench = new Map([
     "running-person",
     { name: "Running: a person may cancel", ...COMMAND_STATES.running },
   ],
+  [
+    "running-delegate-given",
+    {
+      name: "Running: a delegate may cancel and write",
+      ...COMMAND_STATES.runningGiven,
+    },
+  ],
   ["resumed", { name: "Running on, after a gate", ...EARLY_STATES.resumed }],
   ["queued", { name: "Queued: the runner is offline", ...STATES.queued }],
   [
@@ -123,6 +130,13 @@ export const BENCH: PageBench = new Map([
   [
     "failed-delegate",
     { name: "Failed: as a delegate", ...COMMAND_STATES.failedDelegate },
+  ],
+  [
+    "failed-delegate-given",
+    {
+      name: "Failed: a delegate may retry and resolve",
+      ...COMMAND_STATES.failedGiven,
+    },
   ],
   [
     "failed-too-late",

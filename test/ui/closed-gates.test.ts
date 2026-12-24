@@ -150,7 +150,6 @@ describe("GET /api/task/<id>/closed-gates", () => {
         `/api/task/${id}/checkpoints`,
         `/api/task/${id}/thread`,
         `/api/task/${id}/assessments`,
-        "/api/gate/g-none0000/run-until",
         "/api/factory/closed-gate-factory/checkpoints",
         "/api/factory/closed-gate-factory/autonomy",
       ])

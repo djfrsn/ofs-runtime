@@ -301,13 +301,15 @@ blueprint:
             when: { output: verdict, of: review, equals: approved }
 
     # No agent turn: the runtime runs the command until the required checks of the reviewed commit
-    # have ended or its limit has passed. Failed checks send the task back whatever the review
-    # said, with the failed jobs and the end of their output beside the review's findings; in
-    # every other case the review's verdict decides.
+    # have ended or its limit has passed. When the review approved, failed jobs run again once
+    # before they count. Failed checks send the task back whatever the review said, with the failed
+    # jobs and the end of their output beside the review's findings; in every other case the
+    # review's verdict decides.
     early_result:
       description: >-
-        Waits for the forge's checks of the reviewed commit. Red checks go back to the
-        implementer together with the review's findings.
+        Waits for the forge's checks of the reviewed commit. Failed jobs of an approved commit
+        run again once. Checks that stay red go back to the implementer together with the
+        review's findings.
       worker: reporter
       prompt: >-
         The runtime runs a command instead of an agent turn: it waits for the forge's checks of
@@ -315,7 +317,8 @@ blueprint:
       outputs: >-
         { "result": "implement" | "deliver", "review": { "verdict": "...", "findings": [...] },
         "checks": "green" | "red" | "unused", "commit": "...", "reason": "...",
-        "failedJobs": [...], "logs": [...] }.
+        "failedJobs": [...], "logs": [...], "rerun": [...] }. `rerun` is there when failed jobs
+        ran again, and says how each ended before that.
       x-ofs:
         run:
           shell: sh
@@ -336,7 +339,8 @@ blueprint:
           timeoutSeconds: 900
           # Calls to the forge only: it does not wait for the work pool behind a suite run.
           weight: 0
-          # It reads and changes nothing: safe to run again after a stop.
+          # Safe to run again after a stop: the one thing it asks for, a rerun of the failed jobs,
+          # is read back from the forge.
           rerun: true
           env:
             PULL_REQUEST: "{{outputs.early_checks.pullRequest}}"
@@ -345,11 +349,11 @@ blueprint:
             # the outputs of the stage before it, and that is this one.
             REVIEW_FINDINGS: "{{outputs.review.findings}}"
             LAND_BASE: main
-            # From the end of the review. After it the review's verdict decides alone, and the
-            # outputs say that the checks were not waited for.
+            # From the end of the review, and twice as long when failed jobs run again. After it the
+            # review's verdict decides alone, and the outputs say that the checks were not waited for.
             EARLY_LIMIT_SECONDS: "1800"
           exitCodes: { 0: success, 75: retry }
-          # The command ends the wait itself; the time here is only a bound above its limit.
+          # The command ends the wait itself; the time here is only a bound above twice its limit.
           retry:
             intervalSeconds: 30
             timeoutSeconds: 7200
@@ -490,6 +494,11 @@ blueprint:
           # price is one turn when `land` sends the task here to take in main. With the early
           # checks off, `true` saves that turn again.
           reuse: false
+          # The recording of a changed page goes on the pull request, and no other document of the
+          # task: whoever can read the pull request can read it (D-walkthrough-9). To stop
+          # publishing it, take these two lines out; the task keeps its recording either way.
+          artifacts:
+            documents: [walkthrough.html]
           # How a pull request is opened when there is none. One the early checks opened stays a
           # draft until the landing takes it out (factory/land/queue.mjs).
           draft: false

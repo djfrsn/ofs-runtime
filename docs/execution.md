@@ -2216,7 +2216,7 @@ flight is stopped (decision 378):
 
 | Work in flight | How it is stopped |
 | --- | --- |
-| an agent turn (a stage's, an edge's, a gate's) | as a cut turn is: `session/cancel`, then `cancelGraceMs` (10 s) for the agent to stop, then the agent process is killed, with its process group where there is one: on Windows the adapter process alone ([harness.md](harness.md#errors)) |
+| an agent turn (a stage's, an edge's, a gate's) | as a cut turn is: `session/cancel`, then `cancelGraceMs` (10 s) for the agent to stop, then the agent process is killed, with its process group where there is one: on Windows [with what it started](harness.md#when-the-runner-is-killed) ([harness.md](harness.md#errors)) |
 | a check, a gate's `openIf` command, a command stage's command | as at its timeout: the command's process group is killed (on Windows `taskkill /t /f`, as described for a command stage above) |
 
 So a cancel stops the work within about one poll interval when the agent or the
@@ -2262,7 +2262,7 @@ example, starts a new process and loads the session by its id (`session/load`)
 when the adapter can, and otherwise opens a new session with the replay of the
 earlier turns ([harness.md](harness.md#sessions)). No process is kept alive
 for a task that waits: a gate can stay open for days. A runner that is killed cannot do this; what
-its agents had started is ended all the same on macOS and Linux, except for the cases
+its agents had started is ended all the same, except for the cases
 [harness.md](harness.md#when-the-runner-is-killed) names.
 
 ## Workspaces

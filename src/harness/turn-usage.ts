@@ -13,6 +13,12 @@
 import type { Usage as AcpUsage } from "@agentclientprotocol/sdk";
 import type { EventOf } from "../exec/events.js";
 import type { Store } from "../exec/store.js";
+import {
+  emptySessionTotals,
+  enterSession,
+  shareOf,
+  takeTurnCost,
+} from "../model/session-total.js";
 import type { EstimatePrices, TurnRequest, TurnUsage } from "../model/types.js";
 import type { HarnessEvent } from "./events.js";
 import { priceOf, type PriceTable, type PricedModel } from "./prices.js";
@@ -102,34 +108,28 @@ const SESSION_COST_EVENTS = [
 
 /**
  * The last total of `sessionId` in the events of its conversation, or undefined when they hold no
- * reported cost for it.
- *
- * A turn recorded before `sessionCostUsd` existed holds only its `costUsd`. The first such turn
- * of a session, and the first after the session was loaded, was recorded with the whole total;
- * every other one with its share, which is added.
+ * reported cost for it. How a turn from before `sessionCostUsd` existed is read is said where the
+ * rule is: `src/model/session-total.ts`.
  */
 function lastTotal(
   events: ReadonlyArray<EventOf<(typeof SESSION_COST_EVENTS)[number]>>,
   sessionKey: string,
   sessionId: string,
 ): number | undefined {
-  let total: number | undefined;
-  let current: string | null = null;
-  let loaded = false;
+  const sessions = emptySessionTotals();
   for (const event of events) {
     if (event.payload.sessionKey !== sessionKey) continue;
     if (event.type !== "turn.completed") {
-      current = event.payload.sessionId;
-      if (event.type === "session.configured" && current === sessionId)
-        loaded ||= event.payload.action === "load";
+      const loaded =
+        event.type === "session.configured" && event.payload.action === "load";
+      enterSession(sessions, sessionKey, event.payload.sessionId, loaded);
       continue;
     }
     const { costUsd, sessionCostUsd } = event.payload.usage ?? {};
-    if (current !== sessionId || costUsd === undefined) continue;
-    total = sessionCostUsd ?? (loaded ? costUsd : (total ?? 0) + costUsd);
-    loaded = false;
+    if (costUsd !== undefined)
+      takeTurnCost(sessions, sessionKey, costUsd, sessionCostUsd);
   }
-  return total;
+  return sessions.totals.get(sessionKey)?.get(sessionId)?.usd;
 }
 
 /**
@@ -148,11 +148,6 @@ export function previousCostIn(store: Pick<Store, "eventsOf">) {
     );
 }
 
-/** This turn's share of a cumulative cost: what it grew by, or the whole figure when it fell. */
-function turnCost(total: number, previous: number | undefined): number {
-  return previous !== undefined && total >= previous ? total - previous : total;
-}
-
 /**
  * The usage to record for a turn, or undefined when the agent reported neither tokens nor a cost.
  * A turn that reported tokens but no cost gets `estimatedCostUsd` when its model has a price.
@@ -160,7 +155,7 @@ function turnCost(total: number, previous: number | undefined): number {
 export function turnUsage(input: TurnUsageInput): TurnUsage | undefined {
   const usage: TurnUsage = input.reported ? tokensOf(input.reported) : {};
   if (input.costUsd !== undefined) {
-    usage.costUsd = turnCost(input.costUsd, input.previousCostUsd);
+    usage.costUsd = shareOf(input.costUsd, input.previousCostUsd);
     usage.sessionCostUsd = input.costUsd;
     return usage;
   }

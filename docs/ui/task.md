@@ -104,8 +104,8 @@ room, with the rights the command line would give them
 ([`ui.md`](../ui.md#acting-from-the-page)); the design's PIN and
 its unlock step are not built and not drawn (the owner dropped the PIN). The form of a gate that
 waits is the design's: **Your answer** with one card for each of the gate's answers (none for a
-gate that takes any words), **Note to** the stage's worker, and the row **Send back to…**
-(switched off) and **Answer**. It asks the server what this session may do at this gate
+gate that takes any words), **Then run until**, **Note to** the stage's worker, and the row
+**Send back to…** (switched off) and **Answer**. It asks the server what this session may do at this gate
 (`GET /api/session/gate/<gate>`) and is drawn by the answer:
 
 | The session | The form |
@@ -113,6 +113,41 @@ gate that takes any words), **Note to** the stage's worker, and the row **Send b
 | may answer (a person) | As the design has it. **Answer** sends the chosen answer, and the note as its text when it is not blank (`POST /api/act/answer`) |
 | may answer as a delegate | The same, with "As *name*, a delegate" at the end of the line of **Your answer**. An answer the delegate's rule does not allow is a card that cannot be chosen, and says so |
 | may not answer (a control room an agent started without a delegate, one started with `--read-only`, a delegate with no rule for this gate, a hosted one) | Marked **Read only**, with **Answer** switched off. Directly under the row is the command for the answer that is chosen, with the note as its text (`ofs answer <gate> <answer> --text '<note>'`, quoted for a shell), and the server's reason |
+
+**Then run until** is `ofs answer --to` ([`cli.md`](../cli.md#how-far-a-task-runs-ofs-answer---to)):
+how far the task runs from this answer on. The form asks the server what each answer of the gate can
+do (`GET /api/gate/<gate>/run-until`) and draws it for the answer that is chosen: a card for each
+place the answer can send the task to, and under them **What happens next**, the way to the chosen
+one with what becomes of each stage, gate and checkpoint on it.
+
+| The card | What the answer does |
+| --- | --- |
+| **Next gate**, chosen until the person picks another | What the command does without `--to`: the task goes on until a gate opens. While a target of an earlier answer stands, the card says **Keep** and names it, and the way is the one to it |
+| **Next stage** | `--to next` |
+| The name of a checkpoint | `--to <checkpoint>`, one card for each checkpoint of the factory |
+| **The pull request** | `--to pull-request`, in a factory with a stage that delivers |
+
+A target the chosen answer cannot name (the task has been there, or no way leads there any more)
+is a card that cannot be chosen, marked "Not with this answer"; a press on it shows the sentence the
+command would refuse it with. Under an answer that ends the task there is no choice. The way is read
+from the factory's file, not from what the task will choose: where a stage has more than one way on,
+every one is followed, and the summary says that the task decides its way. A gate with a condition
+is drawn as one that stops the task, though it may stay closed. The design's "Recommended" mark and
+its note of a gate that always stops are not drawn: a factory's file can say neither.
+
+Who may choose is the command's rule. A person chooses, and the target goes with the answer (`to`
+of `POST /api/act/answer`); the server refuses what the command refuses, in the same words. A
+delegate is shown what its answer does with every other card off, the reason ("Only a person says
+how far a task runs") and an example of the command for a person's terminal; its answer carries no
+target. A session that may not answer chooses for the command under the form, which then names the
+target (`ofs answer <gate> <answer> --to <target>`). A gate whose ways the server cannot give (one
+opened by an older version, or a task whose copy of the factory is gone) has the title with the
+reason and no cards.
+
+Where the task stops, the runtime opens its gate `run-to`, which is an ordinary gate on the page:
+its question says how far the task ran and because of which answer, and its form has the same
+choice. The page does not yet say on the row of an answered gate which target went with it, and a
+gate that the approval answered on the way is drawn as any answered gate.
 
 From the click until the page has read the task again, **Answer** shows the mark of something
 under way and takes no second click. The page never shows the gate as answered on a guess: it reads
@@ -131,25 +166,32 @@ function its command calls:
 
 | Button | Where | What it does |
 | --- | --- | --- |
-| **Retry from** a stage | The notice of a failed task | `ofs retry <task>`, at once |
+| **Retry from** a stage | The notice of a failed task | `ofs retry <task>`, at once for a person. A delegate is asked once, and may write a note (`--note`) |
 | **Mark resolved** | The notice of a failed task | Opens a form under the notice: a note (required) and a commit (optional, 4 to 40 hexadecimal digits). Its button is off until the note is written; it asks once, then does `ofs resolve <task> --commit <sha> --note '<note>'` |
 | **Yes, it's finished** | The question of a task that looks finished | `ofs resolve <task> --confirm <sha>`, at once, with the whole id of the commit on the page |
 | **No, it isn't** | The same question | `ofs resolve <task> --refuse <sha>`, at once, with the same id |
 | **Continue on the new definition** | The card of a held task | `ofs accept <task>`, at once |
-| **Cancel task** | The head of a task that has not ended, at the end of the line of its state (a quiet button; no board draws it) | Asks once, then `ofs cancel <task>`: a runner that works on the task stops it. A refusal is a toast |
-| **Cancel task** | The card of a held task | Asks once, then `ofs cancel <task>`. Where the factory declares `x-ofs.finally` steps and no runner holds the task, the server runs them before it answers, as the command does |
+| **Cancel task** | The head of a task that has not ended, at the end of the line of its state (a quiet button; no board draws it) | Asks once, with a field for the reason (`--reason`), then `ofs cancel <task>`: a runner that works on the task stops it. A person may leave the reason out; for a delegate the button of the question is off until one is written. A refusal is a toast |
+| **Cancel task** | The card of a held task | The same question, then `ofs cancel <task>`. Where the factory declares `x-ofs.finally` steps and no runner holds the task, the server runs them before it answers, as the command does |
 
-Whether the session may give them is asked of the server (`GET /api/session/task/<task id>`). A
-person may give all of them. A delegate may continue a held task where the machine config lets it
-accept for the factory, and nothing else. A session that may not give a command has the button as
-before: it opens the command to copy, with the server's reason over it, and the form that marks a
+Whether the session may give them is asked of the server for each (`GET /api/session/task/<task
+id>`). A person may give all of them. **A delegate's control room** may do what the same delegate
+may with `--as` in a terminal: continue a held task where `delegates.<name>.accept` in the machine
+config names the factory, and retry, cancel, resolve and write [a message](#a-message-to-a-worker)
+where a rule of `delegates.<name>.commands` gives it that command there
+([`cli.md`](../cli.md#a-delegate-that-is-given-a-command-ofs-retry--cancel--resolve--say-task---as-delegate)).
+The two answers to a task that looks finished go with `resolve`. The log names the delegate. A
+session that may not give a command has the button in its place: it opens the command to copy, with
+the server's reason over it, which for a delegate names the rule that is missing, and the form that marks a
 task resolved writes its command and is marked "Read only". Until the server has answered, each
 of these buttons is off and says nothing; where it does not answer, each opens its command, as for
 a session that may not. While a command is sent its button turns and no other
 is taken. After it, the page reads the task again and shows what that read
 says; where the task goes on and no runner is alive, a toast says so with `ofs start`. A refusal
 stands under the buttons with the command (a message is refused [in its box](#a-message-to-a-worker)), except one that says the task is not as the page showed
-it (404 or 409), which is a toast over the task as it now is.
+it (404 or 409), which is a toast over the task as it now is. What was written in the question of
+**Cancel task** or **Retry from** is still there when it is opened again after **Not now**, or after
+a command that was refused or could not be sent. The page of another task starts without it.
 
 What the design has and the control room cannot do yet is drawn where it belongs, switched off, with
 the tooltip "Not built yet":
@@ -559,13 +601,14 @@ No message interrupts a turn, and the line at the foot of the box says when one 
 with its next prompt, after a turn under way; if the task gives it one, where the task waits at a
 gate or is held; or when a runner is back. The box is off, with the reason, for a task that has
 ended and one whose stages have had no agent, in the sentence of `ofs say`. On a server that only
-reads, and for a delegate, it is off and **Send from a terminal** opens the command with the
+reads, and for a delegate no rule gives `say`, it is off and **Send from a terminal** opens the command with the
 server's reason. A server without the read is one that takes no message.
 
 ## Parts the runtime cannot fill yet
 
-Checkpoints, the rest of a thread with a worker (taking a message back, an interrupt, a blocked
-worker, reopening)
+The card of a task stopped at a checkpoint and a blueprint's checkpoints (the choice of how far an
+answer sends its task is built, above), the rest of a thread with a worker (taking a message back,
+an interrupt, a blocked worker, reopening)
 and a policy's assessment of a gate are drawn in the workbench only, from made-up answers of the
 reads they will have. Each read's shape stands beside where its handler will be, marked as not
 served (`src/ui/server/api/checkpoint-types.ts`, `thread-types.ts`, `autonomy-types.ts`); the page's

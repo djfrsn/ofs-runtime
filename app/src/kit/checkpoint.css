@@ -62,6 +62,35 @@
   cursor: default;
 }
 
+/* A target the answer cannot name: its words take the ink of what is off. */
+.ofs-run-target[aria-disabled="true"]
+:is(.ofs-run-target-label, .ofs-run-target-sub) {
+  color: var(--ofs-ink-disabled);
+}
+
+/* Why nobody at this page may choose, and the command that says it from a terminal. */
+.ofs-run-locked {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ofs-space-2);
+}
+
+.ofs-run-locked-why {
+  display: flex;
+  align-items: flex-start;
+  margin: 0;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  gap: var(--ofs-space-2);
+}
+
+.ofs-run-locked-why > .kit-icon {
+  width: var(--ofs-size-run-note-icon);
+  height: var(--ofs-size-run-note-icon);
+  flex: none;
+  margin-block-start: var(--ofs-size-run-step-row);
+}
+
 .ofs-run-target[aria-checked="true"] {
   border-color: var(--ofs-ink-900);
 }
@@ -646,4 +675,17 @@
   font: var(--ofs-text-mono-note);
   line-height: var(--ofs-text-mono-code-line);
   white-space: pre;
+}
+
+/* On a phone the name of a step is never cut: what does not fit beside it goes under it. */
+@container style(--ofs-phone: 1) {
+  .ofs-run-step {
+    flex-wrap: wrap;
+  }
+
+  .ofs-run-step-name {
+    overflow: visible;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
 }

@@ -43,6 +43,13 @@
   font: var(--ofs-text-micro);
 }
 
+.ofs-amount-under {
+  display: block;
+  color: var(--ofs-ink-300);
+  font: var(--ofs-text-micro);
+  white-space: normal;
+}
+
 .ofs-amount-track {
   display: block;
   overflow: hidden;

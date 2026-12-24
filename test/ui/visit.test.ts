@@ -1,5 +1,9 @@
 /** One visit of a task in depth, and its events, over the fixture home (`src/ui/server/api/visit.ts`). */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { newEvent } from "../../src/exec/events.js";
+import { rootRunId } from "../../src/exec/ids.js";
+import { Store } from "../../src/exec/store.js";
+import { FIXTURE_NOW } from "../../src/ui/fixture/make-fixture-home.js";
 import type { EventsPageResponse } from "../../src/ui/server/api-types.js";
 import type { TaskCourseResponse } from "../../src/ui/server/api/course-types.js";
 import type {
@@ -171,6 +175,42 @@ describe("GET /api/task/<id>/visit/<n>/events and /visit/of/<event>", () => {
         note: "An event type from a later runtime version.",
       },
     });
+  });
+});
+
+describe("a visit whose turn's model was corrected", () => {
+  it("names the corrected model, though the correction stands after the visit's range", async () => {
+    const first = await visit(1);
+    const second = await visit(2);
+    const last = itemAt(first.turns, first.turns.length - 1).event ?? "";
+    expect(first.model).toBeDefined();
+    const entry = ui.home.registered().find((e) => e.name === "docs-site");
+    if (entry === undefined) throw new Error("the fixture has no docs-site");
+    const store = Store.open(
+      { name: "docs-site", root: entry.path },
+      { env: fixture.env, now: () => FIXTURE_NOW },
+    );
+    try {
+      const turn = store.events(task).find(({ id }) => id === last);
+      if (turn === undefined) throw new Error("the visit's turn is stored");
+      store.append(
+        task,
+        [
+          newEvent("turn.corrected", {
+            turn: turn.id,
+            seq: turn.seq,
+            model: "model-a-1",
+            source: "the agent's record",
+            actor: { kind: "person", name: "alex", via: "cli" },
+          }),
+        ],
+        { runId: rootRunId(task) },
+      );
+    } finally {
+      store.close();
+    }
+    expect(await visit(1)).toEqual({ ...first, model: "model-a-1" });
+    expect((await visit(2)).model).toBe(second.model);
   });
 });
 

@@ -5,7 +5,6 @@
  */
 import { useState } from "react";
 import { Button } from "../../kit/button.tsx";
-import { RunUntilLater } from "../../kit/checkpoint.tsx";
 import { Command } from "../../kit/command.tsx";
 import { TextArea } from "../../kit/field.tsx";
 import {
@@ -27,6 +26,7 @@ import { RecordIcon } from "../../kit/record-icon.tsx";
 import { type GateAnswer, useGateAnswer } from "./answer.ts";
 import { answerCommand } from "./commands.ts";
 import type { OpenGateData, TaskData } from "./reads.ts";
+import { GateRunUntil, toOf, useTarget, withTarget } from "./run-until.tsx";
 
 /** Over the button of a form this session may not send; the reason itself stands under the form. */
 const CANNOT_ANSWER = "This control room cannot answer this gate";
@@ -117,10 +117,13 @@ export function AnswerForm(props: {
     `ofs answer ${gate.id}`;
   const cannot = rights?.may === false;
   const criteria = criteriaWith(acting, chosen);
+  const delegate = acting.delegate !== undefined;
+  const until = useTarget(gate, task, chosen, delegate);
   const send = () =>
     acting.send({
       ...(answers.length > 0 && { choice: chosen }),
       ...(note.trim() !== "" && { text: note }),
+      ...toOf(until.target),
       // Changes made under one answer do not go with another that may carry none.
       ...(criteria !== undefined && editsOf(draft)),
     });
@@ -140,7 +143,14 @@ export function AnswerForm(props: {
         value={chosen}
         onChange={setPicked}
       />
-      <RunUntilLater />
+      <GateRunUntil
+        data={until.ways}
+        choice={chosen}
+        chosen={until.picked}
+        command={command}
+        delegate={delegate}
+        onChoose={until.pick}
+      />
       <TextArea
         label={`Note to ${worker}`}
         rows={2}
@@ -180,7 +190,10 @@ export function AnswerForm(props: {
       )}
       {cannot && (
         <>
-          <Command look="quiet" command={answerCommand(command, note)} />
+          <Command
+            look="quiet"
+            command={answerCommand(withTarget(command, until.target), note)}
+          />
           <LockedNote text={rights.reason} />
         </>
       )}

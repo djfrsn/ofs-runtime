@@ -117,7 +117,7 @@ export function runToGate(
 }
 
 /** The answer the gate names for an approval on the way (`x-ofs.preApprovable`), if it does. */
-function preApprovable(stage: Stage, gate: Gate): string | undefined {
+export function preApprovable(stage: Stage, gate: Gate): string | undefined {
   const where = `stage ${stage.name} gate ${gate.name}`;
   const value = xofs(gate.ext, where)["preApprovable"];
   if (value === undefined || value === null) return undefined;
