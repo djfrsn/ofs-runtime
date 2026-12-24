@@ -576,9 +576,14 @@
   vertical-align: top;
 }
 
+/* A gate's name stays on one line, as a checkpoint's does above it: cut, whole in its title. */
 .ofs-checkpoint-rules code {
+  display: block;
+  overflow: hidden;
   color: var(--ofs-ink-900);
   font: var(--ofs-text-mono-note);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ofs-checkpoint-rule {

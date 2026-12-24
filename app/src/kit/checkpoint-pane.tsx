@@ -70,7 +70,7 @@ export const CheckpointsPane = (props: {
             return (
               <tr key={gate}>
                 <td>
-                  <code>{gate}</code>
+                  <code title={gate}>{gate}</code>
                 </td>
                 <td>
                   <span className="ofs-checkpoint-rule" data-rule={rule}>
