@@ -82,9 +82,10 @@ back to** the stage before (both switched off), **Mark resolved**, and **Retry f
 cancelled task has **Retry from** alone, as its board has, switched off: `ofs retry` takes a failed
 task only. The pill of a failed task has a round
 dot, as the board has, and not the kit's square; so has the pill of one that runs or starts, in blue. A task whose work is
-done has one notice instead. **Finished by hand**: who landed it and when, where the work is, the first
-line of the note, that it counts as finished with help, and that its own end stays in its log and its
-numbers; a completed task has it too when a merge by hand is recorded. **Resolved by the factory**:
+done has one notice instead. **Finished by hand**: who landed it and when, the repository, the commit
+and the pull request, each a link where its address is known, that it counts as finished with help,
+and the first clause of the reason of its own end; what the person wrote stands in the timeline. A
+completed task has it too when a merge by hand is recorded. **Resolved by the factory**:
 where the runner found the work, and by which of its two signals. **Resolved by** a person: somebody
 said that a commit which looked like the task's work is it.
 

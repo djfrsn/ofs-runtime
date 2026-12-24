@@ -43,11 +43,13 @@ import { tasksThatLookFinished } from "./near-matches.js";
 export function startOf({
   createdAt,
   trigger,
+  startedBy,
 }: TaskFacts): TaskStartView | undefined {
   if (createdAt === undefined) return undefined;
-  return trigger === undefined
+  if (trigger !== undefined) return { kind: "trigger", ...trigger };
+  return startedBy === undefined
     ? { kind: "manual" }
-    : { kind: "trigger", ...trigger };
+    : { kind: "manual", by: startedBy };
 }
 
 export function gateView(
