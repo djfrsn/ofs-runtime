@@ -27,6 +27,7 @@ const STATES = [
   "task/failed",
   "task/long-names",
   "task/visit-long-names",
+  "task/visit-running",
   "new-task/long-names",
   "inbox/waiting",
   "inbox/answered",
@@ -55,7 +56,9 @@ const STATES = [
  * read; the page area is no such box. What is only spoken is not on the screen, and the words of a
  * drawing are placed by it. A text of more than 60 characters may end in an ellipsis: the names of
  * the made-up states have over a hundred. A line may pass its box by the space it wraps at. A word
- * counts as broken to letters when its lines hold two of them or less.
+ * counts as broken to letters when its lines hold two of them or less. In an activity, a row that
+ * is kept to one line may be cut where a press shows all of it, and the buttons of a row, which
+ * are placed over it from its end, are held against the row.
  */
 const FAULTS = `(() => {
   const main = document.querySelector("main");
@@ -76,6 +79,11 @@ const FAULTS = `(() => {
     if (drawn.width === 0) continue;
     let scrolls = false;
     for (let box = holder; box !== null && box !== main; box = box.parentElement) {
+      if (box.matches(".ofs-activity-words[data-line='one']") && box.closest("button.ofs-activity-face")) {
+        scrolls = true;
+        break;
+      }
+      if (box.matches(".ofs-activity-actions")) box = box.closest(".ofs-activity-row") ?? box;
       const { display, overflowX, textOverflow } = getComputedStyle(box);
       if (display === "inline" || display === "contents") continue;
       if (/auto|scroll/.test(overflowX) && box.scrollWidth > box.clientWidth) {

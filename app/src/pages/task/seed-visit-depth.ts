@@ -3,7 +3,7 @@ import type {
   TaskVisitResponse,
   VisitEventKind,
 } from "../../../../src/ui/server/api/visit-types.ts";
-import { EVENTS, type Listed, listed } from "./seed-visit-events.ts";
+import { asked, EVENTS, type Listed, listed } from "./seed-visit-events.ts";
 import { at, MINUTE } from "./seed-visit-time.ts";
 
 export const count = (events: readonly Listed[]) => {
@@ -78,7 +78,7 @@ export const DEPTH: TaskVisitResponse = {
       ],
     },
   ],
-  allowed: 23,
+  allowed: 12,
   denied: 1,
   permissions: [
     {
@@ -123,7 +123,7 @@ export const DEPTH: TaskVisitResponse = {
       attempt: 1,
       startedAt: at(4),
       endedAt: at(3 * MINUTE + 31),
-      toolCalls: 27,
+      toolCalls: 7,
       inputTokens: 241_000,
       outputTokens: 21_000,
       usd: 0.35,
@@ -185,13 +185,16 @@ export const REVIEW_EVENTS = listed("review", 24 * MINUTE + 20, [
     },
   ],
   ["turn.started", 2, { kind: "stage", attempt: 1 }],
+  asked(40, "read"),
+  asked(95, "read"),
+  asked(170, "execute", "git diff --stat"),
   [
     "turn.completed",
     320,
     {
       kind: "stage",
       attempt: 1,
-      toolCalls: 11,
+      toolCalls: 3,
       usage: { inputTokens: 58_000, outputTokens: 3_900, costUsd: 0.12 },
       durationMs: 318_000,
       reply: {
@@ -219,7 +222,7 @@ export const REVIEW_DEPTH: TaskVisitResponse = {
   adapter: "codex",
   model: "gpt-terra",
   checks: [],
-  allowed: 0,
+  allowed: 3,
   denied: 0,
   permissions: [],
   commits: [],
@@ -229,12 +232,13 @@ export const REVIEW_DEPTH: TaskVisitResponse = {
       attempt: 1,
       startedAt: at(24 * MINUTE + 22),
       endedAt: at(29 * MINUTE + 40),
-      toolCalls: 11,
+      toolCalls: 3,
       inputTokens: 58_000,
       outputTokens: 3_900,
       usd: 0.12,
       durationMs: 318_000,
-      event: REVIEW_EVENTS[3]?.id ?? "",
+      event:
+        REVIEW_EVENTS.find(({ type }) => type === "turn.completed")?.id ?? "",
     },
   ],
   counts: count(REVIEW_EVENTS),

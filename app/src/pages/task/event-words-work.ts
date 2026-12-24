@@ -1,6 +1,7 @@
 /** The words of the events of the work itself: sessions and turns, checks and commands, delivery, scores, review and proof. */
 import { moneyText } from "../../kit/format.ts";
 import {
+  callText,
   type EventRow,
   type Payload,
   type Say,
@@ -215,16 +216,19 @@ export const SAYS_WORK = {
   "findings.recorded": findingsRecorded,
   "permission.decided": (p) => {
     const denied = str(p["decision"]) === "denied";
-    const what = [str(p["tool"]) ?? str(p["toolKind"]), str(p["command"])]
-      .filter(Boolean)
-      .join(": ");
-    return plain(
-      "lock",
-      denied ? { strong: "Denied" } : "Allowed",
-      " ",
-      { code: what === "" ? "a request" : what },
-      ...quiet(denied ? str(p["reason"]) : undefined),
-    );
+    const tool = str(p["tool"]) ?? str(p["toolKind"]);
+    const what = {
+      code: callText(tool, str(p["command"])) ?? "a request",
+    };
+    return denied
+      ? failed(
+          "lock",
+          { fail: "Denied" },
+          " ",
+          what,
+          ...quiet(str(p["reason"])),
+        )
+      : plain("code", "Asked for ", what);
   },
   "output.accepted": (p) =>
     plain(

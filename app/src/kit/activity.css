@@ -25,6 +25,28 @@
   line-height: var(--ofs-line-single);
 }
 
+/* An agent is at work: the green of what is well, and the mark that beats. */
+.ofs-activity-live {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--ofs-pad-activity-live);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-status-ok-bg);
+  color: var(--ofs-status-ok-ink);
+  font: var(--ofs-text-note);
+  font-size: var(--ofs-size-activity-live);
+  font-weight: var(--ofs-text-label-weight);
+  gap: var(--ofs-size-count-gap);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-activity-live > .kit-live {
+  width: var(--ofs-size-dot-small);
+  height: var(--ofs-size-dot-small);
+  border-radius: var(--ofs-radius-pill);
+  background: currentcolor;
+}
+
 .ofs-activity-count {
   color: var(--ofs-ink-quiet);
   font: var(--ofs-text-note);
@@ -100,7 +122,7 @@
   .ofs-activity-chip,
   .ofs-activity-button,
   .ofs-activity-show,
-  .ofs-activity-more,
+  .ofs-activity-face,
   .ofs-activity-text > pre
 ):focus-visible {
   outline: var(--ofs-focus-ring);
@@ -139,20 +161,43 @@
 .ofs-activity-line {
   display: flex;
   min-width: 0;
-  align-items: center;
+  align-items: flex-start;
   color: var(--ofs-ink-800);
   font: var(--ofs-text-secondary);
   gap: var(--ofs-size-disclosure-gap);
-  line-height: var(--ofs-line-single);
 }
 
-.ofs-activity-line > time {
+.ofs-activity-face {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  align-items: flex-start;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-xs);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  gap: inherit;
+  text-align: start;
+}
+
+/* A face that is pressed is as high as a hand must hit: as far over its line as under it, so the
+   line keeps its height and its words their place. */
+button.ofs-activity-face {
+  margin-block: var(--ofs-size-activity-actions-lift);
+  padding-block: calc(-1 * var(--ofs-size-activity-actions-lift));
+  cursor: pointer;
+}
+
+.ofs-activity-face > time {
   width: var(--ofs-size-activity-time);
   flex: none;
   color: var(--ofs-ink-quiet);
   font: var(--ofs-text-mono-note);
   font-size: var(--ofs-text-nav-note-size);
-  line-height: var(--ofs-line-single);
+  line-height: var(--ofs-size-activity-tile);
 }
 
 .ofs-activity-tile {
@@ -214,7 +259,32 @@
 .ofs-activity-words {
   min-width: 0;
   flex: 1 1 auto;
+  line-height: var(--ofs-size-activity-tile);
   overflow-wrap: anywhere;
+}
+
+.ofs-activity-words[data-line="one"] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-activity-words[data-line="open"] {
+  line-height: var(--ofs-size-activity-open-line);
+}
+
+/* A command of several lines is read as it was written. */
+.ofs-activity-words[data-line="open"] > code {
+  white-space: pre-wrap;
+}
+
+.ofs-activity-end {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  line-height: var(--ofs-size-activity-tile);
 }
 
 .ofs-activity-words > b {
@@ -225,7 +295,8 @@
   color: var(--ofs-ink-900);
   font: var(--ofs-text-mono-note);
   font-size: var(--ofs-text-note-size);
-  line-height: var(--ofs-line-single);
+  font-weight: var(--ofs-text-label-weight);
+  line-height: inherit;
 }
 
 /* Said in passing: no quotation marks, the ink of a note. */
@@ -255,17 +326,17 @@
 }
 
 /*
- * Over the end of the row, so that showing them moves no word of it. They are in the focus order
- * always, and seen while the pointer or the focus is on the row.
+ * Over the end of the words, before what the line ends with, so that showing them moves nothing.
+ * They are in the focus order always, and seen while the pointer or the focus is on the row.
  */
 .ofs-activity-actions {
   position: absolute;
   display: inline-flex;
-  padding: 0 0 0 var(--ofs-space-2);
+  padding: 0 var(--ofs-space-2);
   background: var(--ofs-surface-row);
   gap: var(--ofs-space-1);
-  inset-block-start: var(--ofs-size-count-gap);
-  inset-inline-end: var(--ofs-size-disclosure-gap);
+  inset-block-start: var(--ofs-size-activity-actions-lift);
+  inset-inline-end: 100%;
   opacity: 0;
 }
 
@@ -370,35 +441,29 @@
   font: var(--ofs-text-note);
 }
 
-.ofs-activity-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  margin: var(--ofs-size-activity-chips-rise) 0 0;
-  padding: var(--ofs-size-activity-chips-rise) 0 0;
-  border-top: var(--ofs-border-width) solid var(--ofs-line-quiet);
-  color: var(--ofs-ink-quiet);
-  font: var(--ofs-text-note);
-  gap: var(--ofs-space-2);
-  line-height: var(--ofs-line-single);
-}
+/*
+ * On a phone a long end (a turn's calls and time) goes under its words and leaves them the line; a
+ * short one (how long a call took) stays beside them.
+ */
+@container style(--ofs-phone: 1) {
+  .ofs-activity-line {
+    flex-wrap: wrap;
+  }
 
-.ofs-activity-more {
-  margin: 0;
-  /* What a hand must hit is at least the hit size; the line it stands in keeps its height. */
-  min-height: var(--ofs-size-hit);
-  margin-block: var(--ofs-size-activity-hit-lift);
-  padding: 0;
-  border: 0;
-  border-radius: var(--ofs-radius-xs);
-  background: transparent;
-  color: var(--ofs-accent);
-  cursor: pointer;
-  font: inherit;
-  font-weight: var(--ofs-text-label-weight);
-  line-height: var(--ofs-line-single);
-}
+  .ofs-activity-face {
+    flex-basis: var(--ofs-size-activity-face-least);
+  }
 
-.ofs-activity-more:is(:hover, [data-force="hover"] *) {
-  text-decoration: underline;
+  .ofs-activity-end {
+    position: static;
+    margin-inline-start: auto;
+  }
+
+  /* There is no room before the end for a row's buttons: they stand over the row, from its end,
+     on as many lines as they need, and none of them past the side of the window. */
+  .ofs-activity-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    inset-inline-end: 0;
+  }
 }

@@ -65,16 +65,20 @@ export const DELIVER_OUTPUT_SCHEMA: JsonObject = {
  * Which documents of the task a delivery publishes as pull request artifacts
  * (`x-ofs.deliver.artifacts`, docs/delivery.md). Three switches rather than one, because the three
  * kinds say different things to a reader and a factory that wants the spec on the pull request
- * does not always want the whole evidence sheet beside it (345). Each one is off by default;
- * a stage that turns none on publishes nothing and makes no extra call.
+ * does not always want the whole evidence sheet beside it (345). The documents can also be chosen
+ * by name (D-named-documents-1). Each kind is off by default; a stage that turns none on publishes
+ * nothing and makes no extra call.
  */
 export interface ArtifactsSpec {
   /** The evidence sheet of the task, when the factory makes one (docs/proof.md). */
   evidence: boolean;
   /** The reviews of the task as one self-contained HTML document. */
   review: boolean;
-  /** Every document attached to the task: HTML as HTML, Markdown as Markdown. */
-  documents: boolean;
+  /**
+   * The documents attached to the task, HTML as HTML and Markdown as Markdown: `true` is every
+   * one, a list is those with one of its names, compared whole.
+   */
+  documents: boolean | readonly string[];
 }
 
 export interface DeliverSpec {
@@ -125,12 +129,17 @@ export interface DeliverSpec {
   taskTag?: string;
 }
 
+/** Names of documents, each once, as `schemas/x-ofs.schema.json` has it. */
+const DocumentNames = z
+  .array(z.string())
+  .refine((names) => new Set(names).size === names.length);
+
 const ArtifactsValue = z.union([
   z.boolean(),
   z.strictObject({
     evidence: z.boolean().optional(),
     review: z.boolean().optional(),
-    documents: z.boolean().optional(),
+    documents: z.union([z.boolean(), DocumentNames]).optional(),
   }),
 ]);
 
@@ -148,17 +157,20 @@ const DeliverValue = z.strictObject({
 
 /**
  * The kinds of `x-ofs.deliver.artifacts`: `true` is every kind, a mapping is the kinds it sets to
- * true, and anything that turns nothing on is the same as off.
+ * true (for the documents also a list of names), and anything that turns nothing on, an empty list
+ * included, is the same as off.
  */
 function artifactSettings(
   value: z.output<typeof ArtifactsValue> | undefined,
 ): ArtifactsSpec | undefined {
   if (value === undefined || value === false) return undefined;
   if (value === true) return { evidence: true, review: true, documents: true };
+  const documents = value.documents ?? false;
   const spec: ArtifactsSpec = {
     evidence: value.evidence ?? false,
     review: value.review ?? false,
-    documents: value.documents ?? false,
+    documents:
+      Array.isArray(documents) && documents.length === 0 ? false : documents,
   };
   return spec.evidence || spec.review || spec.documents ? spec : undefined;
 }
@@ -174,7 +186,7 @@ export function deliverSettings(
   const parsed = DeliverValue.safeParse(value);
   if (!parsed.success) {
     throw new Error(
-      `${where}: x-ofs.deliver must be true or a mapping with an optional rework (a stage name), sync (true or false), reuse (true or false), base (the target branch), draft (true or false), review (true or false), ready (true or false), as (the name of an identity: letters, digits, - and _) and artifacts (true, or a mapping of evidence, review and documents)`,
+      `${where}: x-ofs.deliver must be true or a mapping with an optional rework (a stage name), sync (true or false), reuse (true or false), base (the target branch), draft (true or false), review (true or false), ready (true or false), as (the name of an identity: letters, digits, - and _) and artifacts (true, or a mapping of evidence, review and documents, where documents may also be a list of document names, each once)`,
     );
   }
   const spec: DeliverSpec = {
