@@ -2517,8 +2517,10 @@ field (`ofs show`, `ofs tasks`):
 ## Recording what was done from outside
 
 What a person or an agent does to a task from outside the factory belongs in the task's record.
-The runtime does not notice such an act by itself: whoever did it records it with one of two
-commands. Each appends one event, `task.intervened`
+The runtime notices some pushes and merges by itself
+([`delivery.md`](delivery.md#what-the-runtime-notices)); anything else is recorded by whoever did
+it, with one of two commands. A push or a merge it noticed as well counts once in the numbers, so
+telling it is never wrong. Each command appends one event, `task.intervened`
 ([`events.md`](events.md#what-was-done-to-a-task-from-outside)), and changes nothing about the task.
 
 ### `ofs take <task> --branch <name> [--commit <sha>] [--text "<why>"] [--as <delegate>] [--json]`

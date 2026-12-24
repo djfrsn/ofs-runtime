@@ -4,6 +4,7 @@ import type {
   CourseVisitView,
   TaskCourseResponse,
 } from "../../../../src/ui/server/api/course-types.ts";
+import type { TaskPullRequestsResponse } from "../../../../src/ui/server/api/pull-requests-types.ts";
 import type { AnsweredGateView } from "../../../../src/ui/server/api-types.ts";
 import { madeUpCost, madeUpGate, minutesAgo } from "../../data/made-up.ts";
 import { LONG } from "../../kit/samples.ts";
@@ -14,7 +15,10 @@ import type { TaskDetailView } from "./seed-types.ts";
 
 const SHOP = task("t-x", {}).factory;
 export const REPO = "example-org/storefront";
-const PULL = "https://github.com/example-org/storefront/pull/132";
+export const PULL = "https://github.com/example-org/storefront/pull/132";
+
+/** The commit the task pushed last. */
+export const PUSHED = "7c2e9a1f00aa12";
 
 const PULLED = {
   url: PULL,
@@ -162,7 +166,7 @@ export const delivered = (
         outcome: "merged",
         base: "main",
         target: "b0b4634d1e2f30",
-        merged: "7c2e9a1f00aa12",
+        merged: PUSHED,
         conflicts: [],
         conflictCount: 0,
         overlapCount: 1,
@@ -172,7 +176,7 @@ export const delivered = (
     pushed: {
       at: minutesAgo(from),
       branch: `ofs/${id}`,
-      commit: "7c2e9a1f00aa12",
+      commit: PUSHED,
     },
     pullRequest: {
       at: minutesAgo(from),
@@ -214,6 +218,8 @@ export const state = (
   name: string,
   view: TaskDetailView,
   visits: Parameters<typeof course>[0],
+  /** What the forge says of its pull request; a server without that read says it has none. */
+  pulls?: TaskPullRequestsResponse,
 ): PageState => {
   const { at, answers } = made(view, MAP);
   return {
@@ -223,6 +229,9 @@ export const state = (
       ...answers,
       [taskPath(view.id), answer(view)],
       [`${taskPath(view.id)}/course`, course(visits)],
+      ...(pulls === undefined
+        ? []
+        : [[`${taskPath(view.id)}/pull-requests`, pulls] as const]),
     ]),
   };
 };

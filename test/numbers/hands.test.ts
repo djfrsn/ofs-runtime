@@ -18,7 +18,7 @@ const AT = "2026-03-01T11:00:00Z";
 const PERSON = { by: "human", channel: "cli", interactive: true };
 
 /** The fields of a payload these events carry. */
-type Payload = Record<string, string | boolean | string[]>;
+type Payload = Record<string, string | boolean | string[] | { in: string }>;
 
 const ev = (
   type: string,
@@ -132,6 +132,40 @@ describe("mean work between interrupts", () => {
       ended("t-3", "completed"),
     );
     expect(workBetweenInterrupts.mean.value).toBe(1.5);
+  });
+});
+
+describe("an act the runtime noticed and somebody told as well", () => {
+  const seen = (kind: string) =>
+    ev("task.intervened", {
+      by: "runtime",
+      channel: "runtime",
+      kind,
+      text: "found",
+      noticed: { in: "remote" },
+    });
+
+  it("is one hand, whichever came first, and never none", () => {
+    const one = { hands: 1, minds: 0, notes: 0, clean: false };
+    for (const kind of ["push", "merge"]) {
+      expect(countsOf(seen(kind))).toEqual(one);
+      expect(countsOf(seen(kind), intervened(kind))).toEqual(one);
+      expect(countsOf(intervened(kind), seen(kind))).toEqual(one);
+    }
+    // Commits made in the worktree are noticed as a push, and may be told as an edit of it.
+    expect(countsOf(intervened("worktree"), seen("push"))).toEqual(one);
+    // By kind it is there once too, so that the kinds add up to the hands.
+    const both = [seen("push"), intervened("push")];
+    expect(ended("t-1", "completed", both).handKinds).toEqual({ push: 1 });
+  });
+
+  it("leaves every act the other side does not hold counted", () => {
+    const [push, told] = [seen("push"), intervened("push")];
+    expect(countsOf(push, push, told).hands).toBe(2);
+    expect(countsOf(told, push, told).hands).toBe(2);
+    expect(countsOf(push, intervened("merge")).hands).toBe(2);
+    expect(countsOf(push, intervened("rerun")).hands).toBe(2);
+    expect(countsOf(told, intervened("worktree")).hands).toBe(2);
   });
 });
 

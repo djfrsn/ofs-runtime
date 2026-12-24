@@ -185,7 +185,7 @@ export function numbersByDay(
 /** The definitions of these numbers, as docs/ui.md holds them. */
 export const HAND_DEFINITIONS = {
   hands:
-    "Acts that only exist when something went wrong, on the tasks in the range: an answer to a gate the runtime opened at a limit (gate.opened with mode limit, such as visit-limit), a task.retried, a task.resolved by anyone but the runtime, and a task.intervened of the kinds take, push, merge, rerun, config and worktree. The mean is that count divided by the tasks in the range.",
+    "Acts that only exist when something went wrong, on the tasks in the range: an answer to a gate the runtime opened at a limit (gate.opened with mode limit, such as visit-limit), a task.retried, a task.resolved by anyone but the runtime, and a task.intervened of the kinds take, push, merge, rerun, config and worktree. A push, a merge or an edit of the worktree that was told counts once with the push or merge the runtime noticed. The mean is that count divided by the tasks in the range.",
   handKinds:
     "The times it needed a person in the range by what each was, most first: limit (an answer at a limit), retried (task.retried), resolved (task.resolved), and the kinds of task.intervened (take, push, merge, rerun, config, worktree). They add up to that number. A kind there was none of is left out.",
   changesOfMind:

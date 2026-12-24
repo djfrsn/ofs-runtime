@@ -50,6 +50,7 @@
 .ofs-pull-name {
   display: flex;
   min-width: 0;
+  margin: 0;
   align-items: center;
   color: var(--ofs-ink-900);
   font: var(--ofs-text-body);
@@ -70,8 +71,7 @@
 }
 
 .ofs-pull-name > .ofs-pull-untitled {
-  border-radius: var(--ofs-radius-sm);
-  color: var(--ofs-ink-disabled);
+  color: var(--ofs-ink-quiet);
 }
 
 .ofs-pull-head p.ofs-pull-where {
@@ -115,6 +115,15 @@
 .ofs-pull-state[data-tone="plain"] {
   background: var(--ofs-surface-muted);
   color: var(--ofs-ink-500);
+}
+
+.ofs-pull-state[data-tone="merge"] {
+  background: var(--ofs-surface-muted);
+  color: var(--ofs-status-merge);
+}
+
+.ofs-pull-state[data-tone="merge"] > span {
+  background: var(--ofs-status-merge);
 }
 
 .ofs-pull-state[data-tone="plain"] > span {
@@ -180,81 +189,4 @@
 
 .ofs-pull-stack b {
   font-weight: var(--ofs-text-card-title-weight);
-}
-
-.ofs-pull-off {
-  display: flex;
-  align-items: center;
-
-  /* What a hand must hit is at least the hit size; what stands around it keeps its place. */
-  min-height: var(--ofs-size-hit);
-  margin: var(--ofs-pad-pull-off);
-  padding: 0;
-  border: 0;
-  border-radius: var(--ofs-radius-sm);
-  background: transparent;
-  color: var(--ofs-ink-disabled);
-  cursor: default;
-  font: var(--ofs-text-note);
-  font-weight: var(--ofs-text-label-weight);
-  gap: var(--ofs-space-1);
-  line-height: var(--ofs-line-single);
-}
-
-.ofs-pull-off > .kit-icon {
-  width: var(--ofs-size-pull-stack-icon);
-  height: var(--ofs-size-pull-stack-icon);
-}
-
-.ofs-pull-checks {
-  margin-block-start: var(--ofs-size-pull-checks-gap);
-}
-
-.ofs-pull-checks > p {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  margin-block-end: var(--ofs-size-nudge);
-  color: var(--ofs-ink-quiet);
-  font: var(--ofs-text-micro);
-  gap: var(--ofs-space-2);
-  line-height: var(--ofs-line-single);
-}
-
-.ofs-pull-checks > p > b {
-  color: var(--ofs-ink-900);
-  font: var(--ofs-text-secondary);
-  font-weight: var(--ofs-text-card-title-weight);
-  line-height: var(--ofs-line-single);
-}
-
-.ofs-pull-checks > ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.ofs-pull-check {
-  display: flex;
-  align-items: center;
-  padding: var(--ofs-pad-pull-check);
-  border-block-start: var(--ofs-border-width) solid var(--ofs-line-quiet);
-  color: var(--ofs-ink-quiet);
-  font: var(--ofs-text-secondary);
-  gap: var(--ofs-size-disclosure-gap);
-  line-height: var(--ofs-line-single);
-}
-
-.ofs-pull-check-mark {
-  box-sizing: border-box;
-  width: var(--ofs-size-pull-check-mark);
-  height: var(--ofs-size-pull-check-mark);
-  flex: none;
-  border: var(--ofs-border-width) dashed var(--ofs-line-wire);
-  border-radius: var(--ofs-radius-pill);
-}
-
-.ofs-pull-check[data-off] > span:last-child {
-  border-radius: var(--ofs-radius-sm);
-  color: var(--ofs-ink-disabled);
 }
