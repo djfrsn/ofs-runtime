@@ -47,6 +47,7 @@ const LandingRun = z.looseObject({
     LAND_CHECK: z.string(),
     LAND_CHECK_TIMEOUT_SECONDS: z.string(),
     LAND_RECHECK_TIMEOUT_SECONDS: z.string().optional(),
+    LAND_MOVED_CHECK_TIMEOUT_SECONDS: z.string().optional(),
   }),
 });
 
@@ -129,6 +130,12 @@ describe("factory/", () => {
     const recheck = Number(env.LAND_RECHECK_TIMEOUT_SECONDS);
     expect(timeoutSeconds).toBeGreaterThanOrEqual(check + 2 * recheck + 300);
     expect(recheck).toBeLessThanOrEqual(check);
+    // And the short check, and all three again, when main moved after a check at its bound.
+    const moved = Number(env.LAND_MOVED_CHECK_TIMEOUT_SECONDS);
+    expect(timeoutSeconds).toBeGreaterThan(
+      check + moved + check + 2 * recheck + 300,
+    );
+    expect(moved).toBeLessThanOrEqual(check);
     expect(ownFactorySettings()).toMatchObject({
       finally: [{ command: "node factory/land/mend.mjs release" }],
     });
