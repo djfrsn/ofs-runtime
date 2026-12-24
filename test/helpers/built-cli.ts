@@ -5,14 +5,16 @@ import {
   mkdirSync,
   mkdtempSync,
   rmSync,
+  readFileSync,
   symlinkSync,
 } from "node:fs";
-import { join } from "node:path";
+import { join, relative, sep } from "node:path";
+import { build } from "esbuild";
 import { buildOnce, BUILD_TIMEOUT } from "./build-once.js";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, beforeAll, inject } from "vitest";
 
-type Variant = "modules" | "bundle";
+type Variant = "modules" | "bundle" | "quick";
 
 const REPO = fileURLToPath(new URL("../..", import.meta.url));
 const CACHE = join(REPO, "node_modules", ".cache");
@@ -33,8 +35,67 @@ function packageFiles(dir: string): void {
 }
 
 function mainOf(root: string, variant: Variant): string {
+  if (variant === "quick") return quickOf(root);
   return join(root, variant, "dist", "cli", "main.js");
 }
+
+/**
+ * The CLI for the tests that start it often: the same sources and the same `runCli` as `main.js`,
+ * in few files, since most of a start is reading some hundred modules. A process looks for a request
+ * to stop, a free slot and new work every 20 ms in place of 500. The path of each module stays the
+ * one it has in `dist`, so what is found beside a module (the schemas, a server's entry) is found.
+ */
+async function buildQuick(root: string): Promise<void> {
+  const modules = join(root, "modules", "dist");
+  const src = join(REPO, "src");
+  await build({
+    stdin: {
+      contents: `import { runCli } from "./program.ts";
+process.exitCode = await runCli(process.argv.slice(2), undefined, {
+  runtime: { pollMs: 20 },
+  serve: { entry: process.argv[1] },
+});`,
+      resolveDir: join(src, "cli"),
+      sourcefile: "quick.ts",
+    },
+    bundle: true,
+    splitting: true,
+    format: "esm",
+    platform: "node",
+    target: "node24",
+    packages: "bundle",
+    outdir: join(root, "quick"),
+    outExtension: { ".js": ".mjs" },
+    // What a package in CommonJS asks Node for.
+    banner: {
+      js: 'import { createRequire as ofsRequire } from "node:module"; const require = ofsRequire(import.meta.url);',
+    },
+    logLevel: "warning",
+    plugins: [
+      {
+        name: "paths-of-dist",
+        setup(plugin) {
+          plugin.onLoad({ filter: /\.ts$/ }, ({ path }) => {
+            if (!path.startsWith(src + sep)) return null;
+            const built = join(
+              modules,
+              relative(src, path).replace(/\.ts$/, ".js"),
+            );
+            return {
+              contents: readFileSync(path, "utf8").replaceAll(
+                "import.meta.url",
+                JSON.stringify(pathToFileURL(built).href),
+              ),
+              loader: "ts",
+            };
+          });
+        },
+      },
+    ],
+  });
+}
+
+const quickOf = (root: string) => join(root, "quick", "stdin.mjs");
 
 async function buildCli(root: string, variant: Variant): Promise<void> {
   const modules = join(root, "modules");
@@ -53,7 +114,9 @@ async function buildCli(root: string, variant: Variant): Promise<void> {
       { cwd: REPO, stdio: "pipe", timeout: BUILD_TIMEOUT },
     );
   });
-  if (variant === "modules") return;
+  if (variant === "quick")
+    await buildOnce(join(root, "quick"), () => buildQuick(root));
+  if (variant !== "bundle") return;
   const bundle = join(root, "bundle");
   const entry = mainOf(root, "bundle");
   await buildOnce(bundle, () => {

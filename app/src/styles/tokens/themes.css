@@ -123,7 +123,6 @@
   --ofs-tile-rose-wash: light-dark(#f9e5ec, #352c3a);
   --ofs-mark-blocked: light-dark(#ca6600, #f29a4f);
   --ofs-mark-error: light-dark(#c22f2f, #f37171);
-  --ofs-mark-running: light-dark(#e8842c, #f29a4f);
   --ofs-kind-factory: light-dark(#7647df, #a685f7);
   --ofs-kind-factory-wash: light-dark(#efe8fe, #2a2e47);
   --ofs-chart-purple: light-dark(#8b5cf6, #a685f7);
@@ -265,7 +264,6 @@
   --ofs-tile-rose-wash: light-dark(#f8dbd1, #243647);
   --ofs-mark-blocked: light-dark(#cb4b16, #f96f42);
   --ofs-mark-error: light-dark(#dc322f, #ff695c);
-  --ofs-mark-running: light-dark(#cb4b16, #cb4b16);
   --ofs-kind-factory: light-dark(#575caf, #999ef1);
   --ofs-kind-factory-wash: light-dark(#e9e3df, #153e54);
   --ofs-chart-purple: light-dark(#6c71c4, #6f74c7);
@@ -407,7 +405,6 @@
   --ofs-tile-rose-wash: light-dark(#f4dcd3, #503e52);
   --ofs-mark-blocked: light-dark(#a34d14, #ffb86c);
   --ofs-mark-error: light-dark(#cb3a2a, #ff5f5e);
-  --ofs-mark-running: light-dark(#a34d14, #ffb86c);
   --ofs-kind-factory: light-dark(#644ac9, #cfa5ff);
   --ofs-kind-factory-wash: light-dark(#e9e2e6, #47445f);
   --ofs-chart-purple: light-dark(#644ac9, #bd93f9);
@@ -549,7 +546,6 @@
   --ofs-tile-rose-wash: light-dark(#e6dbe1, #423a46);
   --ofs-mark-blocked: light-dark(#af664f, #d38a73);
   --ofs-mark-error: light-dark(#b95b64, #dd7f88);
-  --ofs-mark-running: light-dark(#d08770, #d08770);
   --ofs-kind-factory: light-dark(#7e5877, #cca6c5);
   --ofs-kind-factory-wash: light-dark(#e4e1ea, #41414f);
   --ofs-chart-purple: light-dark(#a27c9b, #b48ead);
@@ -691,7 +687,6 @@
   --ofs-tile-rose-wash: light-dark(#eddbe8, #3c3245);
   --ofs-mark-blocked: light-dark(#ce3f00, #fab387);
   --ofs-mark-error: light-dark(#d20f39, #f38ba8);
-  --ofs-mark-running: light-dark(#fe640b, #fab387);
   --ofs-kind-factory: light-dark(#7c28df, #cba6f7);
   --ofs-kind-factory-wash: light-dark(#e1d7f4, #36314a);
   --ofs-chart-purple: light-dark(#8839ef, #cba6f7);
@@ -833,7 +828,6 @@
   --ofs-tile-rose-wash: light-dark(#d7d0da, #3a2e40);
   --ofs-mark-blocked: light-dark(#965027, #ff9e64);
   --ofs-mark-error: light-dark(#8c4351, #f7768e);
-  --ofs-mark-running: light-dark(#965027, #ff9e64);
   --ofs-kind-factory: light-dark(#5a3e8e, #bb9af7);
   --ofs-kind-factory-wash: light-dark(#d2cfe0, #34314a);
   --ofs-chart-purple: light-dark(#5a3e8e, #bb9af7);
@@ -975,7 +969,6 @@
   --ofs-tile-rose-wash: light-dark(#ebd6bf, #4c3634);
   --ofs-mark-blocked: light-dark(#af3a03, #fe8019);
   --ofs-mark-error: light-dark(#9d0006, #ff684f);
-  --ofs-mark-running: light-dark(#af3a03, #fe8019);
   --ofs-kind-factory: light-dark(#8f3f71, #e295aa);
   --ofs-kind-factory-wash: light-dark(#eadcc9, #493c3e);
   --ofs-chart-purple: light-dark(#8f3f71, #d3869b);
@@ -1117,7 +1110,6 @@
   --ofs-tile-rose-wash: light-dark(#f4e1e5, #413642);
   --ofs-mark-blocked: light-dark(#986801, #d19a66);
   --ofs-mark-error: light-dark(#dc5043, #e06c75);
-  --ofs-mark-running: light-dark(#986801, #d19a66);
   --ofs-kind-factory: light-dark(#a626a4, #d587ec);
   --ofs-kind-factory-wash: light-dark(#eedcee, #3e374c);
   --ofs-chart-purple: light-dark(#a626a4, #c678dd);
@@ -1259,7 +1251,6 @@
   --ofs-tile-rose-wash: light-dark(#f7e2ea, #352835);
   --ofs-mark-blocked: light-dark(#bc4c00, #f0883e);
   --ofs-mark-error: light-dark(#cf222e, #ff7b72);
-  --ofs-mark-running: light-dark(#bc4c00, #f0883e);
   --ofs-kind-factory: light-dark(#7c4ad9, #be8fff);
   --ofs-kind-factory-wash: light-dark(#eee7fb, #2d2b42);
   --ofs-chart-purple: light-dark(#8250df, #be8fff);
@@ -1401,7 +1392,6 @@
   --ofs-tile-rose-wash: light-dark(#f5e5e2, #3c283c);
   --ofs-mark-blocked: light-dark(#bf6a66, #ebbcba);
   --ofs-mark-error: light-dark(#b4637a, #eb6f92);
-  --ofs-mark-running: light-dark(#d7827e, #ebbcba);
   --ofs-kind-factory: light-dark(#755f8e, #c4a7e7);
   --ofs-kind-factory-wash: light-dark(#efe8e9, #363048);
   --ofs-chart-purple: light-dark(#907aa9, #c4a7e7);

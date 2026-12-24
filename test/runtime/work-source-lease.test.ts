@@ -10,10 +10,10 @@ import { reply } from "../../src/exec/fake-agent.js";
 import { cli, useTemp } from "./helpers.js";
 import { two as twoIn } from "./work-source-fake.js";
 
-const temp = useTemp();
+const temp = useTemp("file");
 const two = (options: Parameters<typeof twoIn>[1] = {}) => twoIn(temp, options);
 
-describe("a claim is a lease", () => {
+describe.concurrent("a claim is a lease", () => {
   it("runs out when its runtime is gone: the item starts once on the other runtime, which records whom it took it from", async () => {
     const t = await two({ leaseSeconds: 600 });
     t.items("i-1");
@@ -100,7 +100,7 @@ describe("a claim is a lease", () => {
   });
 });
 
-describe("the end of a claimed task", () => {
+describe.concurrent("the end of a claimed task", () => {
   it("releases the claim at once when the task is cancelled: another runtime starts the item", async () => {
     const t = await two({ leaseSeconds: 600 });
     t.items("i-1");
@@ -207,7 +207,7 @@ describe("the end of a claimed task", () => {
   });
 });
 
-describe("the end of a claimed task, later", () => {
+describe.concurrent("the end of a claimed task, later", () => {
   it("tells a failed task a person resolved, and the source marks the item done", async () => {
     const t = await two({
       leaseSeconds: 600,

@@ -322,33 +322,6 @@ export const StageStrip = (props: {
   </p>
 );
 
-/**
- * What a person settled after the record ended, as a card among the rows: who (the first letter of
- * the name, as a mark), what, and the words they left.
- */
-export const SettledLine = (props: {
-  readonly what: string;
-  /** The state it gave the record, as a pill: `PlainPill`. */
-  readonly pill: ReactNode;
-  readonly who: string;
-  readonly by: string;
-  readonly note: string;
-}) => (
-  <li className="ofs-stage-settled">
-    <span className="ofs-stage-avatar" aria-hidden="true">
-      {props.who.slice(0, 1).toUpperCase()}
-    </span>
-    <div>
-      <div className="ofs-stage-settled-head">
-        <b>{props.what}</b>
-        {props.pill}
-        <span>{props.by}</span>
-      </div>
-      <p>{props.note}</p>
-    </div>
-  </li>
-);
-
 interface Ahead {
   readonly name: string;
   readonly look?: StageLook | undefined;

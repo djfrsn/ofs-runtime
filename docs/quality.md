@@ -179,7 +179,8 @@ test reads the checkout's existing `dist/`, which the tests leave untouched.
 
 `npm run startup` (`scripts/startup-time.mjs`) reports wall-clock times for `node -e 0`,
 `ofs --version`, `ofs --help` and `ofs tasks` over several runs, on a scratch home it builds
-itself with three queued tasks. **It fails nothing**, and no check may rest on it.
+itself with three queued tasks. **It fails nothing**, and no check of a pull request may rest on it.
+`guarantees.yaml` holds its medians to a wide limit once a day ([`stress.md`](stress.md)).
 
 Measured with that script on macOS (Node 24.18.1), 9 runs each, the two builds one after the
 other so that both saw the same machine. It was **not a quiet machine**: the load average was
@@ -257,7 +258,7 @@ the pins of another:
 
 | File | Covers |
 | --- | --- |
-| `quality/pins/runtime.json` | `src/` except `src/ui/`, and `scripts/` |
+| `quality/pins/runtime.json` | `src/` except `src/ui/`, `scripts/` and `stress/` |
 | `quality/pins/tests.json` | `test/` except `test/ui/` and `test/browser/` |
 | `quality/pins/ui.json` | `src/ui/`, `test/ui/`, `test/browser/` |
 
@@ -461,6 +462,19 @@ set the speed. So:
   `git maintenance`, which writes in `.git/objects` after the command has returned, so the tests'
   `.gitconfig` (`test/helpers/no-default-home.ts`) turns it off. A helper that gives git another
   global config passes `-c maintenance.auto=false` itself.
+- The same `.gitconfig` has git neither wait for the disk (`core.fsync`) nor write its sample hooks:
+  a repository of a test is gone when the test ends.
+- A file whose tests mostly wait for programs (`git`, `gh`, the CLI) runs them beside each other:
+  `describe.concurrent`, and `useTemp("file")`, which removes the folders when all have ended. Each
+  test then has a home, a repository and an agent of its own, and none touches the process
+  (`process.env`, a stubbed global, a spy on a class, a signal); one that does stays outside.
+- A test that starts the built CLI takes it from `useBuiltCli` (`test/helpers/built-cli.ts`). At
+  least one test of each behaviour runs `modules`, the entry as it ships. The others may run
+  `quick`: the same sources in few files, which start sooner, and a look every 20 ms in place of
+  500. The scripted agent (`test/harness/fixtures/mock-agent.ts`) is made one file per run too.
+- A file with hundreds of cases on one factory takes its copies from a `FixturePool`
+  (`test/helpers/fixture.ts`): what a case changed is put back, and the pool fails a case that
+  changed a file it did not ask the fixture for.
 - Benchmark suites share one history built by `examples/bench/make-repo.mjs` per run.
   Each suite copies the whole repository before checking out a commit or creating worktrees.
   A watch rerun uses a new build folder. Outside global setup the fixture script runs directly.

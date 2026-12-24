@@ -3,6 +3,7 @@ import type { PageBench } from "../bench.ts";
 import {
   CHOSEN_IDS,
   FIELDS_ABSENT,
+  FINISHED,
   FIVE_THOUSAND,
   LONG_NAMES,
   NO_TASK,
@@ -24,6 +25,22 @@ export const BENCH: PageBench = new Map([
       name: "The tab of failed tasks",
       at: "tasks?status=failed",
       answers: ONE_OF_EACH,
+    },
+  ],
+  [
+    "complete",
+    {
+      name: "The tab of complete tasks",
+      at: "tasks?status=completed",
+      answers: FINISHED,
+    },
+  ],
+  [
+    "by-hand",
+    {
+      name: "The complete tasks a person finished",
+      at: "tasks?status=completed&by=hand",
+      answers: FINISHED,
     },
   ],
   [

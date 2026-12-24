@@ -21,12 +21,15 @@ function claimBuild(dir: string): boolean {
 }
 
 /** Only the worker that creates the directory writes it. Publish success after every write. */
-export async function buildOnce(dir: string, build: () => void): Promise<void> {
+export async function buildOnce(
+  dir: string,
+  build: () => void | Promise<void>,
+): Promise<void> {
   const ready = `${dir}.ready`;
   const failed = `${dir}.failed`;
   if (claimBuild(dir)) {
     try {
-      build();
+      await build();
       writeFileSync(ready, "");
     } catch (error) {
       writeFileSync(failed, String(error));

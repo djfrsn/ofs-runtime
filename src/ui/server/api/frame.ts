@@ -23,6 +23,7 @@ import type {
 import { titleOf, type UiContext } from "../context.js";
 import { factoryMap } from "../factory-map.js";
 import type { Route } from "../routes.js";
+import { stepInRow } from "./step-ins.js";
 
 /** How many tasks the frame lists. */
 const RECENT = 4;
@@ -58,7 +59,8 @@ function recentTasks(ctx: UiContext): RecentTaskView[] {
     .toSorted((a, b) => b.task.updatedAt - a.task.updatedAt)
     .slice(0, RECENT)
     .map(({ entry, task }) => {
-      const facts = ctx.index(entry).task(task.id);
+      const index = ctx.index(entry);
+      const facts = index.task(task.id);
       const view: RecentTaskView = {
         factory: { id: entry.id, name: entry.name },
         id: task.id,
@@ -68,6 +70,8 @@ function recentTasks(ctx: UiContext): RecentTaskView[] {
       };
       if (facts.ticket !== undefined) view.ticket = facts.ticket;
       if (facts.name !== undefined) view.name = facts.name;
+      const { finishedByHand } = stepInRow(task, index.stepIns.get(task.id));
+      if (finishedByHand !== undefined) view.finishedByHand = finishedByHand;
       return view;
     });
 }

@@ -200,6 +200,24 @@
   color: var(--ofs-ink-900);
 }
 
+/* Where the window has no room for them side by side, they stand on two lines. */
+.ofs-list-page-parts > .ofs-segments {
+  max-width: 100%;
+  box-sizing: border-box;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+}
+
+.ofs-segment:has(> .ofs-segment-count) {
+  gap: var(--ofs-space-1);
+}
+
+.ofs-segment-count {
+  color: var(--ofs-ink-quiet);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  font-weight: var(--ofs-text-body-weight);
+}
+
 .ofs-segment[aria-disabled="true"] {
   color: var(--ofs-ink-disabled);
   cursor: default;
@@ -257,8 +275,23 @@
   margin: var(--ofs-space-3) 0 0;
 }
 
+.ofs-list-page-parts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: var(--ofs-space-4) 0 0;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-space-2) var(--ofs-space-3);
+  line-height: var(--ofs-line-single);
+}
+
 .ofs-list-page-rows {
   margin: var(--ofs-size-list-bar-gap) 0 0;
+}
+
+.ofs-list-page-parts + .ofs-list-page-rows {
+  margin: var(--ofs-size-disclosure-gap) 0 0;
 }
 
 /* Over the rows: that a link chose them, and the way to all of them. */

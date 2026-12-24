@@ -15,60 +15,13 @@ import {
 import { messagesPath } from "./messages.ts";
 import { messagesOf, older } from "./seed-reply-to.ts";
 import type { MapData } from "./reads.ts";
+import { MAP } from "./seed-map.ts";
 
 const SHOP = { id: madeUpId("storefront", 0), name: "storefront" };
 
 /** The path of the made-up factory's map, and of a task. */
 const MAP_PATH = `/api/factory/${SHOP.id}`;
 export const taskPath = (id: string) => `/api/task/${id}`;
-
-/** What each made-up stage is for, as its factory's file would say. */
-const ABOUT = new Map(
-  Object.entries({
-    plan: "Reads the request and writes the plan",
-    implement: "Changes the code as the plan says",
-    "unit-tests": "Runs the tests of what changed",
-    review: "Reads the change against the plan",
-    deliver: "Opens the pull request",
-  }),
-);
-
-const stage = (
-  name: string,
-  gates: string[] = [],
-  kind: "leaf" | "scope" = "leaf",
-) => ({
-  name,
-  description: ABOUT.get(name),
-  worker: `${name}-worker`,
-  model: "sonnet",
-  kind,
-  maxVisits: 3,
-  maxAttempts: 2,
-  gates: gates.map((gate) => ({ name: gate })),
-});
-
-/** Of the map, what the page reads: a blueprint with one scope inside it. */
-export const MAP = {
-  blueprint: {
-    scopes: [
-      {
-        name: "root",
-        stages: ["plan", "build", "review", "deliver"],
-        start: [{ to: "plan" }],
-      },
-      { name: "build", stages: ["implement", "unit-tests"] },
-    ],
-    stages: [
-      stage("plan", ["approve-plan"]),
-      stage("build", [], "scope"),
-      stage("implement"),
-      stage("unit-tests"),
-      stage("review", ["ship"]),
-      stage("deliver"),
-    ],
-  },
-} satisfies MapData;
 
 /** A visit that began and ended that many minutes ago. */
 export function visit(
@@ -348,10 +301,17 @@ const RESOLVED = task("t-fixed1", {
   id: "t-fixed1",
   resolved: {
     commit: "c41a9b2",
+    repo: "example-org/storefront",
     note: "Fixed by hand: the test read a clock that the job does not have.",
-    by: "sam",
+    by: "human",
     at: minutesAgo(2),
     actor: { kind: "person", name: "sam", via: "cli" },
+  },
+  stepIns: 1,
+  finishedByHand: {
+    at: minutesAgo(2),
+    commit: "c41a9b2",
+    repo: "example-org/storefront",
   },
 });
 

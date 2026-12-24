@@ -2,7 +2,13 @@
 import type { ClosedGateData } from "./closed-gates.tsx";
 import type { StageEnd } from "../../kit/stage-list.tsx";
 import type { CoursePart } from "./course-fold.ts";
-import type { HoldData, OpenGateData, VisitData } from "./reads.ts";
+import type {
+  HoldData,
+  OpenGateData,
+  ResolvedData,
+  StepInData,
+  VisitData,
+} from "./reads.ts";
 
 interface Worker {
   readonly name: string;
@@ -56,13 +62,12 @@ export type Entry =
       readonly workers: readonly Worker[];
       readonly attempts: readonly AttemptRow[];
     }
+  /** What somebody did to the task from outside the factory (`stepped-in.tsx`). */
+  | { readonly kind: "step-in"; readonly id: string; readonly step: StepInData }
   | {
       readonly kind: "resolved";
       readonly id: string;
-      readonly by: string;
-      readonly when: string;
-      readonly note: string;
-      readonly commit?: string | undefined;
+      readonly resolved: ResolvedData;
     }
   | {
       readonly kind: "answered";

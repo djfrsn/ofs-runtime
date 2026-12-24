@@ -98,12 +98,14 @@ export function FilterMenu(props: {
 interface Segment {
   readonly value: string;
   readonly label: string;
-  readonly icon: IconName;
+  readonly icon?: IconName;
+  /** How many the list has that way, after its name. */
+  readonly count?: number;
   /** The control room cannot show the list this way yet. */
   readonly notBuilt?: boolean;
 }
 
-/** The ways to look at one list, side by side; the one it is shown in is pressed. */
+/** The ways to look at one list, or its parts, side by side; the one it is shown in is pressed. */
 export function Segments(props: {
   /** What is chosen: "View". */
   readonly label: string;
@@ -114,7 +116,8 @@ export function Segments(props: {
   const { label, items, value, onChange } = props;
   return (
     <div role="group" aria-label={label} className="ofs-segments">
-      {items.map(({ value: id, label: text, icon, notBuilt = false }) => {
+      {items.map((item) => {
+        const { value: id, label: text, icon, count, notBuilt = false } = item;
         const button = (
           <button
             key={id}
@@ -126,8 +129,13 @@ export function Segments(props: {
               if (!notBuilt) onChange(id);
             }}
           >
-            <Icon name={icon} />
+            {icon !== undefined && <Icon name={icon} />}
             {text}
+            {count !== undefined && (
+              <span className="ofs-segment-count">
+                {count.toLocaleString("en-US")}
+              </span>
+            )}
           </button>
         );
         return notBuilt ? (
@@ -161,6 +169,8 @@ export const ListPage = (props: {
   readonly head?: ReactNode;
   readonly tabs: ReactNode;
   readonly bar?: ReactNode;
+  /** The parts of the tab that is shown, and what sets them apart. */
+  readonly parts?: { readonly choice: ReactNode; readonly note: string };
   readonly children: ReactNode;
 }) => (
   <div className="ofs-list-page" data-head={props.head !== undefined}>
@@ -168,6 +178,12 @@ export const ListPage = (props: {
     {props.tabs}
     {props.bar !== undefined && (
       <div className="ofs-list-page-bar">{props.bar}</div>
+    )}
+    {props.parts !== undefined && (
+      <div className="ofs-list-page-parts">
+        {props.parts.choice}
+        <span>{props.parts.note}</span>
+      </div>
     )}
     <div className="ofs-list-page-rows">{props.children}</div>
   </div>
