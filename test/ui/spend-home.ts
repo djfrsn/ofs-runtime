@@ -41,7 +41,7 @@ interface Made {
   turns: Turn[];
   pullRequest?: number;
   merged?: number;
-  /** Visit 2 of the stage was counted: one round of rework. */
+  /** The stage was entered a second time: the task was sent back once. */
   again?: number;
   ended?: { status: "completed" | "failed"; at: number };
 }
@@ -192,6 +192,12 @@ export async function writeSpendHome(
           worker,
         });
       };
+      const entered = (time: number, visit: number) =>
+        write(time, {
+          type: "visit.counted",
+          payload: { visit, maxVisits: 3 },
+        });
+      entered(at, 1);
       for (const one of made.turns) {
         at = one.at;
         store.append(
@@ -223,11 +229,7 @@ export async function writeSpendHome(
           },
         );
       }
-      if (made.again !== undefined)
-        write(made.again, {
-          type: "visit.counted",
-          payload: { visit: 2, maxVisits: 3 },
-        });
+      if (made.again !== undefined) entered(made.again, 2);
       if (made.pullRequest !== undefined)
         write((made.ended?.at ?? at) - 1000, {
           type: "deliver.pull_request",

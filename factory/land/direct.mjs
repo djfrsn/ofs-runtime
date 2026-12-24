@@ -730,8 +730,12 @@ function checkSettings(env) {
   return { ...settings, misfit };
 }
 
-/** One landing attempt: the outcome, or `{ waiting }` to run again later. */
-async function attempt(env, said) {
+/**
+ * One landing attempt: the outcome, or `{ waiting }` to run again later. `vouch` is asked before
+ * LAND_CHECK runs, with the tree that would land, the command, and the base with its tip: it gives
+ * the sentence that says why the tree needs no run of the command, or nothing.
+ */
+async function attempt(env, said, vouch) {
   const url = env.PULL_REQUEST ?? "";
   if (url !== "" && !/^https:\/\/[^/\s]+\/[^/\s]+\/[^/\s]+\/pull\/\d+$/.test(url))
     throw new Error(
@@ -826,7 +830,9 @@ async function attempt(env, said) {
       );
 
     let checked = `the delivery's check: the branch holds ${base} at ${tip}, so the commit is the tree it ran on`;
-    if (command !== "") {
+    const vouched = command === "" ? undefined : vouch?.({ tree, command, base, tip });
+    if (vouched !== undefined) checked = vouched;
+    else if (command !== "") {
       const started = (pid) => noteCheck(paths, slot, pid);
       const at = { ...settings, base, tip, head, paths, started };
       if (settings.recheck !== "" && metBrokenBase(at)) return baseBroken(at);
@@ -875,16 +881,16 @@ async function attempt(env, said) {
   }
 }
 
-/** One landing attempt: the outcome, or `{ waiting }` to run again later. */
-export async function land(env) {
+/** One landing attempt (`attempt`), with what it did on the way in the outcome's `note`. */
+export async function land(env, vouch) {
   const said = [];
-  const outcome = await attempt(env, said);
+  const outcome = await attempt(env, said, vouch);
   if (said.length === 0 || outcome.waiting !== undefined) return outcome;
   return { ...outcome, note: [outcome.note, ...said].filter(Boolean).join("; ") };
 }
 
 /** Runs one attempt and writes its outcome where the runtime reads it. */
-export async function main(env = process.env) {
+export async function main(env = process.env, vouch = undefined) {
   // A stop by signal ends the check and leaves through `finally`; a kill leaves the slot and the
   // worktree to the next landing, which removes both.
   for (const signal of ["SIGINT", "SIGTERM"])
@@ -898,7 +904,7 @@ export async function main(env = process.env) {
       throw new Error(
         "OFS_OUTPUTS_FILE is not set; run this script as the command of a command stage",
       );
-    const outcome = await land(env);
+    const outcome = await land(env, vouch);
     writeFileSync(env.OFS_OUTPUTS_FILE, JSON.stringify(outcome));
     if (outcome.waiting !== undefined) {
       process.stdout.write(`${outcome.waiting}\n`);

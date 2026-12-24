@@ -9,6 +9,7 @@ import {
 import { effortText } from "../../exec/effort.js";
 import { shortDigest } from "../../exec/factory-digest.js";
 import { factorySourceText } from "../../exec/factory-source-types.js";
+import { findingsText } from "../../exec/findings.js";
 import { interventionBy, interventionText } from "../../exec/intervened.js";
 import { targetText } from "../../exec/run-to.js";
 import { TERMINAL_STATUSES } from "../../exec/store.js";
@@ -202,7 +203,14 @@ function triggerLine(t: TaskDetail): string {
       : `, whose claim ran out ${after.expired}`;
   const taken =
     after === undefined ? "" : `, taken over from ${after.by}${expired}`;
-  return `  started by: automation ${automation}, item ${JSON.stringify(key)}${claimed}${taken}\n`;
+  return `  started by: automation ${automation}, item ${JSON.stringify(key)}${claimed}${taken}\n${urgentLine(t)}`;
+}
+
+/** That the task goes first, and which automation said so; nothing once it has finished. */
+function urgentLine(t: TaskDetail): string {
+  return t.trigger?.urgent !== true || TERMINAL_STATUSES.includes(t.status)
+    ? ""
+    : `  goes first: for a run slot and in the work pool (x-ofs.poll.urgent of automation ${t.trigger.automation})\n`;
 }
 
 /** Who created the task (docs/events.md); nothing for a log that does not say. */
@@ -433,6 +441,7 @@ function printTask(io: CliIO, record: Shown, asJson: boolean): number {
   io.stdout(costLine(t));
   io.stdout(reportedEffortLines(t));
   io.stdout(documentLines(t.documents));
+  io.stdout(findingsText(t.findings));
   io.stdout(threadLines(t));
   for (const gate of t.openGates)
     io.stdout(formatGate(gate).replace(/^/gm, "  "));

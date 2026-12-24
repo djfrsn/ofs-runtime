@@ -36,8 +36,9 @@ const holder = () =>
 
 describe("mend.mjs and the landing slot", () => {
   it("holds the slot of a direct landing until its own landing is done", async () => {
-    const red = m.broken();
-    const other = m.at.task("other", { "other.txt": "o\n" });
+    // No commit proves this revert, so its landing runs a check that is not the mending's.
+    const { red } = m.buried();
+    const other = m.at.task("other", { "mine.txt": "o\n" });
     const r = m.run(red, { ...DIRECT, ...REVERT });
     expect(r.result, r.err).toBe("revert");
     expect(holder()).toEqual({ pid: HOLDER, task: TASK });

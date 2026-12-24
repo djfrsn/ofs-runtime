@@ -4,16 +4,28 @@
  * tells an agent to build a range from a ref the task itself can move. A run of the factory is in
  * `own-factory.test.ts`.
  */
-import { readdirSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import {
+  cpSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import { loadFactory } from "../../src/load/index.js";
+import { git } from "../helpers/delivery.js";
+import { copyRepo } from "../helpers/repo-template.js";
 import { writeRoles } from "../review/helpers.js";
 import { MIXED } from "../review/machines.js";
 import {
   FACTORY,
   ownFactorySettings,
   ownFactoryStages,
+  sparing,
 } from "./own-factory-yaml.js";
 import { cli, parseJson, present, useTemp } from "./helpers.js";
 
@@ -122,6 +134,18 @@ describe("factory/", () => {
     });
   });
 
+  it("polls main every minute, and lands a proven revert without asking", async () => {
+    const { loaded } = await loadFactory(FACTORY);
+    expect(loaded?.automations["self-healing"]?.data).toMatchObject({
+      triggers: [{ schedule: { cron: "* * * * *" } }],
+    });
+    // Beside the strategy, and nowhere else: `mend.mjs` keeps it for the gate's condition.
+    expect(ownFactoryStages()["mend"]?.["x-ofs"]?.run?.env).toMatchObject({
+      MEND_STRATEGY: "strategy.revert-first.mjs",
+      MEND_PROVEN_REVERT: "land",
+    });
+  });
+
   it("sends a broken landing to the implementer and asks a person only for a failed one", () => {
     const { land, deliver } = ownFactoryStages();
     expect(land?.["x-ofs"]).toMatchObject({
@@ -135,11 +159,12 @@ describe("factory/", () => {
       { stage: "ship", "x-ofs": { when: { equals: "failed" } } },
       { stage: "end", "x-ofs": { when: { in: ["merged", "delivered"] } } },
     ]);
-    // Nobody is asked at the gate again for a change that was accepted before.
+    // Nobody is asked at the gate again for a change that a person accepted before, and only then:
+    // a change the gate let through unasked goes through it again.
     expect(deliver?.to).toMatchObject([
       {
         stage: "land",
-        "x-ofs": { when: { of: "land", in: ["behind", "broken"] } },
+        "x-ofs": { when: { gate: "ship", of: "ship", equals: "ship" } },
       },
       { stage: "ship" },
     ]);
@@ -157,5 +182,88 @@ describe("factory/", () => {
     expect(prompts.length).toBeGreaterThan(0);
     for (const prompt of prompts)
       expect(prompt.text, prompt.name).not.toContain("merge-base");
+  });
+});
+
+/** A repository whose `mend.mjs` spares every check, and whether the delivery's check asks it. */
+function sparingRepo(dir: string) {
+  const repo = copyRepo(dir, { "factory/land/mend.mjs": "process.exit(0);\n" });
+  const base = git(repo, "rev-parse", "HEAD");
+  const spares = (OFS_TASK_BASE = base) =>
+    spawnSync(sparing(), {
+      cwd: repo,
+      shell: true,
+      env: { ...process.env, OFS_TASK_BASE },
+    }).status === 0;
+  return { repo, spares };
+}
+
+/** The part of a command that compares `factory/` with main's. */
+const guard = (text: string) =>
+  /const b=process\.env\.OFS_TASK_BASE,.*?here\(\)===there\(\)/s.exec(
+    text,
+  )?.[0];
+
+describe("what this factory asks of a script in the task's worktree", () => {
+  // Both ask a script of the task's worktree, and only when `factory/` there is main's own.
+  it("compares factory/ with main's in the same words before the check and at the gate", () => {
+    const openIf = z
+      .looseObject({
+        gates: z.object({
+          ship: z.looseObject({
+            "x-ofs": z.looseObject({ openIf: z.object({ run: z.string() }) }),
+          }),
+        }),
+      })
+      .parse(ownFactoryStages()["ship"]).gates.ship["x-ofs"].openIf.run;
+    expect(guard(openIf)).toBeDefined();
+    expect(guard(sparing())).toBe(guard(openIf));
+  });
+
+  it("asks mend.mjs only while every file of factory/ is main's own, as it is on disk", () => {
+    const { repo: dir, spares } = sparingRepo(join(temp("asks"), "repo"));
+    expect(spares()).toBe(true);
+    expect(spares("")).toBe(false);
+
+    const more = join(dir, "factory", "new.mjs");
+    writeFileSync(more, "");
+    expect(spares()).toBe(false);
+    rmSync(more);
+    expect(spares()).toBe(true);
+
+    // An index that hides the change from `git diff`.
+    const script = "factory/land/mend.mjs";
+    git(dir, "update-index", "--assume-unchanged", script);
+    writeFileSync(join(dir, script), "process.exit(0); // mine\n");
+    expect(git(dir, "status", "--porcelain")).toBe("");
+    expect(spares()).toBe(false);
+  });
+
+  // A script that is a link imports what stands beside its real file, which is the task's own.
+  // Windows lets only some accounts make a link.
+  it
+    .skipIf(process.platform === "win32")
+    .each(["factory/land/mend.mjs", "factory/land", "factory"])(
+    "does not ask it while %s is a link to an identical copy",
+    (path) => {
+      const { repo, spares } = sparingRepo(join(temp("links"), "repo"));
+      expect(spares()).toBe(true);
+      const real = join(repo, path);
+      const copy = join(temp("copy"), "copy");
+      cpSync(real, copy, { recursive: true });
+      rmSync(real, { recursive: true });
+      symlinkSync(copy, real);
+      expect(spares()).toBe(false);
+    },
+  );
+
+  // A checkout may write every line end as CRLF; a lone CR is a line end to node and not to git.
+  it("takes CRLF for a line end and a lone CR for a change", () => {
+    const { repo, spares } = sparingRepo(join(temp("ends"), "repo"));
+    const script = join(repo, "factory/land/mend.mjs");
+    writeFileSync(script, "process.exit(0);\r\n");
+    expect(spares()).toBe(true);
+    writeFileSync(script, "process.exit(0);\r\r\n");
+    expect(spares()).toBe(false);
   });
 });

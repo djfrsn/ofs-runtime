@@ -54,8 +54,10 @@ const KIND_OF_TYPE = new Map<string, VisitEventKind>([
   ["workspace.committed", "commits"],
   ["step.committed", "runtime"],
   ["work.stopped", "runtime"],
+  ["slot.waited", "runtime"],
   ["visit.counted", "runtime"],
   ["workspace.prepared", "runtime"],
+  ["workspace.lock_removed", "runtime"],
 ]);
 
 const KIND_OF_PREFIX: readonly [string, VisitEventKind][] = [

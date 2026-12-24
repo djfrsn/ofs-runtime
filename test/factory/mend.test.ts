@@ -27,7 +27,7 @@ afterEach(() => {
 });
 
 describe("mend.mjs, when the strategy says revert", () => {
-  it("leaves a revert that passes the check on the task's branch", () => {
+  it("leaves a revert with the tree of a green commit on the task's branch, without a check", () => {
     const red = m.broken();
 
     const r = m.run(red, REVERT);
@@ -48,8 +48,8 @@ describe("mend.mjs, when the strategy says revert", () => {
         "Reverts-Task: t-abc123",
       ].join("\n"),
     );
-    // The fake check ran once for the whole of it, and passes on the branch.
-    expect(m.checksRun()).toBe(1);
+    // No check ran for it, and the fake one passes on the branch.
+    expect(m.checksRun()).toBe(0);
     expect(spawnSync(m.command, { cwd: m.tree, shell: true }).status).toBe(0);
     expect(r.facts).toMatchObject({
       target: "main",
@@ -66,7 +66,7 @@ describe("mend.mjs, when the strategy says revert", () => {
         files: ["broken.txt"],
         task: "t-abc123",
       },
-      revert: { applies: true, passes: true },
+      revert: { applies: true, passes: true, provenBy: m.green },
       landedAfter: [],
     });
     expect(r.landings).toContain("landings are not held: LAND_BY is queue");
@@ -88,7 +88,7 @@ describe("mend.mjs, when the strategy says revert", () => {
   it.skipIf(process.platform === "win32")(
     "stopped in the middle of its check, ends the check and leaves nothing behind",
     async () => {
-      const red = m.broken();
+      const { red } = m.buried();
       const before = m.head();
       const file = join(m.dir, "stopped.json");
       writeFileSync(file, "");
@@ -178,7 +178,7 @@ describe("mend.mjs and what is around the revert", () => {
   });
 
   it("keeps its own settings from the check it runs", () => {
-    const red = m.broken();
+    const { red } = m.buried();
     const body = `process.exit(Object.keys(process.env).some((n) => /^(LAND|MEND)_/.test(n)) ? 1 : 0);`;
     const r = m.run(red, {
       ...REVERT,
@@ -220,13 +220,13 @@ describe("mend.mjs, when a person is asked", () => {
     expect(m.run(red, {}, ["asks"]).code).toBe(1);
   });
 
-  it("does the revert the person asked for, and checks it again only when main moved", () => {
+  it("does the revert the person asked for, and checks it only when main moved", () => {
     const red = m.broken();
     const asked = m.run(red);
     const facts = JSON.stringify(asked.facts);
     const same = m.run(red, { MEND_FACTS: facts }, ["revert"]);
     expect(same, same.err).toMatchObject({ code: 0, result: "revert" });
-    expect(m.checksRun()).toBe(1);
+    expect(m.checksRun()).toBe(0);
 
     git(m.tree, "reset", "-q", "--hard", m.green);
     const tip = m.land("Add a file", { "other.txt": "o\n" });
@@ -234,7 +234,7 @@ describe("mend.mjs, when a person is asked", () => {
     const moved = m.run(red, { MEND_FACTS: facts }, ["revert"]);
     expect(moved.result, moved.err).toBe("revert");
     expect(git(m.tree, "rev-parse", "HEAD^")).toBe(tip);
-    expect(m.checksRun()).toBe(2);
+    expect(m.checksRun()).toBe(1);
   });
 
   it("reverts nothing when main is green by the time the person answers revert", () => {
@@ -245,7 +245,7 @@ describe("mend.mjs, when a person is asked", () => {
     const r = m.run(red, { MEND_FACTS: facts }, ["revert"]);
     expect(r.result, r.err).toBe("green");
     expect(m.head()).toBe(m.green);
-    expect(m.checksRun()).toBe(1);
+    expect(m.checksRun()).toBe(0);
   });
 
   it.each([

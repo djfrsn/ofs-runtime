@@ -112,6 +112,16 @@ test("the words of the kinds a visit is made of", () => {
     }),
   ).toBe("Committed 2 files in example-org/storefront as 5d0b8f1");
   expect(
+    said("workspace.lock_removed", {
+      file: "/src/app/.git/worktrees/app/index.lock",
+      rule: "own",
+      ageMs: 64_000,
+      reason: "no git command runs in the task's worktree",
+    }),
+  ).toBe(
+    "Removed a git lock that a killed command left: /src/app/.git/worktrees/app/index.lock · no git command runs in the task's worktree",
+  );
+  expect(
     said("turn.completed", {
       kind: "stage",
       attempt: 1,
@@ -133,6 +143,36 @@ test("the words of the kinds a visit is made of", () => {
     "Message from foreman to implementer",
   );
   expect(rowOf(event("message.sent", message))?.quote).toBe(message.text);
+});
+
+const found = (...statuses: string[]) => ({
+  name: "check guarantees",
+  findings: statuses.map((status) => ({ status })),
+  errors: [],
+});
+
+test("the findings of a guarantees checker are counted, or it says why there are none", () => {
+  const look = (payload: Payload) => [
+    said("findings.recorded", payload).replaceAll(" ,", ","),
+    rowOf(event("findings.recorded", payload))?.tone,
+  ];
+  expect(look(found("kept", "kept"))).toEqual([
+    "Guarantees: 2 kept · check guarantees",
+    "ok",
+  ]);
+  expect(look(found("kept", "broken", "error"))).toEqual([
+    "Guarantees: 1 kept, 1 broken, 1 with an error · check guarantees",
+    "fail",
+  ]);
+  expect(look(found("error"))[1]).toBe("plain");
+  expect(look({ ...found(), errors: ["no such file"] })).toEqual([
+    "Guarantees were not checked · check guarantees · no such file",
+    "plain",
+  ]);
+  expect(look({ ...found(), unreadable: "it is not JSON" })).toEqual([
+    "Guarantees could not be read · check guarantees · it is not JSON",
+    "plain",
+  ]);
 });
 
 test("a near match says how much of the work the commit holds, and a no who gave it", () => {
