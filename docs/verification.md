@@ -67,7 +67,7 @@ ignored build outputs. Rebuild what the checks consume or use a throwaway checko
 | Application | `npm run checkpoint` compares the worktree to the runtime's logged `OFS_TASK_BASE`, including earlier commits, staged and unstaged files, deleted names and untracked nonignored files. The script owns the path rules. |
 | Factory | The implementer gets checkpoint failures in the same conversation. The reviewer reads machine evidence and the diff. The reporter cannot edit. A failed final check goes to a new implementation visit and another review. |
 | Runtime | Run commands with the existing cleaned environment, timeout and cancellation rules. Persist results, rejections, repair context and visit counts. Keep project path rules out of execution code. |
-| CI | Independently check every PR and push to main. Linux runs coverage, floor tests, UI and real Chromium. Windows runs its existing platform steps. npm download caches use all three lockfiles. |
+| CI | Independently check every PR and every merge group, in parts that run side by side ([quality.md](quality.md#what-ci-runs)); a push to main runs the browser suite only, since the queue passed the same commit. Linux runs coverage, floor tests and UI. Windows runs its existing platform steps. npm download caches use all three lockfiles. |
 
 Planning has no separate stage here. Reviewers consume the latest results per stage and name.
 Earlier delivery results are history. Ship rework goes through the same path again.

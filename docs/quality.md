@@ -8,10 +8,77 @@ npm run check
 
 A person runs it locally. This factory runs it after each implementation turn, and again on
 each delivery candidate after clean installs (389).
-Linux CI runs it on pull requests, merge groups and pushes to main. During implementation, use focused tests
+CI runs its parts side by side on pull requests and merge groups ([What CI runs](#what-ci-runs)). During implementation, use focused tests
 and leave `npm run checkpoint` to the factory. See [Verification](verification.md) for the policy,
 measurements and adoption guide. Once dependencies are installed, the gate needs no model,
 network or sign-in.
+
+### What CI runs
+
+CI runs the gate on pull requests and in the merge queue, on Linux and on Windows, in parts that
+run side by side. It is the same work as `npm run check`, cut so that no runner waits for
+another (decisions D-check-recut-1 to D-check-recut-6).
+
+| Job | Runs | Where |
+| --- | --- | --- |
+| `linux-checks` | Every part of `npm run check` but the root tests: types, format, pins, the floor, `check:ui`, `check:app` | One Linux runner |
+| `linux-tests` | The root tests with coverage | Three Linux runners |
+| `linux-report` | The three runners' reports as one against the time pins, and their coverage as one against the floor | One Linux runner |
+| **`test`** | Nothing itself: it fails unless the three above succeeded | Required check |
+| `windows-checks` | Types, format, pins, the floor, the build, `check:ui`, `check:app` | One Windows runner |
+| `windows-tests` | The root tests | Six Windows runners |
+| `windows-report` | The six runners' reports as one against the time pins | One Linux runner |
+| **`test-windows`** | Nothing itself: it fails unless the three above succeeded | Required check |
+
+**The required checks only gather.** `test` and `test-windows` are the names the repository's
+rules require, and each has one step: every job it needs must have ended as a success. A part that
+failed, was cancelled, was ended at its ceiling or did not run fails the check; a check that was
+itself skipped would count as passed, so both run whatever became of their parts.
+`test/quality/time-ci.test.ts` holds the workflow to this, and to running every part that
+`npm run check` chains: a part added to the script and not to `linux-checks` fails there.
+
+**The files are dealt by time.** With `--shard`, Vitest deals files by a hash of their paths and
+counts files, not time. `test/helpers/shards-by-time.ts` deals them by what each took on CI, the
+longest first, each to the runner with the least so far, as the browser suite's are. The times
+are per system, in `test/weights/linux.json` and `test/weights/windows.json`: a file that starts
+many processes costs six times more on Windows and not on Linux. A file that is in neither
+counts as a middling one. A file that two projects run (the server tests of `test/ui`) goes to
+one runner with both runs. Write the weights again from a report of the whole suite when the
+runners have drifted apart; the command reads from the report which suite it is:
+
+```sh
+gh run download <run> -n vitest-report-gate-windows -D reports/<run>
+node quality/time.ts weights reports/<run>/vitest-report.json
+```
+
+To run one runner's share: `npx vitest run --shard=2/6` (on Windows, the share of a Windows
+runner; elsewhere the weights are the Linux ones, so use `--shard=2/3` for a Linux runner's).
+
+**Coverage is held once.** A runner alone covers part of `src`, so each of the three runs with
+the floor at zero and keeps Vitest's blob report. `linux-report` merges the three
+(`vitest run --merge-reports --coverage`) with the floor of `vitest.config.ts` in force: the same
+numbers as one run of the whole suite, and a failure when they are under it.
+
+**The Windows tests' temp folder is on the workspace drive.** The tests make their repositories
+and homes in the temp folder, and the runner's own is on the system drive under the user's
+profile. With a folder on the workspace drive the same files took 13% to 17% less on the same
+CPU. The profile's folder has an 8.3 short name in its path (`RUNNER~1`), and the suite has
+always run under it: a path the runtime compares must come out in the long form git prints
+(`realPath` in `src/registry/git.ts`). The workspace drive gives no short names by itself, so the
+job switches them on for that drive and fails when the folder did not get one.
+
+#### What runs on main
+
+Nothing of the gate runs on a push to main. The merge queue tests the commit it is about to put
+on main, and the push run tested that same commit again: in the last 400 runs, each of the 59
+push runs had the commit of a merge-group run that had just passed. The browser suite does run
+on every push ([below](#the-browser-suite-runs-after-the-merge)), because the queue does not
+run it.
+
+This holds while the queue is the only way onto main. **A push that did not come through the
+queue is checked by nothing**: when a factory lands on its own check (`LAND_BY: direct`) with the
+ruleset's bypass, the gate must run on push again, on both systems, as the check after the
+landing. The reports for lowering the time pins now come from merge-group runs.
 
 ### The browser suite runs after the merge
 
@@ -224,12 +291,13 @@ change on:
 - **A budget for each suite's test files**, read from Vitest's JSON report: no single file's span
   (its first test's start to its last test's end) may be over `fileSeconds`, and the spans of all
   files added up may not be over `totalSeconds`. The three suites are `gate-linux` (the root suite
-  inside `npm run check` in the `test` job), `gate-windows` (each Windows shard against the same
-  pins) and `browser` (the reports of its four runners as one, so its total is the whole suite's
-  whichever runner a file went to). The tests of `ui/` and `app/` are inside the job ceilings only.
+  on Linux, with coverage), `gate-windows` (the root suite on Windows) and `browser`. Each is
+  spread over runners and held against its pins once, as the reports of all its runners made one,
+  so its total is the whole suite's whichever runner a file went to. The tests of `ui/` and `app/`
+  are inside the job ceilings only.
 
-Each job runs `node quality/time.ts check <suite> vitest-report.json` after its tests, whether
-they passed or not (for the browser suite the job that gathers its runners does, `test-browser`),
+The job that gathers a suite's runners (`linux-report`, `windows-report`, `test-browser`) runs
+`node quality/time.ts check <suite> vitest-report.json` whether the tests passed or not,
 prints the ten slowest files to the log and the job summary on every run, and
 keeps the report as an artifact (`vitest-report-<suite>`) for 14 days. A report that is missing,
 malformed or another suite's fails the step, so that dropping the reporter does not switch the
@@ -250,6 +318,45 @@ The pins as they were set on 2026-12-23, from the last ten successful runs on ma
 | `gate-linux` | 25.2 s | 32 | 965 s | 1,206 | 25% |
 | `gate-windows` | 118.7 s | 179 | 2,174 s | 3,262 | 50% |
 | `browser` | 287.5 s | 360 | 1,281 s | 1,602 | 25% |
+
+The gate as it is since 2026-12-24, in parts ([What CI runs](#what-ci-runs)), from five
+complete runs of the pull request that made the change (all green). From the first job created
+to the later of the two required checks: 283, 296, 300, 303 and 328 s, against a median of 802 s (602 to
+910) over the 25 runs before it.
+
+| Job | Highest of five | Ceiling | Its test step, highest | Step ceiling |
+| --- | ---: | ---: | ---: | ---: |
+| `linux-checks` | 203 s | 5 min | | |
+| `linux-tests` (each runner) | 182 s | 5 min | 149 s | 4 min |
+| `linux-report` | 27 s | 2 min | | |
+| `test` | 4 s | 11 min, as it was | | |
+| `windows-checks` | 272 s | 7 min | | |
+| `windows-tests` (each runner) | 278 s | 18 min, as it was | 200 s | 15 min, as it was |
+| `windows-report` | 27 s | 2 min | | |
+| `test-windows` | 3 s | 1 min, as it was | | |
+
+The new ceilings are the highest of the five plus the margin, rounded up to a minute, and one
+minute more for the `linux-tests` job; the
+two report jobs have the 2 minutes of `test-browser`, which does the same work. No pin rose. The
+old ones are now loose and fall by the file's rule once five runs on main exist: `test` to 1
+minute (it runs one step), `windows-tests` to about 7 minutes with 5 for its test step.
+
+| Suite | Longest file, the runs | `fileSeconds` | Files added up, the runs | `totalSeconds` |
+| --- | ---: | ---: | ---: | ---: |
+| `gate-linux` | 25.5 to 26.8 s | 32, as it was | 923, 1,024, 1,056, 1,113 and 1,157 s | 1,206, as it was |
+| `gate-windows` | 73.8 to 99.4 s | 179, as it was | 2,464, 2,554, 2,565, 2,604 and 2,858 s | 3,262, as it was |
+
+**The Windows total means more than it did.** 3,262 s was held against each of two runners' halves, which
+added up to between 2,828 and 3,548 s in the six runs measured before the change. It is now held
+against the whole suite. The suite fits because the temp folder made its files faster: four
+runs had a fifth to spare and one an eighth, where the pin's margin was a half. A slow set of
+runners can put it over, and then the suite gets faster, as for any pin. After five runs on main `fileSeconds` for Windows can
+fall from 179 to about 150. **The Linux total has no room.** It was 1,157 s in one of these runs, 96% of its pin, and
+between 674 and 1,106 s in the six runs measured before the change. Between the lowest and
+the highest of these runs the same files took a fifth longer across the board, which is the
+runner and not a file; five runs do not say whether running on three runners adds to it. A run
+over the pin fails the required check, and the answer is a faster file, not the pin:
+`test/quality/clock.test.ts` and `test/runtime/cli-binary-agent.test.ts` are the two longest.
 
 The browser suite as it is since 2026-12-24, on four runners, from five runs of the whole suite
 started together on the branch that made the change (20 runners, none failed):
@@ -367,11 +474,10 @@ not seen, and a copy of `node` made per test (the old fake `gh`) cost the machin
 hard link: a link is the machine's own `node`, and decision 386 says what that cost). The counter's last
 column says how many seconds ago the started program was written when that is under a minute.
 
-Windows CI splits the root suite across two fresh runners. Each installs all three packages.
-Shard 1 also runs the other Windows checks. Both shards finish even if one fails, and
-`test-windows` requires the matrix to succeed. This trades a second install for less
-elapsed time. To reproduce either partition, run `npx vitest run --shard=1/2` or
-`npx vitest run --shard=2/2` from the root. Local `npm run check` runs the whole suite.
+CI spreads the root suite over fresh runners, six on Windows and three on Linux
+([What CI runs](#what-ci-runs)). Each installs all three packages, and every runner finishes
+even if one fails. This trades installs for less elapsed time: an install is 15 s on Linux and
+40 s on Windows, and the tests were 5 to 9 minutes. Local `npm run check` runs the whole suite.
 
 Each shard lists its ten slowest files in the job summary, including on passing runs, and
 every job that runs tests does the same from its time step ([Time is pinned](#time-is-pinned)).

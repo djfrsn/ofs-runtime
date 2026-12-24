@@ -5,7 +5,7 @@
  *   node quality/time.ts check <suite> <report.json>       fails when a file or the suite is over its pin
  *   node quality/time.ts lower <suite> <report.json>...    lowers the suite's pins; never raises
  *   node quality/time.ts merge <out.json> <report.json>... the reports of a run's shards as one
- *   node quality/time.ts weights <report.json>             what deals the browser files to runners
+ *   node quality/time.ts weights <report.json>             what deals the report's suite to runners
  *
  * A report is what Vitest's JSON reporter writes. The suites are gate-linux, gate-windows and
  * browser; their pins are measurements of CI's runners, so only CI checks them.
@@ -34,7 +34,12 @@ import {
 } from "./time-budget.ts";
 
 const PIN_FILE = join("quality", "pins", "time.json");
-const WEIGHT_FILE = join("test", "browser", "weights.json");
+/** Where the weights of each suite are: the times its files took on that suite's runners. */
+const WEIGHT_FILES = {
+  browser: join("test", "browser", "weights.json"),
+  "gate-linux": join("test", "weights", "linux.json"),
+  "gate-windows": join("test", "weights", "windows.json"),
+} satisfies Record<Suite, string>;
 const USAGE =
   "usage: node quality/time.ts report <report.json> | check <suite> <report.json> | lower <suite> <report.json>... | merge <out.json> <report.json>... | weights <report.json>";
 
@@ -208,21 +213,36 @@ function merge(out: string | undefined, paths: readonly string[]): number {
   return 0;
 }
 
+/** The suite a report of a whole run is of: the browser suite, or the root suite on its system. */
+function suiteOfReport(read: Report): Suite {
+  if (wrongSuite("browser", read) === undefined) return "browser";
+  return wrongSystem("gate-windows", read) === undefined
+    ? "gate-windows"
+    : "gate-linux";
+}
+
 /**
- * Writes what each file of the browser suite took, in whole seconds, for dealing the files to
- * CI's runners (test/browser/shards.ts). From a report of the whole suite on CI.
+ * Writes what each file of a suite took, in whole seconds, for dealing the files to CI's runners
+ * (test/helpers/shards-by-time.ts). From a report of the whole suite on CI; which suite, the
+ * report says. A file that two projects ran weighs what both runs took.
  */
 function weights(path: string | undefined): number {
   if (path === undefined) throw new Error(USAGE);
-  const spans = fileSpans(suiteReport("browser", path), process.cwd());
-  const seconds: Record<string, number> = {};
-  for (const { name, seconds: took } of spans.toSorted((a, b) =>
-    a.name.localeCompare(b.name),
-  )) {
-    seconds[name.replace(/^.*\/(?=test\/browser\/)/, "")] = Math.ceil(took);
+  const read = readReport(path);
+  const suite = suiteOfReport(read);
+  const spans = fileSpans(suiteReport(suite, path), process.cwd());
+  const took = new Map<string, number>();
+  for (const { name, seconds } of spans) {
+    const file = name.replace(/^.*?\/(?=test\/)/, "");
+    took.set(file, (took.get(file) ?? 0) + seconds);
   }
-  writeFileSync(WEIGHT_FILE, `${JSON.stringify(seconds, null, 2)}\n`);
-  console.log(`${WEIGHT_FILE}: ${spans.length} files`);
+  const seconds: Record<string, number> = {};
+  for (const file of [...took.keys()].toSorted((a, b) => a.localeCompare(b))) {
+    seconds[file] = Math.ceil(took.get(file) ?? 0);
+  }
+  const out = WEIGHT_FILES[suite];
+  writeFileSync(out, `${JSON.stringify(seconds, null, 2)}\n`);
+  console.log(`${out}: ${took.size} files of ${suite}`);
   return 0;
 }
 
