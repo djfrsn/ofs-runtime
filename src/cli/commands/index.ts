@@ -39,6 +39,7 @@ import { pluginCommand } from "./plugin.js";
 import { sayCommand } from "./say.js";
 import { takeCommand } from "./take.js";
 import { noteCommand } from "./note.js";
+import { correctModelsCommand } from "./correct-models.js";
 import { autonomyCommand } from "./autonomy.js";
 import { execCommand, poolCommand } from "./pool.js";
 
@@ -85,6 +86,7 @@ export const commands: readonly CliCommand[] = [
   sayCommand,
   takeCommand,
   noteCommand,
+  correctModelsCommand,
   autonomyCommand,
   execCommand,
   poolCommand,

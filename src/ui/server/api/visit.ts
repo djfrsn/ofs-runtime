@@ -8,7 +8,13 @@
  * than the visit that is asked for.
  */
 import type { Store } from "../../../exec/store.js";
-import type { VisitEvent } from "../../../numbers/index.js";
+import {
+  asCorrected,
+  CORRECTION_TYPE,
+  correctedModels,
+  type CorrectedModels,
+  type VisitEvent,
+} from "../../../numbers/index.js";
 import type { UiContext } from "../context.js";
 import { readEventBody } from "../event-body.js";
 import { HttpError, intParam } from "../http.js";
@@ -62,11 +68,24 @@ function laterReviews(
   return out;
 }
 
+/** The corrections of the task's turns: one stands after its turn, often in a later visit's range. */
+function correctionsOf(store: Store, taskId: string): CorrectedModels {
+  const rows = store.rawTaskEvents(taskId, { types: [CORRECTION_TYPE] });
+  return correctedModels(rows.flatMap((row) => readEventBody(row.body) ?? []));
+}
+
 function visit(ctx: UiContext, taskId: string, n: string): TaskVisitResponse {
   const { store, task, spans, span, end } = findVisit(ctx, taskId, n);
   const detail = emptyVisitDetail();
-  for (const row of rangeRows(store, task.id, span.seq - 1, end))
-    foldVisitDetail(detail, row.type, readEventBody(row.body));
+  const models = correctionsOf(store, task.id);
+  for (const row of rangeRows(store, task.id, span.seq - 1, end)) {
+    const event = readEventBody(row.body);
+    foldVisitDetail(
+      detail,
+      row.type,
+      event === undefined ? undefined : asCorrected(event, models),
+    );
+  }
   // A turn's requests are in the log when it ends; until then its runner's record has them.
   const running = recordedTurn(store, task.id);
   if (running?.running && visitAt(spans, running.seq) === span.n)
