@@ -2,6 +2,12 @@
  * Per-task facts folded from a task's events in log order: status and since when, the current
  * stage, visits per stage, how often it was sent back, the reported cost, and the task's ticket key.
  */
+import {
+  addTurnTime,
+  emptyAgentTime,
+  type AgentTime,
+} from "../model/agent-time.js";
+import { turnTimeOf } from "./agent-time.js";
 import { addTurnCost, emptyCost, type CostSum } from "./cost.js";
 import { fieldsOf, numberOf, textOf } from "./payload.js";
 import {
@@ -121,6 +127,8 @@ export interface TaskFacts {
   sendBacks: SendBacks;
   /** Cost the agents reported, over every turn of the task (judge turns included). */
   cost: CostSum;
+  /** How long those turns took. */
+  agentTime: AgentTime;
   /** A turn asked whose answer the log does not hold yet; absent when no turn is in flight. */
   openTurn?: OpenTurn;
   /** Time of the latest event folded. */
@@ -133,6 +141,7 @@ export function emptyFacts(taskId: string): TaskFacts {
     visits: {},
     sendBacks: emptySendBacks(),
     cost: emptyCost(),
+    agentTime: emptyAgentTime(),
   };
 }
 
@@ -237,6 +246,7 @@ export function foldTaskFacts(
       break;
     case "turn.completed":
       addTurnCost(facts.cost, fieldsOf(event.payload)["usage"]);
+      addTurnTime(facts.agentTime, turnTimeOf(fieldsOf(event.payload)));
       closeTurn(facts, event);
       break;
     case "autonomy.voted":

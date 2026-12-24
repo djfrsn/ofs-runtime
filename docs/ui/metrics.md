@@ -197,14 +197,41 @@ count in place of an amount (the board has one row for all such turns, which hid
 back (counted as the task list counts it, not as the Reliability tab's visits by stage), and what the
 stage turns of those tasks cost in every visit of a stage after its first.
 
-**Efficiency** has Cost per merged PR, PRs merged per $1K, Agent hours / merged PR (the time the
-turns of the merged tasks say they took) and Cost per completed task; **Cost per merged PR** by week
+**Efficiency** has Cost per merged PR, PRs merged per $1K and Agent hours / merged PR (the time the
+turns of the merged tasks say they took) in one row, and under them **Agent hours**
+([below](#agent-hours)) and Cost per completed task; **Cost per merged PR** by week
 as a line, a week without a merge being a gap; the same **by automation** (the automation whose
 trigger started the task; "Manual tasks" for the others) and **by worker** (what each worker's turns
 in the merged tasks reported, for each merge); and **Most expensive tasks**: the five finished tasks
 that reported the most, each with its pull request (a link to the forge when its address is
 `https`) and whether it merged, a link to the task's page, the model that reported the most of its
 cost, and the tokens its turns reported.
+
+### Agent hours
+
+How long the agents worked in the range: the sum of `durationMs` over the turns the spend counts,
+which are all that returned in it, of tasks that finished and of tasks that did not, judge turns
+included. Tool calls are part of a turn; waiting at a gate is not. Under it stands "over 3 days · 66
+tasks completed": the calendar days on which a turn returned, and the tasks that ended as completed in
+the range. It is written as `38m` under an hour and `119.1h` above. It is the agents' time: the page
+does not say, or estimate, how long a person would have taken.
+
+A turn from before the runtime recorded a duration is never taken as zero: the number is then written
+`≥ 119.1h`, and a chip says `12 turns recorded no time`. When no turn has a time the card says "Not
+recorded", and a range without a turn also says "No turn in this range".
+
+The answer has it as `agentTime`:
+
+| Field | What it is |
+| --- | --- |
+| `ms` | The sum, in milliseconds; null when no turn recorded a time |
+| `toolMs` | How much of it was inside tool calls, never more than a turn took; null when no turn says. A turn that does not say adds none |
+| `turns`, `notRecorded` | The turns that returned in the range, and how many of them recorded no time |
+| `days` | The calendar days, where the server is, on which a turn returned |
+| `byStage` | The first four fields again for each `stage`, most time first; `stage` is null for turns whose event names none. Not drawn yet |
+
+The tasks completed are `completed.tasks`, as for the cost of each. The period before (`previous`) has no
+`agentTime`, so the number has no change under it.
 
 Drawn and not built yet in the two tabs, or not as the boards have them:
 
@@ -216,6 +243,7 @@ Drawn and not built yet in the two tabs, or not as the boards have them:
 | "excludes 6 cut turns" on the chip | A turn has no record of having been cut at a limit. The chip says what the log does hold: the estimated cost and the turns with none |
 | "Estimated spend", "Weekly, estimated", "Lower bound, estimated locally" | The sums are reported cost, so the words say "Reported spend", "Reported cost" and "A lower bound: reported cost only" |
 | A fourth number, Cost per completed task | Not on the board. It was asked for, and it is the one number a factory without a landing stage has |
+| A fifth number, Agent hours, and a second row of numbers | Not on the board: the owner asked for the total. The board's three numbers keep one row, and the two that are not on it stand under them, where the line under each is not cut |
 | "Review rounds" under Spend by model | Named "Rework": how often the finished tasks were sent back, and the cost of their later visits |
 | "Observers grading 84 sampled tasks" | "Judges scoring N tasks": the tasks whose log holds a judge's turn in the range |
 | The lighter column of the running week | The series colour at half strength, where the board has a lighter violet of its own |
@@ -223,5 +251,5 @@ Drawn and not built yet in the two tabs, or not as the boards have them:
 | The numbers' typeface weight, and 2 pixels under each card's heading | The cards are the kit's, as the Reliability tab has them |
 
 At 1440 pixels wide Spend has three numbers 357 wide and its two cards 624 and 464 wide (520 and 360
-and an even share of the rest, as the board divides them); Efficiency has its plot 200 high, rows of
-bars 32 high and 4 apart, and table rows 49 apart.
+and an even share of the rest, as the board divides them); Efficiency has three numbers 357 wide and
+two under them 544 wide, its plot 200 high, rows of bars 32 high and 4 apart, and table rows 49 apart.

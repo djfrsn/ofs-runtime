@@ -6,18 +6,20 @@
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { SPEND_DEFINITIONS } from "../../../../src/numbers/spend.ts";
+import { hoursText } from "../../kit/format.ts";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { BENCH } from "./metrics.bench.ts";
 import {
+  agentTimeText,
   amountText,
   boundedText,
   caveatOf,
   footnote,
-  hoursText,
   moneyOf,
   namesVersion,
   tickText,
+  timeCaveatOf,
   tokensText,
   weekName,
 } from "./spend-words.ts";
@@ -111,6 +113,7 @@ test("Efficiency: the cards are the board's, in its order, with the cost of a co
     "Cost per merged PR",
     "PRs merged per $1K",
     "Agent hours / merged PR",
+    "Agent hours",
     "Cost per completed task",
   ]);
   expect(headings()).toEqual([
@@ -141,6 +144,45 @@ test("a lower bound says so before the number and on a chip; the other way for a
   await open("spend-whole");
   expect(kpi("Reported spend").textContent).not.toContain("≥");
   expect(kpi("Reported spend").textContent).not.toContain("estimated");
+});
+
+test("Agent hours: the time of the range, over its days and completed tasks, with what it leaves out", async () => {
+  await open("efficiency");
+  // 806 turns of the thirteen weeks, 12 of them without a time: 794 of 9 minutes each.
+  expect(kpi("Agent hours").textContent).toBe(
+    "Agent hoursAbout Agent hours≥ 119.1hover 65 days · 128 tasks completed12 turns recorded no time",
+  );
+  screen.getByRole("button", { name: "About Agent hours" }).focus();
+  await pass();
+  expect(document.body.textContent).toContain(
+    "every agent turn that returned in the range, judge turns included",
+  );
+  // The words the runtime sends say which turns are counted, and whose time it is.
+  expect(SPEND_DEFINITIONS.agentTime).toMatch(
+    /every agent turn that returned in the range.*tasks that finished and of tasks that did not, judge turns included.*not an estimate of how long a person/,
+  );
+});
+
+test("Agent hours: a range without a turn has none, and a merge is not needed for them", async () => {
+  await open("efficiency-nothing");
+  expect(kpi("Agent hours").textContent).toBe(
+    "Agent hoursAbout Agent hoursNot recordedNo turn in this range",
+  );
+  cleanup();
+  await open("efficiency-no-merge");
+  expect(kpi("Agent hours").textContent).toContain("≥ 119.1h");
+});
+
+test("agent hours as they are written", () => {
+  const time = { ms: 5_040_000, notRecorded: 0, days: 1 };
+  expect(agentTimeText(time)).toBe("1.4h");
+  expect(timeCaveatOf(time)).toBeUndefined();
+  expect(agentTimeText({ ...time, notRecorded: 1 })).toBe("≥ 1.4h");
+  expect(timeCaveatOf({ ...time, notRecorded: 1 })?.text).toBe(
+    "1 turn recorded no time",
+  );
+  // No turn of the range recorded a time: there is no number, and not a zero.
+  expect(agentTimeText({ ms: null, notRecorded: 3, days: 1 })).toBeNull();
 });
 
 test("a task of the table leads to its page, and its pull request to the forge", async () => {
@@ -273,7 +315,6 @@ test("money as it is written", () => {
     }),
   ).toBe("not reported");
   expect(tokensText({ ...cost, inputTokens: null })).toBeUndefined();
-  expect(hoursText(null)).toBeNull();
   expect(hoursText(20_000)).toBe("1m");
   expect(hoursText(691_319)).toBe("12m");
   expect(hoursText(5_040_000)).toBe("1.4h");

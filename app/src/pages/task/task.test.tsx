@@ -94,6 +94,32 @@ test.each([...BENCH.keys()])("%s says task and never run", async (state) => {
   expect(page.textContent).not.toMatch(/\b(?<!has )runs?\b(?! again)/);
 });
 
+/** What the Metadata says under a label; nothing where it has no such row. */
+const fact = (label: string) =>
+  screen.getByText(label, { selector: "dt" }).nextElementSibling?.textContent;
+
+test("Metadata: the agent time stands after the cost, in minutes under an hour and in hours above", async () => {
+  await open("running");
+  const labels = [...document.querySelectorAll("dt")].map(
+    (label) => label.textContent,
+  );
+  expect(labels[labels.indexOf("Cost so far") + 1]).toBe("Agent time");
+  expect(fact("Agent time")).toBe("38m");
+  cleanup();
+  await open("complete");
+  expect(fact("Agent time")).toBe("1.4h");
+});
+
+test("Metadata: a turn that recorded no time is said, and a task without a turn has no time, not a zero", async () => {
+  await open("failed");
+  expect(fact("Agent time")).toBe("≥ 34m · one turn recorded no time");
+  for (const state of ["queued", "starting"]) {
+    cleanup();
+    await open(state);
+    expect(fact("Agent time")).toBe("None recorded");
+  }
+});
+
 test("the name of the task is the page's heading, under the way back to the tasks", async () => {
   await open("waiting");
   const name = screen.getByRole("heading", { level: 1, name: "search-index" });
