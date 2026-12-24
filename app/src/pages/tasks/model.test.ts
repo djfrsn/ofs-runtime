@@ -152,6 +152,20 @@ test("a row is named by the task's name, links to the task and says how it was s
   expect(rowOf("t-run").back).toBeUndefined();
 });
 
+test("the card of a row says more of its state, its stage, its request and its names", () => {
+  const about = (other: Partial<TaskData>) =>
+    listOf({ ...EACH, tasks: [task(other)] }, FACTORY)[0]?.row.about;
+  expect(about({ ticket: "X-key", stage: "review" })).toBe(
+    "Stage: review\nMade up\nX-key · t-1",
+  );
+  // The request is not said twice where it is the row's name.
+  expect(about({ stage: "review" })).toBe("Stage: review\nMade up · t-1");
+  expect(about({ ticket: "X-key", title: "long ".repeat(40) })).toMatch(
+    /^(?:long ){17}long…\nX-key · t-1$/,
+  );
+  expect(rowOf("t-gate").about).toContain("A gate of this task is open");
+});
+
 test("a row without a name has the key, then the first line of the request, then the id", () => {
   const names = (other: Partial<TaskData>) =>
     listOf({ ...EACH, tasks: [task(other)] }, FACTORY)[0]?.row;

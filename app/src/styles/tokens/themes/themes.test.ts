@@ -132,3 +132,11 @@ describe.each(PALETTES.map(({ id }) => id))("the theme %s", (id) => {
     },
   );
 });
+
+test("in every theme the triangle of a task under way has the blue of what runs", () => {
+  for (const { id } of BUILT_IN_THEMES) {
+    const theme = themeOf(id);
+    if (theme.size === 0) continue;
+    expect(theme.get("mark-running"), id).toEqual(theme.get("status-run"));
+  }
+});

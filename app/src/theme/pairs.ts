@@ -228,7 +228,7 @@ export const PAIR_RULES: readonly PairRule[] = [
   // The 300 ink is for lines and disabled marks: it is on no text pair (a test holds that).
   {
     use: "mark",
-    colours: ["ink-300", "line-strong", "accent", "status-run"],
+    colours: ["ink-300", "line-strong", "accent", "status-run", "mark-running"],
     on: PAPER,
   },
   {
@@ -297,7 +297,7 @@ export const PAIR_RULES: readonly PairRule[] = [
 /**
  * Colours that carry nothing a reader needs by themselves, and so are held to no ratio: each is
  * under 3:1 on a card in light. A quiet line only groups what spacing groups already, a mark
- * stands beside its word (`mark-running`, `status-warn`, a stage's icon), and a chart's series also
+ * stands beside its word (`status-warn`, a stage's icon), and a chart's series also
  * differs by shape.
  */
 export const NEVER_ALONE: readonly ColourToken[] = [
@@ -310,7 +310,6 @@ export const NEVER_ALONE: readonly ColourToken[] = [
   "line-quiet",
   "count-line",
   "count-held",
-  "mark-running",
   "line-wire",
   "line-gate",
   "line-queued",

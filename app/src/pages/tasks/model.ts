@@ -209,6 +209,27 @@ export interface Listed {
   readonly words: string;
 }
 
+/** The most of a request a row's card says: it is a glance, and the task's page has the rest. */
+const REQUEST_LENGTH = 90;
+
+const clipped = (request: string) =>
+  request.length <= REQUEST_LENGTH
+    ? request
+    : `${request.slice(0, REQUEST_LENGTH).trimEnd()}…`;
+
+/** The card of a row, under its state: more of the state, the stage, the request, and its names. */
+const aboutOf = (task: TaskData, said: Said, text: string): string =>
+  [
+    said.pill?.detail,
+    said.place === undefined ? undefined : `Stage: ${said.place}`,
+    task.title === text ? undefined : clipped(task.title),
+    [...new Set([text, task.ticket, task.id])]
+      .filter((word) => word)
+      .join(" · "),
+  ]
+    .filter((line) => line)
+    .join("\n");
+
 function listed(task: TaskData, data: TasksData, factory: string): Listed {
   const { id, name, ticket, title, rework } = task;
   // By its name alone, or by the key people report it by, or by the first line of its request.
@@ -220,6 +241,7 @@ function listed(task: TaskData, data: TasksData, factory: string): Listed {
     text,
     title: [...new Set([text, ticket, id])].filter((word) => word).join(" · "),
     ...said,
+    about: aboutOf(task, said, text),
     start: startOf(task),
     cost: costOf(task.cost),
     at: task.createdAt,

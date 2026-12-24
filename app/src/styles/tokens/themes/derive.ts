@@ -206,7 +206,7 @@ function states(parts: Required<Roles>) {
     "gate-after": mix(yellow, ink, 0.4),
     "mark-blocked": orange,
     "mark-error": red,
-    "mark-running": orange,
+    "mark-running": blue,
   } satisfies Partial<Tokens>;
 }
 
@@ -329,6 +329,8 @@ export function derive(roles: Roles, mode: Mode): Derived {
   const tokens = held(first, parts.card, mode);
   // As in the default theme, where the two are one value: pages draw quiet words in either.
   tokens["ink-300"] = tokens["ink-quiet"];
+  // One state, one colour: the triangle in a list is the blue of the same task's page.
+  tokens["mark-running"] = tokens["status-run"];
   const moved = COLOUR_TOKENS.map((token) => ({
     token,
     from: first[token],

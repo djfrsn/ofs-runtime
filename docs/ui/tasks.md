@@ -25,7 +25,8 @@ tab, a filter or a letter typed asks for nothing. From top to bottom it has:
   apply: how often it was sent back, its state in words (**Waiting on you**, **Held**, **Waiting to run
   again**, **Queued**, **Failed at** with the stage, **Cancelled**, and **No runner** for a task that
   was running when the runner stopped), its stage, the chip that says how it was started, its cost and
-  how long ago it was created. A task that is running or complete has no words: its mark says it. "≥"
+  how long ago it was created. A task that is running or complete has no words: its mark says it,
+  and the pointer or the focus on a row shows a small card with the state, the stage and the request. "≥"
   before a cost says that some turns reported none, "~" that the runtime estimated it, and a dash that
   nobody reported one; it is never shown as $0.00.
 - **The resolved mark**: a failed or cancelled task that a person finished by hand (`ofs resolve`)

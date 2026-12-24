@@ -113,8 +113,8 @@ What holds for all of them:
   a dot, fail a square, run a ring, warn a triangle, merge a diamond, held two bars, and a thin ring
   stands for no state. `StatusPill`, `Toast`, `ErrorNotice`, and a state in a cell or a line all use
   it. What runs is blue, as the design has it: `status-run` has the accent's value, and the pill of a
-  run has `status-run-ink` on `status-run-bg`. The one running mark that is not blue is the triangle
-  before a task under way in a long list, in `mark-running`, which the design draws orange. Only the mark of a run that is live pulses. In `StateCounts` the marks are small squares that
+  run has `status-run-ink` on `status-run-bg`. The triangle before a task under way in a long list, in
+  `mark-running`, is that blue too, though the design draws it orange. Only the mark of a run that is live pulses. In `StateCounts` the marks are small squares that
   differ by colour alone, because each stands right before its label.
 - **At the start of a row the mark has one place**, and the three states that wait for a person have
   a larger form there: warn a filled square, held a lock on a tile, fail a cross. The state's pill in

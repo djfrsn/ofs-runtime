@@ -12,6 +12,7 @@ import { Badge, Chip, StatusPill } from "./pill.tsx";
 import { addressOf, type Place } from "./place.ts";
 import { type State, StateMark } from "./state-mark.tsx";
 import { tokenPx } from "./token.ts";
+import { Tooltip } from "./tooltip.tsx";
 
 /** What the mark at the start of a row says of it. */
 export type RowMark =
@@ -30,6 +31,8 @@ export interface LongRow {
   readonly text: string;
   /** All it is known by, as the title of its name; without it, the name. */
   readonly title?: string | undefined;
+  /** More of it, for the card the pointer or the focus on its row shows under its state. */
+  readonly about?: string | undefined;
   readonly mark: RowMark;
   /** The state in a word, for who does not see the mark. */
   readonly state: string;
@@ -109,11 +112,16 @@ function Pill({ pill }: { readonly pill: NonNullable<LongRow["pill"]> }) {
 
 const RowLink = (props: { readonly row: LongRow; readonly now: string }) => {
   const { to, text, title, mark, state, back, pill, place, start } = props.row;
-  const { cost, at, added } = props.row;
-  return (
+  const { cost, at, added, about } = props.row;
+  const name = useRef<HTMLSpanElement>(null);
+  const link = (
     <a className="ofs-long-link" href={addressOf(to)} data-mark={mark}>
       <RowStateMark mark={mark} />
-      <span className="ofs-long-text" title={title ?? text}>
+      <span
+        ref={name}
+        className="ofs-long-text"
+        title={about === undefined ? (title ?? text) : undefined}
+      >
         {text}
         <span className="kit-spoken">, {state}</span>
       </span>{" "}
@@ -136,6 +144,12 @@ const RowLink = (props: { readonly row: LongRow; readonly now: string }) => {
         <Since at={at} now={props.now} />
       </span>
     </a>
+  );
+  if (about === undefined) return link;
+  return (
+    <Tooltip title={state} text={about} under={name}>
+      {link}
+    </Tooltip>
   );
 };
 
