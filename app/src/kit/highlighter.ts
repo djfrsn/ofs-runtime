@@ -1,12 +1,16 @@
 /**
  * The one highlighter of the control room: Shiki, with the languages a factory and its scripts are
- * written in. Two of Shiki's defaults cannot run under the page's policy, so neither is used: the
+ * written in, and the common ones of the projects it works on. Two of Shiki's defaults cannot run under the page's policy, so neither is used: the
  * regular expressions run in its JavaScript engine and not in WebAssembly, and what it finds is
  * given as pieces of text for React to draw (their colours: `syntax.css`) and not as markup.
  *
  * It is large. A part of the kit loads it with `useHighlight` (`syntax.ts`), after its text is drawn.
  */
-import { createCssVariablesTheme, createHighlighterCoreSync } from "shiki/core";
+import {
+  createCssVariablesTheme,
+  createHighlighterCoreSync,
+  type LanguageRegistration,
+} from "shiki/core";
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 import diff from "shiki/langs/diff.mjs";
 import json from "shiki/langs/json.mjs";
@@ -22,19 +26,64 @@ const highlighter = createHighlighterCoreSync({
   langs: [yaml, json, diff, shell, markdown, typescript],
 });
 
+type Grammar = { readonly default: LanguageRegistration[] };
+
+/** The languages that are not in this file: the grammar of each is a file of its own. */
+const APART = {
+  c: () => import("shiki/langs/c.mjs"),
+  cpp: () => import("shiki/langs/cpp.mjs"),
+  csharp: () => import("shiki/langs/csharp.mjs"),
+  css: () => import("shiki/langs/css.mjs"),
+  dart: () => import("shiki/langs/dart.mjs"),
+  docker: () => import("shiki/langs/docker.mjs"),
+  elixir: () => import("shiki/langs/elixir.mjs"),
+  go: () => import("shiki/langs/go.mjs"),
+  graphql: () => import("shiki/langs/graphql.mjs"),
+  html: () => import("shiki/langs/html.mjs"),
+  java: () => import("shiki/langs/java.mjs"),
+  kotlin: () => import("shiki/langs/kotlin.mjs"),
+  lua: () => import("shiki/langs/lua.mjs"),
+  make: () => import("shiki/langs/make.mjs"),
+  php: () => import("shiki/langs/php.mjs"),
+  powershell: () => import("shiki/langs/powershell.mjs"),
+  proto: () => import("shiki/langs/proto.mjs"),
+  python: () => import("shiki/langs/python.mjs"),
+  razor: () => import("shiki/langs/razor.mjs"),
+  ruby: () => import("shiki/langs/ruby.mjs"),
+  rust: () => import("shiki/langs/rust.mjs"),
+  scala: () => import("shiki/langs/scala.mjs"),
+  scss: () => import("shiki/langs/scss.mjs"),
+  sql: () => import("shiki/langs/sql.mjs"),
+  svelte: () => import("shiki/langs/svelte.mjs"),
+  swift: () => import("shiki/langs/swift.mjs"),
+  terraform: () => import("shiki/langs/terraform.mjs"),
+  toml: () => import("shiki/langs/toml.mjs"),
+  tsx: () => import("shiki/langs/tsx.mjs"),
+  vue: () => import("shiki/langs/vue.mjs"),
+  xml: () => import("shiki/langs/xml.mjs"),
+} satisfies Partial<Record<Language, () => Promise<Grammar>>>;
+
+const isApart = (name: Language): name is keyof typeof APART => name in APART;
+
 /**
- * Makes sure the grammars of `languages` are here. That of TSX is as large as all of TypeScript's
- * again, so it comes in a file of its own, and only where one is shown. Without it, for lack of a
- * connection, the other languages still have their colours.
+ * Makes sure the grammars of `languages` are here. One that is apart comes only where a file of
+ * it is shown. Without it, for lack of a connection, the others still have their colours.
  */
 export async function load(languages: readonly Language[]): Promise<void> {
-  if (!languages.includes("tsx")) return;
-  try {
-    const { default: tsx } = await import("shiki/langs/tsx.mjs");
-    highlighter.loadLanguageSync(tsx);
-  } catch {
-    // Its files stay plain: `highlight` says so.
-  }
+  const here = highlighter.getLoadedLanguages();
+  await Promise.all(
+    languages
+      .filter(isApart)
+      .filter((name) => !here.includes(name))
+      .map(async (name) => {
+        try {
+          const { default: grammar } = await APART[name]();
+          highlighter.loadLanguageSync(grammar);
+        } catch {
+          // Its files stay plain: `highlight` says so.
+        }
+      }),
+  );
 }
 
 /**
