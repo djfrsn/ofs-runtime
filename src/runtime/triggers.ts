@@ -474,6 +474,9 @@ export class PollScheduler {
       if (claimed.after !== undefined) options.trigger.after = claimed.after;
       options.branch = claimed.branch;
     }
+    // From the automation's own file, never from anything the item says.
+    if (trigger.urgent && options.trigger !== undefined)
+      options.trigger.urgent = true;
     if (trigger.stage !== undefined) options.entryStage = trigger.stage;
     if (item.ticket !== undefined) options.ticket = item.ticket;
     const criteria = listedCriteria(item.criteria);

@@ -183,6 +183,8 @@ import ${JSON.stringify(base.href)};
     // that declare `ofs take` and `ofs note`, and `exec/intervened.ts`, with which every reader
     // of a task or of its log puts `task.intervened` into words; the bundle by that last one. The
     // commands that read neither load the two declarations more.
+    // Tasks that go first (D-goes-first-3) raised both sides by one for the commands that open
+    // `runtime.db`: `runtime/slots.ts`, who may take a run slot, for which `machine.ts` had no room.
     // The findings of a task (D-guarantee-stage-2) raised both sides by one for each command that
     // loads the task's detail or the words of its log: `exec/findings.ts`, which reads the event.
     // What the runtime notices of a push and a merge (D-noticed-1) raised `doctor`, which loads the
@@ -192,25 +194,25 @@ import ${JSON.stringify(base.href)};
       {
         args: ["verify", task],
         output: ": consistent (2 events)",
-        ceilings: [280, 231],
+        ceilings: [281, 232],
       },
-      { args: ["list"], output: "2 queued", ceilings: [279, 230] },
-      { args: ["inbox"], output: "no open gates", ceilings: [279, 230] },
-      { args: ["tasks"], output: "startup task 1", ceilings: [295, 247] },
+      { args: ["list"], output: "2 queued", ceilings: [280, 231] },
+      { args: ["inbox"], output: "no open gates", ceilings: [280, 231] },
+      { args: ["tasks"], output: "startup task 1", ceilings: [296, 248] },
       {
         args: ["log", task],
         output: "task created",
-        ceilings: [291, 242],
+        ceilings: [292, 243],
       },
       {
         args: ["evidence", task, "--no-open"],
         output: "no proof plan, so there is no evidence sheet",
-        ceilings: [267, 218],
+        ceilings: [268, 219],
       },
       {
         args: ["show", task],
         output: "startup task 1",
-        ceilings: [285, 236],
+        ceilings: [286, 237],
       },
       {
         args: ["validate", factory, "--json"],
@@ -225,7 +227,7 @@ import ${JSON.stringify(base.href)};
       {
         args: ["doctor", "--offline"],
         output: "not checked (--offline)",
-        ceilings: [587, 539],
+        ceilings: [588, 540],
         statuses: [0, 1],
       },
     ] as const;

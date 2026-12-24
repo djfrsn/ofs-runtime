@@ -172,9 +172,8 @@ depend on the speed of the machine. Lower them when the workflow has shown a wee
 | `long-log`, memory | 404 MB; 519 MB after 2,400 reads, where it levels off | 700 MB | A third over the level it reaches. A server that kept every answer reached 783 MB |
 | `work-pool` | At most 4 units of 4; the longest wait 17 to 36 s | The pool; 120 s | A command is passed for 60 s at most, and then waits for those before it |
 
-`killed-agents` is broken as of 2026-12-24: the children of a killed runner's agents stay. `killed-runner` is broken
-by some runs: a `git` killed in the middle of its work leaves its lock file, and the task can never commit
-again. Both are faults of the runtime, not of the scenarios.
+`killed-agents` is broken as of 2026-12-24: the children of a killed runner's agents stay. That is a fault of the runtime, not of the scenario. `killed-runner` was broken by some runs until the
+runtime learned to remove the lock file that a killed `git` leaves ([`execution.md`](execution.md#git-locks)).
 
 ## On a schedule
 
