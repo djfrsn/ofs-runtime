@@ -1713,7 +1713,7 @@ The command returns at once. When the runner (`ofs start`), or an `ofs run` in a
 terminal, is working on the task, that process notices the cancel at its next poll (half a
 second by default) and **stops the work in flight**: an agent in a turn is told to stop
 (`session/cancel`) and killed if it has not stopped 10 seconds later (with its process group; on
-Windows the adapter process alone); a running check, `openIf` command or command stage is killed
+Windows [with what it started](harness.md#when-the-runner-is-killed)); a running check, `openIf` command or command stage is killed
 at once. The task's log then says what was stopped (`work.stopped`); when the task's agent
 processes are gone and its `x-ofs.finally` steps have run, its run slot is free and `ofs start`
 starts the next queued task. The task stays `cancelled`: the stopped work is not recorded as a failure
