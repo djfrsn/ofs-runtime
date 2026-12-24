@@ -135,13 +135,16 @@ describe("the landing slot", () => {
       const text = readFileSync(new URL(file, import.meta.url), "utf8");
       return Retry.parse(parse(line.exec(text)?.[1] ?? ""));
     };
-    // The direct landing's example of the docs, and the line this factory's file keeps for it.
+    // The direct landing's example of the docs, and this factory's own landing.
     const settings = [
       written(
         "../../docs/delivery.md",
         /LAND_BY: direct\n(?:.*\n){1,6}?\s+retry: (\{.*\})/,
       ),
-      written("../../factory/factory.yaml", /# retry: (\{.*\})/),
+      written(
+        "../../factory/factory.yaml",
+        /LAND_BY: direct\n(?:.*\n){1,20}?\s+retry: (\{.*\})/,
+      ),
     ];
     for (const { backoff, intervalSeconds } of settings) {
       const spec: RetrySpec = { intervalSeconds };

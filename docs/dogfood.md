@@ -1068,16 +1068,26 @@ were written by an owner, a member or a collaborator, and starts one task for ea
   The command needs `gh` signed in on the machine. To stop it, set `enabled: false` in the
   automation's frontmatter.
 
-## Mending a red main: built, switched off, not run
+## Landing on its own check
 
-This factory also has the automation `main-red` (`factory/automations/main-red`) and the stage
-`mend`: a required check that fails on main starts a task that finds the commit and reverts it,
-has it fixed or asks ([delivery.md](delivery.md#when-the-target-branch-is-red)). It is there
-before `LAND_BY: direct` is switched on, because a direct landing meets the forge's other systems
-only after the push. For that the gate has to run on a push to main again, which it does not now:
-the watch sees only checks that ran on main's commit. The automation says `enabled: false`, and
-the strategy as shipped always asks a person. It has run in tests only, on local repositories with a fake forge; no red main of
-this repository was mended by it.
+Since 2026-12-24 a task's change lands with `LAND_BY: direct`
+([delivery.md](delivery.md#landing-on-the-factorys-own-check)): main's newest commit plus the
+change is checked on the factory's machine and pushed to main as one commit. Before that a landing
+took the forge's checks twice, once on the pull request and once in the merge queue, and with
+several tasks open each waited for the ones before it.
+
+- **What it gives up:** Windows sees a change after it is on main, in the run on the push.
+- **What acts on that:** the automation `main-red` and the stage `mend`
+  ([delivery.md](delivery.md#when-the-target-branch-is-red)). Every ten minutes the watch reads the
+  required checks of main's newest commit. A failed one starts a task that runs it again, finds the
+  commit, and reverts it when the check passes without it, or has it fixed. Other landings wait
+  for that task. Its change goes through the `ship` gate like any other.
+- **What it cannot do:** when several commits could be the cause and the failure shows on Windows
+  only, a check on this machine cannot tell them apart, and the gate `mend` asks.
+- **What a red browser suite does:** it is not a required check. It opens an issue and starts no
+  task.
+- **To go back to the merge queue:** the comment at `LAND_BY` in `factory/factory.yaml` lists the
+  lines. The queue still takes pull requests made by hand.
 
 ## The forge's checks beside the review: built, switched on, not run
 

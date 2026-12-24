@@ -1,9 +1,9 @@
 ---
 displayName: The target branch is red
-# Off. `enabled: true` here turns the watch on: from then on `ofs start` polls, and a red commit
-# on main starts one task that enters at the stage `mend` (docs/delivery.md, "When the target
-# branch is red"). Read factory/land/strategy.mjs first: as shipped it asks a person every time.
-enabled: false
+# `ofs start` polls, and a red commit on main starts one task that enters at the stage `mend`
+# (docs/delivery.md, "When the target branch is red"). What it does about the commit is the
+# strategy's choice: MEND_STRATEGY in factory.yaml. `enabled: false` turns the watch off.
+enabled: true
 triggers:
   # Every ten minutes, read in UTC. Only `ofs start` polls.
   - provider: schedule

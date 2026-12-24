@@ -30,7 +30,7 @@ const REPORTS = {
 const GATES = ["test", "test-windows"] as const;
 /** The events the gate runs on, as the workflow writes them. */
 const ON_A_CHANGE =
-  "github.event_name == 'pull_request' || github.event_name == 'merge_group'";
+  "github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.event_name == 'push'";
 /** An expression of the workflow, as it writes them. */
 const expression = (text: string) => ["$", `{{ ${text} }}`].join("");
 /** A shard's number and how many there are, as the workflow writes them. */
