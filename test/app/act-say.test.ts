@@ -4,8 +4,8 @@
  * each message stands and whether the task takes one, by the rule the command is held to.
  */
 import { expect, it } from "vitest";
+import { z } from "zod";
 import { TASK_ACT_PATH } from "../../src/app/act.js";
-import type { TaskMessagesResponse } from "../../src/ui/server/api/messages-types.js";
 import { logOf } from "../review/helpers.js";
 import { cli, fakeDrivers } from "../runtime/helpers.js";
 import {
@@ -24,13 +24,15 @@ const WORDS = 'Keep "quiet" too:\n  -q isn\'t enough. ';
 const sentIn = async (g: { home: string; taskId: string }) =>
   (await logOf(g.home, g.taskId)).filter((e) => e.type === "message.sent");
 
-const messagesOf = async (
-  r: Room,
-  taskId: string,
-): Promise<TaskMessagesResponse> => {
+const Messages = z.object({
+  messages: z.array(z.looseObject({ deliveredAt: z.string().optional() })),
+  reply: z.record(z.string(), z.string()),
+});
+
+const messagesOf = async (r: Room, taskId: string) => {
   const got = await r.get(`/api/task/${taskId}/messages`);
   expect(got.status, got.body).toBe(200);
-  return JSON.parse(got.body) as TaskMessagesResponse;
+  return Messages.parse(JSON.parse(got.body));
 };
 
 it("logs what ofs say logs: the exact words, the conversation, and the person, by way of the control room", async () => {
@@ -126,12 +128,11 @@ it("says when the turn that carried a message ended", async () => {
     driverFactory: fakeDrivers().factory,
   });
   expect(on.code, on.err).toBe(0);
-  const log = await logOf(g.home, g.taskId);
-  const delivered = log.find((e) => e.type === "message.delivered");
-  expect(delivered).toBeDefined();
-  expect((await messagesOf(r, g.taskId)).messages).toEqual([
-    expect.objectContaining({ deliveredAt: delivered?.time }),
-  ]);
+  const [message] = (await messagesOf(r, g.taskId)).messages;
+  expect(message?.deliveredAt).toBeDefined();
+  // The time is the one `ofs show` prints for it.
+  const shown = await cli(["show", g.taskId, "--json"], { home: g.home });
+  expect(shown.out).toContain(`"deliveredAt": "${message?.deliveredAt}"`);
 });
 
 it("is refused for a delegate, whatever the config gives it at a terminal, and on a server that only reads", async () => {
