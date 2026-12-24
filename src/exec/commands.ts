@@ -38,8 +38,11 @@ export interface CommandOptions {
   maxOutput?: number;
   /** Aborted: the command and what it started are killed, as at the timeout. The caller reads the signal. */
   signal?: AbortSignal;
-  /** Keep standard output apart too, up to this many characters (a poll trigger reads its items from it). */
-  stdoutLimit?: number;
+  /**
+   * Keep standard output apart too, up to this many characters (a poll trigger reads its items
+   * from it, `findings.ts` its findings).
+   */
+  stdoutLimit?: number | undefined;
   /** Measure the processor time of the command's process tree (`CommandResult.cpuMs`). */
   cpu?: boolean;
 }

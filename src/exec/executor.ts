@@ -85,6 +85,7 @@ import {
 } from "./finally-steps.js";
 import { stoppedFor, watchRun, workStopped } from "./cancel-watch.js";
 import { runCommand, runShellCommand, type CommandResult } from "./commands.js";
+import { checkDetails, findingsEvents, findingsLimit } from "./findings.js";
 import {
   declaredWeight,
   type PausableLimits,
@@ -2488,6 +2489,7 @@ export class Executor {
             timeoutMs: spec.timeoutSeconds * 1000,
             signal: rs.signal,
             cpu: held !== undefined,
+            stdoutLimit: findingsLimit(spec.findings),
             // The cleaned environment and the variables the runtime resolved for this command,
             // and nothing else: `ExecutorOptions.env` is an embedder's own extra and does not
             // reach a command stage (docs/config.md). `OFS_TASK_BASE` is the base of the
@@ -2537,6 +2539,14 @@ export class Executor {
         }),
         ctx,
       ),
+      ...findingsEvents({
+        kind: "command",
+        name: `stage ${stage.name}`,
+        visit: phase.visit,
+        declared: spec.findings,
+        result,
+        context: ctx,
+      }),
     ];
     if (end.result === "retry") {
       return this.scheduleRetry(pos, phase, {
@@ -3143,6 +3153,7 @@ export class Executor {
           env: unitsEnv(env, held),
           signal: rs.signal,
           cpu: held !== undefined,
+          stdoutLimit: findingsLimit(check.findings),
         }),
       (result) => result,
     );
@@ -3173,7 +3184,15 @@ export class Executor {
       }),
       checkContext,
     );
-    const ranEvents = [...pooled.events, ran];
+    const found = findingsEvents({
+      kind: "check",
+      name: `check ${check.name}`,
+      visit: phase.visit,
+      declared: check.findings,
+      result: run,
+      context: checkContext,
+    });
+    const ranEvents = [...pooled.events, ran, ...found];
     if (!passed) {
       const why = checkFailure(run, changed, check.timeoutSeconds);
       const reason = `check ${check.name} failed: \`${check.run}\` ${why}`;
@@ -3182,7 +3201,7 @@ export class Executor {
         stage,
         settings,
         reason,
-        details: run.output,
+        details: checkDetails(run, found),
         events: ranEvents,
       };
       return target === undefined
@@ -3197,7 +3216,8 @@ export class Executor {
       };
     }
     // Written while the last check ran: the last look before the result is accepted.
-    const written = this.messageTurn(rs, pos, { ...look, events: [ran] });
+    const last = { ...look, events: ranEvents };
+    const written = this.messageTurn(rs, pos, last);
     if (written !== undefined) return written;
     return this.completeStage(rs, pos, {
       stage,

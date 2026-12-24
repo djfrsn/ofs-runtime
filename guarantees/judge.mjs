@@ -49,8 +49,10 @@ async function budget(guarantee, { cwd }) {
 }
 
 /** Holds a number against the pin; `better` when the pin can move to it. */
-function againstPin({ direction, tolerance = 0, measure }, pin, value) {
+function againstPin(guarantee, pin, value) {
+  const { direction, tolerance = 0, measure } = guarantee;
   const { unit } = measure;
+  const ofBase = guarantee.pin === "base";
   const absolute = Number.isFinite(tolerance);
   const allowed = absolute
     ? tolerance
@@ -63,7 +65,9 @@ function againstPin({ direction, tolerance = 0, measure }, pin, value) {
   const rounding =
     4 * Number.EPSILON * Math.max(Math.abs(value), Math.abs(pin));
   const number = `${plain(value)} ${unit}`;
-  const against = `the pin of ${plain(pin)} ${unit}`;
+  const against = ofBase
+    ? `the ${plain(pin)} ${unit} at the base`
+    : `the pin of ${plain(pin)} ${unit}`;
   const within =
     tolerance === 0
       ? ""
@@ -73,6 +77,8 @@ function againstPin({ direction, tolerance = 0, measure }, pin, value) {
       status: "broken",
       message: `${number} is worse than ${against}${within}; bring it back to ${plain(bound)} ${unit} or ${back}.`,
     };
+  if (worse < 0 && ofBase)
+    return { status: "kept", message: `${number} is better than ${against}.` };
   if (worse < 0)
     return {
       status: "kept",
@@ -85,11 +91,30 @@ function againstPin({ direction, tolerance = 0, measure }, pin, value) {
   };
 }
 
-async function ratchet(guarantee, { cwd, file, updatePins }) {
+/** The number at the base as one in `unit`: two units cannot stand side by side. */
+function inUnit(before, unit) {
+  if (before.value === undefined || before.unit === unit) return before;
+  return {
+    reason: `The number at the base, ${plain(before.value)} ${before.unit}, is not in ${unit}.`,
+  };
+}
+
+/** The number a ratchet is held against; null for one that is new since its base. */
+function pinOf(guarantee, file, before) {
+  if (guarantee.pin !== "base") return readPin(guarantee, file);
+  if (before === undefined)
+    throw new Error("it is the number at the base, and --base was not given");
+  const { value, absent, reason } = inUnit(before, guarantee.measure.unit);
+  if (value === undefined && !absent)
+    throw new Error(`it is the number at the base. ${reason.slice(0, -1)}`);
+  return value ?? null;
+}
+
+async function ratchet(guarantee, { cwd, file, updatePins, before }) {
   const { unit } = guarantee.measure;
   const base = { measured: null, pin: null, unit };
   try {
-    base.pin = readPin(guarantee, file);
+    base.pin = pinOf(guarantee, file, before);
   } catch (error) {
     const message = `There is no pin to hold the number against: ${error.message}.`;
     return { ...base, status: "error", message };
@@ -97,6 +122,13 @@ async function ratchet(guarantee, { cwd, file, updatePins }) {
   const { pin } = base;
   const { value, problem } = await takeMeasure(guarantee.measure, cwd);
   if (problem !== undefined) return { ...base, ...notMeasured(problem) };
+  if (pin === null)
+    return {
+      ...base,
+      measured: value,
+      status: "kept",
+      message: `${plain(value)} ${unit} is the first number of this guarantee, which did not exist at the base.`,
+    };
   const { better, ...judged } = againstPin(guarantee, pin, value);
   const finding = { ...base, measured: value, ...judged };
   if (!better || !updatePins) return finding;
@@ -135,13 +167,20 @@ async function replay(guarantee, { cwd }) {
   return scenarioEnd(guarantee, result);
 }
 
-async function stress(guarantee, context) {
-  if (guarantee.measure === undefined) return replay(guarantee, context);
+/** Runs a scenario, and its measure beside it when it has one: `[scenario, taken]`. */
+async function underLoad(guarantee, context) {
+  if (guarantee.measure === undefined)
+    return [await replay(guarantee, context)];
   const over = new AbortController();
-  const [scenario, taken] = await Promise.all([
+  return Promise.all([
     replay(guarantee, context).finally(() => over.abort()),
     takeMeasure(guarantee.measure, context.cwd, over.signal),
   ]);
+}
+
+async function stress(guarantee, context) {
+  const [scenario, taken] = await underLoad(guarantee, context);
+  if (taken === undefined) return scenario;
   // A scenario that failed is the finding, whatever the number under it was.
   return scenario.status === "kept" ? limited(guarantee, taken) : scenario;
 }
@@ -157,11 +196,36 @@ function commandOf({ run, measure }) {
     .join(" ");
 }
 
-/** The finding of one guarantee of `file`. */
-export async function judge(guarantee, { file, updatePins }) {
+/** A guarantee's number in the base's `cwd`, held against nothing: `{ value, unit }` or `{ reason }`. */
+export async function numberOf(guarantee, cwd) {
+  const { measure, run } = guarantee;
+  const [scenario, taken] =
+    run === undefined
+      ? [undefined, await takeMeasure(measure, cwd)]
+      : await underLoad(guarantee, { cwd });
+  if (scenario !== undefined && scenario.status !== "kept")
+    return { reason: `At the base: ${scenario.message}` };
+  if (taken === undefined)
+    return { value: scenario.measured, unit: scenario.unit };
+  return taken.problem === undefined
+    ? { value: taken.value, unit: measure.unit }
+    : { reason: `The measure at the base ${taken.problem}.` };
+}
+
+/** What `--base` adds to a finding whose number is in `unit`; nothing without it. */
+function beforeFields(before, unit) {
+  if (before === undefined) return {};
+  const { value, reason } = inUnit(before, unit);
+  return value === undefined
+    ? { before: null, beforeReason: reason }
+    : { before: value };
+}
+
+/** The finding of one guarantee of `file`; `before` is its number at the base (`base.mjs`). */
+export async function judge(guarantee, { file, updatePins, before }) {
   const { id, kind, says } = guarantee;
   const began = performance.now();
-  const context = { cwd: dirname(file), file, updatePins };
+  const context = { cwd: dirname(file), file, updatePins, before };
   const { status, message, ...numbers } = await JUDGES[kind](
     guarantee,
     context,
@@ -171,6 +235,7 @@ export async function judge(guarantee, { file, updatePins }) {
     kind,
     status,
     says,
+    ...beforeFields(before, numbers.unit),
     ...numbers,
     message,
     command: commandOf(guarantee),

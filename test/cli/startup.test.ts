@@ -183,19 +183,21 @@ import ${JSON.stringify(base.href)};
     // that declare `ofs take` and `ofs note`, and `exec/intervened.ts`, with which every reader
     // of a task or of its log puts `task.intervened` into words; the bundle by that last one. The
     // commands that read neither load the two declarations more.
+    // The findings of a task (D-guarantee-stage-2) raised both sides by one for each command that
+    // loads the task's detail or the words of its log: `exec/findings.ts`, which reads the event.
     const commands = [
       {
         args: ["verify", task],
         output: ": consistent (2 events)",
-        ceilings: [279, 230],
+        ceilings: [280, 231],
       },
-      { args: ["list"], output: "2 queued", ceilings: [278, 229] },
-      { args: ["inbox"], output: "no open gates", ceilings: [278, 229] },
-      { args: ["tasks"], output: "startup task 1", ceilings: [294, 246] },
+      { args: ["list"], output: "2 queued", ceilings: [279, 230] },
+      { args: ["inbox"], output: "no open gates", ceilings: [279, 230] },
+      { args: ["tasks"], output: "startup task 1", ceilings: [295, 247] },
       {
         args: ["log", task],
         output: "task created",
-        ceilings: [290, 241],
+        ceilings: [291, 242],
       },
       {
         args: ["evidence", task, "--no-open"],
@@ -205,7 +207,7 @@ import ${JSON.stringify(base.href)};
       {
         args: ["show", task],
         output: "startup task 1",
-        ceilings: [284, 235],
+        ceilings: [285, 236],
       },
       {
         args: ["validate", factory, "--json"],
@@ -220,7 +222,7 @@ import ${JSON.stringify(base.href)};
       {
         args: ["doctor", "--offline"],
         output: "not checked (--offline)",
-        ceilings: [583, 535],
+        ceilings: [584, 536],
         statuses: [0, 1],
       },
     ] as const;

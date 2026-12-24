@@ -3,22 +3,23 @@
  * Checks what an application promises about itself (docs/guarantees.md).
  *
  *   node guarantees/check.mjs [--file <path>] [--only <id>...] [--kind <kind>...] [--json]
- *                             [--update-pins]
+ *                             [--update-pins] [--base <commit>]
  *
  * Exits 0 when every guarantee it ran is kept, 1 when any is broken, and 2 when any could not be
  * measured, a pin could not be moved, or nothing could be run. It needs no factory, and writes
- * nothing but the pins it is told to move.
+ * nothing but the pins it is told to move and, with --base, a temporary worktree it removes.
  */
 import { constants } from "node:os";
 import { resolve } from "node:path";
+import { openBase } from "./base.mjs";
 import { InvalidError, KINDS, readGuarantees, VERSION } from "./format.mjs";
 import { judge } from "./judge.mjs";
 import { killRunning } from "./run-command.mjs";
 
 const USAGE =
-  "usage: node guarantees/check.mjs [--file <path>] [--only <id>...] [--kind <kind>...] [--json] [--update-pins]";
+  "usage: node guarantees/check.mjs [--file <path>] [--only <id>...] [--kind <kind>...] [--json] [--update-pins] [--base <commit>]";
 const SWITCHES = new Set(["--json", "--update-pins"]);
-const LISTS = new Set(["--file", "--only", "--kind"]);
+const LISTS = new Set(["--file", "--only", "--kind", "--base"]);
 
 /** The flags with their values: what follows a flag, up to the next flag, is its values. */
 function readFlags(args) {
@@ -39,6 +40,8 @@ function readFlags(args) {
       throw new InvalidError([`${flag} needs a value`, USAGE]);
   if ((flags.get("--file")?.length ?? 1) > 1)
     throw new InvalidError(["--file takes one path", USAGE]);
+  if ((flags.get("--base")?.length ?? 1) > 1)
+    throw new InvalidError(["--base takes one commit", USAGE]);
   return flags;
 }
 
@@ -71,9 +74,17 @@ function labelOf({ status, measured }) {
   return measured === null ? "could not be measured" : "pin not moved";
 }
 
+/** What a line says of the number at the base; nothing without `--base`. */
+function beforeOf({ before, beforeReason, unit }) {
+  if (before === undefined) return "";
+  return before === null
+    ? ` Before: no number. ${beforeReason}`
+    : ` Before: ${before} ${unit}.`;
+}
+
 function lineOf(finding) {
   const { id, message, says } = finding;
-  const line = `${labelOf(finding)}: ${id}: ${message} (${says})`;
+  const line = `${labelOf(finding)}: ${id}: ${message}${beforeOf(finding)} (${says})`;
   return `${line.replace(/\s+/g, " ")}\n`;
 }
 
@@ -87,14 +98,20 @@ async function check(args, tell) {
   const flags = readFlags(args);
   const file = resolve(flags.get("--file")?.[0] ?? "guarantees.yaml");
   const updatePins = flags.has("--update-pins");
+  const { guarantees, baseInstall } = readGuarantees(file);
+  const selected = select(guarantees, flags);
+  const base = flags.has("--base")
+    ? openBase(flags.get("--base")[0], file, baseInstall)
+    : undefined;
   const findings = [];
   // One at a time: a guarantee must not disturb the next one's number.
-  for (const guarantee of select(readGuarantees(file), flags)) {
-    const finding = await judge(guarantee, { file, updatePins });
+  for (const guarantee of selected) {
+    const before = await base?.before(guarantee);
+    const finding = await judge(guarantee, { file, updatePins, before });
     findings.push(finding);
     tell(finding);
   }
-  return findings;
+  return { base: base?.commit, findings };
 }
 
 for (const name of ["SIGINT", "SIGTERM", "SIGHUP"])
@@ -105,12 +122,13 @@ for (const name of ["SIGINT", "SIGTERM", "SIGHUP"])
 
 const args = process.argv.slice(2);
 const json = args.includes("--json");
+let base;
 let findings = [];
 let errors = [];
 try {
-  findings = await check(args, (finding) => {
+  ({ base, findings } = await check(args, (finding) => {
     if (!json) process.stdout.write(lineOf(finding));
-  });
+  }));
   process.exitCode = exitCode(findings);
 } catch (error) {
   // A fault of the checker itself is not a broken guarantee: 2, as for a file it cannot read.
@@ -120,5 +138,5 @@ try {
 }
 if (json)
   process.stdout.write(
-    `${JSON.stringify({ version: VERSION, findings, errors }, null, 2)}\n`,
+    `${JSON.stringify({ version: VERSION, base, findings, errors }, null, 2)}\n`,
   );

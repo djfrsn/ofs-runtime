@@ -41,7 +41,7 @@ guarantees:
       path: total.gzip          # the last line is JSON, and the number is here in it
       unit: kB
     direction: lower            # which way is better: lower or higher
-    pin: 212.5                  # or { file: pins.json }
+    pin: 212.5                  # or { file: pins.json }, or base: the number at --base
     tolerance: 2%               # or a number in the measure's unit; default 0
 
   - id: recorded-orders
@@ -85,7 +85,8 @@ it is stopped with the processes it started; one whose own parent had already en
 
 **A pin** is a number in the file, or `{ file: <path> }`: a JSON file, relative to the
 `guarantees.yaml`, that holds numbers by the ids of guarantees (`{ "bundle-size": 212.5 }`). A
-percentage is of the pin.
+percentage is of the pin. With `pin: base` there is no number to keep: the ratchet is held
+against the number at the commit of [`--base`](#the-number-before), with its tolerance.
 
 **A stress measure** starts together with the scenario; the checker does not wait for the load to
 be there. If the scenario needs time to come up, the measure's own command must do the waiting,
@@ -100,7 +101,7 @@ key. One rule is checked beside the schema: two guarantees cannot have the same 
 ## The checker
 
 ```text
-node guarantees/check.mjs [--file <path>] [--only <id>...] [--kind <kind>...] [--json] [--update-pins]
+node guarantees/check.mjs [--file <path>] [--only <id>...] [--kind <kind>...] [--json] [--update-pins] [--base <commit>]
 ```
 
 | Flag | |
@@ -110,6 +111,7 @@ node guarantees/check.mjs [--file <path>] [--only <id>...] [--kind <kind>...] [-
 | `--kind` | Run only these kinds. With `--only`, a guarantee must fit both |
 | `--json` | Print one JSON object instead of a line for each guarantee |
 | `--update-pins` | Move the pin of each ratchet whose number is better than it |
+| `--base` | Measure the application at this commit too, and give each number before beside the number now ([below](#the-number-before)) |
 
 Guarantees run one at a time, in the order of the file, so that one does not disturb another's
 number. Without `--json` each gives one line as soon as it is known: `kept`, `broken`,
@@ -135,11 +137,49 @@ running and exits with 128 plus the signal's number. Killed outright (`SIGKILL`,
 end on Windows) it cannot do that. On macOS and Linux its commands are in its process group, so
 ending the group ends them too, except one that made a group of its own.
 
+## The number before
+
+With `--base <commit>` (a commit id, a branch, a tag) each guarantee is measured twice, one
+right after the other: the application as it was at that commit, then as it is now. The finding
+holds the first number as `before`. The measures therefore take about twice the time.
+
+```sh
+node guarantees/check.mjs --base origin/main
+```
+
+The commit is checked out into a temporary worktree of the same repository, in the system's
+folder for temporary files, without running the repository's hooks. There a guarantee is
+measured as **that commit's own** `guarantees.yaml` declares it, found by its id. What git does
+not hold, such as installed packages, is not in the worktree; an application whose measures need
+it says how to make it, beside `guarantees` in the file it has now:
+
+```yaml
+baseInstall:                    # run once in the worktree, before the first measure there
+  run: [npm, ci]                # a command as above, in the folder of guarantees.yaml
+  timeoutSeconds: 300           # default 600
+```
+
+Without it the worktree is used as it is checked out.
+
+**No number before.** `before` is `null`, and `beforeReason` says why, when the guarantee did not
+exist at the commit, when the commit could not be checked out, when its install step, its measure
+or its scenario failed there, or when the two numbers have different units. The guarantee is
+still judged by its own limit. A ratchet with `pin: base` has no limit then: when the guarantee
+did not exist at the commit it is `kept`, as its first number; for any other reason, and without
+`--base`, its status is `error`.
+
+**The worktree is removed** when the checker ends, also when a measure failed, and on an interrupt
+or a termination signal. A checker that is killed outright cannot remove it: the next run with
+`--base` in that repository removes the worktrees of checkers that no longer run.
+
+A commit the repository does not have (a shallow clone may lack it) is an error of the command
+line: exit code 2, and nothing is run.
+
 ## A finding
 
 With `--json` the checker prints `{ "version": 1, "findings": [...], "errors": [...] }`: one
 finding for each guarantee that ran, or, when nothing was run, no finding and the reasons in
-`errors`.
+`errors`. With `--base` there is also `base`, the full id of the commit.
 
 ```json
 {
@@ -147,6 +187,7 @@ finding for each guarantee that ran, or, when nothing was run, no finding and th
   "kind": "budget",
   "status": "broken",
   "says": "The command answers at once.",
+  "before": 82,
   "measured": 120,
   "limit": 100,
   "unit": "ms",
@@ -161,25 +202,94 @@ finding for each guarantee that ran, or, when nothing was run, no finding and th
 | `id`, `kind`, `says` | As in the file |
 | `status` | `kept`, `broken`, or `error`: it could not be measured, or its pin could not be moved |
 | `measured` | The number; `null` when there is none. Of a replay, and of a stress scenario without a measure or that failed: the seconds it ran |
+| `before` | Only with `--base`: the number at that commit, or `null` when there is none |
+| `beforeReason` | Only when `before` is `null`: why, in one sentence |
 | `limit` | `max` or `min`; where `measured` is seconds, `withinSeconds`. Not on a ratchet |
-| `pin` | On a ratchet, instead of `limit`: the pin the number was held against, before any move; `null` when there is none |
-| `unit` | Of `measured` and of `limit` or `pin` |
+| `pin` | On a ratchet, instead of `limit`: the pin the number was held against, before any move, or with `pin: base` the number at the base; `null` when there is none |
+| `unit` | Of `before`, of `measured` and of `limit` or `pin` |
 | `message` | One sentence to act on |
 | `command` | The command as one line: of a budget and a ratchet the measure's, of the others their own |
-| `seconds` | How long the whole guarantee took |
+| `seconds` | How long the whole guarantee took, without the measure at the base |
 
 ## From a factory
 
 The checker is a command like any other, so a factory calls it where it calls its tests: as a
-check of a stage (`x-ofs.checks`, `run: node guarantees/check.mjs`), where an exit code other than
-0 sends the output back to the agent, or as a command stage
-([`execution.md`](execution.md#a-command-stage)) that maps the exit codes 1 and 2 as it sees fit.
-It adds nothing to a task's time until a factory does so, and it records nothing: what a run found
-is in what it printed. No factory of this repository calls it yet.
+check of a stage or as a command stage ([`execution.md`](execution.md#a-command-stage)). With
+`findings: true` beside the command, the runtime reads what it printed on standard output as the
+answer of `--json` and **records it on the task**: one event `findings.recorded` for each run
+([`events.md`](events.md#findings)), and on the task the findings of the last run with the number
+of runs (the field `findings` of `ofs show --json`, of the MCP tool `get_task` and of the control
+room's API; `ofs show` prints them). The runtime gives the command `OFS_TASK_BASE`, the commit
+the task's change is measured from ([`execution.md`](execution.md#the-base-a-command-is-given)),
+which is what `--base` needs.
+
+The runtime decides nothing by the findings. What a broken guarantee means is the exit code's and
+the blueprint's, in one of two forms.
+
+**As a check**, a broken guarantee goes back to the agent in the same conversation, with the
+message of its finding:
+
+```yaml
+implement:
+  worker: implementer
+  x-ofs:
+    checks:
+      - name: guarantees
+        run: node guarantees/check.mjs --json --base "$OFS_TASK_BASE" || test $? -ne 1
+        findings: true
+```
+
+A check fails on every exit code but 0. `|| test $? -ne 1` makes 1 the only one that fails, so
+that the task goes on when a guarantee could not be measured, with that on its record; without it
+the agent is asked to repair that too. (This is for `sh`; on Windows a check runs in `cmd.exe`.)
+
+**As a command stage**, the edges decide. The command writes the exit code to the outputs file,
+where the conditions of the edges read it, and the answer beside it for the stage that comes next:
+
+```yaml
+guarantees:
+  worker: foreman
+  prompt: The runtime checks the application's guarantees.
+  x-ofs:
+    run:
+      shell: sh
+      command: |
+        answer=$(node guarantees/check.mjs --json --base "$OFS_TASK_BASE")
+        code=$?
+        printf '%s\n' "$answer"
+        printf '{"exit":%s,"answer":%s}' "$code" "$answer" > "$OFS_OUTPUTS_FILE"
+      findings: true
+  to:
+    - stage: implement
+      when: A guarantee is broken.
+      x-ofs:
+        when: { output: exit, equals: 1 }
+    - stage: report
+      when: Every guarantee is kept, or one could not be measured.
+      x-ofs:
+        when: { output: exit, in: [0, 2] }
+```
+
+[`examples/guarantees/factory/`](../examples/guarantees/factory) is a whole factory with this
+stage.
+
+In both forms, when one guarantee is broken and another could not be measured, the exit code is 2
+and the task goes on with the broken one on its record. A blueprint that must not let that pass
+sends 2 back too, or leaves guarantees that are often not measurable out with `--only`.
+
+**An output that is not findings** (not JSON, another version, nothing, or longer than 131,072
+characters) is recorded as not readable, with the reason, and the exit code decides as it would
+have. Only the answer may be on standard output: a script started through npm needs
+`npm run --silent`. A key the format does not have is left out of the record.
+
+A factory that does not declare `findings` pays nothing: no event and no field. No factory this
+repository runs itself with calls the checker yet.
 
 ## Not built
 
-- Routing findings into tasks: nothing reads the `--json` answer yet.
+- A page of the control room that shows the findings: its API has them, and no page reads them.
+- Starting a task from a finding.
+- The findings of earlier runs on the task: they are in its log, and the task carries the last.
 - Setting budgets when work is planned.
 - This repository's own pins (`quality/pins/`) in this format. They stay as they are
   ([`quality.md`](quality.md)).

@@ -642,6 +642,12 @@ compare: the log is the only place it is written.
 | --- | --- | --- |
 | `work.waited` | `visit`, `kind` (`check` / `command`), `name` (`check <name>` or `stage <name>`), `units` (granted), `size` (the pool's then), `waitedMs`, `behind` (what held the pool when the wait began, at most five: `label`, `units`, `taskId?`) | a check or a command stage's command had to wait for units of the machine's work pool before it started ([`work-pool.md`](work-pool.md)). Written with the step of that command, before its `check.ran` or `command.ended`, and only when it waited; the wait is in neither `durationMs` nor the timeout |
 
+### Findings
+
+| Type | Payload | When |
+| --- | --- | --- |
+| `findings.recorded` | `visit`, `kind` (`check` / `command`), `name` (`check <name>` or `stage <name>`), `base?` (the commit the `before` numbers are of), `findings` (each with the fields of [`guarantees.md`](guarantees.md#a-finding)), `errors` (why nothing was run, as the output says it), `unreadable?` (why the output is not findings; `findings` and `errors` are then empty) | a check or a command stage's command that declares `findings: true` ended, however it ended: one for each run, in the step of its `check.ran` or `command.ended` and after it. An output longer than 131,072 characters is not read. It changes no state of the task |
+
 ### Checkpoint
 
 | Type | Payload | When |

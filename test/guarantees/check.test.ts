@@ -77,7 +77,7 @@ interface Entry extends Command {
   max?: number;
   min?: number;
   direction?: string;
-  pin?: number | { file: string };
+  pin?: number | string | { file: string };
   tolerance?: number | string;
   withinSeconds?: number;
   /** A key the format does not have. */
@@ -400,6 +400,7 @@ describe("a file that is not valid", () => {
     ["a list for a shell", replay("", { shell: true }), "a string"],
     ["a stress limit of nothing", replay("", { kind: "stress", max: 1 }), "no"],
     ["a tolerance in words", ratchet(1, { tolerance: "some" }), "tolerance"],
+    ["a pin in words", ratchet(1, { pin: "main" }), "pin"],
     ["no time at all", replay("", { withinSeconds: 0 }), "more than 0"],
   ])("with %s exits 2, says where, and runs nothing", (_name, entry, says) => {
     // The first entry is sound and would leave a file behind if it ran.
