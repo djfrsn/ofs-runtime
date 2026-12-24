@@ -770,8 +770,11 @@ export interface MapEdgeView {
 /** A gate of a stage, and how it opens. */
 export interface MapGateView {
   name: string;
-  /** `always`: unconditional. `when`: the scope's worker decides. `openIf`: a command decides. */
-  opens: "always" | "when" | "openIf";
+  /**
+   * `always`: unconditional. `when`: the scope's worker decides. `openIf`: a command decides.
+   * `requested`: only when the stage's agent asks for it.
+   */
+  opens: "always" | "when" | "openIf" | "requested";
   /** The condition, for `opens: when`. */
   when?: string;
   /** The command, for `opens: openIf`. */

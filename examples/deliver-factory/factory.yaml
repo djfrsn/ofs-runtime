@@ -6,7 +6,8 @@ description: >-
   agent of this factory may push or open a pull request; the permission policy denies both, and
   the `deliver` stage only supplies the words of the description (see docs/delivery.md). When the
   review asks for changes again on work that did not change, a person decides at the gate `stuck`
-  (see docs/execution.md).
+  (see docs/execution.md). An implementer that cannot go on asks at the gate `blocked` (see
+  docs/review-loop.md).
 
 codeForges:
   - github
@@ -49,6 +50,28 @@ blueprint:
           - name: tests
             run: npm test
             timeoutSeconds: 600
+      gates:
+        # The way out for an implementer that cannot go on (docs/review-loop.md). It opens only
+        # when the agent asks for it, in the middle of its visit, so neither the checks nor the
+        # review start on half a change. The person sees the agent's question; the prompt here is
+        # what the agent is told about when to ask.
+        blocked:
+          prompt: >-
+            Only when no choice of your own can finish the task: every way on breaks an
+            instruction you were given, or needs a right you do not have. Never for a preference
+            or for something the request leaves open: decide that and say so in the summary. The
+            question says, in this order: what you need, the answer you recommend, and what you
+            did so far.
+          outputs: >-
+            'go-on', with the decision as its text (without a text the recommended answer holds),
+            or 'stop'.
+          x-ofs:
+            answers: [go-on, stop]
+            # `stop` cancels the task. `go-on` needs no edge: the agent goes on in the same
+            # conversation, with the answer's text.
+            cancel: [stop]
+            # Never by itself when the stage is done.
+            openIf: requested
       to: review
 
     review:

@@ -9,6 +9,7 @@
  * included, is a no: what it runs is work of the factory's files, not the closing of a task.
  */
 import type { EffectiveFactory } from "../model/types.js";
+import { declaredCancel } from "./edge-gate.js";
 import { decidedTarget, edgeFacts } from "./edge-output.js";
 import { reopenUnverifiedGate } from "./gate-check.js";
 import { BlueprintIndex } from "./graph.js";
@@ -57,12 +58,13 @@ function leaving(
   if (phase.mode === "limit") return afterLimit(phase, gate.choice);
   // `iterate` where the task had run as far as it was told to: the stage runs again.
   if (phase.gate === RUN_TO_GATE && gate.choice === ITERATE) return undefined;
+  if (!walk.graph.hasStage(phase.stage)) return undefined;
+  const stage = walk.graph.stage(phase.stage);
+  if (declaredCancel(stage, phase.gate, gate.choice)) return "stopped";
   // A gate the stage asked for in the middle of its work: its agent goes on after the answer.
-  if (phase.mode === "requested" || !walk.graph.hasStage(phase.stage))
-    return undefined;
-  const more = walk.graph
-    .stage(phase.stage)
-    .gates.slice(phase.index + 1)
+  if (phase.mode === "requested") return undefined;
+  const more = stage.gates
+    .slice(phase.index + 1)
     .some((next) => !phase.skip.includes(next.name));
   return more ? undefined : { from: phase.stage };
 }

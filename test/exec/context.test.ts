@@ -156,7 +156,8 @@ describe("turn context", () => {
     const gate = first.openGates[0];
     expect(gate).toMatchObject({
       gate: "clarify",
-      presented: "Which name?",
+      prompt: "Which name?",
+      presented: "",
       mode: "requested",
       status: "open",
     });

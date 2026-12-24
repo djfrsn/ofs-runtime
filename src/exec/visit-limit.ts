@@ -7,6 +7,7 @@
 import { z } from "zod";
 import type { Json, Stage } from "../model/types.js";
 import { ConfigError, gateCondition, gateSettings, xofs } from "./config.js";
+import { onlyOnRequest } from "./edge-gate.js";
 import { edgeCondition } from "./edge-when.js";
 import type { EventType, OfsEvent, PayloadMap } from "./events.js";
 import type { BlueprintIndex } from "./graph.js";
@@ -175,6 +176,7 @@ export function visitLimitAction(
 function ungatedTargets(stage: Stage): string[] {
   const always = stage.gates.some(
     (gate) =>
+      !onlyOnRequest(gate) &&
       gateCondition(gate) === undefined &&
       gateSettings(stage, gate).openIf === undefined,
   );

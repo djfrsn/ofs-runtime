@@ -181,9 +181,9 @@ export interface GateSummary {
   name?: string;
   stage: string;
   gate: string;
-  /** What the human is asked (the gate's `prompt`). */
+  /** What the human is asked: the gate's `prompt`, or the worker's question for one asked mid-work. */
   question: string;
-  /** What the worker presented: the stage outputs, or its question for a gate asked mid-work. */
+  /** What the worker presented: the stage outputs; empty for a gate asked mid-work. */
   presented: string;
   /** The gate's `outputs`: the expected response. */
   expectedOutputs: string;

@@ -657,7 +657,10 @@ After the stage turn, in this order:
    and does **not** use up an attempt. After the answer the same conversation
    continues the stage (turn `meta.gate` names the gate, the attempt number
    stays). **Choice:** a gate answered mid-work is not evaluated again at
-   completion in that visit.
+   completion in that visit. What the agent changed before it asked is committed
+   in the step that opens the gate, as at the end of a stage (below), and no
+   check runs. An answer the gate lists in `x-ofs.cancel` ends the task instead
+   ([Gates](#gates)).
 3. Validate `outputs` against `x-ofs.outputSchema` (Ajv, all errors). Invalid:
    rejected with the errors. **Choice:** formats (`format: uri`, ...) are not
    checked.
@@ -1373,11 +1376,14 @@ In declaration order, after the stage's work passed its checks:
 | --- | --- |
 | no `when` (or an empty one) | opens |
 | `x-ofs.openIf: { run }` | the command: exit 0 opens. No model call. It is given the task's base ([above](#the-base-a-command-is-given)). **Choice:** takes precedence over `when`; a timeout counts as not open |
+| `x-ofs.openIf: requested` | the stage's agent, by asking for it in the middle of its work. Passed over when the stage is done: nothing runs, no model is asked and no `gate.evaluated` is written (D-blocked-5) |
 | `when` | the scope worker, in a `gate` turn answering `{ "open": true \| false }` (re-asked like edges, bounded by the stage's `maxAttempts`) |
 
 An open gate is a row (and a `gate.opened` event with the prompt, the expected
-outputs, the allowed answers and what the worker presented: the stage outputs,
-or the question). The task becomes `waiting_gate`; `run` returns. Calling `run`
+outputs, the allowed answers and what the worker presented: the stage outputs).
+A gate an agent asked for in the middle of its work has the agent's question as its
+prompt and presents nothing: the declared `prompt` is what the agent was told about
+when to ask (D-blocked-3). The task becomes `waiting_gate`; `run` returns. Calling `run`
 again while the gate is open does nothing and writes nothing.
 
 A gate may have a policy (`x-ofs.autonomy`, [autonomy.md](autonomy.md)). When such a
@@ -1432,6 +1438,28 @@ new criteria the edge must also be one the runtime follows itself (`x-ofs.when`
 on the gate, or a single edge), as without the declaration. `ofs validate`
 refuses an entry that is not one of the gate's answers
 (`gate/rework-unknown-answer`).
+
+`x-ofs.cancel` on a gate lists the answers, among its `x-ofs.answers`, that **cancel the
+task** (D-blocked-2):
+
+```yaml
+gates:
+  blocked:
+    prompt: Only when no choice of your own can finish the task.
+    outputs: "'go-on' with the decision, or 'stop'."
+    x-ofs:
+      answers: [go-on, stop]
+      cancel: [stop]
+      openIf: requested
+```
+
+The task ends as `cancelled` when the next `run` picks the answer up: no edge is followed,
+and an agent that asked in the middle of its work gets no other turn. The reason of
+`task.cancelled` holds the answer, who gave it and its text, and the question of such an agent.
+Without the key an answer to an agent's question always goes back to the agent, whatever it
+says. An edge list that decides on the gate needs no condition for such an answer. `ofs
+validate` refuses an entry that is not one of the gate's answers, or that is in
+`x-ofs.rework` too (`gate/cancel-answer`).
 
 `answerGate(store, gateId, { choice?, text?, channel?, delegate?, rule?, to? }, answeredBy)`
 checks the gate is open and its task is not closed; with `x-ofs.answers` the
