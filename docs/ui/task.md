@@ -300,7 +300,9 @@ review, with no person's initial.
   denied and allowed, the commits, the turns with their prompt and reply, who reviewed it and why,
   and the activity: the events of the visit in pages of 100, by kind, with "Runtime steps" off at
   first, or all events of the task. A row gives its address ("Copy link") and the event as stored
-  ("View JSON"). Texts are loaded when asked for and are shown as text.
+  ("View JSON"). Texts are loaded when asked for and are shown as text. The page opens on the checks
+  and on the turns, with the reply of the last turn that ended; the permissions, with how many were
+  denied beside their name, and the commits are shut.
 - **An event of a kind the page does not know** is a plain row with its type and what it carries,
   as sent; it is never dropped.
 - **The address of one event**, `/<factory>/tasks/<task>/events/<event>`, opens the visit the event

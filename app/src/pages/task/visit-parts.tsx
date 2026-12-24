@@ -168,7 +168,6 @@ function Permissions({ factory, depth }: Props) {
       title="Permissions"
       count={allowed + denied}
       beside={`${denied.toLocaleString("en-US")} denied · ${allowed.toLocaleString("en-US")} allowed`}
-      open
     >
       {permissions
         .filter(({ decision }) => decision === "denied")
@@ -256,9 +255,13 @@ function OneTurn(props: {
   readonly task: string;
   readonly turn: Turn;
   readonly at: number;
+  /** Its reply is shown from the start. */
+  readonly open: boolean;
 }) {
   const { turn, at } = props;
-  const [shown, setShown] = useState<"prompt" | "reply" | undefined>();
+  const [shown, setShown] = useState<"prompt" | "reply" | undefined>(
+    props.open ? "reply" : undefined,
+  );
   const label = `turn ${at}`;
   const show = (what: "prompt" | "reply") => (
     <ShowText
@@ -303,6 +306,8 @@ function OneTurn(props: {
 
 function Turns({ task, depth }: Props) {
   const { turns } = depth;
+  // What the visit came to is in the last reply; one still being written has no text yet.
+  const last = turns.findLast((turn) => turn.event !== undefined);
   const cost = turns.some((turn) => turn.usd !== undefined)
     ? moneyText(sum(turns.map((turn) => turn.usd)))
     : undefined;
@@ -318,6 +323,7 @@ function Turns({ task, depth }: Props) {
       count={turns.length}
       beside={[usage, cost].filter(Boolean).join(" · ") || undefined}
       close
+      open
     >
       {turns.length === 0 && <VisitNote text="No agent turn was asked for." />}
       {turns.map((turn, at) => (
@@ -326,6 +332,7 @@ function Turns({ task, depth }: Props) {
           task={task}
           turn={turn}
           at={at + 1}
+          open={turn === last}
         />
       ))}
     </VisitFold>

@@ -232,6 +232,23 @@ test("a visit in depth: its head, what it did, and every event of it", async () 
   );
 });
 
+test("a visit opens on its checks and the reply of its last turn, its permissions and commits shut", async () => {
+  await open("visit");
+  const card = document.querySelector<HTMLElement>(".ofs-visit-card");
+  if (card === null) throw new Error("no card of what the visit did");
+  const section = (name: RegExp) =>
+    within(card).getByRole("button", { name }).getAttribute("aria-expanded");
+  expect(section(/^Checks/)).toBe("true");
+  expect(section(/^Permissions \d/)).toBe("false");
+  expect(section(/^Commits/)).toBe("false");
+  expect(section(/^Turns/)).toBe("true");
+  // One reply is shown, and it is the last turn's.
+  const replies = within(card).getAllByRole("button", { name: /reply/ });
+  const shown = replies.map((button) => button.textContent);
+  expect(shown.filter((text) => text?.startsWith("Hide"))).toHaveLength(1);
+  expect(shown.at(-1)).toMatch(/^Hide reply/);
+});
+
 test("the address of an event opens its visit with its row marked", async () => {
   await open("event");
   const row = document.getElementById("event-e-denied1");
