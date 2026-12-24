@@ -62,6 +62,9 @@ const entryRow = z
     taskId: r.task_id,
     weight: weightOf(r.weight),
     granted: r.granted,
+    // The pool's size and the units the others held, when it was granted.
+    size: r.size,
+    others: r.others,
     grantedAt: r.granted_at,
     enqueuedAt: r.enqueued_at,
     heartbeatAt: r.heartbeat_at,
@@ -227,6 +230,11 @@ export function readState<T>(
   } catch {
     return undefined;
   }
+}
+
+/** The tasks that were granted units, the one granted longest ago first (`turnTaken`). */
+export function readTurns(db: DatabaseSync): string[] {
+  return readState(db, "turns", z.array(z.string())) ?? [];
 }
 
 export function writeState(
