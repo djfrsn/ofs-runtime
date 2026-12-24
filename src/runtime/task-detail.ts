@@ -36,6 +36,7 @@ import {
 } from "../exec/intervened.js";
 import { taskThread, type ThreadEntry } from "../exec/message-log.js";
 import { phaseStage, type Frame, type Phase } from "../exec/position.js";
+import { taskRefusals, type TaskRefusals } from "../exec/refusals.js";
 import { gateApproval, taskRunTo, type RunTo } from "../exec/run-to.js";
 import {
   TERMINAL_STATUSES,
@@ -171,6 +172,12 @@ export interface TaskDetail extends TaskSummary {
    * (docs/guarantees.md), and how many such runs the task has had. Absent for a task without any.
    */
   findings?: TaskFindings;
+  /**
+   * The requests of the task's agents that the permission policy refused, by reason
+   * (`exec/refusals.ts`). Absent when none was, and when the caller asked for no effort of each
+   * turn (`TaskDetailOptions.reportedEffort`): the control room reads them per visit.
+   */
+  refusals?: TaskRefusals;
 }
 
 /**
@@ -231,7 +238,10 @@ function finallyProblems(store: Store, taskId: string): FinallyStepSummary[] {
 export interface TaskDetailOptions {
   /** `false` skips the cost sum, which reads every turn's full transcript. */
   transcriptCost?: boolean;
-  /** `false` skips the effort of each turn, which reads every completed turn's event. */
+  /**
+   * `false` skips the effort of each turn and the refused requests, which read every completed
+   * turn's event and every decided request's.
+   */
   reportedEffort?: boolean;
   /** The machine's limit for a gate's note; the default of `gate-note-types.ts` without it. */
   noteStaleMinutes?: StaleMinutes;
@@ -262,6 +272,15 @@ function taskDocumentsLeftOut(
 ): Pick<TaskDetail, "documentsLeftOut"> {
   const leftOut = documentsLeftOut(store, taskId);
   return leftOut.length === 0 ? {} : { documentsLeftOut: leftOut };
+}
+
+/** Adds what the task's turns say: the effort of each, and the requests that were refused. */
+function noteTurns(detail: TaskDetail, store: Store): void {
+  detail.reportedEffort = turnEfforts(
+    store.eventsOf(detail.id, ["turn.completed"]),
+  );
+  const refusals = taskRefusals(store, detail.id);
+  if (refusals !== undefined) detail.refusals = refusals;
 }
 
 /**
@@ -339,10 +358,7 @@ export function taskDetail(
   if (proposal !== undefined) detail.criteriaProposal = proposal;
   if (change !== undefined || proposal !== undefined)
     detail.criteriaHistory = criteriaHistory(criteriaEvents);
-  if (options.reportedEffort !== false)
-    detail.reportedEffort = turnEfforts(
-      store.eventsOf(task.id, ["turn.completed"]),
-    );
+  if (options.reportedEffort !== false) noteTurns(detail, store);
   if (options.transcriptCost === false) return detail;
   detail.cost = sumTurnCosts(store.turns(task.id).map((turn) => turn.usage));
   return detail;

@@ -171,6 +171,30 @@ const Figures = (props: {
   />
 );
 
+/** For a stage no task has come to: that it is so, and the transitions that lead to it. */
+function WayIn(props: {
+  readonly stage: StageData;
+  readonly transitions: readonly DrawnEdge[];
+  readonly live: PaneProps["live"];
+  readonly onSelect: PaneProps["onSelect"];
+}) {
+  const { stage, live } = props;
+  // Nothing is claimed before the read is there; a stage it does not name was never entered.
+  if (live === undefined || (live.stages[stage.name]?.entries ?? 0) > 0)
+    return null;
+  const arriving = props.transitions.filter(
+    (e) => e.scope === stage.scope && e.target === stage.name,
+  );
+  return (
+    <Fold title="No task yet" count={arriving.length} open>
+      <PanelNote>
+        No task of this factory has come to this stage. One comes when:
+      </PanelNote>
+      <TransitionRows edges={arriving} onSelect={props.onSelect} />
+    </Fold>
+  );
+}
+
 /** The line under a stage's name: what it is, where, and who does its work. */
 function subOf(stage: StageData, worker: string): string {
   const where = stage.scope === "root" ? "" : ` in ${stage.scope}`;
@@ -223,9 +247,16 @@ export function StagePane(props: PaneProps & { readonly node: DrawnNode }) {
   const overview = leaf ? (
     <>
       <Figures live={props.live} tasks={tasks} />
-      {stage.description !== undefined && (
-        <PanelNote>{stage.description}</PanelNote>
-      )}
+      <PanelNote>
+        {stage.description ??
+          "The factory's file has no description of this stage."}
+      </PanelNote>
+      <WayIn
+        stage={stage}
+        transitions={transitions}
+        live={props.live}
+        onSelect={onSelect}
+      />
       {gates}
       <FoldLater title="Entry conditions" />
       <FoldLater title="Exit conditions" />

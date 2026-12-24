@@ -85,6 +85,7 @@ test("every state of the workbench is one the page can open", () => {
     "twenty-stages",
     "long-names",
     "no-tasks",
+    "no-tasks-stage",
     "fields-absent",
     "problems",
     "invalid-files",

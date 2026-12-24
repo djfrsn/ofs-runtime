@@ -346,6 +346,22 @@ describe("a landing a person takes part in, or a factory declares otherwise", ()
     expect(visits(s.events(id)).slice(-2)).toEqual(["land 1", "deliver 2"]);
   });
 
+  it("goes round again at that limit when the way back says that the target moved", async () => {
+    const landing = { maxVisits: 1, targetMoved: true } as const;
+    const s = await setup(temp, { files: FEATURE }, landing);
+    const id = await shipped(s);
+    const base = s.moveMain({ "other.txt": "theirs\n" });
+    s.forge([
+      pull({ mergeable: "CONFLICTING", base, once: true }),
+      pull({ state: "MERGED", commit: MERGED }),
+    ]);
+    const done = await s.run(id);
+    expect(done.status, done.failureReason).toBe("completed");
+    const events = s.events(id);
+    expect(visits(events).slice(-3)).toEqual(["land 1", "deliver 2", "land 2"]);
+    expect(events.filter((e) => e.type === "gate.opened")).toHaveLength(1);
+  });
+
   it("is sent by the control room's server with what it waits for, in its row and in its read", async () => {
     const s = await setup(temp, { files: FEATURE });
     const id = await shipped(s);

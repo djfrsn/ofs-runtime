@@ -36,7 +36,6 @@ export const SECTIONS: DrawnSection[] = [
       "a check in each state, and the description",
       "old, of another commit, and with some folded",
       "not read yet",
-      "beside the task",
       "long text",
     ],
   },

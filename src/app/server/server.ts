@@ -1,6 +1,5 @@
 /**
- * The control room's server (`ofs ui`, `ofs start --serve`), on Hono (docs/design/ui-transition.md). It holds
- * what the classic page's server (`ofs ui --classic`) holds:
+ * The control room's server (`ofs ui`, `ofs start --serve`), on Hono (docs/design/ui-transition.md):
  *
  * - It listens on loopback only (`loopback.ts`), unless it is given one other address or name and
  *   an access that is not the open one (`network.ts`, which refuses anything else).
@@ -50,7 +49,7 @@ import { startedBy } from "./started-by.js";
 import { FactoryStores } from "./stores.js";
 import { colourThemes, readColourTheme } from "./theme.js";
 
-/** What the page is made of: as the classic page, and the fonts it ships. */
+/** What the page is made of, the fonts it ships included. */
 const KINDS: ServedKinds = new Map([...PAGE_KINDS, [".woff2", "font/woff2"]]);
 
 /**
@@ -90,7 +89,7 @@ function appPageRoot(): string {
 
 /**
  * The path and query of a request, with dot segments resolved, as a URL parser reads them. Done
- * before Hono sees the request, so both servers read every address alike. An address that is no
+ * before Hono sees the request, so one reading of the address holds everywhere. An address that is no
  * URL at all becomes one that nothing answers, and so does one whose dot segments lead to an address
  * of the page: a browser resolves them before it asks, so such a request is not the page's.
  */

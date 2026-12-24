@@ -23,12 +23,13 @@ const CLOSED = 2;
 /** Until a stream that gave up is opened anew. */
 const RETRY_MS = 3000;
 
-/** The messages of the stream (`LiveAppend` and `LivePolls` in src/ui/server/api-types.ts). */
+/** The messages of the stream (`LiveAppend`, `LiveTurnChange` and `LivePolls` in src/ui/server/api-types.ts). */
 const Append = z.object({
   factoryId: z.string(),
   taskId: z.string(),
   type: z.string(),
 });
+const Turn = z.object({ factoryId: z.string(), taskId: z.string() });
 const Polls = z.object({ factoryId: z.string() });
 
 /** The data of a message, or `undefined` for one this page cannot read. */
@@ -89,6 +90,11 @@ export function followLive(options: {
     stream.addEventListener("append", (event) => {
       const append = dataOf(event, Append);
       if (append !== undefined) onStale(keysOfEvent(append));
+    });
+    stream.addEventListener("turn", (event) => {
+      const turn = dataOf(event, Turn);
+      if (turn !== undefined)
+        onStale([{ factory: turn.factoryId, kind: `turn:${turn.taskId}` }]);
     });
     stream.addEventListener("polls", (event) => {
       const polls = dataOf(event, Polls);

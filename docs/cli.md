@@ -827,7 +827,7 @@ runner stopped: 2 runs, 0 with errors
 
 What is armed and what it did: [`ofs triggers`](#ofs-triggers-automation---factory-f---limit-n---failed---json).
 
-**`--serve`** also serves the control room ([`ofs ui`](#ofs-ui---port-n---no-open---theme-filecss---host-address---read-only---classic)),
+**`--serve`** also serves the control room ([`ofs ui`](#ofs-ui---port-n---no-open---theme-filecss---host-address---read-only)),
 so that one command runs the tasks and shows them
 ([`ui.md`](ui.md#one-command-and-a-hosted-one)). It listens on `127.0.0.1` (and `[::1]`) at port
 7419, or at `--port <n>` (`0` picks a free one), prints the address and opens no browser. The
@@ -1375,6 +1375,18 @@ which command the last one was and how many guarantees it found kept and broken,
 each with its number before, its number now, and its limit or pin. With `--json` this is the field
 `findings`; a task without any does not have it.
 
+The **refused requests** of the task's agents, for a task with any: how many the permission policy
+refused ([`harness.md`](harness.md#permission-policy)), then a line for each reason, the most
+frequent first, with how many it refused and the last of them. Requests refused before the reason
+was recorded are under `reason not recorded`. With `--json` this is the field `refusals`
+(`{ count, reasons: [{ reason?, count, last }] }`):
+
+```console
+  refused requests: 3
+    2× pushing is the runtime’s job, not the agent’s; last: git push origin main
+    1× no rule matched; default is deny; last: read /elsewhere/notes.txt
+```
+
 #### Where a task's time went: `ofs show <task> --times`
 
 With `--times` the command prints, in place of the task, where its time went (384): a row
@@ -1607,6 +1619,11 @@ and `cost not reported` when there was neither — never `$0.0000`
 (`renderTrace`, used by tests) leaves it out: a cost is not part of the work, and a price that can
 be corrected would make two traces of the same run differ.
 
+The line of a request the permission policy refused says why in front of the request:
+`permission denied (pushing is the runtime’s job, not the agent’s): execute git push`. An event from
+before the reason was recorded has none. With `--json` the event also names the rule (`rule`,
+[`events.md`](events.md)).
+
 The line of an event a person, a delegate, an agent or a poll caused ends with who it was and the
 way in, when the event records it: `[alex (person) via cli]`, `[agent via mcp]`,
 `[runtime via poll]`. With `--json` it is `actor` in the event's payload. Which events carry it, and
@@ -1644,6 +1661,15 @@ let through and the extra visit it allowed:
     gate visit-limit answered by owner via cli: choice "again"
     edge review -> implement (by foreman: 1 of 2, again at the visit-limit gate of implement)
     visit implement #5 of 4, allowed at the visit-limit gate
+```
+
+The number of a visit counts every entry of the stage. An entry the limit does not count, because
+only the moved target branch caused the round, says so, and so does one a retry let past the limit
+([`execution.md`](execution.md#visits)):
+
+```console
+    visit implement #2 of 1, not counted: the target moved (1 toward the limit)
+    visit review #2 of 1, allowed by the retry
 ```
 
 ### `ofs events published [--factory F] [--after <cursor>] [--type <t> ...] [--limit N] [--json]`: see [Published events](published-events.md#the-command)
@@ -1732,6 +1758,9 @@ it to
 A task that failed because its command stage reached the limit of
 [`x-ofs.run.retry`](execution.md#running-a-command-again-later) runs that command again at once
 and with **fresh** limits: the runs made and the due time of that visit are dropped. A task that
+failed at the visit limit of a stage gets one more round of the whole loop: each stage of it may be
+entered once past its limit, until the task is back at the stage that ended it
+([`execution.md`](execution.md#visits)). A task that
 had already reached an end and is retried runs the `x-ofs.finally` steps again when it ends
 again; each run is logged with the end it belongs to.
 
@@ -1910,7 +1939,7 @@ evidence sheet of task t-k3m9qa: /path/to/.ofs/factories/web-factory-3f9a1c2e/ev
 ```
 
 
-### `ofs ui [--port <n>] [--no-open] [--theme <file.css>] [--host <address>] [--read-only] [--classic]`
+### `ofs ui [--port <n>] [--no-open] [--theme <file.css>] [--host <address>] [--read-only]`
 
 The control room, on this machine, over every registered factory of `$OFS_HOME`
 (see [`ui.md`](ui.md)). It starts a server on `127.0.0.1` (and `[::1]` when the machine has it)
@@ -1932,10 +1961,8 @@ page shows the command for every action.
 access control. [`ofs start --serve --host`](#ofs-start---drain---serve---port-n---host-address)
 serves the control room on a network, behind an access token.
 
-**`--classic`** serves the page before this one, for one release; it is then deleted. It only reads:
-a gate shows the exact `ofs answer` command to run in a terminal. `--read-only` is accepted with
-it and changes nothing; `--host` is refused (exit 2). `--next`, which asked for the control room
-before it was the default, is accepted and changes nothing; `--next --classic` is refused (exit 2).
+**`--next`**, which asked for the control room before it was the default, is accepted and changes
+nothing. **`--classic`**, which served the page before it, is an error (exit 2): that page was removed.
 
 **`--theme <file.css>`** gives the page your own colours. The page shows them until the reader
 chooses the page's own on the Factory settings page, which that browser then remembers. The file
@@ -1946,8 +1973,6 @@ served at `/theme.css` and
 checked again on every request: after an edit that breaks it, `/theme.css` answers 500 with the
 line, and a page loaded then keeps its own colours. A file that cannot be read, is not a regular
 file or is larger than 256 KiB is an error that names `--theme` (exit 2).
-With `--classic` the file may set any of that page's CSS variables and is not checked
-([`ui.md`](ui.md#themes-of-the-classic-page)): a theme written for that page may be refused here.
 
 ```css
 /* theme: Teal */
@@ -1965,9 +1990,8 @@ $ ofs ui --no-open --read-only
 ofs control room: http://127.0.0.1:7419/
   read-only; Ctrl-C stops it
 
-$ ofs ui --no-open --classic
-ofs control room (classic): http://127.0.0.1:7419/
-  read-only; Ctrl-C stops it
+$ ofs ui --classic
+error: --classic: the classic page was removed; ofs ui serves the control room
 
 $ ofs ui --host 0.0.0.0
 error: --host 0.0.0.0: ofs ui listens only on this machine (127.0.0.1 and ::1); ofs start --serve --host serves it on a network, behind an access token
@@ -1976,7 +2000,7 @@ $ ofs ui --theme missing.css
 error: --theme missing.css: cannot be read
 
 $ ofs ui --theme square.css
-error: --theme square.css: line 3: --ofs-radius-md is not a colour token; a theme sets colours only (ofs ui --classic takes any theme file)
+error: --theme square.css: line 3: --ofs-radius-md is not a colour token; a theme sets colours only
 ```
 
 ### `ofs control-room [--port <n>] [--host <address>]`
@@ -2285,7 +2309,8 @@ the MCP server has no tool for it, and the control room cannot answer at all.
 One gate is the runtime's own and no factory declares it: **`visit-limit`**, which opens when a
 stage reaches its visit limit and the stage asks for a person
 ([`execution.md`](execution.md#the-gate-at-a-visit-limit)). It is answered like any other gate —
-`ofs answer <gate> accept | again | stop` — and a delegate may answer it when one of its rules
+`ofs answer <gate> accept | again | stop`, or only `again | stop` when a delivery sent the work back
+past the limit or its target conflicted with it too often — and a delegate may answer it when one of its rules
 covers the gate name `visit-limit`:
 
 ```yaml

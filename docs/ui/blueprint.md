@@ -45,8 +45,9 @@ reads them (`GET /api/factory/<id>`) and changes nothing.
   this machine** when it cannot run the factory (a role its config does not map, an adapter it
   lacks, a repository with no checkout and the command that maps one), and under **Tasks**, with
   their number, every task of the factory that is under way, each a link. For a **stage** it has
-  three views: **Overview** (the tasks that entered it as a figure, its description, its human
-  gates), **Config** (the worker in a card, with what it runs on; the prompt, as it reads and on
+  three views: **Overview** (the tasks that entered it as a figure, its `description` from the
+  factory's file or that it has none, its human gates, and for a stage no task has come to that it is
+  so, with the transitions that lead to it), **Config** (the worker in a card, with what it runs on; the prompt, as it reads and on
   request as it was written; the transitions in the order they are tried, numbered, each with its
   rule; inputs, outputs, the human gates, the checks; the **Icon** with its names and whether the
   file chose them; **Settings** for the session, the review, the proof plan, evidence and where the

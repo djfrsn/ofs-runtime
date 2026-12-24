@@ -1,11 +1,11 @@
 /**
- * Where the control room can act, and where it cannot. The server of `ofs ui --classic` and every
- * read of the server of `ofs ui` reach no human-only module and no module that runs tasks. The latter
- * acts through one folder, `src/app/server/act/`: the only place of it that may reach the
+ * Where the control room can act, and where it cannot. The reading API and every read of the server
+ * of `ofs ui` reach no human-only module and no module that runs tasks. The server acts through one
+ * folder, `src/app/server/act/`: the only place of it that may reach the
  * human-only modules, reached by nothing but the one line of `server.ts` that loads it, and taking
  * from those modules the two functions that answer a gate and nothing that runs a task. (That the
- * page writes no log text as markup is checked in `ui/`: `ui/quality/source-rules.ts` and
- * `ui/src/page-source.test.ts`.)
+ * page writes no log text as markup is checked in `app/`: `app/quality/source-rules.ts` and
+ * `app/src/page-source.test.ts`.)
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";

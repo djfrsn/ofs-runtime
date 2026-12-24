@@ -13,11 +13,12 @@ import type {
   TurnResult,
 } from "../model/types.js";
 import {
-  commandPaths,
+  decidingRule,
   defaultPermissionPolicy,
   type PermissionPolicy,
   type PermissionQuery,
 } from "../harness/permissions.js";
+import { commandPaths } from "../harness/permissions-paths.js";
 import { decideTurnPermission } from "../harness/permissions-turn.js";
 import { SimulatedCrash } from "./errors.js";
 import { resultBlock } from "./protocol.js";
@@ -196,7 +197,10 @@ export class FakeAgent implements AgentDriver {
       kind: ask.kind,
       title: query.title,
       permission: decision.action === "allow" ? "allowed" : "denied",
+      permissionReason: decision.reason,
     };
+    const rule = decidingRule(decision);
+    if (rule !== undefined) call.permissionRule = rule;
     if (ask.command !== undefined) call.command = ask.command;
     return call;
   }

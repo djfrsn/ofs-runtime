@@ -4,7 +4,12 @@ import type { OfsEvent, TextRef, WorkspacePreparedPayload } from "./events.js";
 import { actorSuffix } from "./actor.js";
 import { doneByText } from "./answerer.js";
 import { describeDeliverEvent } from "../deliver/log-text.js";
-import { describeEdgeChoice, insteadText } from "./edge-log.js";
+import {
+  describeEdgeChoice,
+  insteadText,
+  towardText,
+  visitText,
+} from "./edge-log.js";
 import { effortText } from "./effort.js";
 import { describeAutonomyEvent } from "../autonomy/text.js";
 import { describeFindingsEvent } from "./findings.js";
@@ -14,6 +19,7 @@ import { describeHoldEvent } from "./hold-log.js";
 import { describePostReviewEvent } from "../review/post-log.js";
 import { describeInterventionEvent } from "./intervened.js";
 import { describeMessageEvent } from "./message-log.js";
+import { describePermissionEvent } from "./refusals.js";
 import { nearMatchLogText, resolvedLogText } from "./resolution.js";
 import { answerSource, runsToText } from "./run-to.js";
 import { describeStepEvent, quote, stepDurationSuffix } from "./finally-log.js";
@@ -165,9 +171,9 @@ function describeScopeEvent(
     case "scope.left":
       return `scope ${e.payload.scope} left at ${e.payload.endedAt}`;
     case "visit.counted":
-      return `visit ${stage} #${e.payload.visit} of ${e.payload.maxVisits}${e.payload.atLimitGate ? ", allowed at the visit-limit gate" : ""}`;
+      return `visit ${stage} #${e.payload.visit} of ${e.payload.maxVisits}${visitText(e.payload)}`;
     case "visit.limit":
-      return `visit limit: ${stage} would be visit ${e.payload.visit} of ${e.payload.maxVisits}`;
+      return `visit limit: ${stage} would be visit ${e.payload.visit} of ${e.payload.maxVisits}${towardText(e.payload)}`;
     case "stage.started": {
       const how = e.payload.mode === "inline" ? "inline" : "child run";
       const session = e.payload.session === "fresh" ? ", fresh session" : "";
@@ -222,7 +228,7 @@ function describeEdgeEvent(
   }
 }
 
-/** Agent turns and the permissions decided in them. */
+/** Agent turns. */
 function describeTurnEvent(
   e: OfsEvent,
   labels: EventLabels,
@@ -245,8 +251,6 @@ function describeTurnEvent(
         : "";
       return `turn ${e.payload.kind}${about} by ${worker}, attempt ${e.payload.attempt}${after}: ${quote(lastLine(textOf(e.payload.reply)), 120)}`;
     }
-    case "permission.decided":
-      return `permission ${e.payload.decision}: ${e.payload.toolKind} ${e.payload.command ?? e.payload.tool}`;
     case "turn.changes_undone": {
       const files = e.payload.trees.flatMap((t) => t.files).join(", ");
       return `changes undone: turn ${e.payload.kind} by ${worker} may not change files (${files || "HEAD moved"}); worktree put back${e.payload.interrupted ? " after the runtime stopped" : ""}`;
@@ -411,6 +415,7 @@ const DESCRIBERS = [
   describeScopeEvent,
   describeEdgeEvent,
   describeTurnEvent,
+  describePermissionEvent,
   describeOutputEvent,
   describeCommandEvent,
   describeFindingsEvent,

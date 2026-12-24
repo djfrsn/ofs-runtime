@@ -1,6 +1,7 @@
 /**
- * `ofs ui`: prints the address, serves the control room until stopped (the page before it with
- * `--classic`), and exits 2 naming the option on a busy or bad port and on what it refuses. Opening the browser is left out here (OFS_NO_OPEN=1; `proof/open.ts` has its tests).
+ * `ofs ui`: prints the address, serves the control room until stopped, and exits 2 naming the
+ * option on a busy or bad port and on what it refuses, `--classic` among them. Opening the browser
+ * is left out here (OFS_NO_OPEN=1; `proof/open.ts` has its tests).
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
@@ -107,36 +108,21 @@ describe("ofs ui", () => {
 });
 
 describe("ofs ui --classic", () => {
-  const classic = ["--classic", "--port", "0", "--no-open"];
-
-  it("serves the page before, which only reads, and takes --read-only as it did", async () => {
-    for (const args of [classic, [...classic, "--read-only"]]) {
-      const result = await ui(args, scratchEnv(), async (url) => {
-        const port = Number(new URL(url).port);
-        expect((await http(port, "/api/overview")).status).toBe(200);
-        expect((await http(port, "/api/session")).status).toBe(404);
-        const act = await http(port, "/api/act/answer", { method: "POST" });
-        expect(act.status).toBe(405);
+  it("says that the page was removed and what serves the control room, and starts nothing", async () => {
+    for (const more of [
+      [],
+      ["--next"],
+      ["--read-only"],
+      ["--host", "127.0.0.1"],
+      ["--theme", "missing.css"],
+    ]) {
+      const args = ["--classic", "--port", "0", "--no-open", ...more];
+      const result = await ui(args, scratchEnv());
+      expect(result, args.join(" ")).toEqual({
+        code: 2,
+        out: "",
+        err: "error: --classic: the classic page was removed; ofs ui serves the control room\n",
       });
-      expect([result.code, result.err]).toEqual([0, ""]);
-      expect(result.out).toMatch(
-        /^ofs control room \(classic\): http:\/\/127\.0\.0\.1:\d+\/\n {2}read-only; Ctrl-C stops it\n/,
-      );
-    }
-  });
-
-  it("refuses --next and --host, and starts nothing", async () => {
-    for (const [args, message] of [
-      [["--next"], "--classic and --next ask for two different pages"],
-      [
-        ["--host", "127.0.0.1"],
-        "--host is not an option of ofs ui --classic, which listens only on this machine",
-      ],
-      [["--host", "0.0.0.0"], "--host is not an option of ofs ui --classic"],
-    ] as const) {
-      const result = await ui([...classic, ...args], scratchEnv());
-      expect([result.code, result.out], args.join(" ")).toEqual([2, ""]);
-      expect(result.err, args.join(" ")).toContain(`error: ${message}`);
     }
   });
 });
@@ -227,7 +213,7 @@ describe("the options of ofs ui", () => {
     expect([refused.code, refused.out, refused.err]).toEqual([
       2,
       "",
-      `error: --theme ${theme}: line 2: color is not a colour token; a theme sets colours only (ofs ui --classic takes any theme file)\n`,
+      `error: --theme ${theme}: line 2: color is not a colour token; a theme sets colours only\n`,
     ]);
 
     rmSync(theme);
@@ -239,33 +225,10 @@ describe("the options of ofs ui", () => {
   });
 });
 
-describe("ofs ui --classic --theme", () => {
-  function scratchDir(): string {
+describe("ofs ui --theme", () => {
+  it("exits 2 with a message naming --theme when the file is missing, a folder or too large", async () => {
     const dir = mkdtempSync(join(tmpdir(), "ofs-ui-theme-"));
     dirs.push(dir);
-    return dir;
-  }
-
-  it("serves the theme file at /theme.css and the themes with it as the default", async () => {
-    const theme = join(scratchDir(), "mine.css");
-    writeFileSync(theme, "/* theme: Mine */\n:root { --ofs-radius-md: 0; }\n");
-    const result = await ui(
-      ["--classic", "--port", "0", "--theme", theme],
-      scratchEnv(),
-      async (url) => {
-        const port = Number(new URL(url).port);
-        const css = await http(port, "/theme.css");
-        expect(css.status).toBe(200);
-        expect(css.body).toContain("--ofs-radius-md: 0");
-        const themes = await http(port, "/api/themes");
-        expect(JSON.parse(themes.body)).toMatchObject({ default: "custom" });
-      },
-    );
-    expect(result.code).toBe(0);
-  });
-
-  it("exits 2 with a message naming --theme when the file is missing, a folder or too large", async () => {
-    const dir = scratchDir();
     const big = join(dir, "big.css");
     writeFileSync(big, "x".repeat(256 * 1024 + 1));
     const folder = join(dir, "folder.css");
@@ -276,14 +239,10 @@ describe("ofs ui --classic --theme", () => {
       [big, "is larger than 256 KiB (262145 bytes)"],
     ];
     for (const [path, reason] of cases) {
-      // The control room says the same of such a file, without the hint about its text.
-      for (const page of [["--classic"], []]) {
-        const args = [...page, "--port", "0", "--theme", path];
-        const result = await ui(args, scratchEnv());
-        expect(result.code, path).toBe(2);
-        expect(result.err, path).toBe(`error: --theme ${path}: ${reason}\n`);
-        expect(result.out, path).toBe("");
-      }
+      const result = await ui(["--port", "0", "--theme", path], scratchEnv());
+      expect(result.code, path).toBe(2);
+      expect(result.err, path).toBe(`error: --theme ${path}: ${reason}\n`);
+      expect(result.out, path).toBe("");
     }
   });
 });

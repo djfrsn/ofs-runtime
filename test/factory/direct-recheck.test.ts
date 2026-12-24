@@ -118,8 +118,7 @@ describe("a landing check that fails, with LAND_RECHECK", () => {
 
   it("waits when the base's tip fails too, and checks again when the base has moved", async () => {
     const breaker = at.task("breaker", { bad: "x\n" });
-    expect((await at.run(breaker)).outputs?.result).toBe("merged");
-    const red = at.tip();
+    const red = at.putOnBase(breaker);
     const a = at.task("task-a", { "a.txt": "a\n" });
     const { env, runs } = looking(NOT_BAD, NOT_BAD);
 
@@ -139,20 +138,16 @@ describe("a landing check that fails, with LAND_RECHECK", () => {
     expect(runs()).toHaveLength(2);
     expect(at.leftovers()).toEqual([]);
 
-    const mender = at.task("mender", { "mend.txt": "m\n" });
-    git(mender, "fetch", "-q", "origin", "main");
-    git(mender, "merge", "-q", "--no-edit", "FETCH_HEAD");
-    git(mender, "rm", "-q", "bad");
-    git(mender, "commit", "-q", "-m", "Mend main");
-    git(mender, "push", "-q", "origin", "HEAD:main");
+    git(breaker, "rm", "-q", "bad");
+    git(breaker, "commit", "-q", "-m", "Mend main");
+    at.putOnBase(breaker);
     expect((await at.run(a, env)).outputs?.result).toBe("merged");
   });
 
   it("says broken with the end of the output when the base passes", async () => {
     const other = at.task("other", { "other.txt": "o\n" });
     const a = at.task("task-a", { bad: "x\n" });
-    expect((await at.run(other)).outputs?.result).toBe("merged");
-    const before = at.tip();
+    const before = at.putOnBase(other);
     const { env, runs } = looking(FAILS, NOT_BAD);
 
     const ran = await at.run(a, env);

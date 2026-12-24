@@ -11,6 +11,7 @@ import { shortDigest } from "../../exec/factory-digest.js";
 import { factorySourceText } from "../../exec/factory-source-types.js";
 import { findingsText } from "../../exec/findings.js";
 import { interventionBy, interventionText } from "../../exec/intervened.js";
+import { refusalsText } from "../../exec/refusals.js";
 import { targetText } from "../../exec/run-to.js";
 import { TERMINAL_STATUSES } from "../../exec/store.js";
 import {
@@ -452,6 +453,7 @@ function printTask(io: CliIO, record: Shown, asJson: boolean): number {
   io.stdout(documentLines(t.documents));
   io.stdout(leftOutLines(t.documentsLeftOut));
   io.stdout(findingsText(t.findings));
+  io.stdout(refusalsText(t.refusals));
   io.stdout(threadLines(t));
   for (const gate of t.openGates)
     io.stdout(formatGate(gate).replace(/^/gm, "  "));

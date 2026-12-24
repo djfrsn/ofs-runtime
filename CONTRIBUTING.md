@@ -8,14 +8,13 @@ Issues and pull requests are welcome.
 git clone https://github.com/gigabrain-os/ofs-runtime.git
 cd ofs-runtime
 npm install
-npm install --prefix ui
 npm install --prefix app
 npm run check
 ```
 
 `npm run check` is the quality gate: the typecheck, the formatter, the linter and the other
-pinned checks, the deterministic tests with a coverage floor, and the gates of the two page packages,
-`ui/` and `app/`. [`docs/quality.md`](docs/quality.md) says what each part rejects and how the pins work:
+pinned checks, the deterministic tests with a coverage floor, and the gate of the page's package,
+`app/`. [`docs/quality.md`](docs/quality.md) says what each part rejects and how the pins work:
 new code meets every rule, and the count of old findings may only fall. They need no model,
 no network and no sign-in: agents are played by a scripted fake agent (`src/exec/fake-agent.ts`)
 and a mock ACP agent (`test/harness/fixtures/mock-agent.ts`). CI runs the same on every push.
@@ -74,7 +73,7 @@ task itself.
 | `schemas/` | The spec's JSON Schemas (vendored, unmodified) and the schema of `x-ofs` |
 | `plugin/` | The Claude Code integration and its eval suite |
 | `src/app`, `app/` | The control room (`ofs ui`): its server and its page's package |
-| `src/ui`, `ui/` | The API's routes, which both servers use (`src/ui/server/api`), and the classic page (`ofs ui --classic`): its server and its page's package (`ui/`), to be deleted after one release |
+| `src/ui` | The control room's reading API (`src/ui/server`), and the fixture home its tests read (`src/ui/fixture`) |
 | `bombadil/` | Random exploration of the control room's page, run nightly when main changes or by hand ([`README.md`](bombadil/README.md)) |
 | `guarantees/`, `guarantees.yaml`, `stress/` | The checker of an application's guarantees, this repository's own, and the scenarios that test them under load, run once a day ([`docs/stress.md`](docs/stress.md)) |
 | `quality/`, `tools/oxlint/` | The quality gate: pins, fixtures, and the vendored lint plugin |

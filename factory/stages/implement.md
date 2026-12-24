@@ -1,11 +1,11 @@
 Make the change the request describes, in this repository.
 
 Before you write code, read `CONTRIBUTING.md`, the part of `docs/` that covers the area, and the
-code and tests next to what you will change. For a fresh workspace run `npm ci --prefix ui --no-audit --no-fund`,
+code and tests next to what you will change. For a fresh workspace run
 `npm ci --prefix app --no-audit --no-fund` and then `npm ci --no-audit --no-fund`. On later visits
 keep the installed packages. Repeat the affected install if a manifest, lockfile, toolchain or npm
 configuration changes, or packages are missing, stale or damaged. A root install runs the build.
-Prepare all three packages for the checkpoint.
+Prepare both packages for the checkpoint.
 
 Rules of this repository:
 
@@ -38,20 +38,19 @@ line says what you need. Then give the answer you recommend and why, and what yo
 - The answer `go-on` comes as the next message of this conversation, and your work is still there.
   Its text is the decision; without a text, do what you recommended.
 
-The dependencies of the repository, of `ui/` and of `app/` are installed before your turn. Install again
-only after you changed a `package.json` or a lock file.
+The dependencies of the repository and of `app/` are installed before your turn. Install again only
+after you changed a `package.json` or a lock file.
 
-Run focused tests for each behaviour you change, through the machine's work pool so that the
-tasks beside yours and your own tests do not slow each other: `ofs exec -- npx vitest run <path>`
-for the runtime or `ofs exec -- npm --prefix ui test -- <path>` for the page (`--prefix app` for
-the new one). Check adjacent consumers of shared code.
-For a review correction test the fix and its callers. For broad changes exercise every affected
-area. Use `npm run pins` for changes to the controls. Report the commands and results.
+Run focused tests for each behaviour you change, through the machine's work pool so that the tasks
+beside yours and your own tests do not slow each other: `ofs exec -- npx vitest run <path>` for the
+runtime or `ofs exec -- npm --prefix app test -- <path>` for the page. Check adjacent consumers of
+shared code. For a review correction test the fix and its callers. For broad changes exercise every
+affected area. Use `npm run pins` for changes to the controls. Report the commands and results.
 
 Leave the implementation checkpoint and the full gate to the runtime. This overrides any
 end-of-turn gate in CLAUDE.md. Never run the whole suite or `npm run check` during this stage.
 That includes the suite in parts: do not run a list of test folders that together make most of
-`test/`, and do not run `npm run check:ui`, `npm run check:app`, `npm run test:coverage` or `npm run test:floor` as a
+`test/`, and do not run `npm run check:app`, `npm run test:coverage` or `npm run test:floor` as a
 last pass before you end your turn. A run names the test files of what you changed, or the one
 folder they are in. "Did I break something elsewhere" is the question the runtime's gate answers
 about a minute after you end your turn, at no cost to you.
@@ -65,6 +64,14 @@ Files a command writes for you (logs, measurements) go in `test-output/` in your
 ignores (`mkdir -p test-output` first), never in `/tmp` or the home folder. The permission policy
 denies a command that writes or deletes (a redirect, `rm`, `mv`) outside the workspace, and any word
 with a dollar sign counts as outside: write plain paths and leave out `echo exit $?`.
+Do not hold your turn open to wait for something that takes minutes: a limit of a service that has
+to reset, a job on another machine, a queue. A turn that sleeps keeps a place other tasks wait for,
+and nobody can tell it from one that hangs. Wait with the command that knows when the thing is done
+(`gh run watch`, `gh pr checks --watch`), never with `sleep` in a loop. When what you wait for is a
+limit, look for another way first (the signed-in `gh` has its own allowance, far larger than an
+anonymous request's; a clone reads a repository without the API). When there is none, finish what
+does not need it, and say in your result what is missing and why.
+
 When a criterion cannot be proved in this stage at all (it needs the forge, a push or another
 machine), say so in one sentence of your result, with what you could prove. Do not invent a proof
 and do not repeat the attempt.
@@ -99,6 +106,25 @@ summary. Do not widen the change beyond the criteria and what they need.
 When a review listed findings, fix each one that blocked, or say in your summary why one is
 wrong. A finding marked as a note is yours to judge: fix it when that is small and plainly
 right, and leave it otherwise.
+
+When a person can see your change on a page of the control room (`app/src`), add `walkthrough` to
+your outputs: the steps this factory plays in a browser and records for whoever follows the task.
+Two to eight, in the order a person would try what is **new**, each with a short caption that says
+what to look at and the criterion it shows, where there is one. Leave it out for any other change.
+On a later visit give it again only when it changed.
+
+```json
+{"kind": "standard", "steps": [
+  {"open": "/{factory.storefront}/tasks", "caption": "The list has a search", "criterion": "AC1"},
+  {"type": {"role": "searchbox", "name": "Search tasks", "text": "cart"}, "caption": "It narrows as you type"},
+  {"press": "Escape", "caption": "Escape clears it"}]}
+```
+
+A step has one of `open`, `click`, `type`, `press` and `wait`; `click` and `wait` take a part by
+its `role` and `name`, and `"in"`, another part, when the page has several. An address is one of the
+workbench (`/workbench?section=<id>`) or of the made-up home of `test/browser/`, whose `manifest`
+gives the names in `{factory.…}`, `{task.…}` and `{gate.…}`. `"kind": "motion"` is for a change of an
+animation.
 
 Before you finish, read the acceptance criteria once more, one by one, and check your diff and
 your tests against each: the reviewer does the same, and a missed criterion costs a whole round.

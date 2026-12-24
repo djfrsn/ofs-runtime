@@ -73,10 +73,11 @@ export interface GateNoteView {
 
 /**
  * How a task was started: by a poll trigger (docs/execution.md), with its automation and the key of
- * the item, or by hand, which is a person's or an agent's `ofs run` or `start_task`.
+ * the item, or by somebody's `ofs run`, `start_task` or click: `by` says whose, a person's or an
+ * agent's, and is absent for a log written before that was recorded.
  */
 export type TaskStartView =
-  | { kind: "manual" }
+  | { kind: "manual"; by?: { kind: string; name: string; via: string } }
   | { kind: "trigger"; automation: string; key: string };
 
 export interface GateView {
@@ -1132,9 +1133,14 @@ export interface NamedMeasureView extends MeasureView {
   name: string;
 }
 
-/** Refused requests of one class, with up to three of them as they were asked (each cut at 300 characters). */
+/**
+ * Refused requests of one class, with up to three of them as they were asked (each cut at 300
+ * characters) and why they were refused, the most frequent reason first. `reasons` is empty when
+ * no event of them recorded one, and absent from an older server.
+ */
 export interface DenialMeasureView extends NamedMeasureView {
   examples: string[];
+  reasons?: { reason: string; count: number }[] | undefined;
 }
 
 /** The numbers over one set of tasks: the whole range, or one group of a split. */
@@ -1701,11 +1707,14 @@ export interface LivePolls {
   factoryId: string;
 }
 
-/** The page's built-in themes. The page's own list (`ui/src/theme/themes.ts`) is typed by this. */
-export type BuiltInThemeId = "default" | "terminal" | "soft";
+/** The runner of a task recorded what its agent did in the turn that is running (`event: turn`). */
+export interface LiveTurnChange {
+  factoryId: string;
+  taskId: string;
+}
 
-/** A theme the page can show: a built-in one, or the person's own file (`ofs ui --theme`). */
-type ThemeChoiceId = BuiltInThemeId | "custom";
+/** A theme the page can show: its own, or the person's file (`ofs ui --theme`). */
+type ThemeChoiceId = "default" | "custom";
 
 interface ThemeEntry {
   id: ThemeChoiceId;

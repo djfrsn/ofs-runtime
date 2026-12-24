@@ -276,3 +276,12 @@ a.ofs-pull-check-name:hover {
 .ofs-pull-fold > summary:hover {
   color: var(--ofs-ink-900);
 }
+
+/* On a phone what is said of a check goes under its name, whole. Here and not in another part's
+   file: it holds only after the rule it changes. */
+@container style(--ofs-phone: 1) {
+  .ofs-pull-check-detail {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}

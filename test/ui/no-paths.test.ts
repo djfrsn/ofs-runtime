@@ -15,12 +15,14 @@ import type {
 import type { TaskCourseResponse } from "../../src/ui/server/api/course-types.js";
 import type { FactoryFilesResponse } from "../../src/ui/server/api/files-types.js";
 import { VISIT_KINDS } from "../../src/ui/server/api/visit-fold.js";
-import type { VisitEventsResponse } from "../../src/ui/server/api/visit-types.js";
+import type {
+  VisitActivityResponse,
+  VisitEventsResponse,
+} from "../../src/ui/server/api/visit-types.js";
 import {
   http,
   json,
   makeFixture,
-  NEXT_SERVER,
   serve,
   type Fixture,
   type Running,
@@ -87,6 +89,10 @@ const insideLink = (at: string, text: string) =>
   );
 
 /** The strings of the answer to `path` that name a folder of this machine, each with its place. */
+/** The turns an answer lists, by the number that names each. */
+const turnsOf = ({ start, end }: VisitActivityResponse) =>
+  [...start, ...end].flatMap((unit) => ("turn" in unit ? [unit.turn.seq] : []));
+
 async function pathsIn(path: string): Promise<string[]> {
   const reply = await http(port, path);
   expect(reply.status, path).toBe(200);
@@ -224,16 +230,8 @@ describe("no answer names a folder of this machine", () => {
     expect(found).toEqual([]);
   });
 
-  /**
-   * In `ofs ui --classic` a task's answer says where its workspace and the worktree of each of its
-   * repositories are, for the person at this machine who goes there. They are under the runtime's
-   * home, which the owner allowed a page to show (question 5 of docs/design/ui-transition.md, gap
-   * G5). These two are the only such places, and no other answer has one. `ofs ui` has none.
-   */
-  const KNOWN =
-    /^\/api\/task\/t-[^/ ]+ \.task\.(workspace|repositories\[\d+\]\.path): /;
-
-  it("the list of tasks, and every task of the fixture with its events: at most, in ofs ui --classic, a task's workspace and worktrees", async () => {
+  /** A task's answer says of its workspace and worktrees the folder's name, not where it is. */
+  it("the list of tasks, and every task of the fixture with its events", async () => {
     const found: string[] = [];
     let worktrees = 0;
     let visits = 0;
@@ -255,6 +253,14 @@ describe("no answer names a folder of this machine", () => {
         const events = `/api/task/${task}/visit/${n}/events?limit=500&kind=${VISIT_KINDS.join(",")}`;
         found.push(...(await pathsIn(`/api/task/${task}/visit/${n}`)));
         found.push(...(await pathsIn(events)));
+        const activity = `/api/task/${task}/visit/${n}/activity`;
+        found.push(...(await pathsIn(`${activity}?middle=1`)));
+        for (const turn of turnsOf(
+          await json<VisitActivityResponse>(port, activity),
+        ))
+          found.push(
+            ...(await pathsIn(`/api/task/${task}/visit/${n}/calls/${turn}`)),
+          );
         const first = (await json<VisitEventsResponse>(port, events)).events[0];
         found.push(
           ...(await pathsIn(`/api/task/${task}/visit/of/${first?.id}`)),
@@ -267,6 +273,6 @@ describe("no answer names a folder of this machine", () => {
     // What this is about is in the fixture: a workspace with the worktree of a repository in it.
     expect(worktrees).toBeGreaterThan(0);
     expect(visits).toBeGreaterThan(0);
-    expect(found.filter((one) => NEXT_SERVER || !KNOWN.test(one))).toEqual([]);
+    expect(found).toEqual([]);
   });
 });

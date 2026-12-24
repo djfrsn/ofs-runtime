@@ -164,14 +164,14 @@ the message:
 | --- | --- | --- |
 | `scope.entered` | `scope` | the root scope at creation; a nested scope when its wrapper is entered |
 | `scope.left` | `scope`, `endedAt`, `result` | a scope reached `end` |
-| `visit.counted` | `visit`, `maxVisits`, `atLimitGate?` (true when this entry is past the limit and `again` at the `visit-limit` gate allowed it: the limited stage, or another stage in the round that followed) | a stage was entered (the counter's new value) |
-| `visit.limit` | `visit`, `maxVisits` | entering would exceed `maxVisits` (followed by `task.failed`) |
+| `visit.counted` | `visit` (the number of the entry, over every entry of the stage), `maxVisits`, `towardLimit?` (how many entries the limit counts so far, when that is fewer than `visit`), `targetMoved?` (true when the limit does not count this entry: it is in a round the target branch caused, [execution.md](execution.md#visits)), `atLimitGate?` (true when this entry is past the limit and `again` at the `visit-limit` gate allowed it: the limited stage, or another stage in the round that followed), `afterRetry?` (the same in the round a retry allowed) | a stage was entered (the counter's new value) |
+| `visit.limit` | `visit`, `maxVisits`, `towardLimit?` (as above) | entering would exceed `maxVisits` (followed by `task.failed`) |
 | `stage.started` | `visit`, `kind` (`leaf` / `scope`), `mode` (`inline` / `child`), `session?` (`worker` / `fresh`), `headCommit`, `baseCommit` (from `workspace.prepared`) | a stage was entered |
 | `workspace.prepared` | `baseCommit` (of a workspace that is one git work tree, else null), `repos` (`[{ repository, dir, branch, baseCommit }]`, `dir` relative to the task's workspace folder), `from` (`prepare` / `stage.started`) | once per task, when the runtime first prepares its workspace, before any agent turn. Proofs, the review diff, the risk tier and `stage.started` take the base from here, never from the workspace manifest (decision 235), and every reader takes the **branch** from here too, never rebuilt from the task id (decision 404). `from: stage.started`: a task started by an older version, whose base is its first `stage.started` (decision 237). No cache table is written from it |
 | `workspace.committed` | `visit`, `repository`, `dir` (worktree folder in the task workspace), `commit`, `paths` (at most 50), `pathCount` | a leaf stage ended with uncommitted changes in a git worktree of the task, and the runtime committed them (`x-ofs.defaults.commit: auto`); one event per worktree, right before `stage.ended`. Also when a stage's agent asked for a gate in the middle of its work, right before that `gate.opened` |
 | `workspace.lock_removed` | `file` (absolute path), `rule` (`own`: the index lock of the task's own worktree; `shared`: any other git lock; `unfinished`: the mark of a `git worktree add` that was killed), `ageMs` (since the file last changed), `reason` (why no live git holds it) | the runtime removes a file a killed git left; written in its own transaction right before the file is removed, so a runner killed in between leaves two events for one file ([execution.md](execution.md#git-locks)) |
 | `stage.ended` | `visit`, `headCommit` (after the runtime's commit, so the new commit) | a leaf's checks passed, or a nested scope reached `end` |
-| `edge.chosen` | `scope`, `from` (stage or `start`), `to` (stage or `end`), `how` (`code` / `model` / `output` / `limit`), `choice?` (1-based), `reason?`, `insteadOf?` (the stage the chosen edge names, when the runtime entered another in its place: the stage that makes the task's proof plan, after an answer changed the criteria; `to` is the stage entered, [proof.md](proof.md#evidence-collection)), `condition?` (`output` or `gate`, `of`, the value), `options` (`[{ to, when? }]`, the full list), `kickback`, `afterGates?`, `atVisitLimit?` (`answer`, `stage`, `visit`, `maxVisits`) | an edge was taken |
+| `edge.chosen` | `scope`, `from` (stage or `start`), `to` (stage or `end`), `how` (`code` / `model` / `output` / `limit`), `choice?` (1-based), `reason?`, `insteadOf?` (the stage the chosen edge names, when the runtime entered another in its place: the stage that makes the task's proof plan, after an answer changed the criteria; `to` is the stage entered, [proof.md](proof.md#evidence-collection)), `condition?` (`output` or `gate`, `of`, the value), `options` (`[{ to, when? }]`, the full list), `kickback`, `afterGates?`, `atVisitLimit?` (`answer`, `stage`, `visit`, `maxVisits`), `targetMoved?` (true when the edge starts a round the target branch caused) | an edge was taken |
 | `edge.rejected` | `scope`, `from`, `attempt`, `reason`, `options` | the worker's edge answer was not a valid index |
 
 `kickback` is true when a human answered a gate of `from` in this visit
@@ -221,9 +221,9 @@ edge the limited stage names, and `how` is `limit`.
 | `session.configured` | `kind` (of the turn it was opened for: `stage` / `edge` / `gate` / `judge`), `sessionKey`, `sessionId`, `action` (`new` / `load` / `reuse`: a session the driver kept, whose level the agent changed between turns or during one), `configured?` (`false`: the session opened but selecting its mode, model or reasoning level failed. A failed new session fails the turn; a failed load may be followed by a fresh session for the same turn, with its own `session.configured`) | the driver opened or loaded the agent session for a turn (a judge's too) and configured it, or kept one whose level differs from the last one recorded for it (before the prompt, or at once when the agent changes it during the turn); written in its own transaction, so a turn that fails still leaves it; the envelope carries the adapter, model and `reasoning` the agent last gave for the session (with `configured: false`, what it last gave, which may follow selections that succeeded before the one that failed, and never `selected`); a kept session whose level is unchanged writes none; information only, not in a deterministic trace, and a `judge` one is not counted in where the task's time went (decision 405) |
 | `turn.started` | `kind` (`stage` / `edge` / `gate` / `judge`), `sessionKey`, `attempt`, `visit?`, `trees?` (a turn that may not change files: each git worktree of the task before it — `repository`, `dir`, `head` (or null), `branch` (null: detached), and `tree` and `index`, git tree ids of its content and index, only when it had changes), `deliver?` (`true` for a turn of a delivering stage, which may not change files either), `readOnly?` (`true` for a turn of a stage declared `x-ofs.readOnly`, for the same reason) | right before the runtime asks an agent for a turn |
 | `turn.completed` | `kind` (`stage` / `edge` / `gate`), `sessionKey`, `attempt`, `visit?`, `gate?` (gate decided), `afterGate?` (gate answered before this stage turn), `prompt`, `reply` (TextRefs), `toolCalls` (count), `usage?` ("What a turn cost", below), `stopReason?`, `durationMs?`, `toolMs?`, `toolCallsTimed?` ("Where a turn's time went", below) | an agent turn returned |
-| `permission.decided` | `tool`, `toolKind`, `command?`, `decision` (`allowed` / `denied`), `decidedAt?` (ISO 8601: when the policy answered; the event's own `time` is when it was appended, at the end of the turn's step) | one per tool call in the turn result that carried a permission answer |
+| `permission.decided` | `tool`, `toolKind`, `command?`, `decision` (`allowed` / `denied`), `reason?` (why, as the policy says it), `rule?` (what decided: `policy:<n>`, the n-th rule of the policy in force counted from 1; `turn`, a rule of the turn's kind; `saved-output`; absent when the policy's default decided; [harness.md](harness.md#permission-policy)), both absent in an event written before they were recorded, `decidedAt?` (ISO 8601: when the policy answered; the event's own `time` is when it was appended, at the end of the turn's step) | one per tool call in the turn result that carried a permission answer |
 | `turn.changes_undone` | `kind`, `review` (a review stage's turn), `deliver?` (`true` for a delivering stage's turn), `readOnly?` (`true` for a read-only stage's turn), `sessionKey`, `attempt`, `visit?`, `interrupted` (found before the next turn of the task: the runtime stopped, or putting back failed, before the worktree was as it was), `trees`: per changed worktree `repository`, `dir`, `headBefore`, `headAfter`, `branchBefore`, `branchAfter`, `files` (at most 100), `fileCount`, `patch` (TextRef, always a blob: `git diff --binary` from before the turn to after it). Worker, adapter, model and stage are the envelope's | a turn that may not change files (edge, gate, the turn of a review stage, of a delivering stage or of a read-only stage) changed a worktree of the task; written in its own transaction before the worktree is put back ([execution.md](execution.md#turns-that-may-not-change-files)) |
-| `output.rejected` | `visit`, `attempt`, `reason` | missing or malformed result, schema errors, undeclared or repeated gate request, failed check |
+| `output.rejected` | `visit`, `attempt`, `reason`, `rework?` (when a delivery sends the task back: `to`, and `targetMoved` when that starts a round the target branch caused) | missing or malformed result, schema errors, undeclared or repeated gate request, failed check |
 | `output.accepted` | `visit`, `attempt`, `outputs` (a delivering stage's hold `pullRequest` too, which the runtime adds, [delivery.md](delivery.md); a review stage's are `{ verdict, criteria: [{ id, met, evidence }], findings: [{ file, line, severity, description, blocks }] }` with the `verdict` the runtime derived, and `verdictCorrected: true` with `reviewerVerdict` when the reviewer's own verdict was another one; a review accepted before reviews answered per criterion has neither `criteria` nor `blocks` and is read as it is, [review.md](review.md#the-review-stage)), `decisions?` (`true` for a stage that declares `x-ofs.decisions`: `outputs.decisions` is then the list the runtime checked and gave ids to, `[{ id, unclear, chosen, alternative, where?, changes? }]`, and who decided is this event's `worker`, `adapter` and `model`; absent for any other stage, whatever its outputs are called, [execution.md](execution.md#recorded-decisions)) | outputs passed the schema and every check |
 | `check.ran` | `visit`, `attempt`, `name`, `command`, `passed`, `exitCode`, `timedOut`, `durationMs`, `output` (TextRef, always a blob), optional `checkedCommit` (clean candidate at the start of a delivery check with rework) | one check command ran. A change to the candidate can fail the check even with exit 0 |
 
@@ -259,8 +259,10 @@ the agent's messages must not wait for the store's writer on every tool call. Th
 waits for another process at all (its busy timeout is zero), and one that did not happen is tried
 again — by the next tool call, which is then written at once, and by a flush of its own — because
 what it failed to write is the start of a command that may run for forty minutes, or the end of
-one that has stopped. The row is deleted when the turn returns, however it ended, and nothing is
-written after a run was stopped.
+one that has stopped. The row is deleted in the step that stores the turn and appends its events,
+so that a reader finds a turn's calls in the record or in the stored turn at every moment and never
+in both; a turn that ends without such a step (it failed, or its run was stopped) has its row
+deleted when it returns. Nothing is written after a run was stopped.
 
 Only the **owner** of the task's lease writes the row, and a runner deletes only its own, so a
 runner that lost the task to a successor can neither overwrite nor remove the successor's record.
@@ -272,8 +274,9 @@ turn is the task's lease, which a dead runner stops renewing, and the row is rea
 **It is not an event.** A single tool call never becomes an event of the task's log: the log
 holds each turn's total, and putting every call into one would double what the transcript already
 keeps (384). Nothing reads `live_turns` to decide what a task owes or to rebuild its state; it
-only lets a report made in another process say what a turn that has not ended is doing
-([cli.md](cli.md#where-a-tasks-time-went-ofs-show-task---times)). A task whose log an older
+only lets a report made in another process, and the page of a visit in the control room, say what a
+turn that has not ended is doing ([cli.md](cli.md#where-a-tasks-time-went-ofs-show-task---times),
+[ui/task.md](ui/task.md)). A task whose log an older
 runtime wrote has no such row, and its report is the one the log alone gives.
 
 **It is not a migration either**, and `SCHEMA_VERSION` is unchanged by it: the table is created
@@ -510,7 +513,7 @@ step runs leaves no `setup.ran` for it, so the next run runs that step again. A 
 | `gate.answered` | `gateId`, `gate`, `choice?`, `text?` (the answerer's exact words), `by` (`human` for a person, `delegate` for a delegate of one), `channel` (e.g. `cli`), `interactive?` (whether the command ran in an interactive terminal), `delegate?` (the delegate's name, when `by` is `delegate`), `rule?` (the `factory`, `gate`, `stage` and `answers` of the machine config's rule that allowed that delegate, as declared), `criteria?` (`ofs answer --criteria`: the acceptance criteria that replace all of the task's from this event on, a list of `{ id, text }` as on `task.created`; the criteria in force at any point of a log are those of the last `gate.answered` before it that has the field, else those of `task.created`. An answer refused because it may not carry criteria is not logged), `criteriaOps?` (beside `criteria`: how that list came from the one in force before the answer, a list of `{ op: "add", id, text }`, `{ op: "remove", id }` and `{ op: "change", id, text }`. An id names one criterion for the whole task: a kept criterion keeps its id and a new one takes the number after the highest the log has used. `criteria` is what is in force; a reader of single items (`criteriaHistory`) uses the ops when they give `criteria` from the list before, and otherwise reads the answer as a whole replacement, as it does for a log written before this field, where each replacement starts at `AC1` again) | `answerGate` (a person) or `answerGateAsDelegate` (a delegate, 331) |
 | `gate.answer_rejected` | `gateId`, `gate`, `choice?`, `text?`, `by`, `channel`, `delegate?`, `reason` (`invalid-choice`, `empty-answer`, `already-answered`, `task-closed`) | `answerGate` refused an answer (an unknown gate id has no task to log it on) |
 | `gate.reopened` | `gateId`, `gate`, `differences` (the kinds `ofs verify` reported for the gate, e.g. `gate-answered-without-event`), `found` (`ofs verify`'s sentence for each, as it was before the row was cleared; a text by length and digest only), `reason` (which gate, and the commands a person runs) | the next `run` found the gate's row saying answered while the log does not hold that answer; the row's answer is cleared, the gate is open again and the task waits (decision 254). Its own step, `step.committed` with step `gate.reopened` and status `waiting_gate` |
-| `gate.resumed` | `gateId`, `gate`, `mode` | the next `run` picked up the answer |
+| `gate.resumed` | `gateId`, `gate`, `mode`, `atVisitLimit?` (as on `edge.chosen`, when `again` let a delivery's return through and so no edge carries it) | the next `run` picked up the answer |
 | `gate.noted` | `gateId`, `gate`, `text` (one line, at most 200 characters), `by` (`human` / `delegate`), `channel`, `interactive?`, `delegate?`, `rule?` (as in `gate.answered`) | someone said they are looking at this open gate (`ofs gate note`, `391`). It answers nothing and holds nobody back from answering |
 | `gate.note_cleared` | `gateId`, `gate`, `text` (the note that was withdrawn), `by`, `channel`, `interactive?`, `delegate?`, `rule?` | the note of an open gate was withdrawn (`ofs gate note <gate> --clear`) |
 
@@ -535,23 +538,27 @@ have been written by this runtime: a note on a gate the log never opened, or on 
 was already answered, is reported as `log-unrebuildable`, like an answer before its gate
 (`391`).
 
-`mode: limit` is the gate the runtime opens itself when an edge would enter a
-stage past its `maxVisits` and the stage asks for a gate
+`mode: limit` is the gate the runtime opens itself when an edge, or the return of
+a delivery, would enter a stage past its limit and the stage asks for a gate
 (`x-ofs.atVisitLimit`, [execution.md](execution.md#the-gate-at-a-visit-limit)).
 No factory declares a gate of that name or that mode, and `ofs validate` refuses
-one that tries (`x-ofs/gate-name-reserved`). Its `answers` are always `accept`,
-`again` and `stop`, its `presented` is the outputs of the stage the edge leaves,
+one that tries (`x-ofs/gate-name-reserved`). Its `answers` are `accept`, `again`
+and `stop`, without `accept` when `visitLimit` has none. Its `presented` is the
+outputs of the stage the edge leaves, or the end of what the delivery reported,
 and `visitLimit` holds the facts of the limit:
 
 | Field | Meaning |
 | --- | --- |
-| `from` | The stage the edge leaves, or `start` when it leaves a scope's `start` |
-| `to` | The stage that reached its limit: the edge's target |
-| `visit` | The visit that would have been: one more than `maxVisits` allows |
+| `from` | The stage the edge leaves, or `start` when it leaves a scope's `start`; the delivering stage for a return |
+| `to` | The stage that reached its limit: the target of the edge or the return |
+| `visit` | The visit that would have been, counted over every entry |
+| `towardLimit?` | How many entries `maxVisits` would count, or counts so far beside `maxTargetRounds`; only when that is fewer than `visit` |
 | `maxVisits` | The limit, which no answer changes |
-| `accept` | The forward edge the answer `accept` takes (`x-ofs.atVisitLimit.accept`): a stage, or `end` |
-| `choice` | How the held edge was chosen: `how`, and `choice`, `reason` and `condition` as `edge.chosen` records them |
-| `options` | The edges the choice was made from (`[{ to, when? }]`, the full list) |
+| `maxTargetRounds?` | Set when the bound of the rounds the target caused was reached, and not `maxVisits` |
+| `accept?` | The forward edge the answer `accept` takes (`x-ofs.atVisitLimit.accept`): a stage, or `end`. Absent for a delivery's return and at `maxTargetRounds`: nobody may accept such work |
+| `choice?` | How the held edge was chosen: `how`, and `choice`, `reason` and `condition` as `edge.chosen` records them. Absent for a delivery's return |
+| `options` | The edges the choice was made from (`[{ to, when? }]`, the full list); empty for a delivery's return |
+| `sentBack?` | Why a delivery sent the task back: `reason`, and for a conflict `files` (at most 50) and `fileCount` |
 
 ### Measure (scorers and benchmarks)
 

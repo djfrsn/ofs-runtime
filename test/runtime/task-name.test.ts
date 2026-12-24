@@ -13,7 +13,7 @@ import type {
   TaskResponse,
   TasksResponse,
 } from "../../src/ui/server/api-types.js";
-import { startUiServer } from "../../src/ui/server/server.js";
+import { startAppServer } from "../../src/app/server/server.js";
 import { json, PAGE_ROOT } from "../ui/helpers.js";
 import { parseJson, personEnv, taskIdFrom, useTemp } from "./helpers.js";
 import {
@@ -101,7 +101,7 @@ describe("a task started with --name", () => {
     const s = await scratchHome(temp, "read");
     const id = await startNamed(s);
     const home = new ReadHome({ env: personEnv({ OFS_HOME: s.home }) });
-    const server = await startUiServer({
+    const server = await startAppServer({
       home,
       port: 0,
       webRoot: PAGE_ROOT,

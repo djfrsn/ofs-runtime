@@ -9,8 +9,7 @@ import { join } from "node:path";
 import type { Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { COLOUR_TOKENS } from "../../../src/app/server/colour-tokens.js";
-import { expectClean } from "../app/support.js";
-import { setup, watchedPage, type Setup } from "../helpers.js";
+import { expectClean, setup, watchedPage, type Setup } from "../helpers.js";
 
 const AXE = readFileSync(
   createRequire(import.meta.url).resolve("axe-core/axe.min.js"),
@@ -34,7 +33,7 @@ const GROUPS = [
 
 let s: Setup;
 beforeAll(async () => {
-  s = await setup({ next: true });
+  s = await setup();
 }, 120_000);
 afterAll(async () => {
   await s?.close();
@@ -276,7 +275,7 @@ describe("a person's theme", () => {
       themeFile,
       ':root[data-theme="custom"] { --ofs-accent: light-dark(#0f766e, #2dd4bf); }\n',
     );
-    const themed = await setup({ next: true, themeFile });
+    const themed = await setup({ themeFile });
     try {
       const w = await watchedPage(themed);
       await w.page.goto(`${themed.base}/workbench`);

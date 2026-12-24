@@ -786,9 +786,14 @@ Generated files should be ignored. Git cleanliness does not certify installed de
 The rejected delivery neither pushes nor closes the stage as successful. The repair stage
 gets the failure and command output with its usual instructions on a new, counted visit.
 Its ordinary outgoing edges apply. Route repairs through review. Missing prior work fails
-the task. Repair entry past the visit limit fails like direct entry, without offering an
-acceptance path around a failed check. A human retry can grant another visit. Rejected
-reporter output and forge errors still use normal attempt limits.
+the task. Rejected reporter output and forge errors still use normal attempt limits.
+
+**At the visit limit of the repair stage** the task fails like at a direct entry, and `ofs retry`
+allows one more round of the loop ([execution.md](execution.md#visits)). When the stage carries
+`x-ofs.atVisitLimit`, the runtime opens its `visit-limit` gate instead, on the delivering stage: it
+names the failed check, and its answers are `again` (one more round) and `stop`. None accepts, so
+there is no way around a failed check
+([execution.md](execution.md#the-gate-at-a-visit-limit), D-target-round-3).
 
 When the delivering stage syncs with its target ([below](#syncing-with-the-target-branch)), the
 starting commit is followed by the merge the runtime made in that visit: the checks expect the
@@ -887,8 +892,11 @@ Off unless a factory asks for it, and only beside `rework` (`x-ofs/deliver-sync`
    the delivered commit was last looked at and checked with.
 
 **A conflict is not a failure of the task.** Nothing was changed — the branch is as the review saw
-it — and the work goes back through `rework` exactly as a failed delivery check does: a new,
-counted visit of the repair stage whose repair text names the target's commit and asks for `git
+it — and the work goes back through `rework` as a failed delivery check does, but the round it
+starts does not count toward `x-ofs.maxVisits`, because only the target caused it. How many such
+rounds there may be is bounded by `x-ofs.maxTargetRounds` of the repair stage (default 3); past
+it a stage with `x-ofs.atVisitLimit` asks a person, with the conflicting files and no answer that
+accepts ([execution.md](execution.md#visits)). It is a new visit of the repair stage whose repair text names the target's commit and asks for `git
 merge <commit>` — the commit is fetched already — with the conflicts resolved; the runtime's
 commit of the stage's work concludes the merge, even when the resolution keeps the branch's own
 files and so changes none (a merge in progress is always committed). A factory that turns that
@@ -897,8 +905,8 @@ commit off (`x-ofs.defaults.commit: off`) is asked in the repair to conclude the
 the repair that is untrusted output, so a file's name cannot pose as an instruction. Its ordinary
 edges apply, so a review follows, and the next delivery syncs again (`conflict`, decision
 410). A target that shares no history with the branch (it was replaced) cannot be merged at
-all, and is sent through `rework` the same way with the reason (`refused`): delivering a branch
-known not to hold its target is what the setting is there to prevent.
+all, and is sent through `rework` with the reason (`refused`), on a visit that counts: delivering a
+branch known not to hold its target is what the setting is there to prevent.
 
 **A sync that cannot happen does not stop the delivery**: a fetch that fails (no network, no
 remote, no such branch), no `gh` to read a parent's pull request, a task with no single worktree.
@@ -1063,6 +1071,9 @@ runtime: it is three stages of [`factory/`](../factory/factory.yaml) and the scr
 | `review` | off, the default of the option | Nothing is pushed and no pull request is opened before the delivery. The three stages are never entered |
 | `early_checks` | wait | The checks start before the review, and the task waits for the review and the checks. This repository's own factory is set to this, because its runners cost nothing |
 
+Where this section says that the task goes to `deliver`, it goes there by way of `pages_changed`
+([The walkthrough of a page](#the-walkthrough-of-a-page)).
+
 There is no third value that does not wait. The only later place that reads the forge's checks is
 the landing, and it reads those of the commit the delivery pushed: without the wait a failure
 would still come back after the gate, which is what the option is there to prevent
@@ -1131,6 +1142,65 @@ after a crash repeats safely (`rerun: true`); the early delivery has [the crash
 rule](#the-crash-rule) of every delivery. It has run against a fake forge only: the words of
 `gh run view --job <id> --log-failed`, `gh pr ready` and the read of who made a pull request a
 draft are not verified against GitHub.
+
+## The walkthrough of a page
+
+Whoever follows this repository's own factory sees a changed page of the control room being used: a
+short recording with captions, attached to the task. Like the early checks this is no setting of
+the runtime. It is two command stages of [`factory/`](../factory/factory.yaml) between the approval
+and `deliver`, and the scripts in `factory/walkthrough/`; no model is called
+(D-walkthrough-1). To turn it off, write `deliver` for `pages_changed` in the two edges that name it.
+
+1. **The steps.** The implementer of a change a person can see gives `walkthrough` in its outputs:
+   two to eight steps as data, each with a caption and, where there is one, the criterion it
+   shows ([`implement.md`](../factory/stages/implement.md)). A step opens an address of the
+   workbench or of the browser tests' made-up home, clicks or types at a part named by its role and
+   name, presses a key, or waits for a part.
+2. **`pages_changed`** lists the files the task changed under `app/src`, tests left out. With none
+   the task goes to `deliver`.
+3. **`walkthrough`** builds the page, serves it as the browser tests do, and plays the steps in the
+   installed Chrome (`OFS_UI_BROWSER` names another, where the machine's `commands.env.pass` lists
+   it). Each step is shown for four seconds or more, the whole for 20 to 40 seconds.
+
+**The document** (`walkthrough.html`) holds the recording with each caption under the picture, the
+steps with the time each begins, the commit, and a still before and after the change of each
+address that the task's base has too: the commit the branch was cut from, or the newest one of
+`main` that it has taken in since. A document is at most 2 MiB; the recording
+and the stills are held to 1,000,000 bytes, a third more as text, so that the recordings of six
+rounds fit in what a task may hold (D-walkthrough-7).
+
+| Kind | Pictures | |
+| --- | --- | --- |
+| `standard`, the default | 15 a second | |
+| `motion`, for a changed animation | 60 a second | and once more at a quarter of the speed |
+
+The page's clock stands still while a picture is taken, so a busy machine takes longer and misses
+none (D-walkthrough-5). The document says how many the browser did not give.
+
+**On the pull request** it is not: this factory leaves that off (D-walkthrough-8). A factory turns it
+on with `artifacts: { documents: true }` under the `x-ofs.deliver` of its delivering stage
+([Pull request artifacts](#pull-request-artifacts)). That publishes the newest version of **every**
+document attached to the task, also those a person gave with `ofs run --attach`, to whoever can
+read the pull request; it cannot be limited to the recording.
+
+**With ffmpeg** on the `PATH` the recording is H.264 in MP4. Without it, or when it fails, the
+browser writes the recording, in as much time as it lasts, and when that is too large the document
+shows a picture of each step. The document says which. Nothing is downloaded or installed for it.
+
+**When something is missing** the task goes on (D-walkthrough-3). A step whose part is not on the
+page within five seconds is marked in the document and the next one is played. Without a browser,
+or when the pages cannot be built, the document holds the captions and the reason. Without a
+walkthrough there is no document. The outputs of the stage name each in `missing`, with the
+seconds each part of the work took.
+
+**What it costs a task.** One that changes no page: about 0.04 seconds of a command. One that
+does, on the 30-core machine with other tasks running: 19 seconds for a standard recording of 20
+seconds (0.6 MB), 41 for one of 40 seconds (1.2 MB), and 57 for a motion one of 20 seconds
+(1.2 MB), half of it or more for the pictures. On a busier machine a standard one took 33 and a
+motion one 84. It takes 3 units of the work pool, and waits for them as any command does.
+
+**A restart.** Each run starts from nothing, in `test-output/`, and writes the same files again
+(`rerun: true`); the document is attached once, when the command has ended the stage.
 
 ## Landing
 
@@ -1241,6 +1311,7 @@ land:
       when: The pull request conflicts with its target.
       x-ofs:
         when: { output: result, equals: behind }
+        targetMoved: true        # not a round that maxVisits counts (docs/execution.md, "Visits")
     - stage: ship
       when: Its checks failed twice, or the queue dropped it twice.
       x-ofs:
@@ -1290,7 +1361,7 @@ merge git can make is checked by the stage's checks and pushed, and the stage's 
 to the landing: no person is asked and, with `reuse: true` (D-land-3; this repository's factory
 leaves it out, D-early-checks-4), no turn is made — the
 stage is at the commit it delivered last, so it delivers with the words of that delivery. A real
-conflict goes through `rework` to the implementer on a counted visit, then through the factory's
+conflict goes through `rework` to the implementer, then through the factory's
 review and the delivery (which writes its words again: the commit changed) and back to the
 landing. The person who answered `ship` is not asked again on this path; a factory that wants
 that leaves the first edge of `deliver` out. In this repository's factory that edge holds only when a
@@ -1353,7 +1424,9 @@ the script only says where the landing stands.
 two adds in a visit; the stage's `retry.unchangedSeconds` and `retry.timeoutSeconds` for the
 waiting of one visit, after which the task fails
 with the limit named and `ofs retry` lands it again; `maxVisits` of the landing and of the
-delivery for the rounds, with `atVisitLimit` asking a person instead of failing. Every run is a
+delivery for the rounds, with `atVisitLimit` asking a person instead of failing. The rounds of
+`behind`, on an edge marked `targetMoved`, do not count toward `maxVisits` and are bounded by
+`maxTargetRounds` of the delivery ([execution.md](execution.md#visits)). Every run is a
 `command.started` and a `command.ended` with its output, every wait a `command.retry_scheduled`
 with what was waited for, every round a `visit.counted`, and every merge a `deliver.synced`
 ([`events.md`](events.md)).
@@ -1609,7 +1682,7 @@ again each time main moved while its check ran: between 07:30 and 14:25 UTC that
 60 of these checks, 23 of them only because main had moved, for 215 minutes of checks and 175
 minutes of waiting for the work pool. After three such rounds the runtime refuses the attempt.
 
-Now the delivery installs the three packages and runs `npm run check:delivery`
+Now the delivery installs the packages and runs `npm run check:delivery`
 ([`quality/delivery-check.ts`](../quality/delivery-check.ts)): the types and the format of every
 package, the pins, and the tests that hold the whole repository to a rule, which
 [`quality/repository-rules.ts`](../quality/repository-rules.ts) lists. That is what mostly breaks
@@ -1689,8 +1762,7 @@ run starts again with the full check. So a limit with room for a second full che
 Without a limit, as when the script is run by hand, it goes round for as long as the base moves.
 
 **This factory's short check** is `npm run checkpoint:moved`
-([`quality/moved-check.ts`](../quality/moved-check.ts)): the type checks of the root and `app/` (and
-of `ui/`, when the files are of the kinds for which the checkpoint checks it), and the tests that changed or name a file
+([`quality/moved-check.ts`](../quality/moved-check.ts)): the type checks of the root and `app/`, and the tests that changed or name a file
 that either side changed, by an import or by a relative path in quotes. A test that reaches a changed file only
 through another module does not run: following every import selects most of the suite for
 nearly any file of the runtime (D-land-moved-2). It took 14 to 37 seconds for commits of 8 and 15
@@ -1838,7 +1910,7 @@ behind it wait that much longer, and the stage's `timeoutSeconds` has to cover t
 
 **This factory's recheck** is [`factory/land/recheck.mjs`](../factory/land/recheck.mjs). Its check
 ends in `npm run check`, a chain that stops at its first failure, so it reads from the output which
-part failed, in the runtime, `ui/` or `app/`. When tests failed it runs their files alone, then the
+part failed, in the runtime or `app/`. When tests failed it runs their files alone, then the
 part they failed in once more in full, because a run with a failed test measures no coverage, and
 then every part the check had not reached. So a commit lands only when every part of the check has
 passed on it (D-land-recheck-2). When the output names no failed test (a type error, a pin, the

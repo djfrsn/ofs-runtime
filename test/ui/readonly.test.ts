@@ -104,6 +104,7 @@ describe("the control room writes nothing", () => {
         );
         for (const { n } of course.visits) {
           await json(port, `/api/task/${t.id}/visit/${n}`);
+          await json(port, `/api/task/${t.id}/visit/${n}/activity?middle=1`);
           await json(port, `/api/task/${t.id}/visit/${n}/events?kind=runtime`);
           reads += 1;
         }

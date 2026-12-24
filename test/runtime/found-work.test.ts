@@ -7,12 +7,14 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { updateConfig } from "../../src/registry/config.js";
+import { refOf } from "../helpers/repo-again.js";
 import {
   commit,
   commitLater,
   expectUnresolved,
   failedTask,
   mergedNote,
+  PATIENT,
   resolutions,
   squash,
   withRunner,
@@ -307,7 +309,7 @@ describe("the target branch", () => {
   it("is the remote's default branch as last fetched, before a local one", async () => {
     const s = await failedTask();
     work(s);
-    const start = gitIn(s.checkout, "rev-parse", "main");
+    const start = refOf(s.checkout);
     const origin = "refs/remotes/origin";
     gitIn(s.checkout, "update-ref", `${origin}/trunk`, start);
     gitIn(s.checkout, "symbolic-ref", `${origin}/HEAD`, `${origin}/trunk`);
@@ -360,7 +362,7 @@ describe("a running runner", () => {
     commit(s.checkout, { "one.txt": "another\n" });
     await withRunner(s, async ({ launches, morePasses, said }) => {
       // The look of the start: the work is not there yet.
-      await expect.poll(() => merges(launches()), { timeout: 20_000 }).toBe(1);
+      await expect.poll(() => merges(launches()), { timeout: PATIENT }).toBe(1);
       await morePasses();
       const settled = launches();
       // One for the checkout, three for the task and one for the size of its change.

@@ -50,6 +50,7 @@ export function Bar(props: {
   const stages = data.stages.map((value) => ({ value, label: value }));
   const triggers = [
     { value: "manual", label: "Manual" },
+    { value: "agent", label: "Agent" },
     ...automationsOf(list).map((name) => ({
       value: `by:${name}`,
       label: name,

@@ -14,7 +14,7 @@ import { describe, expect, it } from "vitest";
 import { documentEvents } from "../../../src/documents/attach.js";
 import { Store } from "../../../src/exec/store.js";
 import { readConfig } from "../../../src/registry/config.js";
-import { taskId } from "../app/support-tasks.js";
+import { taskId } from "./fixture.js";
 import { SHOTS } from "../helpers.js";
 import { servedShell } from "./shell-support.js";
 import { inEachScheme, settled } from "./support.js";

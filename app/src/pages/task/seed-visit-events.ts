@@ -21,10 +21,10 @@ const KINDS: readonly (readonly [RegExp, VisitEventKind])[] = [
   [/^permission\./, "permissions"],
   [/^workspace\.committed$/, "commits"],
   [
-    /^(step\.committed|work\.stopped|visit\.counted|workspace\.prepared|runner\.|scope\.)/,
+    /^(step\.committed|work\.stopped|visit\.counted|workspace\.prepared|runner\.|scope\.|session\.)/,
     "runtime",
   ],
-  [/^(turn|session)\./, "turns"],
+  [/^turn\./, "turns"],
   [/^gate\./, "gates"],
 ];
 
@@ -32,7 +32,7 @@ const KINDS: readonly (readonly [RegExp, VisitEventKind])[] = [
 const kindOf = (type: string): VisitEventKind =>
   KINDS.find(([types]) => types.test(type))?.[1] ?? "other";
 
-type Made = readonly [
+export type Made = readonly [
   type: string,
   after: number,
   payload: object,
@@ -60,13 +60,26 @@ export function listed(
   }));
 }
 
-const ref = (size: number, preview: string) => ({
+export const ref = (size: number, preview: string) => ({
   sha256: "ab".repeat(32),
   size,
   blob: true,
   preview,
   $text: true,
 });
+
+/** A request that was allowed, that many seconds in: a look at a file, a change of one, a command. */
+export function asked(after: number, toolKind: string, command?: string): Made {
+  const tool = toolKind === "execute" ? "bash" : toolKind;
+  const decision = "allowed";
+  return [
+    "permission.decided",
+    after,
+    command === undefined
+      ? { tool, toolKind, decision }
+      : { tool, toolKind, command, decision },
+  ];
+}
 
 /** The implement visit: a denial, a check that failed once, commits, an event of a kind nobody knows. */
 export const EVENTS: Listed[] = listed("implement", 0, [
@@ -119,6 +132,8 @@ export const EVENTS: Listed[] = listed("implement", 0, [
       toolKind: "execute",
       command: "npm install @example/push-notifications",
       decision: "denied",
+      reason: "no new packages without a person",
+      rule: "policy:14",
     },
     "e-denied1",
   ],
@@ -128,7 +143,7 @@ export const EVENTS: Listed[] = listed("implement", 0, [
     {
       kind: "stage",
       attempt: 1,
-      toolCalls: 27,
+      toolCalls: 7,
       usage: { inputTokens: 241_000, outputTokens: 21_000, costUsd: 0.35 },
       durationMs: 207_000,
       prompt: ref(12_288, "Implement the spec in docs/specs/push-opt-in.md."),
@@ -171,6 +186,12 @@ export const EVENTS: Listed[] = listed("implement", 0, [
     { attempt: 1, reason: "the check npm test failed" },
   ],
   ["turn.started", 9 * MINUTE + 10, { kind: "stage", attempt: 2 }],
+  asked(9 * MINUTE + 10 + 20, "read"),
+  asked(9 * MINUTE + 10 + 45, "edit"),
+  asked(9 * MINUTE + 10 + 70, "execute", "npm test"),
+  asked(9 * MINUTE + 10 + 110, "read"),
+  asked(9 * MINUTE + 10 + 130, "edit"),
+  asked(9 * MINUTE + 10 + 150, "execute", "npx eslint ."),
   [
     "turn.completed",
     12 * MINUTE + 30,
@@ -237,6 +258,7 @@ export const EVENTS: Listed[] = listed("implement", 0, [
     { sample: 0.2, picked: true, reviewer: "style-guide" },
     "e-unknown1",
   ],
+  ["turn.started", 20 * MINUTE + 53, { kind: "edge", attempt: 1 }],
   [
     "turn.completed",
     21 * MINUTE + 4,
@@ -262,47 +284,4 @@ export const EVENTS: Listed[] = listed("implement", 0, [
     },
   ],
   ["stage.ended", 21 * MINUTE + 5, { visit: 1, headCommit: "b7a1e44c0d2f17" }],
-]);
-
-/** Several hundred events of one visit: turns, requests and checks, over and over. */
-const LONG_FIRST: Made = [
-  "stage.started",
-  0,
-  { visit: 1, baseCommit: "9c41d07a55e1" },
-];
-const LONG_LAST: Made = ["stage.ended", 21 * MINUTE + 5, { visit: 1 }];
-
-export const LONG_EVENTS: Listed[] = listed("implement", 0, [
-  LONG_FIRST,
-  ...Array.from({ length: 86 }, (_, n): Made[] => [
-    [
-      "permission.decided",
-      n * 14 + 3,
-      { tool: "read", toolKind: "read", decision: "allowed" },
-    ],
-    [
-      "permission.decided",
-      n * 14 + 6,
-      {
-        tool: "bash",
-        toolKind: "execute",
-        command: `npm test -- part-${n + 1}`,
-        decision: "allowed",
-      },
-    ],
-    [
-      "check.ran",
-      n * 14 + 12,
-      {
-        name: "npm test",
-        command: `npm test -- part-${n + 1}`,
-        passed: n % 9 !== 4,
-        exitCode: n % 9 === 4 ? 1 : 0,
-        timedOut: false,
-        durationMs: 5_000,
-        attempt: n + 1,
-      },
-    ],
-  ]).flat(),
-  LONG_LAST,
 ]);

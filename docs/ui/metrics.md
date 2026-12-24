@@ -51,7 +51,8 @@ stands a tab for each group of measures of a plugin that is enabled for the fact
   that was visited more than once.
 - **Failed checks by name**: a bar for each check, counted once for each task.
   **Permission denials**: each kind of refused request with its count and its tasks, and behind a row
-  that opens up to three of the requests as they were asked; the first row is open.
+  that opens the reasons of the refusals, each with how many it refused, and up to three of the
+  requests as they were asked; the first row is open.
 - **Tasks by adapter**: a table of the tasks by adapter, worker or model, or of all in one row
   (None), chosen from the keys beside the heading, with a small bar of how each group's tasks ended.
 
@@ -101,13 +102,13 @@ Drawn and not built yet, or not as the board has them:
 | The words under the split's card | The board says the adapter of the implement stage; the runtime counts a task by its last stage turn, and the card says that |
 | The tasks behind a time, a share or a rate | Only a count is a link; a median has no list of tasks |
 | A link from a number with a great many tasks | An address longer than 6,000 characters is not written, since a reload of it would be refused; the count then stands without a link |
-| Failed tasks resolved by hand, rejected outputs, the cost of the completed tasks, what each table's number means, the days a range covers, whether the page is live | The runtime has them and the board has no place for them, so they are off this page; `ofs ui --classic` shows them under Numbers |
+| Failed tasks resolved by hand, rejected outputs, the cost of the completed tasks, what each table's number means, the days a range covers | The runtime has them and the board has no place for them, so they are off this page; `GET /api/numbers` answers them |
 | Markers on the chart for a change to the factory's files or the runtime, the card of the weeks around one, and "See the change" | Nothing serves the days on which either changed. The legend has the marker, switched off, and the line under the chart's title says what the line is |
 | **Returned by QA**: its number, its tasks with their findings, and "All in QA cycles" | Nothing records a task that QA sent back, and there is no page of QA cycles. The card is drawn with a dash and the link switched off |
 | "This week" and "Last 14 days" as ranges | The numbers read has neither; the range has the page's own five |
 | "None" and "It never needed you in this range" under Mean work between interrupts when nobody was needed and tasks failed | A failed task is an interrupt too, so there is a number then; the words are there only when no task failed either |
 | The link to a wider range without a line under it | It has one: in a sentence, colour alone does not tell a link from the words |
-| The numbers of every factory together | The design's Metrics is of one factory; `ofs ui --classic` still has the scope of all |
+| The numbers of every factory together | The design's Metrics is of one factory; `GET /api/numbers` without a factory answers for all |
 
 At 1440 pixels wide the content is 1103 wide and starts 34 from the sidebar; the cards are 16 apart,
 the four numbers 264 wide each, and a card has 24 inside.
@@ -178,8 +179,8 @@ taking its target in, and a delivered task is not a merged one; neither is count
 **Spend** has three numbers (Reported spend with its change, Daily average over the days of the
 range, Scorer spend: the turns of kind `judge`, apart), **Spend by week** as columns with the
 running week lighter, and **Spend by model** as bars, a model named as each turn's event names it:
-a model with only estimated cost is striped and marked `~`, the turns that reported nothing are one
-row with their count, and under the rows **Rework** says how often the tasks that finished were sent
+a model with only estimated cost is striped and marked `~`, one whose turns reported nothing has their
+count in place of an amount (the board has one row for all such turns, which hid whose they were), and under the rows **Rework** says how often the tasks that finished were sent
 back (counted as the task list counts it, not as the Reliability tab's visits by stage), and what the
 stage turns of those tasks cost in every visit of a stage after its first.
 

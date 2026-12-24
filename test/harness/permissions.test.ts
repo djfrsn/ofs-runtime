@@ -4,12 +4,12 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   applyPolicyOverride,
-  commandPaths,
   defaultPermissionPolicy,
-  evaluatePermission,
   type PermissionPolicy,
   type PermissionQuery,
 } from "../../src/harness/permissions.js";
+import { evaluatePermission } from "../../src/harness/permissions-decide.js";
+import { commandPaths } from "../../src/harness/permissions-paths.js";
 import { tempDir } from "./helpers.js";
 
 let ws: ReturnType<typeof tempDir>;

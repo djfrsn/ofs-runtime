@@ -146,7 +146,7 @@ function verificationRules(reply) {
           );
         if (visit === 1) {
           const start = Date.now();
-          for (const prefix of [["--prefix", "ui"], []]) {
+          for (const prefix of [["--prefix", "app"], []]) {
             const r = spawnSync(
               "npm",
               ["ci", "--no-audit", "--no-fund", ...prefix],

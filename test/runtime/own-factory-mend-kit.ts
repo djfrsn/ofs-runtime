@@ -65,7 +65,7 @@ const Yaml = z.looseObject({
             run: z
               .looseObject({
                 command: z.string(),
-                env: z.record(z.string(), z.string()),
+                env: z.record(z.string(), z.string()).default({}),
               })
               .optional(),
           })

@@ -15,7 +15,7 @@ import { selectFactory } from "../../src/registry/registry.js";
 import { ReadHome } from "../../src/runtime/read.js";
 import { openRuntime } from "../../src/runtime/runtime.js";
 import type { FactoryMapResponse } from "../../src/ui/server/api-types.js";
-import { startUiServer } from "../../src/ui/server/server.js";
+import { startAppServer } from "../../src/app/server/server.js";
 import { json, PAGE_ROOT } from "../ui/helpers.js";
 import {
   EDITED,
@@ -259,7 +259,7 @@ describe("the control room with a factory on a branch", () => {
     writeFileSync(join(repo, "factory", "factory.yaml"), "name: [broken\n");
     const env = personEnv({ OFS_HOME: m.home });
     const home = new ReadHome({ env });
-    const server = await startUiServer({
+    const server = await startAppServer({
       home,
       port: 0,
       webRoot: PAGE_ROOT,

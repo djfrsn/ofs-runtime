@@ -69,32 +69,28 @@ function headlines(data: SpendData): Headline[] {
 /** The colours of the rows, in the order the board gives them. */
 const SERIES = [1, 3, 4, 2, 5];
 
-/** The models that have an amount, and one row for every turn that reported none. */
+/** Turns whose cost nobody told, beside the name of the model that took them. */
+const silent = ({ notReported }: SpendData["byModel"][number]["cost"]) =>
+  notReported === 0
+    ? undefined
+    : `${tasksWords(notReported, "turn")} reported no cost`;
+
+/** Every model a turn ran on, with its amount; one that told no cost has its turns and no bar. */
 function modelRows(data: SpendData): AmountRow[] {
-  const known = data.byModel.filter(
-    ({ cost }) => cost.usd !== null || cost.estimatedUsd !== null,
-  );
-  const most = Math.max(0, ...known.map(({ cost }) => lengthOf(cost)));
-  const rows: AmountRow[] = known.map(({ model, cost }, index) => ({
-    id: model ?? "",
-    name: model ?? "model not recorded",
-    mono: model !== null,
-    amount: amountText(cost),
-    share: most === 0 ? 0 : lengthOf(cost) / most,
-    look: lookOf(cost),
-    series: SERIES[index % SERIES.length] ?? 1,
-  }));
-  const { notReported } = data.spend;
-  if (notReported > 0)
-    rows.push({
-      id: "not reported",
-      name: "Not reported",
-      amount: tasksWords(notReported, "turn"),
-      share: 0,
-      look: "none",
-      series: 0,
-    });
-  return rows;
+  const most = Math.max(0, ...data.byModel.map(({ cost }) => lengthOf(cost)));
+  return data.byModel.map(({ model, cost }, index) => {
+    const none = cost.usd === null && cost.estimatedUsd === null;
+    return {
+      id: model ?? "",
+      name: model ?? "model not recorded",
+      mono: model !== null,
+      aside: none ? undefined : silent(cost),
+      amount: none ? (silent(cost) ?? "no turn") : amountText(cost),
+      share: most === 0 ? 0 : lengthOf(cost) / most,
+      look: none ? "none" : lookOf(cost),
+      series: none ? 0 : (SERIES[index % SERIES.length] ?? 1),
+    };
+  });
 }
 
 function reworkFoot(shown: SpendShown) {

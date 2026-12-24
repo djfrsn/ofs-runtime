@@ -2,10 +2,13 @@
  * The setup of the tests of `factory/land/direct.mjs` with `LAND_BATCH`: tasks that wait for the
  * landing slot, and a check that notes each of its runs.
  */
+import { createHash } from "node:crypto";
 import {
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -15,6 +18,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, expect } from "vitest";
 import { z } from "zod";
 import { SLOT_HELD } from "../../factory/land/direct.mjs";
+import { refOf } from "../helpers/repo-again.js";
 import { CHECK, type Landing, makeLanding } from "./direct-repos.js";
 
 export const DIRECT = new URL("../../factory/land/direct.mjs", import.meta.url);
@@ -26,10 +30,15 @@ export const MEND = fileURLToPath(
 const Seen = z.object({
   kind: z.string(),
   commit: z.string(),
-  tip: z.string(),
   files: z.array(z.string()),
   heads: z.string(),
   moved: z.object({ base: z.array(z.string()), change: z.array(z.string()) }),
+});
+
+const Waits = z.looseObject({
+  task: z.string(),
+  since: z.number(),
+  seen: z.number(),
 });
 
 export const SHORT = {
@@ -38,8 +47,25 @@ export const SHORT = {
 /** The recheck of what failed is the same check once more. */
 export const RECHECK = { LAND_RECHECK: CHECK };
 
-/** The three tasks of most tests. */
+/** The three tasks of most tests, and the two of those that a third would add nothing to. */
 export const ABC = ["t-a", "t-b", "t-c"];
+export const AB = ABC.slice(0, 2);
+
+const sha256 = (text: string) =>
+  createHash("sha256").update(text).digest("hex");
+
+/** What the landing of a task without a pull request notes when it waits, beside the times. */
+const waits = (task: string, tree: string, check: string) => ({
+  task,
+  head: refOf(tree),
+  // The folder as a program started in it sees it.
+  cwd: process.platform === "win32" ? tree : realpathSync.native(tree),
+  mend: false,
+  url: "",
+  remote: "origin",
+  command: sha256(check),
+  env: {},
+});
 
 /** A repository of its own for each test of the file, and what the tests do with it. */
 export function useBatch() {
@@ -67,10 +93,14 @@ export function useBatch() {
         const { execFileSync, spawnSync } = require("node:child_process");
         const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: "pipe" }).trim();
         const first = fs.readFileSync(${JSON.stringify(notes)}, "utf8") === "";
-        const files = git(".", "ls-files").split("\\n");
+        // The worktree of a check has the commit checked out: its files, and its id in a file.
+        const files = fs.readdirSync(".", { recursive: true })
+          .filter((name) => name !== ".git" && fs.statSync(name).isFile())
+          .map((name) => name.replaceAll("\\\\", "/")).sort();
+        const gitDir = fs.readFileSync(".git", "utf8").replace("gitdir: ", "").trim();
         fs.appendFileSync(${JSON.stringify(notes)}, JSON.stringify({
-          kind: "${kind}", files, commit: git(".", "rev-parse", "HEAD"),
-          tip: git(".", "merge-base", "HEAD", "origin/main"), heads: process.env.LAND_MOVED_CHANGE ?? "",
+          kind: "${kind}", files, commit: fs.readFileSync(gitDir + "/HEAD", "utf8").trim(),
+          heads: process.env.LAND_MOVED_CHANGE ?? "",
           moved: process.env.LAND_MOVED_FILES ? JSON.parse(fs.readFileSync(process.env.LAND_MOVED_FILES, "utf8")) : { base: [], change: [] },
         }) + "\\n");
         if (first) { ${during} }
@@ -110,7 +140,42 @@ export function useBatch() {
   ): ReturnType<Landing["run"]> =>
     at.run(join(dir, name), { OFS_TASK_ID: name, ...env });
 
-  /** The tasks `names` wait in this order for a slot that is then free. */
+  const waiting = () => join(dirname(at.slot), "waiting");
+
+  /**
+   * What the landings of `names` leave when they wait in this order for a slot that is then free,
+   * without running them: `waitInLine` does. `direct-batch.test.ts` checks that `line` is the same
+   * after both: the same records under the same names, in the same order.
+   */
+  function inLine(names: string[], env: NodeJS.ProcessEnv): void {
+    mkdirSync(waiting(), { recursive: true });
+    const seen = Date.now();
+    for (const [nth, task] of names.entries()) {
+      const record = {
+        ...waits(task, join(dir, task), env["LAND_CHECK"] ?? ""),
+        since: seen - names.length + nth,
+        seen,
+      };
+      const file = `${sha256(task).slice(0, 32)}.json`;
+      writeFileSync(join(waiting(), file), JSON.stringify(record));
+    }
+  }
+
+  /**
+   * The records of the landings that wait and their files, the one that came first in front. The
+   * times are left out, as they differ from run to run: `since` is what gives the order.
+   */
+  const line = () =>
+    readdirSync(waiting())
+      .map((file) => {
+        const text = readFileSync(join(waiting(), file), "utf8");
+        const { since, seen: _seen, ...record } = Waits.parse(JSON.parse(text));
+        return { since, left: { file, ...record } };
+      })
+      .toSorted((one, other) => one.since - other.since)
+      .map(({ left }) => left);
+
+  /** The landings of `names` look in this order, and wait for a slot that is then free. */
   async function waitInLine(names: string[], env: NodeJS.ProcessEnv) {
     const free = busy();
     for (const name of names)
@@ -120,9 +185,12 @@ export function useBatch() {
     free();
   }
 
-  const abc = (b: Record<string, string> = { "b.txt": "b\n" }) => {
+  const ab = (b: Record<string, string> = { "b.txt": "b\n" }) => {
     at.task("t-a", { "a.txt": "a\n" });
     at.task("t-b", b);
+  };
+  const abc = (b?: Record<string, string>) => {
+    ab(b);
     at.task("t-c", { "c.txt": "c\n" });
   };
 
@@ -137,6 +205,9 @@ export function useBatch() {
     busy,
     look,
     waitInLine,
+    inLine,
+    line,
+    ab,
     abc,
   };
 }

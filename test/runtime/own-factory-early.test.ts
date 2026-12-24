@@ -286,6 +286,7 @@ describe.concurrent("factory/ with the early checks", () => {
       ...ROUND,
       ...ROUND,
       ...ROUND,
+      "pages_changed",
       "deliver",
       "ship",
     ]);
@@ -352,7 +353,12 @@ describe.concurrent("factory/ with the early checks", () => {
     s.clock.ahead += 60_000;
     const done = await s.run(waiting.id);
     expect(done.status, done.why).toBe("waiting_gate");
-    expect(stagesOf(s.events(done.id))).toEqual([...ROUND, "deliver", "ship"]);
+    expect(stagesOf(s.events(done.id))).toEqual([
+      ...ROUND,
+      "pages_changed",
+      "deliver",
+      "ship",
+    ]);
   });
 
   it("goes on with the verdict alone when the limit has passed, and records it", async () => {
@@ -362,7 +368,12 @@ describe.concurrent("factory/ with the early checks", () => {
     const task = await s.run();
     expect(task.status, task.why).toBe("waiting_gate");
     const events = s.events(task.id);
-    expect(stagesOf(events)).toEqual([...ROUND, "deliver", "ship"]);
+    expect(stagesOf(events)).toEqual([
+      ...ROUND,
+      "pages_changed",
+      "deliver",
+      "ship",
+    ]);
     expect(results(events)).toMatchObject([
       {
         result: "deliver",

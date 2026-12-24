@@ -26,6 +26,7 @@ import type { RetrySpec } from "../../src/exec/config.js";
 import { retryInterval } from "../../src/exec/retry.js";
 import { DEAD_PID } from "../helpers/dead-pid.js";
 import { fakeGh } from "../helpers/fake-gh.js";
+import { refOf } from "../helpers/repo-again.js";
 import {
   appears,
   CHECK,
@@ -33,6 +34,7 @@ import {
   isRunning,
   type Landing,
   makeLanding,
+  until,
 } from "./direct-repos.js";
 import { PR_URL } from "./queue-forge.js";
 
@@ -269,10 +271,7 @@ describe("what a killed landing leaves", () => {
       // by itself (docs/delivery.md), so its end is not asserted there; `cleanUp` ends it.
       if (process.platform === "win32") return;
       expect(ran.outputs?.note, note).toContain(CHECK_ENDED);
-      const until = Date.now() + 20_000;
-      while (isRunning(check) && Date.now() < until)
-        await new Promise((next) => setTimeout(next, 25));
-      expect(isRunning(check), note).toBe(false);
+      await until(() => !isRunning(check), `the check ended; ${note}`);
       expect(at.leftovers()).toEqual([]);
     } finally {
       // A failure here must not leave the check running on the machine.
@@ -366,7 +365,7 @@ describe("a base that moves while a change is checked", () => {
       waiting:
         "landing: main moved while the change was checked, landing again",
     });
-    const theirs = git(other, "rev-parse", "HEAD");
+    const theirs = refOf(other);
     expect(at.tip()).toBe(theirs);
     expect(git(a, "for-each-ref", "refs/ofs")).toBe("");
     expect(at.leftovers()).toEqual([]);

@@ -25,10 +25,10 @@ describe("areas", () => {
   it("puts every file in exactly one area", () => {
     expect(areaOf("src/ui/server/server.ts")).toBe("ui");
     expect(areaOf("test/ui/server.test.ts")).toBe("ui");
-    expect(areaOf("test/browser/app/smoke.test.ts")).toBe("ui");
+    expect(areaOf("test/browser/next/shell.test.ts")).toBe("ui");
     expect(areaOf("test/exec/paths.test.ts")).toBe("tests");
     expect(areaOf("src/exec/executor.ts")).toBe("runtime");
-    expect(areaOf("scripts/build-ui-app.mjs")).toBe("runtime");
+    expect(areaOf("scripts/build-app.mjs")).toBe("runtime");
     expect(areaOf("package.json")).toBe("runtime");
   });
 });

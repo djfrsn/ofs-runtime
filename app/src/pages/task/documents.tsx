@@ -68,7 +68,11 @@ export function DocumentView(props: {
   const [, go] = useTaskPlace(task.factory.id, task.id);
   const shown = task.documents?.find((one) => one.name === name);
   return (
-    <OpenDocument key={name} onBack={() => go({ view: "timeline" })}>
+    <OpenDocument
+      label="Document"
+      key={name}
+      onBack={() => go({ view: "timeline" })}
+    >
       {shown === undefined ? (
         <DocumentSaid text={`This task has no document named ${name}.`} />
       ) : (

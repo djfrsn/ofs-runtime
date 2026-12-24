@@ -180,7 +180,7 @@ const RECORD_STATES: readonly BenchState[] = [
         label={`Finished by hand, on ${surface}`}
         title="Finished by hand"
         when="2m ago"
-        foot="This task failed. That stays in its log."
+        foot="This task failed."
       >
         sam finished the work as <code>c41a9b2</code>. Fixed by hand.
       </Notice>
@@ -194,7 +194,7 @@ const RECORD_STATES: readonly BenchState[] = [
         label={`Found, on ${surface}`}
         title="Resolved by the factory"
         when="2m ago"
-        foot="This task failed. That stays in its log."
+        foot="This task failed."
       >
         The work is on <code>main</code>.
       </Notice>

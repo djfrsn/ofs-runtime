@@ -43,11 +43,13 @@ export const SECTIONS: DrawnSection[] = [
   {
     id: "activity",
     surfaces: PAPER,
+    live: true,
     states: [
       "activity",
       "narrowed to nothing",
-      "kinds switched off",
-      "the foot: reading, and all read",
+      "live, with the middle hidden",
+      "the middle being read",
+      "the middle open, and new rows",
     ],
   },
 ];

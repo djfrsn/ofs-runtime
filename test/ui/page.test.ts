@@ -16,12 +16,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ReadHome } from "../../src/runtime/read.js";
-import { pageRoot } from "../../src/ui/server/server.js";
-import {
-  BUILT_IN_THEME_IDS,
-  THEME_MAX_BYTES,
-  themeLabel,
-} from "../../src/ui/server/theme.js";
+import { THEME_MAX_BYTES, themeLabel } from "../../src/ui/server/theme.js";
 import type { ThemesResponse } from "../../src/ui/server/api-types.js";
 import {
   http,
@@ -49,15 +44,8 @@ const THEME = `/* theme: Square amber */
 :root[data-theme="custom"] { --ofs-accent: #c2410c; }
 `;
 
-/** The built-in themes of the server under test: the new page has one so far. */
-const BUILT_IN =
-  process.env["OFS_TEST_UI_SERVER"] === "next"
-    ? [{ id: "default", label: "Default" }]
-    : [
-        { id: "default", label: "Default" },
-        { id: "terminal", label: "Terminal" },
-        { id: "soft", label: "Soft" },
-      ];
+/** The page's built-in themes: it has one so far. */
+const BUILT_IN = [{ id: "default", label: "Default" }];
 
 let fixture: Fixture;
 let scratch: string;
@@ -154,10 +142,6 @@ describe("the page", () => {
         expectPolicy(r, path);
       }
     });
-  });
-
-  it("finds the page in dist/ui/app, next to the server", () => {
-    expect(pageRoot()).toBe(join(ROOT, "src/ui/app"));
   });
 });
 
@@ -273,19 +257,6 @@ describe("/api/themes", () => {
     expect(themeLabel(`/* theme: ${"x".repeat(41)} */`)).toBe("Custom");
     expect(themeLabel(`/* theme: ${"x".repeat(40)} */`)).toBe("x".repeat(40));
     expect(themeLabel("/* theme: two\nlines */")).toBe("Custom");
-  });
-
-  it("names the same built-in themes, with the same labels, as the page's own list", () => {
-    const page = readFileSync(join(ROOT, "ui/src/theme/themes.ts"), "utf8");
-    const listed = [
-      ...page.matchAll(/id: "([a-z]+)",\s*label: "([^"]+)"/g),
-    ].map((m) => [m[1], m[2]]);
-    expect(listed.map(([id]) => id)).toEqual([...BUILT_IN_THEME_IDS]);
-    expect(listed).toEqual([
-      ["default", "Default"],
-      ["terminal", "Terminal"],
-      ["soft", "Soft"],
-    ]);
   });
 });
 

@@ -1,7 +1,7 @@
 /**
  * The control room's API carries a task's ticket key (`ofs run --ticket`, decision 403):
- * the task list, the task's own page, the inbox and the overview. The views are checked in
- * `ui/src/views`; here it is the field being there to read.
+ * the task list, the task's own page, the inbox and the overview. The pages are checked in
+ * `app/src/pages`; here it is the field being there to read.
  */
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -118,10 +118,11 @@ describe("a task's ticket key in the control room's API", () => {
       expect(list.tasks.find((t) => t.id === keyed)?.ticket).toBe(KEY);
       expect(list.tasks.find((t) => t.id === plain)?.ticket).toBeUndefined();
       // The list says of each task how it was started, and of the failed one why it failed.
+      const by = { kind: "person", name: expect.any(String), via: "cli" };
       expect(list.tasks.map(({ startedBy }) => startedBy)).toEqual([
-        { kind: "manual" },
-        { kind: "manual" },
-        { kind: "manual" },
+        { kind: "manual", by },
+        { kind: "manual", by },
+        { kind: "manual", by },
       ]);
       expect(list.tasks.find((t) => t.id === failed)?.failureReason).toEqual(
         expect.any(String),

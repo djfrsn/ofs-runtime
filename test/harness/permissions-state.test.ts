@@ -10,12 +10,12 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   applyPolicyOverride,
-  commandPaths,
   defaultPermissionPolicy,
-  evaluatePermission,
   type PermissionPolicy,
   type PermissionQuery,
 } from "../../src/harness/permissions.js";
+import { evaluatePermission } from "../../src/harness/permissions-decide.js";
+import { commandPaths } from "../../src/harness/permissions-paths.js";
 import { tempDir } from "./helpers.js";
 
 let temp: ReturnType<typeof tempDir>;
@@ -373,8 +373,8 @@ describe("what the rules refuse that is not what they are for (documented)", () 
     expect(exec(`cat ${ws}/src/retry.ts`)).toBe("allow");
   });
 
-  it("refuses a search or a commit message that holds the words ofs retry", () => {
-    expect(exec('grep -rn "ofs retry" docs')).toBe("deny");
+  it("refuses a commit message that holds the words ofs retry, and no longer a search for them", () => {
+    expect(exec('grep -rn "ofs retry" docs')).toBe("allow");
     expect(exec('git commit -m "ofs retry: wait for the lease"')).toBe("deny");
   });
 });

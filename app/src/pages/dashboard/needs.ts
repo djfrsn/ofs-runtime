@@ -1,5 +1,6 @@
 /** What waits for a person, over all factories, as the rows of one list. */
 import type { LinkRow } from "../../kit/link-list.tsx";
+import { startWord } from "../../data/start.ts";
 import { taskAddress } from "../../shell/address.ts";
 import type { DashboardData } from "./reads.ts";
 
@@ -11,18 +12,6 @@ interface Named {
   readonly ticket?: string | undefined;
   readonly title: string;
   readonly startedBy?: Task["startedBy"];
-}
-
-/** How the task was started, in a word; nothing where the server does not say. */
-function startedOf(startedBy: Task["startedBy"]): LinkRow["start"] {
-  if (startedBy === undefined) return undefined;
-  if (startedBy.kind === "manual")
-    return { text: "Manual", detail: "Started by hand" };
-  const { automation, key } = startedBy;
-  return {
-    text: automation,
-    detail: `Started by the poll trigger ${automation} for ${key}`,
-  };
 }
 
 /** What a hold waits for. The server's own sentence names the task and the command first. */
@@ -42,7 +31,7 @@ function taskOf(id: string, task: Named) {
     to: { kind: "inside", path: taskAddress(factory.id, id) },
     text,
     title: [...new Set([text, ticket, id])].filter((word) => word).join(" · "),
-    start: startedOf(task.startedBy),
+    start: startWord(task.startedBy),
     of: factory.name,
   } as const;
 }
