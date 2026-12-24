@@ -188,5 +188,12 @@ describe("the agents' time of a task", () => {
     expect(
       agentTimeText({ ...emptyAgentTime(), turns: 2, notRecorded: 2 }, ended),
     ).toBe("not recorded (2 turns); 3.2h from start to end");
+    // Half a tenth goes up, as on the page: 69 minutes are 1.15 hours.
+    expect(
+      agentTimeText(
+        { ms: 69 * MINUTE, toolMs: null, turns: 1, notRecorded: 0 },
+        ended,
+      ),
+    ).toBe("1.2h over 1 turn; 3.2h from start to end");
   });
 });

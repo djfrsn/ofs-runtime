@@ -1363,7 +1363,7 @@ The line after the cost is how long the agents worked: `agent time: 1.4h over 5 
 tool calls; 1 turn recorded no time; 3.2h from start to end`. It is the sum over the task's completed
 turns, judge turns included, and beside it the time from the task's creation to its end, waiting
 included (`from start to now` for a task that has not ended). Under an hour a time is in minutes. A turn
-logged before the runtime recorded its duration is counted and adds no time; when no turn has one the
+with no recorded duration (in an older log, or the turn of a scorer) is counted and adds no time; when no turn has one the
 line says `not recorded (3 turns)`, and a task with no turn has no such line. With `--json` these are
 the fields `agentTime` (`ms` and `toolMs`, null when no turn recorded one, `turns`, `notRecorded`) and
 `durationMs`. `--times` (below) also counts turns that never returned, so its agent time can be

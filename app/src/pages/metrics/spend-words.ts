@@ -129,7 +129,7 @@ export function timeCaveatOf({
   return {
     text: `${turnsOf(notRecorded)} recorded no time`,
     detail:
-      "The runtime has not always recorded how long a turn took. A turn without a time is never counted as zero, so the sum is a lower bound.",
+      "The runtime records no time for a scorer's turn, and older logs have none for any turn. A turn without a time is never counted as zero, so the sum is a lower bound.",
   };
 }
 

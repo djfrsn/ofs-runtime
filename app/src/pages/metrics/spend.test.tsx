@@ -10,6 +10,7 @@ import { hoursText } from "../../kit/format.ts";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { BENCH } from "./metrics.bench.ts";
+import { workedText } from "./spend-parts.tsx";
 import {
   agentTimeText,
   amountText,
@@ -174,6 +175,10 @@ test("Agent hours: a range without a turn has none, and a merge is not needed fo
 });
 
 test("agent hours as they are written", () => {
+  expect(workedText(3, 66)).toBe("over 3 days · 66 tasks completed");
+  expect(workedText(1, 1)).toBe("over 1 day · 1 task completed");
+  expect(workedText(0, 0)).toBe("No turn in this range");
+  expect(workedText(0, 2)).toBe("No turn in this range · 2 tasks completed");
   const time = { ms: 5_040_000, notRecorded: 0, days: 1 };
   expect(agentTimeText(time)).toBe("1.4h");
   expect(timeCaveatOf(time)).toBeUndefined();
@@ -318,6 +323,7 @@ test("money as it is written", () => {
   expect(hoursText(20_000)).toBe("1m");
   expect(hoursText(691_319)).toBe("12m");
   expect(hoursText(5_040_000)).toBe("1.4h");
+  expect(hoursText(4_140_000)).toBe("1.2h");
   expect(weekName("2026-03-02")).toBe("Mar 2");
   expect(weekName("2026-11-16")).toBe("Nov 16");
   expect(weekName("not a day")).toBe("not a day");

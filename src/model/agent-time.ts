@@ -2,8 +2,8 @@
  * How long agents worked: the sum over the turns that returned, as each `turn.completed` recorded
  * it (docs/events.md). One rule for the numbers of the control room and for `ofs show`.
  *
- * Missing is not zero, as with a cost: a turn from before the runtime recorded a duration is
- * counted in `notRecorded` and adds no time. It is the agents' time; nothing here says, or
+ * Missing is not zero, as with a cost: a turn with no recorded duration (one from an old log, or
+ * a scorer's judge turn) is counted in `notRecorded` and adds no time. It is the agents' time; nothing here says, or
  * estimates, how long a person would have taken.
  */
 
@@ -64,7 +64,7 @@ const HOUR = 60 * MINUTE;
 const hoursText = (ms: number): string =>
   ms < HOUR
     ? `${Math.max(1, Math.round(ms / MINUTE))}m`
-    : `${(ms / HOUR).toFixed(1)}h`;
+    : `${(Math.round((ms / HOUR) * 10) / 10).toFixed(1)}h`;
 
 const turnsText = (count: number) => `${count} turn${count === 1 ? "" : "s"}`;
 

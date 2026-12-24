@@ -216,9 +216,10 @@ tasks completed": the calendar days on which a turn returned, and the tasks that
 the range. It is written as `38m` under an hour and `119.1h` above. It is the agents' time: the page
 does not say, or estimate, how long a person would have taken.
 
-A turn from before the runtime recorded a duration is never taken as zero: the number is then written
+A turn with no recorded duration is never taken as zero. Older logs have none, and neither has the turn of
+a scorer (`ofs score`) today, whose time is therefore not in the total. The number is then written
 `≥ 119.1h`, and a chip says `12 turns recorded no time`. When no turn has a time the card says "Not
-recorded", and a range without a turn also says "No turn in this range".
+recorded", and a range without a turn also says "No turn in this range", with the completed tasks when there are any.
 
 The answer has it as `agentTime`:
 

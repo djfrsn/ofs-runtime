@@ -28,6 +28,7 @@ import {
   tasksPlace,
   tasksWords,
   weeksOf,
+  workedText,
 } from "./spend-parts.tsx";
 import type { ExpensiveData, SpendData } from "./spend-reads.ts";
 import {
@@ -89,10 +90,7 @@ function headlines(data: SpendData): Headline[] {
       label: "Agent hours",
       about: ["agentTime"],
       value: agentTimeText(agentTime),
-      note:
-        agentTime.days === 0
-          ? "No turn in this range"
-          : `over ${tasksWords(agentTime.days, "day")} · ${tasksWords(done)} completed`,
+      note: workedText(agentTime.days, done),
       caveat: timeCaveatOf(agentTime),
     },
     {
