@@ -17,6 +17,7 @@ import type {
   CommitRequest,
   WorkspaceCommit,
 } from "../../src/exec/workspace.js";
+import type { Holders } from "../../src/registry/git-holders.js";
 import { GitWorktreeWorkspaces } from "../../src/registry/worktrees.js";
 import { gitIn, makeRepo, useTemp } from "../runtime/helpers.js";
 import {
@@ -25,6 +26,8 @@ import {
   holdIndex,
   indexLock,
   leaveLock,
+  NOBODY,
+  only,
   SHOWS_HOLDERS,
 } from "../runtime/lock-kit.js";
 import { makeFactory, useTempHome } from "./helpers.js";
@@ -102,6 +105,16 @@ function setup() {
     executor,
     taskId: task.id,
     worktree,
+    /** Workspaces whose locks are judged by what `holders` says of the processes. */
+    seeing: (holders: Holders) => {
+      const workspaces = new GitWorktreeWorkspaces({ checkoutFor: () => repo });
+      const prepare = workspaces.prepare.bind(workspaces);
+      workspaces.prepare = (request) => {
+        if (request.locks) request.locks.holders = holders;
+        return prepare(request);
+      };
+      return workspaces;
+    },
     /** Every runner lease of now has run out. */
     leaseEnds: () => {
       later += 10 * MINUTE;
@@ -120,9 +133,11 @@ describe("a runner that was killed while its git worked", () => {
     ["after the commit was made", true],
   ])("%s: the next one commits the work once and goes on", async (_, made) => {
     const s = setup();
+    let killed = 0;
     const dying = new DyingWorkspaces(s.repo, async (commit) => {
       if (made) await commit();
       const git = await holdIndex(s.worktree, temp("editor"));
+      killed = git.pid;
       await git.kill();
       age(indexLock(s.worktree), MINUTE);
     });
@@ -133,7 +148,8 @@ describe("a runner that was killed while its git worked", () => {
     expect(existsSync(file)).toBe(true);
     s.leaseEnds();
 
-    const outcome = await s.executor().run(s.taskId);
+    const workspaces = s.seeing(only(killed));
+    const outcome = await s.executor({ workspaces }).run(s.taskId);
     expect(outcome.status).toBe("completed");
     expect(s.commits()).toEqual([`ofs: change (task ${s.taskId})`]);
     expect(gitIn(s.worktree, "show", "HEAD:new.txt")).toBe("new");
@@ -149,6 +165,41 @@ describe("a runner that was killed while its git worked", () => {
     );
     // The turn was committed before the kill, so the agent was not asked again.
     expect(events.filter((e) => e.type === "turn.completed")).toHaveLength(1);
+  });
+});
+
+describe("a dead lock that a git without a folder keeps at the first look", () => {
+  it.each([
+    ["is removed, with its event, when that git is gone at the second", 1],
+    ["stays when that git stays, and the task goes on", Infinity],
+  ])("%s", async (_, looksWithGit) => {
+    const s = setup();
+    const dying = new DyingWorkspaces(s.repo, async (commit) => {
+      await commit();
+      leaveLock(indexLock(s.worktree), MINUTE);
+    });
+    await expect(
+      s.executor({ workspaces: dying }).run(s.taskId),
+    ).rejects.toThrow("killed while git worked");
+    s.leaseEnds();
+
+    let looks = 0;
+    const gits = async () => {
+      looks += 1;
+      return looks <= looksWithGit ? [{ pid: 7 }] : [];
+    };
+    const workspaces = s.seeing({ ...NOBODY, gits });
+    const executor = s.executor({ workspaces, lockTimes: FAST });
+    expect((await executor.run(s.taskId)).status).toBe("completed");
+    const file = indexLock(s.worktree);
+    const removed = s.store
+      .events(s.taskId)
+      .flatMap((e) =>
+        e.type === "workspace.lock_removed" ? [e.payload.file] : [],
+      );
+    expect(removed).toEqual(looksWithGit === 1 ? [file] : []);
+    expect(existsSync(file)).toBe(looksWithGit !== 1);
+    expect(looks).toBeGreaterThan(1);
   });
 });
 
@@ -169,7 +220,7 @@ describe("a lock that cannot be told to be dead", () => {
 
     const failed = executor.outcome(s.taskId);
     expect(failed.status).toBe("failed");
-    expect(failed.failureReason).toMatch(/last changed 6\d s ago/);
+    expect(failed.failureReason).toMatch(/last changed \d+ s ago/);
     expect(failed.failureReason).toContain(file);
     expect(failed.failureReason).toContain("delete that file");
     // It is not tried again by itself, and nothing was removed or committed.

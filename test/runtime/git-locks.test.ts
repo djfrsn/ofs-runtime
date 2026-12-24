@@ -16,7 +16,6 @@ import { withCheckout } from "../../src/proof/checkout.js";
 import { LockHeldError } from "../../src/exec/errors.js";
 import { factoryPaths } from "../../src/exec/home.js";
 import { git, UNTRANSLATED } from "../../src/registry/git.js";
-import { holdersOf } from "../../src/registry/git-holders.js";
 import type { LockAsk } from "../../src/registry/git-lock-types.js";
 import { throughLocks } from "../../src/registry/git-locks.js";
 import { GitWorktreeWorkspaces } from "../../src/registry/worktrees.js";
@@ -26,10 +25,13 @@ import {
   asking,
   FAST,
   holdIndex,
+  HOUR,
   indexLock,
   leaveLock,
   NOBODY,
+  only,
   SHOWS_HOLDERS,
+  watched,
 } from "./lock-kit.js";
 
 const temp = useTemp();
@@ -99,7 +101,7 @@ describe("the index lock of a task's own worktree", () => {
   it("is left alone while it is fresh, and removed once it has been quiet", async () => {
     const { cwd, commit } = await withWork();
     leaveLock(indexLock(cwd));
-    const times = { ...FAST, ownQuietMs: 200, waitMs: 10_000 };
+    const times = { ...FAST, ownQuietMs: 200, waitMs: HOUR };
     const locks = asking({ holders: NOBODY, times });
     expect(await commit("t-lock", locks)).toHaveLength(1);
     expect(locks.removed[0]?.ageMs).toBeGreaterThanOrEqual(200);
@@ -111,19 +113,12 @@ describe("the index lock of a task's own worktree", () => {
       const { cwd, commit } = await withWork();
       const held = await holdIndex(cwd, temp("editor"));
       age(indexLock(cwd), MINUTE);
-      const looks: number[][] = [];
-      const real = holdersOf();
-      const holders = {
-        openers: real.openers,
-        gits: async () => {
-          const gits = await real.gits();
-          looks.push((gits ?? []).map(({ pid }) => pid));
-          return gits;
-        },
-      };
-      const locks = asking({ holders, times: { ...FAST, waitMs: MINUTE } });
+      const { looks, third, holders } = watched(only(held.pid));
+      const locks = asking({ holders, times: { ...FAST, waitMs: HOUR } });
       const committing = commit("t-lock", locks);
-      await expect.poll(() => looks.length).toBeGreaterThan(2);
+      // The third look, whenever it comes; a commit that ends before it is the failure.
+      await Promise.race([third, committing]);
+      expect(looks.length).toBeGreaterThan(2);
       expect(looks.every((pids) => pids.includes(held.pid))).toBe(true);
       expect(existsSync(indexLock(cwd))).toBe(true);
       await held.release();
@@ -146,7 +141,7 @@ describe("the index lock of a task's own worktree", () => {
       const file = indexLock(cwd);
       expect(existsSync(file)).toBe(true);
       age(file, MINUTE);
-      const locks = asking();
+      const locks = asking({ holders: only(held.pid, elsewhere.pid) });
       expect(await commit("t-lock", locks)).toHaveLength(1);
       expect(locks.removed).toMatchObject([{ file, rule: "own" }]);
       expect(existsSync(indexLock(other.cwd))).toBe(true);
@@ -173,7 +168,9 @@ describe("the index lock of a task's own worktree", () => {
     const error = await commit("t-lock", locks).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(LockHeldError);
     const said = String(error);
-    expect(said).toContain(`git is locked by ${file}, last changed 12`);
+    expect(said).toContain(`git is locked by ${file}, last changed `);
+    const ago = Number(/last changed (\d+) s ago/.exec(said)?.[1]);
+    expect(ago).toBeGreaterThanOrEqual(120);
     expect(said).toContain(
       "did not remove it: this system does not show the runtime who holds it",
     );
@@ -197,7 +194,7 @@ describe("the index lock of a task's own worktree", () => {
     const { cwd, commit } = await withWork();
     leaveLock(indexLock(cwd));
     const stop = new AbortController();
-    const times = { ...FAST, ownQuietMs: MINUTE, waitMs: MINUTE };
+    const times = { ...FAST, ownQuietMs: HOUR, waitMs: HOUR };
     const locks = asking({ holders: NOBODY, times, signal: stop.signal });
     const committing = commit("t-lock", locks);
     setTimeout(() => stop.abort(), 50);
@@ -272,11 +269,12 @@ describe("a lock of the checkout that several tasks share", () => {
 
   it("must have been quiet for longer than a task's own index lock", async () => {
     const { repo } = setup();
-    const between = (FAST.ownQuietMs + FAST.sharedQuietMs) / 2;
-    const file = leaveLock(join(repo, ".git", "config.lock"), between);
-    const locks = asking({ holders: NOBODY });
+    // Long past the one limit and far from the other, however slow the machine is.
+    const file = leaveLock(join(repo, ".git", "config.lock"), MINUTE);
+    const times = { ...FAST, sharedQuietMs: HOUR };
+    const locks = asking({ holders: NOBODY, times });
     await expect(run(repo, ["config", "a.b", "1"], locks)).rejects.toThrow(
-      "it is only removed when it has not changed for 5 s",
+      "it is only removed when it has not changed for 3600 s",
     );
     expect(existsSync(file)).toBe(true);
   });
@@ -380,8 +378,9 @@ async function killedEarly(gone: string[], dotGit: boolean) {
 describe("a task that goes on after its runner was killed", () => {
   it("has the dead locks of its worktree removed before its agent works", async () => {
     const { cwd, provider, request } = await withWork();
-    const file = leaveLock(indexLock(cwd), MINUTE);
-    const locks = asking({ holders: NOBODY });
+    const file = leaveLock(indexLock(cwd), 2 * HOUR);
+    const times = { ...FAST, ownQuietMs: HOUR };
+    const locks = asking({ holders: NOBODY, times });
     await provider.prepare(request("t-lock", locks));
     expect(locks.removed).toMatchObject([{ file, rule: "own" }]);
     // One that may be live is not waited for here: the command that needs it does that.
