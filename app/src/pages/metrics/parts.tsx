@@ -215,13 +215,18 @@ function body(card: Exclude<Card, SplitCard>, shown: Shown): ReactNode {
   return (
     <OpeningRows
       head={["Kind of request", "Denied", "In"]}
-      rows={data.denials.map(({ name, value, tasks, examples = [] }) => ({
-        id: name,
-        name,
-        count: several(value ?? 0),
-        to: tasksPlace(factory, tasks),
-        within: tasksWords(tasks.length),
-        lines: examples,
+      rows={data.denials.map((denial) => ({
+        id: denial.name,
+        name: denial.name,
+        count: several(denial.value ?? 0),
+        to: tasksPlace(factory, denial.tasks),
+        within: tasksWords(denial.tasks.length),
+        lines: [
+          ...(denial.reasons ?? []).map(
+            ({ reason, count }) => `${several(count)} × ${reason}`,
+          ),
+          ...(denial.examples ?? []),
+        ],
       }))}
       open={data.denials.slice(0, 1).map(({ name }) => name)}
       empty="No request of an agent was refused."

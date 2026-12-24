@@ -170,6 +170,8 @@ const TASK_SECTION: DrawnSection = {
     "A visit with a long activity",
     "A visit's activity filtered to nothing",
     "The address of one event",
+    "The address of an event in the middle of a long activity",
+    "The address of a request under its turn's line",
     "The address of an event of the runtime's own",
     "The address of an event of no visit",
     "An event that is not there",

@@ -1133,9 +1133,14 @@ export interface NamedMeasureView extends MeasureView {
   name: string;
 }
 
-/** Refused requests of one class, with up to three of them as they were asked (each cut at 300 characters). */
+/**
+ * Refused requests of one class, with up to three of them as they were asked (each cut at 300
+ * characters) and why they were refused, the most frequent reason first. `reasons` is empty when
+ * no event of them recorded one, and absent from an older server.
+ */
 export interface DenialMeasureView extends NamedMeasureView {
   examples: string[];
+  reasons?: { reason: string; count: number }[] | undefined;
 }
 
 /** The numbers over one set of tasks: the whole range, or one group of a split. */
@@ -1700,6 +1705,12 @@ export interface LiveAppend {
 /** A trigger's poll was recorded in some factory's poll log, as the live stream announces it. */
 export interface LivePolls {
   factoryId: string;
+}
+
+/** The runner of a task recorded what its agent did in the turn that is running (`event: turn`). */
+export interface LiveTurnChange {
+  factoryId: string;
+  taskId: string;
 }
 
 /** A theme the page can show: its own, or the person's file (`ofs ui --theme`). */

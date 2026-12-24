@@ -52,7 +52,7 @@ choice the spec does not make is marked **Choice**.
   transaction. `turns` holds the full transcript (prompt and reply per turn) for
   replay. `sessions` implements `SessionTable`. `leases` guards runners.
   `live_turns` holds the turn each runner is running right now, which only the
-  times report reads ([events.md](events.md#the-turn-a-runner-is-running-now));
+  times report and the page of a running visit read ([events.md](events.md#the-turn-a-runner-is-running-now));
   nothing of a task's state is built from it, and it is created outside the
   migrations, so it leaves the schema version — and what a read-only open
   accepts — where it was.

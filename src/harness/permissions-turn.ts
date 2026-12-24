@@ -11,12 +11,13 @@
  */
 import type { TurnKind } from "../model/types.js";
 import {
-  evaluatePermission,
   type PermissionDecision,
   type PermissionPolicy,
   type PermissionQuery,
   type PermissionRule,
 } from "./permissions.js";
+import { evaluatePermission } from "./permissions-decide.js";
+import { readsSavedOutput } from "./permissions-saved.js";
 
 /**
  * `full`: the policy alone decides (a stage's work). `no-changes`: no edit, delete or move (the
@@ -95,19 +96,40 @@ function turnDenial(
  * Decides one permission request of a turn: the turn's own rules first (they only deny), then
  * `policy`. A read-only turn's read inside the workspace still goes through the policy, so its
  * deny rules (the runtime's state folder, for one) keep applying.
+ *
+ * `savedOutput` is the folder the session's own harness saves long output in (`permissions-saved.ts`).
+ * A read of a file in it is allowed where the policy would allow the same read inside the
+ * workspace, in every kind of turn: the output is what the agent's own tool gave it. A deny rule
+ * that matches the read still wins.
  */
 export function decideTurnPermission(
   policy: PermissionPolicy,
   query: PermissionQuery,
   turn: TurnOfRequest,
+  savedOutput?: string,
 ): PermissionDecision {
+  const saved = readsSavedOutput(query, savedOutput);
   const denied = turnDenial(
     turn,
     query,
     () =>
+      saved ||
       evaluatePermission({ default: "deny", rules: [INSIDE] }, query).action ===
-      "allow",
+        "allow",
   );
-  if (denied !== undefined) return { action: "deny", reason: denied };
-  return evaluatePermission(policy, query);
+  if (denied !== undefined)
+    return { action: "deny", reason: denied, by: "turn" };
+  const decision = evaluatePermission(policy, query);
+  const byDefault = decision.action === "deny" && decision.rule === undefined;
+  if (
+    saved &&
+    byDefault &&
+    evaluatePermission(policy, { ...query, paths: [] }).action === "allow"
+  )
+    return {
+      action: "allow",
+      reason: "read what the session’s own harness saved for it",
+      by: "saved-output",
+    };
+  return decision;
 }

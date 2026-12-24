@@ -19,7 +19,8 @@ import type {
 import type { AcpAgentProcess, SessionHandlers } from "./acp-client.js";
 import type { AdapterConfig } from "./adapters.js";
 import type { HarnessEventListener } from "./events.js";
-import { commandPaths } from "./permissions.js";
+import type { RecordedAnswer } from "./permissions-answer.js";
+import { commandPaths } from "./permissions-paths.js";
 import type { LiveSession, SessionForTurn } from "./session-live.js";
 import { currentValue, findOption, levelAfter, levelOf } from "./options.js";
 import {
@@ -474,10 +475,13 @@ export class TurnCollector {
    */
   recordPermission(
     tool: ToolCallUpdate,
-    decision: "allowed" | "denied",
+    answer: RecordedAnswer,
   ): ToolCallRecord {
     const { record } = this.touch(tool.toolCallId, tool);
-    record.permission = decision;
+    record.permission = answer.decision;
+    record.permissionReason = answer.reason;
+    delete record.permissionRule;
+    if (answer.rule !== undefined) record.permissionRule = answer.rule;
     record.permissionAt = this.time();
     this.report();
     return record;

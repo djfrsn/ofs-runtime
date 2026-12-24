@@ -217,7 +217,7 @@ describe("TurnCollector with a clock of its own", () => {
     const { turn: t } = collector((calls) => reports.push(calls.length));
     t.recordPermission(
       { toolCallId: "p", title: "npm test", kind: "execute" },
-      "allowed",
+      { decision: "allowed", reason: "allowed by the policy" },
     );
     expect(reports).toEqual([1]);
   });
@@ -234,7 +234,7 @@ describe("what the collector tells a reader of the running turn", () => {
         kind: "execute",
         rawInput: { command: "rm -rf /" },
       },
-      "denied",
+      { decision: "denied", reason: "refused by the policy", rule: "policy:1" },
     );
     // The first thing a reader of the running turn is told of this call already says `denied`:
     // it is not an open call whose seconds are the tools' (`isOpenCall`).
@@ -337,13 +337,15 @@ describe("what the collector tells a reader of the running turn", () => {
     clock.at += 250;
     t.recordPermission(
       { toolCallId: "p", title: "edit a.txt", kind: "edit" },
-      "denied",
+      { decision: "denied", reason: "refused by the policy", rule: "policy:1" },
     );
     expect(t.result().toolCalls).toEqual([
       {
         kind: "edit",
         title: "edit a.txt",
         permission: "denied",
+        permissionReason: "refused by the policy",
+        permissionRule: "policy:1",
         startedAt: "2026-01-01T00:00:00.250Z",
         permissionAt: "2026-01-01T00:00:00.250Z",
       },

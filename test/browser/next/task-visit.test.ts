@@ -2,8 +2,8 @@
  * A visit of a task in a real browser: each state of it over the made-up server
  * (`/workbench/shell?state=task/<id>`), in light and in dark, where axe finds nothing; a stage
  * that opens in place and moves nothing above it; the address of one event; and over the fixture
- * home, that a new event is added without moving what is on the screen and that a text loaded on
- * demand is drawn as text. Every test ends by checking that the policy was not violated and that
+ * home, that a new event comes at the end of the list without moving what is over it and that a
+ * text loaded on demand is drawn as text. Every test ends by checking that the policy was not violated and that
  * every request was a GET (`shell-support.ts`).
  */
 import { mkdirSync, readFileSync } from "node:fs";
@@ -33,17 +33,25 @@ const STATES: [state: string, words: RegExp][] = [
   ],
   [
     "visit",
-    /visit 1 of 4[\s\S]*Passed after failing once[\s\S]*unknown event kind, shown as sent/,
+    /visit 1 of 4[\s\S]*passed · 1 failed before[\s\S]*27 events in this visit[\s\S]*Load 19 more[\s\S]*unknown event kind, shown as sent/,
   ],
-  ["visit-review", /review[\s\S]*visit 1 of 4[\s\S]*This visit had no checks/],
-  ["visit-running", /Running[\s\S]*visit 1 of 4/],
-  ["visit-long", /Showing 100 of 260 events/],
-  ["visit-filtered", /No event of this kind in this visit/],
-  ["event", /visit 1 of 4[\s\S]*Denied/],
+  ["visit-review", /review[\s\S]*visit 1 of 4[\s\S]*8 events in this visit/],
+  [
+    "visit-running",
+    /Running[\s\S]*visit 1 of 4[\s\S]*115 events so far[\s\S]*Load 106 more[\s\S]*47 tool calls so far[\s\S]*Running now[\s\S]*2 failed[\s\S]*all allowed[\s\S]*1 still going/,
+  ],
+  [
+    "visit-long",
+    /passed · 2 failed before[\s\S]*3 denied[\s\S]*131 events in this visit[\s\S]*Load 123 more[\s\S]*117 tool calls[\s\S]*2 failed checks[\s\S]*3 denied/,
+  ],
+  ["visit-filtered", /No event of this kind\./],
+  ["event", /visit 1 of 4[\s\S]*7 tool calls[\s\S]*Denied/],
+  ["event-middle", /Committed 3 files[\s\S]*21 tool calls/],
+  ["event-call", /38 tool calls[\s\S]*git diff --stat/],
   ["event-runtime", /Runtime steps[\s\S]*Step\b|Runtime steps/],
   ["event-no-visit", /All events of this task/],
   ["event-missing", /This task has no event e-none/],
-  ["events-all", /All events of this task[\s\S]*Stage\s+review\s+entered/],
+  ["events-all", /All events of this task[\s\S]*Stage\s+review\s+ended/],
   ["visit-old-server", /visit 1 of 4[\s\S]*Not available/],
   ["stage-open-old-server", /Ran on claude-code · opus · visit 1 of 4/],
   ["visit-long-names", /a-stage-with-a-name-that-does-not-fit/],
@@ -208,7 +216,7 @@ describe("the address of one event", () => {
           ),
         ).toBeGreaterThan(0);
         expect(
-          await page.locator("#event-e-denied1").getAttribute("aria-current"),
+          await page.locator("#call-5-7").getAttribute("aria-current"),
         ).toBe("true");
       },
       600,
@@ -218,8 +226,11 @@ describe("the address of one event", () => {
 
 describe("a text loaded on demand", () => {
   it("the stored event of the made-up check is text: what would be markup is read, and does nothing", async () => {
-    await at1332("visit", "#event-e-check1", async (page) => {
+    await at1332("visit", ".ofs-middle-hidden", async (page) => {
+      // The check lies in the middle of the visit, which a person opens.
+      await page.getByRole("button", { name: /^Load 19 more/ }).click();
       const row = page.locator("#event-e-check1");
+      await row.waitFor();
       await row.hover();
       await row.getByRole("button", { name: /View JSON/ }).click();
       const text = row.locator("pre");
@@ -279,7 +290,7 @@ function appendCheck(s: Setup, task: string): void {
 }
 
 describe("over the fixture home", () => {
-  it("a new event is added under the others without moving them, and its output, asked for, is text", async () => {
+  it("a new event comes by itself at the end of the list and moves nothing over it, and its output, asked for, is text", async () => {
     const id = taskId(served(), "waiting");
     await on(
       `/${factory("storefront")}/tasks/${id}?stage=1&events=all`,
@@ -292,29 +303,37 @@ describe("over the fixture home", () => {
         await stream;
         await page.locator(".ofs-activity-row").first().waitFor();
         await settled(page);
+        // What is over the newest rows: the page's parts, how the list began, and its middle.
         const parts =
-          ".ofs-visit-head, .ofs-visit-card, .ofs-activity-head, .ofs-activity-row, .ofs-side-card";
+          ".ofs-visit-head, .ofs-visit-card, .ofs-activity-head, .ofs-activity-rows > li:nth-child(-n+3), .ofs-side-card";
         const was = await boxesOf(page, parts);
         const rows = await page.locator(".ofs-activity-row").count();
         expect(rows).toBeGreaterThan(3);
         expect(rows).toBeLessThan(100);
+        const hidden = async () =>
+          Number(
+            /Load (\d+) more/.exec(
+              await page.locator(".ofs-middle-hidden").innerText(),
+            )?.[1],
+          );
+        const before = await hidden();
+        const [end] = await boxesOf(page, ".ofs-list-end");
         appendCheck(served(), id);
         const added = page.locator(".ofs-activity-row", {
           hasText: "npm test -- made-up",
         });
         await added.waitFor({ timeout: 15_000 });
         await settled(page);
-        expect(await page.locator(".ofs-activity-row").count()).toBe(rows + 1);
-        // Everything that was on the screen is where it was; the new row is the last.
-        const rowsNow = await boxesOf(page, ".ofs-activity-row");
-        const newest = rowsNow.at(-1);
+        // The end of the list was looked at: the new row came by itself and is the last. The
+        // oldest of the newest rows went behind the middle, so the list is as long as it was.
         expect(
           await page.locator(".ofs-activity-row").last().innerText(),
         ).toContain("npm test -- made-up");
-        const now = await boxesOf(page, parts);
-        expect(
-          now.filter((box) => !(box.x === newest?.x && box.y === newest?.y)),
-        ).toEqual(was);
+        expect(await page.locator(".ofs-activity-row").count()).toBe(rows);
+        expect(await hidden()).toBe(before + 1);
+        expect(await boxesOf(page, parts)).toEqual(was);
+        expect(await boxesOf(page, ".ofs-list-end")).toEqual([end]);
+        expect(await page.locator(".ofs-latest").count()).toBe(0);
         // Its output is asked for when a person asks, and is drawn as the text it is.
         await added.getByRole("button", { name: /Show output/ }).click();
         const text = added.locator("pre");
@@ -347,9 +366,11 @@ describe("the kit parts of a visit, on the workbench", () => {
             "document.documentElement.scrollWidth - document.documentElement.clientWidth",
           ),
         ).toBe(0);
-        // Nothing moves by itself.
+        // Nothing moves by itself but the mark of what is live.
         expect(
-          await page.evaluate<number>("document.getAnimations().length"),
+          await page.evaluate<number>(
+            "document.getAnimations().filter((a) => !a.effect?.target?.matches('.kit-live')).length",
+          ),
         ).toBe(0);
         // A text that would be markup is text here too.
         expect(await page.locator("pre script").count()).toBe(0);

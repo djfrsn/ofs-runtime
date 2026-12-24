@@ -185,7 +185,7 @@ const KINDS = [
 
 export type EventKind = (typeof KINDS)[number];
 
-const Counts = z.object({
+export const Counts = z.object({
   turns: z.number(),
   checks: z.number(),
   permissions: z.number(),
@@ -236,6 +236,7 @@ const VisitDepth = z.object({
       toolKind: text,
       command: text,
       decision: z.enum(["allowed", "denied"]),
+      reason: text,
       event: z.string(),
     }),
   ),
@@ -283,6 +284,14 @@ const VisitDepth = z.object({
 
 export type VisitDepthData = z.infer<typeof VisitDepth>;
 
+/** What makes the page's reads of a task's work stale: its log, and the calls of its running turn. */
+export const followsWork = (factory: string, task: string) => ({
+  follows: [
+    { factory, kind: `task:${task}` },
+    { factory, kind: `turn:${task}` },
+  ] as const,
+});
+
 /** One visit in depth. Every event of the task makes it stale. */
 export const visitQuery = (
   ask: Ask,
@@ -293,11 +302,11 @@ export const visitQuery = (
   queryOptions({
     queryKey: ["task", task, "visit", n],
     queryFn: () => readOr(ask, under(task, `visit/${n}`), VisitDepth),
-    meta: { follows: [{ factory, kind: `task:${task}` }] },
+    meta: followsWork(factory, task),
   });
 
 /** An event as the server lists it: what every event has, and whatever else its kind carries. */
-const ListedEvent = z.looseObject({
+export const ListedEvent = z.looseObject({
   id: z.string(),
   seq: z.number(),
   type: z.string(),
@@ -311,42 +320,12 @@ const ListedEvent = z.looseObject({
 
 export type ListedEventData = z.infer<typeof ListedEvent>;
 
-const EventsPage = z.object({
-  events: z.array(ListedEvent),
-  next: z.number(),
-  done: z.boolean(),
+const VisitOf = z.object({
+  n: z.number().nullable(),
+  seq: z.number(),
+  kind: z.enum(KINDS).optional().catch(undefined),
+  call: z.object({ turn: z.number(), n: z.number() }).optional(),
 });
-
-export type EventsPageData = z.infer<typeof EventsPage>;
-
-/** How many events of a visit the page asks for at once. */
-export const EVENTS_PAGE = 100;
-
-/** A page of a visit's events, of the kinds that are asked for; of all but the runtime's without any. */
-export const readVisitEvents = (
-  ask: Ask,
-  task: string,
-  n: number,
-  after: number,
-  kinds: readonly EventKind[],
-) => {
-  const search = new URLSearchParams({
-    after: String(after),
-    limit: String(EVENTS_PAGE),
-  });
-  if (kinds.length > 0) search.set("kind", kinds.join(","));
-  return readOr(ask, under(task, `visit/${n}/events?${search}`), EventsPage);
-};
-
-/** A page of all the task's events, as the server lists them; they carry no kind. */
-export const readTaskEvents = (ask: Ask, task: string, after: number) =>
-  readOr(
-    ask,
-    under(task, `events?after=${after}&limit=${EVENTS_PAGE}`),
-    EventsPage,
-  );
-
-const VisitOf = z.object({ n: z.number().nullable(), seq: z.number() });
 
 /** The visit an event is of; null where the server cannot say. An event never moves. */
 export const visitOfQuery = (ask: Ask, task: string, event: string) =>
