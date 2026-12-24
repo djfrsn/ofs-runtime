@@ -1,4 +1,5 @@
 /** Agents: which are set up and with what credential, the roles, messages, and agent sessions. */
+import { AgentBox } from "../../kit/agent-mark.tsx";
 import { Command } from "../../kit/command.tsx";
 import {
   CanCards,
@@ -49,6 +50,7 @@ function SignIn({ doctor }: Shown) {
             mono
             label={agent.type}
             under={agentWords(agent)}
+            before={<AgentBox adapter={agent.type} />}
           >
             <SettingValue
               text={state.text}

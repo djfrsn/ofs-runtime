@@ -469,12 +469,38 @@ x-ofs:
       documents: true   # every document attached to the task
 ```
 
-`artifacts: true` turns every kind on; a mapping turns on exactly the kinds it sets to `true`, and
-each one is off by default, so a factory that wants the spec on the pull request and not the whole
-evidence sheet beside it writes `{ documents: true }` (345). A mapping that turns nothing on
-says the same as leaving the setting out. An unknown key under `artifacts` is refused at
-`ofs validate` (`schema/unknown-property`), and so is a value that is neither a switch nor a
-mapping of the three kinds (`schema/type`).
+`artifacts: true` turns every kind on; a mapping turns on exactly the kinds it sets to `true` (for
+`documents` also a list of names, below), and each one is off by default, so a factory that wants
+the spec on the pull request and not the whole evidence sheet beside it writes
+`{ documents: true }` (345). A mapping that turns nothing on says the same as leaving the setting
+out. An unknown key under `artifacts` is refused at `ofs validate` (`schema/unknown-property`), and
+so is a value that is neither a switch nor a mapping of the three kinds (`schema/type`).
+
+**Which documents.** `documents` takes one of three forms:
+
+| Value | What is published |
+| --- | --- |
+| `true` | Every document attached to the task, also what a person attached when starting it |
+| `false`, an empty list, or no key | None |
+| A list of names | Only the documents of the task with one of those names |
+
+Whoever can read the pull request can read what is published there. So a factory on a public
+repository names the one document it wants there, such as the recording of a changed page:
+
+```yaml
+x-ofs:
+  deliver:
+    artifacts:
+      documents: [walkthrough.html]   # this document and no other
+```
+
+A name is compared whole, upper and lower case included, with the name the task holds the document
+under ([execution.md](execution.md#documents-of-a-task)); it is no pattern. It says nothing about
+who attached the document: one that a person attached under a listed name is published too. A name
+the task has no document for publishes nothing and records nothing, and a document that is not in
+the list is not recorded as skipped (D-named-documents-1). `ofs validate` refuses a value that is
+none of the three forms and an entry that is no string (`schema/type`), and the same name twice
+(`schema/unique-items`).
 
 **What is published, and under which name.** Each kind has **one fixed name per task**, so a
 second delivery replaces what the first published instead of adding a copy. Every name carries the
@@ -484,7 +510,7 @@ task's id, which is what makes it fixed and says which task the document belongs
 | --- | --- | --- | --- |
 | `evidence` | `ofs-evidence-<task>.html` | `embedded_html` | The evidence sheet of [proof.md](proof.md#the-evidence-sheet), as `ofs evidence` writes it |
 | `review` | `ofs-review-<task>.html` | `embedded_html` | Every round of every review stage: its verdict and its findings, each with file, line, severity and description |
-| `documents` | `ofs-document-<task>-<document>` | `embedded_html` or `generic` | One per document attached to the task ([execution.md](execution.md#documents-of-a-task)), its newest version, under the document's own name |
+| `documents` | `ofs-document-<task>-<document>` | `embedded_html` or `generic` | One per document attached to the task that the setting asks for ([execution.md](execution.md#documents-of-a-task)), its newest version, under the document's own name |
 
 Both documents the runtime renders are built from the task's event log alone, by the runtime, with
 **no model call**: one HTML file each, with no script, nothing loaded from anywhere (a
@@ -1177,11 +1203,13 @@ rounds fit in what a task may hold (D-walkthrough-7).
 The page's clock stands still while a picture is taken, so a busy machine takes longer and misses
 none (D-walkthrough-5). The document says how many the browser did not give.
 
-**On the pull request** it is not: this factory leaves that off (D-walkthrough-8). A factory turns it
-on with `artifacts: { documents: true }` under the `x-ofs.deliver` of its delivering stage
-([Pull request artifacts](#pull-request-artifacts)). That publishes the newest version of **every**
-document attached to the task, also those a person gave with `ofs run --attach`, to whoever can
-read the pull request; it cannot be limited to the recording.
+**On the pull request** this factory publishes the recording and no other document of a task
+(D-walkthrough-9): its delivering stage has `artifacts: { documents: [walkthrough.html] }` under
+`x-ofs.deliver` ([Pull request artifacts](#pull-request-artifacts)). That gives the newest version of
+the recording to whoever can read the pull request, which on a public repository is everybody. It
+shows the made-up home of the tests and the workbench, never a factory of the machine. Taking the
+setting out stops it, and the task keeps its recording. With `documents: true` it would be **every**
+document attached to the task, also those a person gave with `ofs run --attach`.
 
 **With ffmpeg** on the `PATH` the recording is H.264 in MP4. Without it, or when it fails, the
 browser writes the recording, in as much time as it lasts, and when that is too large the document

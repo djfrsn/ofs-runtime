@@ -25,6 +25,8 @@ export interface RowsColumn {
 interface RowsCell {
   /** What stands there; undefined where nothing is recorded, which is a dash. */
   readonly text: string | undefined;
+  /** Before the text, in its line: the mark of an agent. */
+  readonly before?: ReactNode;
   /** Why there is a dash, as its title. */
   readonly why?: string;
   /** An identifier. */
@@ -54,7 +56,7 @@ export interface RowsRow {
 }
 
 function Cell({ cell, to }: { readonly cell: RowsCell; readonly to?: string }) {
-  const { text, why, mono, strong, series, state, bare, under } = cell;
+  const { text, before, why, mono, strong, series, state, bare, under } = cell;
   if (text === undefined)
     return (
       <span className="ofs-rows-none" title={why ?? "Not recorded"}>
@@ -70,6 +72,7 @@ function Cell({ cell, to }: { readonly cell: RowsCell; readonly to?: string }) {
         data-strong={strong || undefined}
         title={text}
       >
+        {before}
         {text}
       </span>
     ) : (

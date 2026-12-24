@@ -43,7 +43,7 @@ function stage(
     scope: "root",
     kind: "leaf",
     worker: by,
-    adapter: "made-up-harness",
+    adapter: "claude-code",
     model: "made-up-large",
     session: "child",
     conversation: "worker",
@@ -81,7 +81,7 @@ function worker(
     id,
     local: true,
     role: "custom",
-    adapter: "made-up-harness",
+    adapter: "claude-code",
     model: "made-up-large",
     runs,
     ...other,
@@ -112,16 +112,18 @@ const WORKERS: MapWorkerView[] = [
     description: "Reads a change it did not write",
     declaredRole: "reviewer",
     roleMapped: false,
-    adapter: "other-harness",
+    adapter: "codex",
     model: "other-large",
   }),
   worker("example/core/docs-writer", [], {
     local: false,
     description: "Keeps the documents with the code",
+    adapter: "opencode",
     sharedBase: "example/core/docs-writer@2.1.0",
   }),
   worker("release-notes", [], {
     description: "Writes what changed for the people who use it",
+    adapter: "made-up-harness",
   }),
 ];
 
@@ -263,7 +265,7 @@ const FILE_TEXT = `---
 description: Makes the change and proves it
 x-role: implementer
 x-ofs:
-  harness: made-up-harness # the adapter of this machine
+  harness: claude-code # the adapter of this machine
   model: "made-up-large"
 ---
 

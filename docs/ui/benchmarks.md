@@ -29,7 +29,8 @@ known), and the path in the top bar ends with the suite and the run. From top to
 - **Task correctness vs average cost**: a point for each configuration with its name and its two
   numbers beside it, on a grid whose scales come from the numbers. At most six are drawn; the rest
   are named under it, and all are in a table that is not drawn.
-- **Configurations**: the share of trials the checks passed, the share the judge passed, the overall
+- **Configurations**: each with the [mark](workers.md#marks) of the agent it ran, or of the model
+  where it names no agent; the share of trials the checks passed, the share the judge passed, the overall
   score (a dash) and the average cost of a trial. A row opens to its trials, how many timed out and
   what it overrides; **Open trials** in it is off. The first is open.
 - **By scorer**: a heatmap of task by configuration for the checks and one for the judge, whose
@@ -74,6 +75,10 @@ declared in the suite's file), **Add a scorer**, and **Queue benchmark run**.
 
 Where the page differs from its boards:
 
+- A run's report has what a configuration overrides as one line of words. Its mark comes from the
+  suite's file, and only while the file says the same as the report: a configuration that was
+  changed since, that overrides nothing, or that names several agents has no mark.
+- The marks beside a recommended configuration are not drawn, since none is recommended.
 - The suite's place in the path has its folder until the answer has come, and its name from then on.
 - The table of configurations is sorted by **Correctness**, since **Overall** is not worked out.
 - The mark "Highest quality" beside a configuration is not drawn: nothing is recommended.

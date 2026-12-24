@@ -60,7 +60,7 @@ test("the list: every worker with its model, harness and stages, the numbers of 
   expect(rows[0]).toEqual([
     "foremanChooses the stage that comes next",
     "made-up-small",
-    "made-up-harness",
+    "claude-code",
     "Whole task",
     "No data",
     "–Quality of foreman: not built yet",
@@ -137,7 +137,7 @@ test("one worker: its set-up, the factory's policy, its instructions as text, wh
     .map((term) => [term.textContent, term.nextElementSibling?.textContent]);
   expect(config).toEqual([
     ["Model", "made-up-large"],
-    ["Harness", "made-up-harness"],
+    ["Harness", "claude-code"],
     ["Runner", "Not built yetThe runner of implementer: not built yet"],
     ["Extends", "Nothing"],
     ["Session", "One conversation per task"],

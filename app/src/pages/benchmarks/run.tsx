@@ -4,6 +4,7 @@
  * each configuration. What the runtime does not work out (a recommendation, an overall score, a
  * summary) is drawn where the board has it, off.
  */
+import { AgentMark, ModelMark } from "../../kit/agent-mark.tsx";
 import { Button } from "../../kit/button.tsx";
 import { Card } from "../../kit/card.tsx";
 import { Empty, ErrorNotice } from "../../kit/data-state.tsx";
@@ -42,7 +43,12 @@ import {
   trialsCsv,
   trialsOf,
 } from "./figures.ts";
-import type { BenchmarksData, ConfigurationData, RunData } from "./reads.ts";
+import type {
+  BenchmarksData,
+  ConfigurationData,
+  RunData,
+  SuiteData,
+} from "./reads.ts";
 
 /** Hands the reader a file made in the page: no request is sent for it. */
 function download(name: string, content: string): void {
@@ -158,7 +164,34 @@ const CONFIGURATIONS: readonly RowsColumn[] = [
 const score = (value: number | null, why: string) =>
   value === null ? { text: undefined, why } : { text: scoreWords(value) };
 
-function configurationRow(run: RunData, one: ConfigurationData): RowsRow {
+/** The one thing all of them are; undefined when there is none, or more than one. */
+const only = (names: readonly string[]) =>
+  new Set(names).size === 1 ? names[0] : undefined;
+
+/**
+ * The mark of the agent a configuration ran, or where it names only a model, of the model. A report
+ * has the overrides as one line of words, so their parts are those of the suite's own file, and
+ * only while it says the same as the report. A configuration that names neither, or several, has none.
+ */
+function markOf(one: ConfigurationData, suite: SuiteData | undefined) {
+  const parts =
+    suite?.configurations.find(
+      ({ name, overrides }) => name === one.name && overrides === one.overrides,
+    )?.parts ?? [];
+  const harnesses = parts.flatMap(({ harness }) => harness ?? []);
+  const harness = only(harnesses);
+  if (harness !== undefined) return <AgentMark adapter={harness} />;
+  const model = only(parts.flatMap((part) => part.model ?? []));
+  return harnesses.length > 0 || model === undefined ? undefined : (
+    <ModelMark model={model} />
+  );
+}
+
+function configurationRow(
+  run: RunData,
+  one: ConfigurationData,
+  suite: SuiteData | undefined,
+): RowsRow {
   const trials = trialsOf(run, one.name);
   const cost = averageCost(one);
   return {
@@ -166,6 +199,7 @@ function configurationRow(run: RunData, one: ConfigurationData): RowsRow {
     cells: {
       name: {
         text: one.name,
+        before: markOf(one, suite),
         mono: true,
         strong: true,
         series: seriesOf(run, one.name),
@@ -225,7 +259,13 @@ const omittedWords = ({ chart }: RunData) =>
         .map(({ configuration, reason }) => `${configuration} (${reason})`)
         .join("; ")}.`;
 
-function Compared({ run }: { readonly run: RunData }) {
+interface RunProps {
+  readonly run: RunData;
+  /** The suite as the factory's files have it now, when they have it. */
+  readonly suite: SuiteData | undefined;
+}
+
+function Compared({ run, suite }: RunProps) {
   const narrow = useNarrow();
   const ordered = run.configurations.toSorted(
     (a, b) => (b.codePassRate ?? -1) - (a.codePassRate ?? -1),
@@ -253,7 +293,7 @@ function Compared({ run }: { readonly run: RunData }) {
         <Rows
           label="Configurations"
           columns={CONFIGURATIONS}
-          rows={ordered.map((one) => configurationRow(run, one))}
+          rows={ordered.map((one) => configurationRow(run, one, suite))}
           firstOpen={ordered.slice(0, 1).map((one) => one.name)}
           empty="The report names no configuration"
         />
@@ -338,7 +378,7 @@ const Actions = ({ run }: { readonly run: RunData | undefined }) => (
   </>
 );
 
-const Result = ({ run }: { readonly run: RunData }) => (
+const Result = ({ run, suite }: RunProps) => (
   <>
     <Stack>
       <RunCard
@@ -353,7 +393,7 @@ const Result = ({ run }: { readonly run: RunData }) => (
         }}
       />
       <Words />
-      <Compared run={run} />
+      <Compared run={run} suite={suite} />
     </Stack>
     <ByScorer run={run} />
   </>
@@ -397,7 +437,12 @@ export function RunResult(props: {
           </Row>
         )}
       </ThingHead>
-      {run !== undefined && <Result run={run} />}
+      {run !== undefined && (
+        <Result
+          run={run}
+          suite={data.suites?.find(({ slug }) => slug === run.suite.slug)}
+        />
+      )}
       {run === undefined && runProblem !== undefined && (
         <ErrorNotice
           what={`Run ${asked} cannot be shown: ${runProblem}`}

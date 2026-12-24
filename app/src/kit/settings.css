@@ -109,6 +109,11 @@
   overflow-wrap: anywhere;
 }
 
+/* Beside what stands before them, also on a phone. */
+.ofs-setting[data-before="true"] > .ofs-setting-words {
+  flex-basis: var(--ofs-size-setting-words-after);
+}
+
 .ofs-setting-words[data-mono="true"] > .ofs-setting-name {
   color: var(--ofs-ink-900);
   font: var(--ofs-text-mono-id);

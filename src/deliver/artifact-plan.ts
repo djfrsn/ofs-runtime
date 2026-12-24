@@ -1,7 +1,7 @@
 /**
  * What a delivery publishes as pull request artifacts and what each one is called
- * (docs/delivery.md): the evidence sheet of the task, its reviews as one HTML document, and every
- * document attached to it.
+ * (docs/delivery.md): the evidence sheet of the task, its reviews as one HTML document, and the
+ * documents attached to it, every one or those the stage names.
  *
  * Built from the task's event log and the factory's blobs by the runtime alone, with no model
  * call. Each kind has **one fixed name per task**, so publishing again replaces what is there
@@ -122,9 +122,10 @@ function documentArtifact(
 
 /**
  * The documents this delivery publishes, in the order they are sent: the evidence sheet, the
- * reviews, then every attached document. A kind the stage turned on that has nothing to publish —
+ * reviews, then the attached documents. A kind the stage turned on that has nothing to publish —
  * no proof plan, no review round (a review the policy skipped is none), no document — adds nothing
- * and is recorded as nothing (349).
+ * and is recorded as nothing (349). So does a name the task has no document for, and a document
+ * the stage's list does not name (D-named-documents-1).
  */
 export function planArtifacts(input: {
   spec: ArtifactsSpec;
@@ -145,9 +146,11 @@ export function planArtifacts(input: {
     if (reviews !== undefined)
       out.push(htmlArtifact(reviewArtifactName(taskId), "review", reviews));
   }
-  if (spec.documents) {
+  const { documents } = spec;
+  if (documents !== false) {
     for (const doc of latestAttached(events))
-      out.push(documentArtifact(taskId, factoryDir, doc));
+      if (documents === true || documents.includes(doc.name))
+        out.push(documentArtifact(taskId, factoryDir, doc));
   }
   return out;
 }

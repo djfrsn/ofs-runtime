@@ -80,8 +80,13 @@ export const PlainFacts = (props: {
 );
 
 /** An identifier in a cell. */
-export const PlainMono = (props: { readonly text: string }) => (
+export const PlainMono = (props: {
+  readonly text: string;
+  /** Before it, in its line: the mark of an agent. */
+  readonly before?: ReactNode;
+}) => (
   <span className="kit-plain-mono" title={props.text}>
+    {props.before}
     {props.text}
   </span>
 );
