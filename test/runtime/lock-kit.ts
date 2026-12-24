@@ -5,8 +5,8 @@
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { expect } from "vitest";
-import type { Holders } from "../../src/registry/git-holders.js";
+import { setTimeout as sleep } from "node:timers/promises";
+import { holdersOf, type Holders } from "../../src/registry/git-holders.js";
 import type {
   LockAsk,
   LockRemovedPayload,
@@ -77,7 +77,16 @@ export async function holdIndex(
   };
   closeBeforeRemoval(kill);
   const lock = indexLock(dir);
-  await expect.poll(() => existsSync(lock), { interval: 10 }).toBe(true);
+  // The lock itself and not a time: a loaded machine can take over a second to start git, and
+  // only git's end says that the lock never comes.
+  let over = false;
+  void ended.then(() => {
+    over = true;
+  });
+  while (!existsSync(lock)) {
+    if (over) throw new Error(`git ended and did not hold ${lock}`);
+    await sleep(10);
+  }
   const release = async () => {
     writeFileSync(go, "");
     await ended;
@@ -91,7 +100,42 @@ export const NOBODY: Holders = {
   openers: async () => [],
 };
 
-/** Short times, so that a test waits for milliseconds. */
+/**
+ * What the system really says, of these processes alone. A git of another test file that is just
+ * ending has no folder and would keep a lock, so a busy machine would decide the result.
+ */
+export function only(...pids: number[]): Holders {
+  const real = holdersOf();
+  return {
+    gits: async () =>
+      (await real.gits())?.filter(({ pid }) => pids.includes(pid)),
+    openers: real.openers,
+  };
+}
+
+/** `real` with the gits each look at it found, and a promise of the third look. */
+export function watched(real: Holders) {
+  const looks: number[][] = [];
+  let reached: (() => void) | undefined;
+  const third = new Promise<void>((done) => {
+    reached = done;
+  });
+  const gits = async () => {
+    const found = await real.gits();
+    looks.push((found ?? []).map(({ pid }) => pid));
+    if (looks.length === 3) reached?.();
+    return found;
+  };
+  return { looks, third, holders: { ...real, gits } };
+}
+
+/** Longer than any test may run: a limit no lock made in a test reaches by itself. */
+export const HOUR = 3_600_000;
+
+/**
+ * Short times, so that a test waits for milliseconds. A lock that has to stay too young for the
+ * whole test needs a limit of `HOUR` instead: a slow machine lets these pass.
+ */
 export const FAST: LockTimes = {
   pollMs: 10,
   ownQuietMs: 1000,

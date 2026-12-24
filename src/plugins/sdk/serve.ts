@@ -13,6 +13,9 @@ import {
   type JobAnswer,
   type JobDeclaration,
   type PluginRecord,
+  type RecordPage,
+  type RecordQuery,
+  type SettingValue,
   type ViewDeclaration,
 } from "../protocol.js";
 
@@ -37,6 +40,25 @@ export interface PluginContext {
   readonly factory: FactoryIdentity;
   /** The permissions granted. */
   readonly permissions: readonly string[];
+  /**
+   * The settings the manifest declares, by name, each with what a person set or its default. One
+   * that has neither is absent; a required one always has a value.
+   */
+  readonly settings: Readonly<Record<string, SettingValue>>;
+  /**
+   * The credentials the manifest declares, by name. All of them are there while the plugin runs for
+   * a delivery or a job, and none when `ofs plugin doctor` starts it: use one in a handler, never
+   * in `activate`. An answer that holds the value of one is refused.
+   */
+  readonly credentials: Readonly<Record<string, string>>;
+  readonly records: {
+    /**
+     * A page of the records this plugin handed the host for this factory; `next`, when there is
+     * one, is the `cursor` of the page after it. For a handler or a `run`, not for `activate`. What
+     * the answer in the making will hold is not among them yet.
+     */
+    read(query?: RecordQuery): Promise<RecordPage>;
+  };
   readonly events: {
     /**
      * The type has to be one the manifest's `events` name. An event may be delivered again
@@ -63,6 +85,16 @@ interface Wires {
 
 const REGISTER_ID = "register";
 
+/** What the host sends is checked there; these look at its outer form only. */
+const isSettings = (
+  given: Json | undefined,
+): given is JsonObject & Record<string, SettingValue> => isObject(given);
+const isCredentials = (
+  given: Json | undefined,
+): given is JsonObject & Record<string, string> => isObject(given);
+const isPage = (given: Json | undefined): given is JsonObject & RecordPage =>
+  isObject(given) && Array.isArray(given["records"]);
+
 /** The host sends published events, each checked against its schema; this looks at the type only. */
 const isPublished = (event: Json): event is Json & PublishedEvent =>
   isObject(event) && isString(event["type"]);
@@ -71,6 +103,9 @@ const isPublished = (event: Json): event is Json & PublishedEvent =>
 class Activation implements PluginContext {
   readonly factory: FactoryIdentity;
   readonly permissions: readonly string[];
+  readonly settings: PluginContext["settings"];
+  readonly credentials: PluginContext["credentials"];
+  readonly records: PluginContext["records"];
   private readonly handlers = new Map<EventType, EventHandler>();
   private readonly jobList: PluginJob[] = [];
   private readonly viewList: ViewDeclaration[] = [];
@@ -89,13 +124,17 @@ class Activation implements PluginContext {
     register: (view: ViewDeclaration) => void this.viewList.push(view),
   };
 
-  constructor(params: JsonObject) {
+  constructor(params: JsonObject, read: PluginContext["records"]["read"]) {
     const { id, name } = isObject(params["factory"]) ? params["factory"] : {};
     this.factory = {
       id: isString(id) ? id : "",
       name: isString(name) ? name : "",
     };
     this.permissions = stringList(params["permissions"]);
+    const { settings, credentials } = params;
+    this.settings = isSettings(settings) ? settings : {};
+    this.credentials = isCredentials(credentials) ? credentials : {};
+    this.records = { read };
   }
 
   /** Runs the handlers of a delivery's events, one after the other, and gathers their records. */
@@ -128,7 +167,52 @@ class Activation implements PluginContext {
 type Message =
   | { id: Json; result: Json | DeliveryAnswer | JobAnswer }
   | { id: Json; error: { code: number; message: string } }
+  | { id: string; method: "records.read"; params: RecordQuery }
   | { id: string; method: string; params: Declarations };
+
+/** Who waits for the answer to a request of the plugin. */
+interface Asked {
+  answered(page: RecordPage): void;
+  refused(why: Error): void;
+}
+
+/** The plugin's requests for its records: one at a time, however many a handler makes at once. */
+class RecordReader {
+  private readonly send: (message: Message) => void;
+  private readonly asked = new Map<Json, Asked>();
+  private last: Promise<unknown> = Promise.resolve();
+  private count = 0;
+
+  constructor(send: (message: Message) => void) {
+    this.send = send;
+  }
+
+  readonly read = (query: RecordQuery = {}): Promise<RecordPage> => {
+    const page = this.last.then(() => this.ask(query));
+    this.last = page.catch(() => undefined);
+    return page;
+  };
+
+  private ask(params: RecordQuery): Promise<RecordPage> {
+    this.count += 1;
+    const id = `records-${this.count}`;
+    return new Promise((answered, refused) => {
+      this.asked.set(id, { answered, refused });
+      this.send({ id, method: "records.read", params });
+    });
+  }
+
+  /** Takes an answer of the host; does nothing when it is to no request for records. */
+  take({ id = null, result, error }: JsonObject): void {
+    const asked = this.asked.get(id);
+    this.asked.delete(id);
+    if (isPage(result)) asked?.answered(result);
+    else {
+      const why = isObject(error) ? String(error["message"]) : "no records";
+      asked?.refused(new Error(`the host refused records.read: ${why}`));
+    }
+  }
+}
 
 export function serve(definition: PluginDefinition, wires: Wires): void {
   const send = (message: Message, then?: () => void) => {
@@ -141,6 +225,7 @@ export function serve(definition: PluginDefinition, wires: Wires): void {
     wires.errors.write(`${text}\n`, () => wires.exit(1));
   };
 
+  const reader = new RecordReader((message) => send(message));
   let activation: Activation | undefined;
 
   const initialize = async (id: Json, given: Json | undefined) => {
@@ -151,7 +236,7 @@ export function serve(definition: PluginDefinition, wires: Wires): void {
       return;
     }
     send({ id, result: { apiVersion: API_VERSION } });
-    const starting = new Activation(params);
+    const starting = new Activation(params, reader.read);
     await definition.activate(starting);
     activation = starting;
     send({
@@ -195,6 +280,7 @@ export function serve(definition: PluginDefinition, wires: Wires): void {
       send({ id, error: { code: -32601, message: `no method ${method}` } });
     else if (id === REGISTER_ID && isObject(error))
       throw new Error(`the host refused register: ${String(error["message"])}`);
+    else reader.take(message);
   };
 
   const lines = createInterface({ input: wires.input });

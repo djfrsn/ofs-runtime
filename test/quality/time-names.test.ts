@@ -17,22 +17,27 @@ const REPOSITORY = fileURLToPath(new URL("../..", import.meta.url));
 const WINDOWS = "D:/a/ofs-runtime/ofs-runtime";
 const LINUX = "/home/runner/work/ofs-runtime/ofs-runtime";
 const SLOW = "test/quality/time.test.ts";
-/** Over the pin of every suite, for one file and for all together. */
+/** Slow too, so that the suite is over its time also without the file that gets the issue. */
+const SECOND = "test/quality/time-ci.test.ts";
+/** Over the pin of every suite, for one file and for all together; half of it is as well. */
 const SECONDS = 100_000;
 
-/** Runs `check` and `ask` on a report of one slow file, and gives all that they wrote. */
+/** Runs `check` and `ask` on a report of two slow files, and gives all that they wrote. */
 function run(suite: string, root: string) {
   const dir = temp("time");
   const report = join(dir, "report.json");
   const summary = join(dir, "summary.md");
   writeFileSync(summary, "");
-  const result = {
-    name: `${root}/${SLOW}`,
+  const testResults = [
+    { name: SLOW, seconds: SECONDS },
+    { name: SECOND, seconds: SECONDS / 2 },
+  ].map(({ name, seconds }) => ({
+    name: `${root}/${name}`,
     startTime: 1,
-    endTime: 1 + SECONDS * 1000,
+    endTime: 1 + seconds * 1000,
     assertionResults: [{ status: "passed" }],
-  };
-  writeFileSync(report, JSON.stringify({ testResults: [result] }));
+  }));
+  writeFileSync(report, JSON.stringify({ testResults }));
   const gh = fakeGh(dir, [
     { match: ["issue", "list"], stdout: "[]\n" },
     { match: ["issue", "create"], stdout: "https://example.test/issues/1\n" },

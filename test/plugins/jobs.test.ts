@@ -51,7 +51,12 @@ const kept = (at: Home) =>
 
 /** What is kept after the example's job ran `n` times. */
 const greeted = (n: number) => [
-  [{ type: "text", text: `hello, deliveries: greeting number ${n}` }],
+  [
+    {
+      type: "text",
+      text: `hello, deliveries: greeting number ${n}, tasks ended: 0`,
+    },
+  ],
 ];
 
 const jobsSchema = z.array(
@@ -271,7 +276,7 @@ describe("a job that fails", () => {
     const { at } = await homeWithJob(temp, {
       run: "await once(() => false);",
     });
-    await runner(at, new Clock(), { jobMs: 50 }, 200).pass();
+    await runner(at, new Clock(), { jobMs: 50 }, { graceMs: 200 }).pass();
     expect((await listed(at))?.jobs).toMatchObject([
       { outcome: "failed", error: "did not answer jobs.run within 50 ms" },
     ]);
@@ -333,7 +338,7 @@ describe("a job and a delivery of one plugin", () => {
       run: `if (!${written(pid)}) { writeFileSync(${JSON.stringify(pid)}, String(process.pid)); await once(() => false); } ${COUNTS}`,
     });
     const clock = new Clock();
-    const stopped = runner(at, clock, {}, 200);
+    const stopped = runner(at, clock, {}, { graceMs: 200 });
     stopped.look();
     const started = await pidWritten(pid);
     await stopped.pump.end();

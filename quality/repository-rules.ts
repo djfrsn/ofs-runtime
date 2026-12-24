@@ -4,9 +4,9 @@
  * the test that every kind has words), so the delivery's quick check runs these after main was
  * merged into the branch (quality/delivery-check.ts).
  *
- * WRITING ONE? Add its path to `REPOSITORY_RULES`, with what it holds. A test that lists files of
- * the repository and stands in neither list below fails `test/quality/repository-rules.test.ts`.
- * One that holds a rule without listing files is not noticed: add it all the same.
+ * WRITING ONE? Add its path to `REPOSITORY_RULES`, with what it holds. A test that `looksLikeARule`
+ * and stands in neither list below fails `test/quality/repository-rules.test.ts`. One that lists
+ * files through a helper, or none, is not noticed: add it all the same.
  */
 import type { Package } from "./moved-tests.ts";
 
@@ -38,7 +38,7 @@ export const REPOSITORY_RULES = {
   "test/runtime/own-factory-files.test.ts": "this repository's own factory",
   "test/scaffold.test.ts": "the vendored schemas",
   "test/ui/blueprint-layout.test.ts": "every factory here can be drawn",
-  "test/ui/event-words.test.ts": "every kind of event has words",
+  "test/ui/event-words.test.ts": "every kind in src/exec/events has words",
   "test/ui/imports.test.ts": "what the control room may import",
   "ui/src/page-source.test.ts": "the classic page loads nothing from elsewhere",
 } satisfies Record<string, string>;
@@ -55,7 +55,7 @@ export const NOT_A_RULE = {
 
 const LISTS_FILES = /\breaddir(?:Sync)?\(|\bls-files\b|\bglob(?:Sync)?\(/;
 const NAMES_THE_REPOSITORY =
-  /\bimport\.meta\.(?:url|dirname|filename)\b|\bprocess\.cwd\(\)|["'`](?:src|test|docs|examples)["'`]/;
+  /\bimport\.meta\.(?:url|dirname|filename|glob)\b|\bprocess\.cwd\(\)|["'`](?:src|test|docs|examples)["'`]/;
 
 /** Whether a test's text lists files and names a folder of the repository. */
 export function looksLikeARule(text: string): boolean {

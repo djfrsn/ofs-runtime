@@ -4,6 +4,7 @@
  *   installed/<id>/record.json, installed/<id>/package/   the plugin; a link has only the record
  *   enabled/<id>/<factory id>.json                        one factory a person enabled it for
  *   runs/<id>/<factory id>.json                           what it registered last, and its last error
+ *   settings/<id>/<factory id>/                           what a person set for it (settings-store.ts)
  *   staging/                                              a plugin half installed or half removed
  *
  * A plugin's folder appears and disappears by one rename, and every other file is written whole,
@@ -35,6 +36,7 @@ import {
   type PluginPackage,
 } from "./manifest.js";
 import { copyPackage, packageDigest } from "./package-files.js";
+import type { Supplied } from "./settings.js";
 import {
   PERMISSIONS,
   type Declarations,
@@ -67,6 +69,8 @@ const bindingSchema = z.object({
   permissions: z.array(z.enum(PERMISSIONS)),
   /** The events it subscribed to then, each as `type@version`. */
   events: z.array(z.string()).default([]),
+  /** The names of the credentials it asked for then. */
+  credentials: z.array(z.string()).default([]),
   at: z.string(),
 });
 
@@ -87,9 +91,9 @@ const STALE_MS = 60 * 60 * 1000;
 const storeRoot = (env: NodeJS.ProcessEnv) => join(ofsHome(env), "plugins");
 
 /** `$OFS_HOME/plugins/<area>/<id>`. Refuses an id that could name another folder. */
-function placeOf(
+export function placeOf(
   env: NodeJS.ProcessEnv,
-  area: "installed" | "enabled" | "runs",
+  area: "installed" | "enabled" | "runs" | "settings",
   id: string,
 ): string {
   if (!isPluginId(id))
@@ -97,9 +101,10 @@ function placeOf(
   return join(storeRoot(env), area, id);
 }
 
-function writeWhole(
+/** Writes the file beside its place and moves it there, so that it is never there by half. */
+export function writeWhole(
   file: string,
-  value: PluginRecord | PluginBinding | LastRun,
+  value: PluginRecord | PluginBinding | LastRun | Supplied,
 ): void {
   mkdirSync(dirname(file), { recursive: true });
   const tmp = `${file}.${randomUUID()}.tmp`;
@@ -367,6 +372,9 @@ export function enablePlugin(
     factory: { id: factory.id, name: factory.name },
     permissions: state.package.manifest.permissions,
     events: state.package.manifest.events.map(subscribedKey),
+    credentials: (state.package.manifest.credentials ?? []).map(
+      ({ name }) => name,
+    ),
     at: new Date().toISOString(),
   };
   writeWhole(factoryFile(placeOf(env, "enabled", id), factory.id), binding);

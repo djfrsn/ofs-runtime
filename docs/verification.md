@@ -5,7 +5,8 @@ visit-limit acceptance. A reviewer can reject a draft after a quick
 checkpoint. The factory never treats a checkpoint as a pass of the full gate.
 
 **Since 2026-12-24 this repository's own factory runs that gate at the landing, and a quick check at
-the delivery** ([delivery.md](delivery.md#this-factorys-delivery-check)). Where this page speaks of
+the delivery** ([delivery.md](delivery.md#this-factorys-delivery-check), which also says what can stand for the
+gate at a landing). Where this page speaks of
 the full gate at delivery it describes the policy as it was studied, which is still the one for a
 factory that does not land on its own check.
 

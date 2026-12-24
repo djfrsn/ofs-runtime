@@ -87,7 +87,7 @@ async function untilDead(
     if (held === undefined) return;
     if (performance.now() >= until)
       throw new LockHeldError(
-        `the git worktree add that makes ${path} is not done, and the runtime waited ${Math.round(times.waitMs / 1000)} s and did not start it again: ${held}. When no git command works in the repository any more, delete ${path} and ${gitDir}, then run the task again with: ofs retry <task>`,
+        `the git worktree add that makes ${path} is not done, and the runtime waited ${Math.round(times.waitMs / 1000)} s and did not start it again: ${held.why}. When no git command works in the repository any more, delete ${path} and ${gitDir}, then run the task again with: ofs retry <task>`,
       );
     signal?.throwIfAborted();
     await sleep(times.pollMs, undefined, signal ? { signal } : {});
