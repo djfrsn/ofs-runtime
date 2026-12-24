@@ -55,6 +55,22 @@ const Group = z.object({
     rejectedOutputs: Measure,
     failedChecks: z.array(Named),
   }),
+  /** How often a person was needed. These are absent from an older server. */
+  hands: Intervention.optional(),
+  handKinds: z.array(Named).optional(),
+  changesOfMind: Intervention.optional(),
+  mindKinds: z.array(Named).optional(),
+  workBetweenInterrupts: z.object({ mean: Measure }).optional(),
+});
+
+/** The numbers of the tasks that ended on one UTC day. */
+const Day = z.object({
+  day: z.string(),
+  tasks: z.number(),
+  /** Absent from an older server, as the share is. */
+  hands: z.number().optional(),
+  /** The share done autonomously over the seven days that end with it. */
+  cleanWeek: z.number().nullable().optional(),
 });
 
 const Numbers = z.object({
@@ -82,6 +98,8 @@ const Numbers = z.object({
   total: Group,
   groups: z.array(Group),
   denials: z.array(Named),
+  /** A point for each day of the range. Absent from an older server. */
+  days: z.array(Day).optional(),
   /** What each number means, by its id, in the server's words. */
   definitions: z.record(z.string(), z.string()),
   /** The workers the numbers can be narrowed to. Absent from a server that cannot narrow them. */
@@ -94,6 +112,7 @@ const Numbers = z.object({
       tasks: z.number(),
       total: Group,
       denials: z.array(Named),
+      days: z.array(Day).optional(),
     })
     .optional(),
 });
@@ -101,6 +120,7 @@ const Numbers = z.object({
 export type NumbersData = z.infer<typeof Numbers>;
 export type GroupData = z.infer<typeof Group>;
 export type MeasureData = z.infer<typeof Measure>;
+export type DayData = z.infer<typeof Day>;
 export type NamedData = z.infer<typeof Named>;
 
 /** The server's answer as the page reads it; it throws on one that is of another form. */

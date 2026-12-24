@@ -48,7 +48,7 @@ const FactoryYaml = z.looseObject({
 export type FactoryYamlDocument = z.infer<typeof FactoryYaml>;
 
 /** The factory's YAML as that shape. Throws when the file is not one, which is a test failure. */
-function readFactoryYaml(file: string): FactoryYamlDocument {
+export function readFactoryYaml(file: string): FactoryYamlDocument {
   return FactoryYaml.parse(parse(readFileSync(file, "utf8")));
 }
 

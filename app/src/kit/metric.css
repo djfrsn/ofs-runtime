@@ -426,7 +426,9 @@ span.ofs-figure:hover {
 }
 
 /* A few rows of numbers under their names: no order to choose and no pages. */
+/* What is only spoken in it is placed in it, so it scrolls with the table and widens no page. */
 .ofs-figure-table {
+  position: relative;
   overflow-x: auto;
 }
 
@@ -665,11 +667,14 @@ li[data-open="true"] > .ofs-opening-row .ofs-opening-name > .kit-icon {
 }
 
 .ofs-metric-filters > .kit-icon {
-  margin: 0 var(--ofs-space-2);
+  margin-inline-end: var(--ofs-space-1);
 }
 
 .ofs-metric-filters-end {
+  display: flex;
+  flex-wrap: wrap;
   margin-inline-start: auto;
+  gap: var(--ofs-size-count-gap);
 }
 
 .ofs-metric-filter {
@@ -681,8 +686,8 @@ li[data-open="true"] > .ofs-opening-row .ofs-opening-name > .kit-icon {
   border: var(--ofs-border-width) solid var(--ofs-line-hairline);
   border-radius: var(--ofs-radius-pill);
   background: var(--ofs-surface-card);
-  gap: var(--ofs-space-2);
-  color: var(--ofs-ink-300);
+  gap: var(--ofs-size-count-gap);
+  color: var(--ofs-ink-500);
   font: var(--ofs-text-secondary);
   line-height: var(--ofs-line-single);
   white-space: nowrap;
@@ -690,8 +695,26 @@ li[data-open="true"] > .ofs-opening-row .ofs-opening-name > .kit-icon {
   cursor: pointer;
 }
 
-.ofs-metric-filter[data-look="button"] {
+.ofs-metric-filter:is(
+  [data-look="button"],
+  [data-look="quiet"],
+  [data-look="compared"]
+) {
   border-radius: var(--ofs-radius-md);
+}
+
+.ofs-metric-filter[data-look="quiet"] {
+  border-color: transparent;
+  background: transparent;
+}
+
+.ofs-metric-filter[data-look="compared"] {
+  color: var(--ofs-ink-800);
+}
+
+.ofs-metric-dash {
+  width: var(--ofs-size-icon-small);
+  border-top: var(--ofs-border-mark) dashed var(--ofs-ink-400);
 }
 
 .ofs-metric-filter:is(:hover, [data-force="hover"] *, [aria-expanded="true"]) {
@@ -699,7 +722,7 @@ li[data-open="true"] > .ofs-opening-row .ofs-opening-name > .kit-icon {
 }
 
 .ofs-filter-dot {
-  color: var(--ofs-ink-disabled);
+  color: var(--ofs-ink-300);
 }
 
 .ofs-metric-filter-value {
@@ -715,6 +738,11 @@ li[data-open="true"] > .ofs-opening-row .ofs-opening-name > .kit-icon {
   background: var(--ofs-surface-card);
 }
 
+.ofs-metric-filter[aria-disabled="true"][data-look="quiet"] {
+  background: transparent;
+  color: var(--ofs-ink-disabled);
+}
+
 .ofs-metric-filter[aria-disabled="true"] .ofs-metric-filter-value {
   color: var(--ofs-ink-disabled);
 }
@@ -722,7 +750,9 @@ li[data-open="true"] > .ofs-opening-row .ofs-opening-name > .kit-icon {
 /* A few ways to see one thing, side by side: the one chosen stands out as a key that is down. */
 .ofs-metric-segments {
   display: inline-flex;
+  max-width: 100%;
   flex: none;
+  flex-wrap: wrap;
   align-items: center;
   margin: 0;
   padding: var(--ofs-pad-metric-segments);

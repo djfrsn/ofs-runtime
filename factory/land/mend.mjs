@@ -37,7 +37,14 @@ import { spawn, spawnSync } from "node:child_process";
 import { readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { HOST, readCommit, REPOSITORY, requiredChecks, standing } from "../poll/main.mjs";
+import {
+  HOST,
+  readCommit,
+  REPOSITORY,
+  requiredChecks,
+  standing,
+  unended,
+} from "../poll/main.mjs";
 import {
   check,
   DRIVERS,
@@ -197,7 +204,7 @@ function subject(env) {
   const [, red, name] = /^([0-9a-f]{40,64}):(.+)$/s.exec(key) ?? [];
   if (red === undefined)
     throw new Error(
-      "this task names no red commit: it is started by the automation main-red; for one started by hand, set MEND_KEY to <commit>:<check> in the stage's x-ofs.run.env",
+      "this task names no red commit: it is started by the automation self-healing; for one started by hand, set MEND_KEY to <commit>:<check> in the stage's x-ofs.run.env",
     );
   return { red, name };
 }
@@ -556,6 +563,7 @@ function settings(env) {
   const at = {
     base: env.LAND_BASE || "main",
     remote: env.LAND_REMOTE || "origin",
+    holds: env.LAND_BY === "direct",
     command: (env.LAND_CHECK ?? "").trim(),
     boundMs: seconds(env, "LAND_CHECK_TIMEOUT_SECONDS", 1800),
     bisectMs: seconds(env, "MEND_BISECT_SECONDS", 7200),
@@ -597,13 +605,24 @@ function ofTheForge(env, about) {
   }
 }
 
-const isGreen = (commit, required) => standing(readCommit(commit), required).state === "green";
-
-const greenAgain = (at, tip, landings) => ({
-  result: "green",
-  reason: `${at.base} is green again at ${tip}; nothing is left to mend`,
-  landings,
-});
+/**
+ * What the target's newest commit says before anything is mended: the outcome `green`,
+ * `{ waiting }`, or undefined when there is something to mend. It may hold the mending already,
+ * by another task or a person, so its checks are waited for. Only while landings are held: then
+ * it stands still and they end in minutes, where a queue would put a newer one on top each time.
+ */
+function ofTheTip(at, tip, required, landings) {
+  const commit = readCommit(tip);
+  if (standing(commit, required).state === "green")
+    return {
+      result: "green",
+      reason: `${at.base} is green again at ${tip}; nothing is left to mend`,
+      landings,
+    };
+  if (at.holds && unended(commit, required))
+    return wait(`the checks of ${at.base}'s newest commit, ${tip.slice(0, 12)}, have not ended`);
+  return undefined;
+}
 
 async function mend(env) {
   const at = settings(env);
@@ -628,7 +647,8 @@ async function mend(env) {
     throw new Error(`${at.base} does not hold ${about.red} any more; cancel this task`);
   let suspects;
   try {
-    if (tip !== about.red && isGreen(tip, required)) return greenAgain(at, tip, landings);
+    const newest = tip === about.red ? undefined : ofTheTip(at, tip, required, landings);
+    if (newest !== undefined) return newest;
     suspects = suspectsOf(at, about.red, required);
   } catch (error) {
     if (error.fatal) throw error;
@@ -677,8 +697,9 @@ async function revertAsked(env) {
   if (tip === undefined) return wait(`${at.base} could not be fetched from ${at.remote}, asking again`);
   try {
     // The answer can come long after the question.
-    if (tip !== facts.tip && isGreen(tip, requiredChecks(at.base)))
-      return greenAgain(at, tip, held.said);
+    const newest =
+      tip === facts.tip ? undefined : ofTheTip(at, tip, requiredChecks(at.base), held.said);
+    if (newest !== undefined) return newest;
   } catch (error) {
     if (error.fatal) throw error;
     return wait(`the forge did not answer, asking again (${error.message})`);
