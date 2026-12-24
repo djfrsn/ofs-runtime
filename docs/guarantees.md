@@ -16,7 +16,9 @@ kept: open-todos: 1 TODO comments is no worse than the pin of 1 TODO comments. (
 ...
 ```
 
-[`examples/guarantees/`](../examples/guarantees) is that application, with a guarantee of each kind.
+[`examples/guarantees/`](../examples/guarantees) is that application, with a guarantee of each kind. This
+repository's own guarantees are in [`guarantees.yaml`](../guarantees.yaml), with stress scenarios that run the
+runtime under load ([`stress.md`](stress.md)).
 
 ## The format
 
@@ -179,7 +181,8 @@ is in what it printed. No factory of this repository calls it yet.
 
 ## Not built
 
-- Routing findings into tasks: nothing reads the `--json` answer yet.
+- Routing findings into tasks: the runtime does not read the `--json` answer. This repository's own
+  workflow does, and opens an issue that its factory polls ([`stress.md`](stress.md#on-a-schedule)).
 - Setting budgets when work is planned.
 - This repository's own pins (`quality/pins/`) in this format. They stay as they are
   ([`quality.md`](quality.md)).

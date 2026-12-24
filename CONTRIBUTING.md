@@ -68,6 +68,7 @@ task itself.
 | `src/app`, `app/` | The control room (`ofs ui`): its server and its page's package |
 | `src/ui`, `ui/` | The API's routes, which both servers use (`src/ui/server/api`), and the classic page (`ofs ui --classic`): its server and its page's package (`ui/`), to be deleted after one release |
 | `bombadil/` | Random exploration of the control room's page, run nightly when main changes or by hand ([`README.md`](bombadil/README.md)) |
+| `guarantees/`, `guarantees.yaml`, `stress/` | The checker of an application's guarantees, this repository's own, and the scenarios that test them under load, run once a day ([`docs/stress.md`](docs/stress.md)) |
 | `quality/`, `tools/oxlint/` | The quality gate: pins, fixtures, and the vendored lint plugin |
 
 [`docs/architecture.md`](docs/architecture.md) explains how the layers fit.
