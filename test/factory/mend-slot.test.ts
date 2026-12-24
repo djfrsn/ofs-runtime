@@ -3,7 +3,7 @@
  * landing (`direct.mjs`). And the strategies that ship beside it.
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -51,6 +51,10 @@ describe("mend.mjs and the landing slot", () => {
     const fails = { ...own, LAND_CHECK: 'node -e "process.exit(1)"' };
     const failed = m.run(red, fails, ["land"]);
     expect(failed.result, failed.err).toBe("failed");
+    expect(holder()).toEqual({ pid: HOLDER, task: TASK });
+    // Also when the hold was lost before that landing.
+    rmSync(m.at.slot);
+    expect(m.run(red, fails, ["land"]).result).toBe("failed");
     expect(holder()).toEqual({ pid: HOLDER, task: TASK });
     const landed = m.run(red, own, ["land"]);
     expect(landed.result, landed.err).toBe("merged");

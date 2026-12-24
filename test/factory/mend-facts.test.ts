@@ -86,6 +86,20 @@ describe("mend.mjs and the forge", () => {
     expect(m.at.tip()).toBe(red);
   });
 
+  it("says so when the forge does not take the request to run it again", () => {
+    const red = m.breaks();
+    m.gh.script([
+      requires(),
+      commitAt(red, [{ how: "FAILURE" }]),
+      runOf(red, 1, "failure"),
+      { ...RERUNS, exitCode: 1, stderr: "too old to run again" },
+    ]);
+    const r = m.run(red);
+    expect(r.code, r.err).toBe(75);
+    expect(r.waiting).toContain("the forge did not take the request");
+    expect(r.waiting).toContain("too old to run again");
+  });
+
   it("leaves everything alone when a later commit made the target green", () => {
     const red = m.breaks();
     const tip = m.land("Repair it", { "broken.txt": null });

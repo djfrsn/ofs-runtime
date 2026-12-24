@@ -64,6 +64,7 @@ const Outputs = z.looseObject({
   waiting: z.string().optional(),
   landings: z.string().optional(),
   commit: z.string().optional(),
+  start: z.string().optional(),
   jobs: z.array(z.string()).optional(),
   facts: Facts.optional(),
 });
@@ -136,6 +137,8 @@ if (fs.existsSync("broken.txt")) { console.log("greeting.test: broken"); process
     OFS_OUTPUTS_FILE: file,
     // Not the limit of a stage that runs this suite.
     OFS_STAGE_TIMEOUT_SECONDS: "",
+    // Nor its way of landing.
+    LAND_BY: "",
     MEND_KEY: `${red}:${CHECK_NAME}`,
     LAND_CHECK: command,
   });

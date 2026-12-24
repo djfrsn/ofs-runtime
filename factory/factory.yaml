@@ -395,7 +395,7 @@ blueprint:
         this factory's strategy.
       outputs: >-
         { "result": "revert" | "fix" | "ask" | "flaky" | "green", "reason": "...",
-        "facts": { ... } }.
+        "facts": { ... }, "start": "what an implementer does first, if anything" }.
       x-ofs:
         run:
           shell: sh
@@ -472,7 +472,9 @@ blueprint:
       prompt: >-
         The runtime runs a command instead of an agent turn: it leaves the revert of the commit
         on the task's branch, or says why it cannot be used.
-      outputs: '{ "result": "revert" | "fix", "reason": "...", "facts": { ... } }.'
+      outputs: >-
+        { "result": "revert" | "fix" | "green", "reason": "...", "facts": { ... },
+        "start": "what an implementer does first, if anything" }.
       x-ofs:
         run:
           shell: sh
@@ -503,3 +505,7 @@ blueprint:
           when: The revert does not apply, or the check still fails with it.
           x-ofs:
             when: { output: result, equals: fix }
+        - stage: end
+          when: Main has moved on since the question, and is green.
+          x-ofs:
+            when: { output: result, equals: green }

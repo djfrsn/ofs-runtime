@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { appears, git } from "./direct-repos.js";
-import { commitAt, redAgain } from "./mend-forge.js";
+import { commitAt, redAgain, requires } from "./mend-forge.js";
 import {
   makeMending,
   type Mending,
@@ -129,8 +129,10 @@ describe("mend.mjs, when the strategy says revert", () => {
     expect(r.facts?.landedAfter).toEqual([
       { sha: tip, title: "Change it again" },
     ]);
-    // No revert is left, and the implementer finds the target as it is.
-    expect(m.head()).toBe(tip);
+    // No revert is left. The branch stays without commits, which is what tells the runtime that
+    // nothing landed, and the implementer is told how to get the breakage.
+    expect(m.head()).toBe(m.green);
+    expect(r.start).toContain(`git merge --no-ff --no-commit ${tip}`);
     expect(m.checksRun()).toBe(0);
     expect(m.leftovers()).toEqual([]);
   });
@@ -148,20 +150,66 @@ describe("mend.mjs, when the strategy says revert", () => {
     expect(r.reason).toContain("the check failed with the revert");
     expect(r.reason).toContain("greeting.test: broken");
     expect(r.facts?.revert).toMatchObject({ applies: true, passes: false });
-    expect(m.head()).toBe(tip);
+    expect(m.head()).toBe(m.green);
+  });
+});
+
+describe("mend.mjs and what is around the revert", () => {
+  it("brings the checkout's record of main up to the commit it reverts on", () => {
+    const red = m.broken();
+    // The checkout has not fetched since the breakage.
+    const known = "refs/remotes/origin/main";
+    git(m.at.work, "update-ref", known, m.green);
+    expect(m.run(red, REVERT).result).toBe("revert");
+    expect(git(m.at.work, "rev-parse", known)).toBe(red);
+  });
+
+  it("does not put the revert on a branch with commits of its own, and says what is left to do", () => {
+    const red = m.broken();
+    writeFileSync(join(m.tree, "own.txt"), "o\n");
+    git(m.tree, "add", ".");
+    git(m.tree, "commit", "-q", "-m", "Own work");
+    const own = m.head();
+    const r = m.run(red, REVERT);
+    expect(r.code).toBe(1);
+    expect(r.err).toContain(`revert ${red} by hand`);
+    expect(r.err).toContain("the watch starts no second task");
+    expect(m.head()).toBe(own);
+  });
+
+  it("keeps its own settings from the check it runs", () => {
+    const red = m.broken();
+    const body = `process.exit(Object.keys(process.env).some((n) => /^(LAND|MEND)_/.test(n)) ? 1 : 0);`;
+    const r = m.run(red, {
+      ...REVERT,
+      LAND_CHECK: `node "${m.at.checkFile("env.cjs", body)}"`,
+    });
+    expect(r.result, r.reason).toBe("revert");
+  });
+
+  it.each([
+    ["Fold the t-shirts page", undefined],
+    ["Greet louder (task t-abc123)", "t-abc123"],
+    ["Merge ofs/fix-t-shirts-t-abc123", "t-abc123"],
+  ])("reads the task of the commit from its message: %s", (message, task) => {
+    const red = m.land(message, { "broken.txt": "x\n" });
+    m.gh.script([...redAgain(red), commitAt(m.green, [{}])]);
+    expect(m.run(red).facts?.suspect?.task).toBe(task);
   });
 });
 
 describe("mend.mjs, when a person is asked", () => {
-  it("asks as shipped, with the branch brought to the broken target for whoever fixes it", () => {
+  it("asks as shipped, naming the commit and the state of its revert first", () => {
     const red = m.broken();
     const r = m.run(red);
     expect(r).toMatchObject({
       code: 0,
       result: "ask",
-      reason: "the strategy answered ask",
+      reason: `the strategy answered ask; the commit is ${red.slice(0, 12)} "Greet louder"; its revert applies and passes the check`,
     });
-    expect(m.head()).toBe(red);
+    // The branch is where it was, and whoever fixes it is told how to get the breakage.
+    expect(m.head()).toBe(m.green);
+    expect(r.start).toContain(`git merge --no-ff --no-commit ${red}`);
     // The gate's condition opens for `ask` and not for any other result.
     expect(m.run(red, {}, ["asks"]).code).toBe(0);
     expect(m.run(red, { MEND_STRATEGY: STRATEGIES.fix }).result).toBe("fix");
@@ -176,12 +224,24 @@ describe("mend.mjs, when a person is asked", () => {
     expect(same, same.err).toMatchObject({ code: 0, result: "revert" });
     expect(m.checksRun()).toBe(1);
 
-    git(m.tree, "reset", "-q", "--hard", red);
+    git(m.tree, "reset", "-q", "--hard", m.green);
     const tip = m.land("Add a file", { "other.txt": "o\n" });
+    m.gh.script([requires(), commitAt(tip, [{ how: "FAILURE" }])]);
     const moved = m.run(red, { MEND_FACTS: facts }, ["revert"]);
     expect(moved.result, moved.err).toBe("revert");
     expect(git(m.tree, "rev-parse", "HEAD^")).toBe(tip);
     expect(m.checksRun()).toBe(2);
+  });
+
+  it("reverts nothing when main is green by the time the person answers revert", () => {
+    const red = m.broken();
+    const facts = JSON.stringify(m.run(red).facts);
+    const tip = m.land("Mend it", { "broken.txt": null });
+    m.gh.script([requires(), commitAt(tip, [{}])]);
+    const r = m.run(red, { MEND_FACTS: facts }, ["revert"]);
+    expect(r.result, r.err).toBe("green");
+    expect(m.head()).toBe(m.green);
+    expect(m.checksRun()).toBe(1);
   });
 
   it.each([
@@ -200,6 +260,6 @@ describe("mend.mjs, when a person is asked", () => {
     });
     expect(r.result, r.err).toBe("ask");
     expect(r.reason).toContain(why);
-    expect(m.head()).toBe(red);
+    expect(m.head()).toBe(m.green);
   });
 });

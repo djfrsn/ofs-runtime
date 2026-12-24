@@ -1397,9 +1397,9 @@ automation [`main-red`](../factory/automations/main-red/automation.md) says `ena
 
 **The watch** is a [poll trigger](execution.md#poll-triggers),
 [`factory/poll/main.mjs`](../factory/poll/main.mjs). It reads the checks that the forge's rules
-require on the target, and how they stand on its newest commit. When every one of them has ended,
-one has failed and that one's workflow run has ended too, it lists one item; its key is the commit
-and the check, so one red commit starts one task. Otherwise it lists nothing. Without `gh`, or
+require on the target, and how they stand on its newest commit. When one of them has failed, its
+workflow run has ended, and none that reported still runs, it lists one item; its key is the commit
+and the check, and one key starts one task, ever. Otherwise it lists nothing. Without `gh`, or
 without a sign-in, it lists nothing, says so on standard error and ends with 0; a forge that was
 asked and did not answer fails the poll, which is tried again at its next due time (D-main-red-2).
 The automation's `stage: mend` is where the task starts.
@@ -1428,11 +1428,13 @@ The automation's `stage: mend` is where the task starts.
 | Answer | What happens |
 | --- | --- |
 | `revert` | The task's branch is moved to the target's newest commit and gets the revert, whose message names the reverted commit, the failed check and, when known, the task as `Reverts-Task: <id>`. The task goes on to `deliver`, and from there through the `ship` gate to the landing, as every change of this factory does: the landing needs the pull request the delivery opens. No review stage reads it |
-| `fix` | The task goes to `implement` with the facts, and on through review, delivery and landing |
-| `ask` | The gate `mend` opens with the facts and the answers `revert`, `fix` and `stop`. `revert` makes the revert in the stage `mend_revert`, `stop` ends the task and leaves the target as it is |
+| `fix` | The task goes to `implement` with the facts, and on through review, delivery and landing. The branch is not moved: when it was cut before the breakage, the outputs tell the implementer, as `start`, to merge the target's newest commit first and leave the merge uncommitted for the runtime (D-main-red-6) |
+| `ask` | The gate `mend` opens with the facts and the answers `revert`, `fix` and `stop`. `revert` makes the revert in the stage `mend_revert`, or ends the task as `green` when the target has moved on and is green by then; `stop` ends the task and leaves the target as it is |
 
 A `revert` that does not apply cleanly, or with which the check does not pass, becomes `fix`,
-also when a person asked for it (D-main-red-3).
+also when a person asked for it (D-main-red-3). With any of the three answers the checkout's own
+record of the target (`refs/remotes/origin/main`) is brought up to the commit that was looked at,
+as a fetch would do.
 
 **The strategy** is the factory author's file, [`factory/land/strategy.mjs`](../factory/land/strategy.mjs);
 `MEND_STRATEGY` names another one beside it. It gets the facts as JSON on standard input and
@@ -1469,7 +1471,7 @@ git, and finds a revert it already left. In the git folder of the task's worktre
 asked for the rerun, so the forge is not asked twice, and the last result, which the gate's
 condition reads. A stop by signal ends a running check with what it started. A kill at the
 stage's `timeoutSeconds` can leave the check running until it ends by itself, as for a direct
-landing; the next run removes its worktree.
+landing. Its worktree stays until a later run of the same task makes one again.
 
 **What is not built, and what to know.**
 
@@ -1478,6 +1480,17 @@ landing; the next run removes its worktree.
   branch must first undo the revert.
 - **Starting a task for a flaky check.** The result names the check and the jobs, and that is all.
 - It was run against local bare repositories and a fake forge only. No real red commit was mended.
+- **The watch sees only checks that ran on the target's commit.** This repository's gate does not
+  run on a push to main ([quality.md](quality.md#what-runs-on-main)), so after a direct landing
+  there is nothing to see: before `LAND_BY: direct` is used with the watch, the gate has to run on
+  push again.
+- When an implementer makes that merge and commits nothing of its own, and the task then fails or
+  is cancelled, the runtime finds nothing on its branch that the target lacks, and can record it as
+  resolved while the target is red. The review's diff of such a task also shows the merged commits
+  of others. Both are the runtime's to change.
+- One task is started for a key, also when that task was cancelled or failed: what is then still
+  red is a person's to mend. When a rerun mends only the first of several failed checks, the same
+  commit gets a second key and a second task.
 - The check on this machine is not the forge's. For a failure that only happens elsewhere (on
   Windows, say) a bisection ends in `ask`, and with one suspect "the check passes with the revert"
   says little, because it would pass without it too.

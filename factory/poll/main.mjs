@@ -2,10 +2,11 @@
 // poll trigger's command does (docs/execution.md, "Poll triggers"; docs/delivery.md, "When the
 // target branch is red"). It prints one JSON object, or nothing:
 //
-// - a required check failed, every required check has ended, and so has the failed one's run: one
-//   item. Its key is the commit and the check, so one red commit starts one task. With several
-//   failed checks it is the first by name and the request names the others; waiting for all of
-//   them keeps the key the same from one poll to the next;
+// - a required check failed, none that reported still runs, and the failed one's run has ended: one
+//   item. Its key is the commit and the check, and one key starts one task, ever. With several
+//   failed checks it is the first by name and the request names the others. Waiting for all of
+//   them keeps the key the same from one poll to the next; a rerun that mends only the first of
+//   them gives the commit a second key;
 // - no required check failed, or one is still running: nothing;
 // - no forge to ask (`gh` is not installed or not signed in): nothing, with a sentence on
 //   standard error. A factory without a forge has nothing to watch;
@@ -119,7 +120,7 @@ export function itemsOf(commit, required, branch = BRANCH) {
         `The required check \`${first.name}\` failed on ${branch}${also}.`,
         `Commit: ${commit.oid}, "${commit.messageHeadline ?? ""}"`,
         `The run: ${first.url || "the forge gave no address"}`,
-        "The stage `mend` runs the check again, looks for the commit that broke it and says in its outputs (`facts`) what it found. When this task reaches `implement`, fix what that commit broke and keep what it was for; change nothing else.",
+        "The stage `mend` runs the check again, looks for the commit that broke it and says in its outputs (`facts`) what it found. When this task reaches `implement`, first do what `start` in those outputs says, if it is there. Then fix what that commit broke and keep what it was for; change nothing else.",
       ].join("\n\n"),
       criteria: [
         `Given ${branch} with this change, when the check \`${first.name}\` runs, then it passes.`,

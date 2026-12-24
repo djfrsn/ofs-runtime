@@ -135,6 +135,23 @@ async function mended(strategy: string) {
     ]),
   );
   const drivers = fakeDrivers([
+    // The implementer first does what the stage `mend` tells it to, as its prompt has it.
+    {
+      kind: "stage",
+      stage: "implement",
+      reply: (turn) => {
+        const [, tip] = present(
+          /git merge --no-ff --no-commit ([0-9a-f]{40})/.exec(turn.prompt) ??
+            undefined,
+          "the merge in the implementer's prompt",
+        );
+        git(turn.cwd, "merge", "--no-ff", "--no-commit", present(tip, "a tip"));
+        return reply.done(
+          { summary: "mended it" },
+          { files: { "broken.txt": "mended\n" } },
+        );
+      },
+    },
     // The review answers both criteria the watch gives its tasks.
     {
       kind: "stage",
@@ -200,6 +217,15 @@ async function mended(strategy: string) {
       return (format: string) =>
         git(remote, "log", "-1", `--format=${format}`, branch);
     },
+    /** Cancels the task, fetches, and runs the runner again: whether it calls the work landed. */
+    resolvedAfterCancel: async () => {
+      const cancelled = await cli(["cancel", taskId], opts);
+      expect(cancelled.code, cancelled.out + cancelled.err).toBe(0);
+      git(checkout, "fetch", "-q", "origin");
+      expect(git(checkout, "rev-parse", "refs/remotes/origin/main")).toBe(red);
+      await cli(["start", "--drain"], opts);
+      return events().some((e) => e.type === "task.resolved");
+    },
     answer: async (choice: string) => {
       const gates = await cli(["gates"], opts);
       const answered = await cli(
@@ -243,6 +269,18 @@ describe("factory/ when main is red", () => {
       "deliver",
       "ship",
     ]);
+    // One commit concludes the merge the implementer was told to make, with the fix in it.
+    expect(task.pushed()("%P")).toContain(task.red);
+  });
+
+  it("is not called landed when it is cancelled while main is still red", async () => {
+    const asked = await mended("strategy.mjs");
+    expect(asked.gates(), asked.why()).toEqual(["mend"]);
+    expect(await asked.resolvedAfterCancel()).toBe(false);
+
+    const reverted = await mended("strategy.revert-first.mjs");
+    expect(reverted.gates(), reverted.why()).toEqual(["ship"]);
+    expect(await reverted.resolvedAfterCancel()).toBe(false);
   });
 
   it("asks at the gate as shipped, and does what the person answers", async () => {

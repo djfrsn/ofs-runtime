@@ -12,7 +12,8 @@
 //
 // The first two are run again later, with the exit codes of `queue.mjs`:
 //
-//   0   the outputs file holds { "result", "reason", "landings", "facts" }, where the result is
+//   0   the outputs file holds { "result", "reason", "landings", "facts" }, and as `start` what
+//       an implementer does first when the branch was cut before the breakage. The result is
 //       revert   the task's branch holds the revert, as `commit`: deliver and land it
 //       fix      an implementer fixes forward
 //       ask      a person decides
@@ -154,7 +155,8 @@ function releaseLandings(env) {
 /**
  * This task's own landing. The slot it holds is renamed to this process, which `direct.mjs`
  * reads as its own and takes over, so no other landing comes between. A landing that did not
- * end as merged holds the slot again.
+ * end as merged holds the slot again, also when the hold was lost before it: the file this
+ * script keeps says that the task is a mend task.
  */
 async function landHeld(env) {
   if (env.LAND_BY !== "direct")
@@ -164,7 +166,7 @@ async function landHeld(env) {
   if (text !== undefined)
     writeSlot(paths, { mine: text }, { pid: process.pid, at: Date.now() });
   await landDirect(env);
-  if (text === undefined) return;
+  if (text === undefined && readState().result === undefined) return;
   let result;
   try {
     ({ result } = JSON.parse(readFileSync(env.OFS_OUTPUTS_FILE, "utf8")));
@@ -195,7 +197,7 @@ function subject(env) {
   const [, red, name] = /^([0-9a-f]{40,64}):(.+)$/s.exec(key) ?? [];
   if (red === undefined)
     throw new Error(
-      "this task names no red commit: it is started by the automation main-red, or set MEND_KEY to <commit>:<check>",
+      "this task names no red commit: it is started by the automation main-red; for one started by hand, set MEND_KEY to <commit>:<check> in the stage's x-ofs.run.env",
     );
   return { red, name };
 }
@@ -225,7 +227,11 @@ function askAgain(runs, name) {
     }
   }
   writeState({ rerunAsked: Date.now(), refused });
-  return wait(`${name} failed; the forge runs its failed jobs once more`);
+  return wait(
+    refused === undefined
+      ? `${name} failed; the forge runs its failed jobs once more`
+      : `${name} failed; the forge did not take the request to run it again (${refused})`,
+  );
 }
 
 /**
@@ -376,7 +382,9 @@ async function culprit(at, { suspects, whole }) {
 function describe(sha) {
   const [name, ...body] = must(["log", "-1", "--format=%an%n%B", sha], "read the commit").split("\n");
   const text = body.join("\n");
-  const task = (/^Task:\s*(\S+)\s*$/m.exec(text) ?? /\b(t-[a-z0-9]{6})\b/.exec(text))?.[1];
+  // The trailer; else "task t-..." or the branch of a task: a bare `t-shirts` is no task.
+  const said = /\b(?:task |ofs\/(?:\S*-)?)(t-[a-z0-9]{6})(?![\w-])/;
+  const task = (/^Task:\s*(\S+)\s*$/m.exec(text) ?? said.exec(text))?.[1];
   const files = git(["diff", "--name-only", "-z", "--no-renames", `${sha}^1`, sha]).out;
   return {
     ...title(sha),
@@ -472,21 +480,45 @@ function askStrategy(at, facts) {
 
 // ---- 5. The act ----
 
-/** Moves the task's branch forward to `commit`; its own commits are never left behind. */
-function forward(commit) {
-  if (within(commit, "HEAD")) return;
-  if (!git(["merge", "--ff-only", "--quiet", commit]).ok)
-    throw new Error(
-      "the task's branch cannot be moved forward to the target's tip: it holds commits or changes of its own; cancel this task and let the watch start another",
-    );
+/**
+ * Brings the checkout's own record of the target up to `tip`, as a fetch would. The runner reads
+ * from it whether an ended task's work is in the target: in a target from before the breakage a
+ * revert changes nothing, so the task would count as landed while the target is red.
+ */
+function recordTip(at, tip) {
+  const ref = `refs/remotes/${at.remote}/${at.base}`;
+  const known = git(["rev-parse", "--verify", "--quiet", ref]);
+  if (!known.ok || known.out === tip || !within(known.out, tip)) return;
+  // With the value it had: when a fetch moved it meanwhile, what that wrote stays.
+  git(["update-ref", ref, tip, known.out]);
 }
 
 /** Puts the revert on the task's branch; a run after a stop finds the one it left. */
 function leaveRevert(suspect, commit, tip) {
   const left = git(["log", "-1", "--format=%B", "HEAD"]).out;
-  if (!left.includes(`This reverts commit ${suspect.sha}.`) || within("HEAD", tip))
-    forward(commit);
+  const there = left.includes(`This reverts commit ${suspect.sha}.`) && !within("HEAD", tip);
+  if (!there && !within(commit, "HEAD") && !git(["merge", "--ff-only", "--quiet", commit]).ok)
+    throw new Error(
+      `the revert cannot be put on the task's branch, which holds commits or changes that ${tip.slice(0, 12)} does not: cancel this task and revert ${suspect.sha} by hand; the watch starts no second task for the same commit and check`,
+    );
   return must(["rev-parse", "HEAD"], "read the task's branch");
+}
+
+/**
+ * What an implementer has to do first when the branch was cut before the breakage. This script
+ * does not move the branch: a task whose branch holds only the target's commits would count as
+ * landed when it ends with nothing done.
+ */
+const startFrom = (at, tip) =>
+  `This branch was cut before the breakage. First run "git merge --no-ff --no-commit ${tip}" and leave the merge uncommitted, with the fix on top: the runtime commits both. The other changes it brings are ${at.base}'s, not this task's.`;
+
+/** What a person at the gate reads first: the commit, and whether its revert can be used. */
+function inShort({ suspect, revert }) {
+  if (suspect === null) return "";
+  let state = `applies and does not pass (${revert.why})`;
+  if (!revert.applies) state = `cannot be made (${revert.why})`;
+  else if (revert.passes === true) state = "applies and passes the check";
+  return `; the commit is ${suspect.sha.slice(0, 12)} "${plain(suspect.title, 100)}"; its revert ${plain(state, 200)}`;
 }
 
 /** The answer in force, after what the revert turned out to be, and why. */
@@ -498,11 +530,13 @@ function settle(word, why, revert) {
 }
 
 /** Acts on the answer and gives the stage's outputs. */
-function act({ result, reason }, facts, revert, landings) {
-  const outcome = { result, reason: plain(reason, REASON_LIMIT), landings };
+function act(at, { result, reason }, facts, revert, landings) {
+  const more = result === "ask" ? inShort(facts) : "";
+  const outcome = { result, reason: plain(`${reason}${more}`, REASON_LIMIT), landings };
+  recordTip(at, facts.tip);
   if (result === "revert") outcome.commit = leaveRevert(facts.suspect, revert.commit, facts.tip);
   // A worktree is cut from what the checkout last fetched, which can be older than the breakage.
-  else if (!within(facts.red, "HEAD")) forward(facts.tip);
+  else if (!within(facts.red, "HEAD")) outcome.start = startFrom(at, facts.tip);
   const files = facts.suspect?.files ?? [];
   if (files.length > FILES_WRITTEN)
     facts.suspect = {
@@ -560,6 +594,14 @@ function ofTheForge(env, about) {
   }
 }
 
+const isGreen = (commit, required) => standing(readCommit(commit), required).state === "green";
+
+const greenAgain = (at, tip, landings) => ({
+  result: "green",
+  reason: `${at.base} is green again at ${tip}; nothing is left to mend`,
+  landings,
+});
+
 async function mend(env) {
   const at = settings(env);
   const about = subject(env);
@@ -583,12 +625,7 @@ async function mend(env) {
     throw new Error(`${at.base} does not hold ${about.red} any more; cancel this task`);
   let suspects;
   try {
-    if (tip !== about.red && standing(readCommit(tip), required).state === "green")
-      return {
-        result: "green",
-        reason: `${at.base} is green again at ${tip}; nothing is left to mend`,
-        landings,
-      };
+    if (tip !== about.red && isGreen(tip, required)) return greenAgain(at, tip, landings);
     suspects = suspectsOf(at, about.red, required);
   } catch (error) {
     if (error.fatal) throw error;
@@ -619,7 +656,7 @@ async function mend(env) {
     said = await askStrategy(at, facts);
     if (stopped) throw new Error("the mending was stopped; run ofs retry");
   }
-  return act(settle(said.word, said.why, facts.revert), facts, { commit }, landings);
+  return act(at, settle(said.word, said.why, facts.revert), facts, { commit }, landings);
 }
 
 /** A person answered `revert`: the revert on the target as it is now, checked if that moved. */
@@ -631,16 +668,24 @@ async function revertAsked(env) {
   const why = "a person answered revert";
   if (!facts.suspect) {
     if (!facts.red) throw new Error("MEND_FACTS is not set to the facts of the stage mend");
-    return act(settle("revert", why, facts.revert), facts, {}, held.said);
+    return act(at, settle("revert", why, facts.revert), facts, {}, held.said);
   }
   const tip = fetchTip(at.remote, at.base);
   if (tip === undefined) return wait(`${at.base} could not be fetched from ${at.remote}, asking again`);
+  try {
+    // The answer can come long after the question.
+    if (tip !== facts.tip && isGreen(tip, requiredChecks(at.base)))
+      return greenAgain(at, tip, held.said);
+  } catch (error) {
+    if (error.fatal) throw error;
+    return wait(`the forge did not answer, asking again (${error.message})`);
+  }
   const known = tip === facts.tip && facts.revert.applies ? facts.revert.passes : undefined;
   const before = facts.revert.why;
   facts.tip = tip;
   const { commit, ...revert } = await tryRevert(at, facts.suspect, facts, known);
   facts.revert = { ...(known === undefined ? {} : { why: before }), ...revert };
-  return act(settle("revert", why, facts.revert), facts, { commit }, held.said);
+  return act(at, settle("revert", why, facts.revert), facts, { commit }, held.said);
 }
 
 /** Runs `work` and writes its outcome where the runtime reads it. */
@@ -678,7 +723,11 @@ function release(env) {
 const script = process.argv[1];
 if (script && import.meta.url === pathToFileURL(realpathSync(script)).href) {
   const [mode = "mend"] = process.argv.slice(2);
-  const { env } = process;
+  const env = { ...process.env };
+  // The check it runs is the factory's whole suite, which must not read this stage's settings.
+  if (mode === "mend" || mode === "revert")
+    for (const name of Object.keys(env))
+      if (/^(LAND|MEND)_/.test(name)) delete process.env[name];
   try {
     if (mode === "land") await landHeld(env);
     else if (mode === "release") release(env);
