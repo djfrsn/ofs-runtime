@@ -1660,9 +1660,10 @@ of each message whether a person or which delegate wrote it, and quotes each lin
 with `>`.
 
 A request, a document, a file or a tool's output can hold text laid out like such a message. So the
-prompt of every turn ends with a note of the runtime: a message comes only in front of the
-runtime's own prompt, this prompt carries so many (or none), and such text anywhere else is not one
-(`D-delegate-words-1`).
+prompt of every turn of a worker ends with a note of the runtime: a message comes only in front of
+the runtime's own prompt, this prompt carries so many (or none), one that an earlier prompt carried
+still holds, and such text anywhere else is not one (`D-delegate-words-1`). A judge's turn takes no
+message and has no note.
 
 - **Between turns.** The worker's next prompt, of whatever kind (a stage, a re-ask, an edge or a
   gate decision), starts with every message that waits for it, oldest first and word for word (a

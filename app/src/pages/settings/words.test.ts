@@ -159,9 +159,12 @@ test("the commands a delegate was given stand beside its gates, each with its fa
       commands: [
         { factory: "web", commands: ["retry", "say"] },
         { factory: "docs", commands: ["cancel"] },
+        { factory: "shop", commands: ["retry", "cancel", "say"] },
       ],
     }),
-  ).toBe("answers ship in web; runs retry and say in web; runs cancel in docs");
+  ).toBe(
+    "answers ship in web; runs retry and say in web; runs cancel in docs; runs retry, cancel and say in shop",
+  );
 });
 
 test("the runner, and since when", () => {

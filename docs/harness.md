@@ -556,7 +556,7 @@ whole task, and one worker can staff both a scope and a stage.
 These rules only deny, and they are not rules of the policy: **no override can loosen them** —
 neither `x-ofs.permissions` nor the machine config's `permissions`, not with `mode: replace` and
 `default: allow`. A request they let through is decided by the policy as before, so its deny
-rules (the state folder, the human-only commands) still apply to a read-only turn's reads.
+rules (the state folder, the commands no agent of a task may run) still apply to a read-only turn's reads.
 
 A review stage keeps `execute` because a reviewer runs the tests. The command rules then let a
 command write inside the workspace: `sed -i`, `echo … > file`, `git commit`, `git checkout --
