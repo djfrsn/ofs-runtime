@@ -41,7 +41,7 @@ import {
   useTemp,
 } from "../runtime/helpers.js";
 
-const temp = useTemp();
+const temp = useTemp("file");
 const setup = (options: Parameters<typeof setupIn>[1] = {}) =>
   setupIn(temp, options);
 
@@ -102,7 +102,7 @@ async function list(s: Setup): Promise<ProposalView[]> {
 
 const git = (dir: string, ...args: string[]) => gitIn(dir, ...args);
 
-describe("ofs improve: a proposal", () => {
+describe.concurrent("ofs improve: a proposal", () => {
   // The printed commands are quoted for a POSIX shell, and a Windows path gets quotes there
   // (roadmap F9: whose shell they are for is open).
   it.skipIf(process.platform === "win32")(
@@ -202,7 +202,7 @@ describe("ofs improve: a proposal", () => {
   );
 });
 
-describe("ofs improve: a proposal", () => {
+describe.concurrent("ofs improve: a proposal", () => {
   it("with no benchmark suite, the record says so", async () => {
     const s = await setup({ suite: false });
     const run = await improve(s, [GOOD]);
@@ -298,7 +298,7 @@ function rewrite(cwd: string, rel: string, from: string, to: string): void {
   writeFileSync(file, text.replace(from, to));
 }
 
-describe("ofs improve: refusals", () => {
+describe.concurrent("ofs improve: refusals", () => {
   it("refuses each loosening change and a non-factory file; the agent is told why and its retry is accepted", async () => {
     const s = await setup();
     const pattern = (await report(s)).patterns.find((p) => p.candidate)!.id;
@@ -503,7 +503,7 @@ describe("ofs improve: refusals", () => {
   });
 });
 
-describe("ofs improve: a new prompt file", () => {
+describe.concurrent("ofs improve: a new prompt file", () => {
   it("may be added and named by the blueprint", async () => {
     const s = await setup();
     const rule: FakeRule = {
@@ -531,7 +531,7 @@ describe("ofs improve: a new prompt file", () => {
   });
 });
 
-describe("ofs improve: used signals", () => {
+describe.concurrent("ofs improve: used signals", () => {
   it("are not counted again after a merge", async () => {
     const s = await setup();
     const record = (await improve(s, [GOOD])).record!;
@@ -603,7 +603,7 @@ describe("ofs improve: used signals", () => {
   });
 });
 
-describe("ofs improve: who may run it", () => {
+describe.concurrent("ofs improve: who may run it", () => {
   it("improve and dismiss refuse inside an agent session, a coding agent, or without a terminal; --report and list do not", async () => {
     const s = await setup();
     const record = (await improve(s, [GOOD])).record!;
@@ -710,7 +710,7 @@ describe("ofs improve: who may run it", () => {
   });
 });
 
-describe("ofs improve: log text stays local", () => {
+describe.concurrent("ofs improve: log text stays local", () => {
   it("no text from the log is in the commits the runtime made", async () => {
     const s = await setup();
     // A gate answer and a cancel reason with the marker; the requests and an agent reply have it already.

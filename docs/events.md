@@ -134,7 +134,7 @@ task whose claim another runtime took over is cancelled by the poll that learns 
 | Type | Payload | When |
 | --- | --- | --- |
 | `runner.started` | `runner`, `takeover?: { previousRunner }` | first step of a `run` call that does work, or at once when it took over a stale lease |
-| `runner.stopped` | `runner`, `status` | a `run` call that did work returns normally. Missing after a crash |
+| `runner.stopped` | `runner`, `status`, `branchTip?` (the commit the task's branch was at, when git's files say it; the next run compares it, [`delivery.md`](delivery.md#what-the-runtime-notices)) | a `run` call that did work returns normally. Missing after a crash |
 | `error` | `during` (phase), `message`, `cut?` | the driver or workspace provider threw. Position unchanged |
 | `work.stopped` | `during` (the phase whose work was stopped: `turn`, `checks`, `command`, `gates`, `edges`), `reason` (`cancelled`, `quit`), `message?` (what the stopped work ended with, for example the driver's error of the cancelled turn) | the runner stopped the agent turn or the command in flight, because the task was cancelled while it worked on it (after `task.cancelled`) or because `ofs start` was told to quit at once with `ofs stop --now` ([execution.md](execution.md#a-cancel-while-a-runner-works)). Status and position unchanged. Not in a deterministic trace |
 
@@ -767,12 +767,14 @@ The target that stands is read from the log alone: the last `gate.answered` with
 ## What was done to a task from outside
 
 One event for each act of a person or an agent on a task from outside the factory, written by
-[`ofs take` and `ofs note`](cli.md#recording-what-was-done-from-outside). The runtime writes none by
-itself: an act nobody recorded is not in the log.
+[`ofs take` and `ofs note`](cli.md#recording-what-was-done-from-outside), or by the runtime for a
+push or a merge it noticed by itself
+([`delivery.md`](delivery.md#what-the-runtime-notices)). An act that nobody recorded and the
+runtime cannot see is not in the log.
 
 | Type | Payload |
 | --- | --- |
-| `task.intervened` | `kind` (`take`, `push`, `merge`, `rerun`, `config`, `worktree` or `note`), `text?` (what was done and why; only a `take` may lack it), `by` (`human`, `delegate` or `agent`), `delegate?` (the declared name, when `by` is `delegate`), `channel`, `interactive?` (whether a terminal was attached), `actor?` (who recorded it, as under [Who caused an event](#who-caused-an-event)); for a `take` also `commit` (the full id of the commit taken), `repo` (its repository, as `workspace.prepared` names it) and `branch` (where it was taken to) |
+| `task.intervened` | `kind` (`take`, `push`, `merge`, `rerun`, `config`, `worktree` or `note`), `text?` (what was done and why; only a `take` may lack it), `by` (`human`, `delegate` or `agent`; `runtime` for an act it noticed), `delegate?` (the declared name, when `by` is `delegate`), `channel` (`runtime` for an act it noticed), `interactive?` (whether a terminal was attached), `actor?` (who recorded it, as under [Who caused an event](#who-caused-an-event)), `noticed?` (only on a `push` or `merge` the runtime noticed: `in`, where it did, `worktree`, `remote`, `delivery` or `landing`; `commit?`, the newest commit or the merge's; for a push `commits`, how many, `title` and `author?`, as the newest commit has them; for a merge `mergedBy?`, the login the forge gives. None of them says who acted); for a `take` also `commit` (the full id of the commit taken), `repo` (its repository, as `workspace.prepared` names it) and `branch` (where it was taken to) |
 
 It **changes nothing about the task**: no status, position or other cached state comes from it, and
 it may follow the task's end. It is not one of the [published events](published-events.md#what-is-left-out),

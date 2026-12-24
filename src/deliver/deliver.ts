@@ -18,6 +18,7 @@ import {
   type OfsEvent,
 } from "../exec/events.js";
 import { taskWorkspacePath, type FactoryPaths } from "../exec/home.js";
+import { inContext } from "../exec/intervention-noticed.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
 import { DEFAULT_IDENTITY } from "../identity/config.js";
 import type { Identities } from "../identity/tokens.js";
@@ -28,11 +29,17 @@ import { actingIdentity, gitEnvironment, unknownIdentity } from "./identity.js";
 import { DeliverOutputs } from "./compose.js";
 import { deliveryTitle } from "./escape.js";
 import { lookBeforePush, type BeforePush } from "./fresh.js";
-import { createPullRequest, editPullRequest, findPullRequest } from "./pr.js";
+import {
+  createPullRequest,
+  editPullRequest,
+  findPullRequest,
+  mergedByOthers,
+} from "./pr.js";
 import { markReady } from "./ready.js";
 import { linkStack, planStack, stackBase, type StackOutcome } from "./stack.js";
 import { PROGRAM_TIMEOUT_MS, programPath, TOOL_ENV } from "./programs.js";
-import { branchCommit, pushTaskBranch } from "./push.js";
+import { branchCommit } from "./push.js";
+import { pushLooked } from "./pushed.js";
 import { deliveryStartedWithoutEnd } from "./state.js";
 import type { Tracker } from "./tracker.js";
 import { DELIVER_TITLE_MAX, type DeliverSpec } from "./settings.js";
@@ -75,6 +82,8 @@ interface DeliveryTools {
   run: RunTool;
   /** The cleaned environment; the `gh` of a named identity adds its two variables to it. */
   env: NodeJS.ProcessEnv;
+  /** What the delivery notices that somebody else did: recorded however it ends. */
+  noticed: NewEvent[];
 }
 
 /** What one delivery needs from the executor. */
@@ -114,6 +123,8 @@ export interface DeliveryAsk {
   logOf: (taskId: string) => readonly OfsEvent[];
   /** The last look of a stage that syncs, just before anything is pushed (`fresh.ts`). */
   beforePush?: BeforePush | undefined;
+  /** The factory's stages that land a pull request (`landingStages`). */
+  landing: ReadonlySet<string>;
 }
 
 /** Opens the pull request of the task's branch, or updates the one that is open. */
@@ -126,6 +137,8 @@ async function pullRequest(input: {
   /** The commit the branch was pushed at. */
   commit: string;
   run: RunTool;
+  /** Where a pull request somebody else merged is noted (`DeliveryTools.noticed`). */
+  noticed: NewEvent[];
   /** The identity the `gh` commands act as, when it is not `default` (docs/events.md). */
   identity: { identity?: string };
 }): Promise<Step<DeliverPullRequestPayload & { keptBase?: string }>> {
@@ -133,6 +146,7 @@ async function pullRequest(input: {
   const open = await findPullRequest(gh, target, run);
   if (stopped(open)) return open;
   const { found } = open;
+  input.noticed.push(...mergedByOthers(open.merged, ask));
   const delivered =
     found === undefined
       ? await createPullRequest({
@@ -314,7 +328,7 @@ async function deliver(
   };
   if (deliveryStartedWithoutEnd(ask.events)) started.again = true;
   ask.start(started);
-  const pushed = await pushTaskBranch(tools.git, target, tools.run, head);
+  const pushed = await pushLooked(tools, target, head, ask.events);
   if (stopped(pushed)) return pushed;
   const opened = await pullRequest({
     gh: tools.gh,
@@ -324,6 +338,7 @@ async function deliver(
     bodyFile,
     commit: pushed.commit,
     run: runGh,
+    noticed: tools.noticed,
     identity,
   });
   if (stopped(opened)) return opened;
@@ -392,7 +407,7 @@ function findTools(
       },
     };
   }
-  return { git, gh, run: toolRunner(gitEnv), env };
+  return { git, gh, run: toolRunner(gitEnv), env, noticed: [] };
 }
 
 /** The `deliver.failed` event and the reason the stage's attempt fails with. */
@@ -444,8 +459,11 @@ export async function stageDelivery(
   );
   if (stopped(found)) return failure(ask, found.problem, context);
   const result = await deliver(ask, found);
-  if (stopped(result)) return failure(ask, result.problem, context);
-  return stackedOutcome(result, context);
+  const outcome = stopped(result)
+    ? failure(ask, result.problem, context)
+    : stackedOutcome(result, context);
+  outcome.events.unshift(...inContext(found.noticed, context));
+  return outcome;
 }
 
 /**

@@ -28,7 +28,7 @@ import {
   writeFactory,
 } from "./helpers.js";
 
-const temp = useTemp();
+const temp = useTemp("file");
 
 /**
  * The command of the trigger: it notes each run in `polled.txt`, prints `items.jsonl`, then ends
@@ -132,7 +132,7 @@ const item = (
 /** A clock long past every due time: whatever looked at the trigger would poll. */
 const late = () => Date.parse("2026-03-05T10:00:00Z");
 
-describe("poll triggers: a poll that fails", () => {
+describe.concurrent("poll triggers: a poll that fails", () => {
   it("starts nothing on a non-zero exit, marks nothing seen, and polls again at the next due time", async () => {
     const t = await setup();
     t.items(item("a"), item("b"));
@@ -197,7 +197,7 @@ describe("poll triggers: a poll that fails", () => {
   });
 });
 
-describe("poll triggers: what one poll starts", () => {
+describe.concurrent("poll triggers: what one poll starts", () => {
   it("starts maxItems new items, holds the rest, and starts those at a later poll", async () => {
     const t = await setup({ poll: "    maxItems: 2\n" });
     t.items(item("a"), item("b"), item("c"), item("a"));
@@ -290,7 +290,7 @@ describe("poll triggers: what one poll starts", () => {
   });
 });
 
-describe("poll triggers: the lifetime of a poll's record", () => {
+describe.concurrent("poll triggers: the lifetime of a poll's record", () => {
   /** A setup whose machine config keeps `keepDays` days and the last `keepPolls` polls. */
   async function keeping(
     keepDays: number,
@@ -351,14 +351,20 @@ describe("poll triggers: the lifetime of a poll's record", () => {
     // Only `b`, which was listed with criteria, started.
     expect(t.read((s) => s.listTasks())).toHaveLength(1);
   });
+});
 
+// Alone: it counts the calls of the store's class, which every test here uses.
+describe("poll triggers: the refusals of older polls", () => {
   it("reads the refusals at a process's first poll for the listed keys only, not the poll records", async () => {
     const t = await setup();
-    // Three thousand polls behind it, each refusing another item, all still refused.
+    // Thirty polls behind it, each refusing a hundred other items, all still refused.
     t.read((s) =>
       s.transaction(() => {
-        for (let i = 0; i < 3000; i += 1) {
-          const key = `old-${i}`;
+        for (let i = 0; i < 30; i += 1) {
+          const refused = Array.from({ length: 100 }, (_, at) => ({
+            key: `old-${i * 100 + at}`,
+            reason: "no",
+          }));
           s.recordPoll(
             {
               automation: "inbox",
@@ -367,15 +373,15 @@ describe("poll triggers: the lifetime of a poll's record", () => {
               ).toISOString(),
               result: "ok",
               exitCode: 0,
-              items: 1,
-              new: 1,
+              items: refused.length,
+              new: refused.length,
               started: [],
               held: [],
-              refused: [{ key, reason: "no" }],
+              refused,
             },
             {
               keep: { days: 10_000, polls: 10_000 },
-              refusals: new Map([[key, "no"]]),
+              refusals: new Map(refused.map((r) => [r.key, r.reason])),
             },
           );
         }
@@ -399,7 +405,7 @@ describe("poll triggers: the lifetime of a poll's record", () => {
   });
 });
 
-describe("poll triggers: only ofs start polls", () => {
+describe.concurrent("poll triggers: only ofs start polls", () => {
   it("never runs a poll from ofs run, ofs resume or the MCP server", async () => {
     const t = await setup();
     t.items(item("a"));
@@ -441,7 +447,7 @@ describe("poll triggers: only ofs start polls", () => {
 const lister = (key: string) =>
   `process.stdout.write(${JSON.stringify(`${item(key)}\n`)});\n`;
 
-describe("poll triggers: a factory read from a branch", () => {
+describe.concurrent("poll triggers: a factory read from a branch", () => {
   it("runs the command of the branch's files, never the working tree's", async () => {
     const home = temp("home");
     const repo = temp("branch-repo");

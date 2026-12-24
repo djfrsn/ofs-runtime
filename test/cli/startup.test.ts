@@ -185,6 +185,9 @@ import ${JSON.stringify(base.href)};
     // commands that read neither load the two declarations more.
     // The findings of a task (D-guarantee-stage-2) raised both sides by one for each command that
     // loads the task's detail or the words of its log: `exec/findings.ts`, which reads the event.
+    // What the runtime notices of a push and a merge (D-noticed-1) raised `doctor`, which loads the
+    // executor and the delivery, by the three files that hold it: `exec/intervention-noticed.ts`,
+    // `exec/intervention-landing.ts` and `deliver/pushed.ts`.
     const commands = [
       {
         args: ["verify", task],
@@ -222,7 +225,7 @@ import ${JSON.stringify(base.href)};
       {
         args: ["doctor", "--offline"],
         output: "not checked (--offline)",
-        ceilings: [584, 536],
+        ceilings: [587, 539],
         statuses: [0, 1],
       },
     ] as const;
